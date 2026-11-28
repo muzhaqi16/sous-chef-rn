@@ -9,8 +9,29 @@ describe('pantryItemSearch', () => {
     expect(pantryItemSearch({ itemName: 'apple' }, 'APPLE')).toBe(true);
   });
 
-  it('matches a one-character typo', () => {
-    expect(pantryItemSearch({ itemName: 'Tomato' }, 'tomatoe')).toBe(true);
+  // The API's pantry search rule, so a pantry finds the same rows past 100 items.
+  it('matches every word in any order, ignoring punctuation', () => {
+    expect(
+      pantryItemSearch({ itemName: 'Pork, chop, stuffed' }, 'stuffed  CHOP!'),
+    ).toBe(true);
+    expect(
+      pantryItemSearch({ itemName: 'Honey Goat Cheese' }, 'cheese goat'),
+    ).toBe(true);
+  });
+
+  it('needs every word', () => {
+    expect(
+      pantryItemSearch({ itemName: 'Honey Goat Cheese' }, 'goat milk'),
+    ).toBe(false);
+  });
+
+  it('allows no typo, as the API allows none', () => {
+    expect(pantryItemSearch({ itemName: 'Tomato' }, 'tomatoe')).toBe(false);
+  });
+
+  it('matches a term with no letters or digits as typed', () => {
+    expect(pantryItemSearch({ itemName: 'Salt & Pepper' }, '&')).toBe(true);
+    expect(pantryItemSearch({ itemName: 'Salt' }, '&')).toBe(false);
   });
 
   it('returns false for no match', () => {
@@ -40,6 +61,15 @@ describe('shoppingListItemSearch', () => {
   it('matches by category', () => {
     expect(
       shoppingListItemSearch({ itemName: 'Milk', category: 'Dairy' }, 'dairy'),
+    ).toBe(true);
+  });
+
+  it('finds each word in either field', () => {
+    expect(
+      shoppingListItemSearch(
+        { itemName: 'Whole Milk', category: 'Dairy' },
+        'dairy milk',
+      ),
     ).toBe(true);
   });
 });

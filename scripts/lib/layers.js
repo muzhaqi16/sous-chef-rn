@@ -198,7 +198,6 @@ const CORE_EXTERNALS = [
   '@hookform/resolvers',
   'date-fns',
   'fraction.js',
-  'fuse.js',
   '@paralleldrive/cuid2',
   'uuid',
   'jwt-decode',
