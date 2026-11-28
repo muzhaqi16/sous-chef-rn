@@ -1419,30 +1419,42 @@ This project uses Apollo Client `^4.2.12`. What each 4.x feature is used for her
 
 - **`dataState` property**: AC 4.0 adds `dataState` (`'empty' | 'partial' | 'streaming' | 'complete'`) to query results; `dataState === 'complete'` narrows `data` in the types.
 - **`IGNORE` sentinel for optimistic responses**: AC 4.0 introduces an `IGNORE` value that can be returned from `optimisticResponse` to conditionally skip optimistic updates. Useful when a mutation should only optimistically update under certain conditions.
-- **React Native caveats for Suspense hooks**: Beyond the stability issues noted below, Suspense hooks in React Native have a known pull-to-refresh jank issue — triggering a refetch that suspends can cause the scroll position to reset or the pull-to-refresh indicator to get stuck. This is an additional reason to avoid `useSuspenseQuery` in this codebase.
-
 ### Why These Are Intentionally Not Adopted
 
-#### `useSuspenseQuery` — Incompatible with Offline-First Architecture
+The reasons are this app's, not limits of the hooks. Under `errorPolicy: 'all'`
+(our default) a suspense hook returns its error rather than throwing it: Apollo
+4.2.12 rejects a query reference only under `'none'`
+(`QueryReference.shouldReject` in
+`node_modules/@apollo/client/react/internal/cache/QueryReference.js`). Both hooks
+take `skipToken`, which every query here already uses. `useBackgroundQuery`
+starts its request in the parent and reads in the child, so optimistic writes
+reach `useReadQuery` through the cache as they reach any watcher
+([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspense)).
 
-- **Throws errors as exceptions** instead of returning them. This breaks the `errorPolicy: 'all'` + `previousData` fallback pattern used throughout the app. Every network failure would suspend the component tree instead of gracefully degrading.
-- **No `previousData` support.** Users would see loading spinners instead of last-known data during refetches. The current pattern keeps the UI populated:
-  ```typescript
-  const { data, previousData, error } = useQuery({
-    fetchPolicy: 'cache-and-network',
-    errorPolicy: 'all',
-  });
-  const items = data?.items ?? previousData?.items ?? [];
-  ```
-- **No `skip` option.** Many queries depend on conditional execution (`skip: !listId`, `skip: !user?.id`). `useSuspenseQuery` requires `skipToken` which changes the API surface significantly.
-- **React Native Suspense stability issues.** Known bug [facebook/react-native#49129](https://github.com/facebook/react-native/issues/49129): Suspense fallbacks can get stuck showing instead of resolved UI.
-- **Error Boundary requirement.** Would require wrapping every query-using component with Error Boundaries, fundamentally changing the error handling architecture from component-level to tree-level.
+#### `useSuspenseQuery` / `useReadQuery`: list data would render in a transition
 
-#### `useBackgroundQuery` + `useReadQuery` — Breaks Optimistic Update Flow
+- **A list's data must never render in a transition.** A suspense hook keeps the
+  current UI through a variable change only when the change is made inside
+  `startTransition`; otherwise the nearest fallback replaces the screen. A
+  FlashList fed from a transition reaches the production fatal described in
+  [flashlist-layout-index-race.md](flashlist-layout-index-race.md). `useQuery`
+  is safe because its updates arrive through `useSyncExternalStore`, which React
+  renders synchronously, even inside a transition.
+- **Screens classify a read, rather than wait for one.** A screen gates on
+  `loading && !data`, keeps its last rows through a failed read with
+  `usePreservedConnection`, and tells offline from empty with `useDataState`.
+  A suspense hook moves the waiting state into a boundary above the screen,
+  where none of these can see it, so adopting one means rebuilding each screen's
+  state handling, not swapping a hook.
 
-- **Defers data loading**, which conflicts with the synchronous cache-update-then-render pattern used by optimistic responses.
-- **Current wrapper hooks already achieve render separation.** Hooks like `useShoppingListScreen()` aggregate queries in a parent, and children receive data as props — providing the same re-render reduction that `useBackgroundQuery` targets.
-- **No React Native-specific guidance** from Apollo. Documentation focuses on web patterns with no known-issues coverage for RN.
+#### `useBackgroundQuery` + `useReadQuery`: nothing to gain yet
+
+- **Render separation is already there.** Screen hooks such as
+  `useShoppingListScreen()` run the queries in a parent, and children receive
+  plain values; cells read their own fragment with `useFragment`.
+- **No screen has a measured waterfall** that starting the request in a parent
+  would remove. The reading side is `useReadQuery`, so the transition rule
+  above applies to it too.
 
 #### `useFragment` — safe for offline-first
 
@@ -1457,8 +1469,9 @@ broadly (unlike `useSuspenseQuery`):
 
 ### When to Re-evaluate Suspense/BackgroundQuery
 
-- Apollo releases React Native-specific Suspense guidance with offline-first patterns.
-- React Native resolves Suspense stability issues ([RN#49129](https://github.com/facebook/react-native/issues/49129)).
+- FlashList guards the layout lookup a transition races
+  ([flash-list#2291](https://github.com/Shopify/flash-list/issues/2291)), so a
+  list's data may render in one.
 - A new screen genuinely has 2+ independent parallel queries whose waterfall
   `useBackgroundQuery` would avoid — the one shape where re-measuring the
   trade is worth it.
