@@ -57,6 +57,9 @@ import {
 } from '#operations/home/home.generated';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
+import { useReceiptDraftStore } from '#features/receipts/store/receiptDraftStore';
+import { seedDraft } from '#features/receipts/__tests__/helpers/receiptFixtures';
 
 // Mock the store module
 jest.mock('#store', () => ({
@@ -1817,6 +1820,48 @@ describe('QueueManager', () => {
           'proc-converged',
           { status: QueueStatus.SUCCESS, processedAt: expect.any(Number) },
         );
+      });
+
+      // Its lost answer would have settled the saved receipt, which otherwise
+      // says "Waiting to sync" for good.
+      it('settles the saved receipt of a check-in an earlier send recorded', async () => {
+        useReceiptDraftStore.setState({ draft: null });
+        seedDraft();
+        useReceiptDraftStore.getState().ensureCheckInIds([0, 1], 1);
+        useReceiptDraftStore.getState().setCheckInState('queued');
+        const checkInId =
+          useReceiptDraftStore.getState().draft?.checkIn?.ids[0];
+        mockClient.mutate.mockResolvedValue({
+          data: {
+            createReceiptCheckIn: {
+              __typename: 'ConflictError',
+              code: 'IDEMPOTENT_REPLAY',
+              disposition: 'APPLIED',
+              message: 'A purchase with this ID already exists',
+            },
+          },
+        });
+
+        jest.useRealTimers();
+        const result = await processMutation(
+          makeMutation({
+            id: 'checkin-converged',
+            ...queuedMutationFor(CreateReceiptCheckInDocument),
+            variables: {
+              input: {
+                id: checkInId,
+                pantryId: 'pantry-1',
+                lines: [{ clientId: '0' }, { clientId: '1' }],
+              },
+            },
+          }),
+        );
+        jest.useFakeTimers();
+
+        expect(result.success).toBe(true);
+        const draft = useReceiptDraftStore.getState().draft;
+        expect(draft?.checkIn?.state).toBe('idle');
+        expect(draft?.added).toEqual([0, 1]);
       });
 
       describe('a write with a local write', () => {

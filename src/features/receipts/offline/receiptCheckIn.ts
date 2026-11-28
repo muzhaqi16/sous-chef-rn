@@ -155,6 +155,20 @@ export const reconcileReceiptCheckInReplay: ReplayReconcilerTable[string] = (
   settleReceiptCheckIn(cache, input.id, receiptLineOutcomes(input, results));
 };
 
+/**
+ * A queued check-in an earlier send already recorded (`converged`): its lines
+ * landed, though the answer naming each was lost, so they settle as added.
+ */
+export const settleConvergedReceiptCheckIn: ReplayReconcilerTable[string] = (
+  cache,
+  variables,
+) => {
+  const input = checkInSentOf(variables);
+  if (!input) return;
+  const landed = input.lines.map((_line, index) => ({ index, success: true }));
+  settleReceiptCheckIn(cache, input.id, receiptLineOutcomes(input, landed));
+};
+
 /** A queued check-in refused for good: its lines are back to send on the receipt. */
 export function refuseReceiptCheckIn(
   cache: ApolloCache,

@@ -1,5 +1,6 @@
 import { errorService } from '#services/errorService';
 import {
+  CONVERGED_REPLAYS,
   GONE_REPLAYS,
   MERGE_REPORTERS,
   MERGED_QUANTITY_OVERWRITES,
@@ -69,6 +70,17 @@ export const settleGoneReplay = (
   operationName: string,
   variables: OperationVariables,
 ): boolean => runReconciler(GONE_REPLAYS, operationName, variables, undefined);
+
+/**
+ * Settles what a replay an earlier send already committed would have settled
+ * outside the cache, such as a saved receipt's check-in; its answer is lost.
+ */
+export const settleConvergedReplay = (
+  operationName: string,
+  variables: OperationVariables,
+): void => {
+  runReconciler(CONVERGED_REPLAYS, operationName, variables, undefined);
+};
 
 /**
  * The refused rows of a batch answer, as the entry they become; null where
