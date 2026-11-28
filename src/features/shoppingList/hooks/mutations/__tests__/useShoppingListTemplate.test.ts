@@ -3,7 +3,12 @@ import {
   recordMock,
   renderHookWithApollo,
   seedCache,
+  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import { makeCache } from '#apollo/cache';
+import { scopeStorage } from '#apollo/offline/ApolloCachePersistence';
+import { ListFeed_ShardFragmentDoc } from '#features/shoppingList/offline/listFeed.generated';
+import { forgetShardMemory } from '#features/shoppingList/offline/listShards';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   AddItemToShoppingListDocument,
@@ -453,6 +458,69 @@ describe('useShoppingListTemplate', () => {
       expect(newId).toBeNull();
       expect(endless.fired).toHaveLength(10);
       expect(create.fired).toHaveLength(0);
+    });
+
+    // The picker carries no lines: offline, the list feed's stored copy is the source.
+    it('copies a template stored on the device, not opened since launch, offline', async () => {
+      const stored = makeCache();
+      const variant = (lines: Array<{ id: string; itemId: string }>) => ({
+        totalCount: lines.length,
+        edges: lines.map(({ id, itemId }) => ({
+          cursor: id,
+          node: { id, itemName: id, item: { id: itemId } },
+        })),
+        pageInfo: { hasNextPage: false, endCursor: lines.at(-1)?.id ?? null },
+      });
+      seedFragment(stored, {
+        fragment: ListFeed_ShardFragmentDoc,
+        fragmentName: 'listFeed_shard',
+        data: {
+          __typename: 'ShoppingList',
+          id: 'template-1',
+          open: variant([
+            { id: 'src-1', itemId: 'item-1' },
+            { id: 'src-3', itemId: 'item-3' },
+          ]),
+          purchased: variant([{ id: 'src-2', itemId: 'item-2' }]),
+          collaboratorsConnection: {
+            totalCount: 0,
+            edges: [],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      });
+      scopeStorage.write(
+        'template-1',
+        JSON.stringify(
+          stored.readFragment({
+            id: 'ShoppingList:template-1',
+            fragment: ListFeed_ShardFragmentDoc,
+            fragmentName: 'listFeed_shard',
+          }),
+        ),
+      );
+      forgetShardMemory();
+      // Launch restores the template's own row; its lines stay on disk.
+      const { unpurchasedLines, purchasedLines, ...row } = TEMPLATE;
+      const create = queuedCreate();
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache: seedCache([row]),
+        operationMocks: [create.mock, queuedAdd().mock],
+      });
+
+      await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+      scopeStorage.remove('template-1');
+
+      const fired = create.fired[0] as {
+        input?: { items?: Array<{ item: { itemId?: string } }> };
+      };
+      expect(fired.input?.items?.map(i => i.item.itemId)).toEqual([
+        'item-1',
+        'item-3',
+        'item-2',
+      ]);
     });
 
     it('names the copy after the template when the caller gives no name', async () => {

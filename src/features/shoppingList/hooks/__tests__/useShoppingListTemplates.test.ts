@@ -5,7 +5,6 @@ import {
   GetShoppingListTemplatesDocument,
   type GetShoppingListTemplatesQuery,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { COPYABLE_ITEM_LIMIT } from '#features/shoppingList/cache/copySource';
 import { useShoppingListTemplates } from '../useShoppingListTemplates';
 
 type TemplateEdge = MockPart<
@@ -34,7 +33,8 @@ function buildTemplate(
 const templatesMock: MockFor<typeof GetShoppingListTemplatesDocument> = {
   request: {
     query: GetShoppingListTemplatesDocument,
-    variables: { first: 50, copyableItemLimit: COPYABLE_ITEM_LIMIT },
+    // No line limit: the picker asks for no lines (`copySource.ts`).
+    variables: { first: 50 },
   },
   result: {
     data: {

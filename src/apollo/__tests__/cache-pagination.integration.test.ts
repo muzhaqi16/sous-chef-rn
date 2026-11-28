@@ -8,6 +8,10 @@ import { ApolloClient, gql, type DocumentNode } from '@apollo/client';
 import { makeCache } from '../cache';
 import { APOLLO_DEFAULT_OPTIONS } from '../defaultOptions';
 import { seedQuery, testMockLink } from '#/test-utils/apolloMockProvider';
+import {
+  GetShoppingListItemsFilteredDocument,
+  GetShoppingListTemplatesDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 
 type Cache = ReturnType<typeof makeCache>;
 type Vars = Record<string, unknown>;
@@ -658,6 +662,74 @@ describe('cache pagination integration', () => {
         .watchQuery({ query: LIST_ITEMS, variables: { id: LIST.id } })
         .fetchMore({ variables: { after: 'after-a' } });
       expect(items.ids()).toEqual(['a', 'b']);
+    });
+  });
+
+  // A template is an ordinary list the items screen shows. The picker's answer
+  // carries no lines: in that shared entry they lacked what the screen reads.
+  describe('a template list read by the items screen and the template picker', () => {
+    const ID = 'list-1';
+    const LINES = Array.from({ length: 130 }, (_, i) => `line-${i}`);
+    const SCREEN = { id: ID, first: 25, isPurchased: false };
+
+    const screenPage = (cache: Cache, from: number, to: number) =>
+      seedQuery(cache, {
+        query: GetShoppingListItemsFilteredDocument,
+        variables: from === 0 ? SCREEN : { ...SCREEN, after: `c-${from - 1}` },
+        data: {
+          shoppingList: {
+            __typename: 'ShoppingList',
+            id: ID,
+            itemsConnection: {
+              edges: LINES.slice(from, to).map((id, offset) => ({
+                cursor: `c-${from + offset}`,
+                node: { id, sortOrder: id, shoppingList: { id: ID } },
+              })),
+              pageInfo: { hasNextPage: to < 130, endCursor: `c-${to - 1}` },
+              totalCount: 130,
+            },
+          },
+        },
+      });
+
+    const screenRead = (cache: Cache) => {
+      const conn = cache.readQuery({
+        query: GetShoppingListItemsFilteredDocument,
+        variables: SCREEN,
+      })?.shoppingList?.itemsConnection;
+      return (
+        conn && {
+          ids: conn.edges.map(edge => edge.node.id),
+          endCursor: conn.pageInfo.endCursor,
+        }
+      );
+    };
+
+    it('reads whole after the picker, and pages on from its own cursor', () => {
+      const cache = makeCache();
+      screenPage(cache, 0, 25);
+
+      seedQuery(cache, {
+        query: GetShoppingListTemplatesDocument,
+        variables: { first: 50 },
+        data: {
+          shoppingLists: {
+            edges: [
+              { node: { __typename: 'ShoppingList', id: ID, name: 'Weekly' } },
+            ],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      });
+      expect(screenRead(cache)).toEqual({
+        ids: LINES.slice(0, 25),
+        endCursor: 'c-24',
+      });
+
+      for (let from = 25; from < 130; from += 25) {
+        screenPage(cache, from, Math.min(from + 25, 130));
+      }
+      expect(screenRead(cache)?.ids).toEqual(LINES);
     });
   });
 

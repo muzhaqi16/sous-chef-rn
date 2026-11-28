@@ -148,7 +148,8 @@ async function openNewList(
   const view = renderWithApollo(
     <ListSettings route={{ params: undefined }} />,
     {
-      cache: makeCache(),
+      // As the list feed holds them: the picker's own answer carries no lines.
+      cache: cachedForCopy(templates),
       links: [log.link],
       operationMocks: [
         ...answers.map(answer => answer.mock),
@@ -178,7 +179,7 @@ const NO_LINES = {
   pageInfo: { hasNextPage: false, endCursor: null },
 };
 
-/** The saved templates, each with the lines a copy starts from. */
+/** The saved templates the picker offers: names only, no lines. */
 const templatesRead = (templates: Template[]) =>
   recordMock(GetShoppingListTemplatesDocument, {
     data: {
@@ -193,8 +194,6 @@ const templatesRead = (templates: Template[]) =>
               id,
               name,
               templateName: name,
-              unpurchasedLines: NO_LINES,
-              purchasedLines: NO_LINES,
             },
           }),
         ),
@@ -207,22 +206,26 @@ const templatesRead = (templates: Template[]) =>
     },
   });
 
-/** The list's lines cached whole, as a copy of it starts from them. */
-function cachedForCopy() {
+/** Each list's lines cached whole, as a copy of it starts from them. */
+function cachedForCopy(
+  lists: Template[] = [{ id: 'sl1', name: 'Weekly Groceries' }],
+) {
   const cache = makeCache();
-  seedFragment(cache, {
-    fragment: CopyableShoppingListFragmentDoc,
-    fragmentName: 'CopyableShoppingListFragment',
-    variables: { copyableItemLimit: COPYABLE_ITEM_LIMIT },
-    data: {
-      __typename: 'ShoppingList',
-      id: 'sl1',
-      name: 'Weekly Groceries',
-      homeId: null,
-      unpurchasedLines: NO_LINES,
-      purchasedLines: NO_LINES,
-    },
-  });
+  for (const { id, name } of lists) {
+    seedFragment(cache, {
+      fragment: CopyableShoppingListFragmentDoc,
+      fragmentName: 'CopyableShoppingListFragment',
+      variables: { copyableItemLimit: COPYABLE_ITEM_LIMIT },
+      data: {
+        __typename: 'ShoppingList',
+        id,
+        name,
+        homeId: null,
+        unpurchasedLines: NO_LINES,
+        purchasedLines: NO_LINES,
+      },
+    });
+  }
   return cache;
 }
 

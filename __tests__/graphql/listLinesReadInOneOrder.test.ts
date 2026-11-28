@@ -150,10 +150,7 @@ describe("every request for a shopping list's lines", () => {
 
     // A walker that found nothing would pass the check below vacuously.
     expect(requests.map(request => request.operation)).toEqual(
-      expect.arrayContaining([
-        'GetShoppingListItemsFiltered',
-        'GetShoppingListTemplates',
-      ]),
+      expect.arrayContaining(['GetShoppingListItemsFiltered']),
     );
     expect(
       requests.filter(request =>

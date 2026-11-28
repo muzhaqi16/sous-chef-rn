@@ -265,22 +265,17 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
 
 # The shape a list is COPIED from, read out of the cache by `listFromTemplate`
 # and `nextRecurringList` so a copy runs with the API unreachable.
-# Spread by: shoppingList.graphql (GetShoppingListTemplates)
-# Read via cache.readFragment by: useShoppingListTemplate.ts,
-#   useRecurringShoppingList.ts
-# Kept shared — both derived writes copy the identical shape.
+# Spread by: no request. It is the cache read `copySource.ts` makes, for
+#   useShoppingListTemplate.ts and useRecurringShoppingList.ts, which copy the
+#   identical shape.
 #
-# The two line connections are the SAME cache entries the items screen fills
-# (`filters` is the only keyArg), so a list the user has opened is already a
-# usable source. Both purchase states are read because the server's copy takes
-# every line and the fresh list starts them all unpurchased. They ask for the
-# arranged order the items screen does: in the API's default newest-first order
-# this answer would reorder that shared entry and leave a cursor its next page
-# cannot use (`listLinesReadInOneOrder.test.ts`).
-# `first` is a variable on purpose: a literal multiplies the operation's
-# armor cost by its value, which no ceiling here has room for. The line fields
-# are inlined rather than spread for the same kind of reason: a named spread
-# costs a depth level, and this shape is already at depth 10 of 12.
+# The two line connections are the SAME cache entries the items screen and the
+# list feed fill (`filters` is the only keyArg), so a list the device holds is
+# already a usable source. Both purchase states are read because the server's
+# copy takes every line and the fresh list starts them all unpurchased. Sent,
+# it would have to ask for the arranged order every other read does
+# (`listLinesReadInOneOrder.test.ts`), and `first` would have to stay a
+# variable: a literal multiplies the operation's armor cost by its value.
 #
 # The lines are held to the subset of ShoppingListItemDisplayFragment every
 # writer of the entity guarantees, so a source list holding a line created
