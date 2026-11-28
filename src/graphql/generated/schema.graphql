@@ -13252,6 +13252,12 @@ input RecordPantryStockCheckInput {
   The pantry the stacks belong to; the caller must be able to edit its items
   """
   pantryId: ID!
+  """
+  The household's day the check was made, which a STILL_HAVE moves a passed
+  date on from; the UTC day of checkedAt if omitted. More than a day from that
+  UTC day is refused on this field
+  """
+  today: LocalDate
 }
 
 type RecordPantryStockCheckPayload {
@@ -15078,7 +15084,11 @@ type StockBreakdown {
 enum StockCheckAnswer {
   """Some is left: corrects the stack to the stated quantity"""
   SOME_LEFT
-  """The stack holds what it records; confirms it and changes nothing"""
+  """
+  The stack holds what it records, still good: each package dated the check's
+  today or earlier moves to today plus its step (half its span, doubling on each
+  repeat), an estimate; a stack with nothing due is confirmed and unchanged
+  """
   STILL_HAVE
   """It was thrown out: records everything held as waste"""
   THREW_OUT
