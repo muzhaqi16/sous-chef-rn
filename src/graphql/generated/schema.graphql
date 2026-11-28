@@ -10018,6 +10018,9 @@ input PantryItemFilters {
   minimum, expiring within the horizon.
   """
   lowStock: Boolean
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the item's name or storage notes
+  """
   search: String
   storageLocationId: ID
   storageState: StorageState
