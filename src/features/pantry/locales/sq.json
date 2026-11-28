@@ -319,6 +319,7 @@
     "stockCheckEntry_other": "{{count}} artikuj për të kontrolluar",
     "stockCheckTitle": "I ke ende këto?",
     "stockCheckStillHave": "E kam ende",
+    "stockCheckStillGood": "Ende në gjendje të mirë",
     "stockCheckSomeLeft": "Ka mbetur pak",
     "stockCheckUsedUp": "Mbaroi",
     "stockCheckThrewOut": "E hodha",

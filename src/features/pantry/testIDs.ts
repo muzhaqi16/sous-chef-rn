@@ -43,6 +43,7 @@ export const pantryTestIDs = {
   listPartial: 'pantry-list-partial',
   itemDiscardButton: 'pantry-item-discard-button',
   itemStopTrackingDateButton: 'pantry-item-stop-tracking-date-button',
+  itemStillGoodButton: 'pantry-item-still-good-button',
   itemAddToListButton: 'pantry-item-add-to-list-button',
   itemAdjustButton: 'pantry-item-adjust-button',
   itemEditButton: 'pantry-item-edit-button',

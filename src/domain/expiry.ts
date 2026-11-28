@@ -1,7 +1,7 @@
-import { differenceInCalendarDays } from 'date-fns';
+import { addDays, differenceInCalendarDays } from 'date-fns';
 import type { Translate } from '#i18n/types';
 import { ExpiryKind } from '#graphql/generated/schemaTypes';
-import { fromDateKey } from '#utils/dateUtils';
+import { fromDateKey, toDateKey } from '#utils/dateUtils';
 
 /**
  * The server's expiring-soon window (`PantryStats.expiringCount`): dated today
@@ -109,6 +109,34 @@ export const expiryWhen = (reading: ExpiryReading, t: Translate): string => {
       ? t('labels.tomorrow')
       : t('labels.durationDays', { count: days });
   return estimated(reading, text, t);
+};
+
+/** Where a Still good moves a date, and the kind it is then. */
+export interface StillGoodMove {
+  expiresOn: string;
+  expiryKind: ExpiryKind;
+}
+
+/**
+ * The date a Still good would set, once the date has come (today or past); null
+ * while it is ahead, or with no date. The step and its kind are the API's
+ * (`PantryItem.stillGoodStepDays`, `stillGoodKind`).
+ */
+export const stillGoodMove = (
+  stack: {
+    expiresOn?: string | null;
+    stillGoodStepDays?: number | null;
+    stillGoodKind?: ExpiryKind | null;
+  },
+  today: string,
+): StillGoodMove | null => {
+  const { expiresOn, stillGoodStepDays, stillGoodKind } = stack;
+  if (!expiresOn || stillGoodStepDays == null || !stillGoodKind) return null;
+  if (daysUntilExpiry(expiresOn, today) > 0) return null;
+  return {
+    expiresOn: toDateKey(addDays(fromDateKey(today), stillGoodStepDays)),
+    expiryKind: stillGoodKind,
+  };
 };
 
 /** Earliest date first, an undated one last. */

@@ -319,6 +319,7 @@
     "stockCheckEntry_other": "{{count}} prodotti da controllare",
     "stockCheckTitle": "Li hai ancora?",
     "stockCheckStillHave": "Ce l'ho ancora",
+    "stockCheckStillGood": "Ancora in buono stato",
     "stockCheckSomeLeft": "Ne resta un po'",
     "stockCheckUsedUp": "Finito",
     "stockCheckThrewOut": "Buttato",

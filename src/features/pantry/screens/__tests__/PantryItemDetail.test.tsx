@@ -52,6 +52,7 @@ import { PantryItem_ListedFragmentDoc } from '#features/pantry/cache/pantryItemL
 import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { PantryItemDetail } from '../PantryItemDetail';
 
 // The day stays fixed: the hook's midnight timer re-arms itself.
@@ -629,6 +630,50 @@ describe('stopping tracking the date', () => {
     expect(
       headerAction(pantryTestIDs.itemStopTrackingDateButton) !== null,
     ).toBe(offered);
+  });
+});
+
+// Still good vouches for a stack whose date has come: it moves on by the
+// server's step, through the stock check's write.
+describe('vouching for a stack past its date', () => {
+  const yogurt = {
+    ...milk,
+    expiresOn: day(-2),
+    expiryKind: ExpiryKind.Label,
+    stillGoodStepDays: 4,
+    stillGoodKind: ExpiryKind.PerishableEstimate,
+  };
+
+  it.each([
+    { why: 'its date has passed', item: yogurt, offered: true },
+    {
+      why: 'its date is ahead',
+      item: { ...yogurt, expiresOn: day(2) },
+      offered: false,
+    },
+    { why: 'it has no date', item: milk, offered: false },
+  ])('is offered when $why: $offered', async ({ item, offered }) => {
+    await openDetail({ item });
+
+    expect(headerAction(pantryTestIDs.itemStillGoodButton) !== null).toBe(
+      offered,
+    );
+  });
+
+  it('sends Still good on the household day, at the version seen', async () => {
+    const recorded = recordMock(RecordPantryStockCheckDocument, {
+      data: { recordPantryStockCheck: null },
+    });
+    await openDetail({ item: yogurt, answers: [recorded] });
+
+    pressHeaderAction(pantryTestIDs.itemStillGoodButton);
+    await log.landed(RecordPantryStockCheckDocument);
+
+    expect(recorded.fired[0]?.input).toMatchObject({
+      pantryId: 'p1',
+      today: todayKey(),
+      entries: [{ pantryItemId: 'pi1', answer: 'STILL_GOOD' }],
+    });
   });
 });
 

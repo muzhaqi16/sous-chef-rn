@@ -24,7 +24,11 @@ import {
   WASTE_REASON_OPTIONS,
 } from '#features/pantry/utils/wasteReasons';
 import { CollapsibleChipPicker } from '../components/CollapsibleChipPicker';
-import { useStockCheck, useStockCheckOf } from '../hooks/useStockCheck';
+import {
+  useStockCheck,
+  useStockCheckOf,
+  type StockCheckRow,
+} from '../hooks/useStockCheck';
 import { pantryTestIDs } from '../testIDs';
 import {
   stockCheckChoice,
@@ -33,11 +37,16 @@ import {
 } from '../components/stockCheckFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
-const ANSWERS: readonly StockCheckAnswer[] = [
-  StockCheckAnswer.StillHave,
+const AFTER_STILL: readonly StockCheckAnswer[] = [
   StockCheckAnswer.SomeLeft,
   StockCheckAnswer.UsedUp,
   StockCheckAnswer.ThrewOut,
+];
+
+/** A row whose date has come is vouched for, Still good, rather than only held. */
+const answersOf = (row: StockCheckRow): readonly StockCheckAnswer[] => [
+  row.stillGood ? StockCheckAnswer.StillGood : StockCheckAnswer.StillHave,
+  ...AFTER_STILL,
 ];
 
 const answerLabel = (answer: StockCheckAnswer): TranslationKey => {
@@ -48,6 +57,8 @@ const answerLabel = (answer: StockCheckAnswer): TranslationKey => {
       return 'pantryScreen.stockCheckUsedUp';
     case StockCheckAnswer.ThrewOut:
       return 'pantryScreen.stockCheckThrewOut';
+    case StockCheckAnswer.StillGood:
+      return 'pantryScreen.stockCheckStillGood';
     case StockCheckAnswer.StillHave:
     default:
       return 'pantryScreen.stockCheckStillHave';
@@ -163,11 +174,11 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       },
       { keepDefaultValues: true },
     );
-    for (const { pantryItemId, message, field } of refused) {
+    for (const { pantryItemId, why, field } of refused) {
       const counted =
         values.rows[pantryItemId]?.answer === StockCheckAnswer.SomeLeft;
       setError(`rows.${pantryItemId}.${refusedField(field, counted)}`, {
-        message,
+        message: why,
       });
     }
   };
@@ -229,14 +240,14 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
               </Text>
             ) : null}
             <ChipScrollRow
-              options={ANSWERS.map(option => ({
+              options={answersOf(row).map(option => ({
                 key: option,
                 label: t(answerLabel(option)),
                 testID: pantryTestIDs.stockCheckAnswer(row.id, option),
               }))}
               selected={picked}
               onSelect={key => {
-                const next = ANSWERS.find(option => option === key);
+                const next = answersOf(row).find(option => option === key);
                 if (!next) return;
                 setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
                 setValue(`rows.${row.id}.seen`, row.version);

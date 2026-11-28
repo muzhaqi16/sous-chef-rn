@@ -16,7 +16,11 @@ import {
 import type { ConflictRead, LocalWrite } from '#apollo/pendingWrites/types';
 import { writeEntityFields } from '#apollo/utils/localFirstFields';
 import { isHeld } from '#apollo/utils/writeLocalEntity';
-import { BatchStatus, ItemCondition } from '#graphql/generated/schemaTypes';
+import {
+  BatchStatus,
+  ItemCondition,
+  type ExpiryKind,
+} from '#graphql/generated/schemaTypes';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -41,6 +45,7 @@ import {
 import {
   dateActiveBatches,
   dropBatchesPage,
+  moveDueBatches,
   typedExpiryKind,
   isBatchesPage,
   writeRestatedBatches,
@@ -172,9 +177,34 @@ export type StockCheckInputs = {
     itemName: string;
     held: number | null;
     remainingNetWeight?: number;
+    /** A Still good on a date that has come: where it moves, from `today`. */
+    stillGood?: { today: string; expiresOn: string; expiryKind: ExpiryKind };
   }[];
   now: string;
 };
+
+/** A stack vouched for: its date moves on, and what had expired is good again. */
+function stillGoodStack(
+  cache: ApolloCache,
+  stack: PantryItemRef,
+  move: NonNullable<StockCheckInputs['rows'][number]['stillGood']>,
+  now: string,
+): void {
+  writeEntityFields(cache, stack, {
+    expiresOn: move.expiresOn,
+    expiryKind: move.expiryKind,
+    earliestBatchExpiresOn: move.expiresOn,
+    updatedAt: now,
+  });
+  cache.modify<{ condition: ItemCondition }>({
+    id: cache.identify(stack),
+    fields: {
+      condition: condition =>
+        condition === ItemCondition.Expired ? ItemCondition.Good : condition,
+    },
+  });
+  moveDueBatches(cache, stack.id, move.today, move);
+}
 
 /** The server checks only stacks that hold stock, so an emptied one leaves. */
 function leaveStockCheck(
@@ -197,8 +227,11 @@ function leaveStockCheck(
 export const recordStockCheck: LocalWrite<StockCheckInputs> = {
   apply(cache, { inputs: { pantryId, rows, now } }) {
     const emptied = new Set<string>();
-    for (const { pantryItemId, held, remainingNetWeight } of rows) {
+    for (const { pantryItemId, held, remainingNetWeight, stillGood } of rows) {
       const stack = stackRef(pantryItemId);
+      if (stillGood && isHeld(cache, stack)) {
+        stillGoodStack(cache, stack, stillGood, now);
+      }
       if (held === null || !isHeld(cache, stack)) continue;
       moveContentsTo(cache, pantryItemId, held);
       writeEntityFields(cache, stack, {
@@ -210,6 +243,12 @@ export const recordStockCheck: LocalWrite<StockCheckInputs> = {
       if (held === 0) emptied.add(pantryItemId);
     }
     if (emptied.size > 0) leaveStockCheck(cache, pantryId, emptied);
+  },
+  // Each package moves by its own step, which only the answer knows.
+  commit(cache, { inputs: { rows } }) {
+    for (const { pantryItemId, stillGood } of rows) {
+      if (stillGood) dropBatchesPage(cache, pantryItemId);
+    }
   },
 };
 

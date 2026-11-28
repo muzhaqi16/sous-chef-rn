@@ -55,6 +55,36 @@ export function dateActiveBatches(
   return active.length > 0;
 }
 
+/**
+ * A Still good as the server applies it: each active batch the detail holds
+ * dated `today` or earlier takes the new date, an estimate of its kind. Each
+ * batch's own step is the server's, so its answer is read again after.
+ */
+export function moveDueBatches(
+  cache: ApolloCache,
+  pantryItemId: string,
+  today: string,
+  move: { expiresOn: string; expiryKind: ExpiryKind },
+): void {
+  const page = cache.readQuery({
+    query: GetPantryItemBatchesDocument,
+    variables: { pantryItemId },
+    optimistic: true,
+  });
+  for (const { node } of page?.pantryItemBatchesConnection.edges ?? []) {
+    if (node.status !== BatchStatus.Active) continue;
+    if (!node.expiresOn || node.expiresOn > today) continue;
+    cache.modify({
+      id: cache.identify(node),
+      fields: {
+        expiresOn: () => move.expiresOn,
+        expiresAtIsManual: () => false,
+        expiryKind: () => move.expiryKind,
+      },
+    });
+  }
+}
+
 /** An answer's `batchesConnection`, which a commit reads as `unknown`. */
 export const isBatchesPage = (
   page: unknown,

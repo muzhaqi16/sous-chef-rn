@@ -35,6 +35,9 @@ export interface PantryItemFixture {
   storageState?: string;
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
+  /** What a Still good would add; null with no date. */
+  stillGoodStepDays?: number | null;
+  stillGoodKind?: ExpiryKind | null;
   earliestBatchExpiresOn?: string | null;
   createdAt?: string;
   brandName?: string | null;
@@ -153,6 +156,8 @@ export function pantryItemData(
         StorageState.Refrigerated,
       expiresOn: fixture.expiresOn ?? null,
       expiryKind: fixture.expiryKind ?? null,
+      stillGoodStepDays: fixture.stillGoodStepDays ?? null,
+      stillGoodKind: fixture.stillGoodKind ?? null,
       lowStockAlert: false,
       isLowStock: false,
       minQuantity: fixture.minQuantity ?? null,

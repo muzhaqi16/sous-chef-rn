@@ -9,6 +9,7 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { kitTestIDs } from '#components/testIDs';
 import {
   ErrorCode,
+  ExpiryKind,
   StockCheckAnswer,
   StockConfidence,
 } from '#graphql/generated/schemaTypes';
@@ -28,13 +29,21 @@ jest.mock('#features/pantry/hooks/useCurrentPantry', () => ({
 }));
 jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-11-15' }));
 
-const stack = (id: string, version: number) => ({
+/** Undated unless `due`: a row whose date has come offers Still good. */
+const stack = (
+  id: string,
+  version: number,
+  due?: { expiresOn: string; stepDays: number; kind: ExpiryKind },
+) => ({
   id,
   version,
   itemName: id,
   unit: { id: 'unit-piece', symbol: 'pc' },
   packageSize: null,
   netWeightUnit: null,
+  expiresOn: due?.expiresOn ?? null,
+  stillGoodStepDays: due?.stepDays ?? null,
+  stillGoodKind: due?.kind ?? null,
   stockConfidence: {
     level: StockConfidence.Low,
     reasons: [],
@@ -249,4 +258,23 @@ it("shows the server's evidence, with when each stack was last confirmed", async
       new RegExp(t('pantryScreen.stockLastConfirmed', { when: '' }).trim()),
     ),
   ).toBeTruthy();
+});
+
+it('offers Still good in place of Still have on a row whose date has come', async () => {
+  const yogurt = stack('yogurt', 2, {
+    expiresOn: '2026-11-14',
+    stepDays: 4,
+    kind: ExpiryKind.PerishableEstimate,
+  });
+  renderWithApollo(<StockCheckSheet visible onDismiss={jest.fn()} />, {
+    operationMocks: [toCheck(yogurt, stack('rice', 1)).mock],
+  });
+  await drainTimers();
+
+  const answer = (id: string, kind: StockCheckAnswer) =>
+    screen.queryByTestId(pantryTestIDs.stockCheckAnswer(id, kind));
+  expect(answer('yogurt', StockCheckAnswer.StillGood)).toBeTruthy();
+  expect(answer('yogurt', StockCheckAnswer.StillHave)).toBeNull();
+  expect(answer('rice', StockCheckAnswer.StillHave)).toBeTruthy();
+  expect(answer('rice', StockCheckAnswer.StillGood)).toBeNull();
 });

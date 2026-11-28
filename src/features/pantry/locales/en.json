@@ -319,6 +319,7 @@
     "stockCheckEntry_other": "{{count}} items to check",
     "stockCheckTitle": "Still have these?",
     "stockCheckStillHave": "Still have",
+    "stockCheckStillGood": "Still good",
     "stockCheckSomeLeft": "Some left",
     "stockCheckUsedUp": "Used up",
     "stockCheckThrewOut": "Threw out",

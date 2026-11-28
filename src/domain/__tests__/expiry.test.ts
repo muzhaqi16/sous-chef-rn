@@ -10,6 +10,7 @@ import {
   expiryLabel,
   expiryWhen,
   readExpiry,
+  stillGoodMove,
 } from '#domain/expiry';
 
 describe('daysUntilExpiry', () => {
@@ -128,5 +129,27 @@ describe('compareExpiry', () => {
         compareExpiry,
       ),
     ).toEqual(['2026-09-30', '2026-10-01', '2026-10-02', null, undefined]);
+  });
+});
+
+describe('stillGoodMove', () => {
+  const today = '2026-11-15';
+  const yogurt = (expiresOn: string | null) => ({
+    expiresOn,
+    stillGoodStepDays: 4,
+    stillGoodKind: ExpiryKind.PerishableEstimate,
+  });
+
+  it('moves a date that has come on by the step, as a guess', () => {
+    expect(stillGoodMove(yogurt('2026-11-13'), today)).toEqual({
+      expiresOn: '2026-11-19',
+      expiryKind: ExpiryKind.PerishableEstimate,
+    });
+    expect(stillGoodMove(yogurt(today), today)?.expiresOn).toBe('2026-11-19');
+  });
+
+  it('offers nothing while the date is ahead, or with no date', () => {
+    expect(stillGoodMove(yogurt('2026-11-16'), today)).toBeNull();
+    expect(stillGoodMove(yogurt(null), today)).toBeNull();
   });
 });

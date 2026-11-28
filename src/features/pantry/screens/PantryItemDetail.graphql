@@ -56,6 +56,9 @@ fragment PantryItemDetail_pantryItem on PantryItem {
   # Whether that date was stated (typed, or read from a label or receipt) or is
   # a shelf-life estimate; null with no date.
   expiryKind
+  # Where Still good moves that date once it has come.
+  stillGoodStepDays
+  stillGoodKind
   lowStockAlert
   isLowStock
   minQuantity

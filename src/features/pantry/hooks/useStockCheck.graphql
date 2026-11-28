@@ -63,6 +63,11 @@ query StockToConfirm($pantryId: ID!, $today: LocalDate!) {
         id
         symbol
       }
+      # The date and where a Still good would move it, once it has come.
+      expiresOn
+      expiryKind
+      stillGoodStepDays
+      stillGoodKind
       stockConfidence(today: $today) {
         level
         reasons
@@ -133,6 +138,11 @@ query StockCheckOfStacks($ids: [ID!]!, $today: LocalDate!) {
       id
       symbol
     }
+    # The date and where a Still good would move it, once it has come.
+    expiresOn
+    expiryKind
+    stillGoodStepDays
+    stillGoodKind
     stockConfidence(today: $today) {
       level
       reasons
@@ -212,6 +222,10 @@ mutation RecordPantryStockCheck(
             id
             symbol
           }
+          expiresOn
+          expiryKind
+          stillGoodStepDays
+          stillGoodKind
           stockConfidence(today: $today) {
             level
             reasons

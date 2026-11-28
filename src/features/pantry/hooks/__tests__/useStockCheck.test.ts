@@ -9,6 +9,7 @@ import { t } from '#i18n';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   ErrorCode,
+  ExpiryKind,
   StockCheckAnswer,
   StockConfidence,
   WasteReason,
@@ -107,7 +108,7 @@ it('sends each answer against the version seen, and hands back a stale row', asy
     refused: [
       {
         pantryItemId: milk,
-        message: t('pantryScreen.stockCheckStale'),
+        why: t('pantryScreen.stockCheckStale'),
         field: expect.anything(),
       },
     ],
@@ -410,4 +411,63 @@ it('answers named stacks in two pantries as one check each', async () => {
       entries: [{ pantryItemId: 'peas', answer: 'STILL_HAVE' }],
     },
   ]);
+});
+
+// Still good: a stack whose date has come is vouched for, and its date moves
+// on by the server's step at once, as a guess, before the answer lands.
+it('moves a due stack on by its step when it is answered Still good', async () => {
+  const yogurt = context.items.milk.stackId;
+  const cache = makeCache();
+  const rows = recordMock(StockToConfirmDocument, {
+    data: {
+      pantry: {
+        id: 'P1',
+        stockToConfirm: [
+          {
+            ...stack(yogurt, 3),
+            expiresOn: '2026-11-13',
+            expiryKind: ExpiryKind.Label,
+            stillGoodStepDays: 4,
+            stillGoodKind: ExpiryKind.PerishableEstimate,
+          },
+          { ...stack('rice', 2), expiresOn: '2027-03-01' },
+        ],
+      },
+    },
+  });
+  const queued = recordMock(RecordPantryStockCheckDocument, {
+    data: { recordPantryStockCheck: null },
+  });
+  const { result } = renderHookWithApollo(() => useStockCheck(), {
+    operationMocks: [rows.mock, queued.mock],
+    cache,
+  });
+  await drainTimers();
+  const [yogurtRow, riceRow] = result.current.rows;
+  expect(yogurtRow?.stillGood).toEqual({
+    expiresOn: '2026-11-19',
+    expiryKind: ExpiryKind.PerishableEstimate,
+  });
+  expect(riceRow?.stillGood).toBeNull();
+
+  await drained(() =>
+    result.current.answer([
+      { row: yogurtRow!, choice: { answer: StockCheckAnswer.StillGood } },
+    ]),
+  );
+
+  expect(inputOf(queued.fired[0]!)).toMatchObject({
+    today: '2026-11-15',
+    entries: [
+      { pantryItemId: yogurt, answer: 'STILL_GOOD', expectedVersion: 3 },
+    ],
+  });
+  expect(
+    cache.extract(true)[
+      cache.identify({ __typename: 'PantryItem', id: yogurt })!
+    ],
+  ).toMatchObject({
+    expiresOn: '2026-11-19',
+    expiryKind: ExpiryKind.PerishableEstimate,
+  });
 });

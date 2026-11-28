@@ -10,6 +10,13 @@ import { useAdjustPantryItemQuantity } from '#features/pantry/hooks/mutations/us
 import { useCorrectPackageSize } from '#features/pantry/hooks/mutations/useCorrectPackageSize';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
 import { useUpdatePantryItem } from '#features/pantry/hooks/mutations/useUpdatePantryItem';
+import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
+import { stillGoodMove } from '#domain/expiry';
+import {
+  StockCheckAnswer,
+  type ExpiryKind,
+} from '#graphql/generated/schemaTypes';
+import { useToday } from '#hooks/app/useToday';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import {
@@ -47,6 +54,9 @@ type PantryItemForActions =
       item?: { id?: string | null } | null;
       itemName?: string | null;
       activeBatchCount?: number | null;
+      expiresOn?: string | null;
+      stillGoodStepDays?: number | null;
+      stillGoodKind?: ExpiryKind | null;
     }
   | null
   | undefined;
@@ -84,6 +94,8 @@ export interface UsePantryItemDetailActionsResult {
   handleDiscardExpired: () => void;
   /** Clears the stack's date: no reminder, count or list includes it after. */
   handleStopTrackingDate: () => void;
+  /** Vouches for a stack whose date has come: the date moves on, as a guess. */
+  handleStillGood: () => void;
   handleConfirmAdjust: (
     newQuantity: number,
     reason: string,
@@ -152,6 +164,8 @@ export function usePantryItemDetailActions({
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
   const { clearExpiryDate } = useUpdatePantryItem({});
+  const answerStockCheck = useStockCheckAnswer();
+  const today = useToday();
 
   const confirmDelete = async () => {
     if (!resolvedPantryId) {
@@ -258,6 +272,29 @@ export function usePantryItemDetailActions({
     void clearExpiryDate(item.id);
   };
 
+  const confirmStillGood = async () => {
+    const move = item ? stillGoodMove(item, today) : null;
+    if (!item || !move || !resolvedPantryId) return;
+    const { refused } = await answerStockCheck([
+      {
+        row: {
+          id: item.id,
+          pantryId: resolvedPantryId,
+          version: item.version,
+          name: item.itemName ?? '',
+          stillGood: move,
+        },
+        choice: { answer: StockCheckAnswer.StillGood },
+      },
+    ]);
+    const [first] = refused;
+    if (first) alertService.alert(t('labels.error'), first.why);
+  };
+
+  const handleStillGood = () => {
+    void confirmStillGood();
+  };
+
   const handleConfirmAdjust = (
     newQuantity: number,
     reason: string,
@@ -324,6 +361,7 @@ export function usePantryItemDetailActions({
     handleAddToShoppingList,
     handleDiscardExpired,
     handleStopTrackingDate,
+    handleStillGood,
     handleConfirmAdjust,
     handleCorrectPackageSize,
   };
