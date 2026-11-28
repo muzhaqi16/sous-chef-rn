@@ -10,6 +10,7 @@ import {
   daysUntilExpiry as daysUntilExpiryOn,
   expiryFromDays,
   expiryLabel,
+  isEstimateKind,
 } from '#domain/expiry';
 import type { TranslationKey } from '#i18n';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
@@ -216,13 +217,25 @@ const buildDigestMessage = (
   if (names.length === 0) {
     return t('notifications.copy.message.expiryDigestCount', { count });
   }
+  // A guessed date is never stated as fact; one label date among them is.
+  const items = digest?.items ?? [];
+  const guessed =
+    items.length > 0 && items.every(item => isEstimateKind(item.expiryKind));
   const { shown, remainder } = cappedNames(names, count);
-  return remainder > 0
-    ? t('notifications.copy.message.expiryDigestMore', {
-        names: shown,
-        count: remainder,
-      })
-    : t('notifications.copy.message.expiryDigest', { names: shown, count });
+  if (remainder > 0) {
+    return t(
+      guessed
+        ? 'notifications.copy.message.expiryDigestEstimateMore'
+        : 'notifications.copy.message.expiryDigestMore',
+      { names: shown, count: remainder },
+    );
+  }
+  return t(
+    guessed
+      ? 'notifications.copy.message.expiryDigestEstimate'
+      : 'notifications.copy.message.expiryDigest',
+    { names: shown, count },
+  );
 };
 
 const buildHomeInvitationMessage = (

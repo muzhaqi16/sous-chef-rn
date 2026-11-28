@@ -32,6 +32,11 @@ export interface ExpiryReading {
   estimate: boolean;
 }
 
+/** Whether a date of this kind is a shelf-life guess, never the label's date. */
+export const isEstimateKind = (kind: ExpiryKind | null | undefined): boolean =>
+  kind === ExpiryKind.PerishableEstimate ||
+  kind === ExpiryKind.LongLifeEstimate;
+
 /**
  * A date `days` away, read by its kind. No kind (a date older than kinds, or a
  * reminder that names none) reads as stated, as the API counts it.
@@ -40,9 +45,7 @@ export const expiryFromDays = (
   days: number,
   kind: ExpiryKind | null | undefined,
 ): ExpiryReading => {
-  const estimate =
-    kind === ExpiryKind.PerishableEstimate ||
-    kind === ExpiryKind.LongLifeEstimate;
+  const estimate = isEstimateKind(kind);
   if (kind === ExpiryKind.LongLifeEstimate) {
     return { days, estimate, state: days < 0 ? 'check' : 'later' };
   }

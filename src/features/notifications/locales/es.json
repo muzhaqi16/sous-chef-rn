@@ -100,7 +100,7 @@
         "MONTHLY_REPORT": "Tu informe mensual",
         "test": "Notificación de prueba",
         "listCompleted": "Lista de compras completada",
-        "expiryDigest": "Vencen esta semana",
+        "expiryDigest": "Vencen pronto",
         "authored": "Anuncio",
         "unknown": "Notificación"
       },
@@ -139,6 +139,9 @@
         "expiryDigest_one": "{{names}} vence pronto",
         "expiryDigest_other": "{{names}} vencen pronto",
         "expiryDigestMore_other": "{{names}} y {{count}} más vencen pronto",
+        "expiryDigestEstimate_one": "{{names}} podría vencer pronto",
+        "expiryDigestEstimate_other": "{{names}} podrían vencer pronto",
+        "expiryDigestEstimateMore_other": "{{names}} y {{count}} más podrían vencer pronto",
         "expiryDigestCount_one": "{{count}} artículo vence pronto",
         "expiryDigestCount_other": "{{count}} artículos vencen pronto",
         "HOME_JOINED": "Un nuevo miembro se unió a tu hogar",

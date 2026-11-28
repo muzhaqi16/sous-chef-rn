@@ -65,6 +65,7 @@ const digest = (...items: { name: string; pantryItemId: string }[]) =>
       itemCount: items.length,
       items: items.map(item => ({
         __typename: 'NotificationPantryItem',
+        expiryKind: null,
         ...item,
       })),
     },

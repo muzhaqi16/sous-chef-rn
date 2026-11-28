@@ -100,7 +100,7 @@
         "MONTHLY_REPORT": "Il tuo resoconto mensile",
         "test": "Notifica di prova",
         "listCompleted": "Lista della spesa completata",
-        "expiryDigest": "In scadenza questa settimana",
+        "expiryDigest": "In scadenza a breve",
         "authored": "Annuncio",
         "unknown": "Notifica"
       },
@@ -139,6 +139,9 @@
         "expiryDigest_one": "{{names}} scade a breve",
         "expiryDigest_other": "{{names}} scadono a breve",
         "expiryDigestMore_other": "{{names}} e altri {{count}} scadono a breve",
+        "expiryDigestEstimate_one": "{{names}} potrebbe scadere a breve",
+        "expiryDigestEstimate_other": "{{names}} potrebbero scadere a breve",
+        "expiryDigestEstimateMore_other": "{{names}} e altri {{count}} potrebbero scadere a breve",
         "expiryDigestCount_one": "{{count}} articolo scade a breve",
         "expiryDigestCount_other": "{{count}} articoli scadono a breve",
         "HOME_JOINED": "Un nuovo membro si è unito alla tua casa",

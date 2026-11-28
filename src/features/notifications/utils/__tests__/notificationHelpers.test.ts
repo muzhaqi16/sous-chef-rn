@@ -1,5 +1,6 @@
 import {
   CollaboratorRole,
+  ExpiryKind,
   NotificationType,
 } from '#graphql/generated/schemaTypes';
 import {
@@ -267,7 +268,7 @@ describe('notificationHelpers', () => {
           today,
         ),
       ).toEqual({
-        title: 'Expiring this week',
+        title: 'Expiring soon',
         message: 'Milk, Eggs, Kale and 2 more expire soon',
       });
       expect(
@@ -277,6 +278,38 @@ describe('notificationHelpers', () => {
           items: pantryItems('Milk'),
         }),
       ).toBe('Milk expires soon');
+    });
+
+    // A guessed date is never stated as fact; one label date among them is.
+    it('hedges a reminder whose every date is a guess', () => {
+      const digest = (
+        ...kinds: (ExpiryKind | null)[]
+      ): NotificationCopyData => ({
+        __typename: 'ExpiryDigestNotificationData',
+        itemCount: kinds.length,
+        items: kinds.map((expiryKind, at) => ({
+          __typename: 'NotificationPantryItem',
+          name: ['Chicken', 'Feta', 'Milk', 'Kale'][at],
+          expiryKind,
+        })),
+      });
+
+      expect(
+        messageOf(
+          NotificationType.ExpiryReminder,
+          digest(ExpiryKind.PerishableEstimate, ExpiryKind.PerishableEstimate),
+        ),
+      ).toBe('Chicken, Feta may expire soon');
+      expect(
+        messageOf(
+          NotificationType.ExpiryReminder,
+          digest(ExpiryKind.PerishableEstimate, ExpiryKind.Label),
+        ),
+      ).toBe('Chicken, Feta expire soon');
+      // A push names no kinds: as stated, until it does.
+      expect(messageOf(NotificationType.ExpiryReminder, digest(null))).toBe(
+        'Chicken expires soon',
+      );
     });
 
     it('marks a test notification as a test whatever its type', () => {
