@@ -1122,7 +1122,7 @@ input CategoryFilters {
   """Only the children of this category; null selects top-level categories"""
   parentId: ID
   """
-  Case-insensitive substring of the name, description or slug; requires sign-in. A search leaves inactive categories out
+  Every word of it, in any order and ignoring case and punctuation, in the name, description or slug; requires sign-in. A search leaves inactive categories out
   """
   search: String
   """Only categories of this type"""
@@ -6904,7 +6904,9 @@ input MealPlanFilters {
   isActive: Boolean
   """Filter by meal plan type"""
   planType: MealPlanType
-  """Search by name or description (case-insensitive)"""
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the plan's name or description
+  """
   search: String
   """Only plans that end on or after this day"""
   startDate: LocalDate
@@ -7144,7 +7146,9 @@ input MealTemplateFilters {
   maxDuration: Int
   """Only templates covering at least this many days"""
   minDuration: Int
-  """Case-insensitive substring of the name or description"""
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the name or description
+  """
   search: String
   """
   Templates carrying any of these tags, matched exactly, case included; an empty list does not filter
@@ -14490,6 +14494,9 @@ input ShoppingListFilters {
   isDefault: Boolean
   isRecurring: Boolean
   isTemplate: Boolean
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the list's name or description
+  """
   search: String
   status: ListStatus
   tags: [String!]
@@ -15392,7 +15399,9 @@ input StoreFilters {
   name: String
   """Filter to recommended stores for current user"""
   recommended: Boolean
-  """Text search across store name and address"""
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the store's name or address
+  """
   search: String
 }
 
@@ -15490,7 +15499,7 @@ input StorePlacesInput {
   """How far to reach, in kilometres: 15 when omitted, at most 100"""
   radiusKm: Float
   """
-  Only places whose name or address holds this text, at least 2 characters
+  Only places holding every word of it, in any order and ignoring case and punctuation, in their name or address; at least 2 characters
   """
   search: String
 }
