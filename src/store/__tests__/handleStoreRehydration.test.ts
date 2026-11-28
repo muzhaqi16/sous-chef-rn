@@ -221,4 +221,39 @@ describe('a fresh install does not resume a session', () => {
     expect(clearTokens).not.toHaveBeenCalled();
     expect(setTokens).toHaveBeenCalled();
   });
+
+  it('counts a pair resumed from the keychain as confirmed, so the blob drops it', async () => {
+    loadTokens.mockResolvedValue({
+      status: 'ok',
+      tokens: { accessToken: 'kc-access', refreshToken: 'kc-refresh' },
+    });
+    useStore.setState({
+      isHydrated: false,
+      accessToken: null,
+      refreshToken: null,
+      sessionTokensInKeychain: false,
+    });
+    const hydrated = new Promise<void>(resolve => {
+      const stop = useStore.subscribe(
+        state => state.isHydrated,
+        isHydrated => {
+          if (!isHydrated) return;
+          stop();
+          resolve();
+        },
+      );
+    });
+
+    handleStoreRehydration(useStore.getState(), undefined);
+    await hydrated;
+
+    const { partialize } = useStore.persist.getOptions();
+    const written = partialize!(useStore.getState()) as Record<string, unknown>;
+    expect(useStore.getState()).toMatchObject({
+      accessToken: 'kc-access',
+      sessionTokensInKeychain: true,
+    });
+    expect(written).not.toHaveProperty('accessToken');
+    expect(written).not.toHaveProperty('refreshToken');
+  });
 });

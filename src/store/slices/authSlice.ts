@@ -171,6 +171,26 @@ const initialAuthState = {
   sessionTokensInKeychain: false,
 };
 
+type TokenPair = Pick<AuthState, 'accessToken' | 'refreshToken'>;
+
+const holdsPair = (state: TokenPair, pair: TokenPair): boolean =>
+  state.accessToken === pair.accessToken &&
+  state.refreshToken === pair.refreshToken;
+
+/**
+ * In the same transaction as the change: a flag cleared by a later `set` lets
+ * one persist write drop the new pair while the keychain still holds the old.
+ */
+const adoptPair = (
+  state: TokenPair & Pick<AuthState, 'sessionTokensInKeychain'>,
+  pair: TokenPair,
+): void => {
+  if (holdsPair(state, pair)) return;
+  state.accessToken = pair.accessToken;
+  state.refreshToken = pair.refreshToken;
+  state.sessionTokensInKeychain = false;
+};
+
 export const createAuthSlice: StateCreator<
   RootState,
   [['zustand/immer', never]],
@@ -180,7 +200,7 @@ export const createAuthSlice: StateCreator<
   /**
    * Session tokens live in the keychain; while `sessionTokensInKeychain` is
    * false, partialize keeps the pair in the MMKV blob so a failed write can't
-   * lose the session.
+   * lose the session. A save confirms only the pair it wrote.
    */
   const persistSessionTokens = (
     accessToken: string | null,
@@ -191,6 +211,7 @@ export const createAuthSlice: StateCreator<
       .saveSessionTokens({ accessToken, refreshToken })
       .then(saved => {
         set(state => {
+          if (!holdsPair(state, { accessToken, refreshToken })) return;
           state.sessionTokensInKeychain = saved;
         });
       });
@@ -233,8 +254,7 @@ export const createAuthSlice: StateCreator<
           profilePicture: profile?.avatar ?? user.profilePicture,
           preferredCurrency: currency,
         };
-        state.accessToken = accessToken;
-        state.refreshToken = refreshToken;
+        adoptPair(state, { accessToken, refreshToken });
         // Mirrored out of the auth payload so every money surface can read it
         // without a query of its own; the reset manager clears it on sign-out.
         if (currency) {
@@ -280,8 +300,10 @@ export const createAuthSlice: StateCreator<
         return 'session_ending';
       }
       set(state => {
-        if (accessToken !== undefined) state.accessToken = accessToken;
-        if (refreshToken !== undefined) state.refreshToken = refreshToken;
+        adoptPair(state, {
+          accessToken: accessToken ?? state.accessToken,
+          refreshToken: refreshToken ?? state.refreshToken,
+        });
       });
 
       // Read back from the store so partial updates persist the full pair

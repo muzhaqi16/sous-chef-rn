@@ -17,6 +17,7 @@
 
 import { useStore, PERSISTED_KEYS } from '#store';
 import { storage } from '#store/deviceStorage';
+import { requirePlatform } from '#platform/install';
 
 // The recovery signal is controllable, so the plaintext-token guard in
 // partialize is exercised without provoking a real device-key failure.
@@ -126,6 +127,40 @@ describe('store persist options', () => {
       >;
       expect(confirmed).not.toHaveProperty('accessToken');
       expect(confirmed).not.toHaveProperty('refreshToken');
+    });
+
+    it('keeps a rotated pair in the blob until the keychain confirms that pair', async () => {
+      const { partialize } = useStore.persist.getOptions();
+      const written = () =>
+        partialize!(useStore.getState()) as Record<string, unknown>;
+      let answer!: (saved: boolean) => void;
+      const save = new Promise<boolean>(resolve => {
+        answer = resolve;
+      });
+      const saveSpy = jest
+        .spyOn(requirePlatform('secureStore'), 'saveSessionTokens')
+        .mockReturnValue(save);
+      useStore.setState({
+        accessToken: 'access-1',
+        refreshToken: 'refresh-1',
+        sessionTokensInKeychain: true,
+      });
+
+      useStore.getState().setTokens({
+        accessToken: 'access-2',
+        refreshToken: 'refresh-2',
+        replaces: 'refresh-1',
+      });
+      expect(written()).toMatchObject({
+        accessToken: 'access-2',
+        refreshToken: 'refresh-2',
+      });
+
+      answer(true);
+      await save;
+      expect(written()).not.toHaveProperty('accessToken');
+      expect(written()).not.toHaveProperty('refreshToken');
+      saveSpy.mockRestore();
     });
 
     it('never persists tokens to the unencrypted recovery instance', () => {

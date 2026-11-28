@@ -148,6 +148,15 @@ a rotation that loses the lock to it is refused. One begun before the sign-out
 still answers the request waiting on it, unstored and without re-dialling the
 socket.
 
+**A rotated pair is never held only in memory.** Losing it is not a
+recoverable error: on relaunch the device would present the refresh token the
+rotation spent, and past the replay window below the server revokes the whole
+token family. So `authSlice.ts` clears `sessionTokensInKeychain` in the same
+`set` that changes the pair, and `partialize` (`src/store/index.ts`) keeps the
+pair in the encrypted blob until the keychain confirms it. A save confirms only
+the pair it wrote: one landing after a later rotation, a sign-out or another
+sign-in leaves the current pair in the blob until its own save lands.
+
 **Both transports can rotate, and a lost race is survivable** — the server
 tells one apart from a dead session. Rotation is single-use; when an HTTP
 refresh and a WebSocket handshake reach for the same token, the loser is
