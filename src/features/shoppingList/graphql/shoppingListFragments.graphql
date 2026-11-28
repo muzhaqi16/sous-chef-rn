@@ -273,7 +273,10 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
 # The two line connections are the SAME cache entries the items screen fills
 # (`filters` is the only keyArg), so a list the user has opened is already a
 # usable source. Both purchase states are read because the server's copy takes
-# every line and the fresh list starts them all unpurchased.
+# every line and the fresh list starts them all unpurchased. They ask for the
+# arranged order the items screen does: in the API's default newest-first order
+# this answer would reorder that shared entry and leave a cursor its next page
+# cannot use (`listLinesReadInOneOrder.test.ts`).
 # `first` is a variable on purpose: a literal multiplies the operation's
 # armor cost by its value, which no ceiling here has room for. The line fields
 # are inlined rather than spread for the same kind of reason: a named spread
@@ -294,6 +297,7 @@ fragment CopyableShoppingListFragment on ShoppingList {
   unpurchasedLines: itemsConnection(
     filters: { isPurchased: false }
     first: $copyableItemLimit
+    orderBy: { sortOrder: ASC }
   ) {
     edges {
       node {
@@ -323,6 +327,7 @@ fragment CopyableShoppingListFragment on ShoppingList {
   purchasedLines: itemsConnection(
     filters: { isPurchased: true }
     first: $copyableItemLimit
+    orderBy: { sortOrder: ASC }
   ) {
     edges {
       node {
