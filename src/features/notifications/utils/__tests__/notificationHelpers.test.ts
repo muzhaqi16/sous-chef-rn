@@ -52,6 +52,27 @@ describe('notificationHelpers', () => {
       expect(copy?.body).toContain('1234');
     });
 
+    // The push carries each item's kind beside its name, as the feed does.
+    it('hedges a pushed reminder whose every date is a guess', () => {
+      const push = (kinds: string[]) =>
+        getPushTrayCopy(
+          {
+            type: NotificationType.ExpiryReminder,
+            itemCount: '2',
+            itemNames: JSON.stringify(['Chicken', 'Milk']),
+            expiryKinds: JSON.stringify(kinds),
+          },
+          t,
+        )?.body;
+
+      expect(push(['PERISHABLE_ESTIMATE', 'PERISHABLE_ESTIMATE'])).toBe(
+        'Chicken, Milk may expire soon',
+      );
+      expect(push(['PERISHABLE_ESTIMATE', 'LABEL'])).toBe(
+        'Chicken, Milk expire soon',
+      );
+    });
+
     it('still names the expiring item', () => {
       const copy = getPushTrayCopy(
         {
