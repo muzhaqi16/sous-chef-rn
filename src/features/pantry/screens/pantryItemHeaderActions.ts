@@ -92,6 +92,16 @@ export function pantryItemHeaderActions({
           },
         ] satisfies HeaderAction[])
       : []),
+    ...(item.expiresOn && permissions.canEditItems
+      ? ([
+          {
+            icon: 'calendar-clear-outline',
+            accessibilityLabel: t('pantryItemDetail.stopTrackingDate'),
+            onPress: actions.handleStopTrackingDate,
+            testID: pantryTestIDs.itemStopTrackingDateButton,
+          },
+        ] satisfies HeaderAction[])
+      : []),
     ...(hasExpiredBatches && permissions.canRemoveItems
       ? ([
           {

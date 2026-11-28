@@ -12,6 +12,7 @@ import { t } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
 import {
   ErrorCode,
+  ExpiryKind,
   ItemCondition,
   StorageState,
   StorageType,
@@ -449,4 +450,42 @@ it('says so when the device holds no such stack, rather than saving nothing', as
     t('itemForm.updateFailed'),
   );
   expect(update.fired).toEqual([]);
+});
+
+// Stop tracking the date: the date and its kind go at once, as the edit
+// form's cleared date takes them, whatever the server says later.
+it('stops tracking the date: no date and no kind before the server answers', async () => {
+  const cache = makeCache();
+  seedFragment(cache, {
+    fragment: PantryItem_ListedFragmentDoc,
+    fragmentName: 'pantryItem_listed',
+    data: {
+      __typename: 'PantryItem',
+      id: STACK,
+      version: 4,
+      expiresOn: '2026-11-20',
+      expiryKind: ExpiryKind.PerishableEstimate,
+    },
+  });
+  const update = queued();
+  const { result } = renderHookWithApollo(() => useUpdatePantryItem({}), {
+    cache,
+    links: [log.link],
+    operationMocks: [update.mock],
+  });
+
+  await act(async () => {
+    await result.current.clearExpiryDate(STACK);
+  });
+
+  expect(update.fired[0]?.input).toEqual({
+    id: STACK,
+    version: 4,
+    expiresOn: null,
+    idempotencyKey: expect.any(String),
+  });
+  expect(cache.extract(true)[`PantryItem:${STACK}`]).toMatchObject({
+    expiresOn: null,
+    expiryKind: null,
+  });
 });

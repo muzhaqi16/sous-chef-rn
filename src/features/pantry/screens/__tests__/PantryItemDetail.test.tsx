@@ -607,6 +607,31 @@ describe('discarding what has expired', () => {
   });
 });
 
+// A stack's date can be let go of: no reminder, count or list includes it.
+describe('stopping tracking the date', () => {
+  it.each([
+    {
+      why: 'it has a date',
+      item: { ...milk, expiresOn: day(3) },
+      member: OWNER,
+      offered: true,
+    },
+    { why: 'it has no date', item: milk, member: OWNER, offered: false },
+    {
+      why: 'the member may only view',
+      item: { ...milk, expiresOn: day(3) },
+      member: VIEWER,
+      offered: false,
+    },
+  ])('is offered when $why: $offered', async ({ item, member, offered }) => {
+    await openDetail({ item, membership: member });
+
+    expect(
+      headerAction(pantryTestIDs.itemStopTrackingDateButton) !== null,
+    ).toBe(offered);
+  });
+});
+
 describe('recipes to try', () => {
   it('opens a suggestion with what its card shows', async () => {
     const suggestions = recordMock(CatalogRecipesForItemDocument, {

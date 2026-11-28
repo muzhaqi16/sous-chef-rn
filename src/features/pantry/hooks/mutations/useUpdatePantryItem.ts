@@ -49,6 +49,21 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
     onConflictRefresh: refetch,
   });
 
+  /** The stack as the device holds it; null, with an alert, when it holds none. */
+  const readRow = (itemId: string) => {
+    const row = client.cache.readFragment<UseUpdatePantryItem_RowFragment>({
+      id: client.cache.identify({ __typename: 'PantryItem', id: itemId }),
+      fragment: UseUpdatePantryItem_RowFragmentDoc,
+      fragmentName: 'useUpdatePantryItem_row',
+      optimistic: true,
+    });
+    if (!row) {
+      logger.warn('Item not found, cannot update:', itemId);
+      alertService.alert(t('labels.error'), t('itemForm.updateFailed'));
+    }
+    return row;
+  };
+
   /**
    * Updates the dirtied non-quantity fields. Resolves once the write settles —
    * at once when it is queued — and false on a refusal, which has been alerted.
@@ -72,19 +87,8 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
     // Only fire mutation if there are changes
     if (Object.keys(updateInput).length === 0) return true;
 
-    const currentItem =
-      client.cache.readFragment<UseUpdatePantryItem_RowFragment>({
-        id: client.cache.identify({ __typename: 'PantryItem', id: itemId }),
-        fragment: UseUpdatePantryItem_RowFragmentDoc,
-        fragmentName: 'useUpdatePantryItem_row',
-        optimistic: true,
-      });
-
-    if (!currentItem) {
-      logger.warn('Item not found, cannot update:', itemId);
-      alertService.alert(t('labels.error'), t('itemForm.updateFailed'));
-      return false;
-    }
+    const currentItem = readRow(itemId);
+    if (!currentItem) return false;
 
     // Build optimistic update from form data (PantryItem-shaped, not mutation-input-shaped)
     const optimisticUpdate: Partial<UseUpdatePantryItem_PantryItemFragment> = {
@@ -159,5 +163,25 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
     return settled.status !== 'failed';
   };
 
-  return { updatePantryItemFields };
+  /**
+   * Stops tracking the stack's date: the edit form's cleared date, which takes
+   * it off the stack and every active package.
+   */
+  const clearExpiryDate = async (itemId: string): Promise<boolean> => {
+    const currentItem = readRow(itemId);
+    if (!currentItem) return false;
+    const settled = await update.send(
+      {
+        input: { id: itemId, version: currentItem.version, expiresOn: null },
+        today: todayKey(),
+      },
+      {
+        entity: { __typename: 'PantryItem', id: itemId },
+        fields: { expiresOn: null, updatedAt: new Date().toISOString() },
+      },
+    );
+    return settled.status !== 'failed';
+  };
+
+  return { updatePantryItemFields, clearExpiryDate };
 }

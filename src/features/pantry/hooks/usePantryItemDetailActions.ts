@@ -9,6 +9,7 @@ import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useCo
 import { useAdjustPantryItemQuantity } from '#features/pantry/hooks/mutations/useAdjustPantryItemQuantity';
 import { useCorrectPackageSize } from '#features/pantry/hooks/mutations/useCorrectPackageSize';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
+import { useUpdatePantryItem } from '#features/pantry/hooks/mutations/useUpdatePantryItem';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import {
@@ -81,6 +82,8 @@ export interface UsePantryItemDetailActionsResult {
   handleDelete: () => void;
   handleAddToShoppingList: () => Promise<void>;
   handleDiscardExpired: () => void;
+  /** Clears the stack's date: no reminder, count or list includes it after. */
+  handleStopTrackingDate: () => void;
   handleConfirmAdjust: (
     newQuantity: number,
     reason: string,
@@ -148,6 +151,7 @@ export function usePantryItemDetailActions({
   const { adjustQuantity } = useAdjustPantryItemQuantity();
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
+  const { clearExpiryDate } = useUpdatePantryItem({});
 
   const confirmDelete = async () => {
     if (!resolvedPantryId) {
@@ -249,6 +253,11 @@ export function usePantryItemDetailActions({
     );
   };
 
+  const handleStopTrackingDate = () => {
+    if (!item) return;
+    void clearExpiryDate(item.id);
+  };
+
   const handleConfirmAdjust = (
     newQuantity: number,
     reason: string,
@@ -314,6 +323,7 @@ export function usePantryItemDetailActions({
     handleDelete,
     handleAddToShoppingList,
     handleDiscardExpired,
+    handleStopTrackingDate,
     handleConfirmAdjust,
     handleCorrectPackageSize,
   };
