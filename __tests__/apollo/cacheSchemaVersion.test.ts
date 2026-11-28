@@ -29,7 +29,9 @@ import { createHash } from 'crypto';
  *
  * Re-record by running this test: the failure message prints the new hash.
  */
-const REVIEWED_CACHE_POLICY_HASH = '55d306f02d1b4313';
+// A page answered for the latest cursor sets where the list stands; the stored
+// connection's shape is unchanged, so an old blob restores safely.
+const REVIEWED_CACHE_POLICY_HASH = '26cd0390e2484a8a';
 
 const FEATURES = join('src', 'features');
 

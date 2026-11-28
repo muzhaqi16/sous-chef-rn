@@ -33,8 +33,6 @@ const NETWORK_ONLY_CALLERS: Record<string, string> = {
     'a stale write is judged by the row as the server holds it now',
   'hooks/utils/fetchPage.ts':
     'a page is never answered from the list the cache already merged',
-  'features/notifications/hooks/useNotificationActionData.ts':
-    'reseeds an expiration link the cache may hold stale',
   'features/notifications/hooks/useNotifications.ts':
     'reseeds the unread count from the server, which owns it',
   'features/mealPlan/hooks/useGenerateShoppingList.ts':
@@ -63,6 +61,8 @@ const NETWORK_ONLY_CALLERS: Record<string, string> = {
     'a feed pull or full read, and the summary re-read for counts a pull never carries',
   'features/recipes/hooks/useRecipeIngredientMatching.ts':
     "a cook's rows past its answer's page, while it is still the recipe's newest log",
+  'features/shoppingList/cache/copySource.ts':
+    'loads the lines a copy lacks; a cached answer is the page it found short',
   'features/home/offline/homeFeed.ts':
     'a feed pull or full read, and the summary that lists new rows with the values and people a pull never carries',
 };
