@@ -49,7 +49,9 @@ const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
   pantryChangeFeed: true,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
   pantrySuggestions: true,
-  pantryTrackingFoundation: false,
+  // The stock check, a use of one package and the reviewed cook (the API's
+  // C1–C5); off, stock changes through the writes that predate them.
+  pantryTrackingFoundation: true,
   // A receipt read by the API's `createReceiptParse`; off, only the phone reads it.
   receiptParsing: true,
   // Recipes from cookbook photos, shared text or a page's link (`createRecipeCapture`).

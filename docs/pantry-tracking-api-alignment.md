@@ -46,7 +46,7 @@ Checked against `openspec/changes` on 2026-11-16. Each needs one owner before an
 
 ## Implementation boundary
 
-Dependent client work builds against dev's schema and stays behind the `pantryTrackingFoundation` capability until production serves C1–C5; no route falls back to another stock-changing mutation on an old server. Tasks 3.1–3.5 are met by the tests above. Task 3.6 closes when the published package version is recorded. A unitless whole count is packages only where an add names no unit (a receipt's "1"); where a list line or stack states a unit, as on a list move or a restock, it means that unit.
+Dependent client work builds against dev's schema behind the `pantryTrackingFoundation` capability. Production serves C1–C5 since 2026-11-28, and the capability is on by default from then (Tani, 2026-11-28); no route falls back to another stock-changing mutation on an old server. Tasks 3.1–3.5 are met by the tests above. Task 3.6 closes when the published package version is recorded. A unitless whole count is packages only where an add names no unit (a receipt's "1"); where a list line or stack states a unit, as on a list move or a restock, it means that unit.
 
 ## Two members on dev (task 8.3)
 
