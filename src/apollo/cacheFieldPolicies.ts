@@ -68,6 +68,37 @@ function edgesPastFirstPage(
   });
 }
 
+type Paging = Pick<CachedConnection, 'pageInfo' | 'totalCount'>;
+
+/**
+ * Where a list stands after a page answered for `after`. Only the answer to the
+ * cached end cursor says so, an empty last page included; a late answer for an
+ * earlier page keeps the cached state, so it never moves the list back.
+ */
+function pagingAfterPage(
+  existing: CachedConnection,
+  incoming: CachedConnection,
+  after: string,
+): Paging {
+  const cached = existing.pageInfo;
+  if (!cached || after !== cached.endCursor) {
+    return { pageInfo: cached, totalCount: existing.totalCount };
+  }
+  return {
+    pageInfo: incoming.pageInfo && {
+      ...incoming.pageInfo,
+      // A page with no rows has no end cursor of its own.
+      endCursor: incoming.pageInfo.endCursor ?? cached.endCursor,
+    },
+    totalCount: incoming.totalCount ?? existing.totalCount,
+  };
+}
+
+const samePaging = (existing: CachedConnection, paging: Paging): boolean =>
+  paging.totalCount === existing.totalCount &&
+  paging.pageInfo?.hasNextPage === existing.pageInfo?.hasNextPage &&
+  paging.pageInfo?.endCursor === existing.pageInfo?.endCursor;
+
 /**
  * A cursorless first page is authoritative for its window: with no next page it
  * replaces the whole connection, else the cached entries up to its last one.
@@ -223,23 +254,15 @@ export function mergeConnectionByNodeId(
         const id = readEdgeNodeId(edge);
         if (id) edgeMap.set(id, edge);
       });
+      const paging = pagingAfterPage(existing, incoming, args.after);
 
       // If no new edges were added, return stable reference when possible
       if (edgeMap.size === existingCount) {
-        const pageInfoUnchanged =
-          incoming.pageInfo?.hasNextPage === existing.pageInfo?.hasNextPage &&
-          incoming.pageInfo?.endCursor === existing.pageInfo?.endCursor;
-        const totalCountUnchanged =
-          incoming.totalCount === undefined ||
-          incoming.totalCount === existing.totalCount;
-
-        if (pageInfoUnchanged && totalCountUnchanged) {
-          return existing;
-        }
-        return { ...incoming, edges: existingEdges };
+        if (samePaging(existing, paging)) return existing;
+        return { ...incoming, ...paging, edges: existingEdges };
       }
 
-      return { ...incoming, edges: Array.from(edgeMap.values()) };
+      return { ...incoming, ...paging, edges: Array.from(edgeMap.values()) };
     },
   };
 }
@@ -303,17 +326,10 @@ export function itemsConnectionFieldPolicy(keyArgs: string[] = ['filters']) {
         const id = readEdgeNodeId(edge);
         return id && !existingIds.has(id);
       });
+      const paging = pagingAfterPage(existing, incoming, args.after);
 
-      // A page of only already-cached ids leaves the cursor where the cache
-      // already advanced past it, so existing pageInfo wins.
       if (newEdges.length === 0) {
-        const totalCountUnchanged =
-          incoming.totalCount === undefined ||
-          incoming.totalCount === existing.totalCount;
-
-        if (totalCountUnchanged) {
-          return existing;
-        }
+        if (samePaging(existing, paging)) return existing;
 
         if (__DEV__) {
           const existingCount = existing.edges?.length ?? 0;
@@ -322,11 +338,7 @@ export function itemsConnectionFieldPolicy(keyArgs: string[] = ['filters']) {
             `📊 [Cache] itemsConnection merge (stable): existing=${existingCount} incoming=${incomingCount} merged=${existingCount}`,
           );
         }
-        return {
-          ...incoming,
-          pageInfo: existing.pageInfo,
-          edges: existing.edges,
-        };
+        return { ...incoming, ...paging, edges: existing.edges };
       }
 
       const mergedEdges = [...(existing.edges ?? []), ...newEdges];
@@ -349,7 +361,7 @@ export function itemsConnectionFieldPolicy(keyArgs: string[] = ['filters']) {
         );
       }
 
-      return { ...incoming, edges: mergedEdges };
+      return { ...incoming, ...paging, edges: mergedEdges };
     },
   };
 }

@@ -36,7 +36,10 @@ const HOME: Entity = { __typename: 'Home', id: 'home-1' };
 const PANTRY: Entity = { __typename: 'Pantry', id: 'pantry-1' };
 const LIST: Entity = { __typename: 'ShoppingList', id: 'list-1' };
 
-/** A `<type>Connection` page whose end cursor is `after-<its last id>`. */
+/**
+ * A `<type>Connection` page whose end cursor is `after-<its last id>`, or null
+ * for a page with no rows, as the API answers one.
+ */
 function connection(
   type: string,
   nodes: (string | Node)[],
@@ -45,6 +48,7 @@ function connection(
   const rows = nodes.map(node =>
     typeof node === 'string' ? { id: node } : node,
   );
+  const last = rows.at(-1);
   return {
     __typename: `${type}Connection`,
     edges: rows.map(node => ({
@@ -54,7 +58,7 @@ function connection(
     pageInfo: {
       __typename: 'PageInfo',
       hasNextPage,
-      endCursor: `after-${rows.at(-1)?.id ?? ''}`,
+      endCursor: last ? `after-${last.id}` : null,
     },
     totalCount,
   };
@@ -440,6 +444,61 @@ describe('cache pagination integration', () => {
       conn.write(['b', 'c'], { after: 'after-b' });
 
       expect(conn.state()).toEqual(ABC_LOADED);
+    });
+
+    // Rows past the cursor went between pages: a housemate removed them, or a
+    // page already arrived through a local write. The answer still ends paging.
+    it('ends paging on an empty last page answered for its cursor', () => {
+      const conn = open();
+      conn.write(['a', 'b'], { hasNextPage: true, totalCount: 3 });
+      conn.write([], { after: 'after-b', totalCount: 2 });
+
+      expect(conn.state()).toEqual({
+        ids: ['a', 'b'],
+        hasNextPage: false,
+        endCursor: 'after-b',
+      });
+      expect(conn.read()?.totalCount).toBe(2);
+    });
+
+    it('ends paging on a last page of rows it already holds', () => {
+      const conn = open();
+      conn.write(['a', 'b'], { hasNextPage: true, totalCount: 2 });
+      conn.write(['b'], { after: 'after-b', totalCount: 2 });
+
+      expect(conn.state()).toEqual({
+        ids: ['a', 'b'],
+        hasNextPage: false,
+        endCursor: 'after-b',
+      });
+      expect(conn.read()?.totalCount).toBe(2);
+    });
+
+    it('keeps its place when an earlier page is answered late', () => {
+      const conn = open();
+      conn.write(['a', 'b'], { hasNextPage: true, totalCount: 7 });
+      conn.write(['c', 'd'], {
+        after: 'after-b',
+        hasNextPage: true,
+        totalCount: 7,
+      });
+      conn.write(['e', 'f'], {
+        after: 'after-d',
+        hasNextPage: true,
+        totalCount: 7,
+      });
+      // Page two again, answered after page three, now carrying a new row.
+      conn.write(['c', 'x'], {
+        after: 'after-b',
+        hasNextPage: true,
+        totalCount: 8,
+      });
+
+      expect(conn.state()).toMatchObject({
+        hasNextPage: true,
+        endCursor: 'after-f',
+      });
+      expect(conn.read()?.totalCount).toBe(7);
     });
 
     it('takes a cursorless refetch with no next page as the whole list', () => {
