@@ -19,10 +19,10 @@ import { cappedNames } from '#utils/cappedNames';
 export const getNotificationAction = (
   type: NotificationType,
   /**
-   * The stack the server names for the notification now. Null offers no stack
-   * action, since there is nothing for it to act on; absent predates the field.
+   * The stacks the notification names (`reminderStackIds`). None offers no
+   * stack action, since there is nothing for it to act on; absent predates them.
    */
-  pantryItemId?: string | null,
+  stackIds?: readonly string[],
 ): { requiresAction: boolean; actionType?: string } => {
   switch (type) {
     case NotificationType.HomeInvitation:
@@ -34,7 +34,7 @@ export const getNotificationAction = (
         actionType: 'ACCEPT_SHOPPING_LIST_INVITE',
       };
     case NotificationType.ExpiryReminder:
-      return pantryItemId === null
+      return stackIds?.length === 0
         ? { requiresAction: false }
         : { requiresAction: true, actionType: 'VIEW_EXPIRING_ITEMS' };
     case NotificationType.CollaborationAccepted:
@@ -61,6 +61,24 @@ export const getNotificationAction = (
     default:
       return { requiresAction: false };
   }
+};
+
+/**
+ * The stacks an expiry reminder names: a digest's items as it named them (read
+ * again as they are now), else the one stack the server names for it now.
+ */
+export const reminderStackIds = ({
+  data,
+  pantryItemId,
+}: {
+  data?: NotificationCopyData | null;
+  pantryItemId?: string | null;
+}): string[] => {
+  if (data?.__typename === 'ExpiryDigestNotificationData') {
+    const ids = (data.items ?? []).flatMap(item => item.pantryItemId ?? []);
+    return [...new Set(ids)];
+  }
+  return pantryItemId ? [pantryItemId] : [];
 };
 
 type CopyTypename = NotificationCopyData['__typename'];

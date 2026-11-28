@@ -23,14 +23,14 @@ import {
   DEFAULT_WASTE_REASON,
   WASTE_REASON_OPTIONS,
 } from '#features/pantry/utils/wasteReasons';
-import { CollapsibleChipPicker } from './CollapsibleChipPicker';
-import { useStockCheck } from '../hooks/useStockCheck';
+import { CollapsibleChipPicker } from '../components/CollapsibleChipPicker';
+import { useStockCheck, useStockCheckOf } from '../hooks/useStockCheck';
 import { pantryTestIDs } from '../testIDs';
 import {
   stockCheckChoice,
   stockCheckSchema,
   type StockCheckFormValues,
-} from './stockCheckFormConfig';
+} from '../components/stockCheckFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 const ANSWERS: readonly StockCheckAnswer[] = [
@@ -92,6 +92,8 @@ const reasonLabel = (reason: StockDoubtReason): TranslationKey | null => {
 interface StockCheckSheetProps {
   visible: boolean;
   onDismiss: () => void;
+  /** The stacks to check, as a reminder names them; else the pantry's doubtful ones. */
+  pantryItemIds?: readonly string[];
 }
 
 type StockCheck = ReturnType<typeof useStockCheck>;
@@ -342,8 +344,13 @@ const refusedField = (
 export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
   visible,
   onDismiss,
+  pantryItemIds,
 }) => {
-  const { rows, asking, state, retry, answer } = useStockCheck(visible);
+  const doubtful = useStockCheck(visible && !pantryItemIds);
+  const named = useStockCheckOf(visible ? pantryItemIds ?? null : null);
+  const { rows, asking, state, retry, answer } = pantryItemIds
+    ? named
+    : doubtful;
   const opening = useOpening(visible);
 
   return (

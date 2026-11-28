@@ -16,16 +16,22 @@ import { useToday } from '#hooks/app/useToday';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { formatReading, readingOf } from '#domain/measure';
+import { formatReading, readingOf, type ReadingSystem } from '#domain/measure';
 import { useTranslation } from '#i18n';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import type { StockCheckInputs } from '#features/pantry/offline/localWrites';
-import { StockToConfirmDocument } from './useStockCheck.generated';
+import {
+  StockCheckOfStacksDocument,
+  StockToConfirmDocument,
+  type StockToConfirmQuery,
+} from './useStockCheck.generated';
 import { recordPantryStockCheckWrite } from '#features/pantry/offline/localWrites';
 
 /** A stack to check, as the sheet shows it. */
 export interface StockCheckRow {
   id: string;
+  /** The pantry its answer is recorded in. */
+  pantryId: string;
   /** The version the household saw: a count found against it fails if it moved. */
   version: number;
   name: string;
@@ -95,78 +101,60 @@ const refusalOf = (
   );
 };
 
-/**
- * The selected pantry's stacks most worth a "still have it?" check today, at
- * most five in the server's order, and the write that records what was found.
- * A check is never forced: answering some rows, or none, leaves the rest as
- * they were.
- */
-export function useStockCheck(enabled = true) {
-  const { t } = useTranslation();
-  const { pantry } = useCurrentPantry();
-  const today = useToday();
-  const system = useReadingSystem();
-  const apiUnavailable = useIsApiUnavailable();
-  const pantryId = pantry?.id;
-  // Cached without its day: a new day shows the last check until it is
-  // confirmed, and until then how sure the server is reads as unknown.
-  const dayRead = useDayConfirmedRead(
-    enabled && pantryId ? `${today}:${pantryId}` : null,
-  );
-  const { data, loading, error, refetch, variables } = useQuery(
-    StockToConfirmDocument,
-    enabled && pantryId
-      ? { variables: { pantryId, today }, ...dayRead.policy }
-      : skipToken,
-  );
-  // Offline the device answers the read itself, with whatever day it holds:
-  // only the API's answer is today's.
-  dayRead.markAnswered(
-    data && !loading && !error && !apiUnavailable
-      ? `${variables.today}:${variables.pantryId}`
+type StackRead = NonNullable<
+  StockToConfirmQuery['pantry']
+>['stockToConfirm'][number];
+
+/** A stack as the check shows it; how sure the server is only once it is today's. */
+const toStockCheckRow = (
+  stack: StackRead,
+  pantryId: string,
+  system: ReadingSystem,
+  confirmed: boolean,
+): StockCheckRow => ({
+  id: stack.id,
+  pantryId,
+  version: stack.version,
+  name: stack.itemName,
+  amount: formatReading(readingOf(stack.amountLeft, system)),
+  unitSymbol: stack.unit.symbol,
+  contents:
+    stack.packageSize && stack.netWeightUnit
+      ? {
+          unitId: stack.netWeightUnit.id,
+          unitSymbol: stack.netWeightUnit.symbol,
+        }
       : null,
-  );
+  ...(confirmed
+    ? {
+        level: stack.stockConfidence?.level ?? null,
+        reasons: stack.stockConfidence?.reasons ?? [],
+        lastConfirmedAt: stack.stockConfidence?.lastConfirmedAt ?? null,
+      }
+    : { level: null, reasons: [], lastConfirmedAt: null }),
+});
+
+const SEVERITY: Record<SettleStatus, number> = {
+  applied: 0,
+  queued: 1,
+  failed: 2,
+};
+
+/**
+ * Sends the answered rows only, each against the version the household saw:
+ * one check per pantry the rows are in, as a check belongs to one pantry.
+ */
+function useStockCheckAnswer() {
+  const { t } = useTranslation();
+  const today = useToday();
   const record = useLocalWrite(recordPantryStockCheckWrite, {
     fallback: t('pantryScreen.stockCheckFailed'),
   });
 
-  // The subject guard: an answer for another pantry or day is not this one's.
-  const held = data?.pantry?.id === pantryId ? data?.pantry : null;
-  const rows: StockCheckRow[] = (held?.stockToConfirm ?? []).map(stack => ({
-    id: stack.id,
-    version: stack.version,
-    name: stack.itemName,
-    amount: formatReading(readingOf(stack.amountLeft, system)),
-    unitSymbol: stack.unit.symbol,
-    contents:
-      stack.packageSize && stack.netWeightUnit
-        ? {
-            unitId: stack.netWeightUnit.id,
-            unitSymbol: stack.netWeightUnit.symbol,
-          }
-        : null,
-    ...(dayRead.isConfirmed
-      ? {
-          level: stack.stockConfidence?.level ?? null,
-          reasons: stack.stockConfidence?.reasons ?? [],
-          lastConfirmedAt: stack.stockConfidence?.lastConfirmedAt ?? null,
-        }
-      : { level: null, reasons: [], lastConfirmedAt: null }),
-  }));
-  const state: DataState = useDataState({
-    loading,
-    error,
-    hasResult: !!held,
-    skipped: !enabled || !pantryId,
-    isEmpty: rows.length === 0,
-  });
-
-  /** Sends the answered rows only, each against the version the household saw. */
-  const answer = async (
+  const answerIn = async (
+    pantryId: string,
     answers: readonly { row: StockCheckRow; choice: StockCheckChoice }[],
   ): Promise<StockCheckAnswered> => {
-    if (!pantryId || answers.length === 0)
-      return { status: 'applied', refused: [] };
     const checkedAt = new Date().toISOString();
     const inputs: StockCheckInputs = {
       pantryId,
@@ -223,12 +211,123 @@ export function useStockCheck(enabled = true) {
     };
   };
 
+  return async (
+    answers: readonly { row: StockCheckRow; choice: StockCheckChoice }[],
+  ): Promise<StockCheckAnswered> => {
+    const pantryIds = [...new Set(answers.map(({ row }) => row.pantryId))];
+    let status: SettleStatus = 'applied';
+    const refused: StockCheckAnswered['refused'] = [];
+    for (const pantryId of pantryIds) {
+      const outcome = await answerIn(
+        pantryId,
+        answers.filter(({ row }) => row.pantryId === pantryId),
+      );
+      if (SEVERITY[outcome.status] > SEVERITY[status]) status = outcome.status;
+      refused.push(...outcome.refused);
+    }
+    return { status, refused };
+  };
+}
+
+/**
+ * The selected pantry's stacks most worth a "still have it?" check today, at
+ * most five in the server's order, and the write that records what was found.
+ * A check is never forced: answering some rows, or none, leaves the rest as
+ * they were.
+ */
+export function useStockCheck(enabled = true) {
+  const { pantry } = useCurrentPantry();
+  const today = useToday();
+  const system = useReadingSystem();
+  const apiUnavailable = useIsApiUnavailable();
+  const pantryId = pantry?.id;
+  // Cached without its day: a new day shows the last check until it is
+  // confirmed, and until then how sure the server is reads as unknown.
+  const dayRead = useDayConfirmedRead(
+    enabled && pantryId ? `${today}:${pantryId}` : null,
+  );
+  const { data, loading, error, refetch, variables } = useQuery(
+    StockToConfirmDocument,
+    enabled && pantryId
+      ? { variables: { pantryId, today }, ...dayRead.policy }
+      : skipToken,
+  );
+  // Offline the device answers the read itself, with whatever day it holds:
+  // only the API's answer is today's.
+  dayRead.markAnswered(
+    data && !loading && !error && !apiUnavailable
+      ? `${variables.today}:${variables.pantryId}`
+      : null,
+  );
+  const answer = useStockCheckAnswer();
+
+  // The subject guard: an answer for another pantry or day is not this one's.
+  const held = data?.pantry?.id === pantryId ? data?.pantry : null;
+  const rows: StockCheckRow[] = held
+    ? held.stockToConfirm.map(stack =>
+        toStockCheckRow(stack, held.id, system, dayRead.isConfirmed),
+      )
+    : [];
+  const state: DataState = useDataState({
+    loading,
+    error,
+    hasResult: !!held,
+    skipped: !enabled || !pantryId,
+    isEmpty: rows.length === 0,
+  });
+
   return {
     rows,
     /** Today's answer is still on its way: what the rows say of doubt is not known yet. */
     asking: !dayRead.isConfirmed && loading,
     state,
     /** Asks again after a failed read. */
+    retry: () => {
+      void refetch();
+    },
+    answer,
+  };
+}
+
+/** Whether a read asked for these ids; a list variable may be sent as one id. */
+const sameIds = (asked: unknown, ids: readonly string[]) =>
+  Array.isArray(asked) &&
+  asked.length === ids.length &&
+  asked.every((id, at) => id === ids[at]);
+
+/**
+ * A check of the stacks named, as a reminder names them: each read as it is
+ * now (a merged one as its survivor, a gone one left out) and answered through
+ * the same write as the pantry's own check.
+ */
+export function useStockCheckOf(pantryItemIds: readonly string[] | null) {
+  const today = useToday();
+  const system = useReadingSystem();
+  const ids = pantryItemIds?.length ? pantryItemIds : null;
+  const { data, loading, error, refetch, variables } = useQuery(
+    StockCheckOfStacksDocument,
+    ids ? { variables: { ids: [...ids], today } } : skipToken,
+  );
+  const answer = useStockCheckAnswer();
+
+  // skipToken keeps the last run's answer, which is another reminder's.
+  const held =
+    ids && sameIds(variables.ids, ids) ? data?.pantryItemsByIds : undefined;
+  const rows: StockCheckRow[] = (held ?? []).map(stack =>
+    toStockCheckRow(stack, stack.pantryId, system, true),
+  );
+  const state: DataState = useDataState({
+    loading,
+    error,
+    hasResult: !!held,
+    skipped: !ids,
+    isEmpty: rows.length === 0,
+  });
+
+  return {
+    rows,
+    asking: loading,
+    state,
     retry: () => {
       void refetch();
     },

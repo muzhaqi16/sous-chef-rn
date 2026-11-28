@@ -65,7 +65,6 @@ const REPLAY_SAFETY_BASELINE: Record<
   DeleteMultipleNotifications: 'absolute-update',
   DeleteRecipeFolder: 'absolute-update',
   MarkAllNotificationsAsRead: 'absolute-update',
-  MarkExpirationAction: 'absolute-update',
   // Sets `UserSettings.defaultHomeId` to one existing home id. There is one
   // such field per user and the input names the home outright, so a replay
   // writes the value already there — and a replay that lands AFTER the user

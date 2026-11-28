@@ -1,20 +1,3 @@
-fragment usePantrySubscriptions_expirationNotification on ExpirationNotification {
-  id
-  expiresOn
-  actionTaken
-  genericNotificationId
-  pantryItem {
-    version
-    id
-    item {
-      version
-      id
-      name
-      imageUrl
-    }
-  }
-}
-
 # What an item event reads back (`PantryItemsForEvents`): the event carries only
 # the id, so this selection is what refreshes a changed row in the cache.
 fragment usePantrySubscriptions_pantryItem on PantryItem {
@@ -235,13 +218,6 @@ query PantryItemsForEvents($ids: [ID!]!) {
   pantryItemsByIds(ids: $ids) {
     id
     ...usePantrySubscriptions_pantryItem
-  }
-}
-
-query ExpirationNotificationForEvent($id: ID!) {
-  expirationNotification(id: $id) {
-    id
-    ...usePantrySubscriptions_expirationNotification
   }
 }
 

@@ -428,9 +428,8 @@ from another leave the row and the badge disagreeing.
 `features/notifications/utils/notificationCacheWrites.ts` is the single
 place those transitions are applied, by both the user acting locally and the
 subscription handler. What stays in the slice is the one part the cache cannot
-hold: `pendingExpirationLinks`, a buffer for an `expirationNotificationChanged`
-event that can arrive BEFORE the notification it enriches, when there is nothing
-yet to attach it to.
+hold: `openedFromPush`, the notification a tapped push opened before the
+signed-in app was there to mark it read.
 
 ### Reading from the store
 

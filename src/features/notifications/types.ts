@@ -1,17 +1,6 @@
 import { NotificationCategory } from '#graphql/generated/schemaTypes';
 import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
 
-/** Data passed from the expirationNotificationChanged subscription to enrich a generic notification. */
-export interface ExpirationLinkData {
-  /** Absent until the enrichment event resolves the backing row. */
-  expirationNotificationId?: string;
-  expirationAction?: string | null;
-  /** YYYY-MM-DD; the day count is taken when the sheet renders. */
-  expiresOn?: string | null;
-  pantryItemName?: string | null;
-  pantryItemImageUrl?: string | null;
-}
-
 export const NOTIFICATION_CATEGORIES = Object.values(NotificationCategory);
 
 /** Every field optional, at every depth, except each member's `__typename`. */

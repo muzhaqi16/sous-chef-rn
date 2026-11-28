@@ -180,16 +180,6 @@ describe('a session end leaves no data belonging to the previous person', () => 
     // above so a regression reads as what it is, rather than as an unclassified
     // new key.
     useStore.setState({
-      // The notification FEED is not store state — it lives in the
-      // Apollo cache, which every session end clears. What the store still
-      // holds for notifications is the expiration buffer, and it is just as
-      // personal: it names a pantry item.
-      pendingExpirationLinks: {
-        n1: {
-          expirationNotificationId: 'exp-1',
-          pantryItemName: 'Insulin pens',
-        },
-      },
       cachedItemSuggestions: [{ id: 'i1', name: 'Insulin pens' }],
       selectedHomeId: 'home-1',
       selectedPantryId: 'pantry-1',
@@ -214,16 +204,12 @@ describe('a session end leaves no data belonging to the previous person', () => 
   // instead; this asserts the registry is wired and that a populated feature
   // store is actually emptied.
   it('clears feature-owned stores, which the persisted-key sweep cannot see', async () => {
-    useNotificationStore
-      .getState()
-      .linkExpirationData('notif-1', { pantryItemName: 'previous person' });
-    expect(useNotificationStore.getState().pendingExpirationLinks).not.toEqual(
-      {},
-    );
+    useNotificationStore.getState().noteOpenedFromPush('notif-1');
+    expect(useNotificationStore.getState().openedFromPush).toBe('notif-1');
 
     await useStore.getState().endSession('signed_out');
 
-    expect(useNotificationStore.getState().pendingExpirationLinks).toEqual({});
+    expect(useNotificationStore.getState().openedFromPush).toBeNull();
     expect(registeredSessionScopedStores()).toContain('notifications');
   });
 

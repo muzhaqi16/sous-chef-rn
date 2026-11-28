@@ -180,7 +180,7 @@ const HOST_INHERITS_AN_INSET: Record<string, string> = {
     'a form Sheet, whose content takes the page gutter',
   'src/features/mealPlan/components/SaveAsTemplateSheet.tsx':
     'a form Sheet, whose content takes the page gutter',
-  'src/features/pantry/components/StockCheckSheet.tsx':
+  'src/features/pantry/ui/StockCheckSheet.tsx':
     'a form Sheet, whose content takes the page gutter',
   'src/features/receipts/components/ReceiptLineSheet.tsx':
     'a form Sheet, whose content takes the page gutter',

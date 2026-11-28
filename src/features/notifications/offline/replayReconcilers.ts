@@ -3,7 +3,6 @@
  * notification was deleted elsewhere, so the row goes, with nothing to report.
  */
 import { applyNotificationRemoved } from '#features/notifications/utils/notificationCacheWrites';
-import { useNotificationStore } from '#features/notifications/store/notificationStore';
 import { isRecord } from '#utils/isRecord';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
 
@@ -14,5 +13,4 @@ export const removeGoneNotification: ReplayReconcilerTable[string] = (
   const input: unknown = variables.input;
   if (!isRecord(input) || typeof input.id !== 'string') return;
   applyNotificationRemoved(cache, input.id);
-  useNotificationStore.getState().clearExpirationLink(input.id);
 };

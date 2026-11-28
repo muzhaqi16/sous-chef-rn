@@ -382,23 +382,6 @@
     "failedTitle": "No se pudo mover esta entrada",
     "failedBody": "Sigue como estaba. Comprueba tu conexión e inténtalo de nuevo."
   },
-  "expirationAction": {
-    "cooked": "Cocinado",
-    "shared": "Compartido con alguien",
-    "wasted": "Desperdiciado / Descartado",
-    "noAction": "Sin acción",
-    "expiringSoon": "Caduca pronto",
-    "title": "¿Qué pasó con {{itemName}}?",
-    "thisItem": "este artículo",
-    "toast": {
-      "CONSUMED": "Marcado como consumido",
-      "COOKED": "Marcado como cocinado",
-      "EXTENDED": "Vida útil ampliada",
-      "NO_ACTION": "Descartado",
-      "SHARED": "Marcado como compartido",
-      "WASTE": "Marcado como desperdiciado"
-    }
-  },
   "expiration": {
     "noExpiryDate": "Sin fecha de caducidad"
   },

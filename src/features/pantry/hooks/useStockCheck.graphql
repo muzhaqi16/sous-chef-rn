@@ -72,6 +72,75 @@ query StockToConfirm($pantryId: ID!, $today: LocalDate!) {
   }
 }
 
+# The stacks a reminder names, read as the check shows them, each with the
+# pantry its answer goes to. A merged id reads as its survivor; a gone one is
+# left out.
+query StockCheckOfStacks($ids: [ID!]!, $today: LocalDate!) {
+  pantryItemsByIds(ids: $ids) {
+    id
+    version
+    pantryId
+    itemName
+    unit {
+      id
+      symbol
+      localizedSymbolForms {
+        one
+        other
+      }
+    }
+    amountLeft {
+      value
+      unitId
+      metric {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+      imperial {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+    }
+    packageSize {
+      value
+      unitId
+      metric {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+      imperial {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+    }
+    netWeightUnit {
+      id
+      symbol
+    }
+    stockConfidence(today: $today) {
+      level
+      reasons
+      lastConfirmedAt
+    }
+  }
+}
+
 # What the household found, row by row. Each row names the version it saw and
 # the check its observation time, so a stale count fails alone.
 mutation RecordPantryStockCheck(

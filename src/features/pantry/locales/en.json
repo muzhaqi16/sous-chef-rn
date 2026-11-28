@@ -382,23 +382,6 @@
     "failedTitle": "Couldn't move this entry",
     "failedBody": "It's as it was. Check your connection and try again."
   },
-  "expirationAction": {
-    "cooked": "Cooked",
-    "shared": "Shared with someone",
-    "wasted": "Wasted / Discarded",
-    "noAction": "No action taken",
-    "expiringSoon": "Expiring soon",
-    "title": "What happened with {{itemName}}?",
-    "thisItem": "this item",
-    "toast": {
-      "CONSUMED": "Marked as consumed",
-      "COOKED": "Marked as cooked",
-      "EXTENDED": "Shelf life extended",
-      "NO_ACTION": "Dismissed",
-      "SHARED": "Marked as shared",
-      "WASTE": "Marked as wasted"
-    }
-  },
   "expiration": {
     "noExpiryDate": "No expiry date"
   },

@@ -382,23 +382,6 @@
     "failedTitle": "Impossibile spostare questa voce",
     "failedBody": "È rimasta com'era. Controlla la connessione e riprova."
   },
-  "expirationAction": {
-    "cooked": "Cucinato",
-    "shared": "Condiviso con qualcuno",
-    "wasted": "Sprecato / Buttato",
-    "noAction": "Nessuna azione",
-    "expiringSoon": "In scadenza",
-    "title": "Che fine ha fatto {{itemName}}?",
-    "thisItem": "questo articolo",
-    "toast": {
-      "CONSUMED": "Segnato come consumato",
-      "COOKED": "Segnato come cucinato",
-      "EXTENDED": "Durata di conservazione estesa",
-      "NO_ACTION": "Ignorato",
-      "SHARED": "Segnato come condiviso",
-      "WASTE": "Segnato come sprecato"
-    }
-  },
   "expiration": {
     "noExpiryDate": "Nessuna data di scadenza"
   },

@@ -49,7 +49,7 @@ export const NotificationDetailScreen: React.FC<
 
   return (
     <NotificationActionHandler>
-      {({ handleNotificationAction, showExpirationActionSheet }) => (
+      {({ handleNotificationAction, openReminder }) => (
         <SubScreen title={t('labels.notifications')}>
           <View style={styles.header}>
             <View style={styles.iconContainer}>
@@ -91,7 +91,7 @@ export const NotificationDetailScreen: React.FC<
                 style={styles.actionButton}
                 onPress={() =>
                   notification.actionType === 'VIEW_EXPIRING_ITEMS'
-                    ? showExpirationActionSheet(notification)
+                    ? openReminder(notification)
                     : handleNotificationAction(notification)
                 }
               >

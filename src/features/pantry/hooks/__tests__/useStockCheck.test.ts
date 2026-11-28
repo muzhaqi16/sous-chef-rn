@@ -15,9 +15,10 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { pantryTrackingContext as context } from '#/test-utils/fixtures/pantryTrackingFixtures';
 import { useStore } from '#store';
-import { useStockCheck } from '../useStockCheck';
+import { useStockCheck, useStockCheckOf } from '../useStockCheck';
 import {
   RecordPantryStockCheckDocument,
+  StockCheckOfStacksDocument,
   StockToConfirmDocument,
 } from '../useStockCheck.generated';
 
@@ -370,4 +371,41 @@ it('is offline, never an empty check, when the device holds no answer', async ()
   expect(result.current.rows).toEqual([]);
   expect(result.current.state).toBe('offline');
   useStore.setState({ isOnline: true, apiReachable: true });
+});
+
+// A reminder can name stacks in two pantries of a home: a check belongs to
+// one pantry, so each pantry's answers go as a check of their own.
+it('answers named stacks in two pantries as one check each', async () => {
+  const named = recordMock(StockCheckOfStacksDocument, {
+    data: {
+      pantryItemsByIds: [
+        { ...stack('milk', 2), pantryId: 'P1' },
+        { ...stack('peas', 5), pantryId: 'P2' },
+      ],
+    },
+  });
+  const recorded = recordMock(RecordPantryStockCheckDocument, {
+    data: { recordPantryStockCheck: null },
+  });
+  const { result } = renderHookWithApollo(
+    () => useStockCheckOf(['milk', 'peas']),
+    { operationMocks: [named.mock, recorded.mock] },
+  );
+  await drainTimers();
+  const [milkRow, peasRow] = result.current.rows;
+
+  await drained(() =>
+    result.current.answer([
+      { row: milkRow!, choice: { answer: StockCheckAnswer.UsedUp } },
+      { row: peasRow!, choice: { answer: StockCheckAnswer.StillHave } },
+    ]),
+  );
+
+  expect(recorded.fired.map(inputOf)).toMatchObject([
+    { pantryId: 'P1', entries: [{ pantryItemId: 'milk', answer: 'USED_UP' }] },
+    {
+      pantryId: 'P2',
+      entries: [{ pantryItemId: 'peas', answer: 'STILL_HAVE' }],
+    },
+  ]);
 });

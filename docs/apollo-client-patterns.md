@@ -1019,10 +1019,9 @@ The badge is `Query.notificationSummary { id unreadCount hasUrgent }`, whose
 `useUnreadNotificationCount` and the OS badge (`badgeSync.ts`) read it from the
 cache. `src/features/notifications/utils/notificationCacheWrites.ts` is the one
 place the transitions are applied — by the user acting locally AND by the
-subscription handler. The Zustand slice keeps only `pendingExpirationLinks`,
-which the cache genuinely cannot hold: the expiration enrichment on the pantry
-event stream (`usePantrySubscriptions` → `linkExpirationData`) can arrive
-BEFORE the notification it enriches, when there is no row to attach it to.
+subscription handler. The Zustand slice keeps only `openedFromPush`, which the
+cache genuinely cannot hold: a push tapped before the signed-in app is there to
+mark its notification read.
 
 **Every notification write states the badge; a local delta stands in only until
 it answers.** Each notification mutation selects `notificationSummary` on its

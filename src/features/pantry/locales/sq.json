@@ -382,23 +382,6 @@
     "failedTitle": "Kjo hyrje nuk u kalua",
     "failedBody": "Mbeti siç ishte. Kontrollo lidhjen dhe provo përsëri."
   },
-  "expirationAction": {
-    "cooked": "Gatuar",
-    "shared": "Ndarë me dikë",
-    "wasted": "Hedhur / Shpërdoruar",
-    "noAction": "Pa asnjë veprim",
-    "expiringSoon": "Po skadon së shpejti",
-    "title": "Çfarë ndodhi me {{itemName}}?",
-    "thisItem": "këtë artikull",
-    "toast": {
-      "CONSUMED": "Shënuar si i konsumuar",
-      "COOKED": "Shënuar si i gatuar",
-      "EXTENDED": "Afati i ruajtjes u zgjat",
-      "NO_ACTION": "U hoq",
-      "SHARED": "Shënuar si i ndarë",
-      "WASTE": "Shënuar si i hedhur"
-    }
-  },
   "expiration": {
     "noExpiryDate": "Pa datë skadimi"
   },

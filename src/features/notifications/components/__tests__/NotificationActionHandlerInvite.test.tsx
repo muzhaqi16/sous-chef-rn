@@ -19,18 +19,6 @@ import { NotificationActionHandler } from '../NotificationActionHandler';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
-jest.mock('#features/notifications/store/notificationStore', () => ({
-  useNotificationStore: Object.assign(
-    <T,>(selector: (s: { linkExpirationData: jest.Mock }) => T): T =>
-      selector({ linkExpirationData: jest.fn() }),
-    {
-      getState: () => ({ linkExpirationData: jest.fn() }),
-      setState: jest.fn(),
-      subscribe: jest.fn(),
-    },
-  ),
-}));
-
 jest.mock('#store/useAppStore', () => ({
   useAppStore: Object.assign(
     <T,>(selector: (state: { setHomeAndPantry: jest.Mock }) => T): T =>
@@ -42,9 +30,12 @@ jest.mock('#store/useAppStore', () => ({
 const mockRemoveNotification = jest.fn();
 jest.mock('#features/notifications/hooks/useNotificationActionData', () => ({
   useNotificationActionData: () => ({
-    resolveExpirationLink: jest.fn(),
     removeNotification: (...args: unknown[]) => mockRemoveNotification(...args),
   }),
+}));
+
+jest.mock('#features/pantry/ui/StockCheckSheet', () => ({
+  StockCheckSheet: () => null,
 }));
 
 let capturedClose: (() => void) | null = null;
@@ -57,10 +48,6 @@ jest.mock(
     },
   }),
 );
-
-jest.mock('#features/notifications/components/ExpirationActionSheet', () => ({
-  ExpirationActionSheet: () => null,
-}));
 
 const smithInvite = (token: string): NotificationItem['data'] => ({
   __typename: 'HomeInvitationNotificationData',

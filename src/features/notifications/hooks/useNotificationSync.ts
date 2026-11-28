@@ -5,7 +5,6 @@
  * two ways, so they move together and a refusal drops them together.
  */
 
-import { useNotificationStore } from '#features/notifications/store/notificationStore';
 import { useApolloClient } from '@apollo/client/react';
 import {
   applyNotificationRemoved,
@@ -55,19 +54,13 @@ export function useNotificationSync() {
     // Deleted on another device: only the row is left to go.
     if (isGoneCode(failure.code)) {
       applyNotificationRemoved(cache, id);
-      useNotificationStore.getState().clearExpirationLink(id);
       return;
     }
     alertService.alert(failure.title, failure.body);
   };
 
   const syncDelete = async (id: string) => {
-    const settled = await remove.send({ input: { id } });
-
-    if (settled.status !== 'failed') {
-      // The row is gone for good; drop its client-side enrichment with it.
-      useNotificationStore.getState().clearExpirationLink(id);
-    }
+    await remove.send({ input: { id } });
   };
 
   const syncMarkAllAsRead = async () => {
@@ -84,13 +77,7 @@ export function useNotificationSync() {
   const syncClearRead = async (ids: string[]) => {
     if (ids.length === 0) return;
 
-    const settled = await removeMultiple.send({ input: { ids } });
-
-    if (settled.status !== 'failed') {
-      ids.forEach(id =>
-        useNotificationStore.getState().clearExpirationLink(id),
-      );
-    }
+    await removeMultiple.send({ input: { ids } });
   };
 
   return {

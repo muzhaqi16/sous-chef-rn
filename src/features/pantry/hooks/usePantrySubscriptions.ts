@@ -5,7 +5,6 @@
  * only where needed: never for a self-echo, a delete, or an unheld row.
  */
 
-import { useLinkExpirationData } from '#features/notifications/hooks/useLinkExpirationData';
 import { useSubscription } from '@apollo/client/react';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { useFeedKeeps } from '#hooks/subscriptions/useChangeFeed';
@@ -15,11 +14,8 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import { PantryItem_ListedFragmentDoc } from '#features/pantry/cache/pantryItemListed.generated';
 import {
-  ExpirationNotificationForEventDocument,
   PantryItemsForEventsDocument,
   PantrySummaryForEventDocument,
-  UsePantrySubscriptions_ExpirationNotificationFragmentDoc,
-  type UsePantrySubscriptions_ExpirationNotificationFragment,
   UsePantrySubscriptions_PantryItemFragmentDoc,
   type UsePantrySubscriptions_PantryItemFragment,
 } from './usePantrySubscriptions.generated';
@@ -216,43 +212,10 @@ async function handleItemChanged(
 export function usePantrySubscriptions(userId?: string) {
   const selectedPantryId = useSelectedPantryId() ?? undefined;
   const feedKeeps = useFeedKeeps(SyncScopeKind.Pantry);
-  const linkExpirationData = useLinkExpirationData();
   const pantrySkip = useEntitySubscriptionSkip(
     PantryEventsDocument,
     selectedPantryId,
   );
-
-  const expirationOnData = async (
-    notificationId: string,
-    client: SubscriptionApolloClient,
-  ) => {
-    const data = await fetchEventEntity(
-      client,
-      ExpirationNotificationForEventDocument,
-      { id: notificationId },
-      'ExpirationNotification',
-    );
-    if (!data?.expirationNotification) return;
-
-    const notification =
-      client.cache.readFragment<UsePantrySubscriptions_ExpirationNotificationFragment>(
-        {
-          fragment: UsePantrySubscriptions_ExpirationNotificationFragmentDoc,
-          fragmentName: 'usePantrySubscriptions_expirationNotification',
-          from: { __typename: 'ExpirationNotification', id: notificationId },
-          optimistic: true,
-        },
-      );
-    if (!notification?.genericNotificationId) return;
-
-    linkExpirationData(notification.genericNotificationId, {
-      expirationNotificationId: notification.id,
-      expirationAction: notification.actionTaken ?? undefined,
-      expiresOn: notification.expiresOn,
-      pantryItemName: notification.pantryItem.item.name,
-      pantryItemImageUrl: notification.pantryItem.item.imageUrl,
-    });
-  };
 
   const eventHandlers = subscriptionService.register<PantryEventsPayload>({
     document: PantryEventsDocument,
@@ -268,19 +231,12 @@ export function usePantrySubscriptions(userId?: string) {
     ) => {
       if (!selectedPantryId) return;
 
-      // Expiration notifications (folded in from the former
-      // expirationNotificationCreated / expirationNotificationActionTaken
-      // subscriptions) feed the local notification store. They originate from
-      // the background expiration job or another device, so — unlike the other
-      // pantry subtypes — they are NOT self-echo filtered. Handle before the
-      // actor skip to preserve the legacy subscriptions' behavior.
+      // A reminder's own row changes no pantry row; the feed has the
+      // notification that announces it.
       if (
         payload.subtype === PantrySubtype.ExpirationNotificationCreated ||
         payload.subtype === PantrySubtype.ExpirationActionTaken
       ) {
-        if (payload.node.__typename === 'ExpirationNotification') {
-          void expirationOnData(payload.node.id, client);
-        }
         return;
       }
 

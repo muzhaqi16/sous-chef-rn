@@ -1,5 +1,4 @@
 import { useFragment, useQuery } from '@apollo/client/react';
-import { useNotificationStore } from '#features/notifications/store/notificationStore';
 import { useDataState, type DataState } from '#hooks/data/useDataState';
 import { UseNotificationsOnLaunch_NotificationFragmentDoc } from './useNotificationsOnLaunch.generated';
 import { NotificationDetailDocument } from './useNotificationDetail.generated';
@@ -21,9 +20,6 @@ interface NotificationDetail {
  * by id, which the query fills when the device did not hold it.
  */
 export function useNotificationDetail(id: string): NotificationDetail {
-  const expirationLink = useNotificationStore(
-    state => state.pendingExpirationLinks[id],
-  );
   const { data, loading, error, refetch } = useQuery(
     NotificationDetailDocument,
     { variables: { id }, fetchPolicy: 'cache-first' },
@@ -33,9 +29,7 @@ export function useNotificationDetail(id: string): NotificationDetail {
     fragmentName: 'useNotificationsOnLaunch_notification',
     from: { __typename: 'Notification', id },
   });
-  const notification = complete
-    ? toDisplayNotification(row, expirationLink)
-    : undefined;
+  const notification = complete ? toDisplayNotification(row) : undefined;
   const state = useDataState({
     loading,
     error,

@@ -4,7 +4,7 @@ import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { AlertBanner } from '#components/molecules/AlertBanner';
 import { useStockCheck } from '../hooks/useStockCheck';
 import { pantryTestIDs } from '../testIDs';
-import { StockCheckSheet } from './StockCheckSheet';
+import { StockCheckSheet } from '../ui/StockCheckSheet';
 
 /**
  * The pantry's way into a stock check: shown while the server has stacks worth

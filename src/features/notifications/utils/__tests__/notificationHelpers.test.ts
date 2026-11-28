@@ -2,7 +2,11 @@ import {
   CollaboratorRole,
   NotificationType,
 } from '#graphql/generated/schemaTypes';
-import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
+import {
+  getNotificationAction,
+  getNotificationCopy,
+  reminderStackIds,
+} from '#features/notifications/utils/notificationHelpers';
 import { getI18n } from '#i18n/config';
 import { toDateKey, todayKey } from '#utils/dateUtils';
 import { getPushTrayCopy } from '#features/notifications/pushCopy';
@@ -560,5 +564,41 @@ describe('notificationHelpers', () => {
         body: 'Your pantry is ready for Chili and Tacos',
       });
     });
+  });
+});
+
+describe('what an expiry reminder opens', () => {
+  const digest = (...ids: (string | null)[]): NotificationCopyData => ({
+    __typename: 'ExpiryDigestNotificationData',
+    itemCount: ids.length,
+    items: ids.map(pantryItemId => ({
+      __typename: 'NotificationPantryItem',
+      name: 'Milk',
+      pantryItemId,
+    })),
+  });
+
+  it("is a digest's stacks, each once", () => {
+    expect(
+      reminderStackIds({ data: digest('chicken', 'beef', 'chicken', null) }),
+    ).toEqual(['chicken', 'beef']);
+  });
+
+  it('is the one stack a single reminder names', () => {
+    expect(reminderStackIds({ data: null, pantryItemId: 'milk' })).toEqual([
+      'milk',
+    ]);
+  });
+
+  it('offers no action on a reminder naming no stack', () => {
+    expect(
+      getNotificationAction(
+        NotificationType.ExpiryReminder,
+        reminderStackIds({ data: digest(null), pantryItemId: null }),
+      ),
+    ).toEqual({ requiresAction: false });
+    expect(
+      getNotificationAction(NotificationType.ExpiryReminder, ['milk']),
+    ).toEqual({ requiresAction: true, actionType: 'VIEW_EXPIRING_ITEMS' });
   });
 });
