@@ -8304,7 +8304,8 @@ type Mutation {
   """
   Record a household's answers about stacks of one pantry it was asked to
   check (Pantry.stockToConfirm). Every entry that applies confirms its stack
-  at checkedAt. STILL_HAVE changes nothing else and advances no version. SOME_LEFT and
+  at checkedAt. STILL_HAVE changes nothing else and advances no version. STILL_GOOD
+  moves each package dated today or earlier on (StockCheckAnswer). SOME_LEFT and
   USED_UP correct the stack to the count found, as adjustPantryItemQuantity
   does, with the reason "Stock check": counted neither as consumption nor as
   waste. THREW_OUT records everything held as waste. A stack holding nothing
@@ -9787,6 +9788,14 @@ type PantryItem {
   minQuantity is the target.
   """
   restockQuantity: Float
+  """
+  The kind of the date that STILL_GOOD would set, an estimate perishable or long-life by its step; null exactly when there is no date
+  """
+  stillGoodKind: ExpiryKind
+  """
+  The days a STILL_GOOD stock check would move expiresOn's package on, once its date has come: half its span, doubling on each repeat; null exactly when there is no date
+  """
+  stillGoodStepDays: Int
   """How many whole packages the stack holds."""
   stockBreakdown: StockBreakdown!
   """
@@ -13253,7 +13262,7 @@ input RecordPantryStockCheckInput {
   """
   pantryId: ID!
   """
-  The household's day the check was made, which a STILL_HAVE moves a passed
+  The household's day the check was made, which a STILL_GOOD moves a passed
   date on from; the UTC day of checkedAt if omitted. More than a day from that
   UTC day is refused on this field
   """
@@ -15085,10 +15094,13 @@ enum StockCheckAnswer {
   """Some is left: corrects the stack to the stated quantity"""
   SOME_LEFT
   """
-  The stack holds what it records, still good: each package dated the check's
-  today or earlier moves to today plus its step (half its span, doubling on each
-  repeat), an estimate; a stack with nothing due is confirmed and unchanged
+  The stack holds what it records, and what has passed its date is still good:
+  each package dated the check's today or earlier moves to today plus its step
+  (half its span, doubling on each repeat), an estimate. A stack with nothing
+  due is confirmed as STILL_HAVE confirms it
   """
+  STILL_GOOD
+  """The stack holds what it records; confirms it and changes nothing"""
   STILL_HAVE
   """It was thrown out: records everything held as waste"""
   THREW_OUT
