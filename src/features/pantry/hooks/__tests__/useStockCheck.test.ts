@@ -139,6 +139,8 @@ it('sends Threw out with the reason picked', async () => {
   );
 
   expect(inputOf(recorded.fired[0]!)).toMatchObject({
+    // The household's day: a Still have on a passed date moves it on from it.
+    today: '2026-11-15',
     entries: [{ pantryItemId: eggs, answer: 'THREW_OUT', wasteReason: 'MOLD' }],
   });
 });

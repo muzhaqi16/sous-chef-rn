@@ -174,6 +174,8 @@ function useStockCheckAnswer() {
           pantryId,
           // Kept on replay: the count is what was seen then, not when it lands.
           checkedAt,
+          // The household's day, which a Still have moves a passed date on from.
+          today,
           idempotencyKey: generateEntityId(),
           entries: answers.map(({ row, choice }) => ({
             pantryItemId: row.id,
