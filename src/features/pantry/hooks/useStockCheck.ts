@@ -248,12 +248,26 @@ export function useStockCheckAnswer() {
 }
 
 /**
+ * What the stock check sheet reads, whichever stacks it checks. Declared, so a
+ * read of either hook's members through one binding is a read of these.
+ */
+export interface StockCheckSource {
+  rows: StockCheckRow[];
+  /** The read is still on its way: what the rows say is not known yet. */
+  asking: boolean;
+  state: DataState;
+  /** Asks again after a failed read. */
+  retry: () => void;
+  answer: ReturnType<typeof useStockCheckAnswer>;
+}
+
+/**
  * The selected pantry's stacks most worth a "still have it?" check today, at
  * most five in the server's order, and the write that records what was found.
  * A check is never forced: answering some rows, or none, leaves the rest as
  * they were.
  */
-export function useStockCheck(enabled = true) {
+export function useStockCheck(enabled = true): StockCheckSource {
   const { pantry } = useCurrentPantry();
   const today = useToday();
   const system = useReadingSystem();
@@ -296,10 +310,9 @@ export function useStockCheck(enabled = true) {
 
   return {
     rows,
-    /** Today's answer is still on its way: what the rows say of doubt is not known yet. */
+    // Today's answer, not any answer: yesterday's doubt shows while it loads.
     asking: !dayRead.isConfirmed && loading,
     state,
-    /** Asks again after a failed read. */
     retry: () => {
       void refetch();
     },
@@ -318,7 +331,9 @@ const sameIds = (asked: unknown, ids: readonly string[]) =>
  * now (a merged one as its survivor, a gone one left out) and answered through
  * the same write as the pantry's own check.
  */
-export function useStockCheckOf(pantryItemIds: readonly string[] | null) {
+export function useStockCheckOf(
+  pantryItemIds: readonly string[] | null,
+): StockCheckSource {
   const today = useToday();
   const system = useReadingSystem();
   const ids = pantryItemIds?.length ? pantryItemIds : null;
