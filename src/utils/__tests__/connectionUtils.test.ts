@@ -1,4 +1,9 @@
-import { extractNodes, getConnectionTotalCount } from '../connectionUtils';
+import {
+  coverageOf,
+  extractNodes,
+  getConnectionTotalCount,
+  leastCoverage,
+} from '../connectionUtils';
 
 describe('extractNodes', () => {
   it('extracts nodes from edges', () => {
@@ -73,5 +78,28 @@ describe('getConnectionTotalCount', () => {
 
   it('returns 0 for null connection', () => {
     expect(getConnectionTotalCount(null)).toBe(0);
+  });
+});
+
+describe('coverageOf', () => {
+  it('holds none of a collection with no connection', () => {
+    expect(coverageOf(undefined)).toBe('none');
+    expect(coverageOf({ pageInfo: null })).toBe('none');
+  });
+
+  it('holds part of one with a next page', () => {
+    expect(coverageOf({ pageInfo: { hasNextPage: true } })).toBe('partial');
+  });
+
+  it('holds all of one with no next page', () => {
+    expect(coverageOf({ pageInfo: { hasNextPage: false } })).toBe('complete');
+  });
+});
+
+describe('leastCoverage', () => {
+  it('is whole only when every part is', () => {
+    expect(leastCoverage('complete', 'complete')).toBe('complete');
+    expect(leastCoverage('complete', 'partial')).toBe('partial');
+    expect(leastCoverage('partial', 'none')).toBe('none');
   });
 });

@@ -172,6 +172,12 @@ type TemplateEdge = NonNullable<
   >[number]
 >;
 
+/** A purchase state held whole, with no lines: a copy may start from it. */
+const NO_LINES = {
+  edges: [],
+  pageInfo: { hasNextPage: false, endCursor: null },
+};
+
 /** The saved templates, each with the lines a copy starts from. */
 const templatesRead = (templates: Template[]) =>
   recordMock(GetShoppingListTemplatesDocument, {
@@ -187,10 +193,8 @@ const templatesRead = (templates: Template[]) =>
               id,
               name,
               templateName: name,
-              unpurchasedLines: {
-                __typename: 'ShoppingListItemConnection',
-                edges: [],
-              },
+              unpurchasedLines: NO_LINES,
+              purchasedLines: NO_LINES,
             },
           }),
         ),
@@ -215,8 +219,8 @@ function cachedForCopy() {
       id: 'sl1',
       name: 'Weekly Groceries',
       homeId: null,
-      unpurchasedLines: { __typename: 'ShoppingListItemConnection', edges: [] },
-      purchasedLines: { __typename: 'ShoppingListItemConnection', edges: [] },
+      unpurchasedLines: NO_LINES,
+      purchasedLines: NO_LINES,
     },
   });
   return cache;

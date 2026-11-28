@@ -64,7 +64,7 @@
     "templateSection": "Templates",
     "basedOnTemplate": "Based On",
     "createFromTemplate": "Create List from Template",
-    "copySourceNotLoaded": "Open this list while online once, so its items are on your device to copy.",
+    "copySourceNotLoaded": "This list isn't fully on your device yet. Copy it once you're connected.",
     "copyLinesSkipped_one": "{{count}} line was left out because it names no item.",
     "copyLinesSkipped_other": "{{count}} lines were left out because they name no item.",
     "startFromTemplate": "Start From Template",

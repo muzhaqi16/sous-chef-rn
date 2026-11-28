@@ -343,6 +343,49 @@ describe('useRecurringShoppingList', () => {
       expect(schedule.fired).toHaveLength(0);
     });
 
+    it('creates nothing and keeps the date offline when the device holds only part of the list', async () => {
+      const create = queuedCreate();
+      const schedule = queuedSchedule();
+      const cache = seedCache([
+        { ...RECURRING },
+        {
+          data: {
+            ...COPYABLE,
+            unpurchasedLines: {
+              ...COPYABLE.unpurchasedLines,
+              pageInfo: {
+                __typename: 'PageInfo',
+                hasNextPage: true,
+                endCursor: 'c-src-1',
+              },
+            },
+          },
+          fragment: CopyableShoppingListFragmentDoc,
+          fragmentName: 'CopyableShoppingListFragment',
+        },
+      ]);
+      const { result } = renderHookWithApollo(
+        () => useRecurringShoppingList(),
+        { cache, operationMocks: [create.mock, schedule.mock] },
+      );
+
+      let newId: string | null = 'unset';
+      await act(async () => {
+        newId = await result.current.generateNext('list-1');
+      });
+
+      expect(newId).toBeNull();
+      expect(create.fired).toHaveLength(0);
+      expect(schedule.fired).toHaveLength(0);
+      const pointer = cache.readFragment<{ nextRecurringDate: string | null }>({
+        id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
+        fragment: UseRecurringShoppingList_ListFragmentDoc,
+        fragmentName: 'useRecurringShoppingList_list',
+        optimistic: true,
+      })?.nextRecurringDate;
+      expect(pointer).toBe(RECURRING.nextRecurringDate);
+    });
+
     it('puts the pointer back when the server refuses to advance it', async () => {
       const refusedSchedule = recordMock(CreateRecurringShoppingListDocument, {
         data: {

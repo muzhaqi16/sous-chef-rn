@@ -64,7 +64,7 @@
     "templateSection": "Plantillas",
     "basedOnTemplate": "Basada en",
     "createFromTemplate": "Crear lista desde plantilla",
-    "copySourceNotLoaded": "Abre esta lista con conexión una vez, para que sus artículos estén en tu dispositivo y se puedan copiar.",
+    "copySourceNotLoaded": "Esta lista aún no está completa en tu dispositivo. Cópiala cuando tengas conexión.",
     "copyLinesSkipped_one": "Se omitió {{count}} línea porque no nombra ningún artículo.",
     "copyLinesSkipped_other": "Se omitieron {{count}} líneas porque no nombran ningún artículo.",
     "startFromTemplate": "Empezar desde una plantilla",

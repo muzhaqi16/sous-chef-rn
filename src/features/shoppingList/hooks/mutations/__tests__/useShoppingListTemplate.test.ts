@@ -8,6 +8,7 @@ import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
+  GetShoppingListItemsFilteredDocument,
   MarkAsTemplateDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { CopyableShoppingListFragmentDoc } from '#features/shoppingList/graphql/shoppingListFragments.generated';
@@ -289,6 +290,169 @@ describe('useShoppingListTemplate', () => {
       expect(newId).toBeNull();
       expect(create.fired).toHaveLength(0);
       expect(add.fired).toHaveLength(0);
+    });
+
+    /** The template as held when only its first open line has arrived. */
+    const seedPartTemplate = () =>
+      seedCache([
+        {
+          data: {
+            ...TEMPLATE,
+            unpurchasedLines: {
+              ...TEMPLATE.unpurchasedLines,
+              pageInfo: {
+                __typename: 'PageInfo',
+                hasNextPage: true,
+                endCursor: 'c-src-1',
+              },
+            },
+          },
+          fragment: CopyableShoppingListFragmentDoc,
+          fragmentName: 'CopyableShoppingListFragment',
+        },
+      ]);
+
+    it('creates nothing offline from a template the device holds only part of', async () => {
+      const create = queuedCreate();
+      const add = queuedAdd();
+      const cache = seedPartTemplate();
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache,
+        operationMocks: [create.mock, add.mock],
+      });
+
+      const newId = await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      expect(newId).toBeNull();
+      expect(create.fired).toHaveLength(0);
+      expect(
+        Object.keys(cache.extract(true)).filter(key =>
+          key.startsWith('ShoppingList:'),
+        ),
+      ).toEqual(['ShoppingList:template-1']);
+    });
+
+    it('loads the rest of a template it holds part of while online, then copies every line', async () => {
+      useStore.setState({ apiReachable: true, isOnline: true });
+      const create = queuedCreate();
+      const add = queuedAdd();
+      const linesPage = (
+        isPurchased: boolean,
+        after: string | null,
+        ids: string[],
+        hasNextPage: boolean,
+      ) => ({
+        request: {
+          query: GetShoppingListItemsFilteredDocument,
+          variables: (variables: Record<string, unknown>) =>
+            variables.isPurchased === isPurchased && variables.after === after,
+        },
+        result: {
+          data: {
+            shoppingList: {
+              __typename: 'ShoppingList',
+              id: 'template-1',
+              itemsConnection: {
+                edges: ids.map(id => ({
+                  cursor: `c-${id}`,
+                  node: {
+                    id,
+                    itemName: id,
+                    item: { id: `item-${id.slice(4)}` },
+                    shoppingList: { id: 'template-1' },
+                  },
+                })),
+                pageInfo: { hasNextPage, endCursor: `c-${ids.at(-1)}` },
+                totalCount: ids.length,
+              },
+            },
+          },
+        },
+      });
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache: seedPartTemplate(),
+        operationMocks: [
+          create.mock,
+          add.mock,
+          linesPage(false, null, ['src-1', 'src-3'], true),
+          linesPage(false, 'c-src-3', ['src-4'], false),
+          linesPage(true, null, ['src-2'], false),
+        ],
+      });
+
+      await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      const fired = create.fired[0] as {
+        input?: { items?: Array<{ item: { itemId?: string } }> };
+      };
+      expect(fired.input?.items?.map(i => i.item.itemId)).toEqual([
+        'item-1',
+        'item-3',
+        'item-4',
+        'item-2',
+      ]);
+    });
+
+    it('stops after ten pages of a list that never ends, and copies nothing', async () => {
+      useStore.setState({ apiReachable: true, isOnline: true });
+      const create = queuedCreate();
+      const pageNumber = (after: unknown) =>
+        typeof after === 'string' ? Number(after.slice(2)) + 1 : 0;
+      const endless = recordMock(GetShoppingListItemsFilteredDocument, {
+        match: variables => variables.isPurchased === false,
+        maxUsageCount: 20,
+        dataFor: variables => {
+          const n = pageNumber(variables.after);
+          return {
+            shoppingList: {
+              id: 'template-1',
+              itemsConnection: {
+                edges: [
+                  {
+                    cursor: `c-${n}`,
+                    node: {
+                      id: `line-${n}`,
+                      shoppingList: { id: 'template-1' },
+                    },
+                  },
+                ],
+                pageInfo: { hasNextPage: true, endCursor: `c-${n}` },
+                totalCount: 1000,
+              },
+            },
+          };
+        },
+      });
+      const bought = recordMock(GetShoppingListItemsFilteredDocument, {
+        match: variables => variables.isPurchased === true,
+        data: {
+          shoppingList: {
+            __typename: 'ShoppingList',
+            id: 'template-1',
+            itemsConnection: {
+              edges: [],
+              pageInfo: { hasNextPage: false, endCursor: null },
+              totalCount: 0,
+            },
+          },
+        },
+      });
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache: seedPartTemplate(),
+        operationMocks: [create.mock, endless.mock, bought.mock],
+      });
+
+      const newId = await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      expect(newId).toBeNull();
+      expect(endless.fired).toHaveLength(10);
+      expect(create.fired).toHaveLength(0);
     });
 
     it('names the copy after the template when the caller gives no name', async () => {

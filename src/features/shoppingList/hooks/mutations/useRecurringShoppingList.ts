@@ -11,7 +11,6 @@ import {
   UseRecurringShoppingList_ListFragmentDoc,
   type UseRecurringShoppingList_ListFragment,
 } from './useRecurringShoppingList.generated';
-import { readCopyableList } from '#features/shoppingList/cache/copySource';
 import { nextRecurringList } from '#features/shoppingList/utils/nextRecurringList';
 import { useCopyShoppingList } from './useCopyShoppingList';
 import type { RecurringPattern } from '#graphql/generated/schemaTypes';
@@ -32,9 +31,11 @@ export function useRecurringShoppingList() {
   const cancel = useLocalWrite(cancelRecurringWrite, {
     fallback: t('shoppingListScreens.failedToCancelRecurring'),
   });
-  const { copyList, copying: generating } = useCopyShoppingList(
-    t('shoppingListScreens.failedToGenerateNext'),
-  );
+  const {
+    loadSource,
+    copyList,
+    copying: generating,
+  } = useCopyShoppingList(t('shoppingListScreens.failedToGenerateNext'));
 
   const setRecurring = async (
     id: string,
@@ -79,8 +80,7 @@ export function useRecurringShoppingList() {
   /** The next occurrence's list id, or null when it could not be rolled. */
   const generateNext = async (id: string): Promise<string | null> => {
     const recurrence = readRecurrence(id);
-    const source = readCopyableList(client.cache, id);
-    if (!recurrence || !source) {
+    if (!recurrence) {
       toastService.error(t('shoppingListScreens.copySourceNotLoaded'));
       return null;
     }
@@ -90,6 +90,8 @@ export function useRecurringShoppingList() {
       toastService.error(t('shoppingListScreens.notRecurring'));
       return null;
     }
+    const source = await loadSource(id);
+    if (!source) return null;
 
     const derived = nextRecurringList(source, {
       pattern: recurrence.recurringPattern,
