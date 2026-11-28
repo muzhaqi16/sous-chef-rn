@@ -118,7 +118,8 @@
     "defaultName": "Listë blerjesh për {{name}}",
     "someSkipped_one": "{{count}} zë u la jashtë sepse receta e tij nuk është shkarkuar.",
     "someSkipped_other": "{{count}} zëra u lanë jashtë sepse recetat e tyre nuk janë shkarkuar.",
-    "pantryNotChecked": "Qilari yt nuk u zbrit — hap qilarin një herë që të jetë i disponueshëm."
+    "pantryNotChecked": "Qilari yt nuk u zbrit — hap qilarin një herë që të jetë i disponueshëm.",
+    "pantryPartlyChecked": "U kontrollua vetëm një pjesë e qilarit, ndaj në listë mund të ketë artikuj që i ke tashmë."
   },
   "saveAsTemplate": {
     "sharedWithHome": "Ky model do të ndahet me {{name}}",

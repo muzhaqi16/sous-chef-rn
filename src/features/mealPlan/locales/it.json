@@ -118,7 +118,8 @@
     "defaultName": "Lista della spesa per {{name}}",
     "someSkipped_one": "{{count}} voce è stata esclusa perché la sua ricetta non è scaricata.",
     "someSkipped_other": "{{count}} voci sono state escluse perché le loro ricette non sono scaricate.",
-    "pantryNotChecked": "La dispensa non è stata sottratta: aprila una volta per renderla disponibile."
+    "pantryNotChecked": "La dispensa non è stata sottratta: aprila una volta per renderla disponibile.",
+    "pantryPartlyChecked": "È stata controllata solo una parte della dispensa, quindi nella lista potrebbero esserci articoli che hai già."
   },
   "saveAsTemplate": {
     "sharedWithHome": "Questo modello sarà condiviso con {{name}}",

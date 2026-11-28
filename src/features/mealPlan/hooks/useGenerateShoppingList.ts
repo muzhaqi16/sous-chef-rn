@@ -9,7 +9,7 @@ import {
 import {
   deriveShoppingListFromMealPlan,
   type PlannedMeal,
-  type PantryStock,
+  type PantryHolding,
 } from '#features/mealPlan/utils/deriveShoppingListFromMealPlan';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { createLocalShoppingListItem } from '#entities/shoppingList/items';
@@ -28,6 +28,7 @@ import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { t as tGlobal, useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
+import type { CollectionCoverage } from '#utils/connectionUtils';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import {
   MAX_RECIPE_INGREDIENTS,
@@ -185,19 +186,22 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
       }),
     );
 
-    const pantryRows: PantryStock[] | null = pantry.state.hasResult
-      ? pantry.state.pantryItems.map(row => ({
-          itemId: row.itemId,
-          unitId: row.unit.id,
-          quantity: row.quantity,
-        }))
-      : null;
+    // Held rows are deducted however much of the pantry is held; only a whole
+    // pantry lets the check say it was complete.
+    const pantryHeld: PantryHolding = {
+      coverage: coverageOfPantry(pantry.state),
+      rows: pantry.state.pantryItems.map(row => ({
+        itemId: row.itemId,
+        unitId: row.unit.id,
+        quantity: row.quantity,
+      })),
+    };
 
-    const { inputs, displayNames, skipped, pantryChecked } =
+    const { inputs, displayNames, skipped, pantryCheck } =
       deriveShoppingListFromMealPlan(meals, {
         mealPlanId,
         checkPantry: options.checkPantry ?? true,
-        pantryRows,
+        pantry: pantryHeld,
       });
 
     if (inputs.length === 0) {
@@ -234,7 +238,7 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
       name: listName,
       added: inputs.length,
       skipped: skipped.length,
-      pantryChecked,
+      pantryCheck,
       checkPantry: options.checkPantry,
     });
     Telemetry.trackEvent('shopping_list_generated_from_meal_plan', {
@@ -285,6 +289,18 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
   };
 }
 
+/** How much of the pantry the cache-only read holds: none, its start, or all. */
+const coverageOfPantry = ({
+  hasResult,
+  hasMore,
+}: {
+  hasResult: boolean;
+  hasMore: boolean;
+}): CollectionCoverage => {
+  if (!hasResult) return 'none';
+  return hasMore ? 'partial' : 'complete';
+};
+
 const defaultListName = (planName: string | null | undefined) =>
   tGlobal('generateShoppingList.defaultName', { name: planName ?? '' });
 
@@ -292,7 +308,7 @@ function report(outcome: {
   name: string;
   added: number;
   skipped: number;
-  pantryChecked: boolean;
+  pantryCheck: CollectionCoverage;
   checkPantry: boolean | undefined;
 }) {
   toastService.success(
@@ -307,7 +323,10 @@ function report(outcome: {
       tGlobal('generateShoppingList.someSkipped', { count: outcome.skipped }),
     );
   }
-  if ((outcome.checkPantry ?? true) && !outcome.pantryChecked) {
+  if (!(outcome.checkPantry ?? true)) return;
+  if (outcome.pantryCheck === 'none') {
     toastService.info(tGlobal('generateShoppingList.pantryNotChecked'));
+  } else if (outcome.pantryCheck === 'partial') {
+    toastService.info(tGlobal('generateShoppingList.pantryPartlyChecked'));
   }
 }

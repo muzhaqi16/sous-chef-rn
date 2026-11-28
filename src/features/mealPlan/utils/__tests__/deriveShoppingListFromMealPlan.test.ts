@@ -1,7 +1,9 @@
 import {
   deriveShoppingListFromMealPlan,
+  type PantryStock,
   type PlannedMeal,
 } from '#features/mealPlan/utils/deriveShoppingListFromMealPlan';
+import type { CollectionCoverage } from '#utils/connectionUtils';
 import { AddedContext } from '#graphql/generated/schemaTypes';
 
 /**
@@ -23,10 +25,16 @@ const meal = (
   recipe: PlannedMeal['recipe'],
 ): PlannedMeal => ({ id, servings, recipe });
 
+/** The pantry as the device holds it: whole unless the test says otherwise. */
+const held = (
+  rows: PantryStock[],
+  coverage: CollectionCoverage = 'complete',
+) => ({ coverage, rows });
+
 const base = {
   mealPlanId: 'plan-1',
   checkPantry: false,
-  pantryRows: null,
+  pantry: held([], 'none'),
   mintId,
 };
 
@@ -325,7 +333,7 @@ describe('honouring checkPantry from cached rows', () => {
     const { inputs } = deriveShoppingListFromMealPlan(meals, {
       ...base,
       checkPantry: true,
-      pantryRows: [{ itemId: 'i-1', unitId: 'u-1', quantity: 2 }],
+      pantry: held([{ itemId: 'i-1', unitId: 'u-1', quantity: 2 }]),
     });
 
     expect(inputs[0]?.quantity).toBe(3);
@@ -335,10 +343,10 @@ describe('honouring checkPantry from cached rows', () => {
     const { inputs, skipped } = deriveShoppingListFromMealPlan(meals, {
       ...base,
       checkPantry: true,
-      pantryRows: [
+      pantry: held([
         { itemId: 'i-1', unitId: 'u-1', quantity: 3 },
         { itemId: 'i-1', unitId: 'u-1', quantity: 4 },
-      ],
+      ]),
     });
 
     expect(inputs).toHaveLength(0);
@@ -353,28 +361,104 @@ describe('honouring checkPantry from cached rows', () => {
     const { inputs } = deriveShoppingListFromMealPlan(meals, {
       ...base,
       checkPantry: true,
-      pantryRows: [{ itemId: 'i-1', unitId: 'other', quantity: 99 }],
+      pantry: held([{ itemId: 'i-1', unitId: 'other', quantity: 99 }]),
     });
 
     expect(inputs[0]?.quantity).toBe(5);
   });
 
-  it('says the pantry was not checked when no rows are cached', () => {
+  it('says the pantry was not checked when none of it is held', () => {
     const result = deriveShoppingListFromMealPlan(meals, {
       ...base,
       checkPantry: true,
-      pantryRows: null,
+      pantry: held([], 'none'),
     });
 
-    expect(result.pantryChecked).toBe(false);
+    expect(result.pantryCheck).toBe('none');
     expect(result.inputs[0]?.quantity).toBe(5);
   });
 
-  it('is checked, not skipped, when checkPantry is off', () => {
-    expect(
-      deriveShoppingListFromMealPlan(meals, { ...base, checkPantry: false })
-        .pantryChecked,
-    ).toBe(true);
+  it('checks nothing and deducts nothing when checkPantry is off', () => {
+    const result = deriveShoppingListFromMealPlan(meals, {
+      ...base,
+      checkPantry: false,
+      pantry: held([{ itemId: 'i-1', unitId: 'u-1', quantity: 2 }]),
+    });
+
+    expect(result.pantryCheck).toBe('none');
+    expect(result.inputs[0]?.quantity).toBe(5);
+  });
+});
+
+// A row held is stock; a row not held is not proof of none.
+describe('a pantry the device holds only part of', () => {
+  const needs = (itemId: string, quantity: number) => [
+    meal('mpi-1', 1, {
+      id: 'r-1',
+      servings: 1,
+      ingredients: [
+        {
+          id: `ri-${itemId}`,
+          name: itemId,
+          quantity,
+          isOptional: false,
+          itemId,
+          unitId: 'u-1',
+        },
+      ],
+    }),
+  ];
+
+  it('deducts the stock it holds, and says the check was partial', () => {
+    const result = deriveShoppingListFromMealPlan(needs('i-tomato', 2), {
+      ...base,
+      checkPantry: true,
+      pantry: held(
+        [{ itemId: 'i-tomato', unitId: 'u-1', quantity: 1 }],
+        'partial',
+      ),
+    });
+
+    expect(result.inputs.map(input => input.quantity)).toEqual([1]);
+    expect(result.pantryCheck).toBe('partial');
+  });
+
+  it('lists what the held part lacks, and says the check was partial', () => {
+    const result = deriveShoppingListFromMealPlan(needs('i-rice', 1), {
+      ...base,
+      checkPantry: true,
+      pantry: held(
+        [{ itemId: 'i-tomato', unitId: 'u-1', quantity: 1 }],
+        'partial',
+      ),
+    });
+
+    expect(result.inputs.map(input => input.item)).toEqual([
+      { itemId: 'i-rice' },
+    ]);
+    expect(result.pantryCheck).toBe('partial');
+  });
+
+  it('leaves off what a whole pantry holds, and says the check was complete', () => {
+    const result = deriveShoppingListFromMealPlan(needs('i-rice', 1), {
+      ...base,
+      checkPantry: true,
+      pantry: held([{ itemId: 'i-rice', unitId: 'u-1', quantity: 1 }]),
+    });
+
+    expect(result.inputs).toEqual([]);
+    expect(result.pantryCheck).toBe('complete');
+  });
+
+  it('lists everything from a whole pantry that is empty, checked complete', () => {
+    const result = deriveShoppingListFromMealPlan(needs('i-rice', 1), {
+      ...base,
+      checkPantry: true,
+      pantry: held([]),
+    });
+
+    expect(result.inputs).toHaveLength(1);
+    expect(result.pantryCheck).toBe('complete');
   });
 });
 
@@ -412,7 +496,7 @@ describe('an amount the recipe does not state', () => {
     const { inputs, skipped } = deriveShoppingListFromMealPlan(meals, {
       ...base,
       checkPantry: true,
-      pantryRows: [{ itemId: 'i-salt', unitId: 'u-gram', quantity: 0.5 }],
+      pantry: held([{ itemId: 'i-salt', unitId: 'u-gram', quantity: 0.5 }]),
     });
 
     expect(inputs).toHaveLength(0);
