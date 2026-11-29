@@ -44,6 +44,10 @@
     "discardBatchesBody": "Kjo do t'i shënojë të gjitha grupet e skaduara si të shpenzuara.",
     "discardItemTitle": "Hidh artikullin e skaduar",
     "discardItemBody": "Kjo do të shënojë {{quantity}} {{unit}} të mbetura si të shpenzuara për shkak të skadimit.",
+    "discardPassedBatchesTitle": "Hidh grupet që u ka kaluar data",
+    "discardPassedBatchesBody": "Kjo do t'i shënojë si të shpenzuara të gjitha grupet që u ka kaluar data.",
+    "discardPassedItemTitle": "Hidh artikullin që i ka kaluar data",
+    "discardPassedItemBody": "Kjo do të shënojë {{quantity}} {{unit}} të mbetura si të shpenzuara.",
     "usage": {
       "entries": "Regjistrime",
       "mostRecent": "Më i fundit",

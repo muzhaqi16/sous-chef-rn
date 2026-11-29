@@ -11,7 +11,7 @@ import { useCorrectPackageSize } from '#features/pantry/hooks/mutations/useCorre
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
 import { useUpdatePantryItem } from '#features/pantry/hooks/mutations/useUpdatePantryItem';
 import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
-import { stillGoodMove } from '#domain/expiry';
+import { readExpiry, stillGoodMove } from '#domain/expiry';
 import {
   StockCheckAnswer,
   type ExpiryKind,
@@ -55,6 +55,7 @@ type PantryItemForActions =
       itemName?: string | null;
       activeBatchCount?: number | null;
       expiresOn?: string | null;
+      expiryKind?: ExpiryKind | null;
       stillGoodStepDays?: number | null;
       stillGoodKind?: ExpiryKind | null;
     }
@@ -247,16 +248,37 @@ export function usePantryItemDetailActions({
     if (!item) return;
 
     const hasBatches = (item.activeBatchCount ?? 0) > 0;
+    // A passed long-life estimate is due a check, never expired.
+    const dueCheck =
+      readExpiry(item.expiresOn, item.expiryKind, today)?.state === 'check';
     const notation = resolveQuantityNotation(item.unit?.displayAsFraction);
+    const amount = {
+      quantity: formatQuantityForDisplay(item.quantity, { notation }),
+      unit: unitLabel(item.unit, { quantity: item.quantity, notation }),
+    };
     const title = hasBatches
-      ? t('pantryItemDetail.discardBatchesTitle')
-      : t('pantryItemDetail.discardItemTitle');
+      ? t(
+          dueCheck
+            ? 'pantryItemDetail.discardPassedBatchesTitle'
+            : 'pantryItemDetail.discardBatchesTitle',
+        )
+      : t(
+          dueCheck
+            ? 'pantryItemDetail.discardPassedItemTitle'
+            : 'pantryItemDetail.discardItemTitle',
+        );
     const body = hasBatches
-      ? t('pantryItemDetail.discardBatchesBody')
-      : t('pantryItemDetail.discardItemBody', {
-          quantity: formatQuantityForDisplay(item.quantity, { notation }),
-          unit: unitLabel(item.unit, { quantity: item.quantity, notation }),
-        });
+      ? t(
+          dueCheck
+            ? 'pantryItemDetail.discardPassedBatchesBody'
+            : 'pantryItemDetail.discardBatchesBody',
+        )
+      : t(
+          dueCheck
+            ? 'pantryItemDetail.discardPassedItemBody'
+            : 'pantryItemDetail.discardItemBody',
+          amount,
+        );
 
     alertService.alert(
       title,

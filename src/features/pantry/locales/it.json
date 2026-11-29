@@ -44,6 +44,10 @@
     "discardBatchesBody": "Questo segnerà tutti i lotti scaduti come sprecati.",
     "discardItemTitle": "Scarta articolo scaduto",
     "discardItemBody": "Questo segnerà i {{quantity}} {{unit}} rimanenti come sprecati per scadenza.",
+    "discardPassedBatchesTitle": "Scarta i lotti oltre la data",
+    "discardPassedBatchesBody": "Questo segnerà tutti i lotti oltre la data come sprecati.",
+    "discardPassedItemTitle": "Scarta articolo oltre la data",
+    "discardPassedItemBody": "Questo segnerà i {{quantity}} {{unit}} rimanenti come sprecati.",
     "usage": {
       "entries": "Voci",
       "mostRecent": "Più recente",

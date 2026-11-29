@@ -44,6 +44,10 @@
     "discardBatchesBody": "This will mark all expired batches as wasted.",
     "discardItemTitle": "Discard Expired Item",
     "discardItemBody": "This will mark the remaining {{quantity}} {{unit}} as wasted due to expiration.",
+    "discardPassedBatchesTitle": "Discard Batches Past Their Date",
+    "discardPassedBatchesBody": "This will mark all batches past their date as wasted.",
+    "discardPassedItemTitle": "Discard Item Past Its Date",
+    "discardPassedItemBody": "This will mark the remaining {{quantity}} {{unit}} as wasted.",
     "usage": {
       "entries": "Entries",
       "mostRecent": "Most recent",

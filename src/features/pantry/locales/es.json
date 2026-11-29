@@ -44,6 +44,10 @@
     "discardBatchesBody": "Esto marcará todos los lotes caducados como desperdiciados.",
     "discardItemTitle": "Descartar artículo caducado",
     "discardItemBody": "Esto marcará los {{quantity}} {{unit}} restantes como desperdiciados por caducidad.",
+    "discardPassedBatchesTitle": "Descartar lotes pasados de fecha",
+    "discardPassedBatchesBody": "Esto marcará todos los lotes pasados de fecha como desperdiciados.",
+    "discardPassedItemTitle": "Descartar artículo pasado de fecha",
+    "discardPassedItemBody": "Esto marcará los {{quantity}} {{unit}} restantes como desperdiciados.",
     "usage": {
       "entries": "Registros",
       "mostRecent": "Más reciente",
