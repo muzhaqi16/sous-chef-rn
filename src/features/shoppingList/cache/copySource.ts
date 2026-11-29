@@ -8,8 +8,13 @@ import {
   CopyableShoppingListFragmentDoc,
   type CopyableShoppingListFragment,
 } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  GetShoppingListItemsFilteredDocument,
+  type GetShoppingListItemsFilteredQuery,
+  type GetShoppingListItemsFilteredQueryVariables,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 import { hydrateListShard } from '#features/shoppingList/offline/listShards';
+import { fetchPage, type PagedQuery } from '#hooks/utils/fetchPage';
 import type {
   CopyableLine,
   CopyableList,
@@ -131,13 +136,15 @@ async function pageOfLines(
   lines: { id: string; isPurchased: boolean },
   after: string | null,
 ): Promise<LinesPage | null> {
+  const list: PagedQuery<
+    GetShoppingListItemsFilteredQuery,
+    GetShoppingListItemsFilteredQueryVariables
+  > = {
+    query: GetShoppingListItemsFilteredDocument,
+    variables: { ...lines, first: COPYABLE_ITEM_LIMIT },
+  };
   try {
-    const result = await client.query({
-      query: GetShoppingListItemsFilteredDocument,
-      variables: { ...lines, first: COPYABLE_ITEM_LIMIT, after },
-      fetchPolicy: 'network-only',
-      errorPolicy: 'none',
-    });
+    const result = await fetchPage(client, list, after ? { after } : {});
     return result.data.shoppingList?.itemsConnection.pageInfo ?? null;
   } catch (error) {
     errorService.reportError(error, { operation: 'Load copyable list' });

@@ -356,8 +356,10 @@ describe('useShoppingListTemplate', () => {
       ) => ({
         request: {
           query: GetShoppingListItemsFilteredDocument,
+          // A first page is asked for with no cursor at all.
           variables: (variables: Record<string, unknown>) =>
-            variables.isPurchased === isPurchased && variables.after === after,
+            variables.isPurchased === isPurchased &&
+            (variables.after ?? null) === after,
         },
         result: {
           data: {
