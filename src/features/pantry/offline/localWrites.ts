@@ -23,6 +23,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
+import { todayKey } from '#utils/dateUtils';
 import {
   PantryItemConflict_PantryItemFragmentDoc,
   PantryItemForConflictDocument,
@@ -196,6 +197,12 @@ function stillGoodStack(
     earliestBatchExpiresOn: move.expiresOn,
     updatedAt: now,
   });
+  clearExpired(cache, stack);
+  moveDueBatches(cache, stack.id, move.today, move);
+}
+
+/** No stock past its date: what had expired is good again, as the server re-reads it. */
+function clearExpired(cache: ApolloCache, stack: PantryItemRef): void {
   cache.modify<{ condition: ItemCondition }>({
     id: cache.identify(stack),
     fields: {
@@ -203,7 +210,6 @@ function stillGoodStack(
         condition === ItemCondition.Expired ? ItemCondition.Good : condition,
     },
   });
-  moveDueBatches(cache, stack.id, move.today, move);
 }
 
 /** The server checks only stacks that hold stock, so an emptied one leaves. */
@@ -502,14 +508,20 @@ function expiryOf(variables: OperationVariables): string | null | undefined {
   return typeof input.expiresOn === 'string' ? input.expiresOn : null;
 }
 
+type PantryRowInputs = EntityFieldsInputs & {
+  /** The day the edit was made: a date not before it has expired nothing. */
+  today?: string;
+};
+
 // A date edit moves every active batch's date with the stack's, and the answer
 // restates the batches.
-export const updatePantryRow: LocalWrite<EntityFieldsInputs> = {
+export const updatePantryRow: LocalWrite<PantryRowInputs> = {
   ...entityFields,
   keyed: true,
   conflict: pantryRowConflict,
   capture: (cache, variables) => ({
     baseline: rowBaseline(cache, pantryRowConflict, variables),
+    today: todayKey(),
   }),
   apply(cache, write) {
     entityFields.apply(cache, write);
@@ -519,6 +531,10 @@ export const updatePantryRow: LocalWrite<EntityFieldsInputs> = {
     writeEntityFields(cache, stack, { expiryKind: typedExpiryKind(expiresOn) });
     if (dateActiveBatches(cache, stack.id, expiresOn)) {
       writeEntityFields(cache, stack, { earliestBatchExpiresOn: expiresOn });
+    }
+    const { today } = write.inputs;
+    if (expiresOn === null || (today && expiresOn >= today)) {
+      clearExpired(cache, stack);
     }
   },
   commit(cache, { variables }, data) {
