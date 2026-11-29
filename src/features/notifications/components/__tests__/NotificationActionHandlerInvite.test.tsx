@@ -37,6 +37,10 @@ jest.mock('#features/notifications/hooks/useNotificationActionData', () => ({
 jest.mock('#features/pantry/ui/StockCheckSheet', () => ({
   StockCheckSheet: () => null,
 }));
+// The reminder path reads it; this store stub holds no user to read flags for.
+jest.mock('#hooks/settings/useFeatureFlag', () => ({
+  useFeatureFlag: () => true,
+}));
 
 let capturedClose: (() => void) | null = null;
 jest.mock(

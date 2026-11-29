@@ -5,6 +5,8 @@
     "expiring": "Scadenza",
     "noExpiry": "Nessuna scadenza",
     "stopTrackingDate": "Smetti di seguire la data",
+    "stopTrackingDateTitle": "Smettere di seguire la data?",
+    "stopTrackingDateBody": "Niente più promemoria di scadenza per questo articolo, e anche le sue confezioni perdono la data.",
     "amount": "Quantità",
     "nutrition": "Nutrizione",
     "noShoppingListSelectedTitle": "Nessuna lista della spesa selezionata",

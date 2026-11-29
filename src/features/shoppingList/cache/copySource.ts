@@ -5,9 +5,9 @@
 
 import type { ApolloCache, ApolloClient } from '@apollo/client';
 import {
-  CopyableShoppingListFragmentDoc,
-  type CopyableShoppingListFragment,
-} from '#features/shoppingList/graphql/shoppingListFragments.generated';
+  CopySource_ShoppingListFragmentDoc,
+  type CopySource_ShoppingListFragment,
+} from '#features/shoppingList/cache/copySource.generated';
 import {
   GetShoppingListDetailsDocument,
   GetShoppingListItemsFilteredDocument,
@@ -56,10 +56,10 @@ export function readCopyableList(cache: ApolloCache, id: string): CopySource {
 
   let source;
   try {
-    source = cache.readFragment<CopyableShoppingListFragment>({
+    source = cache.readFragment<CopySource_ShoppingListFragment>({
       id: cacheId,
-      fragment: CopyableShoppingListFragmentDoc,
-      fragmentName: 'CopyableShoppingListFragment',
+      fragment: CopySource_ShoppingListFragmentDoc,
+      fragmentName: 'copySource_shoppingList',
       variables: { copyableItemLimit: COPYABLE_ITEM_LIMIT },
       optimistic: true,
     });
@@ -169,7 +169,7 @@ async function pageOfLines(
 }
 
 type CachedLine =
-  CopyableShoppingListFragment['unpurchasedLines']['edges'][number]['node'];
+  CopySource_ShoppingListFragment['unpurchasedLines']['edges'][number]['node'];
 
 const toLine = (node: CachedLine): CopyableLine => ({
   id: node.id,

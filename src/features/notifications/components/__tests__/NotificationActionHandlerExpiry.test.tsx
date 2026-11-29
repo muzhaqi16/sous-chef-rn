@@ -23,6 +23,17 @@ import { NotificationActionHandler } from '../NotificationActionHandler';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-11-15' }));
+// Stock checks are a capability; every other flag reads as the build has it.
+let mockStockChecks = true;
+jest.mock('#hooks/settings/useFeatureFlag', () => {
+  const actual = jest.requireActual('#hooks/settings/useFeatureFlag');
+  return {
+    useFeatureFlag: (flag: string) =>
+      flag === 'pantryTrackingFoundation'
+        ? mockStockChecks
+        : actual.useFeatureFlag(flag),
+  };
+});
 jest.mock('#features/pantry/hooks/useCurrentPantry', () => ({
   useCurrentPantry: () => ({
     pantry: { id: 'P1', name: 'Kitchen' },
@@ -101,7 +112,42 @@ const open = async (
 };
 
 beforeEach(() => jest.useFakeTimers());
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+  jest.useRealTimers();
+  mockStockChecks = true;
+});
+
+describe('with stock checks off', () => {
+  const mockNav = jest
+    .requireMock('#hooks/navigation/useAppNavigation')
+    .useAppNavigation();
+
+  beforeEach(() => {
+    mockStockChecks = false;
+  });
+
+  it('opens the one stack a reminder names', async () => {
+    await open(reminder({ pantryItemId: 'milk' }));
+
+    expect(mockNav.toPantryItemDetail).toHaveBeenCalledWith({
+      itemId: 'milk',
+    });
+    expect(
+      screen.queryByTestId(pantryTestIDs.stockCheckRow('milk')),
+    ).toBeNull();
+  });
+
+  it('opens the pantry for a reminder naming several', async () => {
+    await open(
+      digest(
+        { name: 'Chicken Breast', pantryItemId: 'chicken' },
+        { name: 'Ground Beef', pantryItemId: 'beef' },
+      ),
+    );
+
+    expect(mockNav.toPantryMain).toHaveBeenCalled();
+  });
+});
 
 it('checks every stack a grouped reminder names', async () => {
   const stacks = recordMock(StockCheckOfStacksDocument, {

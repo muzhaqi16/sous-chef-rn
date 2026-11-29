@@ -2,7 +2,7 @@ import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { scopeStorage } from '#apollo/offline/ApolloCachePersistence';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
-import { CopyableShoppingListFragmentDoc } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
 import { ListFeed_ShardFragmentDoc } from '#features/shoppingList/offline/listFeed.generated';
 import { forgetShardMemory } from '#features/shoppingList/offline/listShards';
 import { COPYABLE_ITEM_LIMIT, readCopyableList } from '../copySource';
@@ -41,8 +41,8 @@ const seedCopyable = (
   bought: ReturnType<typeof lines>,
 ) =>
   seedFragment(cache, {
-    fragment: CopyableShoppingListFragmentDoc,
-    fragmentName: 'CopyableShoppingListFragment',
+    fragment: CopySource_ShoppingListFragmentDoc,
+    fragmentName: 'copySource_shoppingList',
     variables: { copyableItemLimit: COPYABLE_ITEM_LIMIT },
     data: {
       __typename: 'ShoppingList',

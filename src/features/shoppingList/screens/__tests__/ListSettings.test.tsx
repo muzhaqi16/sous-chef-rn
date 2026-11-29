@@ -47,7 +47,7 @@ import {
   UpdateShoppingListDocument,
   UpdateShoppingListReminderDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CopyableShoppingListFragmentDoc } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
 import { COPYABLE_ITEM_LIMIT } from '#features/shoppingList/cache/copySource';
 import { GetHomesDocument } from '#operations/home/home.generated';
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
@@ -213,8 +213,8 @@ function cachedForCopy(
   const cache = makeCache();
   for (const { id, name } of lists) {
     seedFragment(cache, {
-      fragment: CopyableShoppingListFragmentDoc,
-      fragmentName: 'CopyableShoppingListFragment',
+      fragment: CopySource_ShoppingListFragmentDoc,
+      fragmentName: 'copySource_shoppingList',
       variables: { copyableItemLimit: COPYABLE_ITEM_LIMIT },
       data: {
         __typename: 'ShoppingList',

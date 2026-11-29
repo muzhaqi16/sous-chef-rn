@@ -4,7 +4,7 @@ import type { CreateShoppingListInput } from '#graphql/generated/schemaTypes';
 import type { ShoppingRowLine } from '#entities/shoppingList/createShoppingListRow';
 import { lineUnitFields } from './lineUnit';
 
-/** One line of the list being copied, as `CopyableShoppingListFragment` caches it. */
+/** One line of the list being copied, as `copySource_shoppingList` caches it. */
 export interface CopyableLine {
   id: string;
   itemName?: string | null;

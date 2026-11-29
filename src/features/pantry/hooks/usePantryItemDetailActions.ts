@@ -17,6 +17,7 @@ import {
   type ExpiryKind,
 } from '#graphql/generated/schemaTypes';
 import { useToday } from '#hooks/app/useToday';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import {
@@ -95,8 +96,11 @@ export interface UsePantryItemDetailActionsResult {
   handleDiscardExpired: () => void;
   /** Clears the stack's date: no reminder, count or list includes it after. */
   handleStopTrackingDate: () => void;
-  /** Vouches for a stack whose date has come: the date moves on, as a guess. */
-  handleStillGood: () => void;
+  /**
+   * Vouches for a stack whose date has come: the date moves on, as a guess.
+   * Absent with `pantryTrackingFoundation` off, as it is a stock check.
+   */
+  handleStillGood: (() => void) | undefined;
   handleConfirmAdjust: (
     newQuantity: number,
     reason: string,
@@ -166,6 +170,7 @@ export function usePantryItemDetailActions({
   const { recordUsage } = useRecordPantryUsage();
   const { clearExpiryDate } = useUpdatePantryItem({});
   const answerStockCheck = useStockCheckAnswer();
+  const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
   const today = useToday();
 
   const confirmDelete = async () => {
@@ -291,7 +296,14 @@ export function usePantryItemDetailActions({
 
   const handleStopTrackingDate = () => {
     if (!item) return;
-    void clearExpiryDate(item.id);
+    // It cannot be undone, and every package's date goes with it.
+    alertService.alert(
+      t('pantryItemDetail.stopTrackingDateTitle'),
+      t('pantryItemDetail.stopTrackingDateBody'),
+      destructiveConfirm(t('pantryItemDetail.stopTrackingDate'), () => {
+        void clearExpiryDate(item.id);
+      }),
+    );
   };
 
   const confirmStillGood = async () => {
@@ -313,9 +325,11 @@ export function usePantryItemDetailActions({
     if (first) alertService.alert(t('labels.error'), first.why);
   };
 
-  const handleStillGood = () => {
-    void confirmStillGood();
-  };
+  const handleStillGood = stockCheckOn
+    ? () => {
+        void confirmStillGood();
+      }
+    : undefined;
 
   const handleConfirmAdjust = (
     newQuantity: number,

@@ -444,7 +444,8 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
   pantryItemIds,
 }) => {
   const doubtful = useStockCheck(visible && !pantryItemIds);
-  const named = useStockCheckOf(visible ? pantryItemIds ?? null : null);
+  // Asked whatever `visible` is, so a reminder's rows stay while it closes.
+  const named = useStockCheckOf(pantryItemIds ?? null);
   const { rows, asking, state, retry, answer } = pantryItemIds
     ? named
     : doubtful;

@@ -10,7 +10,7 @@ import {
   CancelRecurringDocument,
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CopyableShoppingListFragmentDoc } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
 import { UseRecurringShoppingList_ListFragmentDoc } from '../useRecurringShoppingList.generated';
 import { ErrorCode, RecurringPattern } from '#graphql/generated/schemaTypes';
 import { useRecurringShoppingList } from '../useRecurringShoppingList';
@@ -205,8 +205,8 @@ describe('useRecurringShoppingList', () => {
         list as never,
         {
           data: COPYABLE,
-          fragment: CopyableShoppingListFragmentDoc,
-          fragmentName: 'CopyableShoppingListFragment',
+          fragment: CopySource_ShoppingListFragmentDoc,
+          fragmentName: 'copySource_shoppingList',
         },
       ]);
 
@@ -360,8 +360,8 @@ describe('useRecurringShoppingList', () => {
               },
             },
           },
-          fragment: CopyableShoppingListFragmentDoc,
-          fragmentName: 'CopyableShoppingListFragment',
+          fragment: CopySource_ShoppingListFragmentDoc,
+          fragmentName: 'copySource_shoppingList',
         },
       ]);
       const { result } = renderHookWithApollo(

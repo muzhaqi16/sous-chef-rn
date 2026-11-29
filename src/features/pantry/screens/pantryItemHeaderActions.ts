@@ -92,7 +92,9 @@ export function pantryItemHeaderActions({
           },
         ] satisfies HeaderAction[])
       : []),
-    ...(stillGoodMove(item, today) && permissions.canEditItems
+    ...(actions.handleStillGood &&
+    stillGoodMove(item, today) &&
+    permissions.canEditItems
       ? ([
           {
             icon: 'checkmark-done-outline',

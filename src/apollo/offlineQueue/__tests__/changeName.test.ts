@@ -64,13 +64,24 @@ describe('the rows a change names by id', () => {
   };
 
   it('go by the names the device holds for them', () => {
-    expect(nameOfRows(cache(), ['cream', 'home-1'])).toBe(
+    expect(nameOfRows(cache(), ['cream', 'home-1'], null)).toBe(
       'Heavy Cream, Our flat',
     );
   });
 
+  // Each write would otherwise copy the whole store before it is sent.
+  it('of the type the write names are read without copying the store', () => {
+    const held = cache();
+    const extract = jest.spyOn(held, 'extract');
+
+    expect(nameOfRows(held, ['cream'], 'PantryItem')).toBe('Heavy Cream');
+    expect(nameOfRows(held, ['home-1'], 'Home')).toBe('Our flat');
+    expect(extract).not.toHaveBeenCalled();
+  });
+
   it('go by nothing when the device holds none of them', () => {
-    expect(nameOfRows(cache(), ['gone'])).toBeUndefined();
-    expect(nameOfRows(cache(), [])).toBeUndefined();
+    expect(nameOfRows(cache(), ['gone'], null)).toBeUndefined();
+    expect(nameOfRows(cache(), ['gone'], 'PantryItem')).toBeUndefined();
+    expect(nameOfRows(cache(), [], null)).toBeUndefined();
   });
 });

@@ -53,6 +53,8 @@ import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeS
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { alertService } from '#services/alertService';
 import { PantryItemDetail } from '../PantryItemDetail';
 
 // The day stays fixed: the hook's midnight timer re-arms itself.
@@ -60,6 +62,17 @@ jest.mock('#hooks/app/useToday', () => ({
   useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
 }));
 jest.mock('#hooks/navigation/useAppNavigation');
+// Stock checks are a capability; every other flag reads as the build has it.
+let mockStockChecks = true;
+jest.mock('#hooks/settings/useFeatureFlag', () => {
+  const actual = jest.requireActual('#hooks/settings/useFeatureFlag');
+  return {
+    useFeatureFlag: (flag: string) =>
+      flag === 'pantryTrackingFoundation'
+        ? mockStockChecks
+        : actual.useFeatureFlag(flag),
+  };
+});
 // Navigation is the boundary: with no navigator, the screen is focused while
 // mounted.
 jest.mock('@react-navigation/native', () => {
@@ -278,7 +291,10 @@ beforeEach(() => {
 });
 
 // The in-flight mark is module state: a failed test must not leave one behind.
-afterEach(() => unconfirmedCreates.confirm('pi1'));
+afterEach(() => {
+  unconfirmedCreates.confirm('pi1');
+  mockStockChecks = true;
+});
 
 describe('what the stack is', () => {
   it('names it, with its brand, category, place, notes and tags', async () => {
@@ -631,6 +647,37 @@ describe('stopping tracking the date', () => {
       headerAction(pantryTestIDs.itemStopTrackingDateButton) !== null,
     ).toBe(offered);
   });
+
+  it('asks first, as no date comes back, and clears it only once confirmed', async () => {
+    const cleared = recordMock(UpdatePantryItemDocument, {
+      data: { updatePantryItem: null },
+    });
+    const alert = jest.spyOn(alertService, 'alert');
+    const asked = new Promise<Parameters<typeof alertService.alert>[2]>(
+      resolve => {
+        alert.mockImplementation((_title, _body, buttons) => resolve(buttons));
+      },
+    );
+    await openDetail({
+      item: { ...milk, expiresOn: day(3) },
+      answers: [cleared],
+    });
+
+    pressHeaderAction(pantryTestIDs.itemStopTrackingDateButton);
+    const buttons = await act(() => asked);
+    expect(cleared.fired).toHaveLength(0);
+
+    const confirm = buttons?.find(button => button.style === 'destructive');
+    if (!confirm?.onPress) throw new Error('no confirm button');
+    act(() => confirm.onPress?.());
+    await log.landed(UpdatePantryItemDocument);
+
+    expect(cleared.fired[0]?.input).toMatchObject({
+      id: 'pi1',
+      expiresOn: null,
+    });
+    alert.mockRestore();
+  });
 });
 
 // Still good vouches for a stack whose date has come: it moves on by the
@@ -658,6 +705,13 @@ describe('vouching for a stack past its date', () => {
     expect(headerAction(pantryTestIDs.itemStillGoodButton) !== null).toBe(
       offered,
     );
+  });
+
+  it('is not offered with stock checks off', async () => {
+    mockStockChecks = false;
+    await openDetail({ item: yogurt });
+
+    expect(headerAction(pantryTestIDs.itemStillGoodButton)).toBeNull();
   });
 
   it('sends Still good on the household day, at the version seen', async () => {

@@ -8,6 +8,7 @@ import type { InvitationData } from '#features/notifications/types';
 import type { DisplayNotification as NotificationItem } from '#features/notifications/utils/toDisplayNotification';
 import { reminderStackIds } from '#features/notifications/utils/notificationHelpers';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useAppStore } from '#store/useAppStore';
 import { useNotificationActionData } from '#features/notifications/hooks/useNotificationActionData';
 import { firstNonBlank } from '#utils/firstNonBlank';
@@ -45,8 +46,13 @@ export const NotificationActionHandler: React.FC<
   // The stacks a reminder named, kept while its check closes.
   const [reminderStacks, setReminderStacks] = useState<readonly string[]>([]);
   const [reminderOpen, setReminderOpen] = useState(false);
-  const { toPantryMain, toShoppingListMain, toNotifications } =
-    useAppNavigation();
+  const {
+    toPantryMain,
+    toPantryItemDetail,
+    toShoppingListMain,
+    toNotifications,
+  } = useAppNavigation();
+  const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
   const setHomeAndPantry = useAppStore(state => state.setHomeAndPantry);
   const { removeNotification } = useNotificationActionData();
   const showInvitationModal = (notification: NotificationItem) => {
@@ -78,10 +84,19 @@ export const NotificationActionHandler: React.FC<
     }
   };
 
-  /** A reminder opens the stock check of the stacks it names. */
+  /**
+   * A reminder opens the stock check of the stacks it names. With stock checks
+   * off it opens the one stack it names, or the pantry for several.
+   */
   const openReminder = (notification: NotificationItem) => {
     const stacks = reminderStackIds(notification);
-    if (stacks.length === 0) return;
+    const [only, ...more] = stacks;
+    if (!only) return;
+    if (!stockCheckOn) {
+      if (more.length === 0) toPantryItemDetail({ itemId: only });
+      else toPantryMain();
+      return;
+    }
     setReminderStacks(stacks);
     setReminderOpen(true);
   };

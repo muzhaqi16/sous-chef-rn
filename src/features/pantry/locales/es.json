@@ -5,6 +5,8 @@
     "expiring": "Caducidad",
     "noExpiry": "Sin caducidad",
     "stopTrackingDate": "Dejar de seguir la fecha",
+    "stopTrackingDateTitle": "¿Dejar de seguir la fecha?",
+    "stopTrackingDateBody": "No habrá más recordatorios de caducidad para este artículo, y sus paquetes también pierden la fecha.",
     "amount": "Cantidad",
     "nutrition": "Nutrición",
     "noShoppingListSelectedTitle": "Ninguna lista de compras seleccionada",

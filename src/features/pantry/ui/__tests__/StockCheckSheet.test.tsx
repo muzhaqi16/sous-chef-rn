@@ -17,6 +17,7 @@ import {
 import { t } from '#i18n';
 import {
   RecordPantryStockCheckDocument,
+  StockCheckOfStacksDocument,
   StockToConfirmDocument,
 } from '../../hooks/useStockCheck.generated';
 import { pantryTestIDs } from '../../testIDs';
@@ -287,4 +288,37 @@ it('offers Still good in place of Still have on a row whose date has come', asyn
   expect(answer('yogurt', StockCheckAnswer.StillHave)).toBeNull();
   expect(answer('rice', StockCheckAnswer.StillHave)).toBeTruthy();
   expect(answer('rice', StockCheckAnswer.StillGood)).toBeNull();
+});
+
+// Each check's stacks are cached under its own ids (`Query.pantryItemsByIds`).
+it("shows none of a reminder's stacks in the next one's check", async () => {
+  const named = (id: string, answered: boolean) =>
+    recordMock(StockCheckOfStacksDocument, {
+      ...(answered
+        ? { data: { pantryItemsByIds: [{ ...stack(id, 2), pantryId: 'P1' }] } }
+        : { held: true }),
+      match: vars => JSON.stringify(vars.ids) === JSON.stringify([id]),
+    });
+  const peas = named('peas', false);
+  const sheet = (visible: boolean, id: string) => (
+    <StockCheckSheet
+      visible={visible}
+      pantryItemIds={[id]}
+      onDismiss={jest.fn()}
+    />
+  );
+  const { rerender } = renderWithApollo(sheet(true, 'milk'), {
+    operationMocks: [named('milk', true).mock, peas.mock],
+  });
+  await drainTimers();
+  const milkRow = () =>
+    screen.queryByTestId(pantryTestIDs.stockCheckRow('milk'));
+  expect(milkRow()).toBeTruthy();
+
+  rerender(sheet(false, 'milk'));
+  await drainTimers();
+  rerender(sheet(true, 'peas'));
+  await drainTimers();
+  expect(peas.fired).toHaveLength(1);
+  expect(milkRow()).toBeNull();
 });

@@ -127,6 +127,13 @@ const readPantryItems = batchedEventRead(async (client, ids) => {
     { ids },
     'PantryItem',
   );
+  // Only the rows are wanted: each burst names other ids, and the persisted
+  // cache would otherwise keep every burst's list.
+  client.cache.evict({
+    id: 'ROOT_QUERY',
+    fieldName: 'pantryItemsByIds',
+    args: { ids },
+  });
   return data ? data.pantryItemsByIds.map(item => item.id) : null;
 });
 

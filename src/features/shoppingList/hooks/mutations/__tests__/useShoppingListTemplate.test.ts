@@ -17,7 +17,7 @@ import {
   GetShoppingListItemsFilteredDocument,
   MarkAsTemplateDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CopyableShoppingListFragmentDoc } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
 import { useShoppingListTemplate } from '../useShoppingListTemplate';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
@@ -189,8 +189,8 @@ describe('useShoppingListTemplate', () => {
       seedCache([
         {
           data: TEMPLATE,
-          fragment: CopyableShoppingListFragmentDoc,
-          fragmentName: 'CopyableShoppingListFragment',
+          fragment: CopySource_ShoppingListFragmentDoc,
+          fragmentName: 'copySource_shoppingList',
         },
       ]);
 
@@ -337,8 +337,8 @@ describe('useShoppingListTemplate', () => {
               },
             },
           },
-          fragment: CopyableShoppingListFragmentDoc,
-          fragmentName: 'CopyableShoppingListFragment',
+          fragment: CopySource_ShoppingListFragmentDoc,
+          fragmentName: 'copySource_shoppingList',
         },
       ]);
 

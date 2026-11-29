@@ -5,6 +5,8 @@
     "expiring": "Expiring",
     "noExpiry": "No expiry",
     "stopTrackingDate": "Stop tracking the date",
+    "stopTrackingDateTitle": "Stop tracking the date?",
+    "stopTrackingDateBody": "No more expiry reminders for this item, and its packages lose their dates too.",
     "amount": "Amount",
     "nutrition": "Nutrition",
     "noShoppingListSelectedTitle": "No Shopping List Selected",

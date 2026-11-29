@@ -29,9 +29,9 @@ import { createHash } from 'crypto';
  *
  * Re-record by running this test: the failure message prints the new hash.
  */
-// A comment only (`cacheFieldPolicies.ts` names its probe test): the stored
-// shape is unchanged, so an old blob restores safely.
-const REVIEWED_CACHE_POLICY_HASH = '4bf085d9ac270c03';
+// `Query.pantryItemsByIds` is keyed by `ids`: an old blob's single list is a
+// key nothing reads, so it restores safely.
+const REVIEWED_CACHE_POLICY_HASH = 'b6f2dfc82bb1cbe7';
 
 const FEATURES = join('src', 'features');
 

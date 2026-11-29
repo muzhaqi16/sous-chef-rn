@@ -1,4 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
+import { localFirstFragment } from '#apollo/utils/localFirstFields';
 import { isRecord } from '#utils/isRecord';
 import type { QueuedMutation } from './types';
 
@@ -44,20 +45,43 @@ export function nameOfChange({
 /**
  * What the person calls rows a write names by id alone, as the device holds
  * them when it is made: a row can be gone by the time the change is refused.
- * Ids are unique cuids, so a `Type:id` key is found by its id.
+ * Rows of a known type are read where they are stored; any other is found by
+ * its id in a copy of the whole store, as ids are unique cuids.
  */
 export function nameOfRows(
   cache: ApolloCache,
   ids: readonly string[],
+  type: string | null,
 ): string | undefined {
   if (ids.length === 0) return undefined;
-  const store: unknown = cache.extract();
-  if (!isRecord(store)) return undefined;
-  const keys = Object.keys(store);
-  const names = ids.flatMap(id => {
-    const key = keys.find(entry => entry.endsWith(`:${id}`));
-    const name = key ? nameIn(store[key]) : undefined;
-    return name ? [name] : [];
-  });
+  const rows = type
+    ? ids.map(id => storedRow(cache, type, id))
+    : scannedRows(cache, ids);
+  const names = rows.flatMap(row => nameIn(row) ?? []);
   return names.length > 0 ? names.join(', ') : undefined;
 }
+
+/**
+ * A row's name fields; a type has only one of them. Under the pending layers,
+ * as a delete's own layer has already hidden the row it names.
+ */
+const storedRow = (cache: ApolloCache, type: string, id: string): unknown => {
+  const cacheId = cache.identify({ __typename: type, id });
+  if (!cacheId) return undefined;
+  return cache.readFragment({
+    id: cacheId,
+    fragment: localFirstFragment(type, 'itemName name'),
+    returnPartialData: true,
+    optimistic: false,
+  });
+};
+
+const scannedRows = (cache: ApolloCache, ids: readonly string[]): unknown[] => {
+  const store: unknown = cache.extract();
+  if (!isRecord(store)) return [];
+  const keys = Object.keys(store);
+  return ids.map(id => {
+    const key = keys.find(entry => entry.endsWith(`:${id}`));
+    return key ? store[key] : undefined;
+  });
+};
