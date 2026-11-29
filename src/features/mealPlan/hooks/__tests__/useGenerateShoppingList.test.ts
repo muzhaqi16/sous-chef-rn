@@ -686,6 +686,31 @@ describe('generating a shopping list from a cached meal plan', () => {
     });
   });
 
+  it('deducts nothing and says the pantry was not checked when none of it is held', async () => {
+    useStore.setState({ apiReachable: false });
+    const create = createMock();
+    const cache = seedPlan(planOf(twoMeals));
+
+    const { result } = renderHookWithApollo(
+      () => useGenerateShoppingList(PLAN_ID),
+      { operationMocks: [create.mock, addMock().mock], cache },
+    );
+    await act(async () => {
+      await result.current.generateShoppingList();
+    });
+
+    const fired = create.fired[0] as {
+      input?: { items?: Array<{ quantity: number }> };
+    };
+    expect(fired.input?.items?.map(item => item.quantity)).toEqual([6, 2]);
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('generateShoppingList.pantryNotChecked'),
+    );
+    expect(toastService.info).not.toHaveBeenCalledWith(
+      t('generateShoppingList.pantryPartlyChecked'),
+    );
+  });
+
   // The pantry the device holds is read cache-only: a pantry past its first
   // page is held only in part until the pantry feed has read it whole.
   describe('with a pantry held only in part', () => {

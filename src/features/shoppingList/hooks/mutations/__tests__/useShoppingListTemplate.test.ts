@@ -19,6 +19,8 @@ import {
 import { CopyableShoppingListFragmentDoc } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { useShoppingListTemplate } from '../useShoppingListTemplate';
 import { useStore } from '#store';
+import { toastService } from '#services/toastService';
+import { t } from '#i18n';
 
 const LIST_FRAGMENT = gql`
   fragment useShoppingListTemplate_list on ShoppingList {
@@ -337,6 +339,9 @@ describe('useShoppingListTemplate', () => {
           key.startsWith('ShoppingList:'),
         ),
       ).toEqual(['ShoppingList:template-1']);
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('shoppingListScreens.copySourceNotLoaded'),
+      );
     });
 
     it('loads the rest of a template it holds part of while online, then copies every line', async () => {
