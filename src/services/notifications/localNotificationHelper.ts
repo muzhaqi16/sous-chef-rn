@@ -2,7 +2,7 @@ import notifee, {
   AndroidImportance,
   AndroidStyle,
   EventType,
-} from '@notifee/react-native';
+} from 'react-native-notify-kit';
 import { Platform } from 'react-native';
 import { errorService } from '#services/errorService';
 import { routeNotificationTap } from '#services/push/pushNotificationRouting';

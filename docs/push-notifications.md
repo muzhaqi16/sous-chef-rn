@@ -159,7 +159,8 @@ one member left arrives as that notification itself.
 **Where `title` / `body` live differs by platform:** iOS puts them in
 `aps.alert` (the OS auto-displays it when backgrounded/killed), so they are _not_
 in the iOS `data`; Android sends **data-only** (no `notification` block), so
-`title` / `body` ride inside the FCM `data` and Notifee draws the tray entry.
+`title` / `body` ride inside the FCM `data` and react-native-notify-kit draws the
+tray entry.
 
 **Foreground display is suppressed on iOS** (`AppDelegate`'s `willPresent`
 returns `[]`) so no OS banner shows while the app is open — the in-app WebSocket
