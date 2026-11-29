@@ -8,12 +8,14 @@ import { resolveImageUrl } from '#utils/imageUtils';
 import { requirePlatform } from '#platform/install';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/data/useDataState';
+import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { errorService } from '#services/errorService';
 import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { expiryFromDays, expiryLabel } from '#domain/expiry';
 import { formatQuantityDisplay } from '#utils/formatQuantity';
+import { UsePantryItemSuggestions_PantryItemFragmentDoc } from './usePantryItemSuggestions.generated';
 import type { SuggestionsHookResult } from '#features/catalog/types';
 
 /**
@@ -78,6 +80,20 @@ export function usePantryItemSuggestions({
   });
 
   const sections = data?.pantry?.suggestions;
+  const expiringIds = (sections?.expiringSoon ?? []).flatMap(
+    ({ pantryItemId }) => (pantryItemId ? [pantryItemId] : []),
+  );
+  const expiringStacks = useFragmentList({
+    fragment: UsePantryItemSuggestions_PantryItemFragmentDoc,
+    fragmentName: 'usePantryItemSuggestions_pantryItem',
+    from: expiringIds.map(id => ({ __typename: 'PantryItem', id })),
+  });
+  // A stack the device does not hold reads as stated, as a date with no kind does.
+  const expiryKinds = new Map(
+    expiringStacks.flatMap(stack =>
+      stack ? [[stack.id, stack.expiryKind]] : [],
+    ),
+  );
   const grouped = {
     lowStock: (sections?.lowStock ?? []).map(row =>
       toRow(row, amountLeft(row, t)),
@@ -87,7 +103,13 @@ export function usePantryItemSuggestions({
         row,
         row.daysUntilExpiry === null
           ? null
-          : expiryLabel(expiryFromDays(row.daysUntilExpiry, null), t),
+          : expiryLabel(
+              expiryFromDays(
+                row.daysUntilExpiry,
+                row.pantryItemId ? expiryKinds.get(row.pantryItemId) : null,
+              ),
+              t,
+            ),
       ),
     ),
     recentlyDeleted: (sections?.recentlyDeleted ?? []).map(row => toRow(row)),
