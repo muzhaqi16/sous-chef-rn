@@ -135,13 +135,22 @@ function mergeAuthoritativeFirstPage(
   const tail = coversWholeList
     ? []
     : edgesPastFirstPage(existingEdges, incomingEdges, incomingIds);
+  const tailIds = new Set(tail.map(readEdgeNodeId));
+  // A row left out of the page but cached before its last row is gone only if
+  // the device held the server's order; a row written locally may belong on a
+  // later page instead, which the cached cursor would vouch it is not.
+  const droppedOne = existingEdges.some(edge => {
+    const id = readEdgeNodeId(edge);
+    return id != null && !incomingIds.has(id) && !tailIds.has(id);
+  });
 
   return {
     ...incoming,
     edges: tail.length > 0 ? [...incomingEdges, ...tail] : incomingEdges,
     // A surviving tail means the loaded window still extends past this page, so
-    // the cached cursor — not this page's — describes where `fetchMore` resumes.
-    ...(tail.length > 0 && existing.pageInfo
+    // the cached cursor — not this page's — describes where `fetchMore` resumes,
+    // unless a row was dropped: then the page's own cursor brings it back.
+    ...(tail.length > 0 && existing.pageInfo && !droppedOne
       ? { pageInfo: existing.pageInfo }
       : {}),
   };

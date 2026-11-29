@@ -505,6 +505,23 @@ describe('cache pagination integration', () => {
       expect(conn.read()?.totalCount).toBe(7);
     });
 
+    // Held whole in the device's own order (rows a copy wrote), then read from
+    // the server in its order: `x` sits before the first page's last row here
+    // but on the server's second page.
+    it('keeps a row its first page left out reachable from the next page', () => {
+      const conn = open();
+      conn.write(['x', 'a', 'b', 'c', 'y']);
+      conn.write(['a', 'b', 'c'], { hasNextPage: true, totalCount: 5 });
+      expect(conn.state()).toMatchObject({
+        hasNextPage: true,
+        endCursor: 'after-c',
+      });
+
+      conn.write(['x', 'y'], { after: 'after-c', totalCount: 5 });
+      expect([...(conn.ids() ?? [])].sort()).toEqual(['a', 'b', 'c', 'x', 'y']);
+      expect(conn.state()?.hasNextPage).toBe(false);
+    });
+
     it('takes a cursorless refetch with no next page as the whole list', () => {
       const conn = open();
       conn.write(['a', 'b'], { hasNextPage: true });
