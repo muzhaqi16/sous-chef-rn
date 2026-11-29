@@ -94,8 +94,8 @@ interface RemoveOptions {
 
 /**
  * Apollo serializes a `storeFieldName`'s args two ways, `storageLocations:{…}`
- * (array `keyArgs`) or `things({…})` (none), so the FIRST delimiter decides.
- * `docs/verified-library-behaviour.md#apollo-storefieldname-has-two-serialized-forms`
+ * (array `keyArgs`) or `things({…})` (none), so the FIRST delimiter decides
+ * (`cacheShapes.library.test.ts`).
  */
 function storeFieldArgs(storeFieldName: string): string | null {
   const paren = storeFieldName.indexOf('(');
@@ -193,6 +193,14 @@ export function skipUnmatchedFilterVariants(
         isActiveFilter(value) && (!(key in equals) || equals[key] !== value),
     );
   };
+}
+
+/** What a cached variant was read with for `key`: in its `filters`, else top-level. */
+export function variantArgument(storeFieldName: string, key: string): unknown {
+  const parsed = parseStoreFieldArgs(storeFieldName);
+  if (!parsed || 'unparseable' in parsed) return undefined;
+  const { filters } = parsed.args;
+  return isRecord(filters) && key in filters ? filters[key] : parsed.args[key];
 }
 
 /** A variant read with no filter and no order: every row, in the client's order. */

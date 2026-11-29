@@ -744,6 +744,78 @@ describe('a stock check', () => {
       amountLeft: expect.objectContaining({ value: 7.5, unitId: 'lb' }),
     });
   });
+
+  // Only the due package moves; the stack keeps the date of its soonest one.
+  it('dates a Still good stack by its soonest package, due or not', () => {
+    const device = stocked();
+    const batch = (
+      id: string,
+      expiresOn: string,
+      expiryKind: ExpiryKind,
+    ): NonNullable<
+      NonNullable<
+        MockDataFor<
+          typeof GetPantryItemBatchesDocument
+        >['pantryItemBatchesConnection']
+      >['edges']
+    >[number] => ({
+      __typename: 'PantryItemBatchEdge',
+      node: {
+        __typename: 'PantryItemBatch',
+        id,
+        status: BatchStatus.Active,
+        expiresOn,
+        expiresAtIsManual: true,
+        expiryKind,
+      },
+    });
+    seedQuery(device.cache, {
+      query: GetPantryItemBatchesDocument,
+      variables: { pantryItemId: 'held' },
+      data: {
+        pantryItemBatchesConnection: {
+          __typename: 'PantryItemBatchConnection',
+          totalCount: 2,
+          pageInfo: { __typename: 'PageInfo', hasNextPage: false },
+          edges: [
+            batch('due', '2026-10-29', ExpiryKind.Label),
+            batch('ahead', '2026-10-31', ExpiryKind.Label),
+          ],
+        },
+      },
+    });
+
+    device.writes.begin(
+      RecordPantryStockCheckDocument,
+      { today: TODAY, input: { pantryId: PANTRY_ID, entries: [] } },
+      {
+        pantryId: PANTRY_ID,
+        rows: [
+          {
+            pantryItemId: 'held',
+            itemName: 'Milk',
+            held: null,
+            stillGood: {
+              today: TODAY,
+              expiresOn: '2026-11-04',
+              expiryKind: ExpiryKind.PerishableEstimate,
+            },
+          },
+        ],
+        now: NOW,
+      } satisfies StockCheckInputs,
+    );
+
+    expect(device.cache.extract(true)['PantryItem:held']).toMatchObject({
+      expiresOn: '2026-10-31',
+      earliestBatchExpiresOn: '2026-10-31',
+      expiryKind: ExpiryKind.Label,
+    });
+    expect(device.cache.extract(true)['PantryItemBatch:due']).toMatchObject({
+      expiresOn: '2026-11-04',
+      expiryKind: ExpiryKind.PerishableEstimate,
+    });
+  });
 });
 
 describe('a restock', () => {

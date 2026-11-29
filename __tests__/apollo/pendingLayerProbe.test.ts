@@ -3,8 +3,10 @@ import { makeCache } from '#apollo/cache';
 
 /**
  * What an optimistic layer keeps over later writes to the root, and how layers
- * can be swapped. Apollo Client 4.2.12. Recorded in
- * docs/verified-library-behaviour.md.
+ * can be swapped: a layer copies the whole entity it writes, a layer change
+ * inside `cache.batch({ update })` is undone, and only
+ * `batch({ optimistic, removeOptimistic, update })` swaps layers in one
+ * notification. `src/apollo/pendingWrites/` rests on these.
  */
 
 const ROW = gql`

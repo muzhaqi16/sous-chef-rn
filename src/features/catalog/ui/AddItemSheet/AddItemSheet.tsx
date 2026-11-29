@@ -12,12 +12,11 @@ import { ItemSuggestionsList } from '#features/catalog/ui/ItemSuggestionsList';
 import { ReportItemForm } from '#features/catalog/ui/ReportItemForm/ReportItemForm';
 import { SearchBar, type SearchBarRef } from '#components/molecules/SearchBar';
 import { SuggestionListItem } from '#features/catalog/components/SuggestionListItem';
-import { AppPressable } from '#components/atoms/AppPressable';
-import { Icon } from '#components/atoms/Icon';
 import { useItemAutocomplete } from '#features/catalog/hooks/useItemAutocomplete';
 import type { AddItemSheetProps, SuggestionGroupConfig } from './types';
 import { SuggestionDrilldown } from './SuggestionDrilldown';
 import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -177,21 +176,15 @@ function AddItemSheetContent<T extends BaseSuggestionItem>({
     const sectionTitle = t(groupConfig.titleKey);
 
     return (
-      <View key={groupConfig.key} style={styles.suggestionSection}>
+      <View key={groupConfig.key}>
         <View style={styles.sectionHeader}>
           <SectionHeader variant="overline">{sectionTitle}</SectionHeader>
           {!!hasMore && (
-            <AppPressable
+            <TextLink
+              label={t('labels.more')}
               onPress={() => setActiveSourceKey(groupConfig.key)}
-              style={styles.moreButton}
-              accessibilityRole="button"
               accessibilityLabel={`${t('labels.more')} ${sectionTitle}`}
-            >
-              <Text role="label" tone="accent">
-                {t('labels.more')}
-              </Text>
-              <Icon name="chevron-forward" size="xs" tone="primary" />
-            </AppPressable>
+            />
           )}
         </View>
         {preview.map(item =>
@@ -243,14 +236,11 @@ function AddItemSheetContent<T extends BaseSuggestionItem>({
           keyboardShouldPersistTaps="handled"
         >
           {/* Header */}
-          <Text role="subheading" style={styles.title}>
-            {t(config.titleKey)}
-          </Text>
+          <Text role="subheading">{t(config.titleKey)}</Text>
 
           {/* Search Input */}
           <SearchBar
             ref={searchBarRef}
-            containerStyle={styles.searchBar}
             testID={catalogTestIDs.addItemSheetSearchInput(config.testIDPrefix)}
             placeholder={t(config.searchPlaceholderKey)}
             onChangeText={handleSearchChange}
@@ -359,16 +349,11 @@ const styles = StyleSheet.create(theme => ({
   scrollView: {
     flex: 1,
   },
+  // Titled suggestion sections under the search: spaced as a page's sections.
   contentContainer: {
     paddingHorizontal: theme.layout.pageGutter,
     paddingTop: theme.spacing.md,
-  },
-  title: {
-    marginBottom: theme.spacing.lg,
-  },
-  // The sections and results below carry no top margin of their own.
-  searchBar: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.layout.sectionGap,
   },
   // Every header is as tall as the "More" target some hold, so all sections
   // keep one rhythm.
@@ -378,12 +363,6 @@ const styles = StyleSheet.create(theme => ({
     justifyContent: 'space-between',
     minHeight: theme.sizes.touchTarget.min,
     marginBottom: theme.spacing.xs,
-  },
-  moreButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs / 2,
-    minHeight: theme.sizes.touchTarget.min,
   },
   centeredSpinner: {
     padding: theme.spacing.xl,
@@ -395,8 +374,5 @@ const styles = StyleSheet.create(theme => ({
   },
   emptyMessage: {
     marginBottom: theme.spacing.xs,
-  },
-  suggestionSection: {
-    marginBottom: theme.spacing.lg,
   },
 }));

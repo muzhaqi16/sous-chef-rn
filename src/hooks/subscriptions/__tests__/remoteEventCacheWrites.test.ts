@@ -223,6 +223,13 @@ describe('a pantry item created elsewhere', () => {
     expect(idsIn(PANTRY_VARIANTS.freezer)).toEqual([]);
     expect(idsIn(PANTRY_VARIANTS.otherShelf)).toEqual([]);
     expect(idsIn(PANTRY_VARIANTS.search)).toEqual([]);
+    // The row stays; the burst's own list does not, or every burst persists one.
+    expect(cache.extract()['PantryItem:item-new']).toBeDefined();
+    expect(
+      Object.keys(cache.extract().ROOT_QUERY ?? {}).filter(key =>
+        key.startsWith('pantryItemsByIds'),
+      ),
+    ).toEqual([]);
   });
 });
 

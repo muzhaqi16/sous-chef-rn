@@ -124,25 +124,23 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
       </View>
 
       {/* Servings Input */}
-      <View style={styles.section}>
-        <Controller
-          control={control}
-          name="servings"
-          render={({ field, fieldState }) => (
-            <FractionInput
-              ref={field.ref}
-              label={t('markCookedModal.servingsMade')}
-              value={field.value}
-              onChangeText={field.onChange}
-              placeholder={t('markCookedModal.servingsPlaceholderPrefix', {
-                count: defaultServings || 1,
-              })}
-              error={fieldState.error?.message}
-              testID={recipesTestIDs.cookServings}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="servings"
+        render={({ field, fieldState }) => (
+          <FractionInput
+            ref={field.ref}
+            label={t('markCookedModal.servingsMade')}
+            value={field.value}
+            onChangeText={field.onChange}
+            placeholder={t('markCookedModal.servingsPlaceholderPrefix', {
+              count: defaultServings || 1,
+            })}
+            error={fieldState.error?.message}
+            testID={recipesTestIDs.cookServings}
+          />
+        )}
+      />
 
       {/* Deduct from Pantry Toggle */}
       <View style={styles.toggleSection}>
@@ -206,24 +204,22 @@ const MarkCookedForm: React.FC<MarkCookedFormProps> = ({
       ) : null}
 
       {/* Notes (Optional) */}
-      <View style={styles.section}>
-        <Controller
-          control={control}
-          name="notes"
-          render={({ field }) => (
-            <FormInput
-              ref={field.ref}
-              label={t('labels.notesOptional')}
-              value={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              placeholder={t('markCookedModal.notesPlaceholder')}
-              multiline
-              numberOfLines={2}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="notes"
+        render={({ field }) => (
+          <FormInput
+            ref={field.ref}
+            label={t('labels.notesOptional')}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            placeholder={t('markCookedModal.notesPlaceholder')}
+            multiline
+            numberOfLines={2}
+          />
+        )}
+      />
     </>
   );
 };
@@ -257,21 +253,16 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.md,
   },
   recipeInfo: {
-    marginBottom: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.base,
     backgroundColor: theme.colors.surfaceVariant,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
   },
-  section: {
-    marginBottom: theme.spacing.lg,
-  },
   toggleSection: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing.lg,
     paddingVertical: theme.spacing.md,
   },
   toggleInfo: {

@@ -83,6 +83,7 @@ export const noteTipFact = (fact: TipFact): void => {
 export const hasTipFact = (fact: TipFact, userId?: string): boolean =>
   !!userId && (storeApi.getState().tipFacts[userId] ?? []).includes(fact);
 
-export const incrementLoginCount = (userId: string): void => {
-  storeApi.getState().incrementLoginCount(userId);
+/** A sign-in here; `onBoarded`: the account was already set up. */
+export const recordSignIn = (userId: string, onBoarded: boolean): void => {
+  storeApi.getState().recordSignIn(userId, onBoarded);
 };

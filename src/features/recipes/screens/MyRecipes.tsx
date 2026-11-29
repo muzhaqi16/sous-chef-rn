@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -19,6 +18,7 @@ import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTrac
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { recipesTestIDs } from '#features/recipes/testIDs';
@@ -32,7 +32,7 @@ export const MyRecipes: React.FC = () => {
   useScreenTransition('MyRecipes');
   const { t } = useTranslation();
   const { toRecipeDetail, toRecipeEdit, toRecipeCreate } = useAppNavigation();
-  const listInset = useScreenListInset();
+  const listInset = useScreenListInset({ belowControls: true });
   const [searchQuery, setSearchQuery] = useState('');
 
   // Search filters on the device, so a query needs every page.
@@ -154,78 +154,81 @@ export const MyRecipes: React.FC = () => {
       scroll="list"
       gutter="none"
     >
-      <View style={styles.searchBarContainer}>
-        <SearchBar
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder={t('recipes.myRecipesSearchPlaceholder')}
-        />
-      </View>
-      {dataState === 'ready' &&
-      filteredRecipes.length === 0 &&
-      isLoadingRemainingPages ? (
-        <Loading size="small" message={t('recipes.myRecipesSearchingAll')} />
-      ) : dataState !== 'ready' || filteredRecipes.length === 0 ? (
-        <DataStateView
-          state={dataState === 'ready' ? 'empty' : dataState}
-          onRetry={handleRefresh}
-          empty={emptyProps}
-        />
-      ) : (
-        <FlashList
-          ref={flashListRef}
-          CellRendererComponent={perfCallbacks.CellRendererComponent}
-          onLoad={perfCallbacks.onLoad}
-          onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
-          onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
-          data={filteredRecipes}
-          keyExtractor={keyExtractor}
-          getItemType={getItemType}
-          renderItem={renderItem}
-          refreshControl={
-            <PlainScrollRefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-            />
-          }
-          onEndReached={handleEndReached}
-          ListHeaderComponent={
-            isSearchIncomplete ? (
-              <SearchIncompleteNotice onRetry={retryRemainingPages} />
-            ) : null
-          }
-          ListFooterComponent={
-            isLoadingRemainingPages ? (
-              <Loading
-                size="small"
-                message={t('recipes.myRecipesSearchingAll')}
-                style={styles.loadingRemaining}
+      <ListWithControls
+        controls={
+          <SearchBar
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder={t('recipes.myRecipesSearchPlaceholder')}
+          />
+        }
+      >
+        {dataState === 'ready' &&
+        filteredRecipes.length === 0 &&
+        isLoadingRemainingPages ? (
+          <Loading size="small" message={t('recipes.myRecipesSearchingAll')} />
+        ) : dataState !== 'ready' || filteredRecipes.length === 0 ? (
+          <DataStateView
+            state={dataState === 'ready' ? 'empty' : dataState}
+            onRetry={handleRefresh}
+            empty={emptyProps}
+          />
+        ) : (
+          <FlashList
+            ref={flashListRef}
+            CellRendererComponent={perfCallbacks.CellRendererComponent}
+            onLoad={perfCallbacks.onLoad}
+            onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
+            onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
+            data={filteredRecipes}
+            keyExtractor={keyExtractor}
+            getItemType={getItemType}
+            renderItem={renderItem}
+            refreshControl={
+              <PlainScrollRefreshControl
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
               />
-            ) : (
-              <PaginationFooter
-                hasMore={hasMore}
-                isFetchingMore={isLoadingMore}
-                itemCount={filteredRecipes.length}
-              />
-            )
-          }
-          contentContainerStyle={[styles.listContent, listInset]}
-          {...FLASHLIST_DEFAULTS.fullScreen}
-        />
-      )}
+            }
+            onEndReached={handleEndReached}
+            ListHeaderComponentStyle={styles.listHeader}
+            ListHeaderComponent={
+              isSearchIncomplete ? (
+                <SearchIncompleteNotice onRetry={retryRemainingPages} />
+              ) : null
+            }
+            ListFooterComponent={
+              isLoadingRemainingPages ? (
+                <Loading
+                  size="small"
+                  message={t('recipes.myRecipesSearchingAll')}
+                  style={styles.loadingRemaining}
+                />
+              ) : (
+                <PaginationFooter
+                  hasMore={hasMore}
+                  isFetchingMore={isLoadingMore}
+                  itemCount={filteredRecipes.length}
+                />
+              )
+            }
+            contentContainerStyle={[styles.listContent, listInset]}
+            {...FLASHLIST_DEFAULTS.fullScreen}
+          />
+        )}
+      </ListWithControls>
     </SubScreen>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  searchBarContainer: {
-    paddingHorizontal: theme.spacing.md,
+  listHeader: {
+    paddingBottom: theme.layout.rowGap,
   },
   loadingRemaining: {
     flex: 0,
   },
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.smPlus,
   },
 }));

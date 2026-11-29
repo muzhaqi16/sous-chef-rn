@@ -18,6 +18,7 @@ import { useBrandLists } from '#features/profile/hooks/useBrandLists';
 import { AddBrandSheet } from '#features/profile/components/AddBrandSheet';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { brandListNameSchema } from './brandListName';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 type BrandListScreenProps = StaticScreenProps<{ listId: string }>;
 
@@ -92,7 +93,7 @@ export const BrandListScreen: React.FC<BrandListScreenProps> = ({ route }) => {
               {t('brandLists.noBrands')}
             </Text>
           ) : (
-            <View>
+            <RowGroup>
               {list.brands.map(brand => (
                 <RowCard
                   key={brand.entryId}
@@ -116,7 +117,7 @@ export const BrandListScreen: React.FC<BrandListScreenProps> = ({ route }) => {
                   />
                 </RowCard>
               ))}
-            </View>
+            </RowGroup>
           )}
           <View>
             <RowCard testID={profileTestIDs.brandListRename}>
@@ -161,7 +162,6 @@ export const BrandListScreen: React.FC<BrandListScreenProps> = ({ route }) => {
 
 const styles = StyleSheet.create(theme => ({
   content: {
-    paddingTop: theme.spacing.md,
-    gap: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
 }));

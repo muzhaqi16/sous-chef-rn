@@ -46,7 +46,7 @@ export function onCacheWrite(cache: InMemoryCache, listener: () => void): void {
   };
 
   // No forced `resetResultCache`: an evict already invalidates every read of
-  // the entity. Verified: #apollo-gc-needs-no-result-cache-reset-to-drop-evicted-entities
+  // the entity (`gcResultCache.library.test.ts`).
   cache.gc = function (gcOptions?: { resetResultCache?: boolean }) {
     const result = originalGc(gcOptions);
     listener();

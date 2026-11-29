@@ -8,6 +8,10 @@ import { ApolloClient, gql, type DocumentNode } from '@apollo/client';
 import { makeCache } from '../cache';
 import { APOLLO_DEFAULT_OPTIONS } from '../defaultOptions';
 import { seedQuery, testMockLink } from '#/test-utils/apolloMockProvider';
+import {
+  GetShoppingListItemsFilteredDocument,
+  GetShoppingListTemplatesDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 
 type Cache = ReturnType<typeof makeCache>;
 type Vars = Record<string, unknown>;
@@ -36,7 +40,10 @@ const HOME: Entity = { __typename: 'Home', id: 'home-1' };
 const PANTRY: Entity = { __typename: 'Pantry', id: 'pantry-1' };
 const LIST: Entity = { __typename: 'ShoppingList', id: 'list-1' };
 
-/** A `<type>Connection` page whose end cursor is `after-<its last id>`. */
+/**
+ * A `<type>Connection` page whose end cursor is `after-<its last id>`, or null
+ * for a page with no rows, as the API answers one.
+ */
 function connection(
   type: string,
   nodes: (string | Node)[],
@@ -45,6 +52,7 @@ function connection(
   const rows = nodes.map(node =>
     typeof node === 'string' ? { id: node } : node,
   );
+  const last = rows.at(-1);
   return {
     __typename: `${type}Connection`,
     edges: rows.map(node => ({
@@ -54,7 +62,7 @@ function connection(
     pageInfo: {
       __typename: 'PageInfo',
       hasNextPage,
-      endCursor: `after-${rows.at(-1)?.id ?? ''}`,
+      endCursor: last ? `after-${last.id}` : null,
     },
     totalCount,
   };
@@ -442,6 +450,78 @@ describe('cache pagination integration', () => {
       expect(conn.state()).toEqual(ABC_LOADED);
     });
 
+    // Rows past the cursor went between pages: a housemate removed them, or a
+    // page already arrived through a local write. The answer still ends paging.
+    it('ends paging on an empty last page answered for its cursor', () => {
+      const conn = open();
+      conn.write(['a', 'b'], { hasNextPage: true, totalCount: 3 });
+      conn.write([], { after: 'after-b', totalCount: 2 });
+
+      expect(conn.state()).toEqual({
+        ids: ['a', 'b'],
+        hasNextPage: false,
+        endCursor: 'after-b',
+      });
+      expect(conn.read()?.totalCount).toBe(2);
+    });
+
+    it('ends paging on a last page of rows it already holds', () => {
+      const conn = open();
+      conn.write(['a', 'b'], { hasNextPage: true, totalCount: 2 });
+      conn.write(['b'], { after: 'after-b', totalCount: 2 });
+
+      expect(conn.state()).toEqual({
+        ids: ['a', 'b'],
+        hasNextPage: false,
+        endCursor: 'after-b',
+      });
+      expect(conn.read()?.totalCount).toBe(2);
+    });
+
+    it('keeps its place when an earlier page is answered late', () => {
+      const conn = open();
+      conn.write(['a', 'b'], { hasNextPage: true, totalCount: 7 });
+      conn.write(['c', 'd'], {
+        after: 'after-b',
+        hasNextPage: true,
+        totalCount: 7,
+      });
+      conn.write(['e', 'f'], {
+        after: 'after-d',
+        hasNextPage: true,
+        totalCount: 7,
+      });
+      // Page two again, answered after page three, now carrying a new row.
+      conn.write(['c', 'x'], {
+        after: 'after-b',
+        hasNextPage: true,
+        totalCount: 8,
+      });
+
+      expect(conn.state()).toMatchObject({
+        hasNextPage: true,
+        endCursor: 'after-f',
+      });
+      expect(conn.read()?.totalCount).toBe(7);
+    });
+
+    // Held whole in the device's own order (rows a copy wrote), then read from
+    // the server in its order: `x` sits before the first page's last row here
+    // but on the server's second page.
+    it('keeps a row its first page left out reachable from the next page', () => {
+      const conn = open();
+      conn.write(['x', 'a', 'b', 'c', 'y']);
+      conn.write(['a', 'b', 'c'], { hasNextPage: true, totalCount: 5 });
+      expect(conn.state()).toMatchObject({
+        hasNextPage: true,
+        endCursor: 'after-c',
+      });
+
+      conn.write(['x', 'y'], { after: 'after-c', totalCount: 5 });
+      expect([...(conn.ids() ?? [])].sort()).toEqual(['a', 'b', 'c', 'x', 'y']);
+      expect(conn.state()?.hasNextPage).toBe(false);
+    });
+
     it('takes a cursorless refetch with no next page as the whole list', () => {
       const conn = open();
       conn.write(['a', 'b'], { hasNextPage: true });
@@ -599,6 +679,74 @@ describe('cache pagination integration', () => {
         .watchQuery({ query: LIST_ITEMS, variables: { id: LIST.id } })
         .fetchMore({ variables: { after: 'after-a' } });
       expect(items.ids()).toEqual(['a', 'b']);
+    });
+  });
+
+  // A template is an ordinary list the items screen shows. The picker's answer
+  // carries no lines: in that shared entry they lacked what the screen reads.
+  describe('a template list read by the items screen and the template picker', () => {
+    const ID = 'list-1';
+    const LINES = Array.from({ length: 130 }, (_, i) => `line-${i}`);
+    const SCREEN = { id: ID, first: 25, isPurchased: false };
+
+    const screenPage = (cache: Cache, from: number, to: number) =>
+      seedQuery(cache, {
+        query: GetShoppingListItemsFilteredDocument,
+        variables: from === 0 ? SCREEN : { ...SCREEN, after: `c-${from - 1}` },
+        data: {
+          shoppingList: {
+            __typename: 'ShoppingList',
+            id: ID,
+            itemsConnection: {
+              edges: LINES.slice(from, to).map((id, offset) => ({
+                cursor: `c-${from + offset}`,
+                node: { id, sortOrder: id, shoppingList: { id: ID } },
+              })),
+              pageInfo: { hasNextPage: to < 130, endCursor: `c-${to - 1}` },
+              totalCount: 130,
+            },
+          },
+        },
+      });
+
+    const screenRead = (cache: Cache) => {
+      const conn = cache.readQuery({
+        query: GetShoppingListItemsFilteredDocument,
+        variables: SCREEN,
+      })?.shoppingList?.itemsConnection;
+      return (
+        conn && {
+          ids: conn.edges.map(edge => edge.node.id),
+          endCursor: conn.pageInfo.endCursor,
+        }
+      );
+    };
+
+    it('reads whole after the picker, and pages on from its own cursor', () => {
+      const cache = makeCache();
+      screenPage(cache, 0, 25);
+
+      seedQuery(cache, {
+        query: GetShoppingListTemplatesDocument,
+        variables: { first: 50 },
+        data: {
+          shoppingLists: {
+            edges: [
+              { node: { __typename: 'ShoppingList', id: ID, name: 'Weekly' } },
+            ],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      });
+      expect(screenRead(cache)).toEqual({
+        ids: LINES.slice(0, 25),
+        endCursor: 'c-24',
+      });
+
+      for (let from = 25; from < 130; from += 25) {
+        screenPage(cache, from, Math.min(from + 25, 130));
+      }
+      expect(screenRead(cache)?.ids).toEqual(LINES);
     });
   });
 

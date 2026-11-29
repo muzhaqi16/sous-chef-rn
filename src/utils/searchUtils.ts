@@ -1,26 +1,17 @@
 /**
- * Client-side list filtering: a fast substring check first, then a strict Fuse
- * fuzzy match so a one-character typo ("tomatoe" → "Tomato") still matches.
+ * The one text match for a list search, the API's pantry search rule
+ * (`PantryItemFilters.search`): every typed word is in one of the texts, in any
+ * order. A term with no letters or digits matches as typed.
  */
-
-import Fuse from 'fuse.js';
-
-const FUZZY_THRESHOLD = 0.3;
-
-const fuzzyMatch = (
-  text: string | null | undefined,
-  query: string,
+export const matchesEveryWord = (
+  texts: ReadonlyArray<string | null | undefined>,
+  term: string,
 ): boolean => {
-  if (!text || !query) return false;
-
-  const lowerText = text.toLowerCase();
-  const lowerQuery = query.toLowerCase();
-  if (lowerText.includes(lowerQuery)) return true;
-
-  // Fuse construction over a single-element collection is cheap; the
-  // index has only one record. Only the typo path pays for this.
-  const fuse = new Fuse([text], { threshold: FUZZY_THRESHOLD });
-  return fuse.search(query).length > 0;
+  const needle = term.trim().toLowerCase();
+  if (!needle) return true;
+  const haystacks = texts.flatMap(text => (text ? [text.toLowerCase()] : []));
+  const words = needle.match(/[\p{L}\p{N}]+/gu) ?? [needle];
+  return words.every(word => haystacks.some(text => text.includes(word)));
 };
 
 export const shoppingListItemSearch = <
@@ -28,19 +19,9 @@ export const shoppingListItemSearch = <
 >(
   item: T,
   query: string,
-): boolean => {
-  const trimmed = query.trim();
-  if (!trimmed) return true;
-  return (
-    fuzzyMatch(item.itemName, trimmed) || fuzzyMatch(item.category, trimmed)
-  );
-};
+): boolean => matchesEveryWord([item.itemName, item.category], query);
 
 export const pantryItemSearch = <T extends { itemName?: string | null }>(
   item: T,
   query: string,
-): boolean => {
-  const trimmed = query.trim();
-  if (!trimmed) return true;
-  return fuzzyMatch(item.itemName, trimmed);
-};
+): boolean => matchesEveryWord([item.itemName], query);

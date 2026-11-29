@@ -152,28 +152,26 @@ const IngredientForm: React.FC<IngredientFormProps> = ({
             ))}
           </View>
         ) : null}
-        <View style={styles.autocompleteWrapper}>
-          <Controller
-            control={control}
-            name="name"
-            render={({ field, fieldState }) => (
-              <ItemAutocompleteField
-                chaining={{ inputRef: field.ref }}
-                variant="inline"
-                label={t('recipes.ingredientName')}
-                value={field.value}
-                onChangeText={name => {
-                  field.onChange(name);
-                  setValue('itemId', null);
-                }}
-                onSelectItem={handleItemSelect}
-                placeholder={t('recipes.ingredientNamePlaceholder')}
-                error={fieldState.error?.message}
-                required
-              />
-            )}
-          />
-        </View>
+        <Controller
+          control={control}
+          name="name"
+          render={({ field, fieldState }) => (
+            <ItemAutocompleteField
+              chaining={{ inputRef: field.ref }}
+              variant="inline"
+              label={t('recipes.ingredientName')}
+              value={field.value}
+              onChangeText={name => {
+                field.onChange(name);
+                setValue('itemId', null);
+              }}
+              onSelectItem={handleItemSelect}
+              placeholder={t('recipes.ingredientNamePlaceholder')}
+              error={fieldState.error?.message}
+              required
+            />
+          )}
+        />
 
         <FieldRow>
           <Controller
@@ -318,9 +316,6 @@ const styles = StyleSheet.create(theme => ({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: theme.spacing.sm,
-  },
-  autocompleteWrapper: {
-    marginBottom: theme.spacing.md,
   },
   switchRow: {
     flexDirection: 'row',

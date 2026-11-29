@@ -32,9 +32,7 @@
     "yourRecipes": "Tus recetas",
     "noSavedRecipes": "Aún no hay recetas guardadas",
     "noResults": "No hay recetas que coincidan con tu búsqueda",
-    "addRecipeFailed": "No se pudo añadir la receta. Inténtalo de nuevo.",
-    "dietGlutenFree": "SG",
-    "dietDairyFree": "SL"
+    "addRecipeFailed": "No se pudo añadir la receta. Inténtalo de nuevo."
   },
   "emptyDay": {
     "title": "Sin comidas planificadas",
@@ -118,7 +116,8 @@
     "defaultName": "Lista de la compra para {{name}}",
     "someSkipped_one": "Se omitió {{count}} entrada porque su receta no está descargada.",
     "someSkipped_other": "Se omitieron {{count}} entradas porque sus recetas no están descargadas.",
-    "pantryNotChecked": "No se descontó tu despensa: abre la despensa una vez para tenerla disponible."
+    "pantryNotChecked": "No se descontó tu despensa: abre la despensa una vez para tenerla disponible.",
+    "pantryPartlyChecked": "Solo se revisó parte de tu despensa, así que algunos artículos que ya tienes pueden estar en la lista."
   },
   "saveAsTemplate": {
     "sharedWithHome": "Esta plantilla se compartirá con {{name}}",

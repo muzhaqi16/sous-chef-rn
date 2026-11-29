@@ -204,28 +204,32 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
 
         {/* Content */}
         <View style={styles.content}>
-          <Text role="body" style={styles.description}>
-            {copy.message}
-          </Text>
+          <Text role="body">{copy.message}</Text>
 
-          {!!invitation.inviterName && (
-            <View style={styles.inviterContainer}>
-              <Icon name="person" size="xs" tone="textSecondary" />
-              <Text role="caption" tone="secondary" style={styles.inviterText}>
-                {t('labels.invitedBy', { name: invitation.inviterName })}
+          <View style={styles.meta}>
+            {!!invitation.inviterName && (
+              <View style={styles.metaLine}>
+                <Icon name="person" size="xs" tone="textSecondary" />
+                <Text
+                  role="caption"
+                  tone="secondary"
+                  style={styles.inviterText}
+                >
+                  {t('labels.invitedBy', { name: invitation.inviterName })}
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.metaLine}>
+              <Icon
+                name={invitation.type === 'HOME_INVITE' ? 'home' : 'cart'}
+                size="xs"
+                tone="textSecondary"
+              />
+              <Text role="label" tone="secondary" style={styles.entityText}>
+                {invitation.entityName}
               </Text>
             </View>
-          )}
-
-          <View style={styles.entityContainer}>
-            <Icon
-              name={invitation.type === 'HOME_INVITE' ? 'home' : 'cart'}
-              size="xs"
-              tone="textSecondary"
-            />
-            <Text role="label" tone="secondary" style={styles.entityText}>
-              {invitation.entityName}
-            </Text>
           </View>
         </View>
       </DialogBody>
@@ -304,23 +308,18 @@ const styles = StyleSheet.create(theme => ({
     padding: theme.spacing.xs,
   },
   content: {
-    paddingTop: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
-  description: {
-    marginBottom: theme.spacing.md,
+  // Who sent it and what it opens, read as one.
+  meta: {
+    gap: theme.spacing.sm,
   },
-  inviterContainer: {
+  metaLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: theme.spacing.sm,
   },
   inviterText: {
     marginLeft: theme.spacing.xs,
-  },
-  entityContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: theme.spacing.md,
   },
   entityText: {
     marginLeft: theme.spacing.xs,

@@ -1,7 +1,7 @@
 import type { TranslateFn } from '#i18n';
 import { BatchStatus, ItemCondition } from '#graphql/generated/schemaTypes';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
-import { daysUntilExpiry } from '#domain/expiry';
+import { daysUntilExpiry, stillGoodMove } from '#domain/expiry';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import type { PantryItemSheet } from '#features/pantry/components/PantryItemDetailSheets';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
@@ -89,6 +89,28 @@ export function pantryItemHeaderActions({
             accessibilityLabel: t('relinkItem.action'),
             onPress: () => openSheet({ type: 'relink' }),
             testID: pantryTestIDs.itemRelinkButton,
+          },
+        ] satisfies HeaderAction[])
+      : []),
+    ...(actions.handleStillGood &&
+    stillGoodMove(item, today) &&
+    permissions.canEditItems
+      ? ([
+          {
+            icon: 'checkmark-done-outline',
+            accessibilityLabel: t('pantryScreen.stockCheckStillGood'),
+            onPress: actions.handleStillGood,
+            testID: pantryTestIDs.itemStillGoodButton,
+          },
+        ] satisfies HeaderAction[])
+      : []),
+    ...(item.expiresOn && permissions.canEditItems
+      ? ([
+          {
+            icon: 'calendar-clear-outline',
+            accessibilityLabel: t('pantryItemDetail.stopTrackingDate'),
+            onPress: actions.handleStopTrackingDate,
+            testID: pantryTestIDs.itemStopTrackingDateButton,
           },
         ] satisfies HeaderAction[])
       : []),

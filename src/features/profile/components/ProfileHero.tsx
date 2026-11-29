@@ -150,11 +150,9 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   );
 };
 
-const styles = StyleSheet.create(theme => ({
+const styles = StyleSheet.create({
   hero: {
     alignItems: 'center',
-    paddingTop: theme.spacing.lg,
-    paddingBottom: theme.spacing.md,
   },
   avatar: {
     width: AVATAR_SIZE,
@@ -176,4 +174,4 @@ const styles = StyleSheet.create(theme => ({
   info: {
     alignItems: 'center',
   },
-}));
+});

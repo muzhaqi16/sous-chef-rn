@@ -3,7 +3,6 @@
  * to the OS setting, in `withTiming`, `withSpring`, `withRepeat` and the
  * entering/exiting builders. That is why `src/theme/motion.ts` has no reduced
  * twin of each token and no call site branches on reduce motion.
- * Verified: #reanimated-applies-reduce-motion-itself
  */
 
 import { readFileSync } from 'fs';

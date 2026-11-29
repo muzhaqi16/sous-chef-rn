@@ -90,7 +90,6 @@ const styles = StyleSheet.create(theme => ({
     justifyContent: 'center',
   },
   cancelButton: {
-    marginTop: theme.spacing.lg,
     paddingVertical: theme.spacing.md,
     alignItems: 'center',
   },

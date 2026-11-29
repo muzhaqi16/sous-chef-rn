@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
+import { TextLink } from '#components/atoms/TextLink';
 import { useTranslation } from '#i18n';
-import { Pressable } from '#components/atoms/themedComponents';
 import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
 import { Sheet } from '#components/templates/Sheet';
 import { FlashList } from '@shopify/flash-list';
@@ -100,13 +100,15 @@ const IngredientSelector: React.FC<{
     searchQuery: query,
     searchFn: pantryItemSearch,
   });
+  const showSearch = screen.pantryItems.length > 8;
+  const showSelection = screen.selectedIngredients.size > 0;
 
   return (
     <>
       {/* Non-scrollable header */}
       <View style={styles.header}>
         {/* Search bar — shown when > 8 items */}
-        {screen.pantryItems.length > 8 && (
+        {showSearch ? (
           <SearchBar
             placeholder={t('recipes.searchIngredientsPlaceholder')}
             testID={recipesTestIDs.ingredientSearchInput}
@@ -115,27 +117,22 @@ const IngredientSelector: React.FC<{
             autoCapitalize="none"
             returnKeyType="search"
           />
-        )}
+        ) : null}
 
         {/* Selection counter */}
-        {screen.selectedIngredients.size > 0 && (
+        {showSelection ? (
           <View style={styles.selectionRow}>
             <Text role="caption" tone="secondary">
               {t('labels.selected', {
                 count: screen.selectedIngredients.size,
               })}
             </Text>
-            <Pressable
+            <TextLink
+              label={t('labels.clearAll')}
               onPress={screen.clearSelectedIngredients}
-              accessibilityRole="button"
-              style={styles.clearAll}
-            >
-              <Text role="label" tone="accent">
-                {t('labels.clearAll')}
-              </Text>
-            </Pressable>
+            />
           </View>
-        )}
+        ) : null}
       </View>
       {/* The list fills what the header leaves. */}
       <IngredientSelectionProvider
@@ -149,7 +146,10 @@ const IngredientSelector: React.FC<{
           getItemType={getItemType}
           renderItem={renderIngredientItem}
           extraData={screen.selectedIngredients.size}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            showSearch || showSelection ? styles.listLead : undefined,
+          ]}
           showsVerticalScrollIndicator={false}
           onEndReached={
             screen.pantryHasMore ? screen.loadMorePantryItems : undefined
@@ -191,21 +191,21 @@ const IngredientSelector: React.FC<{
 const styles = StyleSheet.create(theme => ({
   header: {
     paddingHorizontal: theme.layout.pageGutter,
+    gap: theme.layout.stackGap,
   },
   selectionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: theme.spacing.sm,
-  },
-  clearAll: {
-    minHeight: theme.sizes.touchTarget.min,
-    justifyContent: 'center',
   },
   // The rows' inset is the list's content, so the whole width scrolls it.
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
     paddingBottom: theme.spacing.xl,
+  },
+  // Below the header; the sheet's title row already spaces a bare list.
+  listLead: {
+    paddingTop: theme.layout.stackGap,
   },
   emptyMessage: {
     marginTop: theme.spacing.xl,

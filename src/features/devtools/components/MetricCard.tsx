@@ -9,7 +9,7 @@ export const MetricCard: React.FC<{
   subtitle?: string;
   children: React.ReactNode;
 }> = ({ title, subtitle, children }) => (
-  <View style={styles.metricsSection}>
+  <View>
     <Text role="heading" style={styles.sectionTitle}>
       {title}
     </Text>

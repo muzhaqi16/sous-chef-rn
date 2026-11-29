@@ -565,6 +565,23 @@ Dependabot proposes upgrades; it fails nothing, and its
 `open-pull-requests-limit: 0` on the actions ecosystem stops version-update PRs
 only. Detection does not depend on either.
 
+### Pinned dependencies
+
+A pin names its reason and the test that lifts it; an upgrade PR runs that test.
+
+- **`@apollo/client` 4.2.12.** From 4.3.0 (apollographql/apollo-client#13406),
+  a read that fails while a local write's optimistic layer lands is handed the
+  cache's partial row as `dataState: 'partial'` under `returnPartialData: false`:
+  offline, an errored read plus any local write hands a screen a row missing
+  fields. Lifts when `src/apollo/__tests__/partialAfterFailedRead.library.test.ts`
+  passes on the newer version.
+- **`react-native-pager-view` 10.0.2.** `react-native-tab-view` 4.3 types
+  `TabView`'s props as pager-view's minus a fixed list plus its own `lazy`,
+  `lazyPreloadDistance` and `renderLazyPlaceholder`; 10.0.3 adds props of those
+  names with other types, so a `TabView` passing `renderLazyPlaceholder` stops
+  typechecking. The one left (`ShoppingListTabs`) passes only `lazy`, so the pin
+  lifts when `npm run typecheck` passes on 10.0.3.
+
 ### Git hooks (installed by husky on `npm install`)
 
 | Hook           | Runs                                                                                                                                                                                                                                                                      |

@@ -45,7 +45,7 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
 }) => {
   const { t } = useTranslation();
   return (
-    <View style={styles.container}>
+    <View>
       <SectionHeader variant="title" style={styles.sectionTitle}>
         {t('recipes.ingredientsCount', { count: ingredients.length })}
       </SectionHeader>
@@ -104,9 +104,6 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.lg,
-  },
   sectionTitle: {
     marginBottom: theme.spacing.sm,
   },

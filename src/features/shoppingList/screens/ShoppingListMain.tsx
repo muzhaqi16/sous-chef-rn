@@ -1,9 +1,8 @@
 import React, { useEffect } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { useIsFocused, useRoute } from '@react-navigation/native';
-import { StyleSheet } from 'react-native-unistyles';
 import { SearchBar } from '#components/molecules/SearchBar';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { FilterTabBar } from '#features/shoppingList/components/ShoppingListTabs/FilterTabBar';
 import { ShoppingListErrorBoundary } from '#components/providers/ScreenErrorBoundary';
 import { DeferredScreen } from '#components/performance/DeferredScreen';
@@ -100,20 +99,25 @@ const ShoppingListMainFallback: React.FC = () => {
       scroll="list"
       gutter="none"
     >
-      <View style={styles.searchBarContainer}>
-        <SearchBar
-          value=""
-          onChangeText={noop}
-          placeholder={t('shoppingListScreen.searchPlaceholder')}
-          editable={false}
-        />
-      </View>
-      <FilterTabBar
-        navigationState={{ index: 0, routes: skeletonRoutes }}
-        jumpTo={noop}
-        counts={{ shopping: 0, purchased: 0 }}
-      />
-      <ShoppingListSkeleton />
+      <ListWithControls
+        controls={
+          <>
+            <SearchBar
+              value=""
+              onChangeText={noop}
+              placeholder={t('shoppingListScreen.searchPlaceholder')}
+              editable={false}
+            />
+            <FilterTabBar
+              navigationState={{ index: 0, routes: skeletonRoutes }}
+              jumpTo={noop}
+              counts={{ shopping: 0, purchased: 0 }}
+            />
+          </>
+        }
+      >
+        <ShoppingListSkeleton />
+      </ListWithControls>
     </Screen>
   );
 };
@@ -127,9 +131,3 @@ export const ShoppingListMain: React.FC = () => (
     />
   </ShoppingListErrorBoundary>
 );
-
-const styles = StyleSheet.create(theme => ({
-  searchBarContainer: {
-    paddingHorizontal: theme.layout.pageGutter,
-  },
-}));

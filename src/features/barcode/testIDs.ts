@@ -5,7 +5,6 @@
 export const barcodeTestIDs = {
   /** `ProductResultCard`'s edit action: the press target, and its label. */
   productEditAction: 'product-result-edit-action',
-  productEditActionLabel: 'product-result-edit-action-label',
   /** What a pantry add records: its summary, which opens the fields below. */
   scanAmountSummary: 'scan-amount-summary',
   scanAmountQuantity: 'scan-amount-quantity',

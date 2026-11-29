@@ -100,7 +100,7 @@
         "MONTHLY_REPORT": "Your monthly report",
         "test": "Test notification",
         "listCompleted": "Shopping list completed",
-        "expiryDigest": "Expiring this week",
+        "expiryDigest": "Expiring soon",
         "authored": "Announcement",
         "unknown": "Notification"
       },
@@ -139,6 +139,9 @@
         "expiryDigest_one": "{{names}} expires soon",
         "expiryDigest_other": "{{names}} expire soon",
         "expiryDigestMore_other": "{{names}} and {{count}} more expire soon",
+        "expiryDigestEstimate_one": "{{names}} may expire soon",
+        "expiryDigestEstimate_other": "{{names}} may expire soon",
+        "expiryDigestEstimateMore_other": "{{names}} and {{count}} more may expire soon",
         "expiryDigestCount_one": "{{count}} item expires soon",
         "expiryDigestCount_other": "{{count}} items expire soon",
         "HOME_JOINED": "A new member joined your home",

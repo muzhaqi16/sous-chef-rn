@@ -8,13 +8,15 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { DataStateView } from '#components/organisms/DataStateView';
+import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { formatRelativeToNow } from '#utils/formatters/date';
+import type { Translate } from '#i18n/types';
 import {
   StockCheckAnswer,
-  StockConfidence,
   StockDoubtReason,
 } from '#graphql/generated/schemaTypes';
 import { useOpening } from '#hooks/ui/useOpening';
@@ -23,54 +25,119 @@ import {
   DEFAULT_WASTE_REASON,
   WASTE_REASON_OPTIONS,
 } from '#features/pantry/utils/wasteReasons';
-import { CollapsibleChipPicker } from './CollapsibleChipPicker';
-import { useStockCheck } from '../hooks/useStockCheck';
+import { CollapsibleChipPicker } from '../components/CollapsibleChipPicker';
+import {
+  useStockCheck,
+  useStockCheckOf,
+  type StockCheckRow,
+} from '../hooks/useStockCheck';
 import { pantryTestIDs } from '../testIDs';
 import {
   stockCheckChoice,
   stockCheckSchema,
   type StockCheckFormValues,
-} from './stockCheckFormConfig';
+} from '../components/stockCheckFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
-const ANSWERS: readonly StockCheckAnswer[] = [
-  StockCheckAnswer.StillHave,
-  StockCheckAnswer.SomeLeft,
-  StockCheckAnswer.UsedUp,
-  StockCheckAnswer.ThrewOut,
+/** A row whose date has come is vouched for, Still good, rather than only held. */
+const stillOf = (row: StockCheckRow): StockCheckAnswer =>
+  row.stillGood ? StockCheckAnswer.StillGood : StockCheckAnswer.StillHave;
+
+/** The two first answers; Gone is Used up, a correction to zero. */
+const choicesOf = (
+  row: StockCheckRow,
+): { key: StockCheckAnswer; label: TranslationKey }[] => [
+  {
+    key: stillOf(row),
+    label: row.stillGood
+      ? 'pantryScreen.stockCheckStillGood'
+      : 'pantryScreen.stockCheckStillHave',
+  },
+  { key: StockCheckAnswer.UsedUp, label: 'pantryScreen.stockCheckGone' },
 ];
 
-const answerLabel = (answer: StockCheckAnswer): TranslationKey => {
-  switch (answer) {
-    case StockCheckAnswer.SomeLeft:
-      return 'pantryScreen.stockCheckSomeLeft';
+/** The first answer a picked answer shows as chosen. */
+const shownChoice = (
+  row: StockCheckRow,
+  picked: StockCheckAnswer | null,
+): StockCheckAnswer | null => {
+  switch (picked) {
+    case null:
+      return null;
     case StockCheckAnswer.UsedUp:
-      return 'pantryScreen.stockCheckUsedUp';
     case StockCheckAnswer.ThrewOut:
-      return 'pantryScreen.stockCheckThrewOut';
+      return StockCheckAnswer.UsedUp;
     case StockCheckAnswer.StillHave:
+    case StockCheckAnswer.StillGood:
+    case StockCheckAnswer.SomeLeft:
     default:
-      return 'pantryScreen.stockCheckStillHave';
+      return stillOf(row);
   }
 };
 
 /**
- * How sure the server is the stack is still there; a stack it gave no answer
- * for is not known, never sure. Null for a level this build predates.
+ * The detail a first answer opens, one tap further, and the way back: Still
+ * have opens an amount left, Gone opens Threw out with its reason.
  */
-const levelLabel = (level: StockConfidence | null): TranslationKey | null => {
-  switch (level) {
+const refinementOf = (
+  row: StockCheckRow,
+  picked: StockCheckAnswer | null,
+): { to: StockCheckAnswer; label: TranslationKey; opens: boolean } | null => {
+  switch (picked) {
+    case StockCheckAnswer.StillHave:
+    case StockCheckAnswer.StillGood:
+      return {
+        to: StockCheckAnswer.SomeLeft,
+        label: 'pantryScreen.stockCheckOnlySomeLeft',
+        opens: true,
+      };
+    case StockCheckAnswer.SomeLeft:
+      return {
+        to: stillOf(row),
+        label: 'pantryScreen.stockCheckAllThere',
+        opens: false,
+      };
+    case StockCheckAnswer.UsedUp:
+      return {
+        to: StockCheckAnswer.ThrewOut,
+        label: 'pantryScreen.stockCheckThrewItOut',
+        opens: true,
+      };
+    case StockCheckAnswer.ThrewOut:
+      return {
+        to: StockCheckAnswer.UsedUp,
+        label: 'pantryScreen.stockCheckUsedUp',
+        opens: false,
+      };
     case null:
-      return 'pantryScreen.stockLevelUnknown';
-    case StockConfidence.High:
-      return 'pantryScreen.stockLevelHigh';
-    case StockConfidence.Medium:
-      return 'pantryScreen.stockLevelMedium';
-    case StockConfidence.Low:
-      return 'pantryScreen.stockLevelLow';
     default:
       return null;
   }
+};
+
+/**
+ * The server's evidence on a row, in the app's words. The date it was last
+ * confirmed says "not checked in a while" with the time in it, so it stands in
+ * for that reason; a stack the server gave no answer for is not known.
+ */
+const evidenceOf = (row: StockCheckRow, t: Translate): string[] => {
+  const confirmed = row.lastConfirmedAt
+    ? t('pantryScreen.stockLastConfirmed', {
+        when: formatRelativeToNow(new Date(row.lastConfirmedAt)),
+      })
+    : null;
+  const reasons = row.reasons.flatMap(reason => {
+    if (reason === StockDoubtReason.NotConfirmedRecently && confirmed) {
+      return [];
+    }
+    const key = reasonLabel(reason);
+    return key ? [t(key)] : [];
+  });
+  return [
+    ...(row.level === null ? [t('pantryScreen.stockLevelUnknown')] : []),
+    ...reasons,
+    ...(confirmed ? [confirmed] : []),
+  ];
 };
 
 /** Why the server doubts a stack, in the app's words; null for one this build predates. */
@@ -92,6 +159,8 @@ const reasonLabel = (reason: StockDoubtReason): TranslationKey | null => {
 interface StockCheckSheetProps {
   visible: boolean;
   onDismiss: () => void;
+  /** The stacks to check, as a reminder names them; else the pantry's doubtful ones. */
+  pantryItemIds?: readonly string[];
 }
 
 type StockCheck = ReturnType<typeof useStockCheck>;
@@ -99,7 +168,11 @@ type StockCheck = ReturnType<typeof useStockCheck>;
 type StockCheckFormProps = Pick<
   StockCheck,
   'rows' | 'asking' | 'state' | 'retry' | 'answer'
-> & { onDismiss: () => void };
+> & {
+  onDismiss: () => void;
+  /** What a check with nothing left to ask says. */
+  empty?: EmptyStateProps;
+};
 
 /** One opening's answers: a stack still listed next time is asked afresh. */
 const StockCheckForm: React.FC<StockCheckFormProps> = ({
@@ -109,6 +182,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   retry,
   answer,
   onDismiss,
+  empty,
 }) => {
   const { t } = useTranslation();
   const {
@@ -126,6 +200,24 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   useSheetUnsavedInput(isDirty);
   const answers = useWatch({ control, name: 'rows' });
 
+  const choose = (row: StockCheckRow, next: StockCheckAnswer) => {
+    setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
+    setValue(`rows.${row.id}.seen`, row.version);
+    clearErrors('root.noneAnswered');
+    clearErrors([`rows.${row.id}.answer`, `rows.${row.id}.left`]);
+  };
+
+  // While today's answer is on its way, yesterday's evidence is not shown.
+  // What every row shares is said once, above them.
+  const checked = rows.map(row => ({
+    row,
+    evidence: asking ? [] : evidenceOf(row, t),
+  }));
+  const [first] = checked;
+  const shared = (first?.evidence ?? []).filter(part =>
+    checked.every(({ evidence }) => evidence.includes(part)),
+  );
+
   const onValid = async (values: StockCheckFormValues) => {
     const answered = rows.flatMap(row => {
       const choice = stockCheckChoice(row, values.rows[row.id]);
@@ -141,31 +233,32 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       });
       return;
     }
-    const { status, refused } = await answer(answered);
-    if (status === 'failed') return;
-    if (refused.length === 0) {
+    const { refused, unsent } = await answer(answered);
+    if (unsent.length === answered.length) return;
+    if (refused.length === 0 && unsent.length === 0) {
       onDismiss();
       return;
     }
-    // A refused row keeps its answer and says why, to be looked at again;
-    // counted again, it goes against the version the row shows by then. The
-    // empty defaults stay, so the kept answers still guard the close.
+
     reset(
       {
-        rows: Object.fromEntries(
-          refused.map(({ pantryItemId }) => [
-            pantryItemId,
-            { ...values.rows[pantryItemId], seen: undefined },
-          ]),
-        ),
+        rows: {
+          ...Object.fromEntries(unsent.map(id => [id, values.rows[id]])),
+          ...Object.fromEntries(
+            refused.map(({ pantryItemId }) => [
+              pantryItemId,
+              { ...values.rows[pantryItemId], seen: undefined },
+            ]),
+          ),
+        },
       },
       { keepDefaultValues: true },
     );
-    for (const { pantryItemId, message, field } of refused) {
+    for (const { pantryItemId, why, field } of refused) {
       const counted =
         values.rows[pantryItemId]?.answer === StockCheckAnswer.SomeLeft;
       setError(`rows.${pantryItemId}.${refusedField(field, counted)}`, {
-        message,
+        message: why,
       });
     }
   };
@@ -176,37 +269,34 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
         <SheetHeader
           title={t('pantryScreen.stockCheckTitle')}
           onClose={onDismiss}
-          confirm={{
-            onPress: () => {
-              void handleSubmit(onValid, reportValidationErrors)();
-            },
-            loading: isSubmitting,
-            testID: pantryTestIDs.stockCheckSave,
-          }}
+          // Nothing left to answer, nothing to save.
+          confirm={
+            state === 'empty'
+              ? undefined
+              : {
+                  onPress: () => {
+                    void handleSubmit(onValid, reportValidationErrors)();
+                  },
+                  loading: isSubmitting,
+                  testID: pantryTestIDs.stockCheckSave,
+                }
+          }
         />
       </SheetHeaderSlot>
       {/* A check the device cannot read says so, never an empty check. */}
       {rows.length === 0 ? (
-        <DataStateView state={state} onRetry={retry} />
+        <DataStateView state={state} onRetry={retry} empty={empty} />
       ) : null}
-      {rows.map(row => {
+      {shared.length > 0 ? (
+        <Text role="caption" tone="secondary">
+          {shared.join(' · ')}
+        </Text>
+      ) : null}
+      {checked.map(({ row, evidence }) => {
         const picked = answers[row.id]?.answer ?? null;
         const rowError = errors.rows?.[row.id]?.answer?.message;
-        // While today's answer is on its way, yesterday's evidence is not shown.
-        const evidence = asking
-          ? []
-          : [
-              ...[levelLabel(row.level), ...row.reasons.map(reasonLabel)]
-                .filter((key): key is TranslationKey => key !== null)
-                .map(key => t(key)),
-              ...(row.lastConfirmedAt
-                ? [
-                    t('pantryScreen.stockLastConfirmed', {
-                      when: formatRelativeToNow(new Date(row.lastConfirmedAt)),
-                    }),
-                  ]
-                : []),
-            ];
+        const own = evidence.filter(part => !shared.includes(part));
+        const refinement = refinementOf(row, picked);
         return (
           <View
             key={row.id}
@@ -221,28 +311,36 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
                 {row.amount}
               </Text>
             </View>
-            {evidence.length > 0 ? (
+            {own.length > 0 ? (
               <Text role="caption" tone="secondary">
-                {evidence.join(' · ')}
+                {own.join(' · ')}
               </Text>
             ) : null}
             <ChipScrollRow
-              options={ANSWERS.map(option => ({
-                key: option,
-                label: t(answerLabel(option)),
-                testID: pantryTestIDs.stockCheckAnswer(row.id, option),
+              options={choicesOf(row).map(({ key, label }) => ({
+                key,
+                label: t(label),
+                testID: pantryTestIDs.stockCheckAnswer(row.id, key),
               }))}
-              selected={picked}
-              onSelect={key => {
-                const next = ANSWERS.find(option => option === key);
-                if (!next) return;
-                setValue(`rows.${row.id}.answer`, next, { shouldDirty: true });
-                setValue(`rows.${row.id}.seen`, row.version);
-                clearErrors('root.noneAnswered');
-                clearErrors([`rows.${row.id}.answer`, `rows.${row.id}.left`]);
-              }}
+              // No answer yet is an empty selection, never a placeholder key.
+              selected={shownChoice(row, picked) ?? []}
+              onSelect={key => choose(row, key)}
               edgeFadeColor="surface"
             />
+            {refinement ? (
+              <View style={styles.linkRow}>
+                <TextLink
+                  label={t(refinement.label)}
+                  onPress={() => choose(row, refinement.to)}
+                  // The way back has no ID: its answer's chip carries that one.
+                  testID={
+                    refinement.opens
+                      ? pantryTestIDs.stockCheckAnswer(row.id, refinement.to)
+                      : undefined
+                  }
+                />
+              </View>
+            ) : null}
             {picked === StockCheckAnswer.SomeLeft ? (
               <>
                 <Controller
@@ -313,10 +411,6 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
 };
 
 /**
- * Up to five doubtful stacks, each answered Still have, Some left, Used up or
- * Threw out. Only answered rows are sent; closing leaves the rest as they were.
- */
-/**
  * The row field a refusal goes on: the input the server names, else the amount
  * when one was counted, as that is what is checked again, else the answer,
  * whose message sits under the waste reason too.
@@ -339,12 +433,31 @@ const refusedField = (
   }
 };
 
+/**
+ * Up to five doubtful stacks, each answered Still have or Gone, with Some left
+ * and Threw out one tap further. Only answered rows are sent; closing leaves
+ * the rest as they were.
+ */
 export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
   visible,
   onDismiss,
+  pantryItemIds,
 }) => {
-  const { rows, asking, state, retry, answer } = useStockCheck(visible);
+  const doubtful = useStockCheck(visible && !pantryItemIds);
+  // Asked whatever `visible` is, so a reminder's rows stay while it closes.
+  const named = useStockCheckOf(pantryItemIds ?? null);
+  const { rows, asking, state, retry, answer } = pantryItemIds
+    ? named
+    : doubtful;
   const opening = useOpening(visible);
+  const { t } = useTranslation();
+  // A reminder's stacks can all be gone by the time it is opened.
+  const empty: EmptyStateProps | undefined = pantryItemIds
+    ? {
+        title: t('pantryScreen.stockCheckAllGoneTitle'),
+        description: t('pantryScreen.stockCheckAllGoneBody'),
+      }
+    : undefined;
 
   return (
     <Sheet
@@ -364,6 +477,7 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
           retry={retry}
           answer={answer}
           onDismiss={onDismiss}
+          empty={empty}
         />
       ) : null}
     </Sheet>
@@ -384,5 +498,9 @@ const styles = StyleSheet.create(theme => ({
   },
   name: {
     flex: 1,
+  },
+  // A row, so the link keeps its own width rather than the column's.
+  linkRow: {
+    flexDirection: 'row',
   },
 }));

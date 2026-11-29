@@ -4,8 +4,10 @@ import { join } from 'path';
 /**
  * Nothing at build time or in JS notices this theme item going missing: text
  * still renders, and only a line with no width to spare loses its last word,
- * on Android 15+ alone. `docs/verified-library-behaviour.md`
- * § Android breaks a TextView's lines by glyph bounds.
+ * on Android 15+ alone: Android 15+ breaks a TextView's lines by glyph bounds
+ * and React Native measures by advances, so `AppTheme` sets
+ * `android:useBoundsForWidth` to `false` until React Native opts out itself
+ * (react-native#58280).
  */
 const read = (...segments: string[]) =>
   readFileSync(join(__dirname, '..', 'android', ...segments), 'utf8');

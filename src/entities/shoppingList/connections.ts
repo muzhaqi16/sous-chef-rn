@@ -6,10 +6,12 @@
  */
 
 import type { ApolloCache, Reference } from '@apollo/client';
+import type { ModifierDetails } from '@apollo/client/cache';
 import {
   type ConnectionData,
   createRemoveFromParentConnectionUpdater,
   safeEvictMany,
+  variantArgument,
 } from '#apollo/utils/cacheUpdaters';
 import { hideEntity, isHeld } from '#apollo/utils/writeLocalEntity';
 import type { ShoppingList } from '#graphql/generated/schemaTypes';
@@ -54,7 +56,7 @@ export function matchesFilter(
   key: string,
   value: boolean,
 ): boolean {
-  return storeFieldName.includes(`${key}":${value}`);
+  return variantArgument(storeFieldName, key) === value;
 }
 
 /** Shorthand: does this storeFieldName target the purchased variant? */
@@ -403,6 +405,26 @@ export function dropShoppingListRows(
   safeEvictMany(cache, rows);
 }
 
+interface RowKey {
+  sortOrder: string;
+  id: string;
+}
+
+/** The order the API lists a list's lines in: by `sortOrder`, ties by id. */
+const compareRowKeys = (first: RowKey, second: RowKey): number => {
+  if (first.sortOrder < second.sortOrder) return -1;
+  if (first.sortOrder > second.sortOrder) return 1;
+  return first.id.localeCompare(second.id);
+};
+
+/** An edge's place in that order, read from the row its node points at. */
+const edgeKeyReader =
+  (readField: ModifierDetails['readField']) =>
+  ({ node }: { node: Reference }): RowKey => ({
+    sortOrder: readField<string>('sortOrder', node) ?? '',
+    id: readField<string>('id', node) ?? '',
+  });
+
 /** Puts the rows still to buy, the one variant ordered by `sortOrder`, in order. */
 export function sortShoppingListRows(cache: ApolloCache, listId: string): void {
   cache.modify({
@@ -413,19 +435,12 @@ export function sortShoppingListRows(cache: ApolloCache, listId: string): void {
         { storeFieldName, readField },
       ) {
         if (!isUnpurchasedVariant(storeFieldName)) return existing;
-        const keyOf = (node: Reference | undefined) => ({
-          sortOrder: (node ? readField<string>('sortOrder', node) : '') ?? '',
-          id: (node ? readField<string>('id', node) : '') ?? '',
-        });
+        const keyOf = edgeKeyReader(readField);
         return {
           ...existing,
-          edges: [...(existing?.edges ?? [])].sort((a, b) => {
-            const first = keyOf(readField<Reference>('node', a));
-            const second = keyOf(readField<Reference>('node', b));
-            if (first.sortOrder < second.sortOrder) return -1;
-            if (first.sortOrder > second.sortOrder) return 1;
-            return first.id.localeCompare(second.id);
-          }),
+          edges: [...(existing?.edges ?? [])].sort((a, b) =>
+            compareRowKeys(keyOf(a), keyOf(b)),
+          ),
         };
       },
     },
@@ -497,9 +512,25 @@ export function addNewItemToShoppingListCache(
             cursor: item.id,
             node,
           };
+          // Where the API lists it: a row that asked for a place (a copied
+          // line) by its `sortOrder`, one that asked for none on top. A first
+          // page merged over rows in another order drops them.
+          const key: RowKey = {
+            sortOrder: readField<string>('sortOrder', node) ?? '',
+            id: item.id,
+          };
+          const keyOf = edgeKeyReader(readField);
+          const after =
+            key.sortOrder === ''
+              ? 0
+              : existing.edges.findIndex(
+                  edge => compareRowKeys(key, keyOf(edge)) < 0,
+                );
+          const edges = [...existing.edges];
+          edges.splice(after < 0 ? edges.length : after, 0, newEdge);
           return {
             ...existing,
-            edges: [newEdge, ...existing.edges],
+            edges,
             totalCount: (existing.totalCount ?? 0) + 1,
           };
         },

@@ -7,7 +7,6 @@
 
 import { skipToken, useQuery } from '@apollo/client/react';
 import { GetShoppingListTemplatesDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { COPYABLE_ITEM_LIMIT } from '#features/shoppingList/cache/copySource';
 import { extractNodes } from '#utils/connectionUtils';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
@@ -20,13 +19,9 @@ export interface ShoppingListTemplateOption {
 }
 
 export function useShoppingListTemplates(options: { skip?: boolean } = {}) {
-  // The lines come with the picker so a template can be copied offline;
-  // `copySource` reads them straight back out of the cache.
   const { data, error } = useQuery(
     GetShoppingListTemplatesDocument,
-    options.skip
-      ? skipToken
-      : { variables: { first: 50, copyableItemLimit: COPYABLE_ITEM_LIMIT } },
+    options.skip ? skipToken : { variables: { first: 50 } },
   );
 
   useApolloErrorLogger(GetShoppingListTemplatesDocument, error);

@@ -204,7 +204,7 @@ describe('GenerateShoppingListSheet', () => {
     });
   });
 
-  it('generates into the list picked', async () => {
+  it('generates into the list picked, and names it', async () => {
     const user = userEvent.setup();
     renderSheet();
     await user.press(screen.getByText('Existing List'));
@@ -215,6 +215,7 @@ describe('GenerateShoppingListSheet', () => {
       checkPantry: true,
       name: undefined,
       shoppingListId: 'sl-2',
+      shoppingListName: 'Party Supplies',
     });
   });
 

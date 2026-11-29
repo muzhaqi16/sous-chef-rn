@@ -152,7 +152,7 @@ export const SegmentedControl = <T extends string>({
   const variantStyles2 = styles.useVariants({ compact: isCompact });
 
   return (
-    <View style={variantStyles2.container} testID={testID}>
+    <View style={variantStyles2.labelled} testID={testID}>
       {label ? <Label required={required}>{label}</Label> : null}
       <View
         style={variantStyles2.segmentedControl}
@@ -187,13 +187,9 @@ export const SegmentedControl = <T extends string>({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.lg,
-    variants: {
-      compact: {
-        true: { marginBottom: theme.spacing.sm },
-      },
-    },
+  // A label over its control: the field spaces them, the label carries no margin.
+  labelled: {
+    gap: theme.spacing.sm,
   },
   segmentedControl: {
     flexDirection: 'row',

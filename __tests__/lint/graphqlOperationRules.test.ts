@@ -6,10 +6,8 @@
  * what the rules CATCH. Each case lints synthetic text at a real document's
  * path, because the parser resolves the schema relative to it.
  */
-import { execFileSync } from 'node:child_process';
-import * as path from 'node:path';
+import { runInNode } from '#/test-utils/runInNode';
 
-const ROOT = path.join(__dirname, '..', '..');
 const DOCUMENT = 'src/features/pantry/hooks/usePantryItemActions.graphql';
 
 type Case = { label: string; code: string; rule: string | null };
@@ -67,17 +65,12 @@ const lint = (cases: Case[]) => {
         )} });
         out.push({ label: c.label, ruleIds: result.messages.map(m => m.ruleId) });
       }
-      process.stdout.write(JSON.stringify(out));
+      report(out);
     })();
   `;
-  return JSON.parse(
-    execFileSync('node', ['-e', script], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      maxBuffer: 10 * 1024 * 1024,
-    }),
-  ) as Array<{ label: string; ruleIds: Array<string | null> }>;
+  return runInNode<Array<{ label: string; ruleIds: Array<string | null> }>>(
+    script,
+  );
 };
 
 describe('graphql operation rules', () => {

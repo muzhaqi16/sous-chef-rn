@@ -138,10 +138,8 @@ export const SetupSummary = ({
 const styles = StyleSheet.create(theme => ({
   summary: {
     alignSelf: 'stretch',
-    marginBottom: theme.spacing.xl,
   },
   lead: {
-    marginBottom: theme.spacing.md,
     paddingHorizontal: theme.spacing.lg,
   },
   line: {

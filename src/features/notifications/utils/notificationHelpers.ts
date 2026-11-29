@@ -8,7 +8,9 @@ import type { NotificationCopyData } from '#features/notifications/types';
 import type { Translate } from '#i18n/types';
 import {
   daysUntilExpiry as daysUntilExpiryOn,
+  expiryFromDays,
   expiryLabel,
+  isEstimateKind,
 } from '#domain/expiry';
 import type { TranslationKey } from '#i18n';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
@@ -18,10 +20,10 @@ import { cappedNames } from '#utils/cappedNames';
 export const getNotificationAction = (
   type: NotificationType,
   /**
-   * The stack the server names for the notification now. Null offers no stack
-   * action, since there is nothing for it to act on; absent predates the field.
+   * The stacks the notification names (`reminderStackIds`). None offers no
+   * stack action, since there is nothing for it to act on; absent predates them.
    */
-  pantryItemId?: string | null,
+  stackIds?: readonly string[],
 ): { requiresAction: boolean; actionType?: string } => {
   switch (type) {
     case NotificationType.HomeInvitation:
@@ -33,7 +35,7 @@ export const getNotificationAction = (
         actionType: 'ACCEPT_SHOPPING_LIST_INVITE',
       };
     case NotificationType.ExpiryReminder:
-      return pantryItemId === null
+      return stackIds?.length === 0
         ? { requiresAction: false }
         : { requiresAction: true, actionType: 'VIEW_EXPIRING_ITEMS' };
     case NotificationType.CollaborationAccepted:
@@ -60,6 +62,24 @@ export const getNotificationAction = (
     default:
       return { requiresAction: false };
   }
+};
+
+/**
+ * The stacks an expiry reminder names: a digest's items as it named them (read
+ * again as they are now), else the one stack the server names for it now.
+ */
+export const reminderStackIds = ({
+  data,
+  pantryItemId,
+}: {
+  data?: NotificationCopyData | null;
+  pantryItemId?: string | null;
+}): string[] => {
+  if (data?.__typename === 'ExpiryDigestNotificationData') {
+    const ids = (data.items ?? []).flatMap(item => item.pantryItemId ?? []);
+    return [...new Set(ids)];
+  }
+  return pantryItemId ? [pantryItemId] : [];
 };
 
 type CopyTypename = NotificationCopyData['__typename'];
@@ -153,7 +173,8 @@ const buildExpiryReminderMessage = (
   }
   return t('notifications.expiry.reminder', {
     name: buildExpiryName(fields, t),
-    status: expiryLabel(fields.daysUntilExpiry, t),
+    // A reminder names no kind, and the API reminds only of alerting dates.
+    status: expiryLabel(expiryFromDays(fields.daysUntilExpiry, null), t),
   });
 };
 
@@ -196,13 +217,25 @@ const buildDigestMessage = (
   if (names.length === 0) {
     return t('notifications.copy.message.expiryDigestCount', { count });
   }
+  // A guessed date is never stated as fact; one label date among them is.
+  const items = digest?.items ?? [];
+  const guessed =
+    items.length > 0 && items.every(item => isEstimateKind(item.expiryKind));
   const { shown, remainder } = cappedNames(names, count);
-  return remainder > 0
-    ? t('notifications.copy.message.expiryDigestMore', {
-        names: shown,
-        count: remainder,
-      })
-    : t('notifications.copy.message.expiryDigest', { names: shown, count });
+  if (remainder > 0) {
+    return t(
+      guessed
+        ? 'notifications.copy.message.expiryDigestEstimateMore'
+        : 'notifications.copy.message.expiryDigestMore',
+      { names: shown, count: remainder },
+    );
+  }
+  return t(
+    guessed
+      ? 'notifications.copy.message.expiryDigestEstimate'
+      : 'notifications.copy.message.expiryDigest',
+    { names: shown, count },
+  );
 };
 
 const buildHomeInvitationMessage = (

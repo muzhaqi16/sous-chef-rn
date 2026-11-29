@@ -244,7 +244,7 @@ class TextRecognitionModule(reactContext: ReactApplicationContext) :
   }
 
   // Play services' text model dies with SIGILL on the arm64 emulator, killing
-  // the app (docs/verified-library-behaviour.md); a rejection lets JS fall back.
+  // the app; a rejection lets JS fall back.
   private fun ocrCrashesHere(): Boolean =
     Build.HARDWARE == "ranchu" && Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a"
 

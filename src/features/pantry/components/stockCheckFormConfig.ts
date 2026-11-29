@@ -71,6 +71,8 @@ export function stockCheckChoice(
       return null;
     case StockCheckAnswer.StillHave:
       return { answer: StockCheckAnswer.StillHave };
+    case StockCheckAnswer.StillGood:
+      return { answer: StockCheckAnswer.StillGood };
     case StockCheckAnswer.UsedUp:
       return { answer: StockCheckAnswer.UsedUp };
     case StockCheckAnswer.ThrewOut:

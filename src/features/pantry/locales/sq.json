@@ -3,10 +3,10 @@
     "inLocation": " në {{location}}",
     "inThePantry": "Në qilar",
     "expiring": "Skadimi",
-    "expiryDaysAgo_one": "{{count}} ditë më parë",
-    "expiryDaysAgo_other": "{{count}} ditë më parë",
-    "expiryApprox": "≈ {{when}}",
     "noExpiry": "Pa skadim",
+    "stopTrackingDate": "Mos e ndiq më datën",
+    "stopTrackingDateTitle": "Të mos ndiqet më data?",
+    "stopTrackingDateBody": "Nuk do të ketë më kujtesa skadimi për këtë artikull, dhe paketimet e tij humbasin gjithashtu datën.",
     "amount": "Sasia",
     "nutrition": "Ushqyerja",
     "noShoppingListSelectedTitle": "Asnjë listë blerjesh e zgjedhur",
@@ -46,6 +46,10 @@
     "discardBatchesBody": "Kjo do t'i shënojë të gjitha grupet e skaduara si të shpenzuara.",
     "discardItemTitle": "Hidh artikullin e skaduar",
     "discardItemBody": "Kjo do të shënojë {{quantity}} {{unit}} të mbetura si të shpenzuara për shkak të skadimit.",
+    "discardPassedBatchesTitle": "Hidh grupet që u ka kaluar data",
+    "discardPassedBatchesBody": "Kjo do t'i shënojë si të shpenzuara të gjitha grupet që u ka kaluar data.",
+    "discardPassedItemTitle": "Hidh artikullin që i ka kaluar data",
+    "discardPassedItemBody": "Kjo do të shënojë {{quantity}} {{unit}} të mbetura si të shpenzuara.",
     "usage": {
       "entries": "Regjistrime",
       "mostRecent": "Më i fundit",
@@ -59,8 +63,7 @@
     "removedTitle": "Ky artikull nuk është më në qilarin tënd",
     "removedBody": "U hoq, ndoshta nga një pajisje tjetër.",
     "hiddenTitle": "Ky artikull nuk të shfaqet",
-    "hiddenBody": "Është në një qilar që nuk mund ta shohësh. Kush e menaxhon shtëpinë mund të të lejojë ta shohësh.",
-    "expiryEstimated": "Datë e vlerësuar"
+    "hiddenBody": "Është në një qilar që nuk mund ta shohësh. Kush e menaxhon shtëpinë mund të të lejojë ta shohësh."
   },
   "pantrySettings": {
     "createTitle": "Krijo qilar të ri",
@@ -322,21 +325,23 @@
     "stockCheckEntry_other": "{{count}} artikuj për të kontrolluar",
     "stockCheckTitle": "I ke ende këto?",
     "stockCheckStillHave": "E kam ende",
-    "stockCheckSomeLeft": "Ka mbetur pak",
+    "stockCheckStillGood": "Ende në gjendje të mirë",
+    "stockCheckGone": "Nuk e kam më",
+    "stockCheckOnlySomeLeft": "Ka mbetur vetëm pak?",
+    "stockCheckAllThere": "Asgjë s'ka mbaruar",
+    "stockCheckThrewItOut": "E hodhe?",
     "stockCheckUsedUp": "Mbaroi",
-    "stockCheckThrewOut": "E hodha",
     "stockCheckLeft": "Ka mbetur, në {{unit}}",
     "stockCheckInside": "Sa përmbajnë, në {{unit}}",
     "stockCheckStale": "Ka ndryshuar që kur e pe. Kontrolloje sërish.",
     "stockCheckFailed": "Kontrolli nuk u ruajt. Provo sërish.",
     "stockCheckNoneAnswered": "Zgjidh një përgjigje për të paktën një artikull.",
+    "stockCheckAllGoneTitle": "Këta artikuj nuk janë më në qilarin tënd",
+    "stockCheckAllGoneBody": "U përdorën ose u hoqën, ndoshta nga një pajisje tjetër.",
     "stockDoubtNotConfirmed": "Pa u kontrolluar prej kohësh",
     "stockDoubtPastExpiry": "I ka kaluar data",
     "stockDoubtPastRunOut": "Zakonisht do të kishte mbaruar",
     "stockDoubtRunOutSoon": "Zakonisht mbaron së shpejti",
-    "stockLevelHigh": "Ndoshta është ende këtu",
-    "stockLevelMedium": "Ia vlen ta kontrollosh",
-    "stockLevelLow": "Ndoshta ka mbaruar",
     "stockLevelUnknown": "Nuk dihet",
     "stockLastConfirmed": "Konfirmimi i fundit: {{when}}"
   },
@@ -385,23 +390,6 @@
     "openExisting": "Hap",
     "failedTitle": "Kjo hyrje nuk u kalua",
     "failedBody": "Mbeti siç ishte. Kontrollo lidhjen dhe provo përsëri."
-  },
-  "expirationAction": {
-    "cooked": "Gatuar",
-    "shared": "Ndarë me dikë",
-    "wasted": "Hedhur / Shpërdoruar",
-    "noAction": "Pa asnjë veprim",
-    "expiringSoon": "Po skadon së shpejti",
-    "title": "Çfarë ndodhi me {{itemName}}?",
-    "thisItem": "këtë artikull",
-    "toast": {
-      "CONSUMED": "Shënuar si i konsumuar",
-      "COOKED": "Shënuar si i gatuar",
-      "EXTENDED": "Afati i ruajtjes u zgjat",
-      "NO_ACTION": "U hoq",
-      "SHARED": "Shënuar si i ndarë",
-      "WASTE": "Shënuar si i hedhur"
-    }
   },
   "expiration": {
     "noExpiryDate": "Pa datë skadimi"

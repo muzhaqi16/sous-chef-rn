@@ -10,7 +10,6 @@ import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 
 // Attached from the container's first commit: a transition attached in the
 // commit that changes the height animates nothing.
-// Verified: #reanimated-css-transitions-need-a-baseline-commit.
 const SLIDE: CSSTransitionProperties = {
   transitionProperty: ['height', 'opacity'],
   transitionDuration: motion.timing.STANDARD,
@@ -36,7 +35,6 @@ interface RevealProps {
  */
 export const Reveal: React.FC<RevealProps> = ({ open, children }) => {
   // Reanimated's CSS transitions ignore reduce motion.
-  // Verified: #reanimated-css-transitions-ignore-reduce-motion.
   const motionEnabled = useMotionEnabled();
   const [startedOpen] = useState(open);
   const [contentHeight, setContentHeight] = useState<number | null>(null);

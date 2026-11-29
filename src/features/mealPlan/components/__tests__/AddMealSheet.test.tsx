@@ -1,7 +1,8 @@
 'use no memo';
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AddMealSheet } from '../AddMealSheet';
+import { RecipePreviewSheet } from '../RecipePreviewSheet';
 
 jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
   useStandardBottomSheet: jest.fn(() => ({
@@ -19,6 +20,17 @@ jest.mock('#components/atoms/Icon', () => ({
 jest.mock('#components/atoms/CachedImage', () => ({
   CachedImage: () => null,
 }));
+
+// The preview is the recipes feature's, with its own tests; here it only names
+// what it was opened on.
+jest.mock('#features/recipes/ui/RecipePreview', () => {
+  const { Text } = require('react-native');
+  return {
+    RecipePreview: ({ target }: { target: object }) => (
+      <Text>{`preview of ${JSON.stringify(target)}`}</Text>
+    ),
+  };
+});
 
 jest.mock('#components/molecules/SearchBar', () => {
   const R = require('react');
@@ -143,10 +155,16 @@ import {
 import { drainTimers } from '#/test-utils/drainTimers';
 import { t } from '#i18n';
 import { useStore } from '#store';
-import { Diet, ExternalSource } from '#graphql/generated/schemaTypes';
+import { Diet, ExternalSource, MealType } from '#graphql/generated/schemaTypes';
 import { OpenCatalogRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import { SearchRecipesDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
 import type { FoundHit, FoundRecipe } from '#features/recipes/utils/recipeRows';
+import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { kitTestIDs } from '#components/testIDs';
+import {
+  recordOpenedCatalogRecipe,
+  useOpenedCatalogRecipesStore,
+} from '#features/recipes/store/openedCatalogRecipes';
 
 // One member type per response: the mock completion pins a list's union
 // members by path, so a mixed list completes as one type.
@@ -173,10 +191,11 @@ function renderWithApollo(
     })),
   );
   // Also seed the nested Recipe entries (seedCache doesn't recurse into
-  // referenced entities).
+  // referenced entities): written through the row's own fragment, at the
+  // saved recipe's id, the recipe normalizes beneath it.
   for (const node of savedRecipeNodes) {
     seedFragment(cache, {
-      id: `Recipe:${node.recipe.id}`,
+      id: `SavedRecipe:${node.id}`,
       fragment: require('../SavedRecipeRow.generated')
         .SavedRecipeRow_SavedRecipeFragmentDoc,
       fragmentName: 'SavedRecipeRow_savedRecipe',
@@ -260,8 +279,8 @@ describe('AddMealSheet', () => {
 
   it('renders recipe servings and time metadata', () => {
     renderWithApollo(<AddMealSheet {...defaultProps} />);
-    expect(screen.getByText(/4 servings · 30 min/)).toBeTruthy();
-    expect(screen.getByText(/2 servings · 15 min/)).toBeTruthy();
+    expect(screen.getByText(/30 min • 4 servings/)).toBeTruthy();
+    expect(screen.getByText(/15 min • 2 servings/)).toBeTruthy();
   });
 
   it('leaves an unpublished recipe out of the picker, searching included', () => {
@@ -432,7 +451,64 @@ describe('AddMealSheet', () => {
     expect(screen.queryByText('Search all recipes for "Lasagna"')).toBeNull();
   });
 
+  describe('a saved recipe', () => {
+    it('is planned by its +, and the sheet closes', () => {
+      renderWithApollo(<AddMealSheet {...defaultProps} />);
+      fireEvent.press(screen.getByLabelText('Quick add Pasta Carbonara'));
+
+      expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
+        'r1',
+        expect.anything(),
+      );
+      expect(defaultProps.onClose).toHaveBeenCalled();
+    });
+
+    it('opens its preview on a tap, and plans nothing', () => {
+      renderWithApollo(<AddMealSheet {...defaultProps} />);
+      fireEvent.press(screen.getByText('Pasta Carbonara'));
+
+      expect(screen.getByText(/preview of .*"recipeId":"r1"/)).toBeTruthy();
+      expect(defaultProps.onAddRecipe).not.toHaveBeenCalled();
+      expect(defaultProps.onClose).not.toHaveBeenCalled();
+    });
+
+    it('is planned from its preview, on the meal picked', () => {
+      renderWithApollo(
+        <AddMealSheet {...defaultProps} initialMealType={MealType.Lunch} />,
+      );
+      fireEvent.press(screen.getByText('Pasta Carbonara'));
+      fireEvent.press(
+        screen.getByTestId(mealPlanTestIDs.recipePreviewAddButton),
+      );
+
+      expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
+        'r1',
+        MealType.Lunch,
+      );
+      expect(defaultProps.onClose).toHaveBeenCalled();
+    });
+
+    it('leaves the search as it was when the preview goes back', () => {
+      renderWithApollo(<AddMealSheet {...defaultProps} />);
+      fireEvent.changeText(searchField(), 'pasta');
+      fireEvent.press(screen.getByText('Pasta Carbonara'));
+      fireEvent.press(screen.getByTestId(kitTestIDs.headerBackButton));
+
+      expect(screen.UNSAFE_getByType(RecipePreviewSheet).props.recipe).toBe(
+        null,
+      );
+      expect(screen.getAllByText('Pasta Carbonara')).not.toHaveLength(0);
+      expect(screen.queryByText('Chicken Salad')).toBeNull();
+      expect(defaultProps.onClose).not.toHaveBeenCalled();
+    });
+  });
+
   describe('a catalog result', () => {
+    // An open records its id, which a later test would otherwise inherit.
+    beforeEach(() => {
+      useOpenedCatalogRecipesStore.setState({ recipeIds: {} });
+    });
+
     const lasagna: FoundHit = {
       __typename: 'CatalogRecipeHit',
       provider: ExternalSource.Spoonacular,
@@ -453,7 +529,7 @@ describe('AddMealSheet', () => {
       ]);
       typeAndSearch('Lasagna');
       await drainTimers();
-      fireEvent.press(screen.getByText('Lasagna'));
+      fireEvent.press(screen.getByLabelText('Quick add Lasagna'));
     };
 
     it('is opened through the API by its provider and id, then planned', async () => {
@@ -482,6 +558,48 @@ describe('AddMealSheet', () => {
           },
         }),
       ]);
+    });
+
+    it('opens its preview on a tap, with nothing opened or planned yet', async () => {
+      const open = recordMock(OpenCatalogRecipeDocument);
+      renderWithApollo(<AddMealSheet {...defaultProps} />, [
+        searchAnswering([lasagna]).mock,
+        open.mock,
+      ]);
+      typeAndSearch('Lasagna');
+      await drainTimers();
+      fireEvent.press(screen.getByText('Lasagna'));
+
+      expect(screen.getByText(/preview of .*"externalId":"42"/)).toBeTruthy();
+      expect(defaultProps.onAddRecipe).not.toHaveBeenCalled();
+      expect(open.fired).toEqual([]);
+    });
+
+    it('is planned from its preview by the id its open recorded, with no second open', async () => {
+      const open = recordMock(OpenCatalogRecipeDocument);
+      renderWithApollo(<AddMealSheet {...defaultProps} />, [
+        searchAnswering([lasagna]).mock,
+        open.mock,
+      ]);
+      typeAndSearch('Lasagna');
+      await drainTimers();
+      fireEvent.press(screen.getByText('Lasagna'));
+      // What the preview's own open leaves behind.
+      act(() => {
+        recordOpenedCatalogRecipe(
+          { provider: ExternalSource.Spoonacular, externalId: '42' },
+          'recipe-42',
+        );
+      });
+      fireEvent.press(
+        screen.getByTestId(mealPlanTestIDs.recipePreviewAddButton),
+      );
+
+      expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
+        'recipe-42',
+        expect.anything(),
+      );
+      expect(open.fired).toEqual([]);
     });
 
     it('stays open with the reason when the API cannot open it', async () => {
@@ -522,7 +640,7 @@ describe('AddMealSheet', () => {
       ]);
       typeAndSearch('Stew');
       await drainTimers();
-      fireEvent.press(screen.getByText('Beef Stew'));
+      fireEvent.press(screen.getByLabelText('Quick add Beef Stew'));
 
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
         'r9',

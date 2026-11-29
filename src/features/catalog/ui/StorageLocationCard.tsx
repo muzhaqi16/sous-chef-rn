@@ -86,7 +86,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
   }
 
   return (
-    <View style={[commonStyles.card, commonStyles.shadow, styles.card]}>
+    <View style={[commonStyles.shadow, styles.card]}>
       <View style={styles.cardContent}>
         {hasColor ? (
           <View
@@ -227,8 +227,9 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   card: {
-    marginBottom: theme.spacing.md,
-    padding: 0,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radii.lg,
+    borderCurve: 'continuous',
     overflow: 'hidden',
   },
   cardContent: {

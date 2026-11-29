@@ -138,28 +138,30 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
       )}
 
       {/* Rating */}
-      <SectionHeader variant="overline" style={styles.sectionLabel}>
-        {t('manageRecipe.yourRating')}
-      </SectionHeader>
-      <View style={styles.ratingContainer}>
-        {[1, 2, 3, 4, 5].map(star => (
-          <IconButton
-            key={star}
-            name={rating !== null && star <= rating ? 'star' : 'star-outline'}
-            size="lg"
-            tone={
-              rating !== null && star <= rating ? 'rating' : 'textSecondary'
-            }
-            onPress={() => handleRatingPress(star)}
-            accessibilityLabel={t('a11y.rateStars', { count: star })}
-            disabled={updating}
-          />
-        ))}
-        {rating !== null && (
-          <Text role="caption" tone="secondary" style={styles.ratingText}>
-            {t('manageRecipe.ratingFormat', { rating })}
-          </Text>
-        )}
+      <View style={styles.field}>
+        <SectionHeader variant="overline">
+          {t('manageRecipe.yourRating')}
+        </SectionHeader>
+        <View style={styles.ratingContainer}>
+          {[1, 2, 3, 4, 5].map(star => (
+            <IconButton
+              key={star}
+              name={rating !== null && star <= rating ? 'star' : 'star-outline'}
+              size="lg"
+              tone={
+                rating !== null && star <= rating ? 'rating' : 'textSecondary'
+              }
+              onPress={() => handleRatingPress(star)}
+              accessibilityLabel={t('a11y.rateStars', { count: star })}
+              disabled={updating}
+            />
+          ))}
+          {rating !== null && (
+            <Text role="caption" tone="secondary" style={styles.ratingText}>
+              {t('manageRecipe.ratingFormat', { rating })}
+            </Text>
+          )}
+        </View>
       </View>
 
       <InlineFolderChooser
@@ -174,34 +176,36 @@ const ManageRecipeContent: React.FC<ManageRecipeContentProps> = ({
       />
 
       {/* Tags */}
-      <SectionHeader variant="overline" style={styles.sectionLabel}>
-        {t('labels.tags')}
-      </SectionHeader>
-      <TagInput
-        tags={currentTags}
-        onTagsChange={newTags => {
-          void onUpdateTags(newTags);
-        }}
-        suggestions={availableTags}
-        placeholder={t('manageRecipe.tagsPlaceholder')}
-        editable={!updating}
-      />
+      <View style={styles.field}>
+        <SectionHeader variant="overline">{t('labels.tags')}</SectionHeader>
+        <TagInput
+          tags={currentTags}
+          onTagsChange={newTags => {
+            void onUpdateTags(newTags);
+          }}
+          suggestions={availableTags}
+          placeholder={t('manageRecipe.tagsPlaceholder')}
+          editable={!updating}
+        />
+      </View>
 
       {/* Notes */}
-      <SectionHeader variant="overline" style={styles.sectionLabel}>
-        {t('manageRecipe.notes')}
-      </SectionHeader>
-      <ThemedTextInput
-        style={styles.notesInput}
-        placeholder={t('labels.addAnyNotesAboutThisRecipe')}
-        value={notes}
-        onChangeText={setNotes}
-        onBlur={handleNotesBlur}
-        multiline
-        numberOfLines={3}
-        textAlignVertical="top"
-        editable={!updating}
-      />
+      <View style={styles.field}>
+        <SectionHeader variant="overline">
+          {t('manageRecipe.notes')}
+        </SectionHeader>
+        <ThemedTextInput
+          style={styles.notesInput}
+          placeholder={t('labels.addAnyNotesAboutThisRecipe')}
+          value={notes}
+          onChangeText={setNotes}
+          onBlur={handleNotesBlur}
+          multiline
+          numberOfLines={3}
+          textAlignVertical="top"
+          editable={!updating}
+        />
+      </View>
     </>
   );
 };
@@ -237,7 +241,6 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: theme.spacing.md,
   },
   headerLeft: {
     flex: 1,
@@ -260,12 +263,11 @@ const styles = StyleSheet.create(theme => ({
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.md,
     gap: theme.spacing.sm,
   },
-  sectionLabel: {
-    marginBottom: theme.spacing.sm,
-    marginTop: theme.spacing.lg,
+  // A label over its control; the sheet spaces one field from the next.
+  field: {
+    gap: theme.spacing.sm,
   },
   ratingContainer: {
     flexDirection: 'row',

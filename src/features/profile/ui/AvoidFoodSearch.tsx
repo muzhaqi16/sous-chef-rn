@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
@@ -6,6 +7,7 @@ import { SearchBar } from '#components/molecules/SearchBar';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { AvoidFoodRow } from './AvoidFoodRow';
 import { useAvoidFoodSearch } from './useAvoidFoodSearch';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 /** The API allows 30 food searches a minute, so the field waits for typing to pause. */
 const SEARCH_QUIET_MS = 500;
@@ -55,19 +57,26 @@ export const AvoidFoodSearch: React.FC<AvoidFoodSearchProps> = ({
         autoCapitalize="words"
         returnKeyType="search"
         isLoading={search.searching}
-        containerStyle={styles.spaced}
       />
       {search.suggestions.length > 0 ? (
-        <Text role="label" tone="secondary" style={styles.spaced}>
-          {t('dietaryProfile.avoidSuggestionsTitle')}
-        </Text>
+        <View>
+          <Text role="label" tone="secondary" style={styles.listTitle}>
+            {t('dietaryProfile.avoidSuggestionsTitle')}
+          </Text>
+          <RowGroup>
+            {search.suggestions.map(food => (
+              <AvoidFoodRow key={food.id} food={food} onPress={onPick} />
+            ))}
+          </RowGroup>
+        </View>
       ) : null}
-      {search.suggestions.map(food => (
-        <AvoidFoodRow key={food.id} food={food} onPress={onPick} />
-      ))}
-      {search.foods.map(food => (
-        <AvoidFoodRow key={food.id} food={food} onPress={onPick} />
-      ))}
+      {search.foods.length > 0 ? (
+        <RowGroup>
+          {search.foods.map(food => (
+            <AvoidFoodRow key={food.id} food={food} onPress={onPick} />
+          ))}
+        </RowGroup>
+      ) : null}
       {notice !== null && (
         <Text role="body" tone="secondary" align="center">
           {notice}
@@ -78,7 +87,7 @@ export const AvoidFoodSearch: React.FC<AvoidFoodSearchProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  spaced: {
+  listTitle: {
     marginBottom: theme.spacing.md,
   },
 }));

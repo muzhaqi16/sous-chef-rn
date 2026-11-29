@@ -14,6 +14,8 @@ export interface GenericAutocompleteFieldProps<T> {
   placeholder?: string;
   required?: boolean;
   error?: string;
+  /** Under the control while there is no error, which takes its place. */
+  hint?: string;
   testID?: string;
   items: T[];
   loading?: boolean;
@@ -57,6 +59,7 @@ export function GenericAutocompleteField<T>({
   placeholder,
   required,
   error,
+  hint,
   testID,
   items,
   loading,
@@ -90,6 +93,7 @@ export function GenericAutocompleteField<T>({
         placeholder={placeholder}
         required={required}
         error={error}
+        hint={hint}
         testID={testID}
         items={items}
         loading={loading}
@@ -119,6 +123,7 @@ export function GenericAutocompleteField<T>({
       placeholder={placeholder}
       required={required}
       error={error}
+      hint={hint}
       testID={testID}
       title={modalTitle}
       searchPlaceholder={modalSearchPlaceholder}

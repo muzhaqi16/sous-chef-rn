@@ -4,13 +4,16 @@ import { IconButton } from '#components/atoms/IconButton';
 interface QuickAddButtonProps {
   onPress: () => void;
   accessibilityLabel: string;
+  /** A spinner in place of the +, while the add runs; the button waits. */
+  loading?: boolean;
   testID?: string;
 }
 
-/** A suggestion row's trailing +: adds the item without opening a form. */
+/** A row's trailing +: adds the row's subject without opening it. */
 export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
   onPress,
   accessibilityLabel,
+  loading,
   testID,
 }) => (
   <IconButton
@@ -20,6 +23,7 @@ export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
     onPress={onPress}
     accessibilityLabel={accessibilityLabel}
     accessibilityRole="button"
+    loading={loading}
     testID={testID}
     filled={{ size: 'md', tone: 'primaryLight' }}
   />

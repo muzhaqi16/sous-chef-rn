@@ -22,7 +22,6 @@ import {
 } from '#features/pantry/utils/judgeDeduction';
 import { useQuantityFeedback } from '#features/pantry/hooks/useQuantityFeedback';
 import type { WasteReason } from '#graphql/generated/schemaTypes';
-import { commonStyles } from '#styles/commonStyles';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
   PantryActionHeader,
@@ -189,7 +188,7 @@ const WasteFields: React.FC<{
   return (
     <>
       {/* Waste Amount Input */}
-      <View style={commonStyles.bottomSheetSection}>
+      <View style={styles.quantity}>
         <FractionInput
           label={t('recordWaste.wasteAmount')}
           required
@@ -231,63 +230,59 @@ const WasteFields: React.FC<{
       />
 
       {/* Sustainability Tracking */}
-      <View style={commonStyles.bottomSheetSection}>
-        <Text role="label" style={commonStyles.bottomSheetSectionLabel}>
-          {t('recordWaste.sustainability')}
-        </Text>
-        <View style={styles.checkboxContainer}>
-          <Controller
-            control={control}
-            name="isComposted"
-            render={({ field }) => (
-              <FormCheckbox
-                label={t('recordWaste.composted')}
-                checked={field.value}
-                onPress={() => field.onChange(!field.value)}
-              />
-            )}
-          />
-        </View>
-        <View style={styles.checkboxContainer}>
-          <Controller
-            control={control}
-            name="isRecycled"
-            render={({ field }) => (
-              <FormCheckbox
-                label={t('recordWaste.recycledPackaging')}
-                checked={field.value}
-                onPress={() => field.onChange(!field.value)}
-              />
-            )}
-          />
-        </View>
-      </View>
-
-      {/* Notes */}
-      <View style={commonStyles.bottomSheetSection}>
+      <View style={styles.sustainability}>
+        <Text role="label">{t('recordWaste.sustainability')}</Text>
         <Controller
           control={control}
-          name="notes"
+          name="isComposted"
           render={({ field }) => (
-            <FormInput
-              ref={field.ref}
-              label={t('labels.notes')}
-              value={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              placeholder={t('recordWaste.notesPlaceholder')}
-              multiline
-              numberOfLines={3}
+            <FormCheckbox
+              label={t('recordWaste.composted')}
+              checked={field.value}
+              onPress={() => field.onChange(!field.value)}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="isRecycled"
+          render={({ field }) => (
+            <FormCheckbox
+              label={t('recordWaste.recycledPackaging')}
+              checked={field.value}
+              onPress={() => field.onChange(!field.value)}
             />
           )}
         />
       </View>
+
+      {/* Notes */}
+      <Controller
+        control={control}
+        name="notes"
+        render={({ field }) => (
+          <FormInput
+            ref={field.ref}
+            label={t('labels.notes')}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            placeholder={t('recordWaste.notesPlaceholder')}
+            multiline
+            numberOfLines={3}
+          />
+        )}
+      />
     </>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  checkboxContainer: {
-    marginBottom: theme.spacing.sm,
+  // The field and the feedback on what it holds read as one block.
+  quantity: {
+    gap: theme.spacing.sm,
+  },
+  sustainability: {
+    gap: theme.spacing.sm,
   },
 }));

@@ -4,7 +4,7 @@ import type { CreateShoppingListInput } from '#graphql/generated/schemaTypes';
 import type { ShoppingRowLine } from '#entities/shoppingList/createShoppingListRow';
 import { lineUnitFields } from './lineUnit';
 
-/** One line of the list being copied, as `CopyableShoppingListFragment` caches it. */
+/** One line of the list being copied, as `copySource_shoppingList` caches it. */
 export interface CopyableLine {
   id: string;
   itemName?: string | null;
@@ -38,6 +38,7 @@ export interface CopiedLineDisplay {
   category?: string | null;
   itemId?: string | null;
   unitId?: string | null;
+  sortOrder?: string | null;
 }
 
 export type CopySkipReason = 'line-names-nothing';
@@ -93,6 +94,7 @@ export function listFromTemplate(
       category: line.category,
       itemId: itemIdOf(item),
       unitId: line.unitId,
+      sortOrder: line.sortOrder,
     });
     items.push({
       id: lineId,

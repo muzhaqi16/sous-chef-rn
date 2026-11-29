@@ -56,7 +56,10 @@ import {
   settleGoneMealPlanItem,
 } from './mealPlan/offline/replayReconcilers';
 import { removeGoneNotification } from './notifications/offline/replayReconcilers';
-import { reconcileReceiptCheckInReplay } from './receipts/offline/receiptCheckIn';
+import {
+  reconcileReceiptCheckInReplay,
+  settleConvergedReceiptCheckIn,
+} from './receipts/offline/receiptCheckIn';
 import type {
   RefusedRowsNarrower,
   ReplayReconciler,
@@ -289,6 +292,14 @@ export const FEATURE_MERGE_REPORTERS: ByOperation<ReplayReconciler> = [
 /** Also settles the receipt's lines, which a check-in's own answer does online. */
 export const FEATURE_SETTLED_REPLAYS: ByOperation<ReplayReconciler> = [
   [CreateReceiptCheckInDocument, reconcileReceiptCheckInReplay],
+];
+
+/**
+ * Replays an earlier send already committed (`converged`): the state outside
+ * the cache that the lost answer would have settled is settled as landed.
+ */
+export const FEATURE_CONVERGED_REPLAYS: ByOperation<ReplayReconciler> = [
+  [CreateReceiptCheckInDocument, settleConvergedReceiptCheckIn],
 ];
 
 /**

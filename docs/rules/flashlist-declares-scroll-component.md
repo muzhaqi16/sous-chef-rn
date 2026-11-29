@@ -15,7 +15,7 @@ A list whose rows carry RNGH gestures needs an RNGH scroll host:
 
 - **Pull-to-refresh.** `ThemedRefreshControl` is RNGH's control, which throws outside an RNGH host, and RN's control inside one silently loses the scroll↔refresh arbitration (`sous-chef/rngh-refresh-control-matches-host`).
 - **`nestedScrollEnabled={false}`.** `SwipeAwareScrollComponent` is the one place the parked-spinner override lives.
-- **Arbitration.** Inside an RNGH host the orchestrator decides between the scroll and a row's swipe or press. Over React Native's `ScrollView` only RNGH's takeover cancellation does — which keeps the pantry's rows shut on 3.4.0, but is measured on that one list ([A native scroll takeover cancels a pending RNGH v3 gesture](../verified-library-behaviour.md#a-native-scroll-takeover-cancels-a-pending-rngh-v3-gesture)).
+- **Arbitration.** Inside an RNGH host the orchestrator decides between the scroll and a row's swipe or press. Over React Native's `ScrollView` only RNGH's takeover cancellation does — which keeps the pantry's rows shut on 3.4.0, but is measured on that one list (`rnghNestedScroll.library.test.ts`).
 
 The failure is silent: the prop is simply absent and nothing throws. That is exactly how the repo lost `dragOffsetFromLeftEdge` when RNGH renamed it in 3.x.
 

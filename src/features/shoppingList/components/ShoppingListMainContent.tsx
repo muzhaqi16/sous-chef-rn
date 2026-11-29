@@ -3,11 +3,9 @@ import {
   editAction,
 } from '#components/organisms/SwipeableItem/commonActions';
 import React, { useEffect, useEffectEvent, useState } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { useAnimatedReaction } from 'react-native-reanimated';
 import { useFocusEffect } from '@react-navigation/native';
-import { StyleSheet } from 'react-native-unistyles';
 import { useCollapsibleScroll } from '#hooks/animations/useCollapsibleScroll';
 
 // Components
@@ -329,19 +327,18 @@ export const ShoppingListMainContent: React.FC<
     actions: headerActions.length > 0 ? headerActions : undefined,
   };
 
-  // SearchBar rendered above tab pills (positioned above TabView in ShoppingListTabs)
-  const searchBarHeader = (
-    <View style={styles.searchBarContainer}>
-      <SearchBar
-        testID={shoppingListTestIDs.searchInput}
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder={t('shoppingListScreen.searchPlaceholder')}
-      />
-    </View>
+  // A control above the tabs, fixed with them (`ShoppingListTabs`).
+  const searchBar = (
+    <SearchBar
+      testID={shoppingListTestIDs.searchInput}
+      value={searchQuery}
+      onChangeText={setSearchQuery}
+      placeholder={t('shoppingListScreen.searchPlaceholder')}
+    />
   );
 
   const customListProps = {
+    leadingControls: searchBar,
     // Actions
     onTogglePurchase: handleTogglePurchaseAction,
     onMoveToPantry: openMoveToPantry,
@@ -571,7 +568,6 @@ export const ShoppingListMainContent: React.FC<
       scroll="list"
       gutter="none"
     >
-      {searchBarHeader}
       <ShoppingListPermissionsProvider permissions={permissions}>
         <ListTemplate
           items={[]}
@@ -601,9 +597,7 @@ export const ShoppingListMainContent: React.FC<
           onRefresh={handleRefresh}
           emptyState={emptyStateConfig}
           customListComponent={ShoppingListTabs}
-          customListProps={{
-            ...customListProps,
-          }}
+          customListProps={customListProps}
         />
       </ShoppingListPermissionsProvider>
 
@@ -710,9 +704,3 @@ export const ShoppingListMainContent: React.FC<
     </Screen>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  searchBarContainer: {
-    paddingHorizontal: theme.layout.pageGutter,
-  },
-}));

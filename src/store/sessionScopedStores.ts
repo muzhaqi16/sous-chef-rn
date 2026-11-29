@@ -29,6 +29,8 @@ export const SESSION_SCOPED_PERSISTED_KEYS: string[] = [
   'sous-chef-store-picker',
   // features/onboarding/store/onboardingProgressStore.ts: answers and the step reached.
   'sous-chef-onboarding-progress',
+  // features/pantry/store/stockCheckEntryStore.ts: the stacks Not now put away.
+  'sous-chef-stock-check-entry',
 ];
 
 /** Last write wins, so a hot reload replaces rather than duplicates. */

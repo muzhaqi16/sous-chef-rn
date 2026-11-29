@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { TextLink } from '#components/atoms/TextLink';
 import { StyleSheet } from 'react-native-unistyles';
 import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
 import { BatchStatus } from '#graphql/generated/schemaTypes';
+import { compareExpiry } from '#domain/expiry';
 import { BatchListItem } from './BatchListItem';
 import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpenPantryItemBatch';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
-import { Text } from '#components/atoms/Text';
 import { CollapsibleSection } from '#components/molecules/CollapsibleSection';
 
 /** Active batches shown inline; the rest live on the history screen. */
@@ -47,12 +47,11 @@ export const BatchSection: React.FC<BatchSectionProps> = ({
   // Sort active batches by expiration (FIFO order) — earliest first
   const activeBatches = batches
     .filter(b => b.status === BatchStatus.Active)
-    .sort((a, b) => {
-      if (!a.expiresOn && !b.expiresOn) return a.batchNumber - b.batchNumber;
-      if (!a.expiresOn) return 1;
-      if (!b.expiresOn) return -1;
-      return a.expiresOn.localeCompare(b.expiresOn);
-    });
+    .sort(
+      (a, b) =>
+        compareExpiry(a.expiresOn, b.expiresOn) ||
+        a.batchNumber - b.batchNumber,
+    );
 
   const activeBatchCount = activeBatches.length;
   // Depleted and wasted batches are never pruned, so the full set is unbounded
@@ -88,11 +87,12 @@ export const BatchSection: React.FC<BatchSectionProps> = ({
           ))}
 
           {!!hasMore && (
-            <AppPressable onPress={onViewAll} style={styles.showAllButton}>
-              <Text role="label" tone="accent">
-                {t('batchSection.viewAll', { count: allBatchCount })}
-              </Text>
-            </AppPressable>
+            <View style={styles.showAll}>
+              <TextLink
+                label={t('batchSection.viewAll', { count: allBatchCount })}
+                onPress={onViewAll}
+              />
+            </View>
           )}
         </View>
       </CollapsibleSection>
@@ -104,7 +104,7 @@ const styles = StyleSheet.create(theme => ({
   content: {
     paddingHorizontal: theme.spacing.lg,
   },
-  showAllButton: {
+  showAll: {
     paddingVertical: theme.spacing.sm,
     alignItems: 'center',
   },

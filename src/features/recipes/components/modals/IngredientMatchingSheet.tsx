@@ -190,7 +190,6 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
     flexWrap: 'wrap',
   },
   includedText: {
@@ -199,9 +198,11 @@ const styles = StyleSheet.create(theme => ({
   list: {
     flex: 1,
   },
-  // The rows' inset is the list's content, so the whole width scrolls it.
+  // The rows' inset and lead-in are the list's content, so the whole width
+  // scrolls it and the rows scroll up to the summary.
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
+    paddingTop: theme.layout.stackGap,
   },
   bottomActions: {
     paddingHorizontal: theme.layout.pageGutter,

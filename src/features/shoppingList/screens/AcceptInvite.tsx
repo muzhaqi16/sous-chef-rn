@@ -178,8 +178,6 @@ export default AcceptInvite;
 const styles = StyleSheet.create(theme => ({
   intro: {
     gap: theme.spacing.xs,
-    paddingTop: theme.spacing.lg,
-    paddingBottom: theme.spacing.lg,
   },
   divider: {
     marginTop: theme.spacing.md,

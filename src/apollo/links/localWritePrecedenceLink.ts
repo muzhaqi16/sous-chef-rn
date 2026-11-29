@@ -40,7 +40,7 @@ const sameData = (a: unknown, b: unknown) =>
  * read the cache cannot answer goes on, and lands under the layer the same way.
  * A one-shot read has no watcher to release, so it always gets the server's
  * answer, under the same fence.
- * Verified: `#apollo-a-read-in-flight-hides-a-newer-write-then-overwrites-it`.
+ * Probe: `inflightReadVsLocalWrite.test.ts`.
  */
 export function createLocalWritePrecedenceLink(): ApolloLink {
   const inFlight = new Set<Read>();

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { BackHandler, Modal, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { StyleSheet } from 'react-native-unistyles';
+import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
 import {
   KEYBOARD_DISMISS_MODE,
   KEYBOARD_PERSIST_TAPS,
@@ -35,6 +36,8 @@ export const Dialog: React.FC<DialogProps> = ({
   children,
   inTree = false,
 }) => {
+  useModalPresence(visible);
+
   useEffect(() => {
     if (!inTree || !visible) return;
     const subscription = BackHandler.addEventListener(
@@ -136,6 +139,7 @@ const styles = StyleSheet.create((theme, rt) => ({
   },
   body: {
     padding: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
   footer: {
     paddingHorizontal: theme.spacing.lg,

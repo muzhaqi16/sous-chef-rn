@@ -35,6 +35,7 @@ import {
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
 import { StyleSheet } from 'react-native-unistyles';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { ListWithControls } from '#components/templates/ListWithControls';
 
 type ShoppingListTabId = 'shopping' | 'purchased';
 
@@ -44,6 +45,8 @@ interface TabRoute extends Route {
 }
 
 interface ShoppingListTabsProps {
+  /** Controls above the tabs, such as the list's search; fixed with them. */
+  leadingControls?: React.ReactNode;
   items?: ShoppingListRowItem[];
   // Pre-filtered upstream so the references stay stable; filtering here would
   // hand FlashList a new array every render.
@@ -105,7 +108,11 @@ const renderSceneDataFree = ({ route }: { route: TabRoute }) => {
   }
 };
 
+// The tab bar is a control above the pages (`ListWithControls`).
+const noTabBar = () => null;
+
 const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
+  leadingControls,
   items,
   unpurchasedItems: preFilteredUnpurchased,
   purchasedItems: preFilteredPurchased,
@@ -294,9 +301,9 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
     });
   }
 
-  // The TabView's own tab bar, so it survives a tab falling back to its empty
-  // state.
-  const renderTabBar = () => (
+  // A control above the pages, not the TabView's own bar, so it stays with the
+  // search, and survives a tab falling back to its empty state.
+  const tabBar = (
     <View ref={tabBarRef} collapsable={false}>
       <FilterTabBar
         navigationState={{ index, routes }}
@@ -373,10 +380,15 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
       <ItemSwipeActionsProvider value={itemSwipeActions}>
         <ShoppingListDataProvider data={tabData}>
           <View style={styles.tabBody}>
-            {showEmptyState ? (
-              <>
-                {/* Outside the scroller, as in the populated branch. */}
-                {renderTabBar()}
+            <ListWithControls
+              controls={
+                <>
+                  {leadingControls}
+                  {tabBar}
+                </>
+              }
+            >
+              {showEmptyState ? (
                 <SwipeAwareScrollComponent
                   contentContainerStyle={styles.emptyScrollContent}
                   refreshControl={
@@ -390,19 +402,19 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
                 >
                   <EmptyState {...emptyState} />
                 </SwipeAwareScrollComponent>
-              </>
-            ) : (
-              <TabView
-                navigationState={{ index, routes }}
-                renderScene={renderSceneDataFree}
-                renderTabBar={renderTabBar}
-                onIndexChange={handleIndexChange}
-                initialLayout={{ width: layout.width }}
-                swipeEnabled={false}
-                lazy={true}
-                overScrollMode="never"
-              />
-            )}
+              ) : (
+                <TabView
+                  navigationState={{ index, routes }}
+                  renderScene={renderSceneDataFree}
+                  renderTabBar={noTabBar}
+                  onIndexChange={handleIndexChange}
+                  initialLayout={{ width: layout.width }}
+                  swipeEnabled={false}
+                  lazy={true}
+                  overScrollMode="never"
+                />
+              )}
+            </ListWithControls>
           </View>
         </ShoppingListDataProvider>
       </ItemSwipeActionsProvider>

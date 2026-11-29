@@ -1,10 +1,20 @@
-import type { ApolloClient, OperationVariables } from '@apollo/client';
+import type {
+  ApolloClient,
+  OperationVariables,
+  TypedDocumentNode,
+} from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 
-/** The list a page belongs to: `useQuery`'s `observable` satisfies it. */
-export interface PagedQuery {
-  query: DocumentNode;
-  variables: OperationVariables;
+/**
+ * The list a page belongs to: `useQuery`'s `observable` satisfies it, and a
+ * typed document keeps its answer typed.
+ */
+export interface PagedQuery<
+  TData = unknown,
+  TVariables extends OperationVariables = OperationVariables,
+> {
+  query: DocumentNode | TypedDocumentNode<TData, TVariables>;
+  variables: TVariables;
 }
 
 /**
@@ -13,10 +23,13 @@ export interface PagedQuery {
  * cache change until that ends, so a tick would show only once the page landed.
  * A page is never answered from the list the cache already merged.
  */
-export async function fetchPage(
+export async function fetchPage<
+  TData = unknown,
+  TVariables extends OperationVariables = OperationVariables,
+>(
   client: ApolloClient,
-  { query, variables }: PagedQuery,
-  page: OperationVariables,
+  { query, variables }: PagedQuery<TData, TVariables>,
+  page: Partial<TVariables>,
 ) {
   const result = await client.query({
     query,

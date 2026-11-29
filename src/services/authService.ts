@@ -21,7 +21,7 @@ import {
   isDeadCredentialCode,
   isStaleSignInTokenCode,
 } from '#utils/authErrorCodes';
-import { incrementLoginCount } from '#hooks/settings/useFeatureHint';
+import { recordSignIn } from '#hooks/settings/useFeatureHint';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import {
   ExchangeDeviceCredentialDocument,
@@ -225,7 +225,7 @@ async function handleLogin(
 
   logger.info('Auth success: Login successful');
   sessionHost().afterSignIn();
-  incrementLoginCount(user.id);
+  recordSignIn(user.id, user.onBoarded);
 
   // Navigation flow control
   if (!user.emailVerified) {

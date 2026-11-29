@@ -5,9 +5,7 @@
  * to fan out.
  */
 
-import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
-import { readCopyableList } from '#features/shoppingList/cache/copySource';
 import { listFromTemplate } from '#features/shoppingList/utils/listFromTemplate';
 import { useCopyShoppingList } from './useCopyShoppingList';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -17,13 +15,14 @@ import { markAsTemplateWrite } from '#features/shoppingList/offline/localWrites'
 
 export function useShoppingListTemplate() {
   const { t } = useTranslation();
-  const client = useApolloClient();
   const mark = useLocalWrite(markAsTemplateWrite, {
     fallback: t('shoppingListScreens.failedToSaveTemplate'),
   });
-  const { copyList, copying: creating } = useCopyShoppingList(
-    t('shoppingListScreens.failedToCreateFromTemplate'),
-  );
+  const {
+    loadSource,
+    copyList,
+    copying: creating,
+  } = useCopyShoppingList(t('shoppingListScreens.failedToCreateFromTemplate'));
 
   const markAsTemplate = async (
     id: string,
@@ -48,11 +47,8 @@ export function useShoppingListTemplate() {
     name?: string,
     homeId?: string | null,
   ): Promise<string | null> => {
-    const source = readCopyableList(client.cache, templateId);
-    if (!source) {
-      toastService.error(t('shoppingListScreens.copySourceNotLoaded'));
-      return null;
-    }
+    const source = await loadSource(templateId);
+    if (!source) return null;
 
     const derived = listFromTemplate(source, {
       name:

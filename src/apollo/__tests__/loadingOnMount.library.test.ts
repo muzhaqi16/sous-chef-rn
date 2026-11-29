@@ -7,8 +7,6 @@
  * "gate a screen on `loading && !data`" rests on all three.
  *
  * The link never answers: a request in flight.
- *
- * Verified: #apollo-reports-loading-true-on-every-mount-warm-cache-or-not
  */
 import {
   ApolloClient,

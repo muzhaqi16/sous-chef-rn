@@ -83,7 +83,6 @@ export interface AddItemSheetProps<
    * `itemName` is what the search held: gorhom renders a sheet's content a
    * render behind its owner, so a name the owner stores reaches a form that
    * has already read its defaults.
-   * Verified: #gorhom-calls-the-ondismiss-of-the-render-before-the-close
    */
   renderDetails?: (step: {
     goBack: () => void;

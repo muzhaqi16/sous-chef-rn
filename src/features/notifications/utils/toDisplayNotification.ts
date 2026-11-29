@@ -4,7 +4,6 @@
  * Apollo cache.
  */
 
-import type { ExpirationLinkData } from '#features/notifications/types';
 import type {
   NotificationType,
   Priority,
@@ -16,6 +15,7 @@ import {
 import {
   authoredDetails,
   getNotificationAction,
+  reminderStackIds,
   isTestNotification,
 } from '#features/notifications/utils/notificationHelpers';
 import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
@@ -63,31 +63,15 @@ export interface DisplayNotification {
   isRead: boolean;
   requiresAction: boolean;
   actionType?: string | null;
-
-  /**
-   * Expiration enrichment from `PantryEvents`. It arrives on a different event
-   * from the notification it belongs to, sometimes first, so it is buffered in
-   * `pendingExpirationLinks` and applied here at read time.
-   */
-  expirationNotificationId?: string | null;
-  expirationAction?: string | null;
-  expiresOn?: string | null;
-  pantryItemName?: string | null;
-  pantryItemImageUrl?: string | null;
 }
 
 export function toDisplayNotification(
   n: UseNotificationsOnLaunch_NotificationFragment,
-  /**
-   * The buffered `PantryEvents` enrichment for this id, if it has arrived.
-   * Merged here rather than stored, because either event can land first.
-   */
-  expirationLink?: ExpirationLinkData,
 ): DisplayNotification {
   const type = n.type;
   const { requiresAction, actionType } = getNotificationAction(
     type,
-    n.pantryItemId,
+    reminderStackIds(n),
   );
 
   return {
@@ -111,6 +95,5 @@ export function toDisplayNotification(
     isRead: !UNREAD_STATUSES.includes(n.status),
     requiresAction,
     actionType,
-    ...expirationLink,
   };
 }

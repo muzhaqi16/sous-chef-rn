@@ -408,9 +408,6 @@ export function useShoppingListSubscriptions(userId?: string) {
   const myListsSkip = !userId || rejected;
   const myListsEvents = useSubscription(MyShoppingListsEventsDocument, {
     skip: myListsSkip,
-    // Envelope + id only, so it must stay uncached: cached, the echo of our own
-    // delete re-creates the item as a bare `{ id }`, the list query goes
-    // incomplete and Apollo refetches the whole page per delete.
     fetchPolicy: 'no-cache',
     ...myListsEventsHandlers,
   });

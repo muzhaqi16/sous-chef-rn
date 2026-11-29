@@ -130,9 +130,8 @@ export const useNotificationListener = (config: NotificationConfig = {}) => {
   const client = useApolloClient();
   const { t } = useTranslation();
 
-  // Server events RESEED rather than apply a delta: Apollo normalizes `node`
-  // before `onData`, so the "was it unread?" guard already sees the new value,
-  // and the badge counts rows this device never paged in.
+  // Server events RESEED rather than apply a delta: an event carries no prior
+  // read state, and the badge counts rows this device never paged in.
   const reseedUnreadCount = () => scheduleUnreadReseed(client, 'badge');
 
   const user = useAppStore(selectListenerUser);
@@ -336,7 +335,6 @@ export const useNotificationListener = (config: NotificationConfig = {}) => {
   const notificationEventsSkip = config.skip === true || !user?.id;
   const notificationEvents = useSubscription(NotificationEventsDocument, {
     skip: notificationEventsSkip,
-    // The event carries the row's id and status only; a new row is read back.
     fetchPolicy: 'no-cache',
     onData: ({ data }) => {
       const event = data.data?.notificationEvents;

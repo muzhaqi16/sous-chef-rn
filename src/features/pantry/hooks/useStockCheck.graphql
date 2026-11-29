@@ -63,11 +63,90 @@ query StockToConfirm($pantryId: ID!, $today: LocalDate!) {
         id
         symbol
       }
+      # The date and where a Still good would move it, once it has come.
+      expiresOn
+      expiryKind
+      stillGoodStepDays
+      stillGoodKind
       stockConfidence(today: $today) {
         level
         reasons
         lastConfirmedAt
       }
+    }
+  }
+}
+
+# The stacks a reminder names, read as the check shows them, each with the
+# pantry its answer goes to. A merged id reads as its survivor; a gone one is
+# left out.
+query StockCheckOfStacks($ids: [ID!]!, $today: LocalDate!) {
+  pantryItemsByIds(ids: $ids) {
+    id
+    version
+    pantryId
+    itemName
+    unit {
+      id
+      symbol
+      localizedSymbolForms {
+        one
+        other
+      }
+    }
+    amountLeft {
+      value
+      unitId
+      metric {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+      imperial {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+    }
+    packageSize {
+      value
+      unitId
+      metric {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+      imperial {
+        value
+        unitId
+        symbol
+        localizedSymbol
+        displayAsFraction
+        type
+      }
+    }
+    netWeightUnit {
+      id
+      symbol
+    }
+    # The date and where a Still good would move it, once it has come.
+    expiresOn
+    expiryKind
+    stillGoodStepDays
+    stillGoodKind
+    stockConfidence(today: $today) {
+      level
+      reasons
+      lastConfirmedAt
     }
   }
 }
@@ -143,6 +222,10 @@ mutation RecordPantryStockCheck(
             id
             symbol
           }
+          expiresOn
+          expiryKind
+          stillGoodStepDays
+          stillGoodKind
           stockConfidence(today: $today) {
             level
             reasons

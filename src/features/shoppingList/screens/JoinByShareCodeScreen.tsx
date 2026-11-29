@@ -70,21 +70,18 @@ export const JoinByShareCodeScreen: React.FC<
   return (
     <SubScreen title={t('shoppingListScreens.joinTitle')} scroll="none">
       <View style={styles.content}>
-        <View style={styles.iconContainer}>
-          <Icon name="link-outline" size="xl" tone="primary" />
-        </View>
+        <View style={styles.intro}>
+          <View style={styles.iconContainer}>
+            <Icon name="link-outline" size="xl" tone="primary" />
+          </View>
 
-        <Text role="heading" align="center" style={styles.title}>
-          {t('shoppingListScreens.joinEnterCodeTitle')}
-        </Text>
-        <Text
-          role="body"
-          tone="secondary"
-          align="center"
-          style={styles.description}
-        >
-          {t('shoppingListScreens.joinEnterCodeDescription')}
-        </Text>
+          <Text role="heading" align="center" style={styles.title}>
+            {t('shoppingListScreens.joinEnterCodeTitle')}
+          </Text>
+          <Text role="body" tone="secondary" align="center">
+            {t('shoppingListScreens.joinEnterCodeDescription')}
+          </Text>
+        </View>
 
         <CodeEntryForm
           defaultCode={initialCode}
@@ -110,14 +107,15 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.xl,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: theme.layout.sectionGap,
+  },
+  intro: {
+    alignItems: 'center',
   },
   iconContainer: {
     marginBottom: theme.spacing.lg,
   },
   title: {
     marginBottom: theme.spacing.sm,
-  },
-  description: {
-    marginBottom: theme.spacing.xl,
   },
 }));

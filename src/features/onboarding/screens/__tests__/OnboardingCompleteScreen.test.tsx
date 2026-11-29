@@ -333,7 +333,7 @@ describe('the celebration', () => {
   });
 
   // Reanimated finishes an animation at once under the OS setting when the
-  // call passes no override. Verified: #reanimated-applies-reduce-motion-itself
+  // call passes no override (`reanimatedReduceMotion.library.test.ts`).
   it('leaves Reduce Motion to the device, so the check shows complete', async () => {
     await arrive();
 

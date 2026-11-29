@@ -18,6 +18,7 @@ import type { NotificationCategory } from '#graphql/generated/schemaTypes';
 import { notificationDestination } from '#services/push/notificationDestination';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { NotificationActionHandler } from '#features/notifications/components/NotificationActionHandler';
 import {
@@ -45,7 +46,7 @@ const NotificationFeed: React.FC<{
   onAction: (notification: NotificationType) => void;
 }> = ({ onAction }) => {
   const { t } = useTranslation();
-  const listInset = useScreenListInset();
+  const listInset = useScreenListInset({ belowControls: true });
   const { toNotificationDestination, toNotificationSettings } =
     useAppNavigation();
   const [filterCategory, setFilterCategory] =
@@ -131,67 +132,79 @@ const NotificationFeed: React.FC<{
     >
       <UrgentNotificationsBanner urgentNotifications={filteredGroups.urgent} />
 
-      <NotificationFilters
-        selectedCategory={filterCategory}
-        onCategoryChange={setFilterCategory}
-      />
-
-      <NotificationHeader
-        onMarkAllRead={handleMarkAllAsRead}
-        onClearRead={() =>
-          handleClearRead(notifications.filter(n => n.isRead).map(n => n.id))
+      <ListWithControls
+        controls={
+          <>
+            <NotificationFilters
+              selectedCategory={filterCategory}
+              onCategoryChange={setFilterCategory}
+            />
+            <NotificationHeader
+              onMarkAllRead={handleMarkAllAsRead}
+              onClearRead={() =>
+                handleClearRead(
+                  notifications.filter(n => n.isRead).map(n => n.id),
+                )
+              }
+              hasNotifications={hasNotifications}
+            />
+          </>
         }
-        hasNotifications={hasNotifications}
-      />
-
-      <FlashList
-        data={rows}
-        keyExtractor={keyExtractor}
-        renderItem={renderRow}
-        getItemType={row => row.kind}
-        renderScrollComponent={SwipeAwareScrollComponent}
-        ListHeaderComponent={
-          mayHoldMore && hasNotifications ? (
-            <PartialDataNote onRetry={refetchHistory} />
-          ) : null
-        }
-        ListEmptyComponent={
-          // An empty feed looks like a failed fetch unless the query is
-          // asked, and "all caught up" is wrong for a feed that never
-          // loaded.
-          mayHoldMore ? (
-            <DataStateView state="offline" onRetry={refetchHistory} />
-          ) : historyState === 'error' || historyState === 'offline' ? (
-            <DataStateView state={historyState} onRetry={refetchHistory} />
-          ) : (
-            <EmptyNotifications />
-          )
-        }
-        ListFooterComponent={
-          <PaginationFooter
-            hasMore={hasMore}
-            isFetchingMore={loadingMore}
-            itemCount={notifications.length}
-          />
-        }
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.4}
-        contentContainerStyle={[
-          styles.gutter,
-          !hasNotifications && styles.emptyInset,
-          listInset,
-        ]}
-      />
+      >
+        <FlashList
+          data={rows}
+          keyExtractor={keyExtractor}
+          renderItem={renderRow}
+          getItemType={row => row.kind}
+          renderScrollComponent={SwipeAwareScrollComponent}
+          ListHeaderComponentStyle={styles.listHeader}
+          ListHeaderComponent={
+            mayHoldMore && hasNotifications ? (
+              <PartialDataNote onRetry={refetchHistory} />
+            ) : null
+          }
+          ListEmptyComponent={
+            // An empty feed looks like a failed fetch unless the query is
+            // asked, and "all caught up" is wrong for a feed that never
+            // loaded.
+            mayHoldMore ? (
+              <DataStateView state="offline" onRetry={refetchHistory} />
+            ) : historyState === 'error' || historyState === 'offline' ? (
+              <DataStateView state={historyState} onRetry={refetchHistory} />
+            ) : (
+              <EmptyNotifications />
+            )
+          }
+          ListFooterComponent={
+            <PaginationFooter
+              hasMore={hasMore}
+              isFetchingMore={loadingMore}
+              itemCount={notifications.length}
+            />
+          }
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
+          contentContainerStyle={[
+            styles.gutter,
+            !hasNotifications && styles.emptyInset,
+            listInset,
+          ]}
+        />
+      </ListWithControls>
     </SubScreen>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  // Each row is its own card on the page.
+  // The page's inset for each row's own card.
   gutter: {
     paddingHorizontal: theme.layout.pageGutter,
   },
   emptyInset: {
     flex: 1,
+  },
+  // The note heads the rows, which the list lays out, so no gap reaches them.
+  listHeader: {
+    paddingBottom: theme.layout.stackGap,
   },
 }));

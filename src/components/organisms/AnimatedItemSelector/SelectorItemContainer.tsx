@@ -62,7 +62,8 @@ const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,
     marginHorizontal: theme.spacing.xs,
-    marginBottom: theme.spacing.sm,
+    // A list row: rows own their gap, as `RowCard` does.
+    marginBottom: theme.layout.rowGap,
   },
   compact: {
     // Fixed row height so single-line and two-line (e.g. "Shared by …") rows

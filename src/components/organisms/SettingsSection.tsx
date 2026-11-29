@@ -33,9 +33,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   const variantStyles = styles.useVariants({ variant });
 
   return (
-    <View style={variantStyles.section}>
+    <View>
       {!!title && (
-        <View style={variantStyles.header}>
+        <View>
           <Text role="label" tone="secondary" style={variantStyles.title}>
             {title}
           </Text>
@@ -66,27 +66,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  section: {
-    variants: {
-      variant: {
-        card: { marginBottom: theme.spacing.md },
-        inset: { marginBottom: theme.spacing.xl },
-      },
-    },
-  },
-  header: {
-    variants: {
-      variant: {
-        card: {},
-        inset: { marginTop: theme.spacing.md },
-      },
-    },
-  },
   title: {
     textTransform: 'uppercase',
     variants: {
       variant: {
-        card: { marginBottom: theme.spacing.md, marginTop: theme.spacing.md },
+        // A heading sits 8 above its content, as `SectionHeaderRow`'s does.
+        card: { marginBottom: theme.spacing.sm },
         // The `label` role is the CARD variant's scale; the inset header is
         // one step up and bold, so it overrides here — a kit escape hatch.
         inset: {

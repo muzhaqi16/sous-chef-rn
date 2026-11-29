@@ -13,6 +13,7 @@ import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useBrandAutocomplete } from '#features/catalog/hooks/useBrandAutocomplete';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { commonStyles } from '#styles/commonStyles';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 interface AddBrandSheetProps {
   visible: boolean;
@@ -86,7 +87,7 @@ const AddBrandContent: React.FC<
   };
 
   return (
-    <View testID={profileTestIDs.addBrandSheet}>
+    <View testID={profileTestIDs.addBrandSheet} style={styles.content}>
       <BaseInput
         label={t('brandLists.noteLabel')}
         defaultValue={note}
@@ -103,26 +104,29 @@ const AddBrandContent: React.FC<
         autoCapitalize="words"
         returnKeyType="search"
         isLoading={!!autocomplete.isLoading}
-        containerStyle={styles.spaced}
       />
-      {results.map(brand => (
-        <RowCard
-          key={brand.id}
-          testID={profileTestIDs.addBrandCandidate(brand.id)}
-        >
-          <ListItem
-            title={brand.name}
-            onPress={() => {
-              void handlePick(brand);
-            }}
-            accessibilityLabel={t('labels.addNamed', {
-              name: brand.name,
-            })}
-          />
-        </RowCard>
-      ))}
+      {results.length > 0 && (
+        <RowGroup>
+          {results.map(brand => (
+            <RowCard
+              key={brand.id}
+              testID={profileTestIDs.addBrandCandidate(brand.id)}
+            >
+              <ListItem
+                title={brand.name}
+                onPress={() => {
+                  void handlePick(brand);
+                }}
+                accessibilityLabel={t('labels.addNamed', {
+                  name: brand.name,
+                })}
+              />
+            </RowCard>
+          ))}
+        </RowGroup>
+      )}
       {!!searched && results.length === 0 && (
-        <>
+        <View>
           <Text role="body" tone="secondary" align="center">
             {noMatch.title}
           </Text>
@@ -131,14 +135,15 @@ const AddBrandContent: React.FC<
               {noMatch.description}
             </Text>
           ) : null}
-        </>
+        </View>
       )}
     </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  spaced: {
-    marginBottom: theme.spacing.md,
+  // The note, the search and what it finds; the rows space themselves.
+  content: {
+    gap: theme.layout.stackGap,
   },
 }));

@@ -20,8 +20,7 @@ put the old values back on a view Reanimated animates, because React's
 reference to that view is never refreshed. A freshly shown alert card stayed on
 the old theme's surface while its text followed the new one. Reanimated
 re-applies only the props it owns, so a `useAnimatedStyle` that reads
-`useAnimatedTheme()` follows every theme change. Evidence and the probe:
-[A React commit reverts Unistyles' theme values at and under a Reanimated view](../verified-library-behaviour.md#a-react-commit-reverts-unistyles-theme-values-at-and-under-a-reanimated-view).
+`useAnimatedTheme()` follows every theme change.
 
 The app moves spacing, radii and the brand colour through `updateTheme`
 (density, font scale, high contrast, primary colour), so layout tokens count as

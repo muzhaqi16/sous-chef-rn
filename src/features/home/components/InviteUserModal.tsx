@@ -214,62 +214,68 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
         </Text>
 
         {/* Email Input */}
-        <Text role="bodyStrong" style={variantStyles2.label}>
-          {t('inviteUser.emailLabel')}
-        </Text>
-        <Controller
-          control={control}
-          name="email"
-          render={({ field: { value, onChange, onBlur, ref } }) => (
-            <ThemedTextInput
-              ref={ref}
-              style={variantStyles2.input}
-              placeholder={t('inviteUser.emailPlaceholder')}
-              value={value}
-              onChangeText={text => {
-                onChange(text);
-                if (error) setError('');
-              }}
-              onBlur={onBlur}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!isSubmitting}
-            />
-          )}
-        />
-        {/* On the field, not in the submission banner: this is the one the
-            user can correct without dismissing anything. */}
-        {errors.email ? (
-          <Text role="error" tone="error" style={variantStyles2.errorText}>
-            {errors.email.message}
+        <View>
+          <Text role="bodyStrong" style={variantStyles2.label}>
+            {t('inviteUser.emailLabel')}
           </Text>
-        ) : null}
-
-        {/* Role Selection */}
-        <Text role="bodyStrong" style={variantStyles2.roleSectionLabel}>
-          {t('labels.selectRole')}
-        </Text>
-        {availableRoleOptions.map(role => (
           <Controller
-            key={role.value}
             control={control}
-            name="role"
-            render={({ field: { value, onChange } }) => (
-              <RoleOption
-                role={role}
-                selected={value === role.value}
-                onPress={() => onChange(role.value)}
-                disabled={isSubmitting}
-                warningText={t('inviteUser.ownerWarning')}
+            name="email"
+            render={({ field: { value, onChange, onBlur, ref } }) => (
+              <ThemedTextInput
+                ref={ref}
+                style={variantStyles2.input}
+                placeholder={t('inviteUser.emailPlaceholder')}
+                value={value}
+                onChangeText={text => {
+                  onChange(text);
+                  if (error) setError('');
+                }}
+                onBlur={onBlur}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                editable={!isSubmitting}
               />
             )}
           />
-        ))}
+          {/* On the field, not in the submission banner: this is the one the
+              user can correct without dismissing anything. */}
+          {errors.email ? (
+            <Text role="error" tone="error" style={variantStyles2.errorText}>
+              {errors.email.message}
+            </Text>
+          ) : null}
+        </View>
+
+        {/* Role Selection */}
+        <View>
+          <Text role="bodyStrong" style={variantStyles2.label}>
+            {t('labels.selectRole')}
+          </Text>
+          <View style={variantStyles2.roleOptions}>
+            {availableRoleOptions.map(role => (
+              <Controller
+                key={role.value}
+                control={control}
+                name="role"
+                render={({ field: { value, onChange } }) => (
+                  <RoleOption
+                    role={role}
+                    selected={value === role.value}
+                    onPress={() => onChange(role.value)}
+                    disabled={isSubmitting}
+                    warningText={t('inviteUser.ownerWarning')}
+                  />
+                )}
+              />
+            ))}
+          </View>
+        </View>
 
         {/* Error Message */}
         {error ? (
-          <Text role="error" tone="error" style={variantStyles2.errorText}>
+          <Text role="error" tone="error">
             {error}
           </Text>
         ) : null}
@@ -310,7 +316,6 @@ const InviteUserForm: React.FC<Omit<InviteUserModalProps, 'visible'>> = ({
 
 const styles = StyleSheet.create(theme => ({
   title: {
-    marginBottom: theme.spacing.lg,
     textAlign: 'center',
     color: theme.colors.textPrimary,
   },
@@ -318,10 +323,8 @@ const styles = StyleSheet.create(theme => ({
     color: theme.colors.textPrimary,
     marginBottom: theme.spacing.sm,
   },
-  roleSectionLabel: {
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.sm,
-    marginTop: theme.spacing.md,
+  roleOptions: {
+    gap: theme.spacing.base,
   },
   input: {
     borderWidth: theme.borderWidth.hairline,
@@ -329,7 +332,6 @@ const styles = StyleSheet.create(theme => ({
     borderCurve: 'continuous',
     padding: theme.spacing.base,
     ...theme.type.body,
-    marginBottom: theme.spacing.sm,
     color: theme.colors.textPrimary,
     backgroundColor: theme.colors.inputBackground,
     variants: {
@@ -344,7 +346,6 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     padding: theme.spacing.base,
-    marginBottom: theme.spacing.base,
     variants: {
       selected: {
         true: {
@@ -405,7 +406,6 @@ const styles = StyleSheet.create(theme => ({
     color: theme.colors.warning,
   },
   errorText: {
-    marginBottom: theme.spacing.base,
     marginTop: theme.spacing.xs,
   },
   buttonContainer: {

@@ -15,6 +15,7 @@ import { Text } from '#components/atoms/Text';
 import { ListItem } from '#components/molecules/ListItem';
 import type { DietaryAlternative } from '#features/barcode/hooks/useProductDietaryAlerts';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 interface HouseholdAlertsSectionProps {
   check: HouseholdCheck;
@@ -92,25 +93,27 @@ export const HouseholdAlertsSection: React.FC<HouseholdAlertsSectionProps> = ({
           >
             {t('barcode.household.alternatives')}
           </Text>
-          {alternatives.map(alternative => (
-            <RowCard
-              key={alternative.id}
-              testID={barcodeTestIDs.householdAlternative(alternative.id)}
-            >
-              <ListItem
-                title={alternative.name}
-                leftElement={<RowThumbnail uri={alternative.imageUrl} />}
-                onPress={
-                  onOpenAlternative && alternative.primaryUpc
-                    ? () => onOpenAlternative(alternative)
-                    : undefined
-                }
-                accessibilityLabel={t('barcode.household.openAlternative', {
-                  name: alternative.name,
-                })}
-              />
-            </RowCard>
-          ))}
+          <RowGroup>
+            {alternatives.map(alternative => (
+              <RowCard
+                key={alternative.id}
+                testID={barcodeTestIDs.householdAlternative(alternative.id)}
+              >
+                <ListItem
+                  title={alternative.name}
+                  leftElement={<RowThumbnail uri={alternative.imageUrl} />}
+                  onPress={
+                    onOpenAlternative && alternative.primaryUpc
+                      ? () => onOpenAlternative(alternative)
+                      : undefined
+                  }
+                  accessibilityLabel={t('barcode.household.openAlternative', {
+                    name: alternative.name,
+                  })}
+                />
+              </RowCard>
+            ))}
+          </RowGroup>
         </View>
       )}
     </Card>

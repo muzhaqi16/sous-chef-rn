@@ -8,11 +8,7 @@ export const styles = StyleSheet.create(theme => ({
     padding: theme.spacing.xl,
   },
   lastUpdated: {
-    paddingTop: theme.spacing.sm,
     alignItems: 'flex-end',
-  },
-  metricsSection: {
-    marginVertical: theme.spacing.base,
   },
   sectionTitle: {
     marginBottom: theme.spacing.xs,
@@ -108,7 +104,6 @@ export const styles = StyleSheet.create(theme => ({
     color: theme.colors.success,
   },
   clearButton: {
-    marginVertical: theme.spacing.xl,
     backgroundColor: theme.colors.error,
     paddingVertical: theme.spacing.smPlus,
     paddingHorizontal: theme.spacing.xl,

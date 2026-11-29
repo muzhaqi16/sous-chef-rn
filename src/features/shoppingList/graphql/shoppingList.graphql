@@ -141,11 +141,11 @@ query GetShoppingListsLite($homeId: ID, $first: Int, $after: String) {
 # Lists the user saved as templates, for the "start from template" picker on
 # the create screen. `shoppingLists` is cached per `filters`, so this variant is
 # separate from the overview connection the list selector reads.
-query GetShoppingListTemplates(
-  $first: Int
-  $after: String
-  $copyableItemLimit: Int
-) {
+#
+# No lines: they would land in the `itemsConnection` entry the list screen reads,
+# without the fields it reads, leaving a template list unreadable there. A copy
+# reads the list the feed stores, and loads the rest itself (`copySource.ts`).
+query GetShoppingListTemplates($first: Int, $after: String) {
   shoppingLists(filters: { isTemplate: true }, first: $first, after: $after) {
     edges {
       cursor
@@ -155,9 +155,6 @@ query GetShoppingListTemplates(
         name
         templateName
         totalItems
-        # Caches each template's lines with the picker that offers it, so
-        # starting a list from one works offline.
-        ...CopyableShoppingListFragment
       }
     }
     pageInfo {

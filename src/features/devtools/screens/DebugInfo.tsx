@@ -194,7 +194,7 @@ export const DebugInfo: React.FC = () => {
         </View>
 
         {debugData.map(section => (
-          <View key={section.title} style={styles.section}>
+          <View key={section.title}>
             <View style={styles.sectionHeader}>
               <Text role="heading">{section.title}</Text>
               <AppPressable
@@ -244,7 +244,6 @@ const styles = StyleSheet.create(theme => ({
     padding: theme.spacing.xl,
   },
   header: {
-    marginTop: theme.spacing.md,
     padding: theme.spacing.md,
     backgroundColor: theme.colors.backgroundSecondary,
     borderRadius: theme.radii.sm,
@@ -265,9 +264,6 @@ const styles = StyleSheet.create(theme => ({
   },
   copyAllButtonText: {
     color: theme.colors.onPrimary,
-  },
-  section: {
-    marginVertical: theme.spacing.base,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -307,8 +303,6 @@ const styles = StyleSheet.create(theme => ({
   },
   footer: {
     padding: theme.spacing.md,
-    marginTop: theme.spacing.sm,
-    marginBottom: theme.spacing.xl,
   },
   footerText: {
     fontStyle: 'italic',

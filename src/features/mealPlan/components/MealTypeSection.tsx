@@ -9,6 +9,7 @@ import type { FragmentType } from '@apollo/client/masking';
 import type { MealPlanItemCard_ItemFragmentDoc } from '#features/mealPlan/ui/MealPlanItemCard.generated';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 import { useTranslation } from '#i18n';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 /** A plan's item as its query holds it; the card reads its fields. */
 export type MealPlanItemRef = FragmentType<
@@ -44,7 +45,7 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
 }) => {
   const { t } = useTranslation();
   return (
-    <View style={styles.section}>
+    <View>
       <View style={styles.sectionHeader}>
         <Text role="bodyStrong">{label}</Text>
         {!!onAddMeal && (
@@ -58,17 +59,19 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
         )}
       </View>
 
-      {items.map(item => (
-        <MealPlanItemCard
-          key={item.id}
-          item={item}
-          onToggleCompleted={onToggleCompleted}
-          onPress={onItemPress}
-          onDelete={onDeleteItem}
-          onSwipeableWillOpen={onSwipeableWillOpen}
-          onSwipeableClose={onSwipeableClose}
-        />
-      ))}
+      <RowGroup>
+        {items.map(item => (
+          <MealPlanItemCard
+            key={item.id}
+            item={item}
+            onToggleCompleted={onToggleCompleted}
+            onPress={onItemPress}
+            onDelete={onDeleteItem}
+            onSwipeableWillOpen={onSwipeableWillOpen}
+            onSwipeableClose={onSwipeableClose}
+          />
+        ))}
+      </RowGroup>
     </View>
   );
 };
@@ -76,9 +79,6 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
 MealTypeSection.displayName = 'MealTypeSection';
 
 const styles = StyleSheet.create(theme => ({
-  section: {
-    marginBottom: theme.spacing.md,
-  },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1122,7 +1122,7 @@ input CategoryFilters {
   """Only the children of this category; null selects top-level categories"""
   parentId: ID
   """
-  Case-insensitive substring of the name, description or slug; requires sign-in. A search leaves inactive categories out
+  Every word of it, in any order and ignoring case and punctuation, in the name, description or slug; requires sign-in. A search leaves inactive categories out
   """
   search: String
   """Only categories of this type"""
@@ -5518,8 +5518,9 @@ type Item {
   ): ItemConnection!
   """
   The unit a one-tap add of one package counts this item in, for the caller's
-  household, as ItemSuggestion.defaultUnit is: its held stack's, else the
-  last it held, else a packaged product's counted unit; never a bare gram.
+  household, as ItemSuggestion.defaultUnit is: a unit you buy, its held stack's
+  when that counts packages, else its package unit, else the container
+  households count it in, else piece; never a weight or volume.
   """
   quickAddUnit: Unit!
   """
@@ -6903,7 +6904,9 @@ input MealPlanFilters {
   isActive: Boolean
   """Filter by meal plan type"""
   planType: MealPlanType
-  """Search by name or description (case-insensitive)"""
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the plan's name or description
+  """
   search: String
   """Only plans that end on or after this day"""
   startDate: LocalDate
@@ -7143,7 +7146,9 @@ input MealTemplateFilters {
   maxDuration: Int
   """Only templates covering at least this many days"""
   minDuration: Int
-  """Case-insensitive substring of the name or description"""
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the name or description
+  """
   search: String
   """
   Templates carrying any of these tags, matched exactly, case included; an empty list does not filter
@@ -8299,7 +8304,8 @@ type Mutation {
   """
   Record a household's answers about stacks of one pantry it was asked to
   check (Pantry.stockToConfirm). Every entry that applies confirms its stack
-  at checkedAt. STILL_HAVE changes nothing else and advances no version. SOME_LEFT and
+  at checkedAt. STILL_HAVE changes nothing else and advances no version. STILL_GOOD
+  moves each package dated today or earlier on (StockCheckAnswer). SOME_LEFT and
   USED_UP correct the stack to the count found, as adjustPantryItemQuantity
   does, with the reason "Stock check": counted neither as consumption nor as
   waste. THREW_OUT records everything held as waste. A stack holding nothing
@@ -8798,8 +8804,22 @@ enum NotificationOrderBy {
 
 """A pantry item a notification names, as it was named when sent."""
 type NotificationPantryItem {
+  """
+  The expiry date an expiry reminder named it for; null outside expiry reminders and on reminders sent before dates were recorded.
+  """
+  expiresOn: LocalDate
+  """
+  The kind of expiry date an expiry reminder named it for: LABEL is a stated
+  date, PERISHABLE_ESTIMATE a guess shown as one. Null outside expiry
+  reminders, and on a reminder sent before kinds were recorded.
+  """
+  expiryKind: ExpiryKind
   """Its name when the notification was sent."""
   name: String!
+  """
+  The pantry stack an expiry reminder named; null outside expiry reminders.
+  """
+  pantryItemId: ID
 }
 
 """A planned meal a notification names, as it was when sent."""
@@ -9768,6 +9788,14 @@ type PantryItem {
   minQuantity is the target.
   """
   restockQuantity: Float
+  """
+  The kind of the date that STILL_GOOD would set, an estimate perishable or long-life by its step; null exactly when there is no date
+  """
+  stillGoodKind: ExpiryKind
+  """
+  The days a STILL_GOOD stock check would move expiresOn's package on, once its date has come: half its span, doubling on each repeat; null exactly when there is no date
+  """
+  stillGoodStepDays: Int
   """How many whole packages the stack holds."""
   stockBreakdown: StockBreakdown!
   """
@@ -9980,7 +10008,8 @@ input PantryItemFilters {
   deliberate superset of PantryStats.expiringCount, which starts at today;
   PantryStats.expiredCount covers the difference. Clients that want both an
   Expiring and an Expired section split this one page by date: expired is
-  an expiry date before today.
+  an expiry date before today. A stack dated by a LONG_LIFE_ESTIMATE is
+  never selected, as the stats never count one.
   """
   expiringSoon: Boolean
   itemId: ID
@@ -10002,6 +10031,9 @@ input PantryItemFilters {
   minimum, expiring within the horizon.
   """
   lowStock: Boolean
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the item's name or storage notes
+  """
   search: String
   storageLocationId: ID
   storageState: StorageState
@@ -10207,12 +10239,14 @@ type PantryStats {
   activeItems: Int!
   """
   Items you still have whose expiry date is before today. An item is
-  expired from the day after its expiry date.
+  expired from the day after its expiry date. Counts LABEL and
+  PERISHABLE_ESTIMATE dates; a LONG_LIFE_ESTIMATE never counts.
   """
   expiredCount: Int!
   """
   Items you still have whose expiry date is between today and seven days
   from today, both included. An item dated today is expiring, not expired.
+  Counts LABEL and PERISHABLE_ESTIMATE dates; a LONG_LIFE_ESTIMATE never counts.
   """
   expiringCount: Int!
   lowStockCount: Int!
@@ -10362,6 +10396,7 @@ type PantrySuggestions {
   expiring later, or never) is above zero and above its low-stock minimum when
   lowStockAlert is set. The pantry's expiringSoon filter, its stats and expiry
   notifications still count the expiring stock until it is used or removed.
+  A stack dated by a LONG_LIFE_ESTIMATE is never listed.
   """
   expiringSoon: [PantryItemSuggestion!]!
   """
@@ -13226,6 +13261,12 @@ input RecordPantryStockCheckInput {
   The pantry the stacks belong to; the caller must be able to edit its items
   """
   pantryId: ID!
+  """
+  The household's day the check was made, which a STILL_GOOD moves a passed
+  date on from; the UTC day of checkedAt if omitted. More than a day from that
+  UTC day is refused on this field
+  """
+  today: LocalDate
 }
 
 type RecordPantryStockCheckPayload {
@@ -14468,6 +14509,9 @@ input ShoppingListFilters {
   isDefault: Boolean
   isRecurring: Boolean
   isTemplate: Boolean
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the list's name or description
+  """
   search: String
   status: ListStatus
   tags: [String!]
@@ -15049,6 +15093,13 @@ type StockBreakdown {
 enum StockCheckAnswer {
   """Some is left: corrects the stack to the stated quantity"""
   SOME_LEFT
+  """
+  The stack holds what it records, and what has passed its date is still good:
+  each package dated the check's today or earlier moves to today plus its step
+  (half its span, doubling on each repeat), an estimate. A stack with nothing
+  due is confirmed as STILL_HAVE confirms it
+  """
+  STILL_GOOD
   """The stack holds what it records; confirms it and changes nothing"""
   STILL_HAVE
   """It was thrown out: records everything held as waste"""
@@ -15370,7 +15421,9 @@ input StoreFilters {
   name: String
   """Filter to recommended stores for current user"""
   recommended: Boolean
-  """Text search across store name and address"""
+  """
+  Every word of it, in any order and ignoring case and punctuation, in the store's name or address
+  """
   search: String
 }
 
@@ -15468,7 +15521,7 @@ input StorePlacesInput {
   """How far to reach, in kilometres: 15 when omitted, at most 100"""
   radiusKm: Float
   """
-  Only places whose name or address holds this text, at least 2 characters
+  Only places holding every word of it, in any order and ignoring case and punctuation, in their name or address; at least 2 characters
   """
   search: String
 }

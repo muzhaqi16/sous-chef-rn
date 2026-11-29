@@ -55,22 +55,20 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
   };
 
   return (
-    <View testID={profileTestIDs.avoidSheet}>
-      <Text role="body" tone="secondary" style={styles.spaced}>
+    <View testID={profileTestIDs.avoidSheet} style={styles.content}>
+      <Text role="body" tone="secondary">
         {t('dietaryProfile.avoidHint')}
       </Text>
-      <View style={styles.spaced}>
-        <SegmentedControl
-          options={SEVERITIES}
-          value={severity}
-          onChange={setSeverity}
-          formatLabel={option => {
-            const key = SEVERITY_LABEL_KEYS[option];
-            return key ? t(key) : t('labels.unknown');
-          }}
-          testID={profileTestIDs.avoidSeverity}
-        />
-      </View>
+      <SegmentedControl
+        options={SEVERITIES}
+        value={severity}
+        onChange={setSeverity}
+        formatLabel={option => {
+          const key = SEVERITY_LABEL_KEYS[option];
+          return key ? t(key) : t('labels.unknown');
+        }}
+        testID={profileTestIDs.avoidSeverity}
+      />
       <AvoidFoodSearch
         active={active}
         avoided={avoided}
@@ -111,7 +109,7 @@ export const AvoidFoodSheet: React.FC<AvoidFoodSheetProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  spaced: {
-    marginBottom: theme.spacing.md,
+  content: {
+    gap: theme.layout.stackGap,
   },
 }));

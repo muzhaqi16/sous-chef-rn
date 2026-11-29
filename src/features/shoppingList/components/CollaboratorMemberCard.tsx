@@ -149,7 +149,6 @@ const styles = StyleSheet.create(theme => ({
     justifyContent: 'space-between',
     padding: theme.spacing.base,
     backgroundColor: theme.colors.surface,
-    marginBottom: theme.spacing.sm,
     borderRadius: theme.radii.sm,
     borderCurve: 'continuous',
   },

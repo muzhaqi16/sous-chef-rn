@@ -166,9 +166,7 @@ describe('resetManager', () => {
       it('empties the feature stores when auth option is true', async () => {
         // Seeded, or the assertions below pass on an already-empty store and
         // prove nothing.
-        useNotificationStore
-          .getState()
-          .linkExpirationData('n1', { pantryItemName: 'Milk' });
+        useNotificationStore.getState().noteOpenedFromPush('n1');
         useBarcodeScannerStore.getState().showBottomSheet();
 
         await resetManager.resetStore({
@@ -178,9 +176,7 @@ describe('resetManager', () => {
         });
         // Through the session-scoped registry, not by spreading their initial
         // state into the root.
-        expect(useNotificationStore.getState().pendingExpirationLinks).toEqual(
-          {},
-        );
+        expect(useNotificationStore.getState().openedFromPush).toBeNull();
         expect(useBarcodeScannerStore.getState().scannerSheetVisible).toBe(
           false,
         );

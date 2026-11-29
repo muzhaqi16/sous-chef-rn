@@ -84,7 +84,7 @@ const DuplicateTemplateForm: React.FC<DuplicateTemplateFormProps> = ({
   }, reportValidationErrors);
 
   return (
-    <View style={styles.duplicateForm}>
+    <>
       <SheetHeaderSlot>
         <SheetHeader
           title={t('templatePreview.duplicateTemplate')}
@@ -115,7 +115,7 @@ const DuplicateTemplateForm: React.FC<DuplicateTemplateFormProps> = ({
           />
         )}
       />
-    </View>
+    </>
   );
 };
 
@@ -240,7 +240,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
 
       {/* Configuration form */}
       <View style={styles.configSection}>
-        <SectionHeader variant="title" style={styles.sectionTitle}>
+        <SectionHeader variant="title">
           {t('templatePreview.configuration')}
         </SectionHeader>
         <Controller
@@ -288,7 +288,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
       </View>
 
       {/* Day-by-day preview */}
-      <View style={styles.previewSection}>
+      <View>
         <SectionHeader variant="title" style={styles.sectionTitle}>
           {t('templatePreview.preview')}
         </SectionHeader>
@@ -299,81 +299,88 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
             empty={{ title: t('templatePreview.emptyPreview') }}
           />
         ) : (
-          groupedByDay.map(day => (
-            <View key={day.dayOffset} style={styles.dayGroup}>
-              <Text role="label" tone="primary" style={styles.dayLabel}>
-                {t('templatePreview.day', { day: day.dayOffset + 1 })}
-              </Text>
-              {day.items.map(item => (
-                <View key={item.id} style={styles.mealRow}>
-                  <Text role="label" tone="tertiary" style={styles.mealType}>
-                    {t(MEAL_TYPE_LABEL_KEYS[item.mealType])}
-                  </Text>
-                  <Text
-                    role="caption"
-                    style={styles.mealName}
-                    numberOfLines={1}
-                  >
-                    {item.recipe?.name ??
-                      item.customMealName ??
-                      t('mealPlanItem.recipeUnavailable')}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ))
+          <View style={styles.days}>
+            {groupedByDay.map(day => (
+              <View key={day.dayOffset}>
+                <Text role="label" tone="primary" style={styles.dayLabel}>
+                  {t('templatePreview.day', { day: day.dayOffset + 1 })}
+                </Text>
+                {day.items.map(item => (
+                  <View key={item.id} style={styles.mealRow}>
+                    <Text role="label" tone="tertiary" style={styles.mealType}>
+                      {t(MEAL_TYPE_LABEL_KEYS[item.mealType])}
+                    </Text>
+                    <Text
+                      role="caption"
+                      style={styles.mealName}
+                      numberOfLines={1}
+                    >
+                      {item.recipe?.name ??
+                        item.customMealName ??
+                        t('mealPlanItem.recipeUnavailable')}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
         )}
       </View>
 
-      {!!onEdit && (
-        <Pressable
-          onPress={() => onEdit(template.id)}
-          style={({ pressed }) => [
-            styles.editButton,
-            pressed && styles.buttonPressed,
-          ]}
-          testID={mealPlanTestIDs.templatePreviewEditButton}
-        >
-          <Icon name="create-outline" size="xsPlus" tone="primary" />
-          <Text role="bodyStrong" tone="primary" style={styles.editText}>
-            {t('labels.editTemplate')}
-          </Text>
-        </Pressable>
-      )}
+      {/* One block of actions, adjacent as a menu's rows are. */}
+      {onEdit || onDuplicate || onDelete ? (
+        <View>
+          {!!onEdit && (
+            <Pressable
+              onPress={() => onEdit(template.id)}
+              style={({ pressed }) => [
+                styles.editButton,
+                pressed && styles.buttonPressed,
+              ]}
+              testID={mealPlanTestIDs.templatePreviewEditButton}
+            >
+              <Icon name="create-outline" size="xsPlus" tone="primary" />
+              <Text role="bodyStrong" tone="primary" style={styles.editText}>
+                {t('labels.editTemplate')}
+              </Text>
+            </Pressable>
+          )}
 
-      {!!onDuplicate && !copyFormOpen && (
-        <Pressable
-          onPress={() => setCopyFormOpen(true)}
-          disabled={!itemsLoaded}
-          style={({ pressed }) => [
-            styles.editButton,
-            pressed && styles.buttonPressed,
-            !itemsLoaded && styles.buttonDisabled,
-          ]}
-          testID={mealPlanTestIDs.templatePreviewDuplicateButton}
-        >
-          <Icon name="copy-outline" size="xsPlus" tone="primary" />
-          <Text role="bodyStrong" tone="primary" style={styles.editText}>
-            {t('templatePreview.duplicateTemplate')}
-          </Text>
-        </Pressable>
-      )}
+          {!!onDuplicate && !copyFormOpen && (
+            <Pressable
+              onPress={() => setCopyFormOpen(true)}
+              disabled={!itemsLoaded}
+              style={({ pressed }) => [
+                styles.editButton,
+                pressed && styles.buttonPressed,
+                !itemsLoaded && styles.buttonDisabled,
+              ]}
+              testID={mealPlanTestIDs.templatePreviewDuplicateButton}
+            >
+              <Icon name="copy-outline" size="xsPlus" tone="primary" />
+              <Text role="bodyStrong" tone="primary" style={styles.editText}>
+                {t('templatePreview.duplicateTemplate')}
+              </Text>
+            </Pressable>
+          )}
 
-      {!!onDelete && (
-        <Pressable
-          onPress={() => handleDelete(onDelete)}
-          style={({ pressed }) => [
-            styles.editButton,
-            pressed && styles.buttonPressed,
-          ]}
-          testID={mealPlanTestIDs.templatePreviewDeleteButton}
-        >
-          <Icon name="trash-outline" size="xsPlus" tone="error" />
-          <Text role="bodyStrong" tone="danger" style={styles.editText}>
-            {t('templatePreview.deleteTemplate')}
-          </Text>
-        </Pressable>
-      )}
+          {!!onDelete && (
+            <Pressable
+              onPress={() => handleDelete(onDelete)}
+              style={({ pressed }) => [
+                styles.editButton,
+                pressed && styles.buttonPressed,
+              ]}
+              testID={mealPlanTestIDs.templatePreviewDeleteButton}
+            >
+              <Icon name="trash-outline" size="xsPlus" tone="error" />
+              <Text role="bodyStrong" tone="danger" style={styles.editText}>
+                {t('templatePreview.deleteTemplate')}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
     </>
   );
 };
@@ -421,7 +428,6 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.md,
   },
   templateHeader: {
-    marginBottom: theme.spacing.lg,
     padding: theme.spacing.md,
     backgroundColor: theme.colors.surfaceVariant,
     borderRadius: theme.radii.md,
@@ -436,17 +442,13 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
   },
   configSection: {
-    marginBottom: theme.spacing.lg,
-    gap: theme.spacing.sm,
+    gap: theme.layout.stackGap,
   },
   sectionTitle: {
     marginBottom: theme.spacing.sm,
   },
-  previewSection: {
-    marginBottom: theme.spacing.lg,
-  },
-  dayGroup: {
-    marginBottom: theme.spacing.md,
+  days: {
+    gap: theme.spacing.md,
   },
   dayLabel: {
     marginBottom: theme.spacing.xs,
@@ -473,10 +475,6 @@ const styles = StyleSheet.create(theme => ({
   },
   editText: {
     marginLeft: theme.spacing.xs,
-  },
-  duplicateForm: {
-    marginTop: theme.spacing.md,
-    gap: theme.spacing.sm,
   },
   buttonPressed: {
     opacity: theme.opacity.pressed,

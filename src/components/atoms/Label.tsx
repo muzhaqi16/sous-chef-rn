@@ -1,6 +1,5 @@
 import React from 'react';
 import type { StyleProp, TextStyle } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { Text, type TextSize, type TextWeight } from './Text';
 
 type LabelSize = Extract<TextSize, 'sm' | 'md' | 'lg'>;
@@ -22,20 +21,9 @@ export const Label: React.FC<LabelProps> = ({
   style,
 }) => {
   return (
-    <Text
-      role="label"
-      size={size}
-      weight={weight}
-      style={[styles.container, style]}
-    >
+    <Text role="label" size={size} weight={weight} style={style}>
       {children}
       {!!required && <Text tone="danger"> *</Text>}
     </Text>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.sm,
-  },
-}));

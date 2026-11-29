@@ -1,8 +1,8 @@
+import { matchesEveryWord } from '#utils/searchUtils';
+
 /**
- * One local list search. Nine lists hand-rolled the same substring filter, each
- * deciding for itself what an empty term, a null field and whitespace mean.
- * SUBSTRING not fuzzy, because that is what they did — `searchUtils` is the
- * fuzzy path for a list that wants typo tolerance.
+ * One local list search, matching as `matchesEveryWord` does, so a list finds
+ * what the API's search would.
  */
 export type Accessor<T> = keyof T | ((item: T) => string | null | undefined);
 
@@ -20,9 +20,10 @@ export function matchesTerm<T>(
   term: string,
   keys: ReadonlyArray<Accessor<T>>,
 ): boolean {
-  const needle = term.trim().toLowerCase();
-  if (!needle) return true;
-  return keys.some(key => read(item, key)?.toLowerCase().includes(needle));
+  return matchesEveryWord(
+    keys.map(key => read(item, key)),
+    term,
+  );
 }
 
 /**

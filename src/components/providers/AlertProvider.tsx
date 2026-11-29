@@ -17,6 +17,7 @@ import { Text } from '#components/atoms/Text';
 import { zIndex } from '#theme/foundations/zIndex';
 import { motion } from '#theme/motion';
 import { kitTestIDs } from '#components/testIDs';
+import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
 
 interface AlertCardProps {
   entry: AlertEntry;
@@ -274,6 +275,7 @@ export const AlertProvider: React.FC<AlertProviderProps> = ({ children }) => {
   const [alerts, setAlerts] = useState<AlertEntry[]>([]);
   const waiting = useRef<(() => void)[]>([]);
   const open = alerts.length > 0;
+  useModalPresence(open);
 
   useEffect(() => {
     alertService.init((entry: AlertEntry) => {
@@ -285,7 +287,6 @@ export const AlertProvider: React.FC<AlertProviderProps> = ({ children }) => {
 
   // Android drops its Dialog as `visible` turns false and reports nothing:
   // the waiting actions run a frame later.
-  // Verified: #rns-modal-calls-ondismiss-only-on-ios-after-uikits-dismissal
   useEffect(() => {
     if (open || Platform.OS === 'ios') return;
     const frame = requestAnimationFrame(() => runWaiting(waiting));

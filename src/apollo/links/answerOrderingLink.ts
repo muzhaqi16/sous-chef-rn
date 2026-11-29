@@ -260,8 +260,8 @@ export function orderAnswer(
 /**
  * A server answer's copy of a row never replaces a copy the server numbered
  * newer: nothing in the cache sees both copies of a normalized row, so this
- * lays the device's copy over the answer before Apollo stores it. Verified:
- * `#apollo-a-type-merge-never-sees-a-normalized-rows-fields`.
+ * lays the device's copy over the answer before Apollo stores it
+ * (`normalizedRowMergeProbe.test.ts`).
  */
 export function createAnswerOrderingLink(): ApolloLink {
   return new ApolloLink((operation, forward) => {

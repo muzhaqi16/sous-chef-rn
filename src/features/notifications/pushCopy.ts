@@ -10,6 +10,7 @@
 
 import {
   CollaboratorRole,
+  ExpiryKind,
   NotificationType,
 } from '#graphql/generated/schemaTypes';
 import type { NotificationCopyData } from '#features/notifications/types';
@@ -27,6 +28,7 @@ const byValue = <Member extends string>(members: Member[]) =>
 
 const NOTIFICATION_TYPE_BY_VALUE = byValue(Object.values(NotificationType));
 const COLLABORATOR_ROLE_BY_VALUE = byValue(Object.values(CollaboratorRole));
+const EXPIRY_KIND_BY_VALUE = byValue(Object.values(ExpiryKind));
 
 const readType = (value: string | undefined): NotificationType | null =>
   (value === undefined ? undefined : NOTIFICATION_TYPE_BY_VALUE.get(value)) ??
@@ -51,6 +53,16 @@ const parseJson = (raw: string): unknown => {
   } catch {
     return null;
   }
+};
+
+/** Each item's date kind, in `itemNames`' order; one this build predates is none. */
+const readKinds = (value: string | undefined): (ExpiryKind | undefined)[] => {
+  const kinds = value ? parseJson(value) : null;
+  return Array.isArray(kinds)
+    ? kinds.map(kind =>
+        typeof kind === 'string' ? EXPIRY_KIND_BY_VALUE.get(kind) : undefined,
+      )
+    : [];
 };
 
 const readNames = (value: string | undefined): string[] => {
@@ -144,9 +156,10 @@ const readCopyData = (
         ? {
             __typename: 'ExpiryDigestNotificationData',
             itemCount: readCount(data.itemCount),
-            items: readNames(data.itemNames).map(name => ({
+            items: readNames(data.itemNames).map((name, at) => ({
               __typename: 'NotificationPantryItem',
               name,
+              expiryKind: readKinds(data.expiryKinds)[at],
             })),
           }
         : {

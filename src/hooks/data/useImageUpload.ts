@@ -288,7 +288,7 @@ export const useImageUpload = () => {
       if (!sniffed) {
         // NOT a refusal: unsupported bytes and a blob the platform cannot slice
         // both arrive as `Network request failed`, and the server still checks
-        // the bytes (docs/verified-library-behaviour.md).
+        // the bytes.
         logger.warn(
           'Image type not determined from bytes; using reported type',
         );

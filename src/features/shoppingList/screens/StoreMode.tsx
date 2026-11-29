@@ -21,6 +21,7 @@ import {
   useShoppingListModalActions,
 } from '#features/shoppingList/context/ShoppingListModalsContext';
 import { useStoreMode } from '#features/shoppingList/screens/useStoreMode';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
 type StoreModeProps = StaticScreenProps<{ listId: string }>;
@@ -65,20 +66,23 @@ const StoreModeBody: React.FC<{
   });
 
   return (
-    <>
-      <StoreModeHeader
-        cartCount={state.cartCount}
-        totalCount={state.totalCount}
-        estimate={state.estimate}
-        storeName={state.storeName}
-        canChooseStore={state.canChooseStore}
-        onChooseStore={actions.chooseStore}
-        routeNote={state.routeNote}
-        aisles={state.aisles}
-        lineCount={state.lineCount}
-        tab={state.tab}
-        onTabChange={actions.setTab}
-      />
+    <ListWithControls
+      controls={
+        <StoreModeHeader
+          cartCount={state.cartCount}
+          totalCount={state.totalCount}
+          estimate={state.estimate}
+          storeName={state.storeName}
+          canChooseStore={state.canChooseStore}
+          onChooseStore={actions.chooseStore}
+          routeNote={state.routeNote}
+          aisles={state.aisles}
+          lineCount={state.lineCount}
+          tab={state.tab}
+          onTabChange={actions.setTab}
+        />
+      }
+    >
       <SortableShoppingList
         perfName="StoreModeList"
         items={state.rows}
@@ -128,7 +132,7 @@ const StoreModeBody: React.FC<{
           )
         }
       />
-    </>
+    </ListWithControls>
   );
 };
 

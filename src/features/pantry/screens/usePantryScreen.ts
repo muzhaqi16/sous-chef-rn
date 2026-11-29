@@ -207,11 +207,6 @@ export function usePantryScreen() {
   const isLoadingInitial =
     (!isReady || loading) && !pantryError && pantryItems.length === 0;
 
-  // True while a SERVER-mode tab/sort switch re-fetches: the outgoing tab's items
-  // linger until it lands, so the UI covers them with a skeleton. Client mode
-  // filters locally and never refetches, so this stays false.
-  const itemsFetching = serverMode && loading;
-
   // 7. Sort change handler
   const handleSortChange = (
     option: PantrySortOption,
@@ -281,8 +276,6 @@ export function usePantryScreen() {
     // Loading states
     loading,
     isLoadingInitial,
-    itemsFetching,
-    serverMode,
     isRefreshing,
 
     // Search

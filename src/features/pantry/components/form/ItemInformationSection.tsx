@@ -48,7 +48,7 @@ export const ItemInformationSection: React.FC<ItemInformationSectionProps> = ({
 
   return (
     <View style={styles.section}>
-      <SectionHeader style={styles.sectionTitleSpacing}>
+      <SectionHeader style={styles.sectionTitle}>
         {t('itemForm.itemInformation')}
       </SectionHeader>
       <DynamicFormFields
@@ -62,10 +62,9 @@ export const ItemInformationSection: React.FC<ItemInformationSectionProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   section: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
-  sectionTitleSpacing: {
-    marginBottom: theme.spacing.md,
+  sectionTitle: {
     paddingBottom: theme.spacing.sm,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.border,

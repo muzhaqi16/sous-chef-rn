@@ -14,10 +14,9 @@ import { UsualStoresDocument } from '#entities/store/usualStores.generated';
 import { UpdateUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 
 /**
- * Apollo Client 4.2.12, with no link of ours: what a `cache-and-network`
+ * With no link of ours: what a `cache-and-network`
  * watcher shows while its read is in flight, and what that read's late answer
- * does to a newer write. Verified:
- * `#apollo-a-read-in-flight-hides-a-newer-write-then-overwrites-it`.
+ * does to a newer write. `localWritePrecedenceLink` rests on it.
  */
 
 const entry = (

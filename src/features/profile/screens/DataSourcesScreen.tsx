@@ -49,7 +49,7 @@ export const DataSourcesScreen: React.FC = () => {
       title={t('profile.dataSources.title')}
       testID={profileTestIDs.dataSourcesScreen}
     >
-      <Text role="body" tone="secondary" style={styles.intro}>
+      <Text role="body" tone="secondary">
         {t('profile.dataSources.intro')}
       </Text>
       {SOURCES.map(source => (
@@ -78,10 +78,6 @@ export const DataSourcesScreen: React.FC = () => {
 export default DataSourcesScreen;
 
 const styles = StyleSheet.create(theme => ({
-  intro: {
-    marginTop: theme.spacing.md,
-    marginBottom: theme.spacing.md,
-  },
   licence: {
     paddingHorizontal: theme.spacing.md,
     paddingTop: theme.spacing.sm,

@@ -64,7 +64,7 @@
     "templateSection": "Modelli",
     "basedOnTemplate": "Basata su",
     "createFromTemplate": "Crea lista da modello",
-    "copySourceNotLoaded": "Apri questa lista una volta con la connessione, così i suoi articoli sono sul dispositivo e si possono copiare.",
+    "copySourceNotLoaded": "Questa lista non è ancora completa sul dispositivo. Copiala quando c'è connessione.",
     "copyLinesSkipped_one": "{{count}} riga è stata esclusa perché non indica alcun articolo.",
     "copyLinesSkipped_other": "{{count}} righe sono state escluse perché non indicano alcun articolo.",
     "startFromTemplate": "Inizia da un modello",

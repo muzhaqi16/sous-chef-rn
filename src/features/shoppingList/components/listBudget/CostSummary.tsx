@@ -87,10 +87,7 @@ export const CostSummary: React.FC<CostSummaryProps> = ({
   };
 
   return (
-    <View
-      style={commonStyles.settingsSection}
-      testID={shoppingListTestIDs.costSummary}
-    >
+    <View testID={shoppingListTestIDs.costSummary}>
       <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
         {t('shoppingListScreens.costSummary.title')}
       </Text>

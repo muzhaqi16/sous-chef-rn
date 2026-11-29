@@ -83,7 +83,6 @@ const styles = StyleSheet.create(theme => ({
     borderCurve: 'continuous',
     paddingTop: theme.spacing.smPlus,
     paddingHorizontal: theme.spacing.md,
-    marginBottom: theme.spacing.md,
   },
   content: {
     flexDirection: 'row',

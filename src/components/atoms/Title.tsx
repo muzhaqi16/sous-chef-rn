@@ -1,6 +1,5 @@
 import React from 'react';
 import type { StyleProp, TextStyle } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { Text } from './Text';
 
 interface TitleProps {
@@ -10,14 +9,8 @@ interface TitleProps {
 
 export const Title: React.FC<TitleProps> = ({ children, style }) => {
   return (
-    <Text role="title" style={[styles.title, style]}>
+    <Text role="title" style={style}>
       {children}
     </Text>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  title: {
-    marginBottom: theme.spacing.md,
-  },
-}));

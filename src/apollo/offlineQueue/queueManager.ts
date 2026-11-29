@@ -27,6 +27,7 @@ import {
   overwritesMergedQuantity,
   reconcileReplaySuccess,
   reportMergedRow,
+  settleConvergedReplay,
   settleGoneReplay,
 } from './queueReplayReconcilers';
 import {
@@ -527,6 +528,7 @@ export class QueueManager {
       logger.info(
         `✅ Queue: ${mutation.operationName} already committed by an earlier attempt — dropping replay`,
       );
+      settleConvergedReplay(mutation.operationName, variables);
       if (pendingWriteId) pendingWrites.drop(pendingWriteId);
       return result.data;
     }

@@ -5,6 +5,7 @@ import { forgetReceipt } from '../../utils/forgetReceipt';
 import {
   reconcileReceiptCheckInReplay,
   refuseReceiptCheckIn,
+  settleConvergedReceiptCheckIn,
 } from '../receiptCheckIn';
 
 jest.mock('../../utils/forgetReceipt');
@@ -162,5 +163,37 @@ describe('a queued check-in', () => {
     });
 
     expect(useReceiptDraftStore.getState().draft).toEqual(before);
+  });
+});
+
+// An earlier send recorded it, and its answer naming each line was lost.
+describe('a queued check-in an earlier send recorded', () => {
+  beforeEach(() => {
+    useReceiptDraftStore.setState({ draft: null });
+    seedDraft();
+    useReceiptDraftStore.getState().ensureCheckInIds([0, 1, 2, 3], 1);
+    useReceiptDraftStore.getState().setCheckInState('queued');
+  });
+
+  const sent = () => ({
+    ...INPUT,
+    id: useReceiptDraftStore.getState().draft?.checkIn?.ids[0],
+  });
+
+  it('settles every line it sent as added', () => {
+    settleConvergedReceiptCheckIn(cache, { input: sent() }, undefined);
+
+    const draft = useReceiptDraftStore.getState().draft;
+    expect(draft?.added).toEqual([0, 1, 2, 3]);
+    expect(draft?.checkIn?.state).toBe('idle');
+  });
+
+  it('forgets a closed receipt it leaves nothing to fix on', () => {
+    useReceiptDraftStore.getState().closeReceipt();
+
+    settleConvergedReceiptCheckIn(cache, { input: sent() }, undefined);
+
+    expect(useReceiptDraftStore.getState().draft).toBeNull();
+    expect(forgetReceipt).toHaveBeenCalled();
   });
 });

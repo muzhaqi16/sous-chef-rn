@@ -47,7 +47,7 @@ import {
   UpdateShoppingListDocument,
   UpdateShoppingListReminderDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CopyableShoppingListFragmentDoc } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
 import { COPYABLE_ITEM_LIMIT } from '#features/shoppingList/cache/copySource';
 import { GetHomesDocument } from '#operations/home/home.generated';
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
@@ -148,7 +148,8 @@ async function openNewList(
   const view = renderWithApollo(
     <ListSettings route={{ params: undefined }} />,
     {
-      cache: makeCache(),
+      // As the list feed holds them: the picker's own answer carries no lines.
+      cache: cachedForCopy(templates),
       links: [log.link],
       operationMocks: [
         ...answers.map(answer => answer.mock),
@@ -172,7 +173,13 @@ type TemplateEdge = NonNullable<
   >[number]
 >;
 
-/** The saved templates, each with the lines a copy starts from. */
+/** A purchase state held whole, with no lines: a copy may start from it. */
+const NO_LINES = {
+  edges: [],
+  pageInfo: { hasNextPage: false, endCursor: null },
+};
+
+/** The saved templates the picker offers: names only, no lines. */
 const templatesRead = (templates: Template[]) =>
   recordMock(GetShoppingListTemplatesDocument, {
     data: {
@@ -187,10 +194,6 @@ const templatesRead = (templates: Template[]) =>
               id,
               name,
               templateName: name,
-              unpurchasedLines: {
-                __typename: 'ShoppingListItemConnection',
-                edges: [],
-              },
             },
           }),
         ),
@@ -203,22 +206,26 @@ const templatesRead = (templates: Template[]) =>
     },
   });
 
-/** The list's lines cached whole, as a copy of it starts from them. */
-function cachedForCopy() {
+/** Each list's lines cached whole, as a copy of it starts from them. */
+function cachedForCopy(
+  lists: Template[] = [{ id: 'sl1', name: 'Weekly Groceries' }],
+) {
   const cache = makeCache();
-  seedFragment(cache, {
-    fragment: CopyableShoppingListFragmentDoc,
-    fragmentName: 'CopyableShoppingListFragment',
-    variables: { copyableItemLimit: COPYABLE_ITEM_LIMIT },
-    data: {
-      __typename: 'ShoppingList',
-      id: 'sl1',
-      name: 'Weekly Groceries',
-      homeId: null,
-      unpurchasedLines: { __typename: 'ShoppingListItemConnection', edges: [] },
-      purchasedLines: { __typename: 'ShoppingListItemConnection', edges: [] },
-    },
-  });
+  for (const { id, name } of lists) {
+    seedFragment(cache, {
+      fragment: CopySource_ShoppingListFragmentDoc,
+      fragmentName: 'copySource_shoppingList',
+      variables: { copyableItemLimit: COPYABLE_ITEM_LIMIT },
+      data: {
+        __typename: 'ShoppingList',
+        id,
+        name,
+        homeId: null,
+        unpurchasedLines: NO_LINES,
+        purchasedLines: NO_LINES,
+      },
+    });
+  }
   return cache;
 }
 

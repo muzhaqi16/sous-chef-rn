@@ -70,25 +70,23 @@ export function AuthFormTemplate<T extends FieldValues>({
   isLoading = false,
   focusChaining = false,
 }: Props<T>) {
+  const hasLink = !!linkText && !!onLinkPress;
   return (
     // Top-aligned with fixed gaps: the keyboard rising moves no control
     // under a finger already on its way to it.
     <View style={styles.formContainer}>
-      <View style={styles.titleRow} testID={authTestIDs.formTitleRow}>
-        <Text role="title" tone="primary" align="center">
-          {title}
-        </Text>
+      <View style={styles.header}>
+        <View style={styles.titleRow} testID={authTestIDs.formTitleRow}>
+          <Text role="title" tone="primary" align="center">
+            {title}
+          </Text>
+        </View>
+        {subtitle ? (
+          <Text role="body" tone="secondary" align="center">
+            {subtitle}
+          </Text>
+        ) : null}
       </View>
-      {subtitle ? (
-        <Text
-          role="body"
-          tone="secondary"
-          align="center"
-          style={styles.subtitle}
-        >
-          {subtitle}
-        </Text>
-      ) : null}
       {headerAction ? (
         <View style={styles.headerAction}>
           <Button
@@ -100,28 +98,33 @@ export function AuthFormTemplate<T extends FieldValues>({
         </View>
       ) : null}
 
-      <View style={styles.fieldsGroup}>
-        <DynamicFormFields<T>
-          fields={fields}
-          control={control}
-          errors={errors}
-          focusChaining={focusChaining}
-        />
+      {/* Not rendered empty: an empty child still takes a gap. */}
+      {fields.length > 0 || hasLink ? (
+        <View style={styles.fieldsGroup}>
+          {fields.length > 0 ? (
+            <DynamicFormFields<T>
+              fields={fields}
+              control={control}
+              errors={errors}
+              focusChaining={focusChaining}
+            />
+          ) : null}
 
-        {!!linkText && !!onLinkPress && (
-          <View style={styles.linkRow}>
-            <Link
-              onPress={onLinkPress}
-              testID={linkTestID}
-              disabled={linkDisabled}
-            >
-              {linkCountdown && linkCountdown > 0
-                ? `${linkText} (${linkCountdown}s)`
-                : linkText}
-            </Link>
-          </View>
-        )}
-      </View>
+          {hasLink ? (
+            <View style={styles.linkRow}>
+              <Link
+                onPress={onLinkPress}
+                testID={linkTestID}
+                disabled={linkDisabled}
+              >
+                {linkCountdown && linkCountdown > 0
+                  ? `${linkText} (${linkCountdown}s)`
+                  : linkText}
+              </Link>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={styles.action}>
         {submitError ? (
@@ -131,7 +134,6 @@ export function AuthFormTemplate<T extends FieldValues>({
             tone="error"
             align="center"
             accessibilityLiveRegion="polite"
-            style={styles.submitError}
             testID={authTestIDs.formSubmitError}
           >
             {submitError}
@@ -148,69 +150,66 @@ export function AuthFormTemplate<T extends FieldValues>({
           loading={isLoading}
           testID={submitButtonTestID}
         />
-      </View>
-
-      {!!footerText && !!footerLinkText && !!onFooterLinkPress && (
-        <Pressable
-          onPress={onFooterLinkPress}
-          disabled={footerLinkDisabled}
-          testID={footerLinkTestID}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <Text
-            role="body"
-            tone="secondary"
-            align="center"
-            style={[styles.footer, footerLinkDisabled && styles.footerDisabled]}
+        {!!footerText && !!footerLinkText && !!onFooterLinkPress && (
+          <Pressable
+            onPress={onFooterLinkPress}
+            disabled={footerLinkDisabled}
+            testID={footerLinkTestID}
+            style={({ pressed }) => pressed && styles.pressed}
           >
-            {footerText}{' '}
-            <Link disabled={footerLinkDisabled}>
-              {footerLinkCountdown && footerLinkCountdown > 0
-                ? `${footerLinkText} (${footerLinkCountdown}s)`
-                : footerLinkText}
-            </Link>
-          </Text>
-        </Pressable>
-      )}
+            <Text
+              role="body"
+              tone="secondary"
+              align="center"
+              style={[
+                styles.footer,
+                footerLinkDisabled && styles.footerDisabled,
+              ]}
+            >
+              {footerText}{' '}
+              <Link disabled={footerLinkDisabled}>
+                {footerLinkCountdown && footerLinkCountdown > 0
+                  ? `${footerLinkText} (${footerLinkCountdown}s)`
+                  : footerLinkText}
+              </Link>
+            </Text>
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create(theme => ({
-  submitError: {
-    marginBottom: theme.spacing.sm,
-  },
+  // The title, the fields and the submit are the form's sections.
   formContainer: {
     // See AuthWrapper.inner — this must grow, not claim a fixed viewport box, or
     // its own content overflows past whatever a following sibling occupies.
     flexGrow: 1,
+    gap: theme.layout.sectionGap,
   },
+  header: {
+    gap: theme.spacing.sm,
+  },
+  // A field reserves no space beneath it when it has no error to show, so the
+  // gap keeps the link from reading as part of the input above it.
   fieldsGroup: {
-    marginTop: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
   titleRow: {
     marginTop: theme.spacing.xl,
     minHeight: theme.sizes.button.md,
     justifyContent: 'center',
-    marginBottom: theme.spacing.sm,
-  },
-  subtitle: {
-    marginBottom: theme.spacing.lg,
   },
   headerAction: {
     alignItems: 'center',
-    marginBottom: theme.spacing.md,
   },
   linkRow: {
     alignItems: 'flex-end',
-    // The field above reserves no space beneath it when it has no error to
-    // show, so without this the link sits flush against the input and reads as
-    // part of it — the code field, which renders no error slot, worst of all.
-    marginTop: theme.spacing.sm,
   },
+  // A refusal over the button it refuses, and the way out below it.
   action: {
-    paddingTop: theme.spacing.xl,
-    marginBottom: theme.spacing.sm,
+    gap: theme.spacing.sm,
   },
   footer: {
     paddingVertical: theme.spacing.md,

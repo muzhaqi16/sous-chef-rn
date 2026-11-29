@@ -100,7 +100,7 @@
         "MONTHLY_REPORT": "Raporti yt mujor",
         "test": "Njoftim provë",
         "listCompleted": "Lista e blerjeve u përfundua",
-        "expiryDigest": "Skadojnë këtë javë",
+        "expiryDigest": "Skadojnë së shpejti",
         "authored": "Njoftim",
         "unknown": "Njoftim"
       },
@@ -139,6 +139,9 @@
         "expiryDigest_one": "{{names}} skadon së shpejti",
         "expiryDigest_other": "{{names}} skadojnë së shpejti",
         "expiryDigestMore_other": "{{names}} dhe {{count}} të tjerë skadojnë së shpejti",
+        "expiryDigestEstimate_one": "{{names}} mund të skadojë së shpejti",
+        "expiryDigestEstimate_other": "{{names}} mund të skadojnë së shpejti",
+        "expiryDigestEstimateMore_other": "{{names}} dhe {{count}} të tjerë mund të skadojnë së shpejti",
         "expiryDigestCount_one": "{{count}} artikull skadon së shpejti",
         "expiryDigestCount_other": "{{count}} artikuj skadojnë së shpejti",
         "HOME_JOINED": "Një anëtar i ri u bashkua me shtëpinë tënde",

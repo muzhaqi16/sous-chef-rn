@@ -2,7 +2,8 @@ import React, { useState, useRef } from 'react';
 import { View } from 'react-native';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { RowGroup } from '#components/atoms/RowGroup';
+import { TextLink } from '#components/atoms/TextLink';
 import {
   ChipScrollRow,
   type ChipOption,
@@ -15,7 +16,6 @@ import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { useOpening } from '#hooks/ui/useOpening';
-import { Icon } from '#components/atoms/Icon';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { MealType } from '#graphql/generated/schemaTypes';
 import {
@@ -27,10 +27,12 @@ import {
   type SavedRecipeNode,
 } from '#features/recipes/screens/useSavedRecipes';
 import { SavedRecipeRow } from './SavedRecipeRow';
-import { CachedImage } from '#components/atoms/CachedImage';
+import { RecipePickerRow } from './RecipePickerRow';
+import { RecipePreviewSheet } from './RecipePreviewSheet';
 import { SearchBar, type SearchBarRef } from '#components/molecules/SearchBar';
 import { MAX_RECIPE_QUERY_LENGTH } from '#domain/catalogRecipes';
 import { useOpenCatalogRecipe } from '#features/recipes/hooks/useOpenCatalogRecipe';
+import { useOpenedRecipeId } from '#features/recipes/store/openedCatalogRecipes';
 import {
   MIN_QUERY_LENGTH,
   useRecipeTextSearch,
@@ -57,9 +59,14 @@ interface AddMealSheetProps {
 const DIET_TAG_LABEL_KEYS: Record<PickerDietTag, TranslationKey> = {
   vegan: 'recipes.diet.VEGAN',
   vegetarian: 'recipes.diet.VEGETARIAN',
-  glutenFree: 'addMealSheet.dietGlutenFree',
-  dairyFree: 'addMealSheet.dietDairyFree',
+  glutenFree: 'recipes.diet.GLUTEN_FREE',
+  dairyFree: 'recipes.dairyFree',
 };
+
+/** The recipe a row opened: a saved one, or a search result. */
+type Previewed =
+  | { source: 'saved'; recipeId: string; title: string; imageUrl?: string }
+  | { source: 'search'; result: PickerRecipe };
 
 // Every row is the same component, so one recycling pool is correct.
 const getItemType = () => 'item';
@@ -100,6 +107,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
     pick: pickSearchResult,
   } = useRecipeTextSearch();
   const [loadingItemKey, setLoadingItemKey] = useState<string | null>(null);
+  const [previewed, setPreviewed] = useState<Previewed | null>(null);
 
   const { openCatalogRecipe } = useOpenCatalogRecipe();
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
@@ -123,6 +131,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   };
 
   const handleSelectRecipe = (recipeId: string) => {
+    setPreviewed(null);
     onAddRecipe(recipeId, selectedMealType);
     onClose();
   };
@@ -151,14 +160,25 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
           toastService.error(result.failure);
           return;
         }
-        onAddRecipe(result.recipeId, selectedMealType);
-        onClose();
+        handleSelectRecipe(result.recipeId);
       },
       () => setLoadingItemKey(null),
       () => {
         toastService.error(t('addMealSheet.addRecipeFailed'));
       },
     );
+  };
+
+  // The preview opened a catalog recipe to show it, so its id is held.
+  const previewedOpenedId = useOpenedRecipeId(
+    previewed?.source === 'search' && 'catalog' in previewed.result.target
+      ? previewed.result.target.catalog
+      : undefined,
+  );
+  const handleAddPreviewed = () => {
+    if (previewed?.source === 'saved') handleSelectRecipe(previewed.recipeId);
+    else if (previewedOpenedId) handleSelectRecipe(previewedOpenedId);
+    else if (previewed) handleSelectSearchResult(previewed.result);
   };
 
   // `loadMore` guards re-entry synchronously (usePagination's isFetchingMoreRef),
@@ -195,33 +215,47 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
     label: t(MEAL_TYPE_LABEL_KEYS[type]),
   }));
 
+  const previewedRecipe =
+    previewed?.source === 'saved'
+      ? {
+          title: previewed.title,
+          target: {
+            recipeId: previewed.recipeId,
+            row: { name: previewed.title, imageUrl: previewed.imageUrl },
+          },
+        }
+      : previewed
+      ? { title: previewed.result.title, target: previewed.result.target }
+      : null;
+
   return (
     <View style={styles.content}>
-      {/* Meal type selector */}
-      <ChipScrollRow
-        options={mealTypeOptions}
-        selected={selectedMealType}
-        onSelect={setSelectedMealType}
-        style={styles.mealTypeScroll}
-        contentContainerStyle={styles.mealTypeContent}
-        edgeFadeColor="surface"
-      />
-
-      {/* Search input */}
-      <View style={styles.searchBarWrapper}>
-        <SearchBar
-          ref={searchBarRef}
-          placeholder={t('addMealSheet.searchPlaceholder')}
-          testID={mealPlanTestIDs.addMealSearchInput}
-          onChangeText={setSearchQuery}
-          onSubmitEditing={handleSearchCatalog}
-          returnKeyType="search"
-          onClear={handleClearSearch}
-          isLoading={searchingCatalog}
-          debounceMs={500}
-          autoCapitalize="none"
-          maxLength={MAX_RECIPE_QUERY_LENGTH}
+      <View style={styles.controls}>
+        {/* Meal type selector */}
+        <ChipScrollRow
+          options={mealTypeOptions}
+          selected={selectedMealType}
+          onSelect={setSelectedMealType}
+          contentContainerStyle={styles.mealTypeContent}
+          edgeFadeColor="surface"
         />
+
+        {/* Search input */}
+        <View style={styles.searchBarWrapper}>
+          <SearchBar
+            ref={searchBarRef}
+            placeholder={t('addMealSheet.searchPlaceholder')}
+            testID={mealPlanTestIDs.addMealSearchInput}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={handleSearchCatalog}
+            returnKeyType="search"
+            onClear={handleClearSearch}
+            isLoading={searchingCatalog}
+            debounceMs={500}
+            autoCapitalize="none"
+            maxLength={MAX_RECIPE_QUERY_LENGTH}
+          />
+        </View>
       </View>
 
       {/* Only the saved-recipe rows repeat; everything else is a fixed block
@@ -233,7 +267,18 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
         keyExtractor={keyExtractor}
         getItemType={getItemType}
         renderItem={({ item }) => (
-          <SavedRecipeRow savedRecipeRef={item} onPress={handleSelectRecipe} />
+          <SavedRecipeRow
+            savedRecipeRef={item}
+            onOpen={recipe =>
+              setPreviewed({
+                source: 'saved',
+                recipeId: recipe.id,
+                title: recipe.name,
+                imageUrl: recipe.imageUrl,
+              })
+            }
+            onAdd={handleSelectRecipe}
+          />
         )}
         contentContainerStyle={styles.listContent}
         keyboardShouldPersistTaps="handled"
@@ -247,40 +292,30 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
           FLASHLIST_DEFAULTS.bottomSheet.maxItemsInRecyclePool
         }
         ListHeaderComponent={
-          <>
-            {/* Custom meal row */}
-            {hasQuery ? (
-              <AppPressable
-                onPress={handleAddCustomMeal}
-                style={styles.customMealRow}
-              >
-                <Icon name="add-circle-outline" size="md" tone="primary" />
-                <Text
-                  role="bodyStrong"
-                  style={styles.customMealText}
-                  numberOfLines={1}
-                >
-                  {t('addMealSheet.addCustom', { query: searchQuery.trim() })}
-                </Text>
-              </AppPressable>
-            ) : null}
-
-            {/* Shown whenever there are rows beneath it, searching or not.
+          hasQuery || filteredRecipes.length > 0 ? (
+            <View style={styles.listHeader}>
+              {hasQuery ? (
+                <TextLink
+                  label={t('addMealSheet.addCustom', {
+                    query: searchQuery.trim(),
+                  })}
+                  onPress={handleAddCustomMeal}
+                />
+              ) : null}
+              {/* Shown whenever there are rows beneath it, searching or not.
                   During a search it separates saved matches from the API
                   results that follow; with no matches there's no section to
                   label, so it drops out. */}
-            {filteredRecipes.length > 0 ? (
-              <SectionHeader
-                variant="overline"
-                style={styles.sectionHeaderSpacing}
-              >
-                {t('addMealSheet.yourRecipes')}
-              </SectionHeader>
-            ) : null}
-          </>
+              {filteredRecipes.length > 0 ? (
+                <SectionHeader variant="overline">
+                  {t('addMealSheet.yourRecipes')}
+                </SectionHeader>
+              ) : null}
+            </View>
+          ) : null
         }
         ListFooterComponent={
-          <>
+          <View style={styles.listFooter}>
             <PaginationFooter
               hasMore={hasMore}
               isFetchingMore={!hasQuery && isLoadingMore}
@@ -295,21 +330,12 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
             ) : null}
 
             {canSearchCatalog && !catalogSearched && !noMatch.heldOnly ? (
-              <AppPressable
+              <TextLink
+                label={t('addMealSheet.searchAllRecipes', {
+                  query: searchQuery.trim(),
+                })}
                 onPress={handleSearchCatalog}
-                style={styles.customMealRow}
-              >
-                <Icon name="search" size="md" tone="primary" />
-                <Text
-                  role="bodyStrong"
-                  style={styles.customMealText}
-                  numberOfLines={1}
-                >
-                  {t('addMealSheet.searchAllRecipes', {
-                    query: searchQuery.trim(),
-                  })}
-                </Text>
-              </AppPressable>
+              />
             ) : null}
 
             {hasQuery && noMatch.heldOnly && filteredRecipes.length > 0 ? (
@@ -318,67 +344,34 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
               </Text>
             ) : null}
 
-            {/* Additional search results */}
-            {hasQuery && (searchingCatalog || otherResults.length > 0) ? (
-              <>
-                {searchingCatalog ? (
-                  <View style={styles.centeredSpinner}>
-                    <PrimaryActivityIndicator size="small" />
-                  </View>
-                ) : null}
+            {hasQuery && searchingCatalog ? (
+              <View style={styles.centeredSpinner}>
+                <PrimaryActivityIndicator size="small" />
+              </View>
+            ) : null}
 
+            {/* Additional search results */}
+            {hasQuery && otherResults.length > 0 ? (
+              <RowGroup>
                 {otherResults.map(item => (
-                  <AppPressable
+                  <RecipePickerRow
                     key={item.key}
-                    onPress={() => handleSelectSearchResult(item)}
-                    disabled={loadingItemKey === item.key}
-                    style={styles.recipeItem}
-                  >
-                    {item.imageUrl ? (
-                      <CachedImage
-                        uri={item.imageUrl}
-                        style={styles.recipeImage}
-                        displaySize={44}
-                      />
-                    ) : null}
-                    <View style={styles.recipeInfo}>
-                      <Text role="bodyStrong" numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      {item.subtitle ? (
-                        <Text
-                          role="caption"
-                          tone="secondary"
-                          style={styles.recipeMeta}
-                          numberOfLines={1}
-                        >
-                          {item.subtitle}
-                        </Text>
-                      ) : null}
-                      {item.dietTags.length > 0 ? (
-                        <View style={styles.dietTagsRow}>
-                          {item.dietTags.map(tag => (
-                            <View key={tag} style={styles.dietTag}>
-                              <Text role="label" style={styles.dietTagText}>
-                                {t(DIET_TAG_LABEL_KEYS[tag])}
-                              </Text>
-                            </View>
-                          ))}
-                        </View>
-                      ) : null}
-                    </View>
-                    {loadingItemKey === item.key ? (
-                      <PrimaryActivityIndicator size="small" />
-                    ) : (
-                      <Icon
-                        name="add-circle-outline"
-                        size="md"
-                        tone="primary"
-                      />
-                    )}
-                  </AppPressable>
+                    title={item.title}
+                    subtitle={[
+                      item.subtitle,
+                      ...item.dietTags.map(tag => t(DIET_TAG_LABEL_KEYS[tag])),
+                    ]
+                      .filter(Boolean)
+                      .join(' • ')}
+                    imageUrl={item.imageUrl}
+                    onOpen={() =>
+                      setPreviewed({ source: 'search', result: item })
+                    }
+                    onAdd={() => handleSelectSearchResult(item)}
+                    adding={loadingItemKey === item.key}
+                  />
                 ))}
-              </>
+              </RowGroup>
             ) : null}
 
             {/* Empty state */}
@@ -403,8 +396,18 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
                 description={noMatch.description}
               />
             ) : null}
-          </>
+          </View>
         }
+      />
+
+      <RecipePreviewSheet
+        recipe={previewedRecipe}
+        adding={
+          previewed?.source === 'search' &&
+          loadingItemKey === previewed.result.key
+        }
+        onClose={() => setPreviewed(null)}
+        onAdd={handleAddPreviewed}
       />
     </View>
   );
@@ -438,8 +441,8 @@ const styles = StyleSheet.create(theme => ({
   content: {
     flex: 1,
   },
-  mealTypeScroll: {
-    marginBottom: theme.spacing.md,
+  controls: {
+    gap: theme.layout.stackGap,
   },
   mealTypeContent: {
     paddingHorizontal: theme.layout.pageGutter,
@@ -448,60 +451,18 @@ const styles = StyleSheet.create(theme => ({
   searchBarWrapper: {
     paddingHorizontal: theme.layout.pageGutter,
   },
+  // The lead-in is the list's content, so its rows scroll up to the search.
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
+    paddingTop: theme.layout.stackGap,
     paddingBottom: theme.spacing.xl,
   },
-  customMealRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.md,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
-    gap: theme.spacing.sm,
+  listHeader: {
+    gap: theme.layout.stackGap,
+    paddingBottom: theme.layout.stackGap,
   },
-  customMealText: {
-    flex: 1,
-    color: theme.colors.primaryText,
-  },
-  recipeItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.sm,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
-  },
-  recipeImage: {
-    width: 44,
-    height: 44,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-    marginRight: theme.spacing.sm,
-  },
-  recipeInfo: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  recipeMeta: {
-    marginTop: theme.spacing['2xs'],
-  },
-  dietTagsRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.xs,
-    marginTop: theme.spacing.xs,
-  },
-  dietTag: {
-    backgroundColor: theme.colors.surfaceVariant,
-    paddingHorizontal: theme.spacing.xsPlus,
-    paddingVertical: theme.spacing['3xs'],
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-  },
-  dietTagText: {
-    color: theme.colors.textTertiary,
-  },
-  sectionHeaderSpacing: {
-    paddingVertical: theme.spacing.sm,
+  listFooter: {
+    gap: theme.layout.stackGap,
   },
   loadingRemaining: {
     flex: 0,

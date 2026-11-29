@@ -9,6 +9,15 @@ import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useCo
 import { useAdjustPantryItemQuantity } from '#features/pantry/hooks/mutations/useAdjustPantryItemQuantity';
 import { useCorrectPackageSize } from '#features/pantry/hooks/mutations/useCorrectPackageSize';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
+import { useUpdatePantryItem } from '#features/pantry/hooks/mutations/useUpdatePantryItem';
+import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
+import { readExpiry, stillGoodMove } from '#domain/expiry';
+import {
+  StockCheckAnswer,
+  type ExpiryKind,
+} from '#graphql/generated/schemaTypes';
+import { useToday } from '#hooks/app/useToday';
+import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import {
@@ -46,6 +55,10 @@ type PantryItemForActions =
       item?: { id?: string | null } | null;
       itemName?: string | null;
       activeBatchCount?: number | null;
+      expiresOn?: string | null;
+      expiryKind?: ExpiryKind | null;
+      stillGoodStepDays?: number | null;
+      stillGoodKind?: ExpiryKind | null;
     }
   | null
   | undefined;
@@ -81,6 +94,13 @@ export interface UsePantryItemDetailActionsResult {
   handleDelete: () => void;
   handleAddToShoppingList: () => Promise<void>;
   handleDiscardExpired: () => void;
+  /** Clears the stack's date: no reminder, count or list includes it after. */
+  handleStopTrackingDate: () => void;
+  /**
+   * Vouches for a stack whose date has come: the date moves on, as a guess.
+   * Absent with `pantryTrackingFoundation` off, as it is a stock check.
+   */
+  handleStillGood: (() => void) | undefined;
   handleConfirmAdjust: (
     newQuantity: number,
     reason: string,
@@ -148,6 +168,10 @@ export function usePantryItemDetailActions({
   const { adjustQuantity } = useAdjustPantryItemQuantity();
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
+  const { clearExpiryDate } = useUpdatePantryItem({});
+  const answerStockCheck = useStockCheckAnswer();
+  const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
+  const today = useToday();
 
   const confirmDelete = async () => {
     if (!resolvedPantryId) {
@@ -229,16 +253,37 @@ export function usePantryItemDetailActions({
     if (!item) return;
 
     const hasBatches = (item.activeBatchCount ?? 0) > 0;
+    // A passed long-life estimate is due a check, never expired.
+    const dueCheck =
+      readExpiry(item.expiresOn, item.expiryKind, today)?.state === 'check';
     const notation = resolveQuantityNotation(item.unit?.displayAsFraction);
+    const amount = {
+      quantity: formatQuantityForDisplay(item.quantity, { notation }),
+      unit: unitLabel(item.unit, { quantity: item.quantity, notation }),
+    };
     const title = hasBatches
-      ? t('pantryItemDetail.discardBatchesTitle')
-      : t('pantryItemDetail.discardItemTitle');
+      ? t(
+          dueCheck
+            ? 'pantryItemDetail.discardPassedBatchesTitle'
+            : 'pantryItemDetail.discardBatchesTitle',
+        )
+      : t(
+          dueCheck
+            ? 'pantryItemDetail.discardPassedItemTitle'
+            : 'pantryItemDetail.discardItemTitle',
+        );
     const body = hasBatches
-      ? t('pantryItemDetail.discardBatchesBody')
-      : t('pantryItemDetail.discardItemBody', {
-          quantity: formatQuantityForDisplay(item.quantity, { notation }),
-          unit: unitLabel(item.unit, { quantity: item.quantity, notation }),
-        });
+      ? t(
+          dueCheck
+            ? 'pantryItemDetail.discardPassedBatchesBody'
+            : 'pantryItemDetail.discardBatchesBody',
+        )
+      : t(
+          dueCheck
+            ? 'pantryItemDetail.discardPassedItemBody'
+            : 'pantryItemDetail.discardItemBody',
+          amount,
+        );
 
     alertService.alert(
       title,
@@ -248,6 +293,43 @@ export function usePantryItemDetailActions({
       }),
     );
   };
+
+  const handleStopTrackingDate = () => {
+    if (!item) return;
+    // It cannot be undone, and every package's date goes with it.
+    alertService.alert(
+      t('pantryItemDetail.stopTrackingDateTitle'),
+      t('pantryItemDetail.stopTrackingDateBody'),
+      destructiveConfirm(t('pantryItemDetail.stopTrackingDate'), () => {
+        void clearExpiryDate(item.id);
+      }),
+    );
+  };
+
+  const confirmStillGood = async () => {
+    const move = item ? stillGoodMove(item, today) : null;
+    if (!item || !move || !resolvedPantryId) return;
+    const { refused } = await answerStockCheck([
+      {
+        row: {
+          id: item.id,
+          pantryId: resolvedPantryId,
+          version: item.version,
+          name: item.itemName ?? '',
+          stillGood: move,
+        },
+        choice: { answer: StockCheckAnswer.StillGood },
+      },
+    ]);
+    const [first] = refused;
+    if (first) alertService.alert(t('labels.error'), first.why);
+  };
+
+  const handleStillGood = stockCheckOn
+    ? () => {
+        void confirmStillGood();
+      }
+    : undefined;
 
   const handleConfirmAdjust = (
     newQuantity: number,
@@ -314,6 +396,8 @@ export function usePantryItemDetailActions({
     handleDelete,
     handleAddToShoppingList,
     handleDiscardExpired,
+    handleStopTrackingDate,
+    handleStillGood,
     handleConfirmAdjust,
     handleCorrectPackageSize,
   };

@@ -64,7 +64,7 @@
     "templateSection": "Modele",
     "basedOnTemplate": "Bazuar në",
     "createFromTemplate": "Krijo listë nga modeli",
-    "copySourceNotLoaded": "Hape këtë listë një herë me lidhje, që artikujt e saj të jenë në pajisje dhe të mund të kopjohen.",
+    "copySourceNotLoaded": "Kjo listë nuk është ende e plotë në pajisje. Kopjoje kur të kesh lidhje.",
     "copyLinesSkipped_one": "{{count}} rresht u la jashtë sepse nuk emërton asnjë artikull.",
     "copyLinesSkipped_other": "{{count}} rreshta u lanë jashtë sepse nuk emërtojnë asnjë artikull.",
     "startFromTemplate": "Fillo nga një model",

@@ -38,6 +38,8 @@ export const CaptureReviewBanner: React.FC<CaptureReviewBannerProps> = ({
   const notes = [review.measures, ...review.warnings].filter(
     (note): note is string => !!note,
   );
+  // An empty block would still take a gap in the screen's stack.
+  if (notes.length === 0 && unmatched === 0) return null;
 
   return (
     <View style={styles.container} testID={recipesTestIDs.captureReview}>
@@ -68,6 +70,5 @@ export const CaptureReviewBanner: React.FC<CaptureReviewBannerProps> = ({
 const styles = StyleSheet.create(theme => ({
   container: {
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
   },
 }));

@@ -1,36 +1,45 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from '#i18n';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { AlertBanner } from '#components/molecules/AlertBanner';
-import { useStockCheck } from '../hooks/useStockCheck';
+import { ItemCard } from '#components/organisms/ItemCard';
+import { Icon } from '#components/atoms/Icon';
+import { RowGroup } from '#components/atoms/RowGroup';
 import { pantryTestIDs } from '../testIDs';
-import { StockCheckSheet } from './StockCheckSheet';
 
 /**
- * The pantry's way into a stock check: shown while the server has stacks worth
- * checking, never in the way of the list. Off with `pantryTrackingFoundation`.
- * The check covers the whole pantry, so a narrowed list hides it; it stays
- * mounted so its read is not re-run on every filter change.
+ * The way into a stock check: a row card like any entry that opens something
+ * (Today's "Nothing planned"), in the list's own colours, with a settings
+ * row's disclosure chevron so it reads as an entry, not a pantry item. It
+ * heads the list it is about and scrolls away with it, and swipes to Not now
+ * like a row's own actions; `useStockCheckEntry` holds the count, the sheet
+ * it opens and what Not now puts away.
  */
-export const StockCheckEntry: React.FC<{ visible: boolean }> = ({
-  visible,
-}) => {
+export const StockCheckEntry: React.FC<{
+  count: number;
+  onPress: () => void;
+  onNotNow: () => void;
+}> = ({ count, onPress, onNotNow }) => {
   const { t } = useTranslation();
-  const enabled = useFeatureFlag('pantryTrackingFoundation');
-  const { rows } = useStockCheck(enabled);
-  const [open, setOpen] = useState(false);
-  if (!enabled) return null;
   return (
-    <>
-      {visible && rows.length > 0 ? (
-        <AlertBanner
-          variant="info"
-          title={t('pantryScreen.stockCheckEntry', { count: rows.length })}
-          onPress={() => setOpen(true)}
-          testID={pantryTestIDs.stockCheckEntry}
-        />
-      ) : null}
-      <StockCheckSheet visible={open} onDismiss={() => setOpen(false)} />
-    </>
+    <RowGroup>
+      <ItemCard
+        id="stock-check"
+        title={t('pantryScreen.stockCheckEntry', { count })}
+        subtitle={t('pantryScreen.stockCheckTitle')}
+        onPress={onPress}
+        rightElement={
+          <Icon name="chevron-forward" size="sm" tone="textSecondary" />
+        }
+        rightActions={[
+          {
+            key: 'notNow',
+            icon: 'eye-off-outline',
+            labelKey: 'labels.notNow',
+            onPress: onNotNow,
+            testID: pantryTestIDs.stockCheckNotNow,
+          },
+        ]}
+        testID={pantryTestIDs.stockCheckEntry}
+      />
+    </RowGroup>
   );
 };

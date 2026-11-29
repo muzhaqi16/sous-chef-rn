@@ -14,6 +14,8 @@ interface AuthWrapperProps {
 export const AuthWrapper = ({ children, testID, onBack }: AuthWrapperProps) => (
   <Screen
     scroll="form"
+    // The form's title row brings its own, with a header or without one.
+    leadIn={false}
     testID={testID}
     header={onBack ? { back: onBack } : { variant: 'none' }}
   >
@@ -21,7 +23,8 @@ export const AuthWrapper = ({ children, testID, onBack }: AuthWrapperProps) => (
   </Screen>
 );
 
-const styles = StyleSheet.create({
+const styles = StyleSheet.create(theme => ({
+  // The form, and whatever a screen adds after it, as sections.
   inner: {
     // `flexGrow`, NOT `flex`: `flex: 1` sets a zero basis and pins this to the
     // viewport, so content taller than the screen overflows its own box instead
@@ -29,5 +32,6 @@ const styles = StyleSheet.create({
     // over by that overflow, which is how the biometric button landed on top of
     // the submit button.
     flexGrow: 1,
+    gap: theme.layout.sectionGap,
   },
-});
+}));

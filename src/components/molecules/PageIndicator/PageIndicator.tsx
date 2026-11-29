@@ -102,7 +102,6 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.md,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.border,
-    marginBottom: theme.spacing.md,
   },
   item: {
     alignItems: 'center',

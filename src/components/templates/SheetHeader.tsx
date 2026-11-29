@@ -8,6 +8,8 @@ import { useEnclosingSheetCloseGuard } from './SheetCloseGuard';
 
 interface SheetConfirm {
   onPress: () => void;
+  /** `add` for a confirm that adds what the sheet shows, drawn as +; else ✓. */
+  kind?: 'save' | 'add';
   /** Defaults to "Save". */
   accessibilityLabel?: string;
   disabled?: boolean;
@@ -72,7 +74,7 @@ export const SheetHeader: React.FC<SheetHeaderProps> = ({
           confirm
             ? [
                 {
-                  icon: 'checkmark',
+                  icon: confirm.kind === 'add' ? 'add' : 'checkmark',
                   accessibilityLabel:
                     confirm.accessibilityLabel ?? t('labels.save'),
                   onPress: confirm.onPress,
@@ -90,8 +92,9 @@ export const SheetHeader: React.FC<SheetHeaderProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  // The body starts clear of the divider in every sheet.
+  // The body starts clear of the divider in every sheet: the space sits inside
+  // the header, under its rule, so the header carries no outer margin.
   belowDivider: {
-    marginBottom: theme.spacing.md,
+    paddingBottom: theme.layout.stackGap,
   },
 }));

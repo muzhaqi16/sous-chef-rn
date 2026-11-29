@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -32,7 +32,6 @@ interface FolderNameFormProps {
   busy?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
-  style?: StyleProp<ViewStyle>;
 }
 
 /** A folder's name, new or renamed, mounted fresh each time it opens. */
@@ -44,7 +43,6 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
   busy = false,
   placeholder,
   autoFocus = false,
-  style,
 }) => {
   const { t } = useTranslation();
   const {
@@ -66,7 +64,7 @@ export const FolderNameForm: React.FC<FolderNameFormProps> = ({
       control={control}
       name="name"
       render={({ field, fieldState }) => (
-        <View style={style}>
+        <View>
           <View style={styles.row}>
             <ThemedTextInput
               ref={field.ref}

@@ -75,7 +75,7 @@ it('leaves no tokens, cache, queued writes or session-scoped state', async () =>
     maxRetries: 3,
     requiresAuth: true,
   });
-  useNotificationStore.getState().setExpirationAction('n-1', 'consumed');
+  useNotificationStore.getState().noteOpenedFromPush('n-1');
 
   // Each one held, so an assertion below cannot pass on an empty start.
   expect(useStore.getState().selectedHomeId).toBe('home-1');
@@ -86,9 +86,7 @@ it('leaves no tokens, cache, queued writes or session-scoped state', async () =>
     signOutProbe: 'held',
   });
   expect(queueStore.getMutationsForUser(USER.id)).toHaveLength(1);
-  expect(useNotificationStore.getState().pendingExpirationLinks).not.toEqual(
-    {},
-  );
+  expect(useNotificationStore.getState().openedFromPush).toBe('n-1');
 
   await authService.logout();
 
@@ -103,5 +101,5 @@ it('leaves no tokens, cache, queued writes or session-scoped state', async () =>
   ).resolves.toEqual({ status: 'absent' });
   expect(client.cache.readQuery({ query: PROBE })).toBeNull();
   expect(queueStore.getMutationsForUser(USER.id)).toEqual([]);
-  expect(useNotificationStore.getState().pendingExpirationLinks).toEqual({});
+  expect(useNotificationStore.getState().openedFromPush).toBeNull();
 });

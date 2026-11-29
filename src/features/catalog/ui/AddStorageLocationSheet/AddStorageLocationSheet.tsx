@@ -103,7 +103,7 @@ const AddStorageLocationForm: React.FC<AddStorageLocationFormProps> = ({
         />
       </SheetHeaderSlot>
 
-      <View style={variantStyles.inputContainer}>
+      <View>
         <Text role="label" tone="secondary" style={variantStyles.label}>
           {t('addStorageLocation.locationName')}
         </Text>
@@ -157,9 +157,6 @@ export const AddStorageLocationSheet: React.FC<
 };
 
 const styles = StyleSheet.create(theme => ({
-  inputContainer: {
-    marginBottom: theme.spacing.md,
-  },
   label: {
     marginBottom: theme.spacing.sm,
   },

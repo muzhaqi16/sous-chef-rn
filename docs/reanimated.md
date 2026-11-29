@@ -1,7 +1,6 @@
 # Reanimated
 
-What applies to Reanimated in this app beyond the CLAUDE.md rules and the
-[verified library behaviour](verified-library-behaviour.md) entries.
+What applies to Reanimated in this app beyond the CLAUDE.md rules.
 
 ## CSS for state and loops, shared values for the rest
 
@@ -13,8 +12,8 @@ orchestrated together".
 
 - **A state change that moves one node is a CSS transition** (`ExpandChevron`,
   `ProgressBar`, `HomeCard`'s highlight, `Reveal`). It is attached from the node's first
-  commit, so the first value shows at once (see the baseline-commit entry in
-  [verified library behaviour](verified-library-behaviour.md)).
+  commit, so the first value shows at once: a transition attached in the commit
+  that changes the value animates nothing.
 - **A loop that runs by itself is a CSS animation** (`SkeletonBase`'s shimmer, the barcode
   scan line, `GestureDemo`), with `css.keyframes` and the period as a literal.
 - **Both are gated by `useMotionEnabled()`.** CSS motion ignores reduce motion, so a
@@ -68,9 +67,7 @@ Android SIGSEGV in `MountingCoordinator::pullTransaction` that is still open.
   are native: run `pod install`, then rebuild iOS and Android.
 - **Run the Babel gate:** `npm run check:compiler-bailouts`. It compiles through the Worklets
   Babel plugin, which has to stay last.
-- **Run the library test:** `npx jest src/theme/__tests__/reanimatedReduceMotion.library.test.ts`,
-  plus the re-checks under the Reanimated entries in
-  [verified library behaviour](verified-library-behaviour.md).
+- **Run the library test:** `npx jest src/theme/__tests__/reanimatedReduceMotion.library.test.ts`.
 - **Check the deep imports into Reanimated.** `react-native-gesture-handler` imports
   `react-native-reanimated/src/createAnimatedComponent/NativeEventsManager`, and
   `@shopify/react-native-skia` imports `react-native-reanimated/lib/typescript/commonTypes`.

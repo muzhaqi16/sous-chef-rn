@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useModalPresence } from '#components/providers/OverlayBackdropProvider';
 import { IconButton } from '#components/atoms/IconButton';
 import {
   Modal,
@@ -200,6 +201,7 @@ export const ItemPhotoViewer: React.FC<ItemPhotoViewerProps> = ({
   ...content
 }) => {
   const opening = useOpening(visible);
+  useModalPresence(visible);
 
   return (
     <Modal

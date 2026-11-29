@@ -223,7 +223,7 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   summaryCard: {
-    gap: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
   summary: {
     flexDirection: 'row',
@@ -235,6 +235,6 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.xs,
   },
   editor: {
-    gap: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
 }));

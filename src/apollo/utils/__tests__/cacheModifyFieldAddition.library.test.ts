@@ -4,8 +4,6 @@
  * nothing is written, with no error. Which fields a row carries is whatever
  * query loaded it decided, so `writeEntityFields` (`../localFirstFields.ts`)
  * writes through `writeFragment`, which adds them.
- *
- * Verified: #cachemodify-cannot-add-a-field
  */
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';

@@ -1,0 +1,6 @@
+# The kind of an Expiring Soon row's date: its `daysUntilExpiry` counts to this
+# stack's `expiresOn`, so the stack's `expiryKind` says whether it is a guess.
+fragment usePantryItemSuggestions_pantryItem on PantryItem {
+  id
+  expiryKind
+}

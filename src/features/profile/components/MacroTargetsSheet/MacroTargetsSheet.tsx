@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
-import { View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
@@ -124,85 +123,77 @@ const MacroTargetsForm: React.FC<
         />
       </SheetHeaderSlot>
       {/* Description */}
-      <Text role="caption" tone="secondary" style={styles.description}>
+      <Text role="caption" tone="secondary">
         {t('macroTargets.subtitle')}
       </Text>
 
       {/* Daily Calories */}
-      <View style={styles.section}>
-        <Controller
-          control={control}
-          name="calories"
-          render={({ field, fieldState }) => (
-            <FormInput
-              ref={field.ref}
-              label={t('macroTargets.dailyCalories')}
-              value={field.value}
-              onChangeText={field.onChange}
-              error={fieldState.error?.message}
-              keyboardType="number-pad"
-              placeholder={t('macroTargets.caloriesPlaceholder')}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="calories"
+        render={({ field, fieldState }) => (
+          <FormInput
+            ref={field.ref}
+            label={t('macroTargets.dailyCalories')}
+            value={field.value}
+            onChangeText={field.onChange}
+            error={fieldState.error?.message}
+            keyboardType="number-pad"
+            placeholder={t('macroTargets.caloriesPlaceholder')}
+          />
+        )}
+      />
 
       {/* Protein */}
-      <View style={styles.section}>
-        <Controller
-          control={control}
-          name="protein"
-          render={({ field, fieldState }) => (
-            <FormInput
-              ref={field.ref}
-              label={t('labels.proteinG')}
-              value={field.value}
-              onChangeText={field.onChange}
-              error={fieldState.error?.message}
-              keyboardType="number-pad"
-              placeholder={t('macroTargets.proteinPlaceholder')}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="protein"
+        render={({ field, fieldState }) => (
+          <FormInput
+            ref={field.ref}
+            label={t('labels.proteinG')}
+            value={field.value}
+            onChangeText={field.onChange}
+            error={fieldState.error?.message}
+            keyboardType="number-pad"
+            placeholder={t('macroTargets.proteinPlaceholder')}
+          />
+        )}
+      />
 
       {/* Carbs */}
-      <View style={styles.section}>
-        <Controller
-          control={control}
-          name="carbs"
-          render={({ field, fieldState }) => (
-            <FormInput
-              ref={field.ref}
-              label={t('labels.carbsG')}
-              value={field.value}
-              onChangeText={field.onChange}
-              error={fieldState.error?.message}
-              keyboardType="number-pad"
-              placeholder={t('macroTargets.carbsPlaceholder')}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="carbs"
+        render={({ field, fieldState }) => (
+          <FormInput
+            ref={field.ref}
+            label={t('labels.carbsG')}
+            value={field.value}
+            onChangeText={field.onChange}
+            error={fieldState.error?.message}
+            keyboardType="number-pad"
+            placeholder={t('macroTargets.carbsPlaceholder')}
+          />
+        )}
+      />
 
       {/* Fat */}
-      <View style={styles.section}>
-        <Controller
-          control={control}
-          name="fat"
-          render={({ field, fieldState }) => (
-            <FormInput
-              ref={field.ref}
-              label={t('macroTargets.fat')}
-              value={field.value}
-              onChangeText={field.onChange}
-              error={fieldState.error?.message}
-              keyboardType="number-pad"
-              placeholder={t('macroTargets.fatPlaceholder')}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="fat"
+        render={({ field, fieldState }) => (
+          <FormInput
+            ref={field.ref}
+            label={t('macroTargets.fat')}
+            value={field.value}
+            onChangeText={field.onChange}
+            error={fieldState.error?.message}
+            keyboardType="number-pad"
+            placeholder={t('macroTargets.fatPlaceholder')}
+          />
+        )}
+      />
     </>
   );
 };
@@ -213,11 +204,5 @@ const styles = StyleSheet.create(theme => ({
   },
   contentContainer: {
     paddingVertical: theme.spacing.md,
-  },
-  description: {
-    marginBottom: theme.spacing.lg,
-  },
-  section: {
-    marginBottom: theme.spacing.lg,
   },
 }));

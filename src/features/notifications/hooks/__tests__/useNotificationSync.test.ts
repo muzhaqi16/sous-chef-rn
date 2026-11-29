@@ -36,16 +36,9 @@ import { useNotificationStore } from '#features/notifications/store/notification
 jest.mock('#services/errorService');
 
 // Whether a notification is unread is read from the cache, which is also what
-// renders it, so the two cannot disagree. The store holds only the expiration
-// enrichment a removal clears.
-const mockClearExpirationLink = jest.fn();
-
+// renders it, so the two cannot disagree.
 jest.mock('#store', () => ({
-  useStore: {
-    getState: () => ({
-      clearExpirationLink: mockClearExpirationLink,
-    }),
-  },
+  useStore: { getState: () => ({}) },
 }));
 
 beforeEach(() => {

@@ -383,8 +383,8 @@ export const ReceiptScanScreen: React.FC = () => {
 
 const styles = StyleSheet.create(theme => ({
   saved: {
-    gap: theme.spacing.md,
-    paddingVertical: theme.spacing.lg,
+    gap: theme.layout.stackGap,
+    paddingBottom: theme.spacing.lg,
   },
   actions: {
     gap: theme.spacing.sm,

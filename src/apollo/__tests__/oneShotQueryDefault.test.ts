@@ -33,8 +33,6 @@ const NETWORK_ONLY_CALLERS: Record<string, string> = {
     'a stale write is judged by the row as the server holds it now',
   'hooks/utils/fetchPage.ts':
     'a page is never answered from the list the cache already merged',
-  'features/notifications/hooks/useNotificationActionData.ts':
-    'reseeds an expiration link the cache may hold stale',
   'features/notifications/hooks/useNotifications.ts':
     'reseeds the unread count from the server, which owns it',
   'features/mealPlan/hooks/useGenerateShoppingList.ts':

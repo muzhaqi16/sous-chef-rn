@@ -54,8 +54,7 @@ interface Answered {
  * data: the root stays what the server said, so a refused write is just
  * dropped. Layers under one id form a generation, and a rebuild swaps it for
  * one layer of every write in order, since a layer's copy of a row hides the
- * root's later changes to it. Verified:
- * `#apollo-an-optimistic-layer-copies-the-whole-entity`.
+ * root's later changes to it (`pendingLayerProbe.test.ts`).
  */
 export class PendingWrites {
   private writes: PendingWrite[] = [];

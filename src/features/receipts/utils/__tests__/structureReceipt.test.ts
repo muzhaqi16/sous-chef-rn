@@ -2,7 +2,7 @@ import { linesThroughTotal, structureReceipt } from '../structureReceipt';
 import type { ReceiptLineLabels } from '#types/receiptStructuring';
 
 // Receipt lines and the labels Foundation Models returned for them in the app
-// on the iOS simulator (docs/verified-library-behaviour.md).
+// on the iOS simulator.
 const WALMART = [
   'WALMART SUPERCENTER',
   'STORE #1234 (555) 555-1234',

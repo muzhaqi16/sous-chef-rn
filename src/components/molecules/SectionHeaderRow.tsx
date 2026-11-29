@@ -1,9 +1,8 @@
 import React from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { AppPressable } from '#components/atoms/AppPressable';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
 
 export interface SectionHeaderAction {
   label: string;
@@ -30,46 +29,28 @@ export const SectionHeaderRow: React.FC<SectionHeaderRowProps> = ({
   <View style={[styles.row, style]} testID={testID}>
     <SectionHeader style={styles.title}>{title}</SectionHeader>
     {action ? (
-      <AppPressable
+      <TextLink
+        label={action.label}
         onPress={action.onPress}
         disabled={action.disabled}
-        style={styles.action}
-        accessibilityRole="button"
         testID={action.testID}
-      >
-        <Text role="label" tone="accent">
-          {action.label}
-        </Text>
-      </AppPressable>
+      />
     ) : null}
   </View>
 );
 
 const styles = StyleSheet.create(theme => ({
-  // The full touch target, without growing the row past its heading. It grows
-  // upward: below, it keeps the 8 dp reach it always had, short of the content.
-  action: {
-    minWidth: theme.sizes.touchTarget.min,
-    minHeight: theme.sizes.touchTarget.min,
-    marginTop: -(
-      theme.sizes.touchTarget.min -
-      theme.type.label.lineHeight -
-      theme.spacing.sm
-    ),
-    marginBottom: -theme.spacing.sm,
-    // The label sits on the heading's line, above the reach below it.
-    paddingBottom: theme.spacing.sm,
-    justifyContent: 'flex-end',
-    alignItems: 'flex-end',
-  },
   // Wraps rather than pushing the action past the screen edge at large text.
   title: {
     flexShrink: 1,
   },
+  // As tall as its heading with or without an action, which sits 8 above the
+  // section's content.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.spacing.md,
+    paddingBottom: theme.spacing.sm,
   },
 }));

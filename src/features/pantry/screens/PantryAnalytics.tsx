@@ -6,6 +6,7 @@ import { usePantryAnalytics } from '#features/pantry/hooks/usePantryAnalytics';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { ModeTabs } from '#components/molecules/ModeTabs';
 import { DateRangeFilter } from '#features/pantry/components/analytics/DateRangeFilter';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { UsageTab } from '#features/pantry/components/analyticsTabs/UsageTab';
 import { WasteTab } from '#features/pantry/components/analyticsTabs/WasteTab';
@@ -106,32 +107,32 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
   return (
     <SubScreen
       title={t('pantryAnalytics.title')}
-      // The chip row and every tab scene are the scrollables, each insetting its
-      // own content; a page gutter would clip them and double the inset.
+      // Every tab scene is a scrollable insetting its own content; a page
+      // gutter would clip it and double the inset.
       scroll="list"
       gutter="none"
     >
-      {/* Date Range Filter */}
-      <DateRangeFilter selected={dateRange} onSelect={setDateRange} />
-
-      <View style={styles.tabs}>
-        <ModeTabs
-          options={ANALYTICS_TABS}
-          value={tab}
-          onChange={setTab}
-          formatLabel={value => t(TAB_LABEL_KEYS[value])}
-        />
-      </View>
-      <View style={styles.scene}>{renderScene()}</View>
+      <ListWithControls
+        controls={
+          <>
+            <DateRangeFilter selected={dateRange} onSelect={setDateRange} />
+            <ModeTabs
+              options={ANALYTICS_TABS}
+              value={tab}
+              onChange={setTab}
+              formatLabel={value => t(TAB_LABEL_KEYS[value])}
+            />
+          </>
+        }
+      >
+        <View style={styles.scene}>{renderScene()}</View>
+      </ListWithControls>
     </SubScreen>
   );
 };
 
-const styles = StyleSheet.create(theme => ({
-  tabs: {
-    paddingHorizontal: theme.layout.pageGutter,
-  },
+const styles = StyleSheet.create({
   scene: {
     flex: 1,
   },
-}));
+});

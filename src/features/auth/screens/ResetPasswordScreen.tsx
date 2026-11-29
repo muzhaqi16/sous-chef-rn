@@ -316,7 +316,7 @@ export const ResetPasswordScreen: React.FC = () => {
             so `shouldValidate` is what keeps each field's error in step with
             what the user has typed. */}
         <View style={styles.form}>
-          <View style={styles.field}>
+          <View>
             <Text role="bodyStrong" style={styles.label}>
               {t('auth.newPassword')}
             </Text>
@@ -337,7 +337,7 @@ export const ResetPasswordScreen: React.FC = () => {
             />
           </View>
 
-          <View style={styles.field}>
+          <View>
             <Text role="bodyStrong" style={styles.label}>
               {t('auth.confirmPassword')}
             </Text>
@@ -359,7 +359,6 @@ export const ResetPasswordScreen: React.FC = () => {
             variant="primary"
             onPress={form.handleSubmit(onSubmit, reportValidationErrors)}
             loading={isSubmitting}
-            style={styles.buttonSpacing}
             testID={authTestIDs.resetPasswordSubmitButton}
           >
             {t('auth.resetPasswordButton')}
@@ -397,9 +396,7 @@ const styles = StyleSheet.create(theme => ({
   form: {
     width: '100%',
     maxWidth: 320,
-  },
-  field: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
   label: {
     marginBottom: theme.spacing.sm,

@@ -2,12 +2,11 @@ import React from 'react';
 import { View } from 'react-native';
 import { useMoney } from '#domain/money';
 import { useTranslation } from '#i18n';
-import { Pressable } from '#components/atoms/themedComponents';
 import { StyleSheet } from 'react-native-unistyles';
 import { CachedImage } from '#components/atoms/CachedImage';
-import { Icon } from '#components/atoms/Icon';
 import { IconButton } from '#components/atoms/IconButton';
 import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
 import {
   formatQuantityWithUnit,
   type QuantityDisplayOptions,
@@ -189,20 +188,11 @@ export const ProductResultCard: React.FC<ItemCardProps> = ({
       {showActions ? (
         <View style={styles.actionsRow}>
           {!!onEditItem && (
-            <Pressable
-              style={styles.actionLink}
+            <TextLink
+              label={editActionLabel ?? t('labels.suggestEdit')}
               onPress={onEditItem}
               testID={barcodeTestIDs.productEditAction}
-            >
-              <Icon name="create-outline" size="xs" tone="primary" />
-              <Text
-                role="label"
-                tone="accent"
-                testID={barcodeTestIDs.productEditActionLabel}
-              >
-                {editActionLabel ?? t('labels.suggestEdit')}
-              </Text>
-            </Pressable>
+            />
           )}
           {!!onEditItem && !!onCreateVariant && (
             <Text role="body" tone="tertiary" style={styles.actionSeparator}>
@@ -210,12 +200,10 @@ export const ProductResultCard: React.FC<ItemCardProps> = ({
             </Text>
           )}
           {!!onCreateVariant && (
-            <Pressable style={styles.actionLink} onPress={onCreateVariant}>
-              <Icon name="add-circle-outline" size="xs" tone="primary" />
-              <Text role="label" tone="accent">
-                {t('barcode.newVersion')}
-              </Text>
-            </Pressable>
+            <TextLink
+              label={t('barcode.newVersion')}
+              onPress={onCreateVariant}
+            />
           )}
         </View>
       ) : null}
@@ -272,20 +260,15 @@ const styles = StyleSheet.create(theme => ({
     textTransform: 'uppercase',
     marginLeft: 'auto',
   },
+  // 16 either side of the rule, measured to the text: the card's own gap adds
+  // 8 above, and a link's 44pt box carries 12 above its text.
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: theme.spacing.md,
-    paddingTop: theme.spacing.md,
+    marginTop: theme.spacing.sm,
+    paddingTop: theme.spacing.xs,
     borderTopWidth: theme.borderWidth.hairline,
     borderTopColor: theme.colors.borderLight,
-  },
-  actionLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-    paddingVertical: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.sm,
   },
   actionSeparator: {
     marginHorizontal: theme.spacing.xs,

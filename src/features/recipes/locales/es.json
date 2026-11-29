@@ -305,7 +305,6 @@
     "createListFirst": "Crea primero una lista de compras.",
     "addedToList": "Añadido a \"{{listName}}\"",
     "shoppingListNotFound": "Lista de compras no encontrada.",
-    "addedItemsToList": "Se añadieron {{count}} artículos a \"{{listName}}\"",
     "addedItemsToListUpdated": "Se añadieron {{count}} artículos a \"{{listName}}\", se actualizaron {{updated}}",
     "noIngredientsToAdd": "No hay ingredientes disponibles para añadir.",
     "ingredientsOverLimit": "Esta receta tiene más de {{count}} ingredientes, así que no se puede añadir ni copiar por completo.",

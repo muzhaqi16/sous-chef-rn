@@ -7,7 +7,6 @@
  */
 
 import { usePagination } from '#hooks/utils/usePagination';
-import { useNotificationStore } from '#features/notifications/store/notificationStore';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { GetNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
@@ -29,10 +28,6 @@ export function useNotificationHistory(
   category: NotificationCategory | null,
   enabled: boolean,
 ) {
-  const pendingExpirationLinks = useNotificationStore(
-    state => state.pendingExpirationLinks,
-  );
-
   const narrowsHeldFeed = useIsApiUnavailable() && !!category;
   const askedCategory = narrowsHeldFeed ? null : category;
 
@@ -61,7 +56,7 @@ export function useNotificationHistory(
     .filter(
       (n): n is UseNotificationsOnLaunch_NotificationFragment => n !== null,
     )
-    .map(n => toDisplayNotification(n, pendingExpirationLinks[n.id]))
+    .map(n => toDisplayNotification(n))
     .filter(n => !narrowsHeldFeed || n.category === category);
 
   // No local cap. The store capped at MAX_NOTIFICATIONS and evicted the

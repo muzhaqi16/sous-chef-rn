@@ -121,37 +121,35 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
 
       {/* Quantity and Unit Input */}
       <DropdownStack>
-        <View style={styles.section}>
-          <View style={styles.quantityUnitRow}>
-            <View style={styles.quantityField}>
-              <FractionInput
-                label={t('labels.quantity')}
-                value={form.quantityInput}
-                onChangeText={form.changeQuantity}
-                placeholder={t('labels.eG1114')}
-                required
-                error={errors.quantityInput?.message}
-              />
-            </View>
-            <View style={styles.unitField}>
-              <UnitAutocompleteField
-                variant="inline"
-                label={t('labels.unit')}
-                value={form.unitValue}
-                onChangeText={form.changeUnitText}
-                placeholder={t('moveToPantry.unitPlaceholder')}
-                required
-                error={errors.unitValue?.message}
-                onUnitSelected={(picked, _name, pickedType) =>
-                  form.selectUnit(picked, pickedType)
-                }
-              />
-            </View>
+        <View style={styles.quantityUnitRow}>
+          <View style={styles.quantityField}>
+            <FractionInput
+              label={t('labels.quantity')}
+              value={form.quantityInput}
+              onChangeText={form.changeQuantity}
+              placeholder={t('labels.eG1114')}
+              required
+              error={errors.quantityInput?.message}
+            />
+          </View>
+          <View style={styles.unitField}>
+            <UnitAutocompleteField
+              variant="inline"
+              label={t('labels.unit')}
+              value={form.unitValue}
+              onChangeText={form.changeUnitText}
+              placeholder={t('moveToPantry.unitPlaceholder')}
+              required
+              error={errors.unitValue?.message}
+              onUnitSelected={(picked, _name, pickedType) =>
+                form.selectUnit(picked, pickedType)
+              }
+            />
           </View>
         </View>
 
         {/* Package size (Optional) */}
-        <View style={styles.section}>
+        <View>
           <Controller
             control={control}
             name="packageSizeInput"
@@ -210,7 +208,7 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
 
         {/* Total paid (Optional) */}
         {askPrice ? (
-          <View style={styles.section}>
+          <View>
             <FormInput
               label={t('labels.totalPaid')}
               value={form.actualPriceInput}
@@ -230,23 +228,21 @@ const MoveToPantryForm: React.FC<MoveToPantryFormProps> = ({
         ) : null}
 
         {/* Notes (Optional) */}
-        <View style={styles.section}>
-          <Controller
-            control={control}
-            name="notes"
-            render={({ field }) => (
-              <FormInput
-                ref={field.ref}
-                label={t('labels.notesOptional')}
-                value={field.value}
-                onChangeText={field.onChange}
-                placeholder={t('moveToPantry.notesPlaceholder')}
-                multiline
-                numberOfLines={2}
-              />
-            )}
-          />
-        </View>
+        <Controller
+          control={control}
+          name="notes"
+          render={({ field }) => (
+            <FormInput
+              ref={field.ref}
+              label={t('labels.notesOptional')}
+              value={field.value}
+              onChangeText={field.onChange}
+              placeholder={t('moveToPantry.notesPlaceholder')}
+              multiline
+              numberOfLines={2}
+            />
+          )}
+        />
 
         {/* Remove from List Toggle */}
         <View style={styles.toggleSection}>
@@ -322,7 +318,6 @@ const styles = StyleSheet.create(theme => ({
     paddingBottom: theme.spacing.md,
   },
   itemInfo: {
-    marginBottom: theme.spacing.xl,
     padding: theme.spacing.md,
     backgroundColor: theme.colors.surfaceVariant,
     borderRadius: theme.radii.md,
@@ -330,9 +325,6 @@ const styles = StyleSheet.create(theme => ({
   },
   itemName: {
     marginBottom: theme.spacing.xs,
-  },
-  section: {
-    marginBottom: theme.spacing.lg,
   },
   quantityUnitRow: {
     flexDirection: 'row',
@@ -348,7 +340,6 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing.xl,
     paddingVertical: theme.spacing.md,
   },
   toggleInfo: {

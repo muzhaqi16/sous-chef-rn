@@ -33,7 +33,7 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
   const { t } = useTranslation();
   return (
     <View style={styles.section}>
-      <SectionHeader style={styles.sectionTitleSpacing}>
+      <SectionHeader style={styles.sectionTitle}>
         {t('itemForm.quantityStock')}
       </SectionHeader>
 
@@ -115,10 +115,9 @@ export const QuantitySection: React.FC<QuantitySectionProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   section: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
-  sectionTitleSpacing: {
-    marginBottom: theme.spacing.md,
+  sectionTitle: {
     paddingBottom: theme.spacing.sm,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.border,

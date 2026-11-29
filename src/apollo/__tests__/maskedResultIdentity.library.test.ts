@@ -6,8 +6,6 @@
  * `useFragmentList` run) sees the edit. Selecting the field inline as well
  * makes the query re-emit. The `renderTimeReadFragment` lint entry holds
  * feature hooks to `useFragment` for this.
- *
- * Verified: #apollo-masked-results-keep-identity-when-only-masked-fields-change
  */
 import { ApolloClient, ApolloLink, gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';

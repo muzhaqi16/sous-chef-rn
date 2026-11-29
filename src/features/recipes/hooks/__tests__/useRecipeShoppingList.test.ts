@@ -733,7 +733,7 @@ describe('useRecipeShoppingList — Add All', () => {
       add: () => appliedAdd([accepted(0, rowId(1)), refusedEntry(1)]),
       rows: [rowId(1)],
       total: 1,
-      said: succeeded('Added 1 items to "My List"'),
+      said: succeeded('Added 1 item to "My List"'),
       marks: ['ing-1'],
     },
     {

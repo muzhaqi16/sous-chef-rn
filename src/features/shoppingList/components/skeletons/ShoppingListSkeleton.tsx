@@ -23,8 +23,8 @@ export const ShoppingListSkeleton: React.FC = () => (
 );
 
 const styles = StyleSheet.create(theme => ({
+  // No lead-in: it sits under `ListWithControls`, whose controls hold the gap.
   container: {
     paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.sm,
   },
 }));

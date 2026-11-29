@@ -167,12 +167,10 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.lg,
   },
   ratingSection: {
-    marginBottom: theme.spacing.lg,
     alignItems: 'center',
     gap: theme.spacing.sm,
   },
   commentSection: {
-    marginBottom: theme.spacing.lg,
     gap: theme.spacing.sm,
   },
   textInput: {

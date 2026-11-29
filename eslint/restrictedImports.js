@@ -85,7 +85,7 @@ const RESTRICTED_IMPORT_PATHS = [
     name: 'react-native-unistyles/reanimated',
     importNames: ['useAnimatedTheme'],
     message:
-      "Use `useAnimatedTheme` from '#hooks/ui/useAnimatedTheme'. Unistyles' own drops its listener while a paused screen is hidden and re-subscribes without re-reading the theme, so a screen revealed after a theme change keeps animating in the old one. See docs/verified-library-behaviour.md § Unistyles' useAnimatedTheme misses a theme change made while its screen is paused.",
+      "Use `useAnimatedTheme` from '#hooks/ui/useAnimatedTheme'. Unistyles' own drops its listener while a paused screen is hidden and re-subscribes without re-reading the theme, so a screen revealed after a theme change keeps animating in the old one. (src/hooks/ui/__tests__/useAnimatedTheme.test.tsx).",
   },
   {
     name: '#i18n/config',

@@ -154,7 +154,7 @@ export const ChangePasswordScreen: React.FC = () => {
         </Text>
 
         <View style={styles.form}>
-          <View style={styles.field}>
+          <View>
             <Text role="bodyStrong" style={styles.label}>
               {t('changePassword.currentPassword')}
             </Text>
@@ -169,7 +169,7 @@ export const ChangePasswordScreen: React.FC = () => {
             />
           </View>
 
-          <View style={styles.field}>
+          <View>
             <Text role="bodyStrong" style={styles.label}>
               {t('auth.newPassword')}
             </Text>
@@ -184,7 +184,7 @@ export const ChangePasswordScreen: React.FC = () => {
             />
           </View>
 
-          <View style={styles.field}>
+          <View>
             <Text role="bodyStrong" style={styles.label}>
               {t('changePassword.confirmPassword')}
             </Text>
@@ -204,7 +204,6 @@ export const ChangePasswordScreen: React.FC = () => {
             onPress={form.handleSubmit(onSubmit, reportValidationErrors)}
             disabled={!isFormValid}
             loading={isSubmitting}
-            style={styles.buttonSpacing}
           >
             {t('labels.changePassword')}
           </Button>
@@ -216,7 +215,6 @@ export const ChangePasswordScreen: React.FC = () => {
 
 const styles = StyleSheet.create(theme => ({
   contentContainer: {
-    paddingTop: theme.spacing.lg,
     alignItems: 'center',
   },
   iconContainer: {
@@ -229,15 +227,10 @@ const styles = StyleSheet.create(theme => ({
   },
   form: {
     width: '100%',
-  },
-  field: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
   label: {
     marginBottom: theme.spacing.sm,
-  },
-  buttonSpacing: {
-    marginTop: theme.spacing.md,
   },
 }));
 

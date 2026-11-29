@@ -1,151 +1,58 @@
-'use no memo';
-import React, { useEffect } from 'react';
-import { act } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
-import { useApolloClient } from '@apollo/client/react';
+import React from 'react';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
+  inputOf,
   recordMock,
   renderWithApollo,
-  seedCache,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
+import { makeCache } from '#apollo/cache';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { MarkExpirationActionDocument } from '#features/notifications/graphql/expirationNotificationMutations.generated';
-import { CreatePantryItemUsageDocument } from '#features/pantry/graphql/pantry.generated';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { MarkNotificationAsReadDocument } from '#features/notifications/graphql/notificationMutations.generated';
-import { NotificationSummaryDocument } from '#features/notifications/graphql/notifications.generated';
 import {
-  ExpirationAction,
   NotificationCategory,
-  NotificationSourceType,
-  NotificationStatus,
   NotificationType,
   Priority,
-  UsagePurpose,
-  WasteReason,
+  StockCheckAnswer,
 } from '#graphql/generated/schemaTypes';
-import { operationNameOf } from '#apollo/utils/documentOperation';
-import { todayKey } from '#utils/dateUtils';
-import { readNotificationStatus } from '#features/notifications/utils/notificationCacheWrites';
+import {
+  RecordPantryStockCheckDocument,
+  StockCheckOfStacksDocument,
+} from '#features/pantry/hooks/useStockCheck.generated';
+import { pantryTestIDs } from '#features/pantry/testIDs';
 import type { DisplayNotification } from '#features/notifications/utils/toDisplayNotification';
 import { NotificationActionHandler } from '../NotificationActionHandler';
 
 jest.mock('#hooks/navigation/useAppNavigation');
-
+jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-11-15' }));
+// Stock checks are a capability; every other flag reads as the build has it.
+let mockStockChecks = true;
+jest.mock('#hooks/settings/useFeatureFlag', () => {
+  const actual = jest.requireActual('#hooks/settings/useFeatureFlag');
+  return {
+    useFeatureFlag: (flag: string) =>
+      flag === 'pantryTrackingFoundation'
+        ? mockStockChecks
+        : actual.useFeatureFlag(flag),
+  };
+});
+jest.mock('#features/pantry/hooks/useCurrentPantry', () => ({
+  useCurrentPantry: () => ({
+    pantry: { id: 'P1', name: 'Kitchen' },
+    currentHome: { id: 'H1' },
+  }),
+}));
 jest.mock('#store/useAppStore', () => ({
   useAppStore: <T,>(
     selector: (state: { setHomeAndPantry: jest.Mock }) => T,
   ): T => selector({ setHomeAndPantry: jest.fn() }),
 }));
-
 jest.mock(
   '#features/notifications/components/InvitationAcceptanceModal',
-  () => ({
-    InvitationAcceptanceModal: () => null,
-  }),
+  () => ({ InvitationAcceptanceModal: () => null }),
 );
 
-type OnActionSelected = (
-  notification: DisplayNotification,
-  action: ExpirationAction,
-) => void;
-let mockOnActionSelected: OnActionSelected | undefined;
-jest.mock('#features/notifications/components/ExpirationActionSheet', () => ({
-  ExpirationActionSheet: ({
-    onActionSelected,
-  }: {
-    onActionSelected: OnActionSelected;
-  }) => {
-    mockOnActionSelected = onActionSelected;
-    return null;
-  },
-}));
-
-/** Every mutation the client was handed, by operation name, in order. */
-let sentMutations: () => string[] = () => [];
-
-/**
- * Watches the client itself, below every hook: a recorded mock only shows that
- * its own operation fired, never that nothing else did.
- */
-function MutationProbe() {
-  const client = useApolloClient();
-  useEffect(() => {
-    const spy = jest.spyOn(client, 'mutate');
-    sentMutations = () =>
-      spy.mock.calls.map(([options]) => operationNameOf(options.mutation));
-    return () => spy.mockRestore();
-  }, [client]);
-  return null;
-}
-
-/** The unread feed notification `n1` and the badge that counts it. */
-function seedFeed(unreadCount: number): InMemoryCache {
-  const cache = seedCache([
-    {
-      __typename: 'Notification',
-      id: 'n1',
-      status: NotificationStatus.Sent,
-      type: NotificationType.ExpiryReminder,
-      category: NotificationCategory.Pantry,
-      priority: Priority.Normal,
-      pantryItemId: 'stack-1',
-      sentAt: '2026-01-01T00:00:00.000Z',
-      isAuthoredContent: false,
-    },
-    { __typename: 'PantryItem', id: 'stack-1', heldQuantity: 2 },
-  ]);
-  seedQuery(cache, {
-    query: NotificationSummaryDocument,
-    data: {
-      __typename: 'Query',
-      notificationSummary: {
-        __typename: 'NotificationSummary',
-        id: 'user-1',
-        unreadCount,
-      },
-    },
-  });
-  return cache;
-}
-
-const readBadge = (cache: InMemoryCache) =>
-  cache.readQuery({ query: NotificationSummaryDocument })?.notificationSummary
-    .unreadCount;
-
-/** `n1` as the server already has it: read. */
-const seedRead = (cache: InMemoryCache) =>
-  cache.modify({
-    id: cache.identify({ __typename: 'Notification', id: 'n1' }),
-    fields: { status: () => NotificationStatus.Read },
-  });
-
-/** What `stack-1` holds as the screens read it, pending writes included. */
-const readHeld = (cache: InMemoryCache): unknown =>
-  cache.extract(true)['PantryItem:stack-1']?.heldQuantity;
-
-/** The usage write's answer: the stack holds nothing once it lands. */
-const usageAnswer = (options: { held?: boolean } = {}) =>
-  recordMock(CreatePantryItemUsageDocument, {
-    ...options,
-    data: {
-      createPantryItemUsage: {
-        __typename: 'CreatePantryItemUsagePayload',
-        pantryItemUsage: {
-          __typename: 'PantryItemUsage',
-          id: 'usage-1',
-          pantryItem: {
-            __typename: 'PantryItem',
-            id: 'stack-1',
-            heldQuantity: 0,
-          },
-        },
-      },
-    },
-  });
-
-const linkedReminder: DisplayNotification = {
+const reminder = (
+  overrides: Partial<DisplayNotification>,
+): DisplayNotification => ({
   id: 'n1',
   type: NotificationType.ExpiryReminder,
   isAuthoredContent: false,
@@ -154,281 +61,146 @@ const linkedReminder: DisplayNotification = {
   data: null,
   isTest: false,
   details: null,
-  pantryItemId: 'stack-1',
-  sentAt: '2026-01-01T00:00:00.000Z',
-  isRead: false,
+  pantryItemId: null,
+  sentAt: '2026-11-14T08:00:00Z',
+  isRead: true,
   requiresAction: true,
   actionType: 'VIEW_EXPIRING_ITEMS',
-  expirationNotificationId: 'exp-1',
-};
+  ...overrides,
+});
 
-const actionAnswer = () =>
-  recordMock(MarkExpirationActionDocument, {
+const digest = (...items: { name: string; pantryItemId: string }[]) =>
+  reminder({
     data: {
-      markExpirationAction: {
-        __typename: 'MarkExpirationActionPayload',
-        expirationNotification: {
-          __typename: 'ExpirationNotification',
-          id: 'exp-1',
-        },
-      },
+      __typename: 'ExpiryDigestNotificationData',
+      itemCount: items.length,
+      items: items.map(item => ({
+        __typename: 'NotificationPantryItem',
+        expiryKind: null,
+        ...item,
+      })),
     },
   });
 
-beforeEach(() => {
-  jest.useFakeTimers();
+const stack = (id: string, itemName: string, version = 1) => ({
+  id,
+  version,
+  pantryId: 'P1',
+  itemName,
+  unit: { id: 'unit-lb', symbol: 'lb' },
+  packageSize: null,
+  netWeightUnit: null,
 });
 
+/** Renders the handler and opens `notification` the way a tap does. */
+const open = async (
+  notification: DisplayNotification,
+  operationMocks: Parameters<typeof renderWithApollo>[1] = {},
+) => {
+  let openReminder: ((n: DisplayNotification) => void) | undefined;
+  renderWithApollo(
+    <NotificationActionHandler>
+      {props => {
+        openReminder = props.openReminder;
+        return <></>;
+      }}
+    </NotificationActionHandler>,
+    operationMocks,
+  );
+  act(() => openReminder?.(notification));
+  await drainTimers();
+};
+
+beforeEach(() => jest.useFakeTimers());
 afterEach(() => {
   jest.useRealTimers();
+  mockStockChecks = true;
 });
 
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockOnActionSelected = undefined;
-  sentMutations = () => [];
+describe('with stock checks off', () => {
+  const mockNav = jest
+    .requireMock('#hooks/navigation/useAppNavigation')
+    .useAppNavigation();
+
+  beforeEach(() => {
+    mockStockChecks = false;
+  });
+
+  it('opens the one stack a reminder names', async () => {
+    await open(reminder({ pantryItemId: 'milk' }));
+
+    expect(mockNav.toPantryItemDetail).toHaveBeenCalledWith({
+      itemId: 'milk',
+    });
+    expect(
+      screen.queryByTestId(pantryTestIDs.stockCheckRow('milk')),
+    ).toBeNull();
+  });
+
+  it('opens the pantry for a reminder naming several', async () => {
+    await open(
+      digest(
+        { name: 'Chicken Breast', pantryItemId: 'chicken' },
+        { name: 'Ground Beef', pantryItemId: 'beef' },
+      ),
+    );
+
+    expect(mockNav.toPantryMain).toHaveBeenCalled();
+  });
 });
 
-describe('NotificationActionHandler — acting on an expiry notification', () => {
-  it('uses up the stack, then records the answer, with one mark-read', async () => {
-    const cache = seedFeed(3);
-    const usage = usageAnswer({ held: true });
-    const action = actionAnswer();
-    // No local delta takes 3 to 7: only the response can state it.
-    const markRead = recordMock(MarkNotificationAsReadDocument, {
-      data: {
-        markNotificationAsRead: {
-          __typename: 'MarkNotificationAsReadPayload',
-          notification: {
-            __typename: 'Notification',
-            id: 'n1',
-            status: NotificationStatus.Read,
-          },
-          notificationSummary: {
-            __typename: 'NotificationSummary',
-            id: 'user-1',
-            unreadCount: 7,
-          },
-        },
-      },
-    });
-    renderWithApollo(
-      <NotificationActionHandler>
-        {() => <MutationProbe />}
-      </NotificationActionHandler>,
-      { cache, operationMocks: [usage.mock, action.mock, markRead.mock] },
-    );
+it('checks every stack a grouped reminder names', async () => {
+  const stacks = recordMock(StockCheckOfStacksDocument, {
+    data: {
+      pantryItemsByIds: [
+        stack('chicken', 'Chicken Breast'),
+        stack('beef', 'Ground Beef'),
+      ],
+    },
+  });
+  await open(
+    digest(
+      { name: 'Chicken Breast', pantryItemId: 'chicken' },
+      { name: 'Ground Beef', pantryItemId: 'beef' },
+    ),
+    { operationMocks: [stacks.mock] },
+  );
 
-    act(() =>
-      mockOnActionSelected?.(linkedReminder, ExpirationAction.Consumed),
-    );
+  expect(stacks.fired[0]).toMatchObject({ ids: ['chicken', 'beef'] });
+  expect(
+    screen.getByTestId(pantryTestIDs.stockCheckRow('chicken')),
+  ).toBeTruthy();
+  expect(screen.getByTestId(pantryTestIDs.stockCheckRow('beef'))).toBeTruthy();
+});
 
-    // The stock and the notification move at once, on the local writes; the
-    // answer waits for the stock write.
-    expect(readHeld(cache)).toBe(0);
-    expect(readNotificationStatus(cache, 'n1')).toBe(NotificationStatus.Read);
-    await drainTimers();
-    expect(action.fired).toEqual([]);
-
-    usage.release();
-    await drainTimers();
-
-    expect(usage.fired).toEqual([
-      {
-        input: {
-          pantryItemId: 'stack-1',
-          amount: { all: true },
-          purpose: UsagePurpose.General,
-          today: todayKey(),
-          idempotencyKey: expect.any(String),
-        },
-        today: todayKey(),
-      },
-    ]);
-    expect(readHeld(cache)).toBe(0);
-    expect(action.fired).toEqual([
-      {
-        input: { notificationId: 'exp-1', action: ExpirationAction.Consumed },
-        today: todayKey(),
-      },
-    ]);
-    expect(markRead.fired).toEqual([{ input: { id: 'n1' } }]);
-    expect(readBadge(cache)).toBe(7);
-    // The reminder gets no write of its own: the server reads it with `n1`.
-    expect(sentMutations()).toEqual([
-      operationNameOf(CreatePantryItemUsageDocument),
-      operationNameOf(MarkNotificationAsReadDocument),
-      operationNameOf(MarkExpirationActionDocument),
-    ]);
+it('empties a stack its reminder is answered Used up for', async () => {
+  const cache = makeCache();
+  const stacks = recordMock(StockCheckOfStacksDocument, {
+    data: { pantryItemsByIds: [stack('milk', 'Milk', 3)] },
+  });
+  const recorded = recordMock(RecordPantryStockCheckDocument, {
+    data: { recordPantryStockCheck: null },
+  });
+  await open(reminder({ pantryItemId: 'milk' }), {
+    operationMocks: [stacks.mock, recorded.mock],
+    cache,
   });
 
-  it('throws out only the package a reminder names when the stack holds others', async () => {
-    const cache = seedFeed(3);
-    seedRead(cache);
-    const usage = usageAnswer({ held: true });
-    const action = actionAnswer();
-    renderWithApollo(
-      <NotificationActionHandler>
-        {() => <MutationProbe />}
-      </NotificationActionHandler>,
-      { cache, operationMocks: [usage.mock, action.mock] },
-    );
+  fireEvent.press(
+    screen.getByTestId(
+      pantryTestIDs.stockCheckAnswer('milk', StockCheckAnswer.UsedUp),
+    ),
+  );
+  fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
+  await drainTimers();
 
-    act(() =>
-      mockOnActionSelected?.(
-        {
-          ...linkedReminder,
-          isRead: true,
-          sourceId: 'batch-2',
-          sourceType: NotificationSourceType.PantryItemBatch,
-          expiresOn: '2026-01-01',
-          data: {
-            __typename: 'ExpiryReminderNotificationData',
-            itemName: 'Milk',
-            daysUntilExpiry: 0,
-            expiresOn: '2026-01-01',
-            isMultiBatch: true,
-            batchOpenedAt: null,
-            batchAddedAt: null,
-          },
-        },
-        ExpirationAction.Waste,
-      ),
-    );
-
-    // A package's share of the stack is the server's to work out.
-    expect(readHeld(cache)).toBe(2);
-    usage.release();
-    await drainTimers();
-
-    expect(usage.fired).toEqual([
-      {
-        input: {
-          pantryItemId: 'stack-1',
-          amount: { all: true },
-          purpose: UsagePurpose.Waste,
-          targetBatchId: 'batch-2',
-          wasteReason: WasteReason.Expired,
-          today: todayKey(),
-          idempotencyKey: expect.any(String),
-        },
-        today: todayKey(),
-      },
-    ]);
-    expect(action.fired).toHaveLength(1);
-    // Already read: no mark-read.
-    expect(sentMutations()).toEqual([
-      operationNameOf(CreatePantryItemUsageDocument),
-      operationNameOf(MarkExpirationActionDocument),
-    ]);
-    expect(readBadge(cache)).toBe(3);
+  expect(inputOf(recorded.fired[0]!)).toMatchObject({
+    pantryId: 'P1',
+    entries: [{ pantryItemId: 'milk', answer: 'USED_UP', expectedVersion: 3 }],
   });
-
-  it('records no answer when the server refuses the stock write', async () => {
-    const cache = seedFeed(3);
-    const refused = recordMock(CreatePantryItemUsageDocument, {
-      data: {
-        createPantryItemUsage: {
-          __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
-          message: 'That use is not allowed',
-        },
-      },
-    });
-    const action = actionAnswer();
-    renderWithApollo(
-      <NotificationActionHandler>
-        {() => <MutationProbe />}
-      </NotificationActionHandler>,
-      { cache, operationMocks: [refused.mock, action.mock] },
-    );
-
-    act(() =>
-      mockOnActionSelected?.(
-        { ...linkedReminder, isRead: true },
-        ExpirationAction.Cooked,
-      ),
-    );
-    await drainTimers();
-
-    expect(refused.fired).toHaveLength(1);
-    expect(action.fired).toEqual([]);
-    expect(readHeld(cache)).toBe(2);
-  });
-
-  // Used up elsewhere first: the use is refused, yet the reminder is answered.
-  it('records the answer when nothing is left of the stock', async () => {
-    const cache = seedFeed(3);
-    const usedUp = recordMock(CreatePantryItemUsageDocument, {
-      data: {
-        createPantryItemUsage: {
-          __typename: 'InsufficientQuantityError',
-          code: ErrorCode.InsufficientQuantity,
-          message: 'Cannot use more than available quantity: 0 remains',
-        },
-      },
-    });
-    const action = actionAnswer();
-    renderWithApollo(
-      <NotificationActionHandler>
-        {() => <MutationProbe />}
-      </NotificationActionHandler>,
-      { cache, operationMocks: [usedUp.mock, action.mock] },
-    );
-
-    act(() =>
-      mockOnActionSelected?.(
-        { ...linkedReminder, isRead: true },
-        ExpirationAction.Cooked,
-      ),
-    );
-    await drainTimers();
-
-    expect(usedUp.fired).toHaveLength(1);
-    expect(action.fired).toHaveLength(1);
-  });
-
-  it('records only the answer for No action', async () => {
-    const cache = seedFeed(3);
-    seedRead(cache);
-    const action = actionAnswer();
-    renderWithApollo(
-      <NotificationActionHandler>
-        {() => <MutationProbe />}
-      </NotificationActionHandler>,
-      { cache, operationMocks: [action.mock] },
-    );
-
-    act(() =>
-      mockOnActionSelected?.(
-        { ...linkedReminder, isRead: true },
-        ExpirationAction.NoAction,
-      ),
-    );
-    await drainTimers();
-
-    expect(action.fired).toHaveLength(1);
-    expect(sentMutations()).toEqual([
-      operationNameOf(MarkExpirationActionDocument),
-    ]);
-    expect(readHeld(cache)).toBe(2);
-  });
-
-  it('sends nothing for a notification with no linked reminder', () => {
-    renderWithApollo(
-      <NotificationActionHandler>
-        {() => <MutationProbe />}
-      </NotificationActionHandler>,
-      { cache: seedFeed(3) },
-    );
-
-    act(() =>
-      mockOnActionSelected?.(
-        { ...linkedReminder, expirationNotificationId: undefined },
-        ExpirationAction.Consumed,
-      ),
-    );
-
-    expect(sentMutations()).toEqual([]);
-  });
+  expect(
+    cache.extract(true)[
+      cache.identify({ __typename: 'PantryItem', id: 'milk' })!
+    ],
+  ).toMatchObject({ quantity: 0 });
 });

@@ -1,8 +1,13 @@
 import {
   CollaboratorRole,
+  ExpiryKind,
   NotificationType,
 } from '#graphql/generated/schemaTypes';
-import { getNotificationCopy } from '#features/notifications/utils/notificationHelpers';
+import {
+  getNotificationAction,
+  getNotificationCopy,
+  reminderStackIds,
+} from '#features/notifications/utils/notificationHelpers';
 import { getI18n } from '#i18n/config';
 import { toDateKey, todayKey } from '#utils/dateUtils';
 import { getPushTrayCopy } from '#features/notifications/pushCopy';
@@ -45,6 +50,27 @@ describe('notificationHelpers', () => {
         t,
       );
       expect(copy?.body).toContain('1234');
+    });
+
+    // The push carries each item's kind beside its name, as the feed does.
+    it('hedges a pushed reminder whose every date is a guess', () => {
+      const push = (kinds: string[]) =>
+        getPushTrayCopy(
+          {
+            type: NotificationType.ExpiryReminder,
+            itemCount: '2',
+            itemNames: JSON.stringify(['Chicken', 'Milk']),
+            expiryKinds: JSON.stringify(kinds),
+          },
+          t,
+        )?.body;
+
+      expect(push(['PERISHABLE_ESTIMATE', 'PERISHABLE_ESTIMATE'])).toBe(
+        'Chicken, Milk may expire soon',
+      );
+      expect(push(['PERISHABLE_ESTIMATE', 'LABEL'])).toBe(
+        'Chicken, Milk expire soon',
+      );
     });
 
     it('still names the expiring item', () => {
@@ -263,7 +289,7 @@ describe('notificationHelpers', () => {
           today,
         ),
       ).toEqual({
-        title: 'Expiring this week',
+        title: 'Expiring soon',
         message: 'Milk, Eggs, Kale and 2 more expire soon',
       });
       expect(
@@ -273,6 +299,38 @@ describe('notificationHelpers', () => {
           items: pantryItems('Milk'),
         }),
       ).toBe('Milk expires soon');
+    });
+
+    // A guessed date is never stated as fact; one label date among them is.
+    it('hedges a reminder whose every date is a guess', () => {
+      const digest = (
+        ...kinds: (ExpiryKind | null)[]
+      ): NotificationCopyData => ({
+        __typename: 'ExpiryDigestNotificationData',
+        itemCount: kinds.length,
+        items: kinds.map((expiryKind, at) => ({
+          __typename: 'NotificationPantryItem',
+          name: ['Chicken', 'Feta', 'Milk', 'Kale'][at],
+          expiryKind,
+        })),
+      });
+
+      expect(
+        messageOf(
+          NotificationType.ExpiryReminder,
+          digest(ExpiryKind.PerishableEstimate, ExpiryKind.PerishableEstimate),
+        ),
+      ).toBe('Chicken, Feta may expire soon');
+      expect(
+        messageOf(
+          NotificationType.ExpiryReminder,
+          digest(ExpiryKind.PerishableEstimate, ExpiryKind.Label),
+        ),
+      ).toBe('Chicken, Feta expire soon');
+      // A push names no kinds: as stated, until it does.
+      expect(messageOf(NotificationType.ExpiryReminder, digest(null))).toBe(
+        'Chicken expires soon',
+      );
     });
 
     it('marks a test notification as a test whatever its type', () => {
@@ -560,5 +618,41 @@ describe('notificationHelpers', () => {
         body: 'Your pantry is ready for Chili and Tacos',
       });
     });
+  });
+});
+
+describe('what an expiry reminder opens', () => {
+  const digest = (...ids: (string | null)[]): NotificationCopyData => ({
+    __typename: 'ExpiryDigestNotificationData',
+    itemCount: ids.length,
+    items: ids.map(pantryItemId => ({
+      __typename: 'NotificationPantryItem',
+      name: 'Milk',
+      pantryItemId,
+    })),
+  });
+
+  it("is a digest's stacks, each once", () => {
+    expect(
+      reminderStackIds({ data: digest('chicken', 'beef', 'chicken', null) }),
+    ).toEqual(['chicken', 'beef']);
+  });
+
+  it('is the one stack a single reminder names', () => {
+    expect(reminderStackIds({ data: null, pantryItemId: 'milk' })).toEqual([
+      'milk',
+    ]);
+  });
+
+  it('offers no action on a reminder naming no stack', () => {
+    expect(
+      getNotificationAction(
+        NotificationType.ExpiryReminder,
+        reminderStackIds({ data: digest(null), pantryItemId: null }),
+      ),
+    ).toEqual({ requiresAction: false });
+    expect(
+      getNotificationAction(NotificationType.ExpiryReminder, ['milk']),
+    ).toEqual({ requiresAction: true, actionType: 'VIEW_EXPIRING_ITEMS' });
   });
 });

@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Rule } from 'eslint';
+import { runInNode } from '#/test-utils/runInNode';
 
 /**
  * Every `sous-chef/*` rule has a doc page, a RuleTester spec and an `error`
@@ -112,13 +112,9 @@ describe('sous-chef rule catalog', () => {
           const level = Array.isArray(entry) ? entry[0] : entry;
           if (level === 1 || level === 'warn') warnings.push(id);
         }
-      process.stdout.write(JSON.stringify(warnings));
+      report(warnings);
     `;
-    const output = execFileSync('node', ['-e', script], {
-      cwd: ROOT,
-      encoding: 'utf8',
-    });
-    expect(JSON.parse(output)).toEqual([]);
+    expect(runInNode<string[]>(script)).toEqual([]);
     expect(
       ruleSets.flatMap(rules =>
         Object.entries(rules).filter(([, entry]) => {

@@ -1,5 +1,4 @@
 import React from 'react';
-import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { DetailTitleRow } from '#components/atoms/DetailTitleRow';
@@ -14,8 +13,8 @@ import type { PantryItem_ListedFragment } from '#features/pantry/cache/pantryIte
 import {
   formatAmountLeft,
   formatStorageState,
-  getExpiryInfo,
 } from '#features/pantry/hooks/usePantryItemTransformation';
+import { expiryLabel, readExpiry } from '#domain/expiry';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 
 interface PantryItemHeldDetailProps {
@@ -39,6 +38,7 @@ export const PantryItemHeldDetail: React.FC<PantryItemHeldDetailProps> = ({
 
   const location =
     item.storageLocation?.name ?? formatStorageState(item.storageState, t);
+  const expiry = readExpiry(item.expiresOn, item.expiryKind, today);
   const actions: HeaderAction[] = onEdit
     ? [
         {
@@ -56,6 +56,7 @@ export const PantryItemHeldDetail: React.FC<PantryItemHeldDetailProps> = ({
       onBack={onBack}
       actions={actions}
       title={item.itemName}
+      contentStyle={styles.content}
     >
       <DetailTitleRow
         title={item.itemName}
@@ -66,30 +67,25 @@ export const PantryItemHeldDetail: React.FC<PantryItemHeldDetailProps> = ({
           </Text>
         }
       />
-      <View style={styles.content}>
-        <PartialDataNote onRetry={onRetry} testID={pantryTestIDs.itemPartial} />
-        {location ? (
-          <InfoRow
-            label={t('labels.storage')}
-            value={location}
-            icon="cube-outline"
-            showColon={false}
-            labelTone="secondary"
-            valueTone="primary"
-          />
-        ) : null}
+      <PartialDataNote onRetry={onRetry} testID={pantryTestIDs.itemPartial} />
+      {location ? (
         <InfoRow
-          label={t('pantryItemDetail.expiring')}
-          value={
-            getExpiryInfo(item.expiresOn, today, t)?.text ??
-            t('pantryItemDetail.noExpiry')
-          }
-          icon="time-outline"
+          label={t('labels.storage')}
+          value={location}
+          icon="cube-outline"
           showColon={false}
           labelTone="secondary"
           valueTone="primary"
         />
-      </View>
+      ) : null}
+      <InfoRow
+        label={t('pantryItemDetail.expiring')}
+        value={expiry ? expiryLabel(expiry, t) : t('pantryItemDetail.noExpiry')}
+        icon="time-outline"
+        showColon={false}
+        labelTone="secondary"
+        valueTone="primary"
+      />
     </CollapsingHeroDetail>
   );
 };
@@ -99,6 +95,6 @@ const styles = StyleSheet.create(theme => ({
     color: theme.colors.primaryText,
   },
   content: {
-    gap: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
 }));

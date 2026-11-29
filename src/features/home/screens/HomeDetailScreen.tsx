@@ -410,6 +410,6 @@ const styles = StyleSheet.create(theme => ({
     borderBottomWidth: theme.borderWidth.none,
   },
   dangerZone: {
-    gap: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
 }));

@@ -24,7 +24,7 @@ jest.mock('#store/useAppStore', () => ({
 }));
 
 jest.mock('#components/providers/OverlayBackdropProvider', () => ({
-  useOverlayBackdropPresence: () => false,
+  useOverlayOpen: () => false,
 }));
 
 const rect: TargetRect = { x: 0, y: 0, width: 40, height: 40 };

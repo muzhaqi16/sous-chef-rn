@@ -178,6 +178,8 @@ fragment PantryItemReaders on PantryItem {
   remainingNetWeight
   remainingPortions
   restockQuantity
+  stillGoodKind
+  stillGoodStepDays
   stockBreakdown {
     fullPackages
   }

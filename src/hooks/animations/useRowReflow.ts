@@ -36,7 +36,6 @@ type ReflowingList = Pick<
  * Slides the rows below a removed row up into its gap. `removeRow(commit)`
  * attaches the cells' `top` transition and runs `commit` only in the effect of
  * THAT commit: attached in the same commit as the change, it animates nothing.
- * Verified: #reanimated-css-transitions-need-a-baseline-commit.
  * The returned `onScrollBeginDrag` detaches it — while attached, every cell
  * FlashList recycles animates across the viewport.
  */
@@ -69,7 +68,6 @@ export function useRowReflow(
 
   const removeRow = (commit: () => void) => {
     // Reanimated's CSS transitions ignore reduce motion.
-    // Verified: #reanimated-css-transitions-ignore-reduce-motion.
     if (!motionEnabled) {
       listRef.current?.prepareForLayoutAnimationRender();
       commit();

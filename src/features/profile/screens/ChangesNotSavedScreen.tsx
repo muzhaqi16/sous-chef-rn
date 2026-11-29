@@ -15,10 +15,12 @@ import {
   type NotSavedReason,
 } from '#features/profile/hooks/useChangesNotSaved';
 import { profileTestIDs } from '#features/profile/testIDs';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 const REASON_KEYS = {
   conflict: 'changesNotSaved.reasonConflict',
   expired: 'changesNotSaved.reasonExpired',
+  forbidden: 'changesNotSaved.reasonForbidden',
   gone: 'changesNotSaved.reasonGone',
   refused: 'changesNotSaved.reasonRefused',
 } satisfies Record<NotSavedReason, TranslationKey>;
@@ -53,7 +55,7 @@ const ChangesNotSavedScreen: React.FC = () => {
             <Text role="body" tone="secondary">
               {t('changesNotSaved.intro')}
             </Text>
-            <View>
+            <RowGroup>
               {changes.map(change => (
                 <RowCard
                   key={change.id}
@@ -90,7 +92,7 @@ const ChangesNotSavedScreen: React.FC = () => {
                   </View>
                 </RowCard>
               ))}
-            </View>
+            </RowGroup>
           </>
         )}
       </View>
@@ -100,8 +102,7 @@ const ChangesNotSavedScreen: React.FC = () => {
 
 const styles = StyleSheet.create(theme => ({
   content: {
-    paddingTop: theme.spacing.md,
-    gap: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
   row: {
     paddingVertical: theme.layout.rowInset,

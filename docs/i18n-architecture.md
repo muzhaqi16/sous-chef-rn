@@ -145,8 +145,7 @@ appending a literal `'s'` — that shape produced "2 lattinas" in Italian and
 in `src/i18n/config.ts` fills any CLDR category a locale needs but its JSON
 lacks, from `_other`, before `init`. A missing category is not graceful
 degradation: i18next falls through to `fallbackLng`, not to the locale's own
-`_other` — mechanism and probe in
-[verified-library-behaviour.md](verified-library-behaviour.md#i18next-plural-category-fallback).
+`_other` (`__tests__/i18n/pluralCategories.test.ts`).
 Spanish and Italian need `many`; nothing this app counts reaches it, so
 hand-written `_many` strings would never have rendered.
 `__tests__/i18n/pluralCategories.test.ts` asks `Intl.PluralRules` which

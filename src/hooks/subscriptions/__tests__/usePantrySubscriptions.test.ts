@@ -69,7 +69,7 @@ jest.mock('#apollo/utils/cacheUpdaters', () => ({
 const makeClient = (
   readFragment: jest.Mock = jest.fn(),
   query: jest.Mock = jest.fn().mockResolvedValue({ data: {} }),
-) => ({ cache: { readFragment }, query });
+) => ({ cache: { readFragment, evict: jest.fn() }, query });
 
 /** The coalesced stats read-back fires on a timer; run it and let it settle. */
 const flushSummaryRead = async () => {

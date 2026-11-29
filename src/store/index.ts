@@ -252,12 +252,14 @@ const PERSISTED_KEYS = classifyKeys(
   'lastStoresFetchedAt',
 
   // Tutorials, per account: hints seen, login count, the Getting started
-  // card, the unasked-tip clock, the push ask and what tips wait for.
+  // card, the unasked-tip clock, the push ask, tours met on another device and
+  // what tips wait for.
   'featureHintsShown',
   'loginCounts',
   'gettingStarted',
   'lastUnpromptedTipAt',
   'pushAskAnswered',
+  'toursMetElsewhere',
   'tipFacts',
 
   // Telemetry: the one real user choice (the feature flags are env-derived)

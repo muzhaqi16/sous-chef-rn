@@ -5,17 +5,40 @@
  * parent-before-children.
  */
 
+import { useState } from 'react';
+import { useApolloClient } from '@apollo/client/react';
 import { toastService } from '#services/toastService';
+import { loadCopyableList } from '#features/shoppingList/cache/copySource';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { createLocalShoppingListItem } from '#entities/shoppingList/items';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
-import type { DerivedList } from '#features/shoppingList/utils/listFromTemplate';
+import type {
+  CopyableList,
+  DerivedList,
+} from '#features/shoppingList/utils/listFromTemplate';
 import { t } from '#i18n';
 
 export function useCopyShoppingList(fallbackErrorMessage: string) {
   const { createShoppingList, loading: creating } =
     useCreateShoppingList(fallbackErrorMessage);
   const { addRows, adding } = useAddShoppingRows();
+  const client = useApolloClient();
+  const [loadingSource, setLoadingSource] = useState(false);
+
+  /**
+   * The list a copy starts from, whole: what the device lacks loads while the
+   * API can be reached. Null once the person is told it is not on the device.
+   */
+  const loadSource = async (id: string): Promise<CopyableList | null> => {
+    setLoadingSource(true);
+    const source = await loadCopyableList(client, id);
+    setLoadingSource(false);
+    if (source.coverage !== 'complete') {
+      toastService.error(t('shoppingListScreens.copySourceNotLoaded'));
+      return null;
+    }
+    return source.list;
+  };
 
   /**
    * The new list's id, or null when the create could not be made. A refused
@@ -69,8 +92,13 @@ export function useCopyShoppingList(fallbackErrorMessage: string) {
       category: display.category,
       itemId: display.itemId,
       unitId: display.unitId,
+      sortOrder: display.sortOrder,
     });
   }
 
-  return { copyList, copying: creating || adding };
+  return {
+    loadSource,
+    copyList,
+    copying: creating || adding || loadingSource,
+  };
 }

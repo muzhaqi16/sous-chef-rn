@@ -119,7 +119,7 @@ export const ManageFolderSheet: React.FC<ManageFolderSheetProps> = ({
         <>
           {/* Rename Section */}
           {!!canRename && (
-            <View style={styles.renameSection}>
+            <View>
               <SectionHeader variant="overline" style={styles.sectionLabel}>
                 {t('labels.rename')}
               </SectionHeader>
@@ -177,13 +177,9 @@ const styles = StyleSheet.create(theme => ({
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.lg,
   },
   sectionLabel: {
     marginBottom: theme.spacing.sm,
-  },
-  renameSection: {
-    marginBottom: theme.spacing.lg,
   },
   deleteSection: {
     borderTopWidth: theme.borderWidth.hairline,

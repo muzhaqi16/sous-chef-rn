@@ -41,37 +41,39 @@ export const RecipeTagsSection: React.FC<RecipeTagsSectionProps> = ({
     t(`recipes.intolerance.${value}`);
 
   return (
-    <View style={styles.container}>
+    <View>
       <SectionHeader variant="title" style={styles.sectionTitle}>
         {t('recipes.tagsTitle')}
       </SectionHeader>
 
-      {/* Diets */}
-      <ChipGroup
-        label={t('recipes.diets')}
-        chips={diets.map(value => ({ id: value, label: formatDiet(value) }))}
-        onPress={() => setShowDiets(true)}
-      />
+      <View style={styles.groups}>
+        {/* Diets */}
+        <ChipGroup
+          label={t('recipes.diets')}
+          chips={diets.map(value => ({ id: value, label: formatDiet(value) }))}
+          onPress={() => setShowDiets(true)}
+        />
 
-      {/* Health Goals */}
-      <ChipGroup
-        label={t('recipes.healthGoals')}
-        chips={healthGoals.map(value => ({
-          id: value,
-          label: formatHealthGoal(value),
-        }))}
-        onPress={() => setShowHealthGoals(true)}
-      />
+        {/* Health Goals */}
+        <ChipGroup
+          label={t('recipes.healthGoals')}
+          chips={healthGoals.map(value => ({
+            id: value,
+            label: formatHealthGoal(value),
+          }))}
+          onPress={() => setShowHealthGoals(true)}
+        />
 
-      {/* Intolerances */}
-      <ChipGroup
-        label={t('recipes.intolerances')}
-        chips={intolerances.map(value => ({
-          id: value,
-          label: formatIntolerance(value),
-        }))}
-        onPress={() => setShowIntolerances(true)}
-      />
+        {/* Intolerances */}
+        <ChipGroup
+          label={t('recipes.intolerances')}
+          chips={intolerances.map(value => ({
+            id: value,
+            label: formatIntolerance(value),
+          }))}
+          onPress={() => setShowIntolerances(true)}
+        />
+      </View>
 
       <MultiSelectChipSheet<Diet>
         visible={showDiets}
@@ -151,9 +153,6 @@ const ChipGroup: React.FC<ChipGroupProps> = ({ label, chips, onPress }) => {
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.lg,
-  },
   sectionTitle: {
     marginBottom: theme.spacing.sm,
   },
@@ -163,7 +162,9 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.md,
+  },
+  groups: {
+    gap: theme.layout.stackGap,
   },
   chipGroupLabel: {
     marginBottom: theme.spacing.xs,

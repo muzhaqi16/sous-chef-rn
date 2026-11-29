@@ -3,10 +3,8 @@
  * parser loads ESM-only dependencies Jest cannot transform, and the schema
  * resolves relative to a real document's path.
  */
-import { execFileSync } from 'node:child_process';
-import * as path from 'node:path';
+import { runInNode } from '#/test-utils/runInNode';
 
-const ROOT = path.join(__dirname, '..', '..', '..');
 const DOCUMENT = 'src/features/pantry/hooks/usePantryItemActions.graphql';
 const RULE = 'sous-chef/selects-key-field-directly';
 const FRAGMENT = 'fragment Probe_user on User { email }';
@@ -43,16 +41,10 @@ const reported = (): boolean[] => {
           RULE,
         )}));
       }
-      process.stdout.write(JSON.stringify(out));
+      report(out);
     })();
   `;
-  return JSON.parse(
-    execFileSync('node', ['-e', script], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }),
-  ) as boolean[];
+  return runInNode<boolean[]>(script);
 };
 
 describe('selects-key-field-directly', () => {

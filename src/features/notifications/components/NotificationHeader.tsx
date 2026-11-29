@@ -1,10 +1,8 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { Icon } from '#components/atoms/Icon';
 import { StyleSheet } from 'react-native-unistyles';
-import { AppPressable } from '#components/atoms/AppPressable';
-import { Text } from '#components/atoms/Text';
+import { TextLink } from '#components/atoms/TextLink';
 
 interface NotificationHeaderProps {
   onMarkAllRead: () => void;
@@ -23,38 +21,18 @@ export const NotificationHeader: React.FC<NotificationHeaderProps> = ({
 
   return (
     <View style={styles.container}>
-      <AppPressable style={styles.button} onPress={onMarkAllRead}>
-        <Icon name="checkmark-done" size="sm" tone="primary" />
-        <Text role="label" style={styles.buttonText}>
-          {t('notifications.markAllRead')}
-        </Text>
-      </AppPressable>
-      <AppPressable style={styles.button} onPress={onClearRead}>
-        <Icon name="list-outline" size="sm" tone="primary" />
-        <Text role="label" style={styles.buttonText}>
-          {t('labels.clearRead')}
-        </Text>
-      </AppPressable>
+      <TextLink
+        label={t('notifications.markAllRead')}
+        onPress={onMarkAllRead}
+      />
+      <TextLink label={t('labels.clearRead')} onPress={onClearRead} />
     </View>
   );
 };
 
-const styles = StyleSheet.create(theme => ({
+const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: theme.spacing.md,
-    backgroundColor: theme.colors.surface,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
   },
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: theme.spacing.sm,
-  },
-  buttonText: {
-    marginLeft: theme.spacing.xs,
-    color: theme.colors.primaryText,
-  },
-}));
+});

@@ -3,10 +3,10 @@
     "inLocation": " in {{location}}",
     "inThePantry": "In the pantry",
     "expiring": "Expiring",
-    "expiryDaysAgo_one": "{{count}} day ago",
-    "expiryDaysAgo_other": "{{count}} days ago",
-    "expiryApprox": "≈ {{when}}",
     "noExpiry": "No expiry",
+    "stopTrackingDate": "Stop tracking the date",
+    "stopTrackingDateTitle": "Stop tracking the date?",
+    "stopTrackingDateBody": "No more expiry reminders for this item, and its packages lose their dates too.",
     "amount": "Amount",
     "nutrition": "Nutrition",
     "noShoppingListSelectedTitle": "No Shopping List Selected",
@@ -46,6 +46,10 @@
     "discardBatchesBody": "This will mark all expired batches as wasted.",
     "discardItemTitle": "Discard Expired Item",
     "discardItemBody": "This will mark the remaining {{quantity}} {{unit}} as wasted due to expiration.",
+    "discardPassedBatchesTitle": "Discard Batches Past Their Date",
+    "discardPassedBatchesBody": "This will mark all batches past their date as wasted.",
+    "discardPassedItemTitle": "Discard Item Past Its Date",
+    "discardPassedItemBody": "This will mark the remaining {{quantity}} {{unit}} as wasted.",
     "usage": {
       "entries": "Entries",
       "mostRecent": "Most recent",
@@ -59,8 +63,7 @@
     "removedTitle": "This item is no longer in your pantry",
     "removedBody": "It was removed, perhaps from another device.",
     "hiddenTitle": "This item isn't shown to you",
-    "hiddenBody": "It's in a pantry you can't view. Someone who manages the home can let you see it.",
-    "expiryEstimated": "Estimated date"
+    "hiddenBody": "It's in a pantry you can't view. Someone who manages the home can let you see it."
   },
   "pantrySettings": {
     "createTitle": "Create New Pantry",
@@ -322,21 +325,23 @@
     "stockCheckEntry_other": "{{count}} items to check",
     "stockCheckTitle": "Still have these?",
     "stockCheckStillHave": "Still have",
-    "stockCheckSomeLeft": "Some left",
+    "stockCheckStillGood": "Still good",
+    "stockCheckGone": "Gone",
+    "stockCheckOnlySomeLeft": "Only some left?",
+    "stockCheckAllThere": "It's all there",
+    "stockCheckThrewItOut": "Threw it out?",
     "stockCheckUsedUp": "Used up",
-    "stockCheckThrewOut": "Threw out",
     "stockCheckLeft": "Left, in {{unit}}",
     "stockCheckInside": "What they hold, in {{unit}}",
     "stockCheckStale": "This changed since you looked. Check it again.",
     "stockCheckFailed": "Couldn't save the check. Try again.",
     "stockCheckNoneAnswered": "Pick an answer for at least one item.",
+    "stockCheckAllGoneTitle": "These items are no longer in your pantry",
+    "stockCheckAllGoneBody": "They were used up or removed, perhaps from another device.",
     "stockDoubtNotConfirmed": "Not checked in a while",
     "stockDoubtPastExpiry": "Past its date",
     "stockDoubtPastRunOut": "Usually gone by now",
     "stockDoubtRunOutSoon": "Usually runs out soon",
-    "stockLevelHigh": "Likely still here",
-    "stockLevelMedium": "Worth a check",
-    "stockLevelLow": "Probably gone",
     "stockLevelUnknown": "Not known",
     "stockLastConfirmed": "Last confirmed {{when}}"
   },
@@ -385,23 +390,6 @@
     "openExisting": "Open it",
     "failedTitle": "Couldn't move this entry",
     "failedBody": "It's as it was. Check your connection and try again."
-  },
-  "expirationAction": {
-    "cooked": "Cooked",
-    "shared": "Shared with someone",
-    "wasted": "Wasted / Discarded",
-    "noAction": "No action taken",
-    "expiringSoon": "Expiring soon",
-    "title": "What happened with {{itemName}}?",
-    "thisItem": "this item",
-    "toast": {
-      "CONSUMED": "Marked as consumed",
-      "COOKED": "Marked as cooked",
-      "EXTENDED": "Shelf life extended",
-      "NO_ACTION": "Dismissed",
-      "SHARED": "Marked as shared",
-      "WASTE": "Marked as wasted"
-    }
   },
   "expiration": {
     "noExpiryDate": "No expiry date"

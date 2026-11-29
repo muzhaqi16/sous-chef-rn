@@ -13,6 +13,7 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useBrandLists } from '#features/profile/hooks/useBrandLists';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { brandListNameSchema } from './brandListName';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 /**
  * The user's own brand lists, each with its switch: a list applies to their
@@ -58,7 +59,7 @@ export const BrandListsScreen: React.FC = () => {
             }}
           />
         ) : (
-          <View>
+          <RowGroup>
             {lists.map(list => (
               <RowCard
                 key={list.id}
@@ -85,7 +86,7 @@ export const BrandListsScreen: React.FC = () => {
                 />
               </RowCard>
             ))}
-          </View>
+          </RowGroup>
         )}
       </View>
       <TextEditBottomSheet
@@ -111,7 +112,6 @@ export const BrandListsScreen: React.FC = () => {
 
 const styles = StyleSheet.create(theme => ({
   content: {
-    paddingTop: theme.spacing.md,
-    gap: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
 }));

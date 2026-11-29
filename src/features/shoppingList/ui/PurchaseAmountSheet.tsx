@@ -156,7 +156,7 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
           {item.itemName}
         </Text>
 
-        <View style={styles.section}>
+        <View>
           <SectionHeader variant="overline" style={styles.sectionLabel}>
             {t('labels.quantity')}
           </SectionHeader>
@@ -190,7 +190,7 @@ const PurchaseAmountForm: React.FC<PurchaseAmountFormProps> = ({
         </View>
 
         {askPrice ? (
-          <View style={styles.section}>
+          <View>
             <SectionHeader variant="overline" style={styles.sectionLabel}>
               {t('labels.totalPaid')}
             </SectionHeader>
@@ -280,7 +280,6 @@ export const PurchaseAmountSheet: React.FC<PurchaseAmountSheetProps> = ({
       enableDynamicSizing
       mode="view"
       headerFromContent
-      contentContainerStyle={styles.content}
     >
       {opening && shown ? (
         <PurchaseAmountForm
@@ -294,19 +293,12 @@ export const PurchaseAmountSheet: React.FC<PurchaseAmountSheetProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  content: {
-    paddingTop: theme.spacing.sm,
-  },
-  // On the inner view, so the header still spans the sheet's full width.
+  // The sheet insets its content by the page gutter already.
   sections: {
-    paddingHorizontal: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
   itemName: {
     textAlign: 'center',
-    marginBottom: theme.spacing.lg,
-  },
-  section: {
-    marginBottom: theme.spacing.lg,
   },
   sectionLabel: {
     marginBottom: theme.spacing.sm,

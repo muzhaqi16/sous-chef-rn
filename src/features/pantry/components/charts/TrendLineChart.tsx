@@ -53,7 +53,7 @@ export const TrendLineChart: React.FC<TrendLineChartProps> = ({
 
   if (chartData.length === 0) {
     return (
-      <View style={[styles.container, { height }]}>
+      <View style={{ height }}>
         {!!title && (
           <Text role="bodyStrong" style={styles.title}>
             {title}
@@ -65,7 +65,7 @@ export const TrendLineChart: React.FC<TrendLineChartProps> = ({
   }
 
   return (
-    <View style={styles.container}>
+    <View>
       {!!title && (
         <Text role="bodyStrong" style={styles.title}>
           {title}
@@ -131,9 +131,6 @@ export const TrendLineChart: React.FC<TrendLineChartProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginVertical: theme.spacing.sm,
-  },
   title: {
     marginBottom: theme.spacing.xs,
     paddingHorizontal: theme.spacing.sm,

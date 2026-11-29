@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  skipToken,
   useApolloClient,
   useFragment,
   useMutation,
@@ -208,17 +209,21 @@ export const useSearchResults = (
     loading: skuLoading,
     error: skuError,
     refetch: refetchSku,
-  } = useQuery(ItemByLookupDocument, {
-    variables: {
-      lookup: { sku: { sku: barcode } },
-      pantry: pantryId,
-      ...homeVariables,
-      withShelfPrices,
-    },
-    skip: skuSkipped,
-    fetchPolicy: 'network-only', // As the UPC lookup above.
-    refetchOn: false,
-  });
+  } = useQuery(
+    ItemByLookupDocument,
+    skuSkipped
+      ? skipToken
+      : {
+          variables: {
+            lookup: { sku: { sku: barcode } },
+            pantry: pantryId,
+            ...homeVariables,
+            withShelfPrices,
+          },
+          fetchPolicy: 'network-only', // As the UPC lookup above.
+          refetchOn: false,
+        },
+  );
 
   // A skipped query keeps its last run's data, which may be another code's.
   const skuAnswer = skuSkipped || skuLoading ? undefined : skuData;

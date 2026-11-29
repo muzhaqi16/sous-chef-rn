@@ -88,7 +88,7 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
   };
 
   return (
-    <View style={styles.shareCodeSection}>
+    <View>
       <SectionHeader style={styles.sectionTitleSpacing}>
         {t('shoppingListScreens.shareViaCode')}
       </SectionHeader>
@@ -171,11 +171,6 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  shareCodeSection: {
-    paddingVertical: theme.spacing.md,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
-  },
   shareCodeDescription: {
     color: theme.colors.textSecondary,
     marginBottom: theme.spacing.md,

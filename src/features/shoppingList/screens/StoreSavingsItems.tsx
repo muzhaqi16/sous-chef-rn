@@ -86,6 +86,8 @@ export const StoreSavingsItems: React.FC<
       }
       scroll="list"
       gutter="none"
+      // The list starts the page; its header takes the lead-in.
+      leadIn={false}
       state={{ value: state, onRetry: retry }}
       testID={shoppingListTestIDs.storeSavingsItemsScreen}
     >
@@ -160,7 +162,7 @@ export const StoreSavingsItems: React.FC<
         ListHeaderComponent={
           <View style={styles.header}>
             {store?.standIn ? (
-              <Text role="caption" tone="secondary">
+              <Text role="caption" tone="secondary" style={styles.standIn}>
                 {store.standIn}
               </Text>
             ) : null}
@@ -172,8 +174,13 @@ export const StoreSavingsItems: React.FC<
 };
 
 const styles = StyleSheet.create(theme => ({
+  // First in the list, so it carries the page's lead-in.
   header: {
-    paddingTop: theme.spacing.md,
+    paddingTop: theme.layout.pageTop,
+  },
+  // Only a caption needs space above the rows: an empty header leaves the
+  // lead-in alone.
+  standIn: {
     paddingBottom: theme.spacing.sm,
   },
 }));

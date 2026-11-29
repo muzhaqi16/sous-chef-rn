@@ -1,6 +1,5 @@
 import React from 'react';
 import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { HorizontalRail } from '#components/molecules/HorizontalRail';
 import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
@@ -11,55 +10,61 @@ import type { RecipeDetailState } from '#features/recipes/screens/RecipeDetail/u
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { IngredientTile } from './IngredientTile';
 
-interface RecipeIngredientsSectionProps {
-  ingredients: DisplayIngredient[];
-  detail: RecipeDetailState;
-  household: ReturnType<typeof useRecipeDietaryAlerts>;
+type IngredientShopping = Pick<
+  RecipeDetailState,
+  | 'addingToList'
+  | 'listedIngredients'
+  | 'missingIngredients'
+  | 'handleAddAll'
+  | 'handleAddMissing'
+  | 'handleAddSingleIngredient'
+> & {
   /** A flagged ingredient opens its sheet instead of going on the list. */
   onOpenFlagged: (ingredient: DisplayIngredient) => void;
+};
+
+interface RecipeIngredientsSectionProps {
+  ingredients: DisplayIngredient[];
+  household: ReturnType<typeof useRecipeDietaryAlerts>;
+  /** Left out where the recipe is only shown, as in a preview. */
+  shopping?: IngredientShopping;
+  /** Row-height tiles, for a page that previews the recipe. */
+  compact?: boolean;
 }
 
 export const RecipeIngredientsSection: React.FC<
   RecipeIngredientsSectionProps
-> = ({ ingredients, detail, household, onOpenFlagged }) => {
+> = ({ ingredients, household, shopping, compact }) => {
   const { t } = useTranslation();
   const showPrices = useBudgetAndPricesEnabled();
-  const {
-    addingToList,
-    listedIngredients,
-    missingIngredients,
-    handleAddAll,
-    handleAddMissing,
-    handleAddSingleIngredient,
-  } = detail;
 
   const addLabel = (label: string) =>
-    addingToList ? t('labels.adding') : label;
+    shopping?.addingToList ? t('labels.adding') : label;
+  const missing = shopping?.missingIngredients;
 
   return (
-    <View style={styles.section}>
+    <View>
       <SectionHeaderRow
         title={t('itemPhotos.perspective.ingredient_list')}
         action={
           // Nothing left to buy: what the pantry lacks is on the list.
-          missingIngredients?.size === 0
+          !shopping || missing?.size === 0
             ? undefined
             : // The pantry holds some of it: add only the rest.
-            missingIngredients && missingIngredients.size < ingredients.length
+            missing && missing.size < ingredients.length
             ? {
                 label: addLabel(
-                  t('recipes.addMissing', { count: missingIngredients.size }),
+                  t('recipes.addMissing', { count: missing.size }),
                 ),
-                onPress: handleAddMissing,
-                disabled: addingToList,
+                onPress: shopping.handleAddMissing,
+                disabled: shopping.addingToList,
               }
             : {
                 label: addLabel(t('recipes.addAll')),
-                onPress: handleAddAll,
-                disabled: addingToList,
+                onPress: shopping.handleAddAll,
+                disabled: shopping.addingToList,
               }
         }
-        style={styles.header}
       />
       <HorizontalRail surface="background" bleed="page">
         {ingredients.map((ingredient, index) => {
@@ -68,14 +73,18 @@ export const RecipeIngredientsSection: React.FC<
             <IngredientTile
               key={`${ingredient.id}-${index}`}
               ingredient={ingredient}
-              isAdded={listedIngredients.has(ingredient.id)}
-              isMissing={!!missingIngredients?.has(ingredient.id)}
+              isAdded={!!shopping?.listedIngredients.has(ingredient.id)}
+              isMissing={!!missing?.has(ingredient.id)}
               alerts={alerts}
               showPrice={showPrices}
-              onPress={() =>
-                alerts.length > 0
-                  ? onOpenFlagged(ingredient)
-                  : handleAddSingleIngredient(ingredient)
+              compact={compact}
+              onPress={
+                shopping
+                  ? () =>
+                      alerts.length > 0
+                        ? shopping.onOpenFlagged(ingredient)
+                        : shopping.handleAddSingleIngredient(ingredient)
+                  : undefined
               }
               testID={recipesTestIDs.ingredientTile(index)}
             />
@@ -85,12 +94,3 @@ export const RecipeIngredientsSection: React.FC<
     </View>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  section: {
-    marginBottom: theme.spacing.xl,
-  },
-  header: {
-    marginBottom: theme.spacing.md,
-  },
-}));

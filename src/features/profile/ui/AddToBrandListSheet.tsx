@@ -13,6 +13,7 @@ import { useOpening } from '#hooks/ui/useOpening';
 import type { BrandListView } from '#features/profile/hooks/useBrandLists';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { commonStyles } from '#styles/commonStyles';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 interface AddToBrandListSheetProps {
   visible: boolean;
@@ -84,7 +85,7 @@ const AddToBrandListContent: React.FC<
   };
 
   return (
-    <View testID={profileTestIDs.addToBrandListSheet}>
+    <View testID={profileTestIDs.addToBrandListSheet} style={styles.content}>
       {unavailable && lists.length === 0 ? (
         <DataStateView
           state={unavailable.state}
@@ -108,27 +109,31 @@ const AddToBrandListContent: React.FC<
             placeholder={t('brandLists.notePlaceholder')}
             maxLength={500}
           />
-          {lists.map(list => {
-            const held = list.brands.some(entry => entry.brandId === brand.id);
-            return (
-              <RowCard
-                key={list.id}
-                testID={profileTestIDs.brandListChoice(list.id)}
-              >
-                <ListItem
-                  title={list.name}
-                  subtitle={held ? t('brandLists.alreadyOn') : undefined}
-                  onPress={
-                    held
-                      ? undefined
-                      : () => {
-                          void handlePick(list.id);
-                        }
-                  }
-                />
-              </RowCard>
-            );
-          })}
+          <RowGroup>
+            {lists.map(list => {
+              const held = list.brands.some(
+                entry => entry.brandId === brand.id,
+              );
+              return (
+                <RowCard
+                  key={list.id}
+                  testID={profileTestIDs.brandListChoice(list.id)}
+                >
+                  <ListItem
+                    title={list.name}
+                    subtitle={held ? t('brandLists.alreadyOn') : undefined}
+                    onPress={
+                      held
+                        ? undefined
+                        : () => {
+                            void handlePick(list.id);
+                          }
+                    }
+                  />
+                </RowCard>
+              );
+            })}
+          </RowGroup>
         </>
       )}
     </View>
@@ -136,6 +141,10 @@ const AddToBrandListContent: React.FC<
 };
 
 const styles = StyleSheet.create(theme => ({
+  // The note over the lists; the rows space themselves.
+  content: {
+    gap: theme.layout.stackGap,
+  },
   empty: {
     gap: theme.spacing.md,
   },

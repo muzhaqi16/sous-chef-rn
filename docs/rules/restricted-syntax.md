@@ -92,7 +92,7 @@ production set plus these.
 
 | Id                      | Bans                                                                                                                                                                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fieldPolicyReadsRowId` | `readField('id', …)`; a row that selects its parent is not stored yet when the merge runs, so the read is `undefined`. Use `readEdgeNodeId`. Verified: `#apollo-a-merge-cannot-read-a-row-that-selects-its-parent`. |
+| `fieldPolicyReadsRowId` | `readField('id', …)`; a row that selects its parent is not stored yet when the merge runs, so the read is `undefined`. Use `readEdgeNodeId` (`normalizedRowMergeProbe.test.ts`). |
 
 ## Test-only entries
 

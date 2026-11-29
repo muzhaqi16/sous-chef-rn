@@ -8,7 +8,7 @@ import {
   Pressable,
   SuccessActivityIndicator,
 } from '#components/atoms/themedComponents';
-import type { RecipeDetailState } from '#features/recipes/screens/RecipeDetail/useRecipeDetail';
+import type { RecipeDisplayData } from '#features/recipes/hooks/useRecipeData';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { formatMonthDayYear } from '#utils/formatters/date';
 
@@ -37,19 +37,39 @@ function MetaItem({ icon, children }: { icon: IconName; children: string }) {
   );
 }
 
+/** A recipe's cooking history, and the control that marks a cook. */
+interface RecipeCooking {
+  count: number;
+  lastCookedAt: string | null;
+  marking: boolean;
+  onMark: () => void;
+}
+
 interface RecipeMetaRowProps {
-  recipe: NonNullable<RecipeDetailState['displayData']>;
-  detail: RecipeDetailState;
+  recipe: RecipeDisplayData;
+  /** Left out where the recipe is only shown, as in a preview. */
+  cooking?: RecipeCooking;
 }
 
 /** Servings, time and health, and the cooking history that marks a cook. */
 export const RecipeMetaRow: React.FC<RecipeMetaRowProps> = ({
   recipe,
-  detail,
+  cooking,
 }) => {
   const { t } = useTranslation();
-  const { recipeId, cookedCount, lastCookedAt, markingAsCooked } = detail;
-  const cooked = cookedCount > 0;
+  const healthScore =
+    recipe.healthScore != null && !isNaN(recipe.healthScore)
+      ? recipe.healthScore
+      : null;
+  // An empty row would still take a gap in the screen's stack.
+  if (
+    recipe.servings == null &&
+    !recipe.readyInMinutes &&
+    healthScore === null &&
+    !cooking
+  ) {
+    return null;
+  }
 
   return (
     <View style={styles.row}>
@@ -63,41 +83,47 @@ export const RecipeMetaRow: React.FC<RecipeMetaRowProps> = ({
           {t('labels.min', { count: recipe.readyInMinutes })}
         </MetaItem>
       )}
-      {recipe.healthScore != null && !isNaN(recipe.healthScore) && (
+      {healthScore !== null && (
         <MetaItem icon="leaf-outline">
           {t('recipes.percentHealthy', {
-            percent: Math.round(recipe.healthScore),
+            percent: Math.round(healthScore),
           })}
         </MetaItem>
       )}
       {/* Any recipe can be cooked; only a saved one keeps a count. */}
-      {!!recipeId && (
-        <Pressable
-          style={({ pressed }) => [styles.cooked, pressed && styles.pressed]}
-          onPress={() => detail.setCookedModalVisible(true)}
-          disabled={markingAsCooked}
-          accessibilityRole="button"
-          testID={recipesTestIDs.markCookedButton}
-        >
-          {markingAsCooked ? (
-            <SuccessActivityIndicator size="small" />
-          ) : (
-            <>
-              <Icon
-                name={cooked ? 'checkmark-circle' : 'checkmark-circle-outline'}
-                size="2xsPlus"
-                tone={cooked ? 'success' : 'textSecondary'}
-              />
-              <Text role="caption" tone={cooked ? 'success' : 'secondary'}>
-                {cookedSummary(cookedCount, lastCookedAt, t)}
-              </Text>
-            </>
-          )}
-        </Pressable>
-      )}
+      {cooking ? <CookedControl cooking={cooking} /> : null}
     </View>
   );
 };
+
+function CookedControl({ cooking }: { cooking: RecipeCooking }) {
+  const { t } = useTranslation();
+  const cooked = cooking.count > 0;
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.cooked, pressed && styles.pressed]}
+      onPress={cooking.onMark}
+      disabled={cooking.marking}
+      accessibilityRole="button"
+      testID={recipesTestIDs.markCookedButton}
+    >
+      {cooking.marking ? (
+        <SuccessActivityIndicator size="small" />
+      ) : (
+        <>
+          <Icon
+            name={cooked ? 'checkmark-circle' : 'checkmark-circle-outline'}
+            size="2xsPlus"
+            tone={cooked ? 'success' : 'textSecondary'}
+          />
+          <Text role="caption" tone={cooked ? 'success' : 'secondary'}>
+            {cookedSummary(cooking.count, cooking.lastCookedAt, t)}
+          </Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create(theme => {
   const item = {
@@ -111,7 +137,6 @@ const styles = StyleSheet.create(theme => {
       flexWrap: 'wrap',
       columnGap: theme.spacing.md,
       rowGap: theme.spacing.xs,
-      marginBottom: theme.spacing.md,
     },
     item,
     // The one control in the row is a whole target at the platform floor.

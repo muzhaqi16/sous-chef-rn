@@ -259,7 +259,7 @@ const FIELD_POLICY_SYNTAX = [
     selector:
       "CallExpression:matches([callee.name='readField'], [callee.property.name='readField'])[arguments.0.value='id']",
     message:
-      "A field policy's `merge` runs before the rows of the same answer are stored, so `readField('id', row)` is undefined for a row that selects its parent, and the row is dropped. Read the id from the reference: `readEdgeNodeId` in src/apollo/cacheFieldPolicies.ts. See docs/verified-library-behaviour.md.",
+      "A field policy's `merge` runs before the rows of the same answer are stored, so `readField('id', row)` is undefined for a row that selects its parent, and the row is dropped. Read the id from the reference: `readEdgeNodeId` in src/apollo/cacheFieldPolicies.ts (__tests__/apollo/normalizedRowMergeProbe.test.ts).",
   },
 ];
 

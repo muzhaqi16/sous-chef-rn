@@ -4,7 +4,6 @@ import {
   Cuisine,
   Diet,
   Difficulty,
-  ExpirationAction,
   HealthGoal,
   ImagePerspective,
   Intolerance,
@@ -157,15 +156,6 @@ const CASES: EnumNamespace[] = [
     enumName: 'StorageState',
     members: StorageState,
     namespace: 'storageStateShort',
-    keyFragment: verbatim,
-  },
-  // src/features/notifications/hooks/useExpirationNotificationSync.ts — the
-  // confirmation toast. Distinct from `expirationAction.*`, which labels the
-  // options in the sheet ("Cooked" vs "Marked as cooked").
-  {
-    enumName: 'ExpirationAction',
-    members: ExpirationAction,
-    namespace: 'expirationAction.toast',
     keyFragment: verbatim,
   },
   // src/features/home/utils/inviteFormatters.ts — `formatInviteStatus`.

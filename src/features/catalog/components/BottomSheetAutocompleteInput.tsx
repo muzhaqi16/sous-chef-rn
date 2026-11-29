@@ -28,6 +28,8 @@ interface BottomSheetAutocompleteInputProps<T> {
   placeholder?: string;
   required?: boolean;
   error?: string;
+  /** Under the control while there is no error, which takes its place. */
+  hint?: string;
   testID?: string;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
 
@@ -69,6 +71,7 @@ export function BottomSheetAutocompleteInput<T>({
   placeholder,
   required,
   error,
+  hint,
   testID,
   autoCapitalize,
 
@@ -256,7 +259,12 @@ export function BottomSheetAutocompleteInput<T>({
   );
 
   return (
-    <FormFieldWrapper label={label ?? ''} error={error} required={required}>
+    <FormFieldWrapper
+      label={label ?? ''}
+      error={error}
+      hint={hint}
+      required={required}
+    >
       <ThemedTextInput
         style={[styles.fieldInput, error && styles.fieldInputError]}
         value={value}
@@ -350,6 +358,7 @@ const styles = StyleSheet.create(theme => ({
   },
   sheetBody: {
     flex: 1,
+    gap: theme.layout.stackGap,
   },
   headerSection: {
     paddingHorizontal: theme.layout.pageGutter,
@@ -360,7 +369,6 @@ const styles = StyleSheet.create(theme => ({
   },
   bottomSheetInput: {
     ...singleLineInputStyle(theme),
-    marginBottom: theme.spacing.md,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     backgroundColor: theme.colors.inputBackground,

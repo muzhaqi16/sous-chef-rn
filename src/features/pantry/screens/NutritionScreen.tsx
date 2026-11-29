@@ -1,6 +1,4 @@
 import React from 'react';
-import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { NutritionSummary } from '#features/catalog/ui/NutritionSummary';
 import { NutritionDetailList } from '#features/pantry/components/NutritionDetailList';
@@ -25,35 +23,18 @@ export const NutritionScreen: React.FC<
 
   return (
     <SubScreen title={itemName}>
-      <View style={styles.content}>
-        {!!typicalOf && (
-          <Text role="bodyStrong" style={styles.section}>
-            {t('labels.typicalFor', { concept: typicalOf })}
-          </Text>
-        )}
-        {/* Macro Summary at top (without navigation). Typical values make no
-            health claim for the product. */}
-        <View style={styles.section}>
-          <NutritionSummary
-            nutritionFacts={nutritionFacts}
-            showHighlights={!typicalOf}
-          />
-        </View>
-
-        {/* Full nutrition list */}
-        <View style={styles.section}>
-          <NutritionDetailList nutritionFacts={nutritionFacts} />
-        </View>
-      </View>
+      {!!typicalOf && (
+        <Text role="bodyStrong">
+          {t('labels.typicalFor', { concept: typicalOf })}
+        </Text>
+      )}
+      {/* Macro Summary at top (without navigation). Typical values make no
+          health claim for the product. */}
+      <NutritionSummary
+        nutritionFacts={nutritionFacts}
+        showHighlights={!typicalOf}
+      />
+      <NutritionDetailList nutritionFacts={nutritionFacts} />
     </SubScreen>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  content: {
-    paddingTop: theme.spacing.md,
-  },
-  section: {
-    marginBottom: theme.spacing.lg,
-  },
-}));

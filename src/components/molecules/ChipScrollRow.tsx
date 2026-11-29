@@ -6,7 +6,7 @@ import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { StyleSheet } from 'react-native-unistyles';
 import type { IconName } from '#components/atoms/Icon';
-import { Chip } from '#components/molecules/Chip';
+import { Chip, chipTargetSlack } from '#components/molecules/Chip';
 import { EdgeFade } from '#components/atoms/EdgeFade';
 import { useScrollEdgeFades } from '#hooks/ui/useScrollEdgeFades';
 import { useCenterActiveItem } from '#hooks/ui/useCenterActiveItem';
@@ -79,9 +79,8 @@ export function ChipScrollRow<T>({
     />
   ));
 
-  // Centering reads the live widths and offset, so all three handlers always
-  // run; with fades off `useScrollEdgeFades` still updates `metrics` but never
-  // flips `edges`, so a fade-less row adds no re-renders.
+  // Centering reads the widths from `metrics` and the offset on the UI thread
+  // (`useCenterActiveItem`), so only the fades need scroll events in JS.
   const scroller = (
     <AnimatedChipScrollView
       ref={animatedRef}
@@ -91,7 +90,7 @@ export function ChipScrollRow<T>({
       style={edgeFadeColor ? undefined : [styles.row, style]}
       onLayout={onLayout}
       onContentSizeChange={onContentSizeChange}
-      onScroll={onScroll}
+      onScroll={edgeFadeColor ? onScroll : undefined}
       scrollEventThrottle={16}
     >
       {chips}
@@ -118,9 +117,12 @@ function isKeyList<T>(selected: T | readonly T[]): selected is readonly T[] {
 
 const styles = StyleSheet.create(theme => ({
   // As tall as its chips in a column: a horizontal ScrollView grows by default.
+  // Pulled by the chips' target slack: the strip keeps whole targets, and the
+  // space around it is measured to the chips it draws.
   row: {
     flexGrow: 0,
     flexShrink: 0,
+    marginVertical: -chipTargetSlack(theme),
   },
   // One axis for every chip and the trailing control, whatever their heights.
   chipRow: {

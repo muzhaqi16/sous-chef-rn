@@ -47,7 +47,6 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     gap: theme.spacing.sm,
     padding: theme.spacing.sm,
-    marginBottom: theme.spacing.sm,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     borderWidth: theme.borderWidth.hairline,

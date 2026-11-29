@@ -3,18 +3,12 @@ import { useRoute } from '@react-navigation/native';
 import { useNavigationIntents } from '#platform/screen';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { sleep } from '#utils/backoff';
-import { catalogKey } from '#domain/catalogRecipes';
-import { useOpenedRecipeId } from '#features/recipes/store/openedCatalogRecipes';
 import { useRecipeData } from '../../hooks/useRecipeData';
 import { useRecipeFavoriteState } from '../../hooks/useRecipeFavoriteState';
 import { useRecipeSavedMetadata } from '../../hooks/useRecipeSavedMetadata';
 import { useRecipeShoppingList } from '../../hooks/useRecipeShoppingList';
 import { useRecipeCookingActions } from '../../hooks/useRecipeCookingActions';
-import {
-  useOpenCatalogRecipe,
-  type CatalogRecipeHint,
-  type OpenedCatalogRecipe,
-} from '../../hooks/useOpenCatalogRecipe';
+import { useRecipeTarget } from '../../hooks/useRecipeTarget';
 
 // A save asks the API to fetch what a catalog recipe lacks, and nothing
 // announces when that lands, so the recipe is read again after each of these.
@@ -23,56 +17,6 @@ const RECHECK_AFTER_SAVE_MS = [3000, 10000];
 // A local read settles in tens of milliseconds, too fast for the spinner to
 // register as the pull having done anything.
 const MIN_REFRESH_MS = 500;
-
-const hintKey = (hint: CatalogRecipeHint): string =>
-  catalogKey({ provider: hint.provider, providerRecipeId: hint.externalId });
-
-const failureOf = (
-  hint: CatalogRecipeHint,
-  result: OpenedCatalogRecipe,
-): { key: string; failure: string } | null =>
-  result.opened ? null : { key: hintKey(hint), failure: result.failure };
-
-/**
- * Opens a catalog hint, once per recipe. An open records the recipe's id in
- * the opened-recipes store, which the screen reads, so only a failure is kept.
- */
-function useCatalogOpen(hint: CatalogRecipeHint | undefined) {
-  const { openCatalogRecipe } = useOpenCatalogRecipe();
-  const [failed, setFailed] = useState<{ key: string; failure: string } | null>(
-    null,
-  );
-
-  // Through a ref, so the effect keys on the recipe alone and cannot re-fire
-  // the mutation on a render that only rebuilt the function.
-  const openRef = useRef(openCatalogRecipe);
-  useEffect(() => {
-    openRef.current = openCatalogRecipe;
-  });
-
-  useEffect(() => {
-    if (!hint) return;
-    let current = true;
-    void openRef.current(hint).then(result => {
-      if (current) setFailed(failureOf(hint, result));
-    });
-    return () => {
-      current = false;
-    };
-  }, [hint]);
-
-  // A pull asks again.
-  const reopen = async () => {
-    if (!hint) return;
-    setFailed(failureOf(hint, await openRef.current(hint)));
-  };
-
-  return {
-    failure:
-      failed && hint && failed.key === hintKey(hint) ? failed.failure : null,
-    reopen,
-  };
-}
 
 /**
  * Orchestrator that composes the recipe-detail sub-hooks. Each sub-hook owns
@@ -86,10 +30,8 @@ export function useRecipeDetail() {
   } = useRoute('RecipeDetail').params;
   const { goBack } = useNavigationIntents();
 
-  const catalogHint = routeRecipeId ? undefined : catalog;
-  const catalogOpen = useCatalogOpen(catalogHint);
-  const openedRecipeId = useOpenedRecipeId(catalogHint);
-  const recipeId = routeRecipeId ?? openedRecipeId;
+  const catalogOpen = useRecipeTarget({ recipeId: routeRecipeId, catalog });
+  const { recipeId, catalogHint } = catalogOpen;
 
   const cookingActions = useRecipeCookingActions({ recipeId });
 

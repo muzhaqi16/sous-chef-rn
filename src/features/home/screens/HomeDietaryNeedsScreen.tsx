@@ -1,7 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
 import type { StaticScreenProps } from '@react-navigation/native';
-import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { SubScreen } from '#components/templates/SubScreen';
 import { RowCard } from '#components/atoms/RowCard';
@@ -15,6 +13,7 @@ import {
 } from '#features/home/hooks/useHomeDietaryNeeds';
 import { DietaryNeedsSummary } from '#features/home/components/DietaryNeedsSummary';
 import { homeTestIDs } from '#features/home/testIDs';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 type HomeDietaryNeedsScreenProps = StaticScreenProps<{ homeId: string }>;
 
@@ -53,8 +52,9 @@ export const HomeDietaryNeedsScreen: React.FC<HomeDietaryNeedsScreenProps> = ({
           description: t('homeDietaryNeeds.emptyBody'),
         }}
       />
+      {/* One block: the page's gap would land between the rows. */}
       {state === 'ready' && (
-        <View style={styles.list}>
+        <RowGroup>
           {members.map(member => (
             <RowCard
               key={member.membershipId}
@@ -67,14 +67,8 @@ export const HomeDietaryNeedsScreen: React.FC<HomeDietaryNeedsScreenProps> = ({
               />
             </RowCard>
           ))}
-        </View>
+        </RowGroup>
       )}
     </SubScreen>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  list: {
-    paddingTop: theme.spacing.md,
-  },
-}));

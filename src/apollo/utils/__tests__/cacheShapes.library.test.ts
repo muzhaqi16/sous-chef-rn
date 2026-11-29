@@ -8,8 +8,6 @@
  *   first.
  * - A `returnPartialData` read OMITS a field it cannot satisfy, so a presence
  *   check tests the key (`writeLocalEntity.ts`), never `!== undefined`.
- *
- * Verified: #apollo-storefieldname-has-two-serialized-forms
  */
 import { gql } from '@apollo/client';
 import * as utilities from '@apollo/client/utilities';

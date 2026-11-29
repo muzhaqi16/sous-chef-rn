@@ -80,6 +80,10 @@ fragment useNotificationsOnLaunch_notification on Notification {
       itemCount
       items {
         name
+        # The stack the reminder named, which opening it checks.
+        pantryItemId
+        # Whether its date is a guess, which the message hedges.
+        expiryKind
       }
     }
     ... on PantryChangeNotificationData {

@@ -67,9 +67,7 @@ export const RecipeCategoryFields: React.FC<RecipeCategoryFieldsProps> = ({
       )}
 
       <View style={styles.cuisines}>
-        <Text role="bodyStrong" style={styles.cuisinesLabel}>
-          {t('recipes.cuisine')}
-        </Text>
+        <Text role="bodyStrong">{t('recipes.cuisine')}</Text>
         <CuisineChips selected={state.cuisines} onToggle={toggleCuisine} />
       </View>
 
@@ -90,10 +88,8 @@ export const RecipeCategoryFields: React.FC<RecipeCategoryFieldsProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  // A label over its control; the form spaces one field from the next.
   cuisines: {
-    marginBottom: theme.spacing.md,
-  },
-  cuisinesLabel: {
-    marginBottom: theme.spacing.sm,
+    gap: theme.spacing.sm,
   },
 }));

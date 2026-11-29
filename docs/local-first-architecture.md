@@ -236,8 +236,7 @@ commits at once.
 
 **The rebuild.** A layer stores the whole entity it touched, so it hides the root's later change to any
 other field of that entity. Each write to the root schedules a rebuild (one per 50 ms), which swaps
-every layer for one new generation applying every write, in order, over the new root. Verified:
-`#apollo-an-optimistic-layer-copies-the-whole-entity`. `cache.batch` undoes a layer change made inside
+every layer for one new generation applying every write, in order, over the new root (`pendingLayerProbe.test.ts`). `cache.batch` undoes a layer change made inside
 its `update`, so a write is never begun from one.
 
 **Where the marker lives.** `localFirst` is set once, on the hook's `useMutation` options, not on each
@@ -940,7 +939,7 @@ replay only after their parent has landed — the drain reads the parent referen
   it is what the server last said, from before the write. A link cannot see a fetch policy, so
   `APOLLO_DEFAULT_OPTIONS.query` marks it `context: { oneShot: true }`, and a caller's own `context`
   restates the key. A watcher that Apollo deduplicates onto a one-shot read in flight is released
-  when that answer lands. Verified: `#apollo-a-read-in-flight-hides-a-newer-write-then-overwrites-it`.
+  when that answer lands (`inflightReadVsLocalWrite.test.ts`).
 - **A page of a list** (`context: { page: true, oneShot: true }`, sent only by
   `src/hooks/utils/fetchPage.ts`) is never answered from the device, which holds the list already shown
   and none of the page's rows: `offlineReadLink` treats it as a miss. Offline, `usePagination` does not
@@ -951,8 +950,7 @@ replay only after their parent has landed — the drain reads the parent referen
   `answerOrderingLink` keeps the device's copy of any row whose answer carries a lower `version` than the
   server last gave the device, and lets the rest of the answer land. Every network read selects
   `version`, so every row it judges carries one. A pending write is in its layer, out of the link's
-  reach: it judges only the server's rows. Verified:
-  `#apollo-a-type-merge-never-sees-a-normalized-rows-fields`.
+  reach: it judges only the server's rows (`normalizedRowMergeProbe.test.ts`).
 
 ## 13. Divergences from the original plan (for the record)
 

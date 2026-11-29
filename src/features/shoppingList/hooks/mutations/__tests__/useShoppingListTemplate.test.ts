@@ -3,16 +3,25 @@ import {
   recordMock,
   renderHookWithApollo,
   seedCache,
+  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import { makeCache } from '#apollo/cache';
+import { scopeStorage } from '#apollo/offline/ApolloCachePersistence';
+import { ListFeed_ShardFragmentDoc } from '#features/shoppingList/offline/listFeed.generated';
+import { forgetShardMemory } from '#features/shoppingList/offline/listShards';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
+  GetShoppingListDetailsDocument,
+  GetShoppingListItemsFilteredDocument,
   MarkAsTemplateDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CopyableShoppingListFragmentDoc } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
 import { useShoppingListTemplate } from '../useShoppingListTemplate';
 import { useStore } from '#store';
+import { toastService } from '#services/toastService';
+import { t } from '#i18n';
 
 const LIST_FRAGMENT = gql`
   fragment useShoppingListTemplate_list on ShoppingList {
@@ -180,8 +189,8 @@ describe('useShoppingListTemplate', () => {
       seedCache([
         {
           data: TEMPLATE,
-          fragment: CopyableShoppingListFragmentDoc,
-          fragmentName: 'CopyableShoppingListFragment',
+          fragment: CopySource_ShoppingListFragmentDoc,
+          fragmentName: 'copySource_shoppingList',
         },
       ]);
 
@@ -259,6 +268,28 @@ describe('useShoppingListTemplate', () => {
       }
     });
 
+    // In the order the API lists them, so the list screen's first page lands
+    // over rows in the same order rather than dropping some.
+    it("lays the copy's lines out in the template's order", async () => {
+      const cache = seedTemplate();
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache,
+        operationMocks: [queuedCreate().mock, queuedAdd().mock],
+      });
+
+      const newId = await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      const store = cache.extract(true);
+      const open = store[`ShoppingList:${newId ?? ''}`]?.[
+        'itemsConnection:{"filters":{"isPurchased":false}}'
+      ] as { edges: Array<{ node: { __ref: string } }> } | undefined;
+      expect(open?.edges.map(edge => store[edge.node.__ref]?.itemName)).toEqual(
+        ['Tomatoes', 'Milk'],
+      );
+    });
+
     it('overrides the template home with the one the caller picked', async () => {
       const create = queuedCreate();
       const add = queuedAdd();
@@ -289,6 +320,306 @@ describe('useShoppingListTemplate', () => {
       expect(newId).toBeNull();
       expect(create.fired).toHaveLength(0);
       expect(add.fired).toHaveLength(0);
+    });
+
+    /** The template as held when only its first open line has arrived. */
+    const seedPartTemplate = () =>
+      seedCache([
+        {
+          data: {
+            ...TEMPLATE,
+            unpurchasedLines: {
+              ...TEMPLATE.unpurchasedLines,
+              pageInfo: {
+                __typename: 'PageInfo',
+                hasNextPage: true,
+                endCursor: 'c-src-1',
+              },
+            },
+          },
+          fragment: CopySource_ShoppingListFragmentDoc,
+          fragmentName: 'copySource_shoppingList',
+        },
+      ]);
+
+    it('creates nothing offline from a template the device holds only part of', async () => {
+      const create = queuedCreate();
+      const add = queuedAdd();
+      const cache = seedPartTemplate();
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache,
+        operationMocks: [create.mock, add.mock],
+      });
+
+      const newId = await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      expect(newId).toBeNull();
+      expect(create.fired).toHaveLength(0);
+      expect(
+        Object.keys(cache.extract(true)).filter(key =>
+          key.startsWith('ShoppingList:'),
+        ),
+      ).toEqual(['ShoppingList:template-1']);
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('shoppingListScreens.copySourceNotLoaded'),
+      );
+    });
+
+    it('loads the rest of a template it holds part of while online, then copies every line', async () => {
+      useStore.setState({ apiReachable: true, isOnline: true });
+      const create = queuedCreate();
+      const add = queuedAdd();
+      const linesPage = (
+        isPurchased: boolean,
+        after: string | null,
+        ids: string[],
+        hasNextPage: boolean,
+      ) => ({
+        request: {
+          query: GetShoppingListItemsFilteredDocument,
+          // A first page is asked for with no cursor at all.
+          variables: (variables: Record<string, unknown>) =>
+            variables.isPurchased === isPurchased &&
+            (variables.after ?? null) === after,
+        },
+        result: {
+          data: {
+            shoppingList: {
+              __typename: 'ShoppingList',
+              id: 'template-1',
+              itemsConnection: {
+                edges: ids.map(id => ({
+                  cursor: `c-${id}`,
+                  node: {
+                    id,
+                    itemName: id,
+                    item: { id: `item-${id.slice(4)}` },
+                    shoppingList: { id: 'template-1' },
+                  },
+                })),
+                pageInfo: { hasNextPage, endCursor: `c-${ids.at(-1)}` },
+                totalCount: ids.length,
+              },
+            },
+          },
+        },
+      });
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache: seedPartTemplate(),
+        operationMocks: [
+          create.mock,
+          add.mock,
+          linesPage(false, null, ['src-1', 'src-3'], true),
+          linesPage(false, 'c-src-3', ['src-4'], false),
+          linesPage(true, null, ['src-2'], false),
+        ],
+      });
+
+      await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      const fired = create.fired[0] as {
+        input?: { items?: Array<{ item: { itemId?: string } }> };
+      };
+      expect(fired.input?.items?.map(i => i.item.itemId)).toEqual([
+        'item-1',
+        'item-3',
+        'item-4',
+        'item-2',
+      ]);
+    });
+
+    // The picker lists a template by name only, so its own fields load too.
+    it('loads the fields of a template the device never read while online, then copies it', async () => {
+      useStore.setState({ apiReachable: true, isOnline: true });
+      const create = queuedCreate();
+      const details = recordMock(GetShoppingListDetailsDocument, {
+        data: {
+          shoppingList: {
+            id: 'template-1',
+            name: 'Weekly Staples',
+            description: 'Every week',
+            budgetAmount: 40,
+            tags: ['staples'],
+            homeId: 'home-1',
+          },
+        },
+      });
+      const lines = (isPurchased: boolean, id: string) =>
+        recordMock(GetShoppingListItemsFilteredDocument, {
+          match: variables => variables.isPurchased === isPurchased,
+          data: {
+            shoppingList: {
+              id: 'template-1',
+              itemsConnection: {
+                edges: [
+                  {
+                    cursor: `c-${id}`,
+                    node: {
+                      id,
+                      itemName: id,
+                      item: { id: `item-${id}` },
+                      shoppingList: { id: 'template-1' },
+                    },
+                  },
+                ],
+                pageInfo: { hasNextPage: false, endCursor: `c-${id}` },
+                totalCount: 1,
+              },
+            },
+          },
+        });
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        operationMocks: [
+          create.mock,
+          queuedAdd().mock,
+          details.mock,
+          lines(false, 'open').mock,
+          lines(true, 'bought').mock,
+        ],
+      });
+
+      await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      expect(details.fired).toHaveLength(1);
+      expect(create.fired[0]).toMatchObject({
+        input: {
+          name: 'Groceries',
+          description: 'Every week',
+          budgetAmount: 40,
+          homeId: 'home-1',
+          items: [
+            { item: { itemId: 'item-open' } },
+            { item: { itemId: 'item-bought' } },
+          ],
+        },
+      });
+    });
+
+    it('stops after ten pages of a list that never ends, and copies nothing', async () => {
+      useStore.setState({ apiReachable: true, isOnline: true });
+      const create = queuedCreate();
+      const pageNumber = (after: unknown) =>
+        typeof after === 'string' ? Number(after.slice(2)) + 1 : 0;
+      const endless = recordMock(GetShoppingListItemsFilteredDocument, {
+        match: variables => variables.isPurchased === false,
+        maxUsageCount: 20,
+        dataFor: variables => {
+          const n = pageNumber(variables.after);
+          return {
+            shoppingList: {
+              id: 'template-1',
+              itemsConnection: {
+                edges: [
+                  {
+                    cursor: `c-${n}`,
+                    node: {
+                      id: `line-${n}`,
+                      shoppingList: { id: 'template-1' },
+                    },
+                  },
+                ],
+                pageInfo: { hasNextPage: true, endCursor: `c-${n}` },
+                totalCount: 1000,
+              },
+            },
+          };
+        },
+      });
+      const bought = recordMock(GetShoppingListItemsFilteredDocument, {
+        match: variables => variables.isPurchased === true,
+        data: {
+          shoppingList: {
+            __typename: 'ShoppingList',
+            id: 'template-1',
+            itemsConnection: {
+              edges: [],
+              pageInfo: { hasNextPage: false, endCursor: null },
+              totalCount: 0,
+            },
+          },
+        },
+      });
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache: seedPartTemplate(),
+        operationMocks: [create.mock, endless.mock, bought.mock],
+      });
+
+      const newId = await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      expect(newId).toBeNull();
+      expect(endless.fired).toHaveLength(10);
+      expect(create.fired).toHaveLength(0);
+    });
+
+    // The picker carries no lines: offline, the list feed's stored copy is the source.
+    it('copies a template stored on the device, not opened since launch, offline', async () => {
+      const stored = makeCache();
+      const variant = (lines: Array<{ id: string; itemId: string }>) => ({
+        totalCount: lines.length,
+        edges: lines.map(({ id, itemId }) => ({
+          cursor: id,
+          node: { id, itemName: id, item: { id: itemId } },
+        })),
+        pageInfo: { hasNextPage: false, endCursor: lines.at(-1)?.id ?? null },
+      });
+      seedFragment(stored, {
+        fragment: ListFeed_ShardFragmentDoc,
+        fragmentName: 'listFeed_shard',
+        data: {
+          __typename: 'ShoppingList',
+          id: 'template-1',
+          open: variant([
+            { id: 'src-1', itemId: 'item-1' },
+            { id: 'src-3', itemId: 'item-3' },
+          ]),
+          purchased: variant([{ id: 'src-2', itemId: 'item-2' }]),
+          collaboratorsConnection: {
+            totalCount: 0,
+            edges: [],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      });
+      scopeStorage.write(
+        'template-1',
+        JSON.stringify(
+          stored.readFragment({
+            id: 'ShoppingList:template-1',
+            fragment: ListFeed_ShardFragmentDoc,
+            fragmentName: 'listFeed_shard',
+          }),
+        ),
+      );
+      forgetShardMemory();
+      // Launch restores the template's own row; its lines stay on disk.
+      const { unpurchasedLines, purchasedLines, ...row } = TEMPLATE;
+      const create = queuedCreate();
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache: seedCache([row]),
+        operationMocks: [create.mock, queuedAdd().mock],
+      });
+
+      await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+      scopeStorage.remove('template-1');
+
+      const fired = create.fired[0] as {
+        input?: { items?: Array<{ item: { itemId?: string } }> };
+      };
+      expect(fired.input?.items?.map(i => i.item.itemId)).toEqual([
+        'item-1',
+        'item-3',
+        'item-2',
+      ]);
     });
 
     it('names the copy after the template when the caller gives no name', async () => {

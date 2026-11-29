@@ -353,7 +353,10 @@ const styles = StyleSheet.create(theme => ({
     borderTopLeftRadius: theme.radii.xl,
     borderTopRightRadius: theme.radii.xl,
     marginTop: -theme.spacing.mdPlus,
-    paddingTop: theme.spacing.sm,
+    // The page's lead-in and section rhythm, as `Screen` gives a page: the
+    // card spaces its sections, each carrying no outer margin.
+    paddingTop: theme.layout.pageTop,
+    gap: theme.layout.sectionGap,
     paddingLeft: theme.layout.pageGutter + insetLeft,
     paddingRight: theme.layout.pageGutter + insetRight,
   }),

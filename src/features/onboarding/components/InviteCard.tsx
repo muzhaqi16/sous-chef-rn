@@ -59,7 +59,6 @@ export const InviteCard: React.FC<{
 const styles = StyleSheet.create(theme => ({
   card: {
     padding: theme.spacing.lg,
-    marginBottom: theme.spacing.md,
     borderWidth: theme.borderWidth.hairline,
     borderColor: theme.colors.border,
   },

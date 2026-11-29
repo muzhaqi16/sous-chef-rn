@@ -3,6 +3,7 @@ import { retryCooldownMs } from '#utils/backoff';
 import type { AuthUserInput } from '#store/slices/authSlice';
 import { registerTokenRefreshBridge } from '#store/tokenRefreshBridge';
 import { resetSessionEndingGate, whileSessionEnds } from '#store/sessionEnding';
+import { requirePlatform } from '#platform/install';
 
 // The slice reaches the scheduler through the bridge Apollo registers at client
 // init; here the test registers it, which is also what proves the wiring.
@@ -355,6 +356,131 @@ describe('authSlice', () => {
       const store = createTestStore();
       store.getState().clearAuth();
       expect(cancel).toHaveBeenCalled();
+    });
+  });
+
+  // `sessionTokensInKeychain` is what keeps the pair in the encrypted fallback
+  // blob (partialize, `persistOptions.test.ts`).
+  describe('the keychain confirmation', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    /**
+     * Keychain saves the test answers. Awaiting an answer returns after the
+     * slice's own callback, which subscribed to the same save first.
+     */
+    const heldSaves = () => {
+      const answers: Array<(saved: boolean) => Promise<boolean>> = [];
+      jest
+        .spyOn(requirePlatform('secureStore'), 'saveSessionTokens')
+        .mockImplementation(() => {
+          let resolve!: (saved: boolean) => void;
+          const save = new Promise<boolean>(settle => {
+            resolve = settle;
+          });
+          answers.push(saved => {
+            resolve(saved);
+            return save;
+          });
+          return save;
+        });
+      return {
+        answer: (index: number, saved: boolean) => answers[index]!(saved),
+      };
+    };
+
+    const confirmed = (store: ReturnType<typeof createTestStore>) =>
+      store.getState().sessionTokensInKeychain;
+
+    it('keeps a rotated pair unconfirmed until its own save lands', async () => {
+      const saves = heldSaves();
+      const store = createTestStore();
+      store.getState().setAuth(testUser, 'access-1', 'refresh-1');
+      await saves.answer(0, true);
+      expect(confirmed(store)).toBe(true);
+
+      store.getState().setTokens({
+        accessToken: 'access-2',
+        refreshToken: 'refresh-2',
+        replaces: 'refresh-1',
+      });
+      expect(confirmed(store)).toBe(false);
+
+      await saves.answer(1, true);
+      expect(confirmed(store)).toBe(true);
+    });
+
+    it("does not let an earlier pair's save confirm the pair that replaced it", async () => {
+      const saves = heldSaves();
+      const store = createTestStore();
+      store.getState().setAuth(testUser, 'access-1', 'refresh-1');
+      store.getState().setTokens({
+        accessToken: 'access-2',
+        refreshToken: 'refresh-2',
+        replaces: 'refresh-1',
+      });
+
+      await saves.answer(0, true);
+      expect(confirmed(store)).toBe(false);
+
+      await saves.answer(1, true);
+      expect(confirmed(store)).toBe(true);
+    });
+
+    it('keeps a pair the keychain refused unconfirmed', async () => {
+      const saves = heldSaves();
+      const store = createTestStore();
+      store.getState().setAuth(testUser, 'access-1', 'refresh-1');
+      await saves.answer(0, true);
+      store.getState().setTokens({
+        accessToken: 'access-2',
+        refreshToken: 'refresh-2',
+        replaces: 'refresh-1',
+      });
+
+      await saves.answer(1, false);
+      expect(confirmed(store)).toBe(false);
+    });
+
+    it('confirms nothing when a save lands after sign-out', async () => {
+      const saves = heldSaves();
+      const store = createTestStore();
+      store.getState().setAuth(testUser, 'access-1', 'refresh-1');
+      store.getState().clearAuth();
+
+      await saves.answer(0, true);
+      expect(confirmed(store)).toBe(false);
+
+      store.getState().setAuth(testUser, 'access-2', 'refresh-2');
+      expect(confirmed(store)).toBe(false);
+    });
+
+    it("does not confirm a new sign-in's pair with an earlier session's save", async () => {
+      const saves = heldSaves();
+      const store = createTestStore();
+      store.getState().setAuth(testUser, 'access-1', 'refresh-1');
+      store
+        .getState()
+        .setAuth({ ...testUser, id: 'user-2' }, 'access-2', 'refresh-2');
+
+      await saves.answer(0, true);
+      expect(confirmed(store)).toBe(false);
+
+      await saves.answer(1, true);
+      expect(confirmed(store)).toBe(true);
+    });
+
+    it('keeps the confirmation when the same pair is set again', async () => {
+      const saves = heldSaves();
+      const store = createTestStore();
+      store.getState().setAuth(testUser, 'access-1', 'refresh-1');
+      await saves.answer(0, true);
+
+      store
+        .getState()
+        .setTokens({ accessToken: 'access-1', refreshToken: 'refresh-1' });
+      expect(confirmed(store)).toBe(true);
     });
   });
 

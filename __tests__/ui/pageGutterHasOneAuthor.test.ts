@@ -56,6 +56,9 @@ const rendersListSheet = (file: string, text?: string): boolean =>
 
 /** Every file allowed to read the token, and what makes it a page container. */
 const AUTHORS: Record<string, string> = {
+  // The fixed controls above a list: it insets every control it holds.
+  'src/components/templates/ListWithControls.tsx':
+    'controls above a list, inset as one block',
   // The scroll container that IS the page: it gutters everything it renders,
   // its own header blocks and its rows alike.
   'src/components/organisms/ItemList.tsx': 'list owns its content inset',
@@ -107,12 +110,6 @@ const AUTHORS: Record<string, string> = {
   // A screen whose loading or skeleton branch renders its children bare under
   // `gutter="none"`, where no list content container exists to inset them.
   'src/features/pantry/screens/PantryMain.tsx': 'insets its bare children',
-  'src/features/recipes/screens/RecipeMain.tsx': 'insets its bare children',
-  'src/features/shoppingList/screens/ShoppingListMain.tsx':
-    'insets its bare children',
-  'src/features/shoppingList/components/ShoppingListMainContent.tsx':
-    'insets its bare children',
-  'src/features/pantry/screens/PantryAnalytics.tsx': 'insets its bare children',
 
   // A list sheet's content takes no gutter, so its header and its list's
   // content insets itself, as a page list does.
@@ -148,22 +145,14 @@ const AUTHORS: Record<string, string> = {
     'full-width cell of a list sheet',
 
   // One host, which does not inset it.
-  'src/features/shoppingList/components/ShoppingListTabs/FilterTabBar.tsx':
-    'single host, self-inset',
-  'src/features/shoppingList/components/storeMode/StoreModeHeader.tsx':
-    'single host, self-inset',
   'src/features/shoppingList/components/skeletons/ShoppingListSkeleton.tsx':
     'single host, self-inset',
   'src/features/shoppingList/components/SkeletonList.tsx':
     'skeleton list, overlaid on a padded list it is not inside',
   'src/features/mealPlan/components/skeletons/MealPlanSkeleton.tsx':
     'single host, self-inset',
-  'src/features/pantry/components/analytics/DateRangeFilter.tsx':
-    'single host, self-inset',
   'src/features/recipes/components/skeletons/RecipeSkeleton.tsx':
     'its own scroll view, a sibling of the list; an outer inset clips its shadows',
-  'src/features/notifications/components/NotificationFilters.tsx':
-    'single host, self-inset',
 };
 
 /**
@@ -180,7 +169,7 @@ const HOST_INHERITS_AN_INSET: Record<string, string> = {
     'a form Sheet, whose content takes the page gutter',
   'src/features/mealPlan/components/SaveAsTemplateSheet.tsx':
     'a form Sheet, whose content takes the page gutter',
-  'src/features/pantry/components/StockCheckSheet.tsx':
+  'src/features/pantry/ui/StockCheckSheet.tsx':
     'a form Sheet, whose content takes the page gutter',
   'src/features/receipts/components/ReceiptLineSheet.tsx':
     'a form Sheet, whose content takes the page gutter',
@@ -190,6 +179,12 @@ const HOST_INHERITS_AN_INSET: Record<string, string> = {
     'ShareList, a gutter="page" SubScreen',
   'src/features/recipes/components/IngredientMatchRow.tsx':
     'IngredientMatchingSheet, whose body insets itself',
+  'src/features/notifications/components/NotificationFilters.tsx':
+    "NotificationListScreen's ListWithControls, which insets its controls",
+  'src/features/pantry/components/analytics/DateRangeFilter.tsx':
+    "PantryAnalytics' ListWithControls, which insets its controls",
+  'src/features/shoppingList/components/storeMode/StoreModeHeader.tsx':
+    "StoreMode's ListWithControls, which insets its controls",
 };
 
 /**

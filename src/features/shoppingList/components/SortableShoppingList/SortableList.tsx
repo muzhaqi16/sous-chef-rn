@@ -233,8 +233,8 @@ const SortableShoppingListComponent: React.FC<SortableShoppingListProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  // No lead-in: it sits under `ListWithControls`, whose controls hold the gap.
   listContent: {
-    paddingTop: theme.spacing.sm,
     paddingHorizontal: theme.layout.pageGutter,
   },
   container: {

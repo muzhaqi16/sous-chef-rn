@@ -43,10 +43,8 @@ export const InlineFolderChooser: React.FC<InlineFolderChooserProps> = ({
   };
 
   return (
-    <>
-      <SectionHeader variant="overline" style={styles.sectionLabel}>
-        {t('labels.folder')}
-      </SectionHeader>
+    <View style={styles.container}>
+      <SectionHeader variant="overline">{t('labels.folder')}</SectionHeader>
 
       <View>
         {[null, ...folders].map(folder => {
@@ -89,7 +87,6 @@ export const InlineFolderChooser: React.FC<InlineFolderChooserProps> = ({
           onSubmit={handleCreate}
           actionLabel={t('labels.create')}
           autoFocus
-          style={styles.newFolder}
         />
       ) : (
         <AppPressable
@@ -102,14 +99,13 @@ export const InlineFolderChooser: React.FC<InlineFolderChooserProps> = ({
           </Text>
         </AppPressable>
       )}
-    </>
+    </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  sectionLabel: {
-    marginBottom: theme.spacing.xs,
-    marginTop: theme.spacing.md,
+  container: {
+    gap: theme.spacing.sm,
   },
   folderOption: {
     flexDirection: 'row',
@@ -137,9 +133,5 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.md,
     gap: theme.spacing.sm,
-    marginTop: theme.spacing.sm,
-  },
-  newFolder: {
-    marginTop: theme.spacing.sm,
   },
 }));

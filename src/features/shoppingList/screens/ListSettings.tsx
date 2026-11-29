@@ -205,7 +205,7 @@ export const ListSettings: React.FC<
       {!canEdit && listId ? (
         <>
           {/* Read-only view for collaborators */}
-          <View style={commonStyles.settingsSection}>
+          <View>
             <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
               {t('shoppingListScreens.listInformation')}
             </Text>
@@ -236,10 +236,8 @@ export const ListSettings: React.FC<
         </>
       ) : (
         // Editable for anyone the API lets edit the list
-        <View style={commonStyles.settingsSection}>
-          <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-            {t('labels.general')}
-          </Text>
+        <View style={styles.stack}>
+          <Text role="bodyStrong">{t('labels.general')}</Text>
 
           <Controller
             control={control}
@@ -260,7 +258,7 @@ export const ListSettings: React.FC<
 
           {/* Home selector - only show for new lists. */}
           {!listId && (
-            <View style={commonStyles.settingsInputGroup}>
+            <View>
               <Text role="label" style={commonStyles.settingsLabel}>
                 {t('shoppingListScreens.linkToHome')}
               </Text>
@@ -308,32 +306,30 @@ export const ListSettings: React.FC<
             the user has no templates yet — they're created from an existing
             list's settings. */}
       {!listId && templates.length > 0 && (
-        <View style={commonStyles.settingsSection}>
+        <View>
           <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
             {t('shoppingListScreens.templateSection')}
           </Text>
 
-          <View style={commonStyles.settingsInputGroup}>
-            <Text role="label" style={commonStyles.settingsLabel}>
-              {t('shoppingListScreens.startFromTemplate')}
+          <Text role="label" style={commonStyles.settingsLabel}>
+            {t('shoppingListScreens.startFromTemplate')}
+          </Text>
+          <Pressable
+            style={({ pressed }) => [
+              styles.pickerButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => setShowTemplatePicker(true)}
+          >
+            <Text role="body">
+              {selectedTemplate?.displayName ??
+                t('shoppingListScreens.noTemplateBlankList')}
             </Text>
-            <Pressable
-              style={({ pressed }) => [
-                styles.pickerButton,
-                pressed && styles.pressed,
-              ]}
-              onPress={() => setShowTemplatePicker(true)}
-            >
-              <Text role="body">
-                {selectedTemplate?.displayName ??
-                  t('shoppingListScreens.noTemplateBlankList')}
-              </Text>
-              <Icon name="chevron-down" size="sm" tone="textSecondary" />
-            </Pressable>
-            <Text role="caption" tone="secondary" style={styles.fieldNote}>
-              {t('shoppingListScreens.startFromTemplateDesc')}
-            </Text>
-          </View>
+            <Icon name="chevron-down" size="sm" tone="textSecondary" />
+          </Pressable>
+          <Text role="caption" tone="secondary" style={styles.fieldNote}>
+            {t('shoppingListScreens.startFromTemplateDesc')}
+          </Text>
         </View>
       )}
 
@@ -390,7 +386,7 @@ export const ListSettings: React.FC<
       />
 
       {!!listId && !!isOwner && (
-        <View style={commonStyles.settingsSection}>
+        <View>
           <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
             {t('shoppingListScreens.sharing')}
           </Text>
@@ -420,7 +416,7 @@ export const ListSettings: React.FC<
       )}
 
       {!!listId && !isOwner && (
-        <View style={commonStyles.settingsSection}>
+        <View>
           <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
             {t('labels.leaveList')}
           </Text>
@@ -496,7 +492,7 @@ export const ListSettings: React.FC<
       )}
 
       {!!listId && !!canDelete && (
-        <View style={commonStyles.settingsSection}>
+        <View>
           <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
             {t('labels.dangerZone')}
           </Text>

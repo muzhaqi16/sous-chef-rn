@@ -419,8 +419,8 @@ export const DietaryRestrictionSelector: React.FC<
   );
 };
 
-const styles = StyleSheet.create(() => ({
+const styles = StyleSheet.create(theme => ({
   container: {
-    marginBottom: 0,
+    gap: theme.layout.stackGap,
   },
 }));

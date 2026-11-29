@@ -98,7 +98,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
   if (isOwnRecipe) return null;
 
   return (
-    <View style={styles.container}>
+    <View>
       <SectionHeader variant="title" style={styles.sectionTitle}>
         {t('recipes.reviews')}
       </SectionHeader>
@@ -191,9 +191,6 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.xl,
-  },
   sectionTitle: {
     marginBottom: theme.spacing.md,
   },

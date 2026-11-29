@@ -116,39 +116,40 @@ export const ReportItemForm: React.FC<ReportItemFormProps> = ({
             ))}
           </View>
         ) : (
-          <View>
-            <Text role="bodyStrong" numberOfLines={1}>
-              {target.name}
-            </Text>
-            {!!target.brandName && (
-              <Text role="caption" tone="secondary" numberOfLines={1}>
-                {target.brandName}
+          <View style={styles.stack}>
+            <View>
+              <Text role="bodyStrong" numberOfLines={1}>
+                {target.name}
               </Text>
-            )}
-
-            <Text role="label" style={styles.reasonLabel}>
-              {t('reportItem.reasonLabel')}
-            </Text>
-            <ThemedTextInput
-              style={styles.reasonInput}
-              value={reason}
-              onChangeText={setReason}
-              placeholder={t('reportItem.reasonPlaceholder')}
-              accessibilityLabel={t('reportItem.reasonLabel')}
-              multiline
-              numberOfLines={3}
-              editable={!loading}
-              testID={catalogTestIDs.reportItemReasonInput}
-            />
-            {/* Says why submit is disabled. Withheld until they start typing, so
+              {!!target.brandName && (
+                <Text role="caption" tone="secondary" numberOfLines={1}>
+                  {target.brandName}
+                </Text>
+              )}
+            </View>
+            <View style={styles.field}>
+              <Text role="label">{t('reportItem.reasonLabel')}</Text>
+              <ThemedTextInput
+                style={styles.reasonInput}
+                value={reason}
+                onChangeText={setReason}
+                placeholder={t('reportItem.reasonPlaceholder')}
+                accessibilityLabel={t('reportItem.reasonLabel')}
+                multiline
+                numberOfLines={3}
+                editable={!loading}
+                testID={catalogTestIDs.reportItemReasonInput}
+              />
+              {/* Says why submit is disabled. Withheld until they start typing, so
                 it reads as guidance rather than an error on an untouched field. */}
-            {!!trimmedReason && !!reasonTooShort && (
-              <Text role="caption" tone="secondary" style={styles.reasonHint}>
-                {t('reportItem.reasonTooShort', {
-                  count: MIN_EDIT_REASON_LENGTH,
-                })}
-              </Text>
-            )}
+              {!!trimmedReason && !!reasonTooShort && (
+                <Text role="caption" tone="secondary">
+                  {t('reportItem.reasonTooShort', {
+                    count: MIN_EDIT_REASON_LENGTH,
+                  })}
+                </Text>
+              )}
+            </View>
           </View>
         )}
       </BottomSheetFormScrollView>
@@ -193,12 +194,11 @@ const styles = StyleSheet.create(theme => ({
   candidateInfo: {
     flex: 1,
   },
-  reasonLabel: {
-    marginTop: theme.spacing.lg,
-    marginBottom: theme.spacing.sm,
+  stack: {
+    gap: theme.layout.stackGap,
   },
-  reasonHint: {
-    marginTop: theme.spacing.sm,
+  field: {
+    gap: theme.spacing.sm,
   },
   reasonInput: {
     minHeight: 96,

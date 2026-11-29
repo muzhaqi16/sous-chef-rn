@@ -61,7 +61,6 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.smPlus,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.lg,
   },
   barcodeLabel: {
     textTransform: 'uppercase',

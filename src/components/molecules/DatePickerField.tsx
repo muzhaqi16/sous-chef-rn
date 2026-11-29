@@ -100,34 +100,36 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
   }
 
   return (
-    <View style={styles.container} testID={testID}>
-      {label ? <Label required={required}>{label}</Label> : null}
-      <View style={styles.row}>
-        <AppPressable
-          style={[styles.input, error && styles.inputError]}
-          onPress={() => setOpen(prev => !prev)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-        >
-          <Icon name="calendar-outline" size="sm" tone="textSecondary" />
-          <Text style={[styles.dateText, !value && styles.placeholder]}>
-            {value
-              ? formatMonthDayYear(value)
-              : placeholder ?? t('labels.selectDate')}
-          </Text>
-        </AppPressable>
-        {clearable && value ? (
-          <IconButton
-            name="close"
-            size="sm"
-            tone="textSecondary"
-            onPress={() => onChange(null)}
-            accessibilityLabel={t('a11y.clearField', {
-              label: label ?? t('labels.selectDate'),
-            })}
-            style={styles.clearButton}
-          />
-        ) : null}
+    <View testID={testID}>
+      <View style={styles.labelled}>
+        {label ? <Label required={required}>{label}</Label> : null}
+        <View style={styles.row}>
+          <AppPressable
+            style={[styles.input, error && styles.inputError]}
+            onPress={() => setOpen(prev => !prev)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+          >
+            <Icon name="calendar-outline" size="sm" tone="textSecondary" />
+            <Text style={[styles.dateText, !value && styles.placeholder]}>
+              {value
+                ? formatMonthDayYear(value)
+                : placeholder ?? t('labels.selectDate')}
+            </Text>
+          </AppPressable>
+          {clearable && value ? (
+            <IconButton
+              name="close"
+              size="sm"
+              tone="textSecondary"
+              onPress={() => onChange(null)}
+              accessibilityLabel={t('a11y.clearField', {
+                label: label ?? t('labels.selectDate'),
+              })}
+              style={styles.clearButton}
+            />
+          ) : null}
+        </View>
       </View>
       {error ? (
         <Text role="error" tone="error" style={styles.errorText}>
@@ -140,8 +142,9 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.lg,
+  // A label over its control: the field spaces them, the label carries no margin.
+  labelled: {
+    gap: theme.spacing.sm,
   },
   input: {
     flex: 1,

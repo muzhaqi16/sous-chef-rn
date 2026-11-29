@@ -52,6 +52,9 @@ import { PantryItem_ListedFragmentDoc } from '#features/pantry/cache/pantryItemL
 import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { alertService } from '#services/alertService';
 import { PantryItemDetail } from '../PantryItemDetail';
 
 // The day stays fixed: the hook's midnight timer re-arms itself.
@@ -59,6 +62,17 @@ jest.mock('#hooks/app/useToday', () => ({
   useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
 }));
 jest.mock('#hooks/navigation/useAppNavigation');
+// Stock checks are a capability; every other flag reads as the build has it.
+let mockStockChecks = true;
+jest.mock('#hooks/settings/useFeatureFlag', () => {
+  const actual = jest.requireActual('#hooks/settings/useFeatureFlag');
+  return {
+    useFeatureFlag: (flag: string) =>
+      flag === 'pantryTrackingFoundation'
+        ? mockStockChecks
+        : actual.useFeatureFlag(flag),
+  };
+});
 // Navigation is the boundary: with no navigator, the screen is focused while
 // mounted.
 jest.mock('@react-navigation/native', () => {
@@ -277,7 +291,10 @@ beforeEach(() => {
 });
 
 // The in-flight mark is module state: a failed test must not leave one behind.
-afterEach(() => unconfirmedCreates.confirm('pi1'));
+afterEach(() => {
+  unconfirmedCreates.confirm('pi1');
+  mockStockChecks = true;
+});
 
 describe('what the stack is', () => {
   it('names it, with its brand, category, place, notes and tags', async () => {
@@ -307,9 +324,19 @@ describe('what the stack is', () => {
         },
       });
       expect(screen.getByText('≈ 5 days')).toBeTruthy();
-      expect(
-        screen.queryByText(t('pantryItemDetail.expiryEstimated')),
-      ).toBeNull();
+    });
+
+    it('asks for a check, never "expired", on a passed long-life estimate', async () => {
+      await openDetail({
+        item: {
+          ...milk,
+          expiresOn: inDays(-21),
+          expiryKind: ExpiryKind.LongLifeEstimate,
+        },
+      });
+      expect(screen.getByText(t('labels.expiryDueCheck'))).toBeTruthy();
+      expect(screen.getByText('≈ 21 days ago')).toBeTruthy();
+      expect(screen.queryByText(t('labels.expired'))).toBeNull();
     });
 
     it('says how long ago under an Expired header', async () => {
@@ -594,6 +621,113 @@ describe('discarding what has expired', () => {
     await log.landed(GetPantryItemBatchesDocument);
 
     expect(headerAction(pantryTestIDs.itemDiscardButton)).toBeTruthy();
+  });
+});
+
+// A stack's date can be let go of: no reminder, count or list includes it.
+describe('stopping tracking the date', () => {
+  it.each([
+    {
+      why: 'it has a date',
+      item: { ...milk, expiresOn: day(3) },
+      member: OWNER,
+      offered: true,
+    },
+    { why: 'it has no date', item: milk, member: OWNER, offered: false },
+    {
+      why: 'the member may only view',
+      item: { ...milk, expiresOn: day(3) },
+      member: VIEWER,
+      offered: false,
+    },
+  ])('is offered when $why: $offered', async ({ item, member, offered }) => {
+    await openDetail({ item, membership: member });
+
+    expect(
+      headerAction(pantryTestIDs.itemStopTrackingDateButton) !== null,
+    ).toBe(offered);
+  });
+
+  it('asks first, as no date comes back, and clears it only once confirmed', async () => {
+    const cleared = recordMock(UpdatePantryItemDocument, {
+      data: { updatePantryItem: null },
+    });
+    const alert = jest.spyOn(alertService, 'alert');
+    const asked = new Promise<Parameters<typeof alertService.alert>[2]>(
+      resolve => {
+        alert.mockImplementation((_title, _body, buttons) => resolve(buttons));
+      },
+    );
+    await openDetail({
+      item: { ...milk, expiresOn: day(3) },
+      answers: [cleared],
+    });
+
+    pressHeaderAction(pantryTestIDs.itemStopTrackingDateButton);
+    const buttons = await act(() => asked);
+    expect(cleared.fired).toHaveLength(0);
+
+    const confirm = buttons?.find(button => button.style === 'destructive');
+    if (!confirm?.onPress) throw new Error('no confirm button');
+    act(() => confirm.onPress?.());
+    await log.landed(UpdatePantryItemDocument);
+
+    expect(cleared.fired[0]?.input).toMatchObject({
+      id: 'pi1',
+      expiresOn: null,
+    });
+    alert.mockRestore();
+  });
+});
+
+// Still good vouches for a stack whose date has come: it moves on by the
+// server's step, through the stock check's write.
+describe('vouching for a stack past its date', () => {
+  const yogurt = {
+    ...milk,
+    expiresOn: day(-2),
+    expiryKind: ExpiryKind.Label,
+    stillGoodStepDays: 4,
+    stillGoodKind: ExpiryKind.PerishableEstimate,
+  };
+
+  it.each([
+    { why: 'its date has passed', item: yogurt, offered: true },
+    {
+      why: 'its date is ahead',
+      item: { ...yogurt, expiresOn: day(2) },
+      offered: false,
+    },
+    { why: 'it has no date', item: milk, offered: false },
+  ])('is offered when $why: $offered', async ({ item, offered }) => {
+    await openDetail({ item });
+
+    expect(headerAction(pantryTestIDs.itemStillGoodButton) !== null).toBe(
+      offered,
+    );
+  });
+
+  it('is not offered with stock checks off', async () => {
+    mockStockChecks = false;
+    await openDetail({ item: yogurt });
+
+    expect(headerAction(pantryTestIDs.itemStillGoodButton)).toBeNull();
+  });
+
+  it('sends Still good on the household day, at the version seen', async () => {
+    const recorded = recordMock(RecordPantryStockCheckDocument, {
+      data: { recordPantryStockCheck: null },
+    });
+    await openDetail({ item: yogurt, answers: [recorded] });
+
+    pressHeaderAction(pantryTestIDs.itemStillGoodButton);
+    await log.landed(RecordPantryStockCheckDocument);
+
+    expect(recorded.fired[0]?.input).toMatchObject({
+      pantryId: 'p1',
+      today: todayKey(),
+      entries: [{ pantryItemId: 'pi1', answer: 'STILL_GOOD' }],
+    });
   });
 });
 

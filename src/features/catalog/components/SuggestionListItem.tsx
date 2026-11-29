@@ -12,7 +12,7 @@ import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { ListItem } from '#components/molecules/ListItem';
 import { SLIDE_PRESETS } from '#constants/animations';
 import { motion } from '#theme/motion';
-import { QuickAddButton } from '#features/catalog/components/QuickAddButton';
+import { QuickAddButton } from '#components/atoms/QuickAddButton';
 
 export interface SuggestionListItemProps {
   imageUrl?: string | null;

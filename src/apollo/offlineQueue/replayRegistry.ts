@@ -5,6 +5,7 @@
  */
 import { byOperation } from '#apollo/utils/documentOperation';
 import {
+  FEATURE_CONVERGED_REPLAYS,
   FEATURE_GONE_REPLAYS,
   FEATURE_MERGE_REPORTERS,
   FEATURE_QUANTITY_OVERWRITES,
@@ -24,6 +25,10 @@ export const REPLAY_RECONCILERS: ReplayReconcilerTable = {
 
 export const GONE_REPLAYS: ReplayReconcilerTable =
   byOperation(FEATURE_GONE_REPLAYS);
+
+export const CONVERGED_REPLAYS: ReplayReconcilerTable = byOperation(
+  FEATURE_CONVERGED_REPLAYS,
+);
 
 export const REFUSED_ROW_NARROWERS: Record<string, RefusedRowsNarrower> =
   byOperation(FEATURE_REFUSED_ROWS);

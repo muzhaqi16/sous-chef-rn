@@ -32,9 +32,7 @@
     "yourRecipes": "Your Recipes",
     "noSavedRecipes": "No saved recipes yet",
     "noResults": "No recipes match your search",
-    "addRecipeFailed": "Failed to add recipe. Please try again.",
-    "dietGlutenFree": "GF",
-    "dietDairyFree": "DF"
+    "addRecipeFailed": "Failed to add recipe. Please try again."
   },
   "emptyDay": {
     "title": "No meals planned",
@@ -118,7 +116,8 @@
     "defaultName": "Shopping list for {{name}}",
     "someSkipped_one": "{{count}} entry was left out because its recipe is not downloaded.",
     "someSkipped_other": "{{count}} entries were left out because their recipes are not downloaded.",
-    "pantryNotChecked": "Your pantry was not deducted — open the pantry once so it is available."
+    "pantryNotChecked": "Your pantry was not deducted — open the pantry once so it is available.",
+    "pantryPartlyChecked": "Only part of your pantry was checked, so some items you already have may be on the list."
   },
   "saveAsTemplate": {
     "sharedWithHome": "This template will be shared with {{name}}",

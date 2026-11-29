@@ -7,10 +7,7 @@
  * parser needs the file to be in the tsconfig program, and a path that is not
  * fails to parse, which would make every case pass vacuously.
  */
-import { execFileSync } from 'node:child_process';
-import * as path from 'node:path';
-
-const ROOT = path.join(__dirname, '..', '..');
+import { runInNode } from '#/test-utils/runInNode';
 
 type Case = {
   label: string;
@@ -242,20 +239,16 @@ const lint = (cases: Case[]) => {
           ),
         });
       }
-      process.stdout.write(JSON.stringify(out));
+      report(out);
     })();
   `;
-  const output = execFileSync('node', ['-e', script], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-    maxBuffer: 10 * 1024 * 1024,
-  });
-  return JSON.parse(output) as Array<{
-    label: string;
-    parseError: boolean;
-    blocked: boolean;
-  }>;
+  return runInNode<
+    Array<{
+      label: string;
+      parseError: boolean;
+      blocked: boolean;
+    }>
+  >(script);
 };
 
 describe('feature API boundary', () => {

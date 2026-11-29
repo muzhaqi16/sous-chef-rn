@@ -68,7 +68,7 @@ export const MealPlanSkeleton: React.FC = () => (
       </View>
 
       {Array.from({ length: 4 }, (_, sectionIndex) => (
-        <View key={sectionIndex} style={styles.mealSection}>
+        <View key={sectionIndex}>
           <View style={styles.sectionHeader}>
             <View style={styles.headingLine}>
               <SkeletonBase width={60} height={16} borderRadius={4} />
@@ -90,9 +90,11 @@ const styles = StyleSheet.create((theme, rt) => ({
     flex: 1,
   },
   listContent: {
-    // Match DayMealList's gutter; the fixed calendar above spans the screen.
+    // Match DayMealList's gutter and stack; the fixed calendar above spans
+    // the screen.
     paddingHorizontal: theme.layout.pageGutter,
     paddingBottom: getScrollClearancePadding(rt.insets.bottom),
+    gap: theme.layout.stackGap,
   },
   weekStrip: {
     flexDirection: 'row',
@@ -157,7 +159,6 @@ const styles = StyleSheet.create((theme, rt) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: theme.spacing.sm,
-    marginBottom: theme.spacing.sm,
   },
   nutritionHeaderRight: {
     flexDirection: 'row',
@@ -167,9 +168,6 @@ const styles = StyleSheet.create((theme, rt) => ({
   headingLine: {
     minHeight: theme.type.bodyStrong.lineHeight,
     justifyContent: 'center',
-  },
-  mealSection: {
-    marginBottom: theme.spacing.md,
   },
   sectionHeader: {
     flexDirection: 'row',

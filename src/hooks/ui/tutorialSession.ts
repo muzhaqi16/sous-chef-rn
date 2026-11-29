@@ -1,18 +1,20 @@
 import { useSyncExternalStore } from 'react';
 import { requirePlatform } from '#platform/install';
+import { storeApi } from '#store';
+import { useAppStore, useUserId } from '#store/useAppStore';
 
 /** A session runs from launch until a resume after this long in the background. */
 const SESSION_GAP_MS = 30 * 60 * 1000;
 
 interface TutorialSessionState {
-  /** When this session began: an unasked tip after it takes the session's one. */
+  /** When this session began: an unasked prompt after it takes the session's one. */
   startedAt: number;
   /** Tours "Not now" put away until the next session. */
   pausedTours: ReadonlySet<string>;
   /** Guides the user started from the Getting started card, until each ends. */
   startedGuides: ReadonlySet<string>;
-  /** The tour that took the session's unasked slot, and whose it is. */
-  unprompted: { userId: string | undefined; tour: string } | null;
+  /** The prompt, a tour or an ask, that took the session's unasked slot. */
+  unprompted: { userId: string | undefined; prompt: string } | null;
   /** Onboarding finished in this session, which then shows nothing unasked. */
   onboardingFinished: boolean;
   /** The app is in the foreground. */
@@ -61,18 +63,21 @@ const current = (): TutorialSessionState => {
   return state;
 };
 
-/** Tour rationing for this session, shared by every sequence. */
+/**
+ * Interruption rationing for this session: every tour, and every ask nobody
+ * made (`useUnpromptedSlot`), share one unasked slot per account.
+ */
 export const tutorialSession = {
   /** "Not now": the tour stays away until the next session. */
   pause(tour: string) {
     const now = current();
     set({ ...now, pausedTours: new Set(now.pausedTours).add(tour) });
   },
-  /** Takes this account's one unasked slot for the session for this tour. */
-  claimUnprompted(userId: string | undefined, tour: string) {
+  /** Takes this account's one unasked slot for the session for this prompt. */
+  claimUnprompted(userId: string | undefined, prompt: string) {
     const now = current();
     if (now.unprompted?.userId === userId) return;
-    set({ ...now, unprompted: { userId, tour } });
+    set({ ...now, unprompted: { userId, prompt } });
   },
   /** The user asked for this guide: it runs as one they started. */
   startGuide(tour: string) {
@@ -105,6 +110,36 @@ export function useTutorialSession(): TutorialSessionState {
       subscribers.delete(notify);
     };
   }, current);
+}
+
+/**
+ * The account's one unasked interruption this session, a tour or an ask: free
+ * until one shows, then that one's alone, so two never stack. First to show
+ * takes it; the rest wait for a later session. It outlives a sign-out through
+ * `lastUnpromptedTipAt`, and the session that finished onboarding has none.
+ */
+export function useUnpromptedSlot(prompt: string) {
+  const userId = useUserId();
+  const session = useTutorialSession();
+  const lastUnaskedAt = useAppStore(state =>
+    userId ? state.lastUnpromptedTipAt[userId] : undefined,
+  );
+  const { unprompted } = session;
+  const holder =
+    unprompted && unprompted.userId === userId ? unprompted.prompt : null;
+  const free =
+    !session.onboardingFinished &&
+    (holder === null
+      ? (lastUnaskedAt ?? 0) < session.startedAt
+      : holder === prompt);
+  return {
+    free,
+    /** Call as it shows. */
+    claim: () => {
+      tutorialSession.claimUnprompted(userId, prompt);
+      if (userId) storeApi.getState().recordUnpromptedTip(userId, Date.now());
+    },
+  };
 }
 
 /**

@@ -9,10 +9,7 @@
  * These assert the rules FIRE, one fixture per tier, and that none of the cases
  * failed to parse — a parse error would make every assertion below vacuous.
  */
-import { execFileSync } from 'node:child_process';
-import * as path from 'node:path';
-
-const ROOT = path.join(__dirname, '..', '..');
+import { runInNode } from '#/test-utils/runInNode';
 
 type Case = { tier: string; filePath: string; code: string; rule: string };
 
@@ -69,17 +66,12 @@ const lint = (cases: Case[]) => {
           fired: result.messages.some(m => m.ruleId === c.rule),
         });
       }
-      process.stdout.write(JSON.stringify(out));
+      report(out);
     })();
   `;
-  return JSON.parse(
-    execFileSync('node', ['-e', script], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      maxBuffer: 10 * 1024 * 1024,
-    }),
-  ) as Array<{ tier: string; parseError: boolean; fired: boolean }>;
+  return runInNode<
+    Array<{ tier: string; parseError: boolean; fired: boolean }>
+  >(script);
 };
 
 describe('type-aware linting', () => {

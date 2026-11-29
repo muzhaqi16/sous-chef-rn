@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { StyleSheet } from 'react-native-unistyles';
 import {
   Controller,
   useController,
@@ -209,7 +210,7 @@ const ConsumeFields: React.FC<{
   return (
     <>
       {/* Quantity Input */}
-      <View style={commonStyles.bottomSheetSection}>
+      <View style={styles.quantity}>
         <FractionInput
           label={
             // A row made offline holds a unit with no symbol to name.
@@ -248,7 +249,7 @@ const ConsumeFields: React.FC<{
       </View>
 
       {!!compact && (
-        <View style={commonStyles.bottomSheetSection}>
+        <>
           <Button
             variant="outline"
             size="small"
@@ -270,7 +271,7 @@ const ConsumeFields: React.FC<{
           >
             <Text role="body">{t('consumeItem.optionalDetails')}</Text>
           </AppPressable>
-        </View>
+        </>
       )}
       {!!(!compact || details) && (
         <>
@@ -289,26 +290,31 @@ const ConsumeFields: React.FC<{
           />
 
           {/* Notes */}
-          <View style={commonStyles.bottomSheetSection}>
-            <Controller
-              control={control}
-              name="notes"
-              render={({ field }) => (
-                <FormInput
-                  ref={field.ref}
-                  label={t('labels.notes')}
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  onBlur={field.onBlur}
-                  placeholder={t('consumeItem.notesPlaceholder')}
-                  multiline
-                  numberOfLines={3}
-                />
-              )}
-            />
-          </View>
+          <Controller
+            control={control}
+            name="notes"
+            render={({ field }) => (
+              <FormInput
+                ref={field.ref}
+                label={t('labels.notes')}
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                placeholder={t('consumeItem.notesPlaceholder')}
+                multiline
+                numberOfLines={3}
+              />
+            )}
+          />
         </>
       )}
     </>
   );
 };
+
+// The field and the feedback on what it holds read as one block.
+const styles = StyleSheet.create(theme => ({
+  quantity: {
+    gap: theme.spacing.sm,
+  },
+}));

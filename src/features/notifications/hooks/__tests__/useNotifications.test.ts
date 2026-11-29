@@ -39,24 +39,15 @@ import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 // jest.mock factory below may reference it.
 let mockUser: { id: string } | null = { id: 'user-1' };
 
-// The store holds no notifications — only the signed-in user and the
-// expiration buffer.
+// The store holds no notifications — only the signed-in user.
 type MockNotificationsState = {
   user: { id: string } | null;
-  pendingExpirationLinks: Record<string, unknown>;
-  linkExpirationData: jest.Mock;
-  setExpirationAction: jest.Mock;
-  clearExpirationLink: jest.Mock;
 };
 
 jest.mock('#store/useAppStore', () => ({
   useAppStore: jest.fn((selector: (s: MockNotificationsState) => unknown) =>
     selector({
       user: mockUser,
-      pendingExpirationLinks: {},
-      linkExpirationData: jest.fn(),
-      setExpirationAction: jest.fn(),
-      clearExpirationLink: jest.fn(),
     }),
   ),
   // Transport recovery reads connectivity; a partial factory here would
@@ -70,7 +61,7 @@ jest.mock('zustand/react/shallow', () => ({
 
 jest.mock('#store', () => ({
   useStore: {
-    getState: () => ({ pendingExpirationLinks: {} }),
+    getState: () => ({}),
   },
 }));
 

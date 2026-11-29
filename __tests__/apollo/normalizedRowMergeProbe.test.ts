@@ -8,8 +8,10 @@ import { makeCache } from '#apollo/cache';
 
 /**
  * What a type-level `merge` receives for a normalized row, and what an older
- * copy of the row does to the cache with nothing guarding it.
- * Apollo Client 4.2.12. Recorded in docs/verified-library-behaviour.md.
+ * copy of the row does to the cache with nothing guarding it: a type merge sees
+ * references, never a row's fields (`answerOrderingLink` runs in the link
+ * chain for this); a field merge runs before a row selecting its parent is
+ * stored (`readEdgeNodeId`); one answer stores a row's first copy.
  */
 
 const ROW = gql`

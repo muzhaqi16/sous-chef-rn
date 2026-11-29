@@ -29,7 +29,7 @@ export const TopItemsBarChart: React.FC<TopItemsBarChartProps> = ({
   const { t } = useTranslation();
   if (data.length === 0) {
     return (
-      <View style={[styles.container, { minHeight: height }]}>
+      <View style={{ minHeight: height }}>
         {!!title && (
           <Text role="bodyStrong" style={styles.title}>
             {title}
@@ -41,7 +41,7 @@ export const TopItemsBarChart: React.FC<TopItemsBarChartProps> = ({
   }
 
   return (
-    <View style={styles.container}>
+    <View>
       {!!title && (
         <Text role="bodyStrong" style={styles.title}>
           {title}
@@ -85,9 +85,6 @@ export const TopItemsBarChart: React.FC<TopItemsBarChartProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginVertical: theme.spacing.sm,
-  },
   title: {
     marginBottom: theme.spacing.md,
     paddingHorizontal: theme.spacing.sm,

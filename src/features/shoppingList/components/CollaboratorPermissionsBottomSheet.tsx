@@ -202,7 +202,7 @@ const CollaboratorPermissions: React.FC<
           }}
         />
       </SheetHeaderSlot>
-      <View style={styles.headerBlock}>
+      <View>
         <Text role="bodyStrong">
           {getCollaboratorDisplayName(collaborator, t)}
         </Text>
@@ -282,7 +282,7 @@ const CollaboratorPermissions: React.FC<
 
       {/* Granular per-permission overrides on top of the selected role. */}
       {!!permissions && (
-        <View style={styles.customPermissions}>
+        <View>
           <Text role="label" style={styles.customPermissionsTitle}>
             {t('shoppingListScreens.customPermissions')}
           </Text>
@@ -311,15 +311,11 @@ const styles = StyleSheet.create(theme => ({
   scrollContent: {
     paddingVertical: theme.spacing.lg,
   },
-  headerBlock: {
-    marginBottom: theme.spacing.lg,
-  },
   emailCaption: {
     marginTop: theme.spacing['2xs'],
   },
   rolesContainer: {
     gap: theme.spacing.md,
-    marginBottom: theme.spacing.lg,
   },
   roleCard: {
     borderWidth: theme.borderWidth.hairline,
@@ -391,9 +387,6 @@ const styles = StyleSheet.create(theme => ({
   permissionDenied: {
     color: theme.colors.textSecondary,
     textDecorationLine: 'line-through',
-  },
-  customPermissions: {
-    marginBottom: theme.spacing.lg,
   },
   customPermissionsTitle: {
     marginBottom: theme.spacing.sm,

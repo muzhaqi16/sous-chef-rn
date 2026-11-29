@@ -6,7 +6,6 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
-import { commonStyles } from '#styles/commonStyles';
 import { StorageState, StorageType } from '#graphql/generated/schemaTypes';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormTextArea } from '#components/atoms/FormTextArea';
@@ -146,7 +145,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
   const isEditing = !!initialData;
 
   return (
-    <View>
+    <View style={styles.form}>
       <SheetHeaderSlot>
         <SheetHeader
           title={
@@ -184,7 +183,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
         )}
       />
       {/* Type Carousel */}
-      <View style={[commonStyles.inputGroup, styles.carouselInputGroup]}>
+      <View style={styles.carouselInputGroup}>
         <Text role="label" tone="secondary" style={styles.fieldLabel}>
           {t('storageLocationForm.type')}
         </Text>
@@ -225,7 +224,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
       </View>
       {/* Parent Location Selector */}
       {parentOptions.length > 0 && (
-        <View style={[commonStyles.inputGroup, styles.carouselInputGroup]}>
+        <View style={styles.carouselInputGroup}>
           <Text role="label" tone="secondary" style={styles.fieldLabel}>
             {t('storageLocationForm.parentLabel')}
           </Text>
@@ -306,7 +305,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
         )}
       />
       {/* Temperature */}
-      <View style={[commonStyles.inputGroup, styles.carouselInputGroup]}>
+      <View style={styles.carouselInputGroup}>
         <Text role="label" tone="secondary" style={styles.fieldLabel}>
           {t('storageLocationForm.temperature')}
         </Text>
@@ -345,7 +344,7 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
         </View>
       </View>
       {/* Color */}
-      <View style={[commonStyles.inputGroup, styles.carouselInputGroup]}>
+      <View style={styles.carouselInputGroup}>
         <Text role="label" tone="secondary" style={styles.fieldLabel}>
           {t('storageLocationForm.colorLabel')}
         </Text>
@@ -421,6 +420,9 @@ export const StorageLocationForm: React.FC<StorageLocationFormProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  form: {
+    gap: theme.layout.stackGap,
+  },
   carouselInputGroup: {
     overflow: 'visible',
   },

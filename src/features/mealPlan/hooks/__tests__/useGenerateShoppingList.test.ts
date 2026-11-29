@@ -6,6 +6,7 @@ jest.mock('#features/pantry/hooks/usePantryQuery', () => {
     typeof import('#features/pantry/hooks/usePantryQuery')
   >('#features/pantry/hooks/usePantryQuery');
   return {
+    ...actual,
     usePantryQuery: (...args: Parameters<typeof actual.usePantryQuery>) => {
       mockUsePantryQuery(...args);
       return actual.usePantryQuery(...args);
@@ -41,6 +42,9 @@ import {
 import { t } from '#i18n';
 import { act } from '@testing-library/react-native';
 import { useGenerateShoppingList } from '../useGenerateShoppingList';
+import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { pantryQueryVariables } from '#features/pantry/hooks/usePantryQuery';
+import { todayKey } from '#utils/dateUtils';
 
 /**
  * The list is built from the cached plan, so these assert on what the hook
@@ -679,6 +683,147 @@ describe('generating a shopping list from a cached meal plan', () => {
       expect(response).toBeNull();
       expect(toastService.success).not.toHaveBeenCalled();
       expect(toastService.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('into a list the person picked', () => {
+    const generateInto = async (
+      options: Parameters<
+        ReturnType<typeof useGenerateShoppingList>['generateShoppingList']
+      >[0],
+    ) => {
+      useStore.setState({ apiReachable: false });
+      const create = createMock();
+      const add = addMock();
+      const { result } = renderHookWithApollo(
+        () => useGenerateShoppingList(PLAN_ID),
+        {
+          operationMocks: [create.mock, add.mock],
+          cache: seedPlan(planOf(twoMeals)),
+        },
+      );
+      const response = await result.current.generateShoppingList(options);
+      return { response, create, add };
+    };
+
+    it('adds the lines to it and names it, rather than a list it made', async () => {
+      const { response, create, add } = await generateInto({
+        checkPantry: false,
+        shoppingListId: 'list-9',
+        shoppingListName: 'Weekly shop',
+      });
+
+      expect(response).toEqual({ shoppingListId: 'list-9', lineCount: 2 });
+      expect(create.fired).toHaveLength(0);
+      expect(add.fired).toHaveLength(1);
+      expect(toastService.success).toHaveBeenCalledTimes(1);
+      expect(toastService.success).toHaveBeenCalledWith(
+        t('toasts.addedItemsToList', { count: 2, listName: 'Weekly shop' }),
+      );
+    });
+
+    it('says the lines went to the shopping list when its name is not held', async () => {
+      await generateInto({ checkPantry: false, shoppingListId: 'list-9' });
+
+      expect(toastService.success).toHaveBeenCalledWith(
+        t('toasts.addedItems', { count: 2 }),
+      );
+    });
+  });
+
+  it('deducts nothing and says the pantry was not checked when none of it is held', async () => {
+    useStore.setState({ apiReachable: false });
+    const create = createMock();
+    const cache = seedPlan(planOf(twoMeals));
+
+    const { result } = renderHookWithApollo(
+      () => useGenerateShoppingList(PLAN_ID),
+      { operationMocks: [create.mock, addMock().mock], cache },
+    );
+    await act(async () => {
+      await result.current.generateShoppingList();
+    });
+
+    const fired = create.fired[0] as {
+      input?: { items?: Array<{ quantity: number }> };
+    };
+    expect(fired.input?.items?.map(item => item.quantity)).toEqual([6, 2]);
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('generateShoppingList.pantryNotChecked'),
+    );
+    expect(toastService.info).not.toHaveBeenCalledWith(
+      t('generateShoppingList.pantryPartlyChecked'),
+    );
+  });
+
+  // The pantry the device holds is read cache-only: a pantry past its first
+  // page is held only in part until the pantry feed has read it whole.
+  describe('with a pantry held only in part', () => {
+    afterEach(() => {
+      useStore.setState({
+        user: null,
+        selectedPantryId: null,
+        isHomeSelectionReady: false,
+      });
+    });
+
+    it('deducts the stock it holds, and says the check was partial', async () => {
+      useStore.setState({
+        apiReachable: false,
+        user: {
+          id: 'user-1',
+          email: 'cook@example.com',
+          emailVerified: true,
+          onBoarded: true,
+        },
+        selectedPantryId: 'pantry-1',
+        isHomeSelectionReady: true,
+      });
+      const create = createMock();
+      const cache = seedPlan(planOf(twoMeals));
+      seedQuery(cache, {
+        query: GetPantryDocument,
+        variables: pantryQueryVariables('pantry-1', todayKey()),
+        data: {
+          pantry: {
+            __typename: 'Pantry',
+            id: 'pantry-1',
+            itemsConnection: {
+              edges: [
+                {
+                  node: {
+                    id: 'stack-1',
+                    itemId: 'item-1',
+                    quantity: 2,
+                    unit: { id: 'unit-1' },
+                  },
+                },
+              ],
+              pageInfo: { hasNextPage: true, endCursor: 'c-stack-1' },
+              totalCount: 300,
+            },
+          },
+        },
+      });
+
+      const { result } = renderHookWithApollo(
+        () => useGenerateShoppingList(PLAN_ID),
+        { operationMocks: [create.mock, addMock().mock], cache },
+      );
+      await act(async () => {
+        await result.current.generateShoppingList();
+      });
+
+      const fired = create.fired[0] as {
+        input?: { items?: Array<{ quantity: number }> };
+      };
+      expect(fired.input?.items?.map(item => item.quantity)).toEqual([4, 2]);
+      expect(toastService.info).toHaveBeenCalledWith(
+        t('generateShoppingList.pantryPartlyChecked'),
+      );
+      expect(toastService.info).not.toHaveBeenCalledWith(
+        t('generateShoppingList.pantryNotChecked'),
+      );
     });
   });
 });

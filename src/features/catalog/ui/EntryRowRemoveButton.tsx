@@ -42,8 +42,10 @@ export const EntryRowRemoveButton: React.FC<EntryRowRemoveButtonProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  // The fields beside it space their label from their input by this much.
   column: {
     flex: 0.1,
+    gap: theme.spacing.sm,
   },
   labelSpacer: {
     opacity: 0,

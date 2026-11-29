@@ -42,7 +42,7 @@ export const RecurringSection: React.FC<RecurringSectionProps> = ({
   if (!listId || !canEdit) return null;
 
   return (
-    <View style={commonStyles.settingsSection}>
+    <View>
       <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
         {t('shoppingListScreens.recurringSection')}
       </Text>

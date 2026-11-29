@@ -291,7 +291,6 @@ const styles = StyleSheet.create(theme => ({
     padding: theme.spacing.md,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.md,
     borderWidth: theme.borderWidth.hairline,
     borderColor: theme.colors.info,
   },

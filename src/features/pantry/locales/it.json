@@ -3,10 +3,10 @@
     "inLocation": " in {{location}}",
     "inThePantry": "Nella dispensa",
     "expiring": "Scadenza",
-    "expiryDaysAgo_one": "{{count}} giorno fa",
-    "expiryDaysAgo_other": "{{count}} giorni fa",
-    "expiryApprox": "≈ {{when}}",
     "noExpiry": "Nessuna scadenza",
+    "stopTrackingDate": "Smetti di seguire la data",
+    "stopTrackingDateTitle": "Smettere di seguire la data?",
+    "stopTrackingDateBody": "Niente più promemoria di scadenza per questo articolo, e anche le sue confezioni perdono la data.",
     "amount": "Quantità",
     "nutrition": "Nutrizione",
     "noShoppingListSelectedTitle": "Nessuna lista della spesa selezionata",
@@ -46,6 +46,10 @@
     "discardBatchesBody": "Questo segnerà tutti i lotti scaduti come sprecati.",
     "discardItemTitle": "Scarta articolo scaduto",
     "discardItemBody": "Questo segnerà i {{quantity}} {{unit}} rimanenti come sprecati per scadenza.",
+    "discardPassedBatchesTitle": "Scarta i lotti oltre la data",
+    "discardPassedBatchesBody": "Questo segnerà tutti i lotti oltre la data come sprecati.",
+    "discardPassedItemTitle": "Scarta articolo oltre la data",
+    "discardPassedItemBody": "Questo segnerà i {{quantity}} {{unit}} rimanenti come sprecati.",
     "usage": {
       "entries": "Voci",
       "mostRecent": "Più recente",
@@ -59,8 +63,7 @@
     "removedTitle": "Questo articolo non è più nella tua dispensa",
     "removedBody": "È stato rimosso, forse da un altro dispositivo.",
     "hiddenTitle": "Questo articolo non ti viene mostrato",
-    "hiddenBody": "Si trova in una dispensa che non puoi vedere. Chi gestisce la casa può permetterti di vederla.",
-    "expiryEstimated": "Data stimata"
+    "hiddenBody": "Si trova in una dispensa che non puoi vedere. Chi gestisce la casa può permetterti di vederla."
   },
   "pantrySettings": {
     "createTitle": "Crea nuova dispensa",
@@ -322,21 +325,23 @@
     "stockCheckEntry_other": "{{count}} prodotti da controllare",
     "stockCheckTitle": "Li hai ancora?",
     "stockCheckStillHave": "Ce l'ho ancora",
-    "stockCheckSomeLeft": "Ne resta un po'",
+    "stockCheckStillGood": "Ancora in buono stato",
+    "stockCheckGone": "Non ce l'ho più",
+    "stockCheckOnlySomeLeft": "Ne resta solo un po'?",
+    "stockCheckAllThere": "C'è tutto",
+    "stockCheckThrewItOut": "L'hai buttato?",
     "stockCheckUsedUp": "Finito",
-    "stockCheckThrewOut": "Buttato",
     "stockCheckLeft": "Ne resta, in {{unit}}",
     "stockCheckInside": "Quanto contengono, in {{unit}}",
     "stockCheckStale": "È cambiato da quando l'hai visto. Controllalo di nuovo.",
     "stockCheckFailed": "Impossibile salvare il controllo. Riprova.",
     "stockCheckNoneAnswered": "Scegli una risposta per almeno un articolo.",
+    "stockCheckAllGoneTitle": "Questi articoli non sono più nella tua dispensa",
+    "stockCheckAllGoneBody": "Sono stati consumati o rimossi, forse da un altro dispositivo.",
     "stockDoubtNotConfirmed": "Non controllato da un po'",
     "stockDoubtPastExpiry": "Oltre la data",
     "stockDoubtPastRunOut": "Di solito a quest'ora è finito",
     "stockDoubtRunOutSoon": "Di solito finisce presto",
-    "stockLevelHigh": "Probabilmente c'è ancora",
-    "stockLevelMedium": "Meglio controllare",
-    "stockLevelLow": "Probabilmente non c'è più",
     "stockLevelUnknown": "Non si sa",
     "stockLastConfirmed": "Ultima conferma: {{when}}"
   },
@@ -385,23 +390,6 @@
     "openExisting": "Apri",
     "failedTitle": "Impossibile spostare questa voce",
     "failedBody": "È rimasta com'era. Controlla la connessione e riprova."
-  },
-  "expirationAction": {
-    "cooked": "Cucinato",
-    "shared": "Condiviso con qualcuno",
-    "wasted": "Sprecato / Buttato",
-    "noAction": "Nessuna azione",
-    "expiringSoon": "In scadenza",
-    "title": "Che fine ha fatto {{itemName}}?",
-    "thisItem": "questo articolo",
-    "toast": {
-      "CONSUMED": "Segnato come consumato",
-      "COOKED": "Segnato come cucinato",
-      "EXTENDED": "Durata di conservazione estesa",
-      "NO_ACTION": "Ignorato",
-      "SHARED": "Segnato come condiviso",
-      "WASTE": "Segnato come sprecato"
-    }
   },
   "expiration": {
     "noExpiryDate": "Nessuna data di scadenza"

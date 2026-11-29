@@ -30,71 +30,64 @@ export const NetWeightSection: React.FC<NetWeightSectionProps> = ({
   const { t } = useTranslation();
   return (
     <View style={styles.section}>
-      <SectionHeader style={styles.sectionTitleSpacing}>
+      <SectionHeader style={styles.sectionTitle}>
         {t('packageSize.defaultTitle')}
       </SectionHeader>
       <Text role="caption" style={styles.sectionDescription}>
         {t('packageSize.defaultHint')}
       </Text>
-      <View>
-        <FieldRow>
-          <Controller
-            control={control}
-            name="netWeight"
-            render={({
-              field: { onChange, onBlur, value, ref },
-              fieldState,
-            }) => (
-              <FormInput
-                ref={ref}
-                label={t('labels.netWeight')}
-                value={value ?? ''}
-                onChangeText={text => {
-                  onChange(text);
-                  onNetWeightChanged();
-                }}
-                onBlur={onBlur}
-                placeholder={localizeNumericHint(t('labels.eG145'))}
-                keyboardType="decimal-pad"
-                // The pair is all-or-nothing: the submit path drops a weight
-                // with no resolved unit id, so a refusal has to say which half
-                // is missing rather than the value silently vanishing.
-                error={fieldState.error?.message}
-              />
-            )}
-          />
-          <Controller
-            control={control}
-            name="netWeightUnit"
-            render={({ field: { onChange, value }, fieldState }) => (
-              <UnitAutocompleteField
-                variant="modal"
-                label={t('labels.unit')}
-                value={value ?? ''}
-                onChangeText={onChange}
-                onUnitSelected={onNetWeightUnitSelected}
-                placeholder={t('labels.ozGMl')}
-                error={fieldState.error?.message}
-              />
-            )}
-          />
-        </FieldRow>
-      </View>
+      <FieldRow>
+        <Controller
+          control={control}
+          name="netWeight"
+          render={({ field: { onChange, onBlur, value, ref }, fieldState }) => (
+            <FormInput
+              ref={ref}
+              label={t('labels.netWeight')}
+              value={value ?? ''}
+              onChangeText={text => {
+                onChange(text);
+                onNetWeightChanged();
+              }}
+              onBlur={onBlur}
+              placeholder={localizeNumericHint(t('labels.eG145'))}
+              keyboardType="decimal-pad"
+              // The pair is all-or-nothing: the submit path drops a weight
+              // with no resolved unit id, so a refusal has to say which half
+              // is missing rather than the value silently vanishing.
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+        <Controller
+          control={control}
+          name="netWeightUnit"
+          render={({ field: { onChange, value }, fieldState }) => (
+            <UnitAutocompleteField
+              variant="modal"
+              label={t('labels.unit')}
+              value={value ?? ''}
+              onChangeText={onChange}
+              onUnitSelected={onNetWeightUnitSelected}
+              placeholder={t('labels.ozGMl')}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
+      </FieldRow>
     </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
   section: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
   sectionDescription: {
     fontStyle: 'italic',
     color: theme.colors.textTertiary,
-    marginBottom: theme.spacing.sm,
   },
-  sectionTitleSpacing: {
-    marginBottom: theme.spacing.md,
+  sectionTitle: {
     paddingBottom: theme.spacing.sm,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.border,

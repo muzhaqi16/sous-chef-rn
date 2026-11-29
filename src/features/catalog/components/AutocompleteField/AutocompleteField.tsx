@@ -16,6 +16,8 @@ interface SharedProps<TItem> {
   placeholder?: string;
   required?: boolean;
   error?: string;
+  /** Under the control while there is no error, which takes its place. */
+  hint?: string;
   testID?: string;
   items: TItem[];
   loading?: boolean;
@@ -107,6 +109,7 @@ export function AutocompleteField<TItem>(props: AutocompleteFieldProps<TItem>) {
         placeholder={props.placeholder}
         required={props.required}
         error={props.error}
+        hint={props.hint}
         testID={props.testID}
         items={props.items}
         loading={props.loading}
@@ -137,6 +140,7 @@ export function AutocompleteField<TItem>(props: AutocompleteFieldProps<TItem>) {
       placeholder={props.placeholder}
       required={props.required}
       error={props.error}
+      hint={props.hint}
       testID={props.testID}
       title={props.title}
       searchPlaceholder={props.searchPlaceholder}

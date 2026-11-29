@@ -24,9 +24,6 @@ export interface PantryContentRef {
 }
 
 export interface PantryContentProps {
-  /** The header's title: the pantry shown, which it switches. */
-  pantryName: string;
-
   /** Offline with pages the device never loaded, so a narrowed view may miss rows. */
   mayHoldMore?: boolean;
 
@@ -59,9 +56,6 @@ export interface PantryContentProps {
   onItemWaste?: (id: string) => void;
   onItemRestock?: (id: string) => void;
 
-  /** Opens the Select pantry sheet from the title. */
-  onSettingsPress?: () => void;
-
   onRefresh?: () => void;
   onEndReached?: () => void;
 
@@ -82,28 +76,8 @@ export interface PantryContentProps {
   refreshing?: boolean;
   loading?: boolean;
   itemsFailure?: PantryItemsFailure | null;
-  /**
-   * True while a server-mode tab/sort switch re-fetches the filtered page, so
-   * the switch skeleton hides the lingering previous tab. Always false in
-   * client mode, where switching is instant.
-   */
-  fetching?: boolean;
   /** A server search for the typed term is in flight. */
   searching?: boolean;
-  /**
-   * True when the server pages/filters the items. Gates the switch-skeleton
-   * latch: a client-mode switch never fetches, so an armed latch would wait on
-   * a transition that never comes.
-   */
-  serverMode?: boolean;
-
-  /** Screen-coordinate rect of the title, which opens Select pantry. */
-  onSettingsIconLayout?: (rect: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  }) => void;
 
   /** Scroll handler for tab bar direction tracking */
   scrollHandler?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
