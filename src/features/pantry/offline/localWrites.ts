@@ -184,21 +184,24 @@ export type StockCheckInputs = {
   now: string;
 };
 
-/** A stack vouched for: its date moves on, and what had expired is good again. */
+/**
+ * A stack vouched for: its due packages move on, and what had expired is good
+ * again. The stack keeps the date of its soonest package, which may not be due.
+ */
 function stillGoodStack(
   cache: ApolloCache,
   stack: PantryItemRef,
   move: NonNullable<StockCheckInputs['rows'][number]['stillGood']>,
   now: string,
 ): void {
+  const dated = moveDueBatches(cache, stack.id, move.today, move) ?? move;
   writeEntityFields(cache, stack, {
-    expiresOn: move.expiresOn,
-    expiryKind: move.expiryKind,
-    earliestBatchExpiresOn: move.expiresOn,
+    expiresOn: dated.expiresOn,
+    expiryKind: dated.expiryKind,
+    earliestBatchExpiresOn: dated.expiresOn,
     updatedAt: now,
   });
   clearExpired(cache, stack);
-  moveDueBatches(cache, stack.id, move.today, move);
 }
 
 /** No stock past its date: what had expired is good again, as the server re-reads it. */

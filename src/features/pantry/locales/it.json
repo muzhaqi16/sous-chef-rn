@@ -334,6 +334,8 @@
     "stockCheckStale": "È cambiato da quando l'hai visto. Controllalo di nuovo.",
     "stockCheckFailed": "Impossibile salvare il controllo. Riprova.",
     "stockCheckNoneAnswered": "Scegli una risposta per almeno un articolo.",
+    "stockCheckAllGoneTitle": "Questi articoli non sono più nella tua dispensa",
+    "stockCheckAllGoneBody": "Sono stati consumati o rimossi, forse da un altro dispositivo.",
     "stockDoubtNotConfirmed": "Non controllato da un po'",
     "stockDoubtPastExpiry": "Oltre la data",
     "stockDoubtPastRunOut": "Di solito a quest'ora è finito",

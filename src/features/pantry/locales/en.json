@@ -334,6 +334,8 @@
     "stockCheckStale": "This changed since you looked. Check it again.",
     "stockCheckFailed": "Couldn't save the check. Try again.",
     "stockCheckNoneAnswered": "Pick an answer for at least one item.",
+    "stockCheckAllGoneTitle": "These items are no longer in your pantry",
+    "stockCheckAllGoneBody": "They were used up or removed, perhaps from another device.",
     "stockDoubtNotConfirmed": "Not checked in a while",
     "stockDoubtPastExpiry": "Past its date",
     "stockDoubtPastRunOut": "Usually gone by now",

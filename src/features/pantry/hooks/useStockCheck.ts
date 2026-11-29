@@ -8,7 +8,6 @@ import {
 import { errorService } from '#services/errorService';
 import { isVersionConflictCode } from '#utils/errors/versionConflict';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type { SettleStatus } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useDataState, type DataState } from '#hooks/data/useDataState';
@@ -69,10 +68,11 @@ export type StockCheckChoice =
   | { answer: typeof StockCheckAnswer.ThrewOut; reason: WasteReason };
 
 export interface StockCheckAnswered {
-  status: SettleStatus;
   /** Rows the server refused, each with why and the field it names: to look at again. */
   /** `why` is the app's own words for the refusal, never the server's. */
   refused: { pantryItemId: string; why: string; field: string | null }[];
+  /** Rows whose pantry's check failed to send: nothing of theirs was recorded. */
+  unsent: string[];
 }
 
 /**
@@ -141,12 +141,6 @@ const toStockCheckRow = (
       }
     : { level: null, reasons: [], lastConfirmedAt: null }),
 });
-
-const SEVERITY: Record<SettleStatus, number> = {
-  applied: 0,
-  queued: 1,
-  failed: 2,
-};
 
 /** What an answer reads off its row: a detail screen answers one stack too. */
 export type AnsweredRow = Pick<
@@ -218,7 +212,8 @@ export function useStockCheckAnswer() {
     );
     const results = appliedPayload(settled.data)?.results ?? [];
     return {
-      status: settled.status,
+      unsent:
+        settled.status === 'failed' ? answers.map(({ row }) => row.id) : [],
       refused: results
         .filter(result => !result.success)
         .map(result => ({
@@ -233,17 +228,17 @@ export function useStockCheckAnswer() {
     answers: readonly { row: AnsweredRow; choice: StockCheckChoice }[],
   ): Promise<StockCheckAnswered> => {
     const pantryIds = [...new Set(answers.map(({ row }) => row.pantryId))];
-    let status: SettleStatus = 'applied';
     const refused: StockCheckAnswered['refused'] = [];
+    const unsent: string[] = [];
     for (const pantryId of pantryIds) {
       const outcome = await answerIn(
         pantryId,
         answers.filter(({ row }) => row.pantryId === pantryId),
       );
-      if (SEVERITY[outcome.status] > SEVERITY[status]) status = outcome.status;
       refused.push(...outcome.refused);
+      unsent.push(...outcome.unsent);
     }
-    return { status, refused };
+    return { refused, unsent };
   };
 }
 

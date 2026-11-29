@@ -13,6 +13,7 @@ import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
+  GetShoppingListDetailsDocument,
   GetShoppingListItemsFilteredDocument,
   MarkAsTemplateDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -429,6 +430,75 @@ describe('useShoppingListTemplate', () => {
         'item-4',
         'item-2',
       ]);
+    });
+
+    // The picker lists a template by name only, so its own fields load too.
+    it('loads the fields of a template the device never read while online, then copies it', async () => {
+      useStore.setState({ apiReachable: true, isOnline: true });
+      const create = queuedCreate();
+      const details = recordMock(GetShoppingListDetailsDocument, {
+        data: {
+          shoppingList: {
+            id: 'template-1',
+            name: 'Weekly Staples',
+            description: 'Every week',
+            budgetAmount: 40,
+            tags: ['staples'],
+            homeId: 'home-1',
+          },
+        },
+      });
+      const lines = (isPurchased: boolean, id: string) =>
+        recordMock(GetShoppingListItemsFilteredDocument, {
+          match: variables => variables.isPurchased === isPurchased,
+          data: {
+            shoppingList: {
+              id: 'template-1',
+              itemsConnection: {
+                edges: [
+                  {
+                    cursor: `c-${id}`,
+                    node: {
+                      id,
+                      itemName: id,
+                      item: { id: `item-${id}` },
+                      shoppingList: { id: 'template-1' },
+                    },
+                  },
+                ],
+                pageInfo: { hasNextPage: false, endCursor: `c-${id}` },
+                totalCount: 1,
+              },
+            },
+          },
+        });
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        operationMocks: [
+          create.mock,
+          queuedAdd().mock,
+          details.mock,
+          lines(false, 'open').mock,
+          lines(true, 'bought').mock,
+        ],
+      });
+
+      await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      expect(details.fired).toHaveLength(1);
+      expect(create.fired[0]).toMatchObject({
+        input: {
+          name: 'Groceries',
+          description: 'Every week',
+          budgetAmount: 40,
+          homeId: 'home-1',
+          items: [
+            { item: { itemId: 'item-open' } },
+            { item: { itemId: 'item-bought' } },
+          ],
+        },
+      });
     });
 
     it('stops after ten pages of a list that never ends, and copies nothing', async () => {

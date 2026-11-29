@@ -104,7 +104,7 @@ it('sends each answer against the version seen, and hands back a stale row', asy
     ],
   });
   expect(answered).toEqual({
-    status: 'applied',
+    unsent: [],
     refused: [
       {
         pantryItemId: milk,

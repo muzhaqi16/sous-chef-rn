@@ -8,6 +8,7 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { DataStateView } from '#components/organisms/DataStateView';
+import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { Text } from '#components/atoms/Text';
 import { TextLink } from '#components/atoms/TextLink';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
@@ -167,7 +168,11 @@ type StockCheck = ReturnType<typeof useStockCheck>;
 type StockCheckFormProps = Pick<
   StockCheck,
   'rows' | 'asking' | 'state' | 'retry' | 'answer'
-> & { onDismiss: () => void };
+> & {
+  onDismiss: () => void;
+  /** What a check with nothing left to ask says. */
+  empty?: EmptyStateProps;
+};
 
 /** One opening's answers: a stack still listed next time is asked afresh. */
 const StockCheckForm: React.FC<StockCheckFormProps> = ({
@@ -177,6 +182,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   retry,
   answer,
   onDismiss,
+  empty,
 }) => {
   const { t } = useTranslation();
   const {
@@ -227,23 +233,24 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
       });
       return;
     }
-    const { status, refused } = await answer(answered);
-    if (status === 'failed') return;
-    if (refused.length === 0) {
+    const { refused, unsent } = await answer(answered);
+    if (unsent.length === answered.length) return;
+    if (refused.length === 0 && unsent.length === 0) {
       onDismiss();
       return;
     }
-    // A refused row keeps its answer and says why, to be looked at again;
-    // counted again, it goes against the version the row shows by then. The
-    // empty defaults stay, so the kept answers still guard the close.
+
     reset(
       {
-        rows: Object.fromEntries(
-          refused.map(({ pantryItemId }) => [
-            pantryItemId,
-            { ...values.rows[pantryItemId], seen: undefined },
-          ]),
-        ),
+        rows: {
+          ...Object.fromEntries(unsent.map(id => [id, values.rows[id]])),
+          ...Object.fromEntries(
+            refused.map(({ pantryItemId }) => [
+              pantryItemId,
+              { ...values.rows[pantryItemId], seen: undefined },
+            ]),
+          ),
+        },
       },
       { keepDefaultValues: true },
     );
@@ -262,18 +269,23 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
         <SheetHeader
           title={t('pantryScreen.stockCheckTitle')}
           onClose={onDismiss}
-          confirm={{
-            onPress: () => {
-              void handleSubmit(onValid, reportValidationErrors)();
-            },
-            loading: isSubmitting,
-            testID: pantryTestIDs.stockCheckSave,
-          }}
+          // Nothing left to answer, nothing to save.
+          confirm={
+            state === 'empty'
+              ? undefined
+              : {
+                  onPress: () => {
+                    void handleSubmit(onValid, reportValidationErrors)();
+                  },
+                  loading: isSubmitting,
+                  testID: pantryTestIDs.stockCheckSave,
+                }
+          }
         />
       </SheetHeaderSlot>
       {/* A check the device cannot read says so, never an empty check. */}
       {rows.length === 0 ? (
-        <DataStateView state={state} onRetry={retry} />
+        <DataStateView state={state} onRetry={retry} empty={empty} />
       ) : null}
       {shared.length > 0 ? (
         <Text role="caption" tone="secondary">
@@ -437,6 +449,14 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
     ? named
     : doubtful;
   const opening = useOpening(visible);
+  const { t } = useTranslation();
+  // A reminder's stacks can all be gone by the time it is opened.
+  const empty: EmptyStateProps | undefined = pantryItemIds
+    ? {
+        title: t('pantryScreen.stockCheckAllGoneTitle'),
+        description: t('pantryScreen.stockCheckAllGoneBody'),
+      }
+    : undefined;
 
   return (
     <Sheet
@@ -456,6 +476,7 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
           retry={retry}
           answer={answer}
           onDismiss={onDismiss}
+          empty={empty}
         />
       ) : null}
     </Sheet>

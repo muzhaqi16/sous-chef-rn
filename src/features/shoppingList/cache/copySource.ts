@@ -9,6 +9,7 @@ import {
   type CopyableShoppingListFragment,
 } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import {
+  GetShoppingListDetailsDocument,
   GetShoppingListItemsFilteredDocument,
   type GetShoppingListItemsFilteredQuery,
   type GetShoppingListItemsFilteredQueryVariables,
@@ -91,9 +92,10 @@ export function readCopyableList(cache: ApolloCache, id: string): CopySource {
 }
 
 /**
- * {@link readCopyableList}, after loading the lines the device lacks while the
- * API can be reached. They load through the list screen's own query, so they
- * land whole for every reader of the list.
+ * {@link readCopyableList}, after loading what the device lacks while the API
+ * can be reached: the list's own fields (the template picker lists none of
+ * them) and its lines. They load through the list screen's own queries, so
+ * they land whole for every reader of the list.
  */
 export async function loadCopyableList(
   client: ApolloClient,
@@ -104,10 +106,24 @@ export async function loadCopyableList(
     return held;
   }
   await Promise.all([
+    loadList(client, id),
     loadLines(client, id, false),
     loadLines(client, id, true),
   ]);
   return readCopyableList(client.cache, id);
+}
+
+/** The list's details, answered from the cache when the device holds them. */
+async function loadList(client: ApolloClient, id: string): Promise<void> {
+  try {
+    await client.query({
+      query: GetShoppingListDetailsDocument,
+      variables: { id },
+      errorPolicy: 'none',
+    });
+  } catch (error) {
+    errorService.reportError(error, { operation: 'Load copyable list' });
+  }
 }
 
 interface LinesPage {

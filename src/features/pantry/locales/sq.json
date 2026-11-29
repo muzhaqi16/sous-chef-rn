@@ -334,6 +334,8 @@
     "stockCheckStale": "Ka ndryshuar që kur e pe. Kontrolloje sërish.",
     "stockCheckFailed": "Kontrolli nuk u ruajt. Provo sërish.",
     "stockCheckNoneAnswered": "Zgjidh një përgjigje për të paktën një artikull.",
+    "stockCheckAllGoneTitle": "Këta artikuj nuk janë më në qilarin tënd",
+    "stockCheckAllGoneBody": "U përdorën ose u hoqën, ndoshta nga një pajisje tjetër.",
     "stockDoubtNotConfirmed": "Pa u kontrolluar prej kohësh",
     "stockDoubtPastExpiry": "I ka kaluar data",
     "stockDoubtPastRunOut": "Zakonisht do të kishte mbaruar",
