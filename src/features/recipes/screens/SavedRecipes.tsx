@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { StyleSheet } from 'react-native-unistyles';
@@ -313,11 +312,10 @@ export const SavedRecipes: React.FC = () => {
               />
             }
             onEndReached={handleEndReached}
+            ListHeaderComponentStyle={styles.listHeader}
             ListHeaderComponent={
               isSearchIncomplete ? (
-                <View style={styles.listHeader}>
-                  <SearchIncompleteNotice onRetry={retryRemainingPages} />
-                </View>
+                <SearchIncompleteNotice onRetry={retryRemainingPages} />
               ) : null
             }
             ListFooterComponent={
@@ -377,8 +375,6 @@ export const SavedRecipes: React.FC = () => {
 };
 
 const styles = StyleSheet.create(theme => ({
-  // The screen is `gutter="none"` and the list content container carries the
-  // inset for the rows; the controls render outside it and take their own.
   listHeader: {
     paddingBottom: theme.layout.rowGap,
   },

@@ -401,7 +401,6 @@ const RecipeMainInner: React.FC = () => {
       scroll="list"
       gutter="none"
     >
-      {/* Above the list, not inside it: the spinner drops from the list's top. */}
       <ListWithControls
         controls={
           <>

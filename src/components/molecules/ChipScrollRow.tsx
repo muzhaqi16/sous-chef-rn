@@ -79,9 +79,8 @@ export function ChipScrollRow<T>({
     />
   ));
 
-  // Centering reads the live widths and offset, so all three handlers always
-  // run; with fades off `useScrollEdgeFades` still updates `metrics` but never
-  // flips `edges`, so a fade-less row adds no re-renders.
+  // Centering reads the widths from `metrics` and the offset on the UI thread
+  // (`useCenterActiveItem`), so only the fades need scroll events in JS.
   const scroller = (
     <AnimatedChipScrollView
       ref={animatedRef}
@@ -91,7 +90,7 @@ export function ChipScrollRow<T>({
       style={edgeFadeColor ? undefined : [styles.row, style]}
       onLayout={onLayout}
       onContentSizeChange={onContentSizeChange}
-      onScroll={onScroll}
+      onScroll={edgeFadeColor ? onScroll : undefined}
       scrollEventThrottle={16}
     >
       {chips}

@@ -3,11 +3,9 @@ import {
   editAction,
 } from '#components/organisms/SwipeableItem/commonActions';
 import React, { useEffect, useEffectEvent, useState } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { useAnimatedReaction } from 'react-native-reanimated';
 import { useFocusEffect } from '@react-navigation/native';
-import { StyleSheet } from 'react-native-unistyles';
 import { useCollapsibleScroll } from '#hooks/animations/useCollapsibleScroll';
 
 // Components
@@ -570,42 +568,38 @@ export const ShoppingListMainContent: React.FC<
       scroll="list"
       gutter="none"
     >
-      <View style={styles.body}>
-        <ShoppingListPermissionsProvider permissions={permissions}>
-          <ListTemplate
-            items={[]}
-            loading={isLoadingInitial}
-            onItemPress={id => {
-              if (currentListId) {
-                toShoppingListItemDetail({ listId: currentListId, itemId: id });
-              }
-            }}
-            itemSwipeActions={id => ({
-              left: [
-                editAction(() => {
-                  if (currentListId) {
-                    toEditItem({ listId: currentListId, itemId: id });
-                  }
+      <ShoppingListPermissionsProvider permissions={permissions}>
+        <ListTemplate
+          items={[]}
+          loading={isLoadingInitial}
+          onItemPress={id => {
+            if (currentListId) {
+              toShoppingListItemDetail({ listId: currentListId, itemId: id });
+            }
+          }}
+          itemSwipeActions={id => ({
+            left: [
+              editAction(() => {
+                if (currentListId) {
+                  toEditItem({ listId: currentListId, itemId: id });
+                }
+              }),
+            ],
+            right: [
+              {
+                ...deleteAction(() => {
+                  void handleDeleteItem(id);
                 }),
-              ],
-              right: [
-                {
-                  ...deleteAction(() => {
-                    void handleDeleteItem(id);
-                  }),
-                  removesRow: true,
-                },
-              ],
-            })}
-            onRefresh={handleRefresh}
-            emptyState={emptyStateConfig}
-            customListComponent={ShoppingListTabs}
-            customListProps={{
-              ...customListProps,
-            }}
-          />
-        </ShoppingListPermissionsProvider>
-      </View>
+                removesRow: true,
+              },
+            ],
+          })}
+          onRefresh={handleRefresh}
+          emptyState={emptyStateConfig}
+          customListComponent={ShoppingListTabs}
+          customListProps={customListProps}
+        />
+      </ShoppingListPermissionsProvider>
 
       {listSelector}
 
@@ -710,10 +704,3 @@ export const ShoppingListMainContent: React.FC<
     </Screen>
   );
 };
-
-const styles = StyleSheet.create(() => ({
-  // The search bar over the tabs; the list takes its own space below them.
-  body: {
-    flex: 1,
-  },
-}));

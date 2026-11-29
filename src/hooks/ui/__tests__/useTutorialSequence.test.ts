@@ -28,7 +28,7 @@ jest.mock('#store/useAppStore', () => ({
 
 let mockOverlayOpen = false;
 jest.mock('#components/providers/OverlayBackdropProvider', () => ({
-  useOverlayBackdropPresence: () => mockOverlayOpen,
+  useOverlayOpen: () => mockOverlayOpen,
 }));
 
 jest.mock('#hooks/ui/useTutorialResetSignal', () => ({

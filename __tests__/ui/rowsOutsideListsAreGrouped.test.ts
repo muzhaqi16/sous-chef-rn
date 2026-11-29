@@ -1,6 +1,6 @@
-import { readFileSync } from 'fs';
 import * as ts from 'typescript';
 import {
+  jsxElementsOf,
   lineOf,
   nodesOf,
   parseSource,
@@ -49,16 +49,12 @@ function rowComponents(): Set<string> {
   for (let step = 0; step < 2; step += 1) {
     for (const file of sources) {
       if (/\/screens\//.test(file)) continue;
-      const rendersOneRow = nodesOf(parseSource(file)).some(
-        node =>
-          (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-          rows.has(node.tagName.getText()) &&
-          !insideMap(node),
+      const source = parseSource(file);
+      const rendersOneRow = jsxElementsOf(source).some(
+        element => rows.has(element.tagName.getText()) && !insideMap(element),
       );
       if (rendersOneRow) {
-        for (const name of exportsOf(readFileSync(file, 'utf8'))) {
-          rows.add(name);
-        }
+        for (const name of exportsOf(source.text)) rows.add(name);
       }
     }
   }

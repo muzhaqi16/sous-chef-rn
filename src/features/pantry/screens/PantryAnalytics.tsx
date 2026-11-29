@@ -107,8 +107,8 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
   return (
     <SubScreen
       title={t('pantryAnalytics.title')}
-      // The chip row and every tab scene are the scrollables, each insetting its
-      // own content; a page gutter would clip them and double the inset.
+      // Every tab scene is a scrollable insetting its own content; a page
+      // gutter would clip it and double the inset.
       scroll="list"
       gutter="none"
     >
@@ -131,8 +131,8 @@ export const PantryAnalytics: React.FC<PantryAnalyticsProps> = ({ route }) => {
   );
 };
 
-const styles = StyleSheet.create(() => ({
+const styles = StyleSheet.create({
   scene: {
     flex: 1,
   },
-}));
+});

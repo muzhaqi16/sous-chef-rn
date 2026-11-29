@@ -1,5 +1,4 @@
 import React, { useRef, useState } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
@@ -192,11 +191,10 @@ export const MyRecipes: React.FC = () => {
               />
             }
             onEndReached={handleEndReached}
+            ListHeaderComponentStyle={styles.listHeader}
             ListHeaderComponent={
               isSearchIncomplete ? (
-                <View style={styles.listHeader}>
-                  <SearchIncompleteNotice onRetry={retryRemainingPages} />
-                </View>
+                <SearchIncompleteNotice onRetry={retryRemainingPages} />
               ) : null
             }
             ListFooterComponent={

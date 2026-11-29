@@ -10,7 +10,7 @@ import {
   type PantryItemFilters,
   StorageState,
 } from '#graphql/generated/schemaTypes';
-import type { RootState } from '#store/index';
+import { mockAppStore } from '#/test-utils/mockAppStore';
 import { todayKey } from '#utils/dateUtils';
 import { pantryQueryVariables, usePantryQuery } from '../usePantryQuery';
 
@@ -26,17 +26,12 @@ jest.mock('#hooks/app/useToday', () => ({
 jest.mock('#hooks/auth/useIsLoggedOut', () => ({
   useIsLoggedOut: () => false,
 }));
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: jest.fn(
-    <T>(selector: (state: RootState) => T): T =>
-      selector({
-        isHomeSelectionReady: true,
-        setIsPantryQueryComplete: jest.fn(),
-      } as Partial<RootState> as RootState),
-  ),
-  useIsHomeSelectionReady: jest.fn(() => true),
-  useSetIsPantryQueryComplete: jest.fn(() => jest.fn()),
-}));
+jest.mock('#store/useAppStore', () =>
+  mockAppStore({
+    isHomeSelectionReady: true,
+    setIsPantryQueryComplete: jest.fn(),
+  }),
+);
 
 const PANTRY = 'pantry-1';
 const fridge: PantryItemFilters = { storageState: StorageState.Refrigerated };

@@ -55,7 +55,6 @@ type ChipProps = {
   onLayout?: (event: LayoutChangeEvent) => void;
 };
 
-/** The kit's one chip: its selection, haptic and radius are the same everywhere. */
 /**
  * A chip's count as a pill, so it never reads as part of the label: grey on a
  * white chip, the brand fill with white figures on a selected one, crossing
@@ -102,16 +101,69 @@ const ChipCount: React.FC<{
 };
 
 /**
+ * A filter chip's check. Its slot opens and closes with the selection itself,
+ * so the chip grows and shrinks in one motion with its colours.
+ */
+const ChipCheck: React.FC<{ progress: SharedValue<number> }> = ({
+  progress,
+}) => {
+  const animatedTheme = useAnimatedTheme();
+  const slotStyle = useAnimatedStyle(() => {
+    const shown = progress.get();
+    return {
+      width: CHECK_SIZE * shown,
+      marginLeft: animatedTheme.get().spacing.sm * shown,
+      opacity: shown,
+      overflow: 'hidden',
+    };
+  });
+  // The stroke reads the animated theme, so a theme change needs no
+  // `useUnistyles()` subscription.
+  const strokeProps = useAnimatedProps(() => ({
+    strokeDashoffset: interpolate(
+      progress.get(),
+      [0, 1],
+      [CHECKMARK_LENGTH, 0],
+    ),
+    stroke: animatedTheme.get().colors.onPrimaryLight,
+  }));
+  return (
+    <Animated.View style={slotStyle}>
+      <Svg
+        width={CHECK_SIZE}
+        height={CHECK_SIZE}
+        viewBox={`0 0 ${CHECK_SIZE} ${CHECK_SIZE}`}
+      >
+        <AnimatedPath
+          d={CHECKMARK_PATH}
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+          strokeDasharray={CHECKMARK_LENGTH}
+          animatedProps={strokeProps}
+        />
+      </Svg>
+    </Animated.View>
+  );
+};
+
+/** A one-line chip's padding and border, above and below its label. */
+const chipFrame = (theme: Theme): number => {
+  'worklet';
+  return 2 * (theme.spacing.xsPlus + theme.borderWidth.thin);
+};
+
+/**
  * How far a one-line chip's touch target reaches past the chip it draws, above
- * and below: the target is the platform floor, the chip its label plus its
- * padding and border. A strip pulls by it, so space is measured to the chip.
+ * and below. A strip pulls by it, so space is measured to the chip.
  */
 export const chipTargetSlack = (theme: Theme) =>
   (theme.sizes.touchTarget.min -
-    (theme.type.label.lineHeight +
-      2 * (theme.spacing.xsPlus + theme.borderWidth.thin))) /
+    (theme.type.label.lineHeight + chipFrame(theme))) /
   2;
 
+/** The kit's one chip: its selection, haptic and radius are the same everywhere. */
 export const Chip: React.FC<ChipProps> = ({
   label,
   onPress,
@@ -150,8 +202,6 @@ export const Chip: React.FC<ChipProps> = ({
   };
 
   // The surface: its theme geometry and its selection colours, one style.
-  // paddingRight is fixed — the LinearTransition layout animation handles
-  // spacing when the checkmark appears, avoiding a non-GPU layout recalc.
   const animatedContainerStyle = useAnimatedStyle(() => {
     const theme = animatedTheme.get();
     return {
@@ -160,8 +210,7 @@ export const Chip: React.FC<ChipProps> = ({
       paddingVertical: theme.spacing.xsPlus,
       paddingHorizontal: theme.spacing.sm,
       minHeight: reserveImageHeight
-        ? theme.sizes.icon.md +
-          2 * (theme.spacing.xsPlus + theme.borderWidth.thin)
+        ? theme.sizes.icon.md + chipFrame(theme)
         : 0,
       borderColor: interpolateColor(
         selectedProgress.get(),
@@ -200,33 +249,6 @@ export const Chip: React.FC<ChipProps> = ({
         [0, 1],
         [theme.colors.textSecondary, theme.colors.onPrimaryLight],
       ),
-    };
-  });
-
-  // The check's slot opens and closes with the selection itself, so the chip
-  // grows and shrinks in one motion with its colours: the check never mounts,
-  // and nothing fades over the count as the chip narrows.
-  const checkSlotStyle = useAnimatedStyle(() => {
-    const shown = selectedProgress.get();
-    return {
-      width: CHECK_SIZE * shown,
-      marginLeft: animatedTheme.get().spacing.sm * shown,
-      opacity: shown,
-      overflow: 'hidden',
-    };
-  });
-
-  // SVG checkmark draw-on animation driven by same shared value.
-  // Stroke color is read from animatedTheme so it stays reactive without a
-  // useUnistyles() subscription on the parent.
-  const checkmarkAnimatedProps = useAnimatedProps(() => {
-    return {
-      strokeDashoffset: interpolate(
-        selectedProgress.get(),
-        [0, 1],
-        [CHECKMARK_LENGTH, 0],
-      ),
-      stroke: animatedTheme.get().colors.onPrimaryLight,
     };
   });
 
@@ -283,23 +305,9 @@ export const Chip: React.FC<ChipProps> = ({
               <Icon name="close-circle" size="xs" tone="textSecondary" />
             </View>
           ) : null}
-          <Animated.View style={checkSlotStyle}>
-            <Svg
-              width={CHECK_SIZE}
-              height={CHECK_SIZE}
-              viewBox={`0 0 ${CHECK_SIZE} ${CHECK_SIZE}`}
-            >
-              <AnimatedPath
-                d={CHECKMARK_PATH}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                fill="none"
-                strokeDasharray={CHECKMARK_LENGTH}
-                animatedProps={checkmarkAnimatedProps}
-              />
-            </Svg>
-          </Animated.View>
+          {selected === undefined ? null : (
+            <ChipCheck progress={selectedProgress} />
+          )}
         </Animated.View>
       </Pressable>
     </View>

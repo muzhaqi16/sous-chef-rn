@@ -6,7 +6,7 @@ import { useAppStore, useUser } from '#store/useAppStore';
 import { useNotificationSettings } from '#features/notifications/hooks/useNotificationSettings';
 import { featureHintsSuppressed } from '#hooks/settings/useFeatureHint';
 import { useUnpromptedSlot } from '#hooks/ui/tutorialSession';
-import { useOverlayBackdropPresence } from '#components/providers/OverlayBackdropProvider';
+import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
 import { useTurnOnPush } from './useTurnOnPush';
 
 const EXPIRY_PUSH_ASK = 'expiry_push_ask';
@@ -36,7 +36,7 @@ export function useExpiryPushAsk({
     useNotificationSettings();
   const { hasPermission, turnOnPush } = useTurnOnPush(updateMultipleSettings);
   const slot = useUnpromptedSlot(EXPIRY_PUSH_ASK);
-  const overlayOpen = useOverlayBackdropPresence();
+  const overlayOpen = useOverlayOpen();
 
   // Push on in the app and allowed by the device: there is nothing to ask.
   // Unknown until both have been read.

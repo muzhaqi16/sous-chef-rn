@@ -15,7 +15,7 @@ export const holdsSomethingNew = (
 /**
  * The pantry's way into a stock check: how many stacks the server holds worth
  * checking, and the sheet that checks them. Off with `pantryTrackingFoundation`.
- * Held by the screen, not the banner, so a filter change never re-runs the read
+ * Held by the list, not the entry, so a filter change never re-runs the read
  * and answering the last stack never closes the sheet under the person.
  * Not now puts the entry away until a stack joins the check that was not in it.
  */

@@ -1,5 +1,7 @@
 import * as ts from 'typescript';
 import {
+  calleeName,
+  jsxAttribute,
   lineOf,
   nodesOf,
   parseSource,
@@ -43,7 +45,7 @@ function marginKeys(source: ts.SourceFile): Set<string> {
   for (const node of nodesOf(source)) {
     if (
       !ts.isCallExpression(node) ||
-      node.expression.getText() !== 'StyleSheet.create'
+      calleeName(node) !== 'StyleSheet.create'
     ) {
       continue;
     }
@@ -139,10 +141,7 @@ function rootsOf(node: ts.Node): ts.JsxOpeningLikeElement[] {
 
 /** The `styles.x` / `variantStyles.x` keys an element's `style` reads. */
 function styleKeysOf(element: ts.JsxOpeningLikeElement): string[] {
-  const style = element.attributes.properties.find(
-    (attr): attr is ts.JsxAttribute =>
-      ts.isJsxAttribute(attr) && attr.name.getText() === 'style',
-  );
+  const style = jsxAttribute(element, 'style');
   if (!style?.initializer) return [];
   return nodesOf(style.initializer).flatMap(node =>
     ts.isPropertyAccessExpression(node) &&

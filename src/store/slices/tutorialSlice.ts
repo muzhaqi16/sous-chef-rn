@@ -1,9 +1,8 @@
 // ============================================
 // Per-account tutorial progress: the hints shown, the Getting started card,
-// the unasked-tip clock, the push ask, whether its tours were met on another
-// device, and how many times each account has signed in (post-login modals
-// space themselves out with it). Keyed by user
-// so a shared device keeps them apart, and kept through sign-out.
+// the unasked-tip clock, the push ask, and its sign-ins here, the first of
+// which says whether its tours were met on another device. Keyed by user so a
+// shared device keeps them apart, and kept through sign-out.
 // ============================================
 
 import type { StateCreator } from 'zustand';
@@ -48,8 +47,8 @@ export interface TutorialState {
   tipFacts: Record<string, string[]>;
 
   markFeatureHintShown: (key: string) => void;
-  /** `onBoarded`: the account was set up when it signed in. */
-  incrementLoginCount: (userId: string, onBoarded: boolean) => void;
+  /** A sign-in here; `onBoarded`: the account was already set up. */
+  recordSignIn: (userId: string, onBoarded: boolean) => void;
   recordUnpromptedTip: (userId: string, at: number) => void;
   /** Getting started items seen done; they stay done on this device. */
   markGettingStartedDone: (userId: string, items: string[]) => void;
@@ -92,7 +91,7 @@ export const createTutorialSlice: StateCreator<
     });
   },
 
-  incrementLoginCount: (userId, onBoarded) => {
+  recordSignIn: (userId, onBoarded) => {
     set(state => {
       const first = state.loginCounts[userId] === undefined;
       state.loginCounts[userId] = (state.loginCounts[userId] ?? 0) + 1;

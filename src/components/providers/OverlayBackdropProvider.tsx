@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import Animated, {
   cancelAnimation,
@@ -103,6 +104,43 @@ export const useOverlayBackdropPresence = (): boolean => {
   const internal = useContext(OverlayBackdropInternalContext);
   return internal?.isVisible ?? false;
 };
+
+// Surfaces that draw their own scrim in a native Modal (a Dialog, an alert),
+// counted apart from the dim so they move none of the chrome the dim moves.
+let modalsShown = 0;
+const modalListeners = new Set<() => void>();
+const setModalsShown = (next: number) => {
+  modalsShown = next;
+  for (const notify of [...modalListeners]) notify();
+};
+const subscribeModals = (notify: () => void) => {
+  modalListeners.add(notify);
+  return () => {
+    modalListeners.delete(notify);
+  };
+};
+
+/** A surface with its own scrim reports itself while it shows. */
+export function useModalPresence(shown: boolean): void {
+  useEffect(() => {
+    if (!shown) return;
+    setModalsShown(modalsShown + 1);
+    return () => setModalsShown(modalsShown - 1);
+  }, [shown]);
+}
+
+/**
+ * Whether anything covers the screen: a sheet's dim or a dialog. A prompt
+ * nobody asked for waits while it does, so it never opens over another.
+ */
+export function useOverlayOpen(): boolean {
+  const dimmed = useOverlayBackdropPresence();
+  const modalShown = useSyncExternalStore(
+    subscribeModals,
+    () => modalsShown > 0,
+  );
+  return dimmed || modalShown;
+}
 
 /**
  * Declarative claim: painted while `active`, released by effect cleanup, so

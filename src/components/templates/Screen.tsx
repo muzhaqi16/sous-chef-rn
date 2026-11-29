@@ -333,7 +333,7 @@ const styles = StyleSheet.create(theme => ({
       },
     },
   },
-  // A pushed screen's header to its first content, in every scroll mode.
+  // `scroll="none"`: the page's sections, stacked under its header.
   fixed: {
     flex: 1,
     gap: theme.layout.sectionGap,

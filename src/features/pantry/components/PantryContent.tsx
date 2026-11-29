@@ -197,18 +197,17 @@ export const PantryContent = React.forwardRef<
     // its own: a tab read before arrives with its rows, one never read with
     // none (`usePantryQueryFilterSwitch.test.ts`).
     const bodyItems = showSkeletons ? [] : sortedItems;
-    const nextListData = bodyItems;
     const isEmpty = bodyItems.length === 0;
 
     // The ROWS hold still under a sheet, where each write would re-render every
-    // mounted cell unseen; the header reads `bodyItems`/`stats`, so counts stay
-    // live. Plain state, not a deferred value (the race above).
+    // mounted cell unseen; the counts above them stay live. Plain state, not a
+    // deferred value (the race above).
     const overlayCoversRows = useOverlayBackdropPresence();
-    const [heldListData, setHeldListData] = useState(nextListData);
-    if (!overlayCoversRows && heldListData !== nextListData) {
-      setHeldListData(nextListData);
+    const [heldListData, setHeldListData] = useState(bodyItems);
+    if (!overlayCoversRows && heldListData !== bodyItems) {
+      setHeldListData(bodyItems);
     }
-    const listData = overlayCoversRows ? heldListData : nextListData;
+    const listData = overlayCoversRows ? heldListData : bodyItems;
 
     // `hasRealContent` latches `app_fully_drawn_ms` and reads raw
     // `initialSkeletons`: a presentation flag would floor the metric and
@@ -287,8 +286,6 @@ export const PantryContent = React.forwardRef<
     return (
       <PantryActionsProvider actions={itemActions}>
         <View style={styles.container}>
-          {/* Above the list, not inside it: the spinner drops from the list's
-              top, as on every other tab. */}
           <ListWithControls
             controls={
               <>

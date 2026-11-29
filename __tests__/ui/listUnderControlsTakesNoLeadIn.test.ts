@@ -1,5 +1,8 @@
 import * as ts from 'typescript';
 import {
+  calleeName,
+  findProperty,
+  jsxElementsOf,
   lineOf,
   nodesOf,
   parseSource,
@@ -16,10 +19,8 @@ import {
 const sources = productionSources('src/**/*.tsx');
 
 const rendersControls = (source: ts.SourceFile): boolean =>
-  nodesOf(source).some(
-    node =>
-      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-      node.tagName.getText() === 'ListWithControls',
+  jsxElementsOf(source).some(
+    element => element.tagName.getText() === 'ListWithControls',
   );
 
 /** Whether a `useScreenListInset(…)` call passes `belowControls: true`. */
@@ -27,13 +28,8 @@ const declaresBelowControls = (call: ts.CallExpression): boolean => {
   const [options] = call.arguments;
   return (
     !!options &&
-    ts.isObjectLiteralExpression(options) &&
-    options.properties.some(
-      property =>
-        ts.isPropertyAssignment(property) &&
-        property.name.getText() === 'belowControls' &&
-        property.initializer.kind === ts.SyntaxKind.TrueKeyword,
-    )
+    findProperty(options, 'belowControls')?.initializer.kind ===
+      ts.SyntaxKind.TrueKeyword
   );
 };
 
@@ -49,7 +45,7 @@ describe('a list under fixed controls', () => {
       const source = parseSource(file);
       return nodesOf(source).flatMap(node =>
         ts.isCallExpression(node) &&
-        node.expression.getText() === 'useScreenListInset' &&
+        calleeName(node) === 'useScreenListInset' &&
         !declaresBelowControls(node)
           ? [`${file}:${lineOf(node)}`]
           : [],

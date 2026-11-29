@@ -34,7 +34,7 @@ jest.mock('#apollo/offlineQueue/queueStore', () => ({
   queueStore: { getCurrentUserId: jest.fn() },
 }));
 jest.mock('#hooks/settings/useFeatureHint', () => ({
-  incrementLoginCount: jest.fn(),
+  recordSignIn: jest.fn(),
 }));
 
 import { CombinedGraphQLErrors, type ApolloClient } from '@apollo/client';

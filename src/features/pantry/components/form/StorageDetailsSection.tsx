@@ -14,7 +14,7 @@ import { DatePickerField } from '#components/molecules/DatePickerField';
 import type { ItemCondition } from '#graphql/generated/schemaTypes';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import { StorageState } from '#graphql/generated/schemaTypes';
-import { Label } from '#components/atoms/Label';
+import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
 import type { PantryItemFormData } from './PantryItemForm';
 import {
   ITEM_CONDITION_OPTIONS,
@@ -96,26 +96,24 @@ export const StorageDetailsSection: React.FC<StorageDetailsSectionProps> = ({
       {/* Storage State - horizontally scrollable pills, matching the
           Storage Locations Type/Temperature selectors. Long options like
           REFRIGERATED scroll off the edge instead of wrapping. */}
-      <View style={styles.field}>
-        <Label>{t('labels.storageState')}</Label>
+      <FormFieldWrapper label={t('labels.storageState')}>
         <ChipScrollRow
           options={getStorageStateOptions(t)}
           selected={storageState}
           onSelect={onStorageStateChange}
           edgeFadeColor="background"
         />
-      </View>
+      </FormFieldWrapper>
 
       {/* Condition */}
-      <View style={styles.field}>
-        <Label>{t('labels.condition')}</Label>
+      <FormFieldWrapper label={t('labels.condition')}>
         <ChipScrollRow
           options={conditionOptions}
           selected={condition}
           onSelect={onConditionChange}
           edgeFadeColor="background"
         />
-      </View>
+      </FormFieldWrapper>
 
       {/* Location */}
       <DynamicFormFields
@@ -151,8 +149,5 @@ const styles = StyleSheet.create(theme => ({
     paddingBottom: theme.spacing.sm,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.border,
-  },
-  field: {
-    gap: theme.spacing.sm,
   },
 }));

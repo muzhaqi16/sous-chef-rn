@@ -30,11 +30,9 @@ export const NotificationHeader: React.FC<NotificationHeaderProps> = ({
   );
 };
 
-// Text links under the chips, one stack step below them; the screen supplies
-// the gutter, and the list's lead-in the space below.
-const styles = StyleSheet.create(() => ({
+const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-}));
+});

@@ -8,7 +8,7 @@ import {
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { useAppStore, useShowTutorials, useUserId } from '#store/useAppStore';
 import type { TargetRect } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
-import { useOverlayBackdropPresence } from '#components/providers/OverlayBackdropProvider';
+import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
 import { useTutorialResetSignal } from '#hooks/ui/useTutorialResetSignal';
 import {
   hasFeatureHintBeenShown,
@@ -125,7 +125,7 @@ export const useTutorialSequence = ({
   const userId = useUserId();
   const tutorialsEnabled = useShowTutorials();
   const session = useTutorialSession();
-  const overlayOpen = useOverlayBackdropPresence();
+  const overlayOpen = useOverlayOpen();
   const keyboardShown = useKeyboardState(keyboard => keyboard.isVisible);
   const tour = tourId ?? steps[0]?.featureId ?? '';
   const slot = useUnpromptedSlot(tour);

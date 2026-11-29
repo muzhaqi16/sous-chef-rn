@@ -422,7 +422,7 @@ const ShoppingListTabs: React.FC<ShoppingListTabsProps> = ({
   );
 };
 
-const styles = StyleSheet.create(() => ({
+const styles = StyleSheet.create({
   tabBody: {
     flex: 1,
     // Zero elevation keeps the tab body from casting an Android shadow over the
@@ -433,6 +433,6 @@ const styles = StyleSheet.create(() => ({
   emptyScrollContent: {
     flex: 1,
   },
-}));
+});
 
 export { ShoppingListTabs };
