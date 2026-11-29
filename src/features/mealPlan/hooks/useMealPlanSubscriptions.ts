@@ -364,9 +364,6 @@ export function useMealPlanSubscriptions(userId?: string) {
     // `skip` holds while there is no home, so the empty id is never sent.
     variables: { homeId: selectedHomeId ?? '' },
     skip: mealPlanSkip,
-    // The envelope's `node` is only `__typename` + `id`; cached, a DELETE event
-    // re-creates the item it announces gone as a bare `{ id }`, leaving
-    // `GetMealPlan` incomplete and refetching per delete.
     fetchPolicy: 'no-cache',
     ...eventHandlers,
   });

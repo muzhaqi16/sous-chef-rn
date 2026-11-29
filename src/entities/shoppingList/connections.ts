@@ -11,6 +11,7 @@ import {
   type ConnectionData,
   createRemoveFromParentConnectionUpdater,
   safeEvictMany,
+  variantArgument,
 } from '#apollo/utils/cacheUpdaters';
 import { hideEntity, isHeld } from '#apollo/utils/writeLocalEntity';
 import type { ShoppingList } from '#graphql/generated/schemaTypes';
@@ -55,7 +56,7 @@ export function matchesFilter(
   key: string,
   value: boolean,
 ): boolean {
-  return storeFieldName.includes(`${key}":${value}`);
+  return variantArgument(storeFieldName, key) === value;
 }
 
 /** Shorthand: does this storeFieldName target the purchased variant? */

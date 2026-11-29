@@ -301,10 +301,6 @@ export function usePantrySubscriptions(userId?: string) {
     // `skip` holds while there is no pantry, so the empty id is never sent.
     variables: { pantryId: selectedPantryId ?? '' },
     skip: pantrySkip,
-    // The envelope's `node` is only `__typename` + `id` and every handler reads
-    // the entity back, so caching it is pure harm: it re-creates a just-evicted
-    // PantryItem as a bare `{ id }`, which makes GetPantry incomplete and costs
-    // a full-page refetch per delete.
     fetchPolicy: 'no-cache',
     ...eventHandlers,
   });
