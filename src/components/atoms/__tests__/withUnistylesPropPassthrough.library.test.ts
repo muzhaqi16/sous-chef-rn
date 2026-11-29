@@ -5,7 +5,6 @@
  * `deepMergeObjects(mappingsProps, unistyleProps, props)`, which must hand
  * `block` on by REFERENCE: a copy is a different gesture, and the scroll and
  * refresh arbitration silently doesn't happen.
- * Verified: #rnghs-scroll-gesture-reaches-only-rnghs-refreshcontrol
  */
 
 import { readFileSync } from 'fs';

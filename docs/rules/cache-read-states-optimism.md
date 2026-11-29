@@ -12,7 +12,7 @@ A direct cache read states whether it sees pending writes.
 
 ## Why
 
-A pending write is an optimistic layer over the server's data, and these calls default to the server's data alone, so a read with no option quietly misses it: a duplicate check adds a second row, a total leaves the pending line out. A read that feeds the root must not see a layer, or Apollo would store a guess as a server answer. Verified: `#apollo-an-optimistic-layer-copies-the-whole-entity`.
+A pending write is an optimistic layer over the server's data, and these calls default to the server's data alone, so a read with no option quietly misses it: a duplicate check adds a second row, a total leaves the pending line out. A read that feeds the root must not see a layer, or Apollo would store a guess as a server answer. (`pendingLayerProbe.test.ts`).
 
 ## Exempt
 

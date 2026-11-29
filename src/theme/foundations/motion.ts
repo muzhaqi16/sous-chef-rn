@@ -12,7 +12,7 @@ export const timing = {
 /**
  * Named spring presets, in place of inline `{ damping, stiffness, mass }`.
  * Each states its `mass`: Reanimated defaults to 4, which runs a spring about
- * four times longer. Verified: `#reanimated-springs-default-to-mass-4`.
+ * four times longer (`GentleSpringConfig`).
  */
 export const spring = {
   DEFAULT: { damping: 15, stiffness: 150, mass: 0.4 },

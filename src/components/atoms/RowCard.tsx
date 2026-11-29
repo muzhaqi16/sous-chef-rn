@@ -40,7 +40,6 @@ const FADE: CSSTransitionProperties = {
 /** The card's brand tint, under its rows. */
 const HighlightTint: React.FC<{ lit: boolean }> = ({ lit }) => {
   // Reanimated's CSS transitions ignore reduce motion.
-  // Verified: #reanimated-css-transitions-ignore-reduce-motion.
   const motionEnabled = useMotionEnabled();
   const animatedTheme = useAnimatedTheme();
   // A theme-only worklet: the animated node takes no themed style.

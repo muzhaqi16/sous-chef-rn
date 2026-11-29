@@ -18,9 +18,11 @@ the cache immediately and replay through an offline queue.
   that skips git hooks (`--no-verify`, `-n`, `HUSKY=0`, `core.hooksPath`) is
   refused. A disable comment is an error; a justified exemption is a file-scoped
   override in `eslint/project.js`. Never allowlist a finding — fix it.
-- **`Verified: #anchor` points into `docs/verified-library-behaviour.md`**, which
-  records the version checked and the probe; change such a rule only by
-  re-running that probe.
+- **A rule resting on a library's behaviour names its probe** (`Probe:`): a test
+  that runs the installed package, so an upgrade that changes the behaviour fails
+  CI. What only a device shows is stated at the code it shapes. A pinned version
+  names its reason and the test that lifts it (`docs/development.md`
+  § Pinned dependencies).
 - **A new rule is a lint entry or a Jest test**, never another check script.
 
 ## Commands
@@ -170,7 +172,7 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
 - **Never `readFragment` while rendering**: a masked result keeps its identity
   when only masked fields change, so the read freezes. `useFragment`
   (`from: x ?? null`), or `useFragmentList` for a list (`renderTimeReadFragment`).
-  Verified: `#apollo-masked-results-keep-identity-when-only-masked-fields-change`.
+  Probe: `maskedResultIdentity.library.test.ts`.
 - **A mutation returns what the queries read** (`find-stale-cache-fields`,
   strict): it spreads the generated `...<Type>Readers` (`src/graphql/readers/`,
   `npm run codegen:readers`) on each entity it returns and on the collection
@@ -228,20 +230,20 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   (`hasLoadedSettings`); the loading branch stays inside the header wrapper.
 - **A query that must not run yet takes `skipToken`**, never `skip:` with
   placeholder variables. `skipToken` keeps the last run's data, so a hook whose
-  subject can change while skipped checks `result.variables` first. Verified:
-  `#apollo-skiptoken-keeps-serving-the-last-runs-data`.
+  subject can change while skipped checks `result.variables` first. Probe:
+  `useShoppingListItemsQuery.test.ts`.
 - **`returnPartialData: false`: `!data` means the read was INCOMPLETE**, so every
-  writer writes the full shape its reader selects (`userProfileCompleteness.test.ts`). Verified: `#apollo-reports-loading-true-on-every-mount-warm-cache-or-not`.
+  writer writes the full shape its reader selects (`userProfileCompleteness.test.ts`). Probe: `loadingOnMount.library.test.ts`.
 - **A read in flight never undoes a local-first write** (`localWritePrecedenceLink`):
   the write answers it from the cache and its late answer lands under the write's
-  layer, so no hook refetches for this. Verified: `#apollo-a-read-in-flight-hides-a-newer-write-then-overwrites-it`.
+  layer, so no hook refetches for this. Probe: `inflightReadVsLocalWrite.test.ts`.
 - **A field `merge` identifies a row by its reference** (`readEdgeNodeId`,
   `fieldPolicyReadsRowId`): a row selecting its parent is not stored yet when the
-  parent's merge runs. Verified: `#apollo-a-merge-cannot-read-a-row-that-selects-its-parent`.
+  parent's merge runs. Probe: `normalizedRowMergeProbe.test.ts`.
 - **Every network read of a versioned row selects `version`** (`sous-chef/network-read-selects-version`;
   a removal's key is no read),
   and an answer's older copy never replaces a newer row (`answerOrderingLink`). Never invent or
-  default a version: a write sends it as the lock. Verified: `#apollo-a-type-merge-never-sees-a-normalized-rows-fields`.
+  default a version: a write sends it as the lock. Probe: `normalizedRowMergeProbe.test.ts`.
 - **Offline has one meaning**: `useIsApiUnavailable` (`isApiUnavailable` outside
   React), the decision the read path acts on. Raw `isOnline` is transport's: it
   reads as online through an API outage on working Wi-Fi
@@ -254,8 +256,8 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   foreground, API reachable, socket reconnect, after the queue drains. Never add
   a refetch listener; a search, preview or analytics query sets `refetchOn: false`
   (`transientQueriesDeclineResync.test.ts`), and a lazy query re-issued to refresh
-  sets `nextFetchPolicy: 'network-only'`. Verified:
-  `#apollo-lazy-re-execute-answers-from-the-cache-after-the-first-result`.
+  sets `nextFetchPolicy: 'network-only'`. Probe:
+  `lazyReexecuteFetchPolicy.test.tsx`.
 - **Envelope + `node { id }` event subscriptions run `fetchPolicy: 'no-cache'`**
   (`eventSubscriptionFetchPolicy.test.ts`); **every `useSubscription` is followed
   by `useSubscriptionTransportRecovery`** (`transportRecoveryCoverage.test.ts`);
@@ -353,14 +355,13 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
   one stays beside its user.
 - **Never wrap a `Pressable`, RN's or RNGH's, with `withUnistyles`**: it
   replaces a function-style `style` with `{}`, by design upstream. RN's needs no
-  wrapper. Verified: `#unistyles-withunistyles-drops-function-styles`.
+  wrapper.
 - **A node reanimated animates takes no themed Unistyles style**
   (`sous-chef/animated-node-takes-no-themed-style`): the React commit after a
   theme change puts the old values back at and under a Reanimated view. Themed
   values go in a theme-only `useAnimatedStyle` over `useAnimatedTheme()`, or on
   a non-animated parent. A Reanimated container with a scroll-driven style and
   themed descendants renders `<ThemeEpochSentinel />` (`CollapsingHeroDetail`).
-  Verified: `#a-react-commit-reverts-unistyles-theme-values-at-and-under-a-reanimated-view`.
 - **`useUnistyles()` only for runtime metadata** (`rt.*`); a `theme.*` read
   re-renders on every theme change. The cross-library exceptions are listed in
   `docs/ui-layer.md`.
@@ -375,7 +376,7 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
   place a `boxShadow` geometry is written, except a shadow whose colour is the point.
 - **The motion scale stops at 300 ms**; a loop's longer period stays a literal.
 - **Never branch an animation on reduce motion** — Reanimated applies it.
-  `useMotionEnabled()` is the ONE read, for what a zero duration can't stop. Verified: `#reanimated-applies-reduce-motion-itself`.
+  `useMotionEnabled()` is the ONE read, for what a zero duration can't stop. Probe: `reanimatedReduceMotion.library.test.ts`.
 - **State moving one node is a Reanimated CSS transition; a self-running loop is a CSS
   animation**, both gated by `useMotionEnabled()` (CSS ignores reduce motion). Shared
   values are for gestures, scroll, live values and orchestrated motion — `docs/reanimated.md`.
@@ -389,15 +390,15 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
   `renderScrollComponent={SwipeAwareScrollComponent}`**: RNGH's refresh control needs
   it, and RNGH's own takeover cancellation is measured on one list only. A list with
   no RNGH rows may be exempted in `eslint/project.js`
-  (`sous-chef/flashlist-declares-scroll-component`). Verified: `#a-native-scroll-takeover-cancels-a-pending-rngh-v3-gesture`.
+  (`sous-chef/flashlist-declares-scroll-component`). Probe: `rnghNestedScroll.library.test.ts`.
 - **Pull-to-refresh matches its host** (`sous-chef/rngh-refresh-control-matches-host`):
   an RNGH host takes an explicit `refreshControl={<ThemedRefreshControl … />}`
   (a bare `onRefresh` builds RN's control, which drops RNGH's gesture); a plain
   RN host takes `PlainScrollRefreshControl`; a standalone RNGH scroller renders
   `SwipeAwareScrollComponent`, never a hand-rolled RNGH `<ScrollView>`, or the
-  Android spinner parks. Verified: `#rnghs-scroll-gesture-reaches-only-rnghs-refreshcontrol`.
+  Android spinner parks. Probe: `withUnistylesPropPassthrough.library.test.ts`.
 - **`SwipeAwareScrollComponent`'s `nestedScrollEnabled={false}` stays** until a
-  real-finger A/B measures it. Verified: `#rngh-ends-the-nested-scroll-its-scrollview-opens`.
+  real-finger A/B measures it. Probe: `rnghNestedScroll.library.test.ts`.
 
 ### Bottom sheets
 
@@ -405,22 +406,22 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
   which conflicts with the global backdrop.
 - **A sheet opens fresh**: its form state lives in its content, which gorhom
   unmounts on dismiss, so no `prevVisible` reset; what a sheet deliberately
-  keeps lives in its parent. Verified: `#gorhom-unmounts-a-modals-content-once-it-is-dismissed`.
+  keeps lives in its parent.
 - **Every text input inside a sheet resolves to gorhom's `BottomSheetTextInput`**:
   a text input is only ever `ThemedTextInput`, which asks gorhom where it renders
-  (`useInBottomSheet`); gorhom's throws outside a sheet. Verified: `#gorhom-keyboard-handling-requires-bottomsheettextinput`.
+  (`useInBottomSheet`); gorhom's throws outside a sheet.
 - **A content-sized sheet (`enableDynamicSizing`) takes NO keyboard-aware
-  scrollable**: `BottomSheetView` and gorhom's `interactive` lift. Verified: `#a-keyboard-aware-scrollable-cannot-size-a-sheet`.
+  scrollable**: `BottomSheetView` and gorhom's `interactive` lift.
 - **A tall fixed-snap sheet with inputs uses `BottomSheetFormScrollView`**, which
   `Sheet mode="form"` picks past 60%; gorhom lifts a shorter one whole, so it scrolls
   in gorhom's own view. **A form sheet, or one that extends for the keyboard, has
   one stop** (`formSheetHasOneStop.test.ts`): from a lower stop gorhom moves it and
-  the scroll overshoots by that move. Verified: `#gorhoms-lift-and-a-keyboard-aware-scroll-both-make-room`.
+  the scroll overshoots by that move.
   Never hardcode `bottomOffset` or pass it `undefined` (it defaults to
-  `theme.spacing.md`); it measures from the input's bottom edge. Verified: `#keyboard-controller-bottomoffset-measures-input-bottom`.
+  `theme.spacing.md`); it measures from the input's bottom edge.
 - **A scrollable in a sheet sits in a `View style={{ flex: 1 }}`, never in
   `BottomSheetView`**, which is absolute with no height
-  (`sous-chef/no-scrollable-in-bottom-sheet-view`). Verified: `#gorhom-bottomsheetview-cannot-bound-a-scrollable`.
+  (`sous-chef/no-scrollable-in-bottom-sheet-view`).
 
 ### Lists (FlashList v2)
 
@@ -434,8 +435,8 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
   `undefined` is normal — `docs/flashlist-performance-analysis.md`.
 - **A skeleton over a mounting FlashList releases on `hasContentLayout`**, never
   on loading flags or `onLoad`; its cover exists from the list's FIRST commit,
-  and a settled EMPTY list releases on `rowCount: 0`. Verified: `#flashlist-v2-first-layout-opacity-gate`.
-- **`InteractionManager` is gone from React Native** (reading it throws in development); use `requestIdleCallback`. Verified: `#interactionmanager-is-gone`.
+  and a settled EMPTY list releases on `rowCount: 0`.
+- **`InteractionManager` is gone from React Native** (reading it throws in development); use `requestIdleCallback`.
 
 ### Pickers, row actions, forms
 
@@ -490,7 +491,7 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
   `'use no memo'`.**
 - **A `finally` (or catch-less `try`), or a value block (`?.` `??` `&&` `||`
   ternary) inside a `try` body, bails the whole function** — move the conditional
-  after the `try`; `src/utils/finallyHelpers.ts` for `finally`. Verified: `#react-compiler-try-shapes`.
+  after the `try`; `src/utils/finallyHelpers.ts` for `finally`. Probe: `compilerTryShapes.library.test.ts`.
 - **Never read or write `ref.current` during render** — adjust state during render.
 - **A `scheduleOnRN` callback is defined in RN scope with only primitive extra
   args** (capture functions by closure) — `docs/rules/restricted-syntax.md`.
@@ -509,7 +510,7 @@ defaults, prose literals, rendered enums, number–noun concatenation, and serve
 - **Keys are typed** (`TranslationKey`, `KeyUnder<'prefix'>`; `isTranslationKey`
   for server data). Never cast a string to a key.
 - **Plural categories are derived** (`completePluralCategories`); a missing one
-  falls to `fallbackLng`. Verified: `#i18next-plural-category-fallback`.
+  falls to `fallbackLng`. Probe: `pluralCategories.test.ts`.
 - **Never inflect for the reader's gender** (`addresseeGender.test.ts`); an
   interpolated `{{resource}}`/`{{entity}}` takes a frame nothing agrees with
   (`entityLabelAgreement.test.ts`).
@@ -541,5 +542,5 @@ Launch-argument auth is gated on the signed artifact (`check-launch-arg-auth.mjs
 `docs/README.md` indexes every doc. Most used: `docs/architecture.md` ·
 `docs/apollo-client-patterns.md` · `docs/local-first-architecture.md` ·
 `docs/session-and-transport.md` · `docs/ui-layer.md` ·
-`docs/verified-library-behaviour.md` · `docs/development.md` ·
+`docs/development.md` ·
 `docs/i18n-architecture.md` · `docs/rules/README.md`.

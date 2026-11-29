@@ -30,7 +30,6 @@ export const ExpandChevron: React.FC<ExpandChevronProps> = ({
   tone = 'textSecondary',
 }) => {
   // Reanimated's CSS transitions ignore reduce motion.
-  // Verified: #reanimated-css-transitions-ignore-reduce-motion.
   const motionEnabled = useMotionEnabled();
   return (
     <Animated.View

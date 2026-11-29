@@ -100,7 +100,8 @@ const PROMPT_CANCELLED =
 
 /**
  * The person dismissed the keychain's biometric prompt: a choice, not a
- * failure. Verified: #react-native-keychain-rejects-a-cancelled-prompt-by-its-code
+ * failure. Android rejects each outcome as `code: <n>, msg: …` (13 the prompt's
+ * button, 10 the back gesture, 5 a cancel); iOS as `errSecUserCanceled`.
  */
 export function isKeychainPromptCancelled(error: unknown): boolean {
   if (isRecord(error) && error.code === '-128') return true;

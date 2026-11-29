@@ -32,8 +32,8 @@ export interface CachedConnection {
  * The id of the row an edge holds, from its cache reference. Never
  * `readField('id', node)`: Apollo stores a write's entities in the order it met
  * them, and a row selecting its parent list is met after that list, so a page's
- * new rows are not in the store yet when the list's merge runs. Verified:
- * `#apollo-a-merge-cannot-read-a-row-that-selects-its-parent`.
+ * new rows are not in the store yet when the list's merge runs
+ * (`normalizedRowMergeProbe.test.ts`).
  */
 function readEdgeNodeId(edge: CachedEdge | undefined): string | undefined {
   const ref = edge?.node?.__ref;

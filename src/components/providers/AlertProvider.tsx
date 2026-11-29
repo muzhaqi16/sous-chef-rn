@@ -285,7 +285,6 @@ export const AlertProvider: React.FC<AlertProviderProps> = ({ children }) => {
 
   // Android drops its Dialog as `visible` turns false and reports nothing:
   // the waiting actions run a frame later.
-  // Verified: #rns-modal-calls-ondismiss-only-on-ios-after-uikits-dismissal
   useEffect(() => {
     if (open || Platform.OS === 'ios') return;
     const frame = requestAnimationFrame(() => runWaiting(waiting));

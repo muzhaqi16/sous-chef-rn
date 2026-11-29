@@ -694,8 +694,7 @@ Four rules keep parallel work apart:
   `schema.graphql` and `schemaTypes.ts`. One
   session pulls the schema at a time, and commits it on its own.
 - **Append-only shared files** (`registry.ts`, `registry.static.ts`,
-  `src/i18n/localeTypes.ts`, `useAppNavigation.ts`,
-  `verified-library-behaviour.md`) take one-line or one-block additions in their
+  `src/i18n/localeTypes.ts`, `useAppNavigation.ts`) take one-line or one-block additions in their
   own sections. A textual conflict there keeps both sides.
 
 ---
@@ -769,8 +768,7 @@ HomeDetail`) pauses the tabs from the second push down.
   `catch`, and a catch-less `try`), and a **value block inside the `try` body**
   (`?.`, `??`, `&&`, `||`, or a ternary). A `try/catch` whose body is plain
   statements compiles fine — move the conditional part out of the `try`.
-  Mechanism and probe:
-  [`verified-library-behaviour.md`](verified-library-behaviour.md#react-compiler-try-shapes).
+  Probe: `__tests__/architecture/compilerTryShapes.library.test.ts`.
   For `finally` cases use the shared helpers in `src/utils/finallyHelpers.ts`;
   `node scripts/check-compiler-bailouts.mjs` is the backstop that actually
   compiles every file.
@@ -856,8 +854,8 @@ conflict with it. How a sheet claims and releases it:
 [`ui-layer.md` § Bottom sheets](ui-layer.md#bottom-sheets). The two
 verified gorhom mechanics behind the sheet rules — why a scrollable must never
 sit inside `BottomSheetView`, and why sheet inputs must resolve to
-`BottomSheetTextInput` — are recorded in
-[`verified-library-behaviour.md`](verified-library-behaviour.md).
+`BottomSheetTextInput` — are in [`ui-layer.md`](ui-layer.md), at the rules they
+shape.
 
 ### Theming and design tokens
 
@@ -995,6 +993,5 @@ tagging), `infra/`, `docs/`.
 - [`apollo-client-patterns.md`](apollo-client-patterns.md) — the Apollo deep dive
 - [`local-first-architecture.md`](local-first-architecture.md) — offline queue and sync
 - [`session-and-transport.md`](session-and-transport.md) — session end, token rotation, WS close codes
-- [`verified-library-behaviour.md`](verified-library-behaviour.md) — the probe record behind the verified rules
 - [`performance-monitoring.md`](performance-monitoring.md) — instrumentation
 - `CLAUDE.md` (repo root) — the enforced day-to-day conventions

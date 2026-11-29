@@ -22,7 +22,7 @@ const page = (rows: Row[]): RecognizedPage => ({
 });
 
 // Apple Vision's own output for a rendered two-column receipt: the left column
-// first, then the price column (docs/verified-library-behaviour.md).
+// first, then the price column.
 const VISION_OUTPUT: Row[] = [
   ['WALMART SUPERCENTER', 0.044, 0.058, 0.397, 0.035],
   ['STORE #1234 (555) 555-1234', 0.044, 0.11, 0.56, 0.032],

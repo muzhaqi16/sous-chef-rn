@@ -7,7 +7,7 @@ import FoundationModels
 /// Labels a receipt's lines with Apple's on-device model; the iOS half of
 /// `src/native/ReceiptStructuring.ts`. The model only labels: asked for the
 /// whole receipt it invented dates and negated prices, so the numbers are read
-/// in JS (`docs/verified-library-behaviour.md`).
+/// in JS.
 @objc(ReceiptStructuringModule)
 class ReceiptStructuringModule: NSObject {
 

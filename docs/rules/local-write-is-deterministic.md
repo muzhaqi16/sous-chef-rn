@@ -15,7 +15,7 @@ Read an outside value once in `capture` and take it from `write.inputs`. Hide a 
 
 ## Why
 
-`apply` re-runs whenever the server's data under it changes, and after a restart, so a value read inside it changes under the write. `evict` deletes only from a layer that owns the row, so in `apply` it leaves a row the server's data holds. Verified: `#apollo-an-optimistic-layer-copies-the-whole-entity`.
+`apply` re-runs whenever the server's data under it changes, and after a restart, so a value read inside it changes under the write. `evict` deletes only from a layer that owns the row, so in `apply` it leaves a row the server's data holds. (`pendingLayerProbe.test.ts`).
 
 ## Exempt
 

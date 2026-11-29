@@ -6,7 +6,7 @@ import Vision
 
 /// On-device text recognition with Apple Vision; the iOS half of
 /// `src/native/TextRecognition.ts`. Google ML Kit is not used on iOS: its pods
-/// ship no arm64-simulator slice (`docs/verified-library-behaviour.md`).
+/// ship no arm64-simulator slice.
 @objc(TextRecognitionModule)
 class TextRecognitionModule: NSObject {
 

@@ -70,8 +70,8 @@ export function writeEntityFields<TFields extends object>(
     .join('\n    ');
 
   // `writeFragment`, not `cache.modify`: modify silently drops a field the
-  // record lacks and stores a nested entity as a private copy. Verified vs
-  // `@apollo/client@4.2.12`: `docs/verified-library-behaviour.md#cachemodify-cannot-add-a-field`.
+  // record lacks and stores a nested entity as a private copy
+  // (`cacheModifyFieldAddition.library.test.ts`).
   cache.writeFragment({
     id: cacheId,
     fragment: localFirstFragment(entity.__typename, selections),

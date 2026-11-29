@@ -14,7 +14,7 @@ module.exports = {
       outsideInput:
         '`{{name}}` gives another answer on the next rebuild: a local write re-runs whenever the server data under it changes, and after a restart. Read it once in `capture`, and from `write.inputs` here.',
       evictsInLayer:
-        '`{{name}}` in a layer leaves a row the server data holds. Hide it with `cache.modify` and `DELETE`, or filter it from its lists. Verified: #apollo-an-optimistic-layer-copies-the-whole-entity.',
+        '`{{name}}` in a layer leaves a row the server data holds. Hide it with `cache.modify` and `DELETE`, or filter it from its lists (__tests__/apollo/pendingLayerProbe.test.ts).',
     },
   },
   create(context) {

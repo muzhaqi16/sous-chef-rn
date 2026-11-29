@@ -23,7 +23,8 @@ const TONE_COLOR: Record<
 };
 
 // Attached from the fill's first commit, so the first value shows at once and
-// every later one slides. Verified: #reanimated-css-transitions-need-a-baseline-commit.
+// every later one slides: a transition attached in the commit that changes
+// the value animates nothing.
 const SLIDE: CSSTransitionProperties = {
   transitionProperty: 'width',
   transitionDuration: motion.timing.MODERATE,
@@ -63,7 +64,6 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   const ratio = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
   const variantStyles = styles.useVariants({ size });
   // Reanimated's CSS transitions ignore reduce motion.
-  // Verified: #reanimated-css-transitions-ignore-reduce-motion.
   const motionEnabled = useMotionEnabled();
   // The fill animates, so its themed values are read in a theme-only worklet.
   const animatedTheme = useAnimatedTheme();

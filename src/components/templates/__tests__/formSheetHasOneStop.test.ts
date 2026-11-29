@@ -15,7 +15,6 @@ import {
  * sheet for the keyboard, and the keyboard-aware scroll, which measured the
  * field before that move, carries it past where it belongs. Stops are spelled
  * out at the call so this can read them.
- * Verified: #gorhoms-lift-and-a-keyboard-aware-scroll-both-make-room
  */
 const attributeIs = (
   element: ts.JsxOpeningLikeElement,

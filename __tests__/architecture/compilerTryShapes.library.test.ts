@@ -7,8 +7,6 @@ import reactCompiler, { type LoggerEvent } from 'babel-plugin-react-compiler';
  * (`?.` `??` `&&` `||` ternary) inside the `try` body. A `try/catch` over plain
  * statements compiles. CLAUDE.md's `try` rule, `src/utils/finallyHelpers.ts`
  * and `check-compiler-bailouts` rest on it; lint sees only the finalizer half.
- *
- * Verified: #react-compiler-try-shapes
  */
 
 const VALUE_BLOCK_IN_TRY =

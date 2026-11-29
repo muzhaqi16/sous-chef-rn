@@ -170,8 +170,7 @@ skip flag follows focus and that a blur/focus cycle costs no request;
   skeletons must release on the hook's `hasContentLayout` latch
   (`onCommitLayoutEffect`), never on data-loading flags. Mechanism, on-device
   numbers (300–342 ms header-only frame, eliminated), and the starvation trap
-  for covers gated on measured state:
-  `docs/verified-library-behaviour.md#flashlist-v2-first-layout-opacity-gate`.
+  for covers gated on measured state (`docs/ui-layer.md` § Lists).
   **Reports from before that change are not comparable.** The old detector compared
   the visible range against `onViewableItemsChanged`, and FlashList's viewability is
   geometric and gated by a 250 ms `minimumViewTime` (`ViewabilityHelper.js:43`), so

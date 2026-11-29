@@ -2,9 +2,8 @@
 
 The reasoning behind CLAUDE.md § UI layer. CLAUDE.md states each rule and names
 what holds it; this page carries the mechanism, the evidence and the traps. Where
-a mechanism is pinned against an installed library, the probe lives in
-[`verified-library-behaviour.md`](verified-library-behaviour.md) and is linked
-rather than repeated.
+a library's behaviour is reachable in Node, a `*.library.test.ts` probe pins it
+and is named; what only a device shows is stated at the rule it shapes.
 
 ## One mechanism per concern
 
@@ -107,7 +106,7 @@ optional:
   positioned with no height, so a `flex: 1` list inside it sizes to its own
   content and never scrolls — a sheet holding a scrollable that fills its
   parent therefore uses `list`
-  ([gorhom BottomSheetView cannot bound a scrollable](verified-library-behaviour.md#gorhom-bottomsheetview-cannot-bound-a-scrollable)).
+  (`BottomSheetView` is absolute with no bottom or height).
   `__tests__/ui/viewSheetScrollableIsBounded.test.ts` holds the `list` rule.
   - **A list sheet insets its own content, as a page list does.** `Sheet`
     gutters `view`, `form` and `action` content; a `list` host puts
@@ -118,8 +117,7 @@ optional:
     rendered by the content through `SheetHeaderSlot` (`headerFromContent`)
     when the form's state owns its handlers. Either way it sits above the
     scroll, so a field scrolled above the keyboard never carries it off.
-  - **Fresh on every opening.** gorhom unmounts a dismissed sheet's content
-    ([gorhom unmounts a modal's content once it is dismissed](verified-library-behaviour.md#gorhom-unmounts-a-modals-content-once-it-is-dismissed)),
+  - **Fresh on every opening.** gorhom unmounts a dismissed sheet's content,
     so state held in that content starts clean with no reset. A sheet whose
     state sat beside its `Sheet` moves it into a content component keyed by
     `useOpening(visible)`; what a sheet keeps on purpose lives in its parent.
@@ -316,8 +314,7 @@ they read it.
   ([`sous-chef/animated-node-takes-no-themed-style`](rules/animated-node-takes-no-themed-style.md)).
   After a theme change, the next React commit puts the old values back at and
   under a Reanimated view, while a `useAnimatedStyle` over `useAnimatedTheme()`
-  follows every change
-  ([A React commit reverts Unistyles' theme values at and under a Reanimated view](verified-library-behaviour.md#a-react-commit-reverts-unistyles-theme-values-at-and-under-a-reanimated-view)).
+  follows every change.
   A Reanimated container with a scroll-driven style and themed descendants
   renders `<ThemeEpochSentinel />`, which re-keys on each theme commit so React
   rebuilds the container from current nodes (`CollapsingHeroDetail`'s hero and
@@ -330,15 +327,13 @@ they read it.
 - **The animated theme is `useAnimatedTheme` from `#hooks/ui/useAnimatedTheme`**
   (`no-restricted-imports`). Unistyles' own hook stops listening while a paused
   screen is hidden and never reads the theme again, so the app's reads it when
-  the screen is shown
-  ([Unistyles' useAnimatedTheme misses a theme change made while its screen is paused](verified-library-behaviour.md#unistyles-useanimatedtheme-misses-a-theme-change-made-while-its-screen-is-paused)).
+  the screen is shown (`useAnimatedTheme.test.tsx`).
 - **Never wrap a `Pressable`, RN's or RNGH's, with `withUnistyles`.** The
   wrapper copies a function-style `style={({ pressed }) => [...]}` into `{}`,
   which upstream holds by design. RN's `Pressable` needs no wrapper: the Metro
   integration swaps in Unistyles' own, which runs the function. Unistyles'
   guide suggests `withUnistyles(GHPressable)` for RNGH's, which drops the same
-  style
-  ([withUnistyles drops function styles](verified-library-behaviour.md#unistyles-withunistyles-drops-function-styles)).
+  style.
 - **`useUnistyles()` is for runtime metadata** (`rt.colorScheme`, `rt.themeName`,
   `rt.insets`). Reading `theme.*` through it re-renders the whole component on
   every theme change. The deliberate exceptions are each a cross-library
@@ -363,8 +358,7 @@ they read it.
 - **A host that mounts its children later than they were created needs no
   theme wrapper.** A parent that outlives a theme change can hand a sheet,
   `Modal` or expanded section elements the compiler kept with the old theme's
-  styles; Unistyles draws them in the current theme when they mount
-  ([verified](verified-library-behaviour.md#unistyles-draws-a-kept-element-that-mounts-late-in-the-current-theme)).
+  styles; Unistyles draws them in the current theme when they mount.
   A `ScopedTheme` pins a FIXED theme and its readers ignore theme events, so it
   is never a way to follow the current one.
 
@@ -442,7 +436,7 @@ they read it.
 - **Reduce motion needs no branch.** Reanimated collapses `withTiming`,
   `withSpring`, `withRepeat` and the entering/exiting builders under the OS
   setting with no config, so the theme carries no zeroed motion twin
-  ([Reanimated applies reduce motion itself](verified-library-behaviour.md#reanimated-applies-reduce-motion-itself)).
+  (`reanimatedReduceMotion.library.test.ts`).
 - **`useMotionEnabled()`** (`src/hooks/animations/useMotionEnabled.ts`) is the
   one `useReducedMotion` read. It is only for what a zero duration cannot stop:
   a loop's resting state, an ambient illustration.
@@ -463,9 +457,10 @@ they read it.
   pending v3 gesture when a native scrollable takes the touch, so a drifting
   scroll no longer opens rows and a fling-stopping tap no longer presses one,
   over either host. The RNGH host stays because RNGH's refresh control needs it
-  and the measurement covers one list outside a pager. The A/B against 3.3.0 and
-  the `dragOffset` sign constraint are in
-  [A native scroll takeover cancels a pending RNGH v3 gesture](verified-library-behaviour.md#a-native-scroll-takeover-cancels-a-pending-rngh-v3-gesture).
+  and the measurement covers one list outside a pager. Probe:
+  `rnghNestedScroll.library.test.ts`. Never pass `minDistance` beside
+  `activeOffsetX` (`validatePanConfig` throws), and `dragOffsetFromRight` throws
+  in `__DEV__` unless non-positive.
 - **Every FlashList must decide its scroll host.**
   `sous-chef/flashlist-declares-scroll-component` makes every FlashList
   declare a `renderScrollComponent` — RNGH's, or gorhom's
@@ -483,7 +478,7 @@ they read it.
   direction — RNGH's control in a plain RN scrollable — throws, so that host takes
   `PlainScrollRefreshControl`. The `withUnistyles` wrapper is transparent to
   either, since the gesture crosses by reference
-  ([RNGH's scroll gesture reaches only RNGH's RefreshControl](verified-library-behaviour.md#rnghs-scroll-gesture-reaches-only-rnghs-refreshcontrol)).
+  (`withUnistylesPropPassthrough.library.test.ts`).
 - **A tab root's chrome sits above its list, never inside it.** The spinner
   drops from the scroll view's top edge and everything inside moves with the
   pull, so the header, search and filter tabs stay out of `ListHeaderComponent`;
@@ -508,7 +503,7 @@ they read it.
   `onStopNestedScroll` → `finishSpinner()`), so removing the override is a live
   candidate. A synthetic hesitant pull does not reproduce the park even on 3.2.1,
   so only a real-finger A/B can settle it. Until one does, the override stays
-  ([RNGH ends the nested scroll its ScrollView opens](verified-library-behaviour.md#rngh-ends-the-nested-scroll-its-scrollview-opens)).
+  (`rnghNestedScroll.library.test.ts`).
 
 ## Bottom sheets
 
@@ -555,24 +550,26 @@ they read it.
   outside a sheet. `ThemedTextInput` picks one by asking gorhom where it renders
   (`useInBottomSheet`, over `useBottomSheetInternal(true)`), so every kit input,
   search field and counter is right in any sheet mode with no prop, and one ref
-  reaches the input either way. A text input is only ever `ThemedTextInput`
-  ([gorhom keyboard handling requires BottomSheetTextInput](verified-library-behaviour.md#gorhom-keyboard-handling-requires-bottomsheettextinput),
-  [gorhom's internal context answers whether a render is in a sheet](verified-library-behaviour.md#gorhoms-internal-context-answers-whether-a-render-is-in-a-sheet)).
-  In a sheet its `autoFocus` waits for the sheet to stop moving, once
-  ([A field focused while its sheet opens is scrolled out of view](verified-library-behaviour.md#a-field-focused-while-its-sheet-opens-is-scrolled-out-of-view)).
+  reaches the input either way. A text input is only ever `ThemedTextInput`:
+  gorhom's keyboard handling waits on its own input's focus, and that input
+  throws outside a sheet, so `useInBottomSheet` reads gorhom's internal context
+  (`useBottomSheetInternal(true)`, `null` outside a sheet) to pick one.
+  In a sheet its `autoFocus` waits for the sheet to stop moving, once: a field
+  focused while the sheet slides in is measured under the keyboard and scrolled
+  out of view.
 - **A content-sized sheet (`enableDynamicSizing`) takes no keyboard-aware
   scrollable.** `KeyboardAwareScrollView` pads its content by the keyboard's
   height, and gorhom sizes the sheet to that content, so focusing a field grows
   the sheet by a whole keyboard and scrolls its header off the top. Such a sheet
   uses `BottomSheetView` (`PurchaseAmountSheet`, `QuantityEditSheet`) and lets
-  gorhom's `interactive` lift seat it on the keyboard
-  ([A keyboard-aware scrollable cannot size a sheet](verified-library-behaviour.md#a-keyboard-aware-scrollable-cannot-size-a-sheet)).
+  gorhom's `interactive` lift seat it on the keyboard: a keyboard-aware
+  scrollable pads itself for the keyboard, and dynamic sizing grows the sheet by
+  that padding.
 - **A tall fixed-snap-point sheet with inputs uses `BottomSheetFormScrollView`.**
   `Sheet mode="form"` picks it when the tallest snap point passes 60%. A shorter
   sheet scrolls in gorhom's own view: gorhom's `interactive` lift raises it whole
   above the keyboard, so a keyboard-aware scroll would make that room a second
-  time and push the field out of view
-  ([gorhom's lift and a keyboard-aware scroll both make room](verified-library-behaviour.md#gorhoms-lift-and-a-keyboard-aware-scroll-both-make-room)).
+  time and push the field out of view (`formSheetHasOneStop.test.ts`).
   A taller one has one stop and `extend`, so gorhom leaves it where it is and
   the scroll alone makes the room; a second stop would make gorhom move it,
   locking its content below the top stop, and the scroll would overshoot by the
@@ -587,8 +584,8 @@ they read it.
   `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (full-screen forms).
   - Pass the prop only to override deliberately.
   - Never pass `undefined`: an explicit `undefined` overrides the mapping.
-  - It measures from the input's bottom edge
-    ([bottomOffset measures input bottom](verified-library-behaviour.md#keyboard-controller-bottomoffset-measures-input-bottom)).
+  - It measures from the input's bottom edge, not the caret its docstring
+    names.
 - **Never wrap a scrollable in `BottomSheetView`.** This covers `FlashList` via
   `useBottomSheetScrollableCreator`, `BottomSheetScrollView` and
   `BottomSheetFlatList`. `BottomSheetView` is absolutely positioned with no
@@ -627,8 +624,9 @@ they read it.
   ready" therefore precedes "rows visible" by 300 ms+ on a mid-range device, and a
   release on a loading flag exposes a header-only blank frame. `onLoad` cannot
   stand in for the latch: it fires once per mount, and a sentinel-only skeleton
-  layout consumes it
-  ([FlashList v2 first-layout opacity gate](verified-library-behaviour.md#flashlist-v2-first-layout-opacity-gate)).
+  layout consumes it: FlashList v2 holds every cell at `opacity: 0` until
+  `commitLayout()`, and only `onCommitLayoutEffect` re-fires after each settled
+  layout.
 - **The cover exists from the list's first commit.** A cover whose mount waits on
   a post-commit state update (an `onLayout` measurement, a deferred flag) is
   starved behind the row-mount storm it exists to hide. That is why the pantry's
@@ -639,8 +637,7 @@ they read it.
   skeletons are still up, and the placeholder guard discards it — so a list
   waiting on a commit, with no rows to reveal, waits forever.
 - **`InteractionManager` is gone from React Native** (reading it throws in a
-  development build). Defer non-urgent work with `requestIdleCallback`
-  ([InteractionManager is gone](verified-library-behaviour.md#interactionmanager-is-gone)).
+  development build). Defer non-urgent work with `requestIdleCallback`.
 
 ## Autocomplete & dropdowns
 
@@ -696,8 +693,7 @@ they read it.
   removal (in the same commit it animates nothing) and detached on drag (while
   attached, every recycled cell animates across the viewport). FlashList's
   `prepareForLayoutAnimationRender()` only turns recycling off for one commit;
-  it animates nothing on its own. Verified:
-  `#reanimated-css-transitions-need-a-baseline-commit`.
+  it animates nothing on its own.
 
 ## Dynamic forms
 
@@ -798,9 +794,10 @@ they read it.
   1/3-cup recipe line comes back carrying `"0.33333334"`. Text no parser can read
   ("a pinch") is kept as written.
 - **The fraction math lives in that one module.** A second fraction table would
-  decide its own denominators and precision. The cost of fraction.js's float
-  constructor is in
-  [the fraction.js entry](verified-library-behaviour.md#fractionjss-float-constructor-costs-a-quarter-second-on-device).
+  decide its own denominators and precision. fraction.js's float constructor
+  runs a continued-fraction search that cost a quarter-second per row on a
+  device; an integer pair (`new Fraction(Math.round(v * 1e6), 1e6)`) is exact
+  and prints the same (`formatQuantity.test.ts`).
 - **An editable field is seeded by the same function**, so a badge and its edit
   sheet cannot disagree. A decimal-only field (`PurchaseAmountSheet`, whose
   keypad has no `/`) seeds from `formatQuantity` instead.

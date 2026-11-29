@@ -546,8 +546,8 @@ keeps `showSkeletons`. Every `app_fully_drawn_ms` figure recorded before
 
 **State the instrument's resolution.** A difference smaller than one sample is not
 a result: the phone's ~450 ms screenshot sampling cannot resolve a 100 ms change
-(an iOS simulator's simctl loop samples at ~176 ms —
-[verified-library-behaviour.md](verified-library-behaviour.md#simctl-screenshot-sampling-resolves-176-ms-no-finer)),
+(an iOS simulator's simctl loop samples at ~176 ms, which
+`scripts/ios-frame-sample.mjs` reports for each run),
 and a series that returns the same value for two different builds is not
 measuring them.
 

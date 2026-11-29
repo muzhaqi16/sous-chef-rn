@@ -10,8 +10,7 @@ import {
  * A navigator package calls its router's action creators by name, and nothing
  * checks the pair when one moves without the other: a creator the router has
  * renamed throws only when the call runs, such as when the OS dismisses a
- * native-stack screen. `docs/verified-library-behaviour.md`
- * § Navigator packages call the router's action creators by name.
+ * native-stack screen.
  */
 const NAVIGATORS = [
   '@react-navigation/native-stack',

@@ -54,7 +54,6 @@ const ThemedBottomSheetModal = ({
   <ThemedModalShell
     // gorhom makes the content one accessible element by default, which hides
     // every row and button inside it from VoiceOver.
-    // Verified: #gorhom-sheet-content-hides-its-children-from-voiceover
     accessible={false}
     accessibilityRole={null}
     accessibilityLabel={null}
@@ -137,7 +136,6 @@ export function useStandardBottomSheet({
   const closingRef = useRef(false);
   // An owner that unmounts the sheet closes it: gorhom then animates the close
   // with the content still mounted, which would read as a drag.
-  // Verified: #gorhom-closes-a-modal-its-owner-unmounts-with-its-content-mounted
   useEffect(
     () => () => {
       closingRef.current = true;
@@ -260,7 +258,6 @@ export function useStandardBottomSheet({
   // A touch as the keyboard leaves makes gorhom skip its `restore` and keep the
   // lifted position, its content clipped above an empty band. Back to the stop
   // the sheet is on.
-  // Verified: #gorhom-keeps-a-keyboard-lift-when-a-touch-lands-as-the-keyboard-leaves
   useEffect(() => {
     if (!visible) return;
     const hidden = Keyboard.addListener('keyboardDidHide', () => {
@@ -306,7 +303,6 @@ export function useStandardBottomSheet({
   // gorhom renders the sheet through a portal a render behind, and a close
   // binds its callback as it starts: a handler changed in the render that
   // closes the sheet would run as the one before it.
-  // Verified: #gorhom-calls-the-ondismiss-of-the-render-before-the-close
   const onDismissRef = useRef(onDismiss);
   useEffect(() => {
     onDismissRef.current = onDismiss;

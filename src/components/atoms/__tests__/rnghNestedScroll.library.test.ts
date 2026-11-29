@@ -4,12 +4,10 @@
  *
  * A native scroll taking the touch cancels every v3 detector gesture that has
  * not activated, so a swipeable row stays shut through a drifting scroll.
- * Verified: #a-native-scroll-takeover-cancels-a-pending-rngh-v3-gesture
  *
  * RNGH ends the nested scroll its ScrollView opens. `SwipeAwareScrollComponent`
  * still forces `nestedScrollEnabled={false}` over React Native's `true`
- * default; a failure here means that entry is stale, not that the override breaks.
- * Verified: #rngh-ends-the-nested-scroll-its-scrollview-opens
+ * default; a failure here means that reason is stale, not that the override breaks.
  */
 
 import { readFileSync } from 'fs';

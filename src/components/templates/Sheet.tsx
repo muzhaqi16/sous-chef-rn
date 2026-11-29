@@ -134,7 +134,6 @@ export const Sheet: React.FC<SheetProps> = ({
   // gorhom lifts a short sheet whole above the keyboard, so a keyboard-aware
   // scroll would make that room a second time and push the field out of view.
   // A taller form keeps its one stop and its scroll alone makes the room.
-  // Verified: #gorhoms-lift-and-a-keyboard-aware-scroll-both-make-room
   const { height: windowHeight } = useWindowDimensions();
   const liftedWhole =
     tallestShare(sheetOptions.snapPoints, windowHeight) <= LIFTED_WHOLE;

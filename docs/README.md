@@ -12,8 +12,7 @@ _does_, start at the [project README](../README.md).
 | **[Architecture](architecture.md)**                             | How the app is built and organized — the core and mobile [layers](architecture.md#layers), feature modules, state ownership, the data layer, offline-first, navigation, and the UI layer. Read this first.                                 |
 | **[Development](development.md)**                               | Setup, environment files, build variants, codegen, testing, quality gates, and the full command reference.                                                                                                                                 |
 | **[Contributing](../CONTRIBUTING.md)**                          | Contribution terms, PR guidelines, git hooks.                                                                                                                                                                                              |
-| **[CLAUDE.md](../CLAUDE.md)**                                   | The conventions no lint rule or test catches — structure, Apollo and session contracts, device-only UI gotchas, React Compiler, i18n, testing — and the enforcer's name where one exists. Verified rules link into the probe record below. |
-| **[Verified library behaviour](verified-library-behaviour.md)** | The probe record CLAUDE.md's one-line verification stamps link into — each entry pins a rule to the installed package's source, with a re-check command.                                                                                   |
+| **[CLAUDE.md](../CLAUDE.md)**                                   | The conventions no lint rule or test catches — structure, Apollo and session contracts, device-only UI gotchas, React Compiler, i18n, testing — and the enforcer's name where one exists. A rule resting on a library's behaviour names its probe test. |
 
 ---
 

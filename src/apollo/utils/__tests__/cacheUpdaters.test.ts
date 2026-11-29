@@ -971,9 +971,8 @@ describe('skipUnmatchedFilterVariants', () => {
  * nested `filters` object. Apollo serializes those two shapes differently —
  * `storageLocations:{"homeId":"A"}` against `things({"filters":…})` — and a
  * guard that locates the arguments by searching for `(` sees nothing at all on
- * the colon form. See
- * `docs/verified-library-behaviour.md#apollo-storefieldname-has-two-serialized-forms`;
- * `cacheShapes.library.test.ts` pins both forms to the installed Apollo.
+ * the colon form. `cacheShapes.library.test.ts` pins both forms to the
+ * installed Apollo.
  */
 describe('skipUnmatchedArgVariants', () => {
   const skip = (storeFieldName: string) =>

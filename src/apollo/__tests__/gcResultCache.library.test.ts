@@ -5,8 +5,6 @@
  * memoized result outlives the eviction. So the `cache.gc` wrapper in
  * `../client.ts` and `safeEvict` / `safeEvictMany` (`../utils/cacheUpdaters.ts`)
  * run a plain `gc()`; the reset would only make every watcher re-read cold.
- *
- * Verified: #apollo-gc-needs-no-result-cache-reset-to-drop-evicted-entities
  */
 import {
   ApolloClient,

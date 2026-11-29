@@ -98,7 +98,6 @@ const withFieldStyle = (
  * gorhom's input. `autoFocus` waits for the sheet to stop moving: a field
  * focused while the sheet slides in is measured below the keyboard, and the
  * keyboard-aware scroll carries it out of view.
- * Verified: #a-field-focused-while-its-sheet-opens-is-scrolled-out-of-view
  */
 const SheetFieldInput = ({
   autoFocus = false,
@@ -137,7 +136,6 @@ const SheetFieldInput = ({
  * A TextInput carrying the theme's field color, placeholder and keyboard. Inside
  * a bottom sheet it is gorhom's, whose keyboard handling waits for its own
  * input's focus; the sheet is read from gorhom, so no caller says where it is.
- * Verified: #gorhom-keyboard-handling-requires-bottomsheettextinput
  */
 export const ThemedTextInput = ({
   style,

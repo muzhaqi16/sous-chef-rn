@@ -184,7 +184,7 @@ function alignLabels(
 /**
  * The lines worth labelling: through the first printed total, as no item
  * follows it, else all of them. A footer's sweepstakes text can make Apple's
- * model refuse the whole receipt (docs/verified-library-behaviour.md).
+ * model refuse the whole receipt.
  */
 export function linesThroughTotal(lines: readonly string[]): string[] {
   const end = lines.findIndex(
