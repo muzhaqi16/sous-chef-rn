@@ -201,34 +201,34 @@ export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
           )}
 
           {activeCollaborators.length > 0 && (
-            <View style={styles.membersSection}>
+            <View>
               <SectionHeader style={styles.sectionTitleSpacing}>
                 {t('shoppingListScreens.currentMembers')}
               </SectionHeader>
-              {activeCollaborators.map(member => (
-                <CollaboratorMemberCard
-                  key={member.id}
-                  member={member}
-                  currentUserId={currentUser?.id}
-                  isHomeLinked={isHomeLinked}
-                  canManage={isOwner}
-                  isOwner={
-                    !!member.collaboratorId &&
-                    ownerUserIds.has(member.collaboratorId)
-                  }
-                  onPress={() => setEditingMember(member)}
-                  onRemove={() => handleRemoveMember(member.id)}
-                />
-              ))}
+              <View style={styles.members}>
+                {activeCollaborators.map(member => (
+                  <CollaboratorMemberCard
+                    key={member.id}
+                    member={member}
+                    currentUserId={currentUser?.id}
+                    isHomeLinked={isHomeLinked}
+                    canManage={isOwner}
+                    isOwner={
+                      !!member.collaboratorId &&
+                      ownerUserIds.has(member.collaboratorId)
+                    }
+                    onPress={() => setEditingMember(member)}
+                    onRemove={() => handleRemoveMember(member.id)}
+                  />
+                ))}
+              </View>
             </View>
           )}
 
           {/* Leave List section - only show for non-owners who are collaborators on non-home-linked lists */}
           {!!currentUserCollaborator && !isOwner && !isHomeLinked && (
             <View style={styles.leaveSection}>
-              <SectionHeader style={styles.sectionTitleSpacing}>
-                {t('labels.dangerZone')}
-              </SectionHeader>
+              <SectionHeader>{t('labels.dangerZone')}</SectionHeader>
               <Text role="caption" style={styles.leaveDescription}>
                 {t('shoppingListScreens.leaveDescription')}
               </Text>
@@ -255,21 +255,18 @@ export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
 const styles = StyleSheet.create(theme => ({
   content: {
     flexGrow: 1,
+    gap: theme.layout.sectionGap,
   },
   homeLinkedSection: {
-    paddingBottom: theme.spacing.md,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
+    gap: theme.layout.stackGap,
   },
-  membersSection: {
-    paddingVertical: theme.spacing.md,
+  members: {
+    gap: theme.layout.rowGap,
   },
+  // Held to the foot of a short page.
   leaveSection: {
-    paddingVertical: theme.spacing.md,
-    borderTopWidth: theme.borderWidth.hairline,
-    borderTopColor: theme.colors.border,
     marginTop: 'auto',
-    gap: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
   leaveDescription: {
     color: theme.colors.textSecondary,

@@ -13,13 +13,12 @@ export const detailsPageBaseStyles = (theme: Theme) => ({
     minHeight: FULL_HEIGHT,
     flexGrow: 1,
   },
+  // Each page is a stack, and its lead-in clears the page indicator above it.
   pageContent: {
     paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.sm,
+    paddingTop: theme.layout.stackGap,
     paddingBottom: theme.spacing.md,
     flexGrow: 1,
-  },
-  section: {
-    marginBottom: theme.spacing.sm,
+    gap: theme.layout.stackGap,
   },
 });

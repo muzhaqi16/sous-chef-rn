@@ -90,8 +90,9 @@ export const SheetHeader: React.FC<SheetHeaderProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  // The body starts clear of the divider in every sheet.
+  // The body starts clear of the divider in every sheet: the space sits inside
+  // the header, under its rule, so the header carries no outer margin.
   belowDivider: {
-    marginBottom: theme.spacing.md,
+    paddingBottom: theme.layout.stackGap,
   },
 }));

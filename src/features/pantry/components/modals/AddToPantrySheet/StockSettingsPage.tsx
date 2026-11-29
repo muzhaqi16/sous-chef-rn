@@ -66,40 +66,40 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
     >
-      <SectionHeader style={styles.sectionTitleSpacing}>
-        {t('addToPantry.lowStockSettings')}
-      </SectionHeader>
-      <Text role="caption" tone="secondary" style={styles.sectionDescription}>
-        {t('addToPantry.lowStockHint')}
-      </Text>
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <SectionHeader>{t('addToPantry.lowStockSettings')}</SectionHeader>
+          <Text role="caption" tone="secondary">
+            {t('addToPantry.lowStockHint')}
+          </Text>
+        </View>
 
-      <FormInput
-        label={t('labels.alertWhenBelow')}
-        value={minQuantity}
-        onChangeText={setMinQuantity}
-        placeholder={t('labels.eG2')}
-        keyboardType="decimal-pad"
-      />
+        <FormInput
+          label={t('labels.alertWhenBelow')}
+          value={minQuantity}
+          onChangeText={setMinQuantity}
+          placeholder={t('labels.eG2')}
+          keyboardType="decimal-pad"
+        />
 
-      <FormInput
-        label={t('labels.restockTo')}
-        value={restockQuantity}
-        onChangeText={setRestockQuantity}
-        placeholder={t('labels.eG6')}
-        keyboardType="decimal-pad"
-      />
+        <FormInput
+          label={t('labels.restockTo')}
+          value={restockQuantity}
+          onChangeText={setRestockQuantity}
+          placeholder={t('labels.eG6')}
+          keyboardType="decimal-pad"
+        />
 
-      <Text role="caption" tone="secondary" style={styles.helpText}>
-        {t('addToPantry.emptyHint')}
-      </Text>
+        <Text role="caption" tone="secondary" style={styles.helpText}>
+          {t('addToPantry.emptyHint')}
+        </Text>
+      </View>
 
       {/* Purchase Info */}
-      <Text role="heading" style={styles.purchaseTitle}>
-        {t('addToPantry.purchaseInfo')}
-      </Text>
+      <View style={styles.section}>
+        <Text role="heading">{t('addToPantry.purchaseInfo')}</Text>
 
-      <DropdownStack>
-        <View style={styles.section}>
+        <DropdownStack>
           <StoreAutocompleteField
             variant="inline"
             label={t('labels.store')}
@@ -109,44 +109,49 @@ export const StockSettingsPage: React.FC<StockSettingsPageProps> = ({
             onStoreSelected={handleStoreSelected}
             helperText={t('labels.storeSelectHint')}
           />
-        </View>
 
-        {asksCost ? (
-          <FormInput
-            label={t('addToPantry.cost')}
-            value={costPerUnit}
-            onChangeText={setCostPerUnit}
-            placeholder={localizeNumericHint(t('addToPantry.costPlaceholder'))}
-            keyboardType="decimal-pad"
+          {asksCost ? (
+            <FormInput
+              label={t('addToPantry.cost')}
+              value={costPerUnit}
+              onChangeText={setCostPerUnit}
+              placeholder={localizeNumericHint(
+                t('addToPantry.costPlaceholder'),
+              )}
+              keyboardType="decimal-pad"
+            />
+          ) : null}
+
+          <SegmentedControl
+            label={t('addToPantry.acquisitionMethod')}
+            options={ACQUISITION_METHOD_OPTIONS}
+            value={acquisitionMethod}
+            onChange={setAcquisitionMethod}
+            formatLabel={formatMethodLabel}
           />
-        ) : null}
-
-        <SegmentedControl
-          label={t('addToPantry.acquisitionMethod')}
-          options={ACQUISITION_METHOD_OPTIONS}
-          value={acquisitionMethod}
-          onChange={setAcquisitionMethod}
-          formatLabel={formatMethodLabel}
-        />
-      </DropdownStack>
+        </DropdownStack>
+      </View>
     </BottomSheetFormScrollView>
   );
 };
 
-const styles = StyleSheet.create(theme => ({
-  ...detailsPageBaseStyles(theme),
-  sectionTitleSpacing: {
-    marginBottom: theme.spacing.xs,
-  },
-  sectionDescription: {
-    marginBottom: theme.spacing.md,
-  },
-  helpText: {
-    marginTop: theme.spacing.md,
-    fontStyle: 'italic',
-  },
-  purchaseTitle: {
-    marginTop: theme.spacing.xl,
-    marginBottom: theme.spacing.md,
-  },
-}));
+const styles = StyleSheet.create(theme => {
+  const base = detailsPageBaseStyles(theme);
+  return {
+    ...base,
+    // Two titled sections, each a stack of its own.
+    pageContent: {
+      ...base.pageContent,
+      gap: theme.layout.sectionGap,
+    },
+    section: {
+      gap: theme.layout.stackGap,
+    },
+    sectionHeader: {
+      gap: theme.spacing.xs,
+    },
+    helpText: {
+      fontStyle: 'italic',
+    },
+  };
+});

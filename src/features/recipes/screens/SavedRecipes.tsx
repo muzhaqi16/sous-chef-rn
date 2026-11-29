@@ -33,6 +33,7 @@ import { useFlashListPerformance } from '#hooks/performance/useFlashListPerforma
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { recipesTestIDs } from '#features/recipes/testIDs';
@@ -46,7 +47,7 @@ export const SavedRecipes: React.FC = () => {
   useScreenTransition('SavedRecipes');
   const { t } = useTranslation();
   const { toRecipeDetail } = useAppNavigation();
-  const listInset = useScreenListInset();
+  const listInset = useScreenListInset({ belowControls: true });
   const { unfavoriteRecipe } = useUnfavoriteRecipe();
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -269,66 +270,76 @@ export const SavedRecipes: React.FC = () => {
       scroll="list"
       gutter="none"
     >
-      <View style={styles.searchBarContainer}>
-        <SearchBar
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder={t('recipes.savedRecipesSearchPlaceholder')}
-        />
-      </View>
-      <View style={styles.gutter}>{FilterHeader}</View>
-      {dataState === 'ready' &&
-      filteredRecipes.length === 0 &&
-      isLoadingRemainingPages ? (
-        <Loading size="small" message={t('recipes.savedRecipesSearchingAll')} />
-      ) : dataState !== 'ready' || filteredRecipes.length === 0 ? (
-        <DataStateView
-          state={dataState === 'ready' ? 'empty' : dataState}
-          onRetry={handleRefresh}
-          empty={emptyProps}
-        />
-      ) : (
-        <FlashList
-          ref={flashListRef}
-          CellRendererComponent={perfCallbacks.CellRendererComponent}
-          onLoad={perfCallbacks.onLoad}
-          onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
-          onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
-          data={filteredRecipes}
-          keyExtractor={keyExtractor}
-          getItemType={getItemType}
-          renderItem={renderItem}
-          refreshControl={
-            <PlainScrollRefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
+      <ListWithControls
+        controls={
+          <>
+            <SearchBar
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder={t('recipes.savedRecipesSearchPlaceholder')}
             />
-          }
-          onEndReached={handleEndReached}
-          ListHeaderComponent={
-            isSearchIncomplete ? (
-              <SearchIncompleteNotice onRetry={retryRemainingPages} />
-            ) : null
-          }
-          ListFooterComponent={
-            isLoadingRemainingPages ? (
-              <Loading
-                size="small"
-                message={t('recipes.savedRecipesSearchingAll')}
-                style={styles.loadingRemaining}
+            {FilterHeader}
+          </>
+        }
+      >
+        {dataState === 'ready' &&
+        filteredRecipes.length === 0 &&
+        isLoadingRemainingPages ? (
+          <Loading
+            size="small"
+            message={t('recipes.savedRecipesSearchingAll')}
+          />
+        ) : dataState !== 'ready' || filteredRecipes.length === 0 ? (
+          <DataStateView
+            state={dataState === 'ready' ? 'empty' : dataState}
+            onRetry={handleRefresh}
+            empty={emptyProps}
+          />
+        ) : (
+          <FlashList
+            ref={flashListRef}
+            CellRendererComponent={perfCallbacks.CellRendererComponent}
+            onLoad={perfCallbacks.onLoad}
+            onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
+            onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
+            data={filteredRecipes}
+            keyExtractor={keyExtractor}
+            getItemType={getItemType}
+            renderItem={renderItem}
+            refreshControl={
+              <PlainScrollRefreshControl
+                refreshing={refreshing}
+                onRefresh={handleRefresh}
               />
-            ) : (
-              <PaginationFooter
-                hasMore={hasMore}
-                isFetchingMore={isLoadingMore}
-                itemCount={filteredRecipes.length}
-              />
-            )
-          }
-          contentContainerStyle={[styles.listContent, listInset]}
-          {...FLASHLIST_DEFAULTS.fullScreen}
-        />
-      )}
+            }
+            onEndReached={handleEndReached}
+            ListHeaderComponent={
+              isSearchIncomplete ? (
+                <View style={styles.listHeader}>
+                  <SearchIncompleteNotice onRetry={retryRemainingPages} />
+                </View>
+              ) : null
+            }
+            ListFooterComponent={
+              isLoadingRemainingPages ? (
+                <Loading
+                  size="small"
+                  message={t('recipes.savedRecipesSearchingAll')}
+                  style={styles.loadingRemaining}
+                />
+              ) : (
+                <PaginationFooter
+                  hasMore={hasMore}
+                  isFetchingMore={isLoadingMore}
+                  itemCount={filteredRecipes.length}
+                />
+              )
+            }
+            contentContainerStyle={[styles.listContent, listInset]}
+            {...FLASHLIST_DEFAULTS.fullScreen}
+          />
+        )}
+      </ListWithControls>
 
       {/* Folder Picker Modal */}
       <FolderPicker
@@ -367,18 +378,14 @@ export const SavedRecipes: React.FC = () => {
 
 const styles = StyleSheet.create(theme => ({
   // The screen is `gutter="none"` and the list content container carries the
-  // inset for the rows; the filter strip renders outside it and takes its own.
-  gutter: {
-    paddingHorizontal: theme.layout.pageGutter,
-  },
-  searchBarContainer: {
-    paddingHorizontal: theme.spacing.md,
+  // inset for the rows; the controls render outside it and take their own.
+  listHeader: {
+    paddingBottom: theme.layout.rowGap,
   },
   loadingRemaining: {
     flex: 0,
   },
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.smPlus,
   },
 }));

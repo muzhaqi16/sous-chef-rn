@@ -103,7 +103,6 @@ const RecipeDetailScreen: React.FC = () => {
       <CollapsingHeroDetail
         testID={recipesTestIDs.recipeDetail}
         onBack={goBack}
-        contentStyle={styles.recipeContent}
       >
         <RecipeDetailSkeleton showTitle />
       </CollapsingHeroDetail>
@@ -156,7 +155,6 @@ const RecipeDetailScreen: React.FC = () => {
         onBack={goBack}
         actions={headerActions}
         title={displayData.title}
-        contentStyle={styles.recipeContent}
         refreshing={refreshing}
         onRefresh={handleRefresh}
         renderHero={
@@ -171,88 +169,86 @@ const RecipeDetailScreen: React.FC = () => {
             : undefined
         }
       >
-        <DetailTitleRow
-          flush
-          title={displayData.title}
-          style={styles.titleSpacing}
-        />
+        <View style={styles.summary}>
+          <DetailTitleRow flush title={displayData.title} />
 
-        <RecipeMetaRow recipe={displayData} detail={detail} />
+          <RecipeMetaRow recipe={displayData} detail={detail} />
 
-        <RecipeEnrichment
-          caloriesPerServing={displayData.caloriesPerServing}
-          nutrition={displayData.nutrition}
-          tips={displayData.tips}
-          videoUrl={displayData.videoUrl}
-          forkedFromName={displayData.forkedFromName}
-          tags={displayData.tags}
-          status={displayData.status}
-          reviewNote={displayData.reviewNote}
-          hasPendingRevision={displayData.hasPendingRevision}
-          revisionRejectionNote={displayData.revisionRejectionNote}
-        />
-
-        {!!isSaved && (
-          <SavedRecipeMetadataPanel
-            savedFolder={detail.savedFolder}
-            savedTags={detail.savedTags}
-            savedNotes={detail.savedNotes}
-            savedRating={detail.savedRating}
-            updatingFolderTags={detail.updatingFolderTags}
-            onUpdateRating={detail.handleUpdateRating}
+          <RecipeEnrichment
+            caloriesPerServing={displayData.caloriesPerServing}
+            nutrition={displayData.nutrition}
+            tips={displayData.tips}
+            videoUrl={displayData.videoUrl}
+            forkedFromName={displayData.forkedFromName}
+            tags={displayData.tags}
+            status={displayData.status}
+            reviewNote={displayData.reviewNote}
+            hasPendingRevision={displayData.hasPendingRevision}
+            revisionRejectionNote={displayData.revisionRejectionNote}
           />
-        )}
 
-        <RecipeDetailsNotice details={displayData.details} saved={isSaved} />
+          {!!isSaved && (
+            <SavedRecipeMetadataPanel
+              savedFolder={detail.savedFolder}
+              savedTags={detail.savedTags}
+              savedNotes={detail.savedNotes}
+              savedRating={detail.savedRating}
+              updatingFolderTags={detail.updatingFolderTags}
+              onUpdateRating={detail.handleUpdateRating}
+            />
+          )}
 
-        {/* Dietary tags, from the provider's own data */}
-        {[
-          displayData.vegetarian,
-          displayData.vegan,
-          displayData.glutenFree,
-          displayData.dairyFree,
-        ].some(Boolean) && (
-          <View style={styles.tags}>
-            {!!displayData.vegetarian && (
-              <View style={styles.tag}>
-                <Text role="label" tone="onPrimaryLight">
-                  {t('labels.vegetarian')}
-                </Text>
-              </View>
-            )}
-            {!!displayData.vegan && (
-              <View style={styles.tag}>
-                <Text role="label" tone="onPrimaryLight">
-                  {t('labels.vegan')}
-                </Text>
-              </View>
-            )}
-            {!!displayData.glutenFree && (
-              <View style={styles.tag}>
-                <Text role="label" tone="onPrimaryLight">
-                  {t('recipes.diet.GLUTEN_FREE')}
-                </Text>
-              </View>
-            )}
-            {!!displayData.dairyFree && (
-              <View style={styles.tag}>
-                <Text role="label" tone="onPrimaryLight">
-                  {t('recipes.dairyFree')}
-                </Text>
-              </View>
-            )}
-          </View>
-        )}
+          <RecipeDetailsNotice details={displayData.details} saved={isSaved} />
 
-        <DietaryCheckNote
-          check={household.check}
-          flagged={household.flagged}
-          restrictionsApply={household.restrictionsApply}
-        />
+          {/* Dietary tags, from the provider's own data */}
+          {[
+            displayData.vegetarian,
+            displayData.vegan,
+            displayData.glutenFree,
+            displayData.dairyFree,
+          ].some(Boolean) && (
+            <View style={styles.tags}>
+              {!!displayData.vegetarian && (
+                <View style={styles.tag}>
+                  <Text role="label" tone="onPrimaryLight">
+                    {t('labels.vegetarian')}
+                  </Text>
+                </View>
+              )}
+              {!!displayData.vegan && (
+                <View style={styles.tag}>
+                  <Text role="label" tone="onPrimaryLight">
+                    {t('labels.vegan')}
+                  </Text>
+                </View>
+              )}
+              {!!displayData.glutenFree && (
+                <View style={styles.tag}>
+                  <Text role="label" tone="onPrimaryLight">
+                    {t('recipes.diet.GLUTEN_FREE')}
+                  </Text>
+                </View>
+              )}
+              {!!displayData.dairyFree && (
+                <View style={styles.tag}>
+                  <Text role="label" tone="onPrimaryLight">
+                    {t('recipes.dairyFree')}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+
+          <DietaryCheckNote
+            check={household.check}
+            flagged={household.flagged}
+            restrictionsApply={household.restrictionsApply}
+          />
+        </View>
 
         {/* Description */}
         {!!displayData.summary && (
-          <View style={styles.section}>
+          <View>
             <SectionHeader style={styles.sectionTitleSpacing}>
               {t('recipes.about')}
             </SectionHeader>
@@ -295,14 +291,10 @@ const RecipeDetailScreen: React.FC = () => {
           onOpenSource={handleOpenSource}
         />
 
-        {displayData.dataAttributions.length > 0 && (
-          <View style={styles.dataAttributions}>
-            <DataAttributionNotices
-              attributions={displayData.dataAttributions}
-              centered
-            />
-          </View>
-        )}
+        <DataAttributionNotices
+          attributions={displayData.dataAttributions}
+          centered
+        />
       </CollapsingHeroDetail>
 
       <RecipeDetailSheets
@@ -332,17 +324,14 @@ export const RecipeDetail: React.FC<
 );
 
 const styles = StyleSheet.create(theme => ({
-  recipeContent: {
-    paddingTop: theme.spacing.md,
-  },
-  titleSpacing: {
-    marginBottom: theme.spacing.md,
+  // The page's sections; the title and what describes it are one of them.
+  summary: {
+    gap: theme.layout.stackGap,
   },
   tags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.lg,
   },
   tag: {
     backgroundColor: theme.colors.primaryLight,
@@ -351,14 +340,8 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.sm,
     borderCurve: 'continuous',
   },
-  section: {
-    marginBottom: theme.spacing.xl,
-  },
   description: {
     color: theme.colors.textSecondary,
-  },
-  dataAttributions: {
-    marginTop: theme.spacing.md,
   },
   sectionTitleSpacing: {
     marginBottom: theme.spacing.sm,

@@ -216,10 +216,8 @@ export const PantrySettings: React.FC<
       }
       scroll="form"
     >
-      <View style={commonStyles.settingsSection}>
-        <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-          {t('labels.general')}
-        </Text>
+      <View style={styles.section}>
+        <Text role="bodyStrong">{t('labels.general')}</Text>
 
         <Controller
           control={control}
@@ -277,10 +275,8 @@ export const PantrySettings: React.FC<
       </View>
 
       {!!pantryId && !!pantry && (
-        <View style={commonStyles.settingsSection}>
-          <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-            {t('labels.information')}
-          </Text>
+        <View style={styles.section}>
+          <Text role="bodyStrong">{t('labels.information')}</Text>
 
           <InfoRow
             label={t('pantrySettings.itemsInPantry')}
@@ -293,10 +289,8 @@ export const PantrySettings: React.FC<
 
       {/* Only show danger zone if editing existing pantry and user can delete */}
       {!!pantryId && permissions.canDeletePantry ? (
-        <View style={commonStyles.settingsSection}>
-          <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-            {t('labels.dangerZone')}
-          </Text>
+        <View style={styles.section}>
+          <Text role="bodyStrong">{t('labels.dangerZone')}</Text>
 
           <AppPressable style={styles.deleteButton} onPress={handleDelete}>
             <Icon name="trash-outline" size="sm" tone="error" />
@@ -319,6 +313,9 @@ export const PantrySettings: React.FC<
 };
 
 const styles = StyleSheet.create(theme => ({
+  section: {
+    gap: theme.layout.stackGap,
+  },
   deleteButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -328,7 +325,6 @@ const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.error,
     borderRadius: theme.radii.sm,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.base,
   },
   deleteButtonText: {
     marginLeft: theme.spacing.sm,

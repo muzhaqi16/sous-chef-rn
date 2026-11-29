@@ -76,7 +76,7 @@ export const ShareInviteSection: React.FC<ShareInviteSectionProps> = ({
   }, reportValidationErrors);
 
   return (
-    <View style={styles.inviteSection}>
+    <View>
       <SectionHeader style={styles.sectionTitleSpacing}>
         {t('labels.inviteMembers')}
       </SectionHeader>
@@ -121,11 +121,6 @@ export const ShareInviteSection: React.FC<ShareInviteSectionProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  inviteSection: {
-    paddingVertical: theme.spacing.md,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
-  },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -61,32 +61,34 @@ export const PantryItemQuantitySection: React.FC<
   const categoryName = item.item.categories[0]?.category.name ?? null;
 
   return (
-    <>
-      <DetailTitleRow
-        title={item.itemName}
-        numberOfLines={2}
-        trailing={
-          <Text
-            role="heading"
-            style={styles.quantityBadge}
-            testID={pantryTestIDs.detailAmount}
-          >
-            {quantityText}
-          </Text>
-        }
-      />
+    <View style={styles.summary}>
+      <View style={styles.heading}>
+        <DetailTitleRow
+          title={item.itemName}
+          numberOfLines={2}
+          trailing={
+            <Text
+              role="heading"
+              style={styles.quantityBadge}
+              testID={pantryTestIDs.detailAmount}
+            >
+              {quantityText}
+            </Text>
+          }
+        />
 
-      {(!!categoryName || !!storageState) && (
-        <View style={styles.categoryBadge}>
-          <Icon name="restaurant-outline" size="xs" tone="primary" />
-          <Text role="label" style={styles.categoryText}>
-            {categoryName ?? t('labels.item')}
-            {storageState
-              ? t('pantryItemDetail.inLocation', { location: storageState })
-              : ''}
-          </Text>
-        </View>
-      )}
+        {(!!categoryName || !!storageState) && (
+          <View style={styles.categoryBadge}>
+            <Icon name="restaurant-outline" size="xs" tone="primary" />
+            <Text role="label" style={styles.categoryText}>
+              {categoryName ?? t('labels.item')}
+              {storageState
+                ? t('pantryItemDetail.inLocation', { location: storageState })
+                : ''}
+            </Text>
+          </View>
+        )}
+      </View>
 
       <DetailSection>
         <View style={styles.columns}>
@@ -120,18 +122,23 @@ export const PantryItemQuantitySection: React.FC<
           </View>
         </View>
       </DetailSection>
-    </>
+    </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
+  summary: {
+    gap: theme.layout.stackGap,
+  },
+  heading: {
+    gap: theme.spacing.sm,
+  },
   quantityBadge: {
     color: theme.colors.textSecondary,
   },
   categoryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: theme.spacing.sm,
     gap: theme.spacing.xs,
   },
   categoryText: {

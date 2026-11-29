@@ -3,7 +3,7 @@ import { SearchBar } from '#components/molecules/SearchBar';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { Pressable } from '#components/atoms/themedComponents';
+import { TextLink } from '#components/atoms/TextLink';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
@@ -122,14 +122,7 @@ function MultiSelectChipContent<T extends string>({
                 })}
           </Text>
           {selectedItems.length > 0 && (
-            <Pressable
-              onPress={handleClearAll}
-              style={({ pressed }) => pressed && styles.pressed}
-            >
-              <Text role="label" tone="accent">
-                {t('labels.clearAll')}
-              </Text>
-            </Pressable>
+            <TextLink label={t('labels.clearAll')} onPress={handleClearAll} />
           )}
         </View>
       </View>
@@ -227,9 +220,6 @@ const styles = StyleSheet.create(theme => ({
   loadingContainer: {
     paddingVertical: theme.spacing.lg,
     alignItems: 'center',
-  },
-  pressed: {
-    opacity: theme.opacity.pressed,
   },
   search: {
     marginBottom: theme.spacing.md,

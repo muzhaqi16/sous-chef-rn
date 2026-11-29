@@ -228,7 +228,7 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
       {/* The header spans the full width and only the fields are inset, so
           the padding lives here rather than on the measured view. */}
       <View style={variantStyles.sections}>
-        <View style={variantStyles.section}>
+        <View>
           <Text
             role="label"
             tone="secondary"
@@ -308,7 +308,7 @@ const QuantityEditContent: React.FC<QuantityEditContentProps> = ({
           )}
         </View>
 
-        <View style={variantStyles.section}>
+        <View>
           <SectionHeader variant="overline" style={variantStyles.sectionLabel}>
             {t('labels.unit')}
           </SectionHeader>
@@ -377,7 +377,6 @@ export const QuantityEditSheet: React.FC<QuantityEditSheetProps> = ({
       onDismiss={content.onClose}
       snapPoints={[]}
       enableDynamicSizing
-      contentContainerStyle={styles.content}
     >
       {opening && shown ? (
         <QuantityEditContent
@@ -391,14 +390,9 @@ export const QuantityEditSheet: React.FC<QuantityEditSheetProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  content: {
-    paddingTop: theme.spacing.sm,
-  },
+  // The sheet insets its content by the page gutter already.
   sections: {
-    paddingHorizontal: theme.spacing.md,
-  },
-  section: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
   sectionLabel: {
     marginBottom: theme.spacing.sm,

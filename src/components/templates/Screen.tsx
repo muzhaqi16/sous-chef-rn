@@ -67,6 +67,13 @@ interface ScreenBaseProps {
   /** Horizontal page inset. `none` is for a screen that bleeds to the edges. */
   gutter?: 'page' | 'none';
   /**
+   * The page's lead-in (`layout.pageTop`): on by default below any header, and
+   * on a headerless screen that asks for it. False when the first child brings
+   * its own: a tab strip, or a list whose content takes it from
+   * `useScreenListInset` so its rows scroll up to the header.
+   */
+  leadIn?: boolean;
+  /**
    * Loading, error, offline and empty all come from here, so a screen cannot
    * implement three of the four and leave a failed fetch reading "nothing yet".
    */
@@ -109,6 +116,7 @@ export const Screen: React.FC<ScreenProps> = props => {
     header,
     scroll = 'scroll',
     gutter = 'page',
+    leadIn,
     refresh,
     state,
     footer,
@@ -138,6 +146,7 @@ export const Screen: React.FC<ScreenProps> = props => {
   const variantStyles = styles.useVariants({
     gutter,
     chrome: variant === 'tab' ? 'tab' : 'other',
+    leadIn: leadIn ?? variant !== 'none',
   });
 
   const chrome =
@@ -189,7 +198,7 @@ export const Screen: React.FC<ScreenProps> = props => {
       // The list is the child; it takes the RNGH control because an RNGH
       // scrollable only routes its scroll gesture into a control from
       // `createNativeWrapper`.
-      return <View style={variantStyles.body}>{body}</View>;
+      return <View style={variantStyles.listBody}>{body}</View>;
     }
     if (scroll === 'form') {
       return (
@@ -303,6 +312,17 @@ const styles = StyleSheet.create(theme => ({
   body: {
     flex: 1,
   },
+  // In `list` the lead-in sits above the child, so a list that starts the page
+  // opts out and takes it in its own content.
+  listBody: {
+    flex: 1,
+    variants: {
+      leadIn: {
+        true: { paddingTop: theme.layout.pageTop },
+        false: {},
+      },
+    },
+  },
   // Chrome sits outside the body, so the body's gutter never reaches it. A tab
   // header is page content and takes one; a pushed screen's header insets itself.
   chromeInset: {
@@ -313,12 +333,18 @@ const styles = StyleSheet.create(theme => ({
       },
     },
   },
+  // A pushed screen's header to its first content, in every scroll mode.
   fixed: {
     flex: 1,
+    gap: theme.layout.sectionGap,
     variants: {
       gutter: {
         page: { paddingHorizontal: theme.layout.pageGutter },
         none: {},
+      },
+      leadIn: {
+        true: { paddingTop: theme.layout.pageTop },
+        false: {},
       },
     },
   },
@@ -335,12 +361,19 @@ const styles = StyleSheet.create(theme => ({
   footerBottom: (bottomInset: number) => ({
     paddingBottom: bottomInset + theme.spacing.sm,
   }),
+  // The page is a stack of sections: the scaffold spaces its children, and a
+  // child carries no outer margin of its own.
   scrollContent: {
     flexGrow: 1,
+    gap: theme.layout.sectionGap,
     variants: {
       gutter: {
         page: { paddingHorizontal: theme.layout.pageGutter },
         none: {},
+      },
+      leadIn: {
+        true: { paddingTop: theme.layout.pageTop },
+        false: {},
       },
     },
   },

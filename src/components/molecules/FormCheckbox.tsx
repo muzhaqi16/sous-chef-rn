@@ -24,7 +24,7 @@ export const FormCheckbox: React.FC<FormCheckboxProps> = ({
   containerStyle,
 }) => {
   return (
-    <View style={[styles.container, containerStyle]}>
+    <View style={containerStyle}>
       <AppPressable
         style={styles.checkboxRow}
         onPress={onPress}
@@ -57,9 +57,6 @@ export const FormCheckbox: React.FC<FormCheckboxProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.md,
-  },
   checkboxRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,5 +1,4 @@
 import React from 'react';
-import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { detailsPageBaseStyles } from './detailsPageStyles';
@@ -61,17 +60,15 @@ export const StoragePage: React.FC<StoragePageProps> = ({
     >
       <DropdownStack>
         {/* Storage Location */}
-        <View style={styles.section}>
-          <StorageLocationAutocompleteField
-            variant="inline"
-            label={t('addToPantry.storageLocation')}
-            value={storageLocation}
-            onChangeText={setStorageLocation}
-            placeholder={t('addToPantry.storageLocationPlaceholder')}
-            storageLocations={storageLocations}
-            onStorageLocationSelected={handleStorageLocationSelected}
-          />
-        </View>
+        <StorageLocationAutocompleteField
+          variant="inline"
+          label={t('addToPantry.storageLocation')}
+          value={storageLocation}
+          onChangeText={setStorageLocation}
+          placeholder={t('addToPantry.storageLocationPlaceholder')}
+          storageLocations={storageLocations}
+          onStorageLocationSelected={handleStorageLocationSelected}
+        />
 
         {/* Condition */}
         <SegmentedControl

@@ -1,7 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
 import { useTranslation, type TranslationKey } from '#i18n';
-import { StyleSheet } from 'react-native-unistyles';
 import {
   ChipScrollRow,
   type ChipOption,
@@ -46,24 +44,11 @@ export const NotificationFilters: React.FC<NotificationFiltersProps> = ({
   }));
 
   return (
-    <View style={styles.container}>
-      <ChipScrollRow<FilterTabId>
-        options={options}
-        selected={selectedCategory ?? ALL_TAB}
-        onSelect={id => onCategoryChange(id === ALL_TAB ? null : id)}
-        edgeFadeColor="background"
-      />
-    </View>
+    <ChipScrollRow<FilterTabId>
+      options={options}
+      selected={selectedCategory ?? ALL_TAB}
+      onSelect={id => onCategoryChange(id === ALL_TAB ? null : id)}
+      edgeFadeColor="background"
+    />
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  // Hairline separator below the filter strip so it reads as a distinct band
-  // above the list, consistent with the warm background showing through.
-  container: {
-    // The chip strip carries no inset of its own, and this screen has none.
-    paddingHorizontal: theme.layout.pageGutter,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-  },
-}));

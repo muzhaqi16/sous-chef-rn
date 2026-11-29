@@ -20,6 +20,7 @@ import { useReceiptMoney } from '../hooks/useReceiptCurrency';
 import type { ReceiptReview } from '../hooks/useReceiptReview';
 import { receiptsTestIDs } from '../testIDs';
 import { EARLIEST_RECEIPT_DAY } from '../utils/receiptDate';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 interface ReceiptReviewHeaderProps {
   review: ReceiptReview;
@@ -117,57 +118,61 @@ export const ReceiptReviewHeader: React.FC<ReceiptReviewHeaderProps> = ({
             />
           </View>
         </Reveal>
-        {storeOffer ? (
-          <ItemCard
-            id={storeOffer.id}
-            title={storeOffer.name}
-            subtitle={t('receipts.review.addsAddress')}
-            leftElement={storeIcon}
-            onPress={() => chooseStore(storeOffer)}
-            testID={receiptsTestIDs.reviewStoreOffer}
-          />
-        ) : null}
-        {storeChoices.length > 0 ? (
-          <View style={styles.storeChoices}>
-            <Text role="bodyStrong">
-              {t('receipts.review.storeChoicesTitle')}
-            </Text>
-            {storeChoices.map(choice => (
-              <ItemCard
-                key={choice.placeId}
-                id={choice.placeId}
-                title={choice.name}
-                subtitle={choice.address}
-                leftElement={storeIcon}
-                onPress={() => {
-                  void chooseStoreChoice(choice);
-                }}
-                testID={receiptsTestIDs.reviewStoreChoice(choice.placeId)}
-              />
-            ))}
-            {[...new Set(storeChoices.map(choice => choice.credit))].map(
-              credit => (
-                <Link
-                  key={credit}
-                  variant="caption"
-                  href={OPENSTREETMAP_COPYRIGHT}
-                >
-                  {credit}
-                </Link>
-              ),
-            )}
-          </View>
-        ) : null}
-        {dayIsScanDay ? (
-          <View>
-            {dateField}
-            <Text role="caption" tone="tertiary">
-              {t('receipts.review.dateScanned')}
-            </Text>
-          </View>
-        ) : (
-          dateField
-        )}
+        <View style={styles.stack}>
+          {storeOffer ? (
+            <ItemCard
+              id={storeOffer.id}
+              title={storeOffer.name}
+              subtitle={t('receipts.review.addsAddress')}
+              leftElement={storeIcon}
+              onPress={() => chooseStore(storeOffer)}
+              testID={receiptsTestIDs.reviewStoreOffer}
+            />
+          ) : null}
+          {storeChoices.length > 0 ? (
+            <View style={styles.storeChoices}>
+              <Text role="bodyStrong">
+                {t('receipts.review.storeChoicesTitle')}
+              </Text>
+              <RowGroup>
+                {storeChoices.map(choice => (
+                  <ItemCard
+                    key={choice.placeId}
+                    id={choice.placeId}
+                    title={choice.name}
+                    subtitle={choice.address}
+                    leftElement={storeIcon}
+                    onPress={() => {
+                      void chooseStoreChoice(choice);
+                    }}
+                    testID={receiptsTestIDs.reviewStoreChoice(choice.placeId)}
+                  />
+                ))}
+              </RowGroup>
+              {[...new Set(storeChoices.map(choice => choice.credit))].map(
+                credit => (
+                  <Link
+                    key={credit}
+                    variant="caption"
+                    href={OPENSTREETMAP_COPYRIGHT}
+                  >
+                    {credit}
+                  </Link>
+                ),
+              )}
+            </View>
+          ) : null}
+          {dayIsScanDay ? (
+            <View style={styles.dateWithNote}>
+              {dateField}
+              <Text role="caption" tone="tertiary">
+                {t('receipts.review.dateScanned')}
+              </Text>
+            </View>
+          ) : (
+            dateField
+          )}
+        </View>
       </View>
       <Text role="body" tone="secondary">
         {matchState === 'matching'
@@ -219,14 +224,22 @@ export const ReceiptReviewHeader: React.FC<ReceiptReviewHeaderProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  // In the revealed content, so the gap opens and closes with the field.
+  // In the revealed content, so the gap opens and closes with the field: the
+  // closed field keeps its zero-height container, which a gap would space.
   revealedStore: {
+    paddingBottom: theme.layout.stackGap,
+  },
+  // First in the list, so it carries the page's lead-in.
+  intro: {
+    gap: theme.layout.stackGap,
+    paddingTop: theme.layout.pageTop,
     paddingBottom: theme.spacing.md,
   },
-  intro: {
-    gap: theme.spacing.md,
-    paddingTop: theme.spacing.md,
-    paddingBottom: theme.spacing.md,
+  stack: {
+    gap: theme.layout.stackGap,
+  },
+  dateWithNote: {
+    gap: theme.spacing.xs,
   },
   storeWhere: {
     flexDirection: 'row',

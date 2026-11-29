@@ -390,7 +390,6 @@ const styles = StyleSheet.create(theme => ({
   quietTimeAlert: {
     backgroundColor: theme.colors.infoLight,
     padding: theme.spacing.md,
-    marginTop: theme.spacing.sm,
     borderRadius: theme.radii.sm,
     borderCurve: 'continuous',
     borderLeftWidth: theme.borderWidth.heavy,

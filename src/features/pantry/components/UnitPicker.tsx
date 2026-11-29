@@ -80,13 +80,11 @@ export const UnitPicker: React.FC<UnitPickerProps> = ({
   // picker with a spinner.
   if (loading && ranked.length === 0) {
     return (
-      <View style={commonStyles.bottomSheetSection}>
-        <View style={styles.loadingRow}>
-          <Text role="label" style={commonStyles.bottomSheetSectionLabel}>
-            {label}
-          </Text>
-          <MutedActivityIndicator size="small" />
-        </View>
+      <View style={styles.loadingRow}>
+        <Text role="label" style={commonStyles.bottomSheetSectionLabel}>
+          {label}
+        </Text>
+        <MutedActivityIndicator size="small" />
       </View>
     );
   }
@@ -111,7 +109,7 @@ export const UnitPicker: React.FC<UnitPickerProps> = ({
   };
 
   return (
-    <View style={commonStyles.bottomSheetSection}>
+    <View>
       <Text role="label" style={commonStyles.bottomSheetSectionLabel}>
         {label}
       </Text>

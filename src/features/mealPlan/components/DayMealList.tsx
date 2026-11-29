@@ -86,10 +86,12 @@ const styles = StyleSheet.create((theme, rt) => ({
   container: {
     flex: 1,
   },
+  // The list owns the gutter for everything it renders, rows included, and
+  // spaces its blocks: the header's notes and each meal's section.
   content: {
-    // The list owns the gutter for everything it renders, rows included.
     paddingHorizontal: theme.layout.pageGutter,
     paddingBottom: getScrollClearancePadding(rt.insets.bottom),
+    gap: theme.layout.stackGap,
   },
   contentEmpty: {
     flexGrow: 1,

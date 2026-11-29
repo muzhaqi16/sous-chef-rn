@@ -50,6 +50,7 @@ jest.mock('react-native-reanimated', () => {
     useDerivedValue: jest.fn(fn => mockSharedValue(fn())),
     useAnimatedGestureHandler: jest.fn(() => ({})),
     useAnimatedScrollHandler: jest.fn(() => ({})),
+    useScrollOffset: jest.fn(() => mockSharedValue(0)),
     useAnimatedRef: jest.fn(() => ({ current: null })),
     useAnimatedReaction: jest.fn(),
     useReducedMotion: jest.fn(() => false),

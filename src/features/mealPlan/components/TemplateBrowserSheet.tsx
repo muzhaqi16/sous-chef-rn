@@ -120,24 +120,26 @@ export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({
       }
     >
       <View style={styles.container}>
-        {/* Search bar */}
-        <SearchBar
-          placeholder={t('templateBrowser.searchPlaceholder')}
-          testID={mealPlanTestIDs.templateBrowserSearchInput}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          containerStyle={styles.search}
-        />
+        <View style={styles.controls}>
+          {/* Search bar */}
+          <SearchBar
+            placeholder={t('templateBrowser.searchPlaceholder')}
+            testID={mealPlanTestIDs.templateBrowserSearchInput}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            containerStyle={styles.search}
+          />
 
-        {/* Category chips */}
-        <ChipScrollRow
-          options={categories}
-          selected={selectedCategory}
-          onSelect={setSelectedCategory}
-          style={styles.chipScroll}
-          contentContainerStyle={styles.chipRowContent}
-          edgeFadeColor="surface"
-        />
+          {/* Category chips */}
+          <ChipScrollRow
+            options={categories}
+            selected={selectedCategory}
+            onSelect={setSelectedCategory}
+            style={styles.chipScroll}
+            contentContainerStyle={styles.chipRowContent}
+            edgeFadeColor="surface"
+          />
+        </View>
 
         {/* Template list */}
         {dataState !== 'ready' ? (
@@ -181,9 +183,11 @@ const styles = StyleSheet.create(theme => ({
   container: {
     flex: 1,
   },
+  controls: {
+    gap: theme.layout.stackGap,
+  },
   chipScroll: {
     maxHeight: 44,
-    marginBottom: theme.spacing.sm,
   },
   chipRowContent: {
     paddingHorizontal: theme.layout.pageGutter,
@@ -191,12 +195,13 @@ const styles = StyleSheet.create(theme => ({
   list: {
     flex: 1,
   },
-  // Each template is its own card in the sheet.
+  // Each template is its own card in the sheet; the rows scroll up to the
+  // chips, so the lead-in is the list's content.
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
+    paddingTop: theme.layout.stackGap,
   },
   search: {
     marginHorizontal: theme.layout.pageGutter,
-    marginBottom: theme.spacing.sm,
   },
 }));

@@ -87,7 +87,7 @@ export const NetWeightEntryList: React.FC<NetWeightEntryListProps> = ({
   };
 
   return (
-    <View>
+    <View style={styles.stack}>
       <SectionHeader style={styles.sectionTitleSpacing}>
         {t('netWeightEntry.sectionTitle')}
       </SectionHeader>
@@ -130,7 +130,6 @@ export const NetWeightEntryList: React.FC<NetWeightEntryListProps> = ({
             variant="secondary"
             onPress={handleAddEntry}
             disabled={disabled}
-            style={styles.addButton}
           >
             {t('netWeightEntry.addButton')}
           </Button>
@@ -140,14 +139,11 @@ export const NetWeightEntryList: React.FC<NetWeightEntryListProps> = ({
   );
 };
 
-// A row's fields space themselves below; the list adds space only under its
-// "Add" button, which edit modes hide.
 const styles = StyleSheet.create(theme => ({
-  addButton: {
-    marginBottom: theme.spacing.md,
+  stack: {
+    gap: theme.layout.stackGap,
   },
   sectionTitleSpacing: {
-    marginBottom: theme.spacing.md,
     paddingBottom: theme.spacing.sm,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.borderLight,

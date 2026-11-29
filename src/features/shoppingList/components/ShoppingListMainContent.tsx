@@ -329,19 +329,18 @@ export const ShoppingListMainContent: React.FC<
     actions: headerActions.length > 0 ? headerActions : undefined,
   };
 
-  // SearchBar rendered above tab pills (positioned above TabView in ShoppingListTabs)
-  const searchBarHeader = (
-    <View style={styles.searchBarContainer}>
-      <SearchBar
-        testID={shoppingListTestIDs.searchInput}
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder={t('shoppingListScreen.searchPlaceholder')}
-      />
-    </View>
+  // A control above the tabs, fixed with them (`ShoppingListTabs`).
+  const searchBar = (
+    <SearchBar
+      testID={shoppingListTestIDs.searchInput}
+      value={searchQuery}
+      onChangeText={setSearchQuery}
+      placeholder={t('shoppingListScreen.searchPlaceholder')}
+    />
   );
 
   const customListProps = {
+    leadingControls: searchBar,
     // Actions
     onTogglePurchase: handleTogglePurchaseAction,
     onMoveToPantry: openMoveToPantry,
@@ -571,41 +570,42 @@ export const ShoppingListMainContent: React.FC<
       scroll="list"
       gutter="none"
     >
-      {searchBarHeader}
-      <ShoppingListPermissionsProvider permissions={permissions}>
-        <ListTemplate
-          items={[]}
-          loading={isLoadingInitial}
-          onItemPress={id => {
-            if (currentListId) {
-              toShoppingListItemDetail({ listId: currentListId, itemId: id });
-            }
-          }}
-          itemSwipeActions={id => ({
-            left: [
-              editAction(() => {
-                if (currentListId) {
-                  toEditItem({ listId: currentListId, itemId: id });
-                }
-              }),
-            ],
-            right: [
-              {
-                ...deleteAction(() => {
-                  void handleDeleteItem(id);
+      <View style={styles.body}>
+        <ShoppingListPermissionsProvider permissions={permissions}>
+          <ListTemplate
+            items={[]}
+            loading={isLoadingInitial}
+            onItemPress={id => {
+              if (currentListId) {
+                toShoppingListItemDetail({ listId: currentListId, itemId: id });
+              }
+            }}
+            itemSwipeActions={id => ({
+              left: [
+                editAction(() => {
+                  if (currentListId) {
+                    toEditItem({ listId: currentListId, itemId: id });
+                  }
                 }),
-                removesRow: true,
-              },
-            ],
-          })}
-          onRefresh={handleRefresh}
-          emptyState={emptyStateConfig}
-          customListComponent={ShoppingListTabs}
-          customListProps={{
-            ...customListProps,
-          }}
-        />
-      </ShoppingListPermissionsProvider>
+              ],
+              right: [
+                {
+                  ...deleteAction(() => {
+                    void handleDeleteItem(id);
+                  }),
+                  removesRow: true,
+                },
+              ],
+            })}
+            onRefresh={handleRefresh}
+            emptyState={emptyStateConfig}
+            customListComponent={ShoppingListTabs}
+            customListProps={{
+              ...customListProps,
+            }}
+          />
+        </ShoppingListPermissionsProvider>
+      </View>
 
       {listSelector}
 
@@ -711,8 +711,9 @@ export const ShoppingListMainContent: React.FC<
   );
 };
 
-const styles = StyleSheet.create(theme => ({
-  searchBarContainer: {
-    paddingHorizontal: theme.layout.pageGutter,
+const styles = StyleSheet.create(() => ({
+  // The search bar over the tabs; the list takes its own space below them.
+  body: {
+    flex: 1,
   },
 }));

@@ -75,75 +75,66 @@ export const MemberSettingsSheet: React.FC<MemberSettingsSheetProps> = ({
       snapPoints={[]}
       title={name}
     >
-      <View>
-        {!!email && (
-          <Text role="caption" tone="secondary" style={styles.email}>
-            {email}
+      {!!email && (
+        <Text role="caption" tone="secondary">
+          {email}
+        </Text>
+      )}
+      {roles.length > 1 && (
+        <SegmentedControl
+          label={t('labels.role')}
+          options={roles}
+          value={role}
+          onChange={next => {
+            if (next !== role) onChangeRole(next);
+          }}
+          formatLabel={value => formatRole(value, t)}
+        />
+      )}
+      {!!onUpdatePermission && (
+        <View>
+          <Text role="label" tone="secondary">
+            {t('homeDetail.permissions')}
           </Text>
-        )}
-        {roles.length > 1 && (
-          <SegmentedControl
-            label={t('labels.role')}
-            options={roles}
-            value={role}
-            onChange={next => {
-              if (next !== role) onChangeRole(next);
-            }}
-            formatLabel={value => formatRole(value, t)}
-          />
-        )}
-        {!!onUpdatePermission && (
-          <View style={styles.permissions}>
-            <Text role="label" tone="secondary">
-              {t('homeDetail.permissions')}
-            </Text>
-            {PERMISSION_ROWS.map(({ key, labelKey }) => (
-              <SettingSwitch
-                key={key}
-                title={t(labelKey)}
-                value={permissions[key]}
-                disabled={!permissions[key] && !canGrant(key)}
-                onValueChange={value => onUpdatePermission(key, value)}
-                containerStyle={styles.permissionRow}
-              />
-            ))}
-          </View>
-        )}
-        <View style={styles.actions}>
-          {!!onTransferOwnership && (
-            <ActionMenuRow
-              icon="ribbon-outline"
-              label={t('homeDetail.makeOwner')}
-              disabled={transferDisabled}
-              onPress={() => {
-                onDismiss();
-                onTransferOwnership();
-              }}
+          {PERMISSION_ROWS.map(({ key, labelKey }) => (
+            <SettingSwitch
+              key={key}
+              title={t(labelKey)}
+              value={permissions[key]}
+              disabled={!permissions[key] && !canGrant(key)}
+              onValueChange={value => onUpdatePermission(key, value)}
+              containerStyle={styles.permissionRow}
             />
-          )}
+          ))}
+        </View>
+      )}
+      <View style={styles.actions}>
+        {!!onTransferOwnership && (
           <ActionMenuRow
-            icon="person-remove"
-            label={t('labels.remove')}
-            destructive
+            icon="ribbon-outline"
+            label={t('homeDetail.makeOwner')}
+            disabled={transferDisabled}
             onPress={() => {
               onDismiss();
-              onRemove();
+              onTransferOwnership();
             }}
           />
-        </View>
+        )}
+        <ActionMenuRow
+          icon="person-remove"
+          label={t('labels.remove')}
+          destructive
+          onPress={() => {
+            onDismiss();
+            onRemove();
+          }}
+        />
       </View>
     </Sheet>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  // Each block owns the space below it, as `SegmentedControl` does.
-  email: {
-    marginBottom: theme.spacing.md,
-  },
-  permissions: {
-    marginBottom: theme.spacing.lg,
-  },
   // The sheet's content owns the gutter.
   permissionRow: {
     paddingHorizontal: 0,

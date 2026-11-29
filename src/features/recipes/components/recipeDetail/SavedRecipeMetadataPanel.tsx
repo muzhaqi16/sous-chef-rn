@@ -106,7 +106,6 @@ export const SavedRecipeMetadataPanel: React.FC<
 
 const styles = StyleSheet.create(theme => ({
   container: {
-    marginBottom: theme.spacing.lg,
     gap: theme.spacing.xs,
   },
   detailRow: {

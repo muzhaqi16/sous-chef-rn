@@ -5,7 +5,6 @@ import {
   type Control,
   type UseFormSetFocus,
 } from 'react-hook-form';
-import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { detailsPageBaseStyles } from './detailsPageStyles';
@@ -94,46 +93,42 @@ export const MainDetailsPage: React.FC<MainDetailsPageProps> = ({
 
       <DropdownStack>
         {/* Brand */}
-        <View style={styles.section}>
-          <Controller
-            control={control}
-            name="brand"
-            render={({ field: { value, onChange, ref } }) => (
-              <BrandAutocompleteField
-                variant="inline"
-                label={t('labels.brand')}
-                value={value}
-                onChangeText={onChange}
-                placeholder={t('addToPantry.brandPlaceholder')}
-                suggestedBrands={suggestedBrands}
-                onBrandSelected={handleBrandSelected}
-                chaining={{
-                  inputRef: ref,
-                  returnKeyType: 'next',
-                  onSubmitEditing: () => setFocus('category'),
-                }}
-              />
-            )}
-          />
-        </View>
+        <Controller
+          control={control}
+          name="brand"
+          render={({ field: { value, onChange, ref } }) => (
+            <BrandAutocompleteField
+              variant="inline"
+              label={t('labels.brand')}
+              value={value}
+              onChangeText={onChange}
+              placeholder={t('addToPantry.brandPlaceholder')}
+              suggestedBrands={suggestedBrands}
+              onBrandSelected={handleBrandSelected}
+              chaining={{
+                inputRef: ref,
+                returnKeyType: 'next',
+                onSubmitEditing: () => setFocus('category'),
+              }}
+            />
+          )}
+        />
 
         {/* Category */}
-        <View style={styles.section}>
-          <Controller
-            control={control}
-            name="category"
-            render={({ field: { value, onChange, ref } }) => (
-              <CategoryAutocompleteField
-                variant="inline"
-                label={t('labels.category')}
-                value={value}
-                onChangeText={onChange}
-                placeholder={t('labels.eGDairyProduce')}
-                chaining={{ inputRef: ref, returnKeyType: 'done' }}
-              />
-            )}
-          />
-        </View>
+        <Controller
+          control={control}
+          name="category"
+          render={({ field: { value, onChange, ref } }) => (
+            <CategoryAutocompleteField
+              variant="inline"
+              label={t('labels.category')}
+              value={value}
+              onChangeText={onChange}
+              placeholder={t('labels.eGDairyProduce')}
+              chaining={{ inputRef: ref, returnKeyType: 'done' }}
+            />
+          )}
+        />
 
         {/* Expiration Date */}
         <DatePickerField

@@ -60,9 +60,7 @@ export const JoinHomeForm: React.FC<JoinHomeFormProps> = ({
           />
         )}
       />
-      {!!loadingPreview && (
-        <PrimaryActivityIndicator size="small" style={styles.previewLoader} />
-      )}
+      {!!loadingPreview && <PrimaryActivityIndicator size="small" />}
       {!!preview && (
         <View style={styles.previewCard}>
           <Text role="heading" style={styles.previewTitle}>
@@ -96,17 +94,14 @@ export const JoinHomeForm: React.FC<JoinHomeFormProps> = ({
 const styles = StyleSheet.create(theme => ({
   joinForm: {
     backgroundColor: theme.colors.surface,
+    gap: theme.layout.stackGap,
   },
   formActions: {
     flexDirection: 'row',
-    marginTop: theme.spacing.md,
     gap: theme.spacing.md,
   },
   button: {
     flex: 1,
-  },
-  previewLoader: {
-    marginVertical: theme.spacing.sm,
   },
   previewCard: {
     padding: theme.spacing.md,

@@ -4,7 +4,6 @@ import { Pressable } from '#components/atoms/themedComponents';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useTranslation } from '#i18n';
-import { commonStyles } from '#styles/commonStyles';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { listSettingsStyles as styles } from './styles';
 
@@ -31,10 +30,8 @@ export const ReminderSection: React.FC<ReminderSectionProps> = ({
   if (!listId || !canEdit) return null;
 
   return (
-    <View style={commonStyles.settingsSection}>
-      <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-        {t('shoppingListScreens.reminderSection')}
-      </Text>
+    <View style={styles.stack}>
+      <Text role="bodyStrong">{t('shoppingListScreens.reminderSection')}</Text>
 
       <DatePickerField
         label={t('shoppingListScreens.reminderDateLabel')}

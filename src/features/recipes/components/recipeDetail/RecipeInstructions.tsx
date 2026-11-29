@@ -54,25 +54,26 @@ export const RecipeInstructions: React.FC<RecipeInstructionsProps> = ({
   if (!Array.isArray(instructions) || instructions.length === 0) return null;
 
   return (
-    <View style={styles.section}>
+    <View>
       <SectionHeader style={styles.sectionTitleSpacing}>
         {t('recipes.instructions')}
       </SectionHeader>
-      {instructions.map((step: unknown, index) => {
-        const { num, text } = displayStep(step, index);
-        return <Step key={index} num={num} text={text} />;
-      })}
+      <View style={styles.steps}>
+        {instructions.map((step: unknown, index) => {
+          const { num, text } = displayStep(step, index);
+          return <Step key={index} num={num} text={text} />;
+        })}
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  section: {
-    marginBottom: theme.spacing.xl,
+  steps: {
+    gap: theme.spacing.md,
   },
   instructionStep: {
     flexDirection: 'row',
-    marginBottom: theme.spacing.md,
     gap: theme.spacing.sm,
   },
   stepNumber: {

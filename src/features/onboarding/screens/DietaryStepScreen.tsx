@@ -288,8 +288,9 @@ const styles = StyleSheet.create(theme => ({
   notices: {
     gap: theme.spacing.sm,
   },
+  // The control carries no margin, so its reveal holds the space on both sides.
   severity: {
-    paddingTop: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
   },
   chips: {
     flexDirection: 'row',

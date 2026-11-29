@@ -433,15 +433,13 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
           }}
         />
       </SheetHeaderSlot>
-      <View style={styles.header}>
-        <Text
-          role="caption"
-          tone="secondary"
-          testID={catalogTestIDs.addItemFormSubtitle}
-        >
-          {t(modeConfig.subtitle(!!barcode))}
-        </Text>
-      </View>
+      <Text
+        role="caption"
+        tone="secondary"
+        testID={catalogTestIDs.addItemFormSubtitle}
+      >
+        {t(modeConfig.subtitle(!!barcode))}
+      </Text>
 
       <BarcodeInfo
         scannedValue={scannedValue}
@@ -467,7 +465,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
         )}
 
         {activePage === 'Basics' && (
-          <View style={styles.section}>
+          <View>
             <MultiImagePicker
               images={selectedImages}
               onImagesChanged={setSelectedImages}
@@ -507,7 +505,7 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
                 into UnitEntry rows, so an empty list would read as "remove every
                 unit" rather than "left untouched". */}
             {!editing && (
-              <View style={styles.followingSection}>
+              <View>
                 <UnitEntryList
                   entries={unitEntries}
                   onEntriesChanged={handleUnitEntriesChanged}
@@ -529,13 +527,11 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
             expanded={showAdvanced}
             onToggle={() => toggleAdvanced(activePage)}
           >
-            <View style={styles.advancedContent}>
-              <DynamicFormFields
-                fields={activeTab.advanced}
-                control={control}
-                errors={errors}
-              />
-            </View>
+            <DynamicFormFields
+              fields={activeTab.advanced}
+              control={control}
+              errors={errors}
+            />
           </CollapsibleSection>
         )}
       </View>
@@ -544,25 +540,13 @@ const AddItemForm: React.FC<AddItemFormProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  header: {
-    marginBottom: theme.spacing.lg,
-  },
+  // A stack: its sections, and "More options" with what it reveals.
   form: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.layout.stackGap,
     zIndex: theme.zIndex.raised,
-  },
-  section: {
-    marginBottom: theme.spacing.xl,
-  },
-  // Space between sections, never after the last: "More options" follows it.
-  followingSection: {
-    marginTop: theme.spacing.xl,
   },
   notice: {
     marginTop: theme.spacing.sm,
-  },
-  advancedContent: {
-    paddingTop: theme.spacing.md,
   },
 }));
 

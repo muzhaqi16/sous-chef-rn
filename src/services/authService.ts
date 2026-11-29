@@ -225,7 +225,7 @@ async function handleLogin(
 
   logger.info('Auth success: Login successful');
   sessionHost().afterSignIn();
-  incrementLoginCount(user.id);
+  incrementLoginCount(user.id, user.onBoarded);
 
   // Navigation flow control
   if (!user.emailVerified) {

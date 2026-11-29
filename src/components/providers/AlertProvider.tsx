@@ -17,6 +17,7 @@ import { Text } from '#components/atoms/Text';
 import { zIndex } from '#theme/foundations/zIndex';
 import { motion } from '#theme/motion';
 import { kitTestIDs } from '#components/testIDs';
+import { useBackdropClaim } from '#components/providers/OverlayBackdropProvider';
 
 interface AlertCardProps {
   entry: AlertEntry;
@@ -266,6 +267,8 @@ const isRedundant = (alerts: AlertEntry[], entry: AlertEntry): boolean =>
       existing.message === entry.message,
   );
 
+const NO_SHARED_DIM = { opacity: 0 };
+
 interface AlertProviderProps {
   children: React.ReactNode;
 }
@@ -274,6 +277,9 @@ export const AlertProvider: React.FC<AlertProviderProps> = ({ children }) => {
   const [alerts, setAlerts] = useState<AlertEntry[]>([]);
   const waiting = useRef<(() => void)[]>([]);
   const open = alerts.length > 0;
+  // The Modal draws its own scrim. Its claim paints nothing; it tells tours and
+  // unasked prompts that a dialog is up, so none opens over it.
+  useBackdropClaim(open, NO_SHARED_DIM);
 
   useEffect(() => {
     alertService.init((entry: AlertEntry) => {

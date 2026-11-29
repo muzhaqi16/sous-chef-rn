@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { Pressable } from '#components/atoms/themedComponents';
+import { TextLink } from '#components/atoms/TextLink';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
 import { FlashList } from '@shopify/flash-list';
@@ -89,7 +89,6 @@ const TagPickerContent: React.FC<TagPickerContentProps> = ({
             value={searchQuery}
             onChangeText={setSearchQuery}
             autoCapitalize="none"
-            containerStyle={styles.search}
           />
         )}
 
@@ -102,18 +101,11 @@ const TagPickerContent: React.FC<TagPickerContentProps> = ({
                 })}
           </Text>
           {selectedTags.length > 0 && (
-            <Pressable
-              onPress={handleClearAll}
-              style={({ pressed }) => pressed && styles.pressed}
-            >
-              <Text role="label" tone="accent">
-                {t('labels.clearAll')}
-              </Text>
-            </Pressable>
+            <TextLink label={t('labels.clearAll')} onPress={handleClearAll} />
           )}
         </View>
 
-        <Divider style={styles.dividerGap} />
+        <Divider />
       </View>
 
       {/* The list fills what the header leaves. */}
@@ -176,6 +168,7 @@ export const TagPicker: React.FC<TagPickerProps> = ({
 const styles = StyleSheet.create(theme => ({
   header: {
     paddingHorizontal: theme.layout.pageGutter,
+    gap: theme.layout.stackGap,
   },
   selectionRow: {
     flexDirection: 'row',
@@ -198,11 +191,10 @@ const styles = StyleSheet.create(theme => ({
   tagName: {
     flex: 1,
   },
-  dividerGap: {
-    marginVertical: theme.spacing.md,
-  },
+  // The rows scroll up to the divider, so the lead-in is the list's content.
   tagListContent: {
     paddingHorizontal: theme.layout.pageGutter,
+    paddingTop: theme.layout.stackGap,
     paddingBottom: theme.spacing.sm,
   },
   tagSeparator: {
@@ -216,11 +208,5 @@ const styles = StyleSheet.create(theme => ({
     paddingHorizontal: theme.layout.pageGutter,
     paddingVertical: theme.spacing.lg,
     alignItems: 'center',
-  },
-  pressed: {
-    opacity: theme.opacity.pressed,
-  },
-  search: {
-    marginBottom: theme.spacing.md,
   },
 }));

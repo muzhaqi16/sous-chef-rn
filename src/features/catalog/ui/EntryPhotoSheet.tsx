@@ -112,8 +112,8 @@ export const EntryPhotoSheet: React.FC<EntryPhotoSheetProps> = ({
       snapPoints={[]}
       title={t('entryPhoto.title')}
     >
-      <View testID={catalogTestIDs.entryPhotoSheet}>
-        <Text role="caption" tone="secondary" style={styles.note}>
+      <View style={styles.stack} testID={catalogTestIDs.entryPhotoSheet}>
+        <Text role="caption" tone="secondary">
           {t('entryPhoto.privacyNote')}
         </Text>
         {busy ? (
@@ -137,8 +137,8 @@ export const EntryPhotoSheet: React.FC<EntryPhotoSheetProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  note: {
-    marginBottom: theme.spacing.md,
+  stack: {
+    gap: theme.layout.stackGap,
   },
   choices: {
     gap: theme.spacing.sm,

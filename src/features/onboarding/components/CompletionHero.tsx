@@ -115,6 +115,5 @@ const styles = StyleSheet.create(theme => ({
   hero: {
     alignItems: 'center',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.xl,
   },
 }));

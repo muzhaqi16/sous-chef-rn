@@ -1,6 +1,4 @@
 import React from 'react';
-import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import type { MealType } from '#graphql/generated/schemaTypes';
 import { MonthCalendar } from '#components/atoms/MonthCalendar';
@@ -83,26 +81,22 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         listHeader={
           <>
             {plan.mealsIncomplete ? (
-              <View style={styles.headerBlock}>
-                <AlertBanner
-                  variant="warning"
-                  icon="cloud-offline-outline"
-                  iconLibrary="Ionicons"
-                  title={t('mealPlanMain.mealsIncompleteTitle')}
-                  subtitle={t('mealPlanMain.mealsIncompleteBody')}
-                  onPress={plan.retryRemainingMeals}
-                  showChevron={false}
-                  testID={mealPlanTestIDs.mealsIncomplete}
-                />
-              </View>
+              <AlertBanner
+                variant="warning"
+                icon="cloud-offline-outline"
+                iconLibrary="Ionicons"
+                title={t('mealPlanMain.mealsIncompleteTitle')}
+                subtitle={t('mealPlanMain.mealsIncompleteBody')}
+                onPress={plan.retryRemainingMeals}
+                showChevron={false}
+                testID={mealPlanTestIDs.mealsIncomplete}
+              />
             ) : null}
             {plan.nutritionSummary ? (
-              <View style={styles.headerBlock}>
-                <NutritionSummaryCard
-                  nutritionSummary={plan.nutritionSummary}
-                  nutritionGoalProgress={plan.mealPlan?.nutritionGoalProgress}
-                />
-              </View>
+              <NutritionSummaryCard
+                nutritionSummary={plan.nutritionSummary}
+                nutritionGoalProgress={plan.mealPlan?.nutritionGoalProgress}
+              />
             ) : null}
           </>
         }
@@ -110,9 +104,3 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
     </>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  headerBlock: {
-    marginBottom: theme.spacing.sm,
-  },
-}));

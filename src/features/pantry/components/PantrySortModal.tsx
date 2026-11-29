@@ -70,7 +70,7 @@ export const PantrySortModal: React.FC<PantrySortModalProps> = ({
       snapPoints={['45%']}
       title={t('pantrySort.title')}
     >
-      <View testID={pantryTestIDs.sortModal}>
+      <View testID={pantryTestIDs.sortModal} style={styles.options}>
         {SORT_OPTIONS.map(option => (
           <AppPressable
             key={option.key}
@@ -119,6 +119,9 @@ export const PantrySortModal: React.FC<PantrySortModalProps> = ({
 PantrySortModal.displayName = 'PantrySortModal';
 
 const styles = StyleSheet.create(theme => ({
+  options: {
+    gap: theme.layout.rowGap,
+  },
   sortOption: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -126,7 +129,6 @@ const styles = StyleSheet.create(theme => ({
     paddingHorizontal: theme.spacing.base,
     borderRadius: theme.radii.lg,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.sm,
     gap: theme.spacing.md,
   },
   sortOptionActive: {

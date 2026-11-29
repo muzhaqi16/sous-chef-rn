@@ -14,6 +14,7 @@ import {
 } from '#features/shoppingList/hooks/usePendingListInvites';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SelectorSectionHeader } from './SelectorSectionHeader';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 /** The list selector's invitations; nothing while none waits on the reader. */
 export const PendingListInvites: React.FC<
@@ -30,59 +31,61 @@ export const PendingListInvites: React.FC<
         icon="mail-outline"
         title={t('labels.pendingInvitations')}
       />
-      {invites.map(invite => {
-        const role = t(ROLE_PERMISSIONS[invite.role].labelKey);
-        const inFlight =
-          answering?.inviteId === invite.id ? answering.answer : null;
-        return (
-          <RowCard
-            key={invite.id}
-            testID={shoppingListTestIDs.pendingInvite(invite.id)}
-          >
-            <View style={commonStyles.rowSurface}>
-              <View style={commonStyles.rowContent}>
-                <View style={styles.text}>
-                  <Text role={rowType.title} numberOfLines={1}>
-                    {invite.listName}
-                  </Text>
-                  <Text
-                    role={rowType.subtitle}
-                    tone="secondary"
-                    numberOfLines={2}
-                    style={commonStyles.rowTextGap}
+      <RowGroup>
+        {invites.map(invite => {
+          const role = t(ROLE_PERMISSIONS[invite.role].labelKey);
+          const inFlight =
+            answering?.inviteId === invite.id ? answering.answer : null;
+          return (
+            <RowCard
+              key={invite.id}
+              testID={shoppingListTestIDs.pendingInvite(invite.id)}
+            >
+              <View style={commonStyles.rowSurface}>
+                <View style={commonStyles.rowContent}>
+                  <View style={styles.text}>
+                    <Text role={rowType.title} numberOfLines={1}>
+                      {invite.listName}
+                    </Text>
+                    <Text
+                      role={rowType.subtitle}
+                      tone="secondary"
+                      numberOfLines={2}
+                      style={commonStyles.rowTextGap}
+                    >
+                      {invite.inviterName
+                        ? t('listInvites.invitedBy', {
+                            name: invite.inviterName,
+                            role,
+                          })
+                        : t('listInvites.invitedAnonymously', { role })}
+                    </Text>
+                  </View>
+                  <Button
+                    size="small"
+                    variant="outline"
+                    onPress={() => decline(invite)}
+                    loading={inFlight === 'decline'}
+                    disabled={!!answering}
+                    testID={shoppingListTestIDs.pendingInviteDecline(invite.id)}
                   >
-                    {invite.inviterName
-                      ? t('listInvites.invitedBy', {
-                          name: invite.inviterName,
-                          role,
-                        })
-                      : t('listInvites.invitedAnonymously', { role })}
-                  </Text>
+                    {t('labels.decline')}
+                  </Button>
+                  <Button
+                    size="small"
+                    onPress={() => accept(invite)}
+                    loading={inFlight === 'accept'}
+                    disabled={!!answering}
+                    testID={shoppingListTestIDs.pendingInviteAccept(invite.id)}
+                  >
+                    {t('labels.accept')}
+                  </Button>
                 </View>
-                <Button
-                  size="small"
-                  variant="outline"
-                  onPress={() => decline(invite)}
-                  loading={inFlight === 'decline'}
-                  disabled={!!answering}
-                  testID={shoppingListTestIDs.pendingInviteDecline(invite.id)}
-                >
-                  {t('labels.decline')}
-                </Button>
-                <Button
-                  size="small"
-                  onPress={() => accept(invite)}
-                  loading={inFlight === 'accept'}
-                  disabled={!!answering}
-                  testID={shoppingListTestIDs.pendingInviteAccept(invite.id)}
-                >
-                  {t('labels.accept')}
-                </Button>
               </View>
-            </View>
-          </RowCard>
-        );
-      })}
+            </RowCard>
+          );
+        })}
+      </RowGroup>
     </View>
   );
 };

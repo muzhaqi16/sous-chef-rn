@@ -16,6 +16,7 @@ import {
   type HomeViewer,
 } from '#features/home/utils/homePermissions';
 import type { HomeDetailScreen_HomeFragment } from '#features/home/screens/HomeDetailScreen.generated';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 type MemberNode =
   HomeDetailScreen_HomeFragment['membersConnection']['edges'][number]['node'];
@@ -78,28 +79,30 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
     <View>
       {/* Active Members */}
       {members.length > 0 ? (
-        members.map(member => {
-          const { isCurrentUser, displayName } = resolveMemberLabel(member);
+        <RowGroup>
+          {members.map(member => {
+            const { isCurrentUser, displayName } = resolveMemberLabel(member);
 
-          return (
-            <HomeMemberCard
-              key={member.id}
-              memberRef={member}
-              displayName={displayName}
-              isCurrentUser={isCurrentUser}
-              viewer={viewer}
-              onChangeRole={role => onChangeRole(member.id, role)}
-              onRemove={() => onRemove(member.id, displayName)}
-              onTransferOwnership={() =>
-                onTransferOwnership(member.userId, displayName)
-              }
-              transferDisabled={transferringOwnership}
-              onUpdatePermission={(permission, value) =>
-                onUpdatePermission(member.id, permission, value)
-              }
-            />
-          );
-        })
+            return (
+              <HomeMemberCard
+                key={member.id}
+                memberRef={member}
+                displayName={displayName}
+                isCurrentUser={isCurrentUser}
+                viewer={viewer}
+                onChangeRole={role => onChangeRole(member.id, role)}
+                onRemove={() => onRemove(member.id, displayName)}
+                onTransferOwnership={() =>
+                  onTransferOwnership(member.userId, displayName)
+                }
+                transferDisabled={transferringOwnership}
+                onUpdatePermission={(permission, value) =>
+                  onUpdatePermission(member.id, permission, value)
+                }
+              />
+            );
+          })}
+        </RowGroup>
       ) : (
         <View style={styles.emptyInset}>
           <Icon name="people-outline" size="md" tone="textSecondary" />

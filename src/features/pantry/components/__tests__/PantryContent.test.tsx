@@ -42,7 +42,6 @@ function Sheet({ open }: { open: boolean }) {
 }
 
 const props = (over: Partial<PantryContentProps> = {}): PantryContentProps => ({
-  pantryName: 'Kitchen',
   items: [],
   locationFilter: 'all',
   onLocationFilterChange: jest.fn(),
@@ -173,58 +172,30 @@ describe('the order of the rows', () => {
   });
 });
 
-// A server-mode switch refetches: the old tab's rows must not pose as the new.
+// A tab arrives from its data hook with its own rows or with none, never the
+// tab it left (`usePantryQueryFilterSwitch.test.ts`), so the list shows what it
+// is handed, while the network checks it too.
 describe('switching what the list shows', () => {
-  const counts = { all: 1, fridge: 0, freezer: 0, pantry: 0 };
+  const counts = { all: 1, fridge: 1, freezer: 0, pantry: 0 };
 
-  it('covers the stale rows while the new tab is fetched, then lifts for good', () => {
-    const { update } = renderContent(
-      { serverMode: true, locationCounts: counts },
-      MILK,
-    );
+  it('shows a tab it holds rows for at once, never a skeleton over them', () => {
+    const { update } = renderContent({ locationCounts: counts }, MILK);
 
     fireEvent.press(tab('fridge'));
-    update({ locationFilter: 'fridge', fetching: true });
+    update({ locationFilter: 'fridge' });
+
+    expect(shownNames()).toEqual(['Milk']);
+    expect(screen.queryByTestId(pantryTestIDs.loading)).toBeNull();
+  });
+
+  it('holds skeletons for a tab whose rows are still coming', () => {
+    const { update } = renderContent({ locationCounts: counts }, MILK);
+
+    fireEvent.press(tab('fridge'));
+    update({ locationFilter: 'fridge', loading: true, items: [] });
+
+    expect(skeletonShown()).toBe(true);
     expect(shownNames()).toEqual([]);
-    expect(skeletonShown()).toBe(true);
-
-    update({ locationFilter: 'fridge', fetching: false });
-    expect(shownNames()).toEqual(['Milk']);
-
-    update({ locationFilter: 'fridge', fetching: true });
-    expect(shownNames()).toEqual(['Milk']);
-  });
-
-  it('covers the stale order while a new sort is fetched, then lifts', () => {
-    const { update } = renderContent(
-      { serverMode: true, useServerSort: true, locationCounts: counts },
-      MILK,
-    );
-
-    fireEvent.press(screen.getByTestId(pantryTestIDs.sortButton));
-    fireEvent.press(
-      screen.getByTestId(pantryTestIDs.sortOption(PantrySortOption.EXPIRY)),
-    );
-    update({ fetching: true });
-    expect(skeletonShown()).toBe(true);
-
-    update({ fetching: false });
-    expect(shownNames()).toEqual(['Milk']);
-  });
-
-  // A latch armed in server mode, with the fetch never started, must not blank
-  // the rows at the next background fetch once the pantry reads client-side.
-  it('drops a pending switch when the list stops fetching per tab', () => {
-    const { update } = renderContent(
-      { serverMode: true, locationCounts: counts },
-      MILK,
-    );
-
-    fireEvent.press(tab('fridge'));
-    update({ serverMode: false });
-    update({ serverMode: false, fetching: true });
-
-    expect(shownNames()).toEqual(['Milk']);
   });
 });
 
@@ -253,15 +224,6 @@ describe('rows behind a sheet', () => {
 });
 
 describe('the chrome', () => {
-  it("opens Select pantry from the pantry's name", () => {
-    const onSettingsPress = jest.fn();
-    renderContent({ onSettingsPress }, MILK);
-
-    fireEvent.press(screen.getByTestId(pantryTestIDs.selectPantryButton));
-
-    expect(onSettingsPress).toHaveBeenCalledTimes(1);
-  });
-
   it("shows each tab's count", () => {
     renderContent({ locationCounts: { all: 3, fridge: 2 } }, MILK);
 

@@ -197,7 +197,6 @@ export const DietaryProfileScreen: React.FC = () => {
       <Animated.View
         entering={FadeIn.duration(motion.timing.SLOW)}
         layout={LinearTransition}
-        style={styles.sectionContainer}
       >
         <Text role="bodyStrong" tone="secondary">
           {t('dietary.restrictions')}
@@ -224,7 +223,6 @@ export const DietaryProfileScreen: React.FC = () => {
         <Animated.View
           entering={FadeIn.duration(motion.timing.SLOW).delay(50)}
           layout={LinearTransition}
-          style={styles.sectionContainer}
         >
           <Text role="bodyStrong" tone="secondary">
             {t('dietary.sharedWith')}
@@ -241,7 +239,6 @@ export const DietaryProfileScreen: React.FC = () => {
       <Animated.View
         entering={FadeIn.duration(motion.timing.SLOW).delay(100)}
         layout={LinearTransition}
-        style={styles.sectionContainer}
       >
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
@@ -277,7 +274,6 @@ export const DietaryProfileScreen: React.FC = () => {
       <Animated.View
         entering={FadeIn.duration(motion.timing.SLOW).delay(150)}
         layout={LinearTransition}
-        style={styles.sectionContainer}
       >
         <View style={styles.sectionCard}>
           <View style={styles.sectionHeaderRow}>
@@ -355,10 +351,6 @@ export const DietaryProfileScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create(theme => ({
-  sectionContainer: {
-    marginBottom: theme.spacing.sm,
-    marginTop: theme.spacing.md,
-  },
   sectionCard: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,

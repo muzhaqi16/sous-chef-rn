@@ -127,7 +127,7 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
 
   if (images.length === 0) {
     return (
-      <View style={styles.container}>
+      <View>
         <Text role="bodyStrong" style={styles.label}>
           {resolvedLabel}
         </Text>
@@ -154,7 +154,7 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
   }
 
   return (
-    <View style={styles.container}>
+    <View>
       <Text role="bodyStrong" style={styles.label}>
         {resolvedLabel} ({images.length}/{maxImages})
       </Text>
@@ -258,9 +258,6 @@ export const MultiImagePicker: React.FC<MultiImagePickerProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginTop: theme.spacing.sm,
-  },
   label: {
     marginBottom: theme.spacing.sm,
   },

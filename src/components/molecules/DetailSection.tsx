@@ -36,7 +36,7 @@ export const DetailSection: React.FC<DetailSectionProps> = ({
   children,
 }) =>
   transparent ? (
-    <View style={[styles.sectionTransparent, !!fill && styles.fill]}>
+    <View style={fill ? styles.fill : undefined}>
       {!!title && (
         <SectionHeader style={styles.sectionHeading}>{title}</SectionHeader>
       )}
@@ -66,16 +66,11 @@ export const DetailSection: React.FC<DetailSectionProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   section: {
-    marginBottom: theme.spacing.md,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.md,
   },
   sectionFlush: {
-    marginBottom: theme.spacing.md,
     paddingVertical: theme.spacing.xs,
-  },
-  sectionTransparent: {
-    marginBottom: theme.spacing.md,
   },
   fill: {
     flex: 1,

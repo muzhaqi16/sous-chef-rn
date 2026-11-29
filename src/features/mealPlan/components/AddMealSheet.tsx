@@ -197,31 +197,32 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
 
   return (
     <View style={styles.content}>
-      {/* Meal type selector */}
-      <ChipScrollRow
-        options={mealTypeOptions}
-        selected={selectedMealType}
-        onSelect={setSelectedMealType}
-        style={styles.mealTypeScroll}
-        contentContainerStyle={styles.mealTypeContent}
-        edgeFadeColor="surface"
-      />
-
-      {/* Search input */}
-      <View style={styles.searchBarWrapper}>
-        <SearchBar
-          ref={searchBarRef}
-          placeholder={t('addMealSheet.searchPlaceholder')}
-          testID={mealPlanTestIDs.addMealSearchInput}
-          onChangeText={setSearchQuery}
-          onSubmitEditing={handleSearchCatalog}
-          returnKeyType="search"
-          onClear={handleClearSearch}
-          isLoading={searchingCatalog}
-          debounceMs={500}
-          autoCapitalize="none"
-          maxLength={MAX_RECIPE_QUERY_LENGTH}
+      <View style={styles.controls}>
+        {/* Meal type selector */}
+        <ChipScrollRow
+          options={mealTypeOptions}
+          selected={selectedMealType}
+          onSelect={setSelectedMealType}
+          contentContainerStyle={styles.mealTypeContent}
+          edgeFadeColor="surface"
         />
+
+        {/* Search input */}
+        <View style={styles.searchBarWrapper}>
+          <SearchBar
+            ref={searchBarRef}
+            placeholder={t('addMealSheet.searchPlaceholder')}
+            testID={mealPlanTestIDs.addMealSearchInput}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={handleSearchCatalog}
+            returnKeyType="search"
+            onClear={handleClearSearch}
+            isLoading={searchingCatalog}
+            debounceMs={500}
+            autoCapitalize="none"
+            maxLength={MAX_RECIPE_QUERY_LENGTH}
+          />
+        </View>
       </View>
 
       {/* Only the saved-recipe rows repeat; everything else is a fixed block
@@ -438,8 +439,8 @@ const styles = StyleSheet.create(theme => ({
   content: {
     flex: 1,
   },
-  mealTypeScroll: {
-    marginBottom: theme.spacing.md,
+  controls: {
+    gap: theme.layout.stackGap,
   },
   mealTypeContent: {
     paddingHorizontal: theme.layout.pageGutter,
@@ -448,8 +449,10 @@ const styles = StyleSheet.create(theme => ({
   searchBarWrapper: {
     paddingHorizontal: theme.layout.pageGutter,
   },
+  // The lead-in is the list's content, so its rows scroll up to the search.
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
+    paddingTop: theme.layout.stackGap,
     paddingBottom: theme.spacing.xl,
   },
   customMealRow: {

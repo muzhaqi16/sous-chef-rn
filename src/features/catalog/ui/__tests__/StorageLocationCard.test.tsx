@@ -13,7 +13,6 @@ jest.mock('#components/atoms/Icon', () => ({
 
 jest.mock('#styles/commonStyles', () => ({
   commonStyles: {
-    card: {},
     shadow: {},
     row: {},
     rowSpaceBetween: {},

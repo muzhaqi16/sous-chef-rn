@@ -39,7 +39,7 @@ export const TemplateSection: React.FC<TemplateSectionProps> = ({
   if (!listId || !canEdit) return null;
 
   return (
-    <View style={commonStyles.settingsSection}>
+    <View>
       <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
         {t('shoppingListScreens.templateSection')}
       </Text>

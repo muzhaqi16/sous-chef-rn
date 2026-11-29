@@ -53,7 +53,6 @@ export const StoresOffer = ({ homeId }: { homeId: string }) => {
 const styles = StyleSheet.create(theme => ({
   offer: {
     alignSelf: 'stretch',
-    marginTop: theme.spacing.xl,
     gap: theme.spacing.sm,
   },
 }));

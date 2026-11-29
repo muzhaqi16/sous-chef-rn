@@ -20,9 +20,9 @@ export const NotificationGroupHeader: React.FC<
 };
 
 const styles = StyleSheet.create(theme => ({
+  // No fill: the card above casts its shadow across this row.
   container: {
     paddingVertical: theme.spacing.sm,
-    backgroundColor: theme.colors.background,
   },
   title: {
     textTransform: 'uppercase',

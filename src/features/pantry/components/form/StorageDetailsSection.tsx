@@ -89,7 +89,7 @@ export const StorageDetailsSection: React.FC<StorageDetailsSectionProps> = ({
 
   return (
     <View style={styles.section}>
-      <SectionHeader style={styles.sectionTitleSpacing}>
+      <SectionHeader style={styles.sectionTitle}>
         {t('itemForm.storageDetails')}
       </SectionHeader>
 
@@ -145,17 +145,14 @@ export const StorageDetailsSection: React.FC<StorageDetailsSectionProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   section: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
-  sectionTitleSpacing: {
-    marginBottom: theme.spacing.md,
+  sectionTitle: {
     paddingBottom: theme.spacing.sm,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.border,
   },
   field: {
-    marginBottom: theme.spacing.lg,
+    gap: theme.spacing.sm,
   },
-  // Content-sized pill sharing the sibling inputs' md radius, with tighter
-  // vertical padding so it doesn't read taller than them.
 }));

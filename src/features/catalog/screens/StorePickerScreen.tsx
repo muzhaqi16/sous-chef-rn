@@ -200,7 +200,7 @@ export const StorePickerScreen: React.FC<
                   testID={catalogTestIDs.storePickerZip}
                 />
                 {nearMe.state === 'blocked' ? (
-                  <>
+                  <View style={styles.nearMe}>
                     <Text role="caption" tone="secondary">
                       {t('storePicker.locationOff')}
                     </Text>
@@ -210,9 +210,9 @@ export const StorePickerScreen: React.FC<
                       title={t('labels.openSettings')}
                       onPress={nearMe.openSettings}
                     />
-                  </>
+                  </View>
                 ) : nearMe.state === 'declined' ? null : (
-                  <>
+                  <View style={styles.nearMe}>
                     {nearMe.state === 'failed' ? (
                       <Text role="caption" tone="secondary">
                         {t('storePicker.locationFailed')}
@@ -229,7 +229,7 @@ export const StorePickerScreen: React.FC<
                       }}
                       testID={catalogTestIDs.storePickerNearMe}
                     />
-                  </>
+                  </View>
                 )}
                 {search.credit ? (
                   <Link variant="caption" href={OPENSTREETMAP_COPYRIGHT}>
@@ -316,6 +316,10 @@ export const StorePickerScreen: React.FC<
 const styles = StyleSheet.create(theme => ({
   offline: {
     gap: theme.spacing.xs,
+  },
+  // Why locating is off or failed, kept with the button it explains.
+  nearMe: {
+    gap: theme.spacing.sm,
   },
   note: {
     paddingVertical: theme.spacing.md,

@@ -63,48 +63,41 @@ export const NotificationDetailScreen: React.FC<
             </Text>
           </View>
 
-          <View style={styles.content}>
-            <View style={styles.body}>
-              {recommended.length > 0 ? (
-                <RecommendedRecipeList
-                  recipes={recommended}
-                  fallback={message}
-                />
-              ) : (
-                message
-              )}
+          {recommended.length > 0 ? (
+            <RecommendedRecipeList recipes={recommended} fallback={message} />
+          ) : (
+            message
+          )}
+
+          {!!details && (
+            <View style={styles.detailsContainer}>
+              <Text role="label" tone="secondary" style={styles.detailsTitle}>
+                {t('labels.details')}
+              </Text>
+              <Text role="caption" tone="primary">
+                {details}
+              </Text>
             </View>
+          )}
 
-            {!!details && (
-              <View style={styles.detailsContainer}>
-                <Text role="label" tone="secondary" style={styles.detailsTitle}>
-                  {t('labels.details')}
-                </Text>
-                <Text role="caption" tone="primary">
-                  {details}
-                </Text>
-              </View>
-            )}
-
-            {!!notification.requiresAction && !!notification.actionType && (
-              <AppPressable
-                style={styles.actionButton}
-                onPress={() =>
-                  notification.actionType === 'VIEW_EXPIRING_ITEMS'
-                    ? openReminder(notification)
-                    : handleNotificationAction(notification)
-                }
-              >
-                <Text role="bodyStrong" style={styles.actionButtonText}>
-                  {notification.actionType === 'ACCEPT_HOME_INVITE'
-                    ? t('notifications.acceptHomeInvitation')
-                    : notification.actionType === 'VIEW_EXPIRING_ITEMS'
-                    ? t('notifications.takeAction')
-                    : t('notifications.acceptInvitation')}
-                </Text>
-              </AppPressable>
-            )}
-          </View>
+          {!!notification.requiresAction && !!notification.actionType && (
+            <AppPressable
+              style={styles.actionButton}
+              onPress={() =>
+                notification.actionType === 'VIEW_EXPIRING_ITEMS'
+                  ? openReminder(notification)
+                  : handleNotificationAction(notification)
+              }
+            >
+              <Text role="bodyStrong" style={styles.actionButtonText}>
+                {notification.actionType === 'ACCEPT_HOME_INVITE'
+                  ? t('notifications.acceptHomeInvitation')
+                  : notification.actionType === 'VIEW_EXPIRING_ITEMS'
+                  ? t('notifications.takeAction')
+                  : t('notifications.acceptInvitation')}
+              </Text>
+            </AppPressable>
+          )}
         </SubScreen>
       )}
     </NotificationActionHandler>
@@ -114,7 +107,6 @@ export const NotificationDetailScreen: React.FC<
 const styles = StyleSheet.create(theme => ({
   header: {
     alignItems: 'center',
-    marginTop: theme.spacing.md,
     padding: theme.spacing.xl,
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.lg,
@@ -132,18 +124,11 @@ const styles = StyleSheet.create(theme => ({
   title: {
     marginBottom: theme.spacing.sm,
   },
-  content: {
-    paddingTop: theme.spacing.lg,
-  },
-  body: {
-    marginBottom: theme.spacing.lg,
-  },
   detailsContainer: {
     backgroundColor: theme.colors.surface,
     padding: theme.spacing.md,
     borderRadius: theme.radii.sm,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.lg,
   },
   detailsTitle: {
     marginBottom: theme.spacing.sm,

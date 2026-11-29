@@ -1,7 +1,8 @@
 // ============================================
 // Per-account tutorial progress: the hints shown, the Getting started card,
-// the unasked-tip clock, the push ask, and how many times each account has
-// signed in (post-login modals space themselves out with it). Keyed by user
+// the unasked-tip clock, the push ask, whether its tours were met on another
+// device, and how many times each account has signed in (post-login modals
+// space themselves out with it). Keyed by user
 // so a shared device keeps them apart, and kept through sign-out.
 // ============================================
 
@@ -36,13 +37,19 @@ export interface TutorialState {
   /** Per account: the push ask was answered, yes or no. */
   pushAskAnswered: Record<string, boolean>;
   /**
+   * Per account: set up on another device before its first sign-in here, so
+   * its first-run tours do not show here unasked. Replay tips clears it.
+   */
+  toursMetElsewhere: Record<string, boolean>;
+  /**
    * Per account: what it has done that a contextual tip waits for, such as a
    * first saved recipe. Replay tips keeps them: they are facts, not tips.
    */
   tipFacts: Record<string, string[]>;
 
   markFeatureHintShown: (key: string) => void;
-  incrementLoginCount: (userId: string) => void;
+  /** `onBoarded`: the account was set up when it signed in. */
+  incrementLoginCount: (userId: string, onBoarded: boolean) => void;
   recordUnpromptedTip: (userId: string, at: number) => void;
   /** Getting started items seen done; they stay done on this device. */
   markGettingStartedDone: (userId: string, items: string[]) => void;
@@ -67,6 +74,7 @@ export const initialTutorialState = {
   gettingStarted: {},
   lastUnpromptedTipAt: {},
   pushAskAnswered: {},
+  toursMetElsewhere: {},
   tipFacts: {},
 };
 
@@ -84,9 +92,11 @@ export const createTutorialSlice: StateCreator<
     });
   },
 
-  incrementLoginCount: userId => {
+  incrementLoginCount: (userId, onBoarded) => {
     set(state => {
+      const first = state.loginCounts[userId] === undefined;
       state.loginCounts[userId] = (state.loginCounts[userId] ?? 0) + 1;
+      if (first && onBoarded) state.toursMetElsewhere[userId] = true;
     });
   },
 
@@ -151,6 +161,7 @@ export const createTutorialSlice: StateCreator<
         if (key.startsWith(prefix)) delete state.featureHintsShown[key];
       }
       delete state.lastUnpromptedTipAt[userId];
+      delete state.toursMetElsewhere[userId];
       const card = state.gettingStarted[userId];
       if (card && !card.retired) card.hidden = false;
     });

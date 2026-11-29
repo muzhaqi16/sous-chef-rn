@@ -270,7 +270,7 @@ const RestockFields: React.FC<{
   return (
     <>
       {/* Quantity Input */}
-      <View style={commonStyles.bottomSheetSection}>
+      <View style={styles.quantity}>
         <FractionInput
           ref={amountRef}
           label={t('restockItem.quantityToAdd')}
@@ -311,99 +311,86 @@ const RestockFields: React.FC<{
         ) : null}
       </View>
 
-      {countedInOwnUnit(shared) ? (
-        <View style={commonStyles.bottomSheetSection}>
-          {askingSize ? (
-            <SizeFields control={control} />
-          ) : (
-            <Link
-              testID={pantryTestIDs.restockDifferentSize}
-              onPress={onAskSize}
-            >
-              {t('restockItem.differentSize')}
-            </Link>
-          )}
-        </View>
-      ) : null}
+      {!countedInOwnUnit(shared) ? null : askingSize ? (
+        <SizeFields control={control} />
+      ) : (
+        <Link testID={pantryTestIDs.restockDifferentSize} onPress={onAskSize}>
+          {t('restockItem.differentSize')}
+        </Link>
+      )}
 
       {/* Cost Tracking */}
       {asksCost ? (
-        <View style={commonStyles.bottomSheetSection}>
-          <View style={styles.costRow}>
-            <View style={styles.costField}>
-              <Controller
-                control={control}
-                name="costPerUnitInput"
-                render={({ field, fieldState }) => (
-                  <FormInput
-                    ref={field.ref}
-                    label={t('restockItem.costPerUnit')}
-                    value={field.value}
-                    onChangeText={field.onChange}
-                    placeholder={localizeNumericHint('0.00')}
-                    keyboardType="decimal-pad"
-                    error={fieldState.error?.message}
-                  />
-                )}
-              />
-            </View>
-            <View style={styles.costField}>
-              <Controller
-                control={control}
-                name="totalCostInput"
-                render={({ field, fieldState }) => (
-                  <FormInput
-                    ref={field.ref}
-                    label={t('labels.totalPaid')}
-                    value={field.value}
-                    onChangeText={field.onChange}
-                    placeholder={localizeNumericHint('0.00')}
-                    keyboardType="decimal-pad"
-                    error={fieldState.error?.message}
-                  />
-                )}
-              />
-            </View>
+        <View style={styles.costRow}>
+          <View style={styles.costField}>
+            <Controller
+              control={control}
+              name="costPerUnitInput"
+              render={({ field, fieldState }) => (
+                <FormInput
+                  ref={field.ref}
+                  label={t('restockItem.costPerUnit')}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  placeholder={localizeNumericHint('0.00')}
+                  keyboardType="decimal-pad"
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+          </View>
+          <View style={styles.costField}>
+            <Controller
+              control={control}
+              name="totalCostInput"
+              render={({ field, fieldState }) => (
+                <FormInput
+                  ref={field.ref}
+                  label={t('labels.totalPaid')}
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  placeholder={localizeNumericHint('0.00')}
+                  keyboardType="decimal-pad"
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
           </View>
         </View>
       ) : null}
 
       {/* Notes */}
-      <View style={commonStyles.bottomSheetSection}>
-        <Controller
-          control={control}
-          name="notes"
-          render={({ field }) => (
-            <FormInput
-              ref={field.ref}
-              label={t('labels.notes')}
-              value={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              placeholder={t('restockItem.notesPlaceholder')}
-              multiline
-              numberOfLines={3}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="notes"
+        render={({ field }) => (
+          <FormInput
+            ref={field.ref}
+            label={t('labels.notes')}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            placeholder={t('restockItem.notesPlaceholder')}
+            multiline
+            numberOfLines={3}
+          />
+        )}
+      />
 
       {/* Expiration Date */}
-      <View style={commonStyles.bottomSheetSection}>
-        <Controller
-          control={control}
-          name="expiresAt"
-          render={({ field }) => (
-            <DatePickerField
-              label={t('labels.expirationDate')}
-              value={field.value}
-              onChange={field.onChange}
-              placeholder={t('instructions.expiryOptional')}
-              minimumDate={new Date()}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="expiresAt"
+        render={({ field }) => (
+          <DatePickerField
+            label={t('labels.expirationDate')}
+            value={field.value}
+            onChange={field.onChange}
+            placeholder={t('instructions.expiryOptional')}
+            minimumDate={new Date()}
+          />
+        )}
+      />
     </>
   );
 };
@@ -456,6 +443,10 @@ const SizeFields: React.FC<{
 };
 
 const styles = StyleSheet.create(theme => ({
+  // The field and the feedback on what it holds read as one block.
+  quantity: {
+    gap: theme.spacing.sm,
+  },
   costRow: {
     flexDirection: 'row',
     gap: theme.spacing.md,

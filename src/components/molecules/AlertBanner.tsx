@@ -85,8 +85,6 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     padding: theme.spacing.base,
     paddingRight: theme.spacing.md,
-    marginTop: theme.spacing.md,
-    marginBottom: theme.spacing.md,
     borderRadius: theme.radii.lg,
     borderCurve: 'continuous',
     borderWidth: theme.borderWidth.hairline,

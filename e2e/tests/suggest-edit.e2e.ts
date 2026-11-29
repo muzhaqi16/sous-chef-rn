@@ -55,7 +55,7 @@ describe('Item edit suggestions', () => {
 
   it('offers Suggest Edit for an item the user may not edit directly', async () => {
     // canEdit: false -> the suggestion wording, never "Edit".
-    await waitFor(element(by.id(barcodeTestIDs.productEditActionLabel)))
+    await waitFor(element(by.id(barcodeTestIDs.productEditAction)))
       .toHaveText(t('labels.suggestEdit'))
       .withTimeout(10000);
     await shoot('02-suggest-edit-visible');

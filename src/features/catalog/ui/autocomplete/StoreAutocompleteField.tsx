@@ -1,7 +1,5 @@
 import { useTranslation } from '#i18n';
 import React from 'react';
-import { StyleSheet } from 'react-native-unistyles';
-import { Text } from '#components/atoms/Text';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { describeStoreOption, type FoundOption } from '#domain/stores';
 import { GenericAutocompleteField } from '#features/catalog/components/AutocompleteField/GenericAutocompleteField';
@@ -59,63 +57,51 @@ export const StoreAutocompleteField: React.FC<StoreAutocompleteFieldProps> = ({
   };
 
   return (
-    <>
-      <GenericAutocompleteField<FoundOption>
-        variant={variant}
-        chaining={chaining}
-        label={label}
-        value={value}
-        placeholder={placeholder}
-        required={required}
-        error={error}
-        testID={testID}
-        onChangeText={text => {
-          onChangeText(text);
-          search.setTerm(text);
-          onStoreSelected?.(null, null);
-        }}
-        items={search.options}
-        loading={search.loading}
-        renderItem={item => (
-          <AutocompleteRow {...describeStoreOption(item, t, readingSystem)} />
-        )}
-        keyExtractor={item => item.key}
-        onSelect={({ choice }) => {
-          search.clearTerm();
-          if (choice.store) choose(choice.store.id, choice.store.name);
-        }}
-        showAddNew={search.unlistedName !== null}
-        addNewLabel={t('labels.addNamed', { name: term })}
-        onAddNew={() => {
-          search.clearTerm();
-          void createStore({ name: term }).then(created => {
-            if (created) choose(created.id, created.name);
-          });
-        }}
-        autoCapitalize="words"
-        inlineMinSearchLength={2}
-        maxResults={6}
-        modalTitle={t('autocomplete.selectStore')}
-        modalSearchPlaceholder={t('autocomplete.storeSearch')}
-        modalEmptyText={t('autocomplete.noStores')}
-        modalEmptySubtext={
-          term.length < 2 ? t('autocomplete.typeAtLeastTwo') : undefined
-        }
-        modalMinSearchLength={2}
-        onSearchChange={search.setTerm}
-        onEndEditing={onEndEditing}
-      />
-      {helperText ? (
-        <Text role="caption" tone="tertiary" style={styles.helper}>
-          {helperText}
-        </Text>
-      ) : null}
-    </>
+    <GenericAutocompleteField<FoundOption>
+      variant={variant}
+      chaining={chaining}
+      label={label}
+      value={value}
+      placeholder={placeholder}
+      required={required}
+      error={error}
+      hint={helperText}
+      testID={testID}
+      onChangeText={text => {
+        onChangeText(text);
+        search.setTerm(text);
+        onStoreSelected?.(null, null);
+      }}
+      items={search.options}
+      loading={search.loading}
+      renderItem={item => (
+        <AutocompleteRow {...describeStoreOption(item, t, readingSystem)} />
+      )}
+      keyExtractor={item => item.key}
+      onSelect={({ choice }) => {
+        search.clearTerm();
+        if (choice.store) choose(choice.store.id, choice.store.name);
+      }}
+      showAddNew={search.unlistedName !== null}
+      addNewLabel={t('labels.addNamed', { name: term })}
+      onAddNew={() => {
+        search.clearTerm();
+        void createStore({ name: term }).then(created => {
+          if (created) choose(created.id, created.name);
+        });
+      }}
+      autoCapitalize="words"
+      inlineMinSearchLength={2}
+      maxResults={6}
+      modalTitle={t('autocomplete.selectStore')}
+      modalSearchPlaceholder={t('autocomplete.storeSearch')}
+      modalEmptyText={t('autocomplete.noStores')}
+      modalEmptySubtext={
+        term.length < 2 ? t('autocomplete.typeAtLeastTwo') : undefined
+      }
+      modalMinSearchLength={2}
+      onSearchChange={search.setTerm}
+      onEndEditing={onEndEditing}
+    />
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  helper: {
-    marginTop: theme.spacing.xs,
-  },
-}));

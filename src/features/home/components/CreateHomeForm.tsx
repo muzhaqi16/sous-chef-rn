@@ -101,10 +101,10 @@ export const CreateHomeForm: React.FC<CreateHomeFormProps> = ({
 const styles = StyleSheet.create(theme => ({
   createForm: {
     backgroundColor: theme.colors.surface,
+    gap: theme.layout.stackGap,
   },
   formActions: {
     flexDirection: 'row',
-    marginTop: theme.spacing.md,
     gap: theme.spacing.md,
   },
   button: {

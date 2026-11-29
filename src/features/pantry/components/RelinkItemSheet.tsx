@@ -20,6 +20,7 @@ import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { commonStyles } from '#styles/commonStyles';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 interface RelinkItemSheetProps {
   visible: boolean;
@@ -117,8 +118,8 @@ const RelinkContent: React.FC<Omit<RelinkItemSheetProps, 'visible'>> = ({
   };
 
   return (
-    <View testID={pantryTestIDs.relinkSheet}>
-      <Text role="body" tone="secondary" style={styles.hint}>
+    <View testID={pantryTestIDs.relinkSheet} style={styles.content}>
+      <Text role="body" tone="secondary">
         {t('relinkItem.hint')}
       </Text>
       <SearchBar
@@ -130,30 +131,34 @@ const RelinkContent: React.FC<Omit<RelinkItemSheetProps, 'visible'>> = ({
         autoCapitalize="words"
         returnKeyType="search"
         isLoading={!!autocomplete.isLoading}
-        containerStyle={styles.search}
       />
       {moving ? (
         <Loading size="small" message={t('relinkItem.moving')} />
-      ) : (
-        candidates.map(item => (
-          <RowCard
-            key={item.id}
-            testID={pantryTestIDs.relinkCandidate(item.id)}
-          >
-            <ListItem
-              title={item.name}
-              subtitle={item.category?.name ?? undefined}
-              leftElement={<RowThumbnail uri={resolveImageUrl(item)} />}
-              onPress={() => {
-                void handlePick(item);
-              }}
-              accessibilityLabel={t('relinkItem.moveTo', { name: item.name })}
-            />
-          </RowCard>
-        ))
-      )}
+      ) : candidates.length > 0 ? (
+        // Rows space themselves, so they sit outside the stack's gap.
+        <RowGroup>
+          {candidates.map(item => (
+            <RowCard
+              key={item.id}
+              testID={pantryTestIDs.relinkCandidate(item.id)}
+            >
+              <ListItem
+                title={item.name}
+                subtitle={item.category?.name ?? undefined}
+                leftElement={<RowThumbnail uri={resolveImageUrl(item)} />}
+                onPress={() => {
+                  void handlePick(item);
+                }}
+                accessibilityLabel={t('relinkItem.moveTo', {
+                  name: item.name,
+                })}
+              />
+            </RowCard>
+          ))}
+        </RowGroup>
+      ) : null}
       {!moving && !!searched && candidates.length === 0 && (
-        <>
+        <View>
           <Text role="body" tone="secondary" align="center">
             {noMatch.title}
           </Text>
@@ -162,17 +167,14 @@ const RelinkContent: React.FC<Omit<RelinkItemSheetProps, 'visible'>> = ({
               {noMatch.description}
             </Text>
           ) : null}
-        </>
+        </View>
       )}
     </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  hint: {
-    marginBottom: theme.spacing.md,
-  },
-  search: {
-    marginBottom: theme.spacing.md,
+  content: {
+    gap: theme.layout.stackGap,
   },
 }));

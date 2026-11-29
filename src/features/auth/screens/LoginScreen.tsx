@@ -381,7 +381,6 @@ export function LoginScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create(theme => ({
   biometricContainer: {
-    marginVertical: theme.spacing.lg,
     alignItems: 'center',
   },
   biometricButton: {

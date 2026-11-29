@@ -52,14 +52,12 @@ const styles = StyleSheet.create(theme => ({
   },
   header: {
     paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.md,
-    gap: theme.spacing.sm,
+    gap: theme.layout.stackGap,
   },
   list: {
     flex: 1,
   },
   content: {
     paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.md,
   },
 }));

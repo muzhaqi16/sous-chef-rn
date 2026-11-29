@@ -406,6 +406,15 @@ describe('arriving on the tab', () => {
     expect(useStore.getState().selectedHomeId).toBe('h2');
   });
 
+  it("opens Select pantry from the pantry's name", async () => {
+    await renderPantryTab();
+    expect(screen.queryByText(t('labels.selectPantry'))).toBeNull();
+
+    fireEvent.press(screen.getByTestId(pantryTestIDs.selectPantryButton));
+
+    expect(screen.getByText(t('labels.selectPantry'))).toBeTruthy();
+  });
+
   it('clears a scroll to the top it was asked for', async () => {
     useStore.setState({ pendingPantryScrollToTop: true });
     await renderPantryTab();

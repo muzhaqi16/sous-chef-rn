@@ -1,6 +1,5 @@
 import React from 'react';
 import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { HorizontalRail } from '#components/molecules/HorizontalRail';
 import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
@@ -37,7 +36,7 @@ export const RecipeIngredientsSection: React.FC<
     addingToList ? t('labels.adding') : label;
 
   return (
-    <View style={styles.section}>
+    <View>
       <SectionHeaderRow
         title={t('itemPhotos.perspective.ingredient_list')}
         action={
@@ -59,7 +58,6 @@ export const RecipeIngredientsSection: React.FC<
                 disabled: addingToList,
               }
         }
-        style={styles.header}
       />
       <HorizontalRail surface="background" bleed="page">
         {ingredients.map((ingredient, index) => {
@@ -85,12 +83,3 @@ export const RecipeIngredientsSection: React.FC<
     </View>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  section: {
-    marginBottom: theme.spacing.xl,
-  },
-  header: {
-    marginBottom: theme.spacing.md,
-  },
-}));

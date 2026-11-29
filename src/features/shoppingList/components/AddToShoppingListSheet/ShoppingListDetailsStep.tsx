@@ -354,5 +354,6 @@ const styles = StyleSheet.create(theme => ({
   content: {
     paddingHorizontal: theme.layout.pageGutter,
     paddingTop: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
 }));

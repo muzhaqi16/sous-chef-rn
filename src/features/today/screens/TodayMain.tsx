@@ -6,6 +6,7 @@ import { Screen } from '#components/templates/Screen';
 import type { BarAction } from '#components/molecules/BarActions';
 import type { EmptyStateProps } from '#components/molecules/EmptyState';
 import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
+import { RowGroup } from '#components/atoms/RowGroup';
 import { StatCard } from '#features/today/components/StatCard';
 import { GettingStartedCard } from '#features/today/components/GettingStartedCard';
 import {
@@ -214,96 +215,97 @@ export const TodayMain: React.FC = () => {
       }}
       testID={todayTestIDs.screen}
     >
-      <View style={styles.sections}>
-        {/* While it shows, the card takes the tiles' place. */}
-        {gettingStarted.card ? (
-          <GettingStartedCard
-            {...gettingStarted.card}
-            onStart={startItem}
-            onHide={gettingStarted.hide}
+      {/* While it shows, the card takes the tiles' place. */}
+      {gettingStarted.card ? (
+        <GettingStartedCard
+          {...gettingStarted.card}
+          onStart={startItem}
+          onHide={gettingStarted.hide}
+        />
+      ) : counts ? (
+        <View style={styles.stats}>
+          <StatCard
+            count={counts.expired}
+            label={t('filteredPantry.expiredTitle')}
+            tone="error"
+            onPress={() => toFilteredPantryItems({ mode: 'expired' })}
+            accessibilityLabel={t('pantryScreen.expiredCount', {
+              count: counts.expired,
+            })}
+            testID={todayTestIDs.statCard('expired')}
           />
-        ) : counts ? (
-          <View style={styles.stats}>
-            <StatCard
-              count={counts.expired}
-              label={t('filteredPantry.expiredTitle')}
-              tone="error"
-              onPress={() => toFilteredPantryItems({ mode: 'expired' })}
-              accessibilityLabel={t('pantryScreen.expiredCount', {
-                count: counts.expired,
-              })}
-              testID={todayTestIDs.statCard('expired')}
-            />
-            <StatCard
-              count={counts.expiring}
-              label={t('filteredPantry.expiringTitle')}
-              tone="warning"
-              onPress={() => toFilteredPantryItems({ mode: 'expiring' })}
-              accessibilityLabel={t('pantryScreen.expiringCount', {
-                count: counts.expiring,
-              })}
-              testID={todayTestIDs.statCard('expiring')}
-            />
-            <StatCard
-              count={counts.lowStock}
-              label={t('filteredPantry.lowStockTitle')}
-              tone="info"
-              onPress={() => toFilteredPantryItems({ mode: 'lowStock' })}
-              accessibilityLabel={t('pantryScreen.lowStockCount', {
-                count: counts.lowStock,
-              })}
-              testID={todayTestIDs.statCard('lowStock')}
-            />
-          </View>
-        ) : null}
+          <StatCard
+            count={counts.expiring}
+            label={t('filteredPantry.expiringTitle')}
+            tone="warning"
+            onPress={() => toFilteredPantryItems({ mode: 'expiring' })}
+            accessibilityLabel={t('pantryScreen.expiringCount', {
+              count: counts.expiring,
+            })}
+            testID={todayTestIDs.statCard('expiring')}
+          />
+          <StatCard
+            count={counts.lowStock}
+            label={t('filteredPantry.lowStockTitle')}
+            tone="info"
+            onPress={() => toFilteredPantryItems({ mode: 'lowStock' })}
+            accessibilityLabel={t('pantryScreen.lowStockCount', {
+              count: counts.lowStock,
+            })}
+            testID={todayTestIDs.statCard('lowStock')}
+          />
+        </View>
+      ) : null}
 
+      <View>
+        <SectionHeaderRow title={t('today.mealsTitle')} />
+        {meals.length === 0 &&
+        (mealsState === 'offline' || mealsState === 'error') ? (
+          <DataStateView state={mealsState} onRetry={overview.retryMeals} />
+        ) : (
+          <RowGroup>
+            {meals.length > 0 ? (
+              meals.map(({ id, item, mealTypeLabel, recipeId }) => (
+                <View key={id} testID={todayTestIDs.mealRow(id)}>
+                  <MealPlanItemCard
+                    item={item}
+                    mealTypeLabel={mealTypeLabel}
+                    onPress={
+                      recipeId ? () => toRecipeDetail({ recipeId }) : undefined
+                    }
+                  />
+                </View>
+              ))
+            ) : mealsState === 'loading' ? (
+              <MealPlanItemCardSkeleton />
+            ) : (
+              <ItemCard
+                id="nothing-planned"
+                title={t('today.nothingPlanned')}
+                subtitle={t('today.planMeal')}
+                onPress={toMealPlanMain}
+                testID={todayTestIDs.nothingPlanned}
+              />
+            )}
+          </RowGroup>
+        )}
+      </View>
+
+      {suggestions.loading || suggestions.items.length > 0 ? (
         <View>
           <SectionHeaderRow
-            title={t('today.mealsTitle')}
-            style={styles.sectionHeader}
+            title={
+              suggestions.fromPantry
+                ? t('recipes.basedOnPantry')
+                : t('labels.recipesToTry')
+            }
+            action={{
+              label: t('labels.seeAll'),
+              onPress: toRecipeMain,
+              testID: todayTestIDs.suggestionsSeeAll,
+            }}
           />
-          {meals.length > 0 ? (
-            meals.map(({ id, item, mealTypeLabel, recipeId }) => (
-              <View key={id} testID={todayTestIDs.mealRow(id)}>
-                <MealPlanItemCard
-                  item={item}
-                  mealTypeLabel={mealTypeLabel}
-                  onPress={
-                    recipeId ? () => toRecipeDetail({ recipeId }) : undefined
-                  }
-                />
-              </View>
-            ))
-          ) : mealsState === 'loading' ? (
-            <MealPlanItemCardSkeleton />
-          ) : mealsState === 'offline' || mealsState === 'error' ? (
-            <DataStateView state={mealsState} onRetry={overview.retryMeals} />
-          ) : (
-            <ItemCard
-              id="nothing-planned"
-              title={t('today.nothingPlanned')}
-              subtitle={t('today.planMeal')}
-              onPress={toMealPlanMain}
-              testID={todayTestIDs.nothingPlanned}
-            />
-          )}
-        </View>
-
-        {suggestions.loading || suggestions.items.length > 0 ? (
-          <View>
-            <SectionHeaderRow
-              title={
-                suggestions.fromPantry
-                  ? t('recipes.basedOnPantry')
-                  : t('labels.recipesToTry')
-              }
-              action={{
-                label: t('labels.seeAll'),
-                onPress: toRecipeMain,
-                testID: todayTestIDs.suggestionsSeeAll,
-              }}
-              style={styles.sectionHeader}
-            />
+          <RowGroup>
             {suggestions.loading
               ? Array.from({ length: SUGGESTION_PREVIEW }, (_, index) => (
                   <ItemCardSkeleton key={index} />
@@ -319,15 +321,14 @@ export const TodayMain: React.FC = () => {
                     onPress={() => toRecipeDetail(suggestion.target)}
                   />
                 ))}
-          </View>
-        ) : null}
+          </RowGroup>
+        </View>
+      ) : null}
 
-        {shopping ? (
-          <View>
-            <SectionHeaderRow
-              title={t('labels.shoppingList')}
-              style={styles.sectionHeader}
-            />
+      {shopping ? (
+        <View>
+          <SectionHeaderRow title={t('labels.shoppingList')} />
+          <RowGroup>
             <ItemCard
               id={shopping.id}
               title={shopping.name}
@@ -338,9 +339,9 @@ export const TodayMain: React.FC = () => {
               }}
               testID={todayTestIDs.shoppingRow}
             />
-          </View>
-        ) : null}
-      </View>
+          </RowGroup>
+        </View>
+      ) : null}
       {tutorial.currentStep ? (
         <SpotlightCoachMark
           targetRect={tutorial.currentStep.targetRect}
@@ -364,17 +365,8 @@ export const TodayMain: React.FC = () => {
 };
 
 const styles = StyleSheet.create(theme => ({
-  // The household title is spaced from the first section as sections are from
-  // each other.
-  sections: {
-    gap: theme.spacing.lg,
-    paddingTop: theme.spacing.md,
-  },
   stats: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
-  },
-  sectionHeader: {
-    marginBottom: theme.spacing.sm,
   },
 }));

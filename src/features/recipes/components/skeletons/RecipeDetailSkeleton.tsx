@@ -21,23 +21,23 @@ const INGREDIENT_PLACEHOLDERS = [0, 1, 2, 3];
 export const RecipeDetailSkeleton: React.FC<{ showTitle?: boolean }> = ({
   showTitle = false,
 }) => (
-  <View testID={recipesTestIDs.recipeDetailSkeleton}>
-    {showTitle ? (
-      <SkeletonLine width="70%" height={TITLE} style={styles.title} />
-    ) : null}
-    <View style={styles.metadata}>
-      <SkeletonLine width={96} height={META} />
-      <SkeletonLine width={72} height={META} />
+  <View testID={recipesTestIDs.recipeDetailSkeleton} style={styles.page}>
+    <View style={styles.summary}>
+      {showTitle ? <SkeletonLine width="70%" height={TITLE} /> : null}
+      <View style={styles.metadata}>
+        <SkeletonLine width={96} height={META} />
+        <SkeletonLine width={72} height={META} />
+      </View>
     </View>
 
-    <View style={styles.section}>
+    <View>
       <SkeletonLine width="30%" height={HEADING} style={styles.heading} />
       <SkeletonLine height={BODY} style={styles.line} />
       <SkeletonLine height={BODY} style={styles.line} />
       <SkeletonLine width="60%" height={BODY} />
     </View>
 
-    <View style={styles.section}>
+    <View>
       <SkeletonLine width="40%" height={HEADING} style={styles.heading} />
       <View style={styles.tiles}>
         {INGREDIENT_PLACEHOLDERS.map(index => (
@@ -46,7 +46,7 @@ export const RecipeDetailSkeleton: React.FC<{ showTitle?: boolean }> = ({
       </View>
     </View>
 
-    <View style={styles.section}>
+    <View>
       <SkeletonLine width="35%" height={HEADING} style={styles.heading} />
       <SkeletonLine height={BODY} style={styles.line} />
       <SkeletonLine width="85%" height={BODY} style={styles.line} />
@@ -56,16 +56,16 @@ export const RecipeDetailSkeleton: React.FC<{ showTitle?: boolean }> = ({
 );
 
 const styles = StyleSheet.create(theme => ({
-  title: {
-    marginBottom: theme.spacing.md,
+  // The screen's own stack: its sections, the title block first.
+  page: {
+    gap: theme.layout.sectionGap,
+  },
+  summary: {
+    gap: theme.layout.stackGap,
   },
   metadata: {
     flexDirection: 'row',
     gap: theme.spacing.md,
-    marginBottom: theme.spacing.xl,
-  },
-  section: {
-    marginBottom: theme.spacing.xl,
   },
   heading: {
     marginBottom: theme.spacing.md,

@@ -41,7 +41,7 @@ export const ListStatusSection: React.FC<ListStatusSectionProps> = ({
   if (!listId || !canEdit) return null;
 
   return (
-    <View style={commonStyles.settingsSection}>
+    <View>
       <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
         {t('shoppingListScreens.listStatusSection')}
       </Text>

@@ -98,6 +98,8 @@ export const UsualStoresScreen: React.FC<
       ]}
       scroll="list"
       gutter="none"
+      // The list starts the page; its content takes the lead-in.
+      leadIn={false}
       state={{
         value: state,
         onRetry: () => {

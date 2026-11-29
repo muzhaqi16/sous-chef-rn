@@ -109,25 +109,27 @@ const ReportContentForm: React.FC<ReportContentFormProps> = ({
         render={({ field, fieldState }) => (
           <View accessibilityRole="radiogroup" style={styles.field}>
             <Label required>{t('labels.reason')}</Label>
-            {REPORT_REASONS.map(reason => (
-              <RadioRow
-                key={reason}
-                selected={field.value === reason}
-                disabled={sending}
-                onPress={() => field.onChange(reason)}
-                style={styles.reason}
-                testID={profileTestIDs.reportReason(reason)}
-              >
-                <Text role="body" style={styles.reasonLabel}>
-                  {t(REPORT_TYPE_LABEL_KEYS[reason])}
+            <View>
+              {REPORT_REASONS.map(reason => (
+                <RadioRow
+                  key={reason}
+                  selected={field.value === reason}
+                  disabled={sending}
+                  onPress={() => field.onChange(reason)}
+                  style={styles.reason}
+                  testID={profileTestIDs.reportReason(reason)}
+                >
+                  <Text role="body" style={styles.reasonLabel}>
+                    {t(REPORT_TYPE_LABEL_KEYS[reason])}
+                  </Text>
+                </RadioRow>
+              ))}
+              {fieldState.error ? (
+                <Text role="error" tone="error">
+                  {fieldState.error.message}
                 </Text>
-              </RadioRow>
-            ))}
-            {fieldState.error ? (
-              <Text role="error" tone="error">
-                {fieldState.error.message}
-              </Text>
-            ) : null}
+              ) : null}
+            </View>
           </View>
         )}
       />
@@ -201,8 +203,9 @@ const styles = StyleSheet.create(theme => ({
   content: {
     paddingBottom: theme.spacing.md,
   },
+  // The label over its choices, as a kit field spaces its own.
   field: {
-    marginBottom: theme.spacing.md,
+    gap: theme.spacing.sm,
   },
   reason: {
     gap: theme.spacing.base,

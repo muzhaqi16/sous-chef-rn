@@ -90,7 +90,7 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
     <>
       {/* Nutrition */}
       {!!hasNutrition && (
-        <View style={styles.section}>
+        <View>
           <SectionHeader variant="title" style={styles.sectionTitle}>
             {t('recipes.nutritionTitle')}
           </SectionHeader>
@@ -114,7 +114,7 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
 
       {/* Tips */}
       {!!tips && (
-        <View style={styles.section}>
+        <View>
           <SectionHeader variant="title" style={styles.sectionTitle}>
             {t('labels.tips')}
           </SectionHeader>
@@ -228,10 +228,6 @@ export const RecipeEnrichment: React.FC<RecipeEnrichmentProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  // Each block spaces below itself, as the detail screen around it does.
-  section: {
-    marginBottom: theme.spacing.md,
-  },
   sectionTitle: {
     marginBottom: theme.spacing.sm,
   },
@@ -247,7 +243,6 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
   },
   tagChip: {
     paddingHorizontal: theme.spacing.sm,
@@ -258,7 +253,6 @@ const styles = StyleSheet.create(theme => ({
     borderColor: theme.colors.border,
   },
   metaColumn: {
-    marginBottom: theme.spacing.md,
     gap: theme.spacing.xs,
   },
   metaLine: {
@@ -271,6 +265,5 @@ const styles = StyleSheet.create(theme => ({
   },
   status: {
     gap: theme.spacing.xs,
-    marginBottom: theme.spacing.md,
   },
 }));

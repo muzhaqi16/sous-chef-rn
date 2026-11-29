@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import type { LayoutChangeEvent, ScrollViewInstance } from 'react-native';
 import {
-  cancelAnimation,
   scrollTo,
   useAnimatedReaction,
   useAnimatedRef,
+  useScrollOffset,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -28,102 +28,122 @@ interface UseCenterActiveItemParams<K> {
 }
 
 /**
+ * Where the strip rests for an item: centred, clamped so the first and last
+ * items stay at their ends. Null until the item and the viewport are measured.
+ */
+function restingOffset(
+  pos: ItemLayout | undefined,
+  { viewportW, contentW }: ScrollMetrics,
+): number | null {
+  if (!pos || viewportW <= 0) return null;
+  const centered = Math.max(0, pos.x - viewportW / 2 + pos.width / 2);
+  const maxScroll = contentW > 0 ? Math.max(0, contentW - viewportW) : centered;
+  return Math.min(centered, maxScroll);
+}
+
+/** A glide's length: grows with distance, clamped so a far jump eases in. */
+function glideDuration(distance: number): number {
+  'worklet';
+  return Math.min(
+    SCROLL_SLIDE.MAX_MS,
+    Math.max(SCROLL_SLIDE.MIN_MS, distance * SCROLL_SLIDE.MS_PER_PX),
+  );
+}
+
+/**
  * Centers a horizontal scroller's active item: instantly on first paint, glided
- * afterwards. Wire `animatedRef` and `onItemLayout`. The UI-thread glide is
- * gated by `driving`, so a manual
- * scroll is never fought and the first paint is not yanked to 0 pre-measurement.
+ * afterwards. Wire `animatedRef` and `onItemLayout`.
  */
 export function useCenterActiveItem<K>({
   activeKey,
   metrics,
 }: UseCenterActiveItemParams<K>) {
-  // Gates the glide: the first positioning is instant so the strip doesn't
-  // visibly scroll on appear; later activeKey changes glide smoothly.
-  const hasAutoCenteredRef = useRef(false);
   const itemLayouts = useRef<Map<unknown, ItemLayout>>(new Map());
 
   const animatedRef = useAnimatedRef<ScrollViewInstance>();
-  const target = useSharedValue(0);
-  const driving = useSharedValue(false);
+  // The strip's real offset, on the UI thread: the JS copy lags it while the
+  // strip moves, and a glide started from that copy jumps back first.
+  const scrollOffset = useScrollOffset(animatedRef);
+  // Where the strip rests for the active item; null until it is measured.
+  const resting = useSharedValue<number | null>(null);
+  const position = useSharedValue(0);
+  const gliding = useSharedValue(false);
+
+  // On the UI thread, where the strip's position is known: the first placement
+  // is instant (no visible scroll on appear), a glide under way bends toward
+  // the new place, and a strip at rest glides from wherever it is, scrolled by
+  // hand or not.
   useAnimatedReaction(
-    () => (driving.get() ? target.get() : null),
+    () => resting.get(),
+    (dest, previous) => {
+      if (dest === null || dest === previous) return;
+      if (previous === null) {
+        position.set(dest);
+        return;
+      }
+      if (!gliding.get()) position.set(scrollOffset.get());
+      gliding.set(true);
+      position.set(
+        withTiming(
+          dest,
+          {
+            duration: glideDuration(Math.abs(dest - position.get())),
+            easing: motion.easing.decelerate,
+          },
+          finished => {
+            if (finished) gliding.set(false);
+          },
+        ),
+      );
+    },
+  );
+  // Nothing scrolls before the first placement, so the strip is never pulled
+  // to 0 before it is measured.
+  useAnimatedReaction(
+    () => (resting.get() === null ? null : position.get()),
     x => {
       if (x !== null) scrollTo(animatedRef, x, 0, false);
     },
   );
 
-  const centerOffset = (key: K): number => {
-    const pos = itemLayouts.current.get(key);
-    const vp = metrics.current.viewportW;
-    if (!pos || vp <= 0) return 0;
-    return Math.max(0, pos.x - vp / 2 + pos.width / 2);
+  const placeActive = (): boolean => {
+    const dest = restingOffset(
+      itemLayouts.current.get(activeKey),
+      metrics.current,
+    );
+    if (dest === null) return false;
+    resting.set(dest);
+    return true;
   };
+
+  // Reads the latest layouts without being what re-runs the effect: the
+  // selection changing is (React's "Separating Events from Effects").
+  const onSelectionCommitted = useEffectEvent(() => placeActive());
 
   useEffect(() => {
     let cancelled = false;
     let rafId: number | null = null;
-
-    const tryCenter = (attempt: number) => {
-      if (cancelled) return;
-      const pos = itemLayouts.current.get(activeKey);
-      const vp = metrics.current.viewportW;
-      if (pos && vp > 0) {
-        const centered = Math.max(0, pos.x - vp / 2 + pos.width / 2);
-        const contentW = metrics.current.contentW;
-        const maxScroll = contentW > 0 ? Math.max(0, contentW - vp) : centered;
-        const dest = Math.min(centered, maxScroll);
-        const from = metrics.current.scrollX;
-        cancelAnimation(target);
-        driving.set(true);
-        // First positioning is instant (no visible scroll on appear); later
-        // selection changes glide from the current scroll position, with the
-        // duration scaled to distance so a far jump eases in rather than snaps.
-        if (hasAutoCenteredRef.current && Math.abs(dest - from) >= 1) {
-          const duration = Math.min(
-            SCROLL_SLIDE.MAX_MS,
-            Math.max(
-              SCROLL_SLIDE.MIN_MS,
-              Math.abs(dest - from) * SCROLL_SLIDE.MS_PER_PX,
-            ),
-          );
-          target.set(from);
-          target.set(
-            withTiming(dest, { duration, easing: motion.easing.decelerate }),
-          );
-        } else {
-          target.set(dest);
-          hasAutoCenteredRef.current = true;
-        }
-        return;
-      }
+    // After the commit that changed the selection, once its items are laid
+    // out; retried briefly while they measure.
+    const tryPlace = (attempt: number) => {
+      if (cancelled || onSelectionCommitted()) return;
       if (attempt < 5) {
-        rafId = requestAnimationFrame(() => tryCenter(attempt + 1));
+        rafId = requestAnimationFrame(() => tryPlace(attempt + 1));
       }
     };
-
-    rafId = requestAnimationFrame(() => tryCenter(0));
+    rafId = requestAnimationFrame(() => tryPlace(0));
     return () => {
       cancelled = true;
-      // Cancel the retry loop and any in-flight glide so a new selection (or
-      // unmount) doesn't fight the previous animation.
       if (rafId != null) cancelAnimationFrame(rafId);
-      cancelAnimation(target);
     };
-  }, [activeKey, metrics, target, driving]);
+  }, [activeKey]);
 
   const onItemLayout = (key: K, e: LayoutChangeEvent) => {
     const { x, width } = e.nativeEvent.layout;
     itemLayouts.current.set(key, { x, width });
-    // On initial mount, scroll to the active item as soon as its position is
-    // known — ahead of the effect's rAF, so there's no visible jump.
-    if (key === activeKey) {
-      const offset = centerOffset(activeKey);
-      if (offset > 0) {
-        cancelAnimation(target);
-        driving.set(true);
-        target.set(offset);
-      }
-    }
+    // The active item measured for the first time, or resizing as its
+    // selection animates (a chip's check opening): follow its centre.
+    if (key === activeKey) placeActive();
   };
 
   return {

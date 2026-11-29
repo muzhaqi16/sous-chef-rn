@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
   inputOf,
   recordMock,
@@ -12,6 +12,7 @@ import {
   ExpiryKind,
   StockCheckAnswer,
   StockConfidence,
+  StockDoubtReason,
 } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import {
@@ -34,6 +35,7 @@ const stack = (
   id: string,
   version: number,
   due?: { expiresOn: string; stepDays: number; kind: ExpiryKind },
+  reasons: StockDoubtReason[] = [],
 ) => ({
   id,
   version,
@@ -46,7 +48,7 @@ const stack = (
   stillGoodKind: due?.kind ?? null,
   stockConfidence: {
     level: StockConfidence.Low,
-    reasons: [],
+    reasons,
     lastConfirmedAt: '2026-11-01T09:00:00.000Z',
   },
 });
@@ -79,6 +81,7 @@ it('records Threw out with the reason picked', async () => {
   });
   await drainTimers();
 
+  pick('eggs', StockCheckAnswer.UsedUp);
   pick('eggs', StockCheckAnswer.ThrewOut);
   // Prefilled as the waste sheet is, and changed in two taps.
   fireEvent.press(screen.getByText(t('labels.expired')));
@@ -153,6 +156,7 @@ it('says why a counted row was refused on its amount, the field checked again', 
   });
   await drainTimers();
 
+  pick('eggs', StockCheckAnswer.StillHave);
   pick('eggs', StockCheckAnswer.SomeLeft);
   fireEvent.changeText(
     screen.getByTestId(pantryTestIDs.stockCheckLeft('eggs')),
@@ -206,6 +210,7 @@ it('says why on the field the server names', async () => {
   });
   await drainTimers();
 
+  pick('milk', StockCheckAnswer.StillHave);
   pick('milk', StockCheckAnswer.SomeLeft);
   fireEvent.changeText(
     screen.getByTestId(pantryTestIDs.stockCheckLeft('milk')),
@@ -232,6 +237,7 @@ it('refuses an amount left it cannot read on the field, and sends nothing', asyn
   });
   await drainTimers();
 
+  pick('eggs', StockCheckAnswer.StillHave);
   pick('eggs', StockCheckAnswer.SomeLeft);
   fireEvent.changeText(
     screen.getByTestId(pantryTestIDs.stockCheckLeft('eggs')),
@@ -244,20 +250,24 @@ it('refuses an amount left it cannot read on the field, and sends nothing', asyn
   expect(onDismiss).not.toHaveBeenCalled();
 });
 
-it("shows the server's evidence, with when each stack was last confirmed", async () => {
+it("says the server's evidence once when every row shares it", async () => {
+  const pastItsDate = stack('milk', 3, undefined, [
+    StockDoubtReason.PastExpiry,
+  ]);
   renderWithApollo(<StockCheckSheet visible onDismiss={jest.fn()} />, {
-    operationMocks: [toCheck(stack('eggs', 4)).mock],
+    operationMocks: [toCheck(stack('eggs', 4), pastItsDate).mock],
   });
   await drainTimers();
 
-  expect(
-    screen.getByText(new RegExp(t('pantryScreen.stockLevelLow'))),
-  ).toBeTruthy();
-  expect(
-    screen.getByText(
-      new RegExp(t('pantryScreen.stockLastConfirmed', { when: '' }).trim()),
-    ),
-  ).toBeTruthy();
+  const confirmed = new RegExp(
+    t('pantryScreen.stockLastConfirmed', { when: '' }).trim(),
+  );
+  expect(screen.getAllByText(confirmed)).toHaveLength(1);
+  const pastExpiry = t('pantryScreen.stockDoubtPastExpiry');
+  const row = (id: string) =>
+    within(screen.getByTestId(pantryTestIDs.stockCheckRow(id)));
+  expect(row('milk').getByText(pastExpiry)).toBeTruthy();
+  expect(row('eggs').queryByText(pastExpiry)).toBeNull();
 });
 
 it('offers Still good in place of Still have on a row whose date has come', async () => {

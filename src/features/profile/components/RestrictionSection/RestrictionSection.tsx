@@ -29,7 +29,7 @@ export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
 }) => {
   const { t } = useTranslation();
   return (
-    <View style={styles.container}>
+    <View>
       {/* Header with title and add button */}
       <View style={styles.header}>
         <Text role="bodyStrong" tone="secondary">
@@ -67,9 +67,6 @@ export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.md,
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -9,14 +9,16 @@ describe('SheetHeader', () => {
   it('leaves the gap between its divider and the sheet body', () => {
     render(<SheetHeader title="Import from a link" onClose={jest.fn()} />);
 
-    expect(screen.root).toHaveStyle({ marginBottom: lightTheme.spacing.md });
+    expect(screen.root).toHaveStyle({
+      paddingBottom: lightTheme.layout.stackGap,
+    });
   });
 
   it('leaves no gap without a divider', () => {
     render(<SheetHeader title="Search" onClose={jest.fn()} borderless />);
 
     expect(screen.root).not.toHaveStyle({
-      marginBottom: lightTheme.spacing.md,
+      paddingBottom: lightTheme.layout.stackGap,
     });
   });
 

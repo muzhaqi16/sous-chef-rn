@@ -200,7 +200,6 @@ const styles = StyleSheet.create(theme => ({
     flexGrow: 1,
     flexShrink: 1,
     flexBasis: 0,
-    paddingTop: theme.spacing.md,
   },
   avatar: {
     flexGrow: 1,

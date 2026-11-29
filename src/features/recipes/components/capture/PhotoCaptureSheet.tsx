@@ -84,7 +84,7 @@ const PhotoForm: React.FC<PhotoFormProps> = ({ onSend, sending, onClose }) => {
         void send();
       }}
     >
-      <Text role="body" tone="secondary" style={styles.hint}>
+      <Text role="body" tone="secondary">
         {t('recipes.capturePhotoHint')}
       </Text>
       {photos.pages.length > 0 ? (
@@ -167,13 +167,9 @@ export const PhotoCaptureSheet: React.FC<PhotoCaptureSheetProps> = ({
 );
 
 const styles = StyleSheet.create(theme => ({
-  hint: {
-    marginBottom: theme.spacing.md,
-  },
   pages: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
   },
   page: {
     width: THUMBNAIL_SIZE,
@@ -193,6 +189,5 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
   },
 }));

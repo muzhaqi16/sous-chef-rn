@@ -22,6 +22,7 @@ import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle'
 import { useCommitTracking } from '#hooks/performance/useCommitTracking';
 import { DeferredScreen } from '#components/performance/DeferredScreen';
 import { RecipeSkeleton } from '#features/recipes/components/skeletons/RecipeSkeleton';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { ItemCardSkeleton } from '#components/molecules/ItemCardSkeleton';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
@@ -305,32 +306,28 @@ const RecipeMainInner: React.FC = () => {
         onLayout={measureDiscovery}
         style={styles.suggestedHeader}
       >
-        <View style={styles.suggestedTextContainer}>
-          <Text role="heading">
+        <View style={styles.suggestedTitleRow}>
+          <Text role="heading" style={styles.suggestedTitle}>
             {isPantry
               ? t('recipes.basedOnPantry')
               : t('recipes.needInspiration')}
           </Text>
-          <Text
-            role="caption"
-            tone="secondary"
-            style={styles.suggestedSubtitle}
-          >
-            {isPantry
-              ? t('recipes.recipesYouCanMake')
-              : t('recipes.recipeIdeasToTry')}
-          </Text>
+          <IconButton
+            name="refresh"
+            size="sm"
+            tone={busy ? 'textSecondary' : 'primary'}
+            onPress={screen.discovery.refresh}
+            accessibilityLabel={t('recipes.refreshSuggestions')}
+            accessibilityRole="button"
+            disabled={busy}
+            filled={{ size: 'md', tone: 'background' }}
+          />
         </View>
-        <IconButton
-          name="refresh"
-          size="sm"
-          tone={busy ? 'textSecondary' : 'primary'}
-          onPress={screen.discovery.refresh}
-          accessibilityLabel={t('recipes.refreshSuggestions')}
-          accessibilityRole="button"
-          disabled={busy}
-          filled={{ size: 'md', tone: 'background' }}
-        />
+        <Text role="caption" tone="secondary">
+          {isPantry
+            ? t('recipes.recipesYouCanMake')
+            : t('recipes.recipeIdeasToTry')}
+        </Text>
       </View>
     );
   })();
@@ -405,93 +402,98 @@ const RecipeMainInner: React.FC = () => {
       gutter="none"
     >
       {/* Above the list, not inside it: the spinner drops from the list's top. */}
-      <View style={styles.gutter}>
-        {screen.hasPantryItems ? (
-          <View style={styles.modes}>
-            <ModeTabs<RecipeSearchMode>
-              options={SEARCH_MODES}
-              value={searchMode}
-              onChange={switchSearchMode}
-              formatLabel={mode => t(SEARCH_MODE_LABEL[mode])}
-              tabTestID={recipesTestIDs.searchModeTab}
-              onTabLayout={(mode, rect) => {
-                if (mode === 'ingredients') setButtonRect('pantryButton', rect);
-              }}
-            />
-          </View>
-        ) : null}
-        {searchMode === 'name' ? (
-          <RecipeSearchInput
-            ref={searchInputRef}
-            onSearch={screen.handleTextSearch}
-            initialQuery={screen.searchQuery}
-            onClear={screen.clearSearch}
-            accessory={filterAccessory}
-          />
-        ) : (
-          // The same field, read-only: it shows the picked ingredients and
-          // opens the pantry picker, whose Search button runs the search.
-          <Pressable
-            onPress={openIngredientSelector}
-            accessibilityRole="button"
-            accessibilityLabel={ingredientNames || t('recipes.cookWithPantry')}
-            testID={recipesTestIDs.ingredientPicker}
-          >
-            <View pointerEvents="none">
-              <SearchBar
-                value={ingredientNames}
-                onChangeText={noop}
-                placeholder={t('recipes.cookWithPantry')}
-                editable={false}
+      <ListWithControls
+        controls={
+          <>
+            {screen.hasPantryItems ? (
+              <ModeTabs<RecipeSearchMode>
+                options={SEARCH_MODES}
+                value={searchMode}
+                onChange={switchSearchMode}
+                formatLabel={mode => t(SEARCH_MODE_LABEL[mode])}
+                tabTestID={recipesTestIDs.searchModeTab}
+                onTabLayout={(mode, rect) => {
+                  if (mode === 'ingredients')
+                    setButtonRect('pantryButton', rect);
+                }}
               />
-            </View>
-          </Pressable>
-        )}
-      </View>
-      {/* A search in flight always shows the skeleton so the tap gets instant
+            ) : null}
+            {searchMode === 'name' ? (
+              <RecipeSearchInput
+                ref={searchInputRef}
+                onSearch={screen.handleTextSearch}
+                initialQuery={screen.searchQuery}
+                onClear={screen.clearSearch}
+                accessory={filterAccessory}
+              />
+            ) : (
+              // The same field, read-only: it shows the picked ingredients and
+              // opens the pantry picker, whose Search button runs the search.
+              <Pressable
+                onPress={openIngredientSelector}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  ingredientNames || t('recipes.cookWithPantry')
+                }
+                testID={recipesTestIDs.ingredientPicker}
+              >
+                <View pointerEvents="none">
+                  <SearchBar
+                    value={ingredientNames}
+                    onChangeText={noop}
+                    placeholder={t('recipes.cookWithPantry')}
+                    editable={false}
+                  />
+                </View>
+              </Pressable>
+            )}
+          </>
+        }
+      >
+        {/* A search in flight always shows the skeleton so the tap gets instant
           feedback (and any stale prior results are replaced); discovery's
           initial load only skeletons when there's nothing on screen yet. */}
-      {screen.searchLoading ||
-      (screen.discovery.loading &&
-        !screen.showSearchResults &&
-        screen.items.length === 0) ? (
-        <>
-          <View style={styles.gutter}>{recipeListHeader}</View>
-          <RecipeSkeleton />
-        </>
-      ) : (
-        <ItemList
-          items={screen.items}
-          onItemPress={handleItemPress}
-          onRefresh={screen.handleRefresh}
-          emptyState={screen.emptyStateConfig}
-          dataMode={screen.showSearchResults ? 'search' : 'discovery'}
-          onScroll={scrollHandler}
-          onScrollBeginDrag={scrollBeginDragHandler}
-          onScrollEndDrag={scrollEndDragHandler}
-          onMomentumScrollEnd={momentumEndHandler}
-          scrollEventThrottle={16}
-          ListHeaderComponent={recipeListHeader}
-          onEndReached={
-            screen.searchHasMore
-              ? screen.loadMoreSearch
-              : screen.discoveryHasMore
-              ? screen.loadMoreDiscovery
-              : undefined
-          }
-          ListFooterComponent={
-            <PaginationFooter
-              hasMore={screen.searchHasMore || screen.discoveryHasMore}
-              isFetchingMore={
-                screen.searchLoadingMore || screen.pantryLoadingMore
-              }
-              itemCount={screen.items.length}
-              SkeletonComponent={ItemCardSkeleton}
-              skeletonCount={2}
-            />
-          }
-        />
-      )}
+        {screen.searchLoading ||
+        (screen.discovery.loading &&
+          !screen.showSearchResults &&
+          screen.items.length === 0) ? (
+          <RecipeSkeleton header={recipeListHeader} />
+        ) : (
+          <ItemList
+            items={screen.items}
+            onItemPress={handleItemPress}
+            onRefresh={screen.handleRefresh}
+            emptyState={screen.emptyStateConfig}
+            dataMode={screen.showSearchResults ? 'search' : 'discovery'}
+            onScroll={scrollHandler}
+            onScrollBeginDrag={scrollBeginDragHandler}
+            onScrollEndDrag={scrollEndDragHandler}
+            onMomentumScrollEnd={momentumEndHandler}
+            scrollEventThrottle={16}
+            ListHeaderComponent={
+              <View style={styles.listHeader}>{recipeListHeader}</View>
+            }
+            onEndReached={
+              screen.searchHasMore
+                ? screen.loadMoreSearch
+                : screen.discoveryHasMore
+                ? screen.loadMoreDiscovery
+                : undefined
+            }
+            ListFooterComponent={
+              <PaginationFooter
+                hasMore={screen.searchHasMore || screen.discoveryHasMore}
+                isFetchingMore={
+                  screen.searchLoadingMore || screen.pantryLoadingMore
+                }
+                itemCount={screen.items.length}
+                SkeletonComponent={ItemCardSkeleton}
+                skeletonCount={2}
+              />
+            }
+          />
+        )}
+      </ListWithControls>
 
       <IngredientSelectorSheet
         visible={ingredientSheetVisible}
@@ -588,15 +590,18 @@ const RecipeMainFallback: React.FC = () => {
       scroll="list"
       gutter="none"
     >
-      <View style={styles.gutter}>
-        <SearchBar
-          value=""
-          onChangeText={noop}
-          placeholder={t('recipes.searchPlaceholder')}
-          editable={false}
-        />
-      </View>
-      <RecipeSkeleton />
+      <ListWithControls
+        controls={
+          <SearchBar
+            value=""
+            onChangeText={noop}
+            placeholder={t('recipes.searchPlaceholder')}
+            editable={false}
+          />
+        }
+      >
+        <RecipeSkeleton />
+      </ListWithControls>
     </Screen>
   );
 };
@@ -609,30 +614,28 @@ export const RecipeMain: React.FC = () => (
 );
 
 const styles = StyleSheet.create(theme => ({
-  // Chrome renders bare under `gutter="none"`, with no list content container
-  // to inset it, so this screen supplies the gutter.
-  gutter: {
-    paddingHorizontal: theme.layout.pageGutter,
+  // The row rhythm between the list's header blocks and down to the first row;
+  // the controls above hold the gap to it.
+  listHeader: {
+    paddingBottom: theme.layout.rowGap,
+    gap: theme.layout.rowGap,
   },
-  modes: {
-    marginBottom: theme.spacing.sm,
-  },
+  // On the rows' inset, so its text lines up with theirs; the subtitle takes
+  // the card's whole width under the heading and its refresh.
   suggestedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.layout.rowInsetHorizontal,
+    paddingVertical: theme.layout.rowInset,
     backgroundColor: theme.colors.surface,
-    // The row rhythm, so this header sits in the list's spacing rather than a
-    // tighter one of its own.
-    marginVertical: theme.layout.rowGap,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
   },
-  suggestedTextContainer: { flex: 1 },
-  suggestedSubtitle: {
-    marginTop: theme.spacing['2xs'],
+  suggestedTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  suggestedTitle: {
+    flex: 1,
   },
   searchResultsHeader: {
     flexDirection: 'row',
@@ -640,6 +643,5 @@ const styles = StyleSheet.create(theme => ({
     justifyContent: 'space-between',
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.sm,
-    marginVertical: theme.layout.rowGap,
   },
 }));

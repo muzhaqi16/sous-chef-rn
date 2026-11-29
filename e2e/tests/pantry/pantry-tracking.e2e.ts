@@ -195,6 +195,10 @@ describe('Pantry tracking', () => {
     await element(by.id(pantryTestIDs.stockCheckEntry)).tap();
     // Settled before a chip is pressed: a tap while the sheet slides in misses.
     await waitForModalReady(pantryTestIDs.stockCheckSave, WAIT);
+    // Some left is one tap past Still have.
+    await element(
+      by.id(pantryTestIDs.stockCheckAnswer(checked.id, 'STILL_HAVE')),
+    ).tap();
     const someLeft = pantryTestIDs.stockCheckAnswer(checked.id, 'SOME_LEFT');
     await element(by.id(someLeft)).tap();
     await waitFor(element(by.id(pantryTestIDs.stockCheckLeft(checked.id))))

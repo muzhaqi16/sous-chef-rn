@@ -82,6 +82,8 @@ export const OnboardingStepScaffold = ({
   return (
     <Screen
       scroll="form"
+      // Asked for: the last step has no header, and still opens the same way.
+      leadIn
       testID={testID}
       header={
         title || onBack || onSkip
@@ -169,16 +171,15 @@ const styles = StyleSheet.create(theme => ({
   progressBar: {
     flex: 1,
   },
+  // With the page's gap, the question stands as far from its choices as it did.
   question: {
-    marginTop: theme.spacing.md,
-    marginBottom: theme.spacing.xl,
+    marginBottom: theme.spacing.lg,
     textAlign: 'center',
   },
   // Top-aligned, so a step's choices sit under its question and stay put
   // when a choice reveals more; a child that wants the centre takes `flex: 1`.
   content: {
     flexGrow: 1,
-    paddingTop: theme.spacing.md,
   },
   grow: {
     flexGrow: 1,

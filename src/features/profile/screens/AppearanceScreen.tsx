@@ -76,8 +76,8 @@ export default function AppearanceScreen() {
 
   return (
     <SubScreen title={t('labels.appearance')}>
-      <View style={styles.content}>
-        {/* Theme */}
+      {/* Theme */}
+      <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.themeSection')}</Text>
         <SegmentedControl
           options={[
@@ -95,8 +95,10 @@ export default function AppearanceScreen() {
           }
           onChange={setTheme}
         />
+      </View>
 
-        {/* App Color */}
+      {/* App Color */}
+      <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.brandColor')}</Text>
         <View
           style={styles.colorRow}
@@ -123,8 +125,10 @@ export default function AppearanceScreen() {
           {/* The System choice flips the theme natively, just after a render. */}
           <ThemeEpochSentinel />
         </View>
+      </View>
 
-        {/* Density */}
+      {/* Density */}
+      <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.density')}</Text>
         <SegmentedControl
           options={DENSITY_OPTIONS}
@@ -132,8 +136,10 @@ export default function AppearanceScreen() {
           formatLabel={v => t(DENSITY_META[v].labelKey)}
           onChange={setDensityPreference}
         />
+      </View>
 
-        {/* Font Scale */}
+      {/* Font Scale */}
+      <View style={styles.group}>
         <Text role="bodyStrong">{t('appearance.fontScale')}</Text>
         <SegmentedControl
           options={FONT_SCALE_OPTIONS}
@@ -141,34 +147,34 @@ export default function AppearanceScreen() {
           formatLabel={v => t(FONT_SCALE_META[v].labelKey)}
           onChange={setFontScalePreference}
         />
+      </View>
 
-        {/* High Contrast */}
-        <View style={styles.switchRow}>
-          <View>
-            <Text role="bodyStrong">{t('appearance.highContrast')}</Text>
-            <Text
-              role="caption"
-              tone="secondary"
-              style={styles.switchDescription}
-            >
-              {t('appearance.highContrastDesc')}
-            </Text>
-          </View>
-          <BaseSwitch
-            accessibilityLabel={t('appearance.highContrast')}
-            value={highContrast}
-            onValueChange={setHighContrast}
-          />
+      {/* High Contrast */}
+      <View style={styles.switchRow}>
+        <View>
+          <Text role="bodyStrong">{t('appearance.highContrast')}</Text>
+          <Text
+            role="caption"
+            tone="secondary"
+            style={styles.switchDescription}
+          >
+            {t('appearance.highContrastDesc')}
+          </Text>
         </View>
+        <BaseSwitch
+          accessibilityLabel={t('appearance.highContrast')}
+          value={highContrast}
+          onValueChange={setHighContrast}
+        />
       </View>
     </SubScreen>
   );
 }
 
 const styles = StyleSheet.create(theme => ({
-  content: {
-    paddingTop: theme.spacing.md,
-    gap: theme.spacing.lg,
+  // A setting's name over its control, as a kit field spaces a label.
+  group: {
+    gap: theme.spacing.sm,
   },
   colorRow: {
     flexDirection: 'row',

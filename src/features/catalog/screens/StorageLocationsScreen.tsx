@@ -195,7 +195,7 @@ export const StorageLocationsScreen: React.FC<
       transparent: true,
       fill: isEmpty,
       content: (
-        <>
+        <View style={styles.stack}>
           {/* View Mode Toggle */}
           {locationsState === 'ready' && (
             <ModeTabs
@@ -243,7 +243,7 @@ export const StorageLocationsScreen: React.FC<
               />
             ))
           )}
-        </>
+        </View>
       ),
     },
   ];
@@ -283,7 +283,13 @@ export const StorageLocationsScreen: React.FC<
 // A dynamic style so the nesting indent tracks the density setting; a raw 16 at
 // the call site would not.
 const styles = StyleSheet.create(theme => ({
+  // Grows so the empty state still fills the section.
+  stack: {
+    flexGrow: 1,
+    gap: theme.layout.stackGap,
+  },
   treeNode: (depth: number) => ({
     marginLeft: theme.spacing.md * depth,
+    gap: theme.layout.stackGap,
   }),
 }));

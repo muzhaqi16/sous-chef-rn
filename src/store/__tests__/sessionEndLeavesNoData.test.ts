@@ -112,6 +112,8 @@ const KEPT_ON_PURPOSE: Record<string, string> = {
     'Record keyed by user id; a timestamp, so tips stay rationed per account',
   pushAskAnswered:
     'Record keyed by user id; whether the reminder ask was answered, not how',
+  toursMetElsewhere:
+    'Record keyed by user id; a flag that the account was set up elsewhere',
   tipFacts:
     'Record keyed by user id; which first steps happened (a saved recipe), no content',
 

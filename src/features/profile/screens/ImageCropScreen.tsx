@@ -328,6 +328,8 @@ export const ImageCropScreen: React.FC<
 
   return (
     <Screen
+      // The crop area brings its own vertical room around the photo.
+      leadIn={false}
       header={{
         title: t('profile.cropPhoto'),
         close: goBack,

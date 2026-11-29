@@ -8,6 +8,7 @@ import Animated, {
   FadeInDown,
   FadeOutUp,
 } from 'react-native-reanimated';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { StyleSheet } from 'react-native-unistyles';
@@ -299,37 +300,39 @@ export const HomeManagement: React.FC = () => {
                 a single FlashList `itemLayoutAnimation` or stagger-gate the
                 entering animations after the first render — see
                 js-animations-reanimated.md for the long-list pattern. */}
-          {sortedHomes.map((home, index) => {
-            const userCanInvite = home.myMembership
-              ? canInviteToHome(
-                  home.myMembership.role,
-                  home.myMembership.canInviteOthers,
-                )
-              : false;
+          <RowGroup>
+            {sortedHomes.map((home, index) => {
+              const userCanInvite = home.myMembership
+                ? canInviteToHome(
+                    home.myMembership.role,
+                    home.myMembership.canInviteOthers,
+                  )
+                : false;
 
-            return (
-              <Animated.View
-                key={home.id}
-                entering={FadeInDown.delay(index * 50).springify()}
-                layout={LinearTransition.duration(600)
-                  .springify()
-                  .damping(30)
-                  .stiffness(180)
-                  .mass(1.5)}
-              >
-                <HomeCard
-                  homeId={home.id}
-                  isDefault={home.id === remoteDefaultHomeId}
-                  isCurrent={home.id === selectedHomeId}
-                  isHighlighted={home.id === highlightedHomeId}
-                  canInvite={userCanInvite}
-                  onPress={handleViewHomeDetail}
-                  onSetDefault={handleSetDefault}
-                  onInvite={inviteUserPrompt}
-                />
-              </Animated.View>
-            );
-          })}
+              return (
+                <Animated.View
+                  key={home.id}
+                  entering={FadeInDown.delay(index * 50).springify()}
+                  layout={LinearTransition.duration(600)
+                    .springify()
+                    .damping(30)
+                    .stiffness(180)
+                    .mass(1.5)}
+                >
+                  <HomeCard
+                    homeId={home.id}
+                    isDefault={home.id === remoteDefaultHomeId}
+                    isCurrent={home.id === selectedHomeId}
+                    isHighlighted={home.id === highlightedHomeId}
+                    canInvite={userCanInvite}
+                    onPress={handleViewHomeDetail}
+                    onSetDefault={handleSetDefault}
+                    onInvite={inviteUserPrompt}
+                  />
+                </Animated.View>
+              );
+            })}
+          </RowGroup>
         </Animated.View>
       </SubScreen>
       {InviteModalComponent}
@@ -338,8 +341,9 @@ export const HomeManagement: React.FC = () => {
 };
 
 const styles = StyleSheet.create(theme => ({
+  // The mode switch over the form it switches.
   formContainer: {
-    marginBottom: theme.spacing.sm,
+    gap: theme.layout.stackGap,
   },
   modeSwitcher: {
     flexDirection: 'row',
@@ -347,7 +351,6 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     padding: theme.spacing.xs,
-    marginBottom: theme.spacing.md,
   },
   modeButton: {
     flex: 1,

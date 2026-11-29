@@ -199,7 +199,7 @@ describe('the found product', () => {
     });
 
     expect(
-      screen.getByTestId(barcodeTestIDs.productEditActionLabel),
+      screen.getByTestId(barcodeTestIDs.productEditAction),
     ).toHaveTextContent(t('labels.edit'));
   });
 
@@ -207,7 +207,7 @@ describe('the found product', () => {
     await openResults({ answers: [lookingUp('upc', found())] });
 
     expect(
-      screen.getByTestId(barcodeTestIDs.productEditActionLabel),
+      screen.getByTestId(barcodeTestIDs.productEditAction),
     ).toHaveTextContent(t('labels.suggestEdit'));
   });
 

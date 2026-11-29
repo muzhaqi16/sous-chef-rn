@@ -53,7 +53,6 @@ const styles = StyleSheet.create(theme => ({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.md,
-    marginTop: theme.spacing.sm,
     variants: {
       expanded: {
         true: {

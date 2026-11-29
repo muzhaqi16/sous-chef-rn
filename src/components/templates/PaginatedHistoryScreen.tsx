@@ -92,7 +92,13 @@ export function PaginatedHistoryScreen<T>({
   );
 
   return (
-    <SubScreen title={title} scroll="list" gutter="none">
+    <SubScreen
+      title={title}
+      scroll="list"
+      gutter="none"
+      // Without a subtitle the list starts the page and takes the lead-in.
+      leadIn={!!subtitle}
+    >
       {/* The entity the history belongs to reads before the list loads. */}
       {!!subtitle && (
         <Text role="caption" tone="secondary" style={styles.subtitle}>
@@ -160,7 +166,6 @@ export function PaginatedHistoryScreen<T>({
 const styles = StyleSheet.create(theme => ({
   subtitle: {
     paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.md,
   },
   loadingContainer: {
     flex: 1,
@@ -172,7 +177,6 @@ const styles = StyleSheet.create(theme => ({
   },
   content: {
     paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.md,
     // So the empty state centres in the viewport rather than hugging the header.
     flexGrow: 1,
   },

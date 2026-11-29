@@ -1,7 +1,6 @@
 import React from 'react';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
-import { StyleSheet } from 'react-native-unistyles';
 import { DateRange } from '#graphql/generated/schemaTypes';
 
 interface DateRangeOption {
@@ -35,18 +34,6 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
       }))}
       selected={selected}
       onSelect={onSelect}
-      style={styles.container}
-      contentContainerStyle={styles.scrollContent}
     />
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  container: {
-    marginVertical: theme.spacing.sm,
-  },
-  scrollContent: {
-    paddingHorizontal: theme.layout.pageGutter,
-    gap: theme.spacing.sm,
-  },
-}));

@@ -14,7 +14,7 @@ interface FormScreenProps {
   loading?: boolean;
   /** False while there is nothing to save — the form is still loading, or gone. */
   canSave?: boolean;
-  /** False when the first child brings its own lead-in, as a tab strip does. */
+  /** `Screen`'s: false when the first child brings its own, as a tab strip does. */
   leadIn?: boolean;
   /**
    * While true, leaving by any route (close, back, a gesture) asks first. False
@@ -53,11 +53,11 @@ export const FormScreen: React.FC<FormScreenProps> = ({
   submitButtonTestID,
 }) => {
   const { t } = useTranslation();
-  const variantStyles = styles.useVariants({ leadIn });
   return (
     <Screen
       testID={testID}
       scroll="form"
+      leadIn={leadIn}
       header={{
         title,
         actions: [
@@ -77,20 +77,16 @@ export const FormScreen: React.FC<FormScreenProps> = ({
       {unsavedChanges === undefined ? null : (
         <DiscardChangesGuard active={unsavedChanges} />
       )}
-      <View style={variantStyles.body}>{children}</View>
+      <View style={styles.body}>{children}</View>
     </Screen>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  // Grows so a centred loading or error state still fills the screen.
+  // Grows so a centred loading or error state still fills the screen; its
+  // fields are a stack, spaced here rather than by each field.
   body: {
     flexGrow: 1,
-    variants: {
-      leadIn: {
-        true: { paddingTop: theme.layout.pageTop },
-        false: {},
-      },
-    },
+    gap: theme.layout.stackGap,
   },
 }));

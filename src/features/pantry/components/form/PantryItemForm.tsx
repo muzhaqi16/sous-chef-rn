@@ -421,85 +421,75 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
         onPagePress={setCurrentPage}
       />
 
-      <View style={styles.pageContent}>
-        {currentPage === 0 && (
-          <ItemInformationSection
-            control={control}
-            errors={errors}
-            onBrandSelected={setSelectedBrandId}
-          />
-        )}
+      {currentPage === 0 && (
+        <ItemInformationSection
+          control={control}
+          errors={errors}
+          onBrandSelected={setSelectedBrandId}
+        />
+      )}
 
-        {currentPage === 1 && (
-          <NetWeightSection
-            control={control}
-            onNetWeightChanged={revalidateNetWeight}
-            onNetWeightUnitSelected={handleNetWeightUnitSelected}
-          />
-        )}
+      {currentPage === 1 && (
+        <NetWeightSection
+          control={control}
+          onNetWeightChanged={revalidateNetWeight}
+          onNetWeightUnitSelected={handleNetWeightUnitSelected}
+        />
+      )}
 
-        {currentPage === 2 && (
-          <StorageDetailsSection
-            control={control}
-            errors={errors}
-            storageState={watchedValues.storageState ?? StorageState.Ambient}
-            condition={watchedValues.condition ?? ItemCondition.Good}
-            expirationDate={watchedValues.expirationDate}
-            onStorageStateChange={state =>
-              setValue('storageState', state, { shouldDirty: true })
-            }
-            onConditionChange={c =>
-              setValue('condition', c, { shouldDirty: true })
-            }
-            onDateChange={date => {
-              setValue('expirationDate', date ?? undefined, {
-                shouldDirty: true,
-              });
-            }}
-            storageLocations={storageLocations}
-            onStorageLocationSelected={handleStorageLocationSelect}
-          />
-        )}
+      {currentPage === 2 && (
+        <StorageDetailsSection
+          control={control}
+          errors={errors}
+          storageState={watchedValues.storageState ?? StorageState.Ambient}
+          condition={watchedValues.condition ?? ItemCondition.Good}
+          expirationDate={watchedValues.expirationDate}
+          onStorageStateChange={state =>
+            setValue('storageState', state, { shouldDirty: true })
+          }
+          onConditionChange={c =>
+            setValue('condition', c, { shouldDirty: true })
+          }
+          onDateChange={date => {
+            setValue('expirationDate', date ?? undefined, {
+              shouldDirty: true,
+            });
+          }}
+          storageLocations={storageLocations}
+          onStorageLocationSelected={handleStorageLocationSelect}
+        />
+      )}
 
-        {currentPage === 3 && (
-          <>
-            <QuantitySection
+      {currentPage === 3 && (
+        <>
+          <QuantitySection
+            control={control}
+            onUnitSelected={handleUnitSelected}
+            testID={pantryTestIDs.editItemQuantityInput}
+            unitTestID={pantryTestIDs.editItemUnitPicker}
+          />
+
+          <CollapsibleSection
+            title={t('labels.moreOptions')}
+            expanded={tagsExpanded}
+            onToggle={() => setTagsExpanded(prev => !prev)}
+          >
+            <DynamicFormFields
+              fields={tagsFields}
               control={control}
-              onUnitSelected={handleUnitSelected}
-              testID={pantryTestIDs.editItemQuantityInput}
-              unitTestID={pantryTestIDs.editItemUnitPicker}
+              errors={errors}
             />
-
-            <CollapsibleSection
-              title={t('labels.moreOptions')}
-              expanded={tagsExpanded}
-              onToggle={() => setTagsExpanded(prev => !prev)}
-            >
-              <View style={styles.advancedContent}>
-                <DynamicFormFields
-                  fields={tagsFields}
-                  control={control}
-                  errors={errors}
-                />
-              </View>
-            </CollapsibleSection>
-          </>
-        )}
-      </View>
+          </CollapsibleSection>
+        </>
+      )}
     </>,
   );
 };
 
-const styles = StyleSheet.create(theme => ({
+const styles = StyleSheet.create({
   state: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pageContent: {
-    paddingTop: theme.spacing.md,
-  },
-  advancedContent: {
-    paddingTop: theme.spacing.md,
-  },
-}));
+});

@@ -14,7 +14,7 @@ import { SearchBar } from '#components/molecules/SearchBar';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { IconButton } from '#components/atoms/IconButton';
 import { kitTestIDs } from '#components/testIDs';
-import { TabScreenHeader } from '#components/molecules/TabScreenHeader';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { PantrySortModal, sortOptionLabelKey } from './PantrySortModal';
 import {
   PantryActionsProvider,
@@ -45,6 +45,8 @@ import { PartialDataNote } from '#components/molecules/PartialDataNote';
 import { PantryEmptyState } from './PantryEmptyState';
 import { PantryListSkeletonOverlay } from './PantryListSkeletonOverlay';
 import { StockCheckEntry } from './StockCheckEntry';
+import { useStockCheckEntry } from './useStockCheckEntry';
+import { StockCheckSheet } from '../ui/StockCheckSheet';
 import type {
   PantryContentProps,
   PantryContentRef,
@@ -60,7 +62,6 @@ export const PantryContent = React.forwardRef<
 >(
   (
     {
-      pantryName,
       items,
       locationFilter,
       onLocationFilterChange,
@@ -79,7 +80,6 @@ export const PantryContent = React.forwardRef<
       onItemConsume,
       onItemWaste,
       onItemRestock,
-      onSettingsPress,
       totalCount,
       onAddItem,
       hasMore = false,
@@ -90,16 +90,13 @@ export const PantryContent = React.forwardRef<
       refreshing = false,
       loading = false,
       itemsFailure,
-      fetching = false,
       searching = false,
-      serverMode = false,
       noHomeSelected,
       noHomes,
       noPantries,
       pantriesHidden,
       onSelectHome,
       onCreatePantry,
-      onSettingsIconLayout,
       scrollHandler,
       onScrollBeginDrag,
       onScrollEndDrag,
@@ -179,52 +176,26 @@ export const PantryContent = React.forwardRef<
     // DRAW_DISTANCE bounds the mounted set.
     const sortedItems = useServerSort ? items : sortItems(items);
 
-    // A tab switch whose new page is still fetching (server mode only). Cleared
-    // only on a true→false `fetching` transition, never when fetching was
-    // already false at press time — the Apollo refetch is one render behind.
-    const [switching, setSwitching] = useState(false);
-    const [prevFetching, setPrevFetching] = useState(fetching);
-    if (prevFetching !== fetching) {
-      setPrevFetching(fetching);
-      if (switching && prevFetching && !fetching) setSwitching(false);
-    }
-    // Client mode never fetches on switch, so an armed latch would wait on a
-    // transition that never comes and blank a valid list later. Drop it.
-    if (switching && !serverMode) {
-      setSwitching(false);
-    }
-
-    // Server-mode sort changes refetch the page in the new order — arm the
-    // same switch skeleton so the stale ordering doesn't linger un-covered.
-    const sortSignature = `${sortOption}|${sortDirection}`;
-    const [prevSortSignature, setPrevSortSignature] = useState(sortSignature);
-    if (prevSortSignature !== sortSignature) {
-      setPrevSortSignature(sortSignature);
-      if (serverMode) setSwitching(true);
-    }
-
-    // A sort change rebuilds the row order, so a kept offset would land on an
-    // arbitrary slice. Tab switches intentionally keep their position instead
-    // (rows swap in place under the tabs).
+    // A new tab or sort shows other rows or another order, so a kept offset
+    // would land on an arbitrary slice: the list starts again at its top.
     useEffect(() => {
       const handle = requestAnimationFrame(() => {
         flashListRef.current?.scrollToOffset({ offset: 0, animated: false });
       });
       return () => cancelAnimationFrame(handle);
-    }, [sortOption, sortDirection]);
+    }, [locationFilter, sortOption, sortDirection]);
 
     // Gated on the UN-SMOOTHED loading signal: items reach FlashList the moment
     // they exist, and the anti-flash minimum lives on the overlay instead, so a
     // fast load is never delayed by presentation smoothing.
     const initialSkeletons = awaitingItems || (!hasShownContent && loading);
-    const switchSkeletons = switching && fetching;
     // Until a server search answers, an empty list is not "no results".
     const searchSkeletons = searching && items.length === 0;
-    const showSkeletons =
-      initialSkeletons || switchSkeletons || searchSkeletons;
+    const showSkeletons = initialSkeletons || searchSkeletons;
 
-    // While skeletons show, hand the list no rows, so stale rows from a
-    // previous tab can't flash through.
+    // Skeletons and rows never show together. A tab switch needs no cover of
+    // its own: a tab read before arrives with its rows, one never read with
+    // none (`usePantryQueryFilterSwitch.test.ts`).
     const bodyItems = showSkeletons ? [] : sortedItems;
     const nextListData = bodyItems;
     const isEmpty = bodyItems.length === 0;
@@ -275,6 +246,16 @@ export const PantryContent = React.forwardRef<
     // empty state as "empty" over a loading list.
     const footerVisible = !overlayVisible;
 
+    // The stock check heads the list and scrolls with it. It covers the whole
+    // pantry, so a narrowed list leaves it out, and like the footer it waits
+    // for the overlay, whose first skeleton row it would cover.
+    const stockCheck = useStockCheckEntry();
+    const stockCheckShown =
+      stockCheck.count > 0 &&
+      locationFilter === 'all' &&
+      !searchQuery &&
+      !overlayVisible;
+
     useDataReferenceTracker(
       sortedItems,
       'PantryContent.sortedItems',
@@ -282,13 +263,6 @@ export const PantryContent = React.forwardRef<
     );
 
     usePantryImagePreload(sortedItems);
-
-    // The switch skeleton applies to server-mode fetches only; client-mode
-    // switches are instant and never arm the latch.
-    const handleLocationFilterChange = (id: LocationFilter) => {
-      if (id !== locationFilter && serverMode) setSwitching(true);
-      onLocationFilterChange(id);
-    };
 
     const resolvedTabs = tabs ?? getDefaultPantryTabs(t);
     // A failed read holds no items: its zeros are unknown, not counts.
@@ -315,150 +289,142 @@ export const PantryContent = React.forwardRef<
         <View style={styles.container}>
           {/* Above the list, not inside it: the spinner drops from the list's
               top, as on every other tab. */}
-          <View style={styles.chrome}>
-            <View style={styles.header}>
-              <TabScreenHeader
-                title={pantryName}
-                switchable={
-                  onSettingsPress
-                    ? {
-                        onPress: onSettingsPress,
-                        accessibilityHint: t('labels.selectPantry'),
-                        testID: pantryTestIDs.selectPantryButton,
-                        onMeasure: onSettingsIconLayout,
-                      }
-                    : undefined
-                }
-              />
-            </View>
-            <SearchBar
-              value={searchQuery}
-              onChangeText={onSearchChange}
-              placeholder={t('pantryScreen.searchPlaceholder')}
-              testID={pantryTestIDs.searchInput}
-              accessory={{
-                icon: 'sort',
-                onPress: openSortModal,
-                accessibilityLabel: t('pantryScreen.sortedBy', {
-                  field: t(sortOptionLabelKey(sortOption)),
-                }),
-                testID: pantryTestIDs.sortButton,
-              }}
-            />
-            <View style={styles.tabs}>
-              <ChipScrollRow<LocationFilter>
-                options={locationOptions}
-                selected={locationFilter}
-                onSelect={handleLocationFilterChange}
-                edgeFadeColor="background"
-                trailing={
-                  onAddLocation ? (
-                    <IconButton
-                      name="add"
-                      tone="primary"
-                      onPress={onAddLocation}
-                      accessibilityLabel={t('labels.addLocation')}
-                      testID={kitTestIDs.filterTabAction(
-                        pantryTestIDs.locationTabPrefix,
-                      )}
-                    />
-                  ) : undefined
-                }
-              />
-            </View>
-            <StockCheckEntry
-              visible={locationFilter === 'all' && !searchQuery}
-            />
-          </View>
-
-          <View style={styles.listHost}>
-            {/* An earlier sibling with no zIndex, so cells paint over it the
+          <ListWithControls
+            controls={
+              <>
+                <SearchBar
+                  value={searchQuery}
+                  onChangeText={onSearchChange}
+                  placeholder={t('pantryScreen.searchPlaceholder')}
+                  testID={pantryTestIDs.searchInput}
+                  accessory={{
+                    icon: 'sort',
+                    onPress: openSortModal,
+                    accessibilityLabel: t('pantryScreen.sortedBy', {
+                      field: t(sortOptionLabelKey(sortOption)),
+                    }),
+                    testID: pantryTestIDs.sortButton,
+                  }}
+                />
+                <ChipScrollRow<LocationFilter>
+                  options={locationOptions}
+                  selected={locationFilter}
+                  onSelect={onLocationFilterChange}
+                  edgeFadeColor="background"
+                  trailing={
+                    onAddLocation ? (
+                      <IconButton
+                        name="add"
+                        tone="primary"
+                        onPress={onAddLocation}
+                        accessibilityLabel={t('labels.addLocation')}
+                        testID={kitTestIDs.filterTabAction(
+                          pantryTestIDs.locationTabPrefix,
+                        )}
+                      />
+                    ) : undefined
+                  }
+                />
+              </>
+            }
+          >
+            <View style={styles.listHost}>
+              {/* An earlier sibling with no zIndex, so cells paint over it the
                 instant they turn opaque. */}
-            {overlayVisible ? (
-              <PantryListSkeletonOverlay style={styles.overlayGutter} />
-            ) : null}
-            <RowReflowContext.Provider value={reflow.reflowing}>
-              <FlashList<PantryListNode>
-                renderScrollComponent={SwipeAwareScrollComponent}
-                ref={flashListRef}
-                CellRendererComponent={perfCallbacks.CellRendererComponent}
-                testID={pantryTestIDs.list}
-                data={listData}
-                renderItem={renderItem}
-                keyExtractor={pantryListKeyExtractor}
-                drawDistance={DRAW_DISTANCE}
-                maxItemsInRecyclePool={15}
-                extraData={extraData}
-                contentContainerStyle={listContentStyle}
-                showsVerticalScrollIndicator={false}
-                onScroll={scrollHandler}
-                onScrollBeginDrag={reflow.onScrollBeginDrag}
-                onScrollEndDrag={onScrollEndDrag}
-                onMomentumScrollEnd={onMomentumScrollEnd}
-                scrollEventThrottle={16}
-                refreshControl={
-                  onRefresh ? (
-                    <ThemedRefreshControl
-                      testID={pantryTestIDs.refreshControl}
-                      refreshing={refreshing}
-                      onRefresh={onRefresh}
-                    />
-                  ) : undefined
-                }
-                ListHeaderComponent={
-                  mayHoldMore &&
-                  !isEmpty &&
-                  onRefresh &&
-                  (locationFilter !== 'all' || searchQuery) ? (
-                    <PartialDataNote
-                      onRetry={onRefresh}
-                      testID={pantryTestIDs.listPartial}
-                    />
-                  ) : null
-                }
-                ListFooterComponent={
-                  !footerVisible ? null : isEmpty ? (
-                    <PantryEmptyState
-                      mayHoldMore={mayHoldMore}
-                      onRetryHeld={onRefresh}
-                      showSkeletons={showSkeletons}
-                      searchQuery={searchQuery}
-                      itemCount={items.length}
-                      locationFilter={locationFilter}
-                      tabs={resolvedTabs}
-                      onAddItem={onAddItem}
-                      noHomeSelected={noHomeSelected}
-                      noHomes={noHomes}
-                      noPantries={noPantries}
-                      pantriesHidden={pantriesHidden}
-                      onSelectHome={onSelectHome}
-                      onCreatePantry={onCreatePantry}
-                      overallItemCount={locationCounts.all ?? 0}
-                      failure={itemsFailure}
-                    />
-                  ) : (
-                    <PaginationFooter
-                      hasMore={hasMore}
-                      isFetchingMore={isLoadingMore}
-                      itemCount={bodyItems.length}
-                      SkeletonComponent={PantryItemSkeleton}
-                      skeletonCount={3}
-                    />
-                  )
-                }
-                onEndReached={handleEndReached}
-                onEndReachedThreshold={
-                  FLASHLIST_DEFAULTS.analyticsHeavyFullScreen
-                    .onEndReachedThreshold
-                }
-                onLoad={perfCallbacks.onLoad}
-                onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
-                onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
-                maintainVisibleContentPosition={MVCP_DISABLED}
-              />
-            </RowReflowContext.Provider>
-          </View>
+              {overlayVisible ? (
+                <PantryListSkeletonOverlay style={styles.overlayInset} />
+              ) : null}
+              <RowReflowContext.Provider value={reflow.reflowing}>
+                <FlashList<PantryListNode>
+                  renderScrollComponent={SwipeAwareScrollComponent}
+                  ref={flashListRef}
+                  CellRendererComponent={perfCallbacks.CellRendererComponent}
+                  testID={pantryTestIDs.list}
+                  data={listData}
+                  renderItem={renderItem}
+                  keyExtractor={pantryListKeyExtractor}
+                  drawDistance={DRAW_DISTANCE}
+                  maxItemsInRecyclePool={15}
+                  extraData={extraData}
+                  contentContainerStyle={listContentStyle}
+                  showsVerticalScrollIndicator={false}
+                  onScroll={scrollHandler}
+                  onScrollBeginDrag={reflow.onScrollBeginDrag}
+                  onScrollEndDrag={onScrollEndDrag}
+                  onMomentumScrollEnd={onMomentumScrollEnd}
+                  scrollEventThrottle={16}
+                  refreshControl={
+                    onRefresh ? (
+                      <ThemedRefreshControl
+                        testID={pantryTestIDs.refreshControl}
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                      />
+                    ) : undefined
+                  }
+                  ListHeaderComponentStyle={styles.listHeader}
+                  ListHeaderComponent={
+                    stockCheckShown ? (
+                      <StockCheckEntry
+                        count={stockCheck.count}
+                        onPress={stockCheck.openSheet}
+                        onNotNow={stockCheck.notNow}
+                      />
+                    ) : mayHoldMore &&
+                      !isEmpty &&
+                      onRefresh &&
+                      (locationFilter !== 'all' || searchQuery) ? (
+                      <PartialDataNote
+                        onRetry={onRefresh}
+                        testID={pantryTestIDs.listPartial}
+                      />
+                    ) : null
+                  }
+                  ListFooterComponent={
+                    !footerVisible ? null : isEmpty ? (
+                      <PantryEmptyState
+                        mayHoldMore={mayHoldMore}
+                        onRetryHeld={onRefresh}
+                        showSkeletons={showSkeletons}
+                        searchQuery={searchQuery}
+                        itemCount={items.length}
+                        locationFilter={locationFilter}
+                        tabs={resolvedTabs}
+                        onAddItem={onAddItem}
+                        noHomeSelected={noHomeSelected}
+                        noHomes={noHomes}
+                        noPantries={noPantries}
+                        pantriesHidden={pantriesHidden}
+                        onSelectHome={onSelectHome}
+                        onCreatePantry={onCreatePantry}
+                        overallItemCount={locationCounts.all ?? 0}
+                        failure={itemsFailure}
+                      />
+                    ) : (
+                      <PaginationFooter
+                        hasMore={hasMore}
+                        isFetchingMore={isLoadingMore}
+                        itemCount={bodyItems.length}
+                        SkeletonComponent={PantryItemSkeleton}
+                        skeletonCount={3}
+                      />
+                    )
+                  }
+                  onEndReached={handleEndReached}
+                  onEndReachedThreshold={
+                    FLASHLIST_DEFAULTS.analyticsHeavyFullScreen
+                      .onEndReachedThreshold
+                  }
+                  onLoad={perfCallbacks.onLoad}
+                  onViewableItemsChanged={perfCallbacks.onViewableItemsChanged}
+                  onCommitLayoutEffect={perfCallbacks.onCommitLayoutEffect}
+                  maintainVisibleContentPosition={MVCP_DISABLED}
+                />
+              </RowReflowContext.Provider>
+            </View>
+          </ListWithControls>
 
+          {stockCheck.sheet ? <StockCheckSheet {...stockCheck.sheet} /> : null}
           <PantrySortModal
             visible={sortModalVisible}
             sortOption={sortOption}
@@ -477,29 +443,23 @@ const styles = StyleSheet.create(theme => ({
     flex: 1,
     backgroundColor: theme.colors.background,
   },
-  chrome: {
-    paddingHorizontal: theme.layout.pageGutter,
-  },
-  header: {
-    // The lead-in `Screen`'s `tab` chrome gives every other tab root.
-    paddingTop: theme.spacing.sm,
-    paddingBottom: theme.spacing.sm,
-  },
-  tabs: {
-    paddingBottom: theme.spacing.sm,
-  },
   listHost: {
     flex: 1,
   },
-  overlayGutter: {
+  // Its rows sit where the list's content puts the real ones.
+  overlayInset: {
     paddingHorizontal: theme.layout.pageGutter,
   },
+  listHeader: {
+    paddingBottom: theme.layout.stackGap,
+  },
+  // No lead-in: the controls above hold the gap to the rows.
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
   },
   listContentEmpty: {
-    // The same gutter as the populated list: this container owns it, so zeroing
-    // it here puts the empty state flush against the screen edge.
+    // The same insets as the populated list: this container owns them, so
+    // zeroing the gutter here puts the empty state flush against the screen edge.
     paddingHorizontal: theme.layout.pageGutter,
     flexGrow: 1,
   },

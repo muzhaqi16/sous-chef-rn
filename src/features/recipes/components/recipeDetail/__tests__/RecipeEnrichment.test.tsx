@@ -2,7 +2,6 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { RecipeEnrichment } from '../RecipeEnrichment';
 import { RecipeStatus } from '#graphql/generated/schemaTypes';
-import { lightTheme } from '#theme/themes';
 
 const NUTRITION = {
   calories: 420,
@@ -55,8 +54,8 @@ describe('RecipeEnrichment', () => {
     expect(screen.getByText('Draft — not published')).toBeTruthy();
   });
 
-  // The screen's next block (About) adds no space above itself.
-  it('leaves the gap below its status line', () => {
+  // The detail screen's stack spaces its blocks, so none carries a margin.
+  it('leaves the space below its status line to the screen', () => {
     render(
       <RecipeEnrichment
         status={RecipeStatus.Draft}
@@ -64,7 +63,7 @@ describe('RecipeEnrichment', () => {
       />,
     );
 
-    expect(screen.root).toHaveStyle({ marginBottom: lightTheme.spacing.md });
+    expect(screen.root).not.toHaveStyle({ marginBottom: expect.anything() });
   });
 
   // Submitting lands in review, never straight in PUBLISHED: a publish badge

@@ -142,7 +142,7 @@ export const IngredientAlertsSheet: React.FC<IngredientAlertsSheetProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   body: {
-    gap: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
   alerts: {
     padding: theme.spacing.md,

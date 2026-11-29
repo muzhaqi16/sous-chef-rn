@@ -29,7 +29,6 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.xs,
     paddingVertical: theme.spacing.xs,
     paddingHorizontal: theme.spacing.xs,
-    marginTop: theme.spacing.xs,
   },
   sectionHeaderText: {
     textTransform: 'uppercase',

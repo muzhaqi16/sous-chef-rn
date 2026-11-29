@@ -40,38 +40,31 @@ export const FractionQuickSelect: React.FC<FractionQuickSelectProps> = ({
   if (fractions.length === 0) return null;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.chipRow}>
-        {fractions.map(value => {
-          const isSelected =
-            selectedValue != null &&
-            Math.abs(selectedValue - value) < TOLERANCE;
-          const label = formatLabel(value, displayAsFraction);
-          const unitText = unitLabel(unit, {
-            quantity: value,
-            notation: displayAsFraction ? 'mixed' : 'decimal',
-          });
-          const chipLabel = unitText ? `${label} ${unitText}` : label;
+    <View style={styles.chipRow}>
+      {fractions.map(value => {
+        const isSelected =
+          selectedValue != null && Math.abs(selectedValue - value) < TOLERANCE;
+        const label = formatLabel(value, displayAsFraction);
+        const unitText = unitLabel(unit, {
+          quantity: value,
+          notation: displayAsFraction ? 'mixed' : 'decimal',
+        });
+        const chipLabel = unitText ? `${label} ${unitText}` : label;
 
-          return (
-            <Chip
-              key={value}
-              label={chipLabel}
-              selected={isSelected}
-              onPress={() => onSelect(value)}
-            />
-          );
-        })}
-      </View>
+        return (
+          <Chip
+            key={value}
+            label={chipLabel}
+            selected={isSelected}
+            onPress={() => onSelect(value)}
+          />
+        );
+      })}
     </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginTop: theme.spacing.xs,
-    marginBottom: theme.spacing.sm,
-  },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

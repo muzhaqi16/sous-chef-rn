@@ -150,7 +150,7 @@ export const ItemSuggestionsList = ({
   );
 
   return (
-    <View style={styles.container}>
+    <View>
       {!hasResults && noMatch.heldOnly ? (
         <View style={styles.note}>
           <Text role="bodyStrong" tone="secondary" align="center">
@@ -179,9 +179,6 @@ export const ItemSuggestionsList = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.lg,
-  },
   note: {
     paddingVertical: theme.layout.rowInset,
     paddingHorizontal: theme.layout.rowInsetHorizontal,

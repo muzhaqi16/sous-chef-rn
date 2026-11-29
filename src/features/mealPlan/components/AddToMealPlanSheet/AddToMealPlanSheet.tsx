@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { parseISO, startOfDay } from 'date-fns';
@@ -96,19 +97,14 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
       </SheetHeaderSlot>
 
       {!hasPlan && (
-        <Text
-          role="caption"
-          tone="warning"
-          align="center"
-          style={styles.warningText}
-        >
+        <Text role="caption" tone="warning" align="center">
           {t('errors.noActiveMealPlan')}
         </Text>
       )}
 
       {hasPlan && (mealPlans.length > 1 || hasMorePlans) ? (
-        <>
-          <SectionHeader variant="overline" style={styles.sectionLabel}>
+        <View style={styles.field}>
+          <SectionHeader variant="overline">
             {t('labels.mealPlan')}
           </SectionHeader>
           <ChipScrollRow
@@ -123,7 +119,6 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
             selected={activePlanId}
             onSelect={setSelectedPlanId}
             edgeFadeColor="surface"
-            style={styles.planChipScroll}
             trailing={
               hasMorePlans ? (
                 <Chip
@@ -134,12 +129,12 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
               ) : null
             }
           />
-        </>
+        </View>
       ) : null}
 
       {hasPlan ? (
-        <>
-          <SectionHeader variant="overline" style={styles.sectionLabel}>
+        <View style={styles.field}>
+          <SectionHeader variant="overline">
             {t('addToMealPlan.dateLabel')}
           </SectionHeader>
           <WeekStrip
@@ -153,30 +148,24 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
             minDate={minDate}
             maxDate={maxDate}
           />
-          <Text
-            role="bodyStrong"
-            align="center"
-            style={styles.selectedDateLabel}
-          >
+          <Text role="bodyStrong" align="center">
             {formatFullWeekdayMonthDay(calendar.selectedDate)}
           </Text>
-        </>
+        </View>
       ) : null}
 
-      <SectionHeader variant="overline" style={styles.sectionLabel}>
-        {t('labels.mealType')}
-      </SectionHeader>
-
-      <ChipScrollRow
-        options={MEAL_TYPE_ORDER.map(type => ({
-          key: type,
-          label: t(MEAL_TYPE_LABEL_KEYS[type]),
-        }))}
-        selected={selectedMealType}
-        onSelect={setSelectedMealType}
-        edgeFadeColor="surface"
-        style={styles.mealTypeRow}
-      />
+      <View style={styles.field}>
+        <SectionHeader variant="overline">{t('labels.mealType')}</SectionHeader>
+        <ChipScrollRow
+          options={MEAL_TYPE_ORDER.map(type => ({
+            key: type,
+            label: t(MEAL_TYPE_LABEL_KEYS[type]),
+          }))}
+          selected={selectedMealType}
+          onSelect={setSelectedMealType}
+          edgeFadeColor="surface"
+        />
+      </View>
     </>
   );
 };
@@ -204,19 +193,8 @@ export const AddToMealPlanSheet: React.FC<AddToMealPlanSheetProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  warningText: {
-    marginBottom: theme.spacing.md,
-  },
-  sectionLabel: {
-    marginBottom: theme.spacing.sm,
-  },
-  selectedDateLabel: {
-    marginBottom: theme.spacing.lg,
-  },
-  planChipScroll: {
-    marginBottom: theme.spacing.md,
-  },
-  mealTypeRow: {
-    marginBottom: theme.spacing.md,
+  // A label over its control; the sheet spaces one field from the next.
+  field: {
+    gap: theme.spacing.sm,
   },
 }));

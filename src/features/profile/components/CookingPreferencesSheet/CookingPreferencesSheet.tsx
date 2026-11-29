@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
@@ -80,24 +79,22 @@ const CookingPreferencesForm: React.FC<CookingPreferencesFormProps> = ({
           }}
         />
       </SheetHeaderSlot>
-      <View style={styles.section}>
-        <Controller
-          control={control}
-          name="cookTime"
-          render={({ field, fieldState }) => (
-            <FormInput
-              ref={field.ref}
-              label={t('cookingPreferences.maxCookTime')}
-              value={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              error={fieldState.error?.message}
-              keyboardType="number-pad"
-              placeholder={t('cookingPreferences.cookTimePlaceholder')}
-            />
-          )}
-        />
-      </View>
+      <Controller
+        control={control}
+        name="cookTime"
+        render={({ field, fieldState }) => (
+          <FormInput
+            ref={field.ref}
+            label={t('cookingPreferences.maxCookTime')}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            error={fieldState.error?.message}
+            keyboardType="number-pad"
+            placeholder={t('cookingPreferences.cookTimePlaceholder')}
+          />
+        )}
+      />
     </>
   );
 };
@@ -135,8 +132,5 @@ const styles = StyleSheet.create(theme => ({
   },
   contentContainer: {
     paddingVertical: theme.spacing.md,
-  },
-  section: {
-    marginBottom: theme.spacing.lg,
   },
 }));

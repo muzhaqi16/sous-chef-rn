@@ -294,11 +294,7 @@ export const ShoppingListItemDetail: React.FC<
             : undefined
         }
       >
-        <DetailTitleRow
-          title={item.itemName ?? ''}
-          numberOfLines={2}
-          style={styles.titleRow}
-        />
+        <DetailTitleRow title={item.itemName ?? ''} numberOfLines={2} />
 
         {heldOnly ? (
           <PartialDataNote
@@ -479,20 +475,11 @@ const styles = StyleSheet.create(theme => ({
   heroFull: {
     width: '100%',
   },
-  // Breathing room between the item name and the first detail card; without it
-  // the title sits flush against the "Information" section.
-  titleRow: {
-    marginBottom: theme.spacing.md,
-  },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: theme.spacing.xs,
-    marginTop: theme.spacing.sm,
-    // Separate the badge from the Information card below it; the card has no
-    // top margin of its own, so without this the badge sits flush against it.
-    marginBottom: theme.spacing.md,
     paddingVertical: theme.spacing.xs,
     paddingHorizontal: theme.spacing.sm,
     backgroundColor: theme.colors.successLight,

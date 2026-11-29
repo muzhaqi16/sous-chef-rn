@@ -139,7 +139,7 @@ export const DeleteAccountScreen: React.FC = () => {
   );
 
   const renderBlockedState = () => (
-    <View style={styles.contentContainer}>
+    <>
       <View style={styles.blockedWarningContainer}>
         <Icon name="alert-circle-outline" size="xl" tone="warning" />
         <Text role="subheading" style={styles.blockedWarningTitle}>
@@ -151,59 +151,61 @@ export const DeleteAccountScreen: React.FC = () => {
         {t('account.deleteBlockedSubtitle')}
       </Text>
 
-      {blockers.map(blocker => {
-        // A blocker type the server added after this build takes the catch-all
-        // copy; read unguarded it is undefined and the screen throws.
-        const copy =
-          knownEntry(BLOCKER_COPY, blocker.type) ??
-          BLOCKER_COPY[DeletionBlockerType.Other];
-        // The server sends whichever count its own sentence states; a blocker
-        // that carries none takes the wording that needs no number, rather
-        // than one reading "and it still has 0 other members".
-        const count = blocker.memberCount ?? blocker.collaboratorCount;
-        return (
-          <View key={blocker.resourceId} style={styles.blockerCard}>
-            <View style={styles.blockerHeader}>
-              <Icon name={copy.icon} size="sm" tone="primary" />
-              <Text role="bodyStrong" style={styles.blockerResourceName}>
-                {blocker.resourceName}
-              </Text>
-            </View>
-            <Text role="caption" style={styles.blockerMessage}>
-              {copy.reasonCounted && count != null
-                ? t(copy.reasonCounted, { name: blocker.resourceName, count })
-                : t(copy.reason, { name: blocker.resourceName })}
-            </Text>
-            {copy.resolutions.length > 0 ? (
-              <View style={styles.resolutionSection}>
-                <Text role="label" style={styles.resolutionTitle}>
-                  {t('account.deleteResolveTitle')}
+      <View style={styles.blockers}>
+        {blockers.map(blocker => {
+          // A blocker type the server added after this build takes the catch-all
+          // copy; read unguarded it is undefined and the screen throws.
+          const copy =
+            knownEntry(BLOCKER_COPY, blocker.type) ??
+            BLOCKER_COPY[DeletionBlockerType.Other];
+          // The server sends whichever count its own sentence states; a blocker
+          // that carries none takes the wording that needs no number, rather
+          // than one reading "and it still has 0 other members".
+          const count = blocker.memberCount ?? blocker.collaboratorCount;
+          return (
+            <View key={blocker.resourceId} style={styles.blockerCard}>
+              <View style={styles.blockerHeader}>
+                <Icon name={copy.icon} size="sm" tone="primary" />
+                <Text role="bodyStrong" style={styles.blockerResourceName}>
+                  {blocker.resourceName}
                 </Text>
-                {copy.resolutions.map(resolution => (
-                  <Text
-                    key={resolution}
-                    role="caption"
-                    style={styles.resolutionOption}
-                  >
-                    • {t(resolution)}
-                  </Text>
-                ))}
               </View>
-            ) : null}
-          </View>
-        );
-      })}
+              <Text role="caption" style={styles.blockerMessage}>
+                {copy.reasonCounted && count != null
+                  ? t(copy.reasonCounted, { name: blocker.resourceName, count })
+                  : t(copy.reason, { name: blocker.resourceName })}
+              </Text>
+              {copy.resolutions.length > 0 ? (
+                <View style={styles.resolutionSection}>
+                  <Text role="label" style={styles.resolutionTitle}>
+                    {t('account.deleteResolveTitle')}
+                  </Text>
+                  {copy.resolutions.map(resolution => (
+                    <Text
+                      key={resolution}
+                      role="caption"
+                      style={styles.resolutionOption}
+                    >
+                      • {t(resolution)}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
 
       <AppPressable style={styles.goBackButton} onPress={goBack}>
         <Text role="bodyStrong" style={styles.goBackButtonText}>
           {t('labels.goBack')}
         </Text>
       </AppPressable>
-    </View>
+    </>
   );
 
   const renderDeleteForm = () => (
-    <View style={styles.contentContainer}>
+    <>
       <View style={styles.warningContainer}>
         <Icon name="warning-outline" size="xl" tone="error" />
         <Text role="subheading" tone="danger" style={styles.warningTitle}>
@@ -211,7 +213,7 @@ export const DeleteAccountScreen: React.FC = () => {
         </Text>
       </View>
 
-      <View style={styles.section}>
+      <View>
         <SectionHeader style={styles.sectionTitleSpacing}>
           {t('account.deleteWhatWillBeDeleted')}
         </SectionHeader>
@@ -241,7 +243,7 @@ export const DeleteAccountScreen: React.FC = () => {
         </View>
       </View>
 
-      <View style={styles.section}>
+      <View>
         <SectionHeader style={styles.sectionTitleSpacing}>
           {t('account.deleteBeforeYouProceed')}
         </SectionHeader>
@@ -256,7 +258,7 @@ export const DeleteAccountScreen: React.FC = () => {
         </Text>
       </View>
 
-      <View style={styles.confirmationSection}>
+      <View>
         <Text role="body" style={styles.confirmationLabel}>
           {t('account.deleteTypeConfirm')}
         </Text>
@@ -270,32 +272,34 @@ export const DeleteAccountScreen: React.FC = () => {
         />
       </View>
 
-      <AppPressable
-        style={[
-          styles.deleteButton,
-          (confirmText.trim().toUpperCase() !== 'DELETE' || isDeleting) &&
-            styles.deleteButtonDisabled,
-        ]}
-        onPress={handleDeleteAccount}
-        disabled={confirmText.trim().toUpperCase() !== 'DELETE' || isDeleting}
-      >
-        <Text role="bodyStrong" style={styles.deleteButtonText}>
-          {isDeleting
-            ? t('account.deleteInProgress')
-            : t('account.deleteForever')}
-        </Text>
-      </AppPressable>
+      <View style={styles.actions}>
+        <AppPressable
+          style={[
+            styles.deleteButton,
+            (confirmText.trim().toUpperCase() !== 'DELETE' || isDeleting) &&
+              styles.deleteButtonDisabled,
+          ]}
+          onPress={handleDeleteAccount}
+          disabled={confirmText.trim().toUpperCase() !== 'DELETE' || isDeleting}
+        >
+          <Text role="bodyStrong" style={styles.deleteButtonText}>
+            {isDeleting
+              ? t('account.deleteInProgress')
+              : t('account.deleteForever')}
+          </Text>
+        </AppPressable>
 
-      <AppPressable
-        style={styles.cancelButton}
-        onPress={goBack}
-        disabled={isDeleting}
-      >
-        <Text role="bodyStrong" style={styles.cancelButtonText}>
-          {t('labels.cancel')}
-        </Text>
-      </AppPressable>
-    </View>
+        <AppPressable
+          style={styles.cancelButton}
+          onPress={goBack}
+          disabled={isDeleting}
+        >
+          <Text role="bodyStrong" style={styles.cancelButtonText}>
+            {t('labels.cancel')}
+          </Text>
+        </AppPressable>
+      </View>
+    </>
   );
 
   const renderContent = () => {
@@ -322,9 +326,6 @@ export const DeleteAccountScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create(theme => ({
-  contentContainer: {
-    paddingTop: theme.spacing.lg,
-  },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -360,7 +361,6 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: `${theme.colors.warning}15`,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.lg,
   },
   blockedWarningTitle: {
     color: theme.colors.warning,
@@ -368,14 +368,15 @@ const styles = StyleSheet.create(theme => ({
   },
   blockedDescription: {
     color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.lg,
+  },
+  blockers: {
+    gap: theme.layout.stackGap,
   },
   blockerCard: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     padding: theme.spacing.md,
-    marginBottom: theme.spacing.md,
     borderWidth: theme.borderWidth.hairline,
     borderColor: theme.colors.border,
   },
@@ -408,7 +409,6 @@ const styles = StyleSheet.create(theme => ({
     marginBottom: theme.spacing.xs,
   },
   goBackButton: {
-    marginTop: theme.spacing.lg,
     padding: theme.spacing.md,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
@@ -425,13 +425,9 @@ const styles = StyleSheet.create(theme => ({
     backgroundColor: `${theme.colors.error}10`,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
-    marginBottom: theme.spacing.lg,
   },
   warningTitle: {
     marginTop: theme.spacing.base,
-  },
-  section: {
-    marginBottom: theme.spacing.lg,
   },
   bulletPoint: {
     flexDirection: 'row',
@@ -448,10 +444,6 @@ const styles = StyleSheet.create(theme => ({
     color: theme.colors.textPrimary,
     marginBottom: theme.spacing.sm,
   },
-  confirmationSection: {
-    marginTop: theme.spacing.xl,
-    marginBottom: theme.spacing.lg,
-  },
   confirmationLabel: {
     color: theme.colors.textPrimary,
     marginBottom: theme.spacing.base,
@@ -462,7 +454,6 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     alignItems: 'center',
-    marginBottom: theme.spacing.md,
   },
   deleteButtonDisabled: {
     backgroundColor: theme.colors.border,
@@ -470,6 +461,9 @@ const styles = StyleSheet.create(theme => ({
   },
   deleteButtonText: {
     color: theme.colors.onError,
+  },
+  actions: {
+    gap: theme.layout.stackGap,
   },
   cancelButton: {
     padding: theme.spacing.md,

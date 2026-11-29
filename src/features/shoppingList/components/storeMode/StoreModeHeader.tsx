@@ -38,7 +38,8 @@ interface StoreModeHeaderProps {
 
 /**
  * How far the trip is, where it is, and the pantry's location row over the
- * list's aisles, with the cart last. Sits above the list, so it owns its inset.
+ * list's aisles, with the cart last: the controls of Store mode's
+ * `ListWithControls`, which insets and stacks them.
  */
 export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
   cartCount,
@@ -97,8 +98,12 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
           count: estimate.lines,
         }));
 
+  // An empty block would still take the stack's gap.
+  const hasDetails =
+    canChooseStore || !!storeName || !!estimateText || !!routeNote;
+
   return (
-    <View style={styles.header}>
+    <>
       <View style={styles.progress}>
         <Text role="label">
           {t('shoppingListScreens.storeMode.inCart', {
@@ -108,67 +113,67 @@ export const StoreModeHeader: React.FC<StoreModeHeaderProps> = ({
         </Text>
         <ProgressBar value={totalCount > 0 ? cartCount / totalCount : 0} />
       </View>
-      <View style={styles.details}>
-        {canChooseStore ? (
-          <AppPressable
-            onPress={() => setChoosingStore(open => !open)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: choosingStore }}
-            testID={shoppingListTestIDs.storeModeChooseStore}
-          >
-            <DetailLine icon="storefront-outline" accent={!storeName}>
-              {storeLine}
+      {hasDetails ? (
+        <View style={styles.details}>
+          {canChooseStore ? (
+            <AppPressable
+              onPress={() => setChoosingStore(open => !open)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: choosingStore }}
+              testID={shoppingListTestIDs.storeModeChooseStore}
+            >
+              <DetailLine icon="storefront-outline" accent={!storeName}>
+                {storeLine}
+              </DetailLine>
+            </AppPressable>
+          ) : storeName ? (
+            <DetailLine icon="storefront-outline">{storeLine}</DetailLine>
+          ) : null}
+          {canChooseStore ? (
+            <Reveal open={choosingStore}>
+              <StoreAutocompleteField
+                variant="modal"
+                label={t('labels.store')}
+                value={storeText ?? storeName ?? ''}
+                onChangeText={setStoreText}
+                // Kept by id, from the pick: typed text alone is no store.
+                onStoreSelected={(id, name) => {
+                  if (!id || !name) return;
+                  onChooseStore({ id, name });
+                  setStoreText(null);
+                  setChoosingStore(false);
+                }}
+                placeholder={t('shoppingListScreens.storePlaceholder')}
+                helperText={t('labels.storeSelectHint')}
+                testID={shoppingListTestIDs.storeModeStoreField}
+              />
+            </Reveal>
+          ) : null}
+          {estimateText ? (
+            <DetailLine icon="pricetag-outline">{estimateText}</DetailLine>
+          ) : null}
+          {routeNote ? (
+            <DetailLine
+              icon="walk-outline"
+              testID={shoppingListTestIDs.aisleRouteNote}
+            >
+              {t(
+                routeNote.ownTrips
+                  ? 'shoppingListScreens.aisles.yourRoute'
+                  : 'shoppingListScreens.aisles.shoppersRoute',
+                { store: routeNote.storeName },
+              )}
             </DetailLine>
-          </AppPressable>
-        ) : storeName ? (
-          <DetailLine icon="storefront-outline">{storeLine}</DetailLine>
-        ) : null}
-        {canChooseStore ? (
-          <Reveal open={choosingStore}>
-            <StoreAutocompleteField
-              variant="modal"
-              label={t('labels.store')}
-              value={storeText ?? storeName ?? ''}
-              onChangeText={setStoreText}
-              // Kept by id, from the pick: typed text alone is no store.
-              onStoreSelected={(id, name) => {
-                if (!id || !name) return;
-                onChooseStore({ id, name });
-                setStoreText(null);
-                setChoosingStore(false);
-              }}
-              placeholder={t('shoppingListScreens.storePlaceholder')}
-              helperText={t('labels.storeSelectHint')}
-              testID={shoppingListTestIDs.storeModeStoreField}
-            />
-          </Reveal>
-        ) : null}
-        {estimateText ? (
-          <DetailLine icon="pricetag-outline">{estimateText}</DetailLine>
-        ) : null}
-        {routeNote ? (
-          <DetailLine
-            icon="walk-outline"
-            testID={shoppingListTestIDs.aisleRouteNote}
-          >
-            {t(
-              routeNote.ownTrips
-                ? 'shoppingListScreens.aisles.yourRoute'
-                : 'shoppingListScreens.aisles.shoppersRoute',
-              { store: routeNote.storeName },
-            )}
-          </DetailLine>
-        ) : null}
-      </View>
-      <View style={styles.tabs}>
-        <ChipScrollRow<StoreModeTab>
-          options={options}
-          selected={tab}
-          onSelect={onTabChange}
-          edgeFadeColor="background"
-        />
-      </View>
-    </View>
+          ) : null}
+        </View>
+      ) : null}
+      <ChipScrollRow<StoreModeTab>
+        options={options}
+        selected={tab}
+        onSelect={onTabChange}
+        edgeFadeColor="background"
+      />
+    </>
   );
 };
 
@@ -192,16 +197,11 @@ const DetailLine: React.FC<{
 );
 
 const styles = StyleSheet.create(theme => ({
-  header: {
-    paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.base,
-  },
   progress: {
     gap: theme.spacing.sm,
   },
   details: {
     gap: theme.spacing.xsPlus,
-    marginTop: theme.spacing.base,
   },
   detailLine: {
     flexDirection: 'row',
@@ -210,8 +210,5 @@ const styles = StyleSheet.create(theme => ({
   },
   detailText: {
     flexShrink: 1,
-  },
-  tabs: {
-    marginTop: theme.spacing.md,
   },
 }));

@@ -56,7 +56,7 @@ export const MealPlanFilterBar: React.FC<MealPlanFilterBarProps> = ({
 
 const styles = StyleSheet.create(theme => ({
   container: {
-    gap: theme.spacing.sm,
+    gap: theme.layout.stackGap,
     paddingBottom: theme.spacing.sm,
   },
   chipRow: {

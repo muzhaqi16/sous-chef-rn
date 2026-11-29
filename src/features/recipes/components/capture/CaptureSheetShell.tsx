@@ -89,7 +89,7 @@ export const CaptureFormFrame: React.FC<CaptureFormFrameProps> = ({
       </SheetHeaderSlot>
       {children}
       {unavailable ? (
-        <Text role="caption" tone="warning" style={styles.note}>
+        <Text role="caption" tone="warning">
           {t('recipes.captureNeedsConnection')}
         </Text>
       ) : null}
@@ -107,8 +107,5 @@ export const CaptureFormFrame: React.FC<CaptureFormFrameProps> = ({
 const styles = StyleSheet.create(theme => ({
   content: {
     paddingBottom: theme.spacing.md,
-  },
-  note: {
-    marginBottom: theme.spacing.md,
   },
 }));

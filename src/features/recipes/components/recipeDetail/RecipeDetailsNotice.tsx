@@ -1,6 +1,4 @@
 import React from 'react';
-import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation, type TranslationKey } from '#i18n';
 import type { IconName } from '#components/atoms/Icon';
 import { AlertBanner } from '#components/molecules/AlertBanner';
@@ -45,20 +43,12 @@ export const RecipeDetailsNotice: React.FC<{
       ? 'recipes.catalogPendingSavedSubtitle'
       : notice.subtitle;
   return (
-    <View style={styles.notice}>
-      <AlertBanner
-        title={t(notice.title)}
-        subtitle={t(subtitle)}
-        icon={notice.icon}
-        iconLibrary="Ionicons"
-        variant={details === 'pending' ? 'info' : 'warning'}
-      />
-    </View>
+    <AlertBanner
+      title={t(notice.title)}
+      subtitle={t(subtitle)}
+      icon={notice.icon}
+      iconLibrary="Ionicons"
+      variant={details === 'pending' ? 'info' : 'warning'}
+    />
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  notice: {
-    marginBottom: theme.spacing.md,
-  },
-}));

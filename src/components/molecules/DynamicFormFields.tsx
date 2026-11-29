@@ -136,7 +136,7 @@ export function DynamicFormFields<T extends FieldValues>({
           },
           index,
         ) => (
-          <React.Fragment key={key}>
+          <View key={key}>
             <Controller
               control={control}
               name={name}
@@ -302,7 +302,7 @@ export function DynamicFormFields<T extends FieldValues>({
                   {errorMessage(errors[name])}
                 </Text>
               )}
-          </React.Fragment>
+          </View>
         ),
       )}
     </View>
@@ -312,6 +312,7 @@ export function DynamicFormFields<T extends FieldValues>({
 const styles = StyleSheet.create(theme => ({
   container: {
     width: '100%',
+    gap: theme.layout.stackGap,
   },
   errorText: {
     marginTop: theme.spacing.xs,

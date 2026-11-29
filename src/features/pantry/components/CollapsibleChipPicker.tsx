@@ -37,7 +37,7 @@ export const CollapsibleChipPicker = <T extends string>({
   };
 
   return (
-    <View style={commonStyles.bottomSheetSection}>
+    <View>
       {/* Collapsed header row */}
       <AppPressable
         style={styles.collapsedRow}

@@ -449,7 +449,6 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
 const styles = StyleSheet.create(theme => ({
   // The screen scrolls it and pads its end past the home indicator.
   content: {
-    paddingTop: theme.spacing.lg,
-    gap: theme.spacing.lg,
+    gap: theme.layout.sectionGap,
   },
 }));

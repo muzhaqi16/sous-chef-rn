@@ -15,9 +15,12 @@ import {
   markFeatureHintShown,
 } from '#hooks/settings/useFeatureHint';
 import { Telemetry } from '#services/telemetry';
-import { storeApi } from '#store';
 import { onTutorialEvent, type TutorialEvent } from '#domain/tutorialEvents';
-import { tutorialSession, useTutorialSession } from './tutorialSession';
+import {
+  tutorialSession,
+  useTutorialSession,
+  useUnpromptedSlot,
+} from './tutorialSession';
 
 /** A guide the user started comes up promptly once its screen is open. */
 const USER_STARTED_DELAY_MS = 500;
@@ -124,10 +127,13 @@ export const useTutorialSequence = ({
   const session = useTutorialSession();
   const overlayOpen = useOverlayBackdropPresence();
   const keyboardShown = useKeyboardState(keyboard => keyboard.isVisible);
-  const lastUnaskedAt = useAppStore(state =>
-    userId ? state.lastUnpromptedTipAt[userId] : undefined,
-  );
   const tour = tourId ?? steps[0]?.featureId ?? '';
+  const slot = useUnpromptedSlot(tour);
+  // Set up on another device before its first sign-in here: it met its tours
+  // there, so none shows here unasked.
+  const toursMetElsewhere = useAppStore(state =>
+    userId ? state.toursMetElsewhere[userId] === true : false,
+  );
   // Started here, or from the Getting started card for this tour.
   const startedByUser = startedHere || session.startedGuides.has(tour);
   const startDelay = startedByUser
@@ -159,21 +165,14 @@ export const useTutorialSequence = ({
   // A tour the user started runs whatever the switch, the session's limit or
   // an earlier Not now; it pauses only for the caller's own signals (its
   // screen leaving focus, a selector open), since it opens sheets itself. One
-  // shown unasked waits for tips on, its account's slot this session, and a
-  // clear screen. The slot outlives a sign-out through `lastUnpromptedTipAt`.
-  const { unprompted } = session;
-  const claimed =
-    unprompted && unprompted.userId === userId ? unprompted.tour : null;
-  const slotFree =
-    claimed === null
-      ? (lastUnaskedAt ?? 0) < session.startedAt
-      : claimed === tour;
+  // shown unasked waits for tips on, the session's unasked slot, and a clear
+  // screen.
   const allowed = startedByUser
     ? true
     : tutorialsEnabled &&
-      !session.onboardingFinished &&
+      !toursMetElsewhere &&
       !session.pausedTours.has(tour) &&
-      slotFree;
+      slot.free;
 
   // Started again from the card: what put it away or passed a step over on
   // this visit is cleared.
@@ -382,11 +381,10 @@ export const useTutorialSequence = ({
   // Showing a tip unasked takes the account's one slot for the session.
   const shownUnasked =
     (currentStep !== null || inlineStep !== null) && !startedByUser;
+  const claimSlot = useEffectEvent(() => slot.claim());
   useEffect(() => {
-    if (!shownUnasked) return;
-    tutorialSession.claimUnprompted(userId, tour);
-    if (userId) storeApi.getState().recordUnpromptedTip(userId, Date.now());
-  }, [shownUnasked, tour, userId]);
+    if (shownUnasked) claimSlot();
+  }, [shownUnasked]);
 
   return {
     currentStep,

@@ -367,7 +367,6 @@ const createFromTemplateStyles = StyleSheet.create(theme => ({
     justifyContent: 'center',
     gap: theme.spacing.sm,
     paddingVertical: theme.spacing.lg,
-    marginTop: theme.spacing.sm,
   },
   linkPressed: {
     opacity: theme.opacity.pressed,

@@ -107,63 +107,65 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
   };
 
   return (
-    <View style={variantStyles.wrapper}>
-      {label ? <Label required={required}>{label}</Label> : null}
-      <View
-        style={variantStyles.container}
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel={t('a11y.counterValue', {
-          label: label ?? t('labels.quantity'),
-          value,
-        })}
-        accessibilityValue={{
-          min: min,
-          now: parseFractionalInput(value) ?? 0,
-          text: value,
-        }}
-        accessibilityActions={[
-          { name: 'increment', label: t('editableCounter.increase') },
-          { name: 'decrement', label: t('editableCounter.decrease') },
-        ]}
-        onAccessibilityAction={event => {
-          switch (event.nativeEvent.actionName) {
-            case 'increment':
-              handleIncrement();
-              break;
-            case 'decrement':
-              handleDecrement();
-              break;
-          }
-        }}
-      >
-        <IconButton
-          name="remove-outline"
-          size="xs"
-          tone={disabled ? 'iconDisabled' : 'onPrimary'}
-          onPress={handleDecrement}
-          accessibilityLabel={t('editableCounter.decrease')}
-          accessibilityHint={t('a11y.currentQuantity', { value })}
-          accessibilityRole="button"
-          disabled={disabled}
-          filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
-          style={variantStyles.stepper}
-        />
+    <View>
+      <View style={variantStyles.labelled}>
+        {label ? <Label required={required}>{label}</Label> : null}
+        <View
+          style={variantStyles.container}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={t('a11y.counterValue', {
+            label: label ?? t('labels.quantity'),
+            value,
+          })}
+          accessibilityValue={{
+            min: min,
+            now: parseFractionalInput(value) ?? 0,
+            text: value,
+          }}
+          accessibilityActions={[
+            { name: 'increment', label: t('editableCounter.increase') },
+            { name: 'decrement', label: t('editableCounter.decrease') },
+          ]}
+          onAccessibilityAction={event => {
+            switch (event.nativeEvent.actionName) {
+              case 'increment':
+                handleIncrement();
+                break;
+              case 'decrement':
+                handleDecrement();
+                break;
+            }
+          }}
+        >
+          <IconButton
+            name="remove-outline"
+            size="xs"
+            tone={disabled ? 'iconDisabled' : 'onPrimary'}
+            onPress={handleDecrement}
+            accessibilityLabel={t('editableCounter.decrease')}
+            accessibilityHint={t('a11y.currentQuantity', { value })}
+            accessibilityRole="button"
+            disabled={disabled}
+            filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
+            style={variantStyles.stepper}
+          />
 
-        <ThemedTextInput ref={node => assignRef(ref, node)} {...inputProps} />
+          <ThemedTextInput ref={node => assignRef(ref, node)} {...inputProps} />
 
-        <IconButton
-          name="add"
-          size="xs"
-          tone={disabled ? 'iconDisabled' : 'onPrimary'}
-          onPress={handleIncrement}
-          accessibilityLabel={t('editableCounter.increase')}
-          accessibilityHint={t('a11y.currentQuantity', { value })}
-          accessibilityRole="button"
-          disabled={disabled}
-          filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
-          style={variantStyles.stepper}
-        />
+          <IconButton
+            name="add"
+            size="xs"
+            tone={disabled ? 'iconDisabled' : 'onPrimary'}
+            onPress={handleIncrement}
+            accessibilityLabel={t('editableCounter.increase')}
+            accessibilityHint={t('a11y.currentQuantity', { value })}
+            accessibilityRole="button"
+            disabled={disabled}
+            filled={{ size: 'md', tone: 'primary', shape: 'rounded' }}
+            style={variantStyles.stepper}
+          />
+        </View>
       </View>
       {error ? (
         <Text role="error" tone="error" style={variantStyles.errorText}>
@@ -175,12 +177,12 @@ export const EditableCounter: React.FC<EditableCounterProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
+  // A label over its control: the field spaces them, the label carries no margin.
+  labelled: {
+    gap: theme.spacing.sm,
+  },
   errorText: {
     marginTop: theme.spacing.xs,
-  },
-  // A form field's own bottom spacing, as `FormFieldWrapper` gives its fields.
-  wrapper: {
-    marginBottom: theme.spacing.md,
   },
   container: {
     flexDirection: 'row',

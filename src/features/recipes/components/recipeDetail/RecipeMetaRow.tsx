@@ -50,6 +50,19 @@ export const RecipeMetaRow: React.FC<RecipeMetaRowProps> = ({
   const { t } = useTranslation();
   const { recipeId, cookedCount, lastCookedAt, markingAsCooked } = detail;
   const cooked = cookedCount > 0;
+  const healthScore =
+    recipe.healthScore != null && !isNaN(recipe.healthScore)
+      ? recipe.healthScore
+      : null;
+  // An empty row would still take a gap in the screen's stack.
+  if (
+    recipe.servings == null &&
+    !recipe.readyInMinutes &&
+    healthScore === null &&
+    !recipeId
+  ) {
+    return null;
+  }
 
   return (
     <View style={styles.row}>
@@ -63,10 +76,10 @@ export const RecipeMetaRow: React.FC<RecipeMetaRowProps> = ({
           {t('labels.min', { count: recipe.readyInMinutes })}
         </MetaItem>
       )}
-      {recipe.healthScore != null && !isNaN(recipe.healthScore) && (
+      {healthScore !== null && (
         <MetaItem icon="leaf-outline">
           {t('recipes.percentHealthy', {
-            percent: Math.round(recipe.healthScore),
+            percent: Math.round(healthScore),
           })}
         </MetaItem>
       )}
@@ -111,7 +124,6 @@ const styles = StyleSheet.create(theme => {
       flexWrap: 'wrap',
       columnGap: theme.spacing.md,
       rowGap: theme.spacing.xs,
-      marginBottom: theme.spacing.md,
     },
     item,
     // The one control in the row is a whole target at the platform floor.

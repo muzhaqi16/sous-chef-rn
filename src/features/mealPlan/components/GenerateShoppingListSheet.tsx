@@ -313,7 +313,6 @@ const styles = StyleSheet.create(theme => ({
   },
   contentContainer: {
     paddingVertical: theme.spacing.md,
-    gap: theme.spacing.md,
   },
   infoNote: {
     flexDirection: 'row',

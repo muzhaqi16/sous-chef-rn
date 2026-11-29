@@ -258,7 +258,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
       </View>
 
       <DropdownStack>
-        <View style={styles.section}>
+        <View style={styles.field}>
           <Controller
             control={control}
             name="itemName"
@@ -453,63 +453,59 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
         </View>
 
         {!!countsPackages && (
-          <View style={styles.section}>
-            <Controller
-              control={control}
-              name="sizeInput"
-              render={({ field: size, fieldState: sizeState }) => (
-                <Controller
-                  control={control}
-                  name="sizeUnitDisplay"
-                  render={({ field: unit, fieldState: unitState }) => (
-                    <PackageContentsFields
-                      variant="inline"
-                      sizeRef={size.ref}
-                      unitRef={unit.ref}
-                      size={size.value}
-                      onSizeChange={text => {
-                        size.onChange(text);
-                        recheckPackages();
-                      }}
-                      sizeError={sizeState.error?.message}
-                      unit={unit.value}
-                      onUnitChange={text => {
-                        unit.onChange(text);
-                        setValue('sizeUnitId', null);
-                        setValue('sizeUnitType', null);
-                      }}
-                      onUnitSelected={(id, _name, pickedType) => {
-                        setValue('sizeUnitId', id);
-                        setValue('sizeUnitType', pickedType ?? null);
-                      }}
-                      unitError={unitState.error?.message}
-                      sizeTestID={receiptsTestIDs.lineSize}
-                      unitTestID={receiptsTestIDs.lineSizeUnit}
-                    />
-                  )}
-                />
-              )}
-            />
-          </View>
-        )}
-
-        <View style={styles.section}>
           <Controller
             control={control}
-            name="priceInput"
-            render={({ field, fieldState }) => (
-              <FormInput
-                ref={field.ref}
-                label={t('labels.totalPaid')}
-                value={field.value}
-                onChangeText={field.onChange}
-                placeholder={localizeNumericHint('0.00')}
-                keyboardType="decimal-pad"
-                error={fieldState.error?.message}
+            name="sizeInput"
+            render={({ field: size, fieldState: sizeState }) => (
+              <Controller
+                control={control}
+                name="sizeUnitDisplay"
+                render={({ field: unit, fieldState: unitState }) => (
+                  <PackageContentsFields
+                    variant="inline"
+                    sizeRef={size.ref}
+                    unitRef={unit.ref}
+                    size={size.value}
+                    onSizeChange={text => {
+                      size.onChange(text);
+                      recheckPackages();
+                    }}
+                    sizeError={sizeState.error?.message}
+                    unit={unit.value}
+                    onUnitChange={text => {
+                      unit.onChange(text);
+                      setValue('sizeUnitId', null);
+                      setValue('sizeUnitType', null);
+                    }}
+                    onUnitSelected={(id, _name, pickedType) => {
+                      setValue('sizeUnitId', id);
+                      setValue('sizeUnitType', pickedType ?? null);
+                    }}
+                    unitError={unitState.error?.message}
+                    sizeTestID={receiptsTestIDs.lineSize}
+                    unitTestID={receiptsTestIDs.lineSizeUnit}
+                  />
+                )}
               />
             )}
           />
-        </View>
+        )}
+
+        <Controller
+          control={control}
+          name="priceInput"
+          render={({ field, fieldState }) => (
+            <FormInput
+              ref={field.ref}
+              label={t('labels.totalPaid')}
+              value={field.value}
+              onChangeText={field.onChange}
+              placeholder={localizeNumericHint('0.00')}
+              keyboardType="decimal-pad"
+              error={fieldState.error?.message}
+            />
+          )}
+        />
       </DropdownStack>
 
       {!!canLeaveOut && (
@@ -548,12 +544,12 @@ export const ReceiptLineSheet: React.FC<ReceiptLineSheetProps> = ({
   </Sheet>
 );
 
+// The sheet stacks its blocks, `DropdownStack`'s rows among them.
 const styles = StyleSheet.create(theme => ({
   content: {
     paddingBottom: theme.spacing.md,
   },
   printed: {
-    marginBottom: theme.spacing.lg,
     padding: theme.spacing.md,
     gap: theme.spacing.xs,
     backgroundColor: theme.colors.surfaceVariant,
@@ -567,24 +563,22 @@ const styles = StyleSheet.create(theme => ({
   printedText: {
     flex: 1,
   },
-  section: {
-    marginBottom: theme.spacing.lg,
+  // The product field and the suggestions under it.
+  field: {
+    gap: theme.spacing.sm,
   },
   suggestions: {
     gap: theme.spacing.xs,
-    marginTop: theme.spacing.sm,
   },
   amountRow: {
     flexDirection: 'row',
     gap: theme.spacing.md,
-    marginBottom: theme.spacing.lg,
   },
   quantityField: {
     flex: 0.4,
   },
   listToggle: {
     paddingHorizontal: 0,
-    marginBottom: theme.spacing.lg,
     borderBottomWidth: theme.borderWidth.none,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',

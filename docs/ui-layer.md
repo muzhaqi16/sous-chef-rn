@@ -159,6 +159,50 @@ optional:
 - **`FormScreen`** is a screen with a form's chrome. The name is the only thing
   it shares with a modal.
 
+## Spacing
+
+One vertical rhythm, owned by whoever stacks the blocks and measured to what is
+drawn. The tokens are `theme.layout`'s:
+
+| Between                            | Token             | Owner                                                                 |
+| ---------------------------------- | ----------------- | --------------------------------------------------------------------- |
+| a header and the first content     | `pageTop` (16)    | `Screen`'s `leadIn`, `CollapsingHeroDetail`'s card                    |
+| a page's sections                  | `sectionGap` (24) | `Screen` content, `DetailTemplate`, `CollapsingHeroDetail`            |
+| blocks in a section, form or sheet | `stackGap` (16)   | `FormScreen` body, `Sheet` content, `DialogBody`, `DynamicFormFields` |
+| a heading and its content          | `spacing.sm` (8)  | `SectionHeaderRow`; a field's label and control                       |
+| list rows                          | `rowGap` (8)      | the row (`RowCard`): FlashList positions cells itself                 |
+| fixed controls and a list's rows   | `stackGap` (16)   | `ListWithControls`, so it does not scroll away                        |
+
+Three rules, each held by a test:
+
+1. **No component carries an outer margin; the parent's `gap` spaces blocks**
+   (`__tests__/ui/componentRootsCarryNoOuterMargin.test.ts`, every component in
+   `src/`). A margin on a root adds to whatever sits beside it; that is how
+   Pantry's header read 25, 14, 29 and 17 between four blocks. A feature
+   container that stacks blocks itself takes `gap` with a token above. Inside
+   a component, pad or `gap` its own children.
+2. **Rows outside a virtualized list sit in a `RowGroup`**
+   (`__tests__/ui/rowsOutsideListsAreGrouped.test.ts`). The group folds the last
+   row's `rowGap` into the stack around it; a `gap` around rows would double it.
+3. **Space is measured to what is drawn.** A touch target larger than its
+   drawing is pulled by its slack, so it never takes room in the layout: a
+   `TextLink` lays out at its text's height, a chip strip at its chips'
+   (`chipTargetSlack`), bar actions on the gutter (`gutterTargetGeometry`).
+   `hitSlop` cannot stand in: a touch never reaches past the parent.
+
+- **`leadIn={false}`** only where the first child brings its own lead-in: a tab
+  strip, or a list that starts the page, whose content takes `pageTop` from
+  `useScreenListInset` so its rows scroll up to the header.
+- **Controls fixed above a list are `ListWithControls`**: search, filters and
+  list-wide actions, stacked in the gutter. The gap to the rows is theirs, so
+  the rows stop short of them while scrolling instead of passing flush under
+  them. The list takes no lead-in: `useScreenListInset({ belowControls: true })`
+  (`__tests__/ui/listUnderControlsTakesNoLeadIn.test.ts`), and a list with its
+  own content style drops its top padding.
+- **A zero-size child still takes a gap.** Render `null`, not an empty view; a
+  `Sheet` or `Dialog` (portal or absolute) takes none.
+- **Tokens only** (`sous-chef/no-raw-spacing`).
+
 ## Presenters: toasts, alerts and the screen
 
 Core code asks; the mobile host presents. `toastService` and `alertService` are

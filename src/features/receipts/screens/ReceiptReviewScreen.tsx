@@ -189,6 +189,8 @@ export const ReceiptReviewScreen: React.FC = () => {
         ? { switchable: { onPress: toggleStore, open: changingStore } }
         : {})}
       scroll="list"
+      // The list starts the page; its header takes the lead-in.
+      leadIn={false}
       footer={footer}
       testID={receiptsTestIDs.reviewScreen}
     >

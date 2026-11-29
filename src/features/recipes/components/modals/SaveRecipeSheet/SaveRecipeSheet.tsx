@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
 import { ThemedTextInput } from '#components/atoms/themedComponents';
@@ -87,13 +88,7 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
       </SheetHeaderSlot>
 
       {!!recipeName && (
-        <Text
-          role="caption"
-          tone="secondary"
-          align="center"
-          style={styles.recipeName}
-          numberOfLines={1}
-        >
+        <Text role="caption" tone="secondary" align="center" numberOfLines={1}>
           {recipeName}
         </Text>
       )}
@@ -106,29 +101,33 @@ const SaveRecipeForm: React.FC<SaveRecipeFormProps> = ({
       />
 
       {/* Tags */}
-      <SectionHeader variant="overline" style={styles.sectionLabel}>
-        {t('saveRecipe.tagsOptional')}
-      </SectionHeader>
-      <TagInput
-        tags={tags}
-        onTagsChange={setTags}
-        suggestions={availableTags}
-        placeholder={t('saveRecipe.tagsPlaceholder')}
-      />
+      <View style={styles.field}>
+        <SectionHeader variant="overline">
+          {t('saveRecipe.tagsOptional')}
+        </SectionHeader>
+        <TagInput
+          tags={tags}
+          onTagsChange={setTags}
+          suggestions={availableTags}
+          placeholder={t('saveRecipe.tagsPlaceholder')}
+        />
+      </View>
 
       {/* Notes */}
-      <SectionHeader variant="overline" style={styles.sectionLabel}>
-        {t('saveRecipe.notesOptional')}
-      </SectionHeader>
-      <ThemedTextInput
-        style={styles.notesInput}
-        placeholder={t('labels.addAnyNotesAboutThisRecipe')}
-        defaultValue={notes}
-        onChangeText={setNotes}
-        multiline
-        numberOfLines={3}
-        textAlignVertical="top"
-      />
+      <View style={styles.field}>
+        <SectionHeader variant="overline">
+          {t('saveRecipe.notesOptional')}
+        </SectionHeader>
+        <ThemedTextInput
+          style={styles.notesInput}
+          placeholder={t('labels.addAnyNotesAboutThisRecipe')}
+          defaultValue={notes}
+          onChangeText={setNotes}
+          multiline
+          numberOfLines={3}
+          textAlignVertical="top"
+        />
+      </View>
     </>
   );
 };
@@ -162,12 +161,9 @@ const styles = StyleSheet.create(theme => ({
     paddingVertical: theme.spacing.md,
     paddingBottom: theme.spacing.xl,
   },
-  recipeName: {
-    marginBottom: theme.spacing.md,
-  },
-  sectionLabel: {
-    marginBottom: theme.spacing.xs,
-    marginTop: theme.spacing.md,
+  // A label over its control; the sheet spaces one field from the next.
+  field: {
+    gap: theme.spacing.sm,
   },
   notesInput: {
     borderWidth: theme.borderWidth.hairline,

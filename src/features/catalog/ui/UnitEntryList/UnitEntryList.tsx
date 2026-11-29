@@ -120,13 +120,13 @@ export const UnitEntryList: React.FC<UnitEntryListProps> = ({
   };
 
   return (
-    <View>
+    <View style={styles.stack}>
       <SectionHeader style={styles.sectionTitleSpacing}>
         {t('unitEntryList.title')}
       </SectionHeader>
       <DropdownStack>
         {entries.map((entry, index) => (
-          <View key={entry.id}>
+          <View key={entry.id} style={styles.stack}>
             <DropdownStack>
               <View style={styles.entryRow}>
                 <View style={styles.packageSizeField}>
@@ -187,7 +187,6 @@ export const UnitEntryList: React.FC<UnitEntryListProps> = ({
           variant="secondary"
           onPress={handleAddEntry}
           disabled={disabled}
-          style={styles.addButton}
         >
           {t('unitEntryList.addUnit')}
         </Button>
@@ -196,14 +195,11 @@ export const UnitEntryList: React.FC<UnitEntryListProps> = ({
   );
 };
 
-// A row's fields space themselves below; the list adds space only under its
-// "Add" button.
 const styles = StyleSheet.create(theme => ({
-  addButton: {
-    marginBottom: theme.spacing.md,
+  stack: {
+    gap: theme.layout.stackGap,
   },
   sectionTitleSpacing: {
-    marginBottom: theme.spacing.md,
     paddingBottom: theme.spacing.sm,
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.borderLight,
@@ -219,6 +215,7 @@ const styles = StyleSheet.create(theme => ({
   unitField: {
     flex: 0.55,
   },
+  // Pulled up under the row it qualifies.
   contentUnitRow: {
     marginTop: -theme.spacing.sm,
     marginLeft: theme.spacing.sm,

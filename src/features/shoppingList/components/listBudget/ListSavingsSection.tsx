@@ -8,7 +8,6 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState } from '#hooks/data/useDataState';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { commonStyles } from '#styles/commonStyles';
 import { formatRelativeToNow } from '#utils/formatters/date';
 import { StoreRow } from '#features/catalog/ui/StoreRow';
 import {
@@ -16,6 +15,7 @@ import {
   type SavingsStore,
 } from '#features/shoppingList/hooks/useListSavings';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 /** The list's store; else not enough prices; else the saving, or none. */
 const statusOf = (store: SavingsStore, t: TranslateFn): string | null => {
@@ -67,46 +67,45 @@ export const ListSavingsSection: React.FC<{
         />
       );
     }
-    return savings.stores.map(store => {
-      const status = statusOf(store, t);
-      return (
-        <StoreRow
-          key={store.option.key}
-          option={store.option}
-          readingSystem={readingSystem}
-          detail={store.standIn ?? undefined}
-          status={
-            status
-              ? {
-                  tone: store.saving?.kind === 'save' ? 'info' : 'neutral',
-                  text: status,
-                }
-              : undefined
-          }
-          trailing={
-            store.total ? (
-              <Text role="bodyStrong">{store.total}</Text>
-            ) : undefined
-          }
-          onPress={() => {
-            toStoreSavingsItems({ listId, storeKey: store.option.key });
-          }}
-          testID={shoppingListTestIDs.listSavingsStore(store.option.key)}
-        />
-      );
-    });
+    return (
+      <RowGroup>
+        {savings.stores.map(store => {
+          const status = statusOf(store, t);
+          return (
+            <StoreRow
+              key={store.option.key}
+              option={store.option}
+              readingSystem={readingSystem}
+              detail={store.standIn ?? undefined}
+              status={
+                status
+                  ? {
+                      tone: store.saving?.kind === 'save' ? 'info' : 'neutral',
+                      text: status,
+                    }
+                  : undefined
+              }
+              trailing={
+                store.total ? (
+                  <Text role="bodyStrong">{store.total}</Text>
+                ) : undefined
+              }
+              onPress={() => {
+                toStoreSavingsItems({ listId, storeKey: store.option.key });
+              }}
+              testID={shoppingListTestIDs.listSavingsStore(store.option.key)}
+            />
+          );
+        })}
+      </RowGroup>
+    );
   };
 
   if (!offered) return null;
 
   return (
-    <View
-      style={commonStyles.settingsSection}
-      testID={shoppingListTestIDs.listSavings}
-    >
-      <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-        {t('listSavings.title')}
-      </Text>
+    <View style={styles.section} testID={shoppingListTestIDs.listSavings}>
+      <Text role="bodyStrong">{t('listSavings.title')}</Text>
       {/* The last answer stands while a new one cannot be had. */}
       {failed && savings ? (
         <Text role="caption" tone="tertiary">
@@ -115,7 +114,7 @@ export const ListSavingsSection: React.FC<{
           })}
         </Text>
       ) : null}
-      <View style={styles.body}>{body()}</View>
+      <View>{body()}</View>
       <Button
         variant="ghost"
         size="small"
@@ -130,7 +129,7 @@ export const ListSavingsSection: React.FC<{
 };
 
 const styles = StyleSheet.create(theme => ({
-  body: {
-    marginTop: theme.spacing.md,
+  section: {
+    gap: theme.layout.stackGap,
   },
 }));

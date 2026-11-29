@@ -9,6 +9,8 @@ import { kitTestIDs } from '#components/testIDs';
 interface FormFieldWrapperProps {
   label: string;
   error?: string;
+  /** Under the control while there is no error, which takes its place. */
+  hint?: string;
   required?: boolean;
   children: React.ReactNode;
   containerStyle?: ViewStyle;
@@ -24,6 +26,7 @@ interface FormFieldWrapperProps {
 export const FormFieldWrapper: React.FC<FormFieldWrapperProps> = ({
   label,
   error,
+  hint,
   required = false,
   children,
   containerStyle,
@@ -32,12 +35,14 @@ export const FormFieldWrapper: React.FC<FormFieldWrapperProps> = ({
 }) => {
   return (
     <View
-      style={[styles.container, containerStyle]}
+      style={containerStyle}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="none"
     >
-      <Label required={required}>{label}</Label>
-      {children}
+      <View style={styles.labelled}>
+        <Label required={required}>{label}</Label>
+        {children}
+      </View>
       {error ? (
         <Text
           role="error"
@@ -47,14 +52,19 @@ export const FormFieldWrapper: React.FC<FormFieldWrapperProps> = ({
         >
           {error}
         </Text>
+      ) : hint ? (
+        <Text role="caption" tone="tertiary" style={styles.errorText}>
+          {hint}
+        </Text>
       ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginBottom: theme.spacing.md,
+  // A label over its control: the field spaces them, the label carries no margin.
+  labelled: {
+    gap: theme.spacing.sm,
   },
   errorText: {
     marginTop: theme.spacing.xs,

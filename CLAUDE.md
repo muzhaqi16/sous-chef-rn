@@ -339,6 +339,14 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
 - **A `Dialog` stays mounted and is driven by `visible`**: unmounting it skips
   the fade-out and can orphan its scrim on Android. Content goes in
   `DialogBody`, actions in `DialogFooter`.
+- **Spacing: no component carries an outer margin; the parent's `gap` spaces
+  blocks** — `pageTop` under every header (`Screen` `leadIn`), `sectionGap`
+  between a page's sections, `stackGap` within a form, sheet or section;
+  rows outside a list sit in `RowGroup`; a touch target is pulled so space is
+  measured to what is drawn; controls fixed above a list are `ListWithControls`,
+  whose gap to the rows does not scroll (`componentRootsCarryNoOuterMargin.test.ts`,
+  `rowsOutsideListsAreGrouped.test.ts`, `listUnderControlsTakesNoLeadIn.test.ts`;
+  `docs/ui-layer.md` § Spacing).
 - **A row thumbnail carries no margin** (`rowContent`'s `gap` spaces it). **A
   skeleton row uses the same primitives; its container adds NO gap**, and owns
   the gutter only when it is a standalone sibling list.

@@ -444,6 +444,8 @@ export const FilteredPantryItems: React.FC<
       actions={headerRightActions}
       scroll="list"
       gutter="none"
+      // The list starts the page; its content takes the lead-in.
+      leadIn={false}
     >
       <FilteredItemsActionsProvider actions={actions}>
         <PantryActionsProvider actions={rowActions}>
@@ -466,6 +468,7 @@ export const FilteredPantryItems: React.FC<
                 onRefresh={handleRefresh}
               />
             }
+            ListHeaderComponentStyle={styles.listHeader}
             ListHeaderComponent={
               mayHoldMore && filteredItems.length > 0 ? (
                 <PartialDataNote
@@ -538,7 +541,9 @@ const styles = StyleSheet.create(theme => ({
   },
   scrollContent: {
     paddingHorizontal: theme.layout.pageGutter,
-    paddingVertical: theme.spacing.md,
+  },
+  listHeader: {
+    paddingBottom: theme.layout.stackGap,
   },
   actionButton: {
     padding: theme.spacing.xs,

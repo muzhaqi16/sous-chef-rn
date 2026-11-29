@@ -47,7 +47,7 @@ export const ProfileSkeleton: React.FC<{ onBack: () => void }> = ({
       </View>
 
       {SECTION_ROWS.map((rows, idx) => (
-        <View key={idx} style={styles.section}>
+        <View key={idx}>
           <SkeletonLine width="30%" height={12} style={styles.sectionTitle} />
           <View style={styles.sectionBody}>
             {Array.from({ length: rows }).map((_, rowIdx) => (
@@ -72,14 +72,9 @@ const styles = StyleSheet.create(theme => ({
   hero: {
     alignItems: 'center',
     gap: theme.spacing.sm,
-    paddingBottom: theme.spacing.md,
-  },
-  section: {
-    marginBottom: theme.spacing.md,
   },
   sectionTitle: {
     marginBottom: theme.spacing.md,
-    marginTop: theme.spacing.md,
   },
   sectionBody: {
     borderRadius: theme.radii.lg,

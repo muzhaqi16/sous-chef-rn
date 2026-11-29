@@ -31,7 +31,7 @@ export const PantrySelector: React.FC<PantrySelectorProps> = ({
   if (pantries.length === 0) return null;
 
   return (
-    <View style={styles.section}>
+    <View>
       <SectionHeader variant="title" style={styles.sectionLabel}>
         {t('labels.selectPantry')}
         <Text role="body" tone="danger">
@@ -99,9 +99,6 @@ export const PantrySelector: React.FC<PantrySelectorProps> = ({
 const styles = StyleSheet.create(theme => ({
   error: {
     marginTop: theme.spacing.xs,
-  },
-  section: {
-    marginBottom: theme.spacing.lg,
   },
   sectionLabel: {
     marginBottom: theme.spacing.sm,

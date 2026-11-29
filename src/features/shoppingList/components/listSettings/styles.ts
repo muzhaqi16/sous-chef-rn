@@ -5,6 +5,9 @@ import { StyleSheet } from 'react-native-unistyles';
  * the next — splitting the sheet per section is how that stops being true.
  */
 export const listSettingsStyles = StyleSheet.create(theme => ({
+  stack: {
+    gap: theme.layout.stackGap,
+  },
   pressed: {
     opacity: theme.opacity.pressed,
   },

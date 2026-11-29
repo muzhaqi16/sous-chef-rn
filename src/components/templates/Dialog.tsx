@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { BackHandler, Modal, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { StyleSheet } from 'react-native-unistyles';
+import { useBackdropClaim } from '#components/providers/OverlayBackdropProvider';
 import {
   KEYBOARD_DISMISS_MODE,
   KEYBOARD_PERSIST_TAPS,
@@ -23,6 +24,8 @@ interface DialogProps {
   inTree?: boolean;
 }
 
+const NO_SHARED_DIM = { opacity: 0 };
+
 /**
  * A centred card and its scrim, which fade together. Keep it mounted and drive
  * `visible`: the fade-out runs only while the Modal is in the tree, and
@@ -35,6 +38,10 @@ export const Dialog: React.FC<DialogProps> = ({
   children,
   inTree = false,
 }) => {
+  // It draws its own scrim. Its claim paints nothing; it tells tours and
+  // unasked prompts that a dialog is up, so none opens over it.
+  useBackdropClaim(visible, NO_SHARED_DIM);
+
   useEffect(() => {
     if (!inTree || !visible) return;
     const subscription = BackHandler.addEventListener(
@@ -136,6 +143,7 @@ const styles = StyleSheet.create((theme, rt) => ({
   },
   body: {
     padding: theme.spacing.lg,
+    gap: theme.layout.stackGap,
   },
   footer: {
     paddingHorizontal: theme.spacing.lg,

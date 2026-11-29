@@ -80,7 +80,7 @@ export const EditableField: React.FC<EditableFieldProps> = ({
 
   if (editing) {
     return (
-      <View>
+      <View style={styles.editing}>
         <FormInput
           label={label}
           value={editValue}
@@ -154,10 +154,13 @@ const styles = StyleSheet.create(theme => ({
   editIconButton: {
     padding: theme.spacing.sm,
   },
+  // The field over its save and cancel.
+  editing: {
+    gap: theme.layout.stackGap,
+  },
   editActions: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
-    marginTop: theme.spacing.sm,
   },
   cancelButton: {
     flex: 1,

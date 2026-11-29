@@ -54,7 +54,7 @@ import { getDefaultPantryTabs } from '#features/pantry/components/pantryDisplay/
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import type { Translate } from '#i18n/types';
 import { Screen } from '#components/templates/Screen';
-import { TabScreenHeader } from '#components/molecules/TabScreenHeader';
+import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 
 // Switching pantries is taught once there are two to switch between.
@@ -436,10 +436,23 @@ function PantryMainContent({
   const pagesTheList = !screen.searchActive;
 
   return (
-    <Screen testID={pantryTestIDs.screen} scroll="list" gutter="none">
+    <Screen
+      testID={pantryTestIDs.screen}
+      scroll="list"
+      gutter="none"
+      header={{
+        variant: 'tab',
+        title: screen.pantry?.name ?? t('labels.pantry'),
+        switchable: {
+          onPress: onSettingsPress,
+          accessibilityHint: t('labels.selectPantry'),
+          testID: pantryTestIDs.selectPantryButton,
+          onMeasure: setSettingsIconRect,
+        },
+      }}
+    >
       <PantryContent
         ref={pantryContentRef}
-        pantryName={screen.pantry?.name ?? t('labels.pantry')}
         items={screen.pantryItems}
         locationFilter={screen.locationFilter}
         onLocationFilterChange={screen.handleLocationFilterChange}
@@ -458,7 +471,6 @@ function PantryMainContent({
         onItemConsume={permissions.canEditItems ? handleConsumeItem : undefined}
         onItemWaste={permissions.canEditItems ? handleWasteItem : undefined}
         onItemRestock={permissions.canEditItems ? handleRestockItem : undefined}
-        onSettingsPress={onSettingsPress}
         totalCount={screen.totalCount}
         noHomeSelected={screen.noHomeSelected}
         noHomes={screen.noHomes}
@@ -479,10 +491,7 @@ function PantryMainContent({
         refreshing={screen.isRefreshing}
         loading={screen.isLoadingInitial}
         itemsFailure={screen.itemsFailure}
-        fetching={screen.itemsFetching}
         searching={screen.isSearching}
-        serverMode={screen.serverMode}
-        onSettingsIconLayout={setSettingsIconRect}
         scrollHandler={scrollHandler}
         onScrollBeginDrag={scrollBeginDragHandler}
         onScrollEndDrag={scrollEndDragHandler}
@@ -535,33 +544,39 @@ const PantryMainFallback: React.FC = () => {
   const { t } = useTranslation();
   const { pantry } = useCurrentPantry();
   return (
-    // No `header`: the loaded screen draws its own above its list, so the
-    // chrome here is the same shape, with the same title, before it mounts.
-    <Screen testID={pantryTestIDs.screen} scroll="list" gutter="none">
-      <View style={styles.fallbackHeader}>
-        <TabScreenHeader
-          title={pantry?.name ?? t('labels.pantry')}
-          switchable={{ onPress: noop }}
-        />
-      </View>
-      <View style={styles.gutter}>
-        <SearchBar
-          value=""
-          onChangeText={noop}
-          placeholder={t('pantryScreen.searchPlaceholder')}
-          editable={false}
-        />
-      </View>
-      <View style={styles.gutter}>
-        <ChipScrollRow<LocationFilter>
-          options={getDefaultPantryTabs(t)}
-          selected="all"
-          onSelect={noop}
-        />
-      </View>
-      <View style={styles.gutter}>
-        <PantryScreenSkeleton />
-      </View>
+    // The loaded screen's header, controls and list inset, with the same
+    // title, so nothing moves when it mounts.
+    <Screen
+      testID={pantryTestIDs.screen}
+      scroll="list"
+      gutter="none"
+      header={{
+        variant: 'tab',
+        title: pantry?.name ?? t('labels.pantry'),
+        switchable: { onPress: noop },
+      }}
+    >
+      <ListWithControls
+        controls={
+          <>
+            <SearchBar
+              value=""
+              onChangeText={noop}
+              placeholder={t('pantryScreen.searchPlaceholder')}
+              editable={false}
+            />
+            <ChipScrollRow<LocationFilter>
+              options={getDefaultPantryTabs(t)}
+              selected="all"
+              onSelect={noop}
+            />
+          </>
+        }
+      >
+        <View style={styles.rows}>
+          <PantryScreenSkeleton />
+        </View>
+      </ListWithControls>
     </Screen>
   );
 };
@@ -575,16 +590,10 @@ export const PantryMain: React.FC = () => (
     />
   </PantryErrorBoundary>
 );
+// Under `gutter="none"` the skeleton rows take the gutter `PantryContent`'s
+// rows take.
 const styles = StyleSheet.create(theme => ({
-  // This screen renders its children bare under `gutter="none"`, so it supplies
-  // the page gutter they do not carry themselves.
-  gutter: {
+  rows: {
     paddingHorizontal: theme.layout.pageGutter,
-  },
-  // The same lead-in and inset `PantryContent` gives the real header.
-  fallbackHeader: {
-    paddingHorizontal: theme.layout.pageGutter,
-    paddingTop: theme.spacing.sm,
-    paddingBottom: theme.spacing.sm,
   },
 }));

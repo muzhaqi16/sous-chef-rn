@@ -242,50 +242,46 @@ const CorrectPackageSizeForm: React.FC<
             )}
           </View>
 
-          <View style={commonStyles.bottomSheetSection}>
-            <Controller
-              control={control}
-              name="weightInput"
-              render={({ field: size, fieldState: sizeState }) => (
-                <Controller
-                  control={control}
-                  name="unitDisplay"
-                  render={({ field: unit, fieldState: unitState }) => (
-                    <PackageContentsFields
-                      variant="modal"
-                      sizeRef={size.ref}
-                      size={size.value}
-                      onSizeChange={size.onChange}
-                      sizeError={sizeState.error?.message}
-                      unit={unit.value}
-                      onUnitChange={unit.onChange}
-                      onUnitSelected={handleUnitSelected}
-                      unitError={unitState.error?.message}
-                    />
-                  )}
-                />
-              )}
-            />
-          </View>
-
-          {definesCount ? null : (
-            <View style={commonStyles.bottomSheetSection}>
+          <Controller
+            control={control}
+            name="weightInput"
+            render={({ field: size, fieldState: sizeState }) => (
               <Controller
                 control={control}
-                name="reason"
-                render={({ field, fieldState }) => (
-                  <FormInput
-                    ref={field.ref}
-                    label={t('labels.reason')}
-                    required
-                    value={field.value}
-                    onChangeText={field.onChange}
-                    error={fieldState.error?.message}
-                    placeholder={t('correctWeight.reasonPlaceholder')}
+                name="unitDisplay"
+                render={({ field: unit, fieldState: unitState }) => (
+                  <PackageContentsFields
+                    variant="modal"
+                    sizeRef={size.ref}
+                    size={size.value}
+                    onSizeChange={size.onChange}
+                    sizeError={sizeState.error?.message}
+                    unit={unit.value}
+                    onUnitChange={unit.onChange}
+                    onUnitSelected={handleUnitSelected}
+                    unitError={unitState.error?.message}
                   />
                 )}
               />
-            </View>
+            )}
+          />
+
+          {definesCount ? null : (
+            <Controller
+              control={control}
+              name="reason"
+              render={({ field, fieldState }) => (
+                <FormInput
+                  ref={field.ref}
+                  label={t('labels.reason')}
+                  required
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  error={fieldState.error?.message}
+                  placeholder={t('correctWeight.reasonPlaceholder')}
+                />
+              )}
+            />
           )}
         </>
       )}

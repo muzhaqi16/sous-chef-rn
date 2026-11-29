@@ -244,49 +244,41 @@ const AdjustQuantityForm: React.FC<
               </View>
             )}
 
-          <Text
-            role="caption"
-            tone="secondary"
-            style={commonStyles.bottomSheetSection}
-          >
+          <Text role="caption" tone="secondary">
             {t('adjustQuantity.description')}
           </Text>
 
-          <View style={commonStyles.bottomSheetSection}>
-            <Controller
-              control={control}
-              name="quantityInput"
-              render={({ field, fieldState }) => (
-                <FractionInput
-                  ref={field.ref}
-                  label={t('adjustQuantity.newQuantity')}
-                  required
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  error={fieldState.error?.message}
-                  placeholder={localizeNumericHint(t('labels.eG1114Or15'))}
-                />
-              )}
-            />
-          </View>
+          <Controller
+            control={control}
+            name="quantityInput"
+            render={({ field, fieldState }) => (
+              <FractionInput
+                ref={field.ref}
+                label={t('adjustQuantity.newQuantity')}
+                required
+                value={field.value}
+                onChangeText={field.onChange}
+                error={fieldState.error?.message}
+                placeholder={localizeNumericHint(t('labels.eG1114Or15'))}
+              />
+            )}
+          />
 
-          <View style={commonStyles.bottomSheetSection}>
-            <Controller
-              control={control}
-              name="reason"
-              render={({ field, fieldState }) => (
-                <FormInput
-                  ref={field.ref}
-                  label={t('labels.reason')}
-                  required
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  error={fieldState.error?.message}
-                  placeholder={t('adjustQuantity.reasonPlaceholder')}
-                />
-              )}
-            />
-          </View>
+          <Controller
+            control={control}
+            name="reason"
+            render={({ field, fieldState }) => (
+              <FormInput
+                ref={field.ref}
+                label={t('labels.reason')}
+                required
+                value={field.value}
+                onChangeText={field.onChange}
+                error={fieldState.error?.message}
+                placeholder={t('adjustQuantity.reasonPlaceholder')}
+              />
+            )}
+          />
 
           {pantryItem.lastUsedAt != null &&
             pantryItem.remainingNetWeight != null && (

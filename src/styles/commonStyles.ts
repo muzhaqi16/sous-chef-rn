@@ -1,19 +1,11 @@
 import { StyleSheet } from 'react-native-unistyles';
 
 export const commonStyles = StyleSheet.create(theme => ({
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radii.lg,
-    borderCurve: 'continuous',
-    padding: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
-  },
   cardWithShadow: {
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     padding: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
     boxShadow: [
       {
         offsetX: 0,
@@ -58,21 +50,9 @@ export const commonStyles = StyleSheet.create(theme => ({
     marginHorizontal: contentPadding ? -theme.spacing[contentPadding] : 0,
   }),
 
-  inputGroup: {
-    marginBottom: theme.spacing.lg,
-  },
-
-  settingsSection: {
-    paddingVertical: theme.spacing.md,
-    borderBottomWidth: theme.borderWidth.hairline,
-    borderBottomColor: theme.colors.border,
-  },
   settingsSectionTitle: {
     ...theme.type.bodyStrong,
     color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.md,
-  },
-  settingsInputGroup: {
     marginBottom: theme.spacing.md,
   },
   settingsLabel: {
@@ -169,8 +149,8 @@ export const commonStyles = StyleSheet.create(theme => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // A block in the sheet's stack: the sheet spaces it, so no margin here.
   bottomSheetItemInfo: {
-    marginBottom: theme.spacing.sm,
     paddingVertical: theme.spacing.md,
     paddingHorizontal: theme.spacing.md,
     backgroundColor: theme.colors.surfaceVariant,
@@ -185,9 +165,6 @@ export const commonStyles = StyleSheet.create(theme => ({
   bottomSheetItemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  bottomSheetSection: {
-    marginBottom: theme.spacing.md,
   },
   bottomSheetSectionLabel: {
     ...theme.type.label,

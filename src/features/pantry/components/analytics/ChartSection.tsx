@@ -75,7 +75,6 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     padding: theme.spacing.md,
-    marginBottom: theme.spacing.md,
     backgroundColor: theme.colors.surface,
   },
   title: {

@@ -285,13 +285,11 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
   </CaptureSheetShell>
 );
 
-const styles = StyleSheet.create(theme => ({
+const styles = StyleSheet.create(() => ({
   actions: {
     flexDirection: 'row',
-    marginBottom: theme.spacing.md,
   },
   count: {
     alignSelf: 'flex-end',
-    marginBottom: theme.spacing.md,
   },
 }));

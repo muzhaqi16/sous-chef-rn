@@ -42,6 +42,8 @@ export interface InlineAutocompleteProps<T> {
   placeholder?: string;
   required?: boolean;
   error?: string;
+  /** Under the control while there is no error, which takes its place. */
+  hint?: string;
   testID?: string;
 
   // Data
@@ -85,6 +87,7 @@ export function InlineAutocomplete<T>({
   placeholder,
   required,
   error,
+  hint,
   testID,
   items,
   loading = false,
@@ -197,35 +200,41 @@ export function InlineAutocomplete<T>({
       {/* collapsable={false}: this view carries the dropdown's own zIndex; if
           Android view flattening pruned it, the overlay would lose its stacking. */}
       <View style={variantStyles.container} collapsable={false}>
-        {label ? <Label required={required}>{label}</Label> : null}
-        <View style={variantStyles.inputContainer}>
-          <ThemedTextInput
-            style={variantStyles.input}
-            value={searchTerm}
-            onChangeText={handleTextChange}
-            placeholder={placeholder}
-            onBlur={handleBlur}
-            onEndEditing={onEndEditing}
-            onFocus={handleFocus}
-            autoCapitalize={autoCapitalize}
-            testID={testID}
-            {...fieldAccessibility}
-            ref={node => assignRef(chaining?.inputRef, node)}
-            returnKeyType={chaining?.returnKeyType}
-            onSubmitEditing={chaining?.onSubmitEditing}
-            // Hands focus on without the keyboard dropping in between.
-            submitBehavior={chaining?.onSubmitEditing ? 'submit' : undefined}
-          />
-          {!!loading && !!hasSearchQuery && (
-            <ThemedActivityIndicator
-              size="small"
-              style={variantStyles.loadingIndicator}
+        <View style={variantStyles.labelled}>
+          {label ? <Label required={required}>{label}</Label> : null}
+          <View style={variantStyles.inputContainer}>
+            <ThemedTextInput
+              style={variantStyles.input}
+              value={searchTerm}
+              onChangeText={handleTextChange}
+              placeholder={placeholder}
+              onBlur={handleBlur}
+              onEndEditing={onEndEditing}
+              onFocus={handleFocus}
+              autoCapitalize={autoCapitalize}
+              testID={testID}
+              {...fieldAccessibility}
+              ref={node => assignRef(chaining?.inputRef, node)}
+              returnKeyType={chaining?.returnKeyType}
+              onSubmitEditing={chaining?.onSubmitEditing}
+              // Hands focus on without the keyboard dropping in between.
+              submitBehavior={chaining?.onSubmitEditing ? 'submit' : undefined}
             />
-          )}
+            {!!loading && !!hasSearchQuery && (
+              <ThemedActivityIndicator
+                size="small"
+                style={variantStyles.loadingIndicator}
+              />
+            )}
+          </View>
         </View>
         {error ? (
           <Text role="error" tone="error" style={variantStyles.errorText}>
             {error}
+          </Text>
+        ) : hint ? (
+          <Text role="caption" tone="tertiary" style={variantStyles.errorText}>
+            {hint}
           </Text>
         ) : null}
         {!!isDropdownOpen && (
@@ -294,6 +303,10 @@ const styles = StyleSheet.create(theme => ({
   container: {
     position: 'relative',
     zIndex: theme.zIndex.elevated,
+  },
+  // A label over its input, spaced as `FormFieldWrapper` spaces its own.
+  labelled: {
+    gap: theme.spacing.sm,
   },
   inputContainer: {
     flexDirection: 'row',

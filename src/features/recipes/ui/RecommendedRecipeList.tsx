@@ -5,6 +5,7 @@ import {
   RECOMMENDED_RECIPES_SHOWN,
   useRecommendedRecipes,
 } from './useRecommendedRecipes';
+import { RowGroup } from '#components/atoms/RowGroup';
 
 interface RecommendedRecipeListProps {
   recipes: readonly Pick<
@@ -32,13 +33,17 @@ export const RecommendedRecipeList: React.FC<RecommendedRecipeListProps> = ({
   });
   if (cards.length === 0) return fallback;
 
-  return cards.map(card => (
-    <RecommendedRecipeCard
-      key={card.recipeId}
-      recipeId={card.recipeId}
-      recipe={card.recipe}
-      name={card.name}
-      matchPercentage={card.matchPercentage}
-    />
-  ));
+  return (
+    <RowGroup>
+      {cards.map(card => (
+        <RecommendedRecipeCard
+          key={card.recipeId}
+          recipeId={card.recipeId}
+          recipe={card.recipe}
+          name={card.name}
+          matchPercentage={card.matchPercentage}
+        />
+      ))}
+    </RowGroup>
+  );
 };

@@ -50,8 +50,9 @@ export const StorageLocationAdvancedSection: React.FC<
   const { t } = useTranslation();
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
 
+  // The header's own padding spaces it from what it reveals.
   return (
-    <>
+    <View>
       <AppPressable
         style={styles.advancedHeader}
         onPress={() => setAdvancedExpanded(!advancedExpanded)}
@@ -65,6 +66,7 @@ export const StorageLocationAdvancedSection: React.FC<
         <Animated.View
           entering={FadeIn.duration(motion.timing.STANDARD)}
           exiting={FadeOut.duration(motion.timing.FAST)}
+          style={styles.advancedFields}
         >
           <FormCheckbox
             label={t('storageLocationForm.climateControlled')}
@@ -101,7 +103,7 @@ export const StorageLocationAdvancedSection: React.FC<
           ) : null}
         </Animated.View>
       ) : null}
-    </>
+    </View>
   );
 };
 
@@ -111,9 +113,11 @@ const styles = StyleSheet.create(theme => ({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: theme.spacing.md,
-    marginTop: theme.spacing.xs,
     borderTopWidth: theme.borderWidth.hairline,
     borderTopColor: theme.colors.border,
+  },
+  advancedFields: {
+    gap: theme.layout.stackGap,
   },
   capacityRow: {
     flexDirection: 'row',

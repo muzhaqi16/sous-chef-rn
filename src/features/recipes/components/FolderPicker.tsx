@@ -257,7 +257,6 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
             value={searchQuery}
             onChangeText={setSearchQuery}
             autoCapitalize="none"
-            containerStyle={styles.search}
           />
         )}
 
@@ -268,7 +267,7 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
           onPress={onSelect}
         />
 
-        <Divider style={styles.dividerGap} />
+        <Divider />
 
         {!!allowCreate &&
           (showNewFolder ? (
@@ -276,7 +275,6 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
               onSubmit={onSelect}
               actionLabel={t('labels.create')}
               autoFocus
-              style={styles.newFolder}
             />
           ) : (
             <AppPressable
@@ -341,9 +339,6 @@ const FolderPickerContent: React.FC<FolderPickerContentProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  dividerGap: {
-    marginVertical: theme.spacing.md,
-  },
   newFolderButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -351,12 +346,10 @@ const styles = StyleSheet.create(theme => ({
     paddingHorizontal: theme.spacing.md,
     gap: theme.spacing.sm,
   },
-  newFolder: {
-    marginBottom: theme.spacing.md,
-  },
   // The rows' inset is the list's content, so the whole width scrolls it.
   gutter: {
     paddingHorizontal: theme.layout.pageGutter,
+    gap: theme.layout.stackGap,
   },
   folderListContent: {
     paddingHorizontal: theme.layout.pageGutter,
@@ -373,7 +366,6 @@ const styles = StyleSheet.create(theme => ({
   },
   hintText: {
     paddingHorizontal: theme.layout.pageGutter,
-    marginTop: theme.spacing.md,
     fontStyle: 'italic',
   },
   loadingOverlay: {
@@ -384,11 +376,10 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.lg,
     borderCurve: 'continuous',
   },
+  // The overlay is absolute, so it takes no gap.
   bottomSheetContent: {
     flex: 1,
     paddingVertical: theme.spacing.mdPlus,
-  },
-  search: {
-    marginBottom: theme.spacing.md,
+    gap: theme.layout.stackGap,
   },
 }));

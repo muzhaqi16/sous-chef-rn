@@ -412,55 +412,57 @@ export const MealTemplateBuilderScreen: React.FC<
         )}
       />
 
-      {/* Meals */}
-      <SectionHeader variant="title" style={styles.sectionTitle}>
-        {t('mealTemplateBuilder.mealsSection')}
-      </SectionHeader>
+      {/* Meals: a title over adjacent rows */}
+      <View>
+        <SectionHeader variant="title" style={styles.sectionTitle}>
+          {t('mealTemplateBuilder.mealsSection')}
+        </SectionHeader>
 
-      {items.length === 0 ? (
-        <Text role="caption" tone="secondary" style={styles.emptyMeals}>
-          {t('mealTemplateBuilder.noMeals')}
-        </Text>
-      ) : (
-        items.map(item => {
-          const mealName = item.recipeId
-            ? item.recipeName || t('mealTemplateBuilder.savedRecipe')
-            : item.customMealName;
-          return (
-            <View key={item.key} style={styles.itemRow}>
-              <Pressable
-                style={styles.itemInfo}
-                onPress={() => loadItemIntoForm(item)}
-                testID={mealPlanTestIDs.templateItemRow(item.key)}
-              >
-                <View style={styles.itemTitle}>
-                  {!!item.recipeId && (
-                    <Icon name="book-outline" size="2xsPlus" tone="primary" />
-                  )}
-                  <Text role="label">{mealName}</Text>
-                </View>
-                <Text role="caption" tone="secondary">
-                  {t('mealTemplateBuilder.itemSummary', {
-                    day: item.dayOffset + 1,
-                    meal: t(MEAL_TYPE_LABEL_KEYS[item.mealType]),
-                    servings: item.servings,
+        {items.length === 0 ? (
+          <Text role="caption" tone="secondary">
+            {t('mealTemplateBuilder.noMeals')}
+          </Text>
+        ) : (
+          items.map(item => {
+            const mealName = item.recipeId
+              ? item.recipeName || t('mealTemplateBuilder.savedRecipe')
+              : item.customMealName;
+            return (
+              <View key={item.key} style={styles.itemRow}>
+                <Pressable
+                  style={styles.itemInfo}
+                  onPress={() => loadItemIntoForm(item)}
+                  testID={mealPlanTestIDs.templateItemRow(item.key)}
+                >
+                  <View style={styles.itemTitle}>
+                    {!!item.recipeId && (
+                      <Icon name="book-outline" size="2xsPlus" tone="primary" />
+                    )}
+                    <Text role="label">{mealName}</Text>
+                  </View>
+                  <Text role="caption" tone="secondary">
+                    {t('mealTemplateBuilder.itemSummary', {
+                      day: item.dayOffset + 1,
+                      meal: t(MEAL_TYPE_LABEL_KEYS[item.mealType]),
+                      servings: item.servings,
+                    })}
+                  </Text>
+                </Pressable>
+                <IconButton
+                  name="close-circle"
+                  size="md"
+                  tone="error"
+                  onPress={() => handleRemoveItem(item)}
+                  accessibilityLabel={t('a11y.removeNamed', {
+                    name: mealName || t(MEAL_TYPE_LABEL_KEYS[item.mealType]),
                   })}
-                </Text>
-              </Pressable>
-              <IconButton
-                name="close-circle"
-                size="md"
-                tone="error"
-                onPress={() => handleRemoveItem(item)}
-                accessibilityLabel={t('a11y.removeNamed', {
-                  name: mealName || t(MEAL_TYPE_LABEL_KEYS[item.mealType]),
-                })}
-                testID={mealPlanTestIDs.templateRemoveItem(item.key)}
-              />
-            </View>
-          );
-        })
-      )}
+                  testID={mealPlanTestIDs.templateRemoveItem(item.key)}
+                />
+              </View>
+            );
+          })
+        )}
+      </View>
 
       {/* Add / edit meal sub-form */}
       <View style={styles.itemForm}>
@@ -599,10 +601,6 @@ export const MealTemplateBuilderScreen: React.FC<
 
 const styles = StyleSheet.create(theme => ({
   sectionTitle: {
-    marginTop: theme.spacing.lg,
-    marginBottom: theme.spacing.sm,
-  },
-  emptyMeals: {
     marginBottom: theme.spacing.sm,
   },
   itemRow: {
@@ -628,7 +626,6 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.spacing.sm,
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.md,
-    marginBottom: theme.spacing.sm,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     backgroundColor: theme.colors.surfaceVariant,
@@ -641,10 +638,10 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     gap: theme.spacing.sm,
     paddingVertical: theme.spacing.sm,
-    marginBottom: theme.spacing.sm,
   },
+  // A form of its own below the rule; it spaces its fields as the screen's.
   itemForm: {
-    marginTop: theme.spacing.md,
+    gap: theme.layout.stackGap,
     paddingTop: theme.spacing.md,
     borderTopWidth: theme.borderWidth.hairline,
     borderTopColor: theme.colors.border,

@@ -98,7 +98,7 @@ export const ActiveFilterChipsRow: React.FC<ActiveFilterChipsRowProps> = ({
   if (chips.length === 0) return null;
 
   return (
-    <View style={styles.container}>
+    <View>
       <Pressable
         style={({ pressed }) => [styles.summaryRow, pressed && styles.pressed]}
         onPress={() => setExpanded(prev => !prev)}
@@ -152,9 +152,6 @@ export const ActiveFilterChipsRow: React.FC<ActiveFilterChipsRowProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginTop: theme.spacing.xs,
-  },
   summaryRow: {
     flexDirection: 'row',
     alignItems: 'center',

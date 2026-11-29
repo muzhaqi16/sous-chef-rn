@@ -68,13 +68,8 @@ export const ListPriceSettings: React.FC<ListPriceSettingsProps> = ({
   };
 
   return (
-    <View
-      style={commonStyles.settingsSection}
-      testID={shoppingListTestIDs.listPriceSettings}
-    >
-      <Text role="bodyStrong" style={commonStyles.settingsSectionTitle}>
-        {t('shoppingListScreens.listSettings')}
-      </Text>
+    <View style={styles.section} testID={shoppingListTestIDs.listPriceSettings}>
+      <Text role="bodyStrong">{t('shoppingListScreens.listSettings')}</Text>
 
       {canEdit ? (
         <>
@@ -126,7 +121,7 @@ export const ListPriceSettings: React.FC<ListPriceSettingsProps> = ({
           />
         </>
       ) : (
-        <>
+        <View>
           <InfoRow
             label={t('shoppingListScreens.budgetAmountLabel')}
             value={
@@ -139,9 +134,9 @@ export const ListPriceSettings: React.FC<ListPriceSettingsProps> = ({
             label={t('shoppingListScreens.listStoreLabel')}
             value={store?.name ?? t('shoppingListScreens.budget.noStore')}
           />
-        </>
+        </View>
       )}
-      <Text role="caption" tone="secondary" style={styles.note}>
+      <Text role="caption" tone="secondary">
         {t('shoppingListScreens.listStoreDesc')}
       </Text>
 
@@ -172,7 +167,7 @@ export const ListPriceSettings: React.FC<ListPriceSettingsProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  note: {
-    marginTop: theme.spacing.sm,
+  section: {
+    gap: theme.layout.stackGap,
   },
 }));

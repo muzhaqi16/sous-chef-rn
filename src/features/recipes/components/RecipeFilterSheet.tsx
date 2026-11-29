@@ -130,9 +130,9 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
               </Text>
             </View>
           ) : null}
-          <View>
+          <View style={styles.sections}>
             {/* Diet Filter */}
-            <View style={styles.filterSection}>
+            <View>
               <Text role="heading" style={styles.filterSectionTitle}>
                 {t('labels.diet')}
               </Text>
@@ -181,7 +181,7 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
             </View>
 
             {/* Intolerances Filter */}
-            <View style={styles.filterSection}>
+            <View>
               <Text role="heading" style={styles.filterSectionTitle}>
                 {t('labels.allergiesIntolerances')}
               </Text>
@@ -227,7 +227,7 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
             </View>
 
             {/* Meal Type Filter */}
-            <View style={styles.filterSection}>
+            <View>
               <Text role="heading" style={styles.filterSectionTitle}>
                 {t('labels.mealType')}
               </Text>
@@ -260,7 +260,7 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
             </View>
 
             {/* Max Cook Time Filter */}
-            <View style={styles.filterSection}>
+            <View>
               <Text role="heading" style={styles.filterSectionTitle}>
                 {t('labels.maxCookTime')}
               </Text>
@@ -299,7 +299,7 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  filterSection: { marginBottom: theme.spacing.xl },
+  sections: { gap: theme.layout.sectionGap },
   filterSectionTitle: {
     marginBottom: theme.spacing.xs,
   },
@@ -338,7 +338,6 @@ const styles = StyleSheet.create(theme => ({
     borderCurve: 'continuous',
     paddingVertical: theme.spacing.smPlus,
     paddingHorizontal: theme.spacing.md,
-    marginBottom: theme.spacing.md,
     gap: theme.spacing.sm,
   },
   infoBannerIconCircle: {

@@ -48,7 +48,7 @@ export const BreakdownPieChart: React.FC<BreakdownPieChartProps> = ({
 
   if (chartData.length === 0) {
     return (
-      <View style={[styles.container, { minHeight: height }]}>
+      <View style={{ minHeight: height }}>
         {!!title && (
           <Text role="bodyStrong" style={styles.title}>
             {title}
@@ -60,7 +60,7 @@ export const BreakdownPieChart: React.FC<BreakdownPieChartProps> = ({
   }
 
   return (
-    <View style={styles.container}>
+    <View>
       {!!title && (
         <Text role="bodyStrong" style={styles.title}>
           {title}
@@ -113,9 +113,6 @@ export const BreakdownPieChart: React.FC<BreakdownPieChartProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
-    marginVertical: theme.spacing.sm,
-  },
   title: {
     marginBottom: theme.spacing.sm,
     paddingHorizontal: theme.spacing.sm,

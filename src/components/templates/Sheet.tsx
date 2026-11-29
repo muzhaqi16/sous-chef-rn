@@ -153,11 +153,18 @@ export const Sheet: React.FC<SheetProps> = ({
     headerProp
   );
 
-  const gutterStyle = gutter === 'page' ? styles.pageGutter : undefined;
+  // The content is a stack: the sheet spaces its blocks, each carrying no
+  // outer margin of its own.
+  const gutterStyle = gutter === 'page' ? styles.stackOnGutter : styles.stack;
   // The title sits on the gutter wherever the content has none of its own: a
-  // list's rows inset themselves, and the bar above them would sit flush.
+  // list's rows inset themselves, and the bar above them would sit flush. A
+  // list is no stack, so its title row keeps the stack's space below itself.
   const titleGutter =
-    mode === 'list' || !gutterStyle ? styles.pageGutter : undefined;
+    mode === 'list'
+      ? styles.listTitle
+      : gutter !== 'page'
+      ? styles.pageGutter
+      : undefined;
 
   const body = (
     <>
@@ -274,12 +281,22 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: theme.spacing.sm,
   },
   title: {
     flex: 1,
   },
   pageGutter: {
     paddingHorizontal: theme.layout.pageGutter,
+  },
+  stack: {
+    gap: theme.layout.stackGap,
+  },
+  listTitle: {
+    paddingHorizontal: theme.layout.pageGutter,
+    paddingBottom: theme.layout.stackGap,
+  },
+  stackOnGutter: {
+    paddingHorizontal: theme.layout.pageGutter,
+    gap: theme.layout.stackGap,
   },
 }));

@@ -69,7 +69,6 @@ const styles = StyleSheet.create(theme => ({
     paddingTop: theme.spacing.md,
     borderTopWidth: theme.borderWidth.hairline,
     borderTopColor: theme.colors.border,
-    marginTop: theme.spacing.xl,
   },
   creditText: {
     color: theme.colors.textSecondary,

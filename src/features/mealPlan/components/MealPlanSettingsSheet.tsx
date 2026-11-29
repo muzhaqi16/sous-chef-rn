@@ -286,12 +286,10 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
 
       {/* Nutrition details */}
       {!!showNutrition && (
-        <View style={styles.nutritionContainer}>
-          <NutritionSummaryCard
-            nutritionSummary={mealPlan.nutritionSummary}
-            nutritionGoalProgress={mealPlan.nutritionGoalProgress}
-          />
-        </View>
+        <NutritionSummaryCard
+          nutritionSummary={mealPlan.nutritionSummary}
+          nutritionGoalProgress={mealPlan.nutritionGoalProgress}
+        />
       )}
 
       {/* Generated shopping lists */}
@@ -343,12 +341,12 @@ const styles = StyleSheet.create(theme => ({
   scrollView: {
     flex: 1,
   },
+  // Its blocks are titled sections, spaced as a page's are.
   contentContainer: {
     paddingVertical: theme.spacing.md,
-    gap: theme.spacing.lg,
+    gap: theme.layout.sectionGap,
   },
   planInfo: {
-    paddingVertical: theme.spacing.md,
     gap: theme.spacing.xs,
   },
   planDate: {
@@ -356,9 +354,6 @@ const styles = StyleSheet.create(theme => ({
   },
   section: {
     gap: theme.spacing.sm,
-  },
-  nutritionContainer: {
-    paddingVertical: theme.spacing.md,
   },
   listRow: {
     flexDirection: 'row',

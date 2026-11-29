@@ -85,11 +85,11 @@ const PasteForm: React.FC<PasteFormProps> = ({ room, onClose, onPasted }) => {
             editable={!parsing}
             testID={recipesTestIDs.pasteIngredientsInput}
           />
-          <Text role="caption" tone="secondary" style={styles.note}>
+          <Text role="caption" tone="secondary">
             {t('recipes.pasteIngredientsRoom', { count: room })}
           </Text>
           {unavailable ? (
-            <Text role="caption" tone="warning" style={styles.note}>
+            <Text role="caption" tone="warning">
               {t('recipes.pasteIngredientsOffline')}
             </Text>
           ) : null}
@@ -140,8 +140,5 @@ export const PasteIngredientsSheet: React.FC<PasteIngredientsSheetProps> = ({
 const styles = StyleSheet.create(theme => ({
   content: {
     paddingBottom: theme.spacing.md,
-  },
-  note: {
-    marginBottom: theme.spacing.md,
   },
 }));

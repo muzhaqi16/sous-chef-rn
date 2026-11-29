@@ -189,9 +189,11 @@ export const styles = StyleSheet.create(theme => ({
   tabContent: {
     flex: 1,
   },
+  // No lead-in: the screen's `ListWithControls` holds the gap to it.
   tabScrollContent: {
-    padding: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
     paddingBottom: theme.spacing.xl,
+    gap: theme.layout.stackGap,
   },
   // Standalone, not composed with `tabScrollContent`: two `styles.*` on one
   // element breaks the Unistyles v3 proxy.
@@ -204,12 +206,10 @@ export const styles = StyleSheet.create(theme => ({
   summaryRow: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
   },
   granularityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: theme.spacing.md,
     gap: theme.spacing.sm,
   },
   granularityButtons: {

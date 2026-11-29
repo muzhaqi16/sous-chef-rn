@@ -35,7 +35,10 @@ export const layout = {
   pageTop: 16,
   /** Below a screen's last content, on top of the bottom safe-area inset. */
   pageBottom: 24,
+  /** Between a page's sections: what `Screen` puts between its children. */
   sectionGap: 24,
+  /** Between blocks inside a section, form or sheet: fields, controls, cards. */
+  stackGap: 16,
   /** A row's top and bottom edge to its content. */
   rowInset: 8,
   /**
