@@ -29,10 +29,9 @@ import { createHash } from 'crypto';
  *
  * Re-record by running this test: the failure message prints the new hash.
  */
-// Paging decisions only (an answer for the latest cursor sets where the list
-// stands; a first page that drops a row resumes from its own cursor): the
-// stored connection's shape is unchanged, so an old blob restores safely.
-const REVIEWED_CACHE_POLICY_HASH = '7823a8270ecd3d6c';
+// A comment only (`cacheFieldPolicies.ts` names its probe test): the stored
+// shape is unchanged, so an old blob restores safely.
+const REVIEWED_CACHE_POLICY_HASH = '4bf085d9ac270c03';
 
 const FEATURES = join('src', 'features');
 
