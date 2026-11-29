@@ -5,10 +5,7 @@
  * path, so the type-aware parser has it in the program; a case that fails to
  * parse would pass vacuously.
  */
-import { execFileSync } from 'node:child_process';
-import * as path from 'node:path';
-
-const ROOT = path.join(__dirname, '..', '..');
+import { runInNode } from '#/test-utils/runInNode';
 
 type Case = {
   label: string;
@@ -130,20 +127,16 @@ const lint = (cases: Case[]) => {
           blocked: result.messages.some(m => rules.includes(m.ruleId)),
         });
       }
-      process.stdout.write(JSON.stringify(out));
+      report(out);
     })();
   `;
-  const output = execFileSync('node', ['-e', script], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-    maxBuffer: 10 * 1024 * 1024,
-  });
-  return JSON.parse(output) as Array<{
-    label: string;
-    parseError: boolean;
-    blocked: boolean;
-  }>;
+  return runInNode<
+    Array<{
+      label: string;
+      parseError: boolean;
+      blocked: boolean;
+    }>
+  >(script);
 };
 
 describe('layer boundary', () => {
