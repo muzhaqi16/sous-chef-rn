@@ -686,6 +686,51 @@ describe('generating a shopping list from a cached meal plan', () => {
     });
   });
 
+  describe('into a list the person picked', () => {
+    const generateInto = async (
+      options: Parameters<
+        ReturnType<typeof useGenerateShoppingList>['generateShoppingList']
+      >[0],
+    ) => {
+      useStore.setState({ apiReachable: false });
+      const create = createMock();
+      const add = addMock();
+      const { result } = renderHookWithApollo(
+        () => useGenerateShoppingList(PLAN_ID),
+        {
+          operationMocks: [create.mock, add.mock],
+          cache: seedPlan(planOf(twoMeals)),
+        },
+      );
+      const response = await result.current.generateShoppingList(options);
+      return { response, create, add };
+    };
+
+    it('adds the lines to it and names it, rather than a list it made', async () => {
+      const { response, create, add } = await generateInto({
+        checkPantry: false,
+        shoppingListId: 'list-9',
+        shoppingListName: 'Weekly shop',
+      });
+
+      expect(response).toEqual({ shoppingListId: 'list-9', lineCount: 2 });
+      expect(create.fired).toHaveLength(0);
+      expect(add.fired).toHaveLength(1);
+      expect(toastService.success).toHaveBeenCalledTimes(1);
+      expect(toastService.success).toHaveBeenCalledWith(
+        t('toasts.addedItemsToList', { count: 2, listName: 'Weekly shop' }),
+      );
+    });
+
+    it('says the lines went to the shopping list when its name is not held', async () => {
+      await generateInto({ checkPantry: false, shoppingListId: 'list-9' });
+
+      expect(toastService.success).toHaveBeenCalledWith(
+        t('toasts.addedItems', { count: 2 }),
+      );
+    });
+  });
+
   it('deducts nothing and says the pantry was not checked when none of it is held', async () => {
     useStore.setState({ apiReachable: false });
     const create = createMock();

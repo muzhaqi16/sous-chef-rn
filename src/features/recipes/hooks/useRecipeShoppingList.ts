@@ -198,7 +198,7 @@ export function useRecipeShoppingList({
                 listName: resolvedName,
                 updated,
               })
-            : t('recipes.addedItemsToList', {
+            : t('toasts.addedItemsToList', {
                 count: added,
                 listName: resolvedName,
               }),

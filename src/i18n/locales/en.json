@@ -803,6 +803,8 @@
     "canCollaborateOn": "You can now collaborate on {{name}}",
     "addedItems_one": "Added {{count}} item to your shopping list",
     "addedItems_other": "Added {{count}} items to your shopping list",
+    "addedItemsToList_one": "Added {{count}} item to \"{{listName}}\"",
+    "addedItemsToList_other": "Added {{count}} items to \"{{listName}}\"",
     "addedItemsWithSkipped_one": "Added {{count}} item to your shopping list. {{skipped}} were already there.",
     "addedItemsWithSkipped_other": "Added {{count}} items to your shopping list. {{skipped}} were already there.",
     "allLowStockAlreadyListed_one": "The {{count}} low stock item was already in your list",

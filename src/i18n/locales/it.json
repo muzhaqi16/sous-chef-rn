@@ -803,6 +803,8 @@
     "canCollaborateOn": "Ora puoi collaborare su {{name}}",
     "addedItems_one": "{{count}} articolo aggiunto alla lista della spesa",
     "addedItems_other": "{{count}} articoli aggiunti alla lista della spesa",
+    "addedItemsToList_one": "{{count}} articolo aggiunto a \"{{listName}}\"",
+    "addedItemsToList_other": "{{count}} articoli aggiunti a \"{{listName}}\"",
     "addedItemsWithSkipped_one": "{{count}} articolo aggiunto alla lista. {{skipped}} erano già presenti.",
     "addedItemsWithSkipped_other": "{{count}} articoli aggiunti alla lista. {{skipped}} erano già presenti.",
     "allLowStockAlreadyListed_one": "L'unico articolo in esaurimento era già nella tua lista",

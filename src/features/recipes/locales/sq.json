@@ -305,7 +305,6 @@
     "createListFirst": "Krijo fillimisht një listë blerjesh.",
     "addedToList": "U shtua te \"{{listName}}\"",
     "shoppingListNotFound": "Lista e blerjeve nuk u gjet.",
-    "addedItemsToList": "U shtuan {{count}} artikuj te \"{{listName}}\"",
     "addedItemsToListUpdated": "U shtuan {{count}} artikuj te \"{{listName}}\", u përditësuan {{updated}}",
     "noIngredientsToAdd": "Asnjë përbërës i disponueshëm për shtim.",
     "ingredientsOverLimit": "Kjo recetë ka më shumë se {{count}} përbërës, ndaj nuk mund të shtohet ose të kopjohet plotësisht.",

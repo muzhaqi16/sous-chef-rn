@@ -34,6 +34,7 @@ interface GenerateShoppingListSheetProps {
     checkPantry?: boolean;
     name?: string;
     shoppingListId?: string;
+    shoppingListName?: string;
   }) => void;
   loading: boolean;
   homeName?: string | null;
@@ -75,11 +76,16 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
 
   const generate = handleSubmit(
     ({ checkPantry, mode: destination, name, shoppingListId }) => {
+      const picked =
+        destination === 'existing'
+          ? shoppingLists.find(list => list.id === shoppingListId)
+          : undefined;
       onGenerate({
         checkPantry,
         name: destination === 'new' && name ? name : undefined,
         shoppingListId:
           destination === 'existing' ? shoppingListId ?? undefined : undefined,
+        shoppingListName: picked?.name,
       });
     },
     reportValidationErrors,

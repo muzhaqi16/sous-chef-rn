@@ -40,6 +40,8 @@ export interface GenerateShoppingListOptions {
   checkPantry?: boolean;
   name?: string;
   shoppingListId?: string;
+  /** The picked list's name, which the person is told the lines went to. */
+  shoppingListName?: string;
 }
 
 /**
@@ -235,7 +237,9 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
     }
 
     report({
-      name: listName,
+      list: options.shoppingListId
+        ? { made: false, name: options.shoppingListName }
+        : { made: true, name: listName },
       added: inputs.length,
       skipped: skipped.length,
       pantryCheck,
@@ -305,18 +309,24 @@ const defaultListName = (planName: string | null | undefined) =>
   tGlobal('generateShoppingList.defaultName', { name: planName ?? '' });
 
 function report(outcome: {
-  name: string;
+  /** Made for the lines, or the one the person picked, named when known. */
+  list: { made: true; name: string } | { made: false; name?: string };
   added: number;
   skipped: number;
   pantryCheck: CollectionCoverage;
   checkPantry: boolean | undefined;
 }) {
+  const { list, added: count } = outcome;
   toastService.success(
-    tGlobal('generateShoppingList.createdSuccess', {
-      name: outcome.name,
-      count: outcome.added,
-      shared: '',
-    }),
+    list.made
+      ? tGlobal('generateShoppingList.createdSuccess', {
+          name: list.name,
+          count,
+          shared: '',
+        })
+      : list.name
+      ? tGlobal('toasts.addedItemsToList', { count, listName: list.name })
+      : tGlobal('toasts.addedItems', { count }),
   );
   if (outcome.skipped > 0) {
     toastService.info(

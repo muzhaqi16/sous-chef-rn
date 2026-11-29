@@ -803,6 +803,8 @@
     "canCollaborateOn": "Tani mund të bashkëpunosh në {{name}}",
     "addedItems_one": "U shtua {{count}} artikull në listën e blerjeve",
     "addedItems_other": "U shtuan {{count}} artikuj në listën e blerjeve",
+    "addedItemsToList_one": "U shtua {{count}} artikull te \"{{listName}}\"",
+    "addedItemsToList_other": "U shtuan {{count}} artikuj te \"{{listName}}\"",
     "addedItemsWithSkipped_one": "U shtua {{count}} artikull në listë. {{skipped}} ishin tashmë aty.",
     "addedItemsWithSkipped_other": "U shtuan {{count}} artikuj në listë. {{skipped}} ishin tashmë aty.",
     "allLowStockAlreadyListed_one": "{{count}} artikulli me stok të ulët ishte tashmë në listë",
