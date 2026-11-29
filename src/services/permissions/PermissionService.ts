@@ -7,7 +7,7 @@ import {
   type Permission,
   type PermissionStatus as RNPermissionStatus,
 } from 'react-native-permissions';
-import notifee, { AuthorizationStatus } from '@notifee/react-native';
+import notifee, { AuthorizationStatus } from 'react-native-notify-kit';
 
 export type AppPermission =
   | 'camera'

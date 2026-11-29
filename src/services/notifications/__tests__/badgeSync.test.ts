@@ -6,14 +6,14 @@
  * "a not-yet-loaded count must not be applied as 0" — is a fact about reading
  * an empty cache, which a mock would only restate.
  */
-import notifee from '@notifee/react-native';
+import notifee from 'react-native-notify-kit';
 import type { InMemoryCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { NotificationSummaryDocument } from '#features/notifications/graphql/notifications.generated';
 import { NotificationSummaryReadersFragmentDoc } from '#graphql/readers/notificationSummaryReaders.generated';
 import { logger } from '#utils/environment';
 
-jest.mock('@notifee/react-native', () => ({
+jest.mock('react-native-notify-kit', () => ({
   __esModule: true,
   default: { setBadgeCount: jest.fn().mockResolvedValue(undefined) },
 }));

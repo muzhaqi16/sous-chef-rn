@@ -6,7 +6,7 @@
  * null, distinguishable from a real 0.
  */
 
-import notifee from '@notifee/react-native';
+import notifee from 'react-native-notify-kit';
 import { client } from '#app/apolloClient';
 import { NotificationSummaryDocument } from '#features/notifications/graphql/notifications.generated';
 import { logger } from '#utils/environment';

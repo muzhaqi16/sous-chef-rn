@@ -24,7 +24,7 @@ const mockOnBackgroundEvent = jest.fn(
   },
 );
 
-jest.mock('@notifee/react-native', () => ({
+jest.mock('react-native-notify-kit', () => ({
   __esModule: true,
   default: {
     displayNotification: mockDisplayNotification,

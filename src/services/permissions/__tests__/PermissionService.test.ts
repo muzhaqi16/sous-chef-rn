@@ -1,9 +1,9 @@
 import { PermissionService } from '../PermissionService';
 import { Linking, Platform } from 'react-native';
 import { check, request, RESULTS } from 'react-native-permissions';
-import notifee, { AuthorizationStatus } from '@notifee/react-native';
+import notifee, { AuthorizationStatus } from 'react-native-notify-kit';
 
-// react-native-permissions and @notifee/react-native are already mocked in jest.setup.js
+// react-native-permissions and react-native-notify-kit are already mocked in jest.setup.js
 
 const mockCheck = check as jest.Mock;
 const mockRequest = request as jest.Mock;

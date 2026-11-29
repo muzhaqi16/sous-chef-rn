@@ -122,7 +122,8 @@ Your kitchen inventory, tracked accurately enough to be useful.
 
 ### 🔔 Notifications
 
-- Push notifications (Firebase + Notifee) with an in-app inbox and detail view.
+- Push notifications (Firebase + react-native-notify-kit) with an in-app inbox
+  and detail view.
 - Granular per-category control: expiration alerts, low stock, pantry updates,
   shopping-list updates, shared-list updates, collaboration invites, home
   invitations, recipe recommendations, and meal planning — across push, email,
