@@ -1215,6 +1215,19 @@ into application code.
   list" and cuts every other reader of the field down to it. A fragment used
   only to read the cache (`readFragment`, `useFragment`) writes nothing and is
   exempt on its own; there is no allowlist (`sharedConnectionSelections.test.ts`).
+- **A complete read is not a whole collection.** A fragment that reads back
+  complete holds its fields, not every row: a consumer that needs every row (a
+  copy, a deduction, a total) judges `coverageOf(connection)` (`none`,
+  `partial`, `complete`; `leastCoverage` across several) and acts only on
+  `complete`, or says what it skipped (`copySource.ts`,
+  `useGenerateShoppingList`). No gate catches this.
+- **Every reader of a shared connection asks for one order**, or the order is a
+  key argument. The merge keeps one cursor per entry, so a second order leaves
+  the next page resuming from the wrong place (`listLinesReadInOneOrder.test.ts`
+  holds `ShoppingList.itemsConnection`).
+- **Where a list stands follows the latest cursor.** An answer to the cached
+  `endCursor` sets `pageInfo` and `totalCount`, even with no new rows; a late
+  answer for an earlier page moves neither (`pagingAfterPage`).
 - Use a `cache-and-network` → `cache-first` fetch policy so the network fires
   immediately on restore; stale persisted `pageInfo`/edges self-correct when
   the response arrives (a brief flash of stale pagination state is acceptable).
