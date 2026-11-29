@@ -32,9 +32,7 @@
     "yourRecipes": "Le tue ricette",
     "noSavedRecipes": "Nessuna ricetta salvata",
     "noResults": "Nessuna ricetta corrisponde alla tua ricerca",
-    "addRecipeFailed": "Impossibile aggiungere la ricetta. Riprova.",
-    "dietGlutenFree": "SG",
-    "dietDairyFree": "SL"
+    "addRecipeFailed": "Impossibile aggiungere la ricetta. Riprova."
   },
   "emptyDay": {
     "title": "Nessun pasto pianificato",

@@ -32,9 +32,7 @@
     "yourRecipes": "Tus recetas",
     "noSavedRecipes": "Aún no hay recetas guardadas",
     "noResults": "No hay recetas que coincidan con tu búsqueda",
-    "addRecipeFailed": "No se pudo añadir la receta. Inténtalo de nuevo.",
-    "dietGlutenFree": "SG",
-    "dietDairyFree": "SL"
+    "addRecipeFailed": "No se pudo añadir la receta. Inténtalo de nuevo."
   },
   "emptyDay": {
     "title": "Sin comidas planificadas",

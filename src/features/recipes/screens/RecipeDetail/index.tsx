@@ -5,7 +5,6 @@ import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { alertService } from '#services/alertService';
 import { openWebUrl } from '#native/externalUrl';
-import { Text } from '#components/atoms/Text';
 import { DetailTitleRow } from '#components/atoms/DetailTitleRow';
 import { StyleSheet } from 'react-native-unistyles';
 import { RecipeDetailErrorBoundary } from '#components/providers/ScreenErrorBoundary';
@@ -30,6 +29,9 @@ import {
 import { RecipeIngredientsSection } from '#features/recipes/components/recipeDetail/RecipeIngredientsSection';
 import { RecipeMetaRow } from '#features/recipes/components/recipeDetail/RecipeMetaRow';
 import { DietaryCheckNote } from '#features/recipes/components/recipeDetail/DietaryCheckNote';
+import { RecipeDietTags } from '#features/recipes/components/recipeDetail/RecipeDietTags';
+import { RecipeAbout } from '#features/recipes/components/recipeDetail/RecipeAbout';
+import { useRecipeLoadFailure } from '#features/recipes/components/recipeDetail/useRecipeLoadFailure';
 import { RecipeCredit } from '#features/recipes/components/recipeDetail/RecipeCredit';
 import { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDietaryAlerts';
 import { CaptureReviewBanner } from '#features/recipes/components/capture/CaptureReviewBanner';
@@ -40,9 +42,6 @@ import { SavedRecipeMetadataPanel } from '#features/recipes/components/recipeDet
 import { RecipeInstructions } from '#features/recipes/components/recipeDetail/RecipeInstructions';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import type { DataState } from '#hooks/data/useDataState';
-import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
-import { SectionHeader } from '#components/atoms/SectionHeader';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
 const RecipeDetailScreen: React.FC = () => {
@@ -64,7 +63,13 @@ const RecipeDetailScreen: React.FC = () => {
     backendRecipe,
     isSaved,
   } = detail;
-  const loadFailure = useOfflineAwareError(error ?? undefined, !!displayData);
+  const loadFailure = useRecipeLoadFailure({
+    error,
+    hasData: !!displayData,
+    recipeId,
+    hasRecipe: !!backendRecipe,
+    onRetry: handleRefresh,
+  });
 
   const { state: reviewState, actions: reviewActions } = useRecipeReviews({
     recipeId: recipeId ?? '',
@@ -113,13 +118,6 @@ const RecipeDetailScreen: React.FC = () => {
   // must not replace it with "not found" — which is what an offline open of a
   // cached recipe read as.
   if (!displayData) {
-    // A failed read is the shared failure view; a recipe the server does not
-    // have is an answer, said in its own words.
-    const failed: DataState = loadFailure.offline
-      ? 'offline'
-      : error
-      ? 'error'
-      : 'empty';
     // Inside the template, so the back chip stays and a pull retries.
     return (
       <CollapsingHeroDetail
@@ -128,17 +126,9 @@ const RecipeDetailScreen: React.FC = () => {
         refreshing={refreshing}
         onRefresh={handleRefresh}
         state={{
-          value: failed,
+          value: loadFailure.value,
           onRetry: handleRefresh,
-          empty: {
-            icon: 'alert-circle-outline',
-            title:
-              recipeId && !backendRecipe
-                ? t('recipes.recipeNotFoundDb')
-                : t('recipes.recipeNotFound'),
-            description: t('errors.codes.genericRetry'),
-            action: { label: t('labels.tryAgain'), onPress: handleRefresh },
-          },
+          empty: loadFailure.empty,
         }}
       >
         {null}
@@ -172,7 +162,19 @@ const RecipeDetailScreen: React.FC = () => {
         <View style={styles.summary}>
           <DetailTitleRow flush title={displayData.title} />
 
-          <RecipeMetaRow recipe={displayData} detail={detail} />
+          <RecipeMetaRow
+            recipe={displayData}
+            cooking={
+              recipeId
+                ? {
+                    count: detail.cookedCount,
+                    lastCookedAt: detail.lastCookedAt,
+                    marking: detail.markingAsCooked,
+                    onMark: () => detail.setCookedModalVisible(true),
+                  }
+                : undefined
+            }
+          />
 
           <RecipeEnrichment
             caloriesPerServing={displayData.caloriesPerServing}
@@ -200,44 +202,7 @@ const RecipeDetailScreen: React.FC = () => {
 
           <RecipeDetailsNotice details={displayData.details} saved={isSaved} />
 
-          {/* Dietary tags, from the provider's own data */}
-          {[
-            displayData.vegetarian,
-            displayData.vegan,
-            displayData.glutenFree,
-            displayData.dairyFree,
-          ].some(Boolean) && (
-            <View style={styles.tags}>
-              {!!displayData.vegetarian && (
-                <View style={styles.tag}>
-                  <Text role="label" tone="onPrimaryLight">
-                    {t('labels.vegetarian')}
-                  </Text>
-                </View>
-              )}
-              {!!displayData.vegan && (
-                <View style={styles.tag}>
-                  <Text role="label" tone="onPrimaryLight">
-                    {t('labels.vegan')}
-                  </Text>
-                </View>
-              )}
-              {!!displayData.glutenFree && (
-                <View style={styles.tag}>
-                  <Text role="label" tone="onPrimaryLight">
-                    {t('recipes.diet.GLUTEN_FREE')}
-                  </Text>
-                </View>
-              )}
-              {!!displayData.dairyFree && (
-                <View style={styles.tag}>
-                  <Text role="label" tone="onPrimaryLight">
-                    {t('recipes.dairyFree')}
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
+          <RecipeDietTags recipe={displayData} />
 
           <DietaryCheckNote
             check={household.check}
@@ -246,17 +211,7 @@ const RecipeDetailScreen: React.FC = () => {
           />
         </View>
 
-        {/* Description */}
-        {!!displayData.summary && (
-          <View>
-            <SectionHeader style={styles.sectionTitleSpacing}>
-              {t('recipes.about')}
-            </SectionHeader>
-            <Text role="body" style={styles.description}>
-              {displayData.summary}
-            </Text>
-          </View>
-        )}
+        <RecipeAbout summary={displayData.summary} />
 
         {recipeId && captureSources.any ? (
           <CaptureReviewBanner
@@ -269,11 +224,12 @@ const RecipeDetailScreen: React.FC = () => {
         {displayData.ingredients.length > 0 && (
           <RecipeIngredientsSection
             ingredients={displayData.ingredients}
-            detail={detail}
             household={household}
-            onOpenFlagged={ingredient =>
-              sheets.open({ type: 'ingredient', ingredient })
-            }
+            shopping={{
+              ...detail,
+              onOpenFlagged: ingredient =>
+                sheets.open({ type: 'ingredient', ingredient }),
+            }}
           />
         )}
 
@@ -327,23 +283,5 @@ const styles = StyleSheet.create(theme => ({
   // The page's sections; the title and what describes it are one of them.
   summary: {
     gap: theme.layout.stackGap,
-  },
-  tags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.sm,
-  },
-  tag: {
-    backgroundColor: theme.colors.primaryLight,
-    paddingHorizontal: theme.spacing.sm,
-    paddingVertical: theme.spacing.xs,
-    borderRadius: theme.radii.sm,
-    borderCurve: 'continuous',
-  },
-  description: {
-    color: theme.colors.textSecondary,
-  },
-  sectionTitleSpacing: {
-    marginBottom: theme.spacing.sm,
   },
 }));

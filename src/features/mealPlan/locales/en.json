@@ -32,9 +32,7 @@
     "yourRecipes": "Your Recipes",
     "noSavedRecipes": "No saved recipes yet",
     "noResults": "No recipes match your search",
-    "addRecipeFailed": "Failed to add recipe. Please try again.",
-    "dietGlutenFree": "GF",
-    "dietDairyFree": "DF"
+    "addRecipeFailed": "Failed to add recipe. Please try again."
   },
   "emptyDay": {
     "title": "No meals planned",

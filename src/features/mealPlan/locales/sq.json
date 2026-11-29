@@ -32,9 +32,7 @@
     "yourRecipes": "Recetat e tua",
     "noSavedRecipes": "Asnjë recetë e ruajtur",
     "noResults": "Asnjë recetë nuk përputhet me kërkimin tënd",
-    "addRecipeFailed": "Shtimi i recetës dështoi. Provo sërish.",
-    "dietGlutenFree": "PG",
-    "dietDairyFree": "PB"
+    "addRecipeFailed": "Shtimi i recetës dështoi. Provo sërish."
   },
   "emptyDay": {
     "title": "Asnjë vakt i planifikuar",

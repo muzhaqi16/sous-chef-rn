@@ -8,6 +8,8 @@ import { useEnclosingSheetCloseGuard } from './SheetCloseGuard';
 
 interface SheetConfirm {
   onPress: () => void;
+  /** `add` for a confirm that adds what the sheet shows, drawn as +; else ✓. */
+  kind?: 'save' | 'add';
   /** Defaults to "Save". */
   accessibilityLabel?: string;
   disabled?: boolean;
@@ -72,7 +74,7 @@ export const SheetHeader: React.FC<SheetHeaderProps> = ({
           confirm
             ? [
                 {
-                  icon: 'checkmark',
+                  icon: confirm.kind === 'add' ? 'add' : 'checkmark',
                   accessibilityLabel:
                     confirm.accessibilityLabel ?? t('labels.save'),
                   onPress: confirm.onPress,

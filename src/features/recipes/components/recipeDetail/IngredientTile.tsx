@@ -20,21 +20,26 @@ import {
 import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeData';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { radii } from '#theme/foundations/radii';
+import { sizes } from '#theme/foundations/sizes';
 import { type } from '#theme/foundations/type';
 
 const IMAGE_SIZE = 64;
+const COMPACT_IMAGE_SIZE = sizes.itemCard.compact.image;
 
 interface IngredientTileProps {
   ingredient: DisplayIngredient;
   /** On the list: added from this page, or already there. */
-  isAdded: boolean;
+  isAdded?: boolean;
   /** The pantry lacks it and no list holds it. */
-  isMissing: boolean;
+  isMissing?: boolean;
   /** The household's alerts on it; with any, a tap opens them instead of adding. */
   alerts: HouseholdAlert[];
   /** Budget & prices is on; off, no price is shown or read out. */
   showPrice: boolean;
-  onPress: () => void;
+  /** Left out where the recipe is only shown: the tile neither adds nor opens. */
+  onPress?: () => void;
+  /** A row-height pill, its photo beside the text, for a rail that only shows. */
+  compact?: boolean;
   testID?: string;
 }
 
@@ -58,11 +63,12 @@ function alertSummary(alerts: HouseholdAlert[], t: TranslateFn): string | null {
  */
 export const IngredientTile: React.FC<IngredientTileProps> = ({
   ingredient,
-  isAdded,
-  isMissing,
+  isAdded = false,
+  isMissing = false,
   alerts,
   showPrice,
   onPress,
+  compact = false,
   testID,
 }) => {
   const { t } = useTranslation();
@@ -91,6 +97,7 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
   const strict = !!lead && isStrictSeverity(lead.severity);
   const variantStyles = styles.useVariants({
     corner: isAdded ? 'added' : 'add',
+    compact,
   });
 
   return (
@@ -114,7 +121,9 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
         .filter(Boolean)
         .join(', ')}
       accessibilityHint={
-        lead
+        !onPress
+          ? undefined
+          : lead
           ? t('recipes.ingredientAlerts.hint')
           : isAdded
           ? undefined
@@ -126,38 +135,44 @@ export const IngredientTile: React.FC<IngredientTileProps> = ({
         <CachedImage
           uri={imageUrl}
           style={variantStyles.image}
-          displaySize={IMAGE_SIZE}
+          displaySize={compact ? COMPACT_IMAGE_SIZE : IMAGE_SIZE}
         />
       )}
-      {!!amount && (
-        <Text role="caption" tone="secondary" numberOfLines={1}>
-          {amount}
-        </Text>
-      )}
-      <Text role="label" align="center" numberOfLines={2}>
-        {name}
-      </Text>
-      {!!price && (
-        <Text role="label" tone="accent" numberOfLines={1}>
-          {price}
-        </Text>
-      )}
-      {!!summary && (
-        <Badge
-          variant={strict ? 'danger' : 'warning'}
-          icon={strict ? 'alert-circle' : 'warning'}
+      <View style={variantStyles.text}>
+        {!!amount && (
+          <Text role="caption" tone="secondary" numberOfLines={1}>
+            {amount}
+          </Text>
+        )}
+        <Text
+          role="label"
+          align={compact ? 'left' : 'center'}
+          numberOfLines={compact ? 1 : 2}
         >
-          {summary}
-        </Badge>
-      )}
-      {isMissing ? (
-        <Badge variant="primary">{t('labels.missing')}</Badge>
-      ) : null}
+          {name}
+        </Text>
+        {!!price && (
+          <Text role="label" tone="accent" numberOfLines={1}>
+            {price}
+          </Text>
+        )}
+        {!!summary && (
+          <Badge
+            variant={strict ? 'danger' : 'warning'}
+            icon={strict ? 'alert-circle' : 'warning'}
+          >
+            {summary}
+          </Badge>
+        )}
+        {isMissing ? (
+          <Badge variant="primary">{t('labels.missing')}</Badge>
+        ) : null}
+      </View>
       {isAdded ? (
         <View style={variantStyles.corner}>
           <Icon name="checkmark" size="2xs" tone="onSuccess" />
         </View>
-      ) : lead ? null : (
+      ) : lead || !onPress ? null : (
         <View style={variantStyles.corner}>
           <Icon name="add" size="xs" tone="onPrimary" />
         </View>
@@ -184,6 +199,16 @@ const styles = StyleSheet.create(theme => ({
     width: 112,
     alignItems: 'center',
     gap: theme.spacing.xs,
+    variants: {
+      compact: {
+        true: {
+          width: 'auto',
+          maxWidth: 168,
+          flexDirection: 'row',
+          gap: theme.spacing.sm,
+        },
+      },
+    },
   },
   image: {
     width: IMAGE_SIZE,
@@ -191,6 +216,27 @@ const styles = StyleSheet.create(theme => ({
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     backgroundColor: theme.colors.surfaceVariant,
+    variants: {
+      compact: {
+        true: {
+          width: COMPACT_IMAGE_SIZE,
+          height: COMPACT_IMAGE_SIZE,
+        },
+      },
+    },
+  },
+  text: {
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+    variants: {
+      compact: {
+        true: {
+          flexShrink: 1,
+          alignItems: 'flex-start',
+          gap: 0,
+        },
+      },
+    },
   },
   corner: {
     position: 'absolute',
