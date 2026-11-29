@@ -267,6 +267,28 @@ describe('useShoppingListTemplate', () => {
       }
     });
 
+    // In the order the API lists them, so the list screen's first page lands
+    // over rows in the same order rather than dropping some.
+    it("lays the copy's lines out in the template's order", async () => {
+      const cache = seedTemplate();
+      const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
+        cache,
+        operationMocks: [queuedCreate().mock, queuedAdd().mock],
+      });
+
+      const newId = await drained(() =>
+        result.current.createFromTemplate('template-1', 'Groceries'),
+      );
+
+      const store = cache.extract(true);
+      const open = store[`ShoppingList:${newId ?? ''}`]?.[
+        'itemsConnection:{"filters":{"isPurchased":false}}'
+      ] as { edges: Array<{ node: { __ref: string } }> } | undefined;
+      expect(open?.edges.map(edge => store[edge.node.__ref]?.itemName)).toEqual(
+        ['Tomatoes', 'Milk'],
+      );
+    });
+
     it('overrides the template home with the one the caller picked', async () => {
       const create = queuedCreate();
       const add = queuedAdd();

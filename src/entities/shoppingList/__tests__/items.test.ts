@@ -12,7 +12,8 @@ import {
 } from '#entities/shoppingList/items';
 import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import { seedFragment } from '#/test-utils/apolloMockProvider';
+import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
+import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 
 describe('addLocalShoppingListItem: the row', () => {
   const writeLine = (
@@ -144,5 +145,95 @@ describe('addLocalShoppingListItem: the row', () => {
     expect(
       writeLine(makeCache(), { shoppingListId: 'list-1', itemName: 'Twine' }),
     ).toMatchObject({ storeDepartment: StoreDepartment.Other });
+  });
+});
+
+// The API lists open lines by `sortOrder`, ties by id, and puts a line that
+// asks for no place on top. A first page merged over rows held in another
+// order would drop them.
+describe('addLocalShoppingListItem: where the row lands', () => {
+  const LIST = 'list-1';
+  const OPEN = { id: LIST, first: 25, isPurchased: false };
+
+  const listWith = (rows: Array<[id: string, sortOrder: string]>) => {
+    const cache = makeCache();
+    seedQuery(cache, {
+      query: GetShoppingListItemsFilteredDocument,
+      variables: OPEN,
+      data: {
+        shoppingList: {
+          __typename: 'ShoppingList',
+          id: LIST,
+          itemsConnection: {
+            edges: rows.map(([id, sortOrder]) => ({
+              cursor: id,
+              node: { id, sortOrder, shoppingList: { id: LIST } },
+            })),
+            pageInfo: { hasNextPage: false, endCursor: null },
+            totalCount: rows.length,
+          },
+        },
+      },
+    });
+    return cache;
+  };
+
+  const add = (
+    cache: ReturnType<typeof makeCache>,
+    id: string,
+    sortOrder?: string,
+  ) =>
+    addLocalShoppingListItem(
+      cache,
+      LIST,
+      createLocalShoppingListItem(id, {
+        shoppingListId: LIST,
+        itemName: id,
+        ...(sortOrder !== undefined && { sortOrder }),
+      }),
+      '2026-11-28T10:00:00.000Z',
+    );
+
+  const order = (cache: ReturnType<typeof makeCache>) =>
+    cache
+      .readQuery({
+        query: GetShoppingListItemsFilteredDocument,
+        variables: OPEN,
+      })
+      ?.shoppingList?.itemsConnection.edges.map(edge => edge.node.id);
+
+  it('puts a row that asks for a place where the API lists it', () => {
+    const cache = listWith([
+      ['r-1', 'Zb'],
+      ['r-2', 'Zd'],
+      ['r-3', 'a0'],
+    ]);
+
+    add(cache, 'c-1', 'Zc');
+
+    expect(order(cache)).toEqual(['r-1', 'c-1', 'r-2', 'r-3']);
+  });
+
+  it('breaks a tie in sortOrder by id, as the API does', () => {
+    const cache = listWith([
+      ['r-1', 'Zb'],
+      ['r-3', 'a0'],
+    ]);
+
+    add(cache, 'c-1', 'a0');
+    add(cache, 'z-1', 'a0');
+
+    expect(order(cache)).toEqual(['r-1', 'c-1', 'r-3', 'z-1']);
+  });
+
+  it('puts a row that asks for no place on top', () => {
+    const cache = listWith([
+      ['r-1', 'Zb'],
+      ['r-2', 'Zd'],
+    ]);
+
+    add(cache, 'c-1');
+
+    expect(order(cache)).toEqual(['c-1', 'r-1', 'r-2']);
   });
 });

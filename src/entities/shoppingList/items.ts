@@ -26,6 +26,8 @@ export interface OptimisticShoppingListItemFields {
   category?: string | null;
   itemId?: string | null;
   unitId?: string | null;
+  /** The place the create asks for, which the API keeps; none puts it on top. */
+  sortOrder?: string | null;
 }
 
 /** What a create knows about the line it adds, under its client-minted id. */
@@ -95,7 +97,7 @@ export function addLocalShoppingListItem(
       unitName: line.unitName ?? null,
       category: line.category ?? null,
       notes: null,
-      sortOrder: '',
+      sortOrder: line.sortOrder ?? '',
       // Shelved where its item is until the server answers (the API's rule).
       storeDepartment:
         heldItemDepartment(cache, line.itemId) ?? StoreDepartment.Other,

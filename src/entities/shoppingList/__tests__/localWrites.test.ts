@@ -71,6 +71,7 @@ function setup() {
                 __typename: 'ShoppingListItem',
                 id: 'held',
                 version: 5,
+                sortOrder: 'a0',
                 purchaseInfo: { isPurchased: false },
               },
             },
@@ -219,11 +220,17 @@ describe('an answered add', () => {
   it('lists the row the server kept', () => {
     const list = setup();
     const { id } = add(list, 'minted');
-    // Apollo writes the answer's row before the write commits.
+    // Apollo writes the answer's row before the write commits, at the top
+    // place the API gives a line that asked for none.
     seedFragment(list.cache, {
       fragment: Items_RowFragmentDoc,
       fragmentName: 'items_row',
-      data: { __typename: 'ShoppingListItem', id: 'minted', version: 1 },
+      data: {
+        __typename: 'ShoppingListItem',
+        id: 'minted',
+        version: 1,
+        sortOrder: 'Zz',
+      },
     });
 
     list.writes.confirm(id, answer({ id: 'minted' }));

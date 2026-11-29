@@ -92,6 +92,7 @@ export function useCopyShoppingList(fallbackErrorMessage: string) {
       category: display.category,
       itemId: display.itemId,
       unitId: display.unitId,
+      sortOrder: display.sortOrder,
     });
   }
 

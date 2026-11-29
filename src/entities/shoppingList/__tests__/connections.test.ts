@@ -571,7 +571,10 @@ describe('addNewItemToShoppingListCache', () => {
     const helpers = createFieldHelpers({
       storeFieldName: 'itemsConnection:{"isPurchased":false}',
     });
-    helpers.readField.mockReturnValue('sli-existing');
+    // The new row asks for no place, so it goes on top as the API puts it.
+    helpers.readField.mockImplementation((field: string) =>
+      field === 'sortOrder' ? '' : 'sli-existing',
+    );
 
     const existing = {
       edges: [{ node: { __ref: 'ShoppingListItem:sli-existing' } }],
@@ -598,7 +601,10 @@ describe('addNewItemToShoppingListCache', () => {
     const helpers = createFieldHelpers({
       storeFieldName: 'itemsConnection',
     });
-    helpers.readField.mockReturnValue('sli-other');
+    // The new row asks for no place, so it goes on top as the API puts it.
+    helpers.readField.mockImplementation((field: string) =>
+      field === 'sortOrder' ? '' : 'sli-other',
+    );
 
     const existing = {
       edges: [{ node: { __ref: 'ShoppingListItem:sli-other' } }],

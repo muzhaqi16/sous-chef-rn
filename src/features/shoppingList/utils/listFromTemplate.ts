@@ -38,6 +38,7 @@ export interface CopiedLineDisplay {
   category?: string | null;
   itemId?: string | null;
   unitId?: string | null;
+  sortOrder?: string | null;
 }
 
 export type CopySkipReason = 'line-names-nothing';
@@ -93,6 +94,7 @@ export function listFromTemplate(
       category: line.category,
       itemId: itemIdOf(item),
       unitId: line.unitId,
+      sortOrder: line.sortOrder,
     });
     items.push({
       id: lineId,

@@ -153,7 +153,7 @@ describe('listFromTemplate', () => {
     expect(items[0]).not.toHaveProperty('quantity');
   });
 
-  it('hands the caller what each copied row should render', () => {
+  it('hands the caller what each copied row should render, and where', () => {
     const { items, display } = listFromTemplate(source(), {
       name: 'G',
       mintId,
@@ -169,6 +169,7 @@ describe('listFromTemplate', () => {
       category: 'Produce',
       itemId: 'item-1',
       unitId: 'unit-1',
+      sortOrder: 'a0',
     });
   });
 
