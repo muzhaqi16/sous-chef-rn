@@ -13,6 +13,8 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { SubscriptionConfig } from '#services/subscriptions/types';
 import type { RootState } from '#store/index';
+import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 
 type MockBatchCache = {
   batch: jest.Mock;
@@ -322,6 +324,47 @@ describe('useShoppingListSubscriptions', () => {
 
     const { safeEvict } = require('#apollo/utils/cacheUpdaters');
     expect(safeEvict).toHaveBeenCalledWith(mockCache, 'ShoppingList', 'list-1');
+  });
+
+  describe('a list change made elsewhere', () => {
+    const listUpdated = {
+      subtype: 'LIST_UPDATED',
+      mutation: MutationType.Updated,
+      node: { __typename: 'ShoppingList', id: 'list-1' },
+      listId: 'list-1',
+      actorUserId: 'user-2',
+    };
+    const heldList = () => ({
+      cache: { readFragment: jest.fn().mockReturnValue({ id: 'list-1' }) },
+      query: jest.fn().mockResolvedValue({ data: {} }),
+    });
+
+    afterEach(() => clearPositions());
+
+    it('reads the list’s totals back for a list the feed does not hold', () => {
+      const getOnData = captureOnData(mockRegister);
+      renderHookWithApollo(() => useShoppingListSubscriptions('user-1'));
+      const client = heldList();
+
+      getOnData()(listUpdated, client);
+
+      expect(client.query).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the totals to the pull, for a list the feed holds', () => {
+      holdPosition('list-1', {
+        kind: SyncScopeKind.ShoppingList,
+        cursor: 'kept',
+        snapshotAt: 0,
+      });
+      const getOnData = captureOnData(mockRegister);
+      renderHookWithApollo(() => useShoppingListSubscriptions('user-1'));
+      const client = heldList();
+
+      getOnData()(listUpdated, client);
+
+      expect(client.query).not.toHaveBeenCalled();
+    });
   });
 
   it('removes a deleted item as the event arrives, with no deferral', () => {

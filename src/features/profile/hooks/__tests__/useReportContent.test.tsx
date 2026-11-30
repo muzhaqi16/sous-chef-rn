@@ -29,6 +29,7 @@ jest.mock('#apollo/offlineQueue/queueManager', () => ({
   queueManager: {
     requestDrain: jest.fn(),
     withdrawUnqueueableWrite: jest.fn(),
+    isDrainHeld: jest.fn(() => false),
   },
 }));
 

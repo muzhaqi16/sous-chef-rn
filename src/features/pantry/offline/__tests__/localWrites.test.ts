@@ -1030,6 +1030,44 @@ describe('removing a stack', () => {
     expect(device.cache.extract()).not.toHaveProperty(['PantryItem:held']);
   });
 
+  it('takes its batches out with it, as the pull its delete names never comes', () => {
+    const device = stocked();
+    seedQuery(device.cache, {
+      query: GetPantryItemBatchesDocument,
+      variables: { pantryItemId: 'held' },
+      data: {
+        pantryItemBatchesConnection: {
+          edges: [
+            {
+              node: {
+                __typename: 'PantryItemBatch',
+                id: 'b1',
+                pantryItemId: 'held',
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    answer(device, remove(device, 'held'), {
+      deletePantryItem: {
+        __typename: 'DeletePantryItemPayload',
+        pantryItem: { id: 'held' },
+        pantry: { id: PANTRY_ID, stats: { totalItems: 0 } },
+      },
+    });
+
+    expect(
+      device.cache.readQuery({
+        query: GetPantryItemBatchesDocument,
+        variables: { pantryItemId: 'held' },
+        optimistic: false,
+      }),
+    ).toBeNull();
+    expect(device.cache.extract()).not.toHaveProperty(['PantryItemBatch:b1']);
+  });
+
   it('counts nothing for a row a realtime event already took', () => {
     const device = stocked();
 

@@ -435,11 +435,14 @@ export const removeItem: LocalWrite<RemoveItemInputs> = {
     const stack = stackOf(variables);
     if (stack) hidePantryItem(cache, pantryId, stack.id);
   },
-  // The answer names the row, which puts it back in the server's data.
+  // The answer names the row, which puts it back in the server's data. Its
+  // batches go with it, so a poke naming this delete needs no pull.
   commit(cache, { variables, inputs: { pantryId } }, data) {
     const stack = stackOf(variables);
     if (!stack) return;
     const payload: unknown = appliedPayload(data);
+    // First, so the evict's gc takes the batches the page alone held.
+    dropBatchesPage(cache, stack.id);
     dropPantryItem(cache, pantryId, stack.id, {
       countsSettled:
         isRecord(payload) && carriesPantryCount(payload.pantry, pantryId),

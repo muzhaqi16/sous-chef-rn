@@ -105,14 +105,22 @@ flags start it with (`useChangeFeed`), since an unnamed kind is lists alone.
   restore (measured 2026-11-03), and the pantry on screen would hydrate at launch anyway.
 - **Only the unfiltered `itemsConnection` is kept whole.** It is what every offline read uses. The
   server's filtered and sorted lists are paged, where a stack missing from a page may only be past it,
-  so a page that moves a stack drops them and they are read again online.
+  so a page that changes a stack, or removes one the device still holds, drops them and they are read
+  again online.
 - **Counts are the server's.** `stats` is computed on read, so a pull leaves it out and the page's
-  `afterApply` reads the summary again within the pass; a full read selects it.
+  `afterApply` reads the summary again within the pass; a full read selects it. A page reads nothing
+  when every stack it names is one the device already shows: one its own answer returned at that
+  version (`answeredVersionOf`), whose answer stated the counts, or one it already removed. A batch is
+  always written behind its stack, so the stack decides.
 - **A batch page's order is the server's**, so a batch it does not list drops the page, as does a
-  removed batch it lists, whose count it held. A full read drops the pantry's pages. Usage rows are
-  history, which no scope holds: the detail screen reads them online (`usageRecordsConnection`).
-- **`pantryEvents` stands down** for another device's change to a held pantry, as its writers count.
-  A self-echo still re-reads the summary: the feed ignores this device's own pokes.
+  removed batch it lists, whose count it held. A full read drops the pantry's pages. A delete drops
+  its stack's page as it commits, as the API names the delete as the origin of the batches it retires,
+  so no pull follows it. Usage rows are history, which no scope holds: the detail screen reads them
+  online (`usageRecordsConnection`).
+- **`pantryEvents` stands down** for every event on a held pantry, this device's own echo included:
+  its writers count, the answer states the counts, and a change the answer leaves out names no
+  origin, so the feed pulls it. Without the feed, a self-echo re-reads the summary, for the write
+  whose answer leaves the counts out (`movePurchasedItemsToPantry`).
 
 **Homes** (`src/features/home/offline/homeFeed.ts`, flag `homeChangeFeed`): a home with its ACTIVE
 members, PENDING invites and live storage locations.
@@ -449,7 +457,11 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
     is sent at once, and can meet `NotFoundError` or a `VERSION_CONFLICT` against the local row's
     version. That window is an open gap;
   - (d) a `localFirst` write sent online gets no result: a network error or a 5xx. A 502, 503 or 504
-    also counts towards the breaker, as the API is not there; a 500 says one request broke.
+    also counts towards the breaker, as the API is not there; a 500 says one request broke;
+  - (e) a `localFirst` write sent online is refused for a rate limit (`queuedReason: 'rate-limited'`):
+    it holds every drain for the refusal's `retryAfter` (`queueManager.holdDrain`), and until that
+    wait ends a replayable write is queued without being sent (`isDrainHeld`). No dialog shows; the
+    write's layer stays.
 
   Offline, a mutation NOT on the allowlist fails fast with `OfflineRejectedError`, an honest immediate
   failure instead of a ghost replay on reconnect; with only the breaker open it is forwarded and
@@ -523,7 +535,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
   an auth error forces ONE token refresh and then retries through the same bounded counter. A failed
   refresh PARKS the entry (`AUTH_ERROR`) until a new session token revives it (`onSessionToken`); a
   parked entry the 24 h terminal cleanup ages out goes through the failure handler. A rate
-  limit holds every drain until its `retryAfterMs` (`drainNotBefore`). Triggers: `useOnlineQueueSync`
+  limit, on a replay or a first send, holds every drain until its `retryAfterMs` (`drainNotBefore`). Triggers: `useOnlineQueueSync`
   (offline→online), `useAppStateLifecycle` (every return to `active`), `onUserChange`,
   `onSessionToken`, the resync's `whenIdle`, `drainAfterPass` (a write queued while a pass runs) and
   the drain-on-recovery above. At drain start, an entry a killed process left PROCESSING goes back to
@@ -579,7 +591,8 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
 
 - **A local-first write is saved before it is sent.** Online, `queueLink` stores the entry as
   `PROCESSING` (`queueStore.journal`), forwards it, and removes it on any answer. With no answer, from a
-  network failure or a 5xx, `handBack` turns it `PENDING` and the drain carries it. The drain's reset
+  network failure or a 5xx, or refused for a rate limit, `handBack` turns it `PENDING` and the drain
+  carries it. The drain's reset
   leaves an entry this run is still sending, by an in-memory set, and writes on its row wait behind it.
   Killed mid-send, the entry is still `PROCESSING` at the next launch: `restore` shows its layer, and the
   first drain returns it to `PENDING` and replays it. A create resolves to the same row, and a delta or

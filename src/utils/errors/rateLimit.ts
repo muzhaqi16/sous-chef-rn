@@ -73,6 +73,19 @@ export function getRateLimitDetails(error: unknown): RateLimitDetails | null {
   };
 }
 
+/** The wait when a rate-limit refusal states none. */
+const RATE_LIMIT_FALLBACK_MS = 60_000;
+
+/** How long a rate-limit refusal asks the caller to wait; null for any other error. */
+export function rateLimitWaitMs(error: unknown): number | null {
+  const details = getRateLimitDetails(error);
+  if (!details) return null;
+  const { retryAfter } = details;
+  return retryAfter && retryAfter > 0
+    ? retryAfter * 1000
+    : RATE_LIMIT_FALLBACK_MS;
+}
+
 export function getRateLimitMessage(error: unknown): string {
   const retryAfter = getRateLimitDetails(error)?.retryAfter;
   if (!retryAfter || retryAfter <= 0) return t('errors.rateLimitGeneric');
