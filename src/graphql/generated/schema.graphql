@@ -5,27 +5,16 @@ schema {
 }
 
 """
-Require user authentication for this field or type.
-
-When applied to a FIELD_DEFINITION, the auth check runs for that single
-field. When applied to an OBJECT, the auth check is wrapped around every
-field of that type — useful for types where every field is sensitive
-(admin-only payloads, user-private records).
+Require user authentication for this field.
 
 Returns UNAUTHENTICATED error if user is not logged in.
 
-Example (field):
+Example:
   type Query {
     myProfile: User @auth
   }
-
-Example (type):
-  type AdminStats @auth {
-    totalUsers: Int!
-    revenue: Float!
-  }
 """
-directive @auth on FIELD_DEFINITION | OBJECT
+directive @auth on FIELD_DEFINITION
 
 """
 Mark a field as supporting OPTIONAL authentication.
@@ -66,8 +55,8 @@ loud failure instead of a silent security hole.
 
 Example:
   type Mutation {
-    login(input: LoginInput!): AuthPayload! @public
-    register(input: RegisterInput!): AuthPayload! @public
+    login(input: LoginInput!): LoginResult! @public
+    register(input: RegisterInput!): RegisterResult! @public
   }
 """
 directive @public on FIELD_DEFINITION
@@ -252,13 +241,11 @@ input AddItemsToShoppingListInput {
 
 type AddItemsToShoppingListPayload {
   """
-  Per-item results, in input order. Each element carries its line and
-  outcome, or its failure; a MERGED entry is counted under summary.skipped.
+  Per-item results, in input order. Each element carries its line and outcome, or its failure.
   """
   results: [BatchAddShoppingListItemResult!]!
   """The list the batch added to, after the batch."""
   shoppingList: ShoppingList!
-  summary: BulkSummary!
 }
 
 """
@@ -1557,14 +1544,9 @@ type ConvertedValue {
 
 """Cooking activity log - personal user data"""
 type CookingLog {
-  actualCookTime: Int
-  actualPrepTime: Int
   cookedAt: DateTime!
-  difficulty: Difficulty
   id: ID!
-  imageUrl: URL
   notes: String
-  pantryDeducted: Boolean!
   """The pantry uses this cook recorded, in the order they were recorded"""
   pantryItemsUsedConnection(
     """Resume after this cursor: a previous page's endCursor"""
@@ -1572,13 +1554,11 @@ type CookingLog {
     """Page size: default 20, at most 100"""
     first: Int
   ): PantryItemUsageConnection!
-  rating: Int
   """
   Null once the recipe is no longer visible to the viewer, e.g. unpublished by its author.
   """
   recipe: Recipe
   servingsMade: Int
-  user: User!
 }
 
 """
@@ -1605,12 +1585,6 @@ type CookingLogEdge implements Edge {
   cursor: String!
   """The CookingLog this edge wraps."""
   node: CookingLog!
-}
-
-"""Order by options for cooking logs"""
-input CookingLogOrderBy {
-  """Sorts by when the recipe was cooked"""
-  cookedAt: SortOrder
 }
 
 """It is time to start cooking a planned recipe (COOKING_REMINDER)."""
@@ -2531,8 +2505,6 @@ input CreateStorageLocationInput {
   description: String
   """ID of the home this location belongs to"""
   homeId: ID!
-  """Optional icon identifier"""
-  icon: String
   """
   Optional client-generated permanent ID (CUID2) for offline-first idempotency.
   """
@@ -3328,34 +3300,10 @@ enum DeletionBlockerType {
 User device information - contains sensitive device fingerprinting data
 """
 type Device {
-  """
-  Android API level, as reported; null on other platforms or when not reported
-  """
-  apiLevel: Int
   """The app version the device registered with; null when not reported"""
   appVersion: String
-  """
-  Location providers and whether each is available, in the platform's own shape (Android); null when not reported
-  """
-  availableLocationProviders: JSON
-  """
-  Battery charge from 0 to 1 when last reported; null when not reported or out of that range
-  """
-  batteryLevel: Float
-  """Brand as the device reports it; null when not reported"""
-  brand: String
   """Browser name, as reported at registration; null when not reported"""
   browserName: String
-  """
-  The app's build number on this device, as reported; null when not reported
-  """
-  buildNumber: String
-  """
-  The app's bundle identifier on this device, as reported; null when not reported
-  """
-  bundleId: String
-  """Mobile carrier name, as reported; null when not reported"""
-  carrier: String
   """When the device was first registered to this account"""
   createdAt: DateTime!
   """
@@ -3371,12 +3319,6 @@ type Device {
   The device's form factor, as the client registered it or as seen at sign-in; UNKNOWN when neither said
   """
   deviceType: DeviceType!
-  """
-  Free storage in bytes, as a decimal string, when last reported; null when not reported
-  """
-  freeDiskStorage: String
-  """Host names the device reports; empty when not reported"""
-  hostNames: [String!]!
   """The server's id for this device registration"""
   id: ID!
   """
@@ -3386,38 +3328,6 @@ type Device {
   notifications.
   """
   isActive: Boolean!
-  """
-  Whether airplane mode was on when last reported; null when not reported
-  """
-  isAirplaneMode: Boolean
-  """
-  Whether the battery was charging when last reported; null when not reported
-  """
-  isBatteryCharging: Boolean
-  """
-  Whether any headphones were connected when last reported; null when not reported
-  """
-  isHeadphonesConnected: Boolean
-  """
-  Whether an external keyboard was connected when last reported; null when not reported
-  """
-  isKeyboardConnected: Boolean
-  """
-  Whether location services were on when last reported; null when not reported
-  """
-  isLocationEnabled: Boolean
-  """
-  Whether a mouse was connected when last reported; null when not reported
-  """
-  isMouseConnected: Boolean
-  """
-  Whether the device reports a tablet form factor; null when not reported
-  """
-  isTablet: Boolean
-  """
-  The language the device reported at registration; null when not reported
-  """
-  language: String
   """
   When the account last signed in on this device; null when none is recorded
   """
@@ -3432,10 +3342,6 @@ type Device {
   Manufacturer as the device reports it, such as Apple or Samsung; null when not reported
   """
   manufacturer: String
-  """
-  Maximum memory available to the app in bytes, as a decimal string; null when not reported
-  """
-  maxMemory: String
   """
   Model name as the device reports it, such as iPhone 14 Pro; null when not reported
   """
@@ -3452,52 +3358,6 @@ type Device {
   The platform the app runs on; push notifications reach only IOS and ANDROID devices. Null when not reported.
   """
   platform: MobilePlatform
-  """
-  Power information exactly as the platform reports it, in the platform's own shape; null when not reported
-  """
-  powerState: JSON
-  """
-  The app version and build in readable form, as reported; null when not reported
-  """
-  readableVersion: String
-  """
-  Screen resolution as reported, such as 1920x1080; null when not reported
-  """
-  screenResolution: String
-  """
-  CPU ABIs the device reports, such as arm64-v8a; empty when not reported
-  """
-  supportedAbis: [String!]!
-  """Media types the device can play; empty when not reported"""
-  supportedMediaTypes: [String!]!
-  """
-  Operating system version as the device reports it, such as 17.1.1; null when not reported
-  """
-  systemVersion: String
-  """
-  The timezone the device reported at registration; null when not reported
-  """
-  timezone: String
-  """
-  Total storage capacity in bytes, as a decimal string; null when not reported
-  """
-  totalDiskCapacity: String
-  """Total memory in bytes, as a decimal string; null when not reported"""
-  totalMemory: String
-  """When the device's record last changed"""
-  updatedAt: DateTime!
-  """
-  Memory in use in bytes, as a decimal string, when last reported; null when not reported
-  """
-  usedMemory: String
-  """
-  The user agent string last recorded for this device, at registration or sign-in; null when none was sent
-  """
-  userAgent: String
-  """
-  The id of the account this device is registered to. Only that account and administrators can read the device.
-  """
-  userId: ID!
 }
 
 """Sub-input for device characteristics"""
@@ -3825,14 +3685,6 @@ type DisplayAmount {
   unit: Unit!
 }
 
-"""Display format for quantities"""
-enum DisplayFormat {
-  AUTO
-  DECIMAL
-  FRACTION
-  MIXED
-}
-
 """
 What every subscription event carries, whatever its domain. Each event adds
 its own subtype enum and node.
@@ -4075,15 +3927,6 @@ input ExistingPurchaseInput {
   version: Int!
 }
 
-enum ExpirationAction {
-  CONSUMED
-  COOKED
-  EXTENDED
-  NO_ACTION
-  SHARED
-  WASTE
-}
-
 enum ExpirationFrequency {
   DAILY_EVENING
   DAILY_MORNING
@@ -4100,56 +3943,9 @@ input ExpirationNotifConfigInput {
 }
 
 type ExpirationNotification {
-  actionTaken: ExpirationAction
-  """The expiry date this reminder is about."""
-  expiresOn: LocalDate!
-  """
-  The id of the feed notification that announced this reminder; null when none was created for it. Reading that notification reads this reminder
-  """
-  genericNotificationId: ID
   id: ID!
   """The rung of the expiry reminder ladder this reminder is"""
   notificationType: ExpirationNotificationType!
-  pantryItem: PantryItem!
-  """
-  PENDING until the reminder is read, then READ. Whether it was delivered is the state of the feed notification
-  """
-  status: NotificationDeliveryStatus!
-}
-
-"""
-A page of ExpirationNotification results. Read "edges" for the rows and "pageInfo" to decide
-whether to request another page.
-"""
-type ExpirationNotificationConnection implements Connection {
-  """The rows in this page, in the connection's sort order."""
-  edges: [ExpirationNotificationEdge!]!
-  """Cursors and flags describing where this page sits in the full result."""
-  pageInfo: PageInfo!
-  """
-  Total rows matching the query across all pages. Computed only when selected; null when not available.
-  """
-  totalCount: Int
-}
-
-"""
-One ExpirationNotification in a paginated result, paired with the cursor that identifies its
-position. Pass the cursor as "after" to resume from just past this edge.
-"""
-type ExpirationNotificationEdge implements Edge {
-  """Opaque position marker for this edge. Do not parse or construct it."""
-  cursor: String!
-  """The ExpirationNotification this edge wraps."""
-  node: ExpirationNotification!
-}
-
-"""Filter criteria for User.expirationNotificationsConnection."""
-input ExpirationNotificationFilters {
-  pantryItemId: ID
-}
-
-input ExpirationNotificationOrderBy {
-  createdAt: SortOrder
 }
 
 """
@@ -6100,10 +5896,6 @@ enum ItemType {
 type ItemUnit {
   contentUnit: Unit
   contentUnitId: ID
-  """
-  How quantities in this unit should be displayed. No operation sets it, so every unit reads AUTO
-  """
-  displayFormat: DisplayFormat! @deprecated(reason: "Always AUTO: no operation sets it. Format the quantity by its unit's own rule, as AUTO does.")
   id: ID!
   isCommon: Boolean!
   isDefault: Boolean!
@@ -6434,26 +6226,6 @@ success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
 union MarkAsTemplateResult = ConflictError | ForbiddenError | MarkAsTemplatePayload | NotFoundError | ValidationError
-
-input MarkExpirationActionInput {
-  action: ExpirationAction!
-  notificationId: ID!
-}
-
-type MarkExpirationActionPayload {
-  expirationNotification: ExpirationNotification!
-  """The pantry the stack is in"""
-  pantry: Pantry
-  """The location the stack is kept in; null when it has none"""
-  storageLocation: StorageLocation
-}
-
-"""
-Result of MarkExpirationAction. Select on MarkExpirationActionPayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union MarkExpirationActionResult = ConflictError | ForbiddenError | MarkExpirationActionPayload | NotFoundError | ValidationError
 
 """The home to make the caller's default."""
 input MarkHomeAsDefaultInput {
@@ -8205,8 +7977,6 @@ type Mutation {
   markAllNotificationsAsRead: MarkAllNotificationsAsReadResult!
   """Mark a shopping list as a reusable template."""
   markAsTemplate(input: MarkAsTemplateInput!): MarkAsTemplateResult!
-  """Record an action taken on an expiring item."""
-  markExpirationAction(input: MarkExpirationActionInput!): MarkExpirationActionResult!
   """Mark a home as the default for the current user."""
   markHomeAsDefault(input: MarkHomeAsDefaultInput!): MarkHomeAsDefaultResult!
   """
@@ -8335,7 +8105,7 @@ type Mutation {
   removeBrandFromList(input: RemoveBrandFromListInput!): RemoveBrandFromListResult!
   """
   Remove an item from a shopping list. Removing a line that is already removed
-  converges: success with shoppingListItem null and converged true.
+  converges: success with shoppingListItem null and the list still returned.
   """
   removeItemFromShoppingList(input: RemoveItemFromShoppingListInput!): RemoveItemFromShoppingListResult!
   """
@@ -8735,14 +8505,6 @@ build does not know by rendering from `type` and `payload`.
 """
 union NotificationData = CollaborationAcceptedNotificationData | CollaborationDeclinedNotificationData | CollaborationInviteNotificationData | CollaboratorPermissionsUpdatedNotificationData | CollaboratorRemovedNotificationData | CollaboratorRoleChangedNotificationData | CookingReminderNotificationData | ExpiryDigestNotificationData | ExpiryReminderNotificationData | HomeInvitationNotificationData | ListReminderNotificationData | ListUpdatedNotificationData | LowStockNotificationData | MealPlanReminderNotificationData | MonthlyReportNotificationData | PantryChangeNotificationData | PantryWeeklyDigestNotificationData | RecipeRecommendationsNotificationData | RunningLowNotificationData | SharedListChangedNotificationData
 
-"""Whether an expiry reminder has been read."""
-enum NotificationDeliveryStatus {
-  """Not read yet"""
-  PENDING
-  """Read, by itself or through the feed notification that announced it"""
-  READ
-}
-
 """
 One Notification in a paginated result, paired with the cursor that identifies its
 position. Pass the cursor as "after" to resume from just past this edge.
@@ -8798,16 +8560,13 @@ input NotificationFilters {
   unreadOnly: Boolean
 }
 
+"""Whether an expiry reminder has been read."""
 enum NotificationOrderBy {
   SENT_AT_DESC
 }
 
 """A pantry item a notification names, as it was named when sent."""
 type NotificationPantryItem {
-  """
-  The expiry date an expiry reminder named it for; null outside expiry reminders and on reminders sent before dates were recorded.
-  """
-  expiresOn: LocalDate
   """
   The kind of expiry date an expiry reminder named it for: LABEL is a stated
   date, PERISHABLE_ESTIMATE a guess shown as one. Null outside expiry
@@ -10342,13 +10101,6 @@ type PantryStockConfidence {
 """Subtype discriminator for pantry domain events."""
 enum PantrySubtype {
   """
-  An action was taken on an expiration notification (waste, restock,
-  mark-consumed, etc.). node is an ExpirationNotification.
-  """
-  EXPIRATION_ACTION_TAKEN
-  """Item expiration date approaching"""
-  EXPIRATION_ALERT
-  """
   A new expiration notification was created by the background
   expiration-check job. node is an ExpirationNotification.
   """
@@ -11124,8 +10876,6 @@ type QuantityBreakdown {
   remainingWeight: Float
   """Unit of the remaining weight"""
   remainingWeightUnit: Unit
-  """Total expressed as content units (e.g., 21 cans)"""
-  totalContentUnits: Float!
 }
 
 """Sub-input for quantity display preferences"""
@@ -11319,11 +11069,6 @@ type Query {
     """Page size: default 20, at most 100"""
     first: Int
   ): DeviceConnection!
-  """Fetch a single expiration notification by its ID."""
-  expirationNotification(
-    """The id of the ExpirationNotification to read"""
-    id: ID!
-  ): ExpirationNotification
   """
   Search every recipe the caller can open by text: first the recipes the API
   holds that the caller may see, best match first, their own (at any status)
@@ -11594,8 +11339,6 @@ type Query {
     after: String
     """Page size: default 20, at most 100"""
     first: Int
-    """Sort order; most recently cooked first when omitted"""
-    orderBy: CookingLogOrderBy
     """The recipe's id"""
     recipeId: ID!
   ): CookingLogConnection!
@@ -12916,8 +12659,6 @@ input RecipeIngredientInput {
   quantity: Float
   section: String
   sortOrder: Int
-  spoonacular: SpoonacularDataInput
-  spoonacularIngredientId: Int
   unitId: ID
   usAmount: Float
   usUnit: String
@@ -13004,7 +12745,6 @@ input RecipeIngredientSourceInput {
   originalName: String
   originalString: String
   source: ExternalSource!
-  spoonacular: SpoonacularIngredientInput
 }
 
 """A recipe's media: its image, and a link to a video of it."""
@@ -14535,10 +14275,6 @@ type ShoppingListItem {
   When the line was created. Re-adding an item the list held reuses its line and keeps this
   """
   createdAt: DateTime!
-  """
-  How quantity should be displayed. No operation sets it, so every line reads AUTO
-  """
-  displayFormat: DisplayFormat! @deprecated(reason: "Always AUTO: no operation sets it. Format the quantity by its unit's own rule, as AUTO does.")
   """The line's id. An add may supply it, so an offline client can mint it"""
   id: ID!
   """
@@ -14992,83 +14728,6 @@ input SourceAllergensInput {
   mayContain: [String!]
 }
 
-input SpoonacularCaloricBreakdownInput {
-  percentCarbs: Float
-  percentFat: Float
-  percentProtein: Float
-}
-
-"""Sub-input for spoonacular-specific data"""
-input SpoonacularDataInput {
-  aisle: String
-  consistency: String
-  originalString: String
-  spoonacularIngredientId: Int
-}
-
-input SpoonacularEstimatedCostInput {
-  unit: String
-  value: Float
-}
-
-"""
-Typed Spoonacular ingredient payload. Mirrors Spoonacular
-GET /food/ingredients/{id}/information (+ recipe extendedIngredient fields)
-so the catalog mirror is loss-free.
-"""
-input SpoonacularIngredientInput {
-  aisle: String
-  amount: Float
-  categoryPath: [String!]
-  consistency: String
-  estimatedCost: SpoonacularEstimatedCostInput
-  id: Int!
-  image: String
-  measures: SpoonacularMeasuresInput
-  meta: [String!]
-  name: String!
-  nameClean: String
-  nutrition: SpoonacularNutritionInput
-  original: String
-  originalName: String
-  possibleUnits: [String!]
-  shoppingListUnits: [String!]
-  unit: String
-  unitLong: String
-  unitShort: String
-}
-
-input SpoonacularMeasureInput {
-  amount: Float
-  unitLong: String
-  unitShort: String
-}
-
-input SpoonacularMeasuresInput {
-  metric: SpoonacularMeasureInput
-  us: SpoonacularMeasureInput
-}
-
-input SpoonacularNutrientInput {
-  amount: Float!
-  name: String!
-  percentOfDailyNeeds: Float
-  unit: String
-}
-
-input SpoonacularNutritionInput {
-  caloricBreakdown: SpoonacularCaloricBreakdownInput
-  flavonoids: [SpoonacularNutrientInput!]
-  nutrients: [SpoonacularNutrientInput!]
-  properties: [SpoonacularNutrientInput!]
-  weightPerServing: SpoonacularWeightPerServingInput
-}
-
-input SpoonacularWeightPerServingInput {
-  amount: Float
-  unit: String
-}
-
 """
 How much stock enters a pantry: exactly one of an amount in a unit, or a count
 of packages. The server owns the package arithmetic: a client states what was
@@ -15166,8 +14825,6 @@ type StorageLocation {
   description: String
   """ID of the home this storage location belongs to"""
   homeId: ID!
-  """Optional icon identifier for UI display"""
-  icon: String
   """Unique identifier for the storage location"""
   id: ID!
   """Whether this location has climate control"""
@@ -15685,8 +15342,8 @@ type Subscription {
   """
   Subscribe to all pantry domain events for a single pantry.
   Discriminate by subtype: PANTRY_UPDATED, ITEM_CHANGED, USAGE_CHANGED,
-  LOW_STOCK_ALERT, EXPIRATION_ALERT, WASTE_ALERT,
-  EXPIRATION_NOTIFICATION_CREATED, EXPIRATION_ACTION_TAKEN.
+  LOW_STOCK_ALERT, WASTE_ALERT, EXPIRATION_NOTIFICATION_CREATED,
+  EXPIRATION_NOTIFICATION_READ.
   An event whose node is an ExpirationNotification reaches only that
   reminder's owner; every other event reaches everyone who can view the pantry.
   """
@@ -15710,10 +15367,6 @@ type Subscription {
 One part of an offered substitute, in the amount this ingredient needs.
 """
 type SubstitutePartAmount {
-  """
-  The part's other stacks in draw order, at most 3: a cook may name one instead.
-  """
-  alternativeStacks: [PantryItem!]!
   """Whether the pantry holds a stack of it, or of an item under it"""
   inPantry: Boolean!
   item: Item!
@@ -17428,8 +17081,6 @@ input UpdateStorageLocationInput {
   color: String
   """New description"""
   description: String
-  """New icon identifier"""
-  icon: String
   id: ID!
   """Activate or deactivate the location"""
   isActive: Boolean
@@ -17627,10 +17278,8 @@ type UsageByItem {
   itemId: ID!
   itemName: String!
   """
-  This item's uses in one tracking unit; an item used in two units is two entries
+  The tracking unit this entry counts in; an item in two units is two entries
   """
-  totalQuantity: Float!
-  """The tracking unit totalQuantity is in"""
   unitName: String
 }
 
@@ -17764,20 +17413,6 @@ type User {
   email: EmailAddress
   """Null unless the caller is this user or an admin. See email."""
   emailVerified: Boolean
-  """
-  Expiry reminders for the user's pantry items, newest first by default.
-  Empty unless the caller is this user or an admin.
-  """
-  expirationNotificationsConnection(
-    """Narrow the notifications returned"""
-    filters: ExpirationNotificationFilters
-    """Page size: default 20, at most 100"""
-    first: Int
-    """
-    Sort order; newest first when omitted. createdAt applies before expiresOn, whatever order the request writes them in
-    """
-    orderBy: ExpirationNotificationOrderBy
-  ): ExpirationNotificationConnection!
   """The user's unique identifier"""
   id: ID!
   """
@@ -18252,10 +17887,8 @@ type WasteByItem {
   itemId: ID!
   itemName: String!
   """
-  This item's waste in one tracking unit; an item wasted in two units is two entries
+  The tracking unit this entry counts in; an item in two units is two entries
   """
-  totalQuantity: Float!
-  """The tracking unit totalQuantity is in"""
   unitName: String
   """What this item's waste was worth, per currency"""
   valueByCurrency: [CurrencyAmount!]!
