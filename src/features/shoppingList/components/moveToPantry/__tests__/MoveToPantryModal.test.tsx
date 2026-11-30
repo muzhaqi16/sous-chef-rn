@@ -19,29 +19,6 @@ import { UnitType } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        primary: '#007AFF',
-        surface: '#FFF',
-        surfaceVariant: '#F5F5F5',
-        border: '#CCC',
-        white: '#FFF',
-        error: '#FF0000',
-        background: '#FFF',
-      },
-      spacing: { xs: 2, sm: 4, md: 8, lg: 16, xl: 24 },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 jest.mock('#components/atoms/BottomSheetFormScrollView', () => {
   const RN = require('react-native');
   return {

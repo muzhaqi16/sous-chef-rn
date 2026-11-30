@@ -278,7 +278,6 @@ export const PurchaseAmountSheet: React.FC<PurchaseAmountSheetProps> = ({
       onDismiss={form.onClose}
       snapPoints={[]}
       enableDynamicSizing
-      mode="view"
       headerFromContent
     >
       {opening && shown ? (

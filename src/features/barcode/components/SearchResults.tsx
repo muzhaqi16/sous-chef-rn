@@ -17,6 +17,7 @@ import { View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useCachedUnits } from '#store/useAppStore';
+import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { useHeldStacks } from '#features/pantry/hooks/useHeldStacks';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -252,8 +253,30 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     );
   };
 
+  // A unit typed and not picked goes as the unit it names, asking the API for a
+  // spelling the device does not hold; one naming none is refused on its field.
+  const { unitToAdopt } = useResolveUnit();
+  const adoptTypedUnits = async () => {
+    const { getValues, setValue } = amountForm;
+    const values = getValues();
+    const [unit, sizeUnit] = await Promise.all([
+      unitToAdopt(values.unitDisplay, values.unitId),
+      unitToAdopt(values.sizeUnitDisplay, values.sizeUnitId),
+    ]);
+    if (unit) {
+      setValue('unitId', unit.id);
+      setValue('unitType', unit.type);
+      setValue('unitDisplay', unit.label);
+    }
+    if (sizeUnit) {
+      setValue('sizeUnitId', sizeUnit.id);
+      setValue('sizeUnitType', sizeUnit.type);
+      setValue('sizeUnitDisplay', sizeUnit.label);
+    }
+  };
+
   // An invalid amount opens its fields, so the message shows where it applies.
-  const submitPantryAdd = amountForm.handleSubmit(
+  const validatePantryAdd = amountForm.handleSubmit(
     values =>
       addItem(
         scanAmountOf(values, prefilledAmount, {
@@ -271,7 +294,10 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
       return;
     }
     if (source === 'pantry') {
-      void submitPantryAdd();
+      // Loading while the API is asked, so a second tap adds nothing twice.
+      void executeWithLoadingState(adoptTypedUnits, setIsLoading).then(() =>
+        validatePantryAdd(),
+      );
       return;
     }
     addItem(null);

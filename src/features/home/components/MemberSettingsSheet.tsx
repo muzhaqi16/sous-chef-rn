@@ -70,7 +70,6 @@ export const MemberSettingsSheet: React.FC<MemberSettingsSheetProps> = ({
     <Sheet
       visible={visible}
       onDismiss={onDismiss}
-      mode="action"
       enableDynamicSizing
       snapPoints={[]}
       title={name}

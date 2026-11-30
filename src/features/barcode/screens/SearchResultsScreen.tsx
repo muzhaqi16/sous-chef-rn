@@ -210,7 +210,7 @@ export const SearchResultsScreen: React.FC<
         headerFromContent
         visible={scannerSheetVisible}
         onDismiss={hideBottomSheet}
-        snapPoints={['50%']}
+        snapPoints={['85%']}
         // Over the scanner's own screen, which a `switch` would minimize.
         modalOptions={{ stackBehavior: 'push' }}
         style={styles.bottomSheetContent}

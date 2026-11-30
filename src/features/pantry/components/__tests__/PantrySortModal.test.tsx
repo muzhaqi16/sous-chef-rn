@@ -6,15 +6,6 @@ import {
 } from '#store/slices/preferenceTypes';
 import { PantrySortModal } from '../PantrySortModal';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-  })),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 jest.mock('#components/atoms/Icon', () => {
   const { Text } = require('react-native');
   return { Icon: ({ name }: { name: string }) => <Text>{name}</Text> };

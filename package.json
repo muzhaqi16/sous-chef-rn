@@ -1,6 +1,6 @@
 {
   "name": "sous-chef-app",
-  "version": "4.10.2",
+  "version": "4.10.3",
   "private": true,
   "scripts": {
     "android": "bash scripts/run-android.sh",
@@ -88,7 +88,6 @@
     "@gorhom/bottom-sheet": "^5.2.14",
     "@hookform/resolvers": "^5.2.2",
     "@muzhaqi16/receipt-rules": "4.0.0",
-    "@notifee/react-native": "^9.1.8",
     "@op-engineering/op-sqlite": "^19.0.6",
     "@paralleldrive/cuid2": "^3.3.0",
     "@react-native-clipboard/clipboard": "^1.16.3",
@@ -134,6 +133,7 @@
     "react-native-mmkv": "^4.3.2",
     "react-native-nitro-image": "^0.15.2",
     "react-native-nitro-modules": "^0.37.1",
+    "react-native-notify-kit": "^10.10.1",
     "react-native-pager-view": "10.0.2",
     "react-native-performance": "^7.0.0",
     "react-native-permissions": "^5.7.0",

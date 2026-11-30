@@ -13,7 +13,6 @@ import {
 import { AppPressable } from '#components/atoms/AppPressable';
 import { RIPPLE } from '#constants/ripple';
 import { Text } from '#components/atoms/Text';
-import { Divider } from '#components/atoms/Divider';
 import { Sheet } from '#components/templates/Sheet';
 import { kitTestIDs } from '#components/testIDs';
 import { firstNonBlank } from '#utils/firstNonBlank';
@@ -271,16 +270,12 @@ export const SettingRow: React.FC<SettingRowProps> = ({
       {/* Selection Bottom Sheet */}
       {item.type === 'modal' && !!item.options && (
         <Sheet
-          mode="view"
           visible={modalVisible}
           onDismiss={() => setModalVisible(false)}
           snapPoints={[]}
           enableDynamicSizing={true}
+          title={item.label}
         >
-          <Text role="heading" align="center" style={styles.sheetTitle}>
-            {item.label}
-          </Text>
-          <Divider style={styles.sheetDivider} />
           {item.options.map(opt => (
             <AppPressable
               key={opt.value}
@@ -344,12 +339,6 @@ const styles = StyleSheet.create(theme => ({
     // The value truncates (it already asks for one line); without this it
     // holds its natural width and the label column pays for it instead.
     flexShrink: 1,
-  },
-  sheetTitle: {
-    paddingVertical: theme.spacing.sm,
-  },
-  sheetDivider: {
-    marginBottom: theme.spacing.sm,
   },
   sheetOption: {
     flexDirection: 'row',

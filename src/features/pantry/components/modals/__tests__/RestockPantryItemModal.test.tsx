@@ -497,6 +497,28 @@ describe('a package of a different size', () => {
     ).toBeTruthy();
   });
 
+  it('counts in the held unit a typed plural names, not picked', async () => {
+    useStore.setState({
+      cachedUnits: [
+        { id: 'can', name: 'can', symbol: 'can', type: UnitType.Count },
+      ],
+    });
+    await openCase();
+    askSize();
+    typeSize('12');
+    fireEvent.changeText(
+      screen.getByPlaceholderText(t('packageSize.unitPlaceholder')),
+      'cans',
+    );
+
+    await confirm();
+
+    expect(onConfirm.mock.calls[0]?.[7]).toStrictEqual({
+      packageSize: null,
+      measurementProfile: { portionUnitId: 'can', portionsPerTrackingUnit: 12 },
+    });
+  });
+
   it('asks for the size’s unit on its field', async () => {
     await openCase();
     askSize();

@@ -359,16 +359,17 @@ export function usePantryItemDetailActions({
     });
   };
 
-  // Taken from the batch picked, which the server never swaps for another.
-  const handleConfirmBatchUse = async ({
+  // Taken from the batch picked, which the server never swaps for another. The
+  // sheet closes as the use is sent; it resolves on the answer.
+  const handleConfirmBatchUse = ({
     quantity,
     all,
     purpose,
     notes,
     usageUnitId,
   }: StatedUse): Promise<SettleStatus | undefined> => {
-    if (!usingBatchId) return undefined;
-    const status = await recordUsage({
+    if (!usingBatchId) return Promise.resolve(undefined);
+    const settled = recordUsage({
       pantryItemId: itemId,
       quantity,
       all,
@@ -377,8 +378,8 @@ export function usePantryItemDetailActions({
       batchId: usingBatchId,
       fallback: t('errors.recordUsageFailedRetry'),
     });
-    if (status !== 'failed') setUsingBatchId(null);
-    return status;
+    setUsingBatchId(null);
+    return settled;
   };
 
   return {

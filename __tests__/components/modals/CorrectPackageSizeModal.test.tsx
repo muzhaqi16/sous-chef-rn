@@ -18,15 +18,6 @@ import {
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
 
-jest.mock('../../../src/hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: () => ({
-    ref: { current: null },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: { colors: {} },
-  }),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
 jest.mock(
   '../../../src/components/atoms/BottomSheetKeyboardAwareScrollView',
   () => ({

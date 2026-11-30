@@ -335,8 +335,9 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
 
 - **`Screen` never applies the top inset** — the navigator does. A bare
   `<SafeAreaView>` (no `edges`) insets all four sides.
-- **A sheet's shell is `Sheet`** (`view | form | action | list`); `form` supplies
-  the keyboard offset. A sheet whose scrollable fills it is `list`, never `view`.
+- **A sheet's shell is `Sheet`** (`view | form | list`), its bar in gorhom's
+  handle slot; `view` scrolls its content, `form` supplies the keyboard offset.
+  A sheet whose scrollable fills it is `list` (`sheetScrollableIsBounded.test.ts`).
 - **A `Dialog` stays mounted and is driven by `visible`**: unmounting it skips
   the fade-out and can orphan its scrim on Android. Content goes in
   `DialogBody`, actions in `DialogFooter`.
@@ -420,7 +421,7 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
   a text input is only ever `ThemedTextInput`, which asks gorhom where it renders
   (`useInBottomSheet`); gorhom's throws outside a sheet.
 - **A content-sized sheet (`enableDynamicSizing`) takes NO keyboard-aware
-  scrollable**: `BottomSheetView` and gorhom's `interactive` lift.
+  scrollable**: `view`'s plain scroll view and gorhom's `interactive` lift.
 - **A tall fixed-snap sheet with inputs uses `BottomSheetFormScrollView`**, which
   `Sheet mode="form"` picks past 60%; gorhom lifts a shorter one whole, so it scrolls
   in gorhom's own view. **A form sheet, or one that extends for the keyboard, has

@@ -24,7 +24,7 @@ import {
 
 export interface ScanAmountFormValues extends PackageContentsValues {
   quantityInput: string;
-  /** The unit as its field shows it; `unitId` is the unit picked. */
+  /** The unit as its field shows it; `unitId` is the unit it names. */
   unitDisplay: string;
   unitId: string | null;
 }
@@ -52,7 +52,8 @@ export const scanAmountSchema: ObjectSchema<ScanAmountFormValues> = object({
       ),
   ),
   unitDisplay: string().defined(),
-  // Picked from the list, not typed: the amount is recorded in that unit's id.
+  // The amount is recorded in a unit's id: the one picked, or the one typed text
+  // names, adopted before the form validates (`useResolveUnit`).
   unitId: string()
     .nullable()
     .defined()

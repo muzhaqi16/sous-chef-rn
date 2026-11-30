@@ -3,7 +3,8 @@
  * production selections hold them. Shared by the action sheets' tests.
  */
 import type { MockDataFor } from '#/test-utils/apolloMockProvider';
-import { seedCache } from '#/test-utils/apolloMockProvider';
+import type { ApolloCache } from '@apollo/client';
+import { seedCache, seedFragment } from '#/test-utils/apolloMockProvider';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import type { UnitType } from '#graphql/generated/schemaTypes';
 import { PantryActionModal_PantryItemFragmentDoc } from '#features/pantry/components/modals/PantryActionModal.generated';
@@ -59,6 +60,24 @@ export function actionItemCache(overrides: Record<string, unknown> = {}) {
       },
     },
   ]);
+}
+
+/** What a use of all it holds leaves on the stack the sheet reads. */
+export function emptyActionItem(cache: ApolloCache) {
+  const id = cache.identify({ __typename: 'PantryItem', id: ACTION_ITEM_ID });
+  const fragment = PantryActionModal_PantryItemFragmentDoc;
+  const held = cache.readFragment({ id, fragment });
+  if (!held) throw new Error('the stack is not in the cache');
+  seedFragment(cache, {
+    id,
+    fragment,
+    data: {
+      ...held,
+      quantity: 0,
+      heldQuantity: 0,
+      stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 0 },
+    },
+  });
 }
 
 /** A unit an action may be measured in, as the server ranks it. */

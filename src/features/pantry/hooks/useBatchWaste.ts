@@ -19,13 +19,14 @@ export function useBatchWaste() {
   const { wasteBatch } = useWastePantryItemBatch();
   const { recordUsage } = useRecordPantryUsage();
 
-  const confirmBatchWaste = async (
+  // The sheet closes as the waste is sent; it resolves on the answer.
+  const confirmBatchWaste = (
     batch: WastedBatch,
     { quantity, all, usageUnitId, ...details }: StatedWaste,
   ): Promise<SettleStatus> => {
-    const status = all
-      ? await wasteBatch(batch, details)
-      : await recordUsage({
+    const settled = all
+      ? wasteBatch(batch, details)
+      : recordUsage({
           pantryItemId: batch.pantryItemId,
           quantity,
           usageUnitId,
@@ -39,8 +40,8 @@ export function useBatchWaste() {
           },
           fallback: t('errors.recordWasteFailedRetry'),
         });
-    if (status !== 'failed') setWastingBatchId(null);
-    return status;
+    setWastingBatchId(null);
+    return settled;
   };
 
   return { wastingBatchId, setWastingBatchId, confirmBatchWaste };

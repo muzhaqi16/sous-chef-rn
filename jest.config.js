@@ -54,7 +54,7 @@ const transformIgnorePatterns = [
     'split-on-first|' +
     'filter-obj|' +
     'standard-navigation|' +
-    '@notifee/react-native|' +
+    'react-native-notify-kit|' +
     'immer|' +
     'zustand|' +
     'uuid|' +

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import {
   Controller,
@@ -51,7 +51,7 @@ interface RecordWastePantryItemModalProps {
   /** A waste from this batch alone; absent, the stack's oldest batches go first. */
   batch?: UsedBatch | null;
   onClose: () => void;
-  /** The caller closes the sheet once the waste is recorded. */
+  /** The caller closes the sheet as the waste is sent; resolves on the answer. */
   onConfirm: (waste: StatedWaste) => Promise<unknown>;
 }
 
@@ -110,14 +110,17 @@ const WasteForm: React.FC<WasteFormProps> = ({
     context: { shared },
   });
   useSheetUnsavedInput(isDirty);
+  // Sent, the waste is already off the stack this form reads, so the amount is
+  // held to it no more: it would count the waste twice while the sheet closes.
+  const [sent, setSent] = useState(false);
   // A refusal shown stays true to the stock: a conversion landing or the stock
   // moving checks the amount again.
   const cap = deductionCap(shared);
   useEffect(() => {
-    if (isSubmitted) void trigger('amountInput');
-  }, [cap, isSubmitted, trigger]);
+    if (isSubmitted && !sent) void trigger('amountInput');
+  }, [cap, isSubmitted, sent, trigger]);
 
-  // A refusal keeps the sheet open with what was entered.
+  // A refusal puts the stock back and says why, the sheet already closed.
   const submit = handleSubmit(
     async ({ amountInput, wasteReason, isComposted, isRecycled, notes }) => {
       const judged = judgeDeduction(
@@ -126,6 +129,7 @@ const WasteForm: React.FC<WasteFormProps> = ({
         'waste',
       );
       if (!judged.ok) return;
+      setSent(true);
       await onConfirm({
         quantity: judged.amount,
         all: fromBatch && judged.amount === allHeld(shared),
@@ -157,6 +161,7 @@ const WasteForm: React.FC<WasteFormProps> = ({
       {ready ? (
         <WasteFields
           control={control}
+          sent={sent}
           shared={shared}
           wasteReasonOptions={wasteReasonOptions}
         />
@@ -167,9 +172,11 @@ const WasteForm: React.FC<WasteFormProps> = ({
 
 const WasteFields: React.FC<{
   control: Control<WasteFormValues>;
+  /** The waste is sent: the stock read already holds it. */
+  sent: boolean;
   shared: PantryActionSharedState;
   wasteReasonOptions: Array<{ label: string; value: WasteReason }>;
-}> = ({ control, shared, wasteReasonOptions }) => {
+}> = ({ control, sent, shared, wasteReasonOptions }) => {
   const { t } = useTranslation();
   const {
     field: { ref: amountRef, ...amount },
@@ -200,7 +207,7 @@ const WasteFields: React.FC<{
         />
         <QuantityInputFeedback
           // A message on the field says it; the line below would repeat it.
-          remaining={amountState.error ? null : remaining}
+          remaining={amountState.error || sent ? null : remaining}
           available={available}
           consumeUnit={shared.activeUnit}
           isConvertedUnit={shared.isConvertedUnit}

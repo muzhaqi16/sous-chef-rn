@@ -14,7 +14,7 @@ describe('ThemedTextInput in a sheet', () => {
     BottomSheetTextInput: React.ComponentType;
   }>('@gorhom/bottom-sheet');
 
-  it.each<SheetMode>(['view', 'form', 'action', 'list'])(
+  it.each<SheetMode>(['view', 'form', 'list'])(
     "is gorhom's input in a %s sheet",
     mode => {
       renderWithApollo(

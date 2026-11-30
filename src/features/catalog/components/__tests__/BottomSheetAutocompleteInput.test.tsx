@@ -1,83 +1,9 @@
 'use no memo';
 
 import React from 'react';
-import type { ScrollViewProps, ViewProps } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { BottomSheetAutocompleteInput } from '#features/catalog/components/BottomSheetAutocompleteInput';
 import { useStandardBottomSheet } from '#hooks/ui/useStandardBottomSheet';
-
-// Override BottomSheetFlatList to use real FlatList (so ListEmptyComponent renders)
-jest.mock('@gorhom/bottom-sheet', () => {
-  const R = require('react');
-  const RN = require('react-native');
-
-  return {
-    __esModule: true,
-    default: R.forwardRef((props: ViewProps, ref: React.Ref<unknown>) => {
-      R.useImperativeHandle(ref, () => ({
-        snapToIndex: jest.fn(),
-        expand: jest.fn(),
-        collapse: jest.fn(),
-        close: jest.fn(),
-        forceClose: jest.fn(),
-      }));
-      return R.createElement(RN.View, props);
-    }),
-    BottomSheetModal: R.forwardRef(
-      (props: ViewProps, ref: React.Ref<unknown>) => {
-        R.useImperativeHandle(ref, () => ({
-          present: jest.fn(),
-          dismiss: jest.fn(),
-          snapToIndex: jest.fn(),
-          expand: jest.fn(),
-          collapse: jest.fn(),
-          close: jest.fn(),
-          forceClose: jest.fn(),
-        }));
-        return R.createElement(RN.View, props);
-      },
-    ),
-    BottomSheetModalProvider: ({ children }: { children: React.ReactNode }) =>
-      children,
-    BottomSheetBackdrop: (props: ViewProps) => R.createElement(RN.View, props),
-    // Tagged so a test can assert the picker does NOT render one — see
-    // 'keeps the list out of gorhom BottomSheetView'.
-    BottomSheetView: (props: ViewProps) =>
-      R.createElement(RN.View, {
-        ...props,
-        testID: 'gorhom-bottom-sheet-view',
-      }),
-    BottomSheetScrollView: (props: ViewProps) =>
-      R.createElement(RN.View, props),
-    BottomSheetFlatList: RN.FlatList,
-    BottomSheetTextInput: RN.TextInput,
-    BottomSheetFooter: (props: ViewProps) => R.createElement(RN.View, props),
-    BottomSheetHandle: (props: ViewProps) => R.createElement(RN.View, props),
-    useBottomSheet: jest.fn(() => ({
-      snapToIndex: jest.fn(),
-      expand: jest.fn(),
-      collapse: jest.fn(),
-      close: jest.fn(),
-    })),
-    useBottomSheetModal: jest.fn(() => ({
-      dismiss: jest.fn(),
-      dismissAll: jest.fn(),
-    })),
-    // No input here asks which sheet it is in.
-    useBottomSheetInternal: () => null,
-    useBottomSheetScrollableCreator: jest.fn(() => {
-      const ScrollableMock = (props: ScrollViewProps) =>
-        R.createElement(RN.ScrollView, props);
-      return ScrollableMock;
-    }),
-    // The sheet shell's form scroll view builds one as its module loads.
-    SCROLLABLE_TYPE: { VIEW: 1, FLATLIST: 2, SCROLLVIEW: 3 },
-    createBottomSheetScrollableComponent: (
-      _type: number,
-      Scrollable: React.ComponentType,
-    ) => Scrollable,
-  };
-});
 
 // Mock iconUtils
 jest.mock('#components/atoms/Icon', () => {
@@ -113,29 +39,16 @@ jest.mock('#components/atoms/FormFieldWrapper', () => {
   };
 });
 
-// Mock useStandardBottomSheet
-const mockPresent = jest.fn();
-const mockDismiss = jest.fn();
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: mockPresent, dismiss: mockDismiss } },
-    modalProps: {},
-    theme: {
-      colors: {
-        primary: '#000',
-        textSecondary: '#666',
-        border: '#ccc',
-        surface: '#fff',
-        inputBackground: '#f0f0f0',
-        inputText: '#000',
-        textPrimary: '#000',
-        borderLight: '#eee',
-      },
-      opacity: { pressed: 0.7 },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
+// Spied, not replaced: the picker's `visible` is what the person sees.
+jest.mock('#hooks/ui/useStandardBottomSheet', () => {
+  const actual = jest.requireActual<
+    typeof import('#hooks/ui/useStandardBottomSheet')
+  >('#hooks/ui/useStandardBottomSheet');
+  return {
+    ...actual,
+    useStandardBottomSheet: jest.fn(actual.useStandardBottomSheet),
+  };
+});
 
 const mockIsOffline = jest.fn(() => false);
 jest.mock('#hooks/app/useIsApiUnavailable', () => ({
@@ -175,6 +88,22 @@ describe('BottomSheetAutocompleteInput', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
+
+  /**
+   * Opens the picker as a person does, on rows matching what they type, then
+   * shows it with `answered`: what the search inside it found next.
+   */
+  const openPicker = (
+    picker: (data: TestItem[]) => React.ReactElement,
+    answered: TestItem[] = testItems,
+  ) => {
+    const view = render(picker(testItems));
+    fireEvent.changeText(
+      screen.getByPlaceholderText('Type ingredient name...'),
+      'ap',
+    );
+    view.rerender(picker(answered));
+  };
 
   it('renders the text input', () => {
     render(<BottomSheetAutocompleteInput {...defaultProps} />);
@@ -218,8 +147,9 @@ describe('BottomSheetAutocompleteInput', () => {
   });
 
   it('renders the bottom sheet modal title', () => {
-    render(<BottomSheetAutocompleteInput {...defaultProps} data={testItems} />);
-    // The title is inside BottomSheetModal which renders via @gorhom mock as View
+    openPicker(data => (
+      <BottomSheetAutocompleteInput {...defaultProps} data={data} />
+    ));
     expect(screen.getByText('Search Ingredients')).toBeTruthy();
   });
 
@@ -228,21 +158,28 @@ describe('BottomSheetAutocompleteInput', () => {
     // `bottom`, so anything inside it is never height-bounded: a FlashList
     // wrapped in one grows to every row and cannot scroll. The picker must
     // wrap its list in a plain flex View.
-    render(<BottomSheetAutocompleteInput {...defaultProps} data={testItems} />);
-    expect(screen.queryByTestId('gorhom-bottom-sheet-view')).toBeNull();
+    const { BottomSheetView } = jest.requireMock<{
+      BottomSheetView: React.ComponentType;
+    }>('@gorhom/bottom-sheet');
+    openPicker(data => (
+      <BottomSheetAutocompleteInput {...defaultProps} data={data} />
+    ));
+    expect(screen.getByText('Search Ingredients')).toBeTruthy();
+    expect(screen.UNSAFE_queryByType(BottomSheetView)).toBeNull();
   });
 
   it('closes via the header close button without rewriting the field', () => {
     const onModalClose = jest.fn();
     const onChangeText = jest.fn();
-    render(
+    openPicker(data => (
       <BottomSheetAutocompleteInput
         {...defaultProps}
-        data={testItems}
+        data={data}
         onChangeText={onChangeText}
         onModalClose={onModalClose}
-      />,
-    );
+      />
+    ));
+    onChangeText.mockClear();
 
     fireEvent.press(screen.getByTestId('header-close-button'));
 
@@ -253,28 +190,37 @@ describe('BottomSheetAutocompleteInput', () => {
   });
 
   it('renders empty state text when no data', () => {
-    render(<BottomSheetAutocompleteInput {...defaultProps} data={[]} />);
+    openPicker(
+      data => <BottomSheetAutocompleteInput {...defaultProps} data={data} />,
+      [],
+    );
     expect(screen.getByText('No results found')).toBeTruthy();
   });
 
   it('renders empty state with subtext', () => {
-    render(
-      <BottomSheetAutocompleteInput
-        {...defaultProps}
-        data={[]}
-        emptySubtext="Try a different search term"
-      />,
+    openPicker(
+      data => (
+        <BottomSheetAutocompleteInput
+          {...defaultProps}
+          data={data}
+          emptySubtext="Try a different search term"
+        />
+      ),
+      [],
     );
     expect(screen.getByText('Try a different search term')).toBeTruthy();
   });
 
   it('renders loading state', () => {
-    render(
-      <BottomSheetAutocompleteInput
-        {...defaultProps}
-        data={[]}
-        loading={true}
-      />,
+    openPicker(
+      data => (
+        <BottomSheetAutocompleteInput
+          {...defaultProps}
+          data={data}
+          loading={data.length === 0}
+        />
+      ),
+      [],
     );
     expect(screen.getByText('Loading...')).toBeTruthy();
   });
@@ -289,13 +235,16 @@ describe('BottomSheetAutocompleteInput', () => {
         )}
       </React.Fragment>
     );
-    render(
-      <BottomSheetAutocompleteInput
-        {...defaultProps}
-        data={[]}
-        loading={true}
-        renderLoadingComponent={CustomLoading}
-      />,
+    openPicker(
+      data => (
+        <BottomSheetAutocompleteInput
+          {...defaultProps}
+          data={data}
+          loading={data.length === 0}
+          renderLoadingComponent={CustomLoading}
+        />
+      ),
+      [],
     );
     expect(screen.getByTestId('custom-loading')).toBeTruthy();
   });
@@ -310,12 +259,15 @@ describe('BottomSheetAutocompleteInput', () => {
         )}
       </React.Fragment>
     );
-    render(
-      <BottomSheetAutocompleteInput
-        {...defaultProps}
-        data={[]}
-        renderEmptyComponent={CustomEmpty}
-      />,
+    openPicker(
+      data => (
+        <BottomSheetAutocompleteInput
+          {...defaultProps}
+          data={data}
+          renderEmptyComponent={CustomEmpty}
+        />
+      ),
+      [],
     );
     expect(screen.getByTestId('custom-empty')).toBeTruthy();
   });
@@ -323,7 +275,10 @@ describe('BottomSheetAutocompleteInput', () => {
   it('shows offline message when not online', () => {
     mockIsOffline.mockReturnValue(true);
 
-    render(<BottomSheetAutocompleteInput {...defaultProps} data={[]} />);
+    openPicker(
+      data => <BottomSheetAutocompleteInput {...defaultProps} data={data} />,
+      [],
+    );
     expect(screen.getByText('Search unavailable offline')).toBeTruthy();
     expect(
       screen.getByText('You can still type a custom value and press done'),

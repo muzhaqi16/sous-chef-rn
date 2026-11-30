@@ -46,10 +46,6 @@ export const commonStyles = StyleSheet.create(theme => ({
   },
 
   // Cancel the body's inset before the header applies its own.
-  sheetHeaderBleed: (contentPadding?: 'md' | 'lg') => ({
-    marginHorizontal: contentPadding ? -theme.spacing[contentPadding] : 0,
-  }),
-
   settingsSectionTitle: {
     ...theme.type.bodyStrong,
     color: theme.colors.textPrimary,

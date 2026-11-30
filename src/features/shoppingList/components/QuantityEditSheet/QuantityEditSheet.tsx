@@ -371,7 +371,6 @@ export const QuantityEditSheet: React.FC<QuantityEditSheetProps> = ({
   // screen. `view`: a content-sized sheet takes no keyboard-aware scrollable.
   return (
     <Sheet
-      mode="view"
       headerFromContent
       visible={open}
       onDismiss={content.onClose}

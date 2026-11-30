@@ -4,30 +4,6 @@ import { render, screen } from '@testing-library/react-native';
 import type { TagInputProps } from '#features/recipes/components/TagInput';
 import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRecipeSheet/ManageRecipeSheet';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: null },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        textTertiary: '#999',
-        primary: '#007AFF',
-        primaryLight: '#E3F2FD',
-        error: '#FF0000',
-        surface: '#FFF',
-        border: '#CCC',
-        white: '#FFF',
-        background: '#FFF',
-      },
-      spacing: { xs: 2, sm: 4, md: 8, lg: 16, xl: 24 },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 jest.mock('#components/atoms/BottomSheetKeyboardAwareScrollView', () => {
   const RN = require('react-native');
   return {

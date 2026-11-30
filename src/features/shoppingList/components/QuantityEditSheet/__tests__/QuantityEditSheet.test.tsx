@@ -1,6 +1,7 @@
 'use no memo';
 import React from 'react';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -17,29 +18,6 @@ type QuantityEditSheetItem = NonNullable<QuantityEditSheetProps['item']>;
 interface ChildrenProps {
   children?: React.ReactNode;
 }
-
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        textTertiary: '#999',
-        primary: '#007AFF',
-        surface: '#FFF',
-        border: '#CCC',
-        white: '#FFF',
-        background: '#FFF',
-      },
-      typography: {
-        fontSize: { sm: 12, base: 14, lg: 18, '5xl': 48 },
-      },
-    },
-  })),
-  BottomSheetModal: ({ children }: ChildrenProps) => children,
-}));
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
@@ -497,11 +475,21 @@ describe('QuantityEditSheet', () => {
     });
   });
 
-  it('resets editing state when item becomes not visible', () => {
-    const { rerender } = render(<QuantityEditSheet {...defaultProps} />);
+  // A closed sheet's content unmounts, so the next opening starts from the item.
+  it('opens fresh after a close, dropping a change it was not saved with', async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderWithInit();
+    await user.press(screen.getByTestId('quantity-edit-increment'));
+    expect(screen.getByText('3')).toBeTruthy();
+
     rerender(<QuantityEditSheet {...defaultProps} visible={false} />);
-    // Should not crash and should reset
-    expect(screen.getByText('Edit Quantity')).toBeTruthy();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Edit Quantity')).toBeNull();
+    rerender(<QuantityEditSheet {...defaultProps} visible />);
+
+    expect(screen.getByText('2')).toBeTruthy();
   });
 
   it('reinitializes state when item id changes', () => {

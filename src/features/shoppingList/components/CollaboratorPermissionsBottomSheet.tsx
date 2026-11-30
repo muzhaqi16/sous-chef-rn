@@ -84,7 +84,6 @@ const CollaboratorPermissionsBottomSheet: React.FC<
 
   return (
     <Sheet
-      mode="action"
       visible={collaborator !== null}
       onDismiss={onDismiss}
       headerFromContent

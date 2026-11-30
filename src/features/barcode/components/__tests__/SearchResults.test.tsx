@@ -44,6 +44,7 @@ import {
   asAbbreviation,
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
+import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { SearchResults, type SearchResultsProps } from '../SearchResults';
 
 let log = operationLog();
@@ -445,6 +446,69 @@ describe('a pantry add', () => {
       optimistic: true,
     });
     expect(pantry?.itemsConnection.edges).toHaveLength(1);
+  });
+});
+
+// What each one holds may be typed rather than picked: the text names a unit.
+describe('a pantry add with a unit typed, not picked', () => {
+  const CAN = {
+    id: 'unit-can',
+    name: 'can',
+    symbol: 'can',
+    type: UnitType.Count,
+  };
+  const unitNamed = (unit: typeof CAN | null) =>
+    recordMock(GetUnitBySymbolDocument, { data: { unitBySymbol: unit } });
+  const typeEachHolds = (size: string, unit: string) => {
+    openAmount();
+    typeInto(barcodeTestIDs.scanAmountSize, size);
+    typeInto(barcodeTestIDs.scanAmountSizeUnit, unit);
+  };
+
+  it('counts each package in the unit a typed plural names', async () => {
+    useStore.setState({ cachedUnits: [...UNITS, CAN] });
+    const add = created();
+    openResults({}, { answers: [add] });
+
+    typeEachHolds('12', 'cans');
+    await pressAdd();
+    await log.requested(CreatePantryItemDocument);
+
+    expect(sentAdd(add)).toMatchObject({
+      amount: ONE_PACKAGE,
+      measurementProfile: {
+        portionUnitId: 'unit-can',
+        portionsPerTrackingUnit: 12,
+      },
+    });
+  });
+
+  it('asks the API for a spelling the device does not hold', async () => {
+    const lookup = unitNamed(CAN);
+    const add = created();
+    openResults({}, { answers: [lookup, add] });
+
+    typeEachHolds('12', 'lattine');
+    await pressAdd();
+    await log.requested(CreatePantryItemDocument);
+
+    expect(lookup.fired).toEqual([{ symbol: 'lattine' }]);
+    expect(sentAdd(add)).toMatchObject({
+      measurementProfile: { portionUnitId: 'unit-can' },
+    });
+  });
+
+  it('adds nothing for text naming no unit, and says so on the field', async () => {
+    const add = created();
+    openResults({}, { answers: [unitNamed(null), add] });
+
+    typeEachHolds('12', 'flurb');
+    await pressAdd();
+    await log.landed(GetUnitBySymbolDocument);
+    await act(async () => undefined);
+
+    expect(screen.getByText(t('packageSize.unitRequired'))).toBeTruthy();
+    expect(add.fired).toEqual([]);
   });
 });
 
