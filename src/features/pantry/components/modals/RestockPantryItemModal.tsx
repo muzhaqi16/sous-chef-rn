@@ -5,6 +5,7 @@ import {
   useController,
   useForm,
   type Control,
+  type UseFormGetValues,
 } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
@@ -16,6 +17,10 @@ import { DatePickerField } from '#components/molecules/DatePickerField';
 import { ConversionPreview } from '#features/pantry/components/ConversionPreview';
 import { FractionQuickSelect } from '#features/pantry/components/FractionQuickSelect';
 import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
+import {
+  useHeldUnitResolver,
+  useResolveUnit,
+} from '#features/catalog/hooks/useResolveUnit';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import {
@@ -132,6 +137,8 @@ const RestockForm: React.FC<RestockFormProps> = ({
   const {
     control,
     handleSubmit,
+    getValues,
+    setValue,
     setError,
     formState: { isDirty },
   } = useForm<RestockFormValues, RestockFormContext>({
@@ -141,7 +148,19 @@ const RestockForm: React.FC<RestockFormProps> = ({
   });
   useSheetUnsavedInput(isDirty);
 
-  const submit = handleSubmit(async values => {
+  // A size unit typed and not picked goes as the unit it names; the API is
+  // asked for a spelling the device does not hold.
+  const { unitToAdopt } = useResolveUnit();
+  const adoptTypedSizeUnit = async () => {
+    const typed = getValues();
+    const sizeUnit = await unitToAdopt(typed.sizeUnitDisplay, typed.sizeUnitId);
+    if (!sizeUnit) return;
+    setValue('sizeUnitId', sizeUnit.id);
+    setValue('sizeUnitType', sizeUnit.type);
+    setValue('sizeUnitDisplay', sizeUnit.label);
+  };
+
+  const validate = handleSubmit(async values => {
     const quantity = parseFractionalInput(values.quantityInput);
     if (quantity === null) return;
     const { sizeInput, sizeUnitDisplay, sizeUnitId, sizeUnitType } = values;
@@ -186,11 +205,14 @@ const RestockForm: React.FC<RestockFormProps> = ({
         title={t('restockItem.title')}
         confirmLabel={t('labels.restock')}
         onClose={onClose}
-        onConfirm={ready ? () => submit() : null}
+        onConfirm={
+          ready ? () => adoptTypedSizeUnit().then(() => validate()) : null
+        }
       />
       {ready ? (
         <RestockFields
           control={control}
+          getValues={getValues}
           shared={shared}
           reason={reason}
           asksCost={asksCost}
@@ -204,12 +226,21 @@ const RestockForm: React.FC<RestockFormProps> = ({
 
 const RestockFields: React.FC<{
   control: Control<RestockFormValues, RestockFormContext>;
+  getValues: UseFormGetValues<RestockFormValues>;
   shared: PantryActionSharedState;
   reason: string | undefined;
   asksCost: boolean;
   askingSize: boolean;
   onAskSize: () => void;
-}> = ({ control, shared, reason, asksCost, askingSize, onAskSize }) => {
+}> = ({
+  control,
+  getValues,
+  shared,
+  reason,
+  asksCost,
+  askingSize,
+  onAskSize,
+}) => {
   const { t } = useTranslation();
   const {
     field: { ref: amountRef, ...amount },
@@ -312,7 +343,7 @@ const RestockFields: React.FC<{
       </View>
 
       {!countedInOwnUnit(shared) ? null : askingSize ? (
-        <SizeFields control={control} />
+        <SizeFields control={control} getValues={getValues} />
       ) : (
         <Link testID={pantryTestIDs.restockDifferentSize} onPress={onAskSize}>
           {t('restockItem.differentSize')}
@@ -398,7 +429,9 @@ const RestockFields: React.FC<{
 /** What each new package holds, for a restock in packages of another size. */
 const SizeFields: React.FC<{
   control: Control<RestockFormValues, RestockFormContext>;
-}> = ({ control }) => {
+  getValues: UseFormGetValues<RestockFormValues>;
+}> = ({ control, getValues }) => {
+  const { pickedOrHeld } = useHeldUnitResolver();
   // The whole-packages and unit rules read the size; a change to the size or
   // its unit also answers a refusal of it.
   const {
@@ -433,9 +466,15 @@ const SizeFields: React.FC<{
       sizeError={sizeState.error?.message}
       unit={sizeUnitDisplay.value}
       onUnitChange={sizeUnitDisplay.onChange}
-      onUnitSelected={(unitId, _name, unitType = null) => {
-        sizeUnitId.onChange(unitId);
-        sizeUnitType.onChange(unitType);
+      onUnitSelected={(unitId, _name, unitType) => {
+        // A keystroke drops the pick, leaving the held unit the text names.
+        const named = pickedOrHeld(
+          unitId,
+          unitType,
+          getValues('sizeUnitDisplay'),
+        );
+        sizeUnitId.onChange(named.id);
+        sizeUnitType.onChange(named.type);
       }}
       unitError={sizeUnitState.error?.message}
     />

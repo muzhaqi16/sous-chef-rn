@@ -16,6 +16,11 @@ export interface ResolvedUnit {
   type: UnitType | null;
 }
 
+// The API's spelling rule (`normalizeUnitSpelling`): lower case, no periods,
+// one space between words, so "Fl. Oz." names the unit `unitBySymbol` gives it.
+const spellingOf = (text: string) =>
+  text.toLowerCase().replace(/\./g, '').replace(/\s+/g, ' ').trim();
+
 // The app's language beside the canonical labels, so a unit typed in either
 // resolves; the result still carries the canonical `symbol`.
 const labelsOf = (unit: HeldUnit) =>
@@ -27,7 +32,7 @@ const labelsOf = (unit: HeldUnit) =>
     unit.localizedSymbolForms?.other,
     unit.localizedNameForms?.one,
     unit.localizedNameForms?.other,
-  ].flatMap(label => (label ? [label.toLowerCase()] : []));
+  ].flatMap(label => (label ? [spellingOf(label)] : []));
 
 // One letter added, dropped or changed.
 function withinOneEdit(a: string, b: string): boolean {
@@ -60,7 +65,7 @@ const TYPO_TOLERANT_LENGTH = 4;
 // "lbs" and "cups" name what "lb" and "cup" do; a longer name may carry one
 // typo, when only one unit is that close.
 const heldUnitNamed = (units: readonly HeldUnit[], typed: string) => {
-  const text = typed.toLowerCase();
+  const text = spellingOf(typed);
   const singular = text.endsWith('s') ? text.slice(0, -1) : null;
   const exact =
     units.find(unit => labelsOf(unit).includes(text)) ??
@@ -75,16 +80,11 @@ const heldUnitNamed = (units: readonly HeldUnit[], typed: string) => {
 };
 
 /**
- * The unit a typed text names: from the units held on the device first, from
- * the API only when they hold none and it can be reached.
+ * The unit a typed text names among those the device holds: no API, so a
+ * field answers as its text is typed.
  */
-export function useResolveUnit() {
+export function useHeldUnitResolver() {
   const heldUnits = useCachedUnits();
-  const isOffline = useIsApiUnavailable();
-  const [unitQuery] = useLazyQuery(GetUnitBySymbolDocument, {
-    fetchPolicy: 'cache-first',
-    refetchOn: false,
-  });
 
   /** The unit a typed text names among those the device holds, at once. */
   const heldUnitFor = (unitText: string): ResolvedUnit | null => {
@@ -99,6 +99,37 @@ export function useResolveUnit() {
         }
       : null;
   };
+
+  /**
+   * What a unit field holds once its text changes: the unit picked, else the
+   * held unit the text names, else none. A keystroke drops the pick.
+   */
+  const pickedOrHeld = (
+    picked: string | null,
+    pickedType: UnitType | null | undefined,
+    text: string,
+  ): { id: string | null; type: UnitType | null } => {
+    const held = picked ? null : heldUnitFor(text);
+    return {
+      id: picked ?? held?.id ?? null,
+      type: pickedType ?? held?.type ?? null,
+    };
+  };
+
+  return { heldUnitFor, pickedOrHeld };
+}
+
+/**
+ * The unit a typed text names: from the units held on the device first, from
+ * the API only when they hold none and it can be reached.
+ */
+export function useResolveUnit() {
+  const { heldUnitFor } = useHeldUnitResolver();
+  const isOffline = useIsApiUnavailable();
+  const [unitQuery] = useLazyQuery(GetUnitBySymbolDocument, {
+    fetchPolicy: 'cache-first',
+    refetchOn: false,
+  });
 
   const resolveUnit = async (
     unitText: string,
@@ -126,5 +157,20 @@ export function useResolveUnit() {
   ): Promise<string | null> =>
     currentUnitId ?? (await resolveUnit(unitText))?.id ?? null;
 
-  return { heldUnitFor, resolveUnit, resolveUnitId };
+  /**
+   * The unit a field takes before its form validates: the one its text names
+   * where nothing is picked, or the pick its text names, so the text then
+   * reads as that unit. Null leaves the field as it is.
+   */
+  const unitToAdopt = async (
+    text: string,
+    pickedId: string | null,
+  ): Promise<ResolvedUnit | null> => {
+    if (!text.trim()) return null;
+    if (!pickedId) return resolveUnit(text);
+    const held = heldUnitFor(text);
+    return held?.id === pickedId ? held : null;
+  };
+
+  return { heldUnitFor, unitToAdopt, resolveUnitId };
 }

@@ -15,6 +15,7 @@ import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
+import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
 import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
 import { takesContents } from '#domain/stockAmount';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
@@ -51,7 +52,8 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
   action,
 }) => {
   const { t } = useTranslation();
-  const { control, setValue, trigger } = form;
+  const { control, getValues, setValue, trigger } = form;
+  const { pickedOrHeld } = useHeldUnitResolver();
   const [
     quantityInput,
     unitDisplay,
@@ -169,10 +171,18 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
               value={field.value}
               onChangeText={field.onChange}
               onUnitSelected={(unitId, unitName, pickedType, unitSymbol) => {
-                // Typing clears the pick on every keystroke; only a pick is
-                // checked here, so the error waits for a submit without one.
-                setValue('unitType', pickedType ?? null);
-                setValue('unitId', unitId, { shouldValidate: unitId !== null });
+                // A keystroke drops the pick, leaving the held unit the text
+                // names; only a unit is checked here, so the error waits for a
+                // submit without one.
+                const unit = pickedOrHeld(
+                  unitId,
+                  pickedType,
+                  getValues('unitDisplay'),
+                );
+                setValue('unitType', unit.type);
+                setValue('unitId', unit.id, {
+                  shouldValidate: unit.id !== null,
+                });
                 const shown = unitSymbol ?? unitName;
                 if (shown) setValue('unitDisplay', shown);
                 // A measure holds nothing, which retires a contents message.
@@ -203,10 +213,15 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
           unit={sizeUnitField.value}
           onUnitChange={sizeUnitField.onChange}
           onUnitSelected={(unitId, unitName, pickedType, unitSymbol) => {
-            setValue('sizeUnitType', pickedType ?? null);
-            setValue('sizeUnitId', unitId, {
+            const unit = pickedOrHeld(
+              unitId,
+              pickedType,
+              getValues('sizeUnitDisplay'),
+            );
+            setValue('sizeUnitType', unit.type);
+            setValue('sizeUnitId', unit.id, {
               shouldDirty: true,
-              shouldValidate: unitId !== null,
+              shouldValidate: unit.id !== null,
             });
             const shown = unitSymbol ?? unitName;
             if (shown) setValue('sizeUnitDisplay', shown);

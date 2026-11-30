@@ -7,6 +7,8 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { useStore } from '#store';
+import { t } from '#i18n';
 import { CorrectPackageSizeModal } from '../CorrectPackageSizeModal';
 import {
   CorrectPackageSizeModal_BatchFragmentDoc,
@@ -24,15 +26,35 @@ jest.mock('#features/pantry/ui/PackageContentsFields', () => {
       size,
       onSizeChange,
       sizeError,
+      unit,
+      onUnitChange,
       onUnitSelected,
+      unitError,
     }: {
       size: string;
       onSizeChange: (text: string) => void;
       sizeError?: string;
-      onUnitSelected: (id: string, name: string, type: string) => void;
+      unit: string;
+      onUnitChange: (text: string) => void;
+      onUnitSelected: (
+        id: string | null,
+        name: string | null,
+        type: string | null,
+      ) => void;
+      unitError?: string;
     }) => (
       <View>
         <TextInput testID="size" value={size} onChangeText={onSizeChange} />
+        {/* As the field does: a keystroke writes the text, then drops the pick. */}
+        <TextInput
+          testID="unit"
+          value={unit}
+          onChangeText={(text: string) => {
+            onUnitChange(text);
+            onUnitSelected(null, null, null);
+          }}
+        />
+        {unitError ? <RnText>{unitError}</RnText> : null}
         <Pressable
           testID="pick-can"
           onPress={() => onUnitSelected('u-can', 'can', 'COUNT')}
@@ -153,6 +175,57 @@ describe('CorrectPackageSizeModal', () => {
     expect(
       screen.getByText('Please provide a reason for the correction'),
     ).toBeTruthy();
+  });
+
+  describe('with a unit typed, not picked', () => {
+    beforeEach(() => {
+      useStore.setState({
+        cachedUnits: [
+          { id: 'u-oz', name: 'ounce', symbol: 'oz', type: UnitType.Weight },
+        ],
+      });
+    });
+
+    afterEach(() => {
+      useStore.setState({ cachedUnits: [], isOnline: true });
+    });
+
+    it('sends the unit the text names, never the size’s earlier one', async () => {
+      const onConfirm = jest.fn().mockResolvedValue(null);
+      open(onConfirm);
+
+      fireEvent.changeText(screen.getByTestId('unit'), 'oz');
+      fireEvent.changeText(screen.getByTestId('size'), '3');
+      fireEvent.changeText(
+        screen.getByPlaceholderText('Why is the size being corrected?'),
+        'Label misread',
+      );
+      await confirm();
+
+      expect(onConfirm).toHaveBeenCalledWith({
+        amount: 3,
+        unitId: 'u-oz',
+        unitType: UnitType.Weight,
+        reason: 'Label misread',
+      });
+    });
+
+    it('saves nothing for text naming no unit, and says so', async () => {
+      useStore.setState({ isOnline: false });
+      const onConfirm = jest.fn().mockResolvedValue(null);
+      open(onConfirm);
+
+      fireEvent.changeText(screen.getByTestId('unit'), 'flurb');
+      fireEvent.changeText(screen.getByTestId('size'), '3');
+      fireEvent.changeText(
+        screen.getByPlaceholderText('Why is the size being corrected?'),
+        'Label misread',
+      );
+      await confirm();
+
+      expect(onConfirm).not.toHaveBeenCalled();
+      expect(screen.getByText(t('packageSize.unitRequired'))).toBeTruthy();
+    });
   });
 
   it('shows a refusal on the field and stays open', async () => {

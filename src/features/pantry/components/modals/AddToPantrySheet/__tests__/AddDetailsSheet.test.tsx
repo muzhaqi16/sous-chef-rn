@@ -392,6 +392,46 @@ describe('what one package holds', () => {
   });
 });
 
+describe('units typed, not picked', () => {
+  it('sends a count and what each holds in the held units their text names', async () => {
+    useStore.setState({
+      cachedUnits: [
+        { id: 'pack', name: 'pack', symbol: 'pack', type: UnitType.Count },
+        { id: 'can', name: 'can', symbol: 'can', type: UnitType.Count },
+      ],
+    });
+    const create = recordMock(CreatePantryItemDocument, { held: true });
+    renderSheet({ prefilledItemName: 'Soda' }, [create]);
+    fireEvent.press(tab(t('labels.details')));
+    fireEvent.changeText(
+      screen.getByTestId(pantryTestIDs.addDetailsUnitPicker),
+      'packs',
+    );
+    // A count asks what each one holds as soon as its text names one.
+    fireEvent.changeText(
+      screen.getByTestId(pantryTestIDs.addDetailsSizeInput),
+      '8',
+    );
+    fireEvent.changeText(
+      screen.getByTestId(pantryTestIDs.addDetailsSizeUnitPicker),
+      'cans',
+    );
+
+    await submit();
+    await log.requested(CreatePantryItemDocument);
+
+    expect(create.fired[0]).toMatchObject({
+      input: {
+        unit: { id: 'pack' },
+        measurementProfile: {
+          portionUnitId: 'can',
+          portionsPerTrackingUnit: 8,
+        },
+      },
+    });
+  });
+});
+
 describe('where it is kept', () => {
   const stateChosen = (state: StorageState) =>
     screen.getByRole('radio', {
