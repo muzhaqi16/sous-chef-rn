@@ -9,7 +9,7 @@ import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { RowStore } from '#apollo/rowStore/rowStore';
 import { schemaOf } from '#apollo/rowStore/rowTables';
 import { RowWrites } from '#apollo/rowStore/rowWrites';
-import { buildAllows } from '#config/featureFlags';
+import { buildAllows } from '#config/buildFlags';
 import { requirePlatform } from '#platform/install';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 import { logger } from '#utils/environment';

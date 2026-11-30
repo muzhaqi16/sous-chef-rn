@@ -20,10 +20,7 @@ import {
 } from '../listRowStore';
 
 // The build holds lists as rows, as launch's restore step reads it.
-jest.mock('#config/featureFlags', () => ({
-  ...jest.requireActual<typeof import('#config/featureFlags')>(
-    '#config/featureFlags',
-  ),
+jest.mock('#config/buildFlags', () => ({
   buildAllows: () => true,
 }));
 

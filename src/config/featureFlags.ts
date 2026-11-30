@@ -1,6 +1,3 @@
-import { appConfig } from './appConfig';
-import { env } from './env';
-
 /**
  * Capabilities that ship inside a feature and can be switched off per fork, per
  * build, or per user by the server, so the feature around them works as it did
@@ -119,18 +116,3 @@ export function resolveFeatureFlags(
     ...parseFeatureFlagOverrides(buildOverrides),
   };
 }
-
-// A build's flags cannot change while it runs, so they resolve once, at the
-// first read rather than at load: the build config is a platform service.
-let buildFlags: Record<FeatureFlag, boolean> | undefined;
-
-/**
- * Whether the build allows `flag`. The whole answer for a flag the server does
- * not own, so launch code that runs before React reads one here; React reads
- * every flag through `useFeatureFlag`, which adds the server's half.
- */
-export const buildAllows = (flag: FeatureFlag): boolean =>
-  (buildFlags ??= resolveFeatureFlags(
-    appConfig.featureFlags,
-    env.FEATURE_FLAGS,
-  ))[flag];

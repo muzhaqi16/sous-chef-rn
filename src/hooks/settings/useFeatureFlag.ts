@@ -1,5 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { buildAllows, type FeatureFlag } from '#config/featureFlags';
+import { buildAllows } from '#config/buildFlags';
+import type { FeatureFlag } from '#config/featureFlags';
 import { isServerOwned, serverFlagsOf } from '#config/serverFeatureFlags';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';

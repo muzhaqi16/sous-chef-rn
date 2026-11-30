@@ -36,10 +36,7 @@ import { forgetShardMemory, hydrateListShard } from '../listShards';
 
 jest.mock('#services/auth/deviceId');
 // Apollo's list shards: what a build keeping lists in Apollo's cache restores.
-jest.mock('#config/featureFlags', () => ({
-  ...jest.requireActual<typeof import('#config/featureFlags')>(
-    '#config/featureFlags',
-  ),
+jest.mock('#config/buildFlags', () => ({
   buildAllows: () => false,
 }));
 

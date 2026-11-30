@@ -153,6 +153,7 @@ way an eager bundler does, and `platformInstallOrder.test.ts` loads what
 | `reviewPrompt`        | Asks the OS for its rating prompt                          | `ReviewPromptModule` (StoreKit, Play In-App Review)                          |
 | `fileParts`           | Appends a picked file to a multipart body                  | `{ uri, type, name }`, streamed from disk                                    |
 | `screen`              | Navigation intents and focus, as hooks run in a screen     | `useAppNavigation`, React Navigation's focus hooks                           |
+| `rowDatabase`         | Encrypted SQLite databases, opened synchronously           | op-sqlite with SQLCipher (`native/storage/rowDatabase`)                      |
 
 `src/app/installNativePlatform.ts` assembles the mobile adapters, and `index.js`
 imports it right after the startup clock, the startup profiler and the crypto
@@ -310,7 +311,7 @@ A capability inside a feature is switched by `featureFlags` instead
 each. The fork's `appConfig.featureFlags` overrides the default, and a build's
 `FEATURE_FLAGS` env value (`pantrySuggestions=off`) overrides both. Code reads a
 flag only through `useFeatureFlag`, except launch code that runs before React,
-which asks `buildAllows`, the build's half of the same answer. A flag the server owns
+which asks `buildAllows` (`src/config/buildFlags.ts`), the build's half of the same answer. A flag the server owns
 (`src/config/serverFeatureFlags.ts` maps each `FeatureFlagName`) is on only where
 the build allows it AND the user's `myFeatureFlags` entry is `enabled`, which is
 true exactly when its state is `ON`: a feature that needs a plan the user lacks

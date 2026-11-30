@@ -1,6 +1,6 @@
 import { InMemoryCache } from '@apollo/client';
 import { requirePlatform } from '#platform/install';
-import { buildAllows } from '#config/featureFlags';
+import { buildAllows } from '#config/buildFlags';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { memoryRowDatabase } from '#/test-utils/memoryPlatform';
 import {
@@ -19,10 +19,7 @@ import {
   restoreListRows,
 } from '../listRowStore';
 
-jest.mock('#config/featureFlags', () => ({
-  ...jest.requireActual<typeof import('#config/featureFlags')>(
-    '#config/featureFlags',
-  ),
+jest.mock('#config/buildFlags', () => ({
   buildAllows: jest.fn(() => true),
 }));
 
