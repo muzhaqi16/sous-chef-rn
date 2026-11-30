@@ -47,9 +47,9 @@ export function usePantryItemActions({
   // Single state for all modals — only one can be open at a time
   const [activeModal, setActiveModal] = useState<ActiveModal>(CLOSED_MODAL);
 
-  // Uses in flight, by sheet and stack: a second confirm of one is the same
-  // use, while another stack's goes ahead.
-  const usagesPending = useRef(new Set<string>());
+  // The opening a use was last sent from: a second confirm of it is the same
+  // use, while the sheet opened again on the same stack is a new one.
+  const usedFrom = useRef<ActiveModal>(CLOSED_MODAL);
 
   const closeModal = () => setActiveModal(CLOSED_MODAL);
 
@@ -57,24 +57,22 @@ export function usePantryItemActions({
 
   const { recordUsage: sendUsage } = useRecordPantryUsage();
 
-  /** Consume and waste are one usage write; `purpose` tells them apart. */
-  const recordUsage = async (
+  /**
+   * Consume and waste are one usage write; `purpose` tells them apart. The
+   * sheet closes as the use is sent, since the stack it reads already holds
+   * it; a refusal puts the stock back and says why. Resolves on the answer.
+   */
+  const recordUsage = (
     modal: Exclude<ModalType, 'restock'>,
     usage: Omit<PantryUsage, 'pantryItemId'>,
   ): Promise<SettleStatus | undefined> => {
-    if (activeModal.type !== modal) return;
-    const itemId = activeModal.itemId;
-    const pendingKey = `${modal}:${itemId}`;
-    if (usagesPending.current.has(pendingKey)) return;
-    usagesPending.current.add(pendingKey);
-    const status = await sendUsage({ ...usage, pantryItemId: itemId });
-    usagesPending.current.delete(pendingKey);
-    if (status !== 'failed') {
-      setActiveModal(current =>
-        current === activeModal ? CLOSED_MODAL : current,
-      );
+    if (activeModal.type !== modal || usedFrom.current === activeModal) {
+      return Promise.resolve(undefined);
     }
-    return status;
+    usedFrom.current = activeModal;
+    const settled = sendUsage({ ...usage, pantryItemId: activeModal.itemId });
+    closeModal();
+    return settled;
   };
 
   const handleConfirmConsume = ({

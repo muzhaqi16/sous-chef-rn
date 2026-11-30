@@ -13,6 +13,7 @@ import {
   ACTION_ITEM_ID,
   actionItemCache,
   rankedUnit,
+  emptyActionItem,
 } from '#/test-utils/fixtures/pantryActionFixtures';
 import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { UnitType, UsagePurpose } from '#graphql/generated/schemaTypes';
@@ -22,13 +23,20 @@ import { t } from '#i18n';
 
 type Props = React.ComponentProps<typeof ConsumePantryItemModal>;
 
-it('waits for settlement and retains entered quantity after a refusal', async () => {
+const NONE_LEFT = t('deduction.exceedsAvailable', { amount: '0', unit: 'lbs' });
+
+// The use's local write takes it off the stack before the server answers, and
+// the sheet reads that stock while it closes.
+it('confirms once, and holds the amount to the stock no more once sent', async () => {
   let settle!: (outcome: string) => void;
   const pending = new Promise<string>(resolve => {
     settle = resolve;
   });
-  const onConfirm = jest.fn(() => pending);
-  const onClose = jest.fn();
+  const cache = actionItemCache();
+  const onConfirm = jest.fn(() => {
+    emptyActionItem(cache);
+    return pending;
+  });
   const units = recordMock(ConsumptionUnitsForPantryItemDocument, {
     data: {
       consumptionUnitsForPantryItem: [
@@ -43,36 +51,35 @@ it('waits for settlement and retains entered quantity after a refusal', async ()
     <ConsumePantryItemModal
       visible
       pantryItemId={ACTION_ITEM_ID}
-      onClose={onClose}
+      onClose={jest.fn()}
       onConfirm={onConfirm}
     />,
-    {
-      cache: actionItemCache(),
-      operationMocks: [units.mock],
-    },
+    { cache, operationMocks: [units.mock] },
   );
-  const quantity = screen.getByDisplayValue('1');
-  fireEvent.changeText(quantity, '2');
+  fireEvent.changeText(screen.getByDisplayValue('1'), '5');
   // The form checks the amount before it confirms, asynchronously.
   await userEvent
     .setup()
     .press(screen.getByRole('button', { name: t('labels.confirm') }));
   expect(onConfirm).toHaveBeenCalledTimes(1);
-  expect(onClose).not.toHaveBeenCalled();
   expect(
     screen.getByRole('button', { name: t('labels.confirm') }),
   ).toBeDisabled();
   fireEvent.press(screen.getByRole('button', { name: t('labels.confirm') }));
   expect(onConfirm).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText(NONE_LEFT)).toBeNull();
+
   await act(async () => {
-    settle('failed');
+    settle('applied');
     await pending;
   });
-  expect(screen.getByDisplayValue('2')).toBeOnTheScreen();
+
+  expect(screen.queryByText(NONE_LEFT)).toBeNull();
   expect(
-    screen.getByRole('button', { name: t('labels.confirm') }),
-  ).toBeEnabled();
-  expect(onClose).not.toHaveBeenCalled();
+    screen.queryByText(
+      t('deduction.exceedsAvailableConsume', { amount: '0', unit: 'lbs' }),
+    ),
+  ).toBeNull();
 });
 
 it('offers use-all with optional details in the compact presentation', async () => {
