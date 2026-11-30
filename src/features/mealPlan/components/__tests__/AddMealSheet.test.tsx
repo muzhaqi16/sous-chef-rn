@@ -4,15 +4,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AddMealSheet } from '../AddMealSheet';
 import { RecipePreviewSheet } from '../RecipePreviewSheet';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-  })),
-  BottomSheetModal: ({ children }: { children?: React.ReactNode }) => children,
-}));
-
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
 }));

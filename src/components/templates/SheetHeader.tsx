@@ -1,7 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { commonStyles } from '#styles/commonStyles';
 import { useTranslation } from '#i18n';
 import { Header } from '#components/organisms/Header';
 import { useEnclosingSheetCloseGuard } from './SheetCloseGuard';
@@ -18,8 +17,6 @@ interface SheetConfirm {
 }
 
 interface SheetHeaderProps {
-  /** Horizontal padding on the parent sheet body, cancelled for the header. */
-  contentPadding?: 'md' | 'lg';
   title: string;
   /** Leaves the sheet, or with `leading: 'back'` the step it shows. */
   onClose: () => void;
@@ -38,7 +35,6 @@ interface SheetHeaderProps {
  * every sheet, as `FormScreen` gives a full-screen form.
  */
 export const SheetHeader: React.FC<SheetHeaderProps> = ({
-  contentPadding,
   title,
   onClose,
   leading = 'close',
@@ -56,12 +52,7 @@ export const SheetHeader: React.FC<SheetHeaderProps> = ({
     else onClose();
   };
   return (
-    <View
-      style={[
-        commonStyles.sheetHeaderBleed(contentPadding),
-        !borderless && styles.belowDivider,
-      ]}
-    >
+    <View style={!borderless && styles.belowDivider}>
       <Header
         title={title}
         centerTitle

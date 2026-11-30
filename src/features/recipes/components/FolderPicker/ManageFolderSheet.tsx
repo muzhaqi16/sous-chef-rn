@@ -55,7 +55,6 @@ export const ManageFolderSheet: React.FC<ManageFolderSheetProps> = ({
   const { t } = useTranslation();
   return (
     <Sheet
-      mode="view"
       visible={visible}
       onDismiss={onDismiss}
       snapPoints={[]}

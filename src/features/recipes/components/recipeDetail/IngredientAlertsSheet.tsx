@@ -47,7 +47,6 @@ export const IngredientAlertsSheet: React.FC<IngredientAlertsSheetProps> = ({
 
   return (
     <Sheet
-      mode="action"
       visible={visible}
       onDismiss={onDismiss}
       enableDynamicSizing

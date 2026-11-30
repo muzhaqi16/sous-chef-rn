@@ -105,7 +105,6 @@ export const EntryPhotoSheet: React.FC<EntryPhotoSheetProps> = ({
 
   return (
     <Sheet
-      mode="action"
       visible={visible}
       onDismiss={onDismiss}
       enableDynamicSizing

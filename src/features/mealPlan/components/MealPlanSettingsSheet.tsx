@@ -179,7 +179,6 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
 
   return (
     <Sheet
-      mode="action"
       visible={visible}
       onDismiss={onClose}
       snapPoints={['80%']}

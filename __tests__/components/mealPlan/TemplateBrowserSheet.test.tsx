@@ -4,24 +4,6 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import { TemplateBrowserSheet } from '../../../src/features/mealPlan/components/TemplateBrowserSheet';
 
-jest.mock('../../../src/hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: () => ({
-    ref: { current: null },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        textTertiary: '#999',
-        primary: '#007AFF',
-        border: '#ddd',
-        surface: '#fff',
-      },
-    },
-  }),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
 jest.mock('../../../src/features/mealPlan/hooks/useMealTemplates', () => ({
   useMealTemplates: () => ({
     state: {

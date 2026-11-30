@@ -2,7 +2,6 @@ import type { ComponentProps, ReactNode } from 'react';
 import { useRef, useEffect, useContext, useState } from 'react';
 import { Keyboard, View } from 'react-native';
 import {
-  BottomSheetHandle,
   BottomSheetModal as GorhomBottomSheetModal,
   type BottomSheetBackgroundProps,
   type BottomSheetModalProps,
@@ -14,18 +13,14 @@ import { useSharedBottomSheetConfigs } from '#hooks/ui/useSharedBottomSheetConfi
 import { useBottomSheetBackHandler } from '#hooks/ui/useBottomSheetBackHandler';
 import { useBottomSheetBackdropClaim } from '#hooks/ui/useBottomSheetBackdropClaim';
 
-// gorhom's default background and handle are each an "adjustable" TalkBack
-// stop ("Bottom Sheet", "Bottom sheet handle") ahead of the content; these paint
-// the same and take no stop. A sheet closes by its own controls or Back.
+// gorhom's default background is an "adjustable" TalkBack stop ("Bottom
+// Sheet") ahead of the content; this paints the same and takes no stop. A
+// sheet closes by its own controls or Back.
 const SheetBackground = ({
   pointerEvents,
   style,
 }: BottomSheetBackgroundProps) => (
   <View pointerEvents={pointerEvents} style={[styles.background, style]} />
-);
-
-const SheetHandle = (props: ComponentProps<typeof BottomSheetHandle>) => (
-  <BottomSheetHandle {...props} accessible={false} />
 );
 
 const styles = StyleSheet.create(theme => ({
@@ -58,7 +53,6 @@ const ThemedBottomSheetModal = ({
     accessibilityRole={null}
     accessibilityLabel={null}
     backgroundComponent={SheetBackground}
-    handleComponent={SheetHandle}
     {...props}
     // Android hands the focus of an input unmounted with the sheet to the first
     // field on the screen beneath, keyboard and all; blurred as the close

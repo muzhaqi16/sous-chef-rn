@@ -8,22 +8,6 @@ import {
 } from '@testing-library/react-native';
 import { MultiSelectChipSheet } from '../MultiSelectChipSheet';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        primary: '#007AFF',
-      },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 jest.mock('#components/molecules/Chip', () => ({
   Chip: ({ label, onPress }: { label: string; onPress: () => void }) => {
     const RN = require('react-native');

@@ -1,6 +1,7 @@
 'use no memo';
 import React from 'react';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -8,33 +9,6 @@ import {
 } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { FolderPicker } from '#features/recipes/components/FolderPicker';
-
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        textTertiary: '#999',
-        primary: '#007AFF',
-        primaryLight: '#E3F2FD',
-        error: '#FF0000',
-        surface: '#FFF',
-        border: '#CCC',
-        white: '#FFF',
-        background: '#FFF',
-        divider: '#EEE',
-      },
-      typography: {
-        fontSize: { sm: 12, base: 14, lg: 18 },
-      },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children?: React.ReactNode }) => children,
-}));
 
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
@@ -46,6 +20,15 @@ const defaultProps = {
   selectedFolder: null as string | null,
   onSelect: jest.fn(),
   onCancel: jest.fn(),
+};
+
+/** Long-presses `folder`, as a person opens its management. */
+const manageFolder = async (folder: string) => {
+  fireEvent(screen.getByText(folder), 'longPress');
+  // The picker closes first; the manage sheet opens once gorhom reports it.
+  await act(async () => {
+    await Promise.resolve();
+  });
 };
 
 describe('FolderPicker', () => {
@@ -181,7 +164,7 @@ describe('FolderPicker', () => {
     expect(screen.getByText('No Folder')).toBeTruthy();
   });
 
-  it('renders manage folder section header when managing a folder', () => {
+  it('renders manage folder section header when managing a folder', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -191,11 +174,12 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     // Manage folder sheet content should show
     expect(screen.getByText('Manage Folder')).toBeTruthy();
   });
 
-  it('renders Rename section when onRenameFolder is provided', () => {
+  it('renders Rename section when onRenameFolder is provided', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -204,11 +188,12 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     // "Rename" appears as both section label and button text
     expect(screen.getAllByText('Rename').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders Delete Folder button when onDeleteFolder is provided', () => {
+  it('renders Delete Folder button when onDeleteFolder is provided', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -217,6 +202,7 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     expect(screen.getByText('Delete Folder')).toBeTruthy();
     expect(screen.getByText('Recipes will be moved to No Folder')).toBeTruthy();
   });
@@ -321,36 +307,12 @@ describe('FolderPicker', () => {
     expect(defaultProps.onSelect).toHaveBeenCalledWith('Snacks');
   });
 
-  it('dismisses via close button (handleCancel)', () => {
-    const {
-      useStandardBottomSheet,
-    } = require('#hooks/ui/useStandardBottomSheet');
-    const mockDismiss = jest.fn();
-    useStandardBottomSheet.mockReturnValue({
-      ref: { current: { present: jest.fn(), dismiss: mockDismiss } },
-      modalProps: {},
-      contentContainerStyle: {},
-      theme: {
-        colors: {
-          textPrimary: '#000',
-          textSecondary: '#666',
-          textTertiary: '#999',
-          primary: '#007AFF',
-          primaryLight: '#E3F2FD',
-          error: '#FF0000',
-          surface: '#FFF',
-          border: '#CCC',
-          white: '#FFF',
-          background: '#FFF',
-          divider: '#EEE',
-        },
-        typography: { fontSize: { sm: 12, base: 14, lg: 18 } },
-      },
-    });
+  it('cancels from the close in its bar', () => {
     render(<FolderPicker {...defaultProps} />);
-    // The close icon is mocked to null but the Pressable wrapping it is there.
-    // We find the "Select Folder" title to verify the header rendered
-    expect(screen.getByText('Select Folder')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('header-close-button'));
+
+    expect(defaultProps.onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('shows search results matching query', () => {
@@ -377,7 +339,7 @@ describe('FolderPicker', () => {
     expect(screen.getByText(/No folders match/)).toBeTruthy();
   });
 
-  it('renders both rename and delete sections when both callbacks provided', () => {
+  it('renders both rename and delete sections when both callbacks provided', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -387,11 +349,12 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     expect(screen.getAllByText('Rename').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Delete Folder')).toBeTruthy();
   });
 
-  it('renders only rename section when only onRenameFolder is provided', () => {
+  it('renders only rename section when only onRenameFolder is provided', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -400,11 +363,12 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     expect(screen.getAllByText('Rename').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Delete Folder')).toBeNull();
   });
 
-  it('renders only delete section when only onDeleteFolder is provided', () => {
+  it('renders only delete section when only onDeleteFolder is provided', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -413,11 +377,12 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     expect(screen.queryByText('Rename')).toBeNull();
     expect(screen.getByText('Delete Folder')).toBeTruthy();
   });
 
-  it('renders delete confirmation view text', () => {
+  it('renders delete confirmation view text', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -427,6 +392,7 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     // The delete confirmation is toggled via showDeleteConfirm state
     // Default is false, so we should see normal manage view
     expect(screen.getByText('Manage Folder')).toBeTruthy();
@@ -475,7 +441,7 @@ describe('FolderPicker', () => {
     expect(screen.getByText('Select Folder')).toBeTruthy();
   });
 
-  it('renders manage folder header with close button', () => {
+  it('renders manage folder header with close button', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -485,10 +451,11 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     expect(screen.getByText('Manage Folder')).toBeTruthy();
   });
 
-  it('renders the rename input with placeholder', () => {
+  it('renders the rename input with placeholder', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -497,12 +464,13 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     expect(
       screen.getByPlaceholderText('Enter new folder name...'),
     ).toBeTruthy();
   });
 
-  it('renders delete description text', () => {
+  it('renders delete description text', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -511,6 +479,7 @@ describe('FolderPicker', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Dinner');
     expect(screen.getByText('Recipes will be moved to No Folder')).toBeTruthy();
   });
 
@@ -522,8 +491,7 @@ describe('FolderPicker', () => {
 
   it('renders with visible false', () => {
     render(<FolderPicker {...defaultProps} visible={false} />);
-    // BottomSheetModal is mocked as View, so content still renders
-    expect(screen.getByText('Select Folder')).toBeTruthy();
+    expect(screen.queryByText('Select Folder')).toBeNull();
   });
 });
 
@@ -532,14 +500,10 @@ describe('FolderPicker protected folders', () => {
     jest.clearAllMocks();
   });
 
-  // The long-press path that consults `protectedFolders` sits inside
-  // BottomSheetFlatList's renderItem, and that list is globally mocked as a
-  // View, so no test here can reach it. The guard for the defect this fixes —
-  // a call site offering rename/delete without declaring what is protected —
-  // is the props type: `FolderPickerWithActionsProps` makes the omission a
-  // compile error, which is checked on every run of `npm run typecheck`.
+  // A call site offering rename/delete without declaring what is protected is
+  // a compile error (`FolderPickerWithActionsProps`), held by `typecheck`.
 
-  it('treats an empty protected list as protecting nothing', () => {
+  it('treats an empty protected list as protecting nothing', async () => {
     render(
       <FolderPicker
         {...defaultProps}
@@ -550,6 +514,7 @@ describe('FolderPicker protected folders', () => {
         onSelectedFolderMoved={jest.fn()}
       />,
     );
+    await manageFolder('Favorites');
 
     // An explicitly empty list is a deliberate declaration, not a default —
     // the type makes a caller offering these actions state one.

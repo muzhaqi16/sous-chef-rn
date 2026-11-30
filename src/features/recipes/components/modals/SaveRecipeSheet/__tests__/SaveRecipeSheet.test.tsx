@@ -3,26 +3,6 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { SaveRecipeSheet } from '../SaveRecipeSheet';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        primary: '#007AFF',
-        primaryLight: '#E3F2FD',
-        surface: '#FFF',
-        border: '#CCC',
-        white: '#FFF',
-      },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children?: React.ReactNode }) => children,
-}));
-
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
 }));

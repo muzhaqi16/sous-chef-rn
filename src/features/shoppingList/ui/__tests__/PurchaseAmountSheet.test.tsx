@@ -19,20 +19,15 @@ type PurchaseAmountSheetProps = React.ComponentProps<
 >;
 type PurchaseAmountSheetItem = NonNullable<PurchaseAmountSheetProps['item']>;
 
-interface ChildrenProps {
-  children?: React.ReactNode;
-}
-
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  // Mirrors the real return: a mock omitting `contentContainerStyle` is why the
-  // sheet went so long without its bottom inset.
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: { paddingBottom: 16 },
-  })),
-  BottomSheetModal: ({ children }: ChildrenProps) => children,
-}));
+jest.mock('#hooks/ui/useStandardBottomSheet', () => {
+  const actual = jest.requireActual<
+    typeof import('#hooks/ui/useStandardBottomSheet')
+  >('#hooks/ui/useStandardBottomSheet');
+  return {
+    ...actual,
+    useStandardBottomSheet: jest.fn(actual.useStandardBottomSheet),
+  };
+});
 
 jest.mock('#components/organisms/Header', () => ({
   Header: ({
@@ -114,9 +109,9 @@ describe('PurchaseAmountSheet', () => {
 
   it('sizes itself to its content so the keyboard seats it', () => {
     render(<PurchaseAmountSheet {...buildProps()} />);
-    const { useStandardBottomSheet } = jest.requireMock(
-      '#hooks/ui/useStandardBottomSheet',
-    );
+    const { useStandardBottomSheet } = jest.requireMock<
+      typeof import('#hooks/ui/useStandardBottomSheet')
+    >('#hooks/ui/useStandardBottomSheet');
     // A fixed detent stretches up the screen under the keyboard and pushes the
     // price field off the bottom edge; measured content seats on it instead.
     expect(useStandardBottomSheet).toHaveBeenCalledWith(

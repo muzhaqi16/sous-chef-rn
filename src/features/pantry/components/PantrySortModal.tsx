@@ -64,7 +64,6 @@ export const PantrySortModal: React.FC<PantrySortModalProps> = ({
   const { t } = useTranslation();
   return (
     <Sheet
-      mode="action"
       visible={visible}
       onDismiss={onClose}
       snapPoints={['45%']}

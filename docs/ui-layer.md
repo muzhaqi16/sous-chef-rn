@@ -97,26 +97,32 @@ optional:
   `__tests__/ui/screenUsesTheScaffold.test.ts` holds all of this.
 - **`Sheet`** (`src/components/templates/Sheet.tsx`) is every bottom sheet:
   only it and `ActionTray` render a `BottomSheetModal` (a one-door policy in
-  `eslint/boundaries.js`). It takes
-  `view | form | action | list`. `form` supplies the keyboard offset; in every
-  mode the inputs inside resolve to gorhom's `BottomSheetTextInput` themselves.
-  `list` puts its child in a plain `flex: 1` view the modal bounds, and clears
-  the home indicator there unless `bottomInset="content"` says the content pads
-  its own scroll. `view` renders `BottomSheetView`, which is absolutely
-  positioned with no height, so a `flex: 1` list inside it sizes to its own
-  content and never scrolls — a sheet holding a scrollable that fills its
-  parent therefore uses `list`
-  (`BottomSheetView` is absolute with no bottom or height).
-  `__tests__/ui/viewSheetScrollableIsBounded.test.ts` holds the `list` rule.
+  `eslint/boundaries.js`). It takes `view | form | list`. `view`, the default,
+  scrolls its content in one `BottomSheetScrollView`: a content-sized sheet
+  takes its height from it and scrolls once the content passes the window, as
+  gorhom's own dynamic-sizing example does. `form` is the same for inputs and
+  turns keyboard-aware past 60%. In every mode the inputs inside resolve to
+  gorhom's `BottomSheetTextInput` themselves. `list` puts its child in a plain
+  `flex: 1` view the modal bounds, and clears the home indicator there unless
+  `bottomInset="content"` says the content pads its own scroll. A scroll view
+  bounds no height, so a sheet holding a scrollable that fills its parent uses
+  `list` (`__tests__/ui/sheetScrollableIsBounded.test.ts`).
+  `Sheet` hands gorhom's scroll views their content style as one entry: gorhom
+  composes an array with `StyleSheet.compose`, which keeps two styles and drops
+  the bottom inset (`gorhomContentContainerStyle.library.test.ts`).
   - **A list sheet insets its own content, as a page list does.** `Sheet`
-    gutters `view`, `form` and `action` content; a `list` host puts
+    gutters `view` and `form` content; a `list` host puts
     `layout.pageGutter` on its header and its list's content container, never
     on a wrapper, so the whole width scrolls the list rather than dragging the
     sheet (`pageGutterHasOneAuthor.test.ts`).
-  - **One header.** A sheet's bar is `SheetHeader`, passed as `header`, or
-    rendered by the content through `SheetHeaderSlot` (`headerFromContent`)
-    when the form's state owns its handlers. Either way it sits above the
-    scroll, so a field scrolled above the keyboard never carries it off.
+  - **One bar, in gorhom's handle slot.** A sheet's bar is `SheetHeader`,
+    passed as `header`, or rendered by the content through `SheetHeaderSlot`
+    (`headerFromContent`) when the form's state owns its handlers; `title` and
+    `actions` add a row under it. `Sheet` renders it with the grabber as
+    gorhom's `handleComponent`, which gorhom measures into a content-sized
+    sheet's height and holds above the scroll in every mode, so a field
+    scrolled above the keyboard never carries it off. gorhom renders the slot
+    outside the content, so the bar takes the sheet's close guard itself.
   - **Fresh on every opening.** gorhom unmounts a dismissed sheet's content,
     so state held in that content starts clean with no reset. A sheet whose
     state sat beside its `Sheet` moves it into a content component keyed by
@@ -604,11 +610,9 @@ they read it.
 - **A content-sized sheet (`enableDynamicSizing`) takes no keyboard-aware
   scrollable.** `KeyboardAwareScrollView` pads its content by the keyboard's
   height, and gorhom sizes the sheet to that content, so focusing a field grows
-  the sheet by a whole keyboard and scrolls its header off the top. Such a sheet
-  uses `BottomSheetView` (`PurchaseAmountSheet`, `QuantityEditSheet`) and lets
-  gorhom's `interactive` lift seat it on the keyboard: a keyboard-aware
-  scrollable pads itself for the keyboard, and dynamic sizing grows the sheet by
-  that padding.
+  the sheet by a whole keyboard. Such a sheet is `view` (`PurchaseAmountSheet`,
+  `QuantityEditSheet`), whose plain scroll view pads nothing, and lets gorhom's
+  `interactive` lift seat it on the keyboard.
 - **A tall fixed-snap-point sheet with inputs uses `BottomSheetFormScrollView`.**
   `Sheet mode="form"` picks it when the tallest snap point passes 60%. A shorter
   sheet scrolls in gorhom's own view: gorhom's `interactive` lift raises it whole

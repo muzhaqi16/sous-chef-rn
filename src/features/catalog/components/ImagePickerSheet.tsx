@@ -34,7 +34,6 @@ export const ImagePickerSheet: React.FC<ImagePickerSheetProps> = ({
 
   return (
     <Sheet
-      mode="action"
       visible={visible}
       onDismiss={() => {
         const action = chosen.current;

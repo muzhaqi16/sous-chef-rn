@@ -144,7 +144,6 @@ export const WriteReviewSheet: React.FC<WriteReviewSheetProps> = ({
 
   return (
     <Sheet
-      mode="view"
       headerFromContent
       visible={visible}
       onDismiss={form.onClose}
