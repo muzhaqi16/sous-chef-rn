@@ -240,10 +240,7 @@ export function usePantrySubscriptions(userId?: string) {
 
       // A reminder's own row changes no pantry row; the feed has the
       // notification that announces it.
-      if (
-        payload.subtype === PantrySubtype.ExpirationNotificationCreated ||
-        payload.subtype === PantrySubtype.ExpirationActionTaken
-      ) {
+      if (payload.subtype === PantrySubtype.ExpirationNotificationCreated) {
         return;
       }
 
@@ -273,7 +270,6 @@ export function usePantrySubscriptions(userId?: string) {
         // An alert is a change to the item's `isLowStock` / `expiresOn` /
         // batch counts, which the event doesn't carry.
         case PantrySubtype.LowStockAlert:
-        case PantrySubtype.ExpirationAlert:
         case PantrySubtype.WasteAlert:
           if (
             payload.node.__typename === 'PantryItem' &&
