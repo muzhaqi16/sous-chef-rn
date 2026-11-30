@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useFragment } from '@apollo/client/react';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { UseQuantityEditModal_ItemFragmentDoc } from './useQuantityEditModal.generated';
 import { Telemetry } from '#services/telemetry';
@@ -14,6 +13,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
 import { unitLabel, type UnitLabelSource } from '#utils/formatQuantity';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
+import { useLineFragment } from '#features/shoppingList/offline/useLineFragment';
 
 export interface QuantityEditItem {
   id: string;
@@ -64,13 +64,11 @@ export function useQuantityEditModal(
     fallback: t('errors.adjustQuantityFailed'),
   });
 
-  // `from: null` makes `useFragment` return `complete: false`.
-  const { data: liveItem, complete: liveItemComplete } = useFragment({
+  // A null `id` makes `useLineFragment` return `complete: false`.
+  const { data: liveItem, complete: liveItemComplete } = useLineFragment({
     fragment: UseQuantityEditModal_ItemFragmentDoc,
     fragmentName: 'useQuantityEditModal_item',
-    from: selectedItemId
-      ? { __typename: 'ShoppingListItem', id: selectedItemId }
-      : null,
+    id: selectedItemId,
   });
 
   // The `items` snapshot covers the initial open, before the cache has the entity.

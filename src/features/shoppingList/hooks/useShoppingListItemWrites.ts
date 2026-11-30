@@ -1,10 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
-import {
-  skipToken,
-  useApolloClient,
-  useFragment,
-  useQuery,
-} from '@apollo/client/react';
+import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
+import { useLineFragment } from '#features/shoppingList/offline/useLineFragment';
 import { ShoppingListItemForEditDocument } from './useShoppingListItemWrites.generated';
 import type {
   ShoppingListItem,
@@ -157,10 +153,10 @@ export function useShoppingListItemWrites(
 
   // Watched by ENTITY key, not read off the query result: a line the list holds
   // opens offline with no read, and an edit made elsewhere flows back in.
-  const itemFragmentResult = useFragment({
+  const itemFragmentResult = useLineFragment({
     fragment: UseShoppingListItemForm_ItemFragmentDoc,
     fragmentName: 'useShoppingListItemForm_item',
-    from: itemId ? { __typename: 'ShoppingListItem', id: itemId } : null,
+    id: itemId ?? null,
   });
   const itemData = itemFragmentResult.complete ? itemFragmentResult.data : null;
   const itemState = useDataState({

@@ -686,6 +686,24 @@ fetch stamps), the catalog freshness stamps
 (`sous-chef-opened-catalog-recipes`, as opening one needs the API), the receipt draft (`sous-chef-receipt-draft`, so a scan made offline
 survives a restart) and recipe captures (`sous-chef-recipe-captures`).
 
+**Row store (a spike behind `listRowStore`, off by default).** With the flag on, shopping lists, their
+lines and collaborators are held as rows in an encrypted SQLite store (`src/apollo/rowStore/`, opened by
+`src/features/shoppingList/offline/listRowStore.ts`) instead of Apollo's cache. The list feed lands its
+pages there (`listRowFeed.ts`), the list's writes change rows through `LIST_ROW_MUTATORS` in
+`offline/localWrites.ts` with the server's copy of each touched row shadowed until the write is answered,
+and the list's read hooks answer from it through selectors. The queue is unchanged: `PendingWrites` hands
+the row store the writes it binds. The spike, `spike-sqlite-shopping-list-store`, measures this against
+the path above.
+
+The store opens with the rest of the persisted state, in launch's restore step: the list kind's feed
+storage opens it ahead of the pending writes, so its rows and positions are back before any reader or
+the feed asks, and the selectors take the rows path exactly when it opened. The open is synchronous, as
+op-sqlite is: the key is drawn (HKDF-SHA256) from the device key storage already read, and handed to
+SQLCipher raw, since a random key needs none of the PBKDF2 stretching a passphrase gets on every open. A
+file another key wrote is made anew, as MMKV discards one. The store holds for the process; a session end
+empties it in place (`secure_delete` overwrites what goes), and the pending writes clear and come back
+through the client's own.
+
 ## 7. Reconciliation & idempotency
 
 - **By PK.** The cuid is `input.id` on create and on its replay; the server keys the row by it, so

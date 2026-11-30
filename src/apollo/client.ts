@@ -20,6 +20,7 @@ import { storage } from '#store/deviceStorage';
 import { CLIENT_NAME, clientVersion } from './clientIdentity';
 import { APOLLO_DEFAULT_OPTIONS } from './defaultOptions';
 import { createRefetchEventManager } from './refetchEvents';
+import { markSinceStart } from '#utils/measureMarks';
 
 // Loaded at the first emit, not with this module, so the telemetry service and
 // its transports stay off the client's import graph, which tests and the cold
@@ -86,6 +87,7 @@ export function restorePersistedCache(): void {
   emitHistogram('app_apollo_restore_ms', performance.now() - restoreT0, {
     outcome: persistedCache ? 'restored' : 'empty',
   });
+  markSinceStart('heldListsReady:apollo');
 }
 
 /** What differs between hosts when building the client. */

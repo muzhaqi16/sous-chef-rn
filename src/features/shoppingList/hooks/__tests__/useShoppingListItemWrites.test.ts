@@ -19,6 +19,10 @@ import { ShoppingListItemForEditDocument } from '../useShoppingListItemWrites.ge
 import { toastService } from '#services/toastService';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
 import { useShoppingListItemWrites } from '../useShoppingListItemWrites';
+import {
+  dropListRowStoreForSeeds,
+  openListRowStoreForSeeds,
+} from '#/test-utils/listRowSeed';
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
@@ -97,6 +101,10 @@ function setup(outcome: 'applied' | 'refused') {
     });
   return { ...rendered, cache, itemQuery, readItem };
 }
+
+// The spike build reads list rows from the row store a seed lands them in.
+beforeEach(openListRowStoreForSeeds);
+afterEach(dropListRowStoreForSeeds);
 
 beforeEach(() => {
   jest.useFakeTimers();

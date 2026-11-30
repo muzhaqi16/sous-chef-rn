@@ -16,6 +16,9 @@ import type { HookReturn } from '#hooks/utils/types';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import { useListReadPolicy } from './useListReadPolicy';
 import { SHOPPING_ITEMS_PAGE_SIZE } from './shoppingItemsPage';
+import { heldListRowStore } from '#features/shoppingList/offline/listRowStore';
+import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
+import { endSpansAtPaint } from '#utils/measureMarks';
 
 /**
  * Carries inline meta fields for direct hook-layer access plus the masked
@@ -54,7 +57,33 @@ type UsePaginatedShoppingItemsResult = HookReturn<
  * a page with no alias-based cross-contamination — `keyArgs: ['filters']`
  * on `itemsConnection` is what keeps their cache entries separate.
  */
-export function usePaginatedShoppingItems({
+/**
+ * The list's lines: from the row store while the \`listRowStore\` flag is on,
+ * else from Apollo. Both are called, the other one skipped, so the hooks a
+ * render calls never change.
+ */
+export function usePaginatedShoppingItems(
+  options: UsePaginatedShoppingItemsOptions,
+): UsePaginatedShoppingItemsResult {
+  const onRows = heldListRowStore() !== null;
+  const apollo = useApolloShoppingItems({
+    ...options,
+    skip: (options.skip ?? false) || onRows,
+  });
+  const rows = useRowListLines(
+    onRows && !options.skip ? options.listId ?? null : null,
+  );
+  const result = onRows ? rows : apollo;
+  const { purchased, unpurchased } = result.state;
+  // A measuring build's tick span ends once the line shows on its new side.
+  useEffect(() => {
+    endSpansAtPaint('tickToPaint', 'bought', purchased.items);
+    endSpansAtPaint('tickToPaint', 'toBuy', unpurchased.items);
+  }, [purchased.items, unpurchased.items]);
+  return result;
+}
+
+function useApolloShoppingItems({
   listId,
   skip = false,
 }: UsePaginatedShoppingItemsOptions): UsePaginatedShoppingItemsResult {

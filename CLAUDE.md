@@ -106,7 +106,8 @@ Map and reasoning: `docs/architecture.md`.
   manifest, readers, GraphQL lint and the scanner tests read it, so a new
   scanner takes its roots from there and a host's root is added there only.
 - **A capability a fork or build may switch off is a `FeatureFlag`**
-  (`src/config/featureFlags.ts`), read only through `useFeatureFlag`; with it off
+  (`src/config/featureFlags.ts`), read only through `useFeatureFlag` (launch code
+  before React: `buildAllows`); with it off
   its feature works as before, so it plugs in through an optional prop or a
   selector hook, never a branch inside existing code — `docs/architecture.md`.
 - **Aliases** are added ONLY in `tsconfig.json` `paths`. Each top-level `src/`

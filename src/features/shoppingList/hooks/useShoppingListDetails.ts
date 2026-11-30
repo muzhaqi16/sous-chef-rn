@@ -10,8 +10,28 @@ import {
 } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useListReadPolicy } from './useListReadPolicy';
+import { heldListRowStore } from '#features/shoppingList/offline/listRowStore';
+import { useRowListDetail } from '#features/shoppingList/offline/useRowListReads';
 
 export function useShoppingListDetails(listId: string | undefined) {
+  const onRows = heldListRowStore() !== null;
+  const apollo = useApolloShoppingListDetails(onRows ? undefined : listId);
+  const rows = useRowListDetail(onRows ? listId ?? null : null);
+  // Typed as the Apollo read, so the row store's answer cannot drift from it.
+  const fromRows: ReturnType<typeof useApolloShoppingListDetails> = {
+    shoppingList: rows.shoppingList,
+    loading: rows.loading,
+    hasResult: rows.shoppingList !== null,
+    refetch: rows.refetch,
+    name: rows.shoppingList?.name ?? '',
+    collaborators: rows.collaborators,
+    ownerships: rows.ownerships,
+    isShared: rows.collaborators.length > 0,
+  };
+  return onRows ? fromRows : apollo;
+}
+
+function useApolloShoppingListDetails(listId: string | undefined) {
   const readPolicy = useListReadPolicy(listId);
   const {
     data: result,

@@ -37,6 +37,7 @@ export interface Env {
   HERMES_PROFILE_STARTUP?: string;
   ALLOW_LAUNCH_ARG_AUTH?: string;
   FEATURE_FLAGS?: string;
+  MEASURE_LIST_TIMINGS?: string;
 }
 
 /**
@@ -213,6 +214,34 @@ export interface ScreenHooks {
   useScreenFocusEffect(effect: EffectCallback): void;
 }
 
+/** A value a SQLite statement binds or reads. */
+export type SqlValue = string | number | null;
+
+/** One row a statement read, by column name. */
+export type SqlRow = Readonly<Record<string, SqlValue>>;
+
+/**
+ * An open SQLite database. Statements run synchronously and one at a time, so
+ * the reads after a write see what it wrote.
+ */
+export interface SqlConnection {
+  /** Runs one statement and returns the rows it read. */
+  run(sql: string, params?: readonly SqlValue[]): SqlRow[];
+  close(): void;
+}
+
+/**
+ * The device's SQLite databases, encrypted at rest. Synchronous, as the driver
+ * is: the key is the one device storage opened with, so a database opens once
+ * storage is ready, in the same step that reads the rest of it.
+ */
+export interface RowDatabase {
+  /** Opens or creates `name`; null where the host cannot encrypt it. */
+  open(name: string): SqlConnection | null;
+  /** Deletes `name` and everything it holds. */
+  remove(name: string): void;
+}
+
 export interface PlatformServices {
   environment: Env;
   keyValueStore: KeyValueStore;
@@ -228,4 +257,5 @@ export interface PlatformServices {
   approximateLocation: ApproximateLocation;
   fileParts: FileParts;
   screen: ScreenHooks;
+  rowDatabase: RowDatabase;
 }

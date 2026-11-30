@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useFragment } from '@apollo/client/react';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { UsePurchaseAmountModal_ItemFragmentDoc } from './usePurchaseAmountModal.generated';
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { unitPriceFromTotal } from '#entities/shoppingList/purchasePrice';
 import { unitLabel } from '#utils/formatQuantity';
+import { useLineFragment } from '#features/shoppingList/offline/useLineFragment';
 
 export interface PurchaseAmountItem {
   id: string;
@@ -60,13 +60,11 @@ export function usePurchaseAmountModal(
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // `from: null` makes `useFragment` return `complete: false`.
-  const { data: liveItem, complete: liveItemComplete } = useFragment({
+  // A null `id` makes `useLineFragment` return `complete: false`.
+  const { data: liveItem, complete: liveItemComplete } = useLineFragment({
     fragment: UsePurchaseAmountModal_ItemFragmentDoc,
     fragmentName: 'usePurchaseAmountModal_item',
-    from: selectedItemId
-      ? { __typename: 'ShoppingListItem', id: selectedItemId }
-      : null,
+    id: selectedItemId,
   });
 
   // The `items` snapshot covers the initial open before the cache has the entity;

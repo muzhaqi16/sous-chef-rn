@@ -93,6 +93,7 @@ import {
 import type { IResolvers } from '@graphql-tools/utils';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { landSeededListRows } from './listRowSeed';
 
 /**
  * Centralized Apollo testing helper. Every test mounts under Apollo's
@@ -1571,6 +1572,21 @@ function completeFromSchema(
 }
 
 /**
+ * One answer to `query`, completed from the SDL on every call, for a server
+ * whose state moves between two requests with the same variables, which
+ * `completeMockedResponse`'s memo would answer with the first. Such a server
+ * states whole rows, so a field the document does not select is not an error:
+ * the client writes only what its document selects.
+ */
+export function completeAnswer(
+  query: DocumentNode,
+  variables: Record<string, unknown>,
+  data: unknown,
+): unknown {
+  return completeFromSchema(query, variables, data, true, false);
+}
+
+/**
  * Build a `MockedResponse` that records every invocation's variables. Use to
  * replace the legacy `mockMutation.toHaveBeenCalledWith({ variables: ... })`
  * pattern: pass `mock` to `operationMocks`, then assert on `fired`.
@@ -1720,10 +1736,12 @@ export function seedQuery<
     data: DeepPartial<Unmasked<TData>>;
   },
 ): void {
+  const data = completeSeed(options.query, options.variables, options.data);
   cache.writeQuery({
     ...options,
-    data: completeSeed(options.query, options.variables, options.data),
+    data,
   } as Cache.WriteQueryOptions<TData, TVariables>);
+  landSeededListRows(data);
 }
 
 /** {@link seedQuery} for `cache.writeFragment`. */
@@ -1748,6 +1766,7 @@ export function seedFragment<
     ...options,
     data: row ?? options.data,
   } as Cache.WriteFragmentOptions<TData, TVariables>);
+  landSeededListRows(row ?? options.data);
 }
 
 /**

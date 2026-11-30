@@ -1,3 +1,6 @@
+import { appConfig } from './appConfig';
+import { env } from './env';
+
 /**
  * Capabilities that ship inside a feature and can be switched off per fork, per
  * build, or per user by the server, so the feature around them works as it did
@@ -11,6 +14,7 @@ export type FeatureFlag =
   | 'homeChangeFeed'
   | 'ingredientPaste'
   | 'listChangeFeed'
+  | 'listRowStore'
   | 'pantryChangeFeed'
   | 'pantrySuggestions'
   | 'pantryTrackingFoundation'
@@ -45,6 +49,9 @@ const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
   // A shopping list kept current by the API's change feed; off, its screens
   // refresh through their own reads and no feed request is sent.
   listChangeFeed: true,
+  // Shopping lists held as rows in a SQLite store on the device, a spike
+  // measured against Apollo's cache; off, the lists live in Apollo's cache.
+  listRowStore: false,
   // A pantry kept current by the same feed; off, its subscription and reads do it.
   pantryChangeFeed: true,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
@@ -112,3 +119,18 @@ export function resolveFeatureFlags(
     ...parseFeatureFlagOverrides(buildOverrides),
   };
 }
+
+// A build's flags cannot change while it runs, so they resolve once, at the
+// first read rather than at load: the build config is a platform service.
+let buildFlags: Record<FeatureFlag, boolean> | undefined;
+
+/**
+ * Whether the build allows `flag`. The whole answer for a flag the server does
+ * not own, so launch code that runs before React reads one here; React reads
+ * every flag through `useFeatureFlag`, which adds the server's half.
+ */
+export const buildAllows = (flag: FeatureFlag): boolean =>
+  (buildFlags ??= resolveFeatureFlags(
+    appConfig.featureFlags,
+    env.FEATURE_FLAGS,
+  ))[flag];

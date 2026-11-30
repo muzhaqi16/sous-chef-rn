@@ -1,4 +1,5 @@
 import type { ApolloCache, OperationVariables } from '@apollo/client';
+import type { RowWrites } from '#apollo/rowStore/rowWrites';
 import type { DocumentNode } from 'graphql';
 import { orderAnswer } from '#apollo/links/answerOrderingLink';
 import {
@@ -68,6 +69,8 @@ export class PendingWrites {
   private sending = new Map<string, Sending>();
   /** The newest version answers returned: a layer's copy of a row can lag it. */
   private answeredVersions = new Map<string, number>();
+  /** The row store, when it shows some operations' writes instead of a layer. */
+  private rows: RowWrites | null = null;
 
   constructor(
     private readonly cache: ApolloCache,
@@ -80,7 +83,43 @@ export class PendingWrites {
   }
 
   get(id: string): PendingWrite | undefined {
-    return this.writes.find(write => write.id === id);
+    return this.writes.find(write => write.id === id) ?? this.rows?.get(id);
+  }
+
+  /**
+   * The row store takes the writes of the operations it binds: the queue still
+   * reaches every write through this one door, and a write the row store holds
+   * shows in its rows instead of a layer. Null hands them back.
+   */
+  attachRows(rows: RowWrites | null): void {
+    if (rows === this.rows) return;
+    const previous = this.rows;
+    this.rows = rows;
+    if (previous) {
+      const handedBack = previous.pending();
+      previous.clear();
+      this.writes = [...this.writes, ...handedBack];
+    }
+    if (rows) {
+      const bound = this.writes.filter(write =>
+        rows.binds(write.operationName),
+      );
+      this.writes = this.writes.filter(
+        write => !rows.binds(write.operationName),
+      );
+      rows.restore(bound);
+    }
+    this.rebuild();
+  }
+
+  /** A read's answer refreshes the rows the row store holds. */
+  refreshRows(answer: unknown): void {
+    this.rows?.refresh(answer);
+  }
+
+  /** Whether the row store holds the write `id`. */
+  private heldByRows(id: string): boolean {
+    return this.rows?.holds(id) ?? false;
   }
 
   /** Never inside `cache.batch`, which undoes a layer added in its `update`. */
@@ -94,13 +133,26 @@ export class PendingWrites {
     if (!local) {
       throw new Error(`No local write is registered for ${operationName}`);
     }
+    const rows = this.rows?.binds(operationName) ? this.rows : null;
     const write: PendingWrite = {
       id: generateId(),
       operationName,
       document,
       variables: local.keyed ? withIdempotencyKey(variables) : variables,
-      inputs: { ...given, ...local.capture?.(this.cache, variables) },
+      inputs: {
+        ...given,
+        ...(rows
+          ? rows.capture(operationName, variables, {
+              given,
+              reference: this.cache,
+            })
+          : local.capture?.(this.cache, variables)),
+      },
     };
+    if (rows) {
+      rows.begin(write);
+      return write;
+    }
     this.writes.push(write);
     this.layered = true;
     this.cache.recordOptimisticTransaction(
@@ -244,6 +296,10 @@ export class PendingWrites {
    * before the send.
    */
   amend(id: string, inputs: LocalInputs): void {
+    if (this.heldByRows(id)) {
+      this.rows?.amend(id, inputs);
+      return;
+    }
     this.writes = this.writes.map(write =>
       write.id === id
         ? { ...write, inputs: { ...write.inputs, ...inputs } }
@@ -264,6 +320,11 @@ export class PendingWrites {
 
   /** Refused, or superseded: the screen ends on what is under it. */
   drop(id: string): void {
+    if (this.heldByRows(id)) {
+      this.queued.delete(id);
+      this.rows?.drop(id);
+      return;
+    }
     if (!this.remove(id)) return;
     this.rebuild();
   }
@@ -284,13 +345,25 @@ export class PendingWrites {
 
   /** Writes the person sent back: they show again, and the queue carries them. */
   reopen(writes: readonly PendingWrite[]): void {
-    this.writes = [...this.writes, ...writes];
     writes.forEach(write => this.queued.add(write.id));
+    const rows = this.rows;
+    const bound = rows
+      ? writes.filter(write => rows.binds(write.operationName))
+      : [];
+    if (rows && bound.length > 0) rows.reopen(bound);
+    this.writes = [
+      ...this.writes,
+      ...writes.filter(write => !bound.includes(write)),
+    ];
     this.rebuild();
   }
 
   /** The server refused a queued write for good. */
   refuse(id: string): void {
+    if (this.heldByRows(id)) {
+      this.drop(id);
+      return;
+    }
     const write = this.get(id);
     if (!write) return;
     try {
@@ -310,6 +383,11 @@ export class PendingWrites {
    * layer shows the answer meanwhile, as `apply` expects a root without it.
    */
   confirm(id: string, data?: unknown): void {
+    if (this.heldByRows(id)) {
+      this.queued.delete(id);
+      this.rows?.confirm(id, data);
+      return;
+    }
     const write = this.get(id);
     if (!write) return;
     this.queued.delete(id);
@@ -331,6 +409,20 @@ export class PendingWrites {
     moves: (write: PendingWrite) => boolean,
   ): void {
     const { mintedId } = adoption;
+    const moved = (write: PendingWrite) => {
+      const sending = this.sending.get(write.id);
+      const { input } = write.variables;
+      return sending &&
+        !sending.mintedIds.includes(mintedId) &&
+        isRecord(input) &&
+        moves(write)
+        ? {
+            ...write.variables,
+            input: inputOnSurvivingRow(input, adoption),
+          }
+        : write.variables;
+    };
+    this.rows?.mapVariables(moved);
     this.writes = this.writes.map(write => {
       const sending = this.sending.get(write.id);
       const { input } = write.variables;
@@ -356,6 +448,8 @@ export class PendingWrites {
     const holding = held();
     const gone = [...this.queued].filter(id => !holding.has(id));
     if (gone.length === 0) return;
+    const rowsGone = gone.filter(id => this.heldByRows(id));
+    if (rowsGone.length > 0) this.rows?.follow(new Map(), rowsGone);
     gone.forEach(id => this.remove(id));
     this.rebuild();
   }
@@ -367,6 +461,10 @@ export class PendingWrites {
   followQueue(stored: readonly PendingWrite[]): void {
     const carried = new Map(stored.map(({ id, variables }) => [id, variables]));
     const gone = [...this.queued].filter(id => !carried.has(id));
+    this.rows?.follow(
+      carried,
+      gone.filter(id => this.heldByRows(id)),
+    );
     gone.forEach(id => this.remove(id));
     this.writes = this.writes.map(write => ({
       ...write,
@@ -377,12 +475,19 @@ export class PendingWrites {
 
   /** The writes a stored queue carries, over a cache that holds none. */
   restore(writes: readonly PendingWrite[]): void {
-    this.writes = [...writes];
     this.queued = new Set(writes.map(write => write.id));
+    const rows = this.rows;
+    if (rows) {
+      rows.restore(writes.filter(write => rows.binds(write.operationName)));
+      this.writes = writes.filter(write => !rows.binds(write.operationName));
+    } else {
+      this.writes = [...writes];
+    }
     this.rebuild();
   }
 
   clear(): void {
+    this.rows?.clear();
     this.writes = [];
     this.queued.clear();
     this.awaitingReads.clear();

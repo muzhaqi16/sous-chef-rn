@@ -63,6 +63,8 @@ const KEYS = [
   // Capabilities this build switches on or off, over appConfig.featureFlags:
   // `pantrySuggestions=off,ingredientPaste=on`. See src/config/featureFlags.ts.
   'FEATURE_FLAGS',
+  // A measuring build: `true` logs the list timing marks (src/utils/measureMarks.ts).
+  'MEASURE_LIST_TIMINGS',
 ];
 
 /**

@@ -45,7 +45,7 @@ export const createLocalShoppingListItem = (
 ): LocalShoppingListItem => ({ ...fields, id });
 
 /** The aisle a catalog item is shelved in, when the cache holds it. */
-function heldItemDepartment(
+export function heldItemDepartment(
   cache: ApolloCache,
   itemId: string | null | undefined,
 ): StoreDepartment | undefined {

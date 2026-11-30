@@ -54,6 +54,10 @@ import {
   type SortableListPermissions,
 } from '../SortableListActionsContext';
 import { ShoppingListRowOptionsContext } from '../SortableListThemeContext';
+import {
+  dropListRowStoreForSeeds,
+  openListRowStoreForSeeds,
+} from '#/test-utils/listRowSeed';
 
 // Jest lays nothing out, so a measured tip target reports a fixed rect.
 jest.mock('#hooks/ui/useMeasuredRect', () => {
@@ -196,6 +200,10 @@ const row = () => screen.getByTestId(shoppingListTestIDs.itemRow(ID));
 /** Runs a swipe action as a screen reader offers it. */
 const swipe = (actionName: 'edit' | 'delete') =>
   fireEvent(row(), 'accessibilityAction', { nativeEvent: { actionName } });
+
+// The spike build reads list rows from the row store a seed lands them in.
+beforeEach(openListRowStoreForSeeds);
+afterEach(dropListRowStoreForSeeds);
 
 beforeEach(() => {
   jest.clearAllMocks();

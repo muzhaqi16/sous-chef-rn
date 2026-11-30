@@ -309,7 +309,8 @@ A capability inside a feature is switched by `featureFlags` instead
 (`src/config/featureFlags.ts`): a closed `FeatureFlag` union with a default
 each. The fork's `appConfig.featureFlags` overrides the default, and a build's
 `FEATURE_FLAGS` env value (`pantrySuggestions=off`) overrides both. Code reads a
-flag only through `useFeatureFlag`. A flag the server owns
+flag only through `useFeatureFlag`, except launch code that runs before React,
+which asks `buildAllows`, the build's half of the same answer. A flag the server owns
 (`src/config/serverFeatureFlags.ts` maps each `FeatureFlagName`) is on only where
 the build allows it AND the user's `myFeatureFlags` entry is `enabled`, which is
 true exactly when its state is `ON`: a feature that needs a plan the user lacks

@@ -4,7 +4,6 @@ import { RowCard } from '#components/atoms/RowCard';
 import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
-import { useFragment } from '@apollo/client/react';
 import { useIncompleteCellReport } from '#hooks/apollo/useIncompleteCellReport';
 import Animated from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
@@ -40,9 +39,10 @@ import { motion } from '#theme/motion';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { suggestedLineCost } from '#entities/shoppingList/purchasePrice';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
+import { useLineFragment } from '#features/shoppingList/offline/useLineFragment';
 
 /**
- * The row subscribes to its own entity via `useFragment(SortableItem_item)` and
+ * The row subscribes to its own entity via `useLineFragment(SortableItem_item)` and
  * derives display data inline — there is no upstream transform pipeline.
  */
 type SwipeableListItemProps = ListRenderItemInfo<ShoppingListRowItem>;
@@ -53,10 +53,10 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
 }) => {
   // Per-entity subscription: this row re-renders only for its own cache record.
   // A recycled cell's undefined item is dropped by the list's `renderItem`.
-  const { data, complete, missing } = useFragment({
+  const { data, complete, missing } = useLineFragment({
     fragment: SortableItem_ItemFragmentDoc,
     fragmentName: 'SortableItem_item',
-    from: { __typename: 'ShoppingListItem', id: rowItem.id },
+    id: rowItem.id,
   });
   useIncompleteCellReport('SortableItem_item', missing);
 

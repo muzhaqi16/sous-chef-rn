@@ -30,6 +30,10 @@ import {
   type UseQuantityEditModal_ItemFragment,
 } from '../useQuantityEditModal.generated';
 import { useQuantityEditModal } from '../useQuantityEditModal';
+import {
+  dropListRowStoreForSeeds,
+  openListRowStoreForSeeds,
+} from '#/test-utils/listRowSeed';
 
 // The device's decimal separator is the device's.
 jest.mock('#utils/deviceLocale', () => ({
@@ -126,6 +130,10 @@ function openSheet({
   }
   return { sheet: result, sent, cache };
 }
+
+// The spike build reads list rows from the row store a seed lands them in.
+beforeEach(openListRowStoreForSeeds);
+afterEach(dropListRowStoreForSeeds);
 
 beforeEach(() => {
   jest.clearAllMocks();

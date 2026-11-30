@@ -185,7 +185,7 @@ const stringProperty = (
   return undefined;
 };
 
-const BY_ID_HOOKS = ['useFragment', 'useFragmentList'];
+const BY_ID_HOOKS = ['useFragment', 'useFragmentList', 'useLineFragment'];
 
 /**
  * `useFragment` / `useFragmentList({ fragmentName, from })`: the type comes from
@@ -250,8 +250,11 @@ const scans = PRODUCTION_ROOT_DIRS.flatMap(dir =>
   byIdReads(path.relative(ROOT, file), fs.readFileSync(file, 'utf8')),
 );
 const reads = scans.flatMap(scan => scan.reads);
-// The helper forwards its caller's options to `useFragment`; each caller is read.
-const FORWARDING_HELPER = 'src/hooks/apollo/useFragmentList.ts';
+// Each helper forwards its caller's options to `useFragment`; each caller is read.
+const FORWARDING_HELPERS = [
+  'src/hooks/apollo/useFragmentList.ts',
+  'src/features/shoppingList/offline/useLineFragment.ts',
+];
 
 describe('cells read by id', () => {
   it('finds the reads, so the check below is not vacuous', () => {
@@ -268,7 +271,9 @@ describe('cells read by id', () => {
     expect(
       scans
         .flatMap(scan => scan.unreadable)
-        .filter(at => !at.startsWith(`${FORWARDING_HELPER}:`)),
+        .filter(
+          at => !FORWARDING_HELPERS.some(helper => at.startsWith(`${helper}:`)),
+        ),
     ).toEqual([]);
   });
 
@@ -291,6 +296,14 @@ describe('cells read by id', () => {
         },
       ],
       unreadable: [],
+    });
+  });
+
+  it('reads a line read through useLineFragment, typed by its fragment', () => {
+    expect(reads).toContainEqual({
+      file: 'src/features/shoppingList/components/SortableShoppingList/SortableItem.tsx',
+      fragment: 'SortableItem_item',
+      typename: 'ShoppingListItem',
     });
   });
 

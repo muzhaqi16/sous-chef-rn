@@ -13,6 +13,7 @@ describe('resolveFeatureFlags', () => {
       homeChangeFeed: true,
       ingredientPaste: true,
       listChangeFeed: true,
+      listRowStore: false,
       pantryChangeFeed: true,
       pantrySuggestions: true,
       pantryTrackingFoundation: true,
@@ -54,6 +55,13 @@ describe('resolveFeatureFlags', () => {
     });
   });
 
+  it('lets a build turn the row store on', () => {
+    expect(resolveFeatureFlags({}, 'listRowStore=on')).toMatchObject({
+      listRowStore: true,
+      listChangeFeed: true,
+    });
+  });
+
   it('lets a build turn reading receipts on the phone off', () => {
     expect(resolveFeatureFlags({}, 'deviceReceiptReading=off')).toMatchObject({
       deviceReceiptReading: false,
@@ -72,6 +80,7 @@ describe('resolveFeatureFlags', () => {
       homeChangeFeed: true,
       ingredientPaste: true,
       listChangeFeed: true,
+      listRowStore: false,
       pantryChangeFeed: true,
       pantrySuggestions: true,
       pantryTrackingFoundation: true,

@@ -15,14 +15,12 @@ import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
 import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
-import {
-  UseToggleShoppingItem_ItemFragmentDoc,
-  type UseToggleShoppingItem_ItemFragment,
-} from './useToggleShoppingItem.generated';
+import { useLineSnapshot } from '#features/shoppingList/offline/useLineSnapshot';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { SHOPPING_ITEMS_PAGE_SIZE } from '#features/shoppingList/hooks/shoppingItemsPage';
 import type { PurchasedItemInput } from '#graphql/generated/schemaTypes';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
+import { startSpan } from '#utils/measureMarks';
 
 interface UseToggleShoppingItemOptions {
   listId: string | null | undefined;
@@ -34,6 +32,7 @@ export function useToggleShoppingItem({
   refetch,
 }: UseToggleShoppingItemOptions) {
   const client = useApolloClient();
+  const readLine = useLineSnapshot();
   const { t } = useTranslation();
 
   // An API unreachable while "online" queues for replay rather than raising a
@@ -64,23 +63,12 @@ export function useToggleShoppingItem({
   ) => {
     if (!listId) return unsent();
 
-    const cacheId = client.cache.identify({
-      __typename: 'ShoppingListItem',
-      id: itemId,
-    });
-    if (!cacheId) return unsent();
-
-    const snapshot =
-      client.cache.readFragment<UseToggleShoppingItem_ItemFragment>({
-        id: cacheId,
-        fragment: UseToggleShoppingItem_ItemFragmentDoc,
-        fragmentName: 'useToggleShoppingItem_item',
-        optimistic: true,
-      });
+    const snapshot = readLine(itemId);
     if (!snapshot) return unsent();
 
-    const previousIsPurchased = snapshot.purchaseInfo.isPurchased;
+    const previousIsPurchased = snapshot.isPurchased;
     const newStatus = wanted ?? !previousIsPurchased;
+    startSpan(`${newStatus ? 'bought' : 'toBuy'}:${itemId}`);
 
     // Depletion recovery: an empty source connection with totalCount > 0 means
     // the server holds unfetched items for the tab we toggled FROM.
@@ -160,19 +148,7 @@ export function useToggleShoppingItem({
   ) => {
     if (!listId) return unsent();
 
-    const cacheId = client.cache.identify({
-      __typename: 'ShoppingListItem',
-      id: itemId,
-    });
-    if (!cacheId) return unsent();
-
-    const snapshot =
-      client.cache.readFragment<UseToggleShoppingItem_ItemFragment>({
-        id: cacheId,
-        fragment: UseToggleShoppingItem_ItemFragmentDoc,
-        fragmentName: 'useToggleShoppingItem_item',
-        optimistic: true,
-      });
+    const snapshot = readLine(itemId);
     if (!snapshot) return unsent();
 
     const inputs: UpdateRowInputs = {

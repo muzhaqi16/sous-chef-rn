@@ -7,6 +7,8 @@ import {
   type StandDownOptions,
 } from '#hooks/apollo/standDownOptions';
 import { SHOPPING_LISTS_PAGE_SIZE } from './useShoppingListsQuery';
+import { heldListRowStore } from '#features/shoppingList/offline/listRowStore';
+import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
 
 /**
  * The account's shopping lists, metadata only — no items. Public because other
@@ -15,7 +17,33 @@ import { SHOPPING_LISTS_PAGE_SIZE } from './useShoppingListsQuery';
  * the lists offline once the overview has loaded, and asks for the overview's
  * page, so a picker that loads first leaves the overview whole.
  */
-export function useShoppingListsLite({
+export function useShoppingListsLite(options: StandDownOptions = {}) {
+  const onRows = heldListRowStore() !== null;
+  const apollo = useApolloShoppingListsLite(
+    onRows ? { ...options, skip: true } : options,
+  );
+  // Typed as the Apollo read, so the row store's answer cannot drift from it.
+  const rows: ReturnType<typeof useApolloShoppingListsLite> = useRowListsLite(
+    onRows && !options.skip,
+    options.skip ?? false,
+  );
+  return onRows ? rows : apollo;
+}
+
+/** The lists from the row store, in the shape the Apollo read returns. */
+function useRowListsLite(active: boolean, skip: boolean) {
+  const { lists, loading, refetch } = useRowShoppingLists(active);
+  const state = useDataState({
+    loading,
+    error: undefined,
+    hasResult: !loading,
+    isEmpty: lists.length === 0,
+    skipped: skip,
+  });
+  return { lists, loading, state, refetch };
+}
+
+function useApolloShoppingListsLite({
   skip = false,
   fetchPolicy,
 }: StandDownOptions = {}) {
