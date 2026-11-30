@@ -1,3 +1,4 @@
+import { decodeRow } from '#apollo/rowStore/rowTables';
 import { createElement, type ReactNode } from 'react';
 import { ApolloLink } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
@@ -103,7 +104,7 @@ it('ticks a line in the row store, and queues it as before', async () => {
   const [row] =
     store?.read('SELECT * FROM shopping_list_item WHERE id = ?', [LINE]) ?? [];
   expect(sent).toBe(true);
-  expect(row && SHOPPING_LIST_ITEM_TABLE.decode(row)).toMatchObject({
+  expect(row && decodeRow(SHOPPING_LIST_ITEM_TABLE, row)).toMatchObject({
     isPurchased: true,
   });
   expect(queueStore.getPendingWrites()).toEqual([

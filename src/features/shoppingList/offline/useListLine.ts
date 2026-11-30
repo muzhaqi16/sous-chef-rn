@@ -1,3 +1,4 @@
+import { decodeRow } from '#apollo/rowStore/rowTables';
 import type { RowStore } from '#apollo/rowStore/rowStore';
 import { useRowRead } from '#apollo/rowStore/useLiveRows';
 import {
@@ -11,7 +12,7 @@ const readLine = (store: RowStore, id: string): ShoppingListItemRow | null => {
     `SELECT * FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE id = ?`,
     [id],
   );
-  return row ? SHOPPING_LIST_ITEM_TABLE.decode(row) : null;
+  return row ? decodeRow(SHOPPING_LIST_ITEM_TABLE, row) : null;
 };
 
 /** One line as the row store holds it; renders again only when it changes. */

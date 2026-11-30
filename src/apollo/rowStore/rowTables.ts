@@ -9,6 +9,8 @@ export interface RowColumn {
   /** The field's response key, as the documents select it. */
   name: string;
   kind: ColumnKind;
+  /** A leaf the schema lets be null reads back as null when empty. */
+  nullable?: boolean;
 }
 
 /** A column copied out of a nested field, so a query can filter or sort on it. */
@@ -16,14 +18,21 @@ export interface LiftedColumn extends RowColumn {
   path: readonly string[];
 }
 
-/** One table, as `scripts/generate-row-tables.mjs` derives it from a document. */
+/**
+ * One table, as `scripts/generate-row-tables.mjs` derives it from a document;
+ * `TRow` is the row type generated from the same selection.
+ */
 export interface RowTable<TRow> {
   name: string;
   typename: string;
   columns: readonly RowColumn[];
   lifted: readonly LiftedColumn[];
   indexes: readonly (readonly string[])[];
-  decode: (row: SqlRow) => TRow;
+  /**
+   * Types only, never set: carries `TRow` to `decodeRow`, as a
+   * `TypedDocumentNode` carries its result type in `__apiType`.
+   */
+  readonly rowType?: (row: SqlRow) => TRow;
 }
 
 const SQL_TYPE: Record<ColumnKind, string> = {
@@ -126,40 +135,34 @@ export function encodeRow<TRow>(
   return { ...encodeColumns(table, object), id: object.id };
 }
 
-// Readers the generated decoders use. A column only ever holds what
-// `encodeColumns` wrote for its kind, so each reads back the same kind.
-
-export const textOf = (value: SqlValue | undefined): string =>
-  typeof value === 'string' ? value : String(value ?? '');
-
-export const maybeTextOf = (value: SqlValue | undefined): string | null =>
-  value === null || value === undefined ? null : textOf(value);
-
-export const numberOf = (value: SqlValue | undefined): number =>
-  typeof value === 'number' ? value : Number(value ?? 0);
-
-export const maybeNumberOf = (value: SqlValue | undefined): number | null =>
-  value === null || value === undefined ? null : numberOf(value);
-
-export const booleanOf = (value: SqlValue | undefined): boolean =>
-  value === 1 || value === '1';
-
-export const maybeBooleanOf = (value: SqlValue | undefined): boolean | null =>
-  value === null || value === undefined ? null : booleanOf(value);
-
-/** A nested field, read back as the generated type its column was written from. */
-export function jsonOf<T>(value: SqlValue | undefined): T {
-  // The column holds `JSON.stringify` of a value of this very type.
-  return JSON.parse(typeof value === 'string' ? value : 'null') as T;
+/** One column, read back as the kind `encodeColumns` wrote it as. */
+function readColumn(column: RowColumn, value: SqlValue | undefined): unknown {
+  if (column.kind === 'json') {
+    return JSON.parse(typeof value === 'string' ? value : 'null');
+  }
+  if (value === null || value === undefined) {
+    if (column.nullable) return null;
+  }
+  switch (column.kind) {
+    case 'boolean':
+      return value === 1 || value === '1';
+    case 'integer':
+    case 'real':
+      return typeof value === 'number' ? value : Number(value ?? 0);
+    case 'text':
+      return typeof value === 'string' ? value : String(value ?? '');
+    default:
+      return null;
+  }
 }
 
-/** An enum column, read back as its enum: it was written from one. */
-export function enumOf<T extends string>(value: SqlValue | undefined): T {
-  return textOf(value) as T;
-}
-
-export function maybeEnumOf<T extends string>(
-  value: SqlValue | undefined,
-): T | null {
-  return value === null || value === undefined ? null : enumOf<T>(value);
+/** A stored row as its table's row type, lifted columns included. */
+export function decodeRow<TRow>(table: RowTable<TRow>, row: SqlRow): TRow {
+  const decoded: Record<string, unknown> = {};
+  for (const column of [...table.columns, ...table.lifted]) {
+    decoded[column.name] = readColumn(column, row[column.name]);
+  }
+  // `TRow` is generated from the selection the columns are, and each column
+  // holds only what `encodeColumns` wrote for its kind.
+  return decoded as TRow;
 }

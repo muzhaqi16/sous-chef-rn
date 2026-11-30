@@ -4,7 +4,7 @@ import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
 import { LOCAL_WRITES } from '#apollo/pendingWrites/localWriteRegistry';
 import type { PendingWrite } from '#apollo/pendingWrites/types';
 import { RowStore } from '#apollo/rowStore/rowStore';
-import { schemaOf } from '#apollo/rowStore/rowTables';
+import { decodeRow, schemaOf } from '#apollo/rowStore/rowTables';
 import { RowWrites } from '#apollo/rowStore/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
@@ -52,12 +52,12 @@ const line = (id: string) => {
   const [row] = store.read('SELECT * FROM shopping_list_item WHERE id = ?', [
     id,
   ]);
-  return row ? SHOPPING_LIST_ITEM_TABLE.decode(row) : null;
+  return row ? decodeRow(SHOPPING_LIST_ITEM_TABLE, row) : null;
 };
 
 const list = (id = 'list-1') => {
   const [row] = store.read('SELECT * FROM shopping_list WHERE id = ?', [id]);
-  return row ? SHOPPING_LIST_TABLE.decode(row) : null;
+  return row ? decodeRow(SHOPPING_LIST_TABLE, row) : null;
 };
 
 const shadowCount = () =>

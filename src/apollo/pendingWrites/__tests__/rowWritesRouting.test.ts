@@ -1,12 +1,6 @@
 import { makeCache } from '#apollo/cache';
 import { RowStore } from '#apollo/rowStore/rowStore';
-import {
-  maybeTextOf,
-  numberOf,
-  schemaOf,
-  textOf,
-  type RowTable,
-} from '#apollo/rowStore/rowTables';
+import { decodeRow, schemaOf, type RowTable } from '#apollo/rowStore/rowTables';
 import { RowWrites } from '#apollo/rowStore/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { isRecord } from '#utils/isRecord';
@@ -35,15 +29,10 @@ const LINE: RowTable<LineRow> = {
   columns: [
     { name: 'id', kind: 'text' },
     { name: 'version', kind: 'integer' },
-    { name: 'itemName', kind: 'text' },
+    { name: 'itemName', kind: 'text', nullable: true },
   ],
   lifted: [],
   indexes: [],
-  decode: row => ({
-    id: textOf(row.id),
-    version: numberOf(row.version),
-    itemName: maybeTextOf(row.itemName),
-  }),
 };
 
 const inputOf = (variables: Record<string, unknown>) =>
@@ -56,7 +45,7 @@ let pending: PendingWrites;
 
 const shown = () => {
   const [row] = store.read('SELECT * FROM line WHERE id = ?', ['a']);
-  return row ? LINE.decode(row) : null;
+  return row ? decodeRow(LINE, row) : null;
 };
 
 const rename = (itemName: string) =>

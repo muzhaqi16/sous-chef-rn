@@ -1,3 +1,4 @@
+import { decodeRow } from '#apollo/rowStore/rowTables';
 import type { RowStore } from '#apollo/rowStore/rowStore';
 import { useTableRead } from '#apollo/rowStore/useLiveRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
@@ -71,7 +72,7 @@ const readLines = (store: RowStore, listId: string, bought: boolean) => {
       const version = store.rowVersion(SHOPPING_LIST_ITEM_TABLE.name, id);
       const kept = nodes.get(id);
       if (kept?.version === version) return kept.node;
-      const node = listNodeOf(SHOPPING_LIST_ITEM_TABLE.decode(row));
+      const node = listNodeOf(decodeRow(SHOPPING_LIST_ITEM_TABLE, row));
       nodes.set(id, { version, node });
       return node;
     });

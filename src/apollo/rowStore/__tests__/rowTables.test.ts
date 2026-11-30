@@ -5,7 +5,7 @@ import {
 } from '#features/shoppingList/offline/listRows.generated';
 import { StoreDepartment } from '#graphql/generated/schemaTypes';
 import { RowStore } from '../rowStore';
-import { encodeColumns, encodeRow, schemaOf } from '../rowTables';
+import { decodeRow, encodeColumns, encodeRow, schemaOf } from '../rowTables';
 
 const LINE = {
   __typename: 'ShoppingListItem',
@@ -37,7 +37,7 @@ describe('the list row tables', () => {
     const [held] = store.read('SELECT * FROM shopping_list_item WHERE id = ?', [
       'line-1',
     ]);
-    const line = held && SHOPPING_LIST_ITEM_TABLE.decode(held);
+    const line = held && decodeRow(SHOPPING_LIST_ITEM_TABLE, held);
 
     expect(line).toMatchObject({
       id: 'line-1',

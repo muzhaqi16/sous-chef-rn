@@ -1,3 +1,4 @@
+import { decodeRow } from '#apollo/rowStore/rowTables';
 import { useApolloClient } from '@apollo/client/react';
 import { SHOPPING_LIST_ITEM_TABLE } from './listRows.generated';
 import { heldListRowStore } from './listRowStore';
@@ -26,7 +27,7 @@ export function useLineSnapshot(): (itemId: string) => LineSnapshot | null {
         [itemId],
       );
       if (!held) return null;
-      const line = SHOPPING_LIST_ITEM_TABLE.decode(held);
+      const line = decodeRow(SHOPPING_LIST_ITEM_TABLE, held);
       return { version: line.version, isPurchased: line.isPurchased };
     }
     const cacheId = client.cache.identify({

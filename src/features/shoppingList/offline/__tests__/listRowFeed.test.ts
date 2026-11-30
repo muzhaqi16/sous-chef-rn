@@ -1,3 +1,4 @@
+import { decodeRow } from '#apollo/rowStore/rowTables';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { PendingWrite } from '#apollo/pendingWrites/types';
 import { registerApolloClient } from '#apollo/clientRegistry';
@@ -51,7 +52,7 @@ const shownLine = (id: string) => {
     heldListRowStore()?.read('SELECT * FROM shopping_list_item WHERE id = ?', [
       id,
     ]) ?? [];
-  return row ? SHOPPING_LIST_ITEM_TABLE.decode(row) : null;
+  return row ? decodeRow(SHOPPING_LIST_ITEM_TABLE, row) : null;
 };
 
 const cursorOf = (scope: string) =>

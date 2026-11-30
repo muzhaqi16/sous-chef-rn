@@ -1,3 +1,4 @@
+import { decodeRow } from '#apollo/rowStore/rowTables';
 import type { RowStore } from '#apollo/rowStore/rowStore';
 import { useTableRead } from '#apollo/rowStore/useLiveRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
@@ -117,14 +118,14 @@ const readLists = (store: RowStore) =>
     .read(
       `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE isTemplate = 0 OR isTemplate IS NULL ORDER BY isDefault DESC, updatedAt DESC, id`,
     )
-    .map(row => listedOf(SHOPPING_LIST_TABLE.decode(row)));
+    .map(row => listedOf(decodeRow(SHOPPING_LIST_TABLE, row)));
 
 const readList = (store: RowStore, listId: string) => {
   const [row] = store.read(
     `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE id = ?`,
     [listId],
   );
-  return row ? SHOPPING_LIST_TABLE.decode(row) : null;
+  return row ? decodeRow(SHOPPING_LIST_TABLE, row) : null;
 };
 
 const readCollaborators = (store: RowStore, listId: string) =>
@@ -133,7 +134,7 @@ const readCollaborators = (store: RowStore, listId: string) =>
       `SELECT * FROM ${SHOPPING_LIST_COLLABORATOR_TABLE.name} WHERE listId = ? ORDER BY id`,
       [listId],
     )
-    .map(row => SHOPPING_LIST_COLLABORATOR_TABLE.decode(row));
+    .map(row => decodeRow(SHOPPING_LIST_COLLABORATOR_TABLE, row));
 
 const catchUp = async () => {
   feedEngine.catchUp();

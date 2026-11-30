@@ -3,7 +3,12 @@ import type { SqlRow, SqlValue } from '#platform/ports';
 import type { LocalInputs, PendingWrite } from '#apollo/pendingWrites/types';
 import { isRecord } from '#utils/isRecord';
 import type { RowStore, RowWriter } from './rowStore';
-import { encodeColumns, encodeRow, type RowTable } from './rowTables';
+import {
+  decodeRow,
+  encodeColumns,
+  encodeRow,
+  type RowTable,
+} from './rowTables';
 
 /**
  * What a mutator changes rows through: in each table's GraphQL shape, as a
@@ -261,7 +266,7 @@ export class RowWrites {
         const shadow = this.shadowOf(tx, table, row.id);
         const held = shadow ? shadow.row : this.visibleRow(tx, table, row.id);
         if (!held) continue;
-        const known = this.tableNamed(table).decode(held);
+        const known = decodeRow(this.tableNamed(table), held);
         // The same row by its key: each field merges on its own.
         const merged: Record<string, unknown> = isRecord(known)
           ? { ...known }
@@ -396,12 +401,12 @@ export class RowWrites {
     return {
       read: (table, id) => {
         const held = this.visibleRow(tx, table.name, id);
-        return held ? table.decode(held) : null;
+        return held ? decodeRow(table, held) : null;
       },
       select: (table, where, params = []) =>
         tx
           .read(`SELECT * FROM ${table.name} WHERE ${where}`, params)
-          .map(row => table.decode(row)),
+          .map(row => decodeRow(table, row)),
     };
   }
 

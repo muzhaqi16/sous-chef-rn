@@ -229,47 +229,31 @@ function objectType(type, merged, indent) {
   return `{\n${lines.join('\n')}\n${indent}}`;
 }
 
-/** How a column stores its field, and how its decoder reads it back. */
+/** How a column stores its field, and whether it may hold null. */
 function columnOf(parent, key, entry) {
   const { type } = parent.getFields()[entry.name];
   const nullable = !isNonNullType(type);
   const bare = isNonNullType(type) ? type.ofType : type;
-  if (isListType(bare) || !isLeafType(bare)) {
-    return { kind: 'json', reader: `jsonOf<${'ROW'}['${key}']>` };
-  }
-  const maybe = nullable ? 'maybe' : '';
+  if (isListType(bare) || !isLeafType(bare)) return { kind: 'json', nullable };
   if (isEnumType(bare)) {
     enumsUsed.add(bare.name);
-    return {
-      kind: 'text',
-      reader: nullable ? `maybeEnumOf<${bare.name}>` : `enumOf<${bare.name}>`,
-    };
+    return { kind: 'text', nullable };
   }
   switch (bare.name) {
     case 'Int':
-      return {
-        kind: 'integer',
-        reader: `${maybe ? 'maybeNumberOf' : 'numberOf'}`,
-      };
+      return { kind: 'integer', nullable };
     case 'Float':
-      return {
-        kind: 'real',
-        reader: `${maybe ? 'maybeNumberOf' : 'numberOf'}`,
-      };
+      return { kind: 'real', nullable };
     case 'Boolean':
-      return {
-        kind: 'boolean',
-        reader: `${maybe ? 'maybeBooleanOf' : 'booleanOf'}`,
-      };
+      return { kind: 'boolean', nullable };
     default:
-      if (SCALARS[bare.name] === 'string' || bare.name === 'ID') {
-        return { kind: 'text', reader: `${maybe ? 'maybeTextOf' : 'textOf'}` };
-      }
-      return { kind: 'json', reader: `jsonOf<${'ROW'}['${key}']>` };
+      return SCALARS[bare.name] === 'string' || bare.name === 'ID'
+        ? { kind: 'text', nullable }
+        : { kind: 'json', nullable };
   }
 }
 
-/** The leaf a lifted column copies, and how it is read back. */
+/** The leaf a lifted column copies, and how it is stored. */
 function liftedOf(rowType, { name, path }) {
   let type = schema.getType(rowType);
   let field;
@@ -289,9 +273,7 @@ function liftedOf(rowType, { name, path }) {
       : 'text';
   const ts =
     leaf.name === 'Boolean' ? 'boolean' : kind === 'text' ? 'string' : 'number';
-  const reader =
-    kind === 'boolean' ? 'booleanOf' : kind === 'text' ? 'textOf' : 'numberOf';
-  return { name, path, kind, ts, reader };
+  return { name, path, kind, ts };
 }
 
 const tables = TABLES.map(spec => {
@@ -332,17 +314,6 @@ const renderTable = table => {
         };`,
     ),
   ];
-  const decoders = [
-    ...table.fields.map(
-      field =>
-        `    ${field.key}: ${field.reader.replace('ROW', table.rowType)}(row.${
-          field.key
-        }),`,
-    ),
-    ...table.lifted.map(
-      entry => `    ${entry.name}: ${entry.reader}(row.${entry.name}),`,
-    ),
-  ];
   return `/** A \`${table.typename}\` row as the list feed answers it. */
 export interface ${table.rowType} {
 ${rowFields.join('\n')}
@@ -353,7 +324,12 @@ export const ${table.constant}: RowTable<${table.rowType}> = {
   typename: '${table.typename}',
   columns: [
 ${table.fields
-  .map(field => `    { name: '${field.key}', kind: '${field.kind}' },`)
+  .map(
+    field =>
+      `    { name: '${field.key}', kind: '${field.kind}'${
+        field.nullable ? ', nullable: true' : ''
+      } },`,
+  )
   .join('\n')}
   ],
   lifted: [${
@@ -371,25 +347,11 @@ ${table.fields
   indexes: [${table.indexes
     .map(index => `[${index.map(c => `'${c}'`).join(', ')}]`)
     .join(', ')}],
-  decode: row => ({
-${decoders.join('\n')}
-  }),
 };
 `;
 };
 
 const body = tables.map(renderTable).join('\n');
-const readers = [
-  'booleanOf',
-  'enumOf',
-  'jsonOf',
-  'maybeBooleanOf',
-  'maybeEnumOf',
-  'maybeNumberOf',
-  'maybeTextOf',
-  'numberOf',
-  'textOf',
-].filter(reader => new RegExp(`\\b${reader}\\b`).test(body));
 const version =
   createHash('sha256').update(body).digest().readUInt32BE(0) & 0x7fffffff;
 
@@ -401,10 +363,7 @@ ${
         .map(name => `  ${name},`)
         .join('\n')}\n} from '#graphql/generated/schemaTypes';\n`
     : ''
-}import {
-${readers.map(reader => `  ${reader},`).join('\n')}
-  type RowTable,
-} from '#apollo/rowStore/rowTables';
+}import type { RowTable } from '#apollo/rowStore/rowTables';
 
 /** Moves whenever a table below changes; the store's \`user_version\`. */
 export const LIST_ROWS_VERSION = ${version};

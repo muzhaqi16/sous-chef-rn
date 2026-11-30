@@ -1,14 +1,6 @@
 import type { PendingWrite } from '#apollo/pendingWrites/types';
 import { RowStore } from '../rowStore';
-import {
-  booleanOf,
-  jsonOf,
-  maybeTextOf,
-  numberOf,
-  schemaOf,
-  textOf,
-  type RowTable,
-} from '../rowTables';
+import { decodeRow, schemaOf, type RowTable } from '../rowTables';
 import { RowWrites, type RowMutatorTable } from '../rowWrites';
 
 interface LineRow {
@@ -30,21 +22,13 @@ const LINE: RowTable<LineRow> = {
   columns: [
     { name: 'id', kind: 'text' },
     { name: 'version', kind: 'integer' },
-    { name: 'name', kind: 'text' },
+    { name: 'name', kind: 'text', nullable: true },
     { name: 'done', kind: 'boolean' },
     { name: 'bought', kind: 'json' },
     { name: 'tags', kind: 'json' },
   ],
   lifted: [],
   indexes: [],
-  decode: row => ({
-    id: textOf(row.id),
-    version: numberOf(row.version),
-    name: maybeTextOf(row.name),
-    done: booleanOf(row.done),
-    bought: row.bought == null ? null : jsonOf(row.bought),
-    tags: row.tags == null ? null : jsonOf(row.tags),
-  }),
 };
 
 const MUTATORS: RowMutatorTable = {
@@ -89,7 +73,7 @@ const server = (row: Partial<LineRow> & { id: string }) => ({
 
 const shown = (id: string) => {
   const [row] = store.read('SELECT * FROM line WHERE id = ?', [id]);
-  return row ? LINE.decode(row) : null;
+  return row ? decodeRow(LINE, row) : null;
 };
 
 const shadows = () =>
