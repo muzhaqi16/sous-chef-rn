@@ -39,9 +39,8 @@ import { storeApi } from '#store';
 import { useSelectedHomeId } from '#store/useAppStore';
 import { isApiUnavailable } from '#store/slices/networkSlice';
 
-// `format` is react-native-vision-camera-barcode-scanner's BarcodeFormat, with
-// 'qr-code' normalized to 'qr' by BarcodeScannerScreen; a non-UPC format falls
-// through to `undefined` and the API auto-detects.
+// `format` is the scanner's normalized barcode format; an empty or unknown one
+// (a deep link's) falls through to `undefined` and the API auto-detects.
 const mapVisionCameraFormatToUpcFormat = (
   format?: string,
 ): UpcFormat | undefined => {
