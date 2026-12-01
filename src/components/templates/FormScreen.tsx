@@ -56,7 +56,6 @@ export const FormScreen: React.FC<FormScreenProps> = ({
   return (
     <Screen
       testID={testID}
-      scroll="form"
       leadIn={leadIn}
       header={{
         title,

@@ -27,7 +27,7 @@ optional:
 
 - **`Screen`** (`src/components/templates/Screen.tsx`) takes `header`
   (`standard | tab | none`, plus title, actions, back and close), `scroll`
-  (`none | scroll | form | list`), `gutter`, `refresh`,
+  (`none | scroll | list`), `gutter`, `refresh`,
   `state`, `footer`, and — in `scroll` mode — `onScroll` (an animated scroll
   handler) and `scrollTestID`. It never applies the top inset: the navigator
   does, and `__tests__/navigation/screenTopInset.test.tsx` renders the
@@ -76,15 +76,21 @@ optional:
   its horizontal inset; `gutter="none"` is for a `scroll="list"` screen whose
   list owns its content inset. Content below the scaffold carries no edge inset
   of its own (`__tests__/ui/pageGutterHasOneAuthor.test.ts`).
-- **Trailing space.** `scroll | form | none` pad by the bottom inset plus
+- **Trailing space.** `scroll | none` pad by the bottom inset plus
   `layout.pageBottom`; a `footer` takes the inset instead. A `list` child reads
   the same value from `useScreenListInset()`.
-- **A form's footer rides the keyboard.** In `scroll="form"` the footer sits in
-  a `KeyboardStickyView` (dropping the home-indicator inset while open, with a
-  `ThemeEpochSentinel` for its themed descendants), and the scroll view's
-  `bottomOffset` is the footer's measured height, so a focused field clears it.
-  A primary action that must stay reachable while typing belongs in the
-  footer, as `OnboardingStepScaffold`'s does.
+- **Every scrolling page keeps a focused field above the keyboard.** `scroll`,
+  the default, is `ThemedKeyboardAwareScrollView`, so a page that gains an input
+  needs no mode of its own. Measured on an SM-S908U1 (`localRelease`, A/B/A,
+  20 opens and ~1,380 scrolled frames a set, 2026-11-30): Profile's
+  `screen_interactive_duration_ms` median 26.5 / 27.5 / 26.9 ms and janky frames
+  130 / 133 / 140 against a plain `ScrollView`, inside the control-to-control
+  spread. Its footer sits in a `KeyboardStickyView` (dropping the
+  home-indicator inset while open, with a `ThemeEpochSentinel` for its themed
+  descendants), and the scroll view's `bottomOffset` is the footer's measured
+  height, so a focused field clears it. A primary action that must stay
+  reachable while typing belongs in the footer, as `OnboardingStepScaffold`'s
+  does.
 - **Back or close.** A pushed screen shows back; one presented from the bottom
   (modal or `slide_from_bottom` card) shows close in the same slot.
 - **Presets.** `SubScreen` is a pushed screen whose back returns to the previous
@@ -629,7 +635,7 @@ they read it.
   `BottomSheetFormScrollView` may import it.
 - **`bottomOffset` defaults to the density-scaled `theme.spacing.md`**, applied as
   a `withUnistyles` mapping in `BottomSheetKeyboardAwareScrollView` (sheets) and
-  `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (full-screen forms).
+  `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (scrolling pages).
   - Pass the prop only to override deliberately.
   - Never pass `undefined`: an explicit `undefined` overrides the mapping.
   - It measures from the input's bottom edge, not the caret its docstring

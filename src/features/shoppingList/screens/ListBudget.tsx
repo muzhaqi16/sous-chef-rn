@@ -26,7 +26,6 @@ export const ListBudget: React.FC<StaticScreenProps<{ listId: string }>> = ({
   return (
     <SubScreen
       title={t('labels.budgetAndPrices')}
-      scroll="form"
       state={{ value: budget.state, onRetry: budget.retry }}
       testID={shoppingListTestIDs.listBudgetScreen}
     >
