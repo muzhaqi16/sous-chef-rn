@@ -135,6 +135,8 @@ export class RowStore {
     private readonly connection: SqlConnection,
     /** How the host opened the database, for the launch to report. */
     readonly opening: RowDatabaseOpening,
+    /** Whether a table holding rows was brought to a new definition. */
+    readonly migrated: boolean,
   ) {}
 
   /**
@@ -154,7 +156,7 @@ export class RowStore {
       for (const statement of table.indexes) connection.run(statement);
     }
     if (changed) connection.run('DELETE FROM sync_cursor');
-    return new RowStore(connection, opening);
+    return new RowStore(connection, opening, changed);
   }
 
   read(sql: string, params: readonly SqlValue[] = []): SqlRow[] {

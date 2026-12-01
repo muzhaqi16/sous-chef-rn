@@ -46,13 +46,22 @@ export function openListRowStore(): RowStore | null {
   opened = store;
   writes = new RowWrites(store, LIST_ROW_TABLES, LIST_ROW_MUTATORS);
   holdKeptPositions(store);
-  reportOpen(store.opening, performance.now() - started);
+  reportOpen(
+    store.migrated ? 'migrated' : store.opening,
+    performance.now() - started,
+  );
   launchStage('held_data_ready');
   return store;
 }
 
-/** How long the store took to open, and how it opened. */
-function reportOpen(outcome: RowDatabaseOpening | 'failed', ms: number): void {
+/**
+ * How long the store took to open, and how it opened. Only a file holding rows
+ * can be migrated: a remade or in-memory store starts empty.
+ */
+function reportOpen(
+  outcome: RowDatabaseOpening | 'migrated' | 'failed',
+  ms: number,
+): void {
   emitHistogram('app_replica_open_ms', ms, { outcome });
   markDuration(`replicaOpen:${outcome}`, ms);
 }
