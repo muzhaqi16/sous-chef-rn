@@ -17,6 +17,15 @@ export const formatMonthDayYear = (date: Date): string =>
 export const formatMonthYear = (date: Date): string =>
   display(date, 'MMM yyyy');
 
+/** A month standing alone, as a calendar titles it: `L`, not `M`, which some languages inflect. */
+export const formatCalendarMonthYear = (date: Date): string =>
+  display(date, 'LLLL yyyy');
+
+export const formatCalendarMonthShort = (date: Date): string =>
+  display(date, 'LLL');
+
+export const formatYear = (date: Date): string => display(date, 'yyyy');
+
 export const formatWeekdayMonthDay = (date: Date): string =>
   display(date, 'EEE, MMM d');
 
