@@ -15,7 +15,14 @@ import {
   type ShoppingListCollaboratorRow,
   type ShoppingListRow,
 } from './listRows.generated';
-import { heldReplica } from '#replica/localReplica';
+import {
+  heldReplica,
+  holdsKind,
+  REACH_TABLE,
+  reachOf,
+} from '#replica/localReplica';
+import { queueStore } from '#apollo/offlineQueue/queueStore';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 
 export type ListedShoppingList =
   GetShoppingListsLiteQuery['shoppingLists']['edges'][number]['node'];
@@ -140,9 +147,18 @@ const catchUp = async () => {
   feedEngine.catchUp();
 };
 
-/** The account's lists from the row store, as `useShoppingListsLite` lists them. */
+// A position's kind is the feed's string.
+const LIST_KIND: string = SyncScopeKind.ShoppingList;
+
+/**
+ * The account's lists from the row store, as `useShoppingListsLite` lists them.
+ * They are `held` once the reach is read and every list in it read in full:
+ * short of that, what the store holds is not every list, so an empty read is
+ * not "no lists". Not held, they are loading while the server can be reached.
+ */
 export function useRowShoppingLists(active: boolean) {
   const store = heldReplica();
+  const offline = useIsApiUnavailable();
   const lists = useTableRead(
     store,
     SHOPPING_LIST_TABLE.name,
@@ -150,17 +166,26 @@ export function useRowShoppingLists(active: boolean) {
     readLists,
     NO_LISTS,
   );
+  const held = useTableRead(
+    store,
+    [SHOPPING_LIST_TABLE.name, REACH_TABLE],
+    'lists-held',
+    open => holdsKind(open, LIST_KIND),
+    false,
+  );
   return {
     lists: active ? lists : NO_LISTS,
-    loading: active && !store,
+    held: !active || held,
+    loading: active && (!store || (!held && !offline)),
     refetch: catchUp,
   };
 }
 
 /**
  * One list's detail from the row store: the list, its collaborators and its
- * owners. A list the store does not hold is loading while the server can be
- * reached, and held by nobody while it cannot.
+ * owners. A list the store does not hold is not found once the reach is read
+ * and leaves it out (and no create of it waits to be sent); before that it is
+ * loading while the server can be reached, and held by nobody while it cannot.
  */
 export function useRowListDetail(listId: string | null) {
   const store = heldReplica();
@@ -179,11 +204,25 @@ export function useRowListDetail(listId: string | null) {
     held => (listId ? readCollaborators(held, listId) : NO_COLLABORATORS),
     NO_COLLABORATORS,
   );
+  const reach = useTableRead(
+    store,
+    REACH_TABLE,
+    'list-reach',
+    open => reachOf(open, LIST_KIND),
+    null,
+  );
+  const notFound =
+    !!listId &&
+    !list &&
+    reach !== null &&
+    !reach.has(listId) &&
+    !queueStore.holdsCreateFor(listId);
   return {
     shoppingList: list ? detailOf(list, collaborators) : null,
     collaborators: collaborators.map(collaboratorOf),
     ownerships: list ? ownershipsOf(list) : [],
-    loading: !!listId && !list && (!store || !offline),
+    notFound,
+    loading: !!listId && !list && !notFound && (!store || !offline),
     refetch: catchUp,
   };
 }

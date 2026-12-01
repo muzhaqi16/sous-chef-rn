@@ -7,10 +7,15 @@ import { CollaboratorStatus } from '#graphql/generated/schemaTypes';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
+import { useShoppingListsQuery } from '#features/shoppingList/hooks/useShoppingListsQuery';
+import { useShoppingListItemsQuery } from '#features/shoppingList/hooks/useShoppingListItemsQuery';
 import {
   endReplicaProcess,
+  heldReplica,
   heldReplicaWrites,
   openReplica,
+  writePosition,
+  writeReach,
 } from '#replica/localReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 
@@ -162,4 +167,77 @@ it('waits for a list the device does not hold while the server is reachable', ()
   );
 
   expect(result.current.state.loading).toBe(true);
+});
+
+/** The feed's read of the reach: these lists, each read in full. */
+const reachRead = (listIds: readonly string[]) => {
+  heldReplica()?.transaction(tx => {
+    writeReach(tx, 'SHOPPING_LIST', listIds);
+    for (const id of listIds) writePosition(tx, 'SHOPPING_LIST', id, 'c1', 0);
+  });
+};
+
+it('shows a list the replica gains in the main switcher at once, and drops one it loses', () => {
+  const { result } = renderHookWithApollo(() => useShoppingListsQuery(), {
+    operationMocks: [],
+  });
+  expect(result.current.lists.map(each => each.id)).toEqual(['list-1']);
+
+  act(() => {
+    heldReplicaWrites()?.applyServer({ rows: [list('list-3', 'Party')] });
+  });
+  expect(result.current.lists.map(each => each.id)).toEqual([
+    'list-1',
+    'list-3',
+  ]);
+
+  act(() => {
+    heldReplicaWrites()?.applyServer({
+      removed: [{ table: 'shopping_list', id: 'list-1' }],
+    });
+  });
+  expect(result.current.lists.map(each => each.id)).toEqual(['list-3']);
+});
+
+it('reads a list outside the reach as not found once the reach is read', () => {
+  const { result } = renderHookWithApollo(
+    () => useShoppingListItemsQuery('list-9'),
+    { operationMocks: [] },
+  );
+  expect(result.current).toMatchObject({ notFound: false, loading: true });
+
+  act(() => reachRead(['list-1']));
+
+  expect(result.current).toMatchObject({ notFound: true, loading: false });
+});
+
+describe('before the feed has read the reach', () => {
+  beforeEach(() => {
+    resetSessionScopedStores();
+  });
+
+  const listsState = () =>
+    renderHookWithApollo(() => useShoppingListsLite().state, {
+      operationMocks: [],
+    });
+
+  it('reads no lists as loading while the server can be reached, never as none', () => {
+    expect(listsState().result.current).toBe('loading');
+  });
+
+  it('reads no lists as offline while it cannot', () => {
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: false });
+    });
+
+    expect(listsState().result.current).toBe('offline');
+  });
+
+  it('reads no lists as none once the reach says so', () => {
+    const { result } = listsState();
+
+    act(() => reachRead([]));
+
+    expect(result.current).toBe('empty');
+  });
 });

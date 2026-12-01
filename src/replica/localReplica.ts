@@ -161,6 +161,59 @@ export function writePosition(
   );
 }
 
+/** The table a read of the reach watches: each reach read writes it. */
+export const REACH_TABLE = 'reach_read';
+
+/**
+ * The scopes of `kind` the server says the person reaches, from a read of the
+ * whole reach, and when it said so; written as the feed engine reads it.
+ */
+export function writeReach(
+  tx: RowWriter,
+  kind: string,
+  scopeIds: readonly string[],
+): void {
+  const reached = new Set(scopeIds);
+  for (const { id } of tx.read('SELECT id FROM scope_reach WHERE kind = ?', [
+    kind,
+  ])) {
+    if (!reached.has(String(id))) tx.remove('scope_reach', String(id));
+  }
+  for (const id of reached) tx.put('scope_reach', { id, kind });
+  tx.put(REACH_TABLE, { id: kind, read_at: Date.now() });
+}
+
+/** The scopes of `kind` the person reaches; null before the reach was read. */
+export function reachOf(
+  store: RowStore,
+  kind: string,
+): ReadonlySet<string> | null {
+  if (
+    store.read(`SELECT 1 FROM ${REACH_TABLE} WHERE id = ?`, [kind]).length === 0
+  ) {
+    return null;
+  }
+  return new Set(
+    store
+      .read('SELECT id FROM scope_reach WHERE kind = ?', [kind])
+      .map(({ id }) => String(id)),
+  );
+}
+
+/**
+ * Whether the replica holds every scope of `kind` the person reaches: the
+ * reach read, and each scope in it read in full. Short of that, what it holds
+ * of the kind is not the whole of it, and reads as not held, never as none.
+ */
+export function holdsKind(store: RowStore, kind: string): boolean {
+  if (reachOf(store, kind) === null) return false;
+  const [unread] = store.read(
+    'SELECT COUNT(*) AS n FROM scope_reach r LEFT JOIN sync_cursor c ON c.scope_id = r.id WHERE r.kind = ? AND c.scope_id IS NULL',
+    [kind],
+  );
+  return unread?.n === 0;
+}
+
 /** The engine showing the scopes' writes, once the replica has opened. */
 export const heldReplicaWrites = (): RowWrites | null => writes;
 

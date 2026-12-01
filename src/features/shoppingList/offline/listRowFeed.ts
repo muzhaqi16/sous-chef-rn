@@ -16,6 +16,7 @@ import {
   heldReplica,
   heldReplicaWrites,
   writePosition,
+  writeReach,
   type ReplicaScope,
 } from '#replica/localReplica';
 import type { RowStore } from '#replica/rowStore';
@@ -275,6 +276,10 @@ function rowFeedAdapter(rows: RowWrites, store: RowStore): FeedAdapter {
     holdsStoredRows: (_cache, id) =>
       store.read('SELECT 1 AS held FROM sync_cursor WHERE scope_id = ?', [id])
         .length > 0,
+
+    reached: ids => {
+      store.transaction(tx => writeReach(tx, LIST_KIND, ids));
+    },
   };
 }
 
@@ -334,6 +339,7 @@ export const listFeedOnStore: FeedAdapter = {
   evict: (cache, id) => current().evict(cache, id),
   isOnScreen: id => current().isOnScreen(id),
   holdsStoredRows: (cache, id) => current().holdsStoredRows(cache, id),
+  reached: ids => current().reached?.(ids),
   storage: listFeedAdapter.storage && listStorage(listFeedAdapter.storage),
   replica: LIST_REPLICA_SCOPE,
   scopesNamedBy: (cache, ids) =>

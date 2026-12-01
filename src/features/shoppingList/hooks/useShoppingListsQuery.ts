@@ -1,4 +1,4 @@
-import { useQuery } from '@apollo/client/react';
+import { skipToken, useQuery } from '@apollo/client/react';
 import {
   GetShoppingListsLiteDocument,
   type GetShoppingListsLiteQuery,
@@ -7,6 +7,8 @@ import { extractNodes } from '#utils/connectionUtils';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { errorService } from '#services/errorService';
 import { isAbortError } from '#features/shoppingList/utils/abort';
+import { heldReplica } from '#replica/localReplica';
+import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
 
 type ShoppingListEdge = NonNullable<
   GetShoppingListsLiteQuery['shoppingLists']['edges']
@@ -25,11 +27,24 @@ export const SHOPPING_LISTS_PAGE_SIZE = 50;
  * user has, home-based and personal; `useShoppingListSelection` narrows it.
  */
 export function useShoppingListsQuery() {
+  const onRows = heldReplica() !== null;
+  const apollo = useApolloShoppingListsQuery(onRows);
+  const rows = useRowShoppingLists(onRows);
+  // Typed as the Apollo read, so the row store's answer cannot drift from it.
+  const fromRows: ReturnType<typeof useApolloShoppingListsQuery> = {
+    lists: rows.lists,
+    loading: rows.loading,
+    error: undefined,
+    hasResult: rows.held || rows.lists.length > 0,
+    refetch: rows.refetch,
+  };
+  return onRows ? fromRows : apollo;
+}
+
+function useApolloShoppingListsQuery(skip: boolean) {
   const { data, previousData, loading, error, refetch } = useQuery(
     GetShoppingListsLiteDocument,
-    {
-      variables: { first: SHOPPING_LISTS_PAGE_SIZE },
-    },
+    skip ? skipToken : { variables: { first: SHOPPING_LISTS_PAGE_SIZE } },
   );
 
   useApolloErrorLogger(GetShoppingListsLiteDocument, error);

@@ -248,6 +248,15 @@ export class FeedEngine {
     }
 
     this.evictMissing(client, reached);
+    for (const kind of this.kinds) {
+      // A reached scope's kind is the feed's string.
+      const named: string = kind;
+      this.adapterFor(kind)?.reached?.(
+        [...reached].flatMap(([id, scope]) =>
+          scope.kind === named ? [id] : [],
+        ),
+      );
+    }
     for (const [id, { kind, cursor }] of reached) {
       if (this.adapterFor(kind) && positionOf(id)?.cursor !== cursor) {
         this.owed.set(id, kind);

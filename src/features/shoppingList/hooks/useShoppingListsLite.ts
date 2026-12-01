@@ -32,11 +32,11 @@ export function useShoppingListsLite(options: StandDownOptions = {}) {
 
 /** The lists from the row store, in the shape the Apollo read returns. */
 function useRowListsLite(active: boolean, skip: boolean) {
-  const { lists, loading, refetch } = useRowShoppingLists(active);
+  const { lists, held, loading, refetch } = useRowShoppingLists(active);
   const state = useDataState({
     loading,
     error: undefined,
-    hasResult: !loading,
+    hasResult: held || lists.length > 0,
     isEmpty: lists.length === 0,
     skipped: skip,
   });

@@ -26,8 +26,7 @@ export function useShoppingListItemsQuery(listId: string | null | undefined) {
   // Typed as the Apollo read, so the row store's answer cannot drift from it.
   const fromRows: ReturnType<typeof useApolloShoppingListItemsQuery> = {
     shoppingList: rows.shoppingList,
-    // A list the server takes away leaves the store; none is "not found".
-    notFound: false,
+    notFound: rows.notFound,
     loading: rows.loading,
     error: undefined,
     refetch: rows.refetch,

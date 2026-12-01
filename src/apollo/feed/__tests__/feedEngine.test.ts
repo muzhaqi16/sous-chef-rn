@@ -30,6 +30,7 @@ import {
 } from '#/test-utils/queuedMutation';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { listFeedAdapter } from '#features/shoppingList/offline/listFeed';
+import { listFeedOnStore } from '#features/shoppingList/offline/listRowFeed';
 import { useStore } from '#store';
 import type { FeedPokesSubscription } from '../feed.generated';
 import { FeedEngine } from '../feedEngine';
@@ -85,6 +86,32 @@ describe('catching up', () => {
     await run();
 
     expect(pulls).toEqual([]);
+  });
+
+  it('tells each kind the scopes the person reaches, once read whole', async () => {
+    const reached = jest.spyOn(listFeedOnStore, 'reached');
+    hold('list-a', 'a-1');
+    hold('list-b', 'b-1');
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { id: 'list-a', cursor: 'a-1' },
+          { id: 'list-b', cursor: 'b-1' },
+        ]),
+    });
+
+    await run();
+
+    expect(reached).toHaveBeenCalledWith(['list-a', 'list-b']);
+  });
+
+  it('tells no kind its reach from a read that failed', async () => {
+    const reached = jest.spyOn(listFeedOnStore, 'reached');
+    mockClient = clientOver({ scopes: () => fault() });
+
+    await run();
+
+    expect(reached).not.toHaveBeenCalled();
   });
 
   it('pulls only the list that moved', async () => {

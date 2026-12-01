@@ -28,14 +28,23 @@ export interface RowSchema {
 
 /**
  * The store's own tables: the server's copy of a row a pending write touched,
- * how far each scope has been read (with the feed kind it belongs to), and the
- * removals kept against older reads.
+ * how far each scope has been read (with the feed kind it belongs to), the
+ * removals kept against older reads, and the scopes the server last said the
+ * person reaches, with when it said so for each kind.
  */
-const KERNEL_TABLES = ['row_shadow', 'sync_cursor', 'row_tombstone'];
+const KERNEL_TABLES = [
+  'row_shadow',
+  'sync_cursor',
+  'row_tombstone',
+  'scope_reach',
+  'reach_read',
+];
 const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_shadow (table_name TEXT NOT NULL, id TEXT NOT NULL, row TEXT, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT, snapshot_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS row_tombstone (table_name TEXT NOT NULL, id TEXT NOT NULL, removed_at INTEGER NOT NULL, PRIMARY KEY (table_name, id))',
+  'CREATE TABLE IF NOT EXISTS scope_reach (id TEXT PRIMARY KEY, kind TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS reach_read (id TEXT PRIMARY KEY, read_at INTEGER NOT NULL)',
 ];
 
 const createStatement = (name: string, columns: readonly ColumnSchema[]) =>

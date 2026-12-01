@@ -68,26 +68,32 @@ export const keptReadsOf = (store: RowStore): number =>
 const unsubscribed = () => () => {};
 
 /**
- * A read of `table` that renders again only after a transaction touched it.
- * `key` names the read; `none` is what it gives with no store open. `read`
- * gets its last value, to keep what an unrelated change left as it was.
+ * A read of `table` (or of several) that renders again only after a
+ * transaction touched one. `key` names the read; `none` is what it gives with
+ * no store open. `read` gets its last value, to keep what an unrelated change
+ * left as it was.
  */
 export function useTableRead<T>(
   store: RowStore | null,
-  table: string,
+  table: string | readonly string[],
   key: string,
   read: (store: RowStore, previous: T | undefined) => T,
   none: T,
 ): T {
-  const name = `${table}:${key}`;
+  const tables = typeof table === 'string' ? [table] : table;
+  const name = `${tables.join('+')}:${key}`;
   return useSyncExternalStore(
     store
-      ? listener => counted(store, name, () => store.watch([table], listener))
+      ? listener => counted(store, name, () => store.watch(tables, listener))
       : unsubscribed,
     () =>
       store
-        ? cached(store, name, store.tableVersion(table), previous =>
-            read(store, previous),
+        ? cached(
+            store,
+            name,
+            // Each table's version only grows, so their sum moves with any of them.
+            tables.reduce((sum, each) => sum + store.tableVersion(each), 0),
+            previous => read(store, previous),
           )
         : none,
   );
