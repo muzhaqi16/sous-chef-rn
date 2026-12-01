@@ -1,4 +1,8 @@
-import { skipToken, useFragment, useQuery } from '@apollo/client/react';
+import { skipToken, useQuery } from '@apollo/client/react';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { heldReplica } from '#replica/localReplica';
+import { useRowFragment } from '#replica/useRowFragment';
+import { useRowBatches } from '#features/pantry/offline/useRowBatches';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
@@ -16,6 +20,9 @@ import { isResourceAccessLostError } from '#utils/errors/graphqlErrors';
 
 /** The detail screen's item, its batches, and what the server says about both. */
 export function usePantryItemDetailData(itemId: string) {
+  // With the replica open, the stack and its batches are its rows; the read
+  // below still asks the server for the recent usage and its verdicts.
+  const onRows = heldReplica() !== null;
   // Before its create is acknowledged, a fetch can only answer that the stack
   // does not exist, and never retries. Skipping makes the ack the fetch
   // trigger; the optimistic entity renders meanwhile.
@@ -42,24 +49,26 @@ export function usePantryItemDetailData(itemId: string) {
     refetch: refetchBatches,
   } = useQuery(
     GetPantryItemBatchesDocument,
-    isUnconfirmed ? skipToken : { variables: { pantryItemId: itemId } },
+    isUnconfirmed || onRows
+      ? skipToken
+      : { variables: { pantryItemId: itemId } },
   );
   useApolloErrorLogger(GetPantryItemBatchesDocument, batchesError);
 
   // Keyed by ENTITY, not by the query result: that is what lets a locally-created
   // item render with no API at all, since `data` is undefined while the query is
   // skipped.
-  const livePantryItem = useFragment({
+  const livePantryItem = useRowFragment(PANTRY_ITEM_TABLE, {
     fragment: PantryItemDetail_PantryItemFragmentDoc,
     fragmentName: 'PantryItemDetail_pantryItem',
-    from: { __typename: 'PantryItem', id: itemId },
+    id: itemId,
   });
   const item = livePantryItem.complete ? livePantryItem.data : null;
   // What a list holds of a stack never opened here, for the screen's fallback.
-  const liveListedRow = useFragment({
+  const liveListedRow = useRowFragment(PANTRY_ITEM_TABLE, {
     fragment: PantryItem_ListedFragmentDoc,
     fragmentName: 'pantryItem_listed',
-    from: { __typename: 'PantryItem', id: itemId },
+    id: itemId,
   });
   const listedRow = liveListedRow.complete ? liveListedRow.data : null;
 
@@ -90,14 +99,15 @@ export function usePantryItemDetailData(itemId: string) {
       batchesData?.pantryItemBatchesConnection.edges.map(edge => edge.node) ??
       [],
   });
-  const batches = batchEntries.filter(
-    (b): b is PantryItemBatchFragment => b !== null,
-  );
+  const rowBatches = useRowBatches(onRows ? itemId : null);
+  const batches = onRows
+    ? rowBatches
+    : batchEntries.filter((b): b is PantryItemBatchFragment => b !== null);
 
   // Batches are a separate query, so pull-to-refresh must refetch both.
   const refreshAll = async () => {
     if (isUnconfirmed) return;
-    await Promise.all([refetch(), refetchBatches()]);
+    await Promise.all([refetch(), ...(onRows ? [] : [refetchBatches()])]);
   };
 
   return {
@@ -107,8 +117,11 @@ export function usePantryItemDetailData(itemId: string) {
     // Only how to LABEL the item's own money fields — the server derives their
     // values from these same batches.
     batchPricing: summarizeBatchPricing(batches),
-    batchTotalCount:
-      batchesData?.pantryItemBatchesConnection.totalCount ?? undefined,
+    batchTotalCount: onRows
+      ? rowBatches.length
+      : batchesData?.pantryItemBatchesConnection.totalCount ?? undefined,
+    // The usage ledger is history, read online: none is shown until it answers.
+    recentUsage: itemData?.pantryItem?.usageRecordsConnection ?? null,
     deletedOnServer,
     hiddenFromViewer,
     mergedIntoId,

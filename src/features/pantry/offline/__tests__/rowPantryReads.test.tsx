@@ -16,8 +16,15 @@ import {
 } from '#replica/localReplica';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  completeSeed,
+  renderHookWithApollo,
+} from '#/test-utils/apolloMockProvider';
+import { isRecord } from '#utils/isRecord';
+import { PantryReplicaChangesDocument } from '../pantryReplica.generated';
+import { useHeldPantryCounts } from '../../hooks/useHeldPantryCounts';
 import { usePantryQuery } from '../../hooks/usePantryQuery';
+import { usePantryItemDetailData } from '../../screens/usePantryItemDetailData';
 
 jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-12-01' }));
 
@@ -215,4 +222,75 @@ it('reads a pantry the reach leaves out as not found, never loading', () => {
   expect(result.current.state.loading).toBe(false);
   expect(result.current.state.hasResult).toBe(true);
   expect(result.current.state.pantryItems).toEqual([]);
+});
+
+it('counts the pantry for Today from the stacks held', () => {
+  const { result } = renderHookWithApollo(
+    () => useHeldPantryCounts('pantry-1', '2026-12-01'),
+    { operationMocks: [] },
+  );
+
+  expect(result.current.counts).toMatchObject({
+    totalItems: 3,
+    expiringCount: 1,
+    expiredCount: 1,
+    lowStockCount: 1,
+  });
+  expect(result.current.loading).toBe(false);
+});
+
+/** A row completed as one row of a feed page, every field the feed selects. */
+const asFeedRow = (row: Record<string, unknown>) => {
+  const answer = completeSeed(
+    PantryReplicaChangesDocument,
+    { input: { scopes: [] } },
+    { syncChanges: [{ changed: [row] }] },
+  );
+  const [page]: unknown[] =
+    isRecord(answer) && Array.isArray(answer.syncChanges)
+      ? answer.syncChanges
+      : [];
+  const [completed]: unknown[] =
+    isRecord(page) && Array.isArray(page.changed) ? page.changed : [];
+  if (!isRecord(completed)) throw new Error('No completed row');
+  return { ...completed, id: String(completed.id) };
+};
+
+it("reads a stack's detail and its batches from the rows", () => {
+  heldReplicaWrites()?.applyServer({
+    rows: [
+      {
+        table: 'pantry_item',
+        row: asFeedRow(stack('s-milk', 'Whole milk').row),
+      },
+      {
+        table: 'pantry_item_batch',
+        row: {
+          __typename: 'PantryItemBatch',
+          id: 'b-1',
+          version: 1,
+          pantryItemId: 's-milk',
+          quantity: 2,
+          status: 'ACTIVE',
+        },
+      },
+    ],
+  });
+
+  const { result } = renderHookWithApollo(
+    () => usePantryItemDetailData('s-milk'),
+    { operationMocks: [] },
+  );
+
+  expect(result.current.item).toMatchObject({
+    id: 's-milk',
+    itemName: 'Whole milk',
+  });
+  expect(result.current.listedRow).toMatchObject({ id: 's-milk' });
+  expect(result.current.batches).toEqual([
+    expect.objectContaining({ id: 'b-1', quantity: 2 }),
+  ]);
+  expect(result.current.batchTotalCount).toBe(1);
+  // The usage ledger is the online read's, which has not answered.
+  expect(result.current.recentUsage).toBeNull();
 });

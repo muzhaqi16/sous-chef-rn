@@ -317,3 +317,38 @@ export function useRowPantry({
     },
   };
 }
+
+/** A pantry's counts alone, from every stack the replica holds of it. */
+function readPantryCounts(store: RowStore, pantryId: string, today: string) {
+  const [held] = store.read(
+    `SELECT id FROM ${PANTRY_TABLE.name} WHERE id = ?`,
+    [pantryId],
+  );
+  if (!held) return undefined;
+  const stacks = store
+    .read(`SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`, [
+      pantryId,
+    ])
+    .map(row => counted(decodeRow(PANTRY_ITEM_TABLE, row)));
+  return pantryCountsOf(stacks, today, []);
+}
+
+/**
+ * A pantry's counts from the replica, by the API's rules; undefined while it
+ * holds no such pantry, loading then while the server can be reached.
+ */
+export function useRowPantryCounts(
+  pantryId: string | null,
+  today: string,
+  offline: boolean,
+) {
+  const store = heldReplica();
+  const counts = useTableRead(
+    pantryId ? store : null,
+    [PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name],
+    `pantry-counts:${pantryId ?? ''}:${today}`,
+    open => (pantryId ? readPantryCounts(open, pantryId, today) : undefined),
+    undefined,
+  );
+  return { counts, loading: !!pantryId && !counts && !offline };
+}

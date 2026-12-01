@@ -25,7 +25,7 @@ interface PantryItemInfoSectionsProps {
   quantityText: string;
   data: Pick<
     PantryItemDetailData,
-    'batches' | 'batchPricing' | 'batchTotalCount'
+    'batches' | 'batchPricing' | 'batchTotalCount' | 'recentUsage'
   >;
   actions: UsePantryItemDetailActionsResult;
   canEdit: boolean;
@@ -36,7 +36,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   itemId,
   item,
   quantityText,
-  data: { batches, batchPricing, batchTotalCount },
+  data: { batches, batchPricing, batchTotalCount, recentUsage },
   actions,
   canEdit,
 }) => {
@@ -138,10 +138,10 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
         </DetailSection>
       )}
 
-      {item.usageRecordsConnection.edges.length > 0 && (
+      {!!recentUsage && recentUsage.edges.length > 0 && (
         <PantryUsageHistory
-          usageRecords={item.usageRecordsConnection.edges}
-          totalCount={item.usageRecordsConnection.totalCount ?? undefined}
+          usageRecords={recentUsage.edges}
+          totalCount={recentUsage.totalCount ?? undefined}
           onViewAll={() =>
             toPantryUsageHistory({
               pantryItemId: itemId,

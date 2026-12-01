@@ -23,6 +23,8 @@ import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingLi
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
 import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnreadNotificationCount';
 import { TodayCountsDocument } from './useTodayOverview.generated';
+import { heldReplica } from '#replica/localReplica';
+import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
 
 /** How many of Recipes' pantry suggestions Today previews. */
 export const SUGGESTION_PREVIEW = 3;
@@ -56,9 +58,12 @@ export function useTodayOverview() {
     pantry ? `${pantry.id}:${today}` : null,
     standDown.fetchPolicy,
   );
+  // With the replica open, the pantry's stacks are counted on the device.
+  const onRows = heldReplica() !== null;
+  const held = useHeldPantryCounts(onRows ? pantry?.id ?? null : null, today);
   const countsResult = useQuery(
     TodayCountsDocument,
-    pantry && isFocused
+    pantry && isFocused && !onRows
       ? { variables: { id: pantry.id, today }, ...countsRead.policy }
       : skipToken,
   );
@@ -74,11 +79,12 @@ export function useTodayOverview() {
       : null,
   );
   // A failed read answers `undefined`; the pantry's last counts for the day stand.
-  const stats = usePreservedQueryData(
+  const answeredStats = usePreservedQueryData(
     countsData ? countsData.pantry?.stats ?? null : undefined,
     null,
     `${pantry?.id ?? ''}:${today}`,
   );
+  const stats = onRows ? held.counts ?? null : answeredStats;
 
   // The plan covering today and its meals come with the list, not after it.
   const current = useCurrentMealPlan(standDown);
@@ -155,8 +161,10 @@ export function useTodayOverview() {
   // Until the pantry resolves there is nothing to ask, which is not an answer;
   // a home with no pantry has no counts to wait for.
   const countsState = useDataState({
-    loading: countsResult.loading || (!pantry && !noPantry && !homesUnanswered),
-    error: countsResult.error,
+    loading:
+      (onRows ? held.loading : countsResult.loading) ||
+      (!pantry && !noPantry && !homesUnanswered),
+    error: onRows ? undefined : countsResult.error,
     hasResult: noPantry || stats !== null || countsData !== undefined,
     isEmpty: false,
   });
