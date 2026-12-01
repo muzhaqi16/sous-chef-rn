@@ -241,7 +241,8 @@ export type MoveToPantryInputs = {
   now: string;
 };
 
-function movedLineOf(variables: OperationVariables) {
+/** The line a move names, the stack it makes, and whether the line leaves the list. */
+export function movedLineOf(variables: OperationVariables) {
   const input: unknown = variables.input;
   if (!isRecord(input)) return null;
   const { pantryItemId, shoppingListItemId, removeFromList } = input;

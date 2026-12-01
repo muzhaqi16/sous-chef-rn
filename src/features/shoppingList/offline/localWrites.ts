@@ -1,3 +1,8 @@
+import { completeLocalStack } from '#entities/pantryItem/localStackRow';
+import {
+  PANTRY_ITEM_TABLE,
+  type PantryItemFields,
+} from '#entities/pantryItem/pantryRows.generated';
 import type { OperationVariables } from '@apollo/client';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import type {
@@ -13,6 +18,7 @@ import type { LocalShoppingListItem } from '#entities/shoppingList/items';
 import type {
   AddRowsInputs,
   CreateListInputs,
+  MoveToPantryInputs,
   RemoveRowsInputs,
   UpdateRowInputs,
 } from '#entities/shoppingList/localWrites';
@@ -20,6 +26,7 @@ import { entityFields } from '#apollo/pendingWrites/entityFields';
 import {
   addRows,
   createList,
+  movedLineOf,
   moveToPantry,
   removeList,
   removeRows,
@@ -425,7 +432,56 @@ const deleteListMutator: RowMutator<DeleteListInputs> = {
 const listFieldsMutator = entityFieldsMutator([SHOPPING_LIST_TABLE]);
 
 /** What each local-first list write changes in the row store. */
+type CompletedMove = { stackRow?: PantryItemFields };
+
+/**
+ * A move to the pantry, one write over two scopes: the stack it makes, and
+ * the line, which leaves the list or stays on it bought and stamped, as the
+ * server does. One write, so a refusal restores both and a replay moves once.
+ */
+const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
+  captures: ['stackRow'],
+  capture: (_read, variables, { given: { row, now }, reference }) => {
+    const moved = movedLineOf(variables);
+    return moved && row && now
+      ? {
+          stackRow: completeLocalStack(reference, moved.pantryItemId, row, now),
+        }
+      : {};
+  },
+  apply: (edit, { variables, inputs: { stackRow, now } }) => {
+    const moved = movedLineOf(variables);
+    if (!moved) return;
+    if (stackRow && !edit.read(PANTRY_ITEM_TABLE, stackRow.id)) {
+      edit.put(PANTRY_ITEM_TABLE, stackRow);
+    }
+    const line = edit.read(SHOPPING_LIST_ITEM_TABLE, moved.lineId);
+    if (!line) return;
+    if (moved.removeFromList) {
+      edit.remove(SHOPPING_LIST_ITEM_TABLE, line.id);
+      moveListCounts(edit, line.listId, -1, line.isPurchased ? -1 : 0);
+      return;
+    }
+    edit.patch(SHOPPING_LIST_ITEM_TABLE, line.id, {
+      purchaseInfo: {
+        ...line.purchaseInfo,
+        isPurchased: true,
+        movedToPantryAt: now,
+      },
+      updatedAt: now,
+    });
+    if (!line.isPurchased) moveListCounts(edit, line.listId, 0, 1);
+  },
+  removes: ({ variables }) => {
+    const moved = movedLineOf(variables);
+    return moved?.removeFromList
+      ? [{ table: SHOPPING_LIST_ITEM_TABLE.name, id: moved.lineId }]
+      : [];
+  },
+};
+
 export const LIST_ROW_MUTATORS: RowMutatorTable = {
+  [operationNameOf(MoveShoppingItemToPantryDocument)]: moveToPantryMutator,
   [operationNameOf(AddItemToShoppingListDocument)]: addRowsMutator,
   [operationNameOf(UpdateShoppingListItemDocument)]: updateRowMutator,
   [operationNameOf(RemoveItemFromShoppingListDocument)]: removeRowsMutator,

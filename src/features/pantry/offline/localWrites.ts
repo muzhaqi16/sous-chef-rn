@@ -93,10 +93,8 @@ import {
   drawInsideFields,
   heldStockAt,
   heldStockFields,
-  readingOf,
 } from '#entities/pantryItem/stockRows';
-import { knownLocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
-import { WriteLocalPantryItem_RowFragmentDoc } from '#entities/pantryItem/writeLocalPantryItem.generated';
+import { completeLocalStack } from '#entities/pantryItem/localStackRow';
 import { isLowOnStock } from '#entities/pantryItem/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import { columnFieldsOf } from '#replica/rowTables';
@@ -672,33 +670,16 @@ const removeBatchesOf = (edit: RowEdit, pantryItemId: string) => {
 
 type CompletedStack = { stackRow?: PantryItemFields };
 
-/**
- * A created stack's row, complete until the server answers: what the create
- * knows, else what the online tier holds, else the schema's neutral, as
- * `writeLocalPantryItem` writes it to Apollo's cache.
- */
+/** A created stack's row, complete until the server answers. */
 function completeStack(
   reference: ReferenceReader,
   variables: OperationVariables,
   { row, now }: Partial<CreateItemInputs>,
 ): CompletedStack {
   const id = stackIdOf(variables);
-  if (!id || !row || !now) return {};
-  const { neutral, neutralByType, quantity, unitId, known } =
-    knownLocalPantryItem(id, row, now);
-  const { usageRecordsConnection: _usage, ...stack } = reference.complete({
-    fragment: WriteLocalPantryItem_RowFragmentDoc,
-    fragmentName: 'writeLocalPantryItem_row',
-    neutral,
-    neutralByType,
-    known,
-  });
-  return {
-    stackRow: {
-      ...stack,
-      amountLeft: readingOf(stack.unit, quantity, unitId),
-    },
-  };
+  return id && row && now
+    ? { stackRow: completeLocalStack(reference, id, row, now) }
+    : {};
 }
 
 const createItemRows: RowMutator<CreateItemInputs & CompletedStack> = {
