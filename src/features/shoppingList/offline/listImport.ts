@@ -1,16 +1,6 @@
-import type {
-  DocumentNode,
-  NormalizedCacheObject,
-  Unmasked,
-} from '@apollo/client';
-import {
-  Kind,
-  type FragmentDefinitionNode,
-  type InlineFragmentNode,
-  type SelectionSetNode,
-} from 'graphql';
+import type { NormalizedCacheObject, Unmasked } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
-import type { FeedPosition } from '#apollo/feed/feedPositions';
+import { snapshotRowFragments, storedPositions } from '#apollo/feed/importHeld';
 import {
   apolloCachePersistence,
   scopeStorage,
@@ -26,59 +16,6 @@ import {
 import { feedRowsOf } from '#apollo/feed/rowFeedParts';
 import { LIST_ROW_TABLES } from './listRows.generated';
 
-/** The fields a selection names, by response key. */
-const fieldOf = (selection: SelectionSetNode, key: string) =>
-  selection.selections.find(
-    node =>
-      node.kind === Kind.FIELD &&
-      (node.alias?.value ?? node.name.value) === key,
-  );
-
-/**
- * The snapshot's row selection for each type, as a fragment of its own with
- * every fragment it spreads, so a cache answers a row in the feed's shape.
- */
-function snapshotRowFragments(): {
-  document: DocumentNode;
-  nameOf: ReadonlyMap<string, string>;
-} {
-  const [query, ...spread] = ListFeedSnapshotDocument.definitions;
-  const snapshot =
-    query?.kind === Kind.OPERATION_DEFINITION
-      ? fieldOf(query.selectionSet, 'syncSnapshot')
-      : undefined;
-  const rows =
-    snapshot?.kind === Kind.FIELD && snapshot.selectionSet
-      ? fieldOf(snapshot.selectionSet, 'rows')
-      : undefined;
-  const inline =
-    rows?.kind === Kind.FIELD && rows.selectionSet
-      ? rows.selectionSet.selections.filter(
-          (node): node is InlineFragmentNode =>
-            node.kind === Kind.INLINE_FRAGMENT && !!node.typeCondition,
-        )
-      : [];
-  const nameOf = new Map<string, string>();
-  const own = inline.flatMap((node): FragmentDefinitionNode[] => {
-    if (!node.typeCondition) return [];
-    const type = node.typeCondition.name.value;
-    const name = `listImport_${type}`;
-    nameOf.set(type, name);
-    return [
-      {
-        kind: Kind.FRAGMENT_DEFINITION,
-        name: { kind: Kind.NAME, value: name },
-        typeCondition: node.typeCondition,
-        selectionSet: node.selectionSet,
-      },
-    ];
-  });
-  return {
-    document: { kind: Kind.DOCUMENT, definitions: [...own, ...spread] },
-    nameOf,
-  };
-}
-
 /** The ids of the rows a stored shard lists under `connection`. */
 function shardIds(shard: unknown, connection: string): string[] {
   const held = isRecord(shard) ? shard[connection] : undefined;
@@ -88,37 +25,6 @@ function shardIds(shard: unknown, connection: string): string[] {
       ? [edge.node.id]
       : [],
   );
-}
-
-/** The lists the stored positions name, with their positions. */
-function storedPositions(kind: string): [string, FeedPosition][] {
-  const text = scopeStorage.readPositions();
-  if (!text) return [];
-  const stored: unknown = JSON.parse(text);
-  if (!Array.isArray(stored)) return [];
-  return stored.flatMap((entry: unknown): [string, FeedPosition][] => {
-    if (!Array.isArray(entry)) return [];
-    const pair: readonly unknown[] = entry;
-    const [id, position] = pair;
-    return typeof id === 'string' &&
-      isRecord(position) &&
-      position.kind === kind &&
-      typeof position.cursor === 'string'
-      ? [
-          [
-            id,
-            {
-              kind,
-              cursor: position.cursor,
-              snapshotAt:
-                typeof position.snapshotAt === 'number'
-                  ? position.snapshotAt
-                  : 0,
-            },
-          ],
-        ]
-      : [];
-  });
 }
 
 /**
@@ -140,7 +46,10 @@ function listRowsIn(
     fragmentName: 'listFeed_shard',
     data: shard,
   });
-  const { document, nameOf } = snapshotRowFragments();
+  const { document, nameOf } = snapshotRowFragments(
+    ListFeedSnapshotDocument,
+    'listImport',
+  );
   const read = (type: string, id: string): unknown => {
     const fragmentName = nameOf.get(type);
     return fragmentName
