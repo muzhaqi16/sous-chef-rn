@@ -240,7 +240,7 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
                 tone={copied ? 'success' : 'textPrimary'}
                 onPress={handleCopyJoinCode}
                 accessibilityLabel={t('homeDetail.labelJoinCode')}
-                style={styles.copyButton}
+                pulled="start"
               />
               <IconButton
                 name="share-outline"
@@ -248,7 +248,6 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
                 tone="primary"
                 onPress={handleShareJoinLink}
                 accessibilityLabel={t('labels.shareLink')}
-                style={styles.copyButton}
               />
               <IconButton
                 name="refresh-outline"
@@ -257,7 +256,7 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
                 onPress={handleRotateJoinCode}
                 accessibilityLabel={t('homeDetail.rotateJoinCodeConfirm')}
                 disabled={rotatingJoinCode}
-                style={styles.copyButton}
+                pulled="end"
               />
             </View>
           ) : null}
@@ -400,9 +399,6 @@ const styles = StyleSheet.create(theme => ({
   },
   joinCodeValue: {
     letterSpacing: 2,
-  },
-  copyButton: {
-    padding: theme.spacing.sm,
   },
   joinCodeSwitch: {
     paddingHorizontal: 0,

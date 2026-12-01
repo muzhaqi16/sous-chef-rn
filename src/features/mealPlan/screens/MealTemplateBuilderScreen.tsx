@@ -452,6 +452,8 @@ export const MealTemplateBuilderScreen: React.FC<
                   name="close-circle"
                   size="md"
                   tone="error"
+                  // Its start stays whole beside the meal's press.
+                  pulled="end"
                   onPress={() => handleRemoveItem(item)}
                   accessibilityLabel={t('a11y.removeNamed', {
                     name: mealName || t(MEAL_TYPE_LABEL_KEYS[item.mealType]),
@@ -479,6 +481,7 @@ export const MealTemplateBuilderScreen: React.FC<
               name="close-circle"
               size="sm"
               tone="textSecondary"
+              pulled
               onPress={clearRecipe}
               accessibilityLabel={t('a11y.removeNamed', {
                 name: itemRecipeName || t('mealTemplateBuilder.savedRecipe'),

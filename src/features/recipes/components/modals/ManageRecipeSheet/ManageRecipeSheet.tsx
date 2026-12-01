@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { IconButton } from '#components/atoms/IconButton';
+import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
@@ -245,10 +245,12 @@ const styles = StyleSheet.create(theme => ({
     flex: 1,
     marginRight: theme.spacing.md,
   },
+  // Whole targets side by side, the run pulled by their slack at its ends.
   headerButtons: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.md,
+    gap: theme.spacing.sm,
+    margin: -iconTargetSlack(theme, 'md'),
   },
   recipeName: {
     marginTop: theme.spacing.xs,
@@ -268,10 +270,12 @@ const styles = StyleSheet.create(theme => ({
   field: {
     gap: theme.spacing.sm,
   },
+  // Whole targets side by side, the run pulled by their slack at its ends.
   ratingContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
+    margin: -iconTargetSlack(theme, 'lg'),
   },
   ratingText: {
     marginLeft: theme.spacing.sm,

@@ -53,7 +53,7 @@ export const RecipeStepList: React.FC<RecipeStepListProps> = ({
             accessibilityLabel={t('a11y.removeNamed', {
               name: step.instruction,
             })}
-            style={styles.removeButton}
+            pulled
           />
         </AppPressable>
       ))}
@@ -100,9 +100,6 @@ const styles = StyleSheet.create(theme => ({
   },
   stepText: {
     flex: 1,
-  },
-  removeButton: {
-    padding: theme.spacing.xs,
   },
   addButton: {
     flexDirection: 'row',

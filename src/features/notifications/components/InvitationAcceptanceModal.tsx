@@ -198,7 +198,7 @@ const InvitationDetails: React.FC<InvitationDetailsProps> = ({
             tone="textSecondary"
             onPress={onClose}
             accessibilityLabel={t('labels.close')}
-            style={styles.closeButton}
+            pulled
           />
         </View>
 
@@ -303,9 +303,6 @@ const styles = StyleSheet.create(theme => ({
   },
   title: {
     flex: 1,
-  },
-  closeButton: {
-    padding: theme.spacing.xs,
   },
   content: {
     gap: theme.layout.stackGap,

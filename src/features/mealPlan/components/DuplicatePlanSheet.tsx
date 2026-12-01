@@ -153,6 +153,7 @@ const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
             onPress={() => offset.onChange(offset.value - 7)}
             accessibilityLabel={t('a11y.previousWeek')}
             filled={{ size: 'md', tone: 'background' }}
+            pulled="start"
           />
           <View style={styles.dateDisplay}>
             <Text role="bodyStrong">{formatWeekdayMonthDay(start)}</Text>
@@ -169,6 +170,7 @@ const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
             onPress={() => offset.onChange(offset.value + 7)}
             accessibilityLabel={t('a11y.nextWeek')}
             filled={{ size: 'md', tone: 'background' }}
+            pulled="end"
           />
         </View>
       </View>

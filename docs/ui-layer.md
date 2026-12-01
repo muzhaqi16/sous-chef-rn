@@ -199,8 +199,15 @@ Three rules, each held by a test:
 3. **Space is measured to what is drawn.** A touch target larger than its
    drawing is pulled by its slack, so it never takes room in the layout: a
    `TextLink` lays out at its text's height, a chip strip at its chips'
-   (`chipTargetSlack`), bar actions on the gutter (`gutterTargetGeometry`).
-   `hitSlop` cannot stand in: a touch never reaches past the parent.
+   (`chipTargetSlack`), bar actions on the gutter (`gutterTargetGeometry`), and
+   an `IconButton` at its glyph or fill (`pulled`): a row's control takes the
+   row's inset and slot gap, a heading's action leaves the heading its own
+   height. A side beside another target stays whole (`pulled="start"` or
+   `"end"`), as overhangs would overlap; a run of buttons keeps its targets
+   whole and is pulled at its ends (`iconTargetSlack`). Inside a text field the
+   border clips, so a control there keeps its target and its slack is the
+   glyph's inset. `hitSlop` cannot stand in: a touch never reaches past the
+   parent.
 
 - **`leadIn={false}`** only where the first child brings its own lead-in: a tab
   strip, or a list that starts the page, whose content takes `pageTop` from

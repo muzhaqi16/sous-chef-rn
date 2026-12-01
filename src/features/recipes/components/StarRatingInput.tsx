@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconButton } from '#components/atoms/IconButton';
+import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import type { IconSizeName } from '#components/atoms/Icon';
@@ -20,7 +20,7 @@ export const StarRatingInput: React.FC<StarRatingInputProps> = ({
 }) => {
   const { t } = useTranslation();
   return (
-    <View style={styles.container}>
+    <View style={styles.container(size)}>
       {[1, 2, 3, 4, 5].map(star => (
         <IconButton
           key={star}
@@ -37,9 +37,11 @@ export const StarRatingInput: React.FC<StarRatingInputProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  container: {
+  // Whole targets side by side, the run pulled by their slack at its ends.
+  container: (size: IconSizeName) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xs,
-  },
+    margin: -iconTargetSlack(theme, size),
+  }),
 }));

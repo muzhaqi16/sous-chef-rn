@@ -60,7 +60,7 @@ const SuggestionRow = ({
         leftElement={
           showImages ? <RowThumbnail uri={resolveImageUrl(item)} /> : null
         }
-        rightElement={
+        trailingActions={
           <QuickAddButton
             onPress={() => onSelectSuggestion(item)}
             accessibilityLabel={t('a11y.quickAdd', { name: item.name })}

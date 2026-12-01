@@ -122,11 +122,11 @@ export const ProductResultCard: React.FC<ItemCardProps> = ({
                   }
                   size="sm"
                   tone="primary"
+                  pulled
                   onPress={brandLists.onAddToList}
                   accessibilityLabel={t('barcode.brandLists.addToList', {
                     brand: item.brandName,
                   })}
-                  style={styles.brandBookmark}
                   testID={barcodeTestIDs.addBrandToList}
                 />
               ) : null}
@@ -239,10 +239,6 @@ const styles = StyleSheet.create(theme => ({
     flexShrink: 1,
   },
   // The full touch target, without growing the brand's line past its text.
-  brandBookmark: {
-    marginVertical:
-      -(theme.sizes.touchTarget.min - theme.type.body.lineHeight) / 2,
-  },
   brandListings: {
     gap: theme.spacing.xs,
   },

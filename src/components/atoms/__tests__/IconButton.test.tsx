@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { lightTheme } from '#theme/themes';
-import { IconButton } from '../IconButton';
+import { IconButton, iconTargetSlack } from '../IconButton';
 
 describe('IconButton', () => {
   const mockOnPress = jest.fn();
@@ -122,6 +122,60 @@ describe('IconButton', () => {
     expect(fill).toHaveStyle({
       width: lightTheme.sizes.iconFill.sm,
       height: lightTheme.sizes.iconFill.sm,
+    });
+  });
+
+  // A pulled button lays out at what it draws; its target overhangs by the
+  // slack, so the padding and gap around it space the glyph.
+  describe('pulled', () => {
+    const glyphSlack =
+      (lightTheme.sizes.touchTarget.min - lightTheme.sizes.icon.sm) / 2;
+    const renderPulled = (
+      pulled: boolean | 'start' | 'end',
+      filled?: { size: 'md'; tone: 'primaryLight' },
+    ) =>
+      render(
+        <IconButton
+          name="add"
+          size="sm"
+          onPress={mockOnPress}
+          accessibilityLabel="Add"
+          pulled={pulled}
+          testID="add-btn"
+          {...(filled ? { filled } : {})}
+        />,
+      );
+
+    it('reaches past its glyph by the slack on every side', () => {
+      renderPulled(true);
+      expect(iconTargetSlack(lightTheme, 'sm')).toBe(glyphSlack);
+      expect(screen.getByTestId('add-btn')).toHaveStyle({
+        minWidth: lightTheme.sizes.touchTarget.min,
+        marginVertical: -glyphSlack,
+        marginStart: -glyphSlack,
+        marginEnd: -glyphSlack,
+      });
+    });
+
+    it('keeps the side beside another target whole', () => {
+      renderPulled('end');
+      const button = screen.getByTestId('add-btn');
+      expect(button).toHaveStyle({
+        marginVertical: -glyphSlack,
+        marginEnd: -glyphSlack,
+      });
+      expect(button).not.toHaveStyle({ marginStart: -glyphSlack });
+    });
+
+    it('measures a filled button to its fill', () => {
+      renderPulled(true, { size: 'md', tone: 'primaryLight' });
+      const fillSlack =
+        (lightTheme.sizes.touchTarget.min - lightTheme.sizes.iconFill.md) / 2;
+      expect(iconTargetSlack(lightTheme, 'sm', 'md')).toBe(fillSlack);
+      expect(screen.getByTestId('add-btn')).toHaveStyle({
+        marginStart: -fillSlack,
+        marginEnd: -fillSlack,
+      });
     });
   });
 

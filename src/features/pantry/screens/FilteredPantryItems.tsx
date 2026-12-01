@@ -193,7 +193,7 @@ const FilteredRenderItemComponent: React.FC<FilteredRenderItemProps> = ({
           })
         }
         accessibilityLabel={t('labels.addToShoppingList')}
-        style={styles.actionButton}
+        pulled
       />
     ) : null;
 
@@ -544,8 +544,5 @@ const styles = StyleSheet.create(theme => ({
   },
   listHeader: {
     paddingBottom: theme.layout.stackGap,
-  },
-  actionButton: {
-    padding: theme.spacing.xs,
   },
 }));

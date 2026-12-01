@@ -126,7 +126,8 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
               accessibilityLabel={t('a11y.clearField', {
                 label: label ?? t('labels.selectDate'),
               })}
-              style={styles.clearButton}
+              // Its start stays whole beside the field.
+              pulled="end"
             />
           ) : null}
         </View>
@@ -163,9 +164,6 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-  },
-  clearButton: {
-    padding: theme.spacing.sm,
   },
   inputError: {
     borderColor: theme.colors.error,

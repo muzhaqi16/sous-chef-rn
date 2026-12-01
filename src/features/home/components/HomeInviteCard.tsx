@@ -97,6 +97,7 @@ export const HomeInviteCard: React.FC<HomeInviteCardProps> = ({
             onPress={onRevoke}
             accessibilityLabel={t('a11y.revokeInvite')}
             filled={{ size: 'sm', tone: 'error', shape: 'rounded' }}
+            pulled
           />
         )}
       </View>

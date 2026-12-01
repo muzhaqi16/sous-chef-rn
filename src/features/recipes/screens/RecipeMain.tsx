@@ -321,6 +321,7 @@ const RecipeMainInner: React.FC = () => {
             accessibilityRole="button"
             disabled={busy}
             filled={{ size: 'md', tone: 'background' }}
+            pulled
           />
         </View>
         <Text role="caption" tone="secondary">
@@ -348,6 +349,7 @@ const RecipeMainInner: React.FC = () => {
           name="close"
           size="sm"
           tone="textSecondary"
+          pulled
           onPress={() => {
             screen.clearSearch();
             searchInputRef.current?.clear();

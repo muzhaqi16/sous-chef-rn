@@ -60,6 +60,7 @@ export const CaptureRows: React.FC = () => {
                   name="close"
                   size="sm"
                   tone="textSecondary"
+                  pulled
                   onPress={() => settle(entry.id)}
                   accessibilityLabel={t('labels.close')}
                   accessibilityRole="button"

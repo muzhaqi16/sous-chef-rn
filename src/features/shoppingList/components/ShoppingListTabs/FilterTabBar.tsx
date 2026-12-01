@@ -65,6 +65,8 @@ export function FilterTabBar<TKey extends string>({
             disabled={btn.disabled}
             accessibilityLabel={btn.accessibilityLabel}
             testID={testID}
+            // Beside another target its start stays whole.
+            pulled={idx === actionButtons.length - 1 && 'end'}
           />
         ) : (
           <TextLink

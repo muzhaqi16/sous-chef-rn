@@ -1,7 +1,6 @@
 import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { useTranslation, type TranslationKey } from '#i18n';
-import { StyleSheet } from 'react-native-unistyles';
 import type { CreateItemFormData } from '#features/catalog/utils/itemValidation';
 import {
   StorageState,
@@ -77,21 +76,9 @@ export const ScanUpcButton: React.FC<{ onPress: () => void }> = ({
       onPress={onPress}
       accessibilityLabel={t('addItemForm.scanUpcA11y')}
       accessibilityRole="button"
-      style={scanButtonStyles.button}
     />
   );
 };
-
-const scanButtonStyles = StyleSheet.create(theme => ({
-  button: {
-    width: 44,
-    height: 44,
-    borderRadius: theme.radii.md,
-    borderCurve: 'continuous',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-}));
 
 type TabFieldGroups = {
   primary: FieldDef<CreateItemFormData>[];

@@ -152,6 +152,7 @@ export const UsualStoresScreen: React.FC<
                   name={pin.icon}
                   size="md"
                   tone={item.pinned ? 'primary' : 'textSecondary'}
+                  pulled
                   onPress={pin.onPress}
                   accessibilityLabel={t(pin.labelKey)}
                   accessibilityRole="button"

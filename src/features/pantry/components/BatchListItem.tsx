@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconButton } from '#components/atoms/IconButton';
+import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { useMoney } from '#domain/money';
 import { useTranslation } from '#i18n';
 import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
@@ -192,7 +192,6 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
               onPress={() => onUse(batch.id)}
               accessibilityLabel={t('a11y.useFromBatch')}
               testID={pantryTestIDs.batchUse(batch.id)}
-              style={styles.actionButton}
             />
           ) : null}
           {!batch.isOpened && !!onOpen && (
@@ -202,7 +201,6 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
               tone="primary"
               onPress={() => onOpen(batch.id)}
               accessibilityLabel={t('a11y.openBatch')}
-              style={styles.actionButton}
             />
           )}
           {onCorrectSize && holdsContents ? (
@@ -212,7 +210,6 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
               tone="primary"
               onPress={() => onCorrectSize(batch.id)}
               accessibilityLabel={t('correctWeight.title')}
-              style={styles.actionButton}
             />
           ) : null}
           {!!onWaste && (
@@ -222,7 +219,6 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
               tone="error"
               onPress={() => onWaste(batch.id)}
               accessibilityLabel={t('a11y.wasteBatch')}
-              style={styles.actionButton}
             />
           )}
         </View>
@@ -269,13 +265,14 @@ const styles = StyleSheet.create(theme => ({
   metaText: {
     marginTop: theme.spacing.xs,
   },
+  // Whole targets side by side, the run pulled by their slack at its ends: the
+  // first glyph a gap from the text, the last on the row's edge.
   actions: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
-    marginLeft: theme.spacing.md,
+    marginVertical: -iconTargetSlack(theme, 'xsPlus'),
+    marginStart: theme.spacing.md - iconTargetSlack(theme, 'xsPlus'),
+    marginEnd: -iconTargetSlack(theme, 'xsPlus'),
     paddingTop: theme.spacing['2xs'],
-  },
-  actionButton: {
-    padding: theme.spacing.xs,
   },
 }));
