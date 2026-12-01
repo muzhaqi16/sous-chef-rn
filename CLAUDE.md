@@ -335,7 +335,7 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
 - **`Screen` never applies the top inset** — the navigator does. A bare
   `<SafeAreaView>` (no `edges`) insets all four sides.
 - **A sheet's shell is `Sheet`** (`view | form | list`), its bar in gorhom's
-  handle slot; `view` scrolls its content, `form` supplies the keyboard offset.
+  handle slot; `view` and `form` scroll their content, a form sized to it.
   A sheet whose scrollable fills it is `list` (`sheetScrollableIsBounded.test.ts`).
 - **A `Dialog` stays mounted and is driven by `visible`**: unmounting it skips
   the fade-out and can orphan its scrim on Android. Content goes in
