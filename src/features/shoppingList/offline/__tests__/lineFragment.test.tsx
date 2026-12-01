@@ -7,14 +7,15 @@ import { UseMoveToAisleModal_ItemFragmentDoc } from '#features/shoppingList/hook
 import { UsePurchaseAmountModal_ItemFragmentDoc } from '#features/shoppingList/hooks/usePurchaseAmountModal.generated';
 import { UseQuantityEditModal_ItemFragmentDoc } from '#features/shoppingList/hooks/useQuantityEditModal.generated';
 import {
-  endListRowStoreProcess,
-  heldListRowWrites,
-  openListRowStore,
-} from '../listRowStore';
+  endReplicaProcess,
+  heldReplicaWrites,
+  openReplica,
+} from '#replica/localReplica';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { useLineFragment } from '../useLineFragment';
 
 /**
- * With `listRowStore` on, a line's cell and sheets read their fragments from
+ * With `localReplica` on, a line's cell and sheets read their fragments from
  * the row store: each gets the fields its own fragment selects.
  */
 
@@ -40,15 +41,15 @@ const LINE = {
 };
 
 beforeEach(() => {
-  openListRowStore();
-  heldListRowWrites()?.applyServer({
+  openReplica(REPLICA_SCOPES);
+  heldReplicaWrites()?.applyServer({
     rows: [{ table: 'shopping_list_item', row: LINE }],
   });
 });
 
 afterEach(() => {
   resetSessionScopedStores();
-  endListRowStoreProcess();
+  endReplicaProcess();
 });
 
 it.each<[string, TypedDocumentNode<{ id: string }>]>([
@@ -104,7 +105,7 @@ it('reads a line the store does not hold as incomplete', () => {
 
 it('reads a line lacking a field the fragment needs as incomplete', () => {
   const { storeDepartment: _department, ...lacking } = LINE;
-  heldListRowWrites()?.applyServer({
+  heldReplicaWrites()?.applyServer({
     rows: [{ table: 'shopping_list_item', row: { ...lacking, id: 'line-2' } }],
   });
 

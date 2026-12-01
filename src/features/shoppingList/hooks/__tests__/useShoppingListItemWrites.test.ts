@@ -20,8 +20,8 @@ import { toastService } from '#services/toastService';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
 import { useShoppingListItemWrites } from '../useShoppingListItemWrites';
 import {
-  dropListRowStoreForSeeds,
-  openListRowStoreForSeeds,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 
 jest.mock('#utils/deviceLocale', () => ({
@@ -103,8 +103,8 @@ function setup(outcome: 'applied' | 'refused') {
 }
 
 // The spike build reads list rows from the row store a seed lands them in.
-beforeEach(openListRowStoreForSeeds);
-afterEach(dropListRowStoreForSeeds);
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 beforeEach(() => {
   jest.useFakeTimers();

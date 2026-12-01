@@ -3,33 +3,35 @@ import { resolveFeatureFlags } from '#config/featureFlags';
 import type { ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 
-type ListRowStoreModule =
-  typeof import('#features/shoppingList/offline/listRowStore');
+type ReplicaModule = typeof import('#replica/localReplica');
+type FeedRegistryModule = typeof import('#apollo/feed/feedRegistry');
 type ListRowsModule =
   typeof import('#features/shoppingList/offline/listRows.generated');
 
 /**
- * Whether the suite runs as the spike build, which holds lists in the row
- * store: `FEATURE_FLAGS=listRowStore=on npx jest …`.
+ * Whether the suite runs as the build that holds lists in the local replica:
+ * `FEATURE_FLAGS=localReplica=on npx jest …`.
  */
-export const LIST_ROW_STORE_ON = resolveFeatureFlags(
+export const LOCAL_REPLICA_ON = resolveFeatureFlags(
   appConfig.featureFlags,
   process.env.FEATURE_FLAGS,
-).listRowStore;
+).localReplica;
 
-// Loaded only in the spike build, so other runs never load the row store.
-const listRowStore = () =>
-  jest.requireActual<ListRowStoreModule>(
-    '#features/shoppingList/offline/listRowStore',
+// Loaded only in the replica build, so other runs never load the replica.
+const replica = () =>
+  jest.requireActual<ReplicaModule>('#replica/localReplica');
+
+/** In the replica build, opens the replica a seed lands list rows in. */
+export function openReplicaForSeeds(): void {
+  if (!LOCAL_REPLICA_ON) return;
+  const { REPLICA_SCOPES } = jest.requireActual<FeedRegistryModule>(
+    '#apollo/feed/feedRegistry',
   );
-
-/** In the spike build, opens the row store a seed lands list rows in. */
-export function openListRowStoreForSeeds(): void {
-  if (LIST_ROW_STORE_ON) listRowStore().openListRowStore();
+  replica().openReplica(REPLICA_SCOPES);
 }
 
 /**
- * In the spike build, the list rows a cache seed holds land in the row store
+ * In the replica build, the list rows a cache seed holds land in the replica
  * too, as the device holds them there, once the suite has opened it. Each is
  * completed for the feed's selection (`complete`), as the feed answers it.
  */
@@ -37,7 +39,7 @@ export function landSeededListRows(
   data: unknown,
   complete: (row: Record<string, unknown>) => Record<string, unknown>,
 ): void {
-  if (!LIST_ROW_STORE_ON) return;
+  if (!LOCAL_REPLICA_ON) return;
   const { LIST_ROW_TABLES } = jest.requireActual<ListRowsModule>(
     '#features/shoppingList/offline/listRows.generated',
   );
@@ -62,16 +64,16 @@ export function landSeededListRows(
   // Only where the suite opened the store: elsewhere the code under test
   // reads Apollo's cache in either build.
   if (rows.length > 0)
-    listRowStore().heldListRowWrites()?.applyServer({ rows });
+    replica().heldReplicaWrites()?.applyServer({ rows });
 }
 
-/** In the spike build, the row store goes after each test, as the process does. */
-export function dropListRowStoreForSeeds(): void {
-  if (!LIST_ROW_STORE_ON) return;
+/** In the replica build, the replica goes after each test, as the process does. */
+export function dropReplicaForSeeds(): void {
+  if (!LOCAL_REPLICA_ON) return;
   jest
     .requireActual<typeof import('#store/sessionScopedStores')>(
       '#store/sessionScopedStores',
     )
     .resetSessionScopedStores();
-  listRowStore().endListRowStoreProcess();
+  replica().endReplicaProcess();
 }

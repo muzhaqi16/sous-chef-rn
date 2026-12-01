@@ -1,5 +1,6 @@
 import type { ApolloCache, ApolloClient } from '@apollo/client';
 import type { CacheShards } from '#apollo/offline/ApolloCachePersistence';
+import type { ReplicaScope } from '#replica/localReplica';
 import type {
   SyncPageStatus,
   SyncScopeKind,
@@ -66,6 +67,8 @@ export interface FeedAdapter {
   holdsStoredRows(cache: ApolloCache, scopeId: string): boolean;
   /** The kind's rows kept apart from what loads at launch, if any. */
   readonly storage?: CacheShards;
+  /** The kind's tables and mutators where the local replica holds it. */
+  readonly replica?: ReplicaScope;
   /**
    * The stored scopes holding the rows these ids name, which a queued write's
    * layer needs in memory; null when one of them cannot be placed. A kind that

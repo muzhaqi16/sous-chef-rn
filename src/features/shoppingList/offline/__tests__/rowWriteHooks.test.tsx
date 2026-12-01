@@ -13,11 +13,12 @@ import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/s
 import { useToggleShoppingItem } from '#features/shoppingList/hooks/mutations/useToggleShoppingItem';
 import { SHOPPING_LIST_ITEM_TABLE } from '../listRows.generated';
 import {
-  endListRowStoreProcess,
-  heldListRowStore,
-  heldListRowWrites,
-  restoreListRows,
-} from '../listRowStore';
+  endReplicaProcess,
+  heldReplica,
+  heldReplicaWrites,
+  restoreReplica,
+} from '#replica/localReplica';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 
 // The build holds lists as rows, as launch's restore step reads it.
 jest.mock('#config/buildFlags', () => ({
@@ -49,7 +50,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetSessionScopedStores();
-  endListRowStoreProcess();
+  endReplicaProcess();
   queueStore.clearQueueForUser('user-1');
   useStore.setState({ user: null, isOnline: true, apiReachable: true });
 });
@@ -59,9 +60,9 @@ it('ticks a line in the row store, and queues it as before', async () => {
     [],
     [createQueueLink(), ApolloLink.empty()],
   );
-  restoreListRows(client.cache);
-  const store = heldListRowStore();
-  heldListRowWrites()?.applyServer({
+  restoreReplica(client.cache, REPLICA_SCOPES);
+  const store = heldReplica();
+  heldReplicaWrites()?.applyServer({
     rows: [
       {
         table: 'shopping_list',

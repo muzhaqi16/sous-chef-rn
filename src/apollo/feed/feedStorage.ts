@@ -3,6 +3,7 @@ import {
   scopeStorage,
   type CacheShards,
 } from '#apollo/offline/ApolloCachePersistence';
+import { heldReplica } from '#replica/localReplica';
 import { logger } from '#utils/environment';
 import {
   clearPositions,
@@ -18,8 +19,11 @@ function restorePositions(cache: ApolloCache): void {
   try {
     const stored = JSON.parse(text) as [string, FeedPosition][];
     for (const [scopeId, position] of stored) {
+      const adapter = adapterOfKind(position.kind);
+      // The open replica keeps its scopes' positions with their rows.
+      if (adapter?.replica && heldReplica()) continue;
       // A position never outlives its rows: lost with them, the scope reads in full.
-      if (adapterOfKind(position.kind)?.holdsStoredRows(cache, scopeId)) {
+      if (adapter?.holdsStoredRows(cache, scopeId)) {
         holdPosition(scopeId, position);
       }
     }

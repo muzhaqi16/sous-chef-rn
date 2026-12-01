@@ -30,14 +30,15 @@ import { createHeldFieldLink } from '#apollo/links/heldFieldLink';
 import { createAnswerNotesLink } from '#apollo/links/answerNotesLink';
 import { FEATURE_ANSWER_NOTES } from '#features/registry.cache';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { LIST_ROW_STORE_ON } from './listRowSeed';
+import { LOCAL_REPLICA_ON } from './listRowSeed';
 import { clearPositions } from '#apollo/feed/feedPositions';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import {
-  endListRowStoreProcess,
-  heldListRowWrites,
-  restoreListRows,
-} from '#features/shoppingList/offline/listRowStore';
+  endReplicaProcess,
+  heldReplicaWrites,
+  restoreReplica,
+} from '#replica/localReplica';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import {
   ErrorCode,
   ErrorDisposition,
@@ -94,8 +95,8 @@ export const OTHER_USER = {
 export const LIST_ID = 'list-1';
 
 // The suite on the row store, as the spike build runs:
-// `FEATURE_FLAGS=listRowStore=on npx jest --testPathPattern __tests__/sync/`.
-const ROWS_ON = LIST_ROW_STORE_ON;
+// `FEATURE_FLAGS=localReplica=on npx jest --testPathPattern __tests__/sync/`.
+const ROWS_ON = LOCAL_REPLICA_ON;
 
 /** An access token the refresh scheduler can read, expiring in an hour. */
 const ACCESS_TOKEN = [
@@ -963,13 +964,13 @@ export class ListSyncHarness {
     this.latest = null;
     if (ROWS_ON) {
       // As launch's restore step does, where it ran before this client.
-      restoreListRows(this.client.cache);
+      restoreReplica(this.client.cache, REPLICA_SCOPES);
       await act(async () => {
         feedEngine.start([SyncScopeKind.ShoppingList]);
         await settleFeed(this.server);
       });
-      if (!heldListRowWrites()) {
-        throw new Error('The row store did not open with listRowStore on');
+      if (!heldReplicaWrites()) {
+        throw new Error('The replica did not open with localReplica on');
       }
     }
     const client = this.client;
@@ -1136,7 +1137,7 @@ export class ListSyncHarness {
     if (ROWS_ON) {
       feedEngine.stop();
       clearPositions();
-      endListRowStoreProcess();
+      endReplicaProcess();
     }
     queueStore.invalidateCache();
     queueStore.setCurrentUserId(USER.id);
@@ -1185,7 +1186,7 @@ export class ListSyncHarness {
       feedEngine.stop();
       clearPositions();
       resetSessionScopedStores();
-      endListRowStoreProcess();
+      endReplicaProcess();
       // A pass here is real only if the list never read Apollo's cache.
       if (this.server.received(GetShoppingListItemsFilteredDocument) > 0) {
         throw new Error('The list read Apollo, not the row store');

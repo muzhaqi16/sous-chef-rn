@@ -7,7 +7,7 @@ import {
   type StandDownOptions,
 } from '#hooks/apollo/standDownOptions';
 import { SHOPPING_LISTS_PAGE_SIZE } from './useShoppingListsQuery';
-import { heldListRowStore } from '#features/shoppingList/offline/listRowStore';
+import { heldReplica } from '#replica/localReplica';
 import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
 
 /**
@@ -18,7 +18,7 @@ import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListRe
  * page, so a picker that loads first leaves the overview whole.
  */
 export function useShoppingListsLite(options: StandDownOptions = {}) {
-  const onRows = heldListRowStore() !== null;
+  const onRows = heldReplica() !== null;
   const apollo = useApolloShoppingListsLite(
     onRows ? { ...options, skip: true } : options,
   );

@@ -27,12 +27,13 @@ export interface RowSchema {
 
 /**
  * The store's own tables: the server's copy of a row a pending write touched,
- * how far each scope has been read, and the removals kept against older reads.
+ * how far each scope has been read (with the feed kind it belongs to), and the
+ * removals kept against older reads.
  */
 const KERNEL_TABLES = ['row_shadow', 'sync_cursor', 'row_tombstone'];
 const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_shadow (table_name TEXT NOT NULL, id TEXT NOT NULL, row TEXT, PRIMARY KEY (table_name, id))',
-  'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, cursor TEXT, snapshot_at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, kind TEXT NOT NULL, cursor TEXT, snapshot_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS row_tombstone (table_name TEXT NOT NULL, id TEXT NOT NULL, removed_at INTEGER NOT NULL, PRIMARY KEY (table_name, id))',
 ];
 
@@ -142,6 +143,8 @@ export class RowStore {
     readonly opening: RowDatabaseOpening,
     /** Whether a table holding rows was brought to a new definition. */
     readonly migrated: boolean,
+    /** Whether this open made the database: it held no table before. */
+    readonly created: boolean,
   ) {}
 
   /**
@@ -154,8 +157,13 @@ export class RowStore {
   static open(name: string, schema: RowSchema): RowStore {
     const { connection, opening } = requirePlatform('rowDatabase').open(name);
     let changed = false;
+    let created = false;
     try {
       connection.run('PRAGMA secure_delete = ON');
+      const [existing] = connection.run(
+        'SELECT count(*) AS tables FROM sqlite_master',
+      );
+      created = existing?.tables === 0;
       for (const statement of KERNEL_SCHEMA) connection.run(statement);
       for (const table of schema.tables) {
         changed = holdTable(connection, table) || changed;
@@ -166,11 +174,22 @@ export class RowStore {
       connection.close();
       throw error;
     }
-    return new RowStore(connection, opening, changed);
+    return new RowStore(connection, opening, changed, created);
   }
 
   read(sql: string, params: readonly SqlValue[] = []): SqlRow[] {
     return this.connection.run(sql, params);
+  }
+
+  /** How many bytes the database takes: its pages, at their size. */
+  bytes(): number {
+    const [count] = this.read('PRAGMA page_count');
+    const [size] = this.read('PRAGMA page_size');
+    const pages = count?.page_count;
+    const pageSize = size?.page_size;
+    return typeof pages === 'number' && typeof pageSize === 'number'
+      ? pages * pageSize
+      : 0;
   }
 
   /**

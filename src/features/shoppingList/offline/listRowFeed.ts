@@ -12,7 +12,13 @@ import type {
   FeedPage,
   FeedScopeCursor,
 } from '#apollo/feed/types';
-import type { RowStore, RowWriter } from '#replica/rowStore';
+import {
+  heldReplica,
+  heldReplicaWrites,
+  writePosition,
+  type ReplicaScope,
+} from '#replica/localReplica';
+import type { RowStore } from '#replica/rowStore';
 import type { RowWrites, ServerRow } from '#replica/rowWrites';
 import { SyncPageStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
@@ -23,11 +29,7 @@ import {
   SHOPPING_LIST_TABLE,
 } from './listRows.generated';
 import { listFeedAdapter } from './listFeed';
-import {
-  heldListRowStore,
-  heldListRowWrites,
-  restoreListRows,
-} from './listRowStore';
+import { LIST_ROW_MUTATORS } from './localWrites';
 import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
@@ -40,6 +42,8 @@ import {
 } from '#apollo/offline/ApolloCachePersistence';
 
 const SNAPSHOT_PAGE_SIZE = 100;
+// A position's kind is the feed's string.
+const LIST_KIND: string = SyncScopeKind.ShoppingList;
 const TABLE_OF = new Map<string, string>(
   LIST_ROW_TABLES.map(table => [table.typename, table.name]),
 );
@@ -125,20 +129,6 @@ function appliedOf(entries: unknown): FeedApplied[] {
   });
 }
 
-function writeCursor(
-  tx: RowWriter,
-  scopeId: string,
-  cursor: string,
-  snapshotAt?: number,
-): void {
-  tx.read(
-    'INSERT INTO sync_cursor (scope_id, cursor, snapshot_at) VALUES (?, ?, ?) ' +
-      'ON CONFLICT(scope_id) DO UPDATE SET cursor = excluded.cursor, ' +
-      'snapshot_at = COALESCE(?, sync_cursor.snapshot_at)',
-    [scopeId, cursor, snapshotAt ?? 0, snapshotAt ?? null],
-  );
-}
-
 /** Every row the device holds for a list, the server's copies included. */
 function rowsOfList(store: RowStore, listId: string) {
   const held = [SHOPPING_LIST_ITEM_TABLE, SHOPPING_LIST_COLLABORATOR_TABLE]
@@ -184,7 +174,7 @@ const pageOf = (
         removed: removedOf(entry.removed),
         readAt,
         also: tx => {
-          if (cursor) writeCursor(tx, scopeId, cursor);
+          if (cursor) writePosition(tx, LIST_KIND, scopeId, cursor);
         },
       }),
   };
@@ -265,7 +255,8 @@ function rowFeedAdapter(rows: RowWrites, store: RowStore): FeedAdapter {
               ),
               readAt,
               also: tx => {
-                if (cursor) writeCursor(tx, id, cursor, Date.now());
+                if (cursor)
+                  writePosition(tx, LIST_KIND, id, cursor, Date.now());
               },
             }),
         },
@@ -291,8 +282,8 @@ let adapter: { rows: RowWrites; feed: FeedAdapter } | null = null;
 
 /** The row adapter while the row store is open; null with it closed. */
 function rowFeed(): FeedAdapter | null {
-  const rows = heldListRowWrites();
-  const store = heldListRowStore();
+  const rows = heldReplicaWrites();
+  const store = heldReplica();
   if (!rows || !store) return null;
   if (adapter?.rows !== rows)
     adapter = { rows, feed: rowFeedAdapter(rows, store) };
@@ -300,9 +291,6 @@ function rowFeed(): FeedAdapter | null {
 }
 
 const current = (): FeedAdapter => rowFeed() ?? listFeedAdapter;
-
-// A position's kind is the feed's string.
-const LIST_KIND: string = SyncScopeKind.ShoppingList;
 
 /**
  * Where the list kind keeps its rows: the row store, where the build holds
@@ -314,7 +302,7 @@ function listStorage(shards: CacheShards): CacheShards {
   return {
     ...shards,
     restore(cache) {
-      if (!restoreListRows(cache)) shards.restore(cache);
+      if (!heldReplica()) shards.restore(cache);
     },
     save(cache, stored, previous) {
       const eager = shards.save(cache, stored, previous);
@@ -328,6 +316,13 @@ function listStorage(shards: CacheShards): CacheShards {
   };
 }
 
+/** The lists' tables and mutators, which the replica holds where the build allows. */
+const LIST_REPLICA_SCOPE: ReplicaScope = {
+  kind: LIST_KIND,
+  tables: LIST_ROW_TABLES,
+  mutators: LIST_ROW_MUTATORS,
+};
+
 /**
  * The list feed: the row store's while it is open, Apollo's cache's otherwise.
  * Shards and the scopes a layer names stay Apollo's, which only its path reads.
@@ -340,6 +335,7 @@ export const listFeedOnStore: FeedAdapter = {
   isOnScreen: id => current().isOnScreen(id),
   holdsStoredRows: (cache, id) => current().holdsStoredRows(cache, id),
   storage: listFeedAdapter.storage && listStorage(listFeedAdapter.storage),
+  replica: LIST_REPLICA_SCOPE,
   scopesNamedBy: (cache, ids) =>
     listFeedAdapter.scopesNamedBy?.(cache, ids) ?? null,
 };

@@ -13,8 +13,8 @@ import {
 } from '../useMoveToAisleModal.generated';
 import { useMoveToAisleModal } from '../useMoveToAisleModal';
 import {
-  dropListRowStoreForSeeds,
-  openListRowStoreForSeeds,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 
 const LINE: UseMoveToAisleModal_ItemFragment = {
@@ -69,8 +69,8 @@ const queued: MockDataFor<typeof UpdateShoppingListItemDocument> = {
 };
 
 // The spike build reads list rows from the row store a seed lands them in.
-beforeEach(openListRowStoreForSeeds);
-afterEach(dropListRowStoreForSeeds);
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 beforeEach(() => {
   jest.clearAllMocks();

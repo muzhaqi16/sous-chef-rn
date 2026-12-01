@@ -15,7 +15,7 @@ import {
   type ShoppingListCollaboratorRow,
   type ShoppingListRow,
 } from './listRows.generated';
-import { heldListRowStore } from './listRowStore';
+import { heldReplica } from '#replica/localReplica';
 
 export type ListedShoppingList =
   GetShoppingListsLiteQuery['shoppingLists']['edges'][number]['node'];
@@ -142,7 +142,7 @@ const catchUp = async () => {
 
 /** The account's lists from the row store, as `useShoppingListsLite` lists them. */
 export function useRowShoppingLists(active: boolean) {
-  const store = heldListRowStore();
+  const store = heldReplica();
   const lists = useTableRead(
     store,
     SHOPPING_LIST_TABLE.name,
@@ -163,7 +163,7 @@ export function useRowShoppingLists(active: boolean) {
  * reached, and held by nobody while it cannot.
  */
 export function useRowListDetail(listId: string | null) {
-  const store = heldListRowStore();
+  const store = heldReplica();
   const offline = useIsApiUnavailable();
   const list = useTableRead(
     store,

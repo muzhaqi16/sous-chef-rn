@@ -12,15 +12,16 @@ import {
   positionOf,
 } from '#apollo/feed/feedPositions';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import {
-  endListRowStoreProcess,
-  heldListRowStore,
-  heldListRowWrites,
-  LIST_ROWS_DATABASE,
-  openListRowStore,
-  restoreListRows,
-} from '../listRowStore';
+  endReplicaProcess,
+  heldReplica,
+  heldReplicaWrites,
+  openReplica,
+  REPLICA_DATABASE,
+  restoreReplica,
+} from '../localReplica';
 
 // Jest runs no dynamic `import()`, so the emit itself is what the store promises.
 jest.mock('#utils/emitHistogram');
@@ -38,49 +39,53 @@ beforeEach(() => {
 
 afterEach(() => {
   resetSessionScopedStores();
-  endListRowStoreProcess();
+  endReplicaProcess();
   clearPositions();
   jest.restoreAllMocks();
   jest.mocked(buildAllows).mockReturnValue(true);
 });
 
-describe('the list store at the restore step', () => {
-  it('stays shut where the build keeps lists in Apollo’s cache', () => {
+describe('the replica at the restore step', () => {
+  it('stays shut where the build keeps the scopes in Apollo’s cache', () => {
     jest.mocked(buildAllows).mockReturnValue(false);
     const open = jest.spyOn(requirePlatform('rowDatabase'), 'open');
 
-    expect(restoreListRows(new InMemoryCache())).toBe(false);
+    expect(restoreReplica(new InMemoryCache(), REPLICA_SCOPES)).toBe(false);
 
     expect(open).not.toHaveBeenCalled();
-    expect(heldListRowStore()).toBeNull();
+    expect(heldReplica()).toBeNull();
   });
 
-  it('opens, and shows the list writes through the cache’s pending writes', () => {
+  it('opens, and shows the scopes’ writes through the cache’s pending writes', () => {
     const cache = new InMemoryCache();
     const attach = jest.spyOn(pendingWritesOf(cache), 'setReplica');
 
-    expect(restoreListRows(cache)).toBe(true);
+    expect(restoreReplica(cache, REPLICA_SCOPES)).toBe(true);
 
-    expect(heldListRowStore()).not.toBeNull();
-    expect(attach).toHaveBeenCalledWith(heldListRowWrites());
+    expect(heldReplica()).not.toBeNull();
+    expect(attach).toHaveBeenCalledWith(heldReplicaWrites());
   });
 
   it('opens once for the process', () => {
     const open = jest.spyOn(requirePlatform('rowDatabase'), 'open');
 
-    const first = openListRowStore();
+    const first = openReplica(REPLICA_SCOPES);
 
-    expect(openListRowStore()).toBe(first);
+    expect(openReplica(REPLICA_SCOPES)).toBe(first);
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it('reports how it opened, and that held lists are ready', () => {
-    openListRowStore();
+  it('reports how it opened, its size, and that held data is ready', () => {
+    openReplica(REPLICA_SCOPES);
 
     expect(emitHistogram).toHaveBeenCalledWith(
       'app_replica_open_ms',
       expect.any(Number),
       { outcome: 'opened' },
+    );
+    expect(emitHistogram).toHaveBeenCalledWith(
+      'app_replica_size_kb',
+      expect.any(Number),
     );
     expect(emitHistogram).toHaveBeenCalledWith(
       'app_launch_stage_ms',
@@ -96,19 +101,19 @@ describe('the list store at the restore step', () => {
       opening: 'memory',
     }));
 
-    expect(restoreListRows(new InMemoryCache())).toBe(true);
-    expect(heldListRowStore()?.opening).toBe('memory');
+    expect(restoreReplica(new InMemoryCache(), REPLICA_SCOPES)).toBe(true);
+    expect(heldReplica()?.opening).toBe('memory');
   });
 
-  it('leaves the lists in Apollo’s cache, reported, where the host fails to open', () => {
+  it('leaves the scopes in Apollo’s cache, reported, where the host fails to open', () => {
     jest
       .spyOn(requirePlatform('rowDatabase'), 'open')
       .mockImplementation(() => {
         throw new Error('disk I/O error');
       });
 
-    expect(restoreListRows(new InMemoryCache())).toBe(false);
-    expect(heldListRowStore()).toBeNull();
+    expect(restoreReplica(new InMemoryCache(), REPLICA_SCOPES)).toBe(false);
+    expect(heldReplica()).toBeNull();
     expect(emitHistogram).toHaveBeenCalledWith(
       'app_replica_open_ms',
       expect.any(Number),
@@ -119,7 +124,7 @@ describe('the list store at the restore step', () => {
 
 describe('a session end', () => {
   it('empties the open store in place, its watchers told', () => {
-    const store = openListRowStore();
+    const store = openReplica(REPLICA_SCOPES);
     store?.transaction(tx =>
       tx.put('shopping_list', { id: 'list-1', name: 'Groceries' }),
     );
@@ -128,31 +133,34 @@ describe('a session end', () => {
 
     resetSessionScopedStores();
 
-    expect(heldListRowStore()).toBe(store);
+    expect(heldReplica()).toBe(store);
     expect(store?.read('SELECT * FROM shopping_list')).toEqual([]);
     expect(heard).toHaveBeenCalledWith([
       { table: 'shopping_list', ids: new Set(['list-1']) },
     ]);
   });
 
-  it('deletes a database this process never opened', () => {
-    memoryRowDatabase()
-      .open(LIST_ROWS_DATABASE)
-      .connection.run('CREATE TABLE left_behind (id TEXT PRIMARY KEY)');
+  it('deletes a database this process never opened, and the retired one', () => {
+    for (const name of [REPLICA_DATABASE, 'shopping-lists']) {
+      memoryRowDatabase()
+        .open(name)
+        .connection.run('CREATE TABLE left_behind (id TEXT PRIMARY KEY)');
+    }
 
     resetSessionScopedStores();
 
-    expect(memoryRowDatabase().holds(LIST_ROWS_DATABASE)).toBe(false);
+    expect(memoryRowDatabase().holds(REPLICA_DATABASE)).toBe(false);
+    expect(memoryRowDatabase().holds('shopping-lists')).toBe(false);
   });
 });
 
 it('keeps only the list positions it kept with its rows', () => {
-  openListRowStore()?.transaction(tx =>
+  openReplica(REPLICA_SCOPES)?.transaction(tx =>
     tx.read(
-      "INSERT INTO sync_cursor (scope_id, cursor, snapshot_at) VALUES ('list-kept', 'c-kept', 0)",
+      "INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at) VALUES ('list-kept', 'SHOPPING_LIST', 'c-kept', 0)",
     ),
   );
-  endListRowStoreProcess();
+  endReplicaProcess();
   const held = (kind: SyncScopeKind) => ({
     kind,
     cursor: 'c0',
@@ -162,7 +170,7 @@ it('keeps only the list positions it kept with its rows', () => {
   holdPosition('list-lost', held(SyncScopeKind.ShoppingList));
   holdPosition('pantry-1', held(SyncScopeKind.Pantry));
 
-  openListRowStore();
+  openReplica(REPLICA_SCOPES);
 
   expect(positionOf('list-kept')?.cursor).toBe('c-kept');
   expect(positionOf('list-lost')).toBeUndefined();

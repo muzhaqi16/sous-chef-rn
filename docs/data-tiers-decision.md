@@ -99,4 +99,4 @@ Moving one scope alone deletes none of the kernel, and leaves a permanent hybrid
 | ---------------------------------------------------------------- | ----------------------- | ---------------------------------- |
 | The import from Apollo's persisted cache                         | The three-scope cutover | The release after the cutover      |
 | Apollo's persisted copy of the moved scopes, kept for a rollback | The three-scope cutover | The release after the cutover      |
-| The `listRowStore` (later `localReplica`) build flag             | The spike               | The end of the three-scope cutover |
+| The `localReplica` build flag (the spike's `listRowStore`)       | The spike               | The end of the three-scope cutover |

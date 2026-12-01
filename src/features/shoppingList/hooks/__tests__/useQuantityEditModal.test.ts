@@ -31,8 +31,8 @@ import {
 } from '../useQuantityEditModal.generated';
 import { useQuantityEditModal } from '../useQuantityEditModal';
 import {
-  dropListRowStoreForSeeds,
-  openListRowStoreForSeeds,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 
 // The device's decimal separator is the device's.
@@ -132,8 +132,8 @@ function openSheet({
 }
 
 // The spike build reads list rows from the row store a seed lands them in.
-beforeEach(openListRowStoreForSeeds);
-afterEach(dropListRowStoreForSeeds);
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 beforeEach(() => {
   jest.clearAllMocks();

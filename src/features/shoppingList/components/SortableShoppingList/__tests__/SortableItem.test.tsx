@@ -55,8 +55,8 @@ import {
 } from '../SortableListActionsContext';
 import { ShoppingListRowOptionsContext } from '../SortableListThemeContext';
 import {
-  dropListRowStoreForSeeds,
-  openListRowStoreForSeeds,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 
 // Jest lays nothing out, so a measured tip target reports a fixed rect.
@@ -202,8 +202,8 @@ const swipe = (actionName: 'edit' | 'delete') =>
   fireEvent(row(), 'accessibilityAction', { nativeEvent: { actionName } });
 
 // The spike build reads list rows from the row store a seed lands them in.
-beforeEach(openListRowStoreForSeeds);
-afterEach(dropListRowStoreForSeeds);
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 beforeEach(() => {
   jest.clearAllMocks();

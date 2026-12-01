@@ -8,7 +8,7 @@ import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { errorService } from '#services/errorService';
 import { isAbortError } from '#features/shoppingList/utils/abort';
 import { useListReadPolicy } from './useListReadPolicy';
-import { heldListRowStore } from '#features/shoppingList/offline/listRowStore';
+import { heldReplica } from '#replica/localReplica';
 import { useRowListDetail } from '#features/shoppingList/offline/useRowListReads';
 
 export type ShoppingListDetail = NonNullable<
@@ -20,7 +20,7 @@ export type ShoppingListDetail = NonNullable<
  * The items come separately from `usePaginatedShoppingItems`.
  */
 export function useShoppingListItemsQuery(listId: string | null | undefined) {
-  const onRows = heldListRowStore() !== null;
+  const onRows = heldReplica() !== null;
   const apollo = useApolloShoppingListItemsQuery(onRows ? null : listId);
   const rows = useRowListDetail(onRows ? listId ?? null : null);
   // Typed as the Apollo read, so the row store's answer cannot drift from it.

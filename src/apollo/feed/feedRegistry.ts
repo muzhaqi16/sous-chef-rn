@@ -1,10 +1,16 @@
 import type { ApolloCache } from '@apollo/client';
 import { FEATURE_FEED_ADAPTERS } from '#features/registry.feed';
+import type { ReplicaScope } from '#replica/localReplica';
 import { isRecord } from '#utils/isRecord';
 import type { FeedAdapter } from './types';
 
 /** One entry per scope kind this build handles. */
 export const FEED_ADAPTERS: readonly FeedAdapter[] = FEATURE_FEED_ADAPTERS;
+
+/** The scopes the local replica holds, one per kind that declares its tables. */
+export const REPLICA_SCOPES: readonly ReplicaScope[] = FEED_ADAPTERS.flatMap(
+  ({ replica }) => (replica ? [replica] : []),
+);
 
 const BY_KIND: ReadonlyMap<string, FeedAdapter> = new Map(
   FEED_ADAPTERS.map(adapter => [adapter.kind, adapter]),

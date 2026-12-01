@@ -10,7 +10,7 @@ import {
   SHOPPING_LIST_TABLE,
   type ShoppingListItemRow,
 } from './listRows.generated';
-import { heldListRowStore } from './listRowStore';
+import { heldReplica } from '#replica/localReplica';
 
 /** A line as the list's own read selects it. */
 const listNodeOf = (line: ShoppingListItemRow): ShoppingListItemNode => ({
@@ -106,7 +106,7 @@ const pageOf = (
  * be reached, and reads as nothing held while it cannot.
  */
 export function useRowListLines(listId: string | null) {
-  const store = heldListRowStore();
+  const store = heldReplica();
   const offline = useIsApiUnavailable();
   const toBuy = useTableRead(
     store,

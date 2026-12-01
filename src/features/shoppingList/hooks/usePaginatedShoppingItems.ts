@@ -16,7 +16,7 @@ import type { HookReturn } from '#hooks/utils/types';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import { useListReadPolicy } from './useListReadPolicy';
 import { SHOPPING_ITEMS_PAGE_SIZE } from './shoppingItemsPage';
-import { heldListRowStore } from '#features/shoppingList/offline/listRowStore';
+import { heldReplica } from '#replica/localReplica';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
 import { endSpansAtPaint } from '#utils/measureMarks';
 
@@ -58,14 +58,14 @@ type UsePaginatedShoppingItemsResult = HookReturn<
  * on `itemsConnection` is what keeps their cache entries separate.
  */
 /**
- * The list's lines: from the row store while the \`listRowStore\` flag is on,
+ * The list's lines: from the row store while the \`localReplica\` flag is on,
  * else from Apollo. Both are called, the other one skipped, so the hooks a
  * render calls never change.
  */
 export function usePaginatedShoppingItems(
   options: UsePaginatedShoppingItemsOptions,
 ): UsePaginatedShoppingItemsResult {
-  const onRows = heldListRowStore() !== null;
+  const onRows = heldReplica() !== null;
   const apollo = useApolloShoppingItems({
     ...options,
     skip: (options.skip ?? false) || onRows,

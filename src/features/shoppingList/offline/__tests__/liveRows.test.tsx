@@ -4,11 +4,12 @@ import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { keptReadsOf } from '#replica/useLiveRows';
 import {
-  endListRowStoreProcess,
-  heldListRowStore,
-  heldListRowWrites,
-  openListRowStore,
-} from '../listRowStore';
+  endReplicaProcess,
+  heldReplica,
+  heldReplicaWrites,
+  openReplica,
+} from '#replica/localReplica';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { useListLine } from '../useListLine';
 import { useRowListLines } from '../useRowListLines';
 
@@ -37,8 +38,8 @@ const line = (id: string, itemName: string, sortOrder: string) => ({
 });
 
 beforeEach(() => {
-  openListRowStore();
-  heldListRowWrites()?.applyServer({
+  openReplica(REPLICA_SCOPES);
+  heldReplicaWrites()?.applyServer({
     rows: [
       {
         table: 'shopping_list',
@@ -58,7 +59,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetSessionScopedStores();
-  endListRowStoreProcess();
+  endReplicaProcess();
 });
 
 it('renders the ticked line again, and no other line', () => {
@@ -79,7 +80,7 @@ it('renders the ticked line again, and no other line', () => {
   ).toEqual(['a', 'b', 'c']);
 
   act(() => {
-    heldListRowWrites()?.begin({
+    heldReplicaWrites()?.begin({
       id: 'tick-b',
       operationName: operationNameOf(UpdateShoppingListItemDocument),
       document: UpdateShoppingListItemDocument,
@@ -105,7 +106,7 @@ it('keeps the untouched lines, and the tab an answer leaves alone', () => {
   const [a, , c] = list.result.current.state.unpurchased.items;
 
   act(() => {
-    heldListRowWrites()?.begin({
+    heldReplicaWrites()?.begin({
       id: 'tick-b',
       operationName: operationNameOf(UpdateShoppingListItemDocument),
       document: UpdateShoppingListItemDocument,
@@ -122,7 +123,7 @@ it('keeps the untouched lines, and the tab an answer leaves alone', () => {
   expect(toBuy[1]).toBe(c);
 
   act(() => {
-    heldListRowWrites()?.applyServer({
+    heldReplicaWrites()?.applyServer({
       rows: [
         {
           table: 'shopping_list_item',
@@ -144,7 +145,7 @@ it('keeps the untouched lines, and the tab an answer leaves alone', () => {
 });
 
 it('keeps a read while a reader of it is mounted, and none after the last', () => {
-  const store = heldListRowStore();
+  const store = heldReplica();
   const kept = () => (store ? keptReadsOf(store) : -1);
   const list = renderHook(() => useRowListLines(LIST));
   const first = renderHook(() => useListLine('a'));

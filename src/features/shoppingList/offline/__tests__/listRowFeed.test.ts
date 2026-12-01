@@ -16,11 +16,12 @@ import {
 } from '#/test-utils/feedServer';
 import { SHOPPING_LIST_ITEM_TABLE } from '../listRows.generated';
 import {
-  endListRowStoreProcess,
-  heldListRowStore,
-  heldListRowWrites,
-  restoreListRows,
-} from '../listRowStore';
+  endReplicaProcess,
+  heldReplica,
+  heldReplicaWrites,
+  restoreReplica,
+} from '#replica/localReplica';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { listFeedOnStore } from '../listRowFeed';
 
 // The build holds lists as rows, as launch's restore step reads it.
@@ -46,17 +47,16 @@ const rename = (id: string, itemName: string): PendingWrite => ({
 
 const shownLine = (id: string) => {
   const [row] =
-    heldListRowStore()?.read('SELECT * FROM shopping_list_item WHERE id = ?', [
+    heldReplica()?.read('SELECT * FROM shopping_list_item WHERE id = ?', [
       id,
     ]) ?? [];
   return row ? decodeRow(SHOPPING_LIST_ITEM_TABLE, row) : null;
 };
 
 const cursorOf = (scope: string) =>
-  heldListRowStore()?.read(
-    'SELECT cursor FROM sync_cursor WHERE scope_id = ?',
-    [scope],
-  )[0]?.cursor;
+  heldReplica()?.read('SELECT cursor FROM sync_cursor WHERE scope_id = ?', [
+    scope,
+  ])[0]?.cursor;
 
 const named = (id: string, itemName: string, version = 1) => ({
   ...line(id),
@@ -68,13 +68,13 @@ const named = (id: string, itemName: string, version = 1) => ({
 function openWith(server: Parameters<typeof clientOver>[0]) {
   const client = clientOver(server);
   registerApolloClient(client);
-  restoreListRows(client.cache);
+  restoreReplica(client.cache, REPLICA_SCOPES);
   return client;
 }
 
 afterEach(() => {
   resetSessionScopedStores();
-  endListRowStoreProcess();
+  endReplicaProcess();
   clearPositions();
   scopeStorage.clear();
 });
@@ -108,10 +108,10 @@ describe('the list feed over the row store', () => {
           }),
         ]),
     });
-    heldListRowWrites()?.applyServer({
+    heldReplicaWrites()?.applyServer({
       rows: [{ table: 'shopping_list_item', row: named('line-1', 'Milk') }],
     });
-    heldListRowWrites()?.begin(rename('line-1', 'Oat milk'));
+    heldReplicaWrites()?.begin(rename('line-1', 'Oat milk'));
 
     const answer = await listFeedOnStore.pull(client, [
       { id: LIST, cursor: 'c0' },
@@ -121,7 +121,7 @@ describe('the list feed over the row store', () => {
     // No copy of the server's old line is left to bring it back.
     expect(shownLine('line-1')).toBeNull();
     expect(
-      heldListRowStore()?.read(
+      heldReplica()?.read(
         "SELECT row FROM row_shadow WHERE id = 'line-1' AND row IS NOT NULL",
       ),
     ).toEqual([]);
@@ -132,13 +132,13 @@ describe('the list feed over the row store', () => {
       snapshot: () =>
         wholeList([named('line-1', 'Milk', 2), named('line-2', 'Eggs')]),
     });
-    heldListRowWrites()?.applyServer({
+    heldReplicaWrites()?.applyServer({
       rows: [
         { table: 'shopping_list_item', row: named('line-1', 'Milk') },
         { table: 'shopping_list_item', row: named('line-3', 'Gone') },
       ],
     });
-    heldListRowWrites()?.begin(rename('line-1', 'Oat milk'));
+    heldReplicaWrites()?.begin(rename('line-1', 'Oat milk'));
 
     const answer = await listFeedOnStore.snapshot(client, LIST);
     answer.data?.replace(client.cache);
@@ -156,20 +156,20 @@ describe('the list feed over the row store', () => {
   it('evicts the scope and keeps the writes waiting on it', async () => {
     const client = openWith({});
     const write = rename('line-1', 'Oat milk');
-    heldListRowWrites()?.applyServer({
+    heldReplicaWrites()?.applyServer({
       rows: [{ table: 'shopping_list_item', row: named('line-1', 'Milk') }],
       also: tx =>
         tx.read(
-          "INSERT INTO sync_cursor (scope_id, cursor, snapshot_at) VALUES ('list-1', 'c1', 0)",
+          "INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at) VALUES ('list-1', 'SHOPPING_LIST', 'c1', 0)",
         ),
     });
-    heldListRowWrites()?.begin(write);
+    heldReplicaWrites()?.begin(write);
 
     listFeedOnStore.evict(client.cache, LIST);
 
     expect(shownLine('line-1')).toBeNull();
     expect(cursorOf(LIST)).toBeUndefined();
-    expect(heldListRowWrites()?.holds(write.id)).toBe(true);
+    expect(heldReplicaWrites()?.holds(write.id)).toBe(true);
   });
 
   it("keeps no Apollo copy of a held list to vouch for the store's position", async () => {
@@ -188,12 +188,12 @@ describe('the list feed over the row store', () => {
 
   it('lands nothing of a page whose transaction fails', async () => {
     openWith({});
-    heldListRowWrites()?.applyServer({
+    heldReplicaWrites()?.applyServer({
       rows: [{ table: 'shopping_list_item', row: named('line-1', 'Milk') }],
     });
 
     expect(() =>
-      heldListRowWrites()?.applyServer({
+      heldReplicaWrites()?.applyServer({
         rows: [{ table: 'shopping_list_item', row: named('line-1', 'Oat', 2) }],
         also: () => {
           throw new Error('the position could not be written');

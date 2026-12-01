@@ -11,7 +11,7 @@ export type FeatureFlag =
   | 'homeChangeFeed'
   | 'ingredientPaste'
   | 'listChangeFeed'
-  | 'listRowStore'
+  | 'localReplica'
   | 'pantryChangeFeed'
   | 'pantrySuggestions'
   | 'pantryTrackingFoundation'
@@ -46,9 +46,10 @@ const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
   // A shopping list kept current by the API's change feed; off, its screens
   // refresh through their own reads and no feed request is sent.
   listChangeFeed: true,
-  // Shopping lists held as rows in a SQLite store on the device, a spike
-  // measured against Apollo's cache; off, the lists live in Apollo's cache.
-  listRowStore: false,
+  // The scopes a person changes offline held as rows in the local replica
+  // while they move there (`move-feed-scopes-to-local-replica`); off, they live
+  // in Apollo's cache. Deleted when the move ends, never shipped on.
+  localReplica: false,
   // A pantry kept current by the same feed; off, its subscription and reads do it.
   pantryChangeFeed: true,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.

@@ -13,7 +13,7 @@ describe('resolveFeatureFlags', () => {
       homeChangeFeed: true,
       ingredientPaste: true,
       listChangeFeed: true,
-      listRowStore: false,
+      localReplica: false,
       pantryChangeFeed: true,
       pantrySuggestions: true,
       pantryTrackingFoundation: true,
@@ -55,9 +55,9 @@ describe('resolveFeatureFlags', () => {
     });
   });
 
-  it('lets a build turn the row store on', () => {
-    expect(resolveFeatureFlags({}, 'listRowStore=on')).toMatchObject({
-      listRowStore: true,
+  it('lets a build turn the local replica on', () => {
+    expect(resolveFeatureFlags({}, 'localReplica=on')).toMatchObject({
+      localReplica: true,
       listChangeFeed: true,
     });
   });
@@ -80,7 +80,7 @@ describe('resolveFeatureFlags', () => {
       homeChangeFeed: true,
       ingredientPaste: true,
       listChangeFeed: true,
-      listRowStore: false,
+      localReplica: false,
       pantryChangeFeed: true,
       pantrySuggestions: true,
       pantryTrackingFoundation: true,

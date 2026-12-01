@@ -135,7 +135,7 @@ describe('RowStore', () => {
         "INSERT INTO row_shadow (table_name, id, row) VALUES ('line', 'a', NULL)",
       );
       tx.read(
-        "INSERT INTO sync_cursor (scope_id, cursor, snapshot_at) VALUES ('list-1', 'c1', 0)",
+        "INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at) VALUES ('list-1', 'SHOPPING_LIST', 'c1', 0)",
       );
     });
     first.close();

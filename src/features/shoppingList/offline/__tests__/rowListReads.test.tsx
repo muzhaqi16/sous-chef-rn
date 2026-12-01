@@ -8,13 +8,14 @@ import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePagin
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import {
-  endListRowStoreProcess,
-  heldListRowWrites,
-  openListRowStore,
-} from '../listRowStore';
+  endReplicaProcess,
+  heldReplicaWrites,
+  openReplica,
+} from '#replica/localReplica';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 
 /**
- * With `listRowStore` on, the list's read hooks answer from the row store in
+ * With `localReplica` on, the list's read hooks answer from the row store in
  * the shapes their Apollo reads return (the typecheck holds the shapes).
  */
 
@@ -52,8 +53,8 @@ const list = (
 });
 
 beforeEach(() => {
-  openListRowStore();
-  heldListRowWrites()?.applyServer({
+  openReplica(REPLICA_SCOPES);
+  heldReplicaWrites()?.applyServer({
     rows: [
       list('list-1', 'Groceries', { isDefault: true }),
       list('list-2', 'Weekly template', { isTemplate: true }),
@@ -89,7 +90,7 @@ beforeEach(() => {
 
 afterEach(() => {
   resetSessionScopedStores();
-  endListRowStoreProcess();
+  endReplicaProcess();
   useStore.setState({ isOnline: true, apiReachable: true });
 });
 

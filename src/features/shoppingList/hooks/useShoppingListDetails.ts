@@ -10,11 +10,11 @@ import {
 } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useListReadPolicy } from './useListReadPolicy';
-import { heldListRowStore } from '#features/shoppingList/offline/listRowStore';
+import { heldReplica } from '#replica/localReplica';
 import { useRowListDetail } from '#features/shoppingList/offline/useRowListReads';
 
 export function useShoppingListDetails(listId: string | undefined) {
-  const onRows = heldListRowStore() !== null;
+  const onRows = heldReplica() !== null;
   const apollo = useApolloShoppingListDetails(onRows ? undefined : listId);
   const rows = useRowListDetail(onRows ? listId ?? null : null);
   // Typed as the Apollo read, so the row store's answer cannot drift from it.

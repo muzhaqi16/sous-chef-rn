@@ -1,7 +1,7 @@
 import { decodeRow } from '#replica/rowTables';
 import { useApolloClient } from '@apollo/client/react';
 import { SHOPPING_LIST_ITEM_TABLE } from './listRows.generated';
-import { heldListRowStore } from './listRowStore';
+import { heldReplica } from '#replica/localReplica';
 import {
   UseToggleShoppingItem_ItemFragmentDoc,
   type UseToggleShoppingItem_ItemFragment,
@@ -19,7 +19,7 @@ export interface LineSnapshot {
  */
 export function useLineSnapshot(): (itemId: string) => LineSnapshot | null {
   const client = useApolloClient();
-  const rows = heldListRowStore();
+  const rows = heldReplica();
   return itemId => {
     if (rows) {
       const [held] = rows.read(

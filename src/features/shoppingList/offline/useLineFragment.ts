@@ -6,7 +6,7 @@ import {
   type FragmentDefinitionNode,
   type SelectionSetNode,
 } from 'graphql';
-import { heldListRowStore } from './listRowStore';
+import { heldReplica } from '#replica/localReplica';
 import { isRecord } from '#utils/isRecord';
 import { useListLine } from './useListLine';
 
@@ -40,7 +40,7 @@ function definitionOf(
 
 /**
  * A line read by its own fragment: from Apollo's cache, or with the
- * `listRowStore` flag on from the row store. The store holds every field the
+ * `localReplica` flag on from the row store. The store holds every field the
  * line's readers select (its `ShoppingListItemReaders`), so a fragment's
  * selection picked out of it is the fragment's whole answer, unless a field
  * it selects was never filled; then the read is partial, as Apollo's is.
@@ -54,7 +54,7 @@ export function useLineFragment<TData>({
   fragmentName: string;
   id: string | null;
 }): useFragment.Result<TData> {
-  const onRows = heldListRowStore() !== null;
+  const onRows = heldReplica() !== null;
   const apollo = useFragment({
     fragment,
     fragmentName,

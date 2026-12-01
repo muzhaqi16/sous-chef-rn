@@ -5,7 +5,7 @@ import {
   SHOPPING_LIST_ITEM_TABLE,
   type ShoppingListItemRow,
 } from './listRows.generated';
-import { heldListRowStore } from './listRowStore';
+import { heldReplica } from '#replica/localReplica';
 
 const readLine = (store: RowStore, id: string): ShoppingListItemRow | null => {
   const [row] = store.read(
@@ -17,10 +17,4 @@ const readLine = (store: RowStore, id: string): ShoppingListItemRow | null => {
 
 /** One line as the row store holds it; renders again only when it changes. */
 export const useListLine = (id: string | null): ShoppingListItemRow | null =>
-  useRowRead(
-    heldListRowStore(),
-    SHOPPING_LIST_ITEM_TABLE.name,
-    id,
-    readLine,
-    null,
-  );
+  useRowRead(heldReplica(), SHOPPING_LIST_ITEM_TABLE.name, id, readLine, null);

@@ -129,7 +129,7 @@ export const moveShoppingItemToPantryWrite = bindLocalWrite(
   { ...moveToPantry, subject: { key: 'pantryItemId', mints: true } },
 );
 
-// What the same writes change in the row store, while `listRowStore` is on.
+// What the same writes change in the row store, while `localReplica` is on.
 // Answers land as rows, so none has a `commit`.
 
 type ListEdit = Pick<RowEdit, 'read' | 'patch'>;
