@@ -77,10 +77,12 @@ export function useAddScannedItem({
   const { addRow } = useAddShoppingRows();
 
   // A size goes only when the user gave one: one sent is kept as the user's,
-  // not the record's. A refusal is the caller's to show, on the field it names.
+  // not the record's. So does a date: with none, the server estimates one from
+  // the shelf life. A refusal is the caller's to show, on the field it names.
   const addToPantry = async (
     item: ScannedItem,
     amount: ScanAmount,
+    expiresOn: string | null = null,
   ): Promise<AddPantryItemOutcome> => {
     const resolved = scannedAmountOf(amount);
     if (!resolved)
@@ -95,12 +97,14 @@ export function useAddScannedItem({
         item: scannedPantrySource(item),
         amount: resolved,
         measurementProfile: scannedProfileOf(amount),
+        expiresOn: expiresOn ?? undefined,
       },
       {
         local: {
           itemId: item.id,
           unitId: amount.unitId,
           acquisitionMethod: AcquisitionMethod.BarcodeScan,
+          expiresOn,
         },
         present: 'none',
       },

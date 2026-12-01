@@ -11,6 +11,8 @@ export const barcodeTestIDs = {
   scanAmountUnit: 'scan-amount-unit',
   scanAmountSize: 'scan-amount-size',
   scanAmountSizeUnit: 'scan-amount-size-unit',
+  /** The expiry date a pantry add states, open beside the amount. */
+  scanExpiry: 'scan-expiry',
   /** The scan's add to its destination (the pantry, a list, the cart). */
   scanAdd: 'scan-add',
   /** The scanned product's nutrition card. */

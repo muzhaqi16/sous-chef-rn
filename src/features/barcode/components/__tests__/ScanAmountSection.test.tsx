@@ -26,6 +26,7 @@ const oneJar: ScanAmountFormValues = {
   sizeUnitDisplay: 'lb',
   sizeUnitId: 'unit-lb',
   sizeUnitType: UnitType.Weight,
+  expiresOn: null,
 };
 
 const Harness = ({
@@ -122,6 +123,17 @@ describe('ScanAmountSection', () => {
     render(<Harness values={oneJar} onEdit={onEdit} />);
     fireEvent.press(screen.getByTestId(barcodeTestIDs.scanAmountSummary));
     expect(onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  // The label's date is what a scan most often changes: it is a field closed
+  // or open, never behind the amount's edit.
+  it.each([
+    ['closed', false],
+    ['open', true],
+  ])('asks for the expiry date with the amount %s', (_, editing) => {
+    render(<Harness values={oneJar} editing={editing} />);
+    expect(screen.getByTestId(barcodeTestIDs.scanExpiry)).toBeTruthy();
+    expect(screen.getByText(t('instructions.expiryOptional'))).toBeTruthy();
   });
 
   it('asks what each one holds for a count, and not for a measure', () => {
