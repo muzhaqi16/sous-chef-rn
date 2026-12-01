@@ -16,6 +16,7 @@ import {
 import { hideEntity, isHeld } from '#apollo/utils/writeLocalEntity';
 import type { ShoppingList } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
+import { completionRateOf } from './completionRate';
 import { Connections_ListCountersFragmentDoc } from './connections.generated';
 import { readIsPurchased } from './purchase';
 
@@ -231,7 +232,7 @@ function updateItemsConnectionForPurchaseStatusChange(
             const total = readField<number>('totalItems');
             const completed = readField<number>('completedItems');
             if (total === undefined || completed === undefined) return existing;
-            return total > 0 ? nextCompleted(completed) / total : 0;
+            return completionRateOf(nextCompleted(completed), total);
           },
         }),
       },
@@ -338,7 +339,7 @@ function countersWithout(
   const { totalItems, completedItems } = next;
   if (totalItems !== undefined && completedItems !== undefined) {
     next.remainingItems = Math.max(0, totalItems - completedItems);
-    next.completionRate = totalItems > 0 ? completedItems / totalItems : 0;
+    next.completionRate = completionRateOf(completedItems, totalItems);
   }
   const fields: Partial<Record<ListCounter, () => number>> = {};
   for (const field of LIST_COUNTERS) {

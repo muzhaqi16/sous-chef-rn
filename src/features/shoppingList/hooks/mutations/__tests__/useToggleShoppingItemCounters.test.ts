@@ -108,7 +108,7 @@ function seed(completedItems: number) {
           totalItems: TOTAL,
           completedItems,
           remainingItems: TOTAL - completedItems,
-          completionRate: completedItems / TOTAL,
+          completionRate: (completedItems / TOTAL) * 100,
           itemsConnection: {
             __typename: 'ShoppingListItemConnection',
             totalCount: edges.length,

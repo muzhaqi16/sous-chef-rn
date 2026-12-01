@@ -29,7 +29,7 @@ const STATED = {
   totalItems: 10,
   completedItems: 4,
   remainingItems: 6,
-  completionRate: 0.4,
+  completionRate: 40,
 };
 
 const SCANNED: ScannedItem = {

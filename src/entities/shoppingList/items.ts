@@ -14,6 +14,7 @@ import {
 import { isHeld, writeLocalEntity } from '#apollo/utils/writeLocalEntity';
 import { StoreDepartment } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
+import { completionRateOf } from './completionRate';
 import { addNewItemToShoppingListCache, readListCounters } from './connections';
 
 export interface OptimisticShoppingListItemFields {
@@ -138,7 +139,7 @@ export function addLocalShoppingListItem(
       },
       completionRate(_existing: number, { readField }) {
         const total = readField<number>('totalItems') ?? 0;
-        return total > 0 ? completed / total : 0;
+        return completionRateOf(completed, total);
       },
     },
   });

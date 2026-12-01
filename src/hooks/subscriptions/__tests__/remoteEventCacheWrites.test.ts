@@ -616,7 +616,7 @@ describe('a row ticked off, then back on, by another member', () => {
       totalItems: 2,
       completedItems: 1,
       remainingItems: 1,
-      completionRate: 0.5,
+      completionRate: 50,
     });
 
     await announce(MutationType.ItemUncompleted);

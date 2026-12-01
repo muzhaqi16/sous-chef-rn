@@ -50,6 +50,7 @@ import {
   type ShoppingListFields,
   type ShoppingListItemFields,
 } from './listRows.generated';
+import { completionRateOf } from '#entities/shoppingList/completionRate';
 import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
 import { List_RowFragmentDoc } from '#entities/shoppingList/list.generated';
 import {
@@ -151,8 +152,7 @@ function moveListCounts(
     totalItems,
     completedItems,
     remainingItems: totalItems - completedItems,
-    // A percentage, as the API states it.
-    completionRate: totalItems === 0 ? 0 : (completedItems / totalItems) * 100,
+    completionRate: completionRateOf(completedItems, totalItems),
   });
 }
 

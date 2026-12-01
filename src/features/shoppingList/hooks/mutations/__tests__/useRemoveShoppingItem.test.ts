@@ -205,7 +205,7 @@ describe('useRemoveShoppingItem', () => {
         id: 'list-1',
         totalItems: 3,
         remainingItems: 2,
-        completionRate: 1 / 3,
+        completionRate: 100 / 3,
       },
       UNPURCHASED_ROW,
     ]);
@@ -223,7 +223,7 @@ describe('useRemoveShoppingItem', () => {
     expect(list).toMatchObject({
       totalItems: 2,
       remainingItems: 2,
-      completionRate: 1 / 3,
+      completionRate: 100 / 3,
     });
     expect(list).not.toHaveProperty('completedItems');
   });
@@ -236,7 +236,7 @@ describe('useRemoveShoppingItem', () => {
         totalItems: 3,
         completedItems: 1,
         remainingItems: 2,
-        completionRate: 1 / 3,
+        completionRate: 100 / 3,
       },
       UNPURCHASED_ROW,
     ]);
