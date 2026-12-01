@@ -1259,8 +1259,10 @@ export class QueueManager {
 
   /** Replays nothing for `ms`: the API refused a write for a rate limit. */
   holdDrain(ms: number): void {
-    this.drainNotBefore = Date.now() + ms;
-    this.requestDrain(ms);
+    // Each budget refuses on its own clock: a shorter wait never lifts a longer one.
+    const now = Date.now();
+    this.drainNotBefore = Math.max(this.drainNotBefore, now + ms);
+    this.requestDrain(this.drainNotBefore - now);
   }
 
   /** A rate limit's wait is running, so the API would refuse a write sent now. */

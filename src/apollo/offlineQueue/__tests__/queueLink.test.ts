@@ -329,6 +329,56 @@ describe('createQueueLink', () => {
       expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000);
     });
 
+    // Apollo Server answers a per-operation limit in
+    // `application/graphql-response+json`, which the HTTP link passes on as an
+    // answer rather than an error.
+    it('queues a write whose answer is a rate-limit refusal', async () => {
+      mockedGetState.mockReturnValue({
+        isOnline: true,
+        user: { id: 'user-1' },
+      });
+      const operation = makeOperation({
+        query: MOCK_MUTATION,
+        operationName: 'DeleteItem',
+        variables: { input: { id: 'item-1' } },
+        context: { localFirst: true },
+      });
+      const refusedAnswer: ApolloLink.ForwardFunction = jest.fn(
+        () =>
+          new Observable<ApolloLink.Result>(observer => {
+            observer.next({
+              data: null,
+              errors: [
+                {
+                  message: 'Rate limit exceeded',
+                  extensions: {
+                    code: TopLevelErrorCode.OperationRateLimited,
+                    retryAfter: 17,
+                  },
+                },
+              ],
+            });
+            observer.complete();
+          }),
+      );
+
+      const queuedReason = await new Promise((resolve, reject) => {
+        let seen: unknown;
+        link.request(operation, refusedAnswer).subscribe({
+          next: result => {
+            seen = result.extensions?.queuedReason;
+          },
+          error: reject,
+          complete: () => resolve(seen),
+        });
+      });
+
+      expect(queuedReason).toBe('rate-limited');
+      expect(queueStore.handBack).toHaveBeenCalledTimes(1);
+      expect(queueStore.answered).not.toHaveBeenCalled();
+      expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000);
+    });
+
     it('queues a write sent inside a rate limit wait without sending it', async () => {
       mockedGetState.mockReturnValue({
         isOnline: true,
