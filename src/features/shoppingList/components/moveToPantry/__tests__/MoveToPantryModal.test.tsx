@@ -18,6 +18,15 @@ import {
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import {
+  dropReplicaForSeeds,
+  landListRows,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+// With `localReplica` on, the seeds land as rows and the readers read them there.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 jest.mock('#components/atoms/BottomSheetFormScrollView', () => {
   const RN = require('react-native');
@@ -226,7 +235,7 @@ const ITEM_ID = 'sli-1';
 const SIZE_UNIT = shoppingListTestIDs.moveToPantryPackageSizeUnit;
 
 function makeCache(overrides: Record<string, unknown> = {}) {
-  return seedCache([
+  const cache = seedCache([
     {
       // The production selection the consumer reads, so a thin fixture fails
       // here instead of defining its own idea of complete.
@@ -249,6 +258,27 @@ function makeCache(overrides: Record<string, unknown> = {}) {
       },
     },
   ]);
+  // Not yet bought: what was bought comes from the purchase read, as on the device.
+  landListRows([
+    {
+      table: 'shopping_list_item',
+      row: {
+        __typename: 'ShoppingListItem',
+        id: ITEM_ID,
+        version: 1,
+        purchaseInfo: {
+          __typename: 'ShoppingListItemPurchaseInfo',
+          isPurchased: false,
+          movedToPantryAt: null,
+          purchasedQuantity: null,
+          purchasedPrice: null,
+          purchaseDate: null,
+          purchasedBy: null,
+        },
+      },
+    },
+  ]);
+  return cache;
 }
 
 const defaultProps = {

@@ -226,3 +226,60 @@ export function useRowListDetail(listId: string | null) {
     refetch: catchUp,
   };
 }
+
+/**
+ * A list's people as the replica holds them, for what the person may do to
+ * it: its collaborators, and its first owner.
+ */
+export function useRowListPeople(listId: string | null) {
+  const store = heldReplica();
+  const list = useTableRead(
+    store,
+    SHOPPING_LIST_TABLE.name,
+    `list:${listId ?? ''}`,
+    held => (listId ? readList(held, listId) : null),
+    null,
+  );
+  const collaborators = useTableRead(
+    store,
+    SHOPPING_LIST_COLLABORATOR_TABLE.name,
+    `collaborators:${listId ?? ''}`,
+    held => (listId ? readCollaborators(held, listId) : NO_COLLABORATORS),
+    NO_COLLABORATORS,
+  );
+  const [owner] = list?.ownerships ?? [];
+  return {
+    collaborators: collaborators.map(collaboratorOf),
+    ownership: owner ?? null,
+  };
+}
+
+/**
+ * A list's row and its collaborators' rows, for a reader that shapes them
+ * itself; loading, as a detail is, while the server can be reached and the
+ * list is not held yet.
+ */
+export function useRowListWithCollaborators(listId: string | null) {
+  const store = heldReplica();
+  const offline = useIsApiUnavailable();
+  const list = useTableRead(
+    store,
+    SHOPPING_LIST_TABLE.name,
+    `list:${listId ?? ''}`,
+    held => (listId ? readList(held, listId) : null),
+    null,
+  );
+  const collaborators = useTableRead(
+    store,
+    SHOPPING_LIST_COLLABORATOR_TABLE.name,
+    `collaborators:${listId ?? ''}`,
+    held => (listId ? readCollaborators(held, listId) : NO_COLLABORATORS),
+    NO_COLLABORATORS,
+  );
+  return {
+    list,
+    collaborators,
+    loading: !!listId && !list && (!store || !offline),
+    refetch: catchUp,
+  };
+}

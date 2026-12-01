@@ -3,9 +3,13 @@ import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import { useDataState } from '#hooks/data/useDataState';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { useStore } from '#store';
-import { CollaboratorStatus } from '#graphql/generated/schemaTypes';
+import {
+  CollaboratorRole,
+  CollaboratorStatus,
+} from '#graphql/generated/schemaTypes';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
+import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useShoppingListsQuery } from '#features/shoppingList/hooks/useShoppingListsQuery';
 import { useShoppingListItemsQuery } from '#features/shoppingList/hooks/useShoppingListItemsQuery';
@@ -239,5 +243,52 @@ describe('before the feed has read the reach', () => {
     act(() => reachRead([]));
 
     expect(result.current).toBe('empty');
+  });
+});
+
+it("resolves a collaborator's and the owner's permissions from the rows", () => {
+  heldReplicaWrites()?.applyServer({
+    rows: [
+      {
+        table: 'shopping_list_collaborator',
+        row: {
+          __typename: 'ShoppingListCollaborator',
+          id: 'collab-2',
+          collaboratorId: 'user-2',
+          role: CollaboratorRole.Contributor,
+          collaboratorStatus: CollaboratorStatus.Active,
+          canAddItems: true,
+          canMarkPurchased: true,
+          canEditItems: true,
+          canRemoveItems: false,
+          canEdit: false,
+          shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+        },
+      },
+    ],
+  });
+  // Offline, and nothing of the list in Apollo's cache.
+  act(() => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+  });
+  const permissionsOf = (userId: string) =>
+    renderHookWithApollo(
+      () =>
+        useShoppingListPermissions(
+          useShoppingListDetails('list-1').shoppingList,
+          userId,
+        ),
+      { operationMocks: [] },
+    ).result.current;
+
+  expect(permissionsOf('user-2')).toMatchObject({
+    resolved: true,
+    canAddItems: true,
+    canMarkPurchased: true,
+    canEditList: false,
+  });
+  expect(permissionsOf('user-1')).toMatchObject({
+    resolved: true,
+    canEditList: true,
   });
 });

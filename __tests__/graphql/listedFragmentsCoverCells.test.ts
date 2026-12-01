@@ -191,7 +191,12 @@ const stringProperty = (
   return undefined;
 };
 
-const BY_ID_HOOKS = ['useFragment', 'useFragmentList', 'useLineFragment'];
+const BY_ID_HOOKS = [
+  'useFragment',
+  'useFragmentList',
+  'useLineFragment',
+  'useListFragment',
+];
 
 /**
  * `useFragment` / `useFragmentList({ fragmentName, from })`: the type comes from
@@ -259,7 +264,7 @@ const reads = scans.flatMap(scan => scan.reads);
 // Each helper forwards its caller's options to `useFragment`; each caller is read.
 const FORWARDING_HELPERS = [
   'src/hooks/apollo/useFragmentList.ts',
-  'src/features/shoppingList/offline/useLineFragment.ts',
+  'src/features/shoppingList/offline/useRowFragment.ts',
 ];
 
 describe('cells read by id', () => {
@@ -428,7 +433,7 @@ for (const scope of replicaScopes()) {
 }
 
 // The hooks that answer a fragment out of a replica row, not Apollo's cache.
-const REPLICA_HOOKS = ['useLineFragment'];
+const REPLICA_HOOKS = ['useLineFragment', 'useListFragment'];
 
 describe('reads the local replica answers are held by its tables', () => {
   const replicaReads = reads.filter(read => REPLICA_HOOKS.includes(read.hook));

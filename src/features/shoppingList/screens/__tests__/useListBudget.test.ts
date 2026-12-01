@@ -20,6 +20,16 @@ import {
   ListBudgetDocument,
   type ListBudgetQuery,
 } from '../useListBudget.generated';
+import {
+  attachReplicaForSeeds,
+  dropReplicaForSeeds,
+  landUnboughtLines,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+// With `localReplica` on, the seeds land as rows and the readers read them there.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 const OWNER = {
   id: 'user-1',
@@ -72,6 +82,8 @@ function cacheWith(list: ListSeed = {}) {
     variables,
     data: completed(variables).data,
   });
+  // The screen's writes show in the rows it reads, as on the device.
+  attachReplicaForSeeds(cache);
   return cache;
 }
 
@@ -131,6 +143,12 @@ describe('useListBudget', () => {
 
   // The server's sum over the unbought lines, as store mode reads it.
   it("reads the list's cost to go, offline", () => {
+    // What the device sums it from where it holds the lines.
+    landUnboughtLines('list-1', [
+      { id: 'priced-1', estimated: 2.5 },
+      { id: 'priced-2', suggested: 2.5, quantity: 2 },
+      { id: 'unpriced' },
+    ]);
     const { result } = render(
       { operationMocks: [] },
       {

@@ -13,7 +13,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
 import { unitLabel, type UnitLabelSource } from '#utils/formatQuantity';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
-import { useLineFragment } from '#features/shoppingList/offline/useLineFragment';
+import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
 
 export interface QuantityEditItem {
   id: string;

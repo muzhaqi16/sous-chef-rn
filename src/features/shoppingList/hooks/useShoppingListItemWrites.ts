@@ -1,6 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
 import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
-import { useLineFragment } from '#features/shoppingList/offline/useLineFragment';
+import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
 import { ShoppingListItemForEditDocument } from './useShoppingListItemWrites.generated';
 import type {
   ShoppingListItem,

@@ -6,7 +6,7 @@ import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
 import { useTranslation } from '#i18n';
 import { UseMoveToAisleModal_ItemFragmentDoc } from './useMoveToAisleModal.generated';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
-import { useLineFragment } from '#features/shoppingList/offline/useLineFragment';
+import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
 
 /** The line the aisle picker is open for. */
 export interface AisleLine {

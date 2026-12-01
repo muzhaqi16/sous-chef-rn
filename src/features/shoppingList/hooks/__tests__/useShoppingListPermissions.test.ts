@@ -19,6 +19,16 @@ import {
   type ShoppingListCollaboratorFragment,
 } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
+import {
+  dropReplicaForSeeds,
+  landListRows,
+  LOCAL_REPLICA_ON,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+// With `localReplica` on, the seeds land as rows and the readers read them there.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 const renderPermissions = (
   listDetails: Parameters<typeof useShoppingListPermissions>[0],
@@ -62,6 +72,7 @@ describe('useShoppingListPermissions', () => {
   it('resolves once the list details are there', () => {
     const { result } = renderPermissions(
       {
+        id: 'list-1',
         homeId: null,
         collaboratorsConnection: { edges: [] },
         ownerships: [],
@@ -99,7 +110,24 @@ describe('useShoppingListPermissions', () => {
         fragmentName: 'ShoppingListCollaboratorFragment',
       },
     ]);
+    // In the replica the collaborator is the list's by its reference, and a
+    // change to it lands as its row.
+    const collaboratorRow = (canAddItems: boolean) => ({
+      table: 'shopping_list_collaborator',
+      row: {
+        __typename: 'ShoppingListCollaborator',
+        id: 'c1',
+        version: 1,
+        collaboratorId: 'user-1',
+        role: CollaboratorRole.Viewer,
+        collaboratorStatus: CollaboratorStatus.Active,
+        canAddItems,
+        shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+      },
+    });
+    landListRows([collaboratorRow(false)]);
     const listDetails = {
+      id: 'list-1',
       homeId: null,
       collaboratorsConnection: { edges: [{ node: { id: 'c1' } }] },
       ownerships: [],
@@ -112,13 +140,17 @@ describe('useShoppingListPermissions', () => {
     expect(result.current.canAddItems).toBe(false);
 
     await drained(async () => {
-      cache.modify({
-        id: cache.identify({
-          __typename: 'ShoppingListCollaborator',
-          id: 'c1',
-        }),
-        fields: { canAddItems: () => true },
-      });
+      if (LOCAL_REPLICA_ON) {
+        landListRows([collaboratorRow(true)]);
+      } else {
+        cache.modify({
+          id: cache.identify({
+            __typename: 'ShoppingListCollaborator',
+            id: 'c1',
+          }),
+          fields: { canAddItems: () => true },
+        });
+      }
       await Promise.resolve();
     });
     expect(result.current.canAddItems).toBe(true);

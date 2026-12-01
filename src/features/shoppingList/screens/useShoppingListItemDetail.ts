@@ -2,6 +2,7 @@ import { skipToken, useFragment, useQuery } from '@apollo/client/react';
 import { GetShoppingListItemDocument } from './useShoppingListItemDetail.generated';
 import { ItemDetail_ShoppingListItemFragmentDoc } from './ItemDetail.generated';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
+import { useLinePartial } from '#features/shoppingList/offline/useRowFragment';
 import { useDataState } from '#hooks/data/useDataState';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 
@@ -29,8 +30,14 @@ export function useShoppingListItemDetail(itemId: string) {
     fragmentName: 'ItemDetail_shoppingListItem',
     from: { __typename: 'ShoppingListItem', id: itemId },
   });
+  // With the replica open the list's row is there, offline too.
+  const held = useLinePartial({
+    fragment: ItemDetail_ShoppingListItemFragmentDoc,
+    fragmentName: 'ItemDetail_shoppingListItem',
+    id: itemId,
+  });
   const item =
-    live.complete || live.data.itemName !== undefined ? live.data : null;
+    live.complete || live.data.itemName !== undefined ? live.data : held;
 
   // Every by-id query reports a removed line as an explicit null. Trusted only
   // once the create is acknowledged, and only from a settled read.

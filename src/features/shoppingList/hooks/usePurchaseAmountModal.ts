@@ -5,7 +5,7 @@ import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { unitPriceFromTotal } from '#entities/shoppingList/purchasePrice';
 import { unitLabel } from '#utils/formatQuantity';
-import { useLineFragment } from '#features/shoppingList/offline/useLineFragment';
+import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
 
 export interface PurchaseAmountItem {
   id: string;

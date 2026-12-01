@@ -8,6 +8,8 @@ import {
   getShoppingListPermissionsWithOwner,
   type ShoppingListPermissionFlags,
 } from '#features/shoppingList/utils/shoppingListPermissions';
+import { heldReplica } from '#replica/localReplica';
+import { useRowListPeople } from '#features/shoppingList/offline/useRowListReads';
 
 /** What the caller may do to the list it is showing. */
 export interface ShoppingListPermissions extends ShoppingListPermissionFlags {
@@ -32,6 +34,7 @@ const NOTHING_ALLOWED: ShoppingListPermissions = {
 type HomeMembership = Parameters<typeof getShoppingListPermissionsWithOwner>[2];
 
 interface ListDetails {
+  id: string;
   homeId?: string | null;
   collaboratorsConnection?: { edges: { node: { id: string } }[] } | null;
   ownerships?: readonly { id: string }[] | null;
@@ -41,23 +44,27 @@ interface ListDetails {
 /**
  * Reads the collaborator and ownership fragments live, then derives the
  * permissions from them: a role change edits only those entities. Reads by
- * CACHE KEY (`{ __typename, id }`), since `listDetails` may be a plain object.
+ * CACHE KEY (`{ __typename, id }`), since `listDetails` may be a plain object;
+ * with the replica open, from the list's own rows there.
  */
 export function useShoppingListPermissions(
   listDetails: ListDetails | null | undefined,
   userId: string | undefined,
 ): ShoppingListPermissions {
+  const onRows = heldReplica() !== null;
+  const rows = useRowListPeople(onRows ? listDetails?.id ?? null : null);
   const collaboratorNodes = useFragmentList({
     fragment: ShoppingListCollaboratorFragmentDoc,
     fragmentName: 'ShoppingListCollaboratorFragment',
-    from:
-      listDetails?.collaboratorsConnection?.edges.map(e => ({
-        __typename: 'ShoppingListCollaborator',
-        id: e.node.id,
-      })) ?? [],
+    from: onRows
+      ? []
+      : listDetails?.collaboratorsConnection?.edges.map(e => ({
+          __typename: 'ShoppingListCollaborator',
+          id: e.node.id,
+        })) ?? [],
   });
 
-  const ownershipRef = listDetails?.ownerships?.[0];
+  const ownershipRef = onRows ? undefined : listDetails?.ownerships?.[0];
   const ownership = useFragment({
     fragment: ShoppingListOwnershipFragmentDoc,
     fragmentName: 'ShoppingListOwnershipFragment',
@@ -72,9 +79,15 @@ export function useShoppingListPermissions(
     {
       homeId: listDetails.homeId,
       collaboratorsConnection: {
-        edges: collaboratorNodes.map(node => ({ node })),
+        edges: (onRows ? rows.collaborators : collaboratorNodes).map(node => ({
+          node,
+        })),
       },
-      ownership: ownership.complete ? ownership.data : null,
+      ownership: onRows
+        ? rows.ownership
+        : ownership.complete
+        ? ownership.data
+        : null,
     },
     userId,
     listDetails.home?.myMembership ?? null,

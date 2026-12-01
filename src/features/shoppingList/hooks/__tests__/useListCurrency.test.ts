@@ -11,6 +11,17 @@ import {
   ListCurrencyDocument,
   UseListCurrency_ListFragmentDoc,
 } from '../useListCurrency.generated';
+import { act } from '@testing-library/react-native';
+import {
+  dropReplicaForSeeds,
+  landListRows,
+  LOCAL_REPLICA_ON,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+// With `localReplica` on, the seeds land as rows and the readers read them there.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 const listAnswer = (currency: string | null) =>
   recordMock(ListCurrencyDocument, {
@@ -70,6 +81,25 @@ describe('useListCurrency', () => {
     });
 
     expect(result.current).toBeNull();
+    if (LOCAL_REPLICA_ON) {
+      // The feed reads the list into the replica; nothing else is asked.
+      act(() =>
+        landListRows([
+          {
+            table: 'shopping_list',
+            row: {
+              __typename: 'ShoppingList',
+              id: 'list-1',
+              version: 1,
+              currency: 'USD',
+            },
+          },
+        ]),
+      );
+      expect(result.current).toBe('USD');
+      expect(asked.fired).toEqual([]);
+      return;
+    }
     await drainTimers();
     expect(result.current).toBe('USD');
     expect(asked.fired).toEqual([{ id: 'list-1' }]);

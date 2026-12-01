@@ -12,7 +12,7 @@ import {
   openReplica,
 } from '#replica/localReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
-import { useLineFragment } from '../useLineFragment';
+import { useLineFragment } from '../useRowFragment';
 
 /**
  * With `localReplica` on, a line's cell and sheets read their fragments from

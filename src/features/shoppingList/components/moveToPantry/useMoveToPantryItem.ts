@@ -1,4 +1,7 @@
-import { skipToken, useFragment, useQuery } from '@apollo/client/react';
+import { skipToken, useQuery } from '@apollo/client/react';
+import { heldReplica } from '#replica/localReplica';
+import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
+import { useListLine } from '#features/shoppingList/offline/useListLine';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import {
   MoveToPantryModal_ShoppingListItemFragmentDoc,
@@ -15,13 +18,14 @@ export function useMoveToPantryItem({
   shoppingListItemId,
   skip,
 }: UseMoveToPantryItemArgs) {
-  const { data, complete } = useFragment({
+  const onRows = heldReplica() !== null;
+  const { data, complete } = useLineFragment({
     fragment: MoveToPantryModal_ShoppingListItemFragmentDoc,
     fragmentName: 'MoveToPantryModal_shoppingListItem',
-    from: shoppingListItemId
-      ? { __typename: 'ShoppingListItem', id: shoppingListItemId }
-      : null,
+    id: shoppingListItemId ?? null,
   });
+  // The replica holds what was bought on the line, which shows offline too.
+  const line = useListLine(onRows ? shoppingListItemId ?? null : null);
 
   // A query, not the fragment above: that gates the whole sheet on `complete`,
   // and on a cold start the list query holds only `{ isPurchased movedToPantryAt }`,
@@ -41,7 +45,10 @@ export function useMoveToPantryItem({
   );
   useApolloErrorLogger(MoveToPantryPurchaseInfoDocument, purchaseError);
 
-  const purchaseInfo = purchaseData?.shoppingListItem?.purchaseInfo ?? null;
+  // The answer when there is one; the row's own offline.
+  const purchaseInfo =
+    purchaseData?.shoppingListItem?.purchaseInfo ??
+    (onRows ? line?.purchaseInfo ?? null : null);
 
   return {
     shoppingListItem: shoppingListItemId && complete ? data : null,

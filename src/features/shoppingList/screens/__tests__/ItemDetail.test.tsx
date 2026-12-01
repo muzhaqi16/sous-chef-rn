@@ -1,4 +1,12 @@
-'use no memo';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+// With `localReplica` on, the seeds land as rows and the readers read them there.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
+('use no memo');
 
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';

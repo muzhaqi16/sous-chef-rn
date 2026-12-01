@@ -39,7 +39,7 @@ import { motion } from '#theme/motion';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { suggestedLineCost } from '#entities/shoppingList/purchasePrice';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
-import { useLineFragment } from '#features/shoppingList/offline/useLineFragment';
+import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
 
 /**
  * The row subscribes to its own entity via `useLineFragment(SortableItem_item)` and

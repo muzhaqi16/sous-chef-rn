@@ -15,6 +15,15 @@ import {
   ListBudgetDocument,
   type ListBudgetQuery,
 } from '../useListBudget.generated';
+import {
+  dropReplicaForSeeds,
+  landUnboughtLines,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+// With `localReplica` on, the seeds land as rows and the readers read them there.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The account has Budget & prices on, so "Could you save?" shows.
@@ -94,6 +103,11 @@ describe('ListBudget', () => {
 
   // Read from the device: the figures show with no connection.
   it("shows the list's money as text, offline", () => {
+    // What the device sums it from where it holds the lines.
+    landUnboughtLines('list-1', [
+      { id: 'priced', estimated: 4 },
+      { id: 'unpriced' },
+    ]);
     renderScreen();
 
     expect(
