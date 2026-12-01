@@ -1,19 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import { MealType } from '#graphql/generated/schemaTypes';
+import { useQuery } from '@apollo/client/react';
+import type { MealType } from '#graphql/generated/schemaTypes';
+import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
+import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { requirePlatform } from '#platform/install';
-
-const at = (hours: number, minutes: number) => hours * 60 + minutes;
-
-// A meal is over once the next main meal is due, at the API's cooking-reminder
-// times (`mealTimes.ts`), which the schema does not carry.
-const OVER_AT: Record<MealType, number | null> = {
-  [MealType.Breakfast]: at(10, 30),
-  [MealType.Brunch]: at(12, 30),
-  [MealType.Lunch]: at(18, 30),
-  [MealType.Snack]: at(18, 30),
-  [MealType.Dinner]: null,
-  [MealType.Dessert]: null,
-};
+import { MealTimesDocument } from './useMealIsOver.generated';
 
 const subscribe = (onChange: () => void) =>
   requirePlatform('appLifecycle').subscribe(state => {
@@ -22,17 +13,37 @@ const subscribe = (onChange: () => void) =>
 
 const minuteOfDay = () => {
   const now = new Date();
-  return at(now.getHours(), now.getMinutes());
+  return now.getHours() * 60 + now.getMinutes();
+};
+
+/** "18:30" as minutes since midnight; null for no time, or one it cannot read. */
+const minutesOf = (time: string | null) => {
+  const match = /^(\d{2}):(\d{2})$/.exec(time ?? '');
+  if (!match) return null;
+  const [, hours, minutes] = match;
+  return Number(hours) * 60 + Number(minutes);
 };
 
 /**
- * Whether a meal's part of the day has passed on the phone's clock. The clock
- * is read on each render and on return to the app, never on a timer.
+ * Whether a meal's part of the day has passed: a meal later in the day is due
+ * on the phone's clock. Until the times are read, none has. The clock is read
+ * on each render and on return to the app, never on a timer.
  */
 export function useMealIsOver() {
   const minute = useSyncExternalStore(subscribe, minuteOfDay);
-  return (mealType: MealType) => {
-    const overAt = OVER_AT[mealType];
-    return overAt !== null && minute >= overAt;
-  };
+  const { data, error } = useQuery(MealTimesDocument);
+  useApolloErrorLogger(MealTimesDocument, error);
+
+  const due = new Set(
+    (data?.mealTimes ?? [])
+      .filter(({ time }) => {
+        const at = minutesOf(time);
+        return at !== null && minute >= at;
+      })
+      .map(({ mealType }) => mealType),
+  );
+  return (mealType: MealType) =>
+    MEAL_TYPE_ORDER.slice(MEAL_TYPE_ORDER.indexOf(mealType) + 1).some(later =>
+      due.has(later),
+    );
 }
