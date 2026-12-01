@@ -101,6 +101,11 @@ touching the data layer.
   - what `clientVersion()` and `x-device-id` mean for a web deploy.
 - **Locales loaded lazily**: about 900 KB of JSON loads eagerly, fine on a
   device and a cost on a first web load.
+- **A `RowDatabase` for the local replica** (`docs/data-tiers-decision.md`):
+  the port is synchronous, as the mobile driver is, so the web adapter is
+  sqlite-wasm in memory on the main thread, persisted asynchronously to OPFS.
+  op-sqlite's web build is asynchronous only and has no SQLCipher, so the
+  web replica's encryption at rest is part of that change.
 
 ## Sources
 

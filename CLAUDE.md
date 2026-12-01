@@ -157,6 +157,11 @@ Map and reasoning: `docs/architecture.md`.
 Deep dive: `docs/apollo-client-patterns.md`; offline model:
 `docs/local-first-architecture.md`.
 
+- **Apollo is the transport and the cache for online-only data, not the offline
+  database** (`docs/data-tiers-decision.md`): what a person changes offline moves
+  to the local replica, scope by scope with its Apollo path deleted. Plan no new
+  offline work on Apollo's cache; the rules below hold for the scopes still there.
+
 - **What renders gets data from a data hook**, as plain values and callbacks: its
   feature's `hooks/`, or a `use*.ts` beside the UI that owns a display query
   (`COLOCATED_DATA_HOOKS`). **A write is a core hook's**: no mobile-layer module
