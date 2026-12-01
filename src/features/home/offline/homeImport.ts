@@ -1,6 +1,10 @@
 import type { NormalizedCacheObject } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
-import { snapshotRowFragments, storedPositions } from '#apollo/feed/importHeld';
+import {
+  refsIn,
+  snapshotRowFragments,
+  storedPositions,
+} from '#apollo/feed/importHeld';
 import { feedRowsOf } from '#apollo/feed/rowFeedParts';
 import { apolloCachePersistence } from '#apollo/offline/ApolloCachePersistence';
 import { HOME_ROW_TABLES } from '#entities/home/homeRows.generated';
@@ -8,21 +12,6 @@ import { writeReach } from '#replica/localReplica';
 import type { RowWrites, ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 import { HomeReplicaSnapshotDocument } from './homeReplica.generated';
-
-/** The ids of `typename` a stored value refers to, at any depth. */
-function refsIn(value: unknown, typename: string, into: Set<string>) {
-  if (Array.isArray(value)) {
-    value.forEach(entry => refsIn(entry, typename, into));
-  } else if (isRecord(value)) {
-    const ref = value.__ref;
-    if (typeof ref === 'string' && ref.startsWith(`${typename}:`)) {
-      into.add(ref.slice(typename.length + 1));
-    } else {
-      Object.values(value).forEach(entry => refsIn(entry, typename, into));
-    }
-  }
-  return into;
-}
 
 /** The stored fields of `entity` whose key starts with `field`. */
 const fieldsNamed = (entity: unknown, field: string): unknown[] =>

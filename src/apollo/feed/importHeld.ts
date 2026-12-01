@@ -98,3 +98,18 @@ export function storedPositions(kind: string): [string, FeedPosition][] {
       : [];
   });
 }
+
+/** The ids of `typename` a stored value refers to, at any depth. */
+export function refsIn(value: unknown, typename: string, into: Set<string>) {
+  if (Array.isArray(value)) {
+    value.forEach(entry => refsIn(entry, typename, into));
+  } else if (isRecord(value)) {
+    const ref = value.__ref;
+    if (typeof ref === 'string' && ref.startsWith(`${typename}:`)) {
+      into.add(ref.slice(typename.length + 1));
+    } else {
+      Object.values(value).forEach(entry => refsIn(entry, typename, into));
+    }
+  }
+  return into;
+}

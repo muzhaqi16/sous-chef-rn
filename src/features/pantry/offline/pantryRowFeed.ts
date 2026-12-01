@@ -13,6 +13,7 @@ import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import type { RowStore } from '#replica/rowStore';
 import type { RowKey } from '#replica/rowWrites';
 import { pantryFeedAdapter } from './pantryFeed';
+import { importHeldPantries } from './pantryImport';
 import {
   PantryReplicaChangesDocument,
   PantryReplicaSnapshotDocument,
@@ -43,6 +44,7 @@ const PANTRY_ROWS: RowFeedSpec = {
   snapshot: PantryReplicaSnapshotDocument,
   rowsOf: rowsOfPantry,
   isOnScreen: id => pantryFeedAdapter.isOnScreen(id),
+  importHeld: rows => importHeldPantries(rows, SyncScopeKind.Pantry),
 };
 
 /** The pantry feed: the replica's while it is open, Apollo's cache's otherwise. */
