@@ -247,10 +247,16 @@ export function usePantrySubscriptions(userId?: string) {
         return;
       }
 
+      // Its next pull brings these rows and reads the counts again, and the
+      // event writers count, so applying both would count a stack twice. Its
+      // own write needs nothing either: the reply states the counts, and a
+      // change the reply leaves out names no origin, so this device pulls it.
+      if (feedKeeps(payload.pantryId)) return;
+
       // Keyed on the originating DEVICE: the mutation response already applied
       // this change here, and nowhere else — the same user's other devices
-      // still need it. The counts are the exception: a local write moves only
-      // `totalItems`, so its echo re-reads the rest.
+      // still need it. Without the feed, a write whose reply leaves out the
+      // counts (`movePurchasedItemsToPantry`) is recounted here.
       if (isSelfEcho(payload, userId)) {
         if (payload.subtype === PantrySubtype.ItemChanged) {
           refreshPantrySummary(client, payload.pantryId);
@@ -260,10 +266,6 @@ export function usePantrySubscriptions(userId?: string) {
         }
         return;
       }
-
-      // Its next pull brings these rows and reads the counts again, and the
-      // event writers count, so applying both would count a stack twice.
-      if (feedKeeps(payload.pantryId)) return;
 
       switch (payload.subtype) {
         case PantrySubtype.ItemChanged:

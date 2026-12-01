@@ -6,7 +6,8 @@ import {
 import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
-import { useResolveUnit } from '../useResolveUnit';
+import { renderHook } from '@testing-library/react-native';
+import { useHeldUnitResolver, useResolveUnit } from '../useResolveUnit';
 
 const HELD = [
   { id: 'unit-lb', name: 'pound', symbol: 'lb', type: UnitType.Weight },
@@ -114,13 +115,13 @@ describe('useResolveUnit device first', () => {
     );
 
     it('reads a longer name typed with one letter wrong, and says what kind of unit it is', async () => {
-      expect(await result.current.resolveUnit('cartoon')).toEqual({
+      expect(await result.current.unitToAdopt('cartoon', null)).toEqual({
         id: 'unit-carton',
         symbol: 'carton',
         label: 'carton',
         type: UnitType.Count,
       });
-      expect(await result.current.resolveUnit('pund')).toEqual({
+      expect(await result.current.unitToAdopt('pund', null)).toEqual({
         id: 'unit-lb',
         symbol: 'lb',
         label: 'lb',
@@ -128,6 +129,18 @@ describe('useResolveUnit device first', () => {
       });
       expect(fired).toEqual([]);
     });
+
+    it.each([
+      ['periods and spaces', 'Fl. Oz.', 'unit-floz'],
+      ['run together', 'fl.oz.', 'unit-floz'],
+      ['spaced out', 'fl   oz', 'unit-floz'],
+    ])(
+      'reads a unit spelled with %s as the API does',
+      async (_how, text, id) => {
+        expect(await result.current.resolveUnitId(null, text)).toBe(id);
+        expect(fired).toEqual([]);
+      },
+    );
 
     it('asks the API, online, for a unit the device does not hold', async () => {
       expect(await result.current.resolveUnitId(null, 'tin')).toBe('from-api');
@@ -147,8 +160,8 @@ describe('useResolveUnit device first', () => {
 
     it('guesses no typo in a short text, nor between two units as close', async () => {
       // `cap` is one letter from both can and cup, and short besides.
-      expect(await result.current.resolveUnit('cap')).toBeNull();
-      expect(await result.current.resolveUnit('cups')).toEqual(
+      expect(await result.current.unitToAdopt('cap', null)).toBeNull();
+      expect(await result.current.unitToAdopt('cups', null)).toEqual(
         expect.objectContaining({ id: 'unit-cup' }),
       );
     });
@@ -172,7 +185,7 @@ describe('useResolveUnit in the app language', () => {
     ['its canonical name', 'tablespoon'],
   ])('resolves a held unit offline by %s', async (_how, text) => {
     // The canonical symbol is what a check compares; the label, what shows.
-    expect(await result.current.resolveUnit(text)).toEqual({
+    expect(await result.current.unitToAdopt(text, null)).toEqual({
       id: 'unit-tbsp',
       symbol: 'tbsp',
       label: 'cucchiaio',
@@ -196,5 +209,56 @@ describe('useResolveUnit in the app language', () => {
     expect(await result.current.resolveUnitId(null, 'lugë gjelle')).toBe(
       'unit-tbsp',
     );
+  });
+});
+
+describe('useResolveUnit before a form validates', () => {
+  beforeEach(() => mountWith({ cachedUnits: HELD, isOnline: false }));
+
+  it('adopts the unit a typed plural names when nothing is picked', async () => {
+    expect(await result.current.unitToAdopt('cans', null)).toEqual({
+      id: 'unit-can',
+      symbol: 'can',
+      label: 'can',
+      type: UnitType.Count,
+    });
+  });
+
+  it('relabels a pick only where its text names that same unit', async () => {
+    expect(await result.current.unitToAdopt('cans', 'unit-can')).toEqual(
+      expect.objectContaining({ id: 'unit-can', label: 'can' }),
+    );
+    expect(await result.current.unitToAdopt('lb', 'unit-can')).toBeNull();
+    expect(await result.current.unitToAdopt('tin', 'unit-can')).toBeNull();
+  });
+
+  it('leaves an empty field as it is', async () => {
+    expect(await result.current.unitToAdopt('  ', null)).toBeNull();
+    expect(fired).toEqual([]);
+  });
+});
+
+describe('useHeldUnitResolver', () => {
+  const pickedOrHeld = () => {
+    useStore.setState({ cachedUnits: HELD });
+    return renderHook(() => useHeldUnitResolver()).result.current.pickedOrHeld;
+  };
+
+  it('keeps a pick whatever its text reads', () => {
+    expect(pickedOrHeld()('unit-lb', UnitType.Weight, 'cans')).toEqual({
+      id: 'unit-lb',
+      type: UnitType.Weight,
+    });
+  });
+
+  it('takes the held unit typed text names once the pick is dropped', () => {
+    expect(pickedOrHeld()(null, null, 'cans')).toEqual({
+      id: 'unit-can',
+      type: UnitType.Count,
+    });
+  });
+
+  it('holds no unit for text naming none the device holds', () => {
+    expect(pickedOrHeld()(null, null, 'ca')).toEqual({ id: null, type: null });
   });
 });

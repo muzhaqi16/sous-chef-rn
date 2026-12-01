@@ -253,7 +253,7 @@ export const DietaryProfileScreen: React.FC = () => {
               accessibilityLabel={t('a11y.editNamed', {
                 name: t('labels.cookingPreferences'),
               })}
-              style={styles.editButton}
+              pulled
             />
           </View>
           {profile.maxCookTimeMinutes ? (
@@ -288,7 +288,7 @@ export const DietaryProfileScreen: React.FC = () => {
               accessibilityLabel={t('a11y.editNamed', {
                 name: t('macroTargets.title'),
               })}
-              style={styles.editButton}
+              pulled
             />
           </View>
           {!hasMacroTarget && (
@@ -365,9 +365,6 @@ const styles = StyleSheet.create(theme => ({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: theme.spacing.sm,
-  },
-  editButton: {
-    padding: theme.spacing.xs,
   },
 }));
 

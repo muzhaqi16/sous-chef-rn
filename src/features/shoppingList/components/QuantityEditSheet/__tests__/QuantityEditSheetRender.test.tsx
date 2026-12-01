@@ -3,27 +3,6 @@ import type { ViewProps } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { QuantityEditSheet } from '#features/shoppingList/components/QuantityEditSheet/QuantityEditSheet';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: null },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        textTertiary: '#999',
-        primary: '#007AFF',
-        surface: '#FFF',
-        border: '#CCC',
-        white: '#FFF',
-      },
-      spacing: { sm: 4, md: 8, lg: 16 },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 jest.mock('#components/atoms/BottomSheetFormScrollView', () => {
   const RN = require('react-native');
   return {

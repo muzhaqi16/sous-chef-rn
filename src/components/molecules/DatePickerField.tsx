@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { ExpandChevron } from '#components/atoms/ExpandChevron';
 import { InfoRow } from '#components/atoms/InfoRow';
-import { MonthCalendar } from '#components/atoms/MonthCalendar';
+import { MonthCalendar } from '#components/molecules/MonthCalendar';
 import { Reveal } from '#components/atoms/Reveal';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
@@ -126,7 +126,8 @@ export const DatePickerField: React.FC<DatePickerFieldProps> = ({
               accessibilityLabel={t('a11y.clearField', {
                 label: label ?? t('labels.selectDate'),
               })}
-              style={styles.clearButton}
+              // Its start stays whole beside the field.
+              pulled="end"
             />
           ) : null}
         </View>
@@ -163,9 +164,6 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-  },
-  clearButton: {
-    padding: theme.spacing.sm,
   },
   inputError: {
     borderColor: theme.colors.error,

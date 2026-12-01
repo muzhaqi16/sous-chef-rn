@@ -265,12 +265,7 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
   sending,
   onDismiss,
 }) => (
-  <CaptureSheetShell
-    visible={visible}
-    payload={kind}
-    snapPoint="85%"
-    onDismiss={onDismiss}
-  >
+  <CaptureSheetShell visible={visible} payload={kind} onDismiss={onDismiss}>
     {initialKind =>
       initialKind ? (
         <CaptureForm

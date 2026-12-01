@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { Pressable } from '#components/atoms/themedComponents';
 import { Text } from '#components/atoms/Text';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
 import { lightTheme } from '#theme/themes';
-import { Sheet } from '../Sheet';
+import { Sheet, type SheetMode } from '../Sheet';
 import { SheetHeader } from '../SheetHeader';
+import { SheetHeaderSlot } from '../SheetHeaderSlot';
 import { useSheetUnsavedInput } from '../SheetCloseGuard';
 
 /** A draft held inside the sheet's content, as a sheet's form holds its fields. */
@@ -59,57 +66,104 @@ describe('Sheet', () => {
     expect(screen.getByText('kept 1')).toBeTruthy();
   });
 
-  // A list's rows inset themselves, so the title has to take the gutter itself.
-  it.each([
-    ['a list', { mode: 'list' as const }],
-    ['a view with no gutter', { gutter: 'none' as const }],
-  ])('sets the title on the page gutter in %s', (_name, shape) => {
-    render(
+  // gorhom measures its handle slot into a content-sized sheet's height and
+  // holds it above the scroll; a bar in the content is counted only by a view
+  // that cannot scroll.
+  const handleSlot = () => {
+    const [modal] = screen.UNSAFE_root.findAll(
+      node => typeof node.props.handleComponent === 'function',
+    );
+    return modal?.props.handleComponent as React.ComponentType;
+  };
+
+  it.each<SheetMode>(['view', 'form', 'list'])(
+    "holds the bar in gorhom's handle slot, on the page gutter, in a %s sheet",
+    mode => {
+      render(
+        <Sheet
+          mode={mode}
+          visible
+          onDismiss={() => undefined}
+          snapPoints={['50%']}
+          title="Pick some"
+        >
+          <Draft />
+        </Sheet>,
+      );
+
+      const bar = screen.UNSAFE_getByType(handleSlot());
+      expect(within(bar).getByText('Pick some')).toBeTruthy();
+      expect(within(bar).queryByLabelText('add one')).toBeNull();
+      // The title's row: the nearest host view above it.
+      let row = screen.getByText('Pick some').parent;
+      while (row && typeof row.type !== 'string') row = row.parent;
+      expect(row).toHaveStyle({
+        paddingHorizontal: lightTheme.layout.pageGutter,
+      });
+    },
+  );
+
+  // gorhom renders the slot as a component: a new one would remount the bar.
+  it('keeps one bar for its life, showing what its owner last rendered', () => {
+    const Titled = ({ title }: { title: string }) => (
       <Sheet
         visible
         onDismiss={() => undefined}
         snapPoints={['50%']}
-        title="Pick some"
-        {...shape}
+        title={title}
       >
         <Draft />
-      </Sheet>,
+      </Sheet>
     );
+    const { rerender } = render(<Titled title="First" />);
+    const first = handleSlot();
 
-    // The title's row: the nearest host view above it.
-    let row = screen.getByText('Pick some').parent;
-    while (row && typeof row.type !== 'string') row = row.parent;
-    expect(row).toHaveStyle({
-      paddingHorizontal: lightTheme.layout.pageGutter,
-    });
+    rerender(<Titled title="Second" />);
+
+    expect(handleSlot()).toBe(first);
+    expect(screen.getByText('Second')).toBeTruthy();
   });
 
-  // gorhom lifts a short sheet whole above the keyboard; a keyboard-aware
-  // scroll in it would make that room again and push the field out of view.
+  // Content past the window is reached only by scrolling it.
+  it.each<SheetMode>(['view', 'form'])(
+    'scrolls the content of a %s sheet, whatever its height',
+    mode => {
+      const { BottomSheetScrollView } = jest.requireMock<{
+        BottomSheetScrollView: React.ComponentType;
+      }>('@gorhom/bottom-sheet');
+      render(
+        <Sheet
+          mode={mode}
+          visible
+          onDismiss={() => undefined}
+          snapPoints={[]}
+          enableDynamicSizing
+        >
+          <Draft />
+        </Sheet>,
+      );
+
+      const scroll = screen.UNSAFE_getByType(BottomSheetScrollView);
+      expect(within(scroll).getByLabelText('add one')).toBeTruthy();
+    },
+  );
+
+  // A form names no stops: sized to its content, gorhom lifts it whole above
+  // the keyboard.
   it.each([
-    ['30%', false],
-    ['55%', false],
-    ['85%', true],
-  ])('scrolls a %s form keyboard-aware: %s', (snap, keyboardAware) => {
+    ['a form with no stops', { mode: 'form' as const }, true],
+    ['a sheet with stops', { snapPoints: ['50%'] }, false],
+  ])('sizes %s to its content: %s', (_name, shape, contentSized) => {
     render(
-      <Sheet
-        mode="form"
-        visible
-        onDismiss={() => undefined}
-        snapPoints={[snap]}
-      >
+      <Sheet visible onDismiss={() => undefined} {...shape}>
         <Text>a field</Text>
       </Sheet>,
     );
 
-    // The keyboard-aware scroll is a ScrollView here; gorhom's is a View.
-    let node = screen.getByText('a field').parent;
-    let inKeyboardAware = false;
-    while (node) {
-      if (String(node.type) === 'RCTScrollView') inKeyboardAware = true;
-      node = node.parent;
-    }
-    expect(inKeyboardAware).toBe(keyboardAware);
+    const [modal] = screen.UNSAFE_root.findAll(
+      node => typeof node.props.handleComponent === 'function',
+    );
+    expect(modal?.props.enableDynamicSizing).toBe(contentSized);
   });
 
   // A sheet stacked over its host pushes, where gorhom's `switch` minimizes it.
@@ -187,6 +241,29 @@ describe('Sheet', () => {
       expect(onDismiss).not.toHaveBeenCalled();
       await discard(alert);
       expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    // The bar its content renders lands in gorhom's handle, outside the content.
+    it('asks before the close of a bar its content renders drops it', () => {
+      const onDismiss = jest.fn();
+      render(
+        <Sheet
+          visible
+          onDismiss={onDismiss}
+          snapPoints={['50%']}
+          headerFromContent
+        >
+          <SheetHeaderSlot>
+            <SheetHeader title="Edit" onClose={onDismiss} />
+          </SheetHeaderSlot>
+          <HeldInput unsaved />
+        </Sheet>,
+      );
+
+      fireEvent.press(screen.getByTestId('header-close-button'));
+
+      expect(alert).toHaveBeenCalledTimes(1);
+      expect(onDismiss).not.toHaveBeenCalled();
     });
 
     it('closes at once when nothing is typed', () => {

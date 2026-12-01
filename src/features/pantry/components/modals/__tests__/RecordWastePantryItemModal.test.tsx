@@ -13,6 +13,7 @@ import {
   ACTION_ITEM_ID,
   actionItemCache,
   rankedUnit,
+  emptyActionItem,
 } from '#/test-utils/fixtures/pantryActionFixtures';
 import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { UnitType, WasteReason } from '#graphql/generated/schemaTypes';
@@ -42,9 +43,9 @@ const sheet = (over: Partial<Props> = {}) => (
 );
 
 /** The sheet over five pounds of flour, once its units are read. */
-async function openWaste(over: Partial<Props> = {}) {
+async function openWaste(over: Partial<Props> = {}, cache = actionItemCache()) {
   const view = renderWithApollo(sheet(over), {
-    cache: actionItemCache(),
+    cache,
     links: [log.link],
     operationMocks: [
       recordMock(ConsumptionUnitsForPantryItemDocument, {
@@ -122,7 +123,7 @@ describe('RecordWastePantryItemModal', () => {
     expect(screen.getByText('Recycled (packaging)')).toBeTruthy();
   });
 
-  // The caller closes it once the waste is recorded.
+  // The caller closes it as the waste is sent.
   it('records all the stack holds when nothing is typed', async () => {
     await openWaste();
 
@@ -133,28 +134,26 @@ describe('RecordWastePantryItemModal', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('keeps everything entered when the waste is refused', async () => {
-    const user = userEvent.setup();
-    onConfirm.mockResolvedValueOnce('failed');
-    await openWaste();
+  // Its local write takes the waste off the stack before the server answers,
+  // and the sheet reads that stock while it closes.
+  it('holds the amount to the stock no more once the waste is sent', async () => {
+    const cache = actionItemCache();
+    onConfirm.mockImplementationOnce(() => {
+      emptyActionItem(cache);
+      return Promise.resolve('applied');
+    });
+    await openWaste({}, cache);
 
-    typeAmount('2');
-    await user.press(screen.getByText('Waste Reason *'));
-    await user.press(screen.getByText('Spoiled'));
-    fireEvent.press(screen.getByText('Composted'));
-    fireEvent.changeText(
-      screen.getByPlaceholderText(t('recordWaste.notesPlaceholder')),
-      'went mouldy',
-    );
+    typeAmount('5');
     await confirm();
 
-    expect(onClose).not.toHaveBeenCalled();
-    expect(amountInput()).toHaveDisplayValue('2');
-    expect(screen.getByText('Spoiled')).toBeVisible();
+    expect(onConfirm).toHaveBeenCalledWith(stated());
+    expect(screen.queryByText(MORE_THAN_HELD('0'))).toBeNull();
     expect(
-      screen.getByRole('checkbox', { name: 'Composted', checked: true }),
-    ).toBeVisible();
-    expect(screen.getByDisplayValue('went mouldy')).toBeVisible();
+      screen.queryByText(
+        t('deduction.exceedsAvailable', { amount: '0', unit: 'lbs' }),
+      ),
+    ).toBeNull();
   });
 
   it('records the reason, what was kept from the bin, and the notes', async () => {

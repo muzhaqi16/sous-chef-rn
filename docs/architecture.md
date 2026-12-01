@@ -781,7 +781,7 @@ Chrome is composed once, not per screen.
 
 - **`Screen`** (`src/components/templates/Screen.tsx`) is a screen's frame:
   `header` (`standard | tab | collapsing | none`, with title, actions, back,
-  close, and the offline pill), `scroll` (`none | scroll | form | list`),
+  close, and the offline pill), `scroll` (`none | scroll | list`),
   `gutter`, `refresh` and `state`. It never applies the top inset — the
   navigator does that; a bare `<SafeAreaView>` with no `edges` insets all
   four sides and is how a double inset usually happens. `scroll: 'list'` supplies the

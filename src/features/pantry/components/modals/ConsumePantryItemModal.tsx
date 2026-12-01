@@ -131,15 +131,18 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
     context: { shared },
   });
   useSheetUnsavedInput(isDirty);
+  // Sent, the use is already off the stack this form reads, so the amount is
+  // held to it no more: it would count the use twice while the sheet closes.
+  const [sent, setSent] = useState(false);
   // A refusal shown stays true to the stock: a conversion landing or the stock
   // moving checks the amount again.
   const cap = deductionCap(shared);
   useEffect(() => {
-    if (isSubmitted) void trigger('quantityInput');
-  }, [cap, isSubmitted, trigger]);
+    if (isSubmitted && !sent) void trigger('quantityInput');
+  }, [cap, isSubmitted, sent, trigger]);
 
-  // The caller closes the sheet once the use is recorded; a refusal keeps it
-  // open with what was entered.
+  // The caller closes the sheet as the use is sent; a refusal puts the stock
+  // back and says why.
   const submit = handleSubmit(async ({ quantityInput, purpose, notes }) => {
     const judged = judgeDeduction(
       quantityInput ?? untypedQuantity(shared),
@@ -147,6 +150,7 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
       'consume',
     );
     if (!judged.ok) return;
+    setSent(true);
     await onConfirm({
       quantity: judged.amount,
       all: fromBatch && judged.amount === allHeld(shared),
@@ -173,6 +177,7 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
         <ConsumeFields
           control={control}
           compact={compact}
+          sent={sent}
           shared={shared}
           showFifoHint={!fromBatch && pantryItem.activeBatchCount > 1}
           purposeOptions={purposeOptions}
@@ -185,10 +190,12 @@ const ConsumeForm: React.FC<ConsumeFormProps> = ({
 const ConsumeFields: React.FC<{
   control: Control<ConsumeFormValues>;
   compact: boolean;
+  /** The use is sent: the stock read already holds it. */
+  sent: boolean;
   shared: PantryActionSharedState;
   showFifoHint: boolean;
   purposeOptions: Array<{ label: string; value: UsagePurpose }>;
-}> = ({ control, compact, shared, showFifoHint, purposeOptions }) => {
+}> = ({ control, compact, sent, shared, showFifoHint, purposeOptions }) => {
   const { t } = useTranslation();
   const [details, setDetails] = useState(false);
   const {
@@ -228,7 +235,7 @@ const ConsumeFields: React.FC<{
         />
         <QuantityInputFeedback
           // A message on the field says it; the line below would repeat it.
-          remaining={quantityState.error ? null : remaining}
+          remaining={quantityState.error || sent ? null : remaining}
           available={available}
           consumeUnit={shared.activeUnit}
           isConvertedUnit={shared.isConvertedUnit}

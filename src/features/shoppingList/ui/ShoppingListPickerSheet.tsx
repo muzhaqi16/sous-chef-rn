@@ -79,6 +79,7 @@ const NewListForm: React.FC<NewListFormProps> = ({
               )}
               filled={{ size: 'xl', tone: 'primary', shape: 'rounded' }}
               loading={creating}
+              pulled="end"
             />
           </View>
           {fieldState.error ? (

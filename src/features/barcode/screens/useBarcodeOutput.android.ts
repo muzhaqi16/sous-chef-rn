@@ -1,15 +1,7 @@
 import { useBarcodeScannerOutput as useMLKitBarcodeOutput } from 'react-native-vision-camera-barcode-scanner';
-import type {
-  BarcodeFormat,
-  TargetBarcodeFormat,
-} from 'react-native-vision-camera-barcode-scanner';
+import type { BarcodeFormat } from 'react-native-vision-camera-barcode-scanner';
 
-export type NormalizedBarcodeFormat =
-  | 'qr'
-  | 'ean-13'
-  | 'ean-8'
-  | 'upc-a'
-  | 'upc-e';
+export type NormalizedBarcodeFormat = 'ean-13' | 'ean-8' | 'upc-a' | 'upc-e';
 
 export interface ScannedBarcode {
   value: string;
@@ -24,21 +16,17 @@ export interface UseBarcodeOutputOptions {
 
 const noopOnError = () => {};
 
-const toMLKitFormat = (format: NormalizedBarcodeFormat): TargetBarcodeFormat =>
-  format === 'qr' ? 'qr-code' : format;
-
 const fromMLKitFormat = (
   format: BarcodeFormat,
 ): NormalizedBarcodeFormat | null => {
   switch (format) {
-    case 'qr-code':
-      return 'qr';
     case 'ean-13':
     case 'ean-8':
     case 'upc-a':
     case 'upc-e':
       return format;
     case 'unknown':
+    case 'qr-code':
     case 'code-128':
     case 'code-39':
     case 'code-93':
@@ -53,7 +41,7 @@ const fromMLKitFormat = (
 
 export function useBarcodeOutput(options: UseBarcodeOutputOptions) {
   return useMLKitBarcodeOutput({
-    barcodeFormats: options.formats.map(toMLKitFormat),
+    barcodeFormats: options.formats,
     onBarcodeScanned: barcodes => {
       for (const barcode of barcodes) {
         if (!barcode.rawValue) continue;

@@ -11,7 +11,7 @@ import {
 import { getDeviceId } from '#services/auth/deviceId';
 import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
-import { getRateLimitDetails } from '#utils/errors/rateLimit';
+import { rateLimitWaitMs } from '#utils/errors/rateLimit';
 import { logger } from '#utils/environment';
 import { useStore } from '#store';
 import { isApiUnavailable } from '#store/slices/networkSlice';
@@ -30,7 +30,6 @@ import type { FeedAdapter, FeedPage } from './types';
 /** The API refuses a pull naming more; `offlineLimits` states it once on production. */
 const MAX_SCOPES_PER_PULL = 25;
 const SCOPES_PAGE_SIZE = 100;
-const RATE_LIMIT_FALLBACK_MS = 60_000;
 
 type Poke = FeedPokesSubscription['mySyncPokes'];
 
@@ -210,11 +209,8 @@ export class FeedEngine {
   }
 
   private paceAfter(error: unknown): void {
-    const pacing = getRateLimitDetails(error);
-    if (!pacing) return;
-    const wait = pacing.retryAfter
-      ? pacing.retryAfter * 1000
-      : RATE_LIMIT_FALLBACK_MS;
+    const wait = rateLimitWaitMs(error);
+    if (wait === null) return;
     this.notBefore = Date.now() + wait;
     this.wakeIn(wait);
   }

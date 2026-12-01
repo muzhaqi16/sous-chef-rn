@@ -13,7 +13,6 @@ interface AuthWrapperProps {
 
 export const AuthWrapper = ({ children, testID, onBack }: AuthWrapperProps) => (
   <Screen
-    scroll="form"
     // The form's title row brings its own, with a header or without one.
     leadIn={false}
     testID={testID}

@@ -88,7 +88,6 @@ describe('the top inset is applied exactly once', () => {
     ],
     ['no header', { children: null, header: { variant: 'none' } }],
     ['scroll="scroll"', { children: null, scroll: 'scroll' }],
-    ['scroll="form"', { children: null, scroll: 'form' }],
     ['scroll="none"', { children: null, scroll: 'none' }],
     ['scroll="list"', { children: null, scroll: 'list' }],
   ];

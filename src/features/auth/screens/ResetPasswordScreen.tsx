@@ -279,11 +279,7 @@ export const ResetPasswordScreen: React.FC = () => {
   }
 
   return (
-    <Screen
-      testID={authTestIDs.resetPasswordScreen}
-      header={{ close: goBack }}
-      scroll="form"
-    >
+    <Screen testID={authTestIDs.resetPasswordScreen} header={{ close: goBack }}>
       <View style={styles.formContent}>
         <View style={styles.iconContainer}>
           <Icon name="lock-closed-outline" size="2xl" tone="primary" />

@@ -372,6 +372,15 @@ function restockMock(
 /** What the offline queue answers: the payload field null, and no error. */
 const queuedUsage = () => consumeMock(null);
 
+/** Two of the stack, used for nothing in particular. */
+const USE_TWO = {
+  quantity: 2,
+  all: false,
+  purpose: UsagePurpose.General,
+  notes: '',
+  usageUnitId: undefined,
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
@@ -581,6 +590,43 @@ describe('using some', () => {
     expect(result.current.consumeModal.visible).toBe(false);
   });
 
+  // The stack the sheet reads holds the use from the send, so the sheet goes
+  // then; held open, it would judge the amount against itself.
+  it('closes the sheet as the use is sent, before the server answers', async () => {
+    const m = consumeMock();
+    const { result, cache } = renderActions([m]);
+    act(() => result.current.handleConsumeItem('item-1'));
+
+    let answered: Promise<unknown> = Promise.resolve();
+    act(() => {
+      answered = result.current.handleConfirmConsume(USE_TWO);
+    });
+
+    expect(result.current.consumeModal.visible).toBe(false);
+    expect(cachedItem(cache)).toMatchObject({ quantity: 3 });
+    await act(async () => {
+      expect(await answered).toBe('applied');
+    });
+  });
+
+  it('sends the use of a sheet opened again before the last one is answered', async () => {
+    const first = consumeMock();
+    const second = consumeMock();
+    const { result } = renderActions([first, second]);
+    act(() => result.current.handleConsumeItem('item-1'));
+    let answered: Promise<unknown> = Promise.resolve();
+    act(() => {
+      answered = result.current.handleConfirmConsume(USE_TWO);
+    });
+
+    await consume(result, { quantity: 2 });
+    await act(async () => {
+      await answered;
+    });
+
+    expect([...first.fired, ...second.fired]).toHaveLength(2);
+  });
+
   it('sends no notes when none were typed', async () => {
     const m = consumeMock();
     const { result } = renderActions([m]);
@@ -618,7 +664,7 @@ describe('using some', () => {
     await consume(result, { quantity: 2 });
 
     expect(cachedItem(cache)).toMatchObject({ quantity: 5, heldQuantity: 5 });
-    expect(result.current.consumeModal.visible).toBe(true);
+    expect(result.current.consumeModal.visible).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
       expect.any(String),
@@ -903,7 +949,7 @@ describe('wasting some', () => {
     expect(result.current.wasteModal.visible).toBe(false);
   });
 
-  it('keeps the modal open and says so when the write fails', async () => {
+  it('puts the amount back and says so when the write fails', async () => {
     const failing = recordMock(CreatePantryItemUsageDocument, {
       error: new Error('Server error'),
     });
@@ -917,7 +963,7 @@ describe('wasting some', () => {
       displayAmount: { quantity: 5 },
     });
     expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(result.current.wasteModal.visible).toBe(true);
+    expect(result.current.wasteModal.visible).toBe(false);
   });
 });
 
@@ -1227,18 +1273,25 @@ describe('a refused write', () => {
     answer: () => Answer;
     confirm: (result: Hook) => Promise<unknown>;
     modal: 'consumeModal' | 'wasteModal' | 'restockModal';
+    /** A use closes as it is sent; a restock waits on the answer. */
+    open: boolean;
+    sheet: string;
   }[] = [
     {
       write: 'a use',
       answer: usageUnitRefusal,
       confirm: consume,
       modal: 'consumeModal',
+      open: false,
+      sheet: 'its sheet already closed',
     },
     {
       write: 'a waste',
       answer: usageUnitRefusal,
       confirm: waste,
       modal: 'wasteModal',
+      open: false,
+      sheet: 'its sheet already closed',
     },
     {
       write: 'a restock',
@@ -1251,12 +1304,14 @@ describe('a refused write', () => {
         }),
       confirm: restock,
       modal: 'restockModal',
+      open: true,
+      sheet: 'its sheet still open',
     },
   ];
 
   it.each(unitRefusals)(
-    'for its unit: $write says so in the app’s words, stays open and drops the ranked units',
-    async ({ answer, confirm, modal }) => {
+    'for its unit: $write says so in the app’s words, $sheet, and drops the ranked units',
+    async ({ answer, confirm, modal, open }) => {
       const cache = withRankedUnits();
       expect(holdsRankedUnits(cache)).toBe(true);
       const { result } = renderActions([answer()], cache);
@@ -1268,7 +1323,7 @@ describe('a refused write', () => {
         'Invalid Unit',
         'That unit cannot be used here.',
       );
-      expect(result.current[modal].visible).toBe(true);
+      expect(result.current[modal].visible).toBe(open);
       expect(holdsRankedUnits(cache)).toBe(false);
     },
   );

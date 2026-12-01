@@ -83,6 +83,11 @@ export class PendingWrites {
     return this.writes.find(write => write.id === id);
   }
 
+  /** The newest version of a row this device's own answers returned. */
+  answeredVersionOf(rowId: string): number | undefined {
+    return this.answeredVersions.get(rowId);
+  }
+
   /** Never inside `cache.batch`, which undoes a layer added in its `update`. */
   begin(
     document: DocumentNode,

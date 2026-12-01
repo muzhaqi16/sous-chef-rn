@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import {
   View,
-  ScrollView,
   type ScrollViewProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { type ScrollHandlerProcessed } from 'react-native-reanimated';
+import type { ScrollHandlerProcessed } from 'react-native-reanimated';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet } from 'react-native-unistyles';
@@ -80,7 +79,7 @@ interface ScreenBaseProps {
   state?: { value: DataState; onRetry: () => void; empty?: EmptyStateProps };
   /**
    * Fixed below the scroll host; it takes the bottom inset instead of the
-   * content. In `scroll="form"` it rides above the keyboard.
+   * content. Under a scrolling page it rides above the keyboard.
    */
   footer?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -101,7 +100,7 @@ export type ScreenProps = ScreenBaseProps &
         onScroll?: ScrollHandlerProcessed<Record<string, unknown>>;
         scrollTestID?: string;
       }
-    | { scroll: 'none' | 'form'; refresh?: ScreenRefresh }
+    | { scroll: 'none'; refresh?: ScreenRefresh }
     | { scroll: 'list'; refresh?: never }
   );
 
@@ -132,7 +131,7 @@ export const Screen: React.FC<ScreenProps> = props => {
       ? props.scrollTestID
       : undefined;
   const insets = useSafeAreaInsets();
-  // A form's footer rides above the keyboard, so a focused field must clear it.
+  // The footer rides above the keyboard, so a focused field must clear it.
   const [footerHeight, setFooterHeight] = useState(0);
   const variant = header?.variant ?? (header ? 'standard' : 'none');
   // With a footer the footer clears the home indicator, so the content only
@@ -200,13 +199,17 @@ export const Screen: React.FC<ScreenProps> = props => {
       // `createNativeWrapper`.
       return <View style={variantStyles.listBody}>{body}</View>;
     }
-    if (scroll === 'form') {
+    if (scroll === 'scroll') {
+      // Every scrolling page keeps a focused field above the keyboard: a page
+      // that gains an input needs no mode of its own to stay usable.
       return (
         <ThemedKeyboardAwareScrollView
+          style={variantStyles.body}
           contentContainerStyle={[
             variantStyles.scrollContent,
             variantStyles.contentBottom(contentBottom),
           ]}
+          contentInsetAdjustmentBehavior={NO_AUTOMATIC_INSET}
           showsVerticalScrollIndicator={false}
           // Stated, not inherited: KeyboardAwareScrollView supplies no default
           // and RN's is `never`, which spends the first tap on dismissing the
@@ -214,6 +217,8 @@ export const Screen: React.FC<ScreenProps> = props => {
           keyboardShouldPersistTaps={KEYBOARD_PERSIST_TAPS}
           keyboardDismissMode={KEYBOARD_DISMISS_MODE}
           refreshControl={plainRefresh}
+          onScroll={onScroll}
+          testID={scrollTestID}
           // Open, the keyboard covers the footer's bottom inset; a focused
           // field keeps the usual gap above the part that still shows.
           uniProps={theme => ({
@@ -224,32 +229,6 @@ export const Screen: React.FC<ScreenProps> = props => {
         >
           {body}
         </ThemedKeyboardAwareScrollView>
-      );
-    }
-    if (scroll === 'scroll') {
-      const hostProps = {
-        style: variantStyles.body,
-        contentContainerStyle: [
-          variantStyles.scrollContent,
-          variantStyles.contentBottom(contentBottom),
-        ],
-        contentInsetAdjustmentBehavior: NO_AUTOMATIC_INSET,
-        showsVerticalScrollIndicator: false,
-        keyboardShouldPersistTaps: KEYBOARD_PERSIST_TAPS,
-        keyboardDismissMode: KEYBOARD_DISMISS_MODE,
-        refreshControl: plainRefresh,
-        testID: scrollTestID,
-      };
-      return onScroll ? (
-        <Animated.ScrollView
-          {...hostProps}
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-        >
-          {body}
-        </Animated.ScrollView>
-      ) : (
-        <ScrollView {...hostProps}>{body}</ScrollView>
       );
     }
     return (
@@ -268,7 +247,7 @@ export const Screen: React.FC<ScreenProps> = props => {
     <View style={[variantStyles.container, style]} testID={testID}>
       <View style={variantStyles.chromeInset}>{chrome}</View>
       {content}
-      {footer && scroll === 'form' ? (
+      {footer && scroll === 'scroll' ? (
         // Open, the keyboard covers the home indicator, so its inset drops.
         <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom }}>
           <View

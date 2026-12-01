@@ -7,28 +7,6 @@ jest.mock('#components/atoms/Icon', () => ({
   Icon: 'Icon',
 }));
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: null },
-    modalProps: {},
-    contentContainerStyle: {},
-    dismiss: jest.fn(),
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        primary: '#007AFF',
-        primaryLight: '#E3F2FD',
-        border: '#CCC',
-        surface: '#FFF',
-        white: '#FFF',
-      },
-      spacing: { xs: 2, sm: 4, md: 8, lg: 16 },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children?: React.ReactNode }) => children,
-}));
-
 describe('ImagePickerSheet', () => {
   const defaultProps = {
     visible: true,

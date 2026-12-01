@@ -12,11 +12,12 @@ import {
 } from '#/test-utils/sourceAst';
 
 /**
- * gorhom's `BottomSheetView` is `position: absolute` with no bottom and no
- * height, so it bounds nothing. A scrollable inside it that sizes to its
- * parent gets the height of its own content instead and is never scrolled —
- * silently, and only once the person has more rows than the detent shows.
- * A sheet holding one uses `mode="list"`, which hands the child to the modal.
+ * A `view` or `form` sheet scrolls its content in one gorhom scroll view, which
+ * bounds no height. A scrollable inside it that sizes to its parent gets the
+ * height of its own content instead and is never scrolled, and a content-sized
+ * sheet reads two heights — silently, and only once the person has more rows
+ * than the sheet shows. A sheet holding one uses `mode="list"`, which hands the
+ * child to the modal.
  */
 
 const SCROLLABLES = new Set([
@@ -60,19 +61,18 @@ const styleEntry = (source: ts.SourceFile, key: string) =>
     .map(call => findProperty(call, key))
     .find(Boolean);
 
-/** Each scrollable style in a view-mode sheet's file that is never bounded. */
+/** A `Sheet` in `view` (the default) or `form` mode, not `list`. */
+const scrollsItsContent = (element: ts.JsxOpeningLikeElement) => {
+  if (element.tagName.getText() !== 'Sheet') return false;
+  const mode = jsxAttribute(element, 'mode');
+  return !mode || jsxAttributeText(mode) !== 'list';
+};
+
+/** Each scrollable style in a scrolling sheet's file that is never bounded. */
 function unboundedScrollables(file: string, text?: string): string[] {
   const source = parseSource(file, text);
   const elements = jsxElementsOf(source);
-  const hasViewSheet = elements.some(element => {
-    const mode = jsxAttribute(element, 'mode');
-    return (
-      element.tagName.getText() === 'Sheet' &&
-      !!mode &&
-      jsxAttributeText(mode) === 'view'
-    );
-  });
-  if (!hasViewSheet) return [];
+  if (!elements.some(scrollsItsContent)) return [];
 
   return elements
     .filter(element => SCROLLABLES.has(element.tagName.getText()))
@@ -94,22 +94,15 @@ function unboundedScrollables(file: string, text?: string): string[] {
     .map(key => `${file} ${key}`);
 }
 
-const viewSheetFiles = productionSources('src/**/*.tsx').filter(file =>
-  jsxElementsOf(parseSource(file)).some(element => {
-    const mode = jsxAttribute(element, 'mode');
-    return (
-      element.tagName.getText() === 'Sheet' &&
-      !!mode &&
-      jsxAttributeText(mode) === 'view'
-    );
-  }),
+const scrollingSheetFiles = productionSources('src/**/*.tsx').filter(file =>
+  jsxElementsOf(parseSource(file)).some(scrollsItsContent),
 );
 
-describe('a view-mode sheet does not hold an unbounded scrollable', () => {
+describe('a sheet that scrolls its content holds no unbounded scrollable', () => {
   it('catches a scrollable whose style is one of several', () => {
     const planted = `
       const Picker = () => (
-        <Sheet mode="view" visible onDismiss={close}>
+        <Sheet visible onDismiss={close}>
           <FlatList style={[styles.list, open && styles.open]} data={rows} />
         </Sheet>
       );
@@ -123,14 +116,26 @@ describe('a view-mode sheet does not hold an unbounded scrollable', () => {
     ]);
   });
 
-  it('finds the view-mode sheets to check', () => {
+  it('leaves a list sheet, whose child scrolls itself, alone', () => {
+    const planted = `
+      const Picker = () => (
+        <Sheet mode="list" visible onDismiss={close}>
+          <FlatList style={styles.list} data={rows} />
+        </Sheet>
+      );
+      const styles = StyleSheet.create(theme => ({ list: { flex: 1 } }));`;
+
+    expect(unboundedScrollables('planted.tsx', planted)).toEqual([]);
+  });
+
+  it('finds the scrolling sheets to check', () => {
     // A rename that stops this matching would make every case below vacuous.
-    expect(viewSheetFiles.length).toBeGreaterThan(0);
+    expect(scrollingSheetFiles.length).toBeGreaterThan(0);
   });
 
   it('bounds every scrollable in them', () => {
-    expect(viewSheetFiles.flatMap(file => unboundedScrollables(file))).toEqual(
-      [],
-    );
+    expect(
+      scrollingSheetFiles.flatMap(file => unboundedScrollables(file)),
+    ).toEqual([]);
   });
 });

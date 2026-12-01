@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconButton } from '#components/atoms/IconButton';
+import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { useFragment } from '@apollo/client/react';
@@ -112,6 +112,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
             name="flag-outline"
             size="xsPlus"
             tone="textSecondary"
+            pulled
             onPress={() => onReport(authorId)}
             accessibilityLabel={t('reports.reportReview')}
             accessibilityRole="button"
@@ -199,9 +200,11 @@ const styles = StyleSheet.create(theme => ({
   date: {
     marginTop: theme.spacing['3xs'],
   },
+  // Whole targets side by side, the run pulled by their slack at its ends.
   ownActions: {
     flexDirection: 'row',
-    gap: theme.spacing.md,
+    gap: theme.spacing.sm,
+    margin: -iconTargetSlack(theme, 'xsPlus'),
   },
   starsRow: {
     flexDirection: 'row',

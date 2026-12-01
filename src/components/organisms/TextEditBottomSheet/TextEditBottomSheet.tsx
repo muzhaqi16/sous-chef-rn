@@ -48,13 +48,7 @@ export const TextEditBottomSheet: React.FC<TextEditBottomSheetProps> = ({
   const opening = useOpening(visible, initialValue);
 
   return (
-    <Sheet
-      mode="form"
-      visible={visible}
-      onDismiss={onClose}
-      headerFromContent
-      snapPoints={['30%']}
-    >
+    <Sheet mode="form" visible={visible} onDismiss={onClose} headerFromContent>
       {opening ? (
         <TextEditForm
           key={opening.id}

@@ -101,10 +101,7 @@ export default StyleSheet.create(theme => ({
           bottom: 0,
           zIndex: theme.zIndex.raised,
           marginLeft: 0,
-          paddingHorizontal: {
-            xs: theme.spacing.sm,
-            md: theme.spacing.md,
-          },
+          // No inset of its own: an icon button's slack insets its glyph.
         },
       },
     },

@@ -143,6 +143,7 @@ describe('the amount a scan prefills', () => {
       sizeUnitDisplay: 'lb',
       sizeUnitId: 'unit-lb',
       sizeUnitType: null,
+      expiresOn: null,
     });
     expect(scanAmountDefaults(honey, jar, UnitSystem.Metric)).toMatchObject({
       sizeInput: '1.36',

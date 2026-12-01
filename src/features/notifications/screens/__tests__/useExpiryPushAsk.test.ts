@@ -5,6 +5,21 @@ import type { AlertButton } from '#platform/presenters';
 import { useStore } from '#store';
 import { useExpiryPushAsk } from '../useExpiryPushAsk';
 
+let mockDatedItemName: string | null = null;
+const mockReadOptions: { skip: boolean }[] = [];
+jest.mock('#features/pantry/hooks/useSoonestDatedItem', () => ({
+  useSoonestDatedItem: (
+    _pantryId: string | null | undefined,
+    options: { skip: boolean },
+  ) => {
+    mockReadOptions.push(options);
+    return mockDatedItemName;
+  },
+}));
+
+/** Whether the last render read the dated food, or skipped it. */
+const lastReadSkipped = () => mockReadOptions.at(-1)?.skip;
+
 let mockPushEnabled = false;
 jest.mock('#features/notifications/hooks/useNotificationSettings', () => ({
   useNotificationSettings: () => ({
@@ -49,12 +64,21 @@ const signIn = (onBoarded = true) =>
     });
   });
 
-const renderAsk = (datedItemName: string | null) =>
-  renderHook(
-    ({ name }: { name: string | null }) =>
-      useExpiryPushAsk({ datedItemName: name, isFocused: true }),
+const renderAsk = (datedItemName: string | null, nameWanted = false) => {
+  mockDatedItemName = datedItemName;
+  const rendered = renderHook(
+    ({ name }: { name: string | null }) => {
+      mockDatedItemName = name;
+      return useExpiryPushAsk({
+        pantryId: 'pantry-1',
+        isFocused: true,
+        nameWanted,
+      });
+    },
     { initialProps: { name: datedItemName } },
   );
+  return rendered;
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -149,6 +173,30 @@ describe('useExpiryPushAsk', () => {
 
     renderAsk('Yogurt');
 
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('reads the dated food only while the ask can still show', () => {
+    signIn();
+    renderAsk(null);
+    expect(lastReadSkipped()).toBe(false);
+
+    act(() => useStore.getState().answerPushAsk('u1'));
+
+    expect(lastReadSkipped()).toBe(true);
+  });
+
+  it('reads nothing while push is on, unless the caller wants the name', () => {
+    signIn();
+    mockHasPermission = true;
+    mockPushEnabled = true;
+
+    renderAsk('Milk');
+    expect(lastReadSkipped()).toBe(true);
+
+    const { result } = renderAsk('Milk', true);
+    expect(lastReadSkipped()).toBe(false);
+    expect(result.current).toBe('Milk');
     expect(alert).not.toHaveBeenCalled();
   });
 });

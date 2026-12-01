@@ -111,7 +111,6 @@ export const CookingPreferencesSheet: React.FC<
       headerFromContent
       visible={visible}
       onDismiss={form.onClose}
-      snapPoints={['40%']}
       style={styles.scrollView}
       contentContainerStyle={styles.contentContainer}
     >

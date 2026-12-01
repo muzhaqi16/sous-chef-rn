@@ -7,6 +7,10 @@ import { useTranslation } from '#i18n';
 import { useFragment } from '@apollo/client/react';
 import { FormInput } from '#components/atoms/FormInput';
 import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
+import {
+  useHeldUnitResolver,
+  useResolveUnit,
+} from '#features/catalog/hooks/useResolveUnit';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { UnitType } from '#graphql/generated/schemaTypes';
@@ -26,6 +30,7 @@ import {
   type CorrectWeightFormValues,
 } from './correctWeightFormConfig';
 import { reportValidationErrors } from '#utils/validation/common';
+import { executeWithLoadingState } from '#utils/finallyHelpers';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { currentReading, formatReading } from '#domain/measure';
@@ -69,7 +74,6 @@ export const CorrectPackageSizeModal: React.FC<
       visible={presented}
       onDismiss={onClose}
       headerFromContent
-      snapPoints={['65%']}
       contentContainerStyle={commonStyles.bottomSheetContent}
     >
       {opening?.payload ? (
@@ -146,34 +150,50 @@ const CorrectPackageSizeForm: React.FC<
   useSheetUnsavedInput(isDirty);
   const definesCount = useWatch({ control, name: 'definesCount' });
 
-  const handleUnitSelected = (
-    unitId: string | null,
-    unitName: string | null,
-    unitType?: UnitType | null,
-  ) => {
+  const takeUnit = (unitId: string | null, unitType: UnitType | null) => {
     setValue('selectedUnitId', unitId, { shouldDirty: true });
-    setValue('selectedUnitType', unitType ?? null);
+    setValue('selectedUnitType', unitType);
     setValue(
       'definesCount',
       unitType === UnitType.Count && unitId !== pantryItem?.portionUnitId,
     );
     // The reason rule reads `definesCount`; `setValue` re-runs only what it writes.
     if (getFieldState('reason').invalid) void trigger('reason');
+  };
+  // A unit typed and not picked goes as the unit it names: a held one as it is
+  // typed, else one the API names on confirm.
+  const { pickedOrHeld } = useHeldUnitResolver();
+  const { unitToAdopt } = useResolveUnit();
+  const handleUnitSelected = (
+    unitId: string | null,
+    unitName: string | null,
+    unitType?: UnitType | null,
+  ) => {
+    const named = pickedOrHeld(unitId, unitType, getValues('unitDisplay'));
+    takeUnit(named.id, named.type);
     if (unitName) setValue('unitDisplay', unitName, { shouldDirty: true });
+  };
+  const adoptTypedUnit = async () => {
+    const typed = getValues();
+    const unit = await unitToAdopt(typed.unitDisplay, typed.selectedUnitId);
+    if (!unit) return;
+    takeUnit(unit.id, unit.type);
+    setValue('unitDisplay', unit.label);
   };
 
   const [isSaving, setIsSaving] = useState(false);
   // Reaching here means the schema passed; a refusal renders under its field.
+  // A unit is the one its text names, never the size's earlier one.
   const submit = handleSubmit(async values => {
-    const typedUnitId = getValues().selectedUnitId ?? netWeightUnitId;
-    if (!typedUnitId) {
+    const unitId = values.selectedUnitId;
+    if (!unitId) {
       setError('unitDisplay', { message: t('packageSize.unitRequired') });
       return;
     }
     setIsSaving(true);
     const refused = await onConfirm({
       amount: parseWeight(values),
-      unitId: typedUnitId,
+      unitId,
       unitType: values.selectedUnitType,
       reason: values.reason.trim(),
     });
@@ -185,7 +205,9 @@ const CorrectPackageSizeForm: React.FC<
     onClose();
   }, reportValidationErrors);
   const handleConfirm = () => {
-    void submit();
+    void executeWithLoadingState(adoptTypedUnit, setIsSaving).then(() =>
+      submit(),
+    );
   };
 
   const sizeText = sizeReading

@@ -63,8 +63,9 @@ export function SuggestionDrilldown<T extends BaseSuggestionItem>({
   return (
     <View style={styles.container}>
       <SheetHeader title={title} onClose={onBack} leading="back" />
-      {/* The rows painted on open do not fade in; one that returns later does. */}
-      <LayoutAnimationConfig skipEntering>
+      {/* The rows painted on open do not fade in, nor slide out over the
+          overview on back; one that returns or leaves later does. */}
+      <LayoutAnimationConfig skipEntering skipExiting>
         <BottomSheetFlatList
           data={items}
           keyExtractor={(item: T) => item.id}

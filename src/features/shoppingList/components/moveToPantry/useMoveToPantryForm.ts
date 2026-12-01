@@ -3,7 +3,10 @@ import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
 import { StorageState, type UnitType } from '#graphql/generated/schemaTypes';
-import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
+import {
+  useHeldUnitResolver,
+  useResolveUnit,
+} from '#features/catalog/hooks/useResolveUnit';
 import type { MoveToPantryInput } from '#features/shoppingList/hooks/useMoveToPantry';
 import {
   shownUnitPrice,
@@ -214,36 +217,18 @@ export function useMoveToPantryForm({
   // A unit typed and not picked goes as the unit it names, from the units the
   // device holds as it is typed (`cartoon` names carton), else from the API on
   // confirm. Its text then reads as that unit.
-  const { heldUnitFor, resolveUnit } = useResolveUnit();
-  // A keystroke drops the pick: the text then names a unit the device holds,
-  // or none.
-  const pickedOrHeld = (
-    picked: string | null,
-    pickedType: UnitType | null | undefined,
-    text: string,
-  ) => {
-    const held = picked ? null : heldUnitFor(text);
-    return {
-      id: picked ?? held?.id ?? null,
-      type: pickedType ?? held?.type ?? null,
-    };
-  };
-  const unitNamed = async (text: string, id: string | null) => {
-    if (!text.trim()) return null;
-    if (!id) return resolveUnit(text);
-    const held = heldUnitFor(text);
-    return held?.id === id ? held : null;
-  };
+  const { pickedOrHeld } = useHeldUnitResolver();
+  const { unitToAdopt } = useResolveUnit();
   const resolveTypedUnits = async () => {
     const values = getValues();
-    const unit = await unitNamed(values.unitValue, values.unitId);
+    const unit = await unitToAdopt(values.unitValue, values.unitId);
     if (unit) {
       setValue('unitId', unit.id);
       setValue('unitType', unit.type);
       setValue('unitValue', unit.label);
       reprice(values.quantityInput, unit.id, unit.label);
     }
-    const size = await unitNamed(
+    const size = await unitToAdopt(
       values.packageSizeUnitValue,
       values.packageSizeUnitId,
     );

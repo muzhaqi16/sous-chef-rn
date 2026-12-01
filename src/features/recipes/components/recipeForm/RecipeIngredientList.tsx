@@ -72,7 +72,7 @@ export const RecipeIngredientList: React.FC<RecipeIngredientListProps> = ({
             accessibilityLabel={t('a11y.removeNamed', {
               name: ingredient.name,
             })}
-            style={styles.removeButton}
+            pulled
           />
         </AppPressable>
       ))}
@@ -122,9 +122,6 @@ const styles = StyleSheet.create(theme => ({
   },
   ingredientMeta: {
     marginTop: theme.spacing['2xs'],
-  },
-  removeButton: {
-    padding: theme.spacing.xs,
   },
   addButton: {
     flexDirection: 'row',

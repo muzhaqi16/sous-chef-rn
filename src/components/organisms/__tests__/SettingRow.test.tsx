@@ -4,16 +4,6 @@ import { object, string } from 'yup';
 import { SettingRow, type SettingItem } from '../SettingRow';
 import { Text } from '#components/atoms/Text';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: require('../../../theme/themes').lightTheme,
-  })),
-  BottomSheetModal: ({ children }: { children?: React.ReactNode }) => children,
-}));
-
 const mockTextEditSheet = jest.fn<null, [Record<string, unknown>]>(() => null);
 jest.mock(
   '#components/organisms/TextEditBottomSheet/TextEditBottomSheet',

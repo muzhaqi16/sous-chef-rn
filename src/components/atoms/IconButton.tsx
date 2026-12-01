@@ -12,6 +12,7 @@ import {
 } from '#components/atoms/themedComponents';
 import { borderlessRipple } from '#constants/ripple';
 import { useInGestureRow } from '#context/GestureRowContext';
+import type { Theme } from '#theme/themes';
 
 const UniIcon = withUnistyles(Icon);
 
@@ -51,9 +52,30 @@ export interface IconButtonProps {
   filled?: IconFill;
   /** A spinner in place of the glyph while the action runs; the button waits. */
   loading?: boolean;
+  /**
+   * Lays the button out at its drawing's size, the target overhanging it by
+   * its slack, so the padding and gap around it space what is drawn. `start`
+   * or `end` keeps the other side whole, as an overhang into a neighbouring
+   * target would overlap it; a run of buttons is pulled at its ends by
+   * `iconTargetSlack`.
+   */
+  pulled?: boolean | 'start' | 'end';
   /** test ID for testing */
   testID?: string;
 }
+
+/**
+ * How far an `IconButton`'s target reaches past what it draws, on each side:
+ * the target stays the platform floor while the glyph grows with density.
+ */
+export const iconTargetSlack = (
+  theme: Theme,
+  size: IconSizeName,
+  fill?: IconFill['size'],
+) =>
+  (theme.sizes.touchTarget.min -
+    (fill ? theme.sizes.iconFill[fill] : theme.sizes.icon[size])) /
+  2;
 
 /** A shape an `IconButton` draws its glyph on. */
 export interface IconFill {
@@ -79,6 +101,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
   selected,
   filled,
   loading = false,
+  pulled = false,
   testID,
 }) => {
   const inGestureRow = useInGestureRow();
@@ -95,6 +118,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
     style: ({ pressed }: { pressed: boolean }) => [
       variantStyles.button,
       pressed && !disabled && variantStyles.pressed,
+      pulled !== false && variantStyles.pulled(pulled, size, filled?.size),
       style,
     ],
     onPress: handlePress,
@@ -153,6 +177,18 @@ const styles = StyleSheet.create(theme => ({
   },
   pressed: {
     opacity: theme.opacity.pressed,
+  },
+  pulled: (
+    sides: true | 'start' | 'end',
+    size: IconSizeName,
+    fill?: IconFill['size'],
+  ) => {
+    const pull = -iconTargetSlack(theme, size, fill);
+    return {
+      marginVertical: pull,
+      ...(sides !== 'end' && { marginStart: pull }),
+      ...(sides !== 'start' && { marginEnd: pull }),
+    };
   },
   fillBox: (size: IconFill['size']) => ({
     width: theme.sizes.iconFill[size],

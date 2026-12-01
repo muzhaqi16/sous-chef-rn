@@ -104,6 +104,7 @@ export const ShareInviteSection: React.FC<ShareInviteSectionProps> = ({
           accessibilityLabel={t('labels.inviteMembers')}
           filled={{ size: 'xl', tone: 'primary' }}
           loading={sharing}
+          pulled="end"
           style={styles.sendButton}
         />
       </View>

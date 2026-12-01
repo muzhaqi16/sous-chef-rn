@@ -74,6 +74,7 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
       onPress={() =>
         onToggleCompleted(item.id, item.isCompleted, !!item.recipe)
       }
+      pulled
       accessibilityLabel={
         item.isCompleted ? t('a11y.markIncomplete') : t('a11y.markComplete')
       }

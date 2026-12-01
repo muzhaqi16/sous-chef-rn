@@ -52,13 +52,7 @@ export const StorageLocationSheet: React.FC<StorageLocationSheetProps> = ({
   isSubmitting = false,
 }) => (
   // The form owns the bar: its confirm submits the form's own state.
-  <Sheet
-    mode="form"
-    visible={visible}
-    onDismiss={onClose}
-    snapPoints={['80%']}
-    headerFromContent
-  >
+  <Sheet mode="form" visible={visible} onDismiss={onClose} headerFromContent>
     <StorageLocationForm
       initialData={initialData}
       onSubmit={onSubmit}

@@ -84,6 +84,7 @@ export const HomeCard: React.FC<HomeCardProps> = ({
               name="star-outline"
               size="md"
               tone="textSecondary"
+              pulled
               onPress={() => onSetDefault(home.id)}
               accessibilityLabel={t('labels.setDefault')}
               accessibilityRole="button"

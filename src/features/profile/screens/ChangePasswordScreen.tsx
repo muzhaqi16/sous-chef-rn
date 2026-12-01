@@ -143,7 +143,7 @@ export const ChangePasswordScreen: React.FC = () => {
   const isFormValid = form.formState.isValid;
 
   return (
-    <SubScreen title={t('labels.changePassword')} scroll="form">
+    <SubScreen title={t('labels.changePassword')}>
       <View style={styles.contentContainer}>
         <View style={styles.iconContainer}>
           <Icon name="lock-closed-outline" size="2xl" tone="primary" />

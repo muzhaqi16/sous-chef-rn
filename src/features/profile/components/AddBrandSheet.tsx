@@ -44,7 +44,6 @@ export const AddBrandSheet: React.FC<AddBrandSheetProps> = ({
       mode="form"
       visible={visible}
       onDismiss={onDismiss}
-      snapPoints={['85%']}
       title={t('brandLists.addBrandTitle', { name: listName })}
       contentContainerStyle={commonStyles.bottomSheetContent}
     >

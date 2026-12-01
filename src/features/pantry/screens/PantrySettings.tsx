@@ -214,7 +214,6 @@ export const PantrySettings: React.FC<
             ]
           : undefined
       }
-      scroll="form"
     >
       <View style={styles.section}>
         <Text role="bodyStrong">{t('labels.general')}</Text>

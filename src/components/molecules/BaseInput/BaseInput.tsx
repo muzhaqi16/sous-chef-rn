@@ -130,7 +130,9 @@ export const BaseInput: React.FC<BaseInputProps> = ({
             onPress={() => onClear?.()}
             accessibilityLabel={t('labels.clearInput')}
             accessibilityRole="button"
-            style={variantStyles.leftIconWrapper}
+            // Over the text's end padding, so the glyph sits the text's inset
+            // from it; the target's slack insets it from the border.
+            pulled="start"
           />
         )}
         {rightIcon != null && (

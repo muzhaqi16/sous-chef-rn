@@ -81,7 +81,6 @@ export const OnboardingStepScaffold = ({
 
   return (
     <Screen
-      scroll="form"
       // Asked for: the last step has no header, and still opens the same way.
       leadIn
       testID={testID}

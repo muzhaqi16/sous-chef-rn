@@ -319,9 +319,7 @@ export const DeleteAccountScreen: React.FC = () => {
   };
 
   return (
-    <SubScreen title={t('account.deleteTitle')} scroll="form">
-      {renderContent()}
-    </SubScreen>
+    <SubScreen title={t('account.deleteTitle')}>{renderContent()}</SubScreen>
   );
 };
 

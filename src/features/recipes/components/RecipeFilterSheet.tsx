@@ -95,7 +95,6 @@ export const RecipeFilterSheet: React.FC<RecipeFilterSheetProps> = ({
 
   return (
     <Sheet
-      mode="action"
       visible={visible}
       title={t('recipeFilters.title')}
       onDismiss={onRequestClose}

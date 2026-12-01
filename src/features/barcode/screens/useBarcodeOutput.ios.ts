@@ -6,12 +6,7 @@ import type {
   ScannedObjectType,
 } from 'react-native-vision-camera';
 
-export type NormalizedBarcodeFormat =
-  | 'qr'
-  | 'ean-13'
-  | 'ean-8'
-  | 'upc-a'
-  | 'upc-e';
+export type NormalizedBarcodeFormat = 'ean-13' | 'ean-8' | 'upc-a' | 'upc-e';
 
 export interface ScannedBarcode {
   value: string;
@@ -59,9 +54,6 @@ const toNativeTypes = (
   const types = new Set<ScannedObjectType>();
   for (const format of formats) {
     switch (format) {
-      case 'qr':
-        types.add('qr');
-        break;
       case 'ean-13':
       case 'upc-a':
         types.add('ean-13');
@@ -82,7 +74,6 @@ const emitFormat = (
   rawValue: string,
   requested: Set<NormalizedBarcodeFormat>,
 ): NormalizedBarcodeFormat | null => {
-  if (scannedType === 'qr' && requested.has('qr')) return 'qr';
   if (scannedType === 'ean-8' && requested.has('ean-8')) return 'ean-8';
   if (scannedType === 'upc-e' && requested.has('upc-e')) return 'upc-e';
   if (scannedType === 'ean-13') {

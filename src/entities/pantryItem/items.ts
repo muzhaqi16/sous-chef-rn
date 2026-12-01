@@ -36,9 +36,9 @@ export const removeFromPantryItemsCache =
   );
 
 /**
- * Moves `Pantry.stats.totalItems` by `delta`: responses carry no parent
- * aggregate and `Pantry.stats` merges, so the header would contradict the list.
- * The write's echo re-reads the rest (`usePantrySubscriptions`).
+ * Moves `Pantry.stats.totalItems` by `delta` until an answer states it:
+ * `Pantry.stats` merges, so the header would otherwise contradict the list. An
+ * answer's `pantry` states the whole of it.
  */
 export function adjustPantryItemCount(
   cache: ApolloCache,

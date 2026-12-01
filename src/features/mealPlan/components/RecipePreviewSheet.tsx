@@ -32,7 +32,6 @@ export const RecipePreviewSheet: React.FC<RecipePreviewSheetProps> = ({
 
   return (
     <Sheet
-      mode="action"
       visible={recipe !== null}
       onDismiss={onClose}
       snapPoints={['85%']}

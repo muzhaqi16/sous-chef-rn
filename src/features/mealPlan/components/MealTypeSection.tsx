@@ -53,6 +53,7 @@ export const MealTypeSection: React.FC<MealTypeSectionProps> = ({
             name="add"
             size="sm"
             tone="primary"
+            pulled
             onPress={() => onAddMeal(mealType)}
             accessibilityLabel={t('labels.addNamed', { name: label })}
           />

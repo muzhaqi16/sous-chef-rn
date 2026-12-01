@@ -14,6 +14,10 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
+import {
+  useHeldUnitResolver,
+  useResolveUnit,
+} from '#features/catalog/hooks/useResolveUnit';
 
 import { MainDetailsPage } from './MainDetailsPage';
 import { DetailsPage } from './DetailsPage';
@@ -24,6 +28,7 @@ import { PageIndicator } from '#components/molecules/PageIndicator/PageIndicator
 import { takesContents } from '#domain/stockAmount';
 import type { UnitType } from '#graphql/generated/schemaTypes';
 import { reportValidationErrors } from '#utils/validation/common';
+import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { isOwnKey } from '#utils/isOwnKey';
 import {
   addPantryItemSchema,
@@ -68,6 +73,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
   const {
     control,
     handleSubmit,
+    getValues,
     setValue,
     trigger,
     setFocus,
@@ -149,14 +155,20 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
 
   // Sent by id; the field has handed a picked store's name over as text.
   const handleStoreSelected = (id: string | null) => setStoreId(id);
+  // A unit typed and not picked goes as the unit it names: a held one as it is
+  // typed, else one the API names on confirm. The amount's unit may go by name,
+  // which the API resolves itself; the size's goes by id only.
+  const { pickedOrHeld } = useHeldUnitResolver();
+  const { unitToAdopt } = useResolveUnit();
   // `UnitAutocompleteField` has already written the picked unit's symbol.
   const handleUnitSelected = (
     id: string | null,
     _name: string | null,
     type?: UnitType | null,
   ) => {
-    setUnitId(id);
-    setField('unitType', type ?? null);
+    const named = pickedOrHeld(id, type, getValues('unit'));
+    setUnitId(named.id);
+    setField('unitType', named.type);
   };
   // Each keystroke clears the pick, and a half-typed unit is not yet a mistake.
   const handleSizeUnitSelected = (
@@ -164,11 +176,30 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
     _name: string | null,
     type?: UnitType | null,
   ) => {
-    setValue('sizeUnitId', id, {
+    const named = pickedOrHeld(id, type, getValues('sizeUnitDisplay'));
+    setValue('sizeUnitId', named.id, {
       shouldDirty: true,
-      shouldValidate: id !== null,
+      shouldValidate: named.id !== null,
     });
-    setField('sizeUnitType', type ?? null);
+    setField('sizeUnitType', named.type);
+  };
+  const [resolvingUnits, setResolvingUnits] = useState(false);
+  const adoptTypedUnits = async () => {
+    const typed = getValues();
+    const [amountUnit, sizeUnit] = await Promise.all([
+      unitToAdopt(typed.unit, typed.unitId),
+      unitToAdopt(typed.sizeUnitDisplay, typed.sizeUnitId),
+    ]);
+    if (amountUnit) {
+      setValue('unitId', amountUnit.id);
+      setValue('unitType', amountUnit.type);
+      setValue('unit', amountUnit.label);
+    }
+    if (sizeUnit) {
+      setValue('sizeUnitId', sizeUnit.id);
+      setValue('sizeUnitType', sizeUnit.type);
+      setValue('sizeUnitDisplay', sizeUnit.label);
+    }
   };
 
   const handleStorageLocationSelected = (
@@ -205,7 +236,7 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
           // on the field and jumps to that field's page. Only a valid form
           // reaches `handleConfirm`.
           onPress: () => {
-            void handleSubmit(handleConfirm, formErrors => {
+            const validate = handleSubmit(handleConfirm, formErrors => {
               reportValidationErrors(formErrors);
               const [firstField] = Object.keys(formErrors);
               if (firstField === undefined || !isOwnKey(FIELD_PAGE, firstField))
@@ -213,10 +244,14 @@ export const AddDetailsSheet: React.FC<AddDetailsSheetProps> = ({
               const page = FIELD_PAGE[firstField];
               // react-hook-form then focuses the first field in error it holds.
               if (page !== undefined) handlePageChange(page);
-            })();
+            });
+            void executeWithLoadingState(
+              adoptTypedUnits,
+              setResolvingUnits,
+            ).then(() => validate());
           },
           accessibilityLabel: t('labels.add'),
-          loading,
+          loading: loading || resolvingUnits,
           testID: pantryTestIDs.addDetailsSubmitButton,
         }}
       />

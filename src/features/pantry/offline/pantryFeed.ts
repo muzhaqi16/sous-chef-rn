@@ -7,6 +7,7 @@ import type {
 } from '#apollo/feed/types';
 import { readWholeScope } from '#apollo/feed/readWholeScope';
 import { isHeld } from '#apollo/utils/writeLocalEntity';
+import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { todayKey } from '#utils/dateUtils';
 import { logger } from '#utils/environment';
@@ -33,33 +34,43 @@ const SNAPSHOT_PAGE_SIZE = 100;
 type PantryPage = PantryFeedChangesQuery['syncChanges'][number];
 type SnapshotRow = PantryFeedSnapshotQuery['syncSnapshot']['rows'][number];
 
-/** Places a page's rows. True when it moved what the pantry's counts count. */
+/**
+ * Places a page's rows. True when it moved a count the device does not hold:
+ * a stack this device's own answer returned at that version came with the
+ * counts, and one it already removed moves nothing. A batch is always written
+ * behind its stack, whose own row decides.
+ */
 function applyChanges(
   cache: ApolloCache,
   pantryId: string,
   page: PantryPage,
 ): boolean {
-  let moved = false;
+  const writes = pendingWritesOf(cache);
+  let countsMoved = false;
+  let listsMoved = false;
   for (const row of page.changed) {
     if (row.__typename === 'PantryItem') {
       placePantryStack(cache, pantryId, row.id);
-      moved = true;
+      listsMoved = true;
+      const answered = writes.answeredVersionOf(row.id);
+      if (answered === undefined || answered < row.version) countsMoved = true;
     } else if (row.__typename === 'PantryItemBatch') {
       placePantryBatch(cache, row.pantryItemId, row.id);
-      moved = true;
     }
   }
   for (const { entityType, id } of page.removed) {
     if (entityType === 'PantryItem') {
+      if (isHeld(cache, { __typename: 'PantryItem', id })) {
+        countsMoved = true;
+        listsMoved = true;
+      }
       dropPantryStack(cache, pantryId, id);
-      moved = true;
     } else if (entityType === 'PantryItemBatch') {
       dropPantryBatch(cache, id);
-      moved = true;
     }
   }
-  if (moved) dropServerLists(cache, pantryId);
-  return moved;
+  if (listsMoved) dropServerLists(cache, pantryId);
+  return countsMoved;
 }
 
 /**

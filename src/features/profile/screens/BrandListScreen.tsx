@@ -102,10 +102,11 @@ export const BrandListScreen: React.FC<BrandListScreenProps> = ({ route }) => {
                   <ListItem
                     title={brand.name}
                     subtitle={brand.reason ?? undefined}
-                    rightElement={
+                    trailingActions={
                       <IconButton
                         name="close-circle-outline"
                         tone="iconSecondary"
+                        pulled
                         onPress={() => {
                           void removeBrand(list.id, brand.entryId);
                         }}

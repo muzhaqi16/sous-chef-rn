@@ -2,29 +2,6 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { TextEditBottomSheet } from '../TextEditBottomSheet/TextEditBottomSheet';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: null },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        textPrimary: '#000',
-        textSecondary: '#666',
-        textTertiary: '#999',
-        primary: '#007AFF',
-        error: '#FF0000',
-        surface: '#FFF',
-        surfaceVariant: '#F5F5F5',
-        border: '#CCC',
-        background: '#FFF',
-      },
-      spacing: { sm: 4, md: 8, lg: 16, xs: 2 },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 describe('TextEditBottomSheet', () => {
   const defaultProps = {
     visible: true,
@@ -90,10 +67,8 @@ describe('TextEditBottomSheet', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 
-  it('renders correctly when not visible', () => {
-    const { toJSON } = render(
-      <TextEditBottomSheet {...defaultProps} visible={false} />,
-    );
-    expect(toJSON()).toBeTruthy();
+  it('shows nothing while closed', () => {
+    render(<TextEditBottomSheet {...defaultProps} visible={false} />);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 });

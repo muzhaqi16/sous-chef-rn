@@ -43,18 +43,35 @@ import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 const stillOf = (row: StockCheckRow): StockCheckAnswer =>
   row.stillGood ? StockCheckAnswer.StillGood : StockCheckAnswer.StillHave;
 
+/**
+ * The row's held answer: as picked once picked, since a Still good's save moves
+ * the date on at once and the row then reads as not yet due.
+ */
+const heldAnswerOf = (
+  row: StockCheckRow,
+  picked: StockCheckAnswer | null,
+): StockCheckAnswer =>
+  picked === StockCheckAnswer.StillGood || picked === StockCheckAnswer.StillHave
+    ? picked
+    : stillOf(row);
+
 /** The two first answers; Gone is Used up, a correction to zero. */
 const choicesOf = (
   row: StockCheckRow,
-): { key: StockCheckAnswer; label: TranslationKey }[] => [
-  {
-    key: stillOf(row),
-    label: row.stillGood
-      ? 'pantryScreen.stockCheckStillGood'
-      : 'pantryScreen.stockCheckStillHave',
-  },
-  { key: StockCheckAnswer.UsedUp, label: 'pantryScreen.stockCheckGone' },
-];
+  picked: StockCheckAnswer | null,
+): { key: StockCheckAnswer; label: TranslationKey }[] => {
+  const held = heldAnswerOf(row, picked);
+  return [
+    {
+      key: held,
+      label:
+        held === StockCheckAnswer.StillGood
+          ? 'pantryScreen.stockCheckStillGood'
+          : 'pantryScreen.stockCheckStillHave',
+    },
+    { key: StockCheckAnswer.UsedUp, label: 'pantryScreen.stockCheckGone' },
+  ];
+};
 
 /** The first answer a picked answer shows as chosen. */
 const shownChoice = (
@@ -71,7 +88,7 @@ const shownChoice = (
     case StockCheckAnswer.StillGood:
     case StockCheckAnswer.SomeLeft:
     default:
-      return stillOf(row);
+      return heldAnswerOf(row, picked);
   }
 };
 
@@ -161,6 +178,8 @@ interface StockCheckSheetProps {
   onDismiss: () => void;
   /** The stacks to check, as a reminder names them; else the pantry's doubtful ones. */
   pantryItemIds?: readonly string[];
+  /** A round was recorded or queued, whatever the server refused of it. */
+  onSaved?: () => void;
 }
 
 type StockCheck = ReturnType<typeof useStockCheck>;
@@ -170,6 +189,7 @@ type StockCheckFormProps = Pick<
   'rows' | 'asking' | 'state' | 'retry' | 'answer'
 > & {
   onDismiss: () => void;
+  onSaved?: () => void;
   /** What a check with nothing left to ask says. */
   empty?: EmptyStateProps;
 };
@@ -182,6 +202,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
   retry,
   answer,
   onDismiss,
+  onSaved,
   empty,
 }) => {
   const { t } = useTranslation();
@@ -235,6 +256,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
     }
     const { refused, unsent } = await answer(answered);
     if (unsent.length === answered.length) return;
+    onSaved?.();
     if (refused.length === 0 && unsent.length === 0) {
       onDismiss();
       return;
@@ -317,7 +339,7 @@ const StockCheckForm: React.FC<StockCheckFormProps> = ({
               </Text>
             ) : null}
             <ChipScrollRow
-              options={choicesOf(row).map(({ key, label }) => ({
+              options={choicesOf(row, picked).map(({ key, label }) => ({
                 key,
                 label: t(label),
                 testID: pantryTestIDs.stockCheckAnswer(row.id, key),
@@ -442,6 +464,7 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
   visible,
   onDismiss,
   pantryItemIds,
+  onSaved,
 }) => {
   const doubtful = useStockCheck(visible && !pantryItemIds);
   // Asked whatever `visible` is, so a reminder's rows stay while it closes.
@@ -465,7 +488,6 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
       visible={visible}
       onDismiss={onDismiss}
       headerFromContent
-      snapPoints={['85%']}
       contentContainerStyle={styles.content}
     >
       {opening ? (
@@ -477,6 +499,7 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
           retry={retry}
           answer={answer}
           onDismiss={onDismiss}
+          onSaved={onSaved}
           empty={empty}
         />
       ) : null}

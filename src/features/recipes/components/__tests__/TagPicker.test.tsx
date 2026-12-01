@@ -3,22 +3,6 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { TagPicker } from '#features/recipes/components/TagPicker';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        primary: '#007AFF',
-        textPrimary: '#000',
-        textSecondary: '#666',
-      },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children?: React.ReactNode }) => children,
-}));
-
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
 }));

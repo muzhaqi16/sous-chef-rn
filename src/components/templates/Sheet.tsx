@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import type { ScrollViewProps, StyleProp, ViewStyle } from 'react-native';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import {
+  BottomSheetHandle,
   BottomSheetScrollView,
-  BottomSheetView,
+  type BottomSheetHandleProps,
   type BottomSheetModalProps,
 } from '@gorhom/bottom-sheet';
 import { StyleSheet } from 'react-native-unistyles';
@@ -14,36 +15,32 @@ import {
   useStandardBottomSheet,
   type UseStandardBottomSheetOptions,
 } from '#hooks/ui/useStandardBottomSheet';
-import { BottomSheetFormScrollView } from '#components/atoms/BottomSheetFormScrollView';
-import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
   SheetHeaderOutlet,
   SheetHeaderStoreProvider,
   useSheetHeaderStore,
+  type SheetHeaderStore,
 } from './SheetHeaderSlot';
 import { SheetCloseGuardProvider, useSheetCloseGuard } from './SheetCloseGuard';
 
-export type SheetMode = 'view' | 'form' | 'action' | 'list';
+export type SheetMode = 'view' | 'form' | 'list';
 
 /**
- * A phone keyboard takes under 40% of the screen, so gorhom's `interactive`
- * lift raises a sheet up to this share of it whole above the keyboard.
+ * The sheet's bar in gorhom's handle slot, which gorhom measures into a
+ * content-sized sheet's height and holds above the content's scroll. gorhom
+ * renders it as a component, so it is made once per sheet and reads the bar
+ * from `bar`: a new one each render would remount the header.
  */
-const LIFTED_WHOLE = 0.6;
-
-/** The tallest a sheet's snap points make it, as a share of the window. */
-function tallestShare(
-  snapPoints: readonly (string | number)[],
-  windowHeight: number,
-): number {
-  return Math.max(
-    0,
-    ...snapPoints.map(point =>
-      typeof point === 'number'
-        ? point / windowHeight
-        : parseDecimalInput(point.replace('%', '')) / 100,
-    ),
-  );
+function createSheetBar(bar: SheetHeaderStore) {
+  return function SheetBar(props: BottomSheetHandleProps) {
+    return (
+      <View>
+        {/* Painted, but no TalkBack stop: a sheet closes by its controls or Back. */}
+        <BottomSheetHandle {...props} accessible={false} />
+        <SheetHeaderOutlet store={bar} />
+      </View>
+    );
+  };
 }
 
 /**
@@ -59,14 +56,17 @@ export type SheetModalOptions = Pick<
   | 'enableContentPanningGesture'
 >;
 
-export interface SheetProps extends UseStandardBottomSheetOptions {
+export interface SheetProps
+  extends Omit<UseStandardBottomSheetOptions, 'snapPoints'> {
   children: React.ReactNode;
+  /** The sheet's stops. Without them it sizes to its content. */
+  snapPoints?: UseStandardBottomSheetOptions['snapPoints'];
   /**
-   * `view` a static `BottomSheetView`; `form` a scroll view for inputs, kept
-   * above the keyboard (see `LIFTED_WHOLE`); `action` a scrolling list of
-   * choices; `list` the child
-   * unwrapped, for content that scrolls itself and so needs the modal's height.
-   * A bespoke layout calls {@link useStandardBottomSheet} directly.
+   * `view` one scroll view, which a content-sized sheet takes its height from
+   * and which scrolls once the content passes the window; `form` the same for
+   * inputs, sized to its content so gorhom lifts it above the keyboard; `list`
+   * the child unwrapped, for content that scrolls itself and so needs the
+   * modal's height.
    */
   mode?: SheetMode;
   /**
@@ -74,18 +74,11 @@ export interface SheetProps extends UseStandardBottomSheetOptions {
    * automatically. Ignored by `list`, whose child owns its own container.
    */
   contentContainerStyle?: StyleProp<ViewStyle>;
-  /** Outer style for the scroll container. Read by the scrolling modes. */
+  /** Outer style for the scroll view. Ignored by `list`. */
   style?: StyleProp<ViewStyle>;
-  /** Read by the scrolling modes. Default `false`. */
+  /** Ignored by `list`. Default `false`. */
   showsVerticalScrollIndicator?: boolean;
-  /** Keyboard bottom offset override for `form`. Defaults to the
-   *  density-scaled `theme.spacing.md` inside the scroll view. */
-  bottomOffset?: number;
-  /**
-   * The sheet's bar, `SheetHeader`, held above the content: a field scrolled
-   * into view above the keyboard never carries it off. It sits outside
-   * `contentContainerStyle`, so it takes no `contentPadding`.
-   */
+  /** The sheet's bar, `SheetHeader`, held above the content in every mode. */
   header?: React.ReactNode;
   /**
    * The content renders its own bar through `SheetHeaderSlot`, held in the
@@ -102,17 +95,12 @@ export interface SheetProps extends UseStandardBottomSheetOptions {
    * content, when each of its steps pads its own scroll content.
    */
   bottomInset?: 'container' | 'content';
-  /**
-   * The page gutter on the content, as `Screen`'s: `view` and `form` take it
-   * unless they say `none`, and `action` always has it. A host pads only its
-   * content's top and bottom.
-   */
-  gutter?: 'page' | 'none';
 }
 
 /**
  * Structural wrapper for the common `visible`-boolean bottom sheet: runs
- * {@link useStandardBottomSheet} and places `children` in the container for `mode`.
+ * {@link useStandardBottomSheet}, holds the bar in gorhom's handle slot and
+ * places `children` in the container for `mode`.
  */
 export const Sheet: React.FC<SheetProps> = ({
   children,
@@ -120,65 +108,48 @@ export const Sheet: React.FC<SheetProps> = ({
   contentContainerStyle,
   style,
   showsVerticalScrollIndicator = false,
-  bottomOffset,
-  header: headerProp,
+  header,
   headerFromContent = false,
   title,
   actions,
   modalOptions,
   bottomInset = 'container',
-  gutter = 'page',
   ...sheetOptions
 }) => {
   const closeGuard = useSheetCloseGuard();
-  // gorhom lifts a short sheet whole above the keyboard, so a keyboard-aware
-  // scroll would make that room a second time and push the field out of view.
-  // A taller form keeps its one stop and its scroll alone makes the room.
-  const { height: windowHeight } = useWindowDimensions();
-  const liftedWhole =
-    tallestShare(sheetOptions.snapPoints, windowHeight) <= LIFTED_WHOLE;
+  const { snapPoints = [], enableDynamicSizing, ...options } = sheetOptions;
   const {
     ref,
     modalProps,
     contentContainerStyle: insetStyle,
   } = useStandardBottomSheet({
-    ...sheetOptions,
-    ...(mode === 'form' && !liftedWhole && { keyboardBehavior: 'extend' }),
+    ...options,
+    snapPoints,
+    enableDynamicSizing:
+      snapPoints.length === 0 || enableDynamicSizing === true,
     discardGuard: closeGuard,
   });
+
   const headerStore = useSheetHeaderStore();
-  const header = headerFromContent ? (
-    <SheetHeaderOutlet store={headerStore} />
-  ) : (
-    headerProp
-  );
-
-  // The content is a stack: the sheet spaces its blocks, each carrying no
-  // outer margin of its own.
-  const gutterStyle = gutter === 'page' ? styles.stackOnGutter : styles.stack;
-  // The title sits on the gutter wherever the content has none of its own: a
-  // list's rows inset themselves, and the bar above them would sit flush. A
-  // list is no stack, so its title row keeps the stack's space below itself.
-  const titleGutter =
-    mode === 'list'
-      ? styles.listTitle
-      : gutter !== 'page'
-      ? styles.pageGutter
-      : undefined;
-
-  const body = (
-    <>
+  const barStore = useSheetHeaderStore();
+  const [SheetBar] = useState(() => createSheetBar(barStore));
+  // gorhom renders its handle outside the content, so the bar takes the
+  // sheet's close guard itself: its close asks before dropping held input.
+  const bar = (
+    <SheetCloseGuardProvider value={closeGuard}>
+      {headerFromContent ? <SheetHeaderOutlet store={headerStore} /> : header}
       {title || actions?.length ? (
-        <View style={[styles.titleRow, titleGutter]}>
+        <View style={styles.titleRow}>
           {!!title && <Title style={styles.title}>{title}</Title>}
           <BarActions actions={actions} placement="gutter" />
         </View>
       ) : null}
-      {children}
-    </>
+    </SheetCloseGuardProvider>
   );
-
-  const containerStyle = [gutterStyle, contentContainerStyle, insetStyle];
+  // Every render: the bar closes over the owner's latest handlers.
+  useLayoutEffect(() => {
+    barStore.set(bar);
+  });
 
   // `keyboardShouldPersistTaps` is stated, not inherited: neither gorhom nor
   // the keyboard-aware view supplies one, and RN's default spends the first
@@ -191,77 +162,36 @@ export const Sheet: React.FC<SheetProps> = ({
     keyboardShouldPersistTaps: 'handled',
     showsVerticalScrollIndicator,
   };
+  // The content is a stack on the page gutter: the sheet spaces its blocks,
+  // each carrying no outer margin of its own. One entry: gorhom's scroll views
+  // `StyleSheet.compose` an array, which keeps two styles and drops the inset.
+  // Probe: gorhomContentContainerStyle.library.test.ts.
+  const containerStyle = [[styles.stack, contentContainerStyle, insetStyle]];
 
-  // A scrollable sits in a `flex: 1` view under the header, which gorhom does
-  // not count for a content-sized sheet; those are `view`, where it is counted.
-  const underHeader = (scroll: React.ReactNode) =>
-    header ? (
-      <View style={styles.fill}>
-        {header}
-        {scroll}
+  // A list's child scrolls itself, in a plain flex parent: `BottomSheetView` is
+  // absolutely positioned with no height, so a scrollable inside it never
+  // scrolls. The inset keeps the last row clear of the home indicator.
+  const content =
+    mode === 'list' ? (
+      <View style={[styles.fill, bottomInset === 'container' && insetStyle]}>
+        {children}
       </View>
     ) : (
-      scroll
+      <BottomSheetScrollView
+        {...scrollProps}
+        contentContainerStyle={containerStyle}
+      >
+        {children}
+      </BottomSheetScrollView>
     );
 
-  const content = (() => {
-    switch (mode) {
-      case 'list':
-        // A plain flex parent: `BottomSheetView` is absolutely positioned with
-        // no height, so a scrollable inside it never scrolls. The inset keeps
-        // the last row clear of the home indicator.
-        return (
-          <View
-            style={[styles.fill, bottomInset === 'container' && insetStyle]}
-          >
-            {header}
-            {body}
-          </View>
-        );
-      case 'view':
-        return header ? (
-          <BottomSheetView style={insetStyle}>
-            {header}
-            <View style={[gutterStyle, contentContainerStyle]}>{body}</View>
-          </BottomSheetView>
-        ) : (
-          <BottomSheetView style={containerStyle}>{body}</BottomSheetView>
-        );
-      case 'action':
-        return underHeader(
-          <BottomSheetScrollView
-            {...scrollProps}
-            contentContainerStyle={[styles.pageGutter, containerStyle]}
-          >
-            {body}
-          </BottomSheetScrollView>,
-        );
-      case 'form':
-        return underHeader(
-          liftedWhole ? (
-            <BottomSheetScrollView
-              {...scrollProps}
-              contentContainerStyle={containerStyle}
-            >
-              {body}
-            </BottomSheetScrollView>
-          ) : (
-            <BottomSheetFormScrollView
-              {...scrollProps}
-              contentContainerStyle={containerStyle}
-              // Forwarded only when set: spreading `bottomOffset: undefined`
-              // would override the scroll view's theme-mapped default.
-              {...(bottomOffset !== undefined ? { bottomOffset } : {})}
-            >
-              {body}
-            </BottomSheetFormScrollView>
-          ),
-        );
-    }
-  })();
-
   return (
-    <BottomSheetModal ref={ref} {...modalProps} {...modalOptions}>
+    <BottomSheetModal
+      ref={ref}
+      {...modalProps}
+      {...modalOptions}
+      handleComponent={SheetBar}
+    >
       <SheetCloseGuardProvider value={closeGuard}>
         {headerFromContent ? (
           <SheetHeaderStoreProvider value={headerStore}>
@@ -281,21 +211,13 @@ const styles = StyleSheet.create(theme => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: theme.layout.pageGutter,
+    paddingBottom: theme.layout.stackGap,
   },
   title: {
     flex: 1,
   },
-  pageGutter: {
-    paddingHorizontal: theme.layout.pageGutter,
-  },
   stack: {
-    gap: theme.layout.stackGap,
-  },
-  listTitle: {
-    paddingHorizontal: theme.layout.pageGutter,
-    paddingBottom: theme.layout.stackGap,
-  },
-  stackOnGutter: {
     paddingHorizontal: theme.layout.pageGutter,
     gap: theme.layout.stackGap,
   },

@@ -131,7 +131,7 @@ export const EditableField: React.FC<EditableFieldProps> = ({
           size="sm"
           onPress={handleStartEdit}
           accessibilityLabel={t('labels.edit')}
-          style={styles.editIconButton}
+          pulled
         />
       )}
     </View>
@@ -150,9 +150,6 @@ const styles = StyleSheet.create(theme => ({
   },
   nameLabel: {
     marginBottom: theme.spacing.xs,
-  },
-  editIconButton: {
-    padding: theme.spacing.sm,
   },
   // The field over its save and cancel.
   editing: {

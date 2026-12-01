@@ -7,15 +7,6 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { EntryPhotoSheet } from '../EntryPhotoSheet';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-  })),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
 }));

@@ -12,24 +12,6 @@ jest.mock('#hooks/settings/useReadingSystem', () => ({
   useReadingSystem: () => 'METRIC',
 }));
 
-jest.mock('#hooks/ui/useStandardBottomSheet', () => ({
-  useStandardBottomSheet: jest.fn(() => ({
-    ref: { current: { present: jest.fn(), dismiss: jest.fn() } },
-    modalProps: {},
-    contentContainerStyle: {},
-    theme: {
-      colors: {
-        success: '#4CAF50',
-        warning: '#FF9800',
-        error: '#F44336',
-        white: '#fff',
-        textSecondary: '#666',
-      },
-    },
-  })),
-  BottomSheetModal: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 jest.mock('#features/recipes/components/IngredientMatchRow', () => ({
   IngredientMatchRow: ({
     editableMatch,
