@@ -17,12 +17,11 @@ import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import {
   endReplicaProcess,
-  heldReplica,
-  heldReplicaWrites,
   openReplica,
   REPLICA_DATABASE,
   restoreReplica,
 } from '../localReplica';
+import { heldReplica, heldReplicaWrites } from '../heldReplica';
 
 // Jest runs no dynamic `import()`, so the emit itself is what the store promises.
 jest.mock('#utils/emitHistogram');

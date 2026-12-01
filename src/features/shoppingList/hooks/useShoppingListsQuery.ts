@@ -7,7 +7,7 @@ import { extractNodes } from '#utils/connectionUtils';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { errorService } from '#services/errorService';
 import { isAbortError } from '#features/shoppingList/utils/abort';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
 
 type ShoppingListEdge = NonNullable<

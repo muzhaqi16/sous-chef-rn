@@ -14,7 +14,7 @@ import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
 import { pantriesOf, defaultPantryOf } from '#domain/homePantries';
 import { logger } from '#utils/environment';
 import { UseDefaultHome_HomeFragmentDoc } from './useDefaultHome.generated';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { rowPantryCheck } from '../offline/useRowHomes';
 import { useHomesRead } from './useHomesRead';
 

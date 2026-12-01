@@ -17,6 +17,7 @@ import { markDuration } from '#utils/measureMarks';
 import { RowStore, type RowWriter } from './rowStore';
 import { schemaOf, type RowTable } from './rowTables';
 import { RowWrites, type RowMutatorTable } from './rowWrites';
+import { heldReplica, heldReplicaWrites, holdReplica } from './heldReplica';
 
 /**
  * A scope the replica holds: the feed kind that fills it and its tables. The
@@ -36,8 +37,6 @@ export const REPLICA_DATABASE = 'local-replica';
 /** Databases earlier builds held rows in, removed when the replica is made. */
 const RETIRED_DATABASES = ['shopping-lists'];
 
-let opened: RowStore | null = null;
-let writes: RowWrites | null = null;
 let heldTables: readonly string[] = [];
 let shownThrough: ApolloCache | null = null;
 
@@ -50,6 +49,7 @@ export function openReplica(
   scopes: readonly ReplicaScope[],
   mutators: RowMutatorTable,
 ): RowStore | null {
+  const opened = heldReplica();
   if (opened) return opened;
   const started = performance.now();
   const tables = scopes.flatMap(scope => scope.tables);
@@ -67,8 +67,7 @@ export function openReplica(
     reportOpen('failed', performance.now() - started);
     return null;
   }
-  opened = store;
-  writes = engine;
+  holdReplica({ store, writes: engine });
   heldTables = tables.map(table => table.name);
   reportOpen(
     store.migrated ? 'migrated' : store.opening,
@@ -138,13 +137,11 @@ export function restoreReplica(
   scopes: readonly ReplicaScope[],
   mutators: RowMutatorTable,
 ): boolean {
-  if (
-    !buildAllows('localReplica') ||
-    !openReplica(scopes, mutators) ||
-    !writes
-  ) {
-    return false;
-  }
+  const writes =
+    buildAllows('localReplica') && openReplica(scopes, mutators)
+      ? heldReplicaWrites()
+      : null;
+  if (!writes) return false;
   pendingWritesOf(cache).setReplica(writes);
   shownThrough = cache;
   return true;
@@ -252,21 +249,13 @@ export function holdsKind(store: RowStore, kind: string): boolean {
   return unread?.n === 0;
 }
 
-/** The engine showing the scopes' writes, once the replica has opened. */
-export const heldReplicaWrites = (): RowWrites | null => writes;
-
-/**
- * The replica, opened at launch where the build holds scopes as rows; null
- * where they live in Apollo's cache. It holds for the whole process.
- */
-export const heldReplica = (): RowStore | null => opened;
-
 // A session end empties the replica in place: the connection stays for the
 // process, and the pending writes clear and come back through the client's
 // own. A file this process did not open, or held in memory instead, may hold
 // an earlier session's rows, so it is deleted, rows and all, with the ones
 // earlier builds held rows in.
 registerSessionScopedStore('localReplica', () => {
+  const opened = heldReplica();
   opened?.empty(heldTables);
   if (!opened || opened.opening === 'memory') {
     requirePlatform('rowDatabase').remove(REPLICA_DATABASE);
@@ -282,8 +271,7 @@ registerSessionScopedStore('localReplica', () => {
 export function endReplicaProcess(): void {
   if (shownThrough) pendingWritesOf(shownThrough).setReplica(null);
   shownThrough = null;
-  opened?.close();
-  opened = null;
-  writes = null;
+  heldReplica()?.close();
+  holdReplica(null);
   heldTables = [];
 }

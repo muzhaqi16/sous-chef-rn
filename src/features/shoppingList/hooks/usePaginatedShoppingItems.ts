@@ -16,7 +16,7 @@ import type { HookReturn } from '#hooks/utils/types';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import { useListReadPolicy } from './useListReadPolicy';
 import { SHOPPING_ITEMS_PAGE_SIZE } from './shoppingItemsPage';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
 import { endSpansAtPaint } from '#utils/measureMarks';
 

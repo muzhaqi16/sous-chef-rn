@@ -23,6 +23,10 @@ export const LOCAL_REPLICA_ON = resolveFeatureFlags(
 // Loaded only in the replica build, so other runs never load the replica.
 const replica = () =>
   jest.requireActual<ReplicaModule>('#replica/localReplica');
+const handle = () =>
+  jest.requireActual<typeof import('#replica/heldReplica')>(
+    '#replica/heldReplica',
+  );
 
 /** In the replica build, opens the replica a seed lands list rows in. */
 export function openReplicaForSeeds(): void {
@@ -72,7 +76,7 @@ export function landSeededListRows(
         : value;
     if (table && typeof id === 'string') {
       const held =
-        (replica()
+        (handle()
           .heldReplica()
           ?.read(`SELECT 1 AS held FROM ${table} WHERE id = ?`, [id]).length ??
           0) > 0;
@@ -84,7 +88,7 @@ export function landSeededListRows(
   visit(data);
   // Only where the suite opened the store: elsewhere the code under test
   // reads Apollo's cache in either build.
-  if (rows.length > 0) replica().heldReplicaWrites()?.applyServer({ rows });
+  if (rows.length > 0) handle().heldReplicaWrites()?.applyServer({ rows });
 }
 
 /** In the replica build, the replica goes after each test, as the process does. */
@@ -105,7 +109,7 @@ export function dropReplicaForSeeds(): void {
  */
 export function landListRows(rows: readonly ServerRow[]): void {
   if (!LOCAL_REPLICA_ON) return;
-  replica().heldReplicaWrites()?.applyServer({ rows });
+  handle().heldReplicaWrites()?.applyServer({ rows });
 }
 
 /**
@@ -114,7 +118,7 @@ export function landListRows(rows: readonly ServerRow[]): void {
  */
 export function attachReplicaForSeeds(cache: ApolloCache): void {
   if (!LOCAL_REPLICA_ON) return;
-  const writes = replica().heldReplicaWrites();
+  const writes = handle().heldReplicaWrites();
   if (!writes) return;
   jest
     .requireActual<typeof import('#apollo/pendingWrites/pendingWrites')>(

@@ -1,10 +1,10 @@
+import { useStackFragment } from '../useStackFragment';
 import React from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { useFragment } from '@apollo/client/react';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormattedItemSubtitle } from '#components/molecules/FormattedItemSubtitle';
@@ -56,10 +56,10 @@ export const AdjustQuantityModal: React.FC<AdjustQuantityModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const { complete } = useFragment({
+  const { complete } = useStackFragment({
     fragment: AdjustQuantityModal_PantryItemFragmentDoc,
     fragmentName: 'AdjustQuantityModal_pantryItem',
-    from: pantryItemId ? { __typename: 'PantryItem', id: pantryItemId } : null,
+    id: pantryItemId ?? null,
   });
   // Shown once the stack is read, so each opening's form seeds from it once:
   // a cache update to the stack while it is open keeps what was typed.
@@ -94,10 +94,10 @@ const AdjustQuantityForm: React.FC<
   }
 > = ({ pantryItemId, onClose, onConfirm }) => {
   const { t } = useTranslation();
-  const { data, complete } = useFragment({
+  const { data, complete } = useStackFragment({
     fragment: AdjustQuantityModal_PantryItemFragmentDoc,
     fragmentName: 'AdjustQuantityModal_pantryItem',
-    from: { __typename: 'PantryItem', id: pantryItemId },
+    id: pantryItemId,
   });
   const pantryItem = complete ? data : null;
   const readingSystem = useReadingSystem();

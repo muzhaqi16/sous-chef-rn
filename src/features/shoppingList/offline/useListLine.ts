@@ -5,7 +5,7 @@ import {
   SHOPPING_LIST_ITEM_TABLE,
   type ShoppingListItemRow,
 } from './listRows.generated';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 
 const readLine = (store: RowStore, id: string): ShoppingListItemRow | null => {
   const [row] = store.read(

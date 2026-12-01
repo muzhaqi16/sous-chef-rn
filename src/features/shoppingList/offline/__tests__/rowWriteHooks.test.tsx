@@ -19,12 +19,8 @@ import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
 } from '../listRows.generated';
-import {
-  endReplicaProcess,
-  heldReplica,
-  heldReplicaWrites,
-  restoreReplica,
-} from '#replica/localReplica';
+import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 

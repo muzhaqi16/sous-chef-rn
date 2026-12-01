@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { defaultPantryOf } from '#domain/homePantries';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowHome } from '../offline/useRowHome';
 import { GetHomeDocument } from './useHomeDetailManagement.generated';
 

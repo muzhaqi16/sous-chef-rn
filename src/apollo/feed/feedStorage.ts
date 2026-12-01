@@ -3,7 +3,7 @@ import {
   scopeStorage,
   type CacheShards,
 } from '#apollo/offline/ApolloCachePersistence';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { logger } from '#utils/environment';
 import {
   clearPositions,

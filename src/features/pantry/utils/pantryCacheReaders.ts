@@ -6,6 +6,11 @@
 import type { ApolloCache } from '@apollo/client';
 import { logger } from '#utils/environment';
 import { UnitType } from '#graphql/generated/schemaTypes';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import type { RowStore } from '#replica/rowStore';
+import { decodeRow } from '#replica/rowTables';
+import { readRowFragment } from '#replica/useRowFragment';
 import {
   FindCachedPantryItemDuplicate_PantryFragmentDoc,
   ReadStackUnit_PantryItemFragmentDoc,
@@ -92,6 +97,24 @@ function scanCachedPantryItems(
   return nodes;
 }
 
+/** The pantry's stacks as the replica holds them, while it is open. */
+const heldPantryItems = (store: RowStore, pantryId: string): CachedNode[] =>
+  store
+    .read(`SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`, [
+      pantryId,
+    ])
+    .map(row => {
+      const stack = decodeRow(PANTRY_ITEM_TABLE, row);
+      return {
+        id: stack.id,
+        itemName: stack.itemName,
+        quantity: stack.quantity,
+        createdAt: stack.createdAt,
+        item: { id: stack.item.id },
+        unit: { id: stack.unit.id },
+      };
+    });
+
 /** Oldest first, a row with no creation time last; ISO times order as text. */
 const byOldest = (a: CachedNode, b: CachedNode): number => {
   if (a.createdAt === b.createdAt) return 0;
@@ -143,6 +166,8 @@ function cachedPantryItems(
   pantryId: string | null | undefined,
 ): CachedNode[] {
   if (!pantryId) return [];
+  const store = heldReplica();
+  if (store) return heldPantryItems(store, pantryId);
   const pantryCacheId = cache.identify({ __typename: 'Pantry', id: pantryId });
   if (!pantryCacheId) return [];
 
@@ -179,10 +204,10 @@ export function readStackUnit(
   cache: ApolloCache,
   pantryItemId: string,
 ): StackUnit | null {
-  const stack = cache.readFragment({
-    id: cache.identify({ __typename: 'PantryItem', id: pantryItemId }),
+  const stack = readRowFragment(cache, PANTRY_ITEM_TABLE, {
     fragment: ReadStackUnit_PantryItemFragmentDoc,
-    optimistic: true,
+    fragmentName: 'readStackUnit_pantryItem',
+    id: pantryItemId,
   });
   return stack?.unit ?? null;
 }

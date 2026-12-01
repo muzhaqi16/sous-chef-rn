@@ -10,7 +10,7 @@ import {
 } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useListReadPolicy } from './useListReadPolicy';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowListDetail } from '#features/shoppingList/offline/useRowListReads';
 
 export function useShoppingListDetails(listId: string | undefined) {

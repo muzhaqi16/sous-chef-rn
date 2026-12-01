@@ -11,12 +11,11 @@ import {
 } from '#graphql/generated/schemaTypes';
 import {
   endReplicaProcess,
-  heldReplica,
-  heldReplicaWrites,
   openReplica,
   writePosition,
   writeReach,
 } from '#replica/localReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import {

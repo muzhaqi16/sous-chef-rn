@@ -197,6 +197,8 @@ const BY_ID_HOOKS = [
   'useLineFragment',
   'useListFragment',
   'useRowFragment',
+  'useStackFragment',
+  'useBatchFragment',
 ];
 
 /**
@@ -275,6 +277,7 @@ const FORWARDING_HELPERS = [
   'src/hooks/apollo/useFragmentList.ts',
   'src/replica/useRowFragment.ts',
   'src/features/shoppingList/offline/useRowFragment.ts',
+  'src/features/pantry/components/useStackFragment.ts',
 ];
 
 describe('cells read by id', () => {
@@ -443,7 +446,13 @@ for (const scope of replicaScopes()) {
 }
 
 // The hooks that answer a fragment out of a replica row, not Apollo's cache.
-const REPLICA_HOOKS = ['useLineFragment', 'useListFragment', 'useRowFragment'];
+const REPLICA_HOOKS = [
+  'useLineFragment',
+  'useListFragment',
+  'useRowFragment',
+  'useStackFragment',
+  'useBatchFragment',
+];
 
 describe('reads the local replica answers are held by its tables', () => {
   const replicaReads = reads.filter(read => REPLICA_HOOKS.includes(read.hook));

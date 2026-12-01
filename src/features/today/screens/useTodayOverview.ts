@@ -23,7 +23,7 @@ import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingLi
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
 import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnreadNotificationCount';
 import { TodayCountsDocument } from './useTodayOverview.generated';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useHeldPantryCounts } from '#features/pantry/hooks/useHeldPantryCounts';
 
 /** How many of Recipes' pantry suggestions Today previews. */

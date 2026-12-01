@@ -3,12 +3,11 @@
  * update replays as itself at the version it holds.
  */
 
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { readRowFragment } from '#replica/useRowFragment';
 import { useApolloClient } from '@apollo/client/react';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import {
-  UseUpdatePantryItemQuantity_RowFragmentDoc,
-  type UseUpdatePantryItemQuantity_RowFragment,
-} from './useUpdatePantryItemQuantity.generated';
+import { UseUpdatePantryItemQuantity_RowFragmentDoc } from './useUpdatePantryItemQuantity.generated';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { logger } from '#utils/environment';
@@ -59,17 +58,11 @@ export function useUpdatePantryItemQuantity({
     quantityValue,
     statedIn,
   }: UpdateQuantityParams): Promise<boolean> => {
-    const cacheId = client.cache.identify({
-      __typename: 'PantryItem',
+    const currentItem = readRowFragment(client.cache, PANTRY_ITEM_TABLE, {
+      fragment: UseUpdatePantryItemQuantity_RowFragmentDoc,
+      fragmentName: 'useUpdatePantryItemQuantity_row',
       id: itemId,
     });
-    const currentItem =
-      client.cache.readFragment<UseUpdatePantryItemQuantity_RowFragment>({
-        id: cacheId,
-        fragment: UseUpdatePantryItemQuantity_RowFragmentDoc,
-        fragmentName: 'useUpdatePantryItemQuantity_row',
-        optimistic: true,
-      });
 
     if (!currentItem) {
       logger.warn('Item not found, cannot update quantity:', itemId);

@@ -3,7 +3,7 @@ import {
   PantryItemBatchFragmentDoc,
   type PantryItemBatchFragment,
 } from '#entities/pantryItem/batches.generated';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 import { definitionOf, picked } from '#replica/useRowFragment';

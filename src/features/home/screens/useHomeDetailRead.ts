@@ -3,7 +3,7 @@ import { feedEngine } from '#apollo/feed/feedEngine';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useDataState } from '#hooks/data/useDataState';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useUserId } from '#store/useAppStore';
 import { useHomeInviteSurface } from '../hooks/useHomeInviteSurface';
 import { useRowHome } from '../offline/useRowHome';

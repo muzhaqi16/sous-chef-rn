@@ -1,7 +1,7 @@
 import { useFragment } from '@apollo/client/react';
 import type { HomeMembershipRow } from '#entities/home/homeRows.generated';
 import type { PantryRow } from '#entities/pantryItem/pantryRows.generated';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useHomeInviteSurface } from '../hooks/useHomeInviteSurface';
 import { useRowHome } from '../offline/useRowHome';
 import {

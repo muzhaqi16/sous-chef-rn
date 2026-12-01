@@ -8,7 +8,7 @@ import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { errorService } from '#services/errorService';
 import { isAbortError } from '#features/shoppingList/utils/abort';
 import { useListReadPolicy } from './useListReadPolicy';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowListDetail } from '#features/shoppingList/offline/useRowListReads';
 
 export type ShoppingListDetail = NonNullable<

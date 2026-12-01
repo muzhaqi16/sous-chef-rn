@@ -1,3 +1,5 @@
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { readRowFragment } from '#replica/useRowFragment';
 import { useRef, useState } from 'react';
 import { useTranslation } from '#i18n';
 import { useApolloClient } from '@apollo/client/react';
@@ -149,17 +151,12 @@ export function usePantryItemActions({
     return null;
   };
 
-  // Opens the modal only when the cache holds the item.
+  // Opens the modal only when the device holds the item.
   const hasItemInCache = (itemId: string): boolean => {
-    const cacheId = client.cache.identify({
-      __typename: 'PantryItem',
-      id: itemId,
-    });
-    if (!cacheId) return false;
-    const data = client.cache.readFragment<{ id: string }>({
-      id: cacheId,
+    const data = readRowFragment(client.cache, PANTRY_ITEM_TABLE, {
       fragment: UsePantryItemActions_IdFragmentDoc,
-      optimistic: true,
+      fragmentName: 'usePantryItemActions_id',
+      id: itemId,
     });
     return !!data?.id;
   };

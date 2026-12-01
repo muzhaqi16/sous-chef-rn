@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';

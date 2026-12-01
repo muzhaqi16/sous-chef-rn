@@ -6,11 +6,8 @@ import { SortableItem_ItemFragmentDoc } from '#features/shoppingList/components/
 import { UseMoveToAisleModal_ItemFragmentDoc } from '#features/shoppingList/hooks/useMoveToAisleModal.generated';
 import { UsePurchaseAmountModal_ItemFragmentDoc } from '#features/shoppingList/hooks/usePurchaseAmountModal.generated';
 import { UseQuantityEditModal_ItemFragmentDoc } from '#features/shoppingList/hooks/useQuantityEditModal.generated';
-import {
-  endReplicaProcess,
-  heldReplicaWrites,
-  openReplica,
-} from '#replica/localReplica';
+import { endReplicaProcess, openReplica } from '#replica/localReplica';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { useLineFragment } from '../useRowFragment';

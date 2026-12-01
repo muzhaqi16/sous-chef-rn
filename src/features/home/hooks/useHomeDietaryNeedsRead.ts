@@ -2,7 +2,7 @@ import type { WatchQueryFetchPolicy } from '@apollo/client';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowHome } from '../offline/useRowHome';
 import { HomeDietaryNeedsDocument } from './useHomeDietaryNeeds.generated';
 

@@ -4,11 +4,12 @@
  * holds.
  */
 
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { readRowFragment } from '#replica/useRowFragment';
 import { useApolloClient } from '@apollo/client/react';
 import {
   UseUpdatePantryItem_RowFragmentDoc,
   type UseUpdatePantryItem_PantryItemFragment,
-  type UseUpdatePantryItem_RowFragment,
 } from './useUpdatePantryItem.generated';
 import { alertService } from '#services/alertService';
 import type { StorageType } from '#graphql/generated/schemaTypes';
@@ -51,11 +52,10 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
 
   /** The stack as the device holds it; null, with an alert, when it holds none. */
   const readRow = (itemId: string) => {
-    const row = client.cache.readFragment<UseUpdatePantryItem_RowFragment>({
-      id: client.cache.identify({ __typename: 'PantryItem', id: itemId }),
+    const row = readRowFragment(client.cache, PANTRY_ITEM_TABLE, {
       fragment: UseUpdatePantryItem_RowFragmentDoc,
       fragmentName: 'useUpdatePantryItem_row',
-      optimistic: true,
+      id: itemId,
     });
     if (!row) {
       logger.warn('Item not found, cannot update:', itemId);

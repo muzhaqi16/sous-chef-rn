@@ -7,7 +7,7 @@ import {
   type StandDownOptions,
 } from '#hooks/apollo/standDownOptions';
 import { SHOPPING_LISTS_PAGE_SIZE } from './useShoppingListsQuery';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
 
 /**

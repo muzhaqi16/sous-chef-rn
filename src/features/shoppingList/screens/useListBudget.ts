@@ -1,5 +1,5 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowListWithCollaborators } from '#features/shoppingList/offline/useRowListReads';
 import type {
   ShoppingListCollaboratorRow,

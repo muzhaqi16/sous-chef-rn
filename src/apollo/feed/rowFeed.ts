@@ -4,12 +4,11 @@ import {
   type SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
 import {
-  heldReplica,
-  heldReplicaWrites,
   writePosition,
   writeReach,
   type ReplicaScope,
 } from '#replica/localReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import type { RowTable } from '#replica/rowTables';
 import type { RowKey, RowWrites, ServerRow } from '#replica/rowWrites';

@@ -1,4 +1,5 @@
-import { skipToken, useFragment, useQuery } from '@apollo/client/react';
+import { useStackFragment } from '../useStackFragment';
+import { skipToken, useQuery } from '@apollo/client/react';
 import {
   GetPantryActionItemDocument,
   PantryActionModal_PantryItemFragmentDoc,
@@ -29,10 +30,10 @@ export function usePantryActionItem(pantryItemId: string | null | undefined): {
       : skipToken,
   );
 
-  const { data, complete } = useFragment({
+  const { data, complete } = useStackFragment({
     fragment: PantryActionModal_PantryItemFragmentDoc,
     fragmentName: 'PantryActionModal_pantryItem',
-    from: pantryItemId ? { __typename: 'PantryItem', id: pantryItemId } : null,
+    id: pantryItemId ?? null,
   });
 
   const pantryItem = pantryItemId && complete ? data : null;

@@ -1,4 +1,5 @@
-import { skipToken, useFragment, useQuery } from '@apollo/client/react';
+import { useStackFragment } from '../useStackFragment';
+import { skipToken, useQuery } from '@apollo/client/react';
 import { useHomeDefaultPantryId } from '#features/home/screens/useHomeDefaultPantryId';
 import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { PantryItemForm_PantryItemFragmentDoc } from './PantryItemForm.generated';
@@ -46,10 +47,10 @@ export function usePantryItemFormData({
   // item is in the cache before any round trip. Never a render-time
   // `readFragment` — the compiler memoizes it on `itemId`, so a mount-time miss
   // outlived the fetch that filled the cache.
-  const liveItem = useFragment({
+  const liveItem = useStackFragment({
     fragment: PantryItemForm_PantryItemFragmentDoc,
     fragmentName: 'PantryItemForm_pantryItem',
-    from: itemId ? { __typename: 'PantryItem', id: itemId } : null,
+    id: itemId ?? null,
   });
   const existingPantryItem = liveItem.complete ? liveItem.data : null;
 

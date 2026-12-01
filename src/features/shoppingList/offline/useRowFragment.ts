@@ -1,5 +1,5 @@
 import type { useFragment } from '@apollo/client/react';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import {
   definitionOf,
   picked,

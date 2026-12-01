@@ -2,7 +2,7 @@ import type { ErrorPolicy, WatchQueryFetchPolicy } from '@apollo/client';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { GetHomesDocument } from '#operations/home/home.generated';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useUserId } from '#store/useAppStore';
 import { useRowHomes } from '../offline/useRowHomes';
 import { useDefaultHomeId } from './useDefaultHomeId';

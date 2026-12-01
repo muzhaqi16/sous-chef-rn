@@ -10,7 +10,8 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import type { GetHomesQuery } from '#operations/home/home.generated';
-import { heldReplica, holdsKind, REACH_TABLE } from '#replica/localReplica';
+import { holdsKind, REACH_TABLE } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';

@@ -1,7 +1,7 @@
 import { decodeRow } from '#replica/rowTables';
 import { useApolloClient } from '@apollo/client/react';
 import { SHOPPING_LIST_ITEM_TABLE } from './listRows.generated';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import {
   UseToggleShoppingItem_ItemFragmentDoc,
   type UseToggleShoppingItem_ItemFragment,

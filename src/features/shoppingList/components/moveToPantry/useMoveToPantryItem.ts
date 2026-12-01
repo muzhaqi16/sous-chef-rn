@@ -1,5 +1,5 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
 import { useListLine } from '#features/shoppingList/offline/useListLine';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';

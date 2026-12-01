@@ -33,11 +33,8 @@ import { feedEngine } from '#apollo/feed/feedEngine';
 import { LOCAL_REPLICA_ON } from './listRowSeed';
 import { clearPositions } from '#apollo/feed/feedPositions';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
-import {
-  endReplicaProcess,
-  heldReplicaWrites,
-  restoreReplica,
-} from '#replica/localReplica';
+import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import {

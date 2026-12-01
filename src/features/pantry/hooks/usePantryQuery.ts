@@ -24,7 +24,7 @@ import {
 import { PAGE_SIZE } from '#features/pantry/constants/pagination';
 import { useToday } from '#hooks/app/useToday';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowPantry } from '#features/pantry/offline/useRowPantry';
 
 /** Direct fields the screen-level hooks need; each cell reads itself by id. */

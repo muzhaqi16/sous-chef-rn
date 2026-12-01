@@ -3,12 +3,8 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { keptReadsOf } from '#replica/useLiveRows';
-import {
-  endReplicaProcess,
-  heldReplica,
-  heldReplicaWrites,
-  openReplica,
-} from '#replica/localReplica';
+import { endReplicaProcess, openReplica } from '#replica/localReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { useListLine } from '../useListLine';

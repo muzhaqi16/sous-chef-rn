@@ -10,7 +10,7 @@ import {
   SHOPPING_LIST_TABLE,
   type ShoppingListItemRow,
 } from './listRows.generated';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 
 /** A line as the list's own read selects it. */
 const listNodeOf = (line: ShoppingListItemRow): ShoppingListItemNode => ({

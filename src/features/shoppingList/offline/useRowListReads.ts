@@ -15,12 +15,8 @@ import {
   type ShoppingListCollaboratorRow,
   type ShoppingListRow,
 } from './listRows.generated';
-import {
-  heldReplica,
-  holdsKind,
-  REACH_TABLE,
-  reachOf,
-} from '#replica/localReplica';
+import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 

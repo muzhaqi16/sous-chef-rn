@@ -1,4 +1,4 @@
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { decodeRow } from '#replica/rowTables';
 import {
   SHOPPING_LIST_TABLE,

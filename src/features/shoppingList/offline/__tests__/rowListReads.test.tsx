@@ -15,12 +15,11 @@ import { useShoppingListsQuery } from '#features/shoppingList/hooks/useShoppingL
 import { useShoppingListItemsQuery } from '#features/shoppingList/hooks/useShoppingListItemsQuery';
 import {
   endReplicaProcess,
-  heldReplica,
-  heldReplicaWrites,
   openReplica,
   writePosition,
   writeReach,
 } from '#replica/localReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 

@@ -10,6 +10,8 @@ import {
   shownStock,
 } from './stockDisplay';
 import { UnitType } from '#graphql/generated/schemaTypes';
+import { readRowFragment } from '#replica/useRowFragment';
+import { PANTRY_ITEM_TABLE } from './pantryRows.generated';
 import {
   InTrackingUnit_EnteredUnitFragmentDoc,
   InTrackingUnit_PantryItemFragmentDoc,
@@ -21,7 +23,6 @@ import {
   WriteHeldStock_ReadingUnitFragmentDoc,
   WriteHeldStock_ShownInFragmentDoc,
   type InTrackingUnit_EnteredUnitFragment,
-  type InTrackingUnit_PantryItemFragment,
   type WriteHeldStock_AmountLeftFragment,
   type WriteHeldStock_InsideFragment,
   type WriteHeldStock_NotationFragment,
@@ -305,17 +306,12 @@ export function inTrackingUnit(
   amount: number,
   unitId: string | null | undefined,
 ): number | null {
-  const stackId = cache.identify({
-    __typename: 'PantryItem',
+  // The stack's own row where the replica holds it; the unit is reference data.
+  const trackingUnitId = readRowFragment(cache, PANTRY_ITEM_TABLE, {
+    fragment: InTrackingUnit_PantryItemFragmentDoc,
+    fragmentName: 'inTrackingUnit_pantryItem',
     id: pantryItemId,
-  });
-  const trackingUnitId = stackId
-    ? cache.readFragment<InTrackingUnit_PantryItemFragment>({
-        id: stackId,
-        fragment: InTrackingUnit_PantryItemFragmentDoc,
-        optimistic: true,
-      })?.unit.id
-    : undefined;
+  })?.unit.id;
   if (!unitId || unitId === trackingUnitId) return amount;
   const unitCacheId = cache.identify({ __typename: 'Unit', id: unitId });
   const entered = unitCacheId

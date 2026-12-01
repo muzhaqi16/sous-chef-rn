@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowFragment } from '#replica/useRowFragment';
 import { useRowBatches } from '#features/pantry/offline/useRowBatches';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';

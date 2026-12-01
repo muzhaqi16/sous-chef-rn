@@ -8,7 +8,7 @@ import {
   getShoppingListPermissionsWithOwner,
   type ShoppingListPermissionFlags,
 } from '#features/shoppingList/utils/shoppingListPermissions';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowListPeople } from '#features/shoppingList/offline/useRowListReads';
 
 /** What the caller may do to the list it is showing. */

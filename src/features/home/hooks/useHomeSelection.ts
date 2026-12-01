@@ -24,7 +24,7 @@ import {
   useSetSelectedPantryId,
 } from '#store/useAppStore';
 import { useStore } from '#store';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { rowDefaultPantryId } from '#features/home/offline/useRowHomes';
 
 type HomeNode = GetHomesQuery['homes']['edges'][number]['node'];

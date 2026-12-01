@@ -5,12 +5,16 @@
  * used by: a new one defines it, and the one it has corrects the batch's.
  */
 
+import {
+  PANTRY_ITEM_BATCH_TABLE,
+  PANTRY_ITEM_TABLE,
+} from '#entities/pantryItem/pantryRows.generated';
+import { readRowFragment } from '#replica/useRowFragment';
 import { useApolloClient } from '@apollo/client/react';
 import {
   UseCorrectPackageSize_BatchFragmentDoc,
   UseCorrectPackageSize_StackFragmentDoc,
   type UseCorrectPackageSize_BatchFragment,
-  type UseCorrectPackageSize_StackFragment,
 } from './useCorrectPackageSize.generated';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { localUnit } from '#entities/unit/localUnit';
@@ -61,17 +65,11 @@ export function useCorrectPackageSize() {
     unitType,
     reason,
   }: PackageSizeCorrection): Promise<string | null> => {
-    const item = client.cache.readFragment<UseCorrectPackageSize_StackFragment>(
-      {
-        id: client.cache.identify({
-          __typename: 'PantryItem',
-          id: pantryItemId,
-        }),
-        fragment: UseCorrectPackageSize_StackFragmentDoc,
-        fragmentName: 'useCorrectPackageSize_stack',
-        optimistic: true,
-      },
-    );
+    const item = readRowFragment(client.cache, PANTRY_ITEM_TABLE, {
+      fragment: UseCorrectPackageSize_StackFragmentDoc,
+      fragmentName: 'useCorrectPackageSize_stack',
+      id: pantryItemId,
+    });
     if (!item) {
       errorService.reportError(new Error('Pantry item not in cache'), {
         operation: 'Correct package size',
@@ -105,16 +103,11 @@ export function useCorrectPackageSize() {
         : null;
     }
 
-    const batch =
-      client.cache.readFragment<UseCorrectPackageSize_BatchFragment>({
-        id: client.cache.identify({
-          __typename: 'PantryItemBatch',
-          id: batchId,
-        }),
-        fragment: UseCorrectPackageSize_BatchFragmentDoc,
-        fragmentName: 'useCorrectPackageSize_batch',
-        optimistic: true,
-      });
+    const batch = readRowFragment(client.cache, PANTRY_ITEM_BATCH_TABLE, {
+      fragment: UseCorrectPackageSize_BatchFragmentDoc,
+      fragmentName: 'useCorrectPackageSize_batch',
+      id: batchId,
+    });
 
     // A batch's size is recorded in the stack's net-weight unit; a size stated
     // in another unit is converted by the server, so only its answer is shown.

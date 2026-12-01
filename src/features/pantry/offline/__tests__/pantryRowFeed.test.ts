@@ -5,11 +5,10 @@ import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
 import {
   endReplicaProcess,
-  heldReplica,
-  heldReplicaWrites,
   holdsKind,
   restoreReplica,
 } from '#replica/localReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import {
   clientOver,

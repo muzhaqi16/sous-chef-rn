@@ -1,6 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useListFragment } from '#features/shoppingList/offline/useRowFragment';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { resolveCurrency, usePreferredCurrency } from '#domain/money';
 import {

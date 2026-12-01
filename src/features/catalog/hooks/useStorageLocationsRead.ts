@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { GetStorageLocationsDocument } from '#features/catalog/graphql/storageLocation.generated';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import { useRowStorageLocations } from '../offline/useRowStorageLocations';
 
 /**

@@ -9,7 +9,7 @@ import {
   type CacheShards,
 } from '#apollo/offline/ApolloCachePersistence';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { heldReplica } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import {
   LIST_ROW_TABLES,
   SHOPPING_LIST_COLLABORATOR_TABLE,

@@ -18,7 +18,8 @@ import {
   type PantryItemOrderBy,
 } from '#graphql/generated/schemaTypes';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { heldReplica, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { REACH_TABLE, reachOf } from '#replica/localReplica';
+import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';

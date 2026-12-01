@@ -1,3 +1,4 @@
+import { useStackFragment } from './useStackFragment';
 import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { useMoney } from '#domain/money';
@@ -72,10 +73,10 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
   const batch = fragmentResult.complete ? fragmentResult.data : batchSource;
   // A batch reads as its stack does: "1 doz" when that is whole or a common
   // fraction of the dozen the stack is shown in, else its own unit.
-  const stack = useFragment({
+  const stack = useStackFragment({
     fragment: BatchListItem_PantryItemFragmentDoc,
     fragmentName: 'BatchListItem_pantryItem',
-    from: { __typename: 'PantryItem', id: batch.pantryItemId },
+    id: batch.pantryItemId,
   });
   const shown = stack.complete
     ? shownStock(batch.quantity, stack.data.unit, stack.data.displayUnit)
