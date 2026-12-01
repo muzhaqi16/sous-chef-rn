@@ -111,7 +111,6 @@ fragment home_listed on Home {
         displayName
         user {
           id
-          email
           displayName
         }
       }

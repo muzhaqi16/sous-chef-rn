@@ -7,6 +7,7 @@ import type {
   ReligiousDiet,
 } from '#graphql/generated/schemaTypes';
 import { HomeDietaryNeedsDocument } from '#features/home/hooks/useHomeDietaryNeeds.generated';
+import { useHomeDietaryNeedsRead } from '#features/home/hooks/useHomeDietaryNeedsRead';
 import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { useUser } from '#store/useAppStore';
 
@@ -43,19 +44,15 @@ export function useHeldRestrictions(homeId: string | null | undefined): {
     GetDietaryProfileDocument,
     userId ? { fetchPolicy: 'cache-first' } : skipToken,
   );
-  const shared = useQuery(
-    HomeDietaryNeedsDocument,
-    homeId ? { variables: { homeId }, fetchPolicy: 'cache-first' } : skipToken,
-  );
+  const shared = useHomeDietaryNeedsRead(homeId, 'cache-first');
   useApolloErrorLogger(GetDietaryProfileDocument, own.error);
   useApolloErrorLogger(HomeDietaryNeedsDocument, shared.error);
 
   // `skipToken` keeps the last run's answer: with no home it is another's.
   const ownRead = userId ? own.data : undefined;
-  const sharedRead = homeId ? shared.data : undefined;
   const all: HeldRestriction[] = [
     ...(ownRead?.me?.dietaryProfile?.restrictions ?? []),
-    ...(sharedRead?.home?.dietaryNeeds ?? []).flatMap(member =>
+    ...(shared.needs ?? []).flatMap(member =>
       // A home never lists a member's religious diet.
       member.restrictions.map(restriction => ({
         ...restriction,
@@ -78,6 +75,6 @@ export function useHeldRestrictions(homeId: string | null | undefined): {
 
   return {
     restrictions: [...byKey.values()],
-    complete: ownRead !== undefined && (!homeId || sharedRead !== undefined),
+    complete: ownRead !== undefined && (!homeId || shared.needs !== undefined),
   };
 }

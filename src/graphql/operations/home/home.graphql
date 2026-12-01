@@ -177,14 +177,19 @@ mutation UpdateHomeJoinCode($input: UpdateHomeJoinCodeInput!) {
 # a mutation payload adds two more levels on top, each worth another 1.5×. So
 # the server refused every transfer. Select the memberships whose role actually
 # moved and let the rest stay as the query left it.
-mutation TransferHomeOwnership($input: TransferHomeOwnershipInput!) {
+# `members` is the page size, sent as a variable: the server's cost rule
+# multiplies a literal `first` into everything beneath it.
+mutation TransferHomeOwnership(
+  $input: TransferHomeOwnershipInput!
+  $members: Int!
+) {
   transferHomeOwnership(input: $input) {
     __typename
     ... on TransferHomeOwnershipPayload {
       home {
         id
         ...HomeReaders
-        membersConnection(first: 100) {
+        membersConnection(first: $members) {
           edges {
             node {
               id

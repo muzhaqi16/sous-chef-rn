@@ -7,6 +7,7 @@ export function useDefaultHomeId(): string | null {
   const userId = useUserId();
   const { data, complete } = useFragment({
     fragment: UseDefaultHomeId_UserFragmentDoc,
+    fragmentName: 'useDefaultHomeId_user',
     from: userId ? { __typename: 'User', id: userId } : null,
   });
   return complete ? data.defaultHomeId ?? null : null;

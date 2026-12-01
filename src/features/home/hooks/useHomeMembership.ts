@@ -46,6 +46,9 @@ const removalLanded = <TData>(data: TData | null | undefined) =>
  * refusal; each resolves whether it landed or queued. `onConflictRefresh`
  * re-reads the home when a member removal meets a newer version.
  */
+// Every member: a home seats 50 by default, and 100 is the API's largest page.
+const HOME_MEMBERS_PAGE = 100;
+
 export function useHomeMembership(
   homeId: string,
   { onConflictRefresh }: { onConflictRefresh?: () => void } = {},
@@ -247,7 +250,10 @@ export function useHomeMembership(
     transferInFlight.current = true;
     const transferred = await settleWrite(TransferHomeOwnershipDocument, () =>
       transferOwnershipMutation({
-        variables: { input: { homeId, newOwnerId } },
+        variables: {
+          input: { homeId, newOwnerId },
+          members: HOME_MEMBERS_PAGE,
+        },
       }),
     );
     transferInFlight.current = false;

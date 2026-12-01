@@ -1,10 +1,7 @@
 import { toastService } from '#services/toastService';
 import { useDataState } from '#hooks/data/useDataState';
-import { skipToken, useQuery } from '@apollo/client/react';
-import {
-  GetStorageLocationsDocument,
-  type GetStorageLocationsQuery,
-} from '#features/catalog/graphql/storageLocation.generated';
+import type { GetStorageLocationsQuery } from '#features/catalog/graphql/storageLocation.generated';
+import { useStorageLocationsRead } from './useStorageLocationsRead';
 import type {
   LocationFieldsInputs,
   RemoveLocationInputs,
@@ -85,27 +82,7 @@ export function useStorageLocationManagement(
   pantryId?: string,
 ) {
   const { t } = useTranslation();
-  const {
-    data: result,
-    variables,
-    loading,
-    error,
-    refetch,
-  } = useQuery(
-    GetStorageLocationsDocument,
-    homeId
-      ? {
-          variables: { homeId },
-          // `'all'` keeps cached data beside the error. `'ignore'` never sets
-          // `error` for either a GraphQL or a transport failure, so the error
-          // state below could not render.
-          errorPolicy: 'all',
-        }
-      : skipToken,
-  );
-  // `skipToken` keeps the last run's variables AND data, so a result for a
-  // previous home is dropped.
-  const data = variables.homeId === homeId ? result : undefined;
+  const { data, loading, error, refetch } = useStorageLocationsRead(homeId);
 
   // Reuse the lightweight create hook — it handles both ROOT_QUERY and
   // Pantry.storageLocationsConnection cache updates so PantryMain tabs sync instantly.
@@ -246,6 +223,6 @@ export function useStorageLocationManagement(
     updateLocation,
     deleteLocation,
     setDefaultLocation,
-    refetch: () => (homeId ? refetch() : Promise.resolve()),
+    refetch,
   };
 }

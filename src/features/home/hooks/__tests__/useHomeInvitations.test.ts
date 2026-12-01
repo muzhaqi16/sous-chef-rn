@@ -118,7 +118,6 @@ function buildJoinByCodeMock(
                 user: {
                   __typename: 'User',
                   id: 'u-1',
-                  email: 'me@test.com',
                 },
               },
             }

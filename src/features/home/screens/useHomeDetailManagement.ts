@@ -1,29 +1,19 @@
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useDataState } from '#hooks/data/useDataState';
-import { useFragment, useQuery } from '@apollo/client/react';
 import { useUpdateHomeFields } from '#features/home/hooks/useUpdateHomeFields';
 import { useHomeMembership } from '#features/home/hooks/useHomeMembership';
 import type { MembershipPermissionKey } from '#features/home/types';
-import { HomeDetailScreen_HomeFragmentDoc } from '#features/home/screens/HomeDetailScreen.generated';
-import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
 import type { MembershipRole } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { cleanName } from '#utils/validation/common';
+import { useHomeDetailRead } from './useHomeDetailRead';
 
 /**
  * Custom hook for HomeDetailScreen business logic
  * Manages home details, members, and invites
  */
 export function useHomeDetailManagement(homeId: string) {
-  // PERFORMANCE: Hardcoded policies prevent query cascade from network status changes
-  // - cache-and-network: Shows cached data immediately, then fetches full HomeFragment
-  // - errorPolicy: 'all' returns cached data AND errors (needed to distinguish "not found" from "failed to load")
-
-  // Query
-  const { data, loading, error, refetch } = useQuery(GetHomeDocument, {
-    variables: { homeId },
-  });
+  const { home, homeState, inviteSurfaceHeld, refetch } =
+    useHomeDetailRead(homeId);
 
   const { updateHomeFields } = useUpdateHomeFields(homeId);
   const { requireVerifiedEmail } = useVerifiedEmailGate();
@@ -44,24 +34,6 @@ export function useHomeDetailManagement(homeId: string) {
     onConflictRefresh: () => {
       void refetch();
     },
-  });
-
-  // `errorPolicy: 'ignore'` yields undefined on error, so the last good data is
-  // kept. `!complete` shows the loader: partial data renders an owner as a
-  // non-owner while `myMembership.role` is absent.
-  const homeRef = usePreservedQueryData(data?.home, null, homeId);
-  const { data: unmaskedData, complete: unmaskedComplete } = useFragment({
-    fragment: HomeDetailScreen_HomeFragmentDoc,
-    fragmentName: 'HomeDetailScreen_home',
-    from: homeRef ? { __typename: 'Home', id: homeId } : null,
-  });
-  const home = homeRef && unmaskedComplete ? unmaskedData : null;
-  // An answer naming no home is not found, never a failed load.
-  const homeState = useDataState({
-    loading,
-    error,
-    hasResult: data !== undefined,
-    isEmpty: !home,
   });
 
   /**
@@ -116,6 +88,7 @@ export function useHomeDetailManagement(homeId: string) {
     // Data
     home,
     homeState,
+    inviteSurfaceHeld,
     leaving,
     deleting,
     refetch,

@@ -12,9 +12,10 @@ fragment HomeMemberCard_member on Membership {
   canAddItems
   canRemoveItems
   canInviteOthers
+  # A housemate's public card: their email is theirs alone (the API answers
+  # it to no one else), so the sheet shows the viewer's own from sign-in.
   user {
     id
-    email
     # Same gate as the shopping-list collaborator: an ACTIVE housemate reads
     # this whatever the other person's profile visibility says.
     displayName

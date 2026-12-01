@@ -15,7 +15,6 @@ fragment MembershipReaders on Membership {
   user {
     id
     displayName
-    email
     profile {
       id
       avatar

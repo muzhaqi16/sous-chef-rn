@@ -4,7 +4,6 @@ import { makeCache } from '#apollo/cache';
 import { t } from '#i18n';
 import {
   renderWithApollo,
-  toFragmentRef,
   seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { HomeMemberCard } from '../HomeMemberCard';
@@ -35,7 +34,6 @@ const member: HomeMemberCard_MemberFragment = {
   user: {
     __typename: 'User',
     id: 'user-2',
-    email: 'jane@test.com',
     displayName: 'Jane',
   },
 };
@@ -71,7 +69,7 @@ function renderCard(
   const onRemove = jest.fn();
   renderWithApollo(
     <HomeMemberCard
-      memberRef={toFragmentRef<typeof HomeMemberCard_MemberFragmentDoc>(member)}
+      memberId={member.id}
       displayName="Jane"
       isCurrentUser={false}
       viewer={viewer}

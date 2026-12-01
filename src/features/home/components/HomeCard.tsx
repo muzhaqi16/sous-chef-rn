@@ -3,14 +3,13 @@ import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import { useFragment } from '@apollo/client/react';
 import { useIncompleteCellReport } from '#hooks/apollo/useIncompleteCellReport';
 
 import { MembersList } from './MembersList';
 import { RowCard } from '#components/atoms/RowCard';
 import { ListItem } from '#components/molecules/ListItem';
 import { homeTestIDs } from '#features/home/testIDs';
-import { HomeCard_HomeFragmentDoc } from './HomeCard.generated';
+import { useHomeCard } from './useHomeCard';
 
 interface HomeCardProps {
   homeId: string;
@@ -35,20 +34,12 @@ export const HomeCard: React.FC<HomeCardProps> = ({
   onInvite,
 }) => {
   const { t } = useTranslation();
-  // Per-entity cache subscription: this card re-renders only when this Home's
+  // Per-entity subscription: this card re-renders only when this home's
   // fields change. `GetHomes` fetches them through `home_listed`.
-  const {
-    data: home,
-    complete,
-    missing,
-  } = useFragment({
-    fragment: HomeCard_HomeFragmentDoc,
-    fragmentName: 'HomeCard_home',
-    from: { __typename: 'Home', id: homeId },
-  });
+  const { home, missing } = useHomeCard(homeId);
   useIncompleteCellReport('HomeCard_home', missing);
 
-  if (!complete) return null;
+  if (!home) return null;
 
   const memberCount = home.membersConnection.totalCount;
   const pantryCount = home.pantriesConnection.totalCount;

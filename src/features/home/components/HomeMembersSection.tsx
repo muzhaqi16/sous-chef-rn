@@ -86,7 +86,7 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
             return (
               <HomeMemberCard
                 key={member.id}
-                memberRef={member}
+                memberId={member.id}
                 displayName={displayName}
                 isCurrentUser={isCurrentUser}
                 viewer={viewer}

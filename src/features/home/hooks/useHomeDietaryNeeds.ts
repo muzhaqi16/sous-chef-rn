@@ -1,4 +1,3 @@
-import { useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import {
   RestrictionSeverity,
@@ -6,7 +5,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { restrictionLabel } from '#domain/dietary';
 import { useDataState } from '#hooks/data/useDataState';
-import { HomeDietaryNeedsDocument } from './useHomeDietaryNeeds.generated';
+import { useHomeDietaryNeedsRead } from './useHomeDietaryNeedsRead';
 
 /**
  * What a need asks of the cook: a food avoided at its severity, a diet
@@ -70,11 +69,14 @@ function groupOf(restriction: {
  */
 export function useHomeDietaryNeeds(homeId: string) {
   const { t } = useTranslation();
-  const { data, loading, error, refetch } = useQuery(HomeDietaryNeedsDocument, {
-    variables: { homeId },
-  });
+  const {
+    needs: shared,
+    loading,
+    error,
+    refetch,
+  } = useHomeDietaryNeedsRead(homeId);
 
-  const members: MemberDietaryNeeds[] = (data?.home?.dietaryNeeds ?? []).map(
+  const members: MemberDietaryNeeds[] = (shared ?? []).map(
     ({ membership, restrictions }) => ({
       membershipId: membership.id,
       userId: membership.userId,
@@ -96,7 +98,7 @@ export function useHomeDietaryNeeds(homeId: string) {
   const state = useDataState({
     loading,
     error,
-    hasResult: data !== undefined,
+    hasResult: shared !== undefined,
     isEmpty: members.length === 0,
   });
 

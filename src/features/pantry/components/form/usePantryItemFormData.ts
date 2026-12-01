@@ -1,11 +1,10 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
-import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
+import { useHomeDefaultPantryId } from '#features/home/screens/useHomeDefaultPantryId';
 import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { PantryItemForm_PantryItemFragmentDoc } from './PantryItemForm.generated';
 import { PantryItemForEditDocument } from './usePantryItemFormData.generated';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { extractNodes } from '#utils/connectionUtils';
-import { defaultPantryOf } from '#domain/homePantries';
 import { useToday } from '#hooks/app/useToday';
 import { useDataState } from '#hooks/data/useDataState';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
@@ -25,11 +24,7 @@ export function usePantryItemFormData({
 }: UsePantryItemFormDataArgs) {
   const today = useToday();
 
-  const { data: homeData, error: homeError } = useQuery(
-    GetHomeDocument,
-    selectedHomeId ? { variables: { homeId: selectedHomeId } } : skipToken,
-  );
-  useApolloErrorLogger(GetHomeDocument, homeError);
+  const defaultPantryId = useHomeDefaultPantryId(selectedHomeId ?? null);
 
   const isUnconfirmed = useIsCreateUnconfirmed(itemId);
   // A client-minted id is cached (and edit-swipeable) before the server has
@@ -69,9 +64,8 @@ export function usePantryItemFormData({
     isEmpty: false,
   });
 
-  const pantry = defaultPantryOf(homeData?.home) ?? null;
   const currentPantryId =
-    selectedPantryId ?? pantry?.id ?? existingPantryItem?.pantryId;
+    selectedPantryId ?? defaultPantryId ?? existingPantryItem?.pantryId;
 
   const { data: pantryData, error: pantryError } = useQuery(
     GetPantryDocument,

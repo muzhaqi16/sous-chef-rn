@@ -61,6 +61,7 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
   const {
     home,
     homeState,
+    inviteSurfaceHeld,
     leaving,
     deleting,
     refetch,
@@ -209,7 +210,8 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
             readOnly={!canManage}
             validation={value => fieldError(homeNameRule, value)}
           />
-          {canManage ? (
+          {/* Its state is the online read's: offline it is unknown, not off. */}
+          {canManage && inviteSurfaceHeld ? (
             <SettingSwitch
               title={t('homeDetail.labelAllowJoinCode')}
               description={t('homeDetail.descriptionAllowJoinCode')}

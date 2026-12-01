@@ -139,7 +139,6 @@ function buildJoinMock(
             user: {
               __typename: 'User',
               id: 'user-1',
-              email: 'me@test.com',
             },
           },
           ...(home === null && { home }),

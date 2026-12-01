@@ -196,6 +196,7 @@ const BY_ID_HOOKS = [
   'useFragmentList',
   'useLineFragment',
   'useListFragment',
+  'useRowFragment',
 ];
 
 /**
@@ -211,7 +212,15 @@ function byIdReads(
   const reads: ByIdRead[] = [];
   const unreadable: string[] = [];
   const visitNode = (node: ts.Node): void => {
-    const [options] = ts.isCallExpression(node) ? node.arguments : [];
+    // `useRowFragment(table, options)` takes its options second.
+    const options = ts.isCallExpression(node)
+      ? node.arguments[
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === 'useRowFragment'
+            ? 1
+            : 0
+        ]
+      : undefined;
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
@@ -264,6 +273,7 @@ const reads = scans.flatMap(scan => scan.reads);
 // Each helper forwards its caller's options to `useFragment`; each caller is read.
 const FORWARDING_HELPERS = [
   'src/hooks/apollo/useFragmentList.ts',
+  'src/replica/useRowFragment.ts',
   'src/features/shoppingList/offline/useRowFragment.ts',
 ];
 
@@ -433,7 +443,7 @@ for (const scope of replicaScopes()) {
 }
 
 // The hooks that answer a fragment out of a replica row, not Apollo's cache.
-const REPLICA_HOOKS = ['useLineFragment', 'useListFragment'];
+const REPLICA_HOOKS = ['useLineFragment', 'useListFragment', 'useRowFragment'];
 
 describe('reads the local replica answers are held by its tables', () => {
   const replicaReads = reads.filter(read => REPLICA_HOOKS.includes(read.hook));

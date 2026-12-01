@@ -55,7 +55,6 @@ function buildHome(
         user: {
           __typename: 'User',
           id: 'u1',
-          email: 'alice@example.com',
           displayName: 'Alice',
         },
       },
@@ -71,7 +70,6 @@ function buildHome(
         user: {
           __typename: 'User',
           id: 'u2',
-          email: 'bob@example.com',
           displayName: 'Bob',
         },
       },
