@@ -12692,9 +12692,9 @@ type RecipeIngredientMatch {
   """
   isAvailable: Boolean!
   """
-  How matchedPantryItem was found. An ingredient with a catalog item is
-  matched only by ITEM or CONCEPT, its alternativeMatches included; one
-  without is matched only by NAME.
+  How matchedPantryItem was found: by ITEM or CONCEPT, its
+  alternativeMatches included. A line with no catalog item matches nothing
+  and answers NONE.
   """
   matchKind: RecipeIngredientMatchKind!
   """
@@ -12724,11 +12724,9 @@ enum RecipeIngredientMatchKind {
   """A stack of the ingredient's own catalog item."""
   ITEM
   """
-  A stack whose name shares every word of the ingredient's name, for an
-  ingredient with no catalog item. Unsure: offer it, but use it only when the
-  user turns it on.
+  No longer returned: every ingredient line is linked to a catalog item when it is written, and matches by ITEM or CONCEPT.
   """
-  NAME
+  NAME @deprecated(reason: "No longer returned: ingredient lines are linked to a catalog item when written and match by ITEM or CONCEPT; an unlinked line answers NONE.")
   """No stack serves the ingredient."""
   NONE
 }
