@@ -9,10 +9,19 @@ import { RowWrites } from '#replica/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   AddItemToShoppingListDocument,
+  CancelRecurringDocument,
+  CompleteShoppingListDocument,
+  CreateRecurringShoppingListDocument,
   CreateShoppingListDocument,
+  DeleteShoppingListReminderDocument,
+  MarkAsTemplateDocument,
+  MarkShoppingListActiveDocument,
+  MarkShoppingListAsDefaultDocument,
   RemoveItemFromShoppingListDocument,
   RemoveItemsFromShoppingListDocument,
+  UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
+  UpdateShoppingListReminderDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   LIST_ROW_TABLES,
@@ -22,7 +31,11 @@ import {
 import { LIST_ROW_MUTATORS } from '../localWrites';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import { Items_ItemDepartmentFragmentDoc } from '#entities/shoppingList/items.generated';
-import { StoreDepartment } from '#graphql/generated/schemaTypes';
+import {
+  ListStatus,
+  RecurringPattern,
+  StoreDepartment,
+} from '#graphql/generated/schemaTypes';
 import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
 
 /**
@@ -422,6 +435,139 @@ describe('CreateShoppingList', () => {
     expect(line('chips')).toMatchObject({ listId: 'list-2' });
     expect(shadowCount()).toBe(0);
   });
+});
+
+/** A write of fields on one list row, from the list as the server holds it. */
+interface ListFieldsCase {
+  document: DocumentNode;
+  fields: Record<string, unknown>;
+  before?: Record<string, unknown>;
+}
+
+const LIST_FIELDS: Record<string, ListFieldsCase> = {
+  UpdateShoppingList: {
+    document: UpdateShoppingListDocument,
+    fields: { name: 'Weekly shop', budgetAmount: 80, updatedAt: NOW },
+  },
+  CompleteShoppingList: {
+    document: CompleteShoppingListDocument,
+    fields: {
+      status: ListStatus.Completed,
+      isCompleted: true,
+      completedShopDate: NOW,
+    },
+  },
+  MarkShoppingListActive: {
+    document: MarkShoppingListActiveDocument,
+    before: {
+      status: ListStatus.Completed,
+      isCompleted: true,
+      completedShopDate: NOW,
+    },
+    fields: {
+      status: ListStatus.Active,
+      isCompleted: false,
+      completedShopDate: null,
+    },
+  },
+  MarkShoppingListAsDefault: {
+    document: MarkShoppingListAsDefaultDocument,
+    fields: { isDefault: true },
+  },
+  MarkAsTemplate: {
+    document: MarkAsTemplateDocument,
+    fields: { isTemplate: true, templateName: 'Weekly shop' },
+  },
+  CreateRecurringShoppingList: {
+    document: CreateRecurringShoppingListDocument,
+    fields: {
+      isRecurring: true,
+      recurringPattern: RecurringPattern.Weekly,
+      recurringInterval: 1,
+    },
+  },
+  CancelRecurring: {
+    document: CancelRecurringDocument,
+    before: {
+      isRecurring: true,
+      recurringPattern: RecurringPattern.Weekly,
+      recurringInterval: 1,
+    },
+    fields: { isRecurring: false },
+  },
+  UpdateShoppingListReminder: {
+    document: UpdateShoppingListReminderDocument,
+    fields: { reminderEnabled: true, reminderDate: NOW },
+  },
+  DeleteShoppingListReminder: {
+    document: DeleteShoppingListReminderDocument,
+    before: { reminderEnabled: true, reminderDate: NOW },
+    fields: { reminderEnabled: false, reminderDate: null },
+  },
+};
+
+describe.each(Object.entries(LIST_FIELDS))(
+  '%s',
+  (_name, { document, fields, before }) => {
+    const serverList = (over: Record<string, unknown>) => ({
+      table: 'shopping_list',
+      row: {
+        __typename: 'ShoppingList',
+        id: 'list-1',
+        version: 1,
+        name: 'Groceries',
+        totalItems: 1,
+        completedItems: 0,
+        ...over,
+      },
+    });
+    const send = () => {
+      if (before) rows.applyServer({ rows: [serverList(before)] });
+      return writeOf(
+        document,
+        { input: { id: 'list-1' } },
+        { entity: { __typename: 'ShoppingList', id: 'list-1' }, fields },
+      );
+    };
+
+    it('shows its fields on the list at once, and after a reopen', () => {
+      const write = send();
+      rows.begin(write);
+
+      expect(list()).toMatchObject(fields);
+
+      reopen([write]);
+      expect(list()).toMatchObject(fields);
+    });
+
+    it("settles on the server's list", () => {
+      const write = send();
+      rows.begin(write);
+
+      rows.confirm(write.id, {
+        answer: { ...serverList({ ...fields, version: 2 }).row },
+      });
+
+      expect(list()).toMatchObject({ ...fields, version: 2 });
+      expect(shadowCount()).toBe(0);
+    });
+  },
+);
+
+it('leaves out a stated field the list does not hold, or of the wrong kind', () => {
+  rows.begin(
+    writeOf(
+      MarkShoppingListAsDefaultDocument,
+      { input: { id: 'list-1' } },
+      {
+        entity: { __typename: 'ShoppingList', id: 'list-1' },
+        fields: { isDefault: true, name: 7, notAColumn: 'x' },
+      },
+    ),
+  );
+
+  expect(list()).toMatchObject({ isDefault: true, name: 'Groceries' });
+  expect(list()).not.toHaveProperty('notAColumn');
 });
 
 describe('a catalog merge', () => {

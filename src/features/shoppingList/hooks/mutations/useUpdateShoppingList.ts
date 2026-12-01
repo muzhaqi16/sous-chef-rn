@@ -19,6 +19,7 @@ import type {
   ShoppingListPlanningInput,
 } from '#graphql/generated/schemaTypes';
 import { updateShoppingListWrite } from '#features/shoppingList/offline/localWrites';
+import { readListRow } from '#features/shoppingList/offline/readListRow';
 
 interface ShoppingListSettingsUpdate {
   name?: string;
@@ -56,6 +57,7 @@ export function useUpdateShoppingList(fallbackErrorMessage: string) {
         ? undefined
         : targetStore && { __typename: 'Store', ...targetStore };
     const snapshot =
+      readListRow(id) ??
       client.cache.readFragment<UseUpdateShoppingList_ListFragment>({
         id: client.cache.identify({ __typename: 'ShoppingList', id }),
         fragment: UseUpdateShoppingList_ListFragmentDoc,

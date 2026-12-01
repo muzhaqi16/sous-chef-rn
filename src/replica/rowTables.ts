@@ -68,6 +68,43 @@ export function schemaOf(
   return { tables: tables.map(table => tableSchemaOf(table)) };
 }
 
+/** Whether `value` is what a column of `kind` holds, null aside. */
+function holdsKind(kind: ColumnKind, value: unknown): boolean {
+  switch (kind) {
+    case 'text':
+      return typeof value === 'string';
+    case 'integer':
+      return Number.isInteger(value);
+    case 'real':
+      return typeof value === 'number';
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'json':
+      return typeof value === 'object' && value !== null;
+  }
+}
+
+/**
+ * The entries of `fields` that are `table`'s own columns, each of its column's
+ * kind, and null only where the column allows it; the rest are left out. For
+ * a write whose fields arrive untyped, as an `entityFields` write's do.
+ */
+export function columnFieldsOf<TRow, TFields>(
+  table: RowTable<TRow, TFields>,
+  fields: Readonly<Record<string, unknown>>,
+): Partial<TFields> {
+  const columns = new Map(table.columns.map(column => [column.name, column]));
+  const kept = Object.entries(fields).filter(([name, value]) => {
+    const column = columns.get(name);
+    if (!column || name === 'id') return false;
+    return value === null
+      ? column.nullable === true
+      : holdsKind(column.kind, value);
+  });
+  // Each kept entry is one of the table's columns, holding its kind.
+  return Object.fromEntries(kept) as Partial<TFields>;
+}
+
 function sqlValueOf(kind: ColumnKind, value: unknown): SqlValue {
   if (value === undefined || value === null) return null;
   switch (kind) {

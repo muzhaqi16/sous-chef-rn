@@ -62,6 +62,7 @@ import {
   NEUTRAL_LOCAL_SHOPPING_LIST_BY_TYPE,
 } from '#entities/shoppingList/shoppingListRowNeutral.generated';
 import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
+import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 
 // Each document this feature sends as a local write, bound to its write.
 export const addItemToShoppingListWrite = bindLocalWrite(
@@ -417,6 +418,9 @@ const deleteListMutator: RowMutator<DeleteListInputs> = {
   },
 };
 
+/** Fields on one list row: settings, completion, template, recurrence, reminders. */
+const listFieldsMutator = entityFieldsMutator([SHOPPING_LIST_TABLE]);
+
 /** What each local-first list write changes in the row store. */
 export const LIST_ROW_MUTATORS: RowMutatorTable = {
   [operationNameOf(AddItemToShoppingListDocument)]: addRowsMutator,
@@ -425,4 +429,13 @@ export const LIST_ROW_MUTATORS: RowMutatorTable = {
   [operationNameOf(RemoveItemsFromShoppingListDocument)]: removeRowsMutator,
   [operationNameOf(CreateShoppingListDocument)]: createListMutator,
   [operationNameOf(DeleteShoppingListDocument)]: deleteListMutator,
+  [operationNameOf(UpdateShoppingListDocument)]: listFieldsMutator,
+  [operationNameOf(CompleteShoppingListDocument)]: listFieldsMutator,
+  [operationNameOf(MarkShoppingListActiveDocument)]: listFieldsMutator,
+  [operationNameOf(MarkShoppingListAsDefaultDocument)]: listFieldsMutator,
+  [operationNameOf(MarkAsTemplateDocument)]: listFieldsMutator,
+  [operationNameOf(CreateRecurringShoppingListDocument)]: listFieldsMutator,
+  [operationNameOf(CancelRecurringDocument)]: listFieldsMutator,
+  [operationNameOf(UpdateShoppingListReminderDocument)]: listFieldsMutator,
+  [operationNameOf(DeleteShoppingListReminderDocument)]: listFieldsMutator,
 };

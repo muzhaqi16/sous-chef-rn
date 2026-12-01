@@ -9,9 +9,16 @@ import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { useStore } from '#store';
 import { registerTestClient } from '#/test-utils/registeredClient';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  UpdateShoppingListDocument,
+  UpdateShoppingListItemDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
 import { useToggleShoppingItem } from '#features/shoppingList/hooks/mutations/useToggleShoppingItem';
-import { SHOPPING_LIST_ITEM_TABLE } from '../listRows.generated';
+import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/useUpdateShoppingList';
+import {
+  SHOPPING_LIST_ITEM_TABLE,
+  SHOPPING_LIST_TABLE,
+} from '../listRows.generated';
 import {
   endReplicaProcess,
   heldReplica,
@@ -110,6 +117,54 @@ it('ticks a line in the row store, and queues it as before', async () => {
       operationName: operationNameOf(UpdateShoppingListItemDocument),
       variables: expect.objectContaining({
         input: expect.objectContaining({ id: LINE, version: 4 }),
+      }),
+    }),
+  ]);
+});
+
+it('renames a list in the row store, its lock read from the row, and queues it', async () => {
+  const client = registerTestClient(
+    [],
+    [createQueueLink(), ApolloLink.empty()],
+  );
+  restoreReplica(client.cache, REPLICA_SCOPES);
+  const store = heldReplica();
+  heldReplicaWrites()?.applyServer({
+    rows: [
+      {
+        table: 'shopping_list',
+        row: {
+          __typename: 'ShoppingList',
+          id: LIST,
+          version: 3,
+          name: 'Groceries',
+        },
+      },
+    ],
+  });
+  const { result } = renderHook(() => useUpdateShoppingList('failed'), {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(ApolloProvider, { client, children }),
+  });
+
+  await act(async () => {
+    await result.current.updateShoppingList(LIST, { name: 'Weekly shop' });
+  });
+
+  const [row] =
+    store?.read('SELECT * FROM shopping_list WHERE id = ?', [LIST]) ?? [];
+  expect(row && decodeRow(SHOPPING_LIST_TABLE, row)).toMatchObject({
+    name: 'Weekly shop',
+  });
+  expect(queueStore.getPendingWrites()).toEqual([
+    expect.objectContaining({
+      operationName: operationNameOf(UpdateShoppingListDocument),
+      variables: expect.objectContaining({
+        input: expect.objectContaining({
+          id: LIST,
+          name: 'Weekly shop',
+          version: 3,
+        }),
       }),
     }),
   ]);

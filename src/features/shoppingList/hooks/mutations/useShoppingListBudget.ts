@@ -15,6 +15,7 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { toastService } from '#services/toastService';
 import type { UpdateShoppingListInput } from '#graphql/generated/schemaTypes';
 import { updateShoppingListWrite } from '#features/shoppingList/offline/localWrites';
+import { readListRow } from '#features/shoppingList/offline/readListRow';
 
 export function useShoppingListBudget() {
   const { t } = useTranslation();
@@ -32,6 +33,7 @@ export function useShoppingListBudget() {
     // The server requires the version: an update sent without one reports
     // success while overwriting a concurrent edit.
     const current =
+      readListRow(id) ??
       client.cache.readFragment<UseShoppingListBudget_ListFragment>({
         id: client.cache.identify({ __typename: 'ShoppingList', id }),
         fragment: UseShoppingListBudget_ListFragmentDoc,

@@ -21,6 +21,7 @@ import {
   cancelRecurringWrite,
   createRecurringShoppingListWrite,
 } from '#features/shoppingList/offline/localWrites';
+import { readListRow } from '#features/shoppingList/offline/readListRow';
 
 export function useRecurringShoppingList() {
   const { t } = useTranslation();
@@ -70,6 +71,7 @@ export function useRecurringShoppingList() {
   };
 
   const readRecurrence = (id: string) =>
+    readListRow(id) ??
     client.cache.readFragment<UseRecurringShoppingList_ListFragment>({
       id: client.cache.identify({ __typename: 'ShoppingList', id }),
       fragment: UseRecurringShoppingList_ListFragmentDoc,
@@ -130,7 +132,10 @@ export function useRecurringShoppingList() {
    */
   async function advancePointer(
     id: string,
-    recurrence: UseRecurringShoppingList_ListFragment,
+    recurrence: Pick<
+      UseRecurringShoppingList_ListFragment,
+      'recurringPattern' | 'recurringInterval'
+    >,
     nextRecurringDate: string,
   ) {
     const { recurringPattern, recurringInterval } = recurrence;
