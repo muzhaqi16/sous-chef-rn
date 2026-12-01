@@ -360,7 +360,9 @@ batches moved, their dates once opened and their versions are the server's.
 in the server's order, each with its `stockConfidence(today)` level and reasons. Both are views no
 mutation owes, judged on the viewer's day. The check (`StockCheckSheet`, opened from `StockCheckEntry`
 behind `pantryTrackingFoundation`) sends only the rows answered. Closing it is deferral, which moves
-nothing and confirms nothing. One `recordPantryStockCheck` carries the check's `checkedAt`, an
+nothing and confirms nothing. A saved round or Not now puts the entry away until the household's next
+day (`useStockCheckEntry`): each answer brings the next stacks in doubt, so the entry would otherwise ask
+again at once. One `recordPantryStockCheck` carries the check's `checkedAt`, an
 idempotency key, and each row's `expectedVersion`, so a queued check keeps the time it was made, a
 replay applies nothing twice, and a row whose stack moved since fails alone with `VERSION_CONFLICT`. That
 row stays in the sheet to be counted again; the absolute count is never rebased onto newer stock
