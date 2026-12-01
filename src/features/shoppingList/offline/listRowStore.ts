@@ -34,18 +34,21 @@ let shownThrough: ApolloCache | null = null;
 export function openListRowStore(): RowStore | null {
   if (opened) return opened;
   const started = performance.now();
-  let store: RowStore;
+  let store: RowStore | null = null;
+  let engine: RowWrites;
   try {
     store = RowStore.open(LIST_ROWS_DATABASE, schemaOf(LIST_ROW_TABLES));
+    engine = new RowWrites(store, LIST_ROW_TABLES, LIST_ROW_MUTATORS);
+    holdKeptPositions(store);
   } catch (error) {
     // The lists stay in Apollo's cache: a store that cannot open never stops a launch.
+    store?.close();
     logger.warn('The list row store did not open', error);
     reportOpen('failed', performance.now() - started);
     return null;
   }
   opened = store;
-  writes = new RowWrites(store, LIST_ROW_TABLES, LIST_ROW_MUTATORS);
-  holdKeptPositions(store);
+  writes = engine;
   reportOpen(
     store.migrated ? 'migrated' : store.opening,
     performance.now() - started,
@@ -119,13 +122,13 @@ export const heldListRowStore = (): RowStore | null => opened;
 
 // A session end empties the store in place: the connection stays for the
 // process, and the pending writes clear and come back through the client's
-// own. A database this process never opened is deleted, rows and all.
+// own. A file this process did not open, or held in memory instead, may hold
+// an earlier session's rows, so it is deleted, rows and all.
 registerSessionScopedStore('listRowStore', () => {
-  if (!opened) {
+  opened?.empty(LIST_ROW_TABLES.map(table => table.name));
+  if (!opened || opened.opening === 'memory') {
     requirePlatform('rowDatabase').remove(LIST_ROWS_DATABASE);
-    return;
   }
-  opened.empty(LIST_ROW_TABLES.map(table => table.name));
 });
 
 /**

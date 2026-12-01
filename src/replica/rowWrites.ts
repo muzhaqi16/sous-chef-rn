@@ -10,6 +10,7 @@ import { isRecord } from '#utils/isRecord';
 import { markDuration } from '#utils/measureMarks';
 import type { RowStore, RowWriter } from './rowStore';
 import {
+  absentFieldsOf,
   decodeRow,
   encodeColumns,
   encodeRow,
@@ -296,9 +297,15 @@ export class RowWrites implements LocalEffects {
         const held = shadow ? shadow.row : this.visibleRow(tx, table, row.id);
         if (!held) continue;
         const known = decodeRow(this.tableNamed(table), held);
-        // The same row by its key: each field merges on its own.
+        // The same row by its key: each field merges on its own. A field the
+        // store never held stays empty, not its type's default written back.
+        const absent: ReadonlySet<string> = isRecord(known)
+          ? absentFieldsOf(known)
+          : new Set();
         const merged: Record<string, unknown> = isRecord(known)
-          ? { ...known }
+          ? Object.fromEntries(
+              Object.entries(known).filter(([key]) => !absent.has(key)),
+            )
           : {};
         for (const [key, value] of Object.entries(row)) {
           merged[key] = mergeDeep(merged[key], value);

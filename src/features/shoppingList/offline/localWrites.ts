@@ -151,7 +151,8 @@ function moveListCounts(
     totalItems,
     completedItems,
     remainingItems: totalItems - completedItems,
-    completionRate: totalItems === 0 ? 0 : completedItems / totalItems,
+    // A percentage, as the API states it.
+    completionRate: totalItems === 0 ? 0 : (completedItems / totalItems) * 100,
   });
 }
 

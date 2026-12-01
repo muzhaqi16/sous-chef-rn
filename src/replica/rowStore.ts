@@ -77,15 +77,20 @@ function holdTable(connection: SqlConnection, table: TableSchema): boolean {
   ].join(', ');
   const next = `${table.name}__next`;
   connection.run('BEGIN');
-  connection.run(`DROP TABLE IF EXISTS ${next}`);
-  connection.run(createStatement(next, table.columns));
-  connection.run(
-    `INSERT INTO ${next} (${shared}) SELECT ${shared} FROM ${table.name}`,
-  );
-  connection.run(`DROP TABLE ${table.name}`);
-  connection.run(`ALTER TABLE ${next} RENAME TO ${table.name}`);
-  connection.run('DELETE FROM row_shadow WHERE table_name = ?', [table.name]);
-  connection.run('COMMIT');
+  try {
+    connection.run(`DROP TABLE IF EXISTS ${next}`);
+    connection.run(createStatement(next, table.columns));
+    connection.run(
+      `INSERT INTO ${next} (${shared}) SELECT ${shared} FROM ${table.name}`,
+    );
+    connection.run(`DROP TABLE ${table.name}`);
+    connection.run(`ALTER TABLE ${next} RENAME TO ${table.name}`);
+    connection.run('DELETE FROM row_shadow WHERE table_name = ?', [table.name]);
+    connection.run('COMMIT');
+  } catch (error) {
+    connection.run('ROLLBACK');
+    throw error;
+  }
   return true;
 }
 
@@ -148,14 +153,19 @@ export class RowStore {
    */
   static open(name: string, schema: RowSchema): RowStore {
     const { connection, opening } = requirePlatform('rowDatabase').open(name);
-    connection.run('PRAGMA secure_delete = ON');
-    for (const statement of KERNEL_SCHEMA) connection.run(statement);
     let changed = false;
-    for (const table of schema.tables) {
-      changed = holdTable(connection, table) || changed;
-      for (const statement of table.indexes) connection.run(statement);
+    try {
+      connection.run('PRAGMA secure_delete = ON');
+      for (const statement of KERNEL_SCHEMA) connection.run(statement);
+      for (const table of schema.tables) {
+        changed = holdTable(connection, table) || changed;
+        for (const statement of table.indexes) connection.run(statement);
+      }
+      if (changed) connection.run('DELETE FROM sync_cursor');
+    } catch (error) {
+      connection.close();
+      throw error;
     }
-    if (changed) connection.run('DELETE FROM sync_cursor');
     return new RowStore(connection, opening, changed);
   }
 
