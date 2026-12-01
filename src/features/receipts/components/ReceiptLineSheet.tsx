@@ -428,6 +428,9 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                 <UnitAutocompleteField
                   chaining={{ inputRef: field.ref }}
                   variant="inline"
+                  // The sheet sizes to its content, and the few fields below
+                  // are shorter than the absolute suggestion list.
+                  reserveDropdownSpace
                   label={t('labels.unit')}
                   value={field.value}
                   onChangeText={text => {
@@ -463,6 +466,7 @@ const ReceiptLineForm: React.FC<ReceiptLineFormProps> = ({
                 render={({ field: unit, fieldState: unitState }) => (
                   <PackageContentsFields
                     variant="inline"
+                    reserveDropdownSpace
                     sizeRef={size.ref}
                     unitRef={unit.ref}
                     size={size.value}
