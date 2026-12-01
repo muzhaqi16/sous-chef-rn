@@ -16,6 +16,10 @@ import {
   PantryFeedSummaryDocument,
 } from '#features/pantry/offline/pantryFeed.generated';
 import {
+  PantryReplicaChangesDocument,
+  PantryReplicaSnapshotDocument,
+} from '#features/pantry/offline/pantryReplica.generated';
+import {
   HomeFeedChangesDocument,
   HomeFeedSnapshotDocument,
   HomeFeedSummaryDocument,
@@ -133,7 +137,13 @@ export function clientOver(server: Partial<Server>): ApolloClient {
     link: new MockLink([
       mock(
         FeedScopesDocument as never,
-        ({ after, kinds }: { after: string | null; kinds?: string[] | null }) => {
+        ({
+          after,
+          kinds,
+        }: {
+          after: string | null;
+          kinds?: string[] | null;
+        }) => {
           scopeReads.push({ kinds });
           return (server.scopes ?? (() => listed([])))(after ?? null);
         },
@@ -154,6 +164,17 @@ export function clientOver(server: Partial<Server>): ApolloClient {
         snapshots.push(input);
         return (server.pantrySnapshot ?? (() => wholeList([])))(input);
       }),
+      mock(PantryReplicaChangesDocument as never, ({ input }: PullInput) => {
+        pantryPulls.push(input);
+        return (server.pantryPull ?? (() => pulled([])))(input);
+      }),
+      mock(
+        PantryReplicaSnapshotDocument as never,
+        ({ input }: SnapshotInput) => {
+          snapshots.push(input);
+          return (server.pantrySnapshot ?? (() => wholeList([])))(input);
+        },
+      ),
       mock(PantryFeedSummaryDocument as never, ({ id }: { id: string }) => {
         summaries.push(id);
         return { data: { pantry: { __typename: 'Pantry', id } } };

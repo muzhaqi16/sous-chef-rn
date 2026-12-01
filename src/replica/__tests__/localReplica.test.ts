@@ -161,7 +161,7 @@ describe('a session end', () => {
   });
 });
 
-it('keeps only the list positions it kept with its rows', () => {
+it('keeps only the positions it kept with their rows', () => {
   openReplica(REPLICA_SCOPES, ROW_MUTATORS)?.transaction(tx =>
     tx.read(
       "INSERT INTO sync_cursor (scope_id, kind, cursor, snapshot_at) VALUES ('list-kept', 'SHOPPING_LIST', 'c-kept', 0)",
@@ -181,5 +181,5 @@ it('keeps only the list positions it kept with its rows', () => {
 
   expect(positionOf('list-kept')?.cursor).toBe('c-kept');
   expect(positionOf('list-lost')).toBeUndefined();
-  expect(positionOf('pantry-1')).toBeDefined();
+  expect(positionOf('pantry-1')).toBeUndefined();
 });

@@ -1,0 +1,94 @@
+# A pantry's rows as the local replica holds them, the feed alone filling it
+# (API contract, 2026-12-01): the pantry's stored columns, its stacks and their
+# batches. Its counts and money are derived on the device from these rows, so
+# no stats are read; usage rows are history, read online. Apart from the
+# Apollo path's `pantryFeed.graphql` until it goes.
+query PantryReplicaChanges($input: SyncChangesInput!) {
+  syncChanges(input: $input) {
+    scope {
+      id
+    }
+    status
+    cursor
+    hasMore
+    changed {
+      __typename
+      ... on Pantry {
+        id
+        version
+        name
+        description
+        homeId
+        isDefault
+      }
+      ... on PantryItem {
+        id
+        version
+        pantryId
+        itemId
+        storageState
+        storageLocation {
+          version
+          id
+        }
+        ...PantryItemReaders
+        ...pantryItem_listed
+      }
+      ... on PantryItemBatch {
+        id
+        version
+        pantryItemId
+        ...PantryItemBatchReaders
+      }
+    }
+    removed {
+      entityType
+      id
+    }
+    applied {
+      operationId
+      entityType
+      entityId
+      version
+    }
+  }
+}
+
+query PantryReplicaSnapshot($input: SyncSnapshotInput!) {
+  syncSnapshot(input: $input) {
+    status
+    cursor
+    endCursor
+    hasMore
+    rows {
+      __typename
+      ... on Pantry {
+        id
+        version
+        name
+        description
+        homeId
+        isDefault
+      }
+      ... on PantryItem {
+        id
+        version
+        pantryId
+        itemId
+        storageState
+        storageLocation {
+          version
+          id
+        }
+        ...PantryItemReaders
+        ...pantryItem_listed
+      }
+      ... on PantryItemBatch {
+        id
+        version
+        pantryItemId
+        ...PantryItemBatchReaders
+      }
+    }
+  }
+}

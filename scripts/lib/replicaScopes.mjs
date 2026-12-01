@@ -81,4 +81,39 @@ export const REPLICA_SCOPES = [
       },
     ],
   },
+  {
+    name: 'pantry',
+    // An entity's: pantry, the list's move-to-pantry and receipts write it.
+    out: ['src', 'entities', 'pantryItem', 'pantryRows.generated.ts'],
+    operations: ['PantryReplicaChanges', 'PantryReplicaSnapshot'],
+    tablesConstant: 'PANTRY_ROW_TABLES',
+    tables: [
+      {
+        table: 'pantry',
+        typename: 'Pantry',
+        constant: 'PANTRY_TABLE',
+        rowType: 'PantryRow',
+        lifted: [],
+        indexes: [['homeId']],
+      },
+      {
+        table: 'pantry_item',
+        typename: 'PantryItem',
+        constant: 'PANTRY_ITEM_TABLE',
+        rowType: 'PantryItemRow',
+        lifted: [
+          { name: 'storageLocationId', path: ['storageLocation', 'id'] },
+        ],
+        indexes: [['pantryId', 'storageLocationId']],
+      },
+      {
+        table: 'pantry_item_batch',
+        typename: 'PantryItemBatch',
+        constant: 'PANTRY_ITEM_BATCH_TABLE',
+        rowType: 'PantryItemBatchRow',
+        lifted: [],
+        indexes: [['pantryItemId']],
+      },
+    ],
+  },
 ];

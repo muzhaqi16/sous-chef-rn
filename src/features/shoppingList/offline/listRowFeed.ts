@@ -1,28 +1,15 @@
-import { readWholeScope } from '#apollo/feed/readWholeScope';
+import { heldScopes } from '#apollo/feed/feedPositions';
 import {
-  feedAppliedOf,
-  feedRemovalsOf,
-  feedRowsOf,
-  isStatus,
-  rawQuery,
-  textOf,
-} from '#apollo/feed/rowFeedParts';
-import type {
-  FeedAdapter,
-  FeedPage,
-  FeedScopeCursor,
-} from '#apollo/feed/types';
+  feedOnReplica,
+  heldUnder,
+  type RowFeedSpec,
+} from '#apollo/feed/rowFeed';
 import {
-  heldReplica,
-  heldReplicaWrites,
-  writePosition,
-  writeReach,
-  type ReplicaScope,
-} from '#replica/localReplica';
-import type { RowStore } from '#replica/rowStore';
-import type { RowWrites } from '#replica/rowWrites';
-import { SyncPageStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { isRecord } from '#utils/isRecord';
+  scopeStorage,
+  type CacheShards,
+} from '#apollo/offline/ApolloCachePersistence';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { heldReplica } from '#replica/localReplica';
 import {
   LIST_ROW_TABLES,
   SHOPPING_LIST_COLLABORATOR_TABLE,
@@ -35,182 +22,9 @@ import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
 } from './listFeed.generated';
-import { heldScopes } from '#apollo/feed/feedPositions';
-import {
-  scopeStorage,
-  type CacheShards,
-} from '#apollo/offline/ApolloCachePersistence';
 
-const SNAPSHOT_PAGE_SIZE = 100;
 // A position's kind is the feed's string.
 const LIST_KIND: string = SyncScopeKind.ShoppingList;
-
-/** Every row the device holds for a list, the server's copies included. */
-function rowsOfList(store: RowStore, listId: string) {
-  const held = [SHOPPING_LIST_ITEM_TABLE, SHOPPING_LIST_COLLABORATOR_TABLE]
-    .flatMap(table =>
-      store
-        .read(`SELECT id FROM ${table.name} WHERE listId = ?`, [listId])
-        .map(row => ({ table: table.name, id: String(row.id) })),
-    )
-    .concat({ table: SHOPPING_LIST_TABLE.name, id: listId });
-  const shadowed = store
-    .read(
-      "SELECT table_name, id FROM row_shadow WHERE json_extract(row, '$.listId') = ?",
-      [listId],
-    )
-    .map(row => ({ table: String(row.table_name), id: String(row.id) }));
-  const seen = new Set<string>();
-  return [...held, ...shadowed].filter(({ table, id }) => {
-    const key = `${table}:${id}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-const pageOf = (
-  rows: RowWrites,
-  entry: Record<string, unknown>,
-  readAt: number,
-): FeedPage => {
-  const scopeId = textOf(isRecord(entry.scope) ? entry.scope.id : null) ?? '';
-  const cursor = textOf(entry.cursor);
-  const status = isStatus(entry.status) ? entry.status : SyncPageStatus.Current;
-  return {
-    scopeId,
-    status,
-    cursor,
-    hasMore: entry.hasMore === true,
-    applied: feedAppliedOf(entry.applied),
-    // One transaction: the rows, the removals and the position land together.
-    apply: () =>
-      rows.applyServer({
-        rows: feedRowsOf(LIST_ROW_TABLES, entry.changed),
-        removed: feedRemovalsOf(LIST_ROW_TABLES, entry.removed),
-        readAt,
-        also: tx => {
-          if (cursor) writePosition(tx, LIST_KIND, scopeId, cursor);
-        },
-      }),
-  };
-};
-
-/** The list feed over the row store: Apollo's cache is never written. */
-function rowFeedAdapter(rows: RowWrites, store: RowStore): FeedAdapter {
-  return {
-    kind: SyncScopeKind.ShoppingList,
-
-    async pull(client, scopes: readonly FeedScopeCursor[]) {
-      const readAt = Date.now();
-      const { data, error } = await rawQuery(client, ListFeedChangesDocument, {
-        input: {
-          scopes: scopes.map(({ id, cursor }) => ({
-            kind: SyncScopeKind.ShoppingList,
-            id,
-            cursor,
-          })),
-        },
-      });
-      const pages = data?.syncChanges;
-      if (error || !Array.isArray(pages)) return { error };
-      return {
-        data: pages.flatMap((page: unknown) =>
-          isRecord(page) ? [pageOf(rows, page, readAt)] : [],
-        ),
-      };
-    },
-
-    async snapshot(client, id) {
-      const readAt = Date.now();
-      const answer = await readWholeScope<unknown>(async after => {
-        const { data, error } = await rawQuery(
-          client,
-          ListFeedSnapshotDocument,
-          {
-            input: {
-              kind: SyncScopeKind.ShoppingList,
-              id,
-              first: SNAPSHOT_PAGE_SIZE,
-              after,
-            },
-          },
-        );
-        const page = data?.syncSnapshot;
-        if (error || !isRecord(page) || !isStatus(page.status)) {
-          return { error: error ?? new Error('No snapshot page') };
-        }
-        return {
-          data: {
-            syncSnapshot: {
-              status: page.status,
-              cursor: textOf(page.cursor),
-              endCursor: textOf(page.endCursor),
-              hasMore: page.hasMore === true,
-              rows: Array.isArray(page.rows) ? page.rows : [],
-            },
-          },
-        };
-      });
-      if (answer.data === undefined) return answer;
-      const { status, cursor, rows: entries } = answer.data;
-      const landed = feedRowsOf(LIST_ROW_TABLES, entries);
-      const kept = new Set(
-        landed.map(({ table, row }) => `${table}:${row.id}`),
-      );
-      return {
-        data: {
-          status,
-          cursor,
-          // The scope's server rows become exactly these; writes run again over them.
-          replace: () =>
-            rows.applyServer({
-              rows: landed,
-              removed: rowsOfList(store, id).filter(
-                ({ table, id: rowId }) => !kept.has(`${table}:${rowId}`),
-              ),
-              readAt,
-              also: tx => {
-                if (cursor)
-                  writePosition(tx, LIST_KIND, id, cursor, Date.now());
-              },
-            }),
-        },
-      };
-    },
-
-    evict(_cache, id) {
-      rows.applyServer({
-        removed: rowsOfList(store, id),
-        also: tx => tx.read('DELETE FROM sync_cursor WHERE scope_id = ?', [id]),
-      });
-    },
-
-    isOnScreen: id => listFeedAdapter.isOnScreen(id),
-
-    holdsStoredRows: (_cache, id) =>
-      store.read('SELECT 1 AS held FROM sync_cursor WHERE scope_id = ?', [id])
-        .length > 0,
-
-    reached: ids => {
-      store.transaction(tx => writeReach(tx, LIST_KIND, ids));
-    },
-  };
-}
-
-let adapter: { rows: RowWrites; feed: FeedAdapter } | null = null;
-
-/** The row adapter while the row store is open; null with it closed. */
-function rowFeed(): FeedAdapter | null {
-  const rows = heldReplicaWrites();
-  const store = heldReplica();
-  if (!rows || !store) return null;
-  if (adapter?.rows !== rows)
-    adapter = { rows, feed: rowFeedAdapter(rows, store) };
-  return adapter.feed;
-}
-
-const current = (): FeedAdapter => rowFeed() ?? listFeedAdapter;
 
 /**
  * Where the list kind keeps its rows: the row store, where the build holds
@@ -226,7 +40,7 @@ function listStorage(shards: CacheShards): CacheShards {
     },
     save(cache, stored, previous) {
       const eager = shards.save(cache, stored, previous);
-      if (rowFeed()) {
+      if (heldReplica()) {
         for (const [id, { kind }] of heldScopes()) {
           if (kind === LIST_KIND) scopeStorage.remove(id);
         }
@@ -236,27 +50,27 @@ function listStorage(shards: CacheShards): CacheShards {
   };
 }
 
-/** The lists' tables, which the replica holds where the build allows. */
-const LIST_REPLICA_SCOPE: ReplicaScope = {
-  kind: LIST_KIND,
+/** The lists over the replica. */
+const LIST_ROWS: RowFeedSpec = {
+  kind: SyncScopeKind.ShoppingList,
   tables: LIST_ROW_TABLES,
+  changes: ListFeedChangesDocument,
+  snapshot: ListFeedSnapshotDocument,
+  rowsOf: (store, id) => [
+    { table: SHOPPING_LIST_TABLE.name, id },
+    ...heldUnder(store, SHOPPING_LIST_ITEM_TABLE.name, 'listId', [id]),
+    ...heldUnder(store, SHOPPING_LIST_COLLABORATOR_TABLE.name, 'listId', [id]),
+  ],
+  isOnScreen: id => listFeedAdapter.isOnScreen(id),
   importHeld: rows => importHeldLists(rows, LIST_KIND),
 };
 
 /**
- * The list feed: the row store's while it is open, Apollo's cache's otherwise.
+ * The list feed: the replica's while it is open, Apollo's cache's otherwise.
  * Shards and the scopes a layer names stay Apollo's, which only its path reads.
  */
-export const listFeedOnStore: FeedAdapter = {
-  kind: SyncScopeKind.ShoppingList,
-  pull: (client, scopes) => current().pull(client, scopes),
-  snapshot: (client, id) => current().snapshot(client, id),
-  evict: (cache, id) => current().evict(cache, id),
-  isOnScreen: id => current().isOnScreen(id),
-  holdsStoredRows: (cache, id) => current().holdsStoredRows(cache, id),
-  reached: ids => current().reached?.(ids),
+export const listFeedOnStore = feedOnReplica(LIST_ROWS, listFeedAdapter, {
   storage: listFeedAdapter.storage && listStorage(listFeedAdapter.storage),
-  replica: LIST_REPLICA_SCOPE,
   scopesNamedBy: (cache, ids) =>
     listFeedAdapter.scopesNamedBy?.(cache, ids) ?? null,
-};
+});

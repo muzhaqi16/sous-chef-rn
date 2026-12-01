@@ -1,0 +1,179 @@
+import { registerApolloClient } from '#apollo/clientRegistry';
+import { clearPositions } from '#apollo/feed/feedPositions';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
+import { SyncPageStatus } from '#graphql/generated/schemaTypes';
+import {
+  endReplicaProcess,
+  heldReplica,
+  heldReplicaWrites,
+  holdsKind,
+  restoreReplica,
+} from '#replica/localReplica';
+import { resetSessionScopedStores } from '#store/sessionScopedStores';
+import {
+  clientOver,
+  page,
+  pulled,
+  wholeList,
+  type Server,
+} from '#/test-utils/feedServer';
+import { pantryFeedOnStore } from '../pantryRowFeed';
+
+// The build holds pantries as rows, as launch's restore step reads it.
+jest.mock('#config/buildFlags', () => ({
+  buildAllows: () => true,
+}));
+
+/**
+ * The pantry feed over the replica: a page lands as rows and its position in
+ * one transaction, a full read replaces the pantry's stacks and their batches,
+ * and none of them reach Apollo's cache. No stats are read: the device
+ * derives them from these rows.
+ */
+
+const PANTRY = 'pantry-1';
+
+const stack = (id: string) => ({
+  __typename: 'PantryItem',
+  id,
+  version: 1,
+  pantryId: PANTRY,
+  itemId: `item-${id}`,
+  storageLocation: { __typename: 'StorageLocation', id: 'loc-1', version: 1 },
+});
+
+const batch = (id: string, pantryItemId: string) => ({
+  __typename: 'PantryItemBatch',
+  id,
+  version: 1,
+  pantryItemId,
+  quantity: 1,
+});
+
+const ids = (table: string) =>
+  heldReplica()
+    ?.read(`SELECT id FROM ${table} ORDER BY id`)
+    .map(({ id }) => id);
+
+const cursorOf = (scope: string) =>
+  heldReplica()?.read('SELECT cursor FROM sync_cursor WHERE scope_id = ?', [
+    scope,
+  ])[0]?.cursor;
+
+/** A launch over `server`, the pantries held as rows. */
+function openWith(server: Partial<Server>) {
+  const client = clientOver(server);
+  registerApolloClient(client);
+  restoreReplica(client.cache, REPLICA_SCOPES, ROW_MUTATORS);
+  return client;
+}
+
+afterEach(() => {
+  resetSessionScopedStores();
+  endReplicaProcess();
+  clearPositions();
+});
+
+describe('the pantry feed over the replica', () => {
+  it('lands a page and its position together, and none of its rows in Apollo', async () => {
+    const client = openWith({
+      pantryPull: () =>
+        pulled([
+          page(PANTRY, { changed: [stack('s-1'), batch('b-1', 's-1')] }),
+        ]),
+    });
+
+    const answer = await pantryFeedOnStore.pull(client, [
+      { id: PANTRY, cursor: 'c0' },
+    ]);
+    answer.data?.forEach(each => each.apply(client.cache));
+
+    expect(ids('pantry_item')).toEqual(['s-1']);
+    expect(ids('pantry_item_batch')).toEqual(['b-1']);
+    expect(
+      heldReplica()?.read(
+        'SELECT storageLocationId FROM pantry_item WHERE id = ?',
+        ['s-1'],
+      )[0]?.storageLocationId,
+    ).toBe('loc-1');
+    expect(cursorOf(PANTRY)).toBe(`${PANTRY}-next`);
+    expect(
+      Object.keys(client.cache.extract() as Record<string, unknown>).filter(
+        key => key.startsWith('PantryItem'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('lands a batch whose stock moved under the version it holds', async () => {
+    const client = openWith({
+      pantryPull: () =>
+        pulled([
+          page(PANTRY, {
+            changed: [{ ...batch('b-1', 's-1'), quantity: 0.5 }],
+          }),
+        ]),
+    });
+    heldReplicaWrites()?.applyServer({
+      rows: [{ table: 'pantry_item_batch', row: batch('b-1', 's-1') }],
+    });
+
+    const answer = await pantryFeedOnStore.pull(client, [
+      { id: PANTRY, cursor: 'c0' },
+    ]);
+    answer.data?.forEach(each => each.apply(client.cache));
+
+    expect(
+      heldReplica()?.read(
+        'SELECT quantity FROM pantry_item_batch WHERE id = ?',
+        ['b-1'],
+      )[0]?.quantity,
+    ).toBe(0.5);
+  });
+
+  it("replaces a pantry's stacks and their batches with a full read", async () => {
+    const client = openWith({
+      pantrySnapshot: () =>
+        wholeList([stack('s-1'), batch('b-1', 's-1')], { cursor: 'kept' }),
+    });
+    heldReplicaWrites()?.applyServer({
+      rows: [
+        { table: 'pantry_item', row: stack('s-gone') },
+        { table: 'pantry_item_batch', row: batch('b-gone', 's-gone') },
+      ],
+    });
+
+    const answer = await pantryFeedOnStore.snapshot(client, PANTRY);
+    answer.data?.replace(client.cache);
+
+    expect(answer.data?.status).toBe(SyncPageStatus.Current);
+    expect(ids('pantry_item')).toEqual(['s-1']);
+    expect(ids('pantry_item_batch')).toEqual(['b-1']);
+    expect(cursorOf(PANTRY)).toBe('kept');
+  });
+
+  it('takes away a pantry it evicts, with its batches and position', async () => {
+    const client = openWith({
+      pantrySnapshot: () =>
+        wholeList([stack('s-1'), batch('b-1', 's-1')], { cursor: 'kept' }),
+    });
+    (await pantryFeedOnStore.snapshot(client, PANTRY)).data?.replace(
+      client.cache,
+    );
+
+    pantryFeedOnStore.evict(client.cache, PANTRY);
+
+    expect(ids('pantry_item')).toEqual([]);
+    expect(ids('pantry_item_batch')).toEqual([]);
+    expect(cursorOf(PANTRY)).toBeUndefined();
+  });
+
+  it('keeps the reach it is told, so the pantries read as held', () => {
+    openWith({});
+    const store = heldReplica();
+
+    pantryFeedOnStore.reached?.([]);
+
+    expect(store && holdsKind(store, 'PANTRY')).toBe(true);
+  });
+});

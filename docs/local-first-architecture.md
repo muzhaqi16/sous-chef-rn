@@ -686,10 +686,10 @@ fetch stamps), the catalog freshness stamps
 (`sous-chef-opened-catalog-recipes`, as opening one needs the API), the receipt draft (`sous-chef-receipt-draft`, so a scan made offline
 survives a restart) and recipe captures (`sous-chef-recipe-captures`).
 
-**Local replica (behind `localReplica`, off by default while the scopes move).** It is the local replica that [`data-tiers-decision.md`](data-tiers-decision.md) decides every offline scope moves to. With the flag on, shopping lists, their
-lines and collaborators are held as rows in one encrypted SQLite database (`src/replica/`, opened by
-`src/replica/localReplica.ts` over every scope a feed adapter declares in its `replica`) instead of Apollo's cache. The list feed lands its
-pages there (`listRowFeed.ts`), the list's writes change rows through `LIST_ROW_MUTATORS` in
+**Local replica (behind `localReplica`, off by default while the scopes move).** It is the local replica that [`data-tiers-decision.md`](data-tiers-decision.md) decides every offline scope moves to. With the flag on, shopping lists, homes and pantries
+are held as rows in one encrypted SQLite database (`src/replica/`, opened by
+`src/replica/localReplica.ts` over every scope a feed adapter declares in its `replica`) instead of Apollo's cache. Each kind's feed lands its
+pages there through `src/apollo/feed/rowFeed.ts` (`feedOnReplica`: the kind's documents, tables and the rows a scope holds), reading documents of its own that select only stored columns, as the feed alone fills the replica. The list's writes change rows through `LIST_ROW_MUTATORS` in
 `offline/localWrites.ts` with the server's copy of each touched row shadowed until the write is answered,
 and the list's read hooks answer from it through selectors. The queue is unchanged: `PendingWrites` hands
 the row store the writes it binds. The spike, `spike-sqlite-shopping-list-store`, measures this against
