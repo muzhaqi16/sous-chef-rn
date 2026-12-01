@@ -74,6 +74,7 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
       onPress={() =>
         onToggleCompleted(item.id, item.isCompleted, !!item.recipe)
       }
+      style={styles.completeToggle}
       accessibilityLabel={
         item.isCompleted ? t('a11y.markIncomplete') : t('a11y.markComplete')
       }
@@ -177,6 +178,14 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
 MealPlanItemCard.displayName = 'MealPlanItemCard';
 
 const styles = StyleSheet.create(theme => ({
+  // The target is the platform floor around a smaller glyph: pulled by its
+  // slack, the glyph takes the row's inset and gap, as the read-only mark does.
+  completeToggle: {
+    marginHorizontal: -(
+      (theme.sizes.touchTarget.min - theme.sizes.icon.md) /
+      2
+    ),
+  },
   pantryBadge: {
     flexDirection: 'row',
     alignItems: 'center',
