@@ -22,7 +22,10 @@ import {
 import { isRecord } from '#utils/isRecord';
 import { PantryReplicaChangesDocument } from '../pantryReplica.generated';
 import { useHeldPantryCounts } from '../../hooks/useHeldPantryCounts';
+import { useHeldStacks } from '../../hooks/useHeldStacks';
+import { usePantryItemSelection } from '../../hooks/usePantryItemSelection';
 import { usePantryQuery } from '../../hooks/usePantryQuery';
+import { useSoonestDatedItem } from '../../hooks/useSoonestDatedItem';
 import { usePantryItemDetailData } from '../../screens/usePantryItemDetailData';
 
 jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-12-01' }));
@@ -292,4 +295,76 @@ it("reads a stack's detail and its batches from the rows", () => {
   expect(result.current.batchTotalCount).toBe(1);
   // The usage ledger is the online read's, which has not answered.
   expect(result.current.recentUsage).toBeNull();
+});
+
+describe('over whole feed rows', () => {
+  const ITEM = {
+    __typename: 'Item',
+    id: 'item-milk',
+    version: 1,
+    name: 'Milk',
+  };
+
+  beforeEach(() => {
+    heldReplicaWrites()?.applyServer({
+      rows: [
+        {
+          table: 'pantry_item',
+          row: asFeedRow({
+            ...stack('s-milk', 'Whole milk', {
+              expiresOn: '2026-12-03',
+              expiryKind: ExpiryKind.Label,
+              itemId: 'item-milk',
+              item: ITEM,
+            }).row,
+          }),
+        },
+        {
+          table: 'pantry_item',
+          row: asFeedRow({
+            ...stack('s-yogurt', 'Yogurt', {
+              expiresOn: '2026-12-02',
+              expiryKind: ExpiryKind.LongLifeEstimate,
+              item: { ...ITEM, id: 'item-yogurt', name: 'Yogurt' },
+            }).row,
+          }),
+        },
+      ],
+    });
+  });
+
+  it('marks the catalog items the pantry holds', () => {
+    const { result } = renderHookWithApollo(
+      () => usePantryItemSelection('pantry-1'),
+      { operationMocks: [] },
+    );
+
+    expect([...result.current.existingCatalogIds].sort()).toEqual([
+      'item-milk',
+      'item-yogurt',
+    ]);
+    expect(result.current.hasLoaded).toBe(true);
+  });
+
+  it("finds an item's held stacks for an add to join", () => {
+    const { result } = renderHookWithApollo(
+      () => useHeldStacks('pantry-1', 'item-milk'),
+      { operationMocks: [] },
+    );
+
+    expect(result.current.seedUnit).toEqual({
+      id: 'unit-pc',
+      type: UnitType.Count,
+    });
+    expect(result.current.joinedIn('unit-pc')?.id).toBe('s-milk');
+  });
+
+  it('names the soonest-dated stock, never a long-life guess', () => {
+    const { result } = renderHookWithApollo(
+      () => useSoonestDatedItem('pantry-1'),
+      { operationMocks: [] },
+    );
+
+    expect(result.current).toBe('Milk');
+  });
 });

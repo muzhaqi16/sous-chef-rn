@@ -1,4 +1,5 @@
-import { skipToken, useQuery } from '@apollo/client/react';
+import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
+import { heldReplica } from '#replica/heldReplica';
 import {
   StockCheckAnswer,
   type StockConfidence,
@@ -25,7 +26,10 @@ import {
   StockToConfirmDocument,
   type StockToConfirmQuery,
 } from './useStockCheck.generated';
-import { recordPantryStockCheckWrite } from '#features/pantry/offline/localWrites';
+import {
+  leaveStockCheck,
+  recordPantryStockCheckWrite,
+} from '#features/pantry/offline/localWrites';
 
 /** A stack to check, as the sheet shows it. */
 export interface StockCheckRow {
@@ -155,6 +159,7 @@ export type AnsweredRow = Pick<
 export function useStockCheckAnswer() {
   const { t } = useTranslation();
   const today = useToday();
+  const client = useApolloClient();
   const record = useLocalWrite(recordPantryStockCheckWrite, {
     fallback: t('pantryScreen.stockCheckFailed'),
   });
@@ -210,6 +215,16 @@ export function useStockCheckAnswer() {
       },
       inputs,
     );
+    // With the replica open the write changes rows, not this online list:
+    // an emptied stack leaves it here, as the server leaves it out.
+    const emptied = new Set(
+      inputs.rows.flatMap(({ pantryItemId, held }) =>
+        held === 0 ? [pantryItemId] : [],
+      ),
+    );
+    if (heldReplica() && settled.status !== 'failed' && emptied.size > 0) {
+      leaveStockCheck(client.cache, pantryId, emptied);
+    }
     const results = appliedPayload(settled.data)?.results ?? [];
     return {
       unsent:

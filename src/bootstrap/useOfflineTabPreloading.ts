@@ -18,6 +18,7 @@ import { useStore } from '#store';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import { useAppStore, useIsPantryQueryComplete } from '#store/useAppStore';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { heldReplica } from '#replica/heldReplica';
 import { errorService } from '#services/errorService';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { positionOf } from '#apollo/feed/feedPositions';
@@ -65,7 +66,8 @@ const WARM_TARGETS: WarmTarget[] = [
     // reads filtered pages the warm cannot know.
     warm: client => {
       const pantryId = useStore.getState().selectedPantryId;
-      if (!pantryId) return Promise.resolve();
+      // The replica holds the pantry whole: there is nothing to warm.
+      if (!pantryId || heldReplica()) return Promise.resolve();
       return client.query({
         query: GetPantryDocument,
         variables: pantryQueryVariables(pantryId, todayKey()),

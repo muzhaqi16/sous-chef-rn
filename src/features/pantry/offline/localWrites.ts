@@ -243,7 +243,7 @@ function clearExpired(cache: ApolloCache, stack: PantryItemRef): void {
 }
 
 /** The server checks only stacks that hold stock, so an emptied one leaves. */
-function leaveStockCheck(
+export function leaveStockCheck(
   cache: ApolloCache,
   pantryId: string,
   emptied: ReadonlySet<string>,

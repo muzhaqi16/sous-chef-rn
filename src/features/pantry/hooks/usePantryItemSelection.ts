@@ -1,5 +1,7 @@
-import { skipToken, useQuery } from '@apollo/client/react';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { useRowFragmentList } from '#replica/useRowFragment';
 import {
   UsePantryItemSelection_PantryItemFragmentDoc,
   type UsePantryItemSelection_PantryItemFragment,
@@ -10,7 +12,6 @@ import { extractNodes } from '#utils/connectionUtils';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useDataState } from '#hooks/data/useDataState';
-import { useToday } from '#hooks/app/useToday';
 
 interface ExistingPantryIndex {
   /** catalog id -> the pantry row's id */
@@ -53,19 +54,9 @@ function buildIndex(rows: readonly PantryRow[]): ExistingPantryIndex {
  * pantry's documents and row shape are this feature's to know.
  */
 export function usePantryItemSelection(pantryId: string | null | undefined) {
-  const today = useToday();
-  const { data, loading, error, refetch } = useQuery(
-    GetPantryDocument,
-    pantryId
-      ? {
-          variables: {
-            id: pantryId,
-            itemsFirst: 100,
-            today,
-          },
-        }
-      : skipToken,
-  );
+  const { data, loading, error, refetch } = usePantryRead(pantryId, {
+    itemsFirst: 100,
+  });
   const held = usePreservedQueryData(data, undefined, pantryId ?? '');
   const state = useDataState({
     loading,
@@ -81,11 +72,19 @@ export function usePantryItemSelection(pantryId: string | null | undefined) {
 
   const { addItem } = usePantryIntake(pantryId ?? undefined);
 
-  const rows = useFragmentList({
+  const nodes = extractNodes(held?.pantry?.itemsConnection);
+  const onRows = heldReplica() !== null;
+  const cachedRows = useFragmentList({
     fragment: UsePantryItemSelection_PantryItemFragmentDoc,
     fragmentName: 'usePantryItemSelection_pantryItem',
-    from: extractNodes(held?.pantry?.itemsConnection),
+    from: onRows ? [] : nodes,
   });
+  const heldRows = useRowFragmentList(PANTRY_ITEM_TABLE, {
+    fragment: UsePantryItemSelection_PantryItemFragmentDoc,
+    fragmentName: 'usePantryItemSelection_pantryItem',
+    ids: onRows ? nodes.map(({ id }) => id) : [],
+  });
+  const rows = onRows ? heldRows : cachedRows;
   const { existingItemMap, existingCatalogIds } = buildIndex(rows);
 
   return {

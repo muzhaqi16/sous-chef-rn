@@ -14,7 +14,7 @@ import { isRecord } from '#utils/isRecord';
 import { heldReplica } from './heldReplica';
 import type { RowStore } from './rowStore';
 import { absentFieldsOf, decodeRow, type RowTable } from './rowTables';
-import { useRowRead } from './useLiveRows';
+import { useRowRead, useTableRead } from './useLiveRows';
 
 /**
  * The fields `selection` asks for, out of a stored value. A field the value
@@ -51,6 +51,17 @@ export function definitionOf(
     (definition): definition is FragmentDefinitionNode =>
       definition.kind === Kind.FRAGMENT_DEFINITION &&
       definition.name.value === name,
+  );
+}
+
+/** Whether `row` holds every field `definition` selects: none never filled. */
+function holdsWhole(
+  row: Record<string, unknown>,
+  definition: FragmentDefinitionNode,
+): boolean {
+  const absent = absentFieldsOf(row);
+  return !definition.selectionSet.selections.some(
+    node => node.kind === Kind.FIELD && absent.has(node.name.value),
   );
 }
 
@@ -133,7 +144,7 @@ export function readRowFragment<TData>(
     ? store.read(`SELECT * FROM ${table.name} WHERE id = ?`, [id])
     : [];
   const row = held ? decodeRow(table, held) : null;
-  if (definition && isRecord(row)) {
+  if (definition && isRecord(row) && holdsWhole(row, definition)) {
     // Picked by the fragment's own selection, so it is the fragment's shape.
     return picked(definition.selectionSet, {
       ...row,
@@ -146,4 +157,48 @@ export function readRowFragment<TData>(
     fragmentName,
     optimistic: true,
   });
+}
+
+/**
+ * Rows read by their own fragment, in the order of `ids`, from the replica:
+ * `useFragmentList`'s counterpart, null where it holds no such row. Empty
+ * with no replica open.
+ */
+export function useRowFragmentList<TData>(
+  table: RowTable<unknown, unknown>,
+  {
+    fragment,
+    fragmentName,
+    ids,
+  }: Omit<RowFragmentOptions<TData>, 'id'> & { ids: readonly string[] },
+): Array<Unmasked<TData> | null> {
+  const store = heldReplica();
+  return useTableRead<Array<Unmasked<TData> | null>>(
+    ids.length > 0 ? store : null,
+    table.name,
+    `${fragmentName}:${ids.join(',')}`,
+    open => {
+      const definition = definitionOf(fragment, fragmentName);
+      if (!definition) return ids.map(() => null);
+      const byId = new Map(
+        open
+          .read(
+            `SELECT * FROM ${table.name} WHERE id IN (SELECT value FROM json_each(?))`,
+            [JSON.stringify(ids)],
+          )
+          .map(row => [String(row.id), decodeRow(table, row)]),
+      );
+      return ids.map(id => {
+        const row = byId.get(id);
+        // Picked by the fragment's own selection, so it is the fragment's shape.
+        return isRecord(row) && holdsWhole(row, definition)
+          ? (picked(definition.selectionSet, {
+              ...row,
+              __typename: table.typename,
+            }) as Unmasked<TData>)
+          : null;
+      });
+    },
+    [],
+  );
 }

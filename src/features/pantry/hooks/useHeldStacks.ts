@@ -2,6 +2,10 @@ import { skipToken, useFragment, useQuery } from '@apollo/client/react';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { useTableRead } from '#replica/useLiveRows';
+import { useRowFragmentList } from '#replica/useRowFragment';
 import {
   HeldStacksDocument,
   UseHeldStacks_PantryFragmentDoc,
@@ -11,6 +15,8 @@ import {
 
 /** A held stack's amount as its row reads it: what `formatAmountLeft` takes. */
 export type HeldStack = UseHeldStacks_PantryItemFragment;
+
+const NO_IDS: string[] = [];
 
 // More stacks of one item than any pantry holds.
 const STACKS_PAGE_SIZE = 20;
@@ -27,10 +33,25 @@ export function useHeldStacks(
   pantryId: string | null | undefined,
   itemId: string,
 ) {
+  // With the replica open it holds every stack: the item's are its rows.
+  const store = heldReplica();
+  const heldIds = useTableRead(
+    store && pantryId ? store : null,
+    PANTRY_ITEM_TABLE.name,
+    `held-stacks:${pantryId ?? ''}:${itemId}`,
+    open =>
+      open
+        .read(
+          `SELECT id FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ? AND itemId = ?`,
+          [pantryId ?? '', itemId],
+        )
+        .map(({ id }) => String(id)),
+    NO_IDS,
+  );
   const rows = useFragment({
     fragment: UseHeldStacks_PantryFragmentDoc,
     fragmentName: 'useHeldStacks_pantry',
-    from: pantryId ? { __typename: 'Pantry', id: pantryId } : null,
+    from: pantryId && !store ? { __typename: 'Pantry', id: pantryId } : null,
     variables: {
       itemsFirst: undefined,
       itemsCursor: undefined,
@@ -46,7 +67,7 @@ export function useHeldStacks(
 
   const asked = useQuery(
     HeldStacksDocument,
-    pantryId && !listedIds
+    pantryId && !listedIds && !store
       ? {
           variables: { pantryId, itemId, stacksFirst: STACKS_PAGE_SIZE },
           fetchPolicy: 'cache-first',
@@ -62,13 +83,21 @@ export function useHeldStacks(
       ? asked.data.pantry.itemsConnection.edges.map(({ node }) => node.id)
       : null;
 
-  const ids = listedIds ?? askedIds ?? [];
-  // A writer can list another item's row under the filtered connection.
-  const stacks = useFragmentList({
+  const ids = store ? heldIds : listedIds ?? askedIds ?? [];
+  const cachedStacks = useFragmentList({
     fragment: UseHeldStacks_PantryItemFragmentDoc,
     fragmentName: 'useHeldStacks_pantryItem',
-    from: ids.map(id => ({ __typename: 'PantryItem', id })),
-  }).filter((stack): stack is HeldStack => !!stack && stack.item.id === itemId);
+    from: store ? [] : ids.map(id => ({ __typename: 'PantryItem', id })),
+  });
+  const heldStacks = useRowFragmentList(PANTRY_ITEM_TABLE, {
+    fragment: UseHeldStacks_PantryItemFragmentDoc,
+    fragmentName: 'useHeldStacks_pantryItem',
+    ids: store ? ids : NO_IDS,
+  });
+  // A writer can list another item's row under the filtered connection.
+  const stacks = (store ? heldStacks : cachedStacks).filter(
+    (stack): stack is HeldStack => !!stack && stack.item.id === itemId,
+  );
   const oldestFirst = [...stacks].sort(byAge);
   // An item can be held both by the carton and in mL: the count leads.
   const seed =

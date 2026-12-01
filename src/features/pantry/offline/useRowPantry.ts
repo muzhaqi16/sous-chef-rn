@@ -27,6 +27,9 @@ import { useTableRead } from '#replica/useLiveRows';
 type Pantry = NonNullable<GetPantryQuery['pantry']>;
 type ItemNode = Pantry['itemsConnection']['edges'][number]['node'];
 
+/** A horizon past any stock's date, as `SoonestDatedItem` asks with. */
+const WHOLE_HORIZON_DAYS = 3650;
+
 /** The answer for a pantry the person does not reach. */
 const NOT_FOUND: GetPantryQuery = { __typename: 'Query', pantry: null };
 
@@ -352,4 +355,45 @@ export function useRowPantryCounts(
     undefined,
   );
   return { counts, loading: !!pantryId && !counts && !offline };
+}
+
+/** A pantry's storage locations, read once from the replica with no watcher. */
+export function rowPantryLocations(store: RowStore, pantryId: string) {
+  return (
+    readPantry(
+      store,
+      pantryId,
+      null,
+      null,
+      '',
+    )?.pantry?.storageLocationsConnection.edges.map(({ node }) => node) ?? []
+  );
+}
+
+/**
+ * The name of a pantry's dated stock that expires first, from the replica:
+ * what `SoonestDatedItem` asks the server for, by the same expiring rule over
+ * a horizon wide enough to take every date. Null with nothing dated held.
+ */
+export function useRowSoonestDated(
+  pantryId: string | null,
+  today: string,
+): string | null {
+  const store = heldReplica();
+  return useTableRead(
+    pantryId ? store : null,
+    PANTRY_ITEM_TABLE.name,
+    `soonest-dated:${pantryId ?? ''}:${today}`,
+    open => {
+      const [soonest] = open
+        .read(
+          `SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ? AND expiresOn IS NOT NULL ORDER BY expiresOn, id`,
+          [pantryId ?? ''],
+        )
+        .map(row => decodeRow(PANTRY_ITEM_TABLE, row))
+        .filter(row => isDueBy(counted(row), today, WHOLE_HORIZON_DAYS));
+      return soonest?.item.name ?? null;
+    },
+    null,
+  );
 }

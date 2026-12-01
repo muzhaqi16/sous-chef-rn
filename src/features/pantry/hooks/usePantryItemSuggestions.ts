@@ -1,3 +1,6 @@
+import { heldReplica } from '#replica/heldReplica';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { useRowFragmentList } from '#replica/useRowFragment';
 import { useEffect } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
 import {
@@ -83,11 +86,20 @@ export function usePantryItemSuggestions({
   const expiringIds = (sections?.expiringSoon ?? []).flatMap(
     ({ pantryItemId }) => (pantryItemId ? [pantryItemId] : []),
   );
-  const expiringStacks = useFragmentList({
+  const onRows = heldReplica() !== null;
+  const cachedStacks = useFragmentList({
     fragment: UsePantryItemSuggestions_PantryItemFragmentDoc,
     fragmentName: 'usePantryItemSuggestions_pantryItem',
-    from: expiringIds.map(id => ({ __typename: 'PantryItem', id })),
+    from: onRows
+      ? []
+      : expiringIds.map(id => ({ __typename: 'PantryItem', id })),
   });
+  const heldStacks = useRowFragmentList(PANTRY_ITEM_TABLE, {
+    fragment: UsePantryItemSuggestions_PantryItemFragmentDoc,
+    fragmentName: 'usePantryItemSuggestions_pantryItem',
+    ids: onRows ? expiringIds : [],
+  });
+  const expiringStacks = onRows ? heldStacks : cachedStacks;
   // A stack the device does not hold reads as stated, as a date with no kind does.
   const expiryKinds = new Map(
     expiringStacks.flatMap(stack =>

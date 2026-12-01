@@ -1,11 +1,10 @@
-import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { useApolloClient } from '@apollo/client/react';
+import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import type { RemovePantryInputs } from '#features/pantry/offline/localWrites';
 import {
   useCreatePantry,
   type PantryWriteOutcome,
 } from '#features/pantry/hooks/useCreatePantry';
-import { useToday } from '#hooks/app/useToday';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { readVersion } from '#apollo/utils/entityWriteChain';
 import { alertService } from '#services/alertService';
@@ -25,7 +24,6 @@ interface UsePantrySettingsArgs {
 /** The pantry a settings screen reads, and every write it can make to it. */
 export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
   const { t } = useTranslation();
-  const today = useToday();
   const client = useApolloClient();
   // The create is `useCreatePantry`'s — one pantry create, wherever it is made.
   const { createPantry: createPantryWrite } = useCreatePantry();
@@ -36,19 +34,10 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
     loading: loadingPantry,
     error: pantryError,
     refetch: refetchPantry,
-  } = useQuery(
-    GetPantryDocument,
-    hasValidPantryId && pantryId
-      ? {
-          variables: {
-            id: pantryId,
-            itemsFirst: 25,
-            storageLocationsFirst: 15,
-            today,
-          },
-        }
-      : skipToken,
-  );
+  } = usePantryRead(hasValidPantryId ? pantryId : null, {
+    itemsFirst: 25,
+    storageLocationsFirst: 15,
+  });
 
   const pantry = pantryData?.pantry;
 

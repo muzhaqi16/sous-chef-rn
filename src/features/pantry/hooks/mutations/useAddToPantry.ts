@@ -1,3 +1,5 @@
+import { heldReplica } from '#replica/heldReplica';
+import { rowPantryLocations } from '#features/pantry/offline/useRowPantry';
 import { useApolloClient } from '@apollo/client/react';
 import {
   GetPantryDocument,
@@ -155,6 +157,8 @@ export function useAddToPantry({
 
   /** The pantry's storage locations, read once from cache with no watcher. */
   const readStorageLocations = () => {
+    const store = heldReplica();
+    if (store && pantryId) return rowPantryLocations(store, pantryId);
     const cached = client.readQuery<GetPantryQuery>({
       query: GetPantryDocument,
       variables: { id: pantryId ?? '' },

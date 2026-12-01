@@ -1,3 +1,4 @@
+import { heldReplica } from '#replica/heldReplica';
 import { useStackFragment } from '../useStackFragment';
 import { skipToken, useQuery } from '@apollo/client/react';
 import {
@@ -21,7 +22,8 @@ export function usePantryActionItem(pantryItemId: string | null | undefined): {
 } {
   const { loading, error, refetch } = useQuery(
     GetPantryActionItemDocument,
-    pantryItemId
+    // With the replica open the stack's row is whole: there is nothing to fetch.
+    pantryItemId && !heldReplica()
       ? {
           variables: { id: pantryItemId },
           fetchPolicy: 'cache-first',
