@@ -287,7 +287,6 @@ export const RecipeIngredientEditor: React.FC<RecipeIngredientEditorProps> = ({
       headerFromContent
       visible={visible}
       onDismiss={onDismiss}
-      enableDynamicSizing={false}
       contentContainerStyle={styles.content}
     >
       {opening ? (

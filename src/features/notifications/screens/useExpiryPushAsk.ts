@@ -13,12 +13,10 @@ import { useTurnOnPush } from './useTurnOnPush';
 const EXPIRY_PUSH_ASK = 'expiry_push_ask';
 
 /**
- * Asks to turn notifications on once the pantry first holds dated food, on
- * the screen where the dates show: once per account on this device, never
- * while push is already on, never during onboarding. The ask names the food
- * that expires first; the system prompt shows only after a yes. It is an
- * unasked prompt: it takes the session's one slot, so it never shares the
- * screen with a tour, and it waits while a sheet or dialog is up. The food is
+ * Asks once per account, where the dates show, to turn notifications on once
+ * the pantry holds dated food: never with push on or during onboarding. It
+ * names the food expiring first; the system prompt follows a yes. Unasked, it
+ * takes the session's one slot and waits out a sheet or dialog. The food is
  * read only while the ask can still show or the caller wants it, and returned.
  */
 export function useExpiryPushAsk({
