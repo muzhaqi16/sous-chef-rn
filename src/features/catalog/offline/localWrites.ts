@@ -43,6 +43,19 @@ import {
   StorageLocationForConflictDocument,
 } from './storageLocationConflict.generated';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
+import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import {
+  STORAGE_LOCATION_TABLE,
+  type StorageLocationFields,
+} from '#entities/home/homeRows.generated';
+import { StorageLocations_RowFragmentDoc } from '#entities/storageLocation/storageLocations.generated';
+import {
+  NEUTRAL_LOCAL_STORAGE_LOCATION,
+  NEUTRAL_LOCAL_STORAGE_LOCATION_BY_TYPE,
+} from '#entities/storageLocation/storageLocationRowNeutral.generated';
+import { columnFieldsOf } from '#replica/rowTables';
+import type { RowMutator, RowMutatorTable } from '#replica/rowWrites';
 import {
   CreateStorageLocationDocument,
   DeleteStorageLocationDocument,
@@ -322,3 +335,103 @@ export const markSuggestionActiveWrite = bindLocalWrite(
   MarkSuggestionActiveDocument,
   undoDismissal,
 );
+
+// What the storage location writes change in the replica's rows, while
+// `localReplica` is on. A location is its home's row.
+
+/** A location a create makes, whole, taken as it is made. */
+type CompletedLocation = { locationRow?: StorageLocationFields };
+
+/**
+ * A new location, complete until the server answers: what the create knows,
+ * else what the online tier holds, else the schema's neutral, in its home.
+ */
+function completeLocation(
+  reference: ReferenceReader,
+  { location, homeId }: Partial<CreateLocationInputs>,
+): CompletedLocation {
+  if (!location || !homeId) return {};
+  return {
+    locationRow: reference.complete({
+      fragment: StorageLocations_RowFragmentDoc,
+      fragmentName: 'storageLocations_row',
+      neutral: NEUTRAL_LOCAL_STORAGE_LOCATION,
+      neutralByType: NEUTRAL_LOCAL_STORAGE_LOCATION_BY_TYPE,
+      known: {
+        __typename: 'StorageLocation',
+        id: location.id,
+        homeId,
+        name: location.name,
+        type: location.type,
+        color: location.color ?? null,
+        temperature: location.temperature ?? null,
+        description: location.description ?? null,
+        isClimateControlled: location.isClimateControlled ?? false,
+        capacity: location.capacity ?? null,
+        capacityUnit: location.capacityUnit ?? null,
+        sortOrder: location.sortOrder ?? 0,
+        isDefault: location.isDefault ?? false,
+        currentItemCount: 0,
+        parentLocation: location.parentLocationId
+          ? { __typename: 'StorageLocation', id: location.parentLocationId }
+          : null,
+      },
+    }),
+  };
+}
+
+const createLocationRows: RowMutator<CreateLocationInputs & CompletedLocation> =
+  {
+    captures: ['locationRow'],
+    capture: (_read, _variables, { given, reference }) =>
+      completeLocation(reference, given),
+    apply: (edit, { inputs: { locationRow } }) => {
+      if (locationRow && !edit.read(STORAGE_LOCATION_TABLE, locationRow.id)) {
+        edit.put(STORAGE_LOCATION_TABLE, locationRow);
+      }
+    },
+  };
+
+/** The default a location displaced, which the server moves off unstated. */
+const displaced = (displacedId: string | undefined) =>
+  displacedId
+    ? [
+        {
+          table: STORAGE_LOCATION_TABLE.name,
+          row: { id: displacedId, isDefault: false },
+        },
+      ]
+    : [];
+
+const locationFieldsRows: RowMutator<LocationFieldsInputs> = {
+  apply: (edit, { inputs: { id, fields, displacedId } }) => {
+    edit.patch(
+      STORAGE_LOCATION_TABLE,
+      id,
+      columnFieldsOf(STORAGE_LOCATION_TABLE, fields),
+    );
+    if (displacedId) {
+      edit.patch(STORAGE_LOCATION_TABLE, displacedId, { isDefault: false });
+    }
+  },
+  commit: (_read, { inputs: { displacedId } }) => displaced(displacedId),
+};
+
+const removeLocationRows: RowMutator<RemoveLocationInputs> = {
+  apply: (edit, { variables }) => {
+    const id = inputIdOf(variables);
+    if (id) edit.remove(STORAGE_LOCATION_TABLE, id);
+  },
+  removes: ({ variables }) => {
+    const id = inputIdOf(variables);
+    return id ? [{ table: STORAGE_LOCATION_TABLE.name, id }] : [];
+  },
+};
+
+/** What each local-first storage location write changes in the replica's rows. */
+export const LOCATION_ROW_MUTATORS: RowMutatorTable = {
+  [operationNameOf(CreateStorageLocationDocument)]: createLocationRows,
+  [operationNameOf(UpdateStorageLocationDocument)]: locationFieldsRows,
+  [operationNameOf(MarkStorageLocationAsDefaultDocument)]: locationFieldsRows,
+  [operationNameOf(DeleteStorageLocationDocument)]: removeLocationRows,
+};

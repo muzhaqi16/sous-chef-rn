@@ -170,6 +170,8 @@ import {
   LIST_ROW_MUTATORS,
 } from './shoppingList/offline/localWrites';
 import type { RowMutatorTable } from '#replica/rowWrites';
+import { HOME_ROW_MUTATORS } from './home/offline/localWrites';
+import { LOCATION_ROW_MUTATORS } from './catalog/offline/localWrites';
 import type { RegisteredBinding } from '#apollo/pendingWrites/types';
 
 type ByOperation<T> = ReadonlyArray<readonly [DocumentNode, T]>;
@@ -349,4 +351,6 @@ export const FEATURE_UNIT_QUERIES: readonly DocumentNode[] = [
  */
 export const FEATURE_ROW_MUTATORS: RowMutatorTable = {
   ...LIST_ROW_MUTATORS,
+  ...HOME_ROW_MUTATORS,
+  ...LOCATION_ROW_MUTATORS,
 };
