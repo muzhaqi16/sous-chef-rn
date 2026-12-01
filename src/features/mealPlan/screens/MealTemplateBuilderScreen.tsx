@@ -4,9 +4,9 @@ import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import {
   MEAL_TYPE_LABEL_KEYS,
-  MEAL_TYPE_ORDER,
   TEMPLATE_CATEGORY_LABEL_KEYS,
 } from '#features/mealPlan/utils/mealPlanEnumLabels';
+import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import { StyleSheet } from 'react-native-unistyles';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { Pressable } from '#components/atoms/themedComponents';

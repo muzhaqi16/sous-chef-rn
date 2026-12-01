@@ -1,5 +1,5 @@
 import { MealType } from '#graphql/generated/schemaTypes';
-import { MEAL_TYPE_ORDER } from '../mealPlanEnumLabels';
+import { MEAL_TYPE_ORDER } from '../mealTypeOrder';
 
 describe('MEAL_TYPE_ORDER', () => {
   it('lists every meal type in the order of the day', () => {
