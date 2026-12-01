@@ -18,7 +18,7 @@ The replica is an encrypted SQLite database (op-sqlite with SQLCipher); its engi
 ## The rules
 
 - **One tier per entity.** An entity lives in the replica or in the cache, never in both. A cache-tier document does not select a replica entity; it reads one through the owning feature's hooks.
-- **The feed decides membership.** An entity joins the replica when a feed kind covers it. Without a feed kind, there is nothing to fill or correct its local copy, so it stays in the cache, and its writes are online-only until the API adds one.
+- **The feed decides membership.** An entity joins the replica when a feed kind covers it, as nothing else fills or corrects its local copy. Until its kind ships, it stays on today's path: Apollo's persisted cache, written local-first through the offline queue.
 - **A scope moves whole, and its Apollo path goes with it.** When a scope moves, its feed adapter, shards, type policies, local-write bindings, entity writers and selector halves are deleted in the same change. Nothing is left dormant behind a flag.
 - **A write that crosses scopes moves with all of them.** Move-to-pantry and receipt check-in change lists and the pantry in one action, so those scopes move together.
 
@@ -68,19 +68,17 @@ Moving one scope alone deletes none of the kernel, and leaves a permanent hybrid
    - held data survives app updates;
    - launch telemetry ships on today's path, as the cutover's control.
 2. **The three feed scopes together** (`move-feed-scopes-to-local-replica`): shopping lists, pantries and homes, with storage locations. Their Apollo paths are deleted.
-3. **The scopes without a feed kind:** meal plans, recipes (favourites, custom recipes), custom catalog entries (stores, usual stores, suggestions), profile and preferences, notifications. Each joins the replica filled by a full read on reconnect (below), one change per scope.
+3. **The scopes the API is adding feed kinds for:** meal plans, recipes (favourites, custom recipes), custom catalog entries (stores, usual stores, suggestions), profile and preferences, notifications. Each joins the replica when its kind ships, one change per scope.
 
-| Scope                                | Feed kind | Answer (API, 2026-12-01)                       |
-| ------------------------------------ | --------- | ---------------------------------------------- |
-| Meal plans and templates             | None      | Withdrawn 2026-11-03                           |
-| Recipes (favourites, custom recipes) | None      | Withdrawn 2026-11-03                           |
-| Profile and preferences              | None      | Withdrawn 2026-11-03                           |
-| Stores, usual stores, suggestions    | None      | Out of the `HOME` kind under the same decision |
-| Notifications                        | None      | None planned                                   |
+| Scope                                | Feed kind | Answer (API, 2026-12-01)        |
+| ------------------------------------ | --------- | ------------------------------- |
+| Meal plans and templates             | Coming    | Shape in the API's plan         |
+| Recipes (favourites, custom recipes) | Coming    | Shape in the API's plan         |
+| Profile and preferences              | Coming    | Shape in the API's plan         |
+| Stores, usual stores, suggestions    | Coming    | Shape in the API's plan         |
+| Notifications                        | Coming    | Shape in the API's plan         |
 
-On 2026-11-03 the feed was stopped at `SHOPPING_LIST`, `PANTRY` and `HOME`. A new kind needs a measurement first: that refetching an area on reconnect is too slow, or leaves people acting on stale shared data.
-
-**Decided with the user (2026-12-01): a full read on reconnect.** These scopes join the replica like the feed scopes: their rows are local, their writes are local-first through the one queue. With no feed, the replica is filled by a full read of the scope when the app reconnects (`RefetchEventManager`'s resync), replacing the scope's rows in one transaction under any pending writes. A change another device makes shows at the next reconnect. Online-only writes were turned down as against offline-first, and reopening the API's decision waits for a measurement that a full read is too slow or too stale.
+**Decided by the user (2026-12-01): a feed kind for each, and none goes online-only.** The 2026-11-03 decision that stopped the feed at `SHOPPING_LIST`, `PANTRY` and `HOME` is withdrawn. The aim is one pattern on every client, so the web host joins on the same contract. The API designs each kind as a plan before any code: its root and who reaches it, its entity types, conflict policy, snapshot and `ReachChanged`, with the history the server keeps left out. Earlier the same day, with no kind coming, a full read on reconnect had been chosen to fill these scopes; it is not built.
 
 ## What goes when the last scope leaves Apollo
 
