@@ -5,6 +5,8 @@
     "mealsTitle": "Meals today",
     "nothingPlanned": "Nothing planned for today",
     "planMeal": "Plan a meal",
+    "nothingLeft": "No more meals today",
+    "openMealPlan": "Open your meal plan",
     "itemsLeft_one": "{{count}} item left to buy",
     "itemsLeft_other": "{{count}} items left to buy",
     "householdHint": "Switch or manage households",

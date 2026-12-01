@@ -125,6 +125,8 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  // A test that fails before its own clear would leave the feed holding a pantry.
+  clearPositions();
 });
 
 describe('usePantrySubscriptions', () => {
@@ -371,7 +373,6 @@ describe('usePantrySubscriptions', () => {
 
     expect(client.query).not.toHaveBeenCalled();
     expect(mockRemoveFromConnection).not.toHaveBeenCalled();
-    clearPositions();
   });
 
   it('skips an echo while a local delete is in flight', async () => {

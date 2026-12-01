@@ -5,6 +5,8 @@
     "mealsTitle": "Vaktet e sotme",
     "nothingPlanned": "Asgjë e planifikuar për sot",
     "planMeal": "Planifiko një vakt",
+    "nothingLeft": "Nuk ka më vakte për sot",
+    "openMealPlan": "Hap planin e vakteve",
     "itemsLeft_one": "Mbetet {{count}} artikull për të blerë",
     "itemsLeft_other": "Mbeten {{count}} artikuj për të blerë",
     "householdHint": "Ndrysho ose menaxho shtëpitë",

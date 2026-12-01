@@ -1,0 +1,49 @@
+import { useSyncExternalStore } from 'react';
+import { useQuery } from '@apollo/client/react';
+import type { MealType } from '#graphql/generated/schemaTypes';
+import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
+import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { requirePlatform } from '#platform/install';
+import { MealTimesDocument } from './useMealIsOver.generated';
+
+const subscribe = (onChange: () => void) =>
+  requirePlatform('appLifecycle').subscribe(state => {
+    if (state === 'active') onChange();
+  });
+
+const minuteOfDay = () => {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+};
+
+/** "18:30" as minutes since midnight; null for no time, or one it cannot read. */
+const minutesOf = (time: string | null) => {
+  const match = /^(\d{2}):(\d{2})$/.exec(time ?? '');
+  if (!match) return null;
+  const [, hours, minutes] = match;
+  return Number(hours) * 60 + Number(minutes);
+};
+
+/**
+ * Whether a meal's part of the day has passed: a meal later in the day is due
+ * on the phone's clock. Until the times are read, none has. The clock is read
+ * on each render and on return to the app, never on a timer.
+ */
+export function useMealIsOver() {
+  const minute = useSyncExternalStore(subscribe, minuteOfDay);
+  const { data, error } = useQuery(MealTimesDocument);
+  useApolloErrorLogger(MealTimesDocument, error);
+
+  const due = new Set(
+    (data?.mealTimes ?? [])
+      .filter(({ time }) => {
+        const at = minutesOf(time);
+        return at !== null && minute >= at;
+      })
+      .map(({ mealType }) => mealType),
+  );
+  return (mealType: MealType) =>
+    MEAL_TYPE_ORDER.slice(MEAL_TYPE_ORDER.indexOf(mealType) + 1).some(later =>
+      due.has(later),
+    );
+}

@@ -157,9 +157,24 @@ export const createQueueLink = () => {
         settled = true;
         if (journaled) queueStore.answered(journaled.id);
       };
+      const queueInstead = (reason: QueuedReason, refusal: unknown) => {
+        settled = true;
+        if (reason === 'rate-limited') holdForRateLimit(refusal);
+        logger.info(
+          `Queue Link: ${reason} while online — queuing local-first mutation ${operation.operationName}`,
+        );
+        enqueueAndComplete(operation, observer, reason, journaled);
+      };
       let received = false;
       const subscription = forward(operation).subscribe({
         next: result => {
+          // Apollo Server sends its own refusals, a per-operation limit's among
+          // them, as `application/graphql-response+json`, which the HTTP link
+          // hands on as an answer whatever the status.
+          if (result.data == null && rateLimitWaitMs(result) !== null) {
+            queueInstead('rate-limited', result);
+            return;
+          }
           received = true;
           settle();
           queueManager.followAnsweredMerge(
@@ -176,12 +191,7 @@ export const createQueueLink = () => {
         error: error => {
           const reason = received ? null : queuedReasonFor(error);
           if (reason) {
-            settled = true;
-            if (reason === 'rate-limited') holdForRateLimit(error);
-            logger.info(
-              `Queue Link: ${reason} while online — queuing local-first mutation ${operation.operationName}`,
-            );
-            enqueueAndComplete(operation, observer, reason, journaled);
+            queueInstead(reason, error);
           } else {
             settle();
             observer.error(error);
@@ -283,8 +293,8 @@ function queuedReasonFor(error: unknown): QueuedReason | null {
 }
 
 /** A refusal for a rate limit holds every replay, as a refused replay does. */
-function holdForRateLimit(error: unknown): void {
-  const wait = rateLimitWaitMs(error);
+function holdForRateLimit(refusal: unknown): void {
+  const wait = rateLimitWaitMs(refusal);
   if (wait !== null) queueManager.holdDrain(wait);
 }
 

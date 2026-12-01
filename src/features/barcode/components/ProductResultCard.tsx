@@ -238,7 +238,6 @@ const styles = StyleSheet.create(theme => ({
   brandName: {
     flexShrink: 1,
   },
-  // The full touch target, without growing the brand's line past its text.
   brandListings: {
     gap: theme.spacing.xs,
   },

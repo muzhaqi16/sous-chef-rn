@@ -2094,7 +2094,7 @@ PODS:
     - React-Core
   - RNDeviceInfo (15.0.2):
     - React-Core
-  - RNGestureHandler (3.5.0):
+  - RNGestureHandler (3.5.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3022,7 +3022,7 @@ SPEC CHECKSUMS:
   RNCClipboard: a4d3243922d75b241b7ab9c0f8b62995a601ff2b
   RNCPushNotificationIOS: 85957a0534fd1309b4c028ccbe5b1baf9ab5cf57
   RNDeviceInfo: 4c852998208b60dc192ae3529e5867817719ad1e
-  RNGestureHandler: 53cee6f0fd24df8411fa07f11772c05216407157
+  RNGestureHandler: 46e949b8cf37aa164314cff6f793dc7274b76948
   RNKeychain: 551d42b0ef53426f82551a0cc961cfa10ad33afa
   RNNotifee: 98079b71214e3f09507c781491a17f45e4ddfa42
   RNPermissions: 348ab5bf8df6d87bc1cf6220df326f13b19779bb

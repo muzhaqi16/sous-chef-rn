@@ -28,6 +28,8 @@ interface PackageContentsFieldsProps {
   sizeRef?: React.Ref<FocusableInputRef>;
   /** The unit input; `inline` only, as a `modal` unit is a button. */
   unitRef?: React.Ref<FocusableInputRef>;
+  /** See `InlineAutocomplete`: for a host sized to its own content. */
+  reserveDropdownSpace?: boolean;
 }
 
 /**
@@ -47,6 +49,7 @@ export const PackageContentsFields: React.FC<PackageContentsFieldsProps> = ({
   unitTestID,
   sizeRef,
   unitRef,
+  reserveDropdownSpace,
 }) => {
   const { t } = useTranslation();
   return (
@@ -71,6 +74,7 @@ export const PackageContentsFields: React.FC<PackageContentsFieldsProps> = ({
         placeholder={t('packageSize.unitPlaceholder')}
         testID={unitTestID}
         chaining={unitRef ? { inputRef: unitRef } : undefined}
+        reserveDropdownSpace={reserveDropdownSpace}
       />
     </FieldRow>
   );

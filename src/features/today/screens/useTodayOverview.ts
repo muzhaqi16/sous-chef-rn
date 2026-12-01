@@ -22,10 +22,14 @@ import { toDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
 import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnreadNotificationCount';
+import { useMealIsOver } from '#features/today/hooks/useMealIsOver';
 import { TodayCountsDocument } from './useTodayOverview.generated';
 
 /** How many of Recipes' pantry suggestions Today previews. */
 export const SUGGESTION_PREVIEW = 3;
+
+/** How many of the day's meals still ahead Today lists. */
+const MEAL_PREVIEW = 3;
 
 /**
  * Today's overview of the household. Every read is another tab's, so each one
@@ -116,15 +120,26 @@ export function useTodayOverview() {
     skipped: plansHaveResult && !currentPlan,
   });
   const { dailyMeals } = useDailyMeals(items, fromDateKey(today));
-  const meals = dailyMeals.flatMap(group =>
+  const mealIsOver = useMealIsOver();
+  const dayMeals = dailyMeals.flatMap(group =>
     group.items.map(item => ({
+      group,
+      item,
+      detail: itemDetails.find(({ id }) => id === item.id),
+    })),
+  );
+  const meals = dayMeals
+    .filter(
+      ({ group, detail }) =>
+        !detail?.isCompleted && !mealIsOver(group.mealType),
+    )
+    .slice(0, MEAL_PREVIEW)
+    .map(({ group, item, detail }) => ({
       id: item.id,
       item,
       mealTypeLabel: group.label,
-      recipeId:
-        itemDetails.find(detail => detail.id === item.id)?.recipe?.id ?? null,
-    })),
-  );
+      recipeId: detail?.recipe?.id ?? null,
+    }));
 
   const suggestionsEnabled = useFeatureFlag('pantrySuggestions');
   const suggestions = useServerRecipeSuggestions(
@@ -199,7 +214,10 @@ export function useTodayOverview() {
         setRefreshing,
       );
     },
+    /** The first of today's meals not yet done and whose time has not passed. */
     meals,
+    /** Today holds meals `meals` leaves out: done, passed, or past the preview. */
+    moreMeals: dayMeals.length > meals.length,
     mealsState,
     retryMeals: () => {
       void refetchPlans();
