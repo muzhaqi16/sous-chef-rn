@@ -291,6 +291,7 @@ function removedIds(variables: OperationVariables): string[] {
 }
 
 const addRowsMutator: RowMutator<AddRowsInputs & CompletedLines> = {
+  captures: ['lines'],
   capture: (_read, _variables, { given, reference }) => ({
     lines: completeLines(reference, given.listId, given),
   }),
@@ -358,6 +359,7 @@ const removeRowsMutator: RowMutator<RemoveRowsInputs> = {
 };
 
 const createListMutator: RowMutator<CreateListInputs & CompletedList> = {
+  captures: ['listRow', 'lines'],
   capture: (_read, _variables, { given, reference }) => ({
     listRow: completeList(reference, given),
     lines: completeLines(reference, given.list?.id, given),
@@ -387,6 +389,7 @@ const rowsOfList = (read: RowRead, listId: string) => ({
 
 /** A list goes with its lines and collaborators; its answer names only the list. */
 const deleteListMutator: RowMutator<DeleteListInputs> = {
+  captures: ['lineIds', 'collaboratorIds'],
   capture: (read, variables) => {
     const { id } = inputOf(variables);
     return typeof id === 'string' ? rowsOfList(read, id) : {};

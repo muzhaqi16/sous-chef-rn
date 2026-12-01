@@ -48,7 +48,10 @@ interface Answered {
 }
 
 /** The replica, while it shows some operations' writes. */
-type Replica = LocalEffects & { refresh(answer: unknown): void };
+type Replica = LocalEffects & {
+  refresh(answer: unknown): void;
+  uncaptured(write: PendingWrite): boolean;
+};
 
 /**
  * The changes the server has not taken, from the queue's side: every write
@@ -99,7 +102,33 @@ export class PendingWrites {
       ? all.filter(write => replica.binds(write.operationName))
       : [];
     this.layers.restore(all.filter(write => !bound.includes(write)));
-    if (bound.length > 0) replica?.restore(bound);
+    if (replica && bound.length > 0) {
+      replica.restore(this.captured(replica, bound));
+    }
+  }
+
+  /**
+   * A write made before the replica bound its operation lacks what the
+   * replica's capture reads, so it is read now; what the write holds stays.
+   */
+  private captured(
+    replica: Replica,
+    writes: readonly PendingWrite[],
+  ): PendingWrite[] {
+    return writes.map(write =>
+      replica.uncaptured(write)
+        ? {
+            ...write,
+            inputs: {
+              ...replica.capture(write.operationName, write.variables, {
+                given: write.inputs,
+                reference: this.reference,
+              }),
+              ...write.inputs,
+            },
+          }
+        : write,
+    );
   }
 
   /** A read's answer refreshes the rows the replica holds. */
@@ -380,7 +409,7 @@ export class PendingWrites {
     const bound = replica
       ? writes.filter(write => replica.binds(write.operationName))
       : [];
-    replica?.restore(bound);
+    if (replica) replica.restore(this.captured(replica, bound));
     this.layers.restore(writes.filter(write => !bound.includes(write)));
   }
 

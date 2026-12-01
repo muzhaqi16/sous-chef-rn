@@ -5,6 +5,7 @@ import type {
   SqlRow,
   SqlValue,
 } from '#platform/ports';
+import { isRecord } from '#utils/isRecord';
 
 /** A column a table holds besides `id`, with its SQL type. */
 export interface ColumnSchema {
@@ -45,8 +46,10 @@ const createStatement = (name: string, columns: readonly ColumnSchema[]) =>
 /**
  * Brings one table to its definition, keeping its rows: a new column is added
  * in place, and a column removed or retyped rebuilds the table with the
- * columns that kept their type. A rebuilt table's shadows go, as the server's
- * copy is read again. True when the table held rows and had to change.
+ * columns that kept their type. A rebuilt table's shadows go, so each
+ * shadowed row first goes back to the server's copy (or away, where the
+ * server held none): the queue's restore applies its writes again. True when
+ * the table held rows and had to change.
  */
 function holdTable(connection: SqlConnection, table: TableSchema): boolean {
   const held = new Map(
@@ -79,6 +82,7 @@ function holdTable(connection: SqlConnection, table: TableSchema): boolean {
   const next = `${table.name}__next`;
   connection.run('BEGIN');
   try {
+    restoreShadowed(connection, table.name, held);
     connection.run(`DROP TABLE IF EXISTS ${next}`);
     connection.run(createStatement(next, table.columns));
     connection.run(
@@ -93,6 +97,39 @@ function holdTable(connection: SqlConnection, table: TableSchema): boolean {
     throw error;
   }
   return true;
+}
+
+const sqlValueOf = (value: unknown): SqlValue =>
+  typeof value === 'string' || typeof value === 'number' ? value : null;
+
+/** Each row a pending write changed, put back to the server's copy it shadows. */
+function restoreShadowed(
+  connection: SqlConnection,
+  table: string,
+  held: ReadonlyMap<string, string>,
+): void {
+  const shadows = connection.run(
+    'SELECT id, row FROM row_shadow WHERE table_name = ?',
+    [table],
+  );
+  for (const { id, row } of shadows) {
+    if (typeof row !== 'string') {
+      connection.run(`DELETE FROM ${table} WHERE id = ?`, [String(id)]);
+      continue;
+    }
+    const saved: unknown = JSON.parse(row);
+    if (!isRecord(saved)) continue;
+    // The shadow was written at the held definition, so its columns are held.
+    const columns = Object.keys(saved).filter(
+      name => name !== 'id' && held.has(name),
+    );
+    connection.run(
+      `INSERT OR REPLACE INTO ${table} (id${columns
+        .map(name => `, ${name}`)
+        .join('')}) VALUES (?${columns.map(() => ', ?').join('')})`,
+      [String(id), ...columns.map(name => sqlValueOf(saved[name]))],
+    );
+  }
 }
 
 /** A table's row by column; `id` is every table's key. */

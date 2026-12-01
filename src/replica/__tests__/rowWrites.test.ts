@@ -401,3 +401,38 @@ describe('a confirmed removal', () => {
     expect(shown('a')).toBeNull();
   });
 });
+
+describe('a read sent before a write was answered', () => {
+  it('does not take away the row the answer landed', () => {
+    const readBefore = Date.now() - 1000;
+    const add = write('AddLine', { id: 'b', name: 'Bread' });
+    rows.begin(add);
+    rows.confirm(add.id, {
+      addLine: server({ id: 'b', version: 1, name: 'Bread', done: false }).row,
+    });
+
+    // A full read sent before the add: it holds 'a' only, so it names 'b' gone.
+    rows.applyServer({
+      rows: [server({ id: 'a', version: 3, name: 'Milk', done: false })],
+      removed: [{ table: 'line', id: 'b' }],
+      readAt: readBefore,
+    });
+
+    expect(shown('b')).toMatchObject({ name: 'Bread' });
+  });
+
+  it('still takes it away when a read sent after the answer says so', () => {
+    const add = write('AddLine', { id: 'b', name: 'Bread' });
+    rows.begin(add);
+    rows.confirm(add.id, {
+      addLine: server({ id: 'b', version: 1, name: 'Bread', done: false }).row,
+    });
+
+    rows.applyServer({
+      removed: [{ table: 'line', id: 'b' }],
+      readAt: Date.now() + 1,
+    });
+
+    expect(shown('b')).toBeNull();
+  });
+});

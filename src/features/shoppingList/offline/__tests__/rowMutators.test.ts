@@ -13,6 +13,7 @@ import {
   CompleteShoppingListDocument,
   CreateRecurringShoppingListDocument,
   CreateShoppingListDocument,
+  DeleteShoppingListDocument,
   DeleteShoppingListReminderDocument,
   MarkAsTemplateDocument,
   MarkShoppingListActiveDocument,
@@ -617,5 +618,56 @@ describe('a catalog merge', () => {
 
     expect(line('minted')).toBeNull();
     expect(line('line-1')).toMatchObject({ quantity: 2, isPurchased: true });
+  });
+});
+
+describe('a write queued before the replica bound it', () => {
+  it('shows its lines once restored, read as it is restored', () => {
+    const pending = new PendingWrites(makeCache(), LOCAL_WRITES);
+    pending.setReplica(rows);
+    // As a build without the replica queued it: the caller's inputs alone.
+    const queued: PendingWrite = {
+      id: 'queued-add',
+      operationName: operationNameOf(AddItemToShoppingListDocument),
+      document: AddItemToShoppingListDocument,
+      variables: {
+        input: { shoppingListId: 'list-1', items: [{ id: 'eggs' }] },
+      },
+      inputs: {
+        listId: 'list-1',
+        rows: [{ id: 'eggs', shoppingListId: 'list-1', itemName: 'Eggs' }],
+        now: NOW,
+      },
+    };
+
+    pending.restore([queued]);
+
+    expect(line('eggs')).toMatchObject({ itemName: 'Eggs', listId: 'list-1' });
+    expect(list()).toMatchObject({ totalItems: 2 });
+  });
+});
+
+describe('DeleteShoppingList', () => {
+  it('takes the lines that arrived after it was made, once it is answered', () => {
+    const remove = writeOf(
+      DeleteShoppingListDocument,
+      { input: { id: 'list-1' } },
+      {},
+    );
+    rows.begin(remove);
+
+    // A collaborator's line arrives in a pull while the delete waits.
+    rows.applyServer({
+      rows: [{ table: 'shopping_list_item', row: serverLine('line-2') }],
+      readAt: Date.now(),
+    });
+    expect(line('line-2')).toBeNull();
+
+    rows.confirm(remove.id);
+
+    expect(list()).toBeNull();
+    expect(line('line-1')).toBeNull();
+    expect(line('line-2')).toBeNull();
+    expect(shadowCount()).toBe(0);
   });
 });

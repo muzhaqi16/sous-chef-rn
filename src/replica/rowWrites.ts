@@ -63,8 +63,14 @@ export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
   /**
    * The rows the server has taken away once it answers: a removal answers
    * only their keys, so its answer alone would leave the server's old copy.
+   * The rows its last apply removed are taken away with them.
    */
   removes?: (write: PendingWrite<TInputs>) => readonly RowKey[];
+  /**
+   * The inputs `capture` fills. A write restored without one was made before
+   * the replica bound its operation, and is captured again as it is restored.
+   */
+  captures?: readonly (keyof TInputs & string)[];
 }
 
 /** A mutator as the engine holds it, whatever its inputs. */
@@ -76,6 +82,7 @@ export interface RegisteredRowMutator {
   ): LocalInputs;
   apply(edit: RowEdit, write: PendingWrite): void;
   removes?(write: PendingWrite): readonly RowKey[];
+  captures?: readonly string[];
 }
 
 /** A row by its table and id. */
@@ -106,6 +113,15 @@ export interface ServerChange {
 
 const keyOf = (table: string, id: string) => `${table}\u0000${id}`;
 
+const rowKeyOf = (key: string): RowKey => {
+  const [table = '', id = ''] = key.split('\u0000');
+  return { table, id };
+};
+
+const uniqueKeys = (keys: readonly RowKey[]): RowKey[] => [
+  ...new Map(keys.map(key => [keyOf(key.table, key.id), key])).values(),
+];
+
 /** How long a removal is kept against older reads: none outlives a day. */
 const TOMBSTONE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
@@ -118,6 +134,13 @@ const TOMBSTONE_LIFETIME_MS = 24 * 60 * 60 * 1000;
  */
 export class RowWrites implements LocalEffects {
   private writes: PendingWrite[] = [];
+  /**
+   * When each row last landed from a write's answer, for this process: a read
+   * sent before it did not see the row, so its removal of it is not taken.
+   */
+  private readonly answeredAt = new Map<string, number>();
+  /** The rows each write's last apply took away; its confirm removes them. */
+  private readonly removedBy = new Map<string, ReadonlySet<string>>();
   private readonly byName = new Map<string, RowTable<unknown, unknown>>();
   private readonly byTypename = new Map<string, RowTable<unknown, unknown>>();
 
@@ -163,15 +186,26 @@ export class RowWrites implements LocalEffects {
     this.writes = [...this.writes, write];
   }
 
+  /** Whether `write` lacks an input its mutator's capture fills. */
+  uncaptured(write: PendingWrite): boolean {
+    const captures = this.mutators[write.operationName]?.captures ?? [];
+    return captures.some(key => !(key in write.inputs));
+  }
+
   /** The server has it: its answer lands, and the write's change goes. */
   confirm(id: string, data?: unknown): void {
     const answered = this.get(id);
-    const removed = answered
+    const named = answered
       ? this.mutators[answered.operationName]?.removes?.(answered) ?? []
       : [];
+    const removed = uniqueKeys([
+      ...named,
+      ...[...(this.removedBy.get(id) ?? [])].map(rowKeyOf),
+    ]);
     const next = this.writes.filter(write => write.id !== id);
+    const landed = this.rowsIn(data);
     this.store.transaction(tx => {
-      this.landRows(tx, this.rowsIn(data), removed);
+      this.landRows(tx, landed, removed);
       const removedAt = Date.now();
       for (const { table, id: rowId } of removed) {
         tx.read(
@@ -182,6 +216,18 @@ export class RowWrites implements LocalEffects {
       this.rebuild(tx, next);
     });
     this.writes = next;
+    this.removedBy.delete(id);
+    this.noteAnswered(landed);
+  }
+
+  private noteAnswered(rows: readonly ServerRow[]): void {
+    const now = Date.now();
+    for (const [key, at] of this.answeredAt) {
+      if (at < now - TOMBSTONE_LIFETIME_MS) this.answeredAt.delete(key);
+    }
+    for (const { table, row } of rows) {
+      this.answeredAt.set(keyOf(table, row.id), now);
+    }
   }
 
   /** The server refused it for good: the rows end on the server's copy. */
@@ -397,6 +443,10 @@ export class RowWrites implements LocalEffects {
       if (merged) tx.put(table, { ...merged, id: row.id });
     }
     for (const { table, id } of removed) {
+      const answered = this.answeredAt.get(keyOf(table, id));
+      if (readAt !== undefined && answered !== undefined && answered > readAt) {
+        continue;
+      }
       tx.read('DELETE FROM row_tombstone WHERE table_name = ? AND id = ?', [
         table,
         id,
@@ -448,6 +498,10 @@ export class RowWrites implements LocalEffects {
   private replaceWrites(next: PendingWrite[]): void {
     this.store.transaction(tx => this.rebuild(tx, next));
     this.writes = next;
+    const kept = new Set(next.map(write => write.id));
+    for (const id of this.removedBy.keys()) {
+      if (!kept.has(id)) this.removedBy.delete(id);
+    }
   }
 
   /**
@@ -497,6 +551,7 @@ export class RowWrites implements LocalEffects {
     if (!mutator) return;
     // Rows this write shadows count as touched only once it applied.
     const mine = new Set<string>();
+    const removing = new Set<string>();
     const touch = (table: string, id: string) => {
       const key = keyOf(table, id);
       if (touched.has(key) || mine.has(key)) return;
@@ -518,6 +573,7 @@ export class RowWrites implements LocalEffects {
       },
       remove: (table, id) => {
         touch(table.name, id);
+        removing.add(keyOf(table.name, id));
         tx.remove(table.name, id);
       },
     };
@@ -532,6 +588,7 @@ export class RowWrites implements LocalEffects {
     }
     tx.read('RELEASE write_apply');
     mine.forEach(key => touched.add(key));
+    this.removedBy.set(write.id, removing);
   }
 }
 

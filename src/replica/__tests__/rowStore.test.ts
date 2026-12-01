@@ -160,8 +160,22 @@ describe('RowStore', () => {
     queueStore.clearQueueForUser('user-1');
   });
 
-  it('rebuilds a table whose column changed, keeping the columns that did not', () => {
-    writtenEarlier();
+  it('rebuilds a table whose column changed, each pending change back on the server copy', () => {
+    const first = openStore();
+    first.transaction(tx => {
+      // A pending rename of the server's line, and a line minted on the device.
+      tx.put('line', { id: 'a', name: 'Oat milk', done: 0 });
+      tx.read('INSERT INTO row_shadow (table_name, id, row) VALUES (?, ?, ?)', [
+        'line',
+        'a',
+        JSON.stringify({ id: 'a', name: 'Milk', done: 0 }),
+      ]);
+      tx.put('line', { id: 'b', name: 'Bread', done: 0 });
+      tx.read(
+        "INSERT INTO row_shadow (table_name, id, row) VALUES ('line', 'b', NULL)",
+      );
+    });
+    first.close();
 
     const next = RowStore.open(
       `row-store-test-${opened}`,
@@ -171,6 +185,7 @@ describe('RowStore', () => {
       ]),
     );
 
+    // The queue's restore applies both writes again; a refusal then leaves the server's.
     expect(next.read('SELECT id, name, done FROM line')).toEqual([
       { id: 'a', name: 'Milk', done: null },
     ]);
