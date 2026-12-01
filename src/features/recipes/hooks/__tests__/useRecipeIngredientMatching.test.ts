@@ -167,18 +167,6 @@ describe('getAvailabilityStatus', () => {
       status: 'missing',
     },
     {
-      // The server's 0.7 is a name match only ("olives" finding "Kalamata
-      // Olives"), whatever the stack holds.
-      name: 'returns "unsure" for a stack matched by name only',
-      read: {
-        isAvailable: true,
-        matchKind: RecipeIngredientMatchKind.Name,
-        matchedPantryItem: { id: 'pi-1' },
-        availableQuantity: 5,
-      },
-      status: 'unsure',
-    },
-    {
       name: 'returns "missing" when no pantry item matched',
       read: {
         isAvailable: false,
@@ -207,7 +195,6 @@ describe('useRecipeIngredientMatching', () => {
       available: 0,
       partial: 0,
       missing: 0,
-      unsure: 0,
       included: 0,
     });
   });
@@ -383,8 +370,7 @@ describe('useRecipeIngredientMatching', () => {
       match('ing-1', { matchKind: RecipeIngredientMatchKind.Concept }),
       match('ing-2', {
         isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.Name,
-        matchedPantryItem: { id: 'pi-2' },
+        matchedPantryItem: { id: 'pi-2', amountLeft: { value: 1 } },
         availableQuantity: 1,
         suggestedQuantity: 3,
         suggestedUnit: null,
@@ -413,10 +399,9 @@ describe('useRecipeIngredientMatching', () => {
     expect(result.current.matchSummary).toEqual({
       total: 3,
       available: 1,
-      partial: 0,
+      partial: 1,
       missing: 1,
-      unsure: 1,
-      included: 1,
+      included: 2,
     });
   });
 });
@@ -617,10 +602,15 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
       [
         includedMatch,
         secondMatch,
-        // Offered, never deducted until the user turns it on.
+        // A stack that holds nothing: no draw to state.
         match('ing-3', {
-          matchKind: RecipeIngredientMatchKind.Name,
-          matchedPantryItem: { id: 'pi-3', unit: { id: 'u-ing-1' } },
+          isAvailable: false,
+          matchedPantryItem: {
+            id: 'pi-3',
+            unit: { id: 'u-ing-1' },
+            amountLeft: { value: 0 },
+          },
+          availableQuantity: 0,
         }),
         // No stack to draw on at all.
         match('ing-4', {
@@ -680,27 +670,6 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
 
     expect(inputOf(cook.fired[0]!).ingredientsUsed).toEqual([
       expect.objectContaining({ recipeIngredientId: 'ing-2' }),
-    ]);
-  });
-
-  // A name-only match is offered but not deducted until the user turns it on.
-  it('holds back a stack matched by name only until the user includes it', async () => {
-    const cook = cookMock({ kind: 'success' });
-    const { result } = await loadMatchesFor(
-      [{ ...includedMatch, matchKind: RecipeIngredientMatchKind.Name }],
-      cook,
-    );
-
-    expect(result.current.editableMatches[0]!.isIncluded).toBe(false);
-    expect(result.current.editableMatches[0]!.selectedStack?.id).toBe('pi-1');
-
-    act(() => {
-      result.current.updateMatch(0, { isIncluded: true });
-    });
-    await drained(() => result.current.confirmConsumption());
-
-    expect(inputOf(cook.fired[0]!).ingredientsUsed).toEqual([
-      expect.objectContaining({ pantryItemId: 'pi-1' }),
     ]);
   });
 

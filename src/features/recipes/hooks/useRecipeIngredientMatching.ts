@@ -10,10 +10,7 @@ import {
   RecipeIngredientFragmentDoc,
   type RecipeIngredientFragment,
 } from '#features/recipes/graphql/recipeFragments.generated';
-import {
-  ErrorCode,
-  RecipeIngredientMatchKind,
-} from '#graphql/generated/schemaTypes';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import {
   cookOutcome,
@@ -169,22 +166,17 @@ export interface MatchSummary {
   available: number;
   partial: number;
   missing: number;
-  unsure: number;
   included: number;
 }
 
-type AvailabilityStatus = 'available' | 'partial' | 'missing' | 'unsure';
+type AvailabilityStatus = 'available' | 'partial' | 'missing';
 
-/**
- * `unsure` is a stack found by name only: it is offered, never deducted
- * until the user turns it on. `missing` is no stack, or an empty one.
- */
+/** `missing` is no stack, or an empty one. */
 export function getAvailabilityStatus(
   match: IngredientMatch,
 ): AvailabilityStatus {
   const stack = match.matchedPantryItem;
   if (!stack) return 'missing';
-  if (match.matchKind === RecipeIngredientMatchKind.Name) return 'unsure';
   if (match.isAvailable) return 'available';
   // `availableQuantity` is null when the recipe's unit cannot express the
   // stack (a loaf against a pound), so what the stack holds decides these two.
@@ -475,14 +467,12 @@ export function useRecipeIngredientMatching(
   let available = 0;
   let partial = 0;
   let missing = 0;
-  let unsure = 0;
   let included = 0;
 
   for (const em of editableMatches) {
     const status = getAvailabilityStatus(em.match);
     if (status === 'available') available++;
     else if (status === 'partial') partial++;
-    else if (status === 'unsure') unsure++;
     else missing++;
     if (em.isIncluded) included++;
   }
@@ -492,7 +482,6 @@ export function useRecipeIngredientMatching(
     available,
     partial,
     missing,
-    unsure,
     included,
   };
 

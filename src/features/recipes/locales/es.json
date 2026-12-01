@@ -472,8 +472,6 @@
     "summaryPartial_other": "{{count}} parciales",
     "summaryMissing_one": "{{count}} faltante",
     "summaryMissing_other": "{{count}} faltantes",
-    "summaryUnsure_one": "{{count}} por revisar",
-    "summaryUnsure_other": "{{count}} por revisar",
     "skipReview": "Omitir revisión"
   },
   "markCookedModal": {
@@ -558,7 +556,6 @@
     "optional": "Opcional",
     "matchedPantryItem": "Coincide: {{name}} ({{amount}} disponible)",
     "qtyLabel": "Cant.:",
-    "unsureHint": "Coincide solo por el nombre. Actívalo si es el artículo correcto.",
     "useInstead": "Usar en su lugar",
     "substitutePart": "{{part}}: de {{name}} ({{amount}} disponible)"
   }

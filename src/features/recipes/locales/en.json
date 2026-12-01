@@ -472,8 +472,6 @@
     "summaryPartial_other": "{{count}} partial",
     "summaryMissing_one": "{{count}} missing",
     "summaryMissing_other": "{{count}} missing",
-    "summaryUnsure_one": "{{count}} to check",
-    "summaryUnsure_other": "{{count}} to check",
     "skipReview": "Skip Review"
   },
   "markCookedModal": {
@@ -558,7 +556,6 @@
     "optional": "Optional",
     "matchedPantryItem": "Matched: {{name}} ({{amount}} available)",
     "qtyLabel": "Qty:",
-    "unsureHint": "Matched by name only. Turn it on if this is the right item.",
     "useInstead": "Use instead",
     "substitutePart": "{{part}}: from {{name}} ({{amount}} available)"
   }

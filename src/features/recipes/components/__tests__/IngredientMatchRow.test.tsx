@@ -8,9 +8,9 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { ReadingSystem } from '#domain/measure';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import {
+import type {
+  EditableMatch,
   getAvailabilityStatus,
-  type EditableMatch,
 } from '#features/recipes/hooks/useRecipeIngredientMatching';
 import { IngredientMatchRow } from '../IngredientMatchRow';
 import {
@@ -174,27 +174,6 @@ describe('IngredientMatchRow', () => {
       symbol: 'mL',
     }),
     amountLeft: left(amount, 'mL'),
-  });
-
-  // A name-only match ("olives" finding "Kalamata Olives") is offered, not
-  // deducted, until the user turns it on.
-  it('asks before deducting a stack matched by name only', () => {
-    jest.mocked(getAvailabilityStatus).mockReturnValueOnce('unsure');
-    const unsure = {
-      ...makeMatch('Olives', {
-        matchKind: RecipeIngredientMatchKind.Name,
-        matchedPantryItem: stack('p1', 'Kalamata Olives', 250),
-      }),
-      isIncluded: false,
-    };
-    render(<IngredientMatchRow {...defaultProps} editableMatch={unsure} />);
-
-    expect(screen.getByText('Check')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Matched by name only. Turn it on if this is the right item.',
-      ),
-    ).toBeTruthy();
   });
 
   // "Olive oil" is served by the plain bottle and by the extra virgin one

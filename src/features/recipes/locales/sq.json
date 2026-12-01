@@ -472,8 +472,6 @@
     "summaryPartial_other": "{{count}} të pjesshëm",
     "summaryMissing_one": "{{count}} mungon",
     "summaryMissing_other": "{{count}} mungojnë",
-    "summaryUnsure_one": "{{count}} për t’u kontrolluar",
-    "summaryUnsure_other": "{{count}} për t’u kontrolluar",
     "skipReview": "Anashkalo shqyrtimin"
   },
   "markCookedModal": {
@@ -558,7 +556,6 @@
     "optional": "Opsional",
     "matchedPantryItem": "U përputh: {{name}} ({{amount}} në dispozicion)",
     "qtyLabel": "Sasia:",
-    "unsureHint": "Përputhet vetëm emri. Aktivizoje nëse është artikulli i duhur.",
     "useInstead": "Përdor në vend",
     "substitutePart": "{{part}}: nga {{name}} ({{amount}} në dispozicion)"
   }
