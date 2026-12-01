@@ -20,7 +20,8 @@ type Unmasked<TData> = GraphQLCodegenDataMasking.Unmasked<TData>;
 /** The neutral fields of each record type a row reaches (generated). */
 export type NeutralByType = Readonly<Record<string, Readonly<Row>>>;
 
-interface LocalEntityWrite<TFragment> {
+/** An entity a local-first create makes, and where its other fields come from. */
+export interface LocalEntity<TFragment> {
   fragment: TypedDocumentNode<TFragment, unknown>;
   fragmentName: string;
   /** The schema's resting value for every field (generated from the SDL). */
@@ -32,17 +33,18 @@ interface LocalEntityWrite<TFragment> {
   variables?: OperationVariables;
 }
 
+export type CompletedEntity<TFragment> = Unmasked<TFragment>;
+
 /**
- * Writes an entity a local-first create made, complete for everything
- * `fragment` selects, so every query reading it resolves offline. Each field is
- * what the create knows, else what the cache already holds, else the neutral
- * value: held data is never overwritten, and a nested entity the create names,
- * alone or in a list, is completed the same way, field by field.
+ * An entity a local-first create made, complete for everything `fragment`
+ * selects. Each field is what the create knows, else what the cache already
+ * holds, else the neutral value, and a nested entity the create names, alone or
+ * in a list, is completed the same way, field by field.
  */
-export function writeLocalEntity<TFragment>(
+export function completeLocalEntity<TFragment>(
   cache: ApolloCache,
-  write: LocalEntityWrite<TFragment>,
-): void {
+  write: LocalEntity<TFragment>,
+): CompletedEntity<TFragment> {
   const document: DocumentNode = write.fragment;
   const root = fragmentNamed(document, write.fragmentName);
   // A nested record completes from its field's neutral, else its type's.
@@ -89,17 +91,30 @@ export function writeLocalEntity<TFragment>(
   };
 
   const neutral = isRecord(write.neutral) ? write.neutral : {};
-  const data = complete(root.selectionSet, write.known, neutral);
-  const id = cache.identify({
-    __typename: write.known.__typename,
-    id: write.known.id,
-  });
+  // Assembled field by field from the fragment's own selection.
+  return complete(
+    root.selectionSet,
+    write.known,
+    neutral,
+  ) as Unmasked<TFragment>;
+}
+
+/**
+ * Writes an entity a local-first create made, complete (`completeLocalEntity`),
+ * so every query reading it resolves offline; held data is never overwritten.
+ */
+export function writeLocalEntity<TFragment>(
+  cache: ApolloCache,
+  write: LocalEntity<TFragment>,
+): void {
   cache.writeFragment({
-    id,
+    id: cache.identify({
+      __typename: write.known.__typename,
+      id: write.known.id,
+    }),
     fragment: write.fragment,
     fragmentName: write.fragmentName,
-    // Assembled field by field from the fragment's own selection.
-    data: data as Unmasked<TFragment>,
+    data: completeLocalEntity(cache, write),
     variables: write.variables,
   });
   // Retained, as every explicit write is, until a removal releases it: a queued

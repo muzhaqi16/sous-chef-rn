@@ -1,4 +1,4 @@
-import { decodeRow } from '#apollo/rowStore/rowTables';
+import { decodeRow } from '#replica/rowTables';
 import { useApolloClient } from '@apollo/client/react';
 import { SHOPPING_LIST_ITEM_TABLE } from './listRows.generated';
 import { heldListRowStore } from './listRowStore';

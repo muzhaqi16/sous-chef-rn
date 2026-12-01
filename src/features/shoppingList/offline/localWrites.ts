@@ -1,18 +1,15 @@
-import type { ApolloCache, OperationVariables } from '@apollo/client';
+import type { OperationVariables } from '@apollo/client';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import type {
   RowEdit,
   RowMutator,
   RowMutatorTable,
   RowRead,
-} from '#apollo/rowStore/rowWrites';
+} from '#replica/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { ListStatus, StoreDepartment } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
-import {
-  heldItemDepartment,
-  type LocalShoppingListItem,
-} from '#entities/shoppingList/items';
+import type { LocalShoppingListItem } from '#entities/shoppingList/items';
 import type {
   AddRowsInputs,
   CreateListInputs,
@@ -50,7 +47,20 @@ import {
   SHOPPING_LIST_COLLABORATOR_TABLE,
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
+  type ShoppingListFields,
+  type ShoppingListItemFields,
 } from './listRows.generated';
+import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
+import { List_RowFragmentDoc } from '#entities/shoppingList/list.generated';
+import {
+  NEUTRAL_LOCAL_SHOPPING_LIST_ITEM,
+  NEUTRAL_LOCAL_SHOPPING_LIST_ITEM_BY_TYPE,
+} from '#entities/shoppingList/shoppingListItemRowNeutral.generated';
+import {
+  NEUTRAL_LOCAL_SHOPPING_LIST,
+  NEUTRAL_LOCAL_SHOPPING_LIST_BY_TYPE,
+} from '#entities/shoppingList/shoppingListRowNeutral.generated';
+import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
 
 // Each document this feature sends as a local write, bound to its write.
 export const addItemToShoppingListWrite = bindLocalWrite(
@@ -145,71 +155,124 @@ function moveListCounts(
   });
 }
 
-/** A line a create adds, in the row's own shape, until the server answers. */
-/** Each new line's aisle from its catalog item, read as the write is made. */
-type LineDepartments = {
-  departments?: Readonly<Record<string, StoreDepartment>>;
-};
+/** New lines and lists, complete in the row's shape, taken as the write is made. */
+type CompletedLines = { lines?: readonly ShoppingListItemFields[] };
+type CompletedList = CompletedLines & { listRow?: ShoppingListFields };
 
-function departmentsOf(
-  reference: ApolloCache,
-  rows: readonly LocalShoppingListItem[] = [],
-): Record<string, StoreDepartment> {
-  const departments: Record<string, StoreDepartment> = {};
-  for (const row of rows) {
-    const department = heldItemDepartment(reference, row.itemId);
-    if (department) departments[row.id] = department;
-  }
-  return departments;
-}
-
-function localLine(
+/**
+ * A line a create adds, complete until the server answers: what the create
+ * knows, else what the online tier holds (its catalog item and unit), else the
+ * schema's neutral. It is shelved where its item is (the API's rule).
+ */
+function completeLine(
+  reference: ReferenceReader,
   listId: string,
   line: LocalShoppingListItem,
   now: string,
-  department: StoreDepartment | undefined,
-) {
-  return {
-    id: line.id,
-    version: 1,
-    createdAt: now,
-    updatedAt: now,
-    shoppingList: { __typename: 'ShoppingList', id: listId },
-    itemName: line.itemName,
-    quantity: line.quantity ?? 1,
-    quantityInput: line.quantityInput ?? null,
-    unitName: line.unitName ?? null,
-    category: line.category ?? null,
-    notes: null,
-    sortOrder: line.sortOrder ?? '',
-    storeDepartment: department ?? StoreDepartment.Other,
-    storeDepartmentOverride: null,
-    purchaseInfo: {
-      __typename: 'ShoppingListItemPurchaseInfo',
-      isPurchased: false,
-      movedToPantryAt: null,
+): ShoppingListItemFields {
+  const completed = reference.complete({
+    fragment: Items_RowFragmentDoc,
+    fragmentName: 'items_row',
+    neutral: NEUTRAL_LOCAL_SHOPPING_LIST_ITEM,
+    neutralByType: NEUTRAL_LOCAL_SHOPPING_LIST_ITEM_BY_TYPE,
+    known: {
+      __typename: 'ShoppingListItem',
+      id: line.id,
+      // The server owns the version; its answer carries the real one.
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+      shoppingList: { __typename: 'ShoppingList', id: listId },
+      itemName: line.itemName,
+      quantity: line.quantity ?? 1,
+      quantityInput: line.quantityInput ?? null,
+      unitName: line.unitName ?? null,
+      category: line.category ?? null,
+      notes: null,
+      sortOrder: line.sortOrder ?? '',
+      storeDepartmentOverride: null,
+      purchaseInfo: {
+        __typename: 'ShoppingListItemPurchaseInfo',
+        isPurchased: false,
+        movedToPantryAt: null,
+      },
+      item: line.itemId ? { __typename: 'Item', id: line.itemId } : null,
+      unit: line.unitId ? { __typename: 'Unit', id: line.unitId } : null,
     },
-    item: line.itemId ? { __typename: 'Item', id: line.itemId } : null,
-    unit: line.unitId ? { __typename: 'Unit', id: line.unitId } : null,
+  });
+  return {
+    ...completed,
+    storeDepartment: completed.item?.storeDepartment ?? StoreDepartment.Other,
   };
+}
+
+const completeLines = (
+  reference: ReferenceReader,
+  listId: string | undefined,
+  { rows = [], now }: Partial<Pick<AddRowsInputs, 'rows' | 'now'>>,
+): ShoppingListItemFields[] =>
+  listId && now
+    ? rows.map(line => completeLine(reference, listId, line, now))
+    : [];
+
+/** A list a create makes, complete the same way, its owner's profile included. */
+function completeList(
+  reference: ReferenceReader,
+  { list, owner, now }: Partial<CreateListInputs>,
+): ShoppingListFields | undefined {
+  // With no identity there is no ownership row: the list waits for its answer.
+  if (!list || !owner || !now) return undefined;
+  const homeId = list.homeId ?? null;
+  return reference.complete({
+    fragment: List_RowFragmentDoc,
+    fragmentName: 'list_row',
+    neutral: NEUTRAL_LOCAL_SHOPPING_LIST,
+    neutralByType: NEUTRAL_LOCAL_SHOPPING_LIST_BY_TYPE,
+    known: {
+      __typename: 'ShoppingList',
+      id: list.id,
+      version: 1,
+      updatedAt: now,
+      name: list.name,
+      isDefault: list.isDefault ?? false,
+      homeId,
+      home: homeId ? { __typename: 'Home', id: homeId } : null,
+      status: ListStatus.Active,
+      isCompleted: false,
+      isTemplate: false,
+      isRecurring: false,
+      isPublic: false,
+      canMoveToPantry: true,
+      totalItems: 0,
+      completedItems: 0,
+      remainingItems: 0,
+      completionRate: 0,
+      ownerships: [
+        {
+          __typename: 'ShoppingListOwnership',
+          id: `${list.id}:${owner.id}`,
+          userId: owner.id,
+          user: {
+            __typename: 'User',
+            id: owner.id,
+            email: owner.email ?? null,
+            displayName: owner.displayName ?? null,
+          },
+        },
+      ],
+    },
+  });
 }
 
 function addLines(
   edit: RowEdit,
   listId: string,
-  lines: readonly LocalShoppingListItem[],
-  now: string,
-  departments: LineDepartments['departments'] = {},
+  lines: readonly ShoppingListItemFields[],
 ): void {
   const added = lines.filter(
     line => !edit.read(SHOPPING_LIST_ITEM_TABLE, line.id),
   );
-  added.forEach(line =>
-    edit.put(
-      SHOPPING_LIST_ITEM_TABLE,
-      localLine(listId, line, now, departments[line.id]),
-    ),
-  );
+  added.forEach(line => edit.put(SHOPPING_LIST_ITEM_TABLE, line));
   moveListCounts(edit, listId, added.length, 0);
 }
 
@@ -225,12 +288,12 @@ function removedIds(variables: OperationVariables): string[] {
     : [];
 }
 
-const addRowsMutator: RowMutator<AddRowsInputs & LineDepartments> = {
+const addRowsMutator: RowMutator<AddRowsInputs & CompletedLines> = {
   capture: (_read, _variables, { given, reference }) => ({
-    departments: departmentsOf(reference, given.rows),
+    lines: completeLines(reference, given.listId, given),
   }),
-  apply: (edit, { inputs: { listId, rows, now, departments } }) =>
-    addLines(edit, listId, rows, now, departments),
+  apply: (edit, { inputs: { listId, lines = [] } }) =>
+    addLines(edit, listId, lines),
 };
 
 const updateRowMutator: RowMutator<UpdateRowInputs> = {
@@ -292,47 +355,17 @@ const removeRowsMutator: RowMutator<RemoveRowsInputs> = {
   },
 };
 
-const createListMutator: RowMutator<CreateListInputs & LineDepartments> = {
+const createListMutator: RowMutator<CreateListInputs & CompletedList> = {
   capture: (_read, _variables, { given, reference }) => ({
-    departments: departmentsOf(reference, given.rows),
+    listRow: completeList(reference, given),
+    lines: completeLines(reference, given.list?.id, given),
   }),
-  apply: (edit, { inputs: { list, owner, rows, now, departments } }) => {
-    // With no identity there is no ownership row: the list waits for its answer.
-    if (!owner) return;
+  apply: (edit, { inputs: { list, listRow, lines = [] } }) => {
+    if (!listRow) return;
     if (!edit.read(SHOPPING_LIST_TABLE, list.id)) {
-      edit.put(SHOPPING_LIST_TABLE, {
-        id: list.id,
-        version: 1,
-        name: list.name,
-        isDefault: list.isDefault ?? false,
-        homeId: list.homeId ?? null,
-        status: ListStatus.Active,
-        isCompleted: false,
-        isTemplate: false,
-        isRecurring: false,
-        isPublic: false,
-        canMoveToPantry: true,
-        totalItems: 0,
-        completedItems: 0,
-        remainingItems: 0,
-        completionRate: 0,
-        updatedAt: now,
-        ownerships: [
-          {
-            __typename: 'ShoppingListOwnership',
-            id: `${list.id}:${owner.id}`,
-            userId: owner.id,
-            user: {
-              __typename: 'User',
-              id: owner.id,
-              email: owner.email ?? null,
-              displayName: owner.displayName ?? null,
-            },
-          },
-        ],
-      });
+      edit.put(SHOPPING_LIST_TABLE, listRow);
     }
-    addLines(edit, list.id, rows, now, departments);
+    addLines(edit, list.id, lines);
   },
 };
 

@@ -1,6 +1,6 @@
-import { decodeRow } from '#apollo/rowStore/rowTables';
-import type { RowStore } from '#apollo/rowStore/rowStore';
-import { useRowRead } from '#apollo/rowStore/useLiveRows';
+import { decodeRow } from '#replica/rowTables';
+import type { RowStore } from '#replica/rowStore';
+import { useRowRead } from '#replica/useLiveRows';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   type ShoppingListItemRow,

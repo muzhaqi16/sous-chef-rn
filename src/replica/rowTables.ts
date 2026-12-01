@@ -1,6 +1,6 @@
 import type { SqlRow, SqlValue } from '#platform/ports';
 import { isRecord } from '#utils/isRecord';
-import type { Row, RowSchema } from './rowStore';
+import type { Row, RowSchema, TableSchema } from './rowStore';
 
 /** How a column holds its field: a leaf as itself, anything nested as JSON. */
 export type ColumnKind = 'text' | 'integer' | 'real' | 'boolean' | 'json';
@@ -22,7 +22,7 @@ export interface LiftedColumn extends RowColumn {
  * One table, as `scripts/generate-row-tables.mjs` derives it from a document;
  * `TRow` is the row type generated from the same selection.
  */
-export interface RowTable<TRow> {
+export interface RowTable<TRow, TFields = TRow> {
   name: string;
   typename: string;
   columns: readonly RowColumn[];
@@ -33,6 +33,8 @@ export interface RowTable<TRow> {
    * `TypedDocumentNode` carries its result type in `__apiType`.
    */
   readonly rowType?: (row: SqlRow) => TRow;
+  /** Types only, never set: the answer's shape, lifted columns left out. */
+  readonly fieldsType?: () => TFields;
 }
 
 const SQL_TYPE: Record<ColumnKind, string> = {
@@ -43,34 +45,27 @@ const SQL_TYPE: Record<ColumnKind, string> = {
   json: 'TEXT',
 };
 
-/** The statements that make `table` and its indexes, if they are missing. */
-export function ddlOf<TRow>(table: RowTable<TRow>): string[] {
-  const columns = [...table.columns, ...table.lifted]
-    .filter(column => column.name !== 'id')
-    .map(column => `${column.name} ${SQL_TYPE[column.kind]}`);
-  return [
-    `CREATE TABLE IF NOT EXISTS ${table.name} (id TEXT PRIMARY KEY${columns
-      .map(column => `, ${column}`)
-      .join('')})`,
-    ...table.indexes.map(
+/** What the store must hold for `table`: its columns and indexes. */
+function tableSchemaOf<TRow>(table: RowTable<TRow, unknown>): TableSchema {
+  return {
+    name: table.name,
+    columns: [...table.columns, ...table.lifted]
+      .filter(column => column.name !== 'id')
+      .map(column => ({ name: column.name, type: SQL_TYPE[column.kind] })),
+    indexes: table.indexes.map(
       indexed =>
         `CREATE INDEX IF NOT EXISTS ${table.name}_${indexed.join('_')} ON ${
           table.name
         } (${indexed.join(', ')})`,
     ),
-  ];
+  };
 }
 
-/** The schema a store of `tables` opens at. */
+/** The schema a store of `tables` opens with. */
 export function schemaOf(
-  version: number,
-  tables: readonly RowTable<unknown>[],
+  tables: readonly RowTable<unknown, unknown>[],
 ): RowSchema {
-  return {
-    version,
-    tables: tables.map(table => table.name),
-    statements: tables.flatMap(table => ddlOf(table)),
-  };
+  return { tables: tables.map(table => tableSchemaOf(table)) };
 }
 
 function sqlValueOf(kind: ColumnKind, value: unknown): SqlValue {
@@ -106,7 +101,7 @@ function valueAt(source: unknown, path: readonly string[]): unknown {
  * follows the field it is copied from.
  */
 export function encodeColumns<TRow>(
-  table: RowTable<TRow>,
+  table: RowTable<TRow, unknown>,
   fields: Readonly<Record<string, unknown>>,
 ): Record<string, SqlValue> {
   const columns: Record<string, SqlValue> = {};
@@ -129,7 +124,7 @@ export function encodeColumns<TRow>(
 
 /** A whole row from an object the server answered. */
 export function encodeRow<TRow>(
-  table: RowTable<TRow>,
+  table: RowTable<TRow, unknown>,
   object: Readonly<Record<string, unknown>> & { id: string },
 ): Row {
   return { ...encodeColumns(table, object), id: object.id };
@@ -156,12 +151,33 @@ function readColumn(column: RowColumn, value: SqlValue | undefined): unknown {
   }
 }
 
+const absentByRow = new WeakMap<object, ReadonlySet<string>>();
+const NONE_ABSENT: ReadonlySet<string> = new Set();
+
+/**
+ * The fields a decoded row's store held nothing for, where its type allows no
+ * null, such as a column an app update added before the row was read in full.
+ * The row carries its type's default there; a read that needs the field is
+ * not complete.
+ */
+export const absentFieldsOf = (row: object): ReadonlySet<string> =>
+  absentByRow.get(row) ?? NONE_ABSENT;
+
 /** A stored row as its table's row type, lifted columns included. */
-export function decodeRow<TRow>(table: RowTable<TRow>, row: SqlRow): TRow {
+export function decodeRow<TRow>(
+  table: RowTable<TRow, unknown>,
+  row: SqlRow,
+): TRow {
   const decoded: Record<string, unknown> = {};
+  const absent = new Set<string>();
   for (const column of [...table.columns, ...table.lifted]) {
-    decoded[column.name] = readColumn(column, row[column.name]);
+    const value = row[column.name];
+    if ((value === null || value === undefined) && !column.nullable) {
+      absent.add(column.name);
+    }
+    decoded[column.name] = readColumn(column, value);
   }
+  if (absent.size > 0) absentByRow.set(decoded, absent);
   // `TRow` is generated from the selection the columns are, and each column
   // holds only what `encodeColumns` wrote for its kind.
   return decoded as TRow;

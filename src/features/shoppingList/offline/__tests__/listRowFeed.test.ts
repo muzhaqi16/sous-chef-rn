@@ -1,4 +1,4 @@
-import { decodeRow } from '#apollo/rowStore/rowTables';
+import { decodeRow } from '#replica/rowTables';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { PendingWrite } from '#apollo/pendingWrites/types';
 import { registerApolloClient } from '#apollo/clientRegistry';

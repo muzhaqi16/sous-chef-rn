@@ -1,4 +1,5 @@
 import type { PendingWrite } from '#apollo/pendingWrites/types';
+import { errorService } from '#services/errorService';
 import { RowStore } from '../rowStore';
 import { decodeRow, schemaOf, type RowTable } from '../rowTables';
 import { RowWrites, type RowMutatorTable } from '../rowWrites';
@@ -47,7 +48,20 @@ const MUTATORS: RowMutatorTable = {
         version: 0,
         name: variables.name,
         done: false,
+        bought: null,
+        tags: null,
       }),
+  },
+  RemoveLine: {
+    apply: (edit, { variables }) => edit.remove(LINE, String(variables.id)),
+    removes: ({ variables }) => [{ table: 'line', id: String(variables.id) }],
+  },
+  // Touches its row, then fails: a mutator with a bug.
+  Broken: {
+    apply: (edit, { variables }) => {
+      edit.patch(LINE, String(variables.id), { name: 'half-written' });
+      throw new Error('mutator bug');
+    },
   },
 };
 
@@ -84,8 +98,7 @@ const shadows = () =>
 
 beforeEach(() => {
   opened += 1;
-  const held = RowStore.open(`row-writes-test-${opened}`, schemaOf(1, [LINE]));
-  if (!held) throw new Error('the test host opens every database');
+  const held = RowStore.open(`row-writes-test-${opened}`, schemaOf([LINE]));
   store = held;
   rows = new RowWrites(store, [LINE], MUTATORS);
   rows.applyServer({
@@ -290,5 +303,101 @@ describe('opening again', () => {
 
     expect(store.read('SELECT COUNT(*) AS n FROM line')).toEqual([{ n: 101 }]);
     expect(shown('a')).toMatchObject({ name: 'Oat milk', done: true });
+  });
+});
+
+describe('a write that cannot be applied', () => {
+  it('shows the writes around it, is reported, and is still held', () => {
+    const reported = jest
+      .spyOn(errorService, 'reportError')
+      .mockImplementation();
+    const broken = write('Broken', { id: 'a' });
+
+    rows.begin(write('Rename', { id: 'a', name: 'Oat milk' }));
+    rows.begin(broken);
+    rows.begin(write('Tick', { id: 'a' }));
+
+    expect(shown('a')).toMatchObject({ name: 'Oat milk', done: true });
+    expect(rows.holds(broken.id)).toBe(true);
+    expect(reported).toHaveBeenCalledWith(expect.any(Error), {
+      operation: 'Apply Broken',
+    });
+    reported.mockRestore();
+  });
+
+  it('lets the answers after it settle, on the server copy', () => {
+    jest.spyOn(errorService, 'reportError').mockImplementation();
+    const rename = write('Rename', { id: 'a', name: 'Oat milk' });
+    const broken = write('Broken', { id: 'a' });
+    rows.begin(broken);
+    rows.begin(rename);
+
+    rows.confirm(rename.id, {
+      renamed: { __typename: 'Line', id: 'a', version: 4, name: 'Oat milk' },
+    });
+    rows.drop(broken.id);
+
+    expect(shown('a')).toMatchObject({ version: 4, name: 'Oat milk' });
+    expect(shadows()).toEqual([]);
+    jest.restoreAllMocks();
+  });
+});
+
+describe('a write restored before its rows', () => {
+  it('shows once its rows land', () => {
+    rows.restore([write('Rename', { id: 'b', name: 'Rye bread' })]);
+    expect(shown('b')).toBeNull();
+
+    rows.applyServer({
+      rows: [server({ id: 'b', version: 1, name: 'Bread' })],
+    });
+
+    expect(shown('b')).toMatchObject({ name: 'Rye bread' });
+  });
+});
+
+describe('a confirmed removal', () => {
+  const removeA = () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+    rows.confirm(remove.id);
+  };
+
+  it('is not undone by a page read before it', () => {
+    const readBefore = Date.now() - 1000;
+    removeA();
+
+    rows.applyServer({
+      rows: [server({ id: 'a', version: 3, name: 'Milk' })],
+      readAt: readBefore,
+    });
+
+    expect(shown('a')).toBeNull();
+  });
+
+  it('shows the row again when a read after it carries it', () => {
+    removeA();
+
+    rows.applyServer({
+      rows: [server({ id: 'a', version: 5, name: 'Milk again' })],
+      readAt: Date.now() + 1,
+    });
+
+    expect(shown('a')).toMatchObject({ name: 'Milk again' });
+  });
+
+  it('holds across a restart', () => {
+    const readBefore = Date.now() - 1000;
+    removeA();
+    store.close();
+    store = RowStore.open(`row-writes-test-${opened}`, schemaOf([LINE]));
+    rows = new RowWrites(store, [LINE], MUTATORS);
+
+    rows.applyServer({
+      rows: [server({ id: 'a', version: 3, name: 'Milk' })],
+      readAt: readBefore,
+    });
+
+    expect(shown('a')).toBeNull();
   });
 });

@@ -2,8 +2,10 @@ import { act, renderHook } from '@testing-library/react-native';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { keptReadsOf } from '#replica/useLiveRows';
 import {
   endListRowStoreProcess,
+  heldListRowStore,
   heldListRowWrites,
   openListRowStore,
 } from '../listRowStore';
@@ -139,4 +141,21 @@ it('keeps the untouched lines, and the tab an answer leaves alone', () => {
   });
 
   expect(list.result.current.state.unpurchased.items).toBe(toBuy);
+});
+
+it('keeps a read while a reader of it is mounted, and none after the last', () => {
+  const store = heldListRowStore();
+  const kept = () => (store ? keptReadsOf(store) : -1);
+  const list = renderHook(() => useRowListLines(LIST));
+  const first = renderHook(() => useListLine('a'));
+  const second = renderHook(() => useListLine('a'));
+  // The list's two tabs and whether it is held, and the one line.
+  expect(kept()).toBe(4);
+
+  first.unmount();
+  expect(kept()).toBe(4);
+
+  second.unmount();
+  list.unmount();
+  expect(kept()).toBe(0);
 });

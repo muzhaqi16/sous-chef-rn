@@ -9,6 +9,7 @@ import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import { RemoveItemsFromShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { PendingWrites, type LocalWriteSend } from '../pendingWrites';
 import type { LocalWriteTable } from '../types';
+import { ApolloLayers } from '../apolloLayers';
 
 const ROW = gql`
   query PendingRow {
@@ -189,7 +190,7 @@ describe('PendingWrites', () => {
     jest.useFakeTimers();
     const { cache, pending } = seeded();
     pending.begin(SET_QUANTITY, { input: { quantity: 5 } });
-    const rebuild = jest.spyOn(pending, 'rebuild');
+    const rebuild = jest.spyOn(ApolloLayers.prototype, 'rebuild');
 
     cache.batch({
       update: () => {

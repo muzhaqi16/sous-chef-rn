@@ -29,6 +29,7 @@
   "include": [
     "src/platform/**/*",
     "src/apollo/**/*",
+    "src/replica/**/*",
     "src/bootstrap/**/*",
     "src/domain/**/*",
     "src/entities/**/*",

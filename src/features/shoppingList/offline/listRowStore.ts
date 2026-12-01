@@ -6,15 +6,18 @@ import {
 } from '#apollo/feed/feedPositions';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
-import { RowStore } from '#apollo/rowStore/rowStore';
-import { schemaOf } from '#apollo/rowStore/rowTables';
-import { RowWrites } from '#apollo/rowStore/rowWrites';
+import { RowStore } from '#replica/rowStore';
+import { schemaOf } from '#replica/rowTables';
+import { RowWrites } from '#replica/rowWrites';
 import { buildAllows } from '#config/buildFlags';
 import { requirePlatform } from '#platform/install';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 import { logger } from '#utils/environment';
-import { markDuration, markSinceStart } from '#utils/measureMarks';
-import { LIST_ROWS_VERSION, LIST_ROW_TABLES } from './listRows.generated';
+import { emitHistogram } from '#utils/emitHistogram';
+import { launchStage } from '#utils/launchStage';
+import { markDuration } from '#utils/measureMarks';
+import type { RowDatabaseOpening } from '#platform/ports';
+import { LIST_ROW_TABLES } from './listRows.generated';
 import { LIST_ROW_MUTATORS } from './localWrites';
 
 /** The database the lists are held in. */
@@ -26,29 +29,32 @@ let shownThrough: ApolloCache | null = null;
 
 /**
  * Opens the list store, once per process, with the positions it keeps; null
- * where the host cannot open it encrypted.
+ * when even a store in memory could not open.
  */
 export function openListRowStore(): RowStore | null {
   if (opened) return opened;
-  markSinceStart('rowStoreOpenStarts');
   const started = performance.now();
-  let store: RowStore | null = null;
+  let store: RowStore;
   try {
-    store = RowStore.open(
-      LIST_ROWS_DATABASE,
-      schemaOf(LIST_ROWS_VERSION, LIST_ROW_TABLES),
-    );
+    store = RowStore.open(LIST_ROWS_DATABASE, schemaOf(LIST_ROW_TABLES));
   } catch (error) {
     // The lists stay in Apollo's cache: a store that cannot open never stops a launch.
     logger.warn('The list row store did not open', error);
+    reportOpen('failed', performance.now() - started);
+    return null;
   }
-  if (!store) return null;
   opened = store;
   writes = new RowWrites(store, LIST_ROW_TABLES, LIST_ROW_MUTATORS);
   holdKeptPositions(store);
-  markDuration('rowStoreOpen', performance.now() - started);
-  markSinceStart('heldListsReady:rows');
+  reportOpen(store.opening, performance.now() - started);
+  launchStage('held_data_ready');
   return store;
+}
+
+/** How long the store took to open, and how it opened. */
+function reportOpen(outcome: RowDatabaseOpening | 'failed', ms: number): void {
+  emitHistogram('app_replica_open_ms', ms, { outcome });
+  markDuration(`replicaOpen:${outcome}`, ms);
 }
 
 /**
@@ -61,7 +67,7 @@ export function restoreListRows(cache: ApolloCache): boolean {
   if (!buildAllows('listRowStore') || !openListRowStore() || !writes) {
     return false;
   }
-  pendingWritesOf(cache).attachRows(writes);
+  pendingWritesOf(cache).setReplica(writes);
   shownThrough = cache;
   return true;
 }
@@ -119,7 +125,7 @@ registerSessionScopedStore('listRowStore', () => {
  * the next open finds the rows as the process left them.
  */
 export function endListRowStoreProcess(): void {
-  if (shownThrough) pendingWritesOf(shownThrough).attachRows(null);
+  if (shownThrough) pendingWritesOf(shownThrough).setReplica(null);
   shownThrough = null;
   opened?.close();
   opened = null;

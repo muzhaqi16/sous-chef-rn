@@ -1,4 +1,4 @@
-import { decodeRow } from '#apollo/rowStore/rowTables';
+import { decodeRow } from '#replica/rowTables';
 import { createElement, type ReactNode } from 'react';
 import { ApolloLink } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';

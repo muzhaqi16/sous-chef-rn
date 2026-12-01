@@ -26,6 +26,11 @@ const LAYERS = [
     patterns: ['src/apollo/**'],
   },
   {
+    name: 'replica',
+    layer: 'core',
+    patterns: ['src/replica/**'],
+  },
+  {
     name: 'bootstrap',
     layer: 'core',
     patterns: ['src/bootstrap/**'],

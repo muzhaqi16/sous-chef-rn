@@ -36,6 +36,7 @@ const LINE = {
     movedToPantryAt: null,
   },
   item: { __typename: 'Item', id: 'item-milk', imageUrl: null, images: [] },
+  priceEstimate: { __typename: 'PriceEstimate', estimated: null },
 };
 
 beforeEach(() => {
@@ -99,4 +100,24 @@ it('reads a line the store does not hold as incomplete', () => {
   );
 
   expect(result.current.complete).toBe(false);
+});
+
+it('reads a line lacking a field the fragment needs as incomplete', () => {
+  const { storeDepartment: _department, ...lacking } = LINE;
+  heldListRowWrites()?.applyServer({
+    rows: [{ table: 'shopping_list_item', row: { ...lacking, id: 'line-2' } }],
+  });
+
+  const { result } = renderHookWithApollo(
+    () =>
+      useLineFragment({
+        fragment: UseMoveToAisleModal_ItemFragmentDoc,
+        fragmentName: 'useMoveToAisleModal_item',
+        id: 'line-2',
+      }),
+    { operationMocks: [] },
+  );
+
+  expect(result.current.complete).toBe(false);
+  expect(result.current.dataState).toBe('partial');
 });

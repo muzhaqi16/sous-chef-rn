@@ -1,6 +1,6 @@
-import { decodeRow } from '#apollo/rowStore/rowTables';
-import type { RowStore } from '#apollo/rowStore/rowStore';
-import { useTableRead } from '#apollo/rowStore/useLiveRows';
+import { decodeRow } from '#replica/rowTables';
+import type { RowStore } from '#replica/rowStore';
+import { useTableRead } from '#replica/useLiveRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import type { ConnectionData } from '#hooks/utils/useConnectionData';
@@ -11,8 +11,6 @@ import {
   type ShoppingListItemRow,
 } from './listRows.generated';
 import { heldListRowStore } from './listRowStore';
-
-const NO_LINES: ShoppingListItemNode[] = [];
 
 /** A line as the list's own read selects it. */
 const listNodeOf = (line: ShoppingListItemRow): ShoppingListItemNode => ({
@@ -42,26 +40,24 @@ interface KeptNode {
   node: ShoppingListItemNode;
 }
 
+/** A tab's lines, and each line's node with the row version it was read at. */
+interface TabRead {
+  lines: ShoppingListItemNode[];
+  kept: ReadonlyMap<string, KeptNode>;
+}
+
+const NO_TAB: TabRead = { lines: [], kept: new Map() };
+
 // As Apollo keeps an unchanged entity's object: a line's node stays the same
-// object while its row has not changed, and a tab its array while none of its
+// object while its row has not changed, and a tab its read while none of its
 // lines did, so a tick renders only what it moved.
-const keptNodes = new WeakMap<RowStore, Map<string, KeptNode>>();
-const keptLists = new WeakMap<RowStore, Map<string, ShoppingListItemNode[]>>();
-
-const keptIn = <T>(
-  kept: WeakMap<RowStore, Map<string, T>>,
+const readTab = (
   store: RowStore,
-) => {
-  let byKey = kept.get(store);
-  if (!byKey) {
-    byKey = new Map();
-    kept.set(store, byKey);
-  }
-  return byKey;
-};
-
-const readLines = (store: RowStore, listId: string, bought: boolean) => {
-  const nodes = keptIn(keptNodes, store);
+  listId: string,
+  bought: boolean,
+  previous: TabRead | undefined,
+): TabRead => {
+  const kept = new Map<string, KeptNode>();
   const lines = store
     .read(
       `SELECT * FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE listId = ? AND isPurchased = ? ORDER BY sortOrder, id`,
@@ -70,23 +66,18 @@ const readLines = (store: RowStore, listId: string, bought: boolean) => {
     .map(row => {
       const id = String(row.id);
       const version = store.rowVersion(SHOPPING_LIST_ITEM_TABLE.name, id);
-      const kept = nodes.get(id);
-      if (kept?.version === version) return kept.node;
-      const node = listNodeOf(decodeRow(SHOPPING_LIST_ITEM_TABLE, row));
-      nodes.set(id, { version, node });
+      const held = previous?.kept.get(id);
+      const node =
+        held?.version === version
+          ? held.node
+          : listNodeOf(decodeRow(SHOPPING_LIST_ITEM_TABLE, row));
+      kept.set(id, { version, node });
       return node;
     });
-  const lists = keptIn(keptLists, store);
-  const key = `${listId}:${String(bought)}`;
-  const previous = lists.get(key);
-  if (
-    previous?.length === lines.length &&
-    previous.every((node, index) => node === lines[index])
-  ) {
-    return previous;
-  }
-  lists.set(key, lines);
-  return lines;
+  const unchanged =
+    previous?.lines.length === lines.length &&
+    previous.lines.every((node, index) => node === lines[index]);
+  return unchanged ? previous : { lines, kept };
 };
 
 const holds = (store: RowStore, listId: string) =>
@@ -121,16 +112,18 @@ export function useRowListLines(listId: string | null) {
     store,
     SHOPPING_LIST_ITEM_TABLE.name,
     `lines:${listId ?? ''}:0`,
-    held => (listId ? readLines(held, listId, false) : NO_LINES),
-    NO_LINES,
-  );
+    (open, previous) =>
+      listId ? readTab(open, listId, false, previous) : NO_TAB,
+    NO_TAB,
+  ).lines;
   const bought = useTableRead(
     store,
     SHOPPING_LIST_ITEM_TABLE.name,
     `lines:${listId ?? ''}:1`,
-    held => (listId ? readLines(held, listId, true) : NO_LINES),
-    NO_LINES,
-  );
+    (open, previous) =>
+      listId ? readTab(open, listId, true, previous) : NO_TAB,
+    NO_TAB,
+  ).lines;
   const held = useTableRead(
     store,
     SHOPPING_LIST_TABLE.name,

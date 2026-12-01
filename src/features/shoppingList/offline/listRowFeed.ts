@@ -12,8 +12,8 @@ import type {
   FeedPage,
   FeedScopeCursor,
 } from '#apollo/feed/types';
-import type { RowStore, RowWriter } from '#apollo/rowStore/rowStore';
-import type { RowWrites, ServerRow } from '#apollo/rowStore/rowWrites';
+import type { RowStore, RowWriter } from '#replica/rowStore';
+import type { RowWrites, ServerRow } from '#replica/rowWrites';
 import { SyncPageStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -163,7 +163,11 @@ function rowsOfList(store: RowStore, listId: string) {
   });
 }
 
-const pageOf = (rows: RowWrites, entry: Record<string, unknown>): FeedPage => {
+const pageOf = (
+  rows: RowWrites,
+  entry: Record<string, unknown>,
+  readAt: number,
+): FeedPage => {
   const scopeId = textOf(isRecord(entry.scope) ? entry.scope.id : null) ?? '';
   const cursor = textOf(entry.cursor);
   const status = isStatus(entry.status) ? entry.status : SyncPageStatus.Current;
@@ -178,6 +182,7 @@ const pageOf = (rows: RowWrites, entry: Record<string, unknown>): FeedPage => {
       rows.applyServer({
         rows: serverRowsOf(entry.changed),
         removed: removedOf(entry.removed),
+        readAt,
         also: tx => {
           if (cursor) writeCursor(tx, scopeId, cursor);
         },
@@ -191,6 +196,7 @@ function rowFeedAdapter(rows: RowWrites, store: RowStore): FeedAdapter {
     kind: SyncScopeKind.ShoppingList,
 
     async pull(client, scopes: readonly FeedScopeCursor[]) {
+      const readAt = Date.now();
       const { data, error } = await rawQuery(client, ListFeedChangesDocument, {
         input: {
           scopes: scopes.map(({ id, cursor }) => ({
@@ -204,12 +210,13 @@ function rowFeedAdapter(rows: RowWrites, store: RowStore): FeedAdapter {
       if (error || !Array.isArray(pages)) return { error };
       return {
         data: pages.flatMap((page: unknown) =>
-          isRecord(page) ? [pageOf(rows, page)] : [],
+          isRecord(page) ? [pageOf(rows, page, readAt)] : [],
         ),
       };
     },
 
     async snapshot(client, id) {
+      const readAt = Date.now();
       const answer = await readWholeScope<unknown>(async after => {
         const { data, error } = await rawQuery(
           client,
@@ -256,6 +263,7 @@ function rowFeedAdapter(rows: RowWrites, store: RowStore): FeedAdapter {
               removed: rowsOfList(store, id).filter(
                 ({ table, id: rowId }) => !kept.has(`${table}:${rowId}`),
               ),
+              readAt,
               also: tx => {
                 if (cursor) writeCursor(tx, id, cursor, Date.now());
               },

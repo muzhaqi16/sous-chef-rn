@@ -94,6 +94,7 @@ import type { IResolvers } from '@graphql-tools/utils';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { landSeededListRows } from './listRowSeed';
+import { ListFeedChangesDocument } from '#features/shoppingList/offline/listFeed.generated';
 
 /**
  * Centralized Apollo testing helper. Every test mounts under Apollo's
@@ -1700,6 +1701,35 @@ export const completeSeed = (
   data: unknown,
 ): unknown => completeFromSchema(document, variables ?? {}, data, false, false);
 
+/**
+ * A list row a seed lands in the row store, completed as one row of a feed
+ * page, so it holds every field the feed's selection, and so its table, has.
+ */
+function completeListRow(
+  row: Record<string, unknown>,
+): Record<string, unknown> {
+  const answer = completeSeed(
+    ListFeedChangesDocument,
+    { input: { scopes: [] } },
+    { syncChanges: [{ changed: [row] }] },
+  );
+  const [page]: unknown[] =
+    isRecord(answer) && Array.isArray(answer.syncChanges)
+      ? answer.syncChanges
+      : [];
+  const [completed]: unknown[] =
+    isRecord(page) && Array.isArray(page.changed) ? page.changed : [];
+  // A failed completion hands the seed back as it was: say so, never land it.
+  if (!isRecord(completed) || completed === row) {
+    throw new Error(
+      `completeListRow: the feed does not complete a ${String(
+        row.__typename,
+      )} row`,
+    );
+  }
+  return completed;
+}
+
 /** A query whose only selection is the fragment, on its type's seed root. */
 function fragmentAsQuery(
   fragment: DocumentNode,
@@ -1741,7 +1771,7 @@ export function seedQuery<
     ...options,
     data,
   } as Cache.WriteQueryOptions<TData, TVariables>);
-  landSeededListRows(data);
+  landSeededListRows(data, completeListRow);
 }
 
 /** {@link seedQuery} for `cache.writeFragment`. */
@@ -1766,7 +1796,7 @@ export function seedFragment<
     ...options,
     data: row ?? options.data,
   } as Cache.WriteFragmentOptions<TData, TVariables>);
-  landSeededListRows(row ?? options.data);
+  landSeededListRows(row ?? options.data, completeListRow);
 }
 
 /**

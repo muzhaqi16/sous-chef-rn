@@ -1,24 +1,93 @@
 import { requirePlatform } from '#platform/install';
-import type { SqlConnection, SqlRow, SqlValue } from '#platform/ports';
-import { markDuration } from '#utils/measureMarks';
+import type {
+  RowDatabaseOpening,
+  SqlConnection,
+  SqlRow,
+  SqlValue,
+} from '#platform/ports';
 
-/** What a store holds, at a version a change to any table moves. */
+/** A column a table holds besides `id`, with its SQL type. */
+export interface ColumnSchema {
+  name: string;
+  type: string;
+}
+
+/** One table as the store must hold it. */
+export interface TableSchema {
+  name: string;
+  columns: readonly ColumnSchema[];
+  /** Statements that make its indexes, when missing. */
+  indexes: readonly string[];
+}
+
+/** What a store holds: each table is brought to its definition on open. */
 export interface RowSchema {
-  version: number;
-  /** The tables `statements` make, dropped when the version moves. */
-  tables: readonly string[];
-  statements: readonly string[];
+  tables: readonly TableSchema[];
 }
 
 /**
  * The store's own tables: the server's copy of a row a pending write touched,
- * and how far each scope has been read.
+ * how far each scope has been read, and the removals kept against older reads.
  */
-const KERNEL_TABLES = ['row_shadow', 'sync_cursor'];
+const KERNEL_TABLES = ['row_shadow', 'sync_cursor', 'row_tombstone'];
 const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_shadow (table_name TEXT NOT NULL, id TEXT NOT NULL, row TEXT, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS sync_cursor (scope_id TEXT PRIMARY KEY, cursor TEXT, snapshot_at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS row_tombstone (table_name TEXT NOT NULL, id TEXT NOT NULL, removed_at INTEGER NOT NULL, PRIMARY KEY (table_name, id))',
 ];
+
+const createStatement = (name: string, columns: readonly ColumnSchema[]) =>
+  `CREATE TABLE ${name} (id TEXT PRIMARY KEY${columns
+    .map(column => `, ${column.name} ${column.type}`)
+    .join('')})`;
+
+/**
+ * Brings one table to its definition, keeping its rows: a new column is added
+ * in place, and a column removed or retyped rebuilds the table with the
+ * columns that kept their type. A rebuilt table's shadows go, as the server's
+ * copy is read again. True when the table held rows and had to change.
+ */
+function holdTable(connection: SqlConnection, table: TableSchema): boolean {
+  const held = new Map(
+    connection
+      .run(`PRAGMA table_info(${table.name})`)
+      .map(column => [String(column.name), String(column.type)]),
+  );
+  if (held.size === 0) {
+    connection.run(createStatement(table.name, table.columns));
+    return false;
+  }
+  const kept = (name: string, type: string) =>
+    name === 'id' ||
+    table.columns.some(column => column.name === name && column.type === type);
+  if ([...held].every(([name, type]) => kept(name, type))) {
+    const added = table.columns.filter(column => !held.has(column.name));
+    for (const column of added) {
+      connection.run(
+        `ALTER TABLE ${table.name} ADD COLUMN ${column.name} ${column.type}`,
+      );
+    }
+    return added.length > 0;
+  }
+  const shared = [
+    'id',
+    ...table.columns
+      .filter(column => held.get(column.name) === column.type)
+      .map(column => column.name),
+  ].join(', ');
+  const next = `${table.name}__next`;
+  connection.run('BEGIN');
+  connection.run(`DROP TABLE IF EXISTS ${next}`);
+  connection.run(createStatement(next, table.columns));
+  connection.run(
+    `INSERT INTO ${next} (${shared}) SELECT ${shared} FROM ${table.name}`,
+  );
+  connection.run(`DROP TABLE ${table.name}`);
+  connection.run(`ALTER TABLE ${next} RENAME TO ${table.name}`);
+  connection.run('DELETE FROM row_shadow WHERE table_name = ?', [table.name]);
+  connection.run('COMMIT');
+  return true;
+}
 
 /** A table's row by column; `id` is every table's key. */
 export type Row = Readonly<Record<string, SqlValue>> & { readonly id: string };
@@ -62,32 +131,30 @@ export class RowStore {
   private readonly tableChanges = new Map<string, number>();
   private readonly rowChanges = new Map<string, number>();
 
-  private constructor(private readonly connection: SqlConnection) {}
+  private constructor(
+    private readonly connection: SqlConnection,
+    /** How the host opened the database, for the launch to report. */
+    readonly opening: RowDatabaseOpening,
+  ) {}
 
   /**
-   * Opens `name` at `schema`'s version; null where the host cannot open an
-   * encrypted database. Its rows are a copy of the server's, so a database
-   * made for another version drops them, with their shadows and positions,
-   * and the next pass reads them again. A deleted row is overwritten, so
-   * emptying the store leaves none of it in the file.
+   * Opens `name` with each table brought to its definition, its rows kept: an
+   * app update must not leave an offline person with nothing. A table that
+   * changed reads in full once the server is reachable, as every position is
+   * dropped. A deleted row is overwritten, so emptying the store leaves none
+   * of it in the file.
    */
-  static open(name: string, schema: RowSchema): RowStore | null {
-    const connecting = performance.now();
-    const connection = requirePlatform('rowDatabase').open(name);
-    markDuration('rowStoreConnect', performance.now() - connecting);
-    if (!connection) return null;
+  static open(name: string, schema: RowSchema): RowStore {
+    const { connection, opening } = requirePlatform('rowDatabase').open(name);
     connection.run('PRAGMA secure_delete = ON');
-    const [held] = connection.run('PRAGMA user_version');
-    if (held?.user_version !== schema.version) {
-      for (const table of [...schema.tables, ...KERNEL_TABLES]) {
-        connection.run(`DROP TABLE IF EXISTS ${table}`);
-      }
-      connection.run(`PRAGMA user_version = ${schema.version}`);
+    for (const statement of KERNEL_SCHEMA) connection.run(statement);
+    let changed = false;
+    for (const table of schema.tables) {
+      changed = holdTable(connection, table) || changed;
+      for (const statement of table.indexes) connection.run(statement);
     }
-    for (const statement of [...KERNEL_SCHEMA, ...schema.statements]) {
-      connection.run(statement);
-    }
-    return new RowStore(connection);
+    if (changed) connection.run('DELETE FROM sync_cursor');
+    return new RowStore(connection, opening);
   }
 
   read(sql: string, params: readonly SqlValue[] = []): SqlRow[] {

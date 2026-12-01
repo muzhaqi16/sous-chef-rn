@@ -1,4 +1,7 @@
 import { InMemoryCache } from '@apollo/client';
+import { createNodeRowDatabase } from '#/test-utils/nodeRowDatabase';
+import { emitHistogram } from '#utils/emitHistogram';
+import { resetLaunchStages } from '#utils/launchStage';
 import { requirePlatform } from '#platform/install';
 import { buildAllows } from '#config/buildFlags';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
@@ -19,9 +22,19 @@ import {
   restoreListRows,
 } from '../listRowStore';
 
+// Jest runs no dynamic `import()`, so the emit itself is what the store promises.
+jest.mock('#utils/emitHistogram');
+
 jest.mock('#config/buildFlags', () => ({
   buildAllows: jest.fn(() => true),
 }));
+
+beforeEach(() => {
+  (globalThis as { __APP_START_TIMESTAMP?: number }).__APP_START_TIMESTAMP =
+    Date.now();
+  resetLaunchStages();
+  jest.mocked(emitHistogram).mockClear();
+});
 
 afterEach(() => {
   resetSessionScopedStores();
@@ -44,7 +57,7 @@ describe('the list store at the restore step', () => {
 
   it('opens, and shows the list writes through the cache’s pending writes', () => {
     const cache = new InMemoryCache();
-    const attach = jest.spyOn(pendingWritesOf(cache), 'attachRows');
+    const attach = jest.spyOn(pendingWritesOf(cache), 'setReplica');
 
     expect(restoreListRows(cache)).toBe(true);
 
@@ -61,19 +74,46 @@ describe('the list store at the restore step', () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    ['cannot encrypt it', () => null],
-    [
-      'fails to open it',
-      () => {
+  it('reports how it opened, and that held lists are ready', () => {
+    openListRowStore();
+
+    expect(emitHistogram).toHaveBeenCalledWith(
+      'app_replica_open_ms',
+      expect.any(Number),
+      { outcome: 'opened' },
+    );
+    expect(emitHistogram).toHaveBeenCalledWith(
+      'app_launch_stage_ms',
+      expect.any(Number),
+      { stage: 'held_data_ready' },
+    );
+  });
+
+  it('runs on a store in memory where the host has no file to give', () => {
+    const open = jest.spyOn(requirePlatform('rowDatabase'), 'open');
+    open.mockImplementation(name => ({
+      ...createNodeRowDatabase().open(name),
+      opening: 'memory',
+    }));
+
+    expect(restoreListRows(new InMemoryCache())).toBe(true);
+    expect(heldListRowStore()?.opening).toBe('memory');
+  });
+
+  it('leaves the lists in Apollo’s cache, reported, where the host fails to open', () => {
+    jest
+      .spyOn(requirePlatform('rowDatabase'), 'open')
+      .mockImplementation(() => {
         throw new Error('disk I/O error');
-      },
-    ],
-  ])('leaves the lists in Apollo’s cache where the host %s', (_, open) => {
-    jest.spyOn(requirePlatform('rowDatabase'), 'open').mockImplementation(open);
+      });
 
     expect(restoreListRows(new InMemoryCache())).toBe(false);
     expect(heldListRowStore()).toBeNull();
+    expect(emitHistogram).toHaveBeenCalledWith(
+      'app_replica_open_ms',
+      expect.any(Number),
+      { outcome: 'failed' },
+    );
   });
 });
 
@@ -98,7 +138,7 @@ describe('a session end', () => {
   it('deletes a database this process never opened', () => {
     memoryRowDatabase()
       .open(LIST_ROWS_DATABASE)
-      ?.run('CREATE TABLE left_behind (id TEXT PRIMARY KEY)');
+      .connection.run('CREATE TABLE left_behind (id TEXT PRIMARY KEY)');
 
     resetSessionScopedStores();
 

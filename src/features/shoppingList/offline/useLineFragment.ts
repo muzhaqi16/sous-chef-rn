@@ -1,4 +1,5 @@
 import type { MaybeMasked, TypedDocumentNode } from '@apollo/client';
+import { absentFieldsOf } from '#replica/rowTables';
 import { useFragment } from '@apollo/client/react';
 import {
   Kind,
@@ -41,7 +42,8 @@ function definitionOf(
  * A line read by its own fragment: from Apollo's cache, or with the
  * `listRowStore` flag on from the row store. The store holds every field the
  * line's readers select (its `ShoppingListItemReaders`), so a fragment's
- * selection picked out of it is the fragment's whole answer.
+ * selection picked out of it is the fragment's whole answer, unless a field
+ * it selects was never filled; then the read is partial, as Apollo's is.
  */
 export function useLineFragment<TData>({
   fragment,
@@ -66,10 +68,23 @@ export function useLineFragment<TData>({
     ...line,
     __typename: 'ShoppingListItem',
   });
+  const absent = absentFieldsOf(line);
+  const lacking = definition.selectionSet.selections.some(
+    node => node.kind === Kind.FIELD && absent.has(node.name.value),
+  );
   // Picked by the fragment's own selection, so it is the fragment's shape.
-  return {
-    data: data as MaybeMasked<TData>,
-    dataState: 'complete',
-    complete: true,
-  };
+  return lacking
+    ? {
+        data: data as Extract<
+          useFragment.Result<TData>,
+          { complete: false }
+        >['data'],
+        dataState: 'partial',
+        complete: false,
+      }
+    : {
+        data: data as MaybeMasked<TData>,
+        dataState: 'complete',
+        complete: true,
+      };
 }

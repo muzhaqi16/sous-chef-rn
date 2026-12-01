@@ -1,5 +1,4 @@
 import {
-  LIST_ROWS_VERSION,
   LIST_ROW_TABLES,
   SHOPPING_LIST_ITEM_TABLE,
 } from '#features/shoppingList/offline/listRows.generated';
@@ -19,11 +18,7 @@ const LINE = {
 };
 
 function listStore(): RowStore {
-  const store = RowStore.open(
-    'row-tables-test',
-    schemaOf(LIST_ROWS_VERSION, LIST_ROW_TABLES),
-  );
-  if (!store) throw new Error('the test host opens every database');
+  const store = RowStore.open('row-tables-test', schemaOf(LIST_ROW_TABLES));
   return store;
 }
 

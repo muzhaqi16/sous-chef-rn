@@ -9,7 +9,6 @@
  * Usage:  node scripts/generate-row-tables.mjs [--check]
  *   --check  fail when the file is stale, and write nothing.
  */
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import {
   getNamedType,
@@ -24,53 +23,9 @@ import {
 } from 'graphql';
 import { fromRoot } from './lib/tooling.mjs';
 import { loadDocuments, loadSchema } from './lib/graphqlDocuments.mjs';
+import { REPLICA_SCOPES } from './lib/replicaScopes.mjs';
 
 const CHECK = process.argv.includes('--check');
-const OUT = fromRoot(
-  'src',
-  'features',
-  'shoppingList',
-  'offline',
-  'listRows.generated.ts',
-);
-
-/** The documents whose rows the store holds: a pull and a snapshot. */
-const OPERATIONS = ['ListFeedChanges', 'ListFeedSnapshot'];
-
-/**
- * One table per row type. `lifted` copies a nested leaf into a column a query
- * filters or sorts on; `indexes` serve the list's own reads.
- */
-const TABLES = [
-  {
-    table: 'shopping_list',
-    typename: 'ShoppingList',
-    constant: 'SHOPPING_LIST_TABLE',
-    rowType: 'ShoppingListRow',
-    lifted: [],
-    indexes: [],
-  },
-  {
-    table: 'shopping_list_item',
-    typename: 'ShoppingListItem',
-    constant: 'SHOPPING_LIST_ITEM_TABLE',
-    rowType: 'ShoppingListItemRow',
-    lifted: [
-      { name: 'listId', path: ['shoppingList', 'id'] },
-      { name: 'isPurchased', path: ['purchaseInfo', 'isPurchased'] },
-    ],
-    indexes: [['listId', 'isPurchased', 'sortOrder']],
-  },
-  {
-    table: 'shopping_list_collaborator',
-    typename: 'ShoppingListCollaborator',
-    constant: 'SHOPPING_LIST_COLLABORATOR_TABLE',
-    rowType: 'ShoppingListCollaboratorRow',
-    lifted: [{ name: 'listId', path: ['shoppingList', 'id'] }],
-    indexes: [['listId']],
-  },
-];
-
 /** Codegen's scalar map, output side (`codegen.ts`). */
 const SCALARS = {
   ID: 'string',
@@ -94,7 +49,8 @@ const SCALARS = {
 
 const schema = loadSchema('generate-row-tables');
 const { fragments, operations } = loadDocuments();
-const enumsUsed = new Set();
+/** The enums the scope being generated names, for its imports. */
+let enumsUsed = new Set();
 
 /** Whether a selection under `condition` applies to `typeName`. */
 function appliesTo(condition, typeName) {
@@ -138,7 +94,7 @@ function fieldsOf(selectionSet, typeName, into = new Map()) {
 }
 
 /** Every selection set the operations make on the row type's entries. */
-function rowSelections(typeName) {
+function rowSelections(typeName, operationNames) {
   const found = [];
   const visit = (selectionSet, parentType) => {
     for (const selection of selectionSet?.selections ?? []) {
@@ -156,7 +112,7 @@ function rowSelections(typeName) {
       }
     }
   };
-  for (const name of OPERATIONS) {
+  for (const name of operationNames) {
     const operation = operations.find(op => op.name === name);
     if (!operation) throw new Error(`No operation ${name} in the documents`);
     visit(operation.ast.selectionSet, schema.getQueryType());
@@ -276,50 +232,64 @@ function liftedOf(rowType, { name, path }) {
   return { name, path, kind, ts };
 }
 
-const tables = TABLES.map(spec => {
-  const type = schema.getType(spec.typename);
-  const merged = new Map();
-  for (const set of rowSelections(spec.typename)) {
-    fieldsOf(set, spec.typename, merged);
-  }
-  if (!merged.has('id')) throw new Error(`${spec.typename} rows select no id`);
-  const keys = [...merged.keys()].sort((a, b) =>
-    a === 'id' ? -1 : b === 'id' ? 1 : a.localeCompare(b),
-  );
-  const fields = keys.map(key => ({
-    key,
-    ts: fieldType(type, key, merged.get(key)),
-    ...columnOf(type, key, merged.get(key)),
-  }));
-  const lifted = spec.lifted.map(entry => liftedOf(spec.typename, entry));
-  for (const entry of lifted) {
-    if (merged.has(entry.name)) {
-      throw new Error(
-        `${spec.typename}.${entry.name} is both selected and lifted`,
-      );
+/** Writes, or with `--check` compares, one scope's generated module. */
+function generateScope(scope) {
+  enumsUsed = new Set();
+  const tables = scope.tables.map(spec => {
+    const type = schema.getType(spec.typename);
+    const merged = new Map();
+    for (const set of rowSelections(spec.typename, scope.operations)) {
+      fieldsOf(set, spec.typename, merged);
     }
-  }
-  return { ...spec, fields, lifted };
-});
+    if (!merged.has('id'))
+      throw new Error(`${spec.typename} rows select no id`);
+    const keys = [...merged.keys()].sort((a, b) =>
+      a === 'id' ? -1 : b === 'id' ? 1 : a.localeCompare(b),
+    );
+    const fields = keys.map(key => ({
+      key,
+      ts: fieldType(type, key, merged.get(key)),
+      ...columnOf(type, key, merged.get(key)),
+    }));
+    const lifted = spec.lifted.map(entry => liftedOf(spec.typename, entry));
+    for (const entry of lifted) {
+      if (merged.has(entry.name)) {
+        throw new Error(
+          `${spec.typename}.${entry.name} is both selected and lifted`,
+        );
+      }
+    }
+    return { ...spec, fields, lifted };
+  });
 
-const renderTable = table => {
-  const rowFields = [
-    ...table.fields.map(
+  const renderTable = table => {
+    const fieldsType = table.rowType.replace(/Row$/, 'Fields');
+    const answer = table.fields.map(
       field => `  ${field.key}: ${field.ts.replace(/\n/g, '\n  ')};`,
-    ),
-    ...table.lifted.map(
+    );
+    const lifted = table.lifted.map(
       entry =>
         `  /** Copied from \`${entry.path.join('.')}\`. */\n  ${entry.name}: ${
           entry.ts
         };`,
-    ),
-  ];
-  return `/** A \`${table.typename}\` row as the list feed answers it. */
-export interface ${table.rowType} {
-${rowFields.join('\n')}
+    );
+    return `/** A \`${table.typename}\` row as the ${
+      scope.name
+    } feed answers it, and as a write puts it. */
+export interface ${fieldsType} {
+${answer.join('\n')}
 }
 
-export const ${table.constant}: RowTable<${table.rowType}> = {
+/** A \`${table.typename}\` row as the store reads it back. */
+${
+  lifted.length === 0
+    ? `export type ${table.rowType} = ${fieldsType};`
+    : `export interface ${table.rowType} extends ${fieldsType} {\n${lifted.join(
+        '\n',
+      )}\n}`
+}
+
+export const ${table.constant}: RowTable<${table.rowType}, ${fieldsType}> = {
   name: '${table.table}',
   typename: '${table.typename}',
   columns: [
@@ -349,13 +319,11 @@ ${table.fields
     .join(', ')}],
 };
 `;
-};
+  };
 
-const body = tables.map(renderTable).join('\n');
-const version =
-  createHash('sha256').update(body).digest().readUInt32BE(0) & 0x7fffffff;
+  const body = tables.map(renderTable).join('\n');
 
-const next = `// Generated by scripts/generate-row-tables.mjs. Do not edit.
+  const next = `// Generated by scripts/generate-row-tables.mjs. Do not edit.
 ${
   enumsUsed.size > 0
     ? `import type {\n${[...enumsUsed]
@@ -363,30 +331,32 @@ ${
         .map(name => `  ${name},`)
         .join('\n')}\n} from '#graphql/generated/schemaTypes';\n`
     : ''
-}import type { RowTable } from '#apollo/rowStore/rowTables';
-
-/** Moves whenever a table below changes; the store's \`user_version\`. */
-export const LIST_ROWS_VERSION = ${version};
+}import type { RowTable } from '#replica/rowTables';
 
 ${body}
-/** Every table the list store holds, in the order they are made. */
-export const LIST_ROW_TABLES = [
+/** Every table the ${scope.name} store holds, in the order they are made. */
+export const ${scope.tablesConstant} = [
 ${tables.map(table => `  ${table.constant},`).join('\n')}
 ] as const;
 `;
 
-const current = existsSync(OUT) ? readFileSync(OUT, 'utf8') : null;
-if (CHECK) {
-  if (current !== next) {
-    console.error(
-      '✗ listRows.generated.ts is out of date: run npm run codegen',
-    );
-    process.exit(1);
+  const out = fromRoot(...scope.out);
+  const current = existsSync(out) ? readFileSync(out, 'utf8') : null;
+  const file = scope.out.at(-1);
+  if (CHECK) {
+    if (current !== next) {
+      console.error(`✗ ${file} is out of date: run npm run codegen`);
+      return false;
+    }
+    console.log(`✓ ${tables.length} ${scope.name} row tables up to date`);
+  } else if (current !== next) {
+    writeFileSync(out, next);
+    console.log(`✓ wrote ${tables.length} ${scope.name} row tables`);
+  } else {
+    console.log(`✓ ${tables.length} ${scope.name} row tables already current`);
   }
-  console.log(`✓ ${tables.length} list row tables up to date`);
-} else if (current !== next) {
-  writeFileSync(OUT, next);
-  console.log(`✓ wrote ${tables.length} list row tables`);
-} else {
-  console.log(`✓ ${tables.length} list row tables already current`);
+  return true;
 }
+
+const fresh = REPLICA_SCOPES.map(scope => generateScope(scope));
+if (fresh.includes(false)) process.exit(1);

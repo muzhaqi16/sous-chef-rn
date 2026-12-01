@@ -1,6 +1,6 @@
 import { appConfig } from '#config/appConfig';
 import { resolveFeatureFlags } from '#config/featureFlags';
-import type { ServerRow } from '#apollo/rowStore/rowWrites';
+import type { ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 
 type ListRowStoreModule =
@@ -30,9 +30,13 @@ export function openListRowStoreForSeeds(): void {
 
 /**
  * In the spike build, the list rows a cache seed holds land in the row store
- * too, as the device holds them there, once the suite has opened it.
+ * too, as the device holds them there, once the suite has opened it. Each is
+ * completed for the feed's selection (`complete`), as the feed answers it.
  */
-export function landSeededListRows(data: unknown): void {
+export function landSeededListRows(
+  data: unknown,
+  complete: (row: Record<string, unknown>) => Record<string, unknown>,
+): void {
   if (!LIST_ROW_STORE_ON) return;
   const { LIST_ROW_TABLES } = jest.requireActual<ListRowsModule>(
     '#features/shoppingList/offline/listRows.generated',
@@ -50,7 +54,7 @@ export function landSeededListRows(data: unknown): void {
     const { __typename: typename, id } = value;
     const table = typeof typename === 'string' ? tableOf.get(typename) : null;
     if (table && typeof id === 'string') {
-      rows.push({ table, row: { ...value, id } });
+      rows.push({ table, row: { ...complete(value), id } });
     }
     Object.values(value).forEach(visit);
   };

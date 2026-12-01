@@ -1,6 +1,6 @@
-import { decodeRow } from '#apollo/rowStore/rowTables';
-import type { RowStore } from '#apollo/rowStore/rowStore';
-import { useTableRead } from '#apollo/rowStore/useLiveRows';
+import { decodeRow } from '#replica/rowTables';
+import type { RowStore } from '#replica/rowStore';
+import { useTableRead } from '#replica/useLiveRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import type { GetShoppingListsLiteQuery } from '#features/shoppingList/graphql/shoppingList.generated';

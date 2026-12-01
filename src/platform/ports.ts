@@ -231,13 +231,27 @@ export interface SqlConnection {
 }
 
 /**
+ * How a database opened: from its file, made anew because its file could not
+ * be read under the key, or in memory because no file could be used.
+ */
+export type RowDatabaseOpening = 'opened' | 'remade' | 'memory';
+
+export interface OpenedDatabase {
+  connection: SqlConnection;
+  opening: RowDatabaseOpening;
+}
+
+/**
  * The device's SQLite databases, encrypted at rest. Synchronous, as the driver
  * is: the key is the one device storage opened with, so a database opens once
  * storage is ready, in the same step that reads the rest of it.
  */
 export interface RowDatabase {
-  /** Opens or creates `name`; null where the host cannot encrypt it. */
-  open(name: string): SqlConnection | null;
+  /**
+   * Opens or creates `name`. Where no encrypted file can be used, the database
+   * is held in memory for the run, so nothing reaches the disk.
+   */
+  open(name: string): OpenedDatabase;
   /** Deletes `name` and everything it holds. */
   remove(name: string): void;
 }

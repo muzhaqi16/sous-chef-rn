@@ -3,9 +3,9 @@ import { makeCache } from '#apollo/cache';
 import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
 import { LOCAL_WRITES } from '#apollo/pendingWrites/localWriteRegistry';
 import type { PendingWrite } from '#apollo/pendingWrites/types';
-import { RowStore } from '#apollo/rowStore/rowStore';
-import { decodeRow, schemaOf } from '#apollo/rowStore/rowTables';
-import { RowWrites } from '#apollo/rowStore/rowWrites';
+import { RowStore } from '#replica/rowStore';
+import { decodeRow, schemaOf } from '#replica/rowTables';
+import { RowWrites } from '#replica/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   AddItemToShoppingListDocument,
@@ -15,7 +15,6 @@ import {
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
-  LIST_ROWS_VERSION,
   LIST_ROW_TABLES,
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
@@ -24,6 +23,7 @@ import { LIST_ROW_MUTATORS } from '../localWrites';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import { Items_ItemDepartmentFragmentDoc } from '#entities/shoppingList/items.generated';
 import { StoreDepartment } from '#graphql/generated/schemaTypes';
+import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
 
 /**
  * Each list write's change in the row store: it shows at once, holds across a
@@ -36,17 +36,31 @@ let name = '';
 let store: RowStore;
 let rows: RowWrites;
 
+/**
+ * A write as the queue makes it: the caller's inputs, and what its capture
+ * reads from the rows and from `reference`, the online tier's cache.
+ */
 const writeOf = (
   document: DocumentNode,
   variables: Record<string, unknown>,
-  inputs: Record<string, unknown>,
-): PendingWrite => ({
-  id: `${operationNameOf(document)}-${Math.random()}`,
-  operationName: operationNameOf(document),
-  document,
-  variables,
-  inputs,
-});
+  given: Record<string, unknown>,
+  reference = makeCache(),
+): PendingWrite => {
+  const operationName = operationNameOf(document);
+  return {
+    id: `${operationName}-${Math.random()}`,
+    operationName,
+    document,
+    variables,
+    inputs: {
+      ...given,
+      ...rows.capture(operationName, variables, {
+        given,
+        reference: referenceReaderOf(reference),
+      }),
+    },
+  };
+};
 
 const line = (id: string) => {
   const [row] = store.read('SELECT * FROM shopping_list_item WHERE id = ?', [
@@ -65,11 +79,7 @@ const shadowCount = () =>
 
 /** The writes made so far, opened again over the same database. */
 function reopen(pending: readonly PendingWrite[]) {
-  const again = RowStore.open(
-    name,
-    schemaOf(LIST_ROWS_VERSION, LIST_ROW_TABLES),
-  );
-  if (!again) throw new Error('the test host opens every database');
+  const again = RowStore.open(name, schemaOf(LIST_ROW_TABLES));
   store = again;
   rows = new RowWrites(store, LIST_ROW_TABLES, LIST_ROW_MUTATORS);
   rows.restore(pending);
@@ -159,17 +169,51 @@ describe('AddItemToShoppingList', () => {
       ],
       now: NOW,
     };
-    const operationName = operationNameOf(AddItemToShoppingListDocument);
 
     rows.begin(
-      writeOf(AddItemToShoppingListDocument, variables, {
-        ...given,
-        ...rows.capture(operationName, variables, { given, reference }),
-      }),
+      writeOf(AddItemToShoppingListDocument, variables, given, reference),
     );
 
     expect(line('new-1')).toMatchObject({
       storeDepartment: StoreDepartment.DairyEggs,
+    });
+  });
+
+  it('holds its catalog item whole: what the client holds, else neutral', () => {
+    const reference = makeCache();
+    seedFragment(reference, {
+      fragment: Items_ItemDepartmentFragmentDoc,
+      fragmentName: 'items_itemDepartment',
+      id: reference.identify({ __typename: 'Item', id: 'item-eggs' }),
+      data: { id: 'item-eggs', storeDepartment: StoreDepartment.DairyEggs },
+    });
+
+    rows.begin(
+      writeOf(
+        AddItemToShoppingListDocument,
+        { input: { shoppingListId: 'list-1', items: [{ id: 'new-1' }] } },
+        {
+          listId: 'list-1',
+          rows: [
+            {
+              id: 'new-1',
+              shoppingListId: 'list-1',
+              itemName: 'Eggs',
+              itemId: 'item-eggs',
+            },
+          ],
+          now: NOW,
+        },
+        reference,
+      ),
+    );
+
+    expect(line('new-1')?.item).toMatchObject({
+      id: 'item-eggs',
+      storeDepartment: StoreDepartment.DairyEggs,
+      images: [],
+      photos: [],
+      imageUrl: null,
     });
   });
 
@@ -273,7 +317,7 @@ describe('UpdateShoppingListItem', () => {
     );
     const captured = rows.capture(write.operationName, write.variables, {
       given: write.inputs,
-      reference: makeCache(),
+      reference: referenceReaderOf(makeCache()),
     });
 
     rows.begin(write);
@@ -383,7 +427,7 @@ describe('CreateShoppingList', () => {
 describe('a catalog merge', () => {
   it('drops the minted line and moves the tick queued behind it onto the kept line', () => {
     const pending = new PendingWrites(makeCache(), LOCAL_WRITES);
-    pending.attachRows(rows);
+    pending.setReplica(rows);
     const add = pending.begin(
       AddItemToShoppingListDocument,
       {

@@ -2,14 +2,27 @@ import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { makeQueuedMutation } from '#/test-utils/queuedMutation';
 import { RowStore, type RowChange, type RowSchema } from '../rowStore';
 
+const LINE_COLUMNS = [
+  { name: 'name', type: 'TEXT' },
+  { name: 'done', type: 'INTEGER' },
+];
+
 const SCHEMA: RowSchema = {
-  version: 1,
-  tables: ['line', 'list'],
-  statements: [
-    'CREATE TABLE IF NOT EXISTS line (id TEXT PRIMARY KEY, name TEXT, done INTEGER)',
-    'CREATE TABLE IF NOT EXISTS list (id TEXT PRIMARY KEY, name TEXT)',
+  tables: [
+    { name: 'line', columns: LINE_COLUMNS, indexes: [] },
+    { name: 'list', columns: [{ name: 'name', type: 'TEXT' }], indexes: [] },
   ],
 };
+
+/** SCHEMA with the line table's columns replaced. */
+const withLineColumns = (
+  columns: { name: string; type: string }[],
+): RowSchema => ({
+  tables: [
+    { name: 'line', columns, indexes: [] },
+    { name: 'list', columns: [{ name: 'name', type: 'TEXT' }], indexes: [] },
+  ],
+});
 
 let opened = 0;
 
@@ -17,7 +30,6 @@ let opened = 0;
 function openStore(): RowStore {
   opened += 1;
   const store = RowStore.open(`row-store-test-${opened}`, SCHEMA);
-  if (!store) throw new Error('the test host opens every database');
   return store;
 }
 
@@ -111,10 +123,11 @@ describe('RowStore', () => {
 
     const again = RowStore.open(`row-store-test-${opened}`, SCHEMA);
 
-    expect(again && names(again)).toEqual(['Milk']);
+    expect(names(again)).toEqual(['Milk']);
   });
 
-  it('drops the rows, shadows and positions of an older schema, and leaves the queue', () => {
+  /** A store written at SCHEMA, with a row, a shadow and a position. */
+  const writtenEarlier = () => {
     const first = openStore();
     first.transaction(tx => {
       tx.put('line', { id: 'a', name: 'Milk', done: 0 });
@@ -126,28 +139,53 @@ describe('RowStore', () => {
       );
     });
     first.close();
+  };
+
+  it('adds a new column in place, keeping the rows, and reads every scope again', () => {
+    writtenEarlier();
     queueStore.setCurrentUserId('user-1');
     queueStore.addMutation(makeQueuedMutation({ id: 'queued-1' }));
 
-    const next = RowStore.open(`row-store-test-${opened}`, {
-      ...SCHEMA,
-      version: 2,
-    });
+    const next = RowStore.open(
+      `row-store-test-${opened}`,
+      withLineColumns([...LINE_COLUMNS, { name: 'quantity', type: 'REAL' }]),
+    );
 
-    expect(next && names(next)).toEqual([]);
-    expect(next?.read('SELECT * FROM row_shadow')).toEqual([]);
-    expect(next?.read('SELECT * FROM sync_cursor')).toEqual([]);
+    expect(next.read('SELECT id, name, quantity FROM line')).toEqual([
+      { id: 'a', name: 'Milk', quantity: null },
+    ]);
+    expect(next.read('SELECT id FROM row_shadow')).toEqual([{ id: 'a' }]);
+    expect(next.read('SELECT * FROM sync_cursor')).toEqual([]);
     expect(queueStore.getMutation('queued-1')).toBeDefined();
     queueStore.clearQueueForUser('user-1');
   });
 
-  it('keeps what the same schema wrote', () => {
-    const first = openStore();
-    first.transaction(tx => tx.put('line', { id: 'a', name: 'Milk', done: 0 }));
-    first.close();
+  it('rebuilds a table whose column changed, keeping the columns that did not', () => {
+    writtenEarlier();
+
+    const next = RowStore.open(
+      `row-store-test-${opened}`,
+      withLineColumns([
+        { name: 'name', type: 'TEXT' },
+        { name: 'done', type: 'TEXT' },
+      ]),
+    );
+
+    expect(next.read('SELECT id, name, done FROM line')).toEqual([
+      { id: 'a', name: 'Milk', done: null },
+    ]);
+    expect(next.read('SELECT * FROM row_shadow')).toEqual([]);
+    expect(next.read('SELECT * FROM sync_cursor')).toEqual([]);
+  });
+
+  it('keeps what the same schema wrote, positions included', () => {
+    writtenEarlier();
 
     const again = RowStore.open(`row-store-test-${opened}`, SCHEMA);
 
-    expect(again && names(again)).toEqual(['Milk']);
+    expect(names(again)).toEqual(['Milk']);
+    expect(again.read('SELECT scope_id FROM sync_cursor')).toEqual([
+      { scope_id: 'list-1' },
+    ]);
   });
 });

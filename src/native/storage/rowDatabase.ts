@@ -1,5 +1,6 @@
 import { open, type DB as Database } from '@op-engineering/op-sqlite';
 import type {
+  OpenedDatabase,
   RowDatabase,
   SqlConnection,
   SqlRow,
@@ -11,8 +12,14 @@ import { DeviceKeyManager } from './deviceKey';
 import { hkdfSha256 } from './hkdf';
 import { isRecoveryStorage } from './mmkv';
 
-/** SQLite's "file is not a database": how a file under another key reads. */
-const SQLITE_NOTADB = 26;
+/**
+ * The first read's failures that mean the file itself cannot be read: under
+ * another key it reads as "not a database", and a damaged one as corrupt.
+ */
+const UNREADABLE_FILE = new Set([
+  11, // SQLITE_CORRUPT
+  26, // SQLITE_NOTADB
+]);
 
 const fileOf = (name: string) => `${name}.sqlite`;
 
@@ -29,28 +36,10 @@ function readsUnderKey(database: Database): boolean {
     database.executeSync('SELECT count(*) FROM sqlite_master');
     return true;
   } catch (error) {
-    if (isRecord(error) && error.code === SQLITE_NOTADB) return false;
+    const code = isRecord(error) ? error.code : undefined;
+    if (typeof code === 'number' && UNREADABLE_FILE.has(code)) return false;
     throw error;
   }
-}
-
-/**
- * SQLCipher under a key drawn from the one device storage opened with, so it
- * opens once storage is ready; none in storage's recovery state, where that
- * key could not be read and nothing secret is written. A file another key
- * wrote is made anew, as MMKV discards a file it cannot decrypt: its rows are
- * the server's, and the person's changes are in the queue.
- */
-function openEncrypted(name: string): Database | null {
-  if (isRecoveryStorage()) return null;
-  const held = DeviceKeyManager.heldKey();
-  if (!held) return null;
-  const options = { name: fileOf(name), encryptionKey: rawKeyOf(held.key) };
-  const database = open(options);
-  if (readsUnderKey(database)) return database;
-  logger.warn(`Row database "${name}" was under another key; made anew`);
-  database.delete();
-  return open(options);
 }
 
 const connectionOver = (database: Database): SqlConnection => ({
@@ -60,11 +49,45 @@ const connectionOver = (database: Database): SqlConnection => ({
   close: () => database.close(),
 });
 
-/** The device's SQLite files, through op-sqlite built with SQLCipher. */
+/** A database for this run only: nothing it holds reaches the disk. */
+const inMemory = (name: string): OpenedDatabase => ({
+  connection: connectionOver(open({ name, location: ':memory:' })),
+  opening: 'memory',
+});
+
+/**
+ * SQLCipher under a key drawn from the one device storage opened with. A file
+ * another key wrote, or a damaged one, is made anew, as MMKV discards a file
+ * it cannot decrypt: its rows are the server's, and the person's changes are
+ * in the queue.
+ */
+function openEncrypted(name: string, deviceKey: string): OpenedDatabase {
+  const options = { name: fileOf(name), encryptionKey: rawKeyOf(deviceKey) };
+  const database = open(options);
+  if (readsUnderKey(database)) {
+    return { connection: connectionOver(database), opening: 'opened' };
+  }
+  logger.warn(`Row database "${name}" could not be read; made anew`);
+  database.delete();
+  return { connection: connectionOver(open(options)), opening: 'remade' };
+}
+
+/**
+ * The device's SQLite files, through op-sqlite built with SQLCipher. In
+ * storage's recovery state the key could not be read and nothing secret is
+ * written, and a file that cannot be used must not stop the app: both run on
+ * a database in memory, which the feed fills again.
+ */
 export const sqliteRowDatabase: RowDatabase = {
   open(name) {
-    const database = openEncrypted(name);
-    return database ? connectionOver(database) : null;
+    const held = DeviceKeyManager.heldKey();
+    if (isRecoveryStorage() || !held) return inMemory(name);
+    try {
+      return openEncrypted(name, held.key);
+    } catch (error) {
+      logger.warn(`Row database "${name}" could not be used`, error);
+      return inMemory(name);
+    }
   },
   remove(name) {
     // Deleting reads nothing, so it needs no key.

@@ -1,7 +1,7 @@
 import { makeCache } from '#apollo/cache';
-import { RowStore } from '#apollo/rowStore/rowStore';
-import { decodeRow, schemaOf, type RowTable } from '#apollo/rowStore/rowTables';
-import { RowWrites } from '#apollo/rowStore/rowWrites';
+import { RowStore } from '#replica/rowStore';
+import { decodeRow, schemaOf, type RowTable } from '#replica/rowTables';
+import { RowWrites } from '#replica/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -55,14 +55,13 @@ const rename = (itemName: string) =>
 
 beforeEach(() => {
   opened += 1;
-  const held = RowStore.open(`routing-test-${opened}`, schemaOf(1, [LINE]));
-  if (!held) throw new Error('the test host opens every database');
+  const held = RowStore.open(`routing-test-${opened}`, schemaOf([LINE]));
   store = held;
   rows = new RowWrites(store, [LINE], {
     [operationNameOf(UpdateShoppingListItemDocument)]: {
       apply: (edit, { variables }) =>
         edit.patch(LINE, String(inputOf(variables).id), {
-          itemName: inputOf(variables).itemName,
+          itemName: String(inputOf(variables).itemName),
         }),
     },
   });
@@ -80,7 +79,7 @@ beforeEach(() => {
     ],
   });
   pending = new PendingWrites(makeCache(), LOCAL_WRITES);
-  pending.attachRows(rows);
+  pending.setReplica(rows);
 });
 
 describe('a write the row store binds', () => {
@@ -152,6 +151,24 @@ describe('a write the row store binds', () => {
     expect(shown()).toMatchObject({ itemName: 'Oat milk' });
   });
 
+  it('rebuilds the rows once at launch, from the stored queue', () => {
+    const launch = new PendingWrites(makeCache(), LOCAL_WRITES);
+    const restore = jest.spyOn(rows, 'restore');
+    const stored = {
+      id: 'stored-rename',
+      operationName: operationNameOf(UpdateShoppingListItemDocument),
+      document: UpdateShoppingListItemDocument,
+      variables: { input: { id: 'a', version: 1, itemName: 'Oat milk' } },
+      inputs: {},
+    };
+
+    launch.setReplica(rows);
+    launch.restore([stored]);
+
+    expect(restore.mock.calls).toEqual([[[stored]]]);
+    expect(shown()).toMatchObject({ itemName: 'Oat milk' });
+  });
+
   it('moves a layered write into the rows when the store attaches later', () => {
     const later = new PendingWrites(makeCache(), LOCAL_WRITES);
     later.restore([
@@ -164,7 +181,7 @@ describe('a write the row store binds', () => {
       },
     ]);
 
-    later.attachRows(rows);
+    later.setReplica(rows);
 
     expect(rows.holds('before-attach')).toBe(true);
     expect(shown()).toMatchObject({ itemName: 'Oat milk' });

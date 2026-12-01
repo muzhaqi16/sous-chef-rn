@@ -49,7 +49,7 @@ export function createNodeRowDatabase(): RowDatabase & {
   };
 
   return {
-    open: name => connect(name),
+    open: name => ({ connection: connect(name), opening: 'opened' }),
     remove: name => {
       files.get(name)?.close();
       files.delete(name);

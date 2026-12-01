@@ -1,7 +1,13 @@
-import type { ApolloCache, OperationVariables } from '@apollo/client';
+import type { OperationVariables } from '@apollo/client';
 import type { SqlRow, SqlValue } from '#platform/ports';
+import type {
+  CaptureContext,
+  LocalEffects,
+} from '#apollo/pendingWrites/localEffects';
 import type { LocalInputs, PendingWrite } from '#apollo/pendingWrites/types';
+import { errorService } from '#services/errorService';
 import { isRecord } from '#utils/isRecord';
+import { markDuration } from '#utils/measureMarks';
 import type { RowStore, RowWriter } from './rowStore';
 import {
   decodeRow,
@@ -16,23 +22,25 @@ import {
  * copy is kept until the write is answered.
  */
 export interface RowEdit {
-  read<TRow>(table: RowTable<TRow>, id: string): TRow | null;
+  read<TRow>(table: RowTable<TRow, unknown>, id: string): TRow | null;
   /** Rows of `table` that `where` selects, with `params` bound. */
   select<TRow>(
-    table: RowTable<TRow>,
+    table: RowTable<TRow, unknown>,
     where: string,
     params?: readonly SqlValue[],
   ): TRow[];
-  put<TRow>(
-    table: RowTable<TRow>,
-    row: Readonly<Record<string, unknown>> & { id: string },
+  /** Writes a whole row in its table's answer shape; lifted columns follow it. */
+  put<TRow, TFields extends { id: string }>(
+    table: RowTable<TRow, TFields>,
+    row: NoInfer<TFields>,
   ): void;
-  patch<TRow>(
-    table: RowTable<TRow>,
+  /** Writes some fields of a held row; a field its table lacks fails to compile. */
+  patch<TRow, TFields>(
+    table: RowTable<TRow, TFields>,
     id: string,
-    fields: Readonly<Record<string, unknown>>,
+    fields: NoInfer<Partial<TFields>>,
   ): void;
-  remove<TRow>(table: RowTable<TRow>, id: string): void;
+  remove<TRow>(table: RowTable<TRow, unknown>, id: string): void;
 }
 
 /** What a mutator reads before its write is made. */
@@ -44,15 +52,6 @@ export type RowRead = Pick<RowEdit, 'read' | 'select'>;
  * newer rows, so it gives the same result from the same variables, inputs and
  * rows; `capture` runs once, as the write is made.
  */
-/**
- * What a write is made with besides the rows: the caller's inputs, and the
- * client's cache for reference data the row store does not hold.
- */
-export interface CaptureContext<TInputs extends LocalInputs = LocalInputs> {
-  given: Partial<TInputs>;
-  reference: ApolloCache;
-}
-
 export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
   capture?: (
     read: RowRead,
@@ -95,11 +94,19 @@ export interface ServerRow {
 export interface ServerChange {
   rows?: readonly ServerRow[];
   removed?: readonly { table: string; id: string }[];
+  /**
+   * When the read that carried these rows was sent. A row read before a
+   * removal the person made is not brought back by it.
+   */
+  readAt?: number;
   /** More to write in the same transaction, such as a scope's position. */
   also?: (tx: RowWriter) => void;
 }
 
 const keyOf = (table: string, id: string) => `${table}\u0000${id}`;
+
+/** How long a removal is kept against older reads: none outlives a day. */
+const TOMBSTONE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The writes the row store shows ahead of the server, and the server's rows
@@ -108,20 +115,26 @@ const keyOf = (table: string, id: string) => `${table}\u0000${id}`;
  * server row for a shadowed row lands in its shadow, and the writes run again
  * over it.
  */
-export class RowWrites {
+export class RowWrites implements LocalEffects {
   private writes: PendingWrite[] = [];
-  private readonly byName = new Map<string, RowTable<unknown>>();
-  private readonly byTypename = new Map<string, RowTable<unknown>>();
+  private readonly byName = new Map<string, RowTable<unknown, unknown>>();
+  private readonly byTypename = new Map<string, RowTable<unknown, unknown>>();
 
   constructor(
     private readonly store: RowStore,
-    tables: readonly RowTable<unknown>[],
+    tables: readonly RowTable<unknown, unknown>[],
     private readonly mutators: RowMutatorTable,
   ) {
     for (const table of tables) {
       this.byName.set(table.name, table);
       this.byTypename.set(table.typename, table);
     }
+    // No read sent a day ago is still on its way.
+    store.transaction(tx =>
+      tx.read('DELETE FROM row_tombstone WHERE removed_at < ?', [
+        Date.now() - TOMBSTONE_LIFETIME_MS,
+      ]),
+    );
   }
 
   /** Whether this engine shows `operationName`'s writes. */
@@ -143,10 +156,10 @@ export class RowWrites {
 
   /** A new write: it shows at once, over the writes before it. */
   begin(write: PendingWrite): void {
-    this.writes = [...this.writes, write];
     this.store.transaction(tx => {
       this.apply(tx, write, new Set());
     });
+    this.writes = [...this.writes, write];
   }
 
   /** The server has it: its answer lands, and the write's change goes. */
@@ -155,30 +168,45 @@ export class RowWrites {
     const removed = answered
       ? this.mutators[answered.operationName]?.removes?.(answered) ?? []
       : [];
+    const next = this.writes.filter(write => write.id !== id);
     this.store.transaction(tx => {
       this.landRows(tx, this.rowsIn(data), removed);
-      this.writes = this.writes.filter(write => write.id !== id);
-      this.rebuild(tx);
+      const removedAt = Date.now();
+      for (const { table, id: rowId } of removed) {
+        tx.read(
+          'INSERT OR REPLACE INTO row_tombstone (table_name, id, removed_at) VALUES (?, ?, ?)',
+          [table, rowId, removedAt],
+        );
+      }
+      this.rebuild(tx, next);
     });
+    this.writes = next;
+  }
+
+  /** The server refused it for good: the rows end on the server's copy. */
+  refuse(id: string): void {
+    this.drop(id);
   }
 
   /** Refused, superseded or withdrawn: the rows end on the server's copy. */
   drop(id: string): void {
     if (!this.holds(id)) return;
-    this.writes = this.writes.filter(write => write.id !== id);
-    this.store.transaction(tx => this.rebuild(tx));
+    this.replaceWrites(this.writes.filter(write => write.id !== id));
   }
 
   /** Writes a stored queue carries, over whatever rows the store holds. */
   restore(writes: readonly PendingWrite[]): void {
-    this.writes = [...writes];
-    this.store.transaction(tx => this.rebuild(tx));
+    const restoring = performance.now();
+    this.replaceWrites([...writes]);
+    markDuration(
+      `replicaRestore ${writes.length} pending`,
+      performance.now() - restoring,
+    );
   }
 
   /** Writes sent back by the person: they show again, after the rest. */
   reopen(writes: readonly PendingWrite[]): void {
-    this.writes = [...this.writes, ...writes];
-    this.store.transaction(tx => this.rebuild(tx));
+    this.replaceWrites([...this.writes, ...writes]);
   }
 
   /** What the write reads as it is made, such as the row the person saw. */
@@ -198,12 +226,13 @@ export class RowWrites {
 
   /** Adds what was known only after the write was made. */
   amend(id: string, inputs: LocalInputs): void {
-    this.writes = this.writes.map(write =>
-      write.id === id
-        ? { ...write, inputs: { ...write.inputs, ...inputs } }
-        : write,
+    this.replaceWrites(
+      this.writes.map(write =>
+        write.id === id
+          ? { ...write, inputs: { ...write.inputs, ...inputs } }
+          : write,
+      ),
     );
-    this.store.transaction(tx => this.rebuild(tx));
   }
 
   /**
@@ -215,27 +244,25 @@ export class RowWrites {
     carried: ReadonlyMap<string, OperationVariables>,
     gone: readonly string[],
   ): void {
-    this.writes = this.writes
-      .filter(write => !gone.includes(write.id))
-      .map(write => ({
-        ...write,
-        variables: carried.get(write.id) ?? write.variables,
-      }));
-    this.store.transaction(tx => this.rebuild(tx));
+    this.replaceWrites(
+      this.writes
+        .filter(write => !gone.includes(write.id))
+        .map(write => ({
+          ...write,
+          variables: carried.get(write.id) ?? write.variables,
+        })),
+    );
   }
 
   /** Rewrites each write's variables, as a merged create moves its followers. */
   mapVariables(move: (write: PendingWrite) => OperationVariables): void {
-    this.writes = this.writes.map(write => ({
-      ...write,
-      variables: move(write),
-    }));
-    this.store.transaction(tx => this.rebuild(tx));
+    this.replaceWrites(
+      this.writes.map(write => ({ ...write, variables: move(write) })),
+    );
   }
 
   clear(): void {
-    this.writes = [];
-    this.store.transaction(tx => this.rebuild(tx));
+    this.replaceWrites([]);
   }
 
   /**
@@ -248,9 +275,11 @@ export class RowWrites {
         tx,
         change.rows ?? [],
         change.removed ?? [],
+        change.readAt,
       );
       change.also?.(tx);
-      if (shadowed) this.rebuild(tx);
+      // A write restored before its rows arrived shows once they land.
+      if (shadowed || this.writes.length > 0) this.rebuild(tx);
     });
   }
 
@@ -276,7 +305,9 @@ export class RowWrites {
         }
         rows.push({ table, row: { ...merged, id: row.id } });
       }
-      if (rows.length > 0 && this.landRows(tx, rows, [])) this.rebuild(tx);
+      if (rows.length === 0) return;
+      const shadowed = this.landRows(tx, rows, []);
+      if (shadowed || this.writes.length > 0) this.rebuild(tx);
     });
   }
 
@@ -301,7 +332,7 @@ export class RowWrites {
     return found;
   }
 
-  private tableNamed(name: string): RowTable<unknown> {
+  private tableNamed(name: string): RowTable<unknown, unknown> {
     const table = this.byName.get(name);
     if (!table) throw new Error(`The row store holds no table ${name}`);
     return table;
@@ -341,9 +372,11 @@ export class RowWrites {
     tx: RowWriter,
     rows: readonly ServerRow[],
     removed: readonly { table: string; id: string }[],
+    readAt?: number,
   ): boolean {
     let shadowed = false;
     for (const { table, row } of rows) {
+      if (!this.outlivesRemoval(tx, table, row.id, readAt)) continue;
       const encoded = encodeColumns(this.tableNamed(table), row);
       const shadow = this.shadowOf(tx, table, row.id);
       if (shadow) {
@@ -357,6 +390,10 @@ export class RowWrites {
       if (merged) tx.put(table, { ...merged, id: row.id });
     }
     for (const { table, id } of removed) {
+      tx.read('DELETE FROM row_tombstone WHERE table_name = ? AND id = ?', [
+        table,
+        id,
+      ]);
       if (this.shadowOf(tx, table, id)) {
         shadowed = true;
         this.writeShadow(tx, table, id, null);
@@ -371,7 +408,10 @@ export class RowWrites {
    * Every shadowed row goes back to the server's copy, the writes run again in
    * order, and a shadow no write touched any more is dropped.
    */
-  private rebuild(tx: RowWriter): void {
+  private rebuild(
+    tx: RowWriter,
+    writes: readonly PendingWrite[] = this.writes,
+  ): void {
     const shadows = tx.read('SELECT table_name, id, row FROM row_shadow');
     for (const shadow of shadows) {
       const table = String(shadow.table_name);
@@ -384,7 +424,7 @@ export class RowWrites {
       }
     }
     const touched = new Set<string>();
-    for (const write of this.writes) this.apply(tx, write, touched);
+    for (const write of writes) this.apply(tx, write, touched);
     for (const shadow of shadows) {
       const table = String(shadow.table_name);
       const id = String(shadow.id);
@@ -395,6 +435,37 @@ export class RowWrites {
         ]);
       }
     }
+  }
+
+  /** The writes become `next`, shown over the server's rows once they commit. */
+  private replaceWrites(next: PendingWrite[]): void {
+    this.store.transaction(tx => this.rebuild(tx, next));
+    this.writes = next;
+  }
+
+  /**
+   * Whether a server row may land: one the person removed stays gone, unless
+   * a read sent after the removal carries it again, as someone re-adding it.
+   */
+  private outlivesRemoval(
+    tx: RowWriter,
+    table: string,
+    id: string,
+    readAt: number | undefined,
+  ): boolean {
+    const [tombstone] = tx.read(
+      'SELECT removed_at FROM row_tombstone WHERE table_name = ? AND id = ?',
+      [table, id],
+    );
+    if (!tombstone) return true;
+    const { removed_at: removedAt } = tombstone;
+    if (readAt === undefined || typeof removedAt !== 'number') return false;
+    if (readAt <= removedAt) return false;
+    tx.read('DELETE FROM row_tombstone WHERE table_name = ? AND id = ?', [
+      table,
+      id,
+    ]);
+    return true;
   }
 
   private reader(tx: RowWriter): RowRead {
@@ -410,13 +481,19 @@ export class RowWrites {
     };
   }
 
+  /**
+   * Runs one write over the rows, in a savepoint of its own: a write that
+   * throws is rolled back alone and reported, and the others still show.
+   */
   private apply(tx: RowWriter, write: PendingWrite, touched: Set<string>) {
     const mutator = this.mutators[write.operationName];
     if (!mutator) return;
+    // Rows this write shadows count as touched only once it applied.
+    const mine = new Set<string>();
     const touch = (table: string, id: string) => {
       const key = keyOf(table, id);
-      if (touched.has(key)) return;
-      touched.add(key);
+      if (touched.has(key) || mine.has(key)) return;
+      mine.add(key);
       if (!this.shadowOf(tx, table, id)) {
         this.writeShadow(tx, table, id, this.visibleRow(tx, table, id));
       }
@@ -437,8 +514,28 @@ export class RowWrites {
         tx.remove(table.name, id);
       },
     };
-    mutator.apply(edit, write);
+    tx.read('SAVEPOINT write_apply');
+    try {
+      mutator.apply(edit, write);
+    } catch (error) {
+      tx.read('ROLLBACK TO write_apply');
+      tx.read('RELEASE write_apply');
+      reportApplyFailed(write, error);
+      return;
+    }
+    tx.read('RELEASE write_apply');
+    mine.forEach(key => touched.add(key));
   }
+}
+
+/**
+ * A write the rows could not show: it is still sent, and the failure counted
+ * in `app_errors_total` under its operation, as a layer's failed apply is.
+ */
+function reportApplyFailed(write: PendingWrite, error: unknown): void {
+  errorService.reportError(error, {
+    operation: `Apply ${write.operationName}`,
+  });
 }
 
 /**

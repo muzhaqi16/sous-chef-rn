@@ -281,7 +281,7 @@ const DATA_LAYER_ZONE = {
     './src/screens/**',
     './src/components/**',
   ],
-  from: './src/apollo',
+  from: ['./src/apollo', './src/replica'],
   message:
     "A screen, sheet or list cell must not import the data layer. Move the cache read/write into a hook in the feature's hooks/ directory, or one beside the UI that owns its query, and return plain values and callbacks. See CLAUDE.md and openspec data-layer-boundary.",
 };

@@ -64,6 +64,7 @@ react-native-web, is [`web-host-decision.md`](web-host-decision.md).
 | --------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | platform              | core   | `platform/**`                                                                                                                            |
 | apollo                | core   | `apollo/**`                                                                                                                              |
+| replica               | core   | `replica/**`                                                                                                                             |
 | bootstrap             | core   | `bootstrap/**`                                                                                                                           |
 | domain                | core   | `domain/**`                                                                                                                              |
 | entities              | core   | `entities/**`                                                                                                                            |
@@ -604,6 +605,11 @@ New paginated connections use `itemsConnectionFieldPolicy()` or
 ---
 
 ## Offline-first
+
+Where offline data lives is decided in [`data-tiers-decision.md`](data-tiers-decision.md):
+every entity a person changes offline moves to the local replica, and Apollo
+ends as the transport and the cache for online-only data. What follows is
+today's mechanism for the scopes still on Apollo.
 
 Three mechanisms, working together:
 
