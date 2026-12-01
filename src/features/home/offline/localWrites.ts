@@ -25,7 +25,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { UpdateHomeDocument } from '#operations/home/home.generated';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
-import type { RowMutator, RowMutatorTable, RowRead } from '#replica/rowWrites';
+import type { RowMutator, RowMutatorTable } from '#replica/rowWrites';
 import {
   Home_MembershipRowFragmentDoc,
   Home_RowFragmentDoc,
@@ -161,10 +161,8 @@ function completeHome(
     pantriesConnection: _pantries,
     ...homeRow
   } = completed;
-  return {
-    homeRow,
-    memberRow: { ...membership, membershipStatus: membership.status },
-  };
+  // A new home has no member sharing dietary needs yet.
+  return { homeRow: { ...homeRow, dietaryNeeds: [] }, memberRow: membership };
 }
 
 const createHomeRows: RowMutator<CreateHomeInputs & CompletedHome> = {
@@ -180,30 +178,12 @@ const createHomeRows: RowMutator<CreateHomeInputs & CompletedHome> = {
   },
 };
 
-/** Every held home's default flag, with `homeId` the one default. */
-const defaultFlags = (read: RowRead, homeId: string) =>
-  read.select(HOME_TABLE, '1 = 1').map(({ id }) => ({
-    id,
-    isDefault: id === homeId,
-  }));
-
-const markDefaultHomeRows: RowMutator<MarkDefaultHomeInputs> = {
-  apply: (edit, { inputs: { homeId } }) => {
-    for (const { id, isDefault } of defaultFlags(edit, homeId)) {
-      edit.patch(HOME_TABLE, id, { isDefault });
-    }
-  },
-  // The payload never returns the flag.
-  commit: (read, { inputs: { homeId } }) =>
-    defaultFlags(read, homeId).map(row => ({
-      table: HOME_TABLE.name,
-      row,
-    })),
-};
-
-/** What each local-first home write changes in the replica's rows. */
+/**
+ * What each local-first home write changes in the replica's rows. The default
+ * home is the person's setting, not a home's column, so choosing it changes
+ * no home row.
+ */
 export const HOME_ROW_MUTATORS: RowMutatorTable = {
   [operationNameOf(CreateHomeDocument)]: createHomeRows,
-  [operationNameOf(MarkHomeAsDefaultDocument)]: markDefaultHomeRows,
   [operationNameOf(UpdateHomeDocument)]: entityFieldsMutator([HOME_TABLE]),
 };

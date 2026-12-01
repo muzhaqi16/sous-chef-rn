@@ -21,7 +21,6 @@ import {
   CreateHomeDocument,
   UpdateHomeDocument,
 } from '#operations/home/home.generated';
-import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
@@ -30,7 +29,7 @@ import { HOME_ROW_MUTATORS } from '../localWrites';
 /**
  * Each home write's change in the replica: it shows at once, holds across a
  * reopen, and its answer settles it, with what the answer leaves out (a
- * default flag) committed as the server's.
+ * displaced default location) committed as the server's.
  */
 
 const NOW = '2026-12-01T12:00:00.000Z';
@@ -156,41 +155,6 @@ describe('CreateHome', () => {
     });
 
     expect(home('home-3')).toMatchObject({ name: 'Cabin', version: 2 });
-    expect(shadowCount()).toBe(0);
-  });
-});
-
-describe('MarkHomeAsDefault', () => {
-  const mark = () =>
-    writeOf(
-      MarkHomeAsDefaultDocument,
-      { homeId: 'home-2' },
-      {
-        homeId: 'home-2',
-      },
-    );
-
-  it('moves the default at once, and after a reopen', () => {
-    const write = mark();
-    rows.begin(write);
-
-    expect(home('home-2')).toMatchObject({ isDefault: true });
-    expect(home('home-1')).toMatchObject({ isDefault: false });
-
-    reopen([write]);
-    expect(home('home-2')).toMatchObject({ isDefault: true });
-  });
-
-  it('keeps the default its answer does not state', () => {
-    const write = mark();
-    rows.begin(write);
-
-    rows.confirm(write.id, {
-      markHomeAsDefault: { __typename: 'UserSettings' },
-    });
-
-    expect(home('home-2')).toMatchObject({ isDefault: true });
-    expect(home('home-1')).toMatchObject({ isDefault: false });
     expect(shadowCount()).toBe(0);
   });
 });

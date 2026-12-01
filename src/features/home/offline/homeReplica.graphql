@@ -1,0 +1,194 @@
+# A home's rows as the local replica holds them, the feed alone filling it
+# (API contract, 2026-12-01): its stored columns and the server's dietary
+# needs, every active membership with its person's public card, and its
+# storage locations. Invites, the join link and the counts the device derives
+# are not here. Apart from the Apollo path's `homeFeed.graphql` until it goes.
+query HomeReplicaChanges($input: SyncChangesInput!) {
+  syncChanges(input: $input) {
+    scope {
+      id
+    }
+    status
+    cursor
+    hasMore
+    changed {
+      __typename
+      ... on Home {
+        id
+        version
+        name
+        description
+        currency
+        timezone
+        isPublic
+        maxMembers
+        createdAt
+        updatedAt
+        dietaryNeeds {
+          membership {
+            version
+            id
+            userId
+            role
+            displayName
+          }
+          restrictions {
+            id
+            diet
+            intolerance
+            healthGoal
+            item {
+              version
+              id
+              name
+            }
+            severity
+          }
+        }
+      }
+      ... on Membership {
+        id
+        version
+        homeId
+        userId
+        role
+        status
+        displayName
+        canViewPantry
+        canEditPantry
+        canAddItems
+        canRemoveItems
+        canInviteOthers
+        canManageHome
+        sharesDietaryNeeds
+        user {
+          id
+          displayName
+          profile {
+            id
+            displayName
+            avatar
+          }
+        }
+      }
+      ... on StorageLocation {
+        id
+        version
+        homeId
+        name
+        type
+        color
+        temperature
+        description
+        isClimateControlled
+        capacity
+        capacityUnit
+        sortOrder
+        isDefault
+        parentLocation {
+          id
+          version
+        }
+      }
+    }
+    removed {
+      entityType
+      id
+    }
+    applied {
+      operationId
+      entityType
+      entityId
+      version
+    }
+  }
+}
+
+query HomeReplicaSnapshot($input: SyncSnapshotInput!) {
+  syncSnapshot(input: $input) {
+    status
+    cursor
+    endCursor
+    hasMore
+    rows {
+      __typename
+      ... on Home {
+        id
+        version
+        name
+        description
+        currency
+        timezone
+        isPublic
+        maxMembers
+        createdAt
+        updatedAt
+        dietaryNeeds {
+          membership {
+            version
+            id
+            userId
+            role
+            displayName
+          }
+          restrictions {
+            id
+            diet
+            intolerance
+            healthGoal
+            item {
+              version
+              id
+              name
+            }
+            severity
+          }
+        }
+      }
+      ... on Membership {
+        id
+        version
+        homeId
+        userId
+        role
+        status
+        displayName
+        canViewPantry
+        canEditPantry
+        canAddItems
+        canRemoveItems
+        canInviteOthers
+        canManageHome
+        sharesDietaryNeeds
+        user {
+          id
+          displayName
+          profile {
+            id
+            displayName
+            avatar
+          }
+        }
+      }
+      ... on StorageLocation {
+        id
+        version
+        homeId
+        name
+        type
+        color
+        temperature
+        description
+        isClimateControlled
+        capacity
+        capacityUnit
+        sortOrder
+        isDefault
+        parentLocation {
+          id
+          version
+        }
+      }
+    }
+  }
+}

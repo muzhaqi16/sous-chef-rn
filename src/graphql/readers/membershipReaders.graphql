@@ -16,6 +16,11 @@ fragment MembershipReaders on Membership {
     id
     displayName
     email
+    profile {
+      id
+      avatar
+      displayName
+    }
   }
   userId
   version

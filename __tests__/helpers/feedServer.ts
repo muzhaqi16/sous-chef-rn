@@ -20,6 +20,10 @@ import {
   HomeFeedSnapshotDocument,
   HomeFeedSummaryDocument,
 } from '#features/home/offline/homeFeed.generated';
+import {
+  HomeReplicaChangesDocument,
+  HomeReplicaSnapshotDocument,
+} from '#features/home/offline/homeReplica.generated';
 import { completeMockedResponse } from './apolloMockProvider';
 
 /**
@@ -159,6 +163,14 @@ export function clientOver(server: Partial<Server>): ApolloClient {
         return (server.homePull ?? (() => pulled([])))(input);
       }),
       mock(HomeFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
+        snapshots.push(input);
+        return (server.homeSnapshot ?? (() => wholeList([])))(input);
+      }),
+      mock(HomeReplicaChangesDocument as never, ({ input }: PullInput) => {
+        homePulls.push(input);
+        return (server.homePull ?? (() => pulled([])))(input);
+      }),
+      mock(HomeReplicaSnapshotDocument as never, ({ input }: SnapshotInput) => {
         snapshots.push(input);
         return (server.homeSnapshot ?? (() => wholeList([])))(input);
       }),

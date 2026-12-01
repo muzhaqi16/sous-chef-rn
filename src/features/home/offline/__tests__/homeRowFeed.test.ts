@@ -27,9 +27,8 @@ jest.mock('#config/buildFlags', () => ({
 
 /**
  * The home feed over the replica: a page lands as rows and its position in
- * one transaction, the summary lands the values and people a page leaves out
- * on the home's rows, a full read replaces the home's rows, and none of them
- * reach Apollo's cache.
+ * one transaction, a full read replaces the home's rows, and none of them
+ * reach Apollo's cache. The feed alone fills them: no summary is read.
  */
 
 const HOME = 'home-1';
@@ -94,61 +93,12 @@ describe('the home feed over the replica', () => {
     ).toEqual([]);
   });
 
-  it('reads the summary after a page that moved a member, and lands it on the rows', async () => {
-    const client = openWith({
-      homePull: () => pulled([page(HOME, { changed: [member('m-1')] })]),
-      homeSummary: () => ({
-        data: {
-          home: {
-            __typename: 'Home',
-            id: HOME,
-            version: 2,
-            name: 'Flat',
-            isDefault: true,
-            membersConnection: {
-              edges: [{ node: { __typename: 'Membership', id: 'm-2' } }],
-            },
-          },
-        },
-      }),
-    });
-
-    const answer = await homeFeedOnStore.pull(client, [
-      { id: HOME, cursor: 'c0' },
-    ]);
-    for (const each of answer.data ?? []) {
-      each.apply(client.cache);
-      await each.afterApply?.();
-    }
-
-    expect(
-      heldReplica()?.read('SELECT name, isDefault FROM home WHERE id = ?', [
-        HOME,
-      ]),
-    ).toEqual([{ name: 'Flat', isDefault: 1 }]);
-    // The summary lists its members under the home, so they are the home's.
-    expect(ids('home_membership')).toEqual(['m-1', 'm-2']);
-  });
-
-  it("replaces a home's rows with a full read and its summary", async () => {
+  it("replaces a home's rows with a full read", async () => {
     const client = openWith({
       homeSnapshot: () =>
         wholeList([member('m-1'), location('loc-1', 'Fridge')], {
           cursor: 'kept',
         }),
-      homeSummary: () => ({
-        data: {
-          home: {
-            __typename: 'Home',
-            id: HOME,
-            membersConnection: { edges: [{ node: member('m-1') }] },
-            invitesConnection: { edges: [] },
-          },
-          storageLocations: {
-            edges: [{ node: location('loc-1', 'Fridge') }],
-          },
-        },
-      }),
     });
     heldReplicaWrites()?.applyServer({
       rows: [{ table: 'home_membership', row: member('m-gone') }],
