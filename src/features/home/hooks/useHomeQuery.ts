@@ -1,11 +1,11 @@
 /** Fetches the user's homes, preserves them across failures, computes stats. */
 
 import { useState } from 'react';
-import { useQuery } from '@apollo/client/react';
 import { GetHomesDocument } from '#operations/home/home.generated';
 import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { getConnectionTotalCount } from '#utils/connectionUtils';
+import { useHomesRead } from './useHomesRead';
 
 /**
  * The client defaults supply the policies. Returns connection-shape nodes, so a
@@ -13,7 +13,7 @@ import { getConnectionTotalCount } from '#utils/connectionUtils';
  * `extractNodes(home.pantriesConnection)` itself.
  */
 export function useHomeQuery() {
-  const { data, loading, error, refetch } = useQuery(GetHomesDocument);
+  const { data, loading, error, refetch } = useHomesRead();
   useApolloErrorLogger(GetHomesDocument, error);
 
   // Preserve homes data even when the query fails, to prevent cascade

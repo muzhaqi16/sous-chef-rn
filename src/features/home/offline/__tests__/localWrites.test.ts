@@ -9,6 +9,7 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
+import { UseDefaultHomeId_UserFragmentDoc } from '../../hooks/useDefaultHomeId.generated';
 import {
   Home_RowFragmentDoc,
   type Home_RowFragment,
@@ -118,7 +119,7 @@ const create = ({ writes }: Setup, id: string) => {
 };
 
 const markDefault = ({ writes }: Setup, homeId: string) => {
-  const inputs: MarkDefaultHomeInputs = { homeId };
+  const inputs: MarkDefaultHomeInputs = { homeId, userId: 'user-1' };
   return writes.begin(
     MarkHomeAsDefaultDocument,
     { input: { homeId }, today: TODAY },
@@ -213,7 +214,7 @@ describe('creating a home', () => {
 });
 
 describe('marking a home as the default', () => {
-  it('moves the flag, leaving the server data as it was', () => {
+  it("moves the flag and the account's default, leaving the server data as it was", () => {
     const screen = setup();
 
     markDefault(screen, 'home-B');
@@ -221,6 +222,13 @@ describe('marking a home as the default', () => {
 
     expect(defaults(screen)).toEqual(['home-B']);
     expect(defaults(screen, false)).toEqual(['home-A']);
+    expect(
+      screen.cache.readFragment({
+        fragment: UseDefaultHomeId_UserFragmentDoc,
+        from: { __typename: 'User', id: 'user-1' },
+        optimistic: true,
+      })?.defaultHomeId,
+    ).toBe('home-B');
   });
 
   it('puts back the exact flags when refused', () => {

@@ -1,7 +1,6 @@
-import { skipToken, useQuery } from '@apollo/client/react';
 import { t as tGlobal, useTranslation } from '#i18n';
 import { HomeType } from '#graphql/generated/schemaTypes';
-import { GetHomesDocument } from '#operations/home/home.generated';
+import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { defaultPantryOf } from '#domain/homePantries';
 import { extractNodes } from '#utils/connectionUtils';
 import { firstNonBlank } from '#utils/firstNonBlank';
@@ -163,7 +162,7 @@ export function useOnboardingSetup() {
   const user = useUser();
   const userId = user?.id;
   const hasUnverifiedEmail = useHasUnverifiedEmail();
-  const homesQuery = useQuery(GetHomesDocument, userId ? {} : skipToken);
+  const homesQuery = useHomesRead({ skip: !userId });
   const homesHeld = usePreservedQueryData(
     homesQuery.data,
     undefined,

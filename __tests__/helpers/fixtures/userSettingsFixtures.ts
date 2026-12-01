@@ -21,6 +21,7 @@ export function writeUserSettings(
     me: {
       __typename: 'User',
       id: 'user-1',
+      defaultHomeId: null,
       settings: {
         __typename: 'UserSettings',
         id: 'settings-1',

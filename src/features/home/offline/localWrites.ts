@@ -39,6 +39,7 @@ import {
 import { placeholderMembershipId } from '../cache/optimisticHome';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
+import { UseDefaultHomeId_UserFragmentDoc } from '../hooks/useDefaultHomeId.generated';
 
 export type CreateHomeInputs = {
   home: CreateHomeInput & { id: string };
@@ -62,19 +63,25 @@ export const createHome: LocalWrite<CreateHomeInputs> = {
   },
 };
 
-export type MarkDefaultHomeInputs = { homeId: string };
-
-const showDefaultHome: LocalWrite<MarkDefaultHomeInputs>['apply'] = (
-  cache,
-  { inputs: { homeId } },
-) => {
-  applyDefaultHome(cache, homeId);
+export type MarkDefaultHomeInputs = {
+  homeId: string;
+  /** The account whose default moves; absent on a write queued before it was taken. */
+  userId?: string;
 };
 
 export const markDefaultHome: LocalWrite<MarkDefaultHomeInputs> = {
-  apply: showDefaultHome,
-  // The payload never returns the flag.
-  commit: showDefaultHome,
+  apply(cache, { inputs: { homeId, userId } }) {
+    applyDefaultHome(cache, homeId);
+    if (!userId) return;
+    cache.writeFragment({
+      fragment: UseDefaultHomeId_UserFragmentDoc,
+      data: { __typename: 'User', id: userId, defaultHomeId: homeId },
+    });
+  },
+  // The answer states the account's default, never a home's flag.
+  commit(cache, { inputs: { homeId } }) {
+    applyDefaultHome(cache, homeId);
+  },
 };
 
 // Each document this feature sends as a local write, bound to its write.

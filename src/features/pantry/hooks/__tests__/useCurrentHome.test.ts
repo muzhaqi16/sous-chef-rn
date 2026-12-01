@@ -14,6 +14,9 @@ import {
 import { useCurrentHome } from '../useCurrentHome';
 
 jest.mock('#store/useAppStore', () => ({
+  ...jest.requireActual<typeof import('#store/useAppStore')>(
+    '#store/useAppStore',
+  ),
   useSelectedHomeId: () => 'home-1',
   useIsHomeSelectionReady: () => true,
 }));

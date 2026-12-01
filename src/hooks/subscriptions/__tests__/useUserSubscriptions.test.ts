@@ -14,6 +14,7 @@ import { onWorkSettled } from '#services/subscriptions/settledWork';
 import { useUserSubscriptions } from '../useUserSubscriptions';
 import { useApolloClient } from '@apollo/client/react';
 import { GetHomesDocument } from '#operations/home/home.generated';
+import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 
 const mockRegister = jest.fn().mockReturnValue({});
 jest.mock('#services/subscriptions/SubscriptionService', () => ({
@@ -182,16 +183,16 @@ describe('useUserSubscriptions', () => {
       return refetch;
     };
 
-    it('reads the homes again when another device moved it', () => {
+    it('reads the default and the homes again when another device moved it', () => {
       expect(drive(['defaultHomeId'], 'device_other')).toHaveBeenCalledWith({
-        include: [GetHomesDocument],
+        include: [GetHomesDocument, GetUserSettingsDocument],
       });
     });
 
     // Leaving or deleting the default home lets the server pick the next.
-    it('reads the homes again when this device moved it', () => {
+    it('reads the default and the homes again when this device moved it', () => {
       expect(drive(['defaultHomeId'], THIS_DEVICE)).toHaveBeenCalledWith({
-        include: [GetHomesDocument],
+        include: [GetHomesDocument, GetUserSettingsDocument],
       });
     });
 

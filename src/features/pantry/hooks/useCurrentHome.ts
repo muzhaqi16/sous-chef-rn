@@ -1,9 +1,9 @@
-import { useQuery } from '@apollo/client/react';
 import { useSelectedHomeId, useIsHomeSelectionReady } from '#store/useAppStore';
 import { GetHomesDocument } from '#operations/home/home.generated';
 import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { heldFetchPolicy } from '#hooks/apollo/standDownOptions';
+import { useHomesRead } from '#features/home/hooks/useHomesRead';
 
 /**
  * Separate from `useCurrentPantry` so a home-only consumer does not also run its
@@ -14,8 +14,7 @@ export function useCurrentHome() {
   const selectedHomeId = useSelectedHomeId();
   const isHomeSelectionReady = useIsHomeSelectionReady();
 
-  const { data: homesData, error } = useQuery(
-    GetHomesDocument,
+  const { data: homesData, error } = useHomesRead(
     heldFetchPolicy('cache-only'),
   );
   useApolloErrorLogger(GetHomesDocument, error);

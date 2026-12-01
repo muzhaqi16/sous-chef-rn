@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ApolloCache } from '@apollo/client';
-import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
+import { useApolloClient } from '@apollo/client/react';
 import { safeEvictMany } from '#apollo/utils/cacheUpdaters';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import {
   usePantryState,
   useIsHomeSelectionReady,
@@ -15,6 +14,9 @@ import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
 import { pantriesOf, defaultPantryOf } from '#domain/homePantries';
 import { logger } from '#utils/environment';
 import { UseDefaultHome_HomeFragmentDoc } from './useDefaultHome.generated';
+import { heldReplica } from '#replica/localReplica';
+import { rowPantryCheck } from '../offline/useRowHomes';
+import { useHomesRead } from './useHomesRead';
 
 /**
  * True only when the cached connection holds the whole set. `GetHomes` pages
@@ -30,12 +32,14 @@ const isConnectionComplete = (connection: {
 /** The three answers a validation can have. `unknown` is not `invalid`. */
 type SelectionCheck = 'valid' | 'invalid' | 'unknown';
 
-/** `unknown` when the cache holds too little to convict the selection. */
+/** `unknown` when the device holds too little to convict the selection. */
 const checkPantryBelongsToHome = (
   cache: ApolloCache,
   homeId: string,
   pantryId: string,
 ): SelectionCheck => {
+  const store = heldReplica();
+  if (store) return rowPantryCheck(store, homeId, pantryId);
   const cacheId = cache.identify({ __typename: 'Home', id: homeId });
   const home =
     cacheId &&
@@ -88,12 +92,11 @@ export const useDefaultHome = () => {
     data: homes,
     loading,
     refetch: refetchHomes,
-  } = useQuery(
-    GetHomesDocument,
-    canAttemptQueries
-      ? { fetchPolicy: 'cache-first', errorPolicy: 'ignore' }
-      : skipToken,
-  );
+  } = useHomesRead({
+    skip: !canAttemptQueries,
+    fetchPolicy: 'cache-first',
+    errorPolicy: 'ignore',
+  });
 
   // Opens the pantry query alongside GetHomes when the persisted pair checks
   // out against the restored cache. `unknown` takes no shortcut and repairs

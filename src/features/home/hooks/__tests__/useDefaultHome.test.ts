@@ -42,6 +42,7 @@ const mockStoreState = {
 jest.mock('#store/useAppStore', () => ({
   useAppStore: <T>(selector: (state: RootState) => T): T =>
     selector(mockStoreState as Partial<RootState> as RootState),
+  useUserId: () => 'user-1',
   usePantryState: jest.fn(() => ({
     selectedPantryId: mockStoreState.selectedPantryId,
     setSelectedPantryId: mockStoreState.setSelectedPantryId,

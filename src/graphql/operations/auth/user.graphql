@@ -4,6 +4,9 @@
 query GetUserSettings {
   me {
     id
+    # The account default, which a settings read refreshes: a home's own flag
+    # is derived from it (`useDefaultHomeId`).
+    defaultHomeId
     settings {
       id
       theme

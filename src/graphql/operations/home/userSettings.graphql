@@ -8,6 +8,11 @@ mutation MarkHomeAsDefault(
       settings {
         id
         ...UserSettingsReaders
+        # The default this write moved, which each home's flag is derived from.
+        user {
+          id
+          defaultHomeId
+        }
       }
       defaultPantry {
         id

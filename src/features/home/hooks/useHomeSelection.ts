@@ -24,6 +24,8 @@ import {
   useSetSelectedPantryId,
 } from '#store/useAppStore';
 import { useStore } from '#store';
+import { heldReplica } from '#replica/localReplica';
+import { rowDefaultPantryId } from '#features/home/offline/useRowHomes';
 
 type HomeNode = GetHomesQuery['homes']['edges'][number]['node'];
 
@@ -69,12 +71,17 @@ export function useHomeSelection({
     // ago is in neither the prop nor the cache, so a miss means "not visible
     // yet", never "does not exist" — the server decides.
     const homeFromProps = homes?.find(home => home.id === homeId);
-    const cachedHomes = homeFromProps
-      ? null
-      : client.cache.readQuery({ query: GetHomesDocument, optimistic: true });
+    const store = heldReplica();
+    const cachedHomes =
+      homeFromProps || store
+        ? null
+        : client.cache.readQuery({ query: GetHomesDocument, optimistic: true });
     const targetHome =
       homeFromProps ??
       extractNodes(cachedHomes?.homes).find(home => home.id === homeId);
+    const hintedPantryId =
+      defaultPantryOf(targetHome)?.id ??
+      (store ? rowDefaultPantryId(store, homeId) : null);
 
     // Read at call time, not from the render closure: `createHome`'s
     // `onCompleted` calls this before React re-renders, so the closure still
@@ -86,7 +93,7 @@ export function useHomeSelection({
 
     // Closed for the transition so `GetPantry` cannot fire on the outgoing id.
     setIsHomeSelectionReady(false);
-    setHomeAndPantry(homeId, defaultPantryOf(targetHome)?.id ?? null);
+    setHomeAndPantry(homeId, hintedPantryId);
 
     const { status, serverPantry, failure } = await markAsDefault(homeId);
 
@@ -103,11 +110,15 @@ export function useHomeSelection({
 
     if (serverPantry?.id) {
       setSelectedPantryId(serverPantry.id);
-    } else if (!defaultPantryOf(targetHome)) {
+    } else if (!hintedPantryId) {
       // Queued, or a payload with no pantry: the home may have been written to
-      // the cache since, and readiness must not be declared on a home whose
+      // the device since, and readiness must not be declared on a home whose
       // pantry is still unresolved.
-      setSelectedPantryId(readDefaultPantryId(client.cache, homeId));
+      setSelectedPantryId(
+        store
+          ? rowDefaultPantryId(store, homeId)
+          : readDefaultPantryId(client.cache, homeId),
+      );
     }
 
     setIsHomeSelectionReady(true);

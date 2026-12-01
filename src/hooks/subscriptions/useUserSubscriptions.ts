@@ -11,6 +11,7 @@ import {
   type UserEventsSubscription,
 } from '#operations/auth/user.generated';
 import { GetHomesDocument } from '#operations/home/home.generated';
+import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 import { forgetHome } from '#domain/forgetHome';
 import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { announceWorkSettled } from '#services/subscriptions/settledWork';
@@ -50,17 +51,19 @@ function handleRemovedFromHome(
 }
 
 /**
- * The account default moved. Only a full read of the homes says which one now
- * is, as each home's `isDefault` is computed for the reader. An echo of this
- * device's own write is read too: leaving or deleting the default home lets the
- * server pick the next, and no payload names it.
+ * The account default moved: the settings read states it, and a full read of
+ * the homes their flags. An echo of this device's own write is read too:
+ * leaving or deleting the default home lets the server pick the next, and no
+ * payload names it.
  */
 function handleAccountUpdated(
   payload: UserEventPayload,
   client: SubscriptionApolloClient,
 ) {
   if (!payload.updatedFields.includes('defaultHomeId')) return;
-  void client.refetchQueries({ include: [GetHomesDocument] });
+  void client.refetchQueries({
+    include: [GetHomesDocument, GetUserSettingsDocument],
+  });
 }
 
 /** `ownAccept`: the echo of an invite this device just accepted. */

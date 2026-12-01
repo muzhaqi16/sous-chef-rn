@@ -23,6 +23,7 @@ const mockStoreState = {
 jest.mock('#store/useAppStore', () => ({
   useAppStore: <T>(selector: (state: typeof mockStoreState) => T): T =>
     selector(mockStoreState),
+  useUserId: () => 'user-1',
   useSelectedHomeId: jest.fn(() => mockStoreState.selectedHomeId),
   usePantryState: jest.fn(() => ({
     selectedPantryId: mockStoreState.selectedPantryId,

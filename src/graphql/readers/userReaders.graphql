@@ -4,6 +4,7 @@ fragment UserReaders on User {
   cookingStats {
     totalRecipesCooked
   }
+  defaultHomeId
   dietaryProfile {
     id
     calorieTarget

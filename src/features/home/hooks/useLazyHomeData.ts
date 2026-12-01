@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { skipToken, useQuery } from '@apollo/client/react';
 import { GetHomesDocument } from '#operations/home/home.generated';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/data/useDataState';
+import { useHomesRead } from './useHomesRead';
 
 /**
  * useLazyHomeData - Lazy-loads home data only when explicitly requested.
@@ -21,10 +21,7 @@ export function useLazyHomeData() {
     loading,
     error,
     refetch,
-  } = useQuery(
-    GetHomesDocument,
-    requested ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
+  } = useHomesRead({ skip: !requested, fetchPolicy: 'cache-first' });
   useApolloErrorLogger(GetHomesDocument, error);
 
   // A failed read answers `undefined`: keep the last answer (preserve the
