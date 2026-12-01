@@ -11,6 +11,8 @@ export const todayTestIDs = {
     `today-stat-${status}`,
   mealRow: (id: string) => `today-meal-${id}`,
   nothingPlanned: 'today-nothing-planned',
+  nothingLeft: 'today-nothing-left',
+  mealsSeeAll: 'today-meals-see-all',
   suggestionsSeeAll: 'today-suggestions-see-all',
   shoppingRow: 'today-shopping-row',
   firstRun: 'today-first-run',

@@ -166,7 +166,8 @@ export const TodayMain: React.FC = () => {
         testID: todayTestIDs.firstRun,
       };
 
-  const { counts, meals, mealsState, suggestions, shopping } = overview;
+  const { counts, meals, moreMeals, mealsState, suggestions, shopping } =
+    overview;
   const gettingStarted = useGettingStarted({
     pantryItemCount: counts?.total ?? null,
   });
@@ -258,7 +259,18 @@ export const TodayMain: React.FC = () => {
       ) : null}
 
       <View>
-        <SectionHeaderRow title={t('today.mealsTitle')} />
+        <SectionHeaderRow
+          title={t('today.mealsTitle')}
+          action={
+            meals.length > 0 && moreMeals
+              ? {
+                  label: t('labels.seeAll'),
+                  onPress: toMealPlanMain,
+                  testID: todayTestIDs.mealsSeeAll,
+                }
+              : undefined
+          }
+        />
         {meals.length === 0 &&
         (mealsState === 'offline' || mealsState === 'error') ? (
           <DataStateView state={mealsState} onRetry={overview.retryMeals} />
@@ -278,6 +290,14 @@ export const TodayMain: React.FC = () => {
               ))
             ) : mealsState === 'loading' ? (
               <MealPlanItemCardSkeleton />
+            ) : moreMeals ? (
+              <ItemCard
+                id="nothing-left"
+                title={t('today.nothingLeft')}
+                subtitle={t('today.openMealPlan')}
+                onPress={toMealPlanMain}
+                testID={todayTestIDs.nothingLeft}
+              />
             ) : (
               <ItemCard
                 id="nothing-planned"
