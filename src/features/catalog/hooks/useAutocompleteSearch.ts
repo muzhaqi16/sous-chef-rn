@@ -73,6 +73,7 @@ export function useAutocompleteSearch<TItem>(
   const [searchTerm, setSearchTerm] = useState('');
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [lastResults, setLastResults] = useState<TItem[]>([]);
+  const [lastResultsTerm, setLastResultsTerm] = useState('');
   const [lastFiredTerm, setLastFiredTerm] = useState('');
 
   const isOffline = useIsApiUnavailable();
@@ -139,9 +140,11 @@ export function useAutocompleteSearch<TItem>(
 
   // Whether the results in hand may STAND IN until the current term's query
   // lands: typing on narrows and a backspace widens, so either prefix direction
-  // is the same word; only "app" → "ba" makes it a different search.
+  // is the same word; only "app" → "ba" makes it a different search. Judged by
+  // the term they answered: once "ba" is sent, the last fired term is "ba" too.
+  const held = lastResultsTerm.toLowerCase();
   const staleResultsUsable =
-    lastFiredTerm !== '' && (term.startsWith(fired) || fired.startsWith(term));
+    held !== '' && (term.startsWith(held) || held.startsWith(term));
 
   // No answer for the current term yet: the debounce is still running, or the
   // request is in flight. Blanking the list through that window is what makes
@@ -158,6 +161,7 @@ export function useAutocompleteSearch<TItem>(
     setPrevLoading(loading);
     if (results.length > 0) {
       setLastResults(results);
+      setLastResultsTerm(lastFiredTerm);
     } else if (!loading) {
       setLastResults([]);
     }
@@ -202,6 +206,7 @@ export function useAutocompleteSearch<TItem>(
   const reset = () => {
     setSearchTerm('');
     setLastResults([]);
+    setLastResultsTerm('');
     setLastFiredTerm('');
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);

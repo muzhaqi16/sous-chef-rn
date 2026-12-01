@@ -92,11 +92,13 @@ function AddItemSheetContent<T extends BaseSuggestionItem>({
   // instead of the multi-section overview.
   const [activeSourceKey, setActiveSourceKey] = useState<string | null>(null);
 
-  // Determine when to show search results vs suggestions
+  // The overview stands until the search answers. `isLoading` is still false
+  // between the term landing and the query being sent, which reads as "nothing
+  // found" and tears the overview down only to put it back a frame later.
   const hasSearchQuery = autocomplete.searchTerm.length >= 2;
   const hasSearchData =
     autocomplete.displayItems.length > 0 ||
-    (hasSearchQuery && !autocomplete.isLoading);
+    (hasSearchQuery && !autocomplete.searchPending);
   const showSearchResults = hasSearchQuery && hasSearchData;
   const showSuggestions = !showSearchResults;
 
@@ -175,8 +177,10 @@ function AddItemSheetContent<T extends BaseSuggestionItem>({
     const hasMore = items.length > PREVIEW_COUNT;
     const sectionTitle = t(groupConfig.titleKey);
 
+    // Never flattened: `skipExiting` marks this view's tag, and Reanimated
+    // reads the mark only off a view that reaches the native tree.
     return (
-      <View key={groupConfig.key}>
+      <View key={groupConfig.key} collapsable={false}>
         <View style={styles.sectionHeader}>
           <SectionHeader variant="overline">{sectionTitle}</SectionHeader>
           {!!hasMore && (
@@ -299,9 +303,11 @@ function AddItemSheetContent<T extends BaseSuggestionItem>({
                   </Text>
                 </View>
               ) : (
-                // The rows painted with the sheet do not fade in; a row that
-                // arrives later (a refill, an undo) does.
-                <LayoutAnimationConfig skipEntering>
+                // The rows painted with the sheet do not fade in, and the
+                // overview leaving takes them with no slide: an exiting row is
+                // drawn outside layout, over the results that take its place.
+                // One row that arrives or leaves later still animates.
+                <LayoutAnimationConfig skipEntering skipExiting>
                   {/* Render suggestion sections in priority order. Copy
                         before sorting — `.sort()` mutates in place, and the
                         array belongs to the caller's `config` prop. */}

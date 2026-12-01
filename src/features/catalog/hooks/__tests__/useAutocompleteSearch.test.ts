@@ -518,17 +518,10 @@ describe('useAutocompleteSearch', () => {
       result.current.handleSearchTermChange('ba');
     });
 
-    // Anti-flicker would normally show lastResults while loading,
-    // but "ba".startsWith("ba") is true AND lastResults are from "app" —
-    // however lastFiredTerm is now "ba" so the relevance check passes.
-    // The key protection is that Apollo won't put "app" results into
-    // currentResults when "ba" is loading. With empty currentResults
-    // and loading=true, anti-flicker would show lastResults only if relevant.
-    // Since lastFiredTerm="ba" and searchTerm="ba", relevance passes,
-    // but lastResults came from the "app" query. This is the one case
-    // where anti-flicker can show stale results briefly — acceptable
-    // because it self-corrects when "ba" results arrive.
-    // The guard's primary job is preventing stale results AFTER loading completes.
+    // "ba" has been sent, so it is the last fired term; the held results
+    // still answered "app" and never stand in for it.
+    expect(result.current.searchPending).toBe(true);
+    expect(result.current.displayItems).toEqual([]);
   });
 
   it('shows local matches via localFirst even when API results are stale', () => {
