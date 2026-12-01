@@ -3,8 +3,10 @@
  * `scripts/generate-row-tables.mjs`. A scope's tables come from its feed's
  * pull and snapshot documents (`operations`), one table per row type.
  * `lifted` copies a nested leaf into a column a query filters or sorts on;
- * `indexes` serve the scope's own reads. `name` reads in the generated
- * comments ("the list feed", "the list store").
+ * `indexes` serve the scope's own reads. `summaries` are reads of what the
+ * feed leaves out, whose selections of a row type add its columns; `omit`
+ * keeps a summary's connections (other rows) out of a table. `name` reads in
+ * the generated comments ("the list feed", "the list store").
  */
 export const REPLICA_SCOPES = [
   {
@@ -45,6 +47,48 @@ export const REPLICA_SCOPES = [
         rowType: 'ShoppingListCollaboratorRow',
         lifted: [{ name: 'listId', path: ['shoppingList', 'id'] }],
         indexes: [['listId']],
+      },
+    ],
+  },
+  {
+    name: 'home',
+    out: ['src', 'features', 'home', 'offline', 'homeRows.generated.ts'],
+    operations: ['HomeFeedChanges', 'HomeFeedSnapshot'],
+    summaries: ['HomeFeedSummary'],
+    tablesConstant: 'HOME_ROW_TABLES',
+    tables: [
+      {
+        table: 'home',
+        typename: 'Home',
+        constant: 'HOME_TABLE',
+        rowType: 'HomeRow',
+        lifted: [],
+        indexes: [],
+        omit: ['pantriesConnection', 'membersConnection', 'invitesConnection'],
+      },
+      {
+        table: 'home_membership',
+        typename: 'Membership',
+        constant: 'HOME_MEMBERSHIP_TABLE',
+        rowType: 'HomeMembershipRow',
+        lifted: [],
+        indexes: [['homeId']],
+      },
+      {
+        table: 'home_invite',
+        typename: 'HomeInvite',
+        constant: 'HOME_INVITE_TABLE',
+        rowType: 'HomeInviteRow',
+        lifted: [{ name: 'homeId', path: ['home', 'id'] }],
+        indexes: [['homeId']],
+      },
+      {
+        table: 'storage_location',
+        typename: 'StorageLocation',
+        constant: 'STORAGE_LOCATION_TABLE',
+        rowType: 'StorageLocationRow',
+        lifted: [],
+        indexes: [['homeId']],
       },
     ],
   },

@@ -6,6 +6,7 @@ fragment StorageLocationReaders on StorageLocation {
   color
   currentItemCount
   description
+  homeId
   isClimateControlled
   isDefault
   name

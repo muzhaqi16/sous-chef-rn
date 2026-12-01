@@ -28,6 +28,7 @@ query HomeFeedChanges($input: SyncChangesInput!) {
       ... on Membership {
         id
         version
+        homeId
         userId
         role
         membershipStatus: status
@@ -43,6 +44,9 @@ query HomeFeedChanges($input: SyncChangesInput!) {
       ... on HomeInvite {
         id
         version
+        home {
+          id
+        }
         email
         recipientName
         role
@@ -53,6 +57,7 @@ query HomeFeedChanges($input: SyncChangesInput!) {
       ... on StorageLocation {
         id
         version
+        homeId
         name
         type
         color
@@ -106,6 +111,7 @@ query HomeFeedSnapshot($input: SyncSnapshotInput!) {
       ... on Membership {
         id
         version
+        homeId
         userId
         role
         membershipStatus: status
@@ -121,6 +127,9 @@ query HomeFeedSnapshot($input: SyncSnapshotInput!) {
       ... on HomeInvite {
         id
         version
+        home {
+          id
+        }
         email
         recipientName
         role
@@ -131,6 +140,7 @@ query HomeFeedSnapshot($input: SyncSnapshotInput!) {
       ... on StorageLocation {
         id
         version
+        homeId
         name
         type
         color

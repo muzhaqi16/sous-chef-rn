@@ -93,10 +93,14 @@ function fieldsOf(selectionSet, typeName, into = new Map()) {
   return into;
 }
 
-/** Every selection set the operations make on the row type's entries. */
-function rowSelections(typeName, operationNames) {
+/**
+ * Every selection set the operations make on the row type's entries: the
+ * feed's row unions, and in a summary (a read of what the feed leaves out) the
+ * row type itself wherever it is selected.
+ */
+function rowSelections(typeName, operationNames, summaryNames = []) {
   const found = [];
-  const visit = (selectionSet, parentType) => {
+  const visit = (selectionSet, parentType, summary) => {
     for (const selection of selectionSet?.selections ?? []) {
       if (selection.kind !== Kind.FIELD || !selection.selectionSet) continue;
       const field = parentType.getFields()[selection.name.value];
@@ -108,14 +112,21 @@ function rowSelections(typeName, operationNames) {
       ) {
         found.push(selection.selectionSet);
       } else if (isObjectType(named)) {
-        visit(selection.selectionSet, named);
+        if (summary && named.name === typeName) {
+          found.push(selection.selectionSet);
+        }
+        visit(selection.selectionSet, named, summary);
       }
     }
   };
-  for (const name of operationNames) {
+  for (const name of [...operationNames, ...summaryNames]) {
     const operation = operations.find(op => op.name === name);
     if (!operation) throw new Error(`No operation ${name} in the documents`);
-    visit(operation.ast.selectionSet, schema.getQueryType());
+    visit(
+      operation.ast.selectionSet,
+      schema.getQueryType(),
+      summaryNames.includes(name),
+    );
   }
   if (found.length === 0) {
     throw new Error(`The operations select no ${typeName} rows`);
@@ -238,9 +249,15 @@ function generateScope(scope) {
   const tables = scope.tables.map(spec => {
     const type = schema.getType(spec.typename);
     const merged = new Map();
-    for (const set of rowSelections(spec.typename, scope.operations)) {
+    for (const set of rowSelections(
+      spec.typename,
+      scope.operations,
+      scope.summaries,
+    )) {
       fieldsOf(set, spec.typename, merged);
     }
+    // A summary's connections are other rows, never a column of this one.
+    for (const key of spec.omit ?? []) merged.delete(key);
     if (!merged.has('id'))
       throw new Error(`${spec.typename} rows select no id`);
     const keys = [...merged.keys()].sort((a, b) =>

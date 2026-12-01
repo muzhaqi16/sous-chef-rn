@@ -1,14 +1,14 @@
-import {
-  ApolloLink,
-  type ApolloClient,
-  type DocumentNode,
-  type OperationVariables,
-} from '@apollo/client';
-import { addTypenameToDocument } from '@apollo/client/utilities';
 import { readWholeScope } from '#apollo/feed/readWholeScope';
+import {
+  feedAppliedOf,
+  feedRemovalsOf,
+  feedRowsOf,
+  isStatus,
+  rawQuery,
+  textOf,
+} from '#apollo/feed/rowFeedParts';
 import type {
   FeedAdapter,
-  FeedApplied,
   FeedPage,
   FeedScopeCursor,
 } from '#apollo/feed/types';
@@ -31,13 +31,11 @@ import {
 } from './listRows.generated';
 import { listFeedAdapter } from './listFeed';
 import { importHeldLists } from './listImport';
-import { serverRowsOf } from './listServerRows';
 import { LIST_ROW_MUTATORS } from './localWrites';
 import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
 } from './listFeed.generated';
-import { LANDS_ITS_ROWS } from '#apollo/links/rowAnswerLink';
 import { heldScopes } from '#apollo/feed/feedPositions';
 import {
   scopeStorage,
@@ -47,81 +45,6 @@ import {
 const SNAPSHOT_PAGE_SIZE = 100;
 // A position's kind is the feed's string.
 const LIST_KIND: string = SyncScopeKind.ShoppingList;
-const TABLE_OF = new Map<string, string>(
-  LIST_ROW_TABLES.map(table => [table.typename, table.name]),
-);
-const STATUSES: ReadonlySet<string> = new Set(Object.values(SyncPageStatus));
-
-const isStatus = (value: unknown): value is SyncPageStatus =>
-  typeof value === 'string' && STATUSES.has(value);
-
-const textOf = (value: unknown): string | null =>
-  typeof value === 'string' ? value : null;
-
-/**
- * A request through the client's link chain, unmasked and never cached: the
- * rows need every field the document selects, fragments' included, and land
- * in the row store, not in Apollo's cache.
- */
-function rawQuery(
-  client: ApolloClient,
-  query: DocumentNode,
-  variables: OperationVariables,
-): Promise<{ data?: Record<string, unknown>; error?: unknown }> {
-  return new Promise(resolve => {
-    let data: Record<string, unknown> | undefined;
-    // Named by `__typename` throughout, as the client's own reads are.
-    ApolloLink.execute(
-      client.link,
-      {
-        query: addTypenameToDocument(query),
-        variables,
-        context: { oneShot: true, [LANDS_ITS_ROWS]: true },
-      },
-      { client },
-    ).subscribe({
-      next: result => {
-        if (result.errors?.length) resolve({ error: result.errors });
-        else if (isRecord(result.data)) data = result.data;
-      },
-      error: (error: unknown) => resolve({ error }),
-      complete: () =>
-        resolve(data ? { data } : { error: new Error('No data') }),
-    });
-  });
-}
-
-/** The table rows in a page's entries, by their `__typename`. */
-
-function removedOf(entries: unknown): { table: string; id: string }[] {
-  if (!Array.isArray(entries)) return [];
-  return entries.flatMap((entry: unknown) => {
-    if (!isRecord(entry)) return [];
-    const table = TABLE_OF.get(String(entry.entityType));
-    const id = textOf(entry.id);
-    return table && id ? [{ table, id }] : [];
-  });
-}
-
-function appliedOf(entries: unknown): FeedApplied[] {
-  if (!Array.isArray(entries)) return [];
-  return entries.flatMap((entry: unknown) => {
-    if (!isRecord(entry)) return [];
-    const { operationId, entityType, entityId, version } = entry;
-    return typeof operationId === 'string' &&
-      typeof entityType === 'string' &&
-      typeof entityId === 'string'
-      ? [
-          {
-            operationId,
-            entityType,
-            entityId,
-            version: typeof version === 'number' ? version : null,
-          },
-        ]
-      : [];
-  });
-}
 
 /** Every row the device holds for a list, the server's copies included. */
 function rowsOfList(store: RowStore, listId: string) {
@@ -160,12 +83,12 @@ const pageOf = (
     status,
     cursor,
     hasMore: entry.hasMore === true,
-    applied: appliedOf(entry.applied),
+    applied: feedAppliedOf(entry.applied),
     // One transaction: the rows, the removals and the position land together.
     apply: () =>
       rows.applyServer({
-        rows: serverRowsOf(entry.changed),
-        removed: removedOf(entry.removed),
+        rows: feedRowsOf(LIST_ROW_TABLES, entry.changed),
+        removed: feedRemovalsOf(LIST_ROW_TABLES, entry.removed),
         readAt,
         also: tx => {
           if (cursor) writePosition(tx, LIST_KIND, scopeId, cursor);
@@ -232,7 +155,7 @@ function rowFeedAdapter(rows: RowWrites, store: RowStore): FeedAdapter {
       });
       if (answer.data === undefined) return answer;
       const { status, cursor, rows: entries } = answer.data;
-      const landed = serverRowsOf(entries);
+      const landed = feedRowsOf(LIST_ROW_TABLES, entries);
       const kept = new Set(
         landed.map(({ table, row }) => `${table}:${row.id}`),
       );

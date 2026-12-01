@@ -23,7 +23,8 @@ import {
   ListFeedSnapshotDocument,
   type ListFeed_ShardFragment,
 } from './listFeed.generated';
-import { serverRowsOf } from './listServerRows';
+import { feedRowsOf } from '#apollo/feed/rowFeedParts';
+import { LIST_ROW_TABLES } from './listRows.generated';
 
 /** The fields a selection names, by response key. */
 const fieldOf = (selection: SelectionSetNode, key: string) =>
@@ -163,7 +164,7 @@ function listRowsIn(
   ];
   // A row the stored copy does not hold whole leaves the list to a full read.
   if (entries.some(entry => !isRecord(entry))) return null;
-  return serverRowsOf(entries);
+  return feedRowsOf(LIST_ROW_TABLES, entries);
 }
 
 /**
