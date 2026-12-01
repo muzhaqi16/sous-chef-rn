@@ -1,0 +1,319 @@
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
+import {
+  isDueBy,
+  pantryCountsOf,
+  type CountedStack,
+} from '#entities/pantryItem/pantryCounts';
+import {
+  PANTRY_ITEM_TABLE,
+  PANTRY_TABLE,
+  type PantryItemRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import type { GetPantryQuery } from '#features/pantry/graphql/pantry.generated';
+import {
+  SortOrder,
+  SyncScopeKind,
+  type PantryItemFilters,
+  type PantryItemOrderBy,
+} from '#graphql/generated/schemaTypes';
+import { queueStore } from '#apollo/offlineQueue/queueStore';
+import { heldReplica, REACH_TABLE, reachOf } from '#replica/localReplica';
+import type { RowStore } from '#replica/rowStore';
+import { decodeRow } from '#replica/rowTables';
+import { useTableRead } from '#replica/useLiveRows';
+
+type Pantry = NonNullable<GetPantryQuery['pantry']>;
+type ItemNode = Pantry['itemsConnection']['edges'][number]['node'];
+
+/** The answer for a pantry the person does not reach. */
+const NOT_FOUND: GetPantryQuery = { __typename: 'Query', pantry: null };
+
+// A position's kind is the feed's string.
+const PANTRY_KIND: string = SyncScopeKind.Pantry;
+
+const counted = (row: PantryItemRow): CountedStack => ({
+  quantity: row.quantity,
+  heldQuantity: row.heldQuantity,
+  minQuantity: row.minQuantity,
+  expiresOn: row.expiresOn,
+  expiryKind: row.expiryKind,
+  storageState: row.storageState,
+  storageLocationId: row.storageLocation?.id ?? null,
+});
+
+/** Every word of `search`, any order, ignoring case and punctuation, in the name or notes. */
+function matchesSearch(row: PantryItemRow, search: string): boolean {
+  const words = (text: string) =>
+    text
+      .toLocaleLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean);
+  const held = new Set([
+    ...words(row.itemName),
+    ...words(row.storageNotes ?? ''),
+  ]);
+  const heldText = [...held].join(' ');
+  return words(search).every(word => heldText.includes(word));
+}
+
+/** The filters as the API applies them, on the stacks held. */
+function filtered(
+  rows: readonly PantryItemRow[],
+  filters: PantryItemFilters | null | undefined,
+  today: string,
+): PantryItemRow[] {
+  if (!filters) return [...rows];
+  const { search, tags } = filters;
+  return rows.filter(
+    row =>
+      (!filters.storageLocationId ||
+        row.storageLocation?.id === filters.storageLocationId) &&
+      (!filters.storageState || row.storageState === filters.storageState) &&
+      (!filters.itemId || row.itemId === filters.itemId) &&
+      (!filters.condition || row.condition === filters.condition) &&
+      (!filters.lowStock || row.isLowStock) &&
+      // Expiring here has no lower bound: the expired come with it.
+      (!filters.expiringSoon ||
+        isDueBy(
+          counted(row),
+          filters.today ?? today,
+          filters.expirationDays ?? undefined,
+        )) &&
+      (!tags?.length || tags.every(tag => row.tags.includes(tag))) &&
+      (!search || matchesSearch(row, search)),
+  );
+}
+
+type Comparable = string | number | null;
+
+const ORDERED: ReadonlyArray<
+  [keyof PantryItemOrderBy, (row: PantryItemRow) => Comparable]
+> = [
+  ['addedAt', row => row.createdAt],
+  ['createdAt', row => row.createdAt],
+  ['currentQuantity', row => row.heldQuantity],
+  ['expiresOn', row => row.expiresOn],
+  ['itemName', row => row.itemName.toLocaleLowerCase()],
+];
+
+/** The order the API answers in: the one asked for, else the newest added first. */
+function ordered(
+  rows: PantryItemRow[],
+  orderBy: PantryItemOrderBy | null | undefined,
+): PantryItemRow[] {
+  const [key, valueOf] =
+    ORDERED.find(([name]) => orderBy?.[name]) ?? ORDERED[0] ?? [];
+  if (!key || !valueOf) return rows;
+  const direction = orderBy?.[key] ?? SortOrder.Desc;
+  const sign = direction === SortOrder.Asc ? 1 : -1;
+  return rows.sort((a, b) => {
+    const [x, y] = [valueOf(a), valueOf(b)];
+    // A stack with no value goes last either way, as the API sorts nulls.
+    if (x === y) return a.id.localeCompare(b.id);
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return x < y ? -sign : sign;
+  });
+}
+
+const itemNodeOf = (row: PantryItemRow): ItemNode => ({
+  __typename: 'PantryItem',
+  version: row.version,
+  id: row.id,
+  itemName: row.itemName,
+  itemId: row.itemId,
+  quantity: row.quantity,
+  heldQuantity: row.heldQuantity,
+  displayAmount: row.displayAmount,
+  expiresOn: row.expiresOn,
+  expiryKind: row.expiryKind,
+  storageState: row.storageState,
+  isLowStock: row.isLowStock,
+  createdAt: row.createdAt,
+  updatedAt: row.updatedAt,
+  storageLocation: row.storageLocation
+    ? {
+        __typename: 'StorageLocation',
+        version: row.storageLocation.version,
+        id: row.storageLocation.id,
+      }
+    : null,
+  unit: {
+    __typename: 'Unit',
+    id: row.unit.id,
+    symbol: row.unit.symbol,
+    localizedSymbolForms: row.unit.localizedSymbolForms,
+  },
+});
+
+/**
+ * One pantry as `GetPantry` answers it, from the replica: its stacks as the
+ * filters and order ask, its counts derived by the API's rules over every
+ * stack held, and its home's locations, each counting the stacks held in it.
+ */
+function readPantry(
+  store: RowStore,
+  pantryId: string,
+  filters: PantryItemFilters | null | undefined,
+  orderBy: PantryItemOrderBy | null | undefined,
+  today: string,
+): GetPantryQuery | undefined {
+  const [held] = store.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE id = ?`, [
+    pantryId,
+  ]);
+  if (!held) return undefined;
+  const pantry = decodeRow(PANTRY_TABLE, held);
+  const stacks = store
+    .read(`SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`, [
+      pantryId,
+    ])
+    .map(row => decodeRow(PANTRY_ITEM_TABLE, row));
+  const locations = store
+    .read(
+      `SELECT * FROM ${STORAGE_LOCATION_TABLE.name} WHERE homeId = ? ORDER BY sortOrder, name, id`,
+      [pantry.homeId],
+    )
+    .map(row => decodeRow(STORAGE_LOCATION_TABLE, row));
+  const names = new Map(locations.map(({ id, name }) => [id, name]));
+  const homeWide = new Map(
+    store
+      .read(
+        `SELECT storageLocationId AS id, COUNT(*) AS n FROM ${PANTRY_ITEM_TABLE.name} WHERE storageLocationId IS NOT NULL GROUP BY storageLocationId`,
+      )
+      .map(({ id, n }) => [String(id), Number(n)]),
+  );
+  const items = ordered(filtered(stacks, filters, today), orderBy);
+  return {
+    __typename: 'Query',
+    pantry: {
+      __typename: 'Pantry',
+      id: pantry.id,
+      homeId: pantry.homeId,
+      name: pantry.name,
+      description: pantry.description,
+      isDefault: pantry.isDefault,
+      version: pantry.version,
+      stats: {
+        __typename: 'PantryStats',
+        ...countsShape(pantryCountsOf(stacks.map(counted), today, locations)),
+      },
+      itemsConnection: {
+        __typename: 'PantryItemConnection',
+        edges: items.map(row => ({
+          __typename: 'PantryItemEdge',
+          node: itemNodeOf(row),
+          cursor: row.id,
+        })),
+        pageInfo: {
+          __typename: 'PageInfo',
+          hasNextPage: false,
+          endCursor: null,
+        },
+        totalCount: items.length,
+      },
+      storageLocationsConnection: {
+        __typename: 'StorageLocationConnection',
+        edges: locations.map(location => ({
+          __typename: 'StorageLocationEdge',
+          cursor: location.id,
+          node: {
+            __typename: 'StorageLocation',
+            version: location.version,
+            id: location.id,
+            name: location.name,
+            type: location.type,
+            color: location.color,
+            temperature: location.temperature,
+            isDefault: location.isDefault,
+            currentItemCount: homeWide.get(location.id) ?? 0,
+            parentLocation: location.parentLocation
+              ? {
+                  __typename: 'StorageLocation',
+                  version: location.parentLocation.version,
+                  id: location.parentLocation.id,
+                  name: names.get(location.parentLocation.id) ?? '',
+                }
+              : null,
+          },
+        })),
+        pageInfo: {
+          __typename: 'PageInfo',
+          hasNextPage: false,
+          endCursor: null,
+        },
+        totalCount: locations.length,
+      },
+    },
+  };
+}
+
+/** The counts in the shape `GetPantry`'s stats take. */
+const countsShape = (
+  counts: ReturnType<typeof pantryCountsOf>,
+): Omit<Pantry['stats'], '__typename'> => ({
+  totalItems: counts.totalItems,
+  expiringCount: counts.expiringCount,
+  expiredCount: counts.expiredCount,
+  lowStockCount: counts.lowStockCount,
+  storageStateCounts: {
+    __typename: 'StorageStateCounts',
+    ...counts.storageStateCounts,
+  },
+  storageLocationCounts: counts.storageLocationCounts.map(entry => ({
+    __typename: 'StorageLocationCount',
+    ...entry,
+  })),
+});
+
+/**
+ * A pantry from the replica, in the shape `GetPantry` answers. A pantry it
+ * does not hold is not found once the reach is read and leaves it out (and no
+ * create of it waits to be sent); before that it is loading while the server
+ * can be reached.
+ */
+export function useRowPantry({
+  pantryId,
+  filters,
+  orderBy,
+  today,
+  offline,
+}: {
+  pantryId: string | null;
+  filters: PantryItemFilters | null | undefined;
+  orderBy: PantryItemOrderBy | null | undefined;
+  today: string;
+  offline: boolean;
+}) {
+  const store = heldReplica();
+  const data = useTableRead(
+    store,
+    [PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name, STORAGE_LOCATION_TABLE.name],
+    `pantry:${JSON.stringify([pantryId, filters, orderBy, today])}`,
+    open =>
+      pantryId
+        ? readPantry(open, pantryId, filters, orderBy, today)
+        : undefined,
+    undefined,
+  );
+  const reach = useTableRead(
+    store,
+    REACH_TABLE,
+    'pantry-reach',
+    open => reachOf(open, PANTRY_KIND),
+    null,
+  );
+  const notFound =
+    !!pantryId &&
+    !data &&
+    reach !== null &&
+    !reach.has(pantryId) &&
+    !queueStore.holdsCreateFor(pantryId);
+  return {
+    data: notFound ? NOT_FOUND : data,
+    loading: !!pantryId && !data && !notFound && !offline,
+    refetch: async () => {
+      feedEngine.catchUp();
+    },
+  };
+}

@@ -23,6 +23,9 @@ import {
 } from '#store/useAppStore';
 import { PAGE_SIZE } from '#features/pantry/constants/pagination';
 import { useToday } from '#hooks/app/useToday';
+import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { heldReplica } from '#replica/localReplica';
+import { useRowPantry } from '#features/pantry/offline/useRowPantry';
 
 /** Direct fields the screen-level hooks need; each cell reads itself by id. */
 export type PantryListItemNode = NonNullable<
@@ -100,16 +103,26 @@ export function usePantryQuery(
   const shouldSkip =
     (!hasValidPantryId && !isLatched) || options?.skip === true;
 
+  // With the replica open, its rows answer; Apollo's read stands down.
+  const onRows = heldReplica() !== null;
+  const offline = useIsApiUnavailable();
+  const rows = useRowPantry({
+    pantryId: onRows && !shouldSkip ? pantryId ?? null : null,
+    filters: itemsFilter,
+    orderBy: itemsOrderBy,
+    today,
+    offline,
+  });
   const {
     data: result,
     variables,
-    loading,
+    loading: apolloLoading,
     error,
-    refetch,
+    refetch: apolloRefetch,
     observable,
   } = useQuery(
     GetPantryDocument,
-    shouldSkip || !pantryId
+    shouldSkip || !pantryId || onRows
       ? skipToken
       : {
           variables: pantryQueryVariables(pantryId, today, {
@@ -123,7 +136,13 @@ export function usePantryQuery(
   );
   // `skipToken` keeps the last run's variables AND data: a switch to a pantry
   // that is not yet queried must not serve the previous pantry's result.
-  const data = variables.id === pantryId ? result : undefined;
+  const data = onRows
+    ? rows.data
+    : variables.id === pantryId
+    ? result
+    : undefined;
+  const loading = onRows ? rows.loading : apolloLoading;
+  const refetch = onRows ? rows.refetch : apolloRefetch;
 
   const pantry = data?.pantry;
 
