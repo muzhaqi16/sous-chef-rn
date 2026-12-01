@@ -65,7 +65,7 @@ const BOUNDARY_ELEMENTS = [
   {
     type: 'shared',
     pattern:
-      'src/(components|hooks|screens|apollo|utils|store|services|navigation|config|constants|context|graphql|i18n|native|platform|styles|theme|types|assets)/**',
+      'src/(components|hooks|screens|apollo|replica|utils|store|services|navigation|config|constants|context|graphql|i18n|native|platform|styles|theme|types|assets)/**',
     partialMatch: false,
   },
   // An entity several features write: importable by every feature, below all
