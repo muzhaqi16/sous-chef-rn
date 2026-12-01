@@ -12,6 +12,7 @@ import {
   openReplica,
 } from '#replica/localReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { useLineFragment } from '../useRowFragment';
 
 /**
@@ -41,7 +42,7 @@ const LINE = {
 };
 
 beforeEach(() => {
-  openReplica(REPLICA_SCOPES);
+  openReplica(REPLICA_SCOPES, ROW_MUTATORS);
   heldReplicaWrites()?.applyServer({
     rows: [{ table: 'shopping_list_item', row: LINE }],
   });

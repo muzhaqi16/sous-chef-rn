@@ -10,6 +10,7 @@ import {
   openReplica,
 } from '#replica/localReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { useListLine } from '../useListLine';
 import { useRowListLines } from '../useRowListLines';
 
@@ -38,7 +39,7 @@ const line = (id: string, itemName: string, sortOrder: string) => ({
 });
 
 beforeEach(() => {
-  openReplica(REPLICA_SCOPES);
+  openReplica(REPLICA_SCOPES, ROW_MUTATORS);
   heldReplicaWrites()?.applyServer({
     rows: [
       {

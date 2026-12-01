@@ -18,11 +18,14 @@ import { RowStore, type RowWriter } from './rowStore';
 import { schemaOf, type RowTable } from './rowTables';
 import { RowWrites, type RowMutatorTable } from './rowWrites';
 
-/** A scope the replica holds: the feed kind that fills it, and its rows' engine. */
+/**
+ * A scope the replica holds: the feed kind that fills it and its tables. The
+ * writes that change its rows are every feature's (`ROW_MUTATORS`), as a
+ * write can cross scopes.
+ */
 export interface ReplicaScope {
   readonly kind: string;
   readonly tables: readonly RowTable<unknown, unknown>[];
-  readonly mutators: RowMutatorTable;
   /** The upgrade: what the build before held of the scope, landed as rows once. */
   importHeld?(rows: RowWrites): void;
 }
@@ -39,10 +42,14 @@ let heldTables: readonly string[] = [];
 let shownThrough: ApolloCache | null = null;
 
 /**
- * Opens the replica over every scope's tables, once per process, with the
- * positions it keeps; null when even a store in memory could not open.
+ * Opens the replica over every scope's tables, its rows changed by
+ * `mutators`, once per process, with the positions it keeps; null when even a
+ * store in memory could not open.
  */
-export function openReplica(scopes: readonly ReplicaScope[]): RowStore | null {
+export function openReplica(
+  scopes: readonly ReplicaScope[],
+  mutators: RowMutatorTable,
+): RowStore | null {
   if (opened) return opened;
   const started = performance.now();
   const tables = scopes.flatMap(scope => scope.tables);
@@ -50,14 +57,7 @@ export function openReplica(scopes: readonly ReplicaScope[]): RowStore | null {
   let engine: RowWrites;
   try {
     store = RowStore.open(REPLICA_DATABASE, schemaOf(tables));
-    engine = new RowWrites(
-      store,
-      tables,
-      scopes.reduce<RowMutatorTable>(
-        (all, scope) => ({ ...all, ...scope.mutators }),
-        {},
-      ),
-    );
+    engine = new RowWrites(store, tables, mutators);
     importOnce(store, engine, scopes);
     holdKeptPositions(store, scopes);
   } catch (error) {
@@ -136,8 +136,13 @@ function removeRetired(): void {
 export function restoreReplica(
   cache: ApolloCache,
   scopes: readonly ReplicaScope[],
+  mutators: RowMutatorTable,
 ): boolean {
-  if (!buildAllows('localReplica') || !openReplica(scopes) || !writes) {
+  if (
+    !buildAllows('localReplica') ||
+    !openReplica(scopes, mutators) ||
+    !writes
+  ) {
     return false;
   }
   pendingWritesOf(cache).setReplica(writes);

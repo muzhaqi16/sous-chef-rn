@@ -3,6 +3,7 @@ import { FeedEngine } from '#apollo/feed/feedEngine';
 import { feedStorage } from '#apollo/feed/feedStorage';
 import { clearPositions, positionOf } from '#apollo/feed/feedPositions';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { apolloCachePersistence } from '#apollo/offline/ApolloCachePersistence';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
 import { requirePlatform } from '#platform/install';
@@ -104,7 +105,7 @@ function heldInPart(listId: string): void {
 }
 
 const rowsOf = (table: string) =>
-  openReplica(REPLICA_SCOPES)
+  openReplica(REPLICA_SCOPES, ROW_MUTATORS)
     ?.read(`SELECT id FROM ${table} ORDER BY id`)
     .map(({ id }) => id);
 
@@ -129,7 +130,7 @@ describe('a 4.10.x store', () => {
     expect(rowsOf('shopping_list')).toEqual([LIST, OTHER]);
     expect(rowsOf('shopping_list_item')).toEqual([`${LIST}-a`, `${OTHER}-a`]);
     expect(
-      openReplica(REPLICA_SCOPES)?.read(
+      openReplica(REPLICA_SCOPES, ROW_MUTATORS)?.read(
         'SELECT kind, cursor FROM sync_cursor WHERE scope_id = ?',
         [LIST],
       ),

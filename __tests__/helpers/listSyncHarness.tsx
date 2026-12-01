@@ -39,6 +39,7 @@ import {
   restoreReplica,
 } from '#replica/localReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import {
   ErrorCode,
   ErrorDisposition,
@@ -964,7 +965,7 @@ export class ListSyncHarness {
     this.latest = null;
     if (ROWS_ON) {
       // As launch's restore step does, where it ran before this client.
-      restoreReplica(this.client.cache, REPLICA_SCOPES);
+      restoreReplica(this.client.cache, REPLICA_SCOPES, ROW_MUTATORS);
       await act(async () => {
         feedEngine.start([SyncScopeKind.ShoppingList]);
         await settleFeed(this.server);

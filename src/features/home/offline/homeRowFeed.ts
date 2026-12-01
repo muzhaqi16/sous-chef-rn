@@ -42,7 +42,7 @@ import {
   HOME_ROW_TABLES,
   HOME_TABLE,
   STORAGE_LOCATION_TABLE,
-} from './homeRows.generated';
+} from '#entities/home/homeRows.generated';
 
 const SNAPSHOT_PAGE_SIZE = 100;
 // The server's largest page, sent as a variable: the server's cost rule
@@ -345,7 +345,6 @@ const current = (): FeedAdapter => rowFeed() ?? homeFeedAdapter;
 const HOME_REPLICA_SCOPE: ReplicaScope = {
   kind: HOME_KIND,
   tables: HOME_ROW_TABLES,
-  mutators: {},
 };
 
 /** The home feed: the replica's while it is open, Apollo's cache's otherwise. */

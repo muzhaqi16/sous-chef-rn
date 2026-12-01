@@ -71,6 +71,15 @@ export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
    * the replica bound its operation, and is captured again as it is restored.
    */
   captures?: readonly (keyof TInputs & string)[];
+  /**
+   * What the answer does not state, as the server now holds it: rows (whole or
+   * some of their columns) landed as the server's once the answer has landed,
+   * as a `LocalWrite`'s `commit` writes what its answer leaves out.
+   */
+  commit?: (
+    read: RowRead,
+    write: PendingWrite<TInputs>,
+  ) => readonly ServerRow[];
 }
 
 /** A mutator as the engine holds it, whatever its inputs. */
@@ -83,6 +92,7 @@ export interface RegisteredRowMutator {
   apply(edit: RowEdit, write: PendingWrite): void;
   removes?(write: PendingWrite): readonly RowKey[];
   captures?: readonly string[];
+  commit?(read: RowRead, write: PendingWrite): readonly ServerRow[];
 }
 
 /** A row by its table and id. */
@@ -206,6 +216,13 @@ export class RowWrites implements LocalEffects {
     const landed = this.rowsIn(data);
     this.store.transaction(tx => {
       this.landRows(tx, landed, removed);
+      const settled = answered
+        ? this.mutators[answered.operationName]?.commit?.(
+            this.reader(tx),
+            answered,
+          ) ?? []
+        : [];
+      if (settled.length > 0) this.landRows(tx, settled, []);
       const removedAt = Date.now();
       for (const { table, id: rowId } of removed) {
         tx.read(

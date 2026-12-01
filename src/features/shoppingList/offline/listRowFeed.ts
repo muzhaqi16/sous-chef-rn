@@ -31,7 +31,6 @@ import {
 } from './listRows.generated';
 import { listFeedAdapter } from './listFeed';
 import { importHeldLists } from './listImport';
-import { LIST_ROW_MUTATORS } from './localWrites';
 import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
@@ -237,11 +236,10 @@ function listStorage(shards: CacheShards): CacheShards {
   };
 }
 
-/** The lists' tables and mutators, which the replica holds where the build allows. */
+/** The lists' tables, which the replica holds where the build allows. */
 const LIST_REPLICA_SCOPE: ReplicaScope = {
   kind: LIST_KIND,
   tables: LIST_ROW_TABLES,
-  mutators: LIST_ROW_MUTATORS,
   importHeld: rows => importHeldLists(rows, LIST_KIND),
 };
 

@@ -167,7 +167,9 @@ import {
   updateShoppingListItemWrite,
   updateShoppingListReminderWrite,
   updateShoppingListWrite,
+  LIST_ROW_MUTATORS,
 } from './shoppingList/offline/localWrites';
+import type { RowMutatorTable } from '#replica/rowWrites';
 import type { RegisteredBinding } from '#apollo/pendingWrites/types';
 
 type ByOperation<T> = ReadonlyArray<readonly [DocumentNode, T]>;
@@ -340,3 +342,11 @@ export const FEATURE_UNIT_QUERIES: readonly DocumentNode[] = [
   ConsumptionUnitsForPantryItemDocument,
   RestockUnitsForPantryItemDocument,
 ];
+
+/**
+ * Every feature's row mutators: what each local-first write changes in the
+ * replica's rows, for the one engine every scope's rows share.
+ */
+export const FEATURE_ROW_MUTATORS: RowMutatorTable = {
+  ...LIST_ROW_MUTATORS,
+};

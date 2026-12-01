@@ -52,7 +52,8 @@ export const REPLICA_SCOPES = [
   },
   {
     name: 'home',
-    out: ['src', 'features', 'home', 'offline', 'homeRows.generated.ts'],
+    // An entity's: catalog writes its storage locations, home the rest.
+    out: ['src', 'entities', 'home', 'homeRows.generated.ts'],
     operations: ['HomeFeedChanges', 'HomeFeedSnapshot'],
     summaries: ['HomeFeedSummary'],
     tablesConstant: 'HOME_ROW_TABLES',

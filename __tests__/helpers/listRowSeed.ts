@@ -6,6 +6,8 @@ import { isRecord } from '#utils/isRecord';
 
 type ReplicaModule = typeof import('#replica/localReplica');
 type FeedRegistryModule = typeof import('#apollo/feed/feedRegistry');
+type WriteRegistryModule =
+  typeof import('#apollo/pendingWrites/localWriteRegistry');
 type ListRowsModule =
   typeof import('#features/shoppingList/offline/listRows.generated');
 
@@ -28,7 +30,10 @@ export function openReplicaForSeeds(): void {
   const { REPLICA_SCOPES } = jest.requireActual<FeedRegistryModule>(
     '#apollo/feed/feedRegistry',
   );
-  replica().openReplica(REPLICA_SCOPES);
+  const { ROW_MUTATORS } = jest.requireActual<WriteRegistryModule>(
+    '#apollo/pendingWrites/localWriteRegistry',
+  );
+  replica().openReplica(REPLICA_SCOPES, ROW_MUTATORS);
 }
 
 /**

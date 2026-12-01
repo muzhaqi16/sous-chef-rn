@@ -22,6 +22,7 @@ import {
   restoreReplica,
 } from '#replica/localReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { listFeedOnStore } from '../listRowFeed';
 
 // The build holds lists as rows, as launch's restore step reads it.
@@ -68,7 +69,7 @@ const named = (id: string, itemName: string, version = 1) => ({
 function openWith(server: Parameters<typeof clientOver>[0]) {
   const client = clientOver(server);
   registerApolloClient(client);
-  restoreReplica(client.cache, REPLICA_SCOPES);
+  restoreReplica(client.cache, REPLICA_SCOPES, ROW_MUTATORS);
   return client;
 }
 

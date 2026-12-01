@@ -1,6 +1,10 @@
 import type { DocumentNode } from 'graphql';
 import { byOperation } from '#apollo/utils/documentOperation';
-import { FEATURE_LOCAL_WRITES } from '#features/registry.data';
+import {
+  FEATURE_LOCAL_WRITES,
+  FEATURE_ROW_MUTATORS,
+} from '#features/registry.data';
+import type { RowMutatorTable } from '#replica/rowWrites';
 import { SHARED_LOCAL_WRITES } from './sharedWrites';
 import type { LocalWriteTable, RegisteredWrite } from './types';
 
@@ -17,3 +21,6 @@ export const LOCAL_WRITES: LocalWriteTable = byOperation<RegisteredWrite>(
     ],
   ),
 );
+
+/** Every row mutator, keyed by operation, for the replica's one engine. */
+export const ROW_MUTATORS: RowMutatorTable = FEATURE_ROW_MUTATORS;

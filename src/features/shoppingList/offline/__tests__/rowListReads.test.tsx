@@ -22,6 +22,7 @@ import {
   writeReach,
 } from '#replica/localReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 
 /**
  * With `localReplica` on, the list's read hooks answer from the row store in
@@ -62,7 +63,7 @@ const list = (
 });
 
 beforeEach(() => {
-  openReplica(REPLICA_SCOPES);
+  openReplica(REPLICA_SCOPES, ROW_MUTATORS);
   heldReplicaWrites()?.applyServer({
     rows: [
       list('list-1', 'Groceries', { isDefault: true }),

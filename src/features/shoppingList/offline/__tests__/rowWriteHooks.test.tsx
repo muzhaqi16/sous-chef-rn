@@ -26,6 +26,7 @@ import {
   restoreReplica,
 } from '#replica/localReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 
 // The build holds lists as rows, as launch's restore step reads it.
 jest.mock('#config/buildFlags', () => ({
@@ -67,7 +68,7 @@ it('ticks a line in the row store, and queues it as before', async () => {
     [],
     [createQueueLink(), ApolloLink.empty()],
   );
-  restoreReplica(client.cache, REPLICA_SCOPES);
+  restoreReplica(client.cache, REPLICA_SCOPES, ROW_MUTATORS);
   const store = heldReplica();
   heldReplicaWrites()?.applyServer({
     rows: [
@@ -127,7 +128,7 @@ it('renames a list in the row store, its lock read from the row, and queues it',
     [],
     [createQueueLink(), ApolloLink.empty()],
   );
-  restoreReplica(client.cache, REPLICA_SCOPES);
+  restoreReplica(client.cache, REPLICA_SCOPES, ROW_MUTATORS);
   const store = heldReplica();
   heldReplicaWrites()?.applyServer({
     rows: [

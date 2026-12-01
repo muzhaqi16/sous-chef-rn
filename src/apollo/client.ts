@@ -14,6 +14,7 @@ import { makeCache } from './cache';
 import { apolloCachePersistence } from './offline/ApolloCachePersistence';
 import { feedStorage } from '#apollo/feed/feedStorage';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { restoreReplica } from '#replica/localReplica';
 import { queueStore } from './offlineQueue/queueStore';
 import { pendingWritesOf } from './pendingWrites/pendingWrites';
@@ -66,7 +67,7 @@ export function restorePersistedCache(): void {
     cacheInstance.restore(persistedCache);
   }
   // Before the shards: a scope the replica holds restores no Apollo copy.
-  restoreReplica(cacheInstance, REPLICA_SCOPES);
+  restoreReplica(cacheInstance, REPLICA_SCOPES, ROW_MUTATORS);
   apolloCachePersistence.restoreShards();
   // From the queue, not the cache: losing the cache costs a refetch, never a change.
   pendingWritesOf(cacheInstance).restore(queueStore.getPendingWrites());
