@@ -14,7 +14,6 @@ interface CaptureSheetShellProps<Payload> {
   visible: boolean;
   /** Read as the sheet opens; the form keeps it while the sheet animates out. */
   payload?: Payload;
-  snapPoint: string;
   onDismiss: () => void;
   /** The form, mounted fresh for each opening. */
   children: (payload: Payload | undefined) => React.ReactNode;
@@ -24,7 +23,6 @@ interface CaptureSheetShellProps<Payload> {
 export function CaptureSheetShell<Payload>({
   visible,
   payload,
-  snapPoint,
   onDismiss,
   children,
 }: CaptureSheetShellProps<Payload>) {
@@ -36,7 +34,6 @@ export function CaptureSheetShell<Payload>({
       headerFromContent
       visible={visible}
       onDismiss={onDismiss}
-      snapPoints={[snapPoint]}
       contentContainerStyle={styles.content}
     >
       {opening ? (

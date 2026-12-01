@@ -106,8 +106,8 @@ optional:
   `eslint/boundaries.js`). It takes `view | form | list`. `view`, the default,
   scrolls its content in one `BottomSheetScrollView`: a content-sized sheet
   takes its height from it and scrolls once the content passes the window, as
-  gorhom's own dynamic-sizing example does. `form` is the same for inputs and
-  turns keyboard-aware past 60%. In every mode the inputs inside resolve to
+  gorhom's own dynamic-sizing example does. `form` is the same for inputs: it names no
+  stops, so it sizes to its content and gorhom lifts it above the keyboard. In every mode the inputs inside resolve to
   gorhom's `BottomSheetTextInput` themselves. `list` puts its child in a plain
   `flex: 1` view the modal bounds, and clears the home indicator there unless
   `bottomInset="content"` says the content pads its own scroll. A scroll view
@@ -613,22 +613,19 @@ they read it.
   In a sheet its `autoFocus` waits for the sheet to stop moving, once: a field
   focused while the sheet slides in is measured under the keyboard and scrolled
   out of view.
-- **A content-sized sheet (`enableDynamicSizing`) takes no keyboard-aware
-  scrollable.** `KeyboardAwareScrollView` pads its content by the keyboard's
-  height, and gorhom sizes the sheet to that content, so focusing a field grows
-  the sheet by a whole keyboard. Such a sheet is `view` (`PurchaseAmountSheet`,
-  `QuantityEditSheet`), whose plain scroll view pads nothing, and lets gorhom's
-  `interactive` lift seat it on the keyboard.
-- **A tall fixed-snap-point sheet with inputs uses `BottomSheetFormScrollView`.**
-  `Sheet mode="form"` picks it when the tallest snap point passes 60%. A shorter
-  sheet scrolls in gorhom's own view: gorhom's `interactive` lift raises it whole
-  above the keyboard, so a keyboard-aware scroll would make that room a second
-  time and push the field out of view (`formSheetHasOneStop.test.ts`).
-  A taller one has one stop and `extend`, so gorhom leaves it where it is and
-  the scroll alone makes the room; a second stop would make gorhom move it,
-  locking its content below the top stop, and the scroll would overshoot by the
-  move (`formSheetHasOneStop.test.ts`). The same holds for any sheet set to
-  `extend`.
+- **A form sheet names no stops; it sizes to its content** (`sheetStops.test.ts`).
+  gorhom's `interactive` lift raises it whole above the keyboard, and once the
+  content passes what is left above the keyboard gorhom shrinks the content area
+  to fit. Its scroll view is plain: a keyboard-aware one scrolls by the field's
+  position measured before gorhom moves the sheet, and overshoots by the move.
+  Measured on the Pixel 7 emulator with the real keyboard (2026-11-30): Adjust
+  Quantity, the barcode Add Item form's Description and its lowest field (SKU)
+  all sat above the keyboard with the header in view; the lowest field sat flush
+  on it, brought there by Android's own scroll-to-focus. iOS has no such scroll,
+  so a field below what gorhom's shrink leaves visible is checked on iOS.
+- **A sheet set to `extend` has one stop** (`sheetStops.test.ts`): gorhom locks
+  its content below its top stop, so from a lower one it moves the sheet and a
+  keyboard-aware scroll overshoots by that move.
   `BottomSheetFormScrollView` is a gorhom-registered `KeyboardAwareScrollView`
   that also supplies the input context. The raw `BottomSheetKeyboardAwareScrollView` supplies the keyboard
   offset but not the input context, so its inputs would resolve to RN's; only

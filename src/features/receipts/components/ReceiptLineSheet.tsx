@@ -537,7 +537,6 @@ export const ReceiptLineSheet: React.FC<ReceiptLineSheetProps> = ({
     headerFromContent
     visible={visible ? !!line : false}
     onDismiss={form.onClose}
-    snapPoints={['85%']}
     contentContainerStyle={styles.content}
   >
     {!!line && <ReceiptLineForm key={opening} line={line} {...form} />}

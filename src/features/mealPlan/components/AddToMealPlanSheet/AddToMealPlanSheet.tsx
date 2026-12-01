@@ -185,7 +185,6 @@ export const AddToMealPlanSheet: React.FC<AddToMealPlanSheetProps> = ({
       headerFromContent
       visible={visible}
       onDismiss={form.onClose}
-      snapPoints={['65%']}
     >
       {opening ? <AddToMealPlanForm key={opening.id} {...form} /> : null}
     </Sheet>

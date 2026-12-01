@@ -465,7 +465,6 @@ export const StockCheckSheet: React.FC<StockCheckSheetProps> = ({
       visible={visible}
       onDismiss={onDismiss}
       headerFromContent
-      snapPoints={['85%']}
       contentContainerStyle={styles.content}
     >
       {opening ? (

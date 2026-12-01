@@ -296,7 +296,6 @@ export const GenerateShoppingListSheet: React.FC<
     <Sheet
       visible={visible}
       onDismiss={form.onClose}
-      snapPoints={['65%']}
       mode="form"
       headerFromContent
       style={styles.scrollView}

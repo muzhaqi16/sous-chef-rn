@@ -419,15 +419,12 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
 - **Every text input inside a sheet resolves to gorhom's `BottomSheetTextInput`**:
   a text input is only ever `ThemedTextInput`, which asks gorhom where it renders
   (`useInBottomSheet`); gorhom's throws outside a sheet.
-- **A content-sized sheet (`enableDynamicSizing`) takes NO keyboard-aware
-  scrollable**: `view`'s plain scroll view and gorhom's `interactive` lift.
-- **A tall fixed-snap sheet with inputs uses `BottomSheetFormScrollView`**, which
-  `Sheet mode="form"` picks past 60%; gorhom lifts a shorter one whole, so it scrolls
-  in gorhom's own view. **A form sheet, or one that extends for the keyboard, has
-  one stop** (`formSheetHasOneStop.test.ts`): from a lower stop gorhom moves it and
-  the scroll overshoots by that move.
-  Never hardcode `bottomOffset` or pass it `undefined` (it defaults to
-  `theme.spacing.md`); it measures from the input's bottom edge.
+- **A form sheet names no stops** (`sheetStops.test.ts`): a `Sheet` without
+  `snapPoints` sizes to its content, and gorhom's `interactive` lift raises it
+  above the keyboard; its scroll view is plain, never keyboard-aware, which would
+  scroll for the keyboard while gorhom moves the sheet. A sheet set to `extend`
+  has one stop. Never hardcode `bottomOffset` or pass it `undefined` (it
+  defaults to `theme.spacing.md`); it measures from the input's bottom edge.
 - **A scrollable in a sheet sits in a `View style={{ flex: 1 }}`, never in
   `BottomSheetView`**, which is absolute with no height
   (`sous-chef/no-scrollable-in-bottom-sheet-view`).

@@ -64,7 +64,6 @@ export const RecordWastePantryItemModal: React.FC<
       visible={visible}
       pantryItemId={pantryItemId}
       onClose={onClose}
-      snapPoint="80%"
       unitToggleLabel={t('recordWaste.wasteBy')}
       operation={PantryOperation.Waste}
       batch={batch}

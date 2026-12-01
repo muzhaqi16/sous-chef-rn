@@ -198,7 +198,6 @@ export const DuplicatePlanSheet: React.FC<DuplicatePlanSheetProps> = ({
     <Sheet
       visible={visible}
       onDismiss={form.onClose}
-      snapPoints={['55%']}
       mode="form"
       headerFromContent
       style={styles.scrollView}

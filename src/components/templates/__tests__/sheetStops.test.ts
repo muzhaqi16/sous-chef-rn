@@ -10,11 +10,12 @@ import {
 } from '#/test-utils/sourceAst';
 
 /**
- * A form sheet, or one that extends for the keyboard, has one stop. gorhom locks
- * a sheet's content below its top stop, so from a lower one it must move the
- * sheet for the keyboard, and the keyboard-aware scroll, which measured the
- * field before that move, carries it past where it belongs. Stops are spelled
- * out at the call so this can read them.
+ * A form sheet names no stops: it sizes to its content, so gorhom lifts it
+ * whole above the keyboard. A sheet that extends for the keyboard has one stop:
+ * gorhom locks a sheet's content below its top stop, so from a lower one it
+ * must move the sheet, and a keyboard-aware scroll, which measured the field
+ * before that move, carries it past where it belongs. Stops are spelled out at
+ * the call so this can read them.
  */
 const attributeIs = (
   element: ts.JsxOpeningLikeElement,
@@ -34,51 +35,54 @@ const formSheetStops = (file: string, text?: string) =>
           attributeIs(element, 'keyboardBehavior', 'extend')),
     )
     .map(element => {
-      const value = jsxAttribute(element, 'snapPoints')?.initializer;
+      const attribute = jsxAttribute(element, 'snapPoints');
+      const value = attribute?.initializer;
       const points =
         value && ts.isJsxExpression(value) ? value.expression : undefined;
       return {
         line: lineOf(element),
-        stops:
-          points && ts.isArrayLiteralExpression(points)
-            ? points.elements.length
-            : undefined,
+        form: attributeIs(element, 'mode', 'form'),
+        stops: !attribute
+          ? 0
+          : points && ts.isArrayLiteralExpression(points)
+          ? points.elements.length
+          : undefined,
       };
     });
 
 describe('a form sheet', () => {
-  it('names one stop', () => {
+  it('names no stops, and one that extends names one', () => {
     const offenders = productionSources()
       .map(file => ({ file, text: readFileSync(file, 'utf8') }))
       .filter(({ text }) => /mode="form"|keyboardBehavior="extend"/.test(text))
       .flatMap(({ file, text }) =>
         formSheetStops(file, text)
-          .filter(({ stops }) => stops !== 1)
+          .filter(({ form, stops }) => stops !== (form ? 0 : 1))
           .map(({ line }) => `${file}:${line}`),
       );
 
     expect(offenders).toEqual([]);
   });
 
-  it('is caught with a second stop, or with stops it does not spell out', () => {
+  it('is caught with a stop, or with stops it does not spell out', () => {
     expect(
       formSheetStops(
         'planted.tsx',
-        "<Sheet mode=\"form\" snapPoints={['65%', '85%']} />",
+        '<Sheet mode="form" snapPoints={[\'65%\']} />',
       ),
-    ).toEqual([{ line: 1, stops: 2 }]);
+    ).toEqual([{ line: 1, form: true, stops: 1 }]);
     expect(
       formSheetStops(
         'planted.tsx',
         '<Sheet mode="form" snapPoints={points} />',
       ),
-    ).toEqual([{ line: 1, stops: undefined }]);
+    ).toEqual([{ line: 1, form: true, stops: undefined }]);
     expect(
       formSheetStops(
         'planted.tsx',
         '<Sheet mode="list" keyboardBehavior="extend" snapPoints={[\'70%\', \'95%\']} />',
       ),
-    ).toEqual([{ line: 1, stops: 2 }]);
+    ).toEqual([{ line: 1, form: false, stops: 2 }]);
     expect(
       formSheetStops(
         'planted.tsx',

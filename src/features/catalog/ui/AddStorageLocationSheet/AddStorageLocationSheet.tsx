@@ -149,7 +149,6 @@ export const AddStorageLocationSheet: React.FC<
       headerFromContent
       visible={visible}
       onDismiss={form.onClose}
-      snapPoints={['35%']}
     >
       {opening ? <AddStorageLocationForm key={opening.id} {...form} /> : null}
     </Sheet>

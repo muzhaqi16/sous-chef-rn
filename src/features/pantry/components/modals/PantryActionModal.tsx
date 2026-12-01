@@ -42,8 +42,6 @@ interface PantryActionModalProps {
   /** Read as the sheet opens; the caller may clear it as the sheet closes. */
   pantryItemId: string | null;
   onClose: () => void;
-  /** The sheet's one stop. */
-  snapPoint?: string;
   unitToggleLabel?: string;
   currentQuantityLabel?: string;
   /** Selects which unit-eligibility query runs. */
@@ -71,7 +69,6 @@ export const PantryActionModal: React.FC<PantryActionModalProps> = ({
   visible,
   pantryItemId,
   onClose,
-  snapPoint = '75%',
   ...frame
 }) => {
   const presented = visible && !!pantryItemId;
@@ -83,7 +80,6 @@ export const PantryActionModal: React.FC<PantryActionModalProps> = ({
       headerFromContent
       visible={presented}
       onDismiss={onClose}
-      snapPoints={[snapPoint]}
       style={commonStyles.bottomSheetScrollView}
       contentContainerStyle={commonStyles.bottomSheetContent}
     >
@@ -100,7 +96,7 @@ export const PantryActionModal: React.FC<PantryActionModalProps> = ({
 
 type PantryActionFrameProps = Omit<
   PantryActionModalProps,
-  'visible' | 'pantryItemId' | 'onClose' | 'snapPoint'
+  'visible' | 'pantryItemId' | 'onClose'
 > & { pantryItemId: string };
 
 /**

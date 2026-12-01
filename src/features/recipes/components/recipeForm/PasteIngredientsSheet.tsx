@@ -122,7 +122,6 @@ export const PasteIngredientsSheet: React.FC<PasteIngredientsSheetProps> = ({
       headerFromContent
       visible={visible}
       onDismiss={onDismiss}
-      snapPoints={['80%']}
       contentContainerStyle={styles.content}
     >
       {opening ? (

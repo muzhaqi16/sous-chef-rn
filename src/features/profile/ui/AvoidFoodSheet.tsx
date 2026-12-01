@@ -97,7 +97,6 @@ export const AvoidFoodSheet: React.FC<AvoidFoodSheetProps> = ({
       mode="form"
       visible={visible}
       onDismiss={content.onDismiss}
-      snapPoints={['85%']}
       title={t('dietaryProfile.avoidSheetTitle')}
       contentContainerStyle={commonStyles.bottomSheetContent}
     >

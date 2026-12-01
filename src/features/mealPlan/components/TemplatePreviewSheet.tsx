@@ -403,7 +403,6 @@ export const TemplatePreviewSheet: React.FC<TemplatePreviewSheetProps> = ({
       visible={presented}
       onDismiss={onClose}
       headerFromContent
-      snapPoints={['85%']}
       style={styles.scrollView}
       contentContainerStyle={styles.contentContainer}
     >

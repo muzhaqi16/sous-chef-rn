@@ -212,7 +212,6 @@ export const SaveAsTemplateSheet: React.FC<SaveAsTemplateSheetProps> = ({
       headerFromContent
       visible={visible}
       onDismiss={form.onClose}
-      snapPoints={['70%']}
       contentContainerStyle={styles.contentContainer}
       style={styles.scrollView}
     >
