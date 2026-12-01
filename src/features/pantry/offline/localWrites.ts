@@ -18,8 +18,8 @@ import { writeEntityFields } from '#apollo/utils/localFirstFields';
 import { isHeld } from '#apollo/utils/writeLocalEntity';
 import {
   BatchStatus,
+  ExpiryKind,
   ItemCondition,
-  type ExpiryKind,
 } from '#graphql/generated/schemaTypes';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
@@ -79,6 +79,32 @@ import {
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import {
+  PANTRY_ITEM_BATCH_TABLE,
+  PANTRY_ITEM_TABLE,
+  PANTRY_ROW_TABLES,
+  PANTRY_TABLE,
+  type PantryItemFields,
+} from '#entities/pantryItem/pantryRows.generated';
+import {
+  bumpStockFields,
+  drawInsideFields,
+  heldStockAt,
+  heldStockFields,
+  readingOf,
+} from '#entities/pantryItem/stockRows';
+import { knownLocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
+import { WriteLocalPantryItem_RowFragmentDoc } from '#entities/pantryItem/writeLocalPantryItem.generated';
+import { entityFieldsMutator } from '#replica/entityFieldsMutator';
+import { columnFieldsOf } from '#replica/rowTables';
+import type {
+  RowEdit,
+  RowMutator,
+  RowMutatorTable,
+  RowRead,
+} from '#replica/rowWrites';
 
 const stackRef = (id: string): PantryItemRef => ({
   __typename: 'PantryItem',
@@ -618,3 +644,397 @@ export const markPantryAsDefaultWrite = bindLocalWrite(
   MarkPantryAsDefaultDocument,
   entityFields,
 );
+
+// What the same writes change in the replica's rows, while `localReplica` is on.
+// An answer's rows (the stack, its pantry, a restated batch page) land as the
+// server's on their own; the feed's pull after it brings what it leaves out
+// (a batch a use drew, a stack the server merged away).
+
+const stackIdOf = (variables: OperationVariables): string | null =>
+  stackOf(variables)?.id ?? null;
+
+const batchIdOf = (variables: OperationVariables): string | null => {
+  const input: unknown = variables.input;
+  return isRecord(input) && typeof input.batchId === 'string'
+    ? input.batchId
+    : null;
+};
+
+/** A stack's batches, removed with it. */
+const removeBatchesOf = (edit: RowEdit, pantryItemId: string) => {
+  for (const batch of edit.select(PANTRY_ITEM_BATCH_TABLE, 'pantryItemId = ?', [
+    pantryItemId,
+  ])) {
+    edit.remove(PANTRY_ITEM_BATCH_TABLE, batch.id);
+  }
+};
+
+type CompletedStack = { stackRow?: PantryItemFields };
+
+/**
+ * A created stack's row, complete until the server answers: what the create
+ * knows, else what the online tier holds, else the schema's neutral, as
+ * `writeLocalPantryItem` writes it to Apollo's cache.
+ */
+function completeStack(
+  reference: ReferenceReader,
+  variables: OperationVariables,
+  { row, now }: Partial<CreateItemInputs>,
+): CompletedStack {
+  const id = stackIdOf(variables);
+  if (!id || !row || !now) return {};
+  const { neutral, neutralByType, quantity, unitId, known } =
+    knownLocalPantryItem(id, row, now);
+  const { usageRecordsConnection: _usage, ...stack } = reference.complete({
+    fragment: WriteLocalPantryItem_RowFragmentDoc,
+    fragmentName: 'writeLocalPantryItem_row',
+    neutral,
+    neutralByType,
+    known,
+  });
+  return {
+    stackRow: {
+      ...stack,
+      amountLeft: readingOf(stack.unit, quantity, unitId),
+    },
+  };
+}
+
+const createItemRows: RowMutator<CreateItemInputs & CompletedStack> = {
+  captures: ['stackRow'],
+  capture: (_read, variables, { given, reference }) =>
+    completeStack(reference, variables, given),
+  apply: (edit, { inputs: { stackRow } }) => {
+    if (stackRow && !edit.read(PANTRY_ITEM_TABLE, stackRow.id)) {
+      edit.put(PANTRY_ITEM_TABLE, stackRow);
+    }
+  },
+};
+
+/** No stock past its date: what had expired is good again, as the server re-reads it. */
+const goodAgain = (stack: PantryItemFields): Partial<PantryItemFields> =>
+  stack.condition === ItemCondition.Expired
+    ? { condition: ItemCondition.Good }
+    : {};
+
+// A date edit moves every active batch's date with the stack's, and the answer
+// restates the batches.
+const updateItemRows: RowMutator<PantryRowInputs> = {
+  // What the person saw: a stale edit is compared with it (`conflictOutcome`).
+  capture: (read, variables) => {
+    const id = stackIdOf(variables);
+    const stack = id ? read.read(PANTRY_ITEM_TABLE, id) : null;
+    return { today: todayKey(), ...(stack && { baseline: { ...stack } }) };
+  },
+  apply: (edit, { variables, inputs: { entity, fields, today } }) => {
+    if (!entity) return;
+    edit.patch(
+      PANTRY_ITEM_TABLE,
+      entity.id,
+      columnFieldsOf(PANTRY_ITEM_TABLE, fields),
+    );
+    const expiresOn = expiryOf(variables);
+    const stack = edit.read(PANTRY_ITEM_TABLE, entity.id);
+    if (!stack || expiresOn === undefined) return;
+    const active = edit.select(
+      PANTRY_ITEM_BATCH_TABLE,
+      'pantryItemId = ? AND status = ?',
+      [entity.id, BatchStatus.Active],
+    );
+    for (const batch of active) {
+      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+        expiresOn,
+        expiresAtIsManual: true,
+        expiryKind: typedExpiryKind(expiresOn),
+      });
+    }
+    edit.patch(PANTRY_ITEM_TABLE, entity.id, {
+      expiryKind: typedExpiryKind(expiresOn),
+      ...(active.length > 0 && { earliestBatchExpiresOn: expiresOn }),
+      ...((expiresOn === null || (today && expiresOn >= today)) &&
+        goodAgain(stack)),
+    });
+  },
+};
+
+const setStockRows: RowMutator<SetStockInputs> = {
+  apply: (
+    edit,
+    { variables, inputs: { held, shown, remainingNetWeight, now } },
+  ) => {
+    const id = stackIdOf(variables);
+    const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
+    if (!id || !stack || held === undefined) return;
+    const inside =
+      remainingNetWeight === undefined ? {} : { remainingNetWeight };
+    edit.patch(PANTRY_ITEM_TABLE, id, {
+      quantity: held,
+      ...inside,
+      updatedAt: now,
+      ...heldStockFields({ ...stack, ...inside }, held, shown),
+    });
+  },
+};
+
+/** The batches a Still good moves, and the date their stack keeps after. */
+function stillGoodRows(
+  edit: RowEdit,
+  stack: PantryItemFields,
+  move: NonNullable<StockCheckInputs['rows'][number]['stillGood']>,
+  now: string,
+): void {
+  let earliest: { expiresOn: string; expiryKind: ExpiryKind } | null = null;
+  for (const batch of edit.select(
+    PANTRY_ITEM_BATCH_TABLE,
+    'pantryItemId = ? AND status = ?',
+    [stack.id, BatchStatus.Active],
+  )) {
+    if (!batch.expiresOn) continue;
+    const due = batch.expiresOn <= move.today;
+    if (due) {
+      edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+        expiresOn: move.expiresOn,
+        expiresAtIsManual: false,
+        expiryKind: move.expiryKind,
+      });
+    }
+    const dated = due
+      ? move
+      : {
+          expiresOn: batch.expiresOn,
+          expiryKind: batch.expiryKind ?? ExpiryKind.Label,
+        };
+    if (!earliest || dated.expiresOn < earliest.expiresOn) {
+      earliest = { expiresOn: dated.expiresOn, expiryKind: dated.expiryKind };
+    } else if (
+      dated.expiresOn === earliest.expiresOn &&
+      dated.expiryKind !== earliest.expiryKind
+    ) {
+      earliest = {
+        expiresOn: earliest.expiresOn,
+        expiryKind: ExpiryKind.Label,
+      };
+    }
+  }
+  const dated = earliest ?? move;
+  edit.patch(PANTRY_ITEM_TABLE, stack.id, {
+    expiresOn: dated.expiresOn,
+    expiryKind: dated.expiryKind,
+    earliestBatchExpiresOn: dated.expiresOn,
+    updatedAt: now,
+    ...goodAgain(stack),
+  });
+}
+
+const stockCheckRows: RowMutator<StockCheckInputs> = {
+  apply: (edit, { inputs: { rows, now } }) => {
+    for (const { pantryItemId, held, remainingNetWeight, stillGood } of rows) {
+      const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
+      if (!stack) continue;
+      if (stillGood) stillGoodRows(edit, stack, stillGood, now);
+      if (held === null) continue;
+      const after = edit.read(PANTRY_ITEM_TABLE, pantryItemId) ?? stack;
+      edit.patch(PANTRY_ITEM_TABLE, pantryItemId, {
+        ...heldStockAt(after, held, { remainingNetWeight }),
+        updatedAt: now,
+      });
+    }
+  },
+};
+
+const drawStockRows: RowMutator<DrawStockInputs> = {
+  apply: (
+    edit,
+    { variables, inputs: { delta, stated, usedUnitId, batchId, now } },
+  ) => {
+    const id = stackIdOf(variables);
+    const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
+    if (!id || !stack) return;
+    if (delta !== null) {
+      edit.patch(PANTRY_ITEM_TABLE, id, bumpStockFields(stack, delta, now));
+      const batch = batchId
+        ? edit.read(PANTRY_ITEM_BATCH_TABLE, batchId)
+        : null;
+      if (batch) {
+        // As the server draws it: opened, and emptied it is depleted.
+        const left = Math.max(0, batch.quantity + delta);
+        edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
+          quantity: left,
+          ...(left === 0 && { status: BatchStatus.Depleted, depletedAt: now }),
+          isOpened: true,
+          openedAt: batch.openedAt ?? now,
+        });
+      }
+    } else if (stated) {
+      const drawn = drawInsideFields(stack, stated.amount, stated.unitId, now);
+      if (drawn) edit.patch(PANTRY_ITEM_TABLE, id, drawn);
+    }
+    // The unit a use remembers, where the row holds it whole; else the answer states it.
+    const used = [stack.unit, stack.displayUnit, stack.consumeUnit].find(
+      unit => unit?.id === usedUnitId,
+    );
+    if (used) {
+      edit.patch(PANTRY_ITEM_TABLE, id, {
+        consumeUnit: {
+          __typename: 'Unit',
+          id: used.id,
+          name: used.name,
+          symbol: used.symbol,
+          localizedSymbolForms: used.localizedSymbolForms,
+        },
+      });
+    }
+  },
+};
+
+/** A whole batch thrown out: it is wasted, and its stack holds that much less. */
+const wasteBatchRows: RowMutator<WasteBatchInputs> = {
+  apply: (edit, { variables, inputs: { pantryItemId, held, now } }) => {
+    const batchId = batchIdOf(variables);
+    if (!batchId || !edit.read(PANTRY_ITEM_BATCH_TABLE, batchId)) return;
+    edit.patch(PANTRY_ITEM_BATCH_TABLE, batchId, {
+      status: BatchStatus.Wasted,
+      quantity: 0,
+      depletedAt: now,
+    });
+    const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
+    if (!stack) return;
+    edit.patch(PANTRY_ITEM_TABLE, pantryItemId, {
+      ...bumpStockFields(stack, -held, now),
+      activeBatchCount: Math.max(0, stack.activeBatchCount - 1),
+    });
+  },
+};
+
+/** A restock: the stock moves with what its packages hold, and it is a batch of its own. */
+const addStockRows: RowMutator<AddStockInputs> = {
+  apply: (edit, { variables, inputs: { delta, now, contents } }) => {
+    const id = stackIdOf(variables);
+    const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
+    if (!id || !stack) return;
+    edit.patch(PANTRY_ITEM_TABLE, id, {
+      ...(delta !== null && bumpStockFields(stack, delta, now, contents)),
+      activeBatchCount: stack.activeBatchCount + 1,
+    });
+  },
+};
+
+const discardExpiredRows: RowMutator<DiscardExpiredInputs> = {
+  apply: (edit, { variables, inputs: { whole, now } }) => {
+    const id = stackIdOf(variables);
+    const stack = id ? edit.read(PANTRY_ITEM_TABLE, id) : null;
+    // A batched stack moves on the server's recompute, which its answer states.
+    if (!id || !stack || !whole) return;
+    edit.patch(PANTRY_ITEM_TABLE, id, {
+      quantity: 0,
+      condition: ItemCondition.Spoiled,
+      updatedAt: now,
+      ...heldStockFields(stack, 0),
+    });
+  },
+};
+
+const removeItemRows: RowMutator<RemoveItemInputs> = {
+  apply: (edit, { variables }) => {
+    const id = stackIdOf(variables);
+    if (!id) return;
+    removeBatchesOf(edit, id);
+    edit.remove(PANTRY_ITEM_TABLE, id);
+  },
+  removes: ({ variables }) => {
+    const id = stackIdOf(variables);
+    return id ? [{ table: PANTRY_ITEM_TABLE.name, id }] : [];
+  },
+};
+
+const createPantryRows: RowMutator<CreatePantryInputs> = {
+  apply: (edit, { inputs: { pantry } }) => {
+    if (edit.read(PANTRY_TABLE, pantry.id)) return;
+    edit.put(PANTRY_TABLE, {
+      id: pantry.id,
+      version: 1,
+      homeId: pantry.homeId,
+      name: pantry.name,
+      description: pantry.description ?? null,
+      isDefault: pantry.isDefault ?? false,
+    });
+  },
+};
+
+const removePantryRows: RowMutator<RemovePantryInputs> = {
+  apply: (edit, { variables }) => {
+    const id = inputIdOf(variables);
+    if (!id) return;
+    for (const stack of edit.select(PANTRY_ITEM_TABLE, 'pantryId = ?', [id])) {
+      removeBatchesOf(edit, stack.id);
+      edit.remove(PANTRY_ITEM_TABLE, stack.id);
+    }
+    edit.remove(PANTRY_TABLE, id);
+  },
+  removes: ({ variables }) => {
+    const id = inputIdOf(variables);
+    return id ? [{ table: PANTRY_TABLE.name, id }] : [];
+  },
+};
+
+/** The other pantries of `pantryId`'s home that hold the default. */
+const displacedDefaults = (read: RowRead, pantryId: string) => {
+  const pantry = read.read(PANTRY_TABLE, pantryId);
+  return pantry
+    ? read
+        .select(PANTRY_TABLE, 'homeId = ? AND isDefault = 1 AND id != ?', [
+          pantry.homeId,
+          pantryId,
+        ])
+        .map(({ id }) => id)
+    : [];
+};
+
+const fieldRows = entityFieldsMutator(PANTRY_ROW_TABLES);
+
+type MarkDefaultPantryInputs = EntityFieldsInputs & {
+  /** The pantries that held the default as the write was made. */
+  displaced?: string[];
+};
+
+/** A home has one default pantry: the one marked takes it from the others. */
+const markDefaultPantryRows: RowMutator<MarkDefaultPantryInputs> = {
+  captures: ['displaced'],
+  capture: (read, _variables, { given: { entity } }) => ({
+    displaced: entity ? displacedDefaults(read, entity.id) : [],
+  }),
+  apply: (edit, write) => {
+    const { entity } = write.inputs;
+    if (!entity) return;
+    for (const id of displacedDefaults(edit, entity.id)) {
+      edit.patch(PANTRY_TABLE, id, { isDefault: false });
+    }
+    fieldRows.apply(edit, write);
+  },
+  // Its answer states the pantry it marked, not the ones it displaced.
+  commit: (_read, { inputs: { displaced = [] } }) =>
+    displaced.map(id => ({
+      table: PANTRY_TABLE.name,
+      row: { id, isDefault: false },
+    })),
+};
+
+/** What each local-first pantry write changes in the replica's rows. */
+export const PANTRY_ROW_MUTATORS: RowMutatorTable = {
+  [operationNameOf(CreatePantryItemDocument)]: createItemRows,
+  [operationNameOf(UpdatePantryItemDocument)]: updateItemRows,
+  [operationNameOf(UpdatePantryItemQuantityDocument)]: setStockRows,
+  [operationNameOf(AdjustPantryItemQuantityDocument)]: setStockRows,
+  [operationNameOf(RecordPantryStockCheckDocument)]: stockCheckRows,
+  [operationNameOf(DeletePantryItemDocument)]: removeItemRows,
+  [operationNameOf(CreatePantryItemUsageDocument)]: drawStockRows,
+  [operationNameOf(RestockPantryItemDocument)]: addStockRows,
+  [operationNameOf(ConvertExpiredToWasteDocument)]: discardExpiredRows,
+  [operationNameOf(OpenPantryItemBatchDocument)]: fieldRows,
+  [operationNameOf(WastePantryItemBatchDocument)]: wasteBatchRows,
+  [operationNameOf(CorrectPantryItemPackageSizeDocument)]: fieldRows,
+  [operationNameOf(CreatePantryDocument)]: createPantryRows,
+  [operationNameOf(UpdatePantryDocument)]: fieldRows,
+  [operationNameOf(DeletePantryDocument)]: removePantryRows,
+  [operationNameOf(MarkPantryAsDefaultDocument)]: markDefaultPantryRows,
+};

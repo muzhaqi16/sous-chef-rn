@@ -1,0 +1,741 @@
+import type { DocumentNode } from 'graphql';
+import { makeCache } from '#apollo/cache';
+import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
+import type { PendingWrite } from '#apollo/pendingWrites/types';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import {
+  PANTRY_ITEM_BATCH_TABLE,
+  PANTRY_ITEM_TABLE,
+  PANTRY_ROW_TABLES,
+  PANTRY_TABLE,
+} from '#entities/pantryItem/pantryRows.generated';
+import {
+  AdjustPantryItemQuantityDocument,
+  ConvertExpiredToWasteDocument,
+  CorrectPantryItemPackageSizeDocument,
+  CreatePantryDocument,
+  CreatePantryItemDocument,
+  CreatePantryItemUsageDocument,
+  DeletePantryDocument,
+  DeletePantryItemDocument,
+  MarkPantryAsDefaultDocument,
+  OpenPantryItemBatchDocument,
+  RestockPantryItemDocument,
+  UpdatePantryDocument,
+  UpdatePantryItemDocument,
+  UpdatePantryItemQuantityDocument,
+  WastePantryItemBatchDocument,
+} from '#features/pantry/graphql/pantry.generated';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import {
+  BatchStatus,
+  ExpiryKind,
+  ItemCondition,
+  UnitType,
+} from '#graphql/generated/schemaTypes';
+import { RowStore } from '#replica/rowStore';
+import { decodeRow, schemaOf } from '#replica/rowTables';
+import { RowWrites } from '#replica/rowWrites';
+import { PANTRY_ROW_MUTATORS } from '../localWrites';
+
+/**
+ * Each pantry write's change in the replica: it shows at once, holds across a
+ * reopen, and its answer settles it, with what the answer leaves out (a
+ * displaced default pantry) committed as the server's.
+ */
+
+const NOW = '2026-12-01T12:00:00.000Z';
+let opened = 0;
+let name = '';
+let store: RowStore;
+let rows: RowWrites;
+
+const writeOf = (
+  document: DocumentNode,
+  variables: Record<string, unknown>,
+  given: Record<string, unknown> = {},
+): PendingWrite => {
+  const operationName = operationNameOf(document);
+  return {
+    id: `${operationName}-${Math.random()}`,
+    operationName,
+    document,
+    variables,
+    inputs: {
+      ...given,
+      ...rows.capture(operationName, variables, {
+        given,
+        reference: referenceReaderOf(makeCache()),
+      }),
+    },
+  };
+};
+
+const stack = (id: string) => {
+  const [row] = store.read('SELECT * FROM pantry_item WHERE id = ?', [id]);
+  return row ? decodeRow(PANTRY_ITEM_TABLE, row) : null;
+};
+
+const batch = (id: string) => {
+  const [row] = store.read('SELECT * FROM pantry_item_batch WHERE id = ?', [
+    id,
+  ]);
+  return row ? decodeRow(PANTRY_ITEM_BATCH_TABLE, row) : null;
+};
+
+const pantry = (id: string) => {
+  const [row] = store.read('SELECT * FROM pantry WHERE id = ?', [id]);
+  return row ? decodeRow(PANTRY_TABLE, row) : null;
+};
+
+const shadowCount = () =>
+  store.read('SELECT COUNT(*) AS n FROM row_shadow')[0]?.n;
+
+function reopen(pending: readonly PendingWrite[]) {
+  store = RowStore.open(name, schemaOf(PANTRY_ROW_TABLES));
+  rows = new RowWrites(store, PANTRY_ROW_TABLES, PANTRY_ROW_MUTATORS);
+  rows.restore(pending);
+}
+
+const PIECE = {
+  __typename: 'Unit',
+  id: 'unit-pc',
+  name: 'piece',
+  symbol: 'pc',
+  localizedSymbolForms: { __typename: 'PluralForms', one: 'pc', other: 'pcs' },
+  type: UnitType.Count,
+  displayAsFraction: false,
+  commonFractions: null,
+};
+
+const serverStack = (id: string, over: Record<string, unknown> = {}) => ({
+  __typename: 'PantryItem',
+  id,
+  version: 1,
+  pantryId: 'pantry-1',
+  itemId: 'item-milk',
+  itemName: 'Milk',
+  quantity: 4,
+  heldQuantity: 4,
+  activeBatchCount: 1,
+  condition: ItemCondition.Good,
+  unit: PIECE,
+  displayUnit: null,
+  consumeUnit: null,
+  netWeightUnit: null,
+  portionUnit: null,
+  remainingNetWeight: null,
+  remainingPortions: null,
+  portionsPerTrackingUnit: null,
+  netWeight: null,
+  expiresOn: '2026-12-05',
+  expiryKind: ExpiryKind.Label,
+  earliestBatchExpiresOn: '2026-12-05',
+  stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 4 },
+  displayAmount: {
+    __typename: 'DisplayAmount',
+    quantity: 4,
+    fraction: null,
+    localizedSymbol: 'pcs',
+    unit: {
+      __typename: 'Unit',
+      id: PIECE.id,
+      symbol: PIECE.symbol,
+      localizedSymbolForms: PIECE.localizedSymbolForms,
+    },
+  },
+  storageLocation: { __typename: 'StorageLocation', id: 'loc-1', version: 1 },
+  ...over,
+});
+
+const serverBatch = (id: string, over: Record<string, unknown> = {}) => ({
+  __typename: 'PantryItemBatch',
+  id,
+  version: 1,
+  pantryItemId: 's-1',
+  quantity: 4,
+  status: BatchStatus.Active,
+  isOpened: false,
+  openedAt: null,
+  depletedAt: null,
+  expiresOn: '2026-12-05',
+  expiresAtIsManual: true,
+  expiryKind: ExpiryKind.Label,
+  ...over,
+});
+
+const serverPantry = (id: string, over: Record<string, unknown> = {}) => ({
+  __typename: 'Pantry',
+  id,
+  version: 1,
+  homeId: 'home-1',
+  name: 'Kitchen',
+  description: null,
+  isDefault: false,
+  ...over,
+});
+
+beforeEach(() => {
+  opened += 1;
+  name = `pantry-row-mutators-test-${opened}`;
+  reopen([]);
+  rows.applyServer({
+    rows: [
+      { table: 'pantry', row: serverPantry('pantry-1', { isDefault: true }) },
+      { table: 'pantry', row: serverPantry('pantry-2', { name: 'Garage' }) },
+      { table: 'pantry_item', row: serverStack('s-1') },
+      { table: 'pantry_item_batch', row: serverBatch('b-1') },
+    ],
+  });
+});
+
+/** Shown at once and held across a reopen: `check` holds both times. */
+function showsAndHolds(write: PendingWrite, check: () => void) {
+  rows.begin(write);
+  check();
+  reopen([write]);
+  check();
+}
+
+describe('CreatePantryItem', () => {
+  const create = () =>
+    writeOf(
+      CreatePantryItemDocument,
+      { input: { id: 's-2', pantryId: 'pantry-1' } },
+      {
+        row: {
+          pantryId: 'pantry-1',
+          itemName: 'Eggs',
+          quantity: 6,
+          unitId: 'unit-pc',
+          storageLocationId: 'loc-1',
+        },
+        now: NOW,
+      },
+    );
+
+  it('shows the stack in its pantry at once, and after a reopen', () => {
+    showsAndHolds(create(), () => {
+      expect(stack('s-2')).toMatchObject({
+        pantryId: 'pantry-1',
+        itemName: 'Eggs',
+        quantity: 6,
+        heldQuantity: 6,
+      });
+      expect(
+        store.read('SELECT storageLocationId FROM pantry_item WHERE id = ?', [
+          's-2',
+        ])[0]?.storageLocationId,
+      ).toBe('loc-1');
+    });
+  });
+
+  it("settles on the server's stack", () => {
+    const write = create();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      createPantryItem: {
+        pantryItem: serverStack('s-2', { itemName: 'Eggs', quantity: 6 }),
+      },
+    });
+
+    expect(stack('s-2')).toMatchObject({ itemName: 'Eggs', version: 1 });
+    expect(shadowCount()).toBe(0);
+  });
+});
+
+describe('UpdatePantryItem', () => {
+  const redate = () =>
+    writeOf(
+      UpdatePantryItemDocument,
+      { input: { id: 's-1', expiresOn: '2026-12-20', storageNotes: 'Door' } },
+      {
+        entity: { __typename: 'PantryItem', id: 's-1' },
+        fields: { expiresOn: '2026-12-20', storageNotes: 'Door' },
+      },
+    );
+
+  it('moves the stack and its active batches to the date, and after a reopen', () => {
+    showsAndHolds(redate(), () => {
+      expect(stack('s-1')).toMatchObject({
+        expiresOn: '2026-12-20',
+        storageNotes: 'Door',
+        earliestBatchExpiresOn: '2026-12-20',
+      });
+      expect(batch('b-1')).toMatchObject({
+        expiresOn: '2026-12-20',
+        expiresAtIsManual: true,
+      });
+    });
+  });
+
+  it("settles on the server's stack, and keeps what the person saw", () => {
+    const write = redate();
+    expect(write.inputs.baseline).toMatchObject({ expiresOn: '2026-12-05' });
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      updatePantryItem: {
+        pantryItem: serverStack('s-1', {
+          expiresOn: '2026-12-20',
+          storageNotes: 'Door',
+          version: 2,
+        }),
+      },
+    });
+
+    expect(stack('s-1')).toMatchObject({ storageNotes: 'Door', version: 2 });
+  });
+});
+
+describe.each([
+  [
+    'UpdatePantryItemQuantity',
+    UpdatePantryItemQuantityDocument,
+    'pantryItemId',
+  ],
+  ['AdjustPantryItemQuantity', AdjustPantryItemQuantityDocument, 'id'],
+])('%s', (field, document, idKey) => {
+  const set = () =>
+    writeOf(document, { input: { [idKey]: 's-1' } }, { held: 3, now: NOW });
+
+  it('sets what the stack holds and how it shows at once, and after a reopen', () => {
+    showsAndHolds(set(), () => {
+      expect(stack('s-1')).toMatchObject({
+        quantity: 3,
+        heldQuantity: 3,
+        displayAmount: { quantity: 3 },
+        stockBreakdown: { fullPackages: 3 },
+      });
+    });
+  });
+
+  it("settles on the server's stack", () => {
+    const write = set();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      [field.charAt(0).toLowerCase() + field.slice(1)]: {
+        pantryItem: serverStack('s-1', {
+          quantity: 3,
+          heldQuantity: 3,
+          version: 2,
+        }),
+      },
+    });
+
+    expect(stack('s-1')).toMatchObject({ quantity: 3, version: 2 });
+    expect(shadowCount()).toBe(0);
+  });
+});
+
+describe('RecordPantryStockCheck', () => {
+  const check = () =>
+    writeOf(
+      RecordPantryStockCheckDocument,
+      { input: { pantryId: 'pantry-1' } },
+      {
+        pantryId: 'pantry-1',
+        rows: [
+          {
+            pantryItemId: 's-1',
+            itemName: 'Milk',
+            held: 2,
+            stillGood: {
+              today: '2026-12-06',
+              expiresOn: '2026-12-09',
+              expiryKind: ExpiryKind.PerishableEstimate,
+            },
+          },
+        ],
+        now: NOW,
+      },
+    );
+
+  it('sets each stack as found and moves its due batches at once, and after a reopen', () => {
+    showsAndHolds(check(), () => {
+      expect(stack('s-1')).toMatchObject({
+        heldQuantity: 2,
+        expiresOn: '2026-12-09',
+        expiryKind: ExpiryKind.PerishableEstimate,
+      });
+      expect(batch('b-1')).toMatchObject({
+        expiresOn: '2026-12-09',
+        expiresAtIsManual: false,
+      });
+    });
+  });
+
+  it("settles on the server's stack", () => {
+    const write = check();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      recordPantryStockCheck: {
+        pantryItems: [serverStack('s-1', { heldQuantity: 2, version: 2 })],
+      },
+    });
+
+    expect(stack('s-1')).toMatchObject({ heldQuantity: 2, version: 2 });
+  });
+});
+
+describe('DeletePantryItem', () => {
+  const remove = () =>
+    writeOf(
+      DeletePantryItemDocument,
+      { input: { id: 's-1' } },
+      { pantryId: 'pantry-1' },
+    );
+
+  it('takes the stack and its batches away at once, and after a reopen', () => {
+    showsAndHolds(remove(), () => {
+      expect(stack('s-1')).toBeNull();
+      expect(batch('b-1')).toBeNull();
+    });
+  });
+
+  it('settles once the server answers the removal', () => {
+    const write = remove();
+    rows.begin(write);
+
+    rows.confirm(write.id);
+
+    expect(stack('s-1')).toBeNull();
+    expect(batch('b-1')).toBeNull();
+    expect(shadowCount()).toBe(0);
+  });
+});
+
+describe('CreatePantryItemUsage', () => {
+  const use = () =>
+    writeOf(
+      CreatePantryItemUsageDocument,
+      { input: { pantryItemId: 's-1' } },
+      { delta: -1, batchId: 'b-1', usedUnitId: 'unit-pc', now: NOW },
+    );
+
+  it('draws the stack and its batch at once, and after a reopen', () => {
+    showsAndHolds(use(), () => {
+      expect(stack('s-1')).toMatchObject({
+        quantity: 3,
+        heldQuantity: 3,
+        lastUsedAt: NOW,
+        consumeUnit: { id: 'unit-pc' },
+      });
+      expect(batch('b-1')).toMatchObject({ quantity: 3, isOpened: true });
+    });
+  });
+
+  it("settles on the server's stack", () => {
+    const write = use();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      createPantryItemUsage: {
+        pantryItem: serverStack('s-1', {
+          quantity: 3,
+          heldQuantity: 3,
+          version: 2,
+        }),
+      },
+    });
+
+    expect(stack('s-1')).toMatchObject({ heldQuantity: 3, version: 2 });
+  });
+});
+
+describe('RestockPantryItem', () => {
+  const restock = () =>
+    writeOf(
+      RestockPantryItemDocument,
+      { input: { id: 's-1' } },
+      { delta: 2, pantryId: 'pantry-1', now: NOW },
+    );
+
+  it('adds the stock as a batch of its own at once, and after a reopen', () => {
+    showsAndHolds(restock(), () => {
+      expect(stack('s-1')).toMatchObject({
+        quantity: 6,
+        heldQuantity: 6,
+        activeBatchCount: 2,
+      });
+    });
+  });
+
+  it("settles on the server's stack and the batch it made", () => {
+    const write = restock();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      restockPantryItem: {
+        pantryItem: serverStack('s-1', {
+          quantity: 6,
+          heldQuantity: 6,
+          activeBatchCount: 2,
+          version: 2,
+        }),
+        batch: serverBatch('b-2', { quantity: 2 }),
+      },
+    });
+
+    expect(stack('s-1')).toMatchObject({ activeBatchCount: 2, version: 2 });
+    expect(batch('b-2')).toMatchObject({ quantity: 2 });
+  });
+});
+
+describe('ConvertExpiredToWaste', () => {
+  const discard = () =>
+    writeOf(
+      ConvertExpiredToWasteDocument,
+      { input: { pantryItemId: 's-1' } },
+      { whole: true, now: NOW },
+    );
+
+  it('empties a batchless stack as spoiled at once, and after a reopen', () => {
+    showsAndHolds(discard(), () => {
+      expect(stack('s-1')).toMatchObject({
+        quantity: 0,
+        heldQuantity: 0,
+        condition: ItemCondition.Spoiled,
+      });
+    });
+  });
+
+  it("settles on the server's stack and its restated batches", () => {
+    const write = discard();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      convertExpiredToWaste: {
+        pantryItem: serverStack('s-1', {
+          quantity: 0,
+          heldQuantity: 0,
+          version: 2,
+        }),
+        batchesConnection: {
+          edges: [
+            {
+              node: serverBatch('b-1', {
+                status: BatchStatus.Wasted,
+                quantity: 0,
+              }),
+            },
+          ],
+        },
+      },
+    });
+
+    expect(batch('b-1')).toMatchObject({ status: BatchStatus.Wasted });
+    expect(shadowCount()).toBe(0);
+  });
+});
+
+describe.each([
+  [
+    'OpenPantryItemBatch',
+    OpenPantryItemBatchDocument,
+    { isOpened: true, openedAt: NOW },
+  ],
+  [
+    'CorrectPantryItemPackageSize',
+    CorrectPantryItemPackageSizeDocument,
+    { netWeight: 400 },
+  ],
+])('%s', (field, document, fields) => {
+  const edit = () =>
+    writeOf(
+      document,
+      { input: { batchId: 'b-1' } },
+      { entity: { __typename: 'PantryItemBatch', id: 'b-1' }, fields },
+    );
+
+  it('changes the batch at once, and after a reopen', () => {
+    showsAndHolds(edit(), () => {
+      expect(batch('b-1')).toMatchObject(fields);
+    });
+  });
+
+  it("settles on the server's batch", () => {
+    const write = edit();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      [field.charAt(0).toLowerCase() + field.slice(1)]: {
+        batch: serverBatch('b-1', { ...fields, version: 2 }),
+      },
+    });
+
+    expect(batch('b-1')).toMatchObject({ ...fields, version: 2 });
+    expect(shadowCount()).toBe(0);
+  });
+});
+
+describe('WastePantryItemBatch', () => {
+  const waste = () =>
+    writeOf(
+      WastePantryItemBatchDocument,
+      { input: { batchId: 'b-1' } },
+      { pantryItemId: 's-1', held: 4, now: NOW },
+    );
+
+  it('wastes the batch and takes it from its stack at once, and after a reopen', () => {
+    showsAndHolds(waste(), () => {
+      expect(batch('b-1')).toMatchObject({
+        status: BatchStatus.Wasted,
+        quantity: 0,
+      });
+      expect(stack('s-1')).toMatchObject({
+        heldQuantity: 0,
+        activeBatchCount: 0,
+      });
+    });
+  });
+
+  it("settles on the server's stack", () => {
+    const write = waste();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      wastePantryItemBatch: {
+        pantryItem: serverStack('s-1', {
+          heldQuantity: 0,
+          activeBatchCount: 0,
+          version: 2,
+        }),
+      },
+    });
+
+    expect(stack('s-1')).toMatchObject({ activeBatchCount: 0, version: 2 });
+  });
+});
+
+describe('CreatePantry', () => {
+  const create = () =>
+    writeOf(
+      CreatePantryDocument,
+      { input: { id: 'pantry-3', homeId: 'home-1', name: 'Cellar' } },
+      {
+        pantry: { id: 'pantry-3', homeId: 'home-1', name: 'Cellar' },
+        today: '2026-12-01',
+      },
+    );
+
+  it('shows the pantry in its home at once, and after a reopen', () => {
+    showsAndHolds(create(), () => {
+      expect(pantry('pantry-3')).toMatchObject({
+        homeId: 'home-1',
+        name: 'Cellar',
+        isDefault: false,
+      });
+    });
+  });
+
+  it("settles on the server's pantry", () => {
+    const write = create();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      createPantry: { pantry: serverPantry('pantry-3', { name: 'Cellar' }) },
+    });
+
+    expect(pantry('pantry-3')).toMatchObject({ name: 'Cellar', version: 1 });
+    expect(shadowCount()).toBe(0);
+  });
+});
+
+describe('UpdatePantry', () => {
+  const rename = () =>
+    writeOf(
+      UpdatePantryDocument,
+      { input: { id: 'pantry-2', name: 'Shed' } },
+      {
+        entity: { __typename: 'Pantry', id: 'pantry-2' },
+        fields: { name: 'Shed' },
+      },
+    );
+
+  it('shows the edit at once, and after a reopen', () => {
+    showsAndHolds(rename(), () => {
+      expect(pantry('pantry-2')).toMatchObject({ name: 'Shed' });
+    });
+  });
+
+  it("settles on the server's pantry", () => {
+    const write = rename();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      updatePantry: {
+        pantry: serverPantry('pantry-2', { name: 'Shed', version: 2 }),
+      },
+    });
+
+    expect(pantry('pantry-2')).toMatchObject({ name: 'Shed', version: 2 });
+  });
+});
+
+describe('DeletePantry', () => {
+  const remove = () =>
+    writeOf(
+      DeletePantryDocument,
+      { input: { id: 'pantry-1' } },
+      {
+        homeId: 'home-1',
+      },
+    );
+
+  it('takes the pantry, its stacks and their batches away at once, and after a reopen', () => {
+    showsAndHolds(remove(), () => {
+      expect(pantry('pantry-1')).toBeNull();
+      expect(stack('s-1')).toBeNull();
+      expect(batch('b-1')).toBeNull();
+    });
+  });
+
+  it('settles once the server answers the removal', () => {
+    const write = remove();
+    rows.begin(write);
+
+    rows.confirm(write.id);
+
+    expect(pantry('pantry-1')).toBeNull();
+    expect(stack('s-1')).toBeNull();
+    expect(shadowCount()).toBe(0);
+  });
+});
+
+describe('MarkPantryAsDefault', () => {
+  const mark = () =>
+    writeOf(
+      MarkPantryAsDefaultDocument,
+      { input: { id: 'pantry-2' } },
+      {
+        entity: { __typename: 'Pantry', id: 'pantry-2' },
+        fields: { isDefault: true },
+      },
+    );
+
+  it('moves the default at once, and after a reopen', () => {
+    showsAndHolds(mark(), () => {
+      expect(pantry('pantry-2')).toMatchObject({ isDefault: true });
+      expect(pantry('pantry-1')).toMatchObject({ isDefault: false });
+    });
+  });
+
+  it('clears the displaced default its answer does not state', () => {
+    const write = mark();
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      markPantryAsDefault: {
+        pantry: serverPantry('pantry-2', { isDefault: true, version: 2 }),
+      },
+    });
+
+    expect(pantry('pantry-2')).toMatchObject({ isDefault: true });
+    expect(pantry('pantry-1')).toMatchObject({ isDefault: false });
+    expect(shadowCount()).toBe(0);
+  });
+});

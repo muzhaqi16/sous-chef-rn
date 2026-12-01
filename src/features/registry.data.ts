@@ -126,6 +126,7 @@ import {
   updatePantryItemWrite,
   updatePantryWrite,
   wastePantryItemBatchWrite,
+  PANTRY_ROW_MUTATORS,
 } from './pantry/offline/localWrites';
 import {
   addBrandToListWrite,
@@ -353,4 +354,5 @@ export const FEATURE_ROW_MUTATORS: RowMutatorTable = {
   ...LIST_ROW_MUTATORS,
   ...HOME_ROW_MUTATORS,
   ...LOCATION_ROW_MUTATORS,
+  ...PANTRY_ROW_MUTATORS,
 };
