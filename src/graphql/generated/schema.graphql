@@ -7235,6 +7235,20 @@ input MealTemplateOrderBy {
   usageCount: SortOrder
 }
 
+"""The local time the caller eats one meal at"""
+type MealTime {
+  """The meal"""
+  mealType: MealType!
+  """
+  When the meal is eaten, as HH:mm from 00:00 to 23:59: a wall-clock time
+  with no zone, which the app reads on the device's local clock. A cooking
+  reminder counts back from the same time, in the zone scheduled
+  notifications are timed in. Null when the meal has no set time; such a meal
+  gets no cooking reminder.
+  """
+  time: String
+}
+
 """
 Identifies the type of meal for meal planning and recipe categorization
 """
@@ -11467,6 +11481,11 @@ type Query {
     """
     orderBy: MealTemplateOrderBy
   ): MealTemplateConnection!
+  """
+  When the caller eats each meal: one entry per MealType, keyed by the meal.
+  The cooking reminders count back from the same times.
+  """
+  mealTimes: [MealTime!]!
   """
   Every server-owned feature flag resolved for the caller: one entry per
   FeatureFlagName. Read it at sign-in and on resync and keep it for offline
