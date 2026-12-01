@@ -20,7 +20,7 @@ import {
   type ReplicaScope,
 } from '#replica/localReplica';
 import type { RowStore } from '#replica/rowStore';
-import type { RowWrites, ServerRow } from '#replica/rowWrites';
+import type { RowWrites } from '#replica/rowWrites';
 import { SyncPageStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -30,6 +30,8 @@ import {
   SHOPPING_LIST_TABLE,
 } from './listRows.generated';
 import { listFeedAdapter } from './listFeed';
+import { importHeldLists } from './listImport';
+import { serverRowsOf } from './listServerRows';
 import { LIST_ROW_MUTATORS } from './localWrites';
 import {
   ListFeedChangesDocument,
@@ -90,15 +92,6 @@ function rawQuery(
 }
 
 /** The table rows in a page's entries, by their `__typename`. */
-function serverRowsOf(entries: unknown): ServerRow[] {
-  if (!Array.isArray(entries)) return [];
-  return entries.flatMap((entry: unknown) => {
-    if (!isRecord(entry)) return [];
-    const table = TABLE_OF.get(String(entry.__typename));
-    const id = textOf(entry.id);
-    return table && id ? [{ table, row: { ...entry, id } }] : [];
-  });
-}
 
 function removedOf(entries: unknown): { table: string; id: string }[] {
   if (!Array.isArray(entries)) return [];
@@ -326,6 +319,7 @@ const LIST_REPLICA_SCOPE: ReplicaScope = {
   kind: LIST_KIND,
   tables: LIST_ROW_TABLES,
   mutators: LIST_ROW_MUTATORS,
+  importHeld: rows => importHeldLists(rows, LIST_KIND),
 };
 
 /**

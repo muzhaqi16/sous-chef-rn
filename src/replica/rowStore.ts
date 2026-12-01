@@ -45,6 +45,8 @@ const KERNEL_SCHEMA = [
   'CREATE TABLE IF NOT EXISTS row_tombstone (table_name TEXT NOT NULL, id TEXT NOT NULL, removed_at INTEGER NOT NULL, PRIMARY KEY (table_name, id))',
   'CREATE TABLE IF NOT EXISTS scope_reach (id TEXT PRIMARY KEY, kind TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS reach_read (id TEXT PRIMARY KEY, read_at INTEGER NOT NULL)',
+  // What the device did once, such as the upgrade's import; not account data.
+  'CREATE TABLE IF NOT EXISTS replica_once (id TEXT PRIMARY KEY, at INTEGER NOT NULL)',
 ];
 
 const createStatement = (name: string, columns: readonly ColumnSchema[]) =>
