@@ -9,6 +9,7 @@ import {
   amountLeftOf,
   fullPackagesAfter,
   heldAfterDraw,
+  isLowOnStock,
   packagesStarted,
   shownStock,
 } from './stockDisplay';
@@ -128,6 +129,7 @@ export function heldStockFields(
   });
   return {
     heldQuantity,
+    isLowStock: isLowOnStock({ heldQuantity, minQuantity: row.minQuantity }),
     displayAmount,
     ...(fullPackages != null && {
       stockBreakdown: { __typename: 'StockBreakdown', fullPackages },

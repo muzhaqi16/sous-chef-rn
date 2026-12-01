@@ -97,6 +97,7 @@ import {
 } from '#entities/pantryItem/stockRows';
 import { knownLocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import { WriteLocalPantryItem_RowFragmentDoc } from '#entities/pantryItem/writeLocalPantryItem.generated';
+import { isLowOnStock } from '#entities/pantryItem/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import { columnFieldsOf } from '#replica/rowTables';
 import type {
@@ -733,9 +734,14 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
       entity.id,
       columnFieldsOf(PANTRY_ITEM_TABLE, fields),
     );
-    const expiresOn = expiryOf(variables);
     const stack = edit.read(PANTRY_ITEM_TABLE, entity.id);
-    if (!stack || expiresOn === undefined) return;
+    if (!stack) return;
+    // A new minimum moves what reads as low, by the API's one rule.
+    edit.patch(PANTRY_ITEM_TABLE, entity.id, {
+      isLowStock: isLowOnStock(stack),
+    });
+    const expiresOn = expiryOf(variables);
+    if (expiresOn === undefined) return;
     const active = edit.select(
       PANTRY_ITEM_BATCH_TABLE,
       'pantryItemId = ? AND status = ?',

@@ -249,10 +249,21 @@ describe('UpdatePantryItem', () => {
   const redate = () =>
     writeOf(
       UpdatePantryItemDocument,
-      { input: { id: 's-1', expiresOn: '2026-12-20', storageNotes: 'Door' } },
+      {
+        input: {
+          id: 's-1',
+          expiresOn: '2026-12-20',
+          storageNotes: 'Door',
+          minQuantity: 5,
+        },
+      },
       {
         entity: { __typename: 'PantryItem', id: 's-1' },
-        fields: { expiresOn: '2026-12-20', storageNotes: 'Door' },
+        fields: {
+          expiresOn: '2026-12-20',
+          storageNotes: 'Door',
+          minQuantity: 5,
+        },
       },
     );
 
@@ -262,6 +273,8 @@ describe('UpdatePantryItem', () => {
         expiresOn: '2026-12-20',
         storageNotes: 'Door',
         earliestBatchExpiresOn: '2026-12-20',
+        // 4 held, at or under the new minimum of 5.
+        isLowStock: true,
       });
       expect(batch('b-1')).toMatchObject({
         expiresOn: '2026-12-20',
@@ -499,6 +512,7 @@ describe('ConvertExpiredToWaste', () => {
         quantity: 0,
         heldQuantity: 0,
         condition: ItemCondition.Spoiled,
+        isLowStock: true,
       });
     });
   });

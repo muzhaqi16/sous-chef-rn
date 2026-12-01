@@ -215,3 +215,17 @@ export function amountLeftOf<Shown, Inside>({
     unit: shown.unit,
   };
 }
+
+/**
+ * The API's one "low on stock" rule (`isLowOnStock`, behind `isLowStock`, the
+ * low-stock count and filter): empty, or at or under its minimum, exactly; a
+ * null minimum never matches.
+ */
+export const isLowOnStock = ({
+  heldQuantity,
+  minQuantity,
+}: {
+  heldQuantity: number;
+  minQuantity: number | null;
+}): boolean =>
+  heldQuantity <= 0 || (minQuantity !== null && heldQuantity <= minQuantity);
