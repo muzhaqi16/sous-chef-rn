@@ -151,7 +151,7 @@ caller must be the invite's addressee with a verified email.
 """
 input AcceptHomeInviteInput @oneOf {
   """The invite's id, as pendingHomeInvitesConnection lists it"""
-  inviteId: ID
+  id: ID
   """The token from the emailed link"""
   token: String
 }
@@ -174,7 +174,7 @@ union AcceptHomeInviteResult = AcceptHomeInvitePayload | ConflictError | Forbidd
 """An invite to accept, by exactly one of its token or its id."""
 input AcceptShoppingListInviteInput @oneOf {
   """The invite's id, as pendingCollaborationInvitesConnection lists it"""
-  inviteId: ID
+  id: ID
   """The token from the emailed link or the invite notification"""
   token: String
 }
@@ -334,54 +334,6 @@ type AddShoppingListItemOutcome implements BatchElementResult {
   """Whether the operation succeeded"""
   success: Boolean!
 }
-
-"""
-One meal to add to a template, by its owner or a member of its home with a
-role of MEMBER or above. A recipe the meal names must be one the caller can
-see.
-"""
-input AddTemplateItemInput {
-  """
-  The day the meal falls on, counting from 0 for the template's first day: 0 to 365. A day past the template's last grows the template to cover it
-  """
-  dayOffset: Int!
-  """
-  Optional client-generated permanent ID (CUID2) for offline-first idempotency.
-  Persisted as the template item's primary key; when omitted the server
-  generates one. Replaying an add with the same id answers the item with
-  converged true. A different meal sent to an already-filled dayOffset/mealType
-  slot is a genuine CONFLICT.
-  """
-  id: ID
-  """
-  Meal reference: exactly one of a recipe id or a custom meal name (@oneOf).
-  """
-  meal: MealRefInput!
-  """
-  Which meal of the day it is; a template holds one meal per day and meal type
-  """
-  mealType: MealType!
-  """Free text, at most 2000 characters after trimming"""
-  notes: String
-  """
-  Servings for this meal, a positive integer; omitted or null takes the plan's servings when a plan is made from the template
-  """
-  servings: Int
-  """The template to add the meal to"""
-  templateId: ID!
-}
-
-type AddTemplateItemPayload {
-  mealTemplate: MealTemplate
-  mealTemplateItem: MealTemplateItem!
-}
-
-"""
-Result of AddTemplateItem. Select on AddTemplateItemPayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union AddTemplateItemResult = AddTemplateItemPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
 
 input AddUsualStoreInput {
   """
@@ -1243,12 +1195,12 @@ enum CategoryType {
 }
 
 input ChangePantryItemItemInput {
+  id: ID!
   idempotencyKey: ID
   """
   The catalog item the stack is; an item merged into another names that one
   """
   itemId: ID!
-  pantryItemId: ID!
   """The stack's version, as last read"""
   version: Int!
 }
@@ -1279,12 +1231,12 @@ Always include a __typename so the variant can be discriminated.
 union ChangePantryItemItemResult = ChangePantryItemItemPayload | ConflictError | DuplicatePantryItemError | ForbiddenError | NotFoundError | ValidationError
 
 input ChangePantryItemUnitInput {
+  id: ID!
   idempotencyKey: ID
   """
   The size of one new unit, required when a unit of measure becomes a count (grams into jars)
   """
   packageSize: PackageSizeInput
-  pantryItemId: ID!
   """
   What the stack holds in the new unit; read with RECOUNT, or where no route exists
   """
@@ -1583,8 +1535,8 @@ enum ConversionType {
 }
 
 input ConvertExpiredToWasteInput {
+  id: ID!
   idempotencyKey: ID
-  pantryItemId: ID!
   """
   The viewer's calendar date. A batch is expired when its expiry date is
   before it.
@@ -1895,6 +1847,32 @@ type CreateItemPayload {
   item: Item!
 }
 
+input CreateItemReportInput {
+  """
+  The photo the report is about: an approved original photo of this item
+  (an ItemPhoto id), not a size rendition. Omitted for the whole item.
+  """
+  imageId: ID
+  itemId: ID!
+  reason: String
+}
+
+type CreateItemReportPayload {
+  """
+  True when the caller already holds an open report on this item and photo:
+  nothing new was recorded. Show "already reported".
+  """
+  alreadyReported: Boolean!
+  item: Item!
+}
+
+"""
+Result of CreateItemReport. Select on CreateItemReportPayload for the
+success case; every other member is a business error carrying a message.
+Always include a __typename so the variant can be discriminated.
+"""
+union CreateItemReportResult = ConflictError | CreateItemReportPayload | ForbiddenError | NotFoundError | ValidationError
+
 """
 Result of CreateItem. Select on CreateItemPayload for the
 success case; every other member is a business error carrying a message.
@@ -2062,6 +2040,54 @@ input CreateMealTemplateInput {
   """
   tags: [String!]
 }
+
+"""
+One meal to add to a template, by its owner or a member of its home with a
+role of MEMBER or above. A recipe the meal names must be one the caller can
+see.
+"""
+input CreateMealTemplateItemInput {
+  """
+  The day the meal falls on, counting from 0 for the template's first day: 0 to 365. A day past the template's last grows the template to cover it
+  """
+  dayOffset: Int!
+  """
+  Optional client-generated permanent ID (CUID2) for offline-first idempotency.
+  Persisted as the template item's primary key; when omitted the server
+  generates one. Replaying an add with the same id answers the item with
+  converged true. A different meal sent to an already-filled dayOffset/mealType
+  slot is a genuine CONFLICT.
+  """
+  id: ID
+  """
+  Meal reference: exactly one of a recipe id or a custom meal name (@oneOf).
+  """
+  meal: MealRefInput!
+  """
+  Which meal of the day it is; a template holds one meal per day and meal type
+  """
+  mealType: MealType!
+  """Free text, at most 2000 characters after trimming"""
+  notes: String
+  """
+  Servings for this meal, a positive integer; omitted or null takes the plan's servings when a plan is made from the template
+  """
+  servings: Int
+  """The template to add the meal to"""
+  templateId: ID!
+}
+
+type CreateMealTemplateItemPayload {
+  mealTemplate: MealTemplate
+  mealTemplateItem: MealTemplateItem!
+}
+
+"""
+Result of CreateMealTemplateItem. Select on CreateMealTemplateItemPayload for the
+success case; every other member is a business error carrying a message.
+Always include a __typename so the variant can be discriminated.
+"""
+union CreateMealTemplateItemResult = ConflictError | CreateMealTemplateItemPayload | ForbiddenError | NotFoundError | ValidationError
 
 type CreateMealTemplatePayload {
   mealTemplate: MealTemplate!
@@ -2612,6 +2638,13 @@ input CreateStoreFromPlaceInput {
   storeNumber: String
 }
 
+"""
+Result of CreateStoreFromPlace. Select on CreateStorePayload for the
+success case; every other member is a business error carrying a message.
+Always include a __typename so the variant can be discriminated.
+"""
+union CreateStoreFromPlaceResult = ConflictError | CreateStorePayload | ForbiddenError | NotFoundError | ValidationError
+
 input CreateStoreInput {
   address: String
   """The chain the store belongs to, when known"""
@@ -2881,7 +2914,7 @@ the caller must be its addressee with a verified email, as on acceptance.
 """
 input DeclineHomeInviteInput @oneOf {
   """The invite's id, as pendingHomeInvitesConnection lists it"""
-  inviteId: ID
+  id: ID
   """The token from the emailed link"""
   token: String
 }
@@ -2903,7 +2936,7 @@ caller must be its addressee with a verified email, as on acceptance.
 """
 input DeclineShoppingListInviteInput @oneOf {
   """The invite's id, as pendingCollaborationInvitesConnection lists it"""
-  inviteId: ID
+  id: ID
   """The token from the emailed link or the invite notification"""
   token: String
 }
@@ -3118,6 +3151,32 @@ input DeleteMealTemplateInput {
   """The template to delete"""
   id: ID!
 }
+
+"""
+A template meal to remove, by the template's owner or a member of its home
+with a role of MEMBER or above. Removing a meal that is already gone succeeds
+with converged true.
+"""
+input DeleteMealTemplateItemInput {
+  """The template meal to remove"""
+  id: ID!
+}
+
+type DeleteMealTemplateItemPayload {
+  mealTemplate: MealTemplate
+  """
+  The removed template item, or null when it was already removed — an
+  idempotent replay (or second device) that converged as success.
+  """
+  mealTemplateItem: MealTemplateItem
+}
+
+"""
+Result of DeleteMealTemplateItem. Select on DeleteMealTemplateItemPayload for the
+success case; every other member is a business error carrying a message.
+Always include a __typename so the variant can be discriminated.
+"""
+union DeleteMealTemplateItemResult = ConflictError | DeleteMealTemplateItemPayload | ForbiddenError | NotFoundError | ValidationError
 
 type DeleteMealTemplatePayload {
   """
@@ -5501,7 +5560,7 @@ type Item {
   qualify, so one of it is one package, never one ounce. Without a pantry,
   from the item alone. Requires view access to the pantry.
   """
-  trackingUnit(pantry: ID): Unit!
+  trackingUnit(pantryId: ID): Unit!
   """The item's general kind, such as FOOD, DRINK or HOUSEHOLD."""
   type: ItemType!
   """
@@ -6159,7 +6218,7 @@ Always include a __typename so the variant can be discriminated.
 union JoinShoppingListByShareCodeResult = ConflictError | ForbiddenError | JoinShoppingListByShareCodePayload | NotFoundError | ValidationError
 
 input LeaveHomeInput {
-  homeId: ID!
+  id: ID!
 }
 
 type LeaveHomePayload {
@@ -6299,28 +6358,12 @@ Always include a __typename so the variant can be discriminated.
 """
 union MarkAllNotificationsAsReadResult = ConflictError | ForbiddenError | MarkAllNotificationsAsReadPayload | NotFoundError | ValidationError
 
-input MarkAsTemplateInput {
-  id: ID!
-  templateName: String!
-}
-
-type MarkAsTemplatePayload {
-  shoppingList: ShoppingList!
-}
-
-"""
-Result of MarkAsTemplate. Select on MarkAsTemplatePayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union MarkAsTemplateResult = ConflictError | ForbiddenError | MarkAsTemplatePayload | NotFoundError | ValidationError
-
 """The home to make the caller's default."""
 input MarkHomeAsDefaultInput {
   """
   The home to make the default; the caller must be an active member of it, and it must not be deleted
   """
-  homeId: ID!
+  id: ID!
 }
 
 type MarkHomeAsDefaultPayload {
@@ -6338,31 +6381,21 @@ Always include a __typename so the variant can be discriminated.
 """
 union MarkHomeAsDefaultResult = ConflictError | ForbiddenError | MarkHomeAsDefaultPayload | NotFoundError | ValidationError
 
-input MarkItemForReviewInput {
-  """
-  The photo the report is about: an approved original photo of this item
-  (an ItemPhoto id), not a size rendition. Omitted for the whole item.
-  """
-  imageId: ID
-  itemId: ID!
-  reason: String
+input MarkItemImageAsPrimaryInput {
+  """The ItemImage row to promote, NOT the item."""
+  id: ID!
 }
 
-type MarkItemForReviewPayload {
-  """
-  True when the caller already holds an open report on this item and photo:
-  nothing new was recorded. Show "already reported".
-  """
-  alreadyReported: Boolean!
+type MarkItemImageAsPrimaryPayload {
   item: Item!
 }
 
 """
-Result of MarkItemForReview. Select on MarkItemForReviewPayload for the
+Result of MarkItemImageAsPrimary. Select on MarkItemImageAsPrimaryPayload for the
 success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
-union MarkItemForReviewResult = ConflictError | ForbiddenError | MarkItemForReviewPayload | NotFoundError | ValidationError
+union MarkItemImageAsPrimaryResult = ConflictError | ForbiddenError | MarkItemImageAsPrimaryPayload | NotFoundError | ValidationError
 
 input MarkNotificationAsReadInput {
   id: ID!
@@ -6395,22 +6428,6 @@ success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
 union MarkPantryAsDefaultResult = ConflictError | ForbiddenError | MarkPantryAsDefaultPayload | NotFoundError | ValidationError
-
-input MarkPrimaryItemImageInput {
-  """The ItemImage row to promote, NOT the item."""
-  imageId: ID!
-}
-
-type MarkPrimaryItemImagePayload {
-  item: Item!
-}
-
-"""
-Result of MarkPrimaryItemImage. Select on MarkPrimaryItemImagePayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union MarkPrimaryItemImageResult = ConflictError | ForbiddenError | MarkPrimaryItemImagePayload | NotFoundError | ValidationError
 
 """Input for marking a recipe as cooked"""
 input MarkRecipeAsCookedInput {
@@ -6490,20 +6507,20 @@ Always include a __typename so the variant can be discriminated.
 """
 union MarkRecipeAsCookedResult = ConflictError | ForbiddenError | MarkRecipeAsCookedPayload | NotFoundError | ValidationError
 
-input MarkShoppingListActiveInput {
+input MarkShoppingListAsActiveInput {
   id: ID!
 }
 
-type MarkShoppingListActivePayload {
+type MarkShoppingListAsActivePayload {
   shoppingList: ShoppingList!
 }
 
 """
-Result of MarkShoppingListActive. Select on MarkShoppingListActivePayload for the
+Result of MarkShoppingListAsActive. Select on MarkShoppingListAsActivePayload for the
 success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
-union MarkShoppingListActiveResult = ConflictError | ForbiddenError | MarkShoppingListActivePayload | NotFoundError | ValidationError
+union MarkShoppingListAsActiveResult = ConflictError | ForbiddenError | MarkShoppingListAsActivePayload | NotFoundError | ValidationError
 
 input MarkShoppingListAsDefaultInput {
   id: ID!
@@ -6519,6 +6536,22 @@ success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
 union MarkShoppingListAsDefaultResult = ConflictError | ForbiddenError | MarkShoppingListAsDefaultPayload | NotFoundError | ValidationError
+
+input MarkShoppingListAsTemplateInput {
+  id: ID!
+  templateName: String!
+}
+
+type MarkShoppingListAsTemplatePayload {
+  shoppingList: ShoppingList!
+}
+
+"""
+Result of MarkShoppingListAsTemplate. Select on MarkShoppingListAsTemplatePayload for the
+success case; every other member is a business error carrying a message.
+Always include a __typename so the variant can be discriminated.
+"""
+union MarkShoppingListAsTemplateResult = ConflictError | ForbiddenError | MarkShoppingListAsTemplatePayload | NotFoundError | ValidationError
 
 input MarkStorageLocationAsDefaultInput {
   id: ID!
@@ -7551,6 +7584,8 @@ input MoveShoppingItemToPantryInput {
   where the field may be cleared.
   """
   expiresOn: LocalDate
+  """ID of the shopping list item to move"""
+  id: ID!
   idempotencyKey: ID
   """
   How this stack is measured, as createPantryItem and restockPantryItem take
@@ -7588,8 +7623,6 @@ input MoveShoppingItemToPantryInput {
   the line stays on the list, stamped as moved.
   """
   removeFromList: Boolean
-  """ID of the shopping list item to move"""
-  shoppingListItemId: ID!
   """Storage location ID (optional)"""
   storageLocationId: ID
   """Storage state (FROZEN, REFRIGERATED, AMBIENT, NONE)"""
@@ -7699,8 +7732,6 @@ type Mutation {
   addRecipeToFavorites(input: AddRecipeToFavoritesInput!): AddRecipeToFavoritesResult!
   """Add a dietary restriction to the user's profile."""
   addRestriction(input: AddRestrictionInput!): AddRestrictionResult!
-  """Add an item to a template"""
-  addTemplateItem(input: AddTemplateItemInput!): AddTemplateItemResult!
   """
   Add a store or a whole chain to a household's usual stores, bringing back
   one a member removed. A household keeps at most 20 it added or pinned; past
@@ -7800,6 +7831,14 @@ type Mutation {
   """Create a new item"""
   createItem(input: CreateItemInput!): CreateItemResult!
   """
+  Report an item, or one of its photos, as wrong. The report is recorded for
+  admins with the reason, the photo, the reporter and the time, and the item
+  is flagged for review. A repeat by the same person on the same item and
+  photo, while their earlier report is open, records nothing and answers
+  alreadyReported.
+  """
+  createItemReport(input: CreateItemReportInput!): CreateItemReportResult!
+  """
   Propose an edit to a PUBLIC catalog item. Creates a PENDING suggestion for
   admin review — the live item is NOT changed. Non-owners use this instead of
   updateItem (which is owner/admin-only). Rate-limited and capped per user.
@@ -7811,6 +7850,8 @@ type Mutation {
   createMealPlanItem(input: CreateMealPlanItemInput!): CreateMealPlanItemResult!
   """Create a new meal template"""
   createMealTemplate(input: CreateMealTemplateInput!): CreateMealTemplateResult!
+  """Add an item to a template"""
+  createMealTemplateItem(input: CreateMealTemplateItemInput!): CreateMealTemplateItemResult!
   """Create a new pantry for a home."""
   createPantry(input: CreatePantryInput!): CreatePantryResult!
   """Create a new pantry item in a pantry."""
@@ -7892,7 +7933,7 @@ type Mutation {
   A place the search no longer holds, or a search that's down, is refused on
   placeId; adding the store by name with createStore still works.
   """
-  createStoreFromPlace(input: CreateStoreFromPlaceInput!): CreateStoreResult!
+  createStoreFromPlace(input: CreateStoreFromPlaceInput!): CreateStoreFromPlaceResult!
   """
   Report another user, optionally about one piece of their content. A repeat
   while the caller's earlier report on the same user and content is still open
@@ -7944,6 +7985,8 @@ type Mutation {
   deleteMealPlanItem(input: DeleteMealPlanItemInput!): DeleteMealPlanItemResult!
   """Delete a meal template (soft delete)"""
   deleteMealTemplate(input: DeleteMealTemplateInput!): DeleteMealTemplateResult!
+  """Remove an item from a template"""
+  deleteMealTemplateItem(input: DeleteMealTemplateItemInput!): DeleteMealTemplateItemResult!
   """Delete a notification."""
   deleteNotification(input: DeleteNotificationInput!): DeleteNotificationResult!
   """
@@ -8045,18 +8088,15 @@ type Mutation {
   notifications they announced.
   """
   markAllNotificationsAsRead: MarkAllNotificationsAsReadResult!
-  """Mark a shopping list as a reusable template."""
-  markAsTemplate(input: MarkAsTemplateInput!): MarkAsTemplateResult!
   """Mark a home as the default for the current user."""
   markHomeAsDefault(input: MarkHomeAsDefaultInput!): MarkHomeAsDefaultResult!
   """
-  Report an item, or one of its photos, as wrong. The report is recorded for
-  admins with the reason, the photo, the reporter and the time, and the item
-  is flagged for review. A repeat by the same person on the same item and
-  photo, while their earlier report is open, records nothing and answers
-  alreadyReported.
+  Repoint which of an item's photos is the hero, demoting the incumbent in the
+  same transaction. Takes the same gate as any other direct item edit, so a
+  non-owner cannot repoint a public catalog item's hero photo. The target must
+  be an APPROVED photo of that item, not a size rendition.
   """
-  markItemForReview(input: MarkItemForReviewInput!): MarkItemForReviewResult!
+  markItemImageAsPrimary(input: MarkItemImageAsPrimaryInput!): MarkItemImageAsPrimaryResult!
   """
   Mark a notification as read. The expiration notifications it announced
   are marked read with it.
@@ -8064,13 +8104,6 @@ type Mutation {
   markNotificationAsRead(input: MarkNotificationAsReadInput!): MarkNotificationAsReadResult!
   """Mark a pantry as the default for its home."""
   markPantryAsDefault(input: MarkPantryAsDefaultInput!): MarkPantryAsDefaultResult!
-  """
-  Repoint which of an item's photos is the hero, demoting the incumbent in the
-  same transaction. Takes the same gate as any other direct item edit, so a
-  non-owner cannot repoint a public catalog item's hero photo. The target must
-  be an APPROVED photo of that item, not a size rendition.
-  """
-  markPrimaryItemImage(input: MarkPrimaryItemImageInput!): MarkPrimaryItemImageResult!
   """
   Mark a recipe as cooked: one cooking log, and with deductFromPantry its
   ingredients drawn from a pantry, in one transaction. By default each
@@ -8081,12 +8114,14 @@ type Mutation {
   """
   markRecipeAsCooked(input: MarkRecipeAsCookedInput!): MarkRecipeAsCookedResult!
   """Mark a completed shopping list active again."""
-  markShoppingListActive(input: MarkShoppingListActiveInput!): MarkShoppingListActiveResult!
+  markShoppingListAsActive(input: MarkShoppingListAsActiveInput!): MarkShoppingListAsActiveResult!
   """
   Make a shopping list its owner's default. Only an owner of the list may
   (FORBIDDEN otherwise): an editor's own default is a list they own.
   """
   markShoppingListAsDefault(input: MarkShoppingListAsDefaultInput!): MarkShoppingListAsDefaultResult!
+  """Mark a shopping list as a reusable template."""
+  markShoppingListAsTemplate(input: MarkShoppingListAsTemplateInput!): MarkShoppingListAsTemplateResult!
   """
   Mark a storage location as the default for its home.
   Automatically unsets the previous default location.
@@ -8174,8 +8209,6 @@ type Mutation {
   removeRestriction(input: RemoveRestrictionInput!): RemoveRestrictionResult!
   """Remove a collaborator from a shopping list."""
   removeShoppingListCollaborator(input: RemoveShoppingListCollaboratorInput!): RemoveShoppingListCollaboratorResult!
-  """Remove an item from a template"""
-  removeTemplateItem(input: RemoveTemplateItemInput!): RemoveTemplateItemResult!
   """
   Remove a usual store, also undoing one the household's activity added. It
   stays removed until a newer receipt from it is checked in or a member adds
@@ -8258,6 +8291,8 @@ type Mutation {
   updateMealPlanItem(input: UpdateMealPlanItemInput!): UpdateMealPlanItemResult!
   """Update an existing meal template"""
   updateMealTemplate(input: UpdateMealTemplateInput!): UpdateMealTemplateResult!
+  """Update a template item"""
+  updateMealTemplateItem(input: UpdateMealTemplateItemInput!): UpdateMealTemplateItemResult!
   """Update membership details and permissions (owner/admin only)."""
   updateMembership(input: UpdateMembershipInput!): UpdateMembershipResult!
   """Update notification preferences for the current user."""
@@ -8326,8 +8361,6 @@ type Mutation {
   first send did.
   """
   updateSuggestionDismissal(input: UpdateSuggestionDismissalInput!): UpdateSuggestionDismissalResult!
-  """Update a template item"""
-  updateTemplateItem(input: UpdateTemplateItemInput!): UpdateTemplateItemResult!
   """
   Pin or unpin a usual store: a pinned one is always compared. Pinning counts
   toward the 20 a household adds or pins, as addUsualStore states. Safe to
@@ -9123,7 +9156,7 @@ type OfflineLimits {
 
 """Input for opening a specific batch"""
 input OpenPantryItemBatchInput {
-  batchId: ID!
+  id: ID!
   idempotencyKey: ID
   """
   The viewer's calendar date. The opened batch gets this date plus the item's opened
@@ -10545,11 +10578,11 @@ input PowerStatusInput {
 }
 
 input PreviewPantryItemUnitChangeInput {
+  id: ID!
   """
   The size of one new unit, required when a unit of measure becomes a count (grams into jars)
   """
   packageSize: PackageSizeInput
-  pantryItemId: ID!
   """
   What the stack holds in the new unit; read with RECOUNT, or where no route exists
   """
@@ -11156,27 +11189,6 @@ type Query {
     """Page size: default 20, at most 100"""
     first: Int
   ): DeviceConnection!
-  """
-  Search every recipe the caller can open by text: first the recipes the API
-  holds that the caller may see, best match first, their own (at any status)
-  and saved ones ahead of published ones; then the external catalog's, in
-  its order. A catalog recipe already listed in the first part, or one an
-  admin removed, is left out. Every RecipeFilters field but includeDeleted
-  applies; a difficulty, or a status other than PUBLISHED, has no catalog
-  equivalent, so no catalog result follows. The cursor belongs to this query
-  only. endCursor marks where the catalog continues even when a page has no
-  catalog result; hasNextPage is false while catalogAvailable is false.
-  """
-  findRecipes(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Narrows the list: every field given must match"""
-    filters: RecipeFilters
-    """Page size: default 25, at most 25"""
-    first: Int
-    """The search text, at most 200 characters"""
-    query: String!
-  ): RecipeSearchNodeConnection!
   """Fetch a single home by its ID."""
   home(
     """The id of the Home to read"""
@@ -11535,6 +11547,27 @@ type Query {
     """What to search for, in plain words"""
     prompt: String!
   ): [Item!]!
+  """
+  Search every recipe the caller can open by text: first the recipes the API
+  holds that the caller may see, best match first, their own (at any status)
+  and saved ones ahead of published ones; then the external catalog's, in
+  its order. A catalog recipe already listed in the first part, or one an
+  admin removed, is left out. Every RecipeFilters field but includeDeleted
+  applies; a difficulty, or a status other than PUBLISHED, has no catalog
+  equivalent, so no catalog result follows. The cursor belongs to this query
+  only. endCursor marks where the catalog continues even when a page has no
+  catalog result; hasNextPage is false while catalogAvailable is false.
+  """
+  searchRecipes(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Narrows the list: every field given must match"""
+    filters: RecipeFilters
+    """Page size: default 25, at most 25"""
+    first: Int
+    """The search text, at most 200 characters"""
+    query: String!
+  ): RecipeSearchNodeConnection!
   """Search units by name or symbol. Default limit: 10"""
   searchUnits(
     """At most this many: default 10, at most 100"""
@@ -12074,7 +12107,7 @@ type Recipe {
   instructions: [RecipeStep!]!
   """
   Food intolerances this recipe is flagged for, as recorded by its author or
-  import source. A findRecipes intolerance filter excludes recipes flagged for
+  import source. A searchRecipes intolerance filter excludes recipes flagged for
   any selected one. Empty when none are recorded.
   """
   intolerances: [Intolerance!]!
@@ -12495,9 +12528,9 @@ type RecipeFieldChange {
 }
 
 """
-Filter criteria for recipe list queries (adminRecipes, findRecipes). A field
+Filter criteria for recipe list queries (adminRecipes, searchRecipes). A field
 marked with queries applies to those only; the others apply to both. The
-findRecipes filters mirror the Spoonacular complexSearch parameters:
+searchRecipes filters mirror the Spoonacular complexSearch parameters:
   - diets         -> recipe must match ALL selected
   - intolerances  -> exclude recipes containing ANY selected intolerance
   - category      -> meal type
@@ -12507,17 +12540,17 @@ findRecipes filters mirror the Spoonacular complexSearch parameters:
 input RecipeFilters {
   """Filter by meal-type category"""
   category: RecipeCategory
-  """Cuisines to match any of (findRecipes)"""
+  """Cuisines to match any of (searchRecipes)"""
   cuisines: [Cuisine!]
-  """Dietary restrictions the recipe must match (findRecipes)"""
+  """Dietary restrictions the recipe must match (searchRecipes)"""
   diets: [Diet!]
   """Filter by difficulty"""
   difficulty: Difficulty
   """Include soft-deleted recipes (adminRecipes)"""
   includeDeleted: Boolean
-  """Intolerances to exclude (findRecipes)"""
+  """Intolerances to exclude (searchRecipes)"""
   intolerances: [Intolerance!]
-  """Maximum total ready time in minutes (findRecipes)"""
+  """Maximum total ready time in minutes (searchRecipes)"""
   maxReadyTime: Int
   """
   Filter by status. `adminRecipes` with PENDING_REVIEW is the moderation
@@ -12908,7 +12941,9 @@ enum RecipeRevisionStatus {
   WITHDRAWN
 }
 
-"""A findRecipes result: a recipe the API holds, or one the catalog found"""
+"""
+A searchRecipes result: a recipe the API holds, or one the catalog found
+"""
 union RecipeSearchNode = CatalogRecipeHit | Recipe
 
 """
@@ -13221,7 +13256,7 @@ Always include a __typename so the variant can be discriminated.
 union RemoveItemFromShoppingListResult = ConflictError | ForbiddenError | NotFoundError | RemoveItemFromShoppingListPayload | ValidationError
 
 input RemoveMemberInput {
-  membershipId: ID!
+  id: ID!
 }
 
 type RemoveMemberPayload {
@@ -13314,32 +13349,6 @@ success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
 union RemoveShoppingListCollaboratorResult = ConflictError | ForbiddenError | NotFoundError | RemoveShoppingListCollaboratorPayload | ValidationError
-
-"""
-A template meal to remove, by the template's owner or a member of its home
-with a role of MEMBER or above. Removing a meal that is already gone succeeds
-with converged true.
-"""
-input RemoveTemplateItemInput {
-  """The template meal to remove"""
-  id: ID!
-}
-
-type RemoveTemplateItemPayload {
-  mealTemplate: MealTemplate
-  """
-  The removed template item, or null when it was already removed — an
-  idempotent replay (or second device) that converged as success.
-  """
-  mealTemplateItem: MealTemplateItem
-}
-
-"""
-Result of RemoveTemplateItem. Select on RemoveTemplateItemPayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union RemoveTemplateItemResult = ConflictError | ForbiddenError | NotFoundError | RemoveTemplateItemPayload | ValidationError
 
 input RemoveUsualStoreInput {
   """
@@ -13502,12 +13511,12 @@ type ResolveShareLinkResult {
   itemCount: Int
   """Deep link to follow to join/open the target."""
   link: ShareLink!
-  """Present when targetType is LIST_JOIN."""
-  listId: ID
   """Active member count (HOME_JOIN only)."""
   memberCount: Int
   """Display name of the home or list."""
   name: String!
+  """Present when targetType is LIST_JOIN."""
+  shoppingListId: ID
   targetType: ShareLinkTargetType!
 }
 
@@ -14002,7 +14011,7 @@ type ShoppingList {
   shareLink: ShareLink
   """
   Where the list is in its lifecycle. completeShoppingList sets COMPLETED,
-  markShoppingListActive sets ACTIVE and markAsTemplate sets TEMPLATE;
+  markShoppingListAsActive sets ACTIVE and markShoppingListAsTemplate sets TEMPLATE;
   updateShoppingList sets ARCHIVED, PAUSED and CANCELLED.
   """
   status: ListStatus!
@@ -14033,7 +14042,7 @@ type ShoppingList {
   """The store the user plans to shop at; null when none is set"""
   targetStore: Store
   """
-  The name the list carries as a template, set with markAsTemplate; null for a list never marked as one
+  The name the list carries as a template, set with markShoppingListAsTemplate; null for a list never marked as one
   """
   templateName: String
   """
@@ -14562,7 +14571,7 @@ type ShoppingListStoreSavings {
 }
 
 input ShoppingListStoreSavingsInput {
-  listId: ID!
+  shoppingListId: ID!
 }
 
 """
@@ -15721,8 +15730,8 @@ type TimeSeriesDataPoint {
 scalar TimeZone @specifiedBy(url: "https://www.iana.org/time-zones")
 
 input ToggleReviewHelpfulInput {
+  id: ID!
   isHelpful: Boolean!
-  reviewId: ID!
 }
 
 type ToggleReviewHelpfulPayload {
@@ -15910,7 +15919,7 @@ enum TopLevelErrorCode {
 }
 
 input TransferHomeOwnershipInput {
-  homeId: ID!
+  id: ID!
   newOwnerId: ID!
 }
 
@@ -16651,6 +16660,46 @@ input UpdateMealTemplateInput {
   tags: [String!]
 }
 
+"""
+Changes to one template meal, by the template's owner or a member of its
+home with a role of MEMBER or above. An omitted field stays unchanged. A
+recipe the meal names must be one the caller can see.
+"""
+input UpdateMealTemplateItemInput {
+  """
+  The day the meal falls on, counting from 0 for the template's first day: 0 to 365, growing the template to cover it. Null is refused
+  """
+  dayOffset: Int
+  id: ID!
+  """
+  Meal reference: omit to leave unchanged; if provided, exactly one of a recipe
+  id or a custom meal name (@oneOf).
+  """
+  meal: MealRefInput
+  """
+  Which meal of the day it is; one meal per day and meal type, and null is refused
+  """
+  mealType: MealType
+  """Free text, at most 2000 characters after trimming; null clears it"""
+  notes: String
+  """
+  Servings for this meal, a positive integer; null clears it, so a plan made from the template gives the meal the plan's servings
+  """
+  servings: Int
+}
+
+type UpdateMealTemplateItemPayload {
+  mealTemplate: MealTemplate
+  mealTemplateItem: MealTemplateItem!
+}
+
+"""
+Result of UpdateMealTemplateItem. Select on UpdateMealTemplateItemPayload for the
+success case; every other member is a business error carrying a message.
+Always include a __typename so the variant can be discriminated.
+"""
+union UpdateMealTemplateItemResult = ConflictError | ForbiddenError | NotFoundError | UpdateMealTemplateItemPayload | ValidationError
+
 type UpdateMealTemplatePayload {
   mealTemplate: MealTemplate!
 }
@@ -16786,7 +16835,7 @@ type UpdatePantryItemPayload {
 
 """Input for updating pantry item quantity"""
 input UpdatePantryItemQuantityInput {
-  pantryItemId: ID!
+  id: ID!
   """
   The stack's new amount, in its own tracking unit or in unitId. The unit changes through changePantryItemUnit.
   """
@@ -16972,8 +17021,8 @@ input UpdateShoppingListInput {
   """
   ARCHIVED, PAUSED and CANCELLED are set here, and ACTIVE restores a list
   from any of them. COMPLETED, TEMPLATE and reopening a completed list are
-  refused (ValidationError on status): completeShoppingList, markAsTemplate
-  and markShoppingListActive make those moves.
+  refused (ValidationError on status): completeShoppingList, markShoppingListAsTemplate
+  and markShoppingListAsActive make those moves.
   """
   status: ListStatus
   tags: [String!]
@@ -17177,46 +17226,6 @@ success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
 union UpdateSuggestionDismissalResult = ConflictError | ForbiddenError | NotFoundError | UpdateSuggestionDismissalPayload | ValidationError
-
-"""
-Changes to one template meal, by the template's owner or a member of its
-home with a role of MEMBER or above. An omitted field stays unchanged. A
-recipe the meal names must be one the caller can see.
-"""
-input UpdateTemplateItemInput {
-  """
-  The day the meal falls on, counting from 0 for the template's first day: 0 to 365, growing the template to cover it. Null is refused
-  """
-  dayOffset: Int
-  id: ID!
-  """
-  Meal reference: omit to leave unchanged; if provided, exactly one of a recipe
-  id or a custom meal name (@oneOf).
-  """
-  meal: MealRefInput
-  """
-  Which meal of the day it is; one meal per day and meal type, and null is refused
-  """
-  mealType: MealType
-  """Free text, at most 2000 characters after trimming; null clears it"""
-  notes: String
-  """
-  Servings for this meal, a positive integer; null clears it, so a plan made from the template gives the meal the plan's servings
-  """
-  servings: Int
-}
-
-type UpdateTemplateItemPayload {
-  mealTemplate: MealTemplate
-  mealTemplateItem: MealTemplateItem!
-}
-
-"""
-Result of UpdateTemplateItem. Select on UpdateTemplateItemPayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union UpdateTemplateItemResult = ConflictError | ForbiddenError | NotFoundError | UpdateTemplateItemPayload | ValidationError
 
 input UpdateUsualStoreInput {
   """
@@ -18058,7 +18067,7 @@ type WasteByReason {
 
 """Input for wasting a specific batch"""
 input WastePantryItemBatchInput {
-  batchId: ID!
+  id: ID!
   idempotencyKey: ID
   isComposted: Boolean
   isRecycled: Boolean
