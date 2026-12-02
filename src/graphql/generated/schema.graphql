@@ -765,6 +765,8 @@ type BrandList {
 
 type BrandListEntry {
   brand: Brand!
+  """The list the entry is on"""
+  brandListId: ID!
   id: ID!
   reason: String
   version: Int!
@@ -15553,7 +15555,7 @@ input SyncChangesInput {
 }
 
 """A row a sync page can carry."""
-union SyncEntity = Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation
+union SyncEntity = BrandList | BrandListEntry | DietaryRestriction | Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation | User
 
 """What changed in one scope since a cursor."""
 type SyncPage {
@@ -15695,6 +15697,10 @@ enum SyncScopeKind {
   """One pantry, with its stacks and their batches"""
   PANTRY
   SHOPPING_LIST
+  """
+  One account, the caller's own: its profile and preferences, dietary restrictions and brand lists
+  """
+  USER
 }
 
 input SyncSnapshotInput {
