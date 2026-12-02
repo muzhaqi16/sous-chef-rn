@@ -243,7 +243,7 @@ type AddItemsToShoppingListPayload {
   """
   Per-item results, in input order. Each element carries its line and outcome, or its failure.
   """
-  results: [BatchAddShoppingListItemResult!]!
+  results: [AddShoppingListItemOutcome!]!
   """The list the batch added to, after the batch."""
   shoppingList: ShoppingList!
 }
@@ -308,6 +308,32 @@ success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
 union AddRestrictionResult = AddRestrictionPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
+"""Result for a single item in batch add operation"""
+type AddShoppingListItemOutcome implements BatchElementResult {
+  """Client ID if provided in input"""
+  clientId: String
+  """Why the entry failed; set exactly when success is false"""
+  failure: BatchElementFailure
+  """Index in the input array"""
+  index: Int!
+  """The created/updated item (null if failed)"""
+  item: ShoppingListItem
+  """
+  MERGED when the entry landed on a line already on the list (its quantity
+  added, or a removed or purchased line reused); null when the entry failed.
+  """
+  outcome: CreateOutcome
+  """
+  True when this add merged into a line whose package size it could not keep:
+  it stated another size, or scanned another barcode stating none onto a line
+  with one. The line then records no size, and each package takes the pantry
+  stack's default at the move unless the move states one.
+  """
+  packageSizeCleared: Boolean
+  """Whether the operation succeeded"""
+  success: Boolean!
+}
 
 """
 One meal to add to a template, by its owner or a member of its home with a
@@ -660,55 +686,40 @@ input BatchAddShoppingListItemInput {
   unitLabel: String
 }
 
-"""Result for a single item in batch add operation"""
-type BatchAddShoppingListItemResult {
-  """Client ID if provided in input"""
-  clientId: String
-  """Why the entry failed; set exactly when success is false"""
-  failure: BatchElementFailure
-  """Index in the input array"""
-  index: Int!
-  """The created/updated item (null if failed)"""
-  item: ShoppingListItem
-  """
-  MERGED when the entry landed on a line already on the list (its quantity
-  added, or a removed or purchased line reused); null when the entry failed.
-  """
-  outcome: CreateOutcome
-  """
-  True when this add merged into a line whose package size it could not keep:
-  it stated another size, or scanned another barcode stating none onto a line
-  with one. The line then records no size, and each package takes the pantry
-  stack's default at the move unless the move states one.
-  """
-  packageSizeCleared: Boolean
-  """Whether the operation succeeded"""
-  success: Boolean!
-}
-
 """
 Why one element of a batch failed. Every batch that reports per-element
 outcomes uses this one shape.
 """
-type BatchElementFailure {
+type BatchElementFailure implements Error {
   """
   The code a result-union member carries for the same error. Branch on this,
-  not on the reason text.
+  not on the message.
   """
   code: ErrorCode!
   """What to do with this element, as on any other error."""
   disposition: ErrorDisposition!
-  """Set only when the reason was masked."""
+  """Set only when the message was masked."""
   errorId: String
   """
-  The input field the failure names, as a ValidationError names it; null when it names none.
+  The input fields the failure names, as a ValidationError names them; empty when it names none.
   """
-  field: String
+  issues: [FieldIssue!]!
   """
   Client-safe explanation. An unexpected fault reads as a generic message,
   with errorId naming the log entry that holds the real error.
   """
-  reason: String!
+  message: String!
+}
+
+"""
+One element's outcome in a bulk write. Every per-element type implements it,
+so a client reads success and failure the same way for every batch.
+"""
+interface BatchElementResult {
+  """Why it was not; null on success."""
+  failure: BatchElementFailure
+  """Whether this element was applied."""
+  success: Boolean!
 }
 
 """Lifecycle status of a pantry item batch"""
@@ -872,14 +883,65 @@ input BrowserOsDetailsInput {
   userAgent: String
 }
 
+input BulkDeleteNotificationsInput {
+  ids: [ID!]!
+}
+
+type BulkDeleteNotificationsPayload {
+  """The caller's badge after this write"""
+  notificationSummary: NotificationSummary!
+  summary: BulkSummary!
+}
+
 """
-The summary every bulk, batch and admin-purge mutation returns.
-Operation-level failure is the result union's error members; per-element
-outcome is a per-item result type — never a success/code/message triple here.
+Result of BulkDeleteNotifications. Select on BulkDeleteNotificationsPayload for the
+success case; every other member is a business error carrying a message.
+Always include a __typename so the variant can be discriminated.
+"""
+union BulkDeleteNotificationsResult = BulkDeleteNotificationsPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
+"""
+Batch remove specific shopping list items by id (batch twin of
+removeItemFromShoppingList). Deletes exactly the given ids, scoped to
+shoppingListId; an id that no longer exists is a no-op, not an error.
+
+This is "clear list" too: the client captures the concrete ids on screen at
+tap time, so a replayed clear never touches items other members added or
+purchased after the request was built.
+"""
+input BulkRemoveItemsFromShoppingListInput {
+  """
+  Exact item ids to remove (scoped to shoppingListId). Unknown ids are skipped.
+  """
+  ids: [ID!]!
+  shoppingListId: ID!
+}
+
+type BulkRemoveItemsFromShoppingListPayload {
+  """
+  The list the batch removed from, after the batch — also when every id was skipped.
+  """
+  shoppingList: ShoppingList!
+  """Shopping list items that were removed (soft-deleted) by the batch."""
+  shoppingListItems: [ShoppingListItem!]!
+  """
+  summary.succeeded = ids actually removed; summary.skipped = ids that matched nothing (already removed or foreign to the list).
+  """
+  summary: BulkSummary!
+}
+
+"""
+Result of BulkRemoveItemsFromShoppingList. Select on BulkRemoveItemsFromShoppingListPayload for the
+success case; every other member is a business error carrying a message.
+Always include a __typename so the variant can be discriminated.
+"""
+union BulkRemoveItemsFromShoppingListResult = BulkRemoveItemsFromShoppingListPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
+
+"""
+The counts every bulk, batch and admin-purge mutation returns beside its
+per-element results. Counts only, so a replay answers an equal summary.
 """
 type BulkSummary {
-  """Wall-clock execution time in milliseconds."""
-  executionTime: Float!
   """Elements that failed."""
   failed: Int!
   """Elements skipped (e.g. no-op, already in target state)."""
@@ -923,7 +985,7 @@ input BulkUpdateItemFieldsInput {
 }
 
 """One id's outcome in bulkUpdateItems."""
-type BulkUpdateItemResult {
+type BulkUpdateItemOutcome implements BatchElementResult {
   """Why the id failed; set exactly when success is false"""
   failure: BatchElementFailure
   """The item id, as sent"""
@@ -943,7 +1005,7 @@ input BulkUpdateItemsInput {
 
 type BulkUpdateItemsPayload {
   """One result per id, in input order"""
-  results: [BulkUpdateItemResult!]!
+  results: [BulkUpdateItemOutcome!]!
   summary: BulkSummary!
 }
 
@@ -2269,7 +2331,7 @@ type CreateReceiptCheckInPayload {
   pantry: Pantry!
   receiptCheckIn: ReceiptCheckIn!
   """One result per line, in input order"""
-  results: [ReceiptCheckInLineResult!]!
+  results: [ReceiptCheckInLineOutcome!]!
   """The shopping list its lines ticked, when one was given"""
   shoppingList: ShoppingList
   """
@@ -2483,7 +2545,7 @@ type CreateShoppingListPayload {
   addItemsToShoppingList reports them; empty when none were sent. On a replay,
   one per entry carrying its own id or idempotencyKey.
   """
-  itemResults: [BatchAddShoppingListItemResult!]!
+  itemResults: [AddShoppingListItemOutcome!]!
   shoppingList: ShoppingList!
 }
 
@@ -3077,23 +3139,6 @@ success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
 union DeleteMealTemplateResult = ConflictError | DeleteMealTemplatePayload | ForbiddenError | NotFoundError | ValidationError
-
-input DeleteMultipleNotificationsInput {
-  ids: [ID!]!
-}
-
-type DeleteMultipleNotificationsPayload {
-  """The caller's badge after this write"""
-  notificationSummary: NotificationSummary!
-  summary: BulkSummary!
-}
-
-"""
-Result of DeleteMultipleNotifications. Select on DeleteMultipleNotificationsPayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union DeleteMultipleNotificationsResult = ConflictError | DeleteMultipleNotificationsPayload | ForbiddenError | NotFoundError | ValidationError
 
 input DeleteNotificationInput {
   id: ID!
@@ -4203,6 +4248,16 @@ input FeatureNotificationsInput {
   sharedListUpdates: Boolean
   shoppingListUpdates: Boolean
   weeklyDigest: Boolean
+}
+
+"""One input field that failed validation, and why."""
+type FieldIssue {
+  """Why the field was refused."""
+  message: String!
+  """
+  Dotted path to the field, as the input names it (e.g. `items.2.quantity`).
+  """
+  path: String!
 }
 
 """
@@ -7506,7 +7561,7 @@ input MovePurchasedItemsToPantryInput {
 
 type MovePurchasedItemsToPantryPayload {
   """One result per purchased line this call attempted, moved or failed."""
-  results: [MovePurchasedLineResult!]!
+  results: [MovePurchasedLineOutcome!]!
   """The list the purchased lines came from, after the move."""
   shoppingList: ShoppingList!
   """
@@ -7523,7 +7578,7 @@ Always include a __typename so the variant can be discriminated.
 union MovePurchasedItemsToPantryResult = ConflictError | ForbiddenError | MovePurchasedItemsToPantryPayload | NotFoundError | ValidationError
 
 """One purchased line's outcome in movePurchasedItemsToPantry."""
-type MovePurchasedLineResult {
+type MovePurchasedLineOutcome implements BatchElementResult {
   """Why the line failed; set exactly when success is false"""
   failure: BatchElementFailure
   itemName: String!
@@ -7708,6 +7763,22 @@ type Mutation {
   variants: audited adjust vs. quick set.
   """
   adjustPantryItemQuantity(input: AdjustPantryItemQuantityInput!): AdjustPantryItemQuantityResult!
+  """
+  Delete the caller's notifications by id, at most 100 per call. An id that
+  is not the caller's notification is skipped, and the summary counts what
+  was deleted. To clear read notifications, send the ids of the read ones.
+  """
+  bulkDeleteNotifications(input: BulkDeleteNotificationsInput!): BulkDeleteNotificationsResult!
+  """
+  Batch remove specific items from a shopping list by id (batch twin of
+  removeItemFromShoppingList). Deletes exactly the given ids scoped to
+  shoppingListId; an id that no longer exists is a no-op, not an error.
+  
+  This is "clear list" too: the client sends the concrete ids captured at tap
+  time, so a replayed clear can never delete items other members added or
+  purchased after the request was built.
+  """
+  bulkRemoveItemsFromShoppingList(input: BulkRemoveItemsFromShoppingListInput!): BulkRemoveItemsFromShoppingListResult!
   """
   Update multiple items with the same changes.
   Note: the `id` field on `update` is ignored — ids are taken from the `ids` field.
@@ -7920,12 +7991,6 @@ type Mutation {
   deleteMealPlanItem(input: DeleteMealPlanItemInput!): DeleteMealPlanItemResult!
   """Delete a meal template (soft delete)"""
   deleteMealTemplate(input: DeleteMealTemplateInput!): DeleteMealTemplateResult!
-  """
-  Delete the caller's notifications by id, at most 100 per call. An id that
-  is not the caller's notification is skipped, and the summary counts what
-  was deleted. To clear read notifications, send the ids of the read ones.
-  """
-  deleteMultipleNotifications(input: DeleteMultipleNotificationsInput!): DeleteMultipleNotificationsResult!
   """Delete a notification."""
   deleteNotification(input: DeleteNotificationInput!): DeleteNotificationResult!
   """
@@ -8160,16 +8225,6 @@ type Mutation {
   converges: success with shoppingListItem null and the list still returned.
   """
   removeItemFromShoppingList(input: RemoveItemFromShoppingListInput!): RemoveItemFromShoppingListResult!
-  """
-  Batch remove specific items from a shopping list by id (batch twin of
-  removeItemFromShoppingList). Deletes exactly the given ids scoped to
-  shoppingListId; an id that no longer exists is a no-op, not an error.
-  
-  This is "clear list" too: the client sends the concrete ids captured at tap
-  time, so a replayed clear can never delete items other members added or
-  purchased after the request was built.
-  """
-  removeItemsFromShoppingList(input: RemoveItemsFromShoppingListInput!): RemoveItemsFromShoppingListResult!
   """
   Remove a member from a home (owner/admin only). A removed member cannot
   rejoin by code; only an invitation sent after the removal by someone who
@@ -10145,7 +10200,7 @@ input PantryStockCheckEntryInput {
 }
 
 """One entry's outcome in recordPantryStockCheck"""
-type PantryStockCheckResult {
+type PantryStockCheckOutcome implements BatchElementResult {
   """The entry's answer, as sent"""
   answer: StockCheckAnswer!
   """Why the entry failed; set exactly when success is false"""
@@ -11859,7 +11914,7 @@ input ReceiptCheckInLineInput {
 }
 
 """One line's outcome in createReceiptCheckIn."""
-type ReceiptCheckInLineResult {
+type ReceiptCheckInLineOutcome implements BatchElementResult {
   """The line's clientId, as sent"""
   clientId: String!
   """Why the line failed; set exactly when success is false"""
@@ -13137,7 +13192,9 @@ type RecordPantryStockCheckPayload {
   """The pantry the stacks belong to"""
   pantry: Pantry!
   """One result per entry, in request order"""
-  results: [PantryStockCheckResult!]!
+  results: [PantryStockCheckOutcome!]!
+  """How many entries applied and how many failed"""
+  summary: BulkSummary!
 }
 
 """
@@ -13305,43 +13362,6 @@ success case; every other member is a business error carrying a message.
 Always include a __typename so the variant can be discriminated.
 """
 union RemoveItemFromShoppingListResult = ConflictError | ForbiddenError | NotFoundError | RemoveItemFromShoppingListPayload | ValidationError
-
-"""
-Batch remove specific shopping list items by id (batch twin of
-removeItemFromShoppingList). Deletes exactly the given ids, scoped to
-shoppingListId; an id that no longer exists is a no-op, not an error.
-
-This is "clear list" too: the client captures the concrete ids on screen at
-tap time, so a replayed clear never touches items other members added or
-purchased after the request was built.
-"""
-input RemoveItemsFromShoppingListInput {
-  """
-  Exact item ids to remove (scoped to shoppingListId). Unknown ids are skipped.
-  """
-  ids: [ID!]!
-  shoppingListId: ID!
-}
-
-type RemoveItemsFromShoppingListPayload {
-  """
-  The list the batch removed from, after the batch — also when every id was skipped.
-  """
-  shoppingList: ShoppingList!
-  """Shopping list items that were removed (soft-deleted) by the batch."""
-  shoppingListItems: [ShoppingListItem!]!
-  """
-  summary.succeeded = ids actually removed; summary.skipped = ids that matched nothing (already removed or foreign to the list).
-  """
-  summary: BulkSummary!
-}
-
-"""
-Result of RemoveItemsFromShoppingList. Select on RemoveItemsFromShoppingListPayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union RemoveItemsFromShoppingListResult = ConflictError | ForbiddenError | NotFoundError | RemoveItemsFromShoppingListPayload | ValidationError
 
 input RemoveMemberInput {
   membershipId: ID!
@@ -15885,13 +15905,10 @@ than by convention. Membership follows the same rule as `ErrorCode` — a
 value must have an emitter, or it is a false promise to clients branching on
 it.
 
-Some conditions reach clients on both channels and carry the SAME string in
-both enums (`FORBIDDEN`, `AUTH_ACCOUNT_SUSPENDED`, `VALIDATION_FAILED`).
-That overlap is deliberate: one condition, one code, and the client only
-chooses where to read it from. Codes that differ across the channels differ
-because they mean different things — top-level `RESOURCE_NOT_FOUND` is a
-thrown error escaping a resolver, while `NOT_FOUND` is a union member a
-mutation returns.
+A condition that reaches clients on both channels carries the SAME string in
+both enums (`FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `VERSION_CONFLICT`,
+`AUTH_ACCOUNT_SUSPENDED`, `VALIDATION_FAILED`): one condition, one code,
+and the client only chooses where to read it from.
 """
 enum TopLevelErrorCode {
   API_KEY_EXPIRED
@@ -15945,6 +15962,8 @@ enum TopLevelErrorCode {
   The client build is below the configured minimum for its client name (not its platform — one name covers iOS and Android). Carries minimumVersion. Retrying cannot fix it.
   """
   CLIENT_UPGRADE_REQUIRED
+  """The target is in a state that refuses the change."""
+  CONFLICT
   DB_CONSTRAINT_VIOLATION
   """
   A feature the operation needs is OFF for the caller. Carries feature, the FeatureFlagName. Retrying cannot fix it: re-read myFeatureFlags and hide the feature. A 403 — clients must not sign the user out.
@@ -15978,6 +15997,8 @@ enum TopLevelErrorCode {
   An unexpected server fault. Masked in production, so only the code survives.
   """
   INTERNAL_SERVER_ERROR
+  """The target does not exist, or is not visible to the caller."""
+  NOT_FOUND
   """
   Per-operation limit. Names the operation that was limited and carries operation, limit, duration and retryAfter.
   """
@@ -16002,18 +16023,6 @@ enum TopLevelErrorCode {
   PREMIUM_REQUIRED
   """Global rate limit. Carries retryAfter in seconds."""
   RATE_LIMIT_EXCEEDED
-  """
-  A thrown ConflictError escaping a resolver. The union-member spelling is CONFLICT.
-  """
-  RESOURCE_CONFLICT
-  """
-  A thrown NotFoundError escaping a resolver. The union-member spelling of this condition is NOT_FOUND.
-  """
-  RESOURCE_NOT_FOUND
-  """
-  Optimistic-locking failure. The union-member spelling is VERSION_CONFLICT.
-  """
-  RESOURCE_VERSION_CONFLICT
   """The server is shedding load or a dependency is down. Retryable."""
   SERVICE_UNAVAILABLE
   """The subscription could not be established. Retryable."""
@@ -16040,6 +16049,10 @@ enum TopLevelErrorCode {
   UNIT_INVALID
   VALIDATION_FAILED
   VALIDATION_UNIQUE_CONSTRAINT
+  """
+  Optimistic-locking failure: the row moved past the version the write read.
+  """
+  VERSION_CONFLICT
   """
   A query or mutation was sent over the WebSocket, which accepts subscriptions only. Send it over HTTP POST /graphql instead.
   """
@@ -17974,16 +17987,16 @@ Always include a __typename so the variant can be discriminated.
 union ValidatePasswordResetTokenResult = ConflictError | ForbiddenError | NotFoundError | ValidatePasswordResetTokenPayload | ValidationError
 
 """
-Input validation failure. Either a top-level rule was violated or a
-specific field failed validation (carried in `field`).
+Input validation failure: every field that failed, or none when a rule over
+the whole input was violated.
 """
 type ValidationError implements Error {
   code: ErrorCode!
   disposition: ErrorDisposition!
   """
-  Dotted path to the first offending field, when the error is field-specific.
+  Every field that failed, in the order checked; empty for a whole-input rule.
   """
-  field: String
+  issues: [FieldIssue!]!
   message: String!
 }
 
