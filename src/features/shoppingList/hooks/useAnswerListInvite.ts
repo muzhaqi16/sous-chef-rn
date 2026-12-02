@@ -41,14 +41,13 @@ type AnswerResult =
 
 /**
  * Named by id, the invite is gone for good: answered or revoked elsewhere
- * (`NotFoundError`), or past its expiry (a `ValidationError` the API reports on
- * `inviteId`, not the input's `id`). By token neither is checked, so a
- * notification keeps its invite.
+ * (`NotFoundError`), or past its expiry (a `ValidationError` on `id`). By
+ * token neither is checked, so a notification keeps its invite.
  */
 const isSpentById = (result: AnswerResult | undefined): boolean =>
   result?.__typename === 'NotFoundError' ||
   (result?.__typename === 'ValidationError' &&
-    result.issues.some(issue => issue.path === 'inviteId'));
+    result.issues.some(issue => issue.path === 'id'));
 
 /**
  * Accept or decline a shopping-list invite, by its token (a notification or a

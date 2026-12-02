@@ -292,7 +292,7 @@ describe('usePendingListInvites', () => {
       refusedAccept({
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        issues: [{ path: 'inviteId' }],
+        issues: [{ path: 'id' }],
       }),
     );
     const [groceries] = result.current.pending.invites;
