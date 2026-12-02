@@ -6779,6 +6779,8 @@ type MealPlanItem {
   Whether the meal was marked done. Marking a recipe meal with no cook done cooks it once, deducting its ingredients unless that update set deductFromPantry to false; a meal with a cook is never deducted again, unchecked since or not.
   """
   isCompleted: Boolean!
+  """The plan the meal belongs to"""
+  mealPlanId: ID!
   """Which meal of the day it is"""
   mealType: MealType!
   """Free text about the meal; null when none"""
@@ -6960,6 +6962,10 @@ type MealTemplate {
   usageCount: Int!
   """The template's owner"""
   user: User!
+  """
+  The template's version; send it with updateMealTemplate to refuse a stale edit.
+  """
+  version: Int!
 }
 
 """
@@ -7012,13 +7018,32 @@ input MealTemplateFilters {
 
 """A single meal within a template"""
 type MealTemplateItem {
+  """The meal's name when it is not a recipe; null for a recipe meal"""
   customMealName: String
+  """
+  The day the meal falls on, counting from 0 for the template's first day
+  """
   dayOffset: Int!
+  """The meal's unique identifier"""
   id: ID!
+  """Which meal of the day it is"""
   mealType: MealType!
+  """Free text about the meal; null when none"""
   notes: String
+  """
+  The recipe planned; null for a custom meal, and null when the caller may not view the recipe
+  """
   recipe: Recipe
+  """
+  Servings for this meal; null when a plan made from the template gives it the plan's servings
+  """
   servings: Int
+  """The template the meal belongs to"""
+  templateId: ID!
+  """
+  The meal's version; send it with updateMealTemplateItem to refuse a stale edit.
+  """
+  version: Int!
 }
 
 """
@@ -15528,7 +15553,7 @@ input SyncChangesInput {
 }
 
 """A row a sync page can carry."""
-union SyncEntity = Home | HomeInvite | Membership | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation
+union SyncEntity = Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation
 
 """What changed in one scope since a cursor."""
 type SyncPage {
@@ -15663,6 +15688,10 @@ enum SyncScopeKind {
   One home, with its active memberships, pending invites and live storage locations
   """
   HOME
+  """One meal plan, with its meals"""
+  MEAL_PLAN
+  """One meal template, with its meals"""
+  MEAL_TEMPLATE
   """One pantry, with its stacks and their batches"""
   PANTRY
   SHOPPING_LIST
@@ -16672,6 +16701,8 @@ input UpdateMealTemplateInput {
   Free-form labels, replacing the whole list: at most 20, each 1 to 50 characters after trimming
   """
   tags: [String!]
+  """The version read; a newer one refuses the update (VERSION_CONFLICT)."""
+  version: Int!
 }
 
 """
@@ -16684,6 +16715,7 @@ input UpdateMealTemplateItemInput {
   The day the meal falls on, counting from 0 for the template's first day: 0 to 365, growing the template to cover it. Null is refused
   """
   dayOffset: Int
+  """The meal to update"""
   id: ID!
   """
   Meal reference: omit to leave unchanged; if provided, exactly one of a recipe
@@ -16700,6 +16732,8 @@ input UpdateMealTemplateItemInput {
   Servings for this meal, a positive integer; null clears it, so a plan made from the template gives the meal the plan's servings
   """
   servings: Int
+  """The version read; a newer one refuses the update (VERSION_CONFLICT)."""
+  version: Int!
 }
 
 type UpdateMealTemplateItemPayload {
