@@ -7,6 +7,7 @@ import {
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
+import { withDeadline } from '#/test-utils/cacheWaits';
 import {
   homeShoppingList,
   listDetailsRead,
@@ -370,6 +371,41 @@ describe('deleting from the switcher', () => {
     expect(deleteButton()).toBeDisabled();
   });
 
+  /** Resolves once the delete has toasted what it deleted: its last step. */
+  const deletionToasted = () =>
+    withDeadline(
+      done => {
+        jest.mocked(toastService.success).mockImplementationOnce(() => {
+          done();
+        });
+        return () => undefined;
+      },
+      () => 'the delete never toasted what it deleted',
+    );
+
+  /**
+   * Resolves once the delete has toasted (`success` what went, `error` a
+   * refusal) and the List is on `id`. It moves off a deleted list a render
+   * after the removal shows, which may come after the toast.
+   */
+  const toastedOn = (kind: 'success' | 'error', id: string) =>
+    withDeadline(
+      done => {
+        let toasted = false;
+        const check = () => {
+          if (toasted && useStore.getState().selectedShoppingListId === id) {
+            done();
+          }
+        };
+        jest.mocked(toastService[kind]).mockImplementationOnce(() => {
+          toasted = true;
+          check();
+        });
+        return useStore.subscribe(check);
+      },
+      () => `the delete never toasted ${kind} with the List on ${id}`,
+    );
+
   it('deletes one list once confirmed, naming it, and moves off it', async () => {
     const removal = recordMock(DeleteShoppingListDocument, {
       data: {
@@ -385,8 +421,9 @@ describe('deleting from the switcher', () => {
       expect.any(String),
       expect.any(Array),
     );
+    const toasted = toastedOn('success', 'list-2');
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument);
+    await act(() => toasted);
 
     expect(removal.fired[0]).toMatchObject({ input: { id: 'list-1' } });
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
@@ -415,8 +452,9 @@ describe('deleting from the switcher', () => {
     longPress('Groceries');
     fireEvent.press(row('Camping'));
     fireEvent.press(deleteButton());
+    const toasted = deletionToasted();
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument, 2);
+    await act(() => toasted);
 
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
   });
@@ -438,8 +476,9 @@ describe('deleting from the switcher', () => {
 
     longPress('Groceries');
     fireEvent.press(deleteButton());
+    const refused = toastedOn('error', 'list-1');
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument);
+    await act(() => refused);
 
     expect(toastService.success).not.toHaveBeenCalled();
     expect(useStore.getState().selectedShoppingListId).toBe('list-1');
