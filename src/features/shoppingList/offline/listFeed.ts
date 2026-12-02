@@ -128,6 +128,14 @@ function replacing(
         case 'HomeInvite':
         case 'Membership':
         case 'StorageLocation':
+        case 'BrandList':
+        case 'BrandListEntry':
+        case 'DietaryRestriction':
+        case 'MealPlan':
+        case 'MealPlanItem':
+        case 'MealTemplate':
+        case 'MealTemplateItem':
+        case 'User':
         default:
           // A row type a newer server added.
           break;

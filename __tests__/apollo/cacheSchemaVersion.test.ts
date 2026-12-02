@@ -63,7 +63,7 @@ const shapeFiles = (): string[] => {
  */
 // shape-10: the API's group 10 contract (money as CurrencyAmount, typed
 // steps, list orderBy, reads under `me`) redefines what an old blob holds, so
-// the cutover starts every device fresh (Tani, 2026-12-02).
+// the cutover starts every device fresh.
 // shape-9: `StorageLocation` gained a `version` and every read selects it, so a
 // location cached without one reads as incomplete offline. Purges those rows,
 // which no local write may stand in for (a version is never invented).
