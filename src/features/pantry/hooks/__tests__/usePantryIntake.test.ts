@@ -34,7 +34,10 @@ type Input = Parameters<ReturnType<typeof usePantryIntake>['addItem']>[1];
 type Options = Parameters<ReturnType<typeof usePantryIntake>['addItem']>[2];
 
 const PANTRY_ID = 'p-1';
-const MILK: Input = { item: { id: 'item-milk' }, quantity: 1 };
+const MILK: Input = {
+  item: { id: 'item-milk' },
+  amount: { measured: { quantity: 1 } },
+};
 
 /** The pantry as its screen holds it. */
 function pantryHolding(items: PantryItemFixture[] = []) {
@@ -191,7 +194,7 @@ describe('an add', () => {
 
     await start(
       'Oats',
-      { item: { variation: 'esm-1' }, quantity: 1 },
+      { item: { variation: 'esm-1' }, amount: { measured: { quantity: 1 } } },
       {
         local: {
           itemId: 'item-oats',
@@ -252,7 +255,7 @@ describe('an add', () => {
 describe('a typed item', () => {
   const PEPPER: Input = {
     item: { inline: { name: 'Cubanelle pepper', brand: 'Farm' } },
-    quantity: 1,
+    amount: { measured: { quantity: 1 } },
   };
 
   it('is sent under an id of its own, which the row names at once', async () => {
@@ -279,7 +282,7 @@ describe('a typed item', () => {
 
     await add('Mayonnaise', {
       item: { inline: { id: 'item-receipt', name: 'Mayonnaise' } },
-      quantity: 1,
+      amount: { measured: { quantity: 1 } },
     });
 
     expect(create.fired[0]).toMatchObject({

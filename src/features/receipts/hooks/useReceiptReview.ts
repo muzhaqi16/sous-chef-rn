@@ -60,6 +60,7 @@ import { useCreateStoreFromPlace } from '#features/catalog/hooks/useCreateStoreF
 import { useUsualStores } from '#features/catalog/hooks/useUsualStores';
 import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites';
 import type { NewUsualStore } from '#entities/store/usualStores';
+import { flexibleQuantityValue } from '#domain/stockAmount';
 import {
   storeChoiceKey,
   storeChoiceName,
@@ -445,6 +446,9 @@ export function useReceiptReview() {
       bought && 'amount' in bought && bought.fromList
         ? bought.amount.measured
         : undefined;
+    const fromListQuantity = measured
+      ? flexibleQuantityValue(measured.quantity)
+      : null;
     return {
       ...line,
       status: statusOf(entry, failure),
@@ -454,8 +458,8 @@ export function useReceiptReview() {
       failure,
       ...(failure && failedOn ? { failedOn } : {}),
       onList: !!listLine,
-      ...(asked && measured
-        ? { fromList: { ...asked, quantity: measured.quantity } }
+      ...(asked && fromListQuantity !== null
+        ? { fromList: { ...asked, quantity: fromListQuantity } }
         : {}),
       ...(asked && bought && 'needs' in bought && bought.needs === 'amount'
         ? { asked }

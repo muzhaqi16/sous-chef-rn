@@ -99,8 +99,7 @@ export function usePantryItemSubmission({
           .filter(Boolean)
       : undefined;
     const input = {
-      quantity,
-      unit: refByIdOrName(unitId, unit),
+      amount: { measured: { quantity, unit: refByIdOrName(unitId, unit) } },
       storage: {
         storageState,
         condition,

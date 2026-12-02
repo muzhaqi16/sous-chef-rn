@@ -42,9 +42,10 @@ export function localMoveRow({
   'item' | 'pantryId' | 'amount' | 'storageState' | 'expiresOn' | 'totalCost'
 >): LocalPantryItem {
   const { measured, packages } = amount;
+  const quantity = localQuantity(amount);
   const perUnitAmount =
-    measured && totalCost
-      ? unitPriceFromTotal(totalCost.amount, measured.quantity)
+    measured && totalCost && quantity !== null
+      ? unitPriceFromTotal(totalCost.amount, quantity)
       : null;
   const perUnit =
     perUnitAmount === null || !totalCost
@@ -53,7 +54,7 @@ export function localMoveRow({
   return {
     pantryId,
     itemName: item.itemName ?? '',
-    quantity: localQuantity(amount),
+    quantity,
     itemId: item.item?.id,
     // The API tracks the stack in the stated unit, else the line's own. Packages
     // it must size claim no unit until it answers, so no weight is invented.

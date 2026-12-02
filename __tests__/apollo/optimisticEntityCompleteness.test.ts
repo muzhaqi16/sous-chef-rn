@@ -591,7 +591,11 @@ describe('optimistic entity completeness', () => {
       // The mocks resolve every field regardless of the input, so this only
       // has to satisfy the required-variable check.
       const variables = {
-        input: { pantryId: 'pantry-1', item: { id: 'item-1' } },
+        input: {
+          pantryId: 'pantry-1',
+          item: { id: 'item-1' },
+          amount: { measured: { quantity: 1 } },
+        },
         today: '2026-09-22',
       };
       const created = await runAgainstSchema<{

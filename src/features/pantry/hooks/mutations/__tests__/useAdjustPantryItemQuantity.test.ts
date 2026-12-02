@@ -19,8 +19,9 @@ import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
 jest.mock('#services/errorService');
 
+// The hook sends a number, which the server echoes as the stack's quantity.
 const successMock = (variables: {
-  input: AdjustPantryItemQuantityInput;
+  input: AdjustPantryItemQuantityInput & { newQuantity: number };
 }): MockFor<typeof AdjustPantryItemQuantityDocument> => ({
   // variables: () => true — the input carries a generated idempotencyKey, so
   // match on the operation, not an exact deep-equal (MockLink can't match the

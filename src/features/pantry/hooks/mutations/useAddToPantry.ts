@@ -194,9 +194,12 @@ export function useAddToPantry({
       present: 'none',
     });
 
-  /** The sheet adds a catalog item as-is: the server fills quantity and unit. */
+  /** The sheet adds one of a catalog item: the server fills the unit. */
   const addItem = (itemId: string, itemName: string) =>
-    intake.addItem(itemName, { item: { id: itemId } });
+    intake.addItem(itemName, {
+      item: { id: itemId },
+      amount: { measured: { quantity: 1 } },
+    });
 
   return {
     addItem,

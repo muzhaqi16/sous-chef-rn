@@ -163,8 +163,8 @@ describe('useStaplesSelection', () => {
 
     expect(mockAddItem).toHaveBeenCalledTimes(2);
     for (const [, input] of mockAddItem.mock.calls) {
-      // The server picks the unit the food is tracked in.
-      expect(input).not.toHaveProperty('unit');
+      // One, in no unit: the server picks the unit the food is tracked in.
+      expect(input.amount).toEqual({ measured: { quantity: 1 } });
     }
     expect(
       mockAddItem.mock.calls.map(([, input]) => input.storage.storageState),

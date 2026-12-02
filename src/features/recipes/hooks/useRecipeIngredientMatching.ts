@@ -30,6 +30,7 @@ import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { inTrackingUnit } from '#entities/pantryItem/stock';
+import { flexibleQuantityValue } from '#domain/stockAmount';
 import type {
   CookDrawInputs,
   CookRecipeInputs,
@@ -493,17 +494,23 @@ export function useRecipeIngredientMatching(
     const entry = (
       stack: PantryStackOption,
       usage: CookDraw['usage'],
-    ): CookDraw => ({
-      stackName: stack.itemName,
-      stackUnitId: stack.unit.id,
-      usage,
-      inStackUnit: inTrackingUnit(
-        client.cache,
-        stack.id,
-        usage.actualQuantity,
-        usage.actualUnitId,
-      ),
-    });
+    ): CookDraw => {
+      const quantity = flexibleQuantityValue(usage.actualQuantity);
+      return {
+        stackName: stack.itemName,
+        stackUnitId: stack.unit.id,
+        usage,
+        inStackUnit:
+          quantity === null
+            ? null
+            : inTrackingUnit(
+                client.cache,
+                stack.id,
+                quantity,
+                usage.actualUnitId,
+              ),
+      };
+    };
     const entries: CookDraw[] = editableMatches.flatMap(em => {
       const swap = em.selectedSubstitute;
       if (swap) {
@@ -549,19 +556,19 @@ export function useRecipeIngredientMatching(
     if (cooking.current) return;
     cooking.current = true;
     // What the device can prove moves at once, as a use does; the rest waits.
-    const draws: CookDrawInputs[] = entries.flatMap(({ usage, inStackUnit }) =>
-      usage.pantryItemId
-        ? [
-            {
-              pantryItemId: usage.pantryItemId,
-              delta: inStackUnit === null ? null : -inStackUnit,
-              stated: {
-                amount: usage.actualQuantity,
-                unitId: usage.actualUnitId,
+    const draws: CookDrawInputs[] = entries.flatMap(
+      ({ usage, inStackUnit }) => {
+        const amount = flexibleQuantityValue(usage.actualQuantity);
+        return usage.pantryItemId && amount !== null
+          ? [
+              {
+                pantryItemId: usage.pantryItemId,
+                delta: inStackUnit === null ? null : -inStackUnit,
+                stated: { amount, unitId: usage.actualUnitId },
               },
-            },
-          ]
-        : [],
+            ]
+          : [];
+      },
     );
     const cookingLogId = generateEntityId();
     const variables = {

@@ -53,7 +53,7 @@ const PANTRY: MockDataFor<typeof GetPantryDocument> = {
 
 const ONBOARDING_INPUT = {
   item: { id: 'cat-milk' },
-  quantity: null,
+  amount: { measured: { quantity: 1 } },
   storage: {
     storageState: StorageState.Ambient,
     condition: ItemCondition.Good,

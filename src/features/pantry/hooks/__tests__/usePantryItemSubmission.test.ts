@@ -108,13 +108,20 @@ describe('what is sent', () => {
       { quantityInput: '1 1/2' },
       {
         pantryId: PANTRY_ID,
-        quantity: 1.5,
-        unit: { id: 'unit-cup' },
+        amount: { measured: { quantity: 1.5, unit: { id: 'unit-cup' } } },
         today: todayKey(),
       },
     ],
-    ['a unit typed by its name', { unitId: null }, { unit: { name: 'cups' } }],
-    ['no unit for none', { unit: '', unitId: null }, { unit: undefined }],
+    [
+      'a unit typed by its name',
+      { unitId: null },
+      { amount: { measured: { unit: { name: 'cups' } } } },
+    ],
+    [
+      'no unit for none',
+      { unit: '', unitId: null },
+      { amount: { measured: { unit: undefined } } },
+    ],
     [
       'the item by its trimmed name, brand and category',
       { itemName: ' Milk ', brand: ' Organic Valley ', category: 'Dairy' },
