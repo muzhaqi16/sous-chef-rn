@@ -35,6 +35,7 @@ import {
   type PlanFromTemplateFormValues,
 } from './templatePreviewFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { templateSpan } from '#features/mealPlan/utils/templateSpan';
 
 interface TemplatePreviewSheetProps {
   visible: boolean;
@@ -227,7 +228,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
         <View style={styles.metaRow}>
           <Text role="caption" tone="tertiary">
             {t('templatePreview.metaLine', {
-              days: template.durationDays,
+              days: templateSpan(template.durationDays, groupedByDay),
               servings: template.defaultServings,
             })}
             {template.home?.name ? ` · ${template.home.name}` : ''}

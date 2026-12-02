@@ -9,6 +9,7 @@ import type {
   MealType,
 } from '#graphql/generated/schemaTypes';
 import type { Money } from '#domain/money';
+import { templateSpan } from './templateSpan';
 
 /** The template a plan is built from, as the cache holds it. */
 export interface TemplateToPlan {
@@ -57,7 +58,8 @@ export function planFromTemplate(
   const mint = options.mintId ?? generateEntityId;
   const planId = mint();
   // Inclusive, so a one-day template starts and ends on the same date.
-  const span = Math.max(source.durationDays ?? 1, 1) - 1;
+  const span =
+    Math.max(templateSpan(source.durationDays ?? 1, source.items), 1) - 1;
 
   const servings = options.servings ?? source.defaultServings;
 
