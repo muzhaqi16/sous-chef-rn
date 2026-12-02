@@ -47,9 +47,9 @@ const FEATURE_FLAG_DEFAULTS: Record<FeatureFlag, boolean> = {
   // refresh through their own reads and no feed request is sent.
   listChangeFeed: true,
   // The scopes a person changes offline held as rows in the local replica
-  // while they move there (`move-feed-scopes-to-local-replica`); off, they live
-  // in Apollo's cache. Deleted when the move ends, never shipped on.
-  localReplica: false,
+  // (`move-feed-scopes-to-local-replica`); off, they live in Apollo's cache.
+  // Deleted with the Apollo path it switches to.
+  localReplica: true,
   // A pantry kept current by the same feed; off, its subscription and reads do it.
   pantryChangeFeed: true,
   // Discovery ranked by the API's `recipeSuggestions`; off, the catalog's discovery.
