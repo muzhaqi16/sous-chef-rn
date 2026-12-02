@@ -898,6 +898,7 @@ describe('an edit states the version of the row it was made from', () => {
         name: 'Their week',
         version: 4,
       });
+      expect(result.current.latestRead).toBe(1);
       expect(alertService.alert).toHaveBeenCalledTimes(1);
       expect(alertService.alert).toHaveBeenCalledWith(
         t('errors.changedElsewhereTitle'),

@@ -3,6 +3,7 @@
  * mint an id the server accepts, so a queued replay converges on the same row.
  */
 
+import { useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -35,20 +36,27 @@ export function useMealTemplateEditor() {
   const { createTemplate: create, creating } = useCreateMealTemplate();
 
   // A stale version means another member changed the row since: show theirs.
-  const showLatest = () => {
-    void client.refetchQueries({ include: [GetMealTemplateForEditDocument] });
-  };
+  const showLatest = () =>
+    client.refetchQueries({ include: [GetMealTemplateForEditDocument] });
+  // Counts the details re-read after a conflict, so the form refills from it.
+  const [latestRead, setLatestRead] = useState(0);
 
   const updateMealTemplate = useLocalWrite(updateMealTemplateWrite, {
     fallback: t('mealTemplateBuilder.failedToSave'),
-    onVersionConflict: showLatest,
+    onVersionConflict: () => {
+      void showLatest().then(() => {
+        setLatestRead(read => read + 1);
+      });
+    },
   });
   const addTemplateItem = useLocalWrite(createMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToAddItem'),
   });
   const updateTemplateItem = useLocalWrite(updateMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToSaveItem'),
-    onVersionConflict: showLatest,
+    onVersionConflict: () => {
+      void showLatest();
+    },
   });
   const removeTemplateItem = useLocalWrite(deleteMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToRemoveItem'),
@@ -158,6 +166,7 @@ export function useMealTemplateEditor() {
     updateItem,
     removeItem,
     readRecipeName,
+    latestRead,
     creating,
     updating: updateMealTemplate.sending,
   };
