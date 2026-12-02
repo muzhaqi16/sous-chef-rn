@@ -53,8 +53,6 @@ export interface RowFeedSpec {
   replaced?(cache: ApolloCache, scopeId: string): void;
   /** After the scope left, for Apollo's cache likewise. */
   evicted?(cache: ApolloCache, scopeId: string): void;
-  /** The upgrade: what the build before held of the scope, landed once. */
-  importHeld?(rows: RowWrites): void;
 }
 
 /**
@@ -243,7 +241,6 @@ export function feedOnReplica(
   const replica: ReplicaScope = {
     kind: spec.kind,
     tables: spec.tables,
-    importHeld: spec.importHeld,
   };
   return {
     kind: spec.kind,

@@ -16,7 +16,6 @@ import { useStore } from '#store';
 import { listInHome } from '../cache/feedRows';
 import { addToHomesCache } from '../hooks/homeCacheUpdaters';
 import { homeFeedAdapter } from './homeFeed';
-import { importHeldHomes } from './homeImport';
 import {
   HomeReplicaChangesDocument,
   HomeReplicaSnapshotDocument,
@@ -58,7 +57,6 @@ const HOME_ROWS: RowFeedSpec = {
         .filter(id => !held.has(id)),
     );
   },
-  importHeld: rows => importHeldHomes(rows, SyncScopeKind.Home),
   replaced: (cache, id) =>
     addToHomesCache(cache, { __typename: 'Home', id }, { position: 'end' }),
   evicted: dropHome,

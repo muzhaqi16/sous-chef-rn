@@ -9,7 +9,6 @@ import { buildAllows } from '#config/buildFlags';
 import { requirePlatform } from '#platform/install';
 import type { RowDatabaseOpening } from '#platform/ports';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
-import { errorService } from '#services/errorService';
 import { logger } from '#utils/environment';
 import { emitHistogram } from '#utils/emitHistogram';
 import { launchStage } from '#utils/launchStage';
@@ -27,8 +26,6 @@ import { heldReplica, heldReplicaWrites, holdReplica } from './heldReplica';
 export interface ReplicaScope {
   readonly kind: string;
   readonly tables: readonly RowTable<unknown, unknown>[];
-  /** The upgrade: what the build before held of the scope, landed as rows once. */
-  importHeld?(rows: RowWrites): void;
 }
 
 /** The one database every scope's rows are held in. */
@@ -58,7 +55,6 @@ export function openReplica(
   try {
     store = RowStore.open(REPLICA_DATABASE, schemaOf(tables));
     engine = new RowWrites(store, tables, mutators);
-    importOnce(store, engine, scopes);
     holdKeptPositions(store, scopes);
   } catch (error) {
     // The scopes stay in Apollo's cache: a store that cannot open never stops a launch.
@@ -89,35 +85,6 @@ function reportOpen(
 ): void {
   emitHistogram('app_replica_open_ms', ms, { outcome });
   markDuration(`replicaOpen:${outcome}`, ms);
-}
-
-const IMPORTED = 'apollo-import';
-
-/**
- * The first open after the upgrade imports what each scope's earlier store
- * held, once. A scope whose import fails reads in full instead: it never
- * stops the open.
- */
-function importOnce(
-  store: RowStore,
-  rows: RowWrites,
-  scopes: readonly ReplicaScope[],
-): void {
-  if (
-    store.read('SELECT 1 FROM replica_once WHERE id = ?', [IMPORTED]).length
-  ) {
-    return;
-  }
-  for (const scope of scopes) {
-    try {
-      scope.importHeld?.(rows);
-    } catch (error) {
-      errorService.reportError(error, { operation: `Import ${scope.kind}` });
-    }
-  }
-  store.transaction(tx =>
-    tx.put('replica_once', { id: IMPORTED, at: Date.now() }),
-  );
 }
 
 function removeRetired(): void {

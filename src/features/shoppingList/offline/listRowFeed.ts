@@ -17,7 +17,6 @@ import {
   SHOPPING_LIST_TABLE,
 } from '#entities/shoppingList/listRows.generated';
 import { listFeedAdapter } from './listFeed';
-import { importHeldLists } from './listImport';
 import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
@@ -62,7 +61,6 @@ const LIST_ROWS: RowFeedSpec = {
     ...heldUnder(store, SHOPPING_LIST_COLLABORATOR_TABLE.name, 'listId', [id]),
   ],
   isOnScreen: id => listFeedAdapter.isOnScreen(id),
-  importHeld: rows => importHeldLists(rows, LIST_KIND),
 };
 
 /**
