@@ -67,7 +67,7 @@ testTypedRule(
       code('export const a = <Text>{list.description}</Text>;'),
       // The same field name on a type the app declares is not the server's.
       code('export const a = <Text>{draft.title}</Text>;'),
-      code('console.warn(failure.reason);'),
+      code('console.warn(failure.message);'),
       code(
         "export const a = <Text>{notification.title ? t('a') : t('b')}</Text>;",
       ),
@@ -183,26 +183,26 @@ testTypedRule(
       // The exemption covers title and message only.
       {
         code: code(
-          'export const a = notification.isAuthoredContent ? <Text>{failure.reason}</Text> : null;',
+          'export const a = notification.isAuthoredContent ? <Text>{period.periodLabel}</Text> : null;',
         ),
         errors: ['renderedServerCopy'],
       },
       {
         code: code(
-          "toastService.error(failure.reason || t('accountEvents.warningReceived'));",
+          "toastService.error(failure.message || t('accountEvents.warningReceived'));",
         ),
-        errors: ['renderedServerCopy'],
+        errors: ['renderedServerMessage'],
       },
       {
         code: code(
-          'const { reason } = failure;\nexport const a = <Text>{reason}</Text>;',
+          'const { message } = failure;\nexport const a = <Text>{message}</Text>;',
         ),
-        errors: ['renderedServerCopy'],
+        errors: ['renderedServerMessage'],
       },
-      // A refused batch element: `code` is the contract, `reason` is English.
+      // A refused batch element: `code` is the contract, `message` is English.
       {
-        code: code('toastService.error(failure.reason);'),
-        errors: ['renderedServerCopy'],
+        code: code('toastService.error(failure.message);'),
+        errors: ['renderedServerMessage'],
       },
       {
         code: code(
@@ -226,10 +226,10 @@ testTypedRule(
       },
       {
         code: code(
-          'const toRow = (e: typeof failure) => ({ why: e.reason });\nexport const Row = ({ why }: ReturnType<typeof toRow>) => <Text>{why}</Text>;',
+          'const toRow = (e: typeof failure) => ({ why: e.message });\nexport const Row = ({ why }: ReturnType<typeof toRow>) => <Text>{why}</Text>;',
         ),
         options: FOLLOW,
-        errors: ['renderedServerCopyProjected'],
+        errors: ['renderedServerMessageProjected'],
       },
     ],
   },

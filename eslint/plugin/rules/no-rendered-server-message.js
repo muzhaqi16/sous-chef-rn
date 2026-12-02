@@ -26,17 +26,8 @@ const LIBRARY_ERROR_TYPES = new Set([
  */
 const SERVER_COPY_FIELDS = [
   { typeName: 'Notification', fieldName: 'title' },
-  { typeName: 'MyModerationStatus', fieldName: 'banReason' },
-  { typeName: 'MyModerationStatus', fieldName: 'suspensionReason' },
-  { typeName: 'MyModerationStatus', fieldName: 'restrictionReason' },
   { typeName: 'LedgerPeriodData', fieldName: 'periodLabel' },
-  { typeName: 'AggregationResult', fieldName: 'displayText' },
-  { typeName: 'ConversionResult', fieldName: 'displayText' },
-  { typeName: 'BatchElementFailure', fieldName: 'reason' },
-  { typeName: 'SkippedRecipeIngredient', fieldName: 'reason' },
-  { typeName: 'DuplicatePantryItemError', fieldName: 'suggestion' },
   { typeName: 'ItemValidationWarning', fieldName: 'suggestion' },
-  { typeName: 'InviteLog', fieldName: 'description' },
 ];
 
 const SERVER_COPY_TYPES_BY_FIELD = SERVER_COPY_FIELDS.reduce(
