@@ -2021,7 +2021,7 @@ input CreateMealTemplateInput {
   """Free text, at most 2000 characters after trimming"""
   description: String
   """
-  Days the template covers, 1 to 366; 7 when omitted or null, and grown to cover the furthest item's day
+  The template's declared length in days, 1 to 366; 7 when omitted or null. Its meals may fall past it: the span is max(durationDays, last meal's dayOffset + 1)
   """
   durationDays: Int
   """
@@ -6935,7 +6935,9 @@ type MealTemplate {
   defaultServings: Int!
   """Free text about the template; null when none was given"""
   description: String
-  """How many days the template covers; at least 1"""
+  """
+  The template's declared length in days, at least 1. The span it covers is max(durationDays, its last meal's dayOffset + 1), derived by the reader
+  """
   durationDays: Int!
   """That home; null for a personal template"""
   home: Home
@@ -7004,10 +7006,6 @@ type MealTemplateEdge implements Edge {
 input MealTemplateFilters {
   """Only templates of this category"""
   category: TemplateCategory
-  """Only templates covering at most this many days"""
-  maxDuration: Int
-  """Only templates covering at least this many days"""
-  minDuration: Int
   """
   Every word of it, in any order and ignoring case and punctuation, in the name or description
   """
@@ -16697,7 +16695,9 @@ input UpdateMealTemplateInput {
   defaultServings: Int
   """Free text, at most 2000 characters after trimming; null clears it"""
   description: String
-  """Days the template covers, 1 to 366"""
+  """
+  The template's declared length in days, 1 to 366; a meal past it is still in the span
+  """
   durationDays: Int
   """The template to update"""
   id: ID!
