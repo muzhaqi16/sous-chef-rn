@@ -21,6 +21,13 @@ import type {
   CopyableList,
 } from '#features/shoppingList/utils/listFromTemplate';
 import { errorService } from '#services/errorService';
+import {
+  SHOPPING_LIST_ITEM_TABLE,
+  SHOPPING_LIST_TABLE,
+} from '#entities/shoppingList/listRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import type { RowStore } from '#replica/rowStore';
+import { decodeRow } from '#replica/rowTables';
 import { useStore } from '#store';
 import { isApiUnavailable } from '#store/slices/networkSlice';
 import {
@@ -50,6 +57,8 @@ export type CopySource =
  * only part of comes back without its lines: a partial copy is worse than none.
  */
 export function readCopyableList(cache: ApolloCache, id: string): CopySource {
+  const store = heldReplica();
+  if (store) return heldCopyableList(store, id);
   const cacheId = cache.identify({ __typename: 'ShoppingList', id });
   if (!cacheId) return { coverage: 'none' };
   hydrateListShard(cache, id);
@@ -92,6 +101,52 @@ export function readCopyableList(cache: ApolloCache, id: string): CopySource {
 }
 
 /**
+ * The list a copy starts from, as the replica holds it: whole once the feed
+ * has read it in full (it holds a position), its lines to buy first.
+ */
+function heldCopyableList(store: RowStore, id: string): CopySource {
+  const [row] = store.read(
+    `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE id = ?`,
+    [id],
+  );
+  if (!row) return { coverage: 'none' };
+  const readInFull =
+    store.read('SELECT 1 AS held FROM sync_cursor WHERE scope_id = ?', [id])
+      .length > 0;
+  if (!readInFull) return { coverage: 'partial' };
+  const list = decodeRow(SHOPPING_LIST_TABLE, row);
+  const lines = store
+    .read(
+      `SELECT * FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE listId = ? ORDER BY isPurchased, sortOrder, id`,
+      [id],
+    )
+    .map(line => decodeRow(SHOPPING_LIST_ITEM_TABLE, line));
+  return {
+    coverage: 'complete',
+    list: {
+      id: list.id,
+      name: list.name,
+      description: list.description,
+      budgetAmount: list.budgetAmount,
+      tags: list.tags,
+      homeId: list.homeId,
+      lines: lines.map(line => ({
+        id: line.id,
+        itemName: line.itemName,
+        quantity: line.quantity,
+        quantityInput: line.quantityInput,
+        category: line.category,
+        notes: line.notes,
+        unitName: line.unitName,
+        unitId: line.unit?.id,
+        itemId: line.item?.id,
+        sortOrder: line.sortOrder,
+      })),
+    },
+  };
+}
+
+/**
  * {@link readCopyableList}, after loading what the device lacks while the API
  * can be reached: the list's own fields (the template picker lists none of
  * them) and its lines. They load through the list screen's own queries, so
@@ -102,7 +157,12 @@ export async function loadCopyableList(
   id: string,
 ): Promise<CopySource> {
   const held = readCopyableList(client.cache, id);
-  if (held.coverage === 'complete' || isApiUnavailable(useStore.getState())) {
+  // The replica reads a list in full through the feed, never a query of its own.
+  if (
+    held.coverage === 'complete' ||
+    isApiUnavailable(useStore.getState()) ||
+    heldReplica()
+  ) {
     return held;
   }
   await Promise.all([

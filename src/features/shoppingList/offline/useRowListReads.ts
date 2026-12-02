@@ -279,3 +279,22 @@ export function useRowListWithCollaborators(listId: string | null) {
     refetch: catchUp,
   };
 }
+
+const NO_TEMPLATES: ShoppingListRow[] = [];
+
+/** The account's templates from the replica: list rows marked as templates. */
+export function useRowTemplates(active: boolean) {
+  const store = heldReplica();
+  return useTableRead(
+    active ? store : null,
+    SHOPPING_LIST_TABLE.name,
+    'templates',
+    open =>
+      open
+        .read(
+          `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE isTemplate = 1 ORDER BY updatedAt DESC, id`,
+        )
+        .map(row => decodeRow(SHOPPING_LIST_TABLE, row)),
+    NO_TEMPLATES,
+  );
+}

@@ -10,6 +10,8 @@ import { GetShoppingListTemplatesDocument } from '#features/shoppingList/graphql
 import { extractNodes } from '#utils/connectionUtils';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { heldReplica } from '#replica/heldReplica';
+import { useRowTemplates } from '#features/shoppingList/offline/useRowListReads';
 
 export interface ShoppingListTemplateOption {
   id: string;
@@ -19,15 +21,18 @@ export interface ShoppingListTemplateOption {
 }
 
 export function useShoppingListTemplates(options: { skip?: boolean } = {}) {
+  // With the replica open, templates are list rows marked as such.
+  const onRows = heldReplica() !== null;
+  const held = useRowTemplates(onRows && !options.skip);
   const { data, error } = useQuery(
     GetShoppingListTemplatesDocument,
-    options.skip ? skipToken : { variables: { first: 50 } },
+    options.skip || onRows ? skipToken : { variables: { first: 50 } },
   );
 
   useApolloErrorLogger(GetShoppingListTemplatesDocument, error);
 
-  const templates: ShoppingListTemplateOption[] = extractNodes(
-    data?.shoppingLists,
+  const templates: ShoppingListTemplateOption[] = (
+    onRows ? held : extractNodes(data?.shoppingLists)
   ).map(node => ({
     id: node.id,
     displayName: firstNonBlank(node.templateName) ?? node.name,

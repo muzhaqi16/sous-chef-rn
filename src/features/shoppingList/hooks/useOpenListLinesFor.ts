@@ -3,6 +3,8 @@ import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/gra
 import { extractNodes } from '#utils/connectionUtils';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useDataState, type DataState } from '#hooks/data/useDataState';
+import { heldReplica } from '#replica/heldReplica';
+import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
 import type { ShoppingListItemNode } from './usePaginatedShoppingItems';
 
 // A list holds an item on one line at most, so a receipt's items fit one page.
@@ -37,9 +39,13 @@ export function useOpenListLinesFor(
   // Sorted as one: the same items are the same lookup however they are split.
   const ids = [...asked].sort();
   const asking = !!listId && ids.length > 0;
+  // With the replica open the list's open lines are its rows: no lookup, and
+  // no item limit to page past.
+  const onRows = heldReplica() !== null;
+  const rows = useRowListLines(onRows && asking ? listId : null);
   const { data, loading, error, refetch } = useQuery(
     GetShoppingListItemsFilteredDocument,
-    asking
+    asking && !onRows
       ? {
           variables: {
             id: listId,
@@ -63,14 +69,20 @@ export function useOpenListLinesFor(
     isEmpty: false,
     skipped: !asking,
   });
+  const wanted = new Set(distinct);
+  const heldLines = rows.state.unpurchased.items.filter(
+    line => !!line.item && wanted.has(line.item.id),
+  );
   return {
-    lines: extractNodes(connection),
-    loading: loading && !shown,
-    incomplete:
-      distinct.length > MAX_ITEMS || !!connection?.pageInfo.hasNextPage,
-    state,
+    lines: onRows ? heldLines : extractNodes(connection),
+    loading: onRows ? rows.state.loading : loading && !shown,
+    incomplete: onRows
+      ? false
+      : distinct.length > MAX_ITEMS || !!connection?.pageInfo.hasNextPage,
+    state: onRows && !rows.state.loading ? 'ready' : state,
     retry: () => {
-      void refetch();
+      if (onRows) void rows.actions.refetch();
+      else void refetch();
     },
   };
 }

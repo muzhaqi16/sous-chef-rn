@@ -77,12 +77,15 @@ const WARM_TARGETS: WarmTarget[] = [
   },
   {
     name: operationNameOf(GetShoppingListsLiteDocument),
+    // The replica holds the lists through the feed: there is nothing to warm.
     warm: client =>
-      client.query({
-        query: GetShoppingListsLiteDocument,
-        variables: LISTS_VARIABLES,
-        ...WARM_OPTIONS,
-      }),
+      heldReplica()
+        ? Promise.resolve()
+        : client.query({
+            query: GetShoppingListsLiteDocument,
+            variables: LISTS_VARIABLES,
+            ...WARM_OPTIONS,
+          }),
   },
   {
     name: operationNameOf(GetMealPlansDocument),
@@ -97,6 +100,7 @@ const WARM_TARGETS: WarmTarget[] = [
 
 /** The list the user works in, with both tabs of its items. */
 async function warmActiveList(client: ApolloClient): Promise<void> {
+  if (heldReplica()) return;
   const held = client.cache.readQuery({
     query: GetShoppingListsLiteDocument,
     variables: LISTS_VARIABLES,
