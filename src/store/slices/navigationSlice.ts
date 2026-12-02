@@ -8,6 +8,8 @@ import type { RootState } from '../index';
 export interface DeepLinkAction {
   type: 'join_home' | 'join_list';
   code: string;
+  /** A home join link's `list`: the list the new member opens on. */
+  landingListId?: string;
   timestamp: number;
 }
 

@@ -28,15 +28,17 @@ import { CodeEntryForm } from '#components/organisms/CodeEntryForm';
  * user sees the home name and member count before committing.
  */
 export const JoinHomeByCodeScreen: React.FC<
-  StaticScreenProps<{ joinCode?: string } | undefined>
+  // `list`: a household list's join link names the list it invites to.
+  StaticScreenProps<{ joinCode?: string; list?: string } | undefined>
 > = ({ route }) => {
   const { t } = useTranslation();
-  const { goBack, toPantryMain } = useAppNavigation();
+  const { goBack, toPantryMain, toShoppingListMain } = useAppNavigation();
   const initialCode = route.params?.joinCode ?? '';
+  const linkedList = route.params?.list;
 
   // Joining requires auth — queue the code and redirect to sign-in when logged
   // out (replayed after login by useDeepLinkRouter).
-  const isLoggedOut = useJoinLinkAuthGate('join_home', initialCode);
+  const isLoggedOut = useJoinLinkAuthGate('join_home', initialCode, linkedList);
 
   // `code` is the code being previewed or joined, empty while one is typed;
   // the entry field opens on `lastCode`, so a mistyped code is fixed in place.
@@ -74,7 +76,11 @@ export const JoinHomeByCodeScreen: React.FC<
 
     void executeWithLoadingState(
       async () => {
-        const outcome = await joinHome(code);
+        // A typed code is not the link's, so the link's list is not its.
+        const outcome = await joinHome(
+          code,
+          code === initialCode ? linkedList : undefined,
+        );
         if (!outcome.joined) {
           toastService.error(outcome.body);
           return;
@@ -87,7 +93,12 @@ export const JoinHomeByCodeScreen: React.FC<
           useStore.getState().setSelectedHomeId(outcome.homeId);
         }
         goBack();
-        toPantryMain();
+        if (outcome.landingListId) {
+          useStore.getState().setSelectedShoppingListId(outcome.landingListId);
+          toShoppingListMain();
+        } else {
+          toPantryMain();
+        }
         toastService.success(
           t('labels.joined', {
             name: firstNonBlank(home?.name) ?? t('labels.home'),

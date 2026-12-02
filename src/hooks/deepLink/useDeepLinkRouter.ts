@@ -52,7 +52,7 @@ export const useDeepLinkRouter = (): void => {
 
     logger.info('Processing pending deep link action', { action });
     if (action.type === 'join_home') {
-      toJoinHomeByCode(action.code);
+      toJoinHomeByCode(action.code, action.landingListId);
     } else {
       toJoinByShareCode(action.code);
     }
@@ -77,7 +77,7 @@ export const useDeepLinkRouter = (): void => {
     }
     useInstallReferralStore.getState().clearPendingJoin();
     if (installJoin.type === 'join_home') {
-      toJoinHomeByCode(installJoin.code);
+      toJoinHomeByCode(installJoin.code, installJoin.landingListId);
     } else {
       toJoinByShareCode(installJoin.code);
     }

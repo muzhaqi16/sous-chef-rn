@@ -94,8 +94,9 @@ function joinTypeOf(medium: string | null): InstallJoin['type'] | null {
 
 /**
  * Where a referrer says the install came from, and the join an invite link
- * carried. The join code is no tag: it keeps its case and length, as a tapped
- * link's does, and the API matches it exactly.
+ * carried, with the list a home join link names (`list`). The join code is no
+ * tag: it keeps its case and length, as a tapped link's does, and the API
+ * matches it exactly.
  */
 export function readReferrer(referrer: string): {
   acquisition: Acquisition | null;
@@ -107,9 +108,14 @@ export function readReferrer(referrer: string): {
   const medium = tagOf(pairs, 'utm_medium');
   const type = source === 'invite' ? joinTypeOf(medium) : null;
   const code = pairs.get('utm_content')?.trim() ?? '';
+  const landingListId =
+    type === 'join_home' ? pairs.get('list')?.trim() : undefined;
   return {
     acquisition: { source, medium, campaign: tagOf(pairs, 'utm_campaign') },
-    join: type && code ? { type, code } : null,
+    join:
+      type && code
+        ? { type, code, ...(landingListId ? { landingListId } : {}) }
+        : null,
   };
 }
 

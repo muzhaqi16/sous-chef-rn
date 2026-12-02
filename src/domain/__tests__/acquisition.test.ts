@@ -48,6 +48,19 @@ describe('readReferrer', () => {
     ).toEqual({ type: 'join_list', code: 'L1' });
   });
 
+  it('carries the list a home join link names, and none for a list join', () => {
+    expect(
+      readReferrer(
+        'utm_source=invite&utm_medium=join-home&utm_content=H1&list=list-7',
+      ).join,
+    ).toEqual({ type: 'join_home', code: 'H1', landingListId: 'list-7' });
+    expect(
+      readReferrer(
+        'utm_source=invite&utm_medium=join-list&utm_content=L1&list=list-7',
+      ).join,
+    ).toEqual({ type: 'join_list', code: 'L1' });
+  });
+
   it('makes no join from a link that is not an invite to join', () => {
     expect(
       readReferrer('utm_source=invite&utm_medium=email-invite&utm_content=X')

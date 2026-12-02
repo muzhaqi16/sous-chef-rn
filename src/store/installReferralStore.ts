@@ -17,6 +17,7 @@ export type Acquisition = {
 export interface InstallJoin {
   type: DeepLinkAction['type'];
   code: string;
+  landingListId?: string;
 }
 
 /**

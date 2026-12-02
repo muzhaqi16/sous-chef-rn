@@ -214,7 +214,7 @@ export interface NavigationIntents {
   goBack(): void;
   toAuth(): void;
   toVerifyEmail(): void;
-  toJoinHomeByCode(joinCode?: string): void;
+  toJoinHomeByCode(joinCode?: string, landingListId?: string): void;
   toJoinByShareCode(shareCode: string): void;
   toRecipeDetail(params: { recipeId: string }): void;
   toRecipeCreate(params?: { captureId?: string }): void;

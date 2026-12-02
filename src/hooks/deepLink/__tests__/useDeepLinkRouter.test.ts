@@ -49,12 +49,17 @@ describe('useDeepLinkRouter', () => {
     expect(mockClearPending).toHaveBeenCalled();
   });
 
-  it('replays a pending join_home once authenticated', () => {
-    mockPending = { type: 'join_home', code: 'HOME123', timestamp: Date.now() };
+  it('replays a pending join_home once authenticated, with its landing list', () => {
+    mockPending = {
+      type: 'join_home',
+      code: 'HOME123',
+      landingListId: 'list-7',
+      timestamp: Date.now(),
+    };
 
     renderHook(() => useDeepLinkRouter());
 
-    expect(mockToJoinHomeByCode).toHaveBeenCalledWith('HOME123');
+    expect(mockToJoinHomeByCode).toHaveBeenCalledWith('HOME123', 'list-7');
     expect(mockClearPending).toHaveBeenCalled();
   });
 
@@ -141,7 +146,7 @@ describe('useDeepLinkRouter', () => {
 
     it('waits for a new account to pass verification and onboarding', () => {
       useInstallReferralStore.setState({
-        pendingJoin: { type: 'join_home', code: 'HOME9' },
+        pendingJoin: { type: 'join_home', code: 'HOME9', landingListId: 'L7' },
       });
       mockNavigation = 'verification';
       const { rerender } = renderHook(() => useDeepLinkRouter());
@@ -153,7 +158,7 @@ describe('useDeepLinkRouter', () => {
       mockNavigation = 'main_app';
       rerender({});
 
-      expect(mockToJoinHomeByCode).toHaveBeenCalledWith('HOME9');
+      expect(mockToJoinHomeByCode).toHaveBeenCalledWith('HOME9', 'L7');
       expect(useInstallReferralStore.getState().pendingJoin).toBeNull();
     });
 
