@@ -60,7 +60,7 @@ query RecipeCapture($id: ID!) {
         }
       }
       steps {
-        step
+        number
         text
         section
       }

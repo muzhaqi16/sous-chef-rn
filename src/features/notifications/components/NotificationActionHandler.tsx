@@ -15,10 +15,10 @@ import { firstNonBlank } from '#utils/firstNonBlank';
 
 /** What answering an invite reads from its notification; null for any other. */
 const readInvite = (data: NotificationItem['data']) => {
-  if (data?.__typename === 'HomeInvitationNotificationData') {
+  if (data.__typename === 'HomeInvitationNotificationData') {
     return { ...data, entityName: data.homeName };
   }
-  if (data?.__typename === 'CollaborationInviteNotificationData') {
+  if (data.__typename === 'CollaborationInviteNotificationData') {
     return { ...data, entityName: data.listName };
   }
   return null;

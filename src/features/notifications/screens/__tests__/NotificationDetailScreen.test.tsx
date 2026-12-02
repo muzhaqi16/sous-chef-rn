@@ -83,8 +83,11 @@ const serverRow = (overrides: Partial<ServerRow>): ServerRow => ({
   priority: Priority.Normal,
   title: null,
   message: null,
-  payload: {},
-  data: null,
+  data: {
+    __typename: 'ListUpdatedNotificationData',
+    listName: 'Groceries',
+    eventType: 'complete',
+  },
   category: NotificationCategory.Pantry,
   sentAt: '2026-01-01T00:00:00Z',
   expiresAt: null,
@@ -202,19 +205,23 @@ describe('NotificationDetailScreen', () => {
     expect(screen.queryByText(server.message)).toBeNull();
   });
 
-  it('falls back to generic copy, not the server text, for a row with no data', () => {
+  it('falls back to generic copy, not the server text, for data naming no list', () => {
     const server = {
       title: 'Announcement',
       message: 'A message an administrator typed',
     };
     const notification = makeNotification(
       NotificationType.ListUpdated,
-      null,
+      {
+        __typename: 'ListUpdatedNotificationData',
+        listName: '',
+        eventType: 'complete',
+      },
       server,
     );
     openOn(notification);
-    expect(screen.getByText('Shopping list updated')).toBeTruthy();
-    expect(screen.getByText('A shared shopping list has changes')).toBeTruthy();
+    expect(screen.getByText('Shopping list completed')).toBeTruthy();
+    expect(screen.getByText('A shared shopping list is complete')).toBeTruthy();
     expect(screen.queryByText(server.message)).toBeNull();
   });
 
@@ -223,7 +230,10 @@ describe('NotificationDetailScreen', () => {
       isAuthoredContent: true,
       title: 'Scheduled maintenance',
       message: 'The app is read-only on Sunday morning.',
-      payload: { details: 'From 6 to 8 AM.' },
+      data: {
+        __typename: 'AuthoredNotificationData',
+        details: 'From 6 to 8 AM.',
+      },
     });
     openOn(notification);
     expect(

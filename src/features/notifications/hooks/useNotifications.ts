@@ -306,7 +306,7 @@ export const useNotificationListener = (config: NotificationConfig = {}) => {
         type: row.type,
         priority: row.priority,
         data: row.data,
-        isTest: isTestNotification(row.payload),
+        isTest: isTestNotification(row.data),
         sentAt: row.sentAt,
         expiresAt: row.expiresAt,
         sourceId: row.sourceId,

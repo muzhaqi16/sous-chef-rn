@@ -15,6 +15,12 @@ import { forkRecipe, type ForkableRecipe } from '../forkRecipe';
  * where a create input can express it.
  */
 
+// As the recipe read selects them, number included.
+const steps = [
+  { number: 1, text: 'Make the sauce', section: 'Sauce' },
+  { number: 2, text: 'Layer', section: null },
+];
+
 const source: ForkableRecipe = {
   id: 'recipe-1',
   name: 'Lasagna',
@@ -34,7 +40,7 @@ const source: ForkableRecipe = {
   tips: 'Use fresh sheets',
   originalAuthor: 'Nonna',
   tags: ['comfort'],
-  instructions: [{ step: 1, text: 'Layer' }],
+  instructions: steps,
   ingredients: [
     {
       id: 'ri-1',
@@ -84,6 +90,16 @@ describe('forkRecipe', () => {
       media: { imageUrl: 'https://example.test/lasagna.jpg' },
       attribution: { originalAuthor: 'Nonna' },
     });
+  });
+
+  // The server numbers the copy's steps by their place.
+  it('carries each step without its number', () => {
+    const { instructions } = forkRecipe(source, { name: 'Copy' });
+
+    expect(instructions).toEqual([
+      { text: 'Make the sauce', section: 'Sauce' },
+      { text: 'Layer' },
+    ]);
   });
 
   it('carries each ingredient with its catalog item and unit', () => {

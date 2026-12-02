@@ -43,8 +43,8 @@ fragment RecipeCaptureReaders on RecipeCapture {
     servings
     sourceName
     steps {
+      number
       section
-      step
       text
     }
   }

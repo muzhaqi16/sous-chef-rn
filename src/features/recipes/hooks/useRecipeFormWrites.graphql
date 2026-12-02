@@ -23,7 +23,11 @@ fragment useRecipeFormWrites_recipe on Recipe {
   tips
   originalAuthor
   tags
-  instructions
+  instructions {
+    number
+    text
+    section
+  }
   # The same argument as every other selection of this field in the operations
   # that spread this fragment.
   ingredientsConnection(first: $ingredientsFirst) {
@@ -89,7 +93,11 @@ fragment useRecipeFormWrites_recipe on Recipe {
       tips
       originalAuthor
       tags
-      instructions
+      instructions {
+        number
+        text
+        section
+      }
       ingredients {
         name
         quantity

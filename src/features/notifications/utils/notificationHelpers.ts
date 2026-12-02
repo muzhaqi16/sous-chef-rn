@@ -16,6 +16,7 @@ import type { TranslationKey } from '#i18n';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import { formatMonthDay, formatTimeOfDay } from '#utils/formatters/date';
 import { cappedNames } from '#utils/cappedNames';
+import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
 
 export const getNotificationAction = (
   type: NotificationType,
@@ -772,18 +773,14 @@ export const getNotificationCopy = (
   }
 };
 
-/** `payload` read where a row has no typed `data`: a test, an authored row. */
-const payloadValue = (payload: JsonValue, key: string): unknown =>
-  typeof payload === 'object' && payload !== null && !Array.isArray(payload)
-    ? payload[key]
-    : undefined;
+type NotificationData = UseNotificationsOnLaunch_NotificationFragment['data'];
 
 /** A test the user sent themselves. */
-export const isTestNotification = (payload: JsonValue): boolean =>
-  payloadValue(payload, 'test') === true;
+export const isTestNotification = (data: NotificationData): boolean =>
+  data.__typename === 'TestNotificationData';
 
 /** The details an authored row's author attached; null for none. */
-export const authoredDetails = (payload: JsonValue): string | null => {
-  const details = payloadValue(payload, 'details');
-  return typeof details === 'string' && details !== '' ? details : null;
-};
+export const authoredDetails = (data: NotificationData): string | null =>
+  data.__typename === 'AuthoredNotificationData' && data.details
+    ? data.details
+    : null;

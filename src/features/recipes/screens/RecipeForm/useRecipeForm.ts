@@ -31,23 +31,6 @@ function generateTempId(): string {
   return `temp-${nextTempId++}`;
 }
 
-/**
- * A stored step is a string, `{ text }` or `{ step }` (untyped JSON). A `text`
- * that is present wins; a non-scalar one has no readable instruction.
- */
-function stepInstruction(step: unknown): string {
-  if (typeof step === 'string') return step;
-  if (!step || typeof step !== 'object') return '';
-  const text = 'text' in step ? step.text : null;
-  if (text == null) {
-    return 'step' in step && typeof step.step === 'string' ? step.step : '';
-  }
-  if (typeof text === 'string') return text;
-  return typeof text === 'number' || typeof text === 'boolean'
-    ? String(text)
-    : '';
-}
-
 /** Who wrote the recipe and where a capture read it; undefined when neither is known. */
 function attributionOf(
   state: RecipeFormState,
@@ -210,8 +193,8 @@ export function useRecipeForm() {
   const buildCreateInput = (): CreateRecipeInput => {
     const ingredients = buildIngredientsInput();
 
-    const instructions = state.steps.map((step, index) => ({
-      step: index + 1,
+    // The server numbers the steps by their place.
+    const instructions = state.steps.map(step => ({
       text: step.instruction.trim(),
     }));
 
@@ -268,8 +251,7 @@ export function useRecipeForm() {
       tips: state.tips.trim() || null,
       tags: parseCommaTags(state.tags),
       attribution: { originalAuthor: state.originalAuthor.trim() || null },
-      instructions: state.steps.map((step, index) => ({
-        step: index + 1,
+      instructions: state.steps.map(step => ({
         text: step.instruction.trim(),
       })),
       media: {
@@ -341,13 +323,11 @@ export function useRecipeForm() {
         isOptional: ing.isOptional,
         sortOrder: ing.sortOrder,
       })),
-      steps: Array.isArray(content.instructions)
-        ? content.instructions.map((step: unknown, i: number) => ({
-            id: generateTempId(),
-            instruction: stepInstruction(step),
-            sortOrder: i,
-          }))
-        : [],
+      steps: content.instructions.map((step, i) => ({
+        id: generateTempId(),
+        instruction: step.text,
+        sortOrder: i,
+      })),
       notes: content.notes ?? '',
       tips: content.tips ?? '',
       originalAuthor: content.originalAuthor ?? '',

@@ -8,6 +8,7 @@ import type {
   Intolerance,
   RecipeCategory,
   RecipeIngredientInput,
+  RecipeStep,
 } from '#graphql/generated/schemaTypes';
 
 /**
@@ -48,7 +49,7 @@ export interface ForkableRecipe {
   tips?: string | null;
   originalAuthor?: string | null;
   tags?: string[] | null;
-  instructions?: unknown;
+  instructions?: readonly Pick<RecipeStep, 'text' | 'section'>[] | null;
   ingredients: ForkableIngredient[];
 }
 
@@ -66,7 +67,10 @@ export function forkRecipe(
     // A forked copy starts as the author's draft, as `RecipeService.forkRecipe`
     // creates it.
     status: RecipeStatus.Draft,
-    instructions: source.instructions ?? [],
+    instructions: (source.instructions ?? []).map(({ text, section }) => ({
+      text,
+      ...(section != null && { section }),
+    })),
     ingredients: source.ingredients.map(toIngredientInput),
     ...(source.description != null && { description: source.description }),
     ...(source.notes != null && { notes: source.notes }),

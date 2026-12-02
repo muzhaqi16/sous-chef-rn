@@ -229,7 +229,7 @@ export async function seedRecipe(recipe: {
     {
       input: {
         name: recipe.name,
-        instructions: [{ step: 1, text: 'Cook it.' }],
+        instructions: [{ text: 'Cook it.' }],
         metadata: { servings: recipe.servings },
         ingredients,
       },

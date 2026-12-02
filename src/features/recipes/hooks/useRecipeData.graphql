@@ -55,7 +55,11 @@ fragment useRecipeData_recipe on Recipe {
     licenseUrl
     sourceUrl
   }
-  instructions
+  instructions {
+    number
+    text
+    section
+  }
   isExternal
   # A catalog recipe's copy against its provider: PENDING and NOT_FOUND carry
   # only the name and image.

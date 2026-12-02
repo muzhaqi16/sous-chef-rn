@@ -6,7 +6,7 @@ import { RecipeCacheWriters_RowFragmentDoc } from '../recipeCacheWriters.generat
 const INPUT: CreateRecipeInput = {
   id: 'client-recipe-1',
   name: 'Offline Stew',
-  instructions: [{ step: 1, text: 'Simmer' }],
+  instructions: [{ text: 'Simmer' }],
   ingredients: [{ name: 'Onion', quantity: 1 }],
 };
 
@@ -38,6 +38,25 @@ describe('writeLocalRecipe', () => {
       totalFat: null,
       totalSugars: null,
     });
+  });
+
+  it('numbers the steps by their place, as the server does', () => {
+    const cache = makeCache();
+    writeLocalRecipe(
+      cache,
+      'client-recipe-1',
+      {
+        ...INPUT,
+        instructions: [{ text: 'Chop', section: 'Prep' }, { text: 'Simmer' }],
+      },
+      null,
+      [],
+    );
+
+    expect(readRow(cache)?.instructions).toEqual([
+      { __typename: 'RecipeStep', number: 1, text: 'Chop', section: 'Prep' },
+      { __typename: 'RecipeStep', number: 2, text: 'Simmer', section: null },
+    ]);
   });
 
   it('states no nutrition for a create without calories', () => {

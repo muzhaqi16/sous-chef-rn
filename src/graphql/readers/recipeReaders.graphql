@@ -30,7 +30,11 @@ fragment RecipeReaders on Recipe {
   healthGoals
   healthScore
   imageUrl
-  instructions
+  instructions {
+    number
+    section
+    text
+  }
   intolerances
   isExternal
   isPublished
@@ -89,7 +93,11 @@ fragment RecipeReaders on Recipe {
           symbol
         }
       }
-      instructions
+      instructions {
+        number
+        section
+        text
+      }
       intolerances
       name
       notes

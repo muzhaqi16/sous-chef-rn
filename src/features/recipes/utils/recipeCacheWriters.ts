@@ -94,9 +94,13 @@ function writeRecipeRow(
       sourceUrl: input.attribution?.sourceUrl ?? null,
       tips: input.tips ?? null,
       tags: input.tags ?? [],
-      // The create input's JSON is the same runtime instructions array the
-      // detail reads back.
-      instructions: input.instructions,
+      // Numbered by their place, as the server numbers them.
+      instructions: input.instructions.map((step, index) => ({
+        __typename: 'RecipeStep',
+        number: index + 1,
+        text: step.text,
+        section: step.section ?? null,
+      })),
       createdBy,
       ingredientsConnection: {
         __typename: 'RecipeIngredientConnection',

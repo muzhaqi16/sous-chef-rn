@@ -51,15 +51,19 @@ type Row = UseNotificationsOnLaunch_NotificationFragment;
 /** A notification as the server sends it, sent now unless it says when. */
 const row = (overrides: Partial<Row> & Pick<Row, 'id'>): Row => ({
   __typename: 'Notification',
-  type: NotificationType.HomeJoined,
+  type: NotificationType.MonthlyReport,
   isAuthoredContent: false,
   status: NotificationStatus.Sent,
   priority: Priority.Normal,
   title: null,
   message: null,
-  payload: {},
-  data: null,
-  category: NotificationCategory.Home,
+  data: {
+    __typename: 'MonthlyReportNotificationData',
+    purchaseCount: 12,
+    recipesCooked: 4,
+    wastedItemCount: 1,
+  },
+  category: NotificationCategory.System,
   sentAt: new Date().toISOString(),
   expiresAt: null,
   sourceId: null,
@@ -70,8 +74,8 @@ const row = (overrides: Partial<Row> & Pick<Row, 'id'>): Row => ({
   ...overrides,
 });
 
-const homeJoined = (overrides: Partial<Row> = {}) =>
-  row({ id: 'joined', ...overrides });
+const report = (overrides: Partial<Row> = {}) =>
+  row({ id: 'report', ...overrides });
 
 const lowStock = (overrides: Partial<Row> = {}) =>
   row({
@@ -90,6 +94,7 @@ const invitation = (overrides: Partial<Row> = {}) =>
   row({
     id: 'invite',
     type: NotificationType.HomeInvitation,
+    category: NotificationCategory.Home,
     data: {
       __typename: 'HomeInvitationNotificationData',
       homeName: 'Beach house',
@@ -276,16 +281,16 @@ beforeEach(() => {
 
 describe('the feed', () => {
   it('shows each notification under the day it came', async () => {
-    await openList([feed([homeJoined()])]);
+    await openList([feed([report()])]);
 
     expect(screen.getByText(t('labels.today'))).toBeTruthy();
     expect(
-      screen.getByText(t('notifications.copy.title.HOME_JOINED')),
+      screen.getByText(t('notifications.copy.title.MONTHLY_REPORT')),
     ).toBeTruthy();
   });
 
   it('counts the unread urgent ones above the list', async () => {
-    await openList([feed([homeJoined({ priority: Priority.Urgent })])]);
+    await openList([feed([report({ priority: Priority.Urgent })])]);
 
     expect(
       screen.getByText(t('notifications.urgentUnread', { count: 1 })),
@@ -309,7 +314,7 @@ describe('the feed', () => {
   it('asks for the next page at the end of the list', async () => {
     const next = feed([lowStock()], { after: 'after-1' });
     const client = await openList([
-      feed([homeJoined()], { hasNextPage: true }),
+      feed([report()], { hasNextPage: true }),
       next,
     ]);
 
@@ -328,7 +333,7 @@ describe('a category', () => {
     const pantry = feed([lowStock()], {
       category: NotificationCategory.Pantry,
     });
-    await openList([feed([homeJoined()]), pantry]);
+    await openList([feed([report()]), pantry]);
 
     pickCategory(NotificationCategory.Pantry);
     await act(() => log.landed(GetNotificationsDocument, 2));
@@ -338,13 +343,13 @@ describe('a category', () => {
       screen.getByText(t('notifications.copy.title.LOW_STOCK')),
     ).toBeTruthy();
     expect(
-      screen.queryByText(t('notifications.copy.title.HOME_JOINED')),
+      screen.queryByText(t('notifications.copy.title.MONTHLY_REPORT')),
     ).toBeNull();
   });
 
   describe('offline', () => {
     it('narrows what the device holds, saying more may be on the server', async () => {
-      await openList([feed([homeJoined(), lowStock()], { hasNextPage: true })]);
+      await openList([feed([report(), lowStock()], { hasNextPage: true })]);
       goOffline();
 
       pickCategory(NotificationCategory.Pantry);
@@ -356,7 +361,7 @@ describe('a category', () => {
     });
 
     it('says it is offline when the device holds none, not that there are none', async () => {
-      await openList([feed([homeJoined()], { hasNextPage: true })]);
+      await openList([feed([report()], { hasNextPage: true })]);
       goOffline();
 
       pickCategory(NotificationCategory.Pantry);
@@ -370,33 +375,33 @@ describe('a category', () => {
 
 describe('pressing a notification', () => {
   it('marks it read', async () => {
-    const read = markedRead('joined');
-    await openList([feed([homeJoined()])], [read]);
+    const read = markedRead('report');
+    await openList([feed([report()])], [read]);
 
     fireEvent.press(
-      screen.getByText(t('notifications.copy.title.HOME_JOINED')),
+      screen.getByText(t('notifications.copy.title.MONTHLY_REPORT')),
     );
     await act(() => log.landed(MarkNotificationAsReadDocument));
 
-    expect(read.fired).toEqual([{ input: { id: 'joined' } }]);
+    expect(read.fired).toEqual([{ input: { id: 'report' } }]);
   });
 
   it('opens its detail at once, before the server answers the read', async () => {
-    const read = markedRead('joined', { held: true });
-    await openList([feed([homeJoined()])], [read]);
+    const read = markedRead('report', { held: true });
+    await openList([feed([report()])], [read]);
     const opened = calledOnce(
       mockNav.toNotificationDestination,
       'opening the detail',
     );
 
     fireEvent.press(
-      screen.getByText(t('notifications.copy.title.HOME_JOINED')),
+      screen.getByText(t('notifications.copy.title.MONTHLY_REPORT')),
     );
     await opened;
 
     expect(mockNav.toNotificationDestination).toHaveBeenCalledWith({
       kind: 'detail',
-      id: 'joined',
+      id: 'report',
     });
     read.release();
     await act(() => log.landed(MarkNotificationAsReadDocument));
@@ -440,17 +445,17 @@ describe('pressing a notification', () => {
 describe('the list actions', () => {
   it('dismiss one notification', async () => {
     const dismissed = deleted();
-    await openList([feed([homeJoined()])], [dismissed]);
+    await openList([feed([report()])], [dismissed]);
 
     fireEvent.press(screen.getByLabelText(t('notifications.dismissA11y')));
     await act(() => log.landed(DeleteNotificationDocument));
 
-    expect(dismissed.fired).toEqual([{ input: { id: 'joined' } }]);
+    expect(dismissed.fired).toEqual([{ input: { id: 'report' } }]);
   });
 
   it('mark them all read', async () => {
     const markAll = allMarkedRead();
-    await openList([feed([homeJoined()])], [markAll]);
+    await openList([feed([report()])], [markAll]);
 
     fireEvent.press(screen.getByText(t('notifications.markAllRead')));
     await act(() => log.landed(MarkAllNotificationsAsReadDocument));
@@ -464,7 +469,7 @@ describe('the list actions', () => {
       [
         feed([
           lowStock({ status: NotificationStatus.Read }),
-          homeJoined({ status: NotificationStatus.Sent }),
+          report({ status: NotificationStatus.Sent }),
         ]),
       ],
       [cleared],

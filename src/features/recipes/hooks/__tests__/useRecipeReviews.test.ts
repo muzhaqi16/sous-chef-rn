@@ -155,7 +155,7 @@ const makeBackendRecipe = (
   source: null,
   sourceUrl: null,
   dataAttributions: [],
-  instructions: null,
+  instructions: [],
   isExternal: false,
   sourceMapping: null,
   savedDetails: null,

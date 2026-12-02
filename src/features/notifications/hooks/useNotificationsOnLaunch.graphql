@@ -9,15 +9,19 @@ fragment useNotificationsOnLaunch_notification on Notification {
   isAuthoredContent
   title
   message
-  # Read only for a test row's flag and an authored row's details.
-  payload
-  # The payload typed: the copy's fields, plus the ids an invite's answer and a
-  # recommendation's cards need. Null for an authored row, a test and a type
-  # the server does not write. `listName` is optional on three members and
+  # What the notification carries, typed: the copy's fields, the ids an
+  # invite's answer and a recommendation's cards need, an authored row's
+  # details, and a test's flag. `listName` is optional on three members and
   # required on the rest, and one selection cannot merge the two, so those
   # three alias it.
   data {
     __typename
+    ... on AuthoredNotificationData {
+      details
+    }
+    ... on TestNotificationData {
+      requestedAt
+    }
     ... on HomeInvitationNotificationData {
       homeName
       inviterName

@@ -82,8 +82,11 @@ const seedRows = (rows: Array<{ id: string; status: NotificationStatus }>) =>
       type: NotificationType.ListUpdated,
       category: 'SYSTEM',
       priority: 'NORMAL',
-      payload: null,
-      data: null,
+      data: {
+        __typename: 'ListUpdatedNotificationData',
+        listName: 'Groceries',
+        eventType: 'complete',
+      },
       actionUrl: null,
       sourceId: null,
       sourceType: null,

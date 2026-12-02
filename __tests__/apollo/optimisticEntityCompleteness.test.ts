@@ -1495,7 +1495,7 @@ describe('optimistic entity completeness', () => {
     const RECIPE_INPUT: CreateRecipeInput = {
       id: 'client-recipe-1',
       name: 'Offline Stew',
-      instructions: [{ step: 1, text: 'Simmer' }],
+      instructions: [{ text: 'Simmer' }],
       ingredients: [{ name: 'Onion', quantity: 1 }],
     };
 

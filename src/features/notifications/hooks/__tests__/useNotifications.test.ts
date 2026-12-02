@@ -98,6 +98,12 @@ jest.mock('../useNotificationSettings', () => ({
   }),
 }));
 
+const lowStockData: UseNotificationsOnLaunch_NotificationFragment['data'] = {
+  __typename: 'LowStockNotificationData',
+  itemName: 'Milk',
+  currentQuantity: 1,
+};
+
 /** A CREATED event, which carries the id, and the read-back of its row. */
 function arrivedNotificationMocks(notification: {
   id: string;
@@ -105,7 +111,7 @@ function arrivedNotificationMocks(notification: {
   title: string;
   message: string;
   isAuthoredContent?: boolean;
-  data?: UseNotificationsOnLaunch_NotificationFragment['data'];
+  data: UseNotificationsOnLaunch_NotificationFragment['data'];
 }): [
   MockFor<typeof NotificationEventsDocument>,
   MockFor<typeof NotificationForEventDocument>,
@@ -146,8 +152,7 @@ function arrivedNotificationMocks(notification: {
             priority: Priority.Normal,
             title: notification.title,
             message: notification.message,
-            payload: null,
-            data: notification.data ?? null,
+            data: notification.data,
             category: NotificationCategory.System,
             sentAt: '2024-01-01T00:00:00Z',
             expiresAt: null,
@@ -279,8 +284,7 @@ const seededCache = (
             priority: Priority.Normal,
             title: 'Low Stock Alert',
             message: 'Milk is running low',
-            payload: null,
-            data: null,
+            data: lowStockData,
             category: NotificationCategory.System,
             sentAt: '2024-01-01T00:00:00Z',
             expiresAt: null,
@@ -343,6 +347,7 @@ describe('useNotifications', () => {
           type: NotificationType.LowStock,
           title: 'Low Stock Alert',
           message: 'Milk is running low',
+          data: lowStockData,
         }),
       ],
     });
@@ -365,6 +370,7 @@ describe('useNotificationListener', () => {
           type: NotificationType.LowStock,
           title: 'Low Stock Alert',
           message: 'Milk is running low',
+          data: lowStockData,
         }),
       ],
     });
@@ -388,6 +394,7 @@ describe('useNotificationListener', () => {
       isAuthoredContent: true,
       title: 'Scheduled maintenance',
       message: 'The app is offline tonight from 2 to 3.',
+      data: { __typename: 'AuthoredNotificationData', details: null },
     });
 
     renderHookWithApollo(
@@ -427,6 +434,7 @@ describe('useNotificationListener', () => {
             type: NotificationType.LowStock,
             title: 'Low Stock Alert',
             message: 'Milk is running low',
+            data: lowStockData,
           }),
           summary.mock,
         ],
@@ -457,11 +465,7 @@ describe('useNotificationListener', () => {
           type: NotificationType.LowStock,
           title: 'Low Stock Alert',
           message: 'Milk is running low',
-          data: {
-            __typename: 'LowStockNotificationData',
-            itemName: 'Milk',
-            currentQuantity: 1,
-          },
+          data: lowStockData,
         }),
         mock,
       ],

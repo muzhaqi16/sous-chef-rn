@@ -111,7 +111,7 @@ function openForm({
 const FEAST = recipeRead({
   name: 'Feast',
   version: 3,
-  instructions: [{ __typename: 'RecipeInstruction', step: 1, text: 'Cook' }],
+  instructions: [{ __typename: 'RecipeStep', number: 1, text: 'Cook' }],
   ingredients: [recipeIngredientRead('ri-1', 'Salt')],
 });
 
@@ -540,7 +540,7 @@ describe('a capture', () => {
           author: 'Ana',
           sourceName: 'instagram.com',
           lines: [line('salmon')],
-          steps: [{ step: 1, text: 'Roast', section: null }],
+          steps: [{ number: 1, text: 'Roast', section: null }],
         }),
         create,
       ],
@@ -784,7 +784,7 @@ describe('an edit', () => {
             name: 'Feast',
             imageUrl: null,
             videoUrl: null,
-            instructions: [{ step: 1, text: 'Cook' }],
+            instructions: [{ number: 1, text: 'Cook' }],
             ingredients: Array.from(
               { length: MAX_RECIPE_INGREDIENTS + 1 },
               (_, sortOrder) => ({

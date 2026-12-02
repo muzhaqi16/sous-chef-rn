@@ -43,7 +43,7 @@ export interface DisplayNotification {
   message?: string | null;
   category: NotificationCategory;
   priority: Priority;
-  /** The payload typed; null for a test, an authored row and unwritten types. */
+  /** What the notification carries, typed; an authored row's and a test's included. */
   data: UseNotificationsOnLaunch_NotificationFragment['data'];
   isTest: boolean;
   /** What an authored row's author attached below the message. */
@@ -83,8 +83,8 @@ export function toDisplayNotification(
     category: n.category ?? NotificationCategory.System,
     priority: n.priority,
     data: n.data,
-    isTest: isTestNotification(n.payload),
-    details: authoredDetails(n.payload),
+    isTest: isTestNotification(n.data),
+    details: authoredDetails(n.data),
     sentAt: n.sentAt,
     expiresAt: n.expiresAt,
     sourceId: n.sourceId,

@@ -46,7 +46,6 @@ const makeNotification = (
     priority: Priority.Normal,
     title: SERVER_TITLE,
     message: SERVER_MESSAGE,
-    payload: {},
     data: {
       __typename: 'HomeInvitationNotificationData',
       homeName: 'The Smiths',
