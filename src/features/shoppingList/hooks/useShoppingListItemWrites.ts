@@ -1,7 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
 import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
 import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
-import { heldReplica } from '#replica/heldReplica';
 import { ShoppingListItemForEditDocument } from './useShoppingListItemWrites.generated';
 import type {
   ShoppingListItem,
@@ -147,10 +146,9 @@ export function useShoppingListItemWrites(
   const client = useApolloClient();
   const { t } = useTranslation();
 
-  // With the replica open the line's row is whole: there is nothing to fetch.
   const { loading, error, refetch } = useQuery(
     ShoppingListItemForEditDocument,
-    itemId && !heldReplica() ? { variables: { id: itemId } } : skipToken,
+    itemId ? { variables: { id: itemId } } : skipToken,
   );
 
   // Watched by ENTITY key, not read off the query result: a line the list holds
