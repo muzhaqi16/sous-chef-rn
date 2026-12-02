@@ -294,10 +294,8 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     updateQuantity,
     resolveUnitId,
     unitChange: {
-      preview: request =>
-        unitChange.preview({ ...request, pantryItemId: itemId }),
-      change: request =>
-        unitChange.change({ ...request, pantryItemId: itemId }),
+      preview: request => unitChange.preview({ ...request, id: itemId }),
+      change: request => unitChange.change({ ...request, id: itemId }),
     },
     reportFieldError: (field, message) => {
       setCurrentPage(PAGES.findIndex(page => TAB_FIELDS[page].includes(field)));

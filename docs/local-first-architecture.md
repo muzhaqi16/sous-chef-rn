@@ -173,7 +173,7 @@ reason for having none (those show on the answer).
 | `subject`   | Read by the queue at send, withdrawal and eviction       | Names the row, where it is not the input's `id`, and whether it is minted or deleted |
 
 An operation's registry entry is its descriptor. One that shares another's behaviour spreads it and
-adds only what differs: `{ ...entityFields, subject: { key: 'batchId' } }`. Unstated, a subject is the
+adds only what differs: `{ ...drawStock, subject: { key: 'pantryItemId' } }`. Unstated, a subject is the
 input's `id`, minted by a `Create*Input` and deleted by a `Delete*Input` (`queuedSubject.ts`).
 Replay behaviour keeps its own registries, keyed by the same operation (`preparationRegistry.ts`,
 `replayRegistry.ts`): it loads unit lookups and reconcilers, and `LOCAL_WRITES` is on the launch path.
@@ -221,7 +221,7 @@ foreground write and a queued one alike, and the two cannot drift. A write on a 
 refused is refused with it, and only the create's failure is reported.
 
 **What `commit` owes.** The answer normalizes itself, so `commit` writes only what it does not state,
-and writing one starts from the mutation's selection. `AddTemplateItem` answers the template alone, so
+and writing one starts from the mutation's selection. `CreateMealTemplateItem` answers the template alone, so
 its `commit` writes the row; `DeleteRecipeFolder` answers a name and a count, so its `commit` repeats
 `apply`. A removal answered "not found" counts as applied: `commit` runs with the refusal member as its
 data, so `appliedPayload(data)` is null there and the write settles its own counts. An `evict` in a
@@ -887,7 +887,7 @@ were queueable. Areas, with what is worth knowing beyond the pattern:
 
 **Online-only:** auth, sessions and device credentials; account deletion; home and shopping-list
 membership (invites, join codes and share codes, collaborators, roles, transfer, leave, delete home);
-image uploads and item photos; catalog edits (`CreateItem`, item edit suggestions, `MarkItemForReview`,
+image uploads and item photos; catalog edits (`CreateItem`, item edit suggestions, `CreateItemReport`,
 primary image); server-computed captures (`CreateReceiptParse`, `CreateRecipeCapture`); recipe reviews;
 user reports; `OpenCatalogRecipe`; relinking a pantry row to another item or unit
 (`ChangePantryItemItem`, `ChangePantryItemUnit`). Barcode lookup, smart search and recipe discovery are

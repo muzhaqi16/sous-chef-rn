@@ -86,7 +86,7 @@ describe('useMovePantryItem', () => {
     expect(fired).toEqual([
       expect.objectContaining({
         input: {
-          pantryItemId: 'stack-1',
+          id: 'stack-1',
           itemId: 'produce-bananas',
           version: 4,
         },

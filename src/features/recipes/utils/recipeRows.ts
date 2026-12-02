@@ -6,7 +6,7 @@ import type {
 } from '#features/recipes/hooks/useCatalogDiscovery.generated';
 import type { RecipeSuggestionsQuery } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 
-type FoundNode = SearchRecipesQuery['findRecipes']['edges'][number]['node'];
+type FoundNode = SearchRecipesQuery['searchRecipes']['edges'][number]['node'];
 
 /** A recipe the API holds, as search lists it. */
 export type FoundRecipe = Extract<FoundNode, { __typename: 'Recipe' }>;

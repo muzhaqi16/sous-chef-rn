@@ -40,7 +40,7 @@ const move = (removeFromList = false): PendingWrite => {
   const operationName = operationNameOf(MoveShoppingItemToPantryDocument);
   const variables = {
     input: {
-      shoppingListItemId: 'line-1',
+      id: 'line-1',
       pantryItemId: 's-new',
       pantryId: 'pantry-1',
       removeFromList,

@@ -99,7 +99,7 @@ const queueQuantitySetAtV5 = () =>
       id: 'set',
       ...queuedMutationFor(UpdatePantryItemQuantityDocument),
       variables: {
-        input: { pantryItemId: 'row-1', quantity: '4', version: 5 },
+        input: { id: 'row-1', quantity: '4', version: 5 },
       },
       createdAt: NOW + 1,
     }),
@@ -521,7 +521,7 @@ describe("a merged create's queued writes", () => {
   it('withdraw a quantity overwrite as a conflict on the created entry', async () => {
     queuePantryCreate();
     queueAfterCreate('set', UpdatePantryItemQuantityDocument, {
-      pantryItemId: 'minted-1',
+      id: 'minted-1',
       quantity: '4',
       version: 1,
     });
@@ -565,7 +565,7 @@ describe("a merged create's queued writes", () => {
     });
     queuePantryCreate();
     queueAfterCreate('set', UpdatePantryItemQuantityDocument, {
-      pantryItemId: 'minted-1',
+      id: 'minted-1',
       quantity: '4',
       version: 1,
     });
@@ -849,7 +849,7 @@ describe('a delta queued against a stack merged since', () => {
     queue(
       'recount',
       UpdatePantryItemQuantityDocument,
-      { pantryItemId: 'merged-1', quantity: '4', version: 3 },
+      { id: 'merged-1', quantity: '4', version: 3 },
       1,
     );
     mockClient.mutate.mockResolvedValueOnce(useOnMerged);

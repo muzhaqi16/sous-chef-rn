@@ -9,8 +9,8 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { ItemImageStatus } from '#graphql/generated/schemaTypes';
-import { MarkPrimaryItemImageDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
-import { MarkItemForReviewDocument } from '#operations/item/item.generated';
+import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
+import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { alertService } from '#services/alertService';
 import { ItemPhotoViewer } from '../ItemPhotoViewer';
 import type { ItemPhotoCarousel_ItemPhotoFragment } from '#features/catalog/ui/ItemPhotoCarousel.generated';
@@ -88,7 +88,7 @@ describe('ItemPhotoViewer set-as-main action', () => {
     expect(screen.getByLabelText('Set as main photo')).toBeTruthy();
   });
 
-  // markPrimaryItemImage refuses anything but an APPROVED photo, so offering it
+  // markItemImageAsPrimary refuses anything but an APPROVED photo, so offering it
   // on a pending upload buys the user a ValidationError and nothing else.
   it('is hidden for a pending photo', () => {
     renderViewer({
@@ -108,10 +108,10 @@ describe('ItemPhotoViewer set-as-main action', () => {
   });
 
   it('sends the photo id, not the item id', async () => {
-    const { mock, fired } = recordMock(MarkPrimaryItemImageDocument, {
+    const { mock, fired } = recordMock(MarkItemImageAsPrimaryDocument, {
       data: {
-        markPrimaryItemImage: {
-          __typename: 'MarkPrimaryItemImagePayload',
+        markItemImageAsPrimary: {
+          __typename: 'MarkItemImageAsPrimaryPayload',
           item: {
             id: 'item-1',
             imageUrl: 'https://cdn.test/photo-1.jpg',
@@ -125,7 +125,7 @@ describe('ItemPhotoViewer set-as-main action', () => {
     fireEvent.press(screen.getByLabelText('Set as main photo'));
 
     await drainTimers();
-    expect(fired).toContainEqual({ input: { imageId: 'photo-1' } });
+    expect(fired).toContainEqual({ input: { id: 'photo-1' } });
   });
 });
 
@@ -165,10 +165,10 @@ describe('ItemPhotoViewer report action', () => {
   });
 
   it('names the photo on screen in the report', async () => {
-    const report = recordMock(MarkItemForReviewDocument, {
+    const report = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
-          __typename: 'MarkItemForReviewPayload',
+        createItemReport: {
+          __typename: 'CreateItemReportPayload',
           alreadyReported: false,
           item: { id: 'item-1' },
         },

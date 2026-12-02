@@ -662,7 +662,7 @@ describe('the quantity', () => {
 
     expect(preview.fired).toContainEqual({
       input: expect.objectContaining({
-        pantryItemId: 'item-1',
+        id: 'item-1',
         unitId: 'unit-stick',
       }),
     });

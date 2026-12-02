@@ -19,15 +19,15 @@ import {
   DeleteMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import {
-  AddTemplateItemDocument,
+  CreateMealTemplateItemDocument,
   CreateMealTemplateDocument,
   DeleteMealTemplateDocument,
   GetMealTemplateForEditDocument,
-  RemoveTemplateItemDocument,
+  DeleteMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import {
-  addTemplateItem,
+  createTemplateItem,
   createPlan,
   createPlanItem,
   createTemplate,
@@ -35,7 +35,7 @@ import {
   removePlanItem,
   removeTemplate,
   removeTemplateItem,
-  type AddTemplateItemInputs,
+  type CreateTemplateItemInputs,
   type CreatePlanInputs,
   type CreatePlanItemInputs,
   type CreateTemplateInputs,
@@ -190,8 +190,8 @@ function setup() {
     DeleteMealPlanItem: removePlanItem,
     CreateMealTemplate: createTemplate,
     DeleteMealTemplate: removeTemplate,
-    AddTemplateItem: addTemplateItem,
-    RemoveTemplateItem: removeTemplateItem,
+    CreateMealTemplateItem: createTemplateItem,
+    DeleteMealTemplateItem: removeTemplateItem,
   };
   return { cache, writes: new PendingWrites(cache, table) };
 }
@@ -298,13 +298,17 @@ const addItem = ({ writes }: Setup, id: string) => {
     mealType: MealType.Lunch,
     meal: { customMealName: 'Stew' },
   };
-  const inputs: AddTemplateItemInputs = { item };
-  return writes.begin(AddTemplateItemDocument, { input: item }, inputs);
+  const inputs: CreateTemplateItemInputs = { item };
+  return writes.begin(CreateMealTemplateItemDocument, { input: item }, inputs);
 };
 
 const removeItem = ({ writes }: Setup, id: string) => {
   const inputs: RemoveTemplateItemInputs = { templateId: TEMPLATE_ID };
-  return writes.begin(RemoveTemplateItemDocument, { input: { id } }, inputs);
+  return writes.begin(
+    DeleteMealTemplateItemDocument,
+    { input: { id } },
+    inputs,
+  );
 };
 
 describe('creating a plan', () => {
@@ -546,8 +550,8 @@ describe('a template meal', () => {
     const screen = setup();
 
     answered(screen, addItem(screen, 'minted'), {
-      addTemplateItem: {
-        __typename: 'AddTemplateItemPayload',
+      createMealTemplateItem: {
+        __typename: 'CreateMealTemplateItemPayload',
         mealTemplate: { __typename: 'MealTemplate', id: TEMPLATE_ID },
         mealTemplateItem: {
           __typename: 'MealTemplateItem',
@@ -581,8 +585,8 @@ describe('a template meal', () => {
     const screen = setup();
 
     answered(screen, removeItem(screen, 'held-item'), {
-      removeTemplateItem: {
-        __typename: 'RemoveTemplateItemPayload',
+      deleteMealTemplateItem: {
+        __typename: 'DeleteMealTemplateItemPayload',
         mealTemplateItem: { __typename: 'MealTemplateItem', id: 'held-item' },
         mealTemplate: { __typename: 'MealTemplate', id: TEMPLATE_ID },
       },

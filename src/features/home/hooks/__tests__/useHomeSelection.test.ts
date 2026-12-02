@@ -278,7 +278,7 @@ describe('useHomeSelection', () => {
 
       expect(success!).toBe(true);
       expect(m.fired).toContainEqual({
-        input: { homeId: 'brand-new-home' },
+        input: { id: 'brand-new-home' },
         today: expect.any(String),
       });
       expect(alertService.alert).not.toHaveBeenCalled();

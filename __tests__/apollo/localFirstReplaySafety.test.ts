@@ -66,12 +66,6 @@ const REPLAY_SAFETY_BASELINE: Record<
   CompleteOnboarding: 'absolute-update',
   DeleteRecipeFolder: 'absolute-update',
   MarkAllNotificationsAsRead: 'absolute-update',
-  // Sets `UserSettings.defaultHomeId` to one existing home id. There is one
-  // such field per user and the input names the home outright, so a replay
-  // writes the value already there — and a replay that lands AFTER the user
-  // picked a different home is the only real hazard, which the queue's own
-  // ordering (FIFO per user) settles in favour of the later pick.
-  MarkHomeAsDefault: 'absolute-update',
   RemoveRecipeFromFavorites: 'absolute-update',
   UpdateDietaryProfile: 'absolute-update',
   UpdateFavoriteRecipe: 'absolute-update',

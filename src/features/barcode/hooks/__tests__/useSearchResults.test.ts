@@ -352,7 +352,7 @@ describe('useSearchResults', () => {
       expect(upc.fired).toContainEqual(
         expect.objectContaining({
           lookup: { upc: { code: '1234567890', format: 'EAN_13' } },
-          pantry: 'pantry-7',
+          pantryId: 'pantry-7',
         }),
       );
     });

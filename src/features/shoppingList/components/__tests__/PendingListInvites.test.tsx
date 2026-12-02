@@ -163,7 +163,7 @@ describe('PendingListInvites', () => {
 
     await drainTimers();
     expect(onAccepted).toHaveBeenCalledWith('list-1');
-    expect(accept.fired).toEqual([{ input: { inviteId: 'inv-1' } }]);
+    expect(accept.fired).toEqual([{ input: { id: 'inv-1' } }]);
   });
 
   it('asks before declining', async () => {

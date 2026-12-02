@@ -303,15 +303,11 @@ describe('UpdatePantryItem', () => {
 });
 
 describe.each([
-  [
-    'UpdatePantryItemQuantity',
-    UpdatePantryItemQuantityDocument,
-    'pantryItemId',
-  ],
-  ['AdjustPantryItemQuantity', AdjustPantryItemQuantityDocument, 'id'],
-])('%s', (field, document, idKey) => {
+  ['UpdatePantryItemQuantity', UpdatePantryItemQuantityDocument],
+  ['AdjustPantryItemQuantity', AdjustPantryItemQuantityDocument],
+])('%s', (field, document) => {
   const set = () =>
-    writeOf(document, { input: { [idKey]: 's-1' } }, { held: 3, now: NOW });
+    writeOf(document, { input: { id: 's-1' } }, { held: 3, now: NOW });
 
   it('sets what the stack holds and how it shows at once, and after a reopen', () => {
     showsAndHolds(set(), () => {
@@ -502,7 +498,7 @@ describe('ConvertExpiredToWaste', () => {
   const discard = () =>
     writeOf(
       ConvertExpiredToWasteDocument,
-      { input: { pantryItemId: 's-1' } },
+      { input: { id: 's-1' } },
       { whole: true, now: NOW },
     );
 
@@ -550,18 +546,20 @@ describe.each([
   [
     'OpenPantryItemBatch',
     OpenPantryItemBatchDocument,
+    'id',
     { isOpened: true, openedAt: NOW },
   ],
   [
     'CorrectPantryItemPackageSize',
     CorrectPantryItemPackageSizeDocument,
+    'batchId',
     { netWeight: 400 },
   ],
-])('%s', (field, document, fields) => {
+])('%s', (field, document, idKey, fields) => {
   const edit = () =>
     writeOf(
       document,
-      { input: { batchId: 'b-1' } },
+      { input: { [idKey]: 'b-1' } },
       { entity: { __typename: 'PantryItemBatch', id: 'b-1' }, fields },
     );
 
@@ -590,7 +588,7 @@ describe('WastePantryItemBatch', () => {
   const waste = () =>
     writeOf(
       WastePantryItemBatchDocument,
-      { input: { batchId: 'b-1' } },
+      { input: { id: 'b-1' } },
       { pantryItemId: 's-1', held: 4, now: NOW },
     );
 

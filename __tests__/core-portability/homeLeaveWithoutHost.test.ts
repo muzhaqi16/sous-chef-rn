@@ -115,14 +115,14 @@ it('leaves a home and moves the selection on, with no device', async () => {
   });
 
   expect(left).toBe(true);
-  expect(leave.fired).toEqual([{ input: { homeId: 'home-1' } }]);
+  expect(leave.fired).toEqual([{ input: { id: 'home-1' } }]);
   expect('Home:home-1' in cache.extract()).toBe(false);
   expect(useStore.getState().selectedHomeId).toBe('home-2');
   // In the background, the home that remains becomes the account's default.
   await act(() => defaultMarked);
   expect(markDefault.fired).toEqual([
     expect.objectContaining({
-      input: expect.objectContaining({ homeId: 'home-2' }),
+      input: expect.objectContaining({ id: 'home-2' }),
     }),
   ]);
 

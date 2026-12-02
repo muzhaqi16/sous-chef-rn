@@ -48,7 +48,7 @@ export const useMarkHomeAsDefault = () => {
       ? { homeId, userId }
       : { homeId };
     const settled = await markDefault.send(
-      { input: { homeId }, today: todayKey() },
+      { input: { id: homeId }, today: todayKey() },
       inputs,
     );
 

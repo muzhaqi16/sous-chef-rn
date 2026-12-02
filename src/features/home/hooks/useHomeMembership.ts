@@ -75,7 +75,7 @@ export function useHomeMembership(
   const [removeMemberMutation] = useMutation(RemoveMemberDocument, {
     update(cache, { data }, { variables }) {
       if (!variables || !removalLanded(data)) return;
-      removeFromMembers(cache, homeId, variables.input.membershipId, {
+      removeFromMembers(cache, homeId, variables.input.id, {
         evictItem: true,
       });
     },
@@ -157,8 +157,8 @@ export function useHomeMembership(
       ]);
     });
 
-  // Not `createRemoveOperation`: it sends `{ id }`, and this input's key is
-  // `membershipId`.
+  // Not `createRemoveOperation`: its confirm reads Remove, and a conflict
+  // re-reads the home.
   const removeMember = (membershipId: string, memberName: string) =>
     confirmRemoval(
       t('confirmations.removeMemberTitle'),
@@ -167,7 +167,9 @@ export function useHomeMembership(
       () =>
         settleMutation(
           () =>
-            removeMemberMutation({ variables: { input: { membershipId } } }),
+            removeMemberMutation({
+              variables: { input: { id: membershipId } },
+            }),
           {
             document: RemoveMemberDocument,
             fallback: t('errors.removeMemberFailed'),
@@ -198,7 +200,7 @@ export function useHomeMembership(
       t('labels.leave'),
       () =>
         settleMutation(
-          () => leaveHomeMutation({ variables: { input: { homeId } } }),
+          () => leaveHomeMutation({ variables: { input: { id: homeId } } }),
           {
             document: LeaveHomeDocument,
             fallback: t('errors.codes.genericRetry'),
@@ -251,7 +253,7 @@ export function useHomeMembership(
     const transferred = await settleWrite(TransferHomeOwnershipDocument, () =>
       transferOwnershipMutation({
         variables: {
-          input: { homeId, newOwnerId },
+          input: { id: homeId, newOwnerId },
           members: HOME_MEMBERS_PAGE,
         },
       }),

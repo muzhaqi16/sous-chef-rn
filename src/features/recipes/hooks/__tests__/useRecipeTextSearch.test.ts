@@ -58,7 +58,7 @@ const searchMock = (
 ) =>
   recordMock(SearchRecipesDocument, {
     data: {
-      findRecipes: {
+      searchRecipes: {
         edges: nodes.map(node => ({ node })),
         catalogAvailable: true,
       },

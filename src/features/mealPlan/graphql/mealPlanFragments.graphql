@@ -88,7 +88,7 @@ fragment MealTemplateDisplay on MealTemplate {
 }
 
 # Canonical shape for a MealTemplateItem.
-# Spread by: mealTemplate.graphql (GetMealTemplate, UpdateTemplateItem),
+# Spread by: mealTemplate.graphql (GetMealTemplate, UpdateMealTemplateItem),
 #   useMealPlanSubscriptions.graphql (MealTemplateItemsForEvent)
 # Read via useFragment by: useMealTemplate.ts
 # Kept shared — every consumer needs the identical item shape.

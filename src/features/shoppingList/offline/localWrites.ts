@@ -41,8 +41,8 @@ import {
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
   DeleteShoppingListReminderDocument,
-  MarkAsTemplateDocument,
-  MarkShoppingListActiveDocument,
+  MarkShoppingListAsTemplateDocument,
+  MarkShoppingListAsActiveDocument,
   MarkShoppingListAsDefaultDocument,
   MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
@@ -107,16 +107,16 @@ export const completeShoppingListWrite = bindLocalWrite(
   CompleteShoppingListDocument,
   entityFields,
 );
-export const markShoppingListActiveWrite = bindLocalWrite(
-  MarkShoppingListActiveDocument,
+export const markShoppingListAsActiveWrite = bindLocalWrite(
+  MarkShoppingListAsActiveDocument,
   entityFields,
 );
 export const markShoppingListAsDefaultWrite = bindLocalWrite(
   MarkShoppingListAsDefaultDocument,
   entityFields,
 );
-export const markAsTemplateWrite = bindLocalWrite(
-  MarkAsTemplateDocument,
+export const markShoppingListAsTemplateWrite = bindLocalWrite(
+  MarkShoppingListAsTemplateDocument,
   entityFields,
 );
 export const createRecurringShoppingListWrite = bindLocalWrite(
@@ -459,9 +459,9 @@ export const LIST_ROW_MUTATORS: RowMutatorTable = {
   [operationNameOf(DeleteShoppingListDocument)]: deleteListMutator,
   [operationNameOf(UpdateShoppingListDocument)]: listFieldsMutator,
   [operationNameOf(CompleteShoppingListDocument)]: listFieldsMutator,
-  [operationNameOf(MarkShoppingListActiveDocument)]: listFieldsMutator,
+  [operationNameOf(MarkShoppingListAsActiveDocument)]: listFieldsMutator,
   [operationNameOf(MarkShoppingListAsDefaultDocument)]: listFieldsMutator,
-  [operationNameOf(MarkAsTemplateDocument)]: listFieldsMutator,
+  [operationNameOf(MarkShoppingListAsTemplateDocument)]: listFieldsMutator,
   [operationNameOf(CreateRecurringShoppingListDocument)]: listFieldsMutator,
   [operationNameOf(CancelRecurringDocument)]: listFieldsMutator,
   [operationNameOf(UpdateShoppingListReminderDocument)]: listFieldsMutator,

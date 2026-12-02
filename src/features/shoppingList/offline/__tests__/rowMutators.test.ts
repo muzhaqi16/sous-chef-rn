@@ -15,8 +15,8 @@ import {
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
   DeleteShoppingListReminderDocument,
-  MarkAsTemplateDocument,
-  MarkShoppingListActiveDocument,
+  MarkShoppingListAsTemplateDocument,
+  MarkShoppingListAsActiveDocument,
   MarkShoppingListAsDefaultDocument,
   RemoveItemFromShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
@@ -458,8 +458,8 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
       completedShopDate: NOW,
     },
   },
-  MarkShoppingListActive: {
-    document: MarkShoppingListActiveDocument,
+  MarkShoppingListAsActive: {
+    document: MarkShoppingListAsActiveDocument,
     before: {
       status: ListStatus.Completed,
       completedShopDate: NOW,
@@ -474,7 +474,7 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
     fields: { isDefault: true },
   },
   MarkAsTemplate: {
-    document: MarkAsTemplateDocument,
+    document: MarkShoppingListAsTemplateDocument,
     fields: { status: ListStatus.Template, templateName: 'Weekly shop' },
   },
   CreateRecurringShoppingList: {

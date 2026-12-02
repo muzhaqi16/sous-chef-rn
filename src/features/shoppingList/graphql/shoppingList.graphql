@@ -460,10 +460,10 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
   }
 }
 
-mutation MarkShoppingListActive($input: MarkShoppingListActiveInput!) {
-  markShoppingListActive(input: $input) {
+mutation MarkShoppingListAsActive($input: MarkShoppingListAsActiveInput!) {
+  markShoppingListAsActive(input: $input) {
     __typename
-    ... on MarkShoppingListActivePayload {
+    ... on MarkShoppingListAsActivePayload {
       shoppingList {
         id
         ...ShoppingListReaders
@@ -540,10 +540,10 @@ mutation CancelRecurring($input: CancelRecurringInput!) {
   }
 }
 
-mutation MarkAsTemplate($input: MarkAsTemplateInput!) {
-  markAsTemplate(input: $input) {
+mutation MarkShoppingListAsTemplate($input: MarkShoppingListAsTemplateInput!) {
+  markShoppingListAsTemplate(input: $input) {
     __typename
-    ... on MarkAsTemplatePayload {
+    ... on MarkShoppingListAsTemplatePayload {
       shoppingList {
         id
         ...ShoppingListReaders

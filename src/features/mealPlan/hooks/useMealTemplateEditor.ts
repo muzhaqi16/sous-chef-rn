@@ -10,20 +10,20 @@ import { generateEntityId } from '#utils/generateEntityId';
 import { readRecipeRef } from '#features/mealPlan/cache/mealTemplateItem';
 import { useCreateMealTemplate } from '#features/mealPlan/hooks/useCreateMealTemplate';
 import type {
-  AddTemplateItemInputs,
+  CreateTemplateItemInputs,
   RemoveTemplateItemInputs,
 } from '#features/mealPlan/offline/localWrites';
 import type {
   CreateMealTemplateInput,
   UpdateMealTemplateInput,
-  AddTemplateItemInput,
-  UpdateTemplateItemInput,
+  CreateMealTemplateItemInput,
+  UpdateMealTemplateItemInput,
 } from '#graphql/generated/schemaTypes';
 import {
-  addTemplateItemWrite,
-  removeTemplateItemWrite,
+  createMealTemplateItemWrite,
+  deleteMealTemplateItemWrite,
   updateMealTemplateWrite,
-  updateTemplateItemWrite,
+  updateMealTemplateItemWrite,
 } from '#features/mealPlan/offline/localWrites';
 
 export function useMealTemplateEditor() {
@@ -34,13 +34,13 @@ export function useMealTemplateEditor() {
   const updateMealTemplate = useLocalWrite(updateMealTemplateWrite, {
     fallback: t('mealTemplateBuilder.failedToSave'),
   });
-  const addTemplateItem = useLocalWrite(addTemplateItemWrite, {
+  const addTemplateItem = useLocalWrite(createMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToAddItem'),
   });
-  const updateTemplateItem = useLocalWrite(updateTemplateItemWrite, {
+  const updateTemplateItem = useLocalWrite(updateMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToSaveItem'),
   });
-  const removeTemplateItem = useLocalWrite(removeTemplateItemWrite, {
+  const removeTemplateItem = useLocalWrite(deleteMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToRemoveItem'),
     removal: true,
   });
@@ -70,17 +70,19 @@ export function useMealTemplateEditor() {
     return settled.status !== 'failed';
   };
 
-  // `AddTemplateItemInput.id` takes a minted id, so a replayed add answers the
-  // same row and a replayed remove converges.
-  const addItem = async (input: AddTemplateItemInput): Promise<boolean> => {
+  // `CreateMealTemplateItemInput.id` takes a minted id, so a replayed add
+  // answers the same row and a replayed remove converges.
+  const addItem = async (
+    input: CreateMealTemplateItemInput,
+  ): Promise<boolean> => {
     const item = { ...input, id: generateEntityId() };
-    const inputs: AddTemplateItemInputs = { item };
+    const inputs: CreateTemplateItemInputs = { item };
     const settled = await addTemplateItem.send({ input: item }, inputs);
     return settled.status !== 'failed';
   };
 
   const updateItem = async (
-    input: UpdateTemplateItemInput,
+    input: UpdateMealTemplateItemInput,
   ): Promise<boolean> => {
     const { id, meal, ...flatFields } = input;
     // `meal` is an @oneOf ref naming one of `customMealName` / `recipe`, but

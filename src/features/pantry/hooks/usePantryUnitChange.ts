@@ -22,7 +22,8 @@ export type UnitChangePreview =
   PreviewPantryItemUnitChangeQuery['previewPantryItemUnitChange'];
 
 export interface UnitChangeRequest {
-  pantryItemId: string;
+  /** The stack. */
+  id: string;
   unitId: string;
   resolution?: PantryUnitChangeResolution;
   /** What the stack holds in the new unit; read with RECOUNT or no route. */

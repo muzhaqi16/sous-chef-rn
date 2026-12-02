@@ -1708,7 +1708,7 @@ describe('QueueManager', () => {
         id: 'conflict-1',
         ...queuedMutationFor(UpdatePantryItemQuantityDocument),
         variables: {
-          input: { pantryItemId: 'item-1', quantity: '3', version: 7 },
+          input: { id: 'item-1', quantity: '3', version: 7 },
         },
       });
       mockClient.mutate.mockResolvedValue({
@@ -2963,9 +2963,9 @@ describe('QueueManager', () => {
           'pi-1',
         ],
         [
-          'UpdatePantryItemQuantityInput.pantryItemId',
+          'UpdatePantryItemQuantityInput.id',
           UpdatePantryItemQuantityDocument,
-          { input: { pantryItemId: 'pid-1', quantity: '2' } },
+          { input: { id: 'pid-1', quantity: '2' } },
           'pid-1',
         ],
         [
@@ -2975,9 +2975,9 @@ describe('QueueManager', () => {
           'sli-7',
         ],
         [
-          'OpenPantryItemBatchInput.batchId',
+          'OpenPantryItemBatchInput.id',
           OpenPantryItemBatchDocument,
-          { input: { batchId: 'b-1' } },
+          { input: { id: 'b-1' } },
           'b-1',
         ],
       ])(

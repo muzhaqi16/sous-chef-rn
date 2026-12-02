@@ -223,11 +223,10 @@ const setTo = (
   inputs: Omit<SetStockInputs, 'now'>,
   id = 'held',
 ) =>
-  writes.begin(
-    UpdatePantryItemQuantityDocument,
-    { input: { pantryItemId: id } },
-    { now: NOW, ...inputs } satisfies SetStockInputs,
-  );
+  writes.begin(UpdatePantryItemQuantityDocument, { input: { id } }, {
+    now: NOW,
+    ...inputs,
+  } satisfies SetStockInputs);
 
 const remove = ({ writes }: Device, id: string) =>
   writes.begin(DeletePantryItemDocument, { input: { id } }, {
@@ -235,11 +234,10 @@ const remove = ({ writes }: Device, id: string) =>
   } satisfies RemoveItemInputs);
 
 const discard = ({ writes }: Device, whole: boolean) =>
-  writes.begin(
-    ConvertExpiredToWasteDocument,
-    { input: { pantryItemId: 'held' } },
-    { whole, now: NOW } satisfies DiscardExpiredInputs,
-  );
+  writes.begin(ConvertExpiredToWasteDocument, { input: { id: 'held' } }, {
+    whole,
+    now: NOW,
+  } satisfies DiscardExpiredInputs);
 
 /**
  * The server answers: Apollo writes the answer to the root, then the write
@@ -628,7 +626,7 @@ describe('from one batch', () => {
   const wasteWhole = ({ writes }: Device, batchId: string, holds: number) =>
     writes.begin(
       WastePantryItemBatchDocument,
-      { input: { batchId }, today: TODAY },
+      { input: { id: batchId }, today: TODAY },
       {
         pantryItemId: 'held',
         held: holds,

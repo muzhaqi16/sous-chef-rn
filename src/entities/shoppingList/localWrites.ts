@@ -237,10 +237,9 @@ export type MoveToPantryInputs = {
 export function movedLineOf(variables: OperationVariables) {
   const input: unknown = variables.input;
   if (!isRecord(input)) return null;
-  const { pantryItemId, shoppingListItemId, removeFromList } = input;
-  return typeof pantryItemId === 'string' &&
-    typeof shoppingListItemId === 'string'
-    ? { pantryItemId, lineId: shoppingListItemId, removeFromList }
+  const { pantryItemId, id, removeFromList } = input;
+  return typeof pantryItemId === 'string' && typeof id === 'string'
+    ? { pantryItemId, lineId: id, removeFromList }
     : null;
 }
 

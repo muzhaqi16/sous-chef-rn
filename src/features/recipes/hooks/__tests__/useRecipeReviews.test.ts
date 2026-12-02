@@ -354,7 +354,7 @@ describe('useRecipeReviews', () => {
           {
             request: {
               query: ToggleReviewHelpfulDocument,
-              variables: { input: { reviewId: 'rev-2', isHelpful: true } },
+              variables: { input: { id: 'rev-2', isHelpful: true } },
             },
             result: {
               data: {

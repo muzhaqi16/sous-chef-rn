@@ -11,14 +11,14 @@ import { useCopyShoppingList } from './useCopyShoppingList';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { toastService } from '#services/toastService';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import { markAsTemplateWrite } from '#features/shoppingList/offline/localWrites';
+import { markShoppingListAsTemplateWrite } from '#features/shoppingList/offline/localWrites';
 import { usePreferredCurrency } from '#domain/money';
 import { ListStatus } from '#graphql/generated/schemaTypes';
 
 export function useShoppingListTemplate() {
   const { t } = useTranslation();
   const currency = usePreferredCurrency();
-  const mark = useLocalWrite(markAsTemplateWrite, {
+  const mark = useLocalWrite(markShoppingListAsTemplateWrite, {
     fallback: t('shoppingListScreens.failedToSaveTemplate'),
   });
   const {

@@ -29,7 +29,7 @@ beforeEach(() => {
   mockApiUnavailable.mockReturnValue(false);
 });
 
-const request = { pantryItemId: 'pi-1', unitId: 'u-lb' };
+const request = { id: 'pi-1', unitId: 'u-lb' };
 
 async function previewWith(
   mocks: Parameters<typeof renderHookWithApollo>[1],

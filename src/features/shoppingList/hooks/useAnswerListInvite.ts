@@ -41,8 +41,9 @@ type AnswerResult =
 
 /**
  * Named by id, the invite is gone for good: answered or revoked elsewhere
- * (`NotFoundError`), or past its expiry (a `ValidationError` on `inviteId`).
- * By token neither is checked, so a notification keeps its invite.
+ * (`NotFoundError`), or past its expiry (a `ValidationError` the API reports on
+ * `inviteId`, not the input's `id`). By token neither is checked, so a
+ * notification keeps its invite.
  */
 const isSpentById = (result: AnswerResult | undefined): boolean =>
   result?.__typename === 'NotFoundError' ||
@@ -78,11 +79,7 @@ export function useAnswerListInvite() {
     update: (cache, { data }, { variables }) => {
       const payload = appliedPayload(data);
       if (!payload) {
-        dropIfSpent(
-          cache,
-          data?.acceptShoppingListInvite,
-          variables?.input.inviteId,
-        );
+        dropIfSpent(cache, data?.acceptShoppingListInvite, variables?.input.id);
         return;
       }
       // Kept in the cache: the invite record is now the active collaborator.
@@ -100,11 +97,7 @@ export function useAnswerListInvite() {
         dropInvite(cache, payload.collaborator.id, true);
         return;
       }
-      dropIfSpent(
-        cache,
-        data?.declineShoppingListInvite,
-        variables?.input.inviteId,
-      );
+      dropIfSpent(cache, data?.declineShoppingListInvite, variables?.input.id);
     },
   });
 
@@ -120,7 +113,7 @@ export function useAnswerListInvite() {
       present: 'none',
       // By token a refused one names no invite or an expired one; by id the
       // invite exists, so only its expiry is left.
-      copy: reference.inviteId
+      copy: reference.id
         ? {
             ...copy,
             [ErrorCode.ValidationFailed]: {

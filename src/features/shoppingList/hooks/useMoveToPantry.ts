@@ -80,7 +80,7 @@ export function useMoveToPantry({
       {
         today,
         input: {
-          shoppingListItemId: item.id,
+          id: item.id,
           pantryId: input.pantryId,
           pantryItemId,
           idempotencyKey: generateEntityId(),

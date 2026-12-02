@@ -6,7 +6,7 @@ import {
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   CompleteShoppingListDocument,
-  MarkShoppingListActiveDocument,
+  MarkShoppingListAsActiveDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useCompleteShoppingList } from '../useCompleteShoppingList';
 
@@ -122,13 +122,13 @@ describe('useCompleteShoppingList', () => {
       operationMocks: [
         {
           request: {
-            query: MarkShoppingListActiveDocument,
+            query: MarkShoppingListAsActiveDocument,
             variables: () => true,
           },
           result: {
             data: {
-              markShoppingListActive: {
-                __typename: 'MarkShoppingListActivePayload',
+              markShoppingListAsActive: {
+                __typename: 'MarkShoppingListAsActivePayload',
                 shoppingList: {
                   id: 'list-1',
                   status: 'ACTIVE',

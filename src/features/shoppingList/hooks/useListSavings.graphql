@@ -5,7 +5,7 @@
 # the list's store (useUpdateShoppingList) and a usual-store write
 # (useUsualStoreWrites, by this operation's name).
 query ListSavings($listId: ID!) {
-  shoppingListStoreSavings(input: { listId: $listId }) {
+  shoppingListStoreSavings(input: { shoppingListId: $listId }) {
     answeredAt
     candidates {
       store {

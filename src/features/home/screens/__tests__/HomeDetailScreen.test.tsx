@@ -482,7 +482,7 @@ describe('ownership', () => {
     await log.requested(TransferHomeOwnershipDocument);
 
     expect(inputOf(transfer.fired[0] ?? {})).toEqual({
-      homeId: HOME_ID,
+      id: HOME_ID,
       newOwnerId: 'user-2',
     });
   });

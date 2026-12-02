@@ -122,12 +122,12 @@ export function useRecipeReviews({
   const [toggleHelpfulMutation] = useMutation(ToggleReviewHelpfulDocument, {
     update: (cache, { data }, { variables }) => {
       if (!appliedPayload(data) || !variables?.input) return;
-      const { reviewId, isHelpful } = variables.input;
+      const { id, isHelpful } = variables.input;
       // Both fields are client-derived until the next GetRecipeReviews read —
       // see the mutation's selection for why the server's own values aren't
       // taken here.
       cache.modify({
-        id: cache.identify({ __typename: 'RecipeReview', id: reviewId }),
+        id: cache.identify({ __typename: 'RecipeReview', id }),
         fields: {
           helpful(existing: number = 0) {
             return isHelpful ? existing + 1 : Math.max(0, existing - 1);
@@ -235,7 +235,7 @@ export function useRecipeReviews({
     await settleMutation(
       () =>
         toggleHelpfulMutation({
-          variables: { input: { reviewId, isHelpful } },
+          variables: { input: { id: reviewId, isHelpful } },
         }),
       {
         document: ToggleReviewHelpfulDocument,

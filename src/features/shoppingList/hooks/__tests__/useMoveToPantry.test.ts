@@ -215,7 +215,7 @@ describe('moving a line to the pantry', () => {
     expect(variables).toEqual({
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       input: expect.objectContaining({
-        shoppingListItemId: 'line-1',
+        id: 'line-1',
         pantryId: 'pantry-1',
         pantryItemId: expect.any(String),
         idempotencyKey: expect.any(String),

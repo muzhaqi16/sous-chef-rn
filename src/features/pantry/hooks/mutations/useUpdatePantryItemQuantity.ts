@@ -102,7 +102,7 @@ export function useUpdatePantryItemQuantity({
       {
         today: todayKey(),
         input: {
-          pantryItemId: itemId,
+          id: itemId,
           // Separators normalized, fraction preserved: the server parses
           // this string itself and rejects a comma decimal outright.
           quantity: normalizeNumericTextForApi(quantityText),

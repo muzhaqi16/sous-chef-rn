@@ -11,7 +11,7 @@
 # Without a home there are no alerts to read; `$homeId` is then never sent on.
 query ItemByLookup(
   $lookup: ItemLookupInput!
-  $pantry: ID
+  $pantryId: ID
   $homeId: ID = ""
   $listId: ID = ""
   $withHome: Boolean = false
@@ -172,7 +172,7 @@ query ItemByLookup(
           }
         }
         # A count unit here is the add's package unit; a measure is not.
-        trackingUnit(pantry: $pantry) {
+        trackingUnit(pantryId: $pantryId) {
           id
           name
           symbol

@@ -131,7 +131,7 @@ const markDefault = ({ writes }: Setup, homeId: string) => {
   const inputs: MarkDefaultHomeInputs = { homeId, userId: 'user-1' };
   return writes.begin(
     MarkHomeAsDefaultDocument,
-    { input: { homeId }, today: TODAY },
+    { input: { id: homeId }, today: TODAY },
     inputs,
   );
 };

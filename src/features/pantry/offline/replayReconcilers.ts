@@ -59,7 +59,7 @@ export const reconcileCreatePantryItemReplay = adoptAnsweredStack('id');
  */
 export const reconcilePantryUsageReplay = adoptAnsweredStack('pantryItemId');
 export const reconcileRestockReplay = adoptAnsweredStack('id');
-export const reconcileConvertExpiredReplay = adoptAnsweredStack('pantryItemId');
+export const reconcileConvertExpiredReplay = adoptAnsweredStack('id');
 
 /** The stacks whose entries a stock check's answer refused. */
 const refusedStacks = (payload: unknown): ReadonlySet<string> =>

@@ -7,7 +7,7 @@ query SearchRecipes(
   $first: Int
   $after: String
 ) {
-  findRecipes(query: $query, filters: $filters, first: $first, after: $after) {
+  searchRecipes(query: $query, filters: $filters, first: $first, after: $after) {
     edges {
       cursor
       node {

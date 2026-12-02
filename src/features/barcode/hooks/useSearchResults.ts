@@ -189,7 +189,7 @@ export const useSearchResults = (
   } = useQuery(ItemByLookupDocument, {
     variables: {
       lookup: { upc: { code: barcode, format: upcFormat } },
-      pantry: pantryId,
+      pantryId,
       ...homeVariables,
       withShelfPrices,
     },
@@ -216,7 +216,7 @@ export const useSearchResults = (
       : {
           variables: {
             lookup: { sku: { sku: barcode } },
-            pantry: pantryId,
+            pantryId,
             ...homeVariables,
             withShelfPrices,
           },

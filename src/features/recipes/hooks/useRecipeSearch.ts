@@ -122,7 +122,7 @@ export async function fetchTextPage(
       // Nothing reads a search back from the cache, so it is never written.
       fetchPolicy: 'no-cache',
     });
-    const found = result.data?.findRecipes;
+    const found = result.data?.searchRecipes;
     if (!found) return { error: result.error };
     const { hasNextPage, endCursor } = found.pageInfo;
     const from = endCursor ? { query, filters, after: endCursor } : null;

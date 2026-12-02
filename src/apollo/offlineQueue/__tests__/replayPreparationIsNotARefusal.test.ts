@@ -78,7 +78,7 @@ const flatUnitEntry = () =>
     ...queuedMutationFor(UpdatePantryItemQuantityDocument),
     variables: {
       input: {
-        pantryItemId: 'pi-1',
+        id: 'pi-1',
         quantity: '2',
         unitId: 'unit-old',
         version: 3,

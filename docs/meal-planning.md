@@ -97,8 +97,8 @@ by name.
 
 **`graphql/mealTemplate.graphql`** — `GetMealTemplates`, `GetMealTemplate`,
 `GetMealTemplateForEdit`, `MealTemplateForEvent`; `CreateMealTemplate`,
-`UpdateMealTemplate`, `DeleteMealTemplate`, `AddTemplateItem`, `UpdateTemplateItem`,
-`RemoveTemplateItem`.
+`UpdateMealTemplate`, `DeleteMealTemplate`, `CreateMealTemplateItem`, `UpdateMealTemplateItem`,
+`DeleteMealTemplateItem`.
 
 **`hooks/useGenerateShoppingList.graphql`** — `GenerateShoppingListPlan`, the plan's
 ingredients; the rows go through `useAddShoppingRows`.
@@ -202,7 +202,7 @@ template, new template).
      `loadMore`) while the query is empty and filtered client-side by name with
      `filterByTerm`;
    - once the query is non-empty, an "add custom" row that calls `onAddCustomMeal`;
-   - at 3+ characters, the first page of `findRecipes` (`useRecipeTextSearch`; a newer
+   - at 3+ characters, the first page of `searchRecipes` (`useRecipeTextSearch`; a newer
      query supersedes the one in flight), leaving out saved recipes already listed. A
      held recipe is added by id; a catalog one is first opened through
      `upsertExternalRecipe`, then the recipe it returns is added;

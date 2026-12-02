@@ -177,10 +177,10 @@ mutation UpdateMealTemplate($input: UpdateMealTemplateInput!) {
   }
 }
 
-mutation AddTemplateItem($input: AddTemplateItemInput!) {
-  addTemplateItem(input: $input) {
+mutation CreateMealTemplateItem($input: CreateMealTemplateItemInput!) {
+  createMealTemplateItem(input: $input) {
     __typename
-    ... on AddTemplateItemPayload {
+    ... on CreateMealTemplateItemPayload {
       mealTemplate {
         id
         ...MealTemplateReaders
@@ -207,10 +207,10 @@ mutation AddTemplateItem($input: AddTemplateItemInput!) {
   }
 }
 
-mutation UpdateTemplateItem($input: UpdateTemplateItemInput!) {
-  updateTemplateItem(input: $input) {
+mutation UpdateMealTemplateItem($input: UpdateMealTemplateItemInput!) {
+  updateMealTemplateItem(input: $input) {
     __typename
-    ... on UpdateTemplateItemPayload {
+    ... on UpdateMealTemplateItemPayload {
       mealTemplateItem {
         id
         ...MealTemplateItemReaders
@@ -238,10 +238,10 @@ mutation UpdateTemplateItem($input: UpdateTemplateItemInput!) {
   }
 }
 
-mutation RemoveTemplateItem($input: RemoveTemplateItemInput!) {
-  removeTemplateItem(input: $input) {
+mutation DeleteMealTemplateItem($input: DeleteMealTemplateItemInput!) {
+  deleteMealTemplateItem(input: $input) {
     __typename
-    ... on RemoveTemplateItemPayload {
+    ... on DeleteMealTemplateItemPayload {
       mealTemplateItem {
         id
       }

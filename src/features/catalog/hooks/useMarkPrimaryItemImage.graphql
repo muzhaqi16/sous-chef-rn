@@ -12,10 +12,10 @@
 # `imageUrl` rides along because it is the single-image field every list row and
 # card reads; without it the gallery reorders while every card still shows the
 # demoted photo until the next refetch.
-mutation MarkPrimaryItemImage($input: MarkPrimaryItemImageInput!) {
-  markPrimaryItemImage(input: $input) {
+mutation MarkItemImageAsPrimary($input: MarkItemImageAsPrimaryInput!) {
+  markItemImageAsPrimary(input: $input) {
     __typename
-    ... on MarkPrimaryItemImagePayload {
+    ... on MarkItemImageAsPrimaryPayload {
       item {
         id
         ...ItemReaders

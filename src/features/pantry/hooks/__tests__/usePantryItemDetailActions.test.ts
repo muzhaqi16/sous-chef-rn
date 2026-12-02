@@ -544,7 +544,7 @@ describe('discarding what expired', () => {
 
       expect(convert.fired).toEqual([
         expect.objectContaining({
-          input: expect.objectContaining({ pantryItemId: 'item-1' }),
+          input: expect.objectContaining({ id: 'item-1' }),
         }),
       ]);
       expect(toastService.success).toHaveBeenCalledWith(toast());

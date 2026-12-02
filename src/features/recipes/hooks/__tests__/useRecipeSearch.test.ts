@@ -23,7 +23,7 @@ import { SearchRecipesDocument } from '../useRecipeSearch.generated';
 import { CatalogRecipesByIngredientsDocument } from '../useCatalogDiscovery.generated';
 
 type Found = NonNullable<
-  MockDataFor<typeof SearchRecipesDocument>['findRecipes']
+  MockDataFor<typeof SearchRecipesDocument>['searchRecipes']
 >;
 type FoundEdge = NonNullable<NonNullable<Found['edges']>[number]>;
 
@@ -54,7 +54,7 @@ const page = (
     catalogAvailable?: boolean;
   } = {},
 ): MockDataFor<typeof SearchRecipesDocument> => ({
-  findRecipes: {
+  searchRecipes: {
     edges,
     pageInfo: { endCursor, hasNextPage },
     catalogAvailable,
@@ -326,7 +326,7 @@ describe('useRecipeSearch', () => {
     expect(result.current.rows).toHaveLength(1);
     expect(Object.keys(cache.extract().ROOT_QUERY ?? {})).not.toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/^(findRecipes|catalogRecipesByIngredients)/),
+        expect.stringMatching(/^(searchRecipes|catalogRecipesByIngredients)/),
       ]),
     );
   });

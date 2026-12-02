@@ -145,7 +145,7 @@ function buildShareLinkMock(
             : target === 'list'
             ? {
                 targetType: ShareLinkTargetType.ListJoin,
-                listId: 'list-1',
+                shoppingListId: 'list-1',
                 name: 'Groceries',
               }
             : {

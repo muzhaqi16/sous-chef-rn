@@ -263,10 +263,10 @@ mutation UpdateSuggestionDismissal($input: UpdateSuggestionDismissalInput!) {
 # Not to be confused with createItemSuggestion (src/hooks/items/useSuggestItemEdit.graphql),
 # which proposes a structured diff and is reachable only from the barcode scan
 # flow, where the user is looking at the item's full details.
-mutation MarkItemForReview($input: MarkItemForReviewInput!) {
-  markItemForReview(input: $input) {
+mutation CreateItemReport($input: CreateItemReportInput!) {
+  createItemReport(input: $input) {
     __typename
-    ... on MarkItemForReviewPayload {
+    ... on CreateItemReportPayload {
       # A repeat of the caller's own open report: nothing new was recorded.
       alreadyReported
       item {

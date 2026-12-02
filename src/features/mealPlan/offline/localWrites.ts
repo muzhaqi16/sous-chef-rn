@@ -7,7 +7,7 @@ import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import type { LocalWrite } from '#apollo/pendingWrites/types';
 import {
   TemplateCategory,
-  type AddTemplateItemInput,
+  type CreateMealTemplateItemInput,
   type CreateMealPlanInput,
   type CreateMealPlanItemInput,
   type CreateMealTemplateInput,
@@ -52,12 +52,12 @@ import {
   UpdateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import {
-  AddTemplateItemDocument,
+  CreateMealTemplateItemDocument,
   CreateMealTemplateDocument,
   DeleteMealTemplateDocument,
-  RemoveTemplateItemDocument,
+  DeleteMealTemplateItemDocument,
   UpdateMealTemplateDocument,
-  UpdateTemplateItemDocument,
+  UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 
 const idOf = (value: unknown): string | undefined =>
@@ -163,11 +163,11 @@ export const removeTemplate: LocalWrite = {
   },
 };
 
-export type AddTemplateItemInputs = {
-  item: AddTemplateItemInput & { id: string };
+export type CreateTemplateItemInputs = {
+  item: CreateMealTemplateItemInput & { id: string };
 };
 
-const showTemplateItem: LocalWrite<AddTemplateItemInputs>['apply'] = (
+const showTemplateItem: LocalWrite<CreateTemplateItemInputs>['apply'] = (
   cache,
   { inputs: { item } },
 ) => {
@@ -178,7 +178,7 @@ const showTemplateItem: LocalWrite<AddTemplateItemInputs>['apply'] = (
   );
 };
 
-export const addTemplateItem: LocalWrite<AddTemplateItemInputs> = {
+export const createTemplateItem: LocalWrite<CreateTemplateItemInputs> = {
   apply: showTemplateItem,
   // The answer states the row, so only its edge is the write's; an answer
   // without one leaves the row as the device wrote it.
@@ -246,15 +246,15 @@ export const deleteMealTemplateWrite = bindLocalWrite(
   DeleteMealTemplateDocument,
   removeTemplate,
 );
-export const addTemplateItemWrite = bindLocalWrite(AddTemplateItemDocument, {
-  ...addTemplateItem,
-  subject: { mints: true },
-});
-export const updateTemplateItemWrite = bindLocalWrite(
-  UpdateTemplateItemDocument,
+export const createMealTemplateItemWrite = bindLocalWrite(
+  CreateMealTemplateItemDocument,
+  createTemplateItem,
+);
+export const updateMealTemplateItemWrite = bindLocalWrite(
+  UpdateMealTemplateItemDocument,
   entityFields,
 );
-export const removeTemplateItemWrite = bindLocalWrite(
-  RemoveTemplateItemDocument,
+export const deleteMealTemplateItemWrite = bindLocalWrite(
+  DeleteMealTemplateItemDocument,
   removeTemplateItem,
 );

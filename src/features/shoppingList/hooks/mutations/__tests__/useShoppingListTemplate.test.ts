@@ -15,7 +15,7 @@ import {
   CreateShoppingListDocument,
   GetShoppingListDetailsDocument,
   GetShoppingListItemsFilteredDocument,
-  MarkAsTemplateDocument,
+  MarkShoppingListAsTemplateDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
 import { useShoppingListTemplate } from '../useShoppingListTemplate';
@@ -67,8 +67,11 @@ describe('useShoppingListTemplate', () => {
       cache,
       operationMocks: [
         {
-          request: { query: MarkAsTemplateDocument, variables: () => true },
-          result: { data: { markAsTemplate: null } },
+          request: {
+            query: MarkShoppingListAsTemplateDocument,
+            variables: () => true,
+          },
+          result: { data: { markShoppingListAsTemplate: null } },
         },
       ],
     });
@@ -91,10 +94,13 @@ describe('useShoppingListTemplate', () => {
       cache,
       operationMocks: [
         {
-          request: { query: MarkAsTemplateDocument, variables: () => true },
+          request: {
+            query: MarkShoppingListAsTemplateDocument,
+            variables: () => true,
+          },
           result: {
             data: {
-              markAsTemplate: {
+              markShoppingListAsTemplate: {
                 __typename: 'ValidationError',
                 code: 'VALIDATION_FAILED',
                 message: 'bad',

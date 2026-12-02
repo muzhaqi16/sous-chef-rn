@@ -48,7 +48,7 @@ export function useWastePantryItemBatch() {
       {
         today: todayKey(),
         input: {
-          batchId: batch.id,
+          id: batch.id,
           wasteReason,
           isComposted,
           isRecycled,

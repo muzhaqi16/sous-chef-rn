@@ -367,15 +367,10 @@ export type WasteBatchInputs = {
 
 /** A whole batch thrown out: it is wasted, and its stack holds that much less. */
 export const wasteBatch: LocalWrite<WasteBatchInputs> = {
-  subject: { key: 'batchId' },
   // It moves its stack, so it stays behind that stack's writes.
   orderedBy: ({ inputs: { pantryItemId } }) => pantryItemId,
   apply(cache, { variables, inputs: { pantryItemId, held, now } }) {
-    const input: unknown = variables.input;
-    const batchId =
-      isRecord(input) && typeof input.batchId === 'string'
-        ? input.batchId
-        : null;
+    const batchId = inputIdOf(variables);
     const batch = batchId && { __typename: 'PantryItemBatch', id: batchId };
     if (!batch || !isHeld(cache, batch)) return;
     writeEntityFields(cache, batch, {
@@ -571,7 +566,9 @@ export const updatePantryItemWrite = bindLocalWrite(
 );
 export const updatePantryItemQuantityWrite = bindLocalWrite(
   UpdatePantryItemQuantityDocument,
-  { ...setStock, subject: { key: 'pantryItemId' } },
+  // Stated, or the queue reads a type off its input's name:
+  // `PantryItemQuantity`, which is no type.
+  { ...setStock, subject: { key: 'id' } },
 );
 export const adjustPantryItemQuantityWrite = bindLocalWrite(
   AdjustPantryItemQuantityDocument,
@@ -598,11 +595,11 @@ export const restockPantryItemWrite = bindLocalWrite(
 );
 export const convertExpiredToWasteWrite = bindLocalWrite(
   ConvertExpiredToWasteDocument,
-  { ...discardExpired, subject: { key: 'pantryItemId' } },
+  discardExpired,
 );
 export const openPantryItemBatchWrite = bindLocalWrite(
   OpenPantryItemBatchDocument,
-  { ...entityFields, subject: { key: 'batchId' } },
+  entityFields,
 );
 export const wastePantryItemBatchWrite = bindLocalWrite(
   WastePantryItemBatchDocument,
@@ -636,13 +633,6 @@ export const markPantryAsDefaultWrite = bindLocalWrite(
 
 const stackIdOf = (variables: OperationVariables): string | null =>
   stackOf(variables)?.id ?? null;
-
-const batchIdOf = (variables: OperationVariables): string | null => {
-  const input: unknown = variables.input;
-  return isRecord(input) && typeof input.batchId === 'string'
-    ? input.batchId
-    : null;
-};
 
 /** A stack's batches, removed with it. */
 const removeBatchesOf = (edit: RowEdit, pantryItemId: string) => {
@@ -857,7 +847,7 @@ const drawStockRows: RowMutator<DrawStockInputs> = {
 /** A whole batch thrown out: it is wasted, and its stack holds that much less. */
 const wasteBatchRows: RowMutator<WasteBatchInputs> = {
   apply: (edit, { variables, inputs: { pantryItemId, held, now } }) => {
-    const batchId = batchIdOf(variables);
+    const batchId = inputIdOf(variables);
     if (!batchId || !edit.read(PANTRY_ITEM_BATCH_TABLE, batchId)) return;
     edit.patch(PANTRY_ITEM_BATCH_TABLE, batchId, {
       status: BatchStatus.Wasted,

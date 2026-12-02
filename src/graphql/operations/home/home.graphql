@@ -64,7 +64,7 @@ query ResolveShareLink($code: String!) {
   resolveShareLink(code: $code) {
     targetType
     homeId
-    listId
+    shoppingListId
     name
     alreadyMember
     memberCount

@@ -122,7 +122,7 @@ function expectConvertSent(fired: CapturedOperation[]) {
     today: todayKey(),
     batchesFirst: 100,
     input: {
-      pantryItemId: 'item-1',
+      id: 'item-1',
       idempotencyKey: expect.any(String),
       today: todayKey(),
     },

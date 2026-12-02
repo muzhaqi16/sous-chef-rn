@@ -25,7 +25,7 @@ export function useOpenPantryItemBatch({
       {
         today: todayKey(),
         input: {
-          batchId,
+          id: batchId,
           today: todayKey(),
           idempotencyKey: generateEntityId(),
         },

@@ -214,7 +214,7 @@ const quantityWrite = (id: string) =>
     ...queuedMutationFor(UpdatePantryItemQuantityDocument),
     variables: {
       input: {
-        pantryItemId: 'item-1',
+        id: 'item-1',
         quantity: '3',
         unitId: 'unit-1',
         version: 1,

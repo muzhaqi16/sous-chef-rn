@@ -112,7 +112,7 @@ async function markDefault(homeId: string): Promise<void> {
     markHomeAsDefault: { __typename: string };
   }>(
     `mutation ($input: MarkHomeAsDefaultInput!) { markHomeAsDefault(input: $input) { __typename ${ERROR} } }`,
-    { input: { homeId } },
+    { input: { id: homeId } },
   );
   payloadOf(markHomeAsDefault, 'MarkHomeAsDefaultPayload');
 }

@@ -40,8 +40,8 @@ import {
   DeleteShoppingListReminderDocument,
   GetShoppingListDetailsDocument,
   GetShoppingListTemplatesDocument,
-  MarkAsTemplateDocument,
-  MarkShoppingListActiveDocument,
+  MarkShoppingListAsTemplateDocument,
+  MarkShoppingListAsActiveDocument,
   MarkShoppingListAsDefaultDocument,
   RemoveCollaboratorDocument,
   UpdateShoppingListDocument,
@@ -462,7 +462,7 @@ describe('its status', () => {
   });
 
   it('is made active again once done', async () => {
-    const reactivate = recordMock(MarkShoppingListActiveDocument, {
+    const reactivate = recordMock(MarkShoppingListAsActiveDocument, {
       held: true,
     });
     await openSettings(settingsList({ status: ListStatus.Completed }), [
@@ -470,7 +470,7 @@ describe('its status', () => {
     ]);
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.reactivateList')));
-    await log.requested(MarkShoppingListActiveDocument);
+    await log.requested(MarkShoppingListAsActiveDocument);
 
     expect(reactivate.fired[0]).toMatchObject({ input: { id: 'sl1' } });
   });
@@ -633,11 +633,11 @@ describe('its repeats, reminder and template', () => {
   });
 
   it('is saved as a template under its name', async () => {
-    const mark = recordMock(MarkAsTemplateDocument, { held: true });
+    const mark = recordMock(MarkShoppingListAsTemplateDocument, { held: true });
     await openSettings(settingsList(), [mark]);
 
     fireEvent.press(screen.getByText(t('labels.saveAsTemplate')));
-    await log.requested(MarkAsTemplateDocument);
+    await log.requested(MarkShoppingListAsTemplateDocument);
 
     expect(mark.fired[0]).toMatchObject({
       input: { id: 'sl1', templateName: 'Weekly Groceries' },

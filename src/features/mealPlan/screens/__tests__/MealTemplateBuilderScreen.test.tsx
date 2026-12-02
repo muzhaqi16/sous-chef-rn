@@ -23,12 +23,12 @@ import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
-  AddTemplateItemDocument,
+  CreateMealTemplateItemDocument,
   CreateMealTemplateDocument,
   GetMealTemplateForEditDocument,
-  RemoveTemplateItemDocument,
+  DeleteMealTemplateItemDocument,
   UpdateMealTemplateDocument,
-  UpdateTemplateItemDocument,
+  UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
@@ -380,10 +380,10 @@ describe('an edited template', () => {
   });
 
   it('saves an edited meal in place, keeping its recipe, and clears the form', async () => {
-    const updated = recordMock(UpdateTemplateItemDocument, {
+    const updated = recordMock(UpdateMealTemplateItemDocument, {
       data: {
-        updateTemplateItem: {
-          __typename: 'UpdateTemplateItemPayload',
+        updateMealTemplateItem: {
+          __typename: 'UpdateMealTemplateItemPayload',
           mealTemplateItem: { id: 'item-1' },
         },
       },
@@ -397,7 +397,7 @@ describe('an edited template', () => {
     await user.press(
       screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
     );
-    await log.landed(UpdateTemplateItemDocument);
+    await log.landed(UpdateMealTemplateItemDocument);
     await act(async () => undefined);
 
     expect(sent(updated)).toMatchObject({ id: 'item-1', servings: 6 });
@@ -406,8 +406,8 @@ describe('an edited template', () => {
   });
 
   it('adds a meal on the day typed, and removes a saved one', async () => {
-    const added = recordMock(AddTemplateItemDocument, { held: true });
-    const removed = recordMock(RemoveTemplateItemDocument, { held: true });
+    const added = recordMock(CreateMealTemplateItemDocument, { held: true });
+    const removed = recordMock(DeleteMealTemplateItemDocument, { held: true });
     openBuilder({ template: templateRead(), answers: [added, removed] });
     await log.landed(GetMealTemplateForEditDocument);
     const user = userEvent.setup();
@@ -420,13 +420,13 @@ describe('an edited template', () => {
     await user.press(
       screen.getByTestId(mealPlanTestIDs.templateSubmitItemButton),
     );
-    await log.requested(AddTemplateItemDocument);
+    await log.requested(CreateMealTemplateItemDocument);
     expect(sent(added)).toMatchObject({ templateId: 'tpl-1', dayOffset: 2 });
 
     await user.press(
       screen.getByLabelText(t('a11y.removeNamed', { name: 'Lasagna' })),
     );
-    await log.requested(RemoveTemplateItemDocument);
+    await log.requested(DeleteMealTemplateItemDocument);
     expect(sent(removed)).toMatchObject({ id: 'item-1' });
   });
 

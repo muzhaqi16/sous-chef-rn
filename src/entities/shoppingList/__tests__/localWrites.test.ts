@@ -905,7 +905,7 @@ describe('moving a line to the pantry', () => {
         input: {
           pantryId: 'pantry-1',
           pantryItemId: 'minted',
-          shoppingListItemId: 'held',
+          id: 'held',
           removeFromList,
         },
       },

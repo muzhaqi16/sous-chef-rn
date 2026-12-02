@@ -103,7 +103,7 @@ describe('prepareReplay', () => {
     const replayed = await prepare(
       queued(MoveShoppingItemToPantryDocument, {
         input: {
-          shoppingListItemId: 'line-1',
+          id: 'line-1',
           pantryId: 'pantry-1',
           amount: { measured: { quantity: 1 } },
           idempotencyKey: 'key-1',
@@ -199,7 +199,7 @@ describe('prepareReplay', () => {
 
     it('re-resolves a flat unit id only after a refusal named it retired', async () => {
       const mutation = queued(UpdatePantryItemQuantityDocument, {
-        input: { pantryItemId: 'row-1', quantity: '2', unitId: 'unit-old' },
+        input: { id: 'row-1', quantity: '2', unitId: 'unit-old' },
       });
       const cache = cacheWithUnit('unit-old', 'tbsp');
       const unitIdForSymbol = jest.fn(async (symbol: string) =>

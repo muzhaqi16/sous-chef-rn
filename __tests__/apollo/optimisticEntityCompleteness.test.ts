@@ -71,7 +71,7 @@ import {
   GetMealTemplateForEditDocument,
   MealTemplateForEventDocument,
   CreateMealTemplateDocument,
-  UpdateTemplateItemDocument,
+  UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import {
   readPlanSource,
@@ -664,7 +664,7 @@ describe('optimistic entity completeness', () => {
       const cache = await seedPantryCache();
       const variables = {
         input: {
-          shoppingListItemId: 'list-item-1',
+          id: 'list-item-1',
           pantryId: 'pantry-1',
           amount: { measured: { quantity: 1 } },
         },
@@ -1763,7 +1763,7 @@ describe('optimistic entity completeness', () => {
       'src/features/mealPlan/cache/mealPlanItem.ts':
         'covered: the local meal cases above (the plan listing it, GetMealPlan after an add), and CreateMealPlanItem is compared below against the meals GetMealPlan reads',
       'src/features/mealPlan/cache/mealTemplateItem.ts':
-        'covered: the local item cases above (GetMealTemplate and GetMealTemplateForEdit after an add), and UpdateTemplateItem is compared below against both',
+        'covered: the local item cases above (GetMealTemplate and GetMealTemplateForEdit after an add), and UpdateMealTemplateItem is compared below against both',
       'src/features/mealPlan/hooks/useMealPlanSubscriptions.ts':
         'covered: both event read-backs (MealPlanForEvent, MealTemplateForEvent) are compared below — it links a bare ref, so completeness rests entirely on the read-back',
       'src/features/recipes/cache/favorites.ts':
@@ -1973,17 +1973,17 @@ describe('optimistic entity completeness', () => {
         'mealPlanItemsConnection',
       );
       expectWriterCoversReader(
-        UpdateTemplateItemDocument,
+        UpdateMealTemplateItemDocument,
         'mealTemplateItem',
         GetMealTemplateDocument,
-        'MealTemplateItem (updateTemplateItem)',
+        'MealTemplateItem (updateMealTemplateItem)',
         'itemsConnection',
       );
       expectWriterCoversReader(
-        UpdateTemplateItemDocument,
+        UpdateMealTemplateItemDocument,
         'mealTemplateItem',
         GetMealTemplateForEditDocument,
-        'MealTemplateItem (updateTemplateItem, read by the editor)',
+        'MealTemplateItem (updateMealTemplateItem, read by the editor)',
         'itemsConnection',
       );
     });

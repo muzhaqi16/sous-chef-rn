@@ -10,7 +10,7 @@ import { cacheShows } from '#/test-utils/cacheWaits';
 import {
   CreateMealTemplateDocument,
   UpdateMealTemplateDocument,
-  AddTemplateItemDocument,
+  CreateMealTemplateItemDocument,
   GetMealTemplateForEditDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
@@ -174,10 +174,13 @@ describe('useMealTemplateEditor', () => {
     const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
       operationMocks: [
         {
-          request: { query: AddTemplateItemDocument, variables: () => true },
+          request: {
+            query: CreateMealTemplateItemDocument,
+            variables: () => true,
+          },
           result: {
             data: {
-              addTemplateItem: {
+              createMealTemplateItem: {
                 __typename: 'ValidationError',
                 code: 'VALIDATION_FAILED',
                 message: 'nope',
@@ -208,7 +211,7 @@ describe('updateItem maps the @oneOf meal ref onto BOTH fields', () => {
     MealTemplateItemFragmentDoc,
   } = require('#features/mealPlan/graphql/mealPlanFragments.generated');
   const {
-    UpdateTemplateItemDocument,
+    UpdateMealTemplateItemDocument,
   } = require('#features/mealPlan/graphql/mealTemplate.generated');
 
   const RECIPE = {
@@ -250,8 +253,8 @@ describe('updateItem maps the @oneOf meal ref onto BOTH fields', () => {
   // Queued: no server response arrives, so whatever the local write left is
   // what the user sees — which is the whole point of the finding.
   const queuedUpdate = {
-    request: { query: UpdateTemplateItemDocument, variables: () => true },
-    result: { data: { updateTemplateItem: null } },
+    request: { query: UpdateMealTemplateItemDocument, variables: () => true },
+    result: { data: { updateMealTemplateItem: null } },
     maxUsageCount: Number.POSITIVE_INFINITY,
   };
 
@@ -336,8 +339,8 @@ describe('updateItem maps the @oneOf meal ref onto BOTH fields', () => {
 
 describe("a row loaded by the editor's own query", () => {
   const {
-    UpdateTemplateItemDocument,
-    RemoveTemplateItemDocument,
+    UpdateMealTemplateItemDocument,
+    DeleteMealTemplateItemDocument,
   } = require('#features/mealPlan/graphql/mealTemplate.generated');
 
   // `GetMealTemplateForEdit` selects `recipe`, so a row the editor loaded
@@ -423,7 +426,7 @@ describe("a row loaded by the editor's own query", () => {
     const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
       cache,
       operationMocks: [
-        queued(UpdateTemplateItemDocument, 'updateTemplateItem'),
+        queued(UpdateMealTemplateItemDocument, 'updateMealTemplateItem'),
       ],
     });
 
@@ -460,7 +463,7 @@ describe("a row loaded by the editor's own query", () => {
       operationMocks: [
         {
           request: {
-            query: UpdateTemplateItemDocument,
+            query: UpdateMealTemplateItemDocument,
             variables: () => true,
           },
           error: new Error('refused'),
@@ -526,7 +529,7 @@ describe("a row loaded by the editor's own query", () => {
       operationMocks: [
         {
           request: {
-            query: UpdateTemplateItemDocument,
+            query: UpdateMealTemplateItemDocument,
             variables: () => true,
           },
           error: new Error('refused'),
@@ -568,7 +571,7 @@ describe("a row loaded by the editor's own query", () => {
       operationMocks: [
         {
           request: {
-            query: RemoveTemplateItemDocument,
+            query: DeleteMealTemplateItemDocument,
             variables: () => true,
           },
           error: new Error('refused'),
@@ -604,7 +607,7 @@ describe("a row loaded by the editor's own query", () => {
     const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
       cache,
       operationMocks: [
-        queued(RemoveTemplateItemDocument, 'removeTemplateItem'),
+        queued(DeleteMealTemplateItemDocument, 'deleteMealTemplateItem'),
       ],
     });
 
@@ -627,8 +630,11 @@ describe("a row loaded by the editor's own query", () => {
       cache,
       operationMocks: [
         {
-          request: { query: AddTemplateItemDocument, variables: () => true },
-          result: { data: { addTemplateItem: null } }, // queued
+          request: {
+            query: CreateMealTemplateItemDocument,
+            variables: () => true,
+          },
+          result: { data: { createMealTemplateItem: null } }, // queued
           maxUsageCount: Number.POSITIVE_INFINITY,
         },
       ],
@@ -660,7 +666,10 @@ describe("a row loaded by the editor's own query", () => {
       cache,
       operationMocks: [
         {
-          request: { query: AddTemplateItemDocument, variables: () => true },
+          request: {
+            query: CreateMealTemplateItemDocument,
+            variables: () => true,
+          },
           error: new Error('refused'),
           maxUsageCount: Number.POSITIVE_INFINITY,
         },

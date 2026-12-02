@@ -118,7 +118,7 @@ describe('useWastePantryItemBatch (local-first)', () => {
                 __typename: 'ValidationError',
                 code: ErrorCode.ValidationFailed,
                 message: 'bad batch',
-                issues: [{ path: 'batchId' }],
+                issues: [{ path: 'id' }],
               },
             },
           },
@@ -139,11 +139,11 @@ describe('useWastePantryItemBatch (local-first)', () => {
     });
     // A union-error payload carries no transport error, so onError never fires —
     // the hook must surface its own alert rather than reverting silently.
-    // Localized copy for the field the refusal named (`batchId`), not the
+    // Its own localized copy, as none names the field (`id`), not the
     // server's English "bad batch".
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
-      'That batch is no longer available. Refresh and try again.',
+      'Could not mark this as wasted.',
     );
   });
 });

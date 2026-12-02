@@ -31,7 +31,7 @@ export function useMovePantryItem() {
       () =>
         changeItem({
           variables: {
-            input: { pantryItemId: stack.id, itemId, version: stack.version },
+            input: { id: stack.id, itemId, version: stack.version },
             today: todayKey(),
           },
         }),

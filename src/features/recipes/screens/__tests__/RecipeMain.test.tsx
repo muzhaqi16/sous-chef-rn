@@ -379,7 +379,7 @@ const searchAnswer = (
     catalogAvailable = true,
   }: { hasNextPage?: boolean; catalogAvailable?: boolean } = {},
 ): MockDataFor<typeof SearchRecipesDocument> => ({
-  findRecipes: {
+  searchRecipes: {
     __typename: 'RecipeSearchNodeConnection',
     edges: names.map((name, index) => ({
       __typename: 'RecipeSearchNodeEdge',

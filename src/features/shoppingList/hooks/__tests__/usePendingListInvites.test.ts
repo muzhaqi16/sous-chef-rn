@@ -226,7 +226,7 @@ describe('usePendingListInvites', () => {
     await drainTimers();
     expect(onAccepted).toHaveBeenCalledWith('list-1');
 
-    expect(accept.fired).toEqual([{ input: { inviteId: 'inv-1' } }]);
+    expect(accept.fired).toEqual([{ input: { id: 'inv-1' } }]);
     expect(pendingIds(cache)).toEqual(['inv-2']);
     expect(listIds(cache)).toEqual(
       expect.arrayContaining(['list-own', 'list-1']),
@@ -259,7 +259,7 @@ describe('usePendingListInvites', () => {
     await drainTimers();
     expect(toastService.success).toHaveBeenCalled();
 
-    expect(decline.fired).toEqual([{ input: { inviteId: 'inv-1' } }]);
+    expect(decline.fired).toEqual([{ input: { id: 'inv-1' } }]);
     expect(toastService.success).toHaveBeenCalledWith(
       'Declined invitation to Weekly groceries',
     );

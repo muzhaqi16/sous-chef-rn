@@ -10,7 +10,7 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { Money } from '#domain/money';
 import {
   completeShoppingListWrite,
-  markShoppingListActiveWrite,
+  markShoppingListAsActiveWrite,
 } from '#features/shoppingList/offline/localWrites';
 
 export function useCompleteShoppingList() {
@@ -18,7 +18,7 @@ export function useCompleteShoppingList() {
   const complete = useLocalWrite(completeShoppingListWrite, {
     fallback: t('shoppingListScreens.failedToComplete'),
   });
-  const reactivate = useLocalWrite(markShoppingListActiveWrite, {
+  const reactivate = useLocalWrite(markShoppingListAsActiveWrite, {
     fallback: t('shoppingListScreens.failedToReactivate'),
   });
 
