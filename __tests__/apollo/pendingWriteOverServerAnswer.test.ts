@@ -52,6 +52,8 @@ jest.mock('#apollo/links/index', () => {
 });
 
 jest.mock('#apollo/pendingWrites/localWriteRegistry', () => ({
+  // The probe's writes are no row's, so the replica leaves them to Apollo.
+  ROW_MUTATORS: {},
   LOCAL_WRITES: {
     TickRow: {
       apply: (cache: {
