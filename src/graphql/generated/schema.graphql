@@ -7101,6 +7101,20 @@ enum MealTemplateOrderField {
   USAGE_COUNT
 }
 
+"""The local time the caller eats one meal at"""
+type MealTime {
+  """The meal"""
+  mealType: MealType!
+  """
+  When the meal is eaten, as HH:mm from 00:00 to 23:59: a wall-clock time
+  with no zone, which the app reads on the device's local clock. A cooking
+  reminder counts back from the same time, in the zone scheduled
+  notifications are timed in. Null when the meal has no set time; such a meal
+  gets no cooking reminder.
+  """
+  time: String
+}
+
 """
 Identifies the type of meal for meal planning and recipe categorization
 """
@@ -17514,6 +17528,12 @@ type User {
   ): HomeConnection!
   """The user's unique identifier"""
   id: ID!
+  """
+  When the user eats each meal: one entry per MealType, keyed by the meal.
+  The cooking reminders count back from the same times. Empty for anyone but
+  the user themselves.
+  """
+  mealTimes: [MealTime!]!
   """
   The user's ACTIVE home memberships, newest first by default. Empty unless
   the caller is this user or an admin.
