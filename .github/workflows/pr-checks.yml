@@ -309,6 +309,48 @@ jobs:
           path: ~/.cache/jest
           key: ${{ runner.os }}-jest-${{ hashFiles('package-lock.json') }}-unit-${{ matrix.shard }}-${{ github.sha }}
 
+  # The unit suites with the local replica on, while the scopes move to rows
+  # (`move-feed-scopes-to-local-replica` group 7): it lists the suites still
+  # reading Apollo's copy and holds no merge. It goes with the flag.
+  unit-tests-replica:
+    name: Unit Tests, replica on (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      FEATURE_FLAGS: localReplica=on
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: 'npm'
+
+      - name: Install dependencies and generate GraphQL types
+        uses: ./.github/actions/setup-deps
+
+      - name: Restore Jest cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/jest
+          key: ${{ runner.os }}-jest-${{ hashFiles('package-lock.json') }}-unit-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-jest-${{ hashFiles('package-lock.json') }}-unit-${{ matrix.shard }}-
+            ${{ runner.os }}-jest-${{ hashFiles('package-lock.json') }}-
+
+      - name: Run unit tests with the replica on
+        run: >-
+          npm test -- --selectProjects=mobile --shard=${{ matrix.shard }}/3
+          --cacheDirectory="$HOME/.cache/jest"
+
   # The suites that read or type-check the whole tree (Jest's `whole-tree`
   # project) and the core run without React Native, beside the unit shards.
   # Their coverage joins the merge: core-portability loads every core file.
