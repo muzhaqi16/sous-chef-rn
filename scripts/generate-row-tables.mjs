@@ -9,7 +9,8 @@
  * Usage:  node scripts/generate-row-tables.mjs [--check]
  *   --check  fail when the file is stale, and write nothing.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import {
   getNamedType,
   isEnumType,
@@ -350,6 +351,8 @@ ${tables.map(table => `  ${table.constant},`).join('\n')}
     }
     console.log(`✓ ${tables.length} ${scope.name} row tables up to date`);
   } else if (current !== next) {
+    // A scope's folder can hold only generated files, absent from a checkout.
+    mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, next);
     console.log(`✓ wrote ${tables.length} ${scope.name} row tables`);
   } else {
