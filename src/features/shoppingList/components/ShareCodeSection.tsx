@@ -14,6 +14,7 @@ import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { getFormAnimationPreset } from '#constants/animations';
 import { buildJoinListUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
+import { trackInviteShared } from '#domain/growthEvents';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { motion } from '#theme/motion';
 
@@ -75,6 +76,8 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
   const handleCopyShareCode = () => {
     if (shareCode) {
       Clipboard.setString(shareCode);
+      // A tap while the last copy still shows is the same invite.
+      if (!copied) trackInviteShared('list', 'code');
       setCopied(true);
     }
   };
@@ -83,7 +86,11 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
     if (shareCode) {
       // Prefer the server-built link; fall back to the client builder.
       const url = shareLinkUrl ?? buildJoinListUrl(shareCode);
-      void shareUrl(url, t('shoppingListScreens.shareLinkMessage'));
+      void shareUrl(url, t('shoppingListScreens.shareLinkMessage')).then(
+        shared => {
+          if (shared) trackInviteShared('list', 'link');
+        },
+      );
     }
   };
 

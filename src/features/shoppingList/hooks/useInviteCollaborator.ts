@@ -4,6 +4,7 @@ import type { CollaboratorRole } from '#graphql/generated/schemaTypes';
 import { createAddToParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { settleMutation } from '#apollo/utils/settleMutation';
+import { trackInviteShared } from '#domain/growthEvents';
 
 const addCollaboratorToCache = createAddToParentConnectionUpdater(
   'ShoppingList',
@@ -44,7 +45,9 @@ export function useInviteCollaborator(listId: string) {
         }),
       { document: AddCollaboratorDocument, fallback: failureMessage },
     );
-    return settled.status !== 'failed';
+    if (settled.status === 'failed') return false;
+    trackInviteShared('list', 'email');
+    return true;
   };
 
   return { inviteCollaborator };

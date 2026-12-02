@@ -167,6 +167,23 @@ export interface ReviewPrompt {
   request(): void;
 }
 
+/**
+ * What the store said about this install: the `referrer` its link carried
+ * (a query string, empty when none) and when the install began, in ms.
+ */
+export interface InstallReferral {
+  referrer: string;
+  installBeganAt: number;
+}
+
+/**
+ * The store's install referrer; null where the store keeps none (iOS) or never
+ * will. Rejects when the store cannot answer NOW, so a later launch asks again.
+ */
+export interface InstallReferrer {
+  read(): Promise<InstallReferral | null>;
+}
+
 /** Whether the device's place may be read; `null` until the person is asked. */
 export type LocationAccess = 'granted' | 'denied' | 'blocked' | 'unavailable';
 
@@ -197,7 +214,7 @@ export interface NavigationIntents {
   goBack(): void;
   toAuth(): void;
   toVerifyEmail(): void;
-  toJoinHomeByCode(joinCode?: string): void;
+  toJoinHomeByCode(joinCode?: string, landingListId?: string): void;
   toJoinByShareCode(shareCode: string): void;
   toRecipeDetail(params: { recipeId: string }): void;
   toRecipeCreate(params?: { captureId?: string }): void;
@@ -225,6 +242,7 @@ export interface PlatformServices {
   haptics: Haptics;
   screenReader: ScreenReader;
   reviewPrompt: ReviewPrompt;
+  installReferrer: InstallReferrer;
   approximateLocation: ApproximateLocation;
   fileParts: FileParts;
   screen: ScreenHooks;

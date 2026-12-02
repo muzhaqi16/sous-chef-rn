@@ -412,6 +412,13 @@ export class TelemetryService {
     if (typeof properties.method === 'string') {
       labels.method = properties.method;
     }
+    // Bounded by `domain/acquisition.ts`'s allowlists, never a raw store tag.
+    if (typeof properties.acq_source === 'string') {
+      labels.acq_source = properties.acq_source;
+    }
+    if (typeof properties.acq_medium === 'string') {
+      labels.acq_medium = properties.acq_medium;
+    }
 
     this.incrementCounter('app_events_total', 1, labels);
   }

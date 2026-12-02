@@ -22,7 +22,9 @@ import { recordMock, type MockDataFor } from '#/test-utils/apolloMockProvider';
 import { registerTestClient } from '#/test-utils/registeredClient';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { useStore } from '#store';
+import { useInstallReferralStore } from '#store/installReferralStore';
 import { toastService } from '#services/toastService';
+import { Telemetry } from '#services/telemetry';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
   LoginDocument,
@@ -78,6 +80,145 @@ beforeEach(() => {
     apiReachable: true,
     authIsLoading: false,
     navigationState: 'auth',
+    userConsent: null,
+  });
+  useInstallReferralStore.setState({
+    acquisition: null,
+    attributedUserId: null,
+  });
+});
+
+const signUpsCounted = () =>
+  jest
+    .mocked(Telemetry.trackEvent)
+    .mock.calls.filter(([event]) => event === 'signup_completed');
+
+describe('where the install came from', () => {
+  it('rides with the registration that creates the account', async () => {
+    useInstallReferralStore.setState({
+      acquisition: { source: 'reddit', medium: 'social', campaign: 'launch' },
+    });
+    const register = registered();
+    registerTestClient([register, signingIn()]);
+
+    await authService.register(INPUT);
+
+    expect(register.fired).toEqual([
+      {
+        input: {
+          ...INPUT,
+          acquisition: {
+            source: 'reddit',
+            medium: 'social',
+            campaign: 'launch',
+          },
+        },
+      },
+    ]);
+  });
+
+  it("is left out of a second account's registration on the same install", async () => {
+    useInstallReferralStore.setState({
+      acquisition: { source: 'reddit', medium: 'social', campaign: 'launch' },
+    });
+    registerTestClient([registered(), signingIn()]);
+    await authService.register(INPUT);
+    expect(useInstallReferralStore.getState().attributedUserId).toBe(USER_ID);
+
+    useStore.getState().clearAuth();
+    const second = registered();
+    registerTestClient([
+      second,
+      signingIn({
+        __typename: 'AuthPayload',
+        accessToken: 'at2',
+        refreshToken: 'rt2',
+        user: {
+          __typename: 'User',
+          id: 'u2',
+          email: 'grace@example.com',
+          emailVerified: false,
+          onBoarded: false,
+        },
+      }),
+    ]);
+    await authService.register({ ...INPUT, email: 'grace@example.com' });
+
+    expect(second.fired).toEqual([
+      { input: { ...INPUT, email: 'grace@example.com' } },
+    ]);
+    expect(useInstallReferralStore.getState().attributedUserId).toBe(USER_ID);
+  });
+
+  it('is left out when usage data is declined', async () => {
+    useStore.setState({ userConsent: false });
+    useInstallReferralStore.setState({
+      acquisition: { source: 'reddit', medium: 'social', campaign: 'launch' },
+    });
+    const register = registered();
+    registerTestClient([register, signingIn()]);
+
+    await authService.register(INPUT);
+
+    expect(register.fired).toEqual([{ input: INPUT }]);
+  });
+
+  it('is left out when the install named none', async () => {
+    const register = registered();
+    registerTestClient([register, signingIn()]);
+
+    await authService.register(INPUT);
+
+    expect(register.fired).toEqual([{ input: INPUT }]);
+  });
+});
+
+describe('the sign-up count', () => {
+  it('counts the new, unverified account signed in', async () => {
+    useInstallReferralStore.setState({
+      acquisition: { source: 'reddit', medium: 'social', campaign: null },
+    });
+    registerTestClient([registered(), signingIn()]);
+
+    await authService.register(INPUT);
+
+    expect(signUpsCounted()).toEqual([
+      ['signup_completed', { method: 'email_password', acq_source: 'reddit' }],
+    ]);
+  });
+
+  it('counts no address that already had an account', async () => {
+    registerTestClient([
+      registered(),
+      refusedSignIn(ErrorCode.AuthCredentialsInvalid),
+    ]);
+
+    await authService.register(INPUT);
+
+    expect(signUpsCounted()).toEqual([]);
+  });
+
+  it('counts no verified account signed in with its own password', async () => {
+    registerTestClient([
+      registered(),
+      signingIn({
+        __typename: 'AuthPayload',
+        accessToken: 'at',
+        refreshToken: 'rt',
+        user: {
+          __typename: 'User',
+          id: USER_ID,
+          email: INPUT.email,
+          emailVerified: true,
+          onBoarded: true,
+        },
+      }),
+    ]);
+
+    await authService.register(INPUT);
+
+    expect(signUpsCounted()).toEqual([]);
+    expect(useInstallReferralStore.getState().attributedUserId).toBeNull();
   });
 });
 

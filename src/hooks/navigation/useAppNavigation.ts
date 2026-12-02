@@ -91,8 +91,13 @@ export function useAppNavigation() {
       navigation.navigate('Auth', { screen: 'ForgotPassword' }),
 
     // ─── Deep-link targets ────────────────────────────────────────────────
-    toJoinHomeByCode: (joinCode?: string) =>
-      navigation.navigate('JoinHomeByCode', joinCode ? { joinCode } : {}),
+    toJoinHomeByCode: (joinCode?: string, landingListId?: string) =>
+      navigation.navigate(
+        'JoinHomeByCode',
+        joinCode
+          ? { joinCode, ...(landingListId ? { list: landingListId } : {}) }
+          : {},
+      ),
     toJoinByShareCode: (shareCode: string) =>
       navigation.navigate('JoinByShareCode', { shareCode }),
     /** A resolver screen hands off to the join screen and leaves the stack. */

@@ -22,6 +22,11 @@ import {
   isStaleSignInTokenCode,
 } from '#utils/authErrorCodes';
 import { recordSignIn } from '#hooks/settings/useFeatureHint';
+import { trackFunnelStep } from '#domain/growthEvents';
+import {
+  attributeInstallTo,
+  registrationAcquisition,
+} from '#domain/acquisition';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import {
   ExchangeDeviceCredentialDocument,
@@ -373,9 +378,10 @@ async function register(input: RegisterInput): Promise<RegisterOutcome> {
     async () => {
       // Bound to the device, as `login` explains.
       await ensureDeviceId();
+      const acquisition = registrationAcquisition();
       return requireApolloClient().mutate({
         mutation: RegisterDocument,
-        variables: { input },
+        variables: { input: acquisition ? { ...input, acquisition } : input },
       });
     },
     {
@@ -405,7 +411,15 @@ async function register(input: RegisterInput): Promise<RegisterOutcome> {
     { email: input.email, password: input.password },
     { showRememberPrompt: false, quiet: true },
   );
-  return signedIn ? 'signedIn' : 'verificationSent';
+  if (!signedIn) return 'verificationSent';
+  // `register` answers alike for an address that already has an account, so
+  // only an unverified account admitted here is a sign-up.
+  const { user } = useStore.getState();
+  if (user && !user.emailVerified) {
+    attributeInstallTo(user.id);
+    trackFunnelStep('signup_completed', 'email_password');
+  }
+  return 'signedIn';
 }
 
 /**

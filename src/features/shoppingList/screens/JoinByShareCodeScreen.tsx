@@ -9,6 +9,7 @@ import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { useJoinShoppingListByShareCode } from '#features/shoppingList/hooks/useJoinShoppingListByShareCode';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
+import { trackJoined } from '#domain/growthEvents';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
@@ -46,6 +47,10 @@ export const JoinByShareCodeScreen: React.FC<
         return;
       }
 
+      trackJoined(
+        'list',
+        initialCode && code === initialCode ? 'link' : 'code',
+      );
       useStore.getState().setSelectedShoppingListId(joined.shoppingList.id);
       goBack();
       toShoppingListMain();

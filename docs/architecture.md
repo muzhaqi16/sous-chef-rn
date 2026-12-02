@@ -151,6 +151,7 @@ way an eager bundler does, and `platformInstallOrder.test.ts` loads what
 | `haptics`             | The feedback an action gives when it runs                  | `HapticService` (react-native-haptic-feedback)                               |
 | `screenReader`        | Speaks a message to a running screen reader                | `AccessibilityInfo.announceForAccessibility`                                 |
 | `reviewPrompt`        | Asks the OS for its rating prompt                          | `ReviewPromptModule` (StoreKit, Play In-App Review)                          |
+| `installReferrer`     | Where the store says this install came from                | `InstallReferrerModule` (Play Install Referrer); none on iOS                 |
 | `fileParts`           | Appends a picked file to a multipart body                  | `{ uri, type, name }`, streamed from disk                                    |
 | `screen`              | Navigation intents and focus, as hooks run in a screen     | `useAppNavigation`, React Navigation's focus hooks                           |
 

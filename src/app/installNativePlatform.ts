@@ -17,6 +17,7 @@ import { reactNavigationScreenHooks } from '#hooks/navigation/screenHooks';
 import { streamedFileParts } from '#native/fileParts';
 import { HapticService } from '#services/haptic/HapticService';
 import { ReviewPrompt } from '#native/ReviewPrompt';
+import { InstallReferrer } from '#native/InstallReferrer';
 import { ApproximateLocation } from '#native/ApproximateLocation';
 
 // `currentState` is typed as any string, and Android reports none until its
@@ -80,6 +81,7 @@ installPlatform({
     announce: message => AccessibilityInfo.announceForAccessibility(message),
   },
   reviewPrompt: { request: () => ReviewPrompt.request() },
+  installReferrer: { read: () => InstallReferrer.read() },
   approximateLocation: ApproximateLocation,
   fileParts: streamedFileParts,
   screen: reactNavigationScreenHooks,

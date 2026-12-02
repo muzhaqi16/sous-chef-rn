@@ -1,5 +1,5 @@
 import { storeApi } from '#store';
-import { Telemetry } from '#services/telemetry';
+import { trackFunnelStep } from '#domain/growthEvents';
 import { featureHintKey } from '#store/slices/tutorialSlice';
 
 /**
@@ -77,7 +77,7 @@ export const noteTipFact = (fact: TipFact): void => {
   const createdAt = user.createdAt ? Date.parse(user.createdAt) : NaN;
   if (!(Date.now() - createdAt <= ACTIVATION_WINDOW_MS)) return;
   storeApi.getState().noteTipFact(user.id, 'activationReached');
-  Telemetry.trackEvent('activation_reached', {});
+  trackFunnelStep('activation_reached');
 };
 
 export const hasTipFact = (fact: TipFact, userId?: string): boolean =>
