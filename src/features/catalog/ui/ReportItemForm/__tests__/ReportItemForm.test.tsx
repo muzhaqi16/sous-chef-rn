@@ -96,7 +96,7 @@ describe('ReportItemForm', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Reason too short',
-          field: 'reason',
+          issues: [{ path: 'reason' }],
         },
       },
     });

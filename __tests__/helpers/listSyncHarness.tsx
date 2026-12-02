@@ -248,7 +248,7 @@ export class ListServer {
       code: ErrorCode.ValidationFailed,
       disposition: ErrorDisposition.Fail,
       message: 'Refused',
-      field: null,
+      issues: [],
       ...member,
     });
   }

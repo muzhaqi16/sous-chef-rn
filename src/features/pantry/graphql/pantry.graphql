@@ -496,7 +496,9 @@ mutation CreatePantry($input: CreatePantryInput!, $today: LocalDate!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -522,7 +524,9 @@ mutation UpdatePantry($input: UpdatePantryInput!, $today: LocalDate!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -545,7 +549,9 @@ mutation DeletePantry($input: DeletePantryInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -572,7 +578,9 @@ mutation MarkPantryAsDefault(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -608,7 +616,9 @@ mutation CreatePantryItem($input: CreatePantryItemInput!, $today: LocalDate!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -659,7 +669,9 @@ mutation UpdatePantryItem(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -695,7 +707,9 @@ mutation DeletePantryItem($input: DeletePantryItemInput!, $today: LocalDate!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -761,7 +775,9 @@ mutation CreatePantryItemUsage(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -819,7 +835,9 @@ mutation RestockPantryItem(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -861,7 +879,9 @@ mutation UpdatePantryItemQuantity(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -904,7 +924,9 @@ mutation AdjustPantryItemQuantity(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -952,7 +974,9 @@ mutation CorrectPantryItemPackageSize(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -992,7 +1016,9 @@ mutation ConvertExpiredToWaste(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -1091,7 +1117,9 @@ mutation OpenPantryItemBatch(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -1128,7 +1156,9 @@ mutation WastePantryItemBatch(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

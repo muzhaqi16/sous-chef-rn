@@ -28,7 +28,7 @@ export function usePantryItemFormData({
 
   const isUnconfirmed = useIsCreateUnconfirmed(itemId);
   // A client-minted id is cached (and edit-swipeable) before the server has
-  // the row; querying in that window can only return RESOURCE_NOT_FOUND,
+  // the row; querying in that window can only return NOT_FOUND,
   // which renders as the dead-end "item not found" state.
   // With the replica open the stack's row is whole: there is nothing to fetch.
   const fetchedItemId =

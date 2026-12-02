@@ -391,7 +391,7 @@ describe('useDietaryProfile', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'SERVER PROSE',
-            field: null,
+            issues: [],
           },
         },
       },
@@ -430,7 +430,7 @@ describe('useDietaryProfile', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'SERVER PROSE',
-            field: null,
+            issues: [],
           },
         },
       },
@@ -588,7 +588,7 @@ describe('useDietaryProfile', () => {
     expect(success).toBe(true);
   });
 
-  // RESOURCE_NOT_FOUND arrives top-level with no payload for an `update`.
+  // NOT_FOUND arrives top-level with no payload for an `update`.
   const goneResults: Array<
     [string, MockFor<typeof RemoveDietaryRestrictionDocument>['result']]
   > = [
@@ -599,7 +599,7 @@ describe('useDietaryProfile', () => {
         errors: [
           {
             message: 'gone',
-            extensions: { code: TopLevelErrorCode.ResourceNotFound },
+            extensions: { code: TopLevelErrorCode.NotFound },
           },
         ],
       },

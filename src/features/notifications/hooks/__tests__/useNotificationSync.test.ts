@@ -15,7 +15,7 @@ import {
   DeleteNotificationDocument,
 } from '#features/notifications/graphql/notificationMutations.generated';
 import {
-  DeleteMultipleNotificationsDocument,
+  BulkDeleteNotificationsDocument,
   MarkAllNotificationsAsReadDocument,
 } from '#features/notifications/graphql/bulkNotificationMutations.generated';
 import {
@@ -222,15 +222,15 @@ const deleteAlreadyGoneMock = (): MockFor<
 const deleteMultipleMock = (
   ids: string[],
   stated: Summary,
-): MockFor<typeof DeleteMultipleNotificationsDocument> => ({
+): MockFor<typeof BulkDeleteNotificationsDocument> => ({
   request: {
-    query: DeleteMultipleNotificationsDocument,
+    query: BulkDeleteNotificationsDocument,
     variables: () => true,
   },
   result: {
     data: {
-      deleteMultipleNotifications: {
-        __typename: 'DeleteMultipleNotificationsPayload',
+      bulkDeleteNotifications: {
+        __typename: 'BulkDeleteNotificationsPayload',
         summary: { __typename: 'BulkSummary', total: ids.length },
         notificationSummary: stated,
       },

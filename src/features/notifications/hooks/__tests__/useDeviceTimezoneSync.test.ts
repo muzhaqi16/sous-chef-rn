@@ -204,7 +204,7 @@ describe('useDeviceTimezoneSync', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Invalid timezone',
-          field: 'quietHours.quietHoursTimezone',
+          issues: [{ path: 'quietHours.quietHoursTimezone' }],
         },
       },
     });
@@ -273,7 +273,7 @@ describe('useDeviceTimezoneSync — the settings zone', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Invalid timezone',
-          field: 'regional.timezone',
+          issues: [{ path: 'regional.timezone' }],
         },
       },
     });

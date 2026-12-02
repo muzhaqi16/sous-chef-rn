@@ -220,7 +220,7 @@ describe('duplicating a meal plan', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'out of range',
-          field: 'date',
+          issues: [{ path: 'date' }],
         },
       },
     });

@@ -106,7 +106,7 @@ ingredients; the rows go through `useAddShoppingRows`.
 Mutations return result unions (e.g. `CreateMealPlanItemResult = ConflictError |
 CreateMealPlanItemPayload | ForbiddenError | NotFoundError | ValidationError`); each
 document selects the payload member plus `... on Error { code message }`, `NotFoundError
-{ resource resourceId }` and `ValidationError { field }`. Hooks settle them with
+{ resource resourceId }` and `ValidationError { issues { path } }`. Hooks settle them with
 `settleMutation` / `appliedPayload`.
 
 **Fragments.** Shared ones live in `graphql/mealPlanFragments.graphql`:

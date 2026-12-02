@@ -516,7 +516,7 @@ describe('a row that names its stack', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'state how much one package holds',
-            field: 'amount.packages.size',
+            issues: [{ path: 'amount.packages.size' }],
           },
         },
       });

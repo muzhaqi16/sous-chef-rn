@@ -325,7 +325,7 @@ describe('errorService', () => {
     it.each([
       [401, 'AUTH_TOKEN_INVALID'],
       [403, 'FORBIDDEN'],
-      [404, 'RESOURCE_NOT_FOUND'],
+      [404, 'NOT_FOUND'],
       [429, 'RATE_LIMIT_EXCEEDED'],
       [500, 'SERVICE_UNAVAILABLE'],
       [503, 'SERVICE_UNAVAILABLE'],
@@ -507,7 +507,7 @@ describe('localizedErrorMessage', () => {
       errors: [
         {
           message: serverText,
-          extensions: { code: 'RESOURCE_NOT_FOUND' },
+          extensions: { code: 'NOT_FOUND' },
         },
       ],
     });

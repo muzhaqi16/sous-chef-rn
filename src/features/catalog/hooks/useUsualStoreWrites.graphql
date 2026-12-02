@@ -17,7 +17,9 @@ mutation AddUsualStore($input: AddUsualStoreInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -37,7 +39,9 @@ mutation UpdateUsualStore($input: UpdateUsualStoreInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -56,7 +60,9 @@ mutation RemoveUsualStore($input: RemoveUsualStoreInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

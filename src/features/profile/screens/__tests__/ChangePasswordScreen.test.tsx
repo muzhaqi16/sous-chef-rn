@@ -244,7 +244,7 @@ describe('ChangePasswordScreen', () => {
               __typename: 'ValidationError',
               code: ErrorCode.ValidationFailed,
               message: SERVER_PROSE,
-              field: 'newPassword',
+              issues: [{ path: 'newPassword' }],
             },
           },
         },

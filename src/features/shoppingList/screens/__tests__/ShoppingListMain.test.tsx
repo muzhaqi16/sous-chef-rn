@@ -50,7 +50,7 @@ import {
   GetShoppingListSuggestionsDocument,
   GetShoppingListsLiteDocument,
   RemoveItemFromShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
@@ -555,7 +555,7 @@ describe('the tabs', () => {
   ] as const)(
     'clear the %s lines from their own tab once asked',
     async (shown, title, body, count, ids) => {
-      const removal = recordMock(RemoveItemsFromShoppingListDocument, {
+      const removal = recordMock(BulkRemoveItemsFromShoppingListDocument, {
         held: true,
       });
       await openListTab({
@@ -571,7 +571,7 @@ describe('the tabs', () => {
         expect.any(Array),
       );
       await answerAlert(t('shoppingListTabs.clearAll'));
-      await log.requested(RemoveItemsFromShoppingListDocument);
+      await log.requested(BulkRemoveItemsFromShoppingListDocument);
 
       expect(removal.fired[0]).toMatchObject({ input: { ids } });
     },

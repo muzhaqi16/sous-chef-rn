@@ -232,7 +232,7 @@ describe('StorePickerScreen', () => {
           createStoreFromPlace: {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
-            field: 'placeId',
+            issues: [{ path: 'placeId' }],
           },
         },
       });

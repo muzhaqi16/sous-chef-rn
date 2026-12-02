@@ -56,7 +56,9 @@ mutation CreateRecipe($input: CreateRecipeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -84,7 +86,9 @@ mutation OpenCatalogRecipe(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -122,7 +126,9 @@ mutation UpdateRecipe($input: UpdateRecipeInput!, $ingredientsFirst: Int!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -146,7 +152,9 @@ mutation ForkRecipe($input: ForkRecipeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -171,7 +179,9 @@ mutation DeleteRecipe($input: DeleteRecipeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -201,7 +211,9 @@ mutation AddRecipeToFavorites($input: AddRecipeToFavoritesInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -228,7 +240,9 @@ mutation RemoveRecipeFromFavorites($input: RemoveRecipeFromFavoritesInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -250,7 +264,9 @@ mutation DeleteRecipeFolder($input: DeleteRecipeFolderInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -280,7 +296,9 @@ mutation UpdateFavoriteRecipe($input: UpdateFavoriteRecipeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -470,7 +488,9 @@ mutation MarkRecipeAsCooked(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

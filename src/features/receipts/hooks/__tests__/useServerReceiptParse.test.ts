@@ -736,7 +736,7 @@ describe('useServerReceiptParse', () => {
         createReceiptParse: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'pages',
+          issues: [{ path: 'pages' }],
         },
       },
     });

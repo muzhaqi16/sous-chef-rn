@@ -34,6 +34,7 @@ import {
 } from '#entities/shoppingList/localWrites';
 import {
   AddItemToShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   CancelRecurringDocument,
   CompleteShoppingListDocument,
   CreateRecurringShoppingListDocument,
@@ -45,7 +46,6 @@ import {
   MarkShoppingListAsDefaultDocument,
   MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
   UpdateShoppingListReminderDocument,
@@ -95,8 +95,8 @@ export const removeItemFromShoppingListWrite = bindLocalWrite(
   RemoveItemFromShoppingListDocument,
   { ...removeRows, subject: { deletes: true } },
 );
-export const removeItemsFromShoppingListWrite = bindLocalWrite(
-  RemoveItemsFromShoppingListDocument,
+export const bulkRemoveItemsFromShoppingListWrite = bindLocalWrite(
+  BulkRemoveItemsFromShoppingListDocument,
   { ...removeRows, subject: { key: 'ids', deletes: true } },
 );
 export const updateShoppingListWrite = bindLocalWrite(
@@ -456,7 +456,7 @@ export const LIST_ROW_MUTATORS: RowMutatorTable = {
   [operationNameOf(AddItemToShoppingListDocument)]: addRowsMutator,
   [operationNameOf(UpdateShoppingListItemDocument)]: updateRowMutator,
   [operationNameOf(RemoveItemFromShoppingListDocument)]: removeRowsMutator,
-  [operationNameOf(RemoveItemsFromShoppingListDocument)]: removeRowsMutator,
+  [operationNameOf(BulkRemoveItemsFromShoppingListDocument)]: removeRowsMutator,
   [operationNameOf(CreateShoppingListDocument)]: createListMutator,
   [operationNameOf(DeleteShoppingListDocument)]: deleteListMutator,
   [operationNameOf(UpdateShoppingListDocument)]: listFieldsMutator,

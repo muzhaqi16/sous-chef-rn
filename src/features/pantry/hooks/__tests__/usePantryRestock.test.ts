@@ -88,7 +88,7 @@ const refusedRestock = (
       restockPantryItem: {
         __typename: 'ValidationError',
         code,
-        field,
+        issues: field ? [{ path: field }] : [],
       },
     },
   });

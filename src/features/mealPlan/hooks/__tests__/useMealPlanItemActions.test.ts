@@ -532,14 +532,14 @@ describe('useMealPlanItemActions', () => {
         },
       ],
       [
-        'a top-level RESOURCE_VERSION_CONFLICT',
+        'a top-level VERSION_CONFLICT',
         {
           data: null,
           errors: [
             {
               message: 'raw server English',
               extensions: {
-                code: TopLevelErrorCode.ResourceVersionConflict,
+                code: TopLevelErrorCode.VersionConflict,
               },
             },
           ],

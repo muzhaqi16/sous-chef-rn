@@ -125,7 +125,11 @@ const accepted = {
 };
 const refused = {
   data: {
-    updateSettings: { __typename: 'ValidationError', code: 'BAD', field: 'x' },
+    updateSettings: {
+      __typename: 'ValidationError',
+      code: 'BAD',
+      issues: [{ path: 'x' }],
+    },
   },
 };
 

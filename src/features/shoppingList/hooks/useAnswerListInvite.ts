@@ -46,7 +46,8 @@ type AnswerResult =
  */
 const isSpentById = (result: AnswerResult | undefined): boolean =>
   result?.__typename === 'NotFoundError' ||
-  (result?.__typename === 'ValidationError' && result.field === 'inviteId');
+  (result?.__typename === 'ValidationError' &&
+    result.issues.some(issue => issue.path === 'inviteId'));
 
 /**
  * Accept or decline a shopping-list invite, by its token (a notification or a

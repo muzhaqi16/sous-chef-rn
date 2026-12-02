@@ -151,7 +151,7 @@ const refused = (field: string | null, code = ErrorCode.ValidationFailed) =>
         __typename: 'ValidationError',
         code,
         message: 'The server’s own words',
-        field,
+        issues: field ? [{ path: field }] : [],
       },
     },
   });

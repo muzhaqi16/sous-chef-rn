@@ -333,13 +333,13 @@ describe('queue failure handler', () => {
     expect(message).toBe(t('errors.queuedClashKept'));
   });
 
-  it('gives a RESOURCE_VERSION_CONFLICT refusal the overwrite copy', () => {
+  it('gives a VERSION_CONFLICT refusal the overwrite copy', () => {
     const error = classifyError(
       new CombinedGraphQLErrors({
         errors: [
           {
             message: 'Resource was modified by another request',
-            extensions: { code: TopLevelErrorCode.ResourceVersionConflict },
+            extensions: { code: TopLevelErrorCode.VersionConflict },
           },
         ],
       }),

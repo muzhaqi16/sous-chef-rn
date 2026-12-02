@@ -17,7 +17,9 @@ mutation CreateStore($input: CreateStoreInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

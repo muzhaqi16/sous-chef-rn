@@ -225,7 +225,7 @@ describe('useHomeQuery', () => {
             errors: [
               new GraphQLError("Home with ID 'h-gone' not found", {
                 path: ['homes', 'edges', 0, 'node', 'membersConnection'],
-                extensions: { code: 'RESOURCE_NOT_FOUND' },
+                extensions: { code: 'NOT_FOUND' },
               }),
             ],
           },

@@ -591,7 +591,7 @@ describe('its ingredients', () => {
         addItemsToShoppingList: {
           __typename: 'AddItemsToShoppingListPayload',
           results: lineIdsOf(variables).map(id => ({
-            __typename: 'BatchAddShoppingListItemResult',
+            __typename: 'AddShoppingListItemOutcome',
             success: true,
             item: { __typename: 'ShoppingListItem', id },
           })),

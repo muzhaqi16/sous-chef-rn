@@ -1,6 +1,9 @@
 import type { ApolloCache, OperationVariables } from '@apollo/client';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
-import { extractMutationPayload } from '#utils/errors/mutationPayload';
+import {
+  extractMutationPayload,
+  firstIssuePath,
+} from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
   useReceiptDraftStore,
@@ -119,10 +122,7 @@ export const resultsOf = (data: unknown): CheckInLineResult[] => {
               typeof result.failure.code === 'string'
                 ? {
                     code: result.failure.code,
-                    field:
-                      typeof result.failure.field === 'string'
-                        ? result.failure.field
-                        : null,
+                    field: firstIssuePath(result.failure.issues),
                   }
                 : null,
             item: refOf(result.item),

@@ -22,7 +22,9 @@ mutation CreateImageUploadUrl($input: CreateImageUploadUrlInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -43,7 +45,9 @@ mutation ConfirmProfileImageUpload($input: ConfirmProfileImageUploadInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -96,7 +100,9 @@ mutation ConfirmItemImageUpload(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

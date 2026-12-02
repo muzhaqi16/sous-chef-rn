@@ -19,7 +19,7 @@ import {
   CompleteShoppingListDocument,
   MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
@@ -93,7 +93,7 @@ describe('queuedSubject', () => {
   it('reads a clear of several rows as removing each one it names', () => {
     expect(
       queuedSubject({
-        mutation: RemoveItemsFromShoppingListDocument,
+        mutation: BulkRemoveItemsFromShoppingListDocument,
         variables: {
           input: { shoppingListId: 'list-1', ids: ['sli-1', 'sli-2'] },
         },
@@ -309,7 +309,7 @@ describe('deletesItsSubject', () => {
 
 describe('a write without some of its rows', () => {
   const clear = (ids: string[]) => ({
-    mutation: RemoveItemsFromShoppingListDocument,
+    mutation: BulkRemoveItemsFromShoppingListDocument,
     variables: { input: { shoppingListId: 'list-1', ids } },
   });
 

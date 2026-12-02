@@ -97,7 +97,7 @@ describe('useCompleteShoppingList', () => {
                 __typename: 'ValidationError',
                 code: 'VALIDATION_FAILED',
                 message: 'nope',
-                field: 'id',
+                issues: [{ path: 'id' }],
               },
             },
           },

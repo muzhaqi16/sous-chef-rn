@@ -1906,7 +1906,7 @@ describe('useReceiptReview', () => {
               __typename: 'ValidationError',
               code: ErrorCode.ValidationFailed,
               message: 'Refused',
-              field: 'storeId',
+              issues: [{ path: 'storeId' }],
             },
           },
         }),

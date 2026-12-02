@@ -80,7 +80,7 @@ export function usePantryItemDetailData(itemId: string) {
   const listedRow = liveListedRow.complete ? liveListedRow.data : null;
 
   // A stack removed elsewhere reads as an explicit null (an older API answered
-  // RESOURCE_NOT_FOUND, still read). Trusted only from a settled read once the
+  // NOT_FOUND, still read). Trusted only from a settled read once the
   // create is acknowledged; before that it means "not told yet".
   const answeredNoSuchItem =
     !itemLoading && !itemError && !!itemData && itemData.pantryItem === null;

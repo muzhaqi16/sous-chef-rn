@@ -157,7 +157,7 @@ const favoriteMock = (
               __typename: 'ValidationError',
               code: ErrorCode.ValidationFailed,
               message: 'bad',
-              field: 'recipeId',
+              issues: [{ path: 'recipeId' }],
             }
           : {
               __typename: 'AddRecipeToFavoritesPayload',

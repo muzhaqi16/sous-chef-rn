@@ -148,7 +148,7 @@ describe('useMealPlanActions', () => {
     const refused = createAnswering({
       __typename: 'ValidationError',
       code: ErrorCode.ValidationFailed,
-      field: 'input.name',
+      issues: [{ path: 'input.name' }],
     });
     const { result } = renderActions([refused.mock]);
 
@@ -277,13 +277,13 @@ describe('useMealPlanActions', () => {
       },
     ],
     [
-      'a top-level RESOURCE_VERSION_CONFLICT',
+      'a top-level VERSION_CONFLICT',
       {
         data: null,
         errors: [
           {
             message: 'raw server English',
-            extensions: { code: TopLevelErrorCode.ResourceVersionConflict },
+            extensions: { code: TopLevelErrorCode.VersionConflict },
           },
         ],
       },

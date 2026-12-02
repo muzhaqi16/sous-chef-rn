@@ -274,7 +274,7 @@ describe('a new location', () => {
               code: ErrorCode.ValidationFailed,
               disposition: ErrorDisposition.Fail,
               message: 'No',
-              field: 'input.name',
+              issues: [{ path: 'input.name' }],
             },
           },
         }),

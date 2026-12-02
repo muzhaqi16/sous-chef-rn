@@ -154,7 +154,9 @@ mutation ChangePantryItemUnit(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

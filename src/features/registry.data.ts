@@ -104,7 +104,7 @@ import {
   updateTemplateItemWrite,
 } from './mealPlan/offline/localWrites';
 import {
-  deleteMultipleNotificationsWrite,
+  bulkDeleteNotificationsWrite,
   deleteNotificationWrite,
   markAllNotificationsAsReadWrite,
   markNotificationAsReadWrite,
@@ -156,6 +156,7 @@ import {
 } from './recipes/offline/localWrites';
 import {
   addItemToShoppingListWrite,
+  bulkRemoveItemsFromShoppingListWrite,
   cancelRecurringWrite,
   completeShoppingListWrite,
   createRecurringShoppingListWrite,
@@ -167,7 +168,6 @@ import {
   markShoppingListAsDefaultWrite,
   moveShoppingItemToPantryWrite,
   removeItemFromShoppingListWrite,
-  removeItemsFromShoppingListWrite,
   updateShoppingListItemWrite,
   updateShoppingListReminderWrite,
   updateShoppingListWrite,
@@ -187,7 +187,7 @@ export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
   deleteShoppingListWrite,
   updateShoppingListItemWrite,
   removeItemFromShoppingListWrite,
-  removeItemsFromShoppingListWrite,
+  bulkRemoveItemsFromShoppingListWrite,
   updateShoppingListWrite,
   completeShoppingListWrite,
   markShoppingListActiveWrite,
@@ -257,7 +257,7 @@ export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
   markNotificationAsReadWrite,
   markAllNotificationsAsReadWrite,
   deleteNotificationWrite,
-  deleteMultipleNotificationsWrite,
+  bulkDeleteNotificationsWrite,
   markSuggestionDismissedWrite,
   markSuggestionActiveWrite,
   createReceiptCheckInWrite,

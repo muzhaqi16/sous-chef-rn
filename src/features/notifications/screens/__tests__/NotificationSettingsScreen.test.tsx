@@ -74,7 +74,7 @@ const refused = () =>
         code: ErrorCode.ValidationFailed,
         disposition: ErrorDisposition.Fail,
         message: 'Refused.',
-        field: null,
+        issues: [],
       },
     },
   });

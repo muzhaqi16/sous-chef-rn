@@ -122,7 +122,7 @@ const addRefused = () =>
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'refused',
-        field: 'itemName',
+        issues: [{ path: 'itemName' }],
       },
     },
   });
@@ -159,7 +159,7 @@ const tickRefused = () =>
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'refused',
-        field: 'itemName',
+        issues: [{ path: 'itemName' }],
       },
     },
   });

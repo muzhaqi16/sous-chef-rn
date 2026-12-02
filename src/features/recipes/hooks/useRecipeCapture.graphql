@@ -84,7 +84,9 @@ mutation CreateRecipeCapture($input: CreateRecipeCaptureInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

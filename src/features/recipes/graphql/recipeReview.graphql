@@ -26,7 +26,9 @@ mutation CreateRecipeReview($input: CreateRecipeReviewInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -55,7 +57,9 @@ mutation UpdateRecipeReview($input: UpdateRecipeReviewInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -84,7 +88,9 @@ mutation DeleteRecipeReview($input: DeleteRecipeReviewInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -115,7 +121,9 @@ mutation ToggleReviewHelpful($input: ToggleReviewHelpfulInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

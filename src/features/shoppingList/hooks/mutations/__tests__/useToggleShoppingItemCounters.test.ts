@@ -138,7 +138,7 @@ const refusal: MockFor<typeof UpdateShoppingListItemDocument> = {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'refused',
-        field: null,
+        issues: [],
       },
     },
   },

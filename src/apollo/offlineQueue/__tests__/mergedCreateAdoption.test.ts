@@ -21,7 +21,7 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import {
   AddItemToShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
@@ -442,7 +442,7 @@ describe("a merged create's queued writes", () => {
         __typename: 'AddItemsToShoppingListPayload',
         results: [
           {
-            __typename: 'BatchAddShoppingListItemResult',
+            __typename: 'AddShoppingListItemOutcome',
             index: 0,
             success: true,
             item: {
@@ -500,7 +500,7 @@ describe("a merged create's queued writes", () => {
   it('keep the other rows of a clear queued while the create was replaying', async () => {
     queueShoppingAdd();
     mockClient.mutate.mockImplementationOnce(() => {
-      queueAfterCreate('clear', RemoveItemsFromShoppingListDocument, {
+      queueAfterCreate('clear', BulkRemoveItemsFromShoppingListDocument, {
         shoppingListId: 'list-1',
         ids: ['minted-2', 'sli-1'],
       });

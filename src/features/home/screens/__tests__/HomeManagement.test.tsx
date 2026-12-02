@@ -341,7 +341,7 @@ describe('a new home', () => {
               code: ErrorCode.ValidationFailed,
               disposition: ErrorDisposition.Fail,
               message: 'No',
-              field: 'input.name',
+              issues: [{ path: 'input.name' }],
             },
           },
         }),

@@ -97,7 +97,7 @@ describe('useLocalWrite', () => {
         updateShoppingList: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'unknownField',
+          issues: [{ path: 'unknownField' }],
         },
       },
     });
@@ -130,7 +130,7 @@ describe('useLocalWrite', () => {
         updateShoppingList: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'unknownField',
+          issues: [{ path: 'unknownField' }],
         },
       },
     });

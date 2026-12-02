@@ -16,7 +16,7 @@ import {
   DeleteNotificationDocument,
   MarkNotificationAsReadDocument,
 } from '#features/notifications/graphql/notificationMutations.generated';
-import { DeleteMultipleNotificationsDocument } from '#features/notifications/graphql/bulkNotificationMutations.generated';
+import { BulkDeleteNotificationsDocument } from '#features/notifications/graphql/bulkNotificationMutations.generated';
 import { NotificationSummaryDocument } from '#features/notifications/graphql/notifications.generated';
 import { ErrorCode, NotificationStatus } from '#graphql/generated/schemaTypes';
 import { QueueManager } from '#apollo/offlineQueue/queueManager';
@@ -85,16 +85,16 @@ describe('a queued notification delete', () => {
   });
 
   it('leaves no record of a cleared batch once replayed', async () => {
-    mockClient = replayClient(DeleteMultipleNotificationsDocument, {
-      deleteMultipleNotifications: {
-        __typename: 'DeleteMultipleNotificationsPayload',
+    mockClient = replayClient(BulkDeleteNotificationsDocument, {
+      bulkDeleteNotifications: {
+        __typename: 'BulkDeleteNotificationsPayload',
         summary: { __typename: 'BulkSummary' },
       },
     });
 
     await new QueueManager()['executeMutation'](
       makeQueuedMutation({
-        ...queuedMutationFor(DeleteMultipleNotificationsDocument),
+        ...queuedMutationFor(BulkDeleteNotificationsDocument),
         variables: { input: { ids: ['n1', 'n2'] } },
       }),
     );

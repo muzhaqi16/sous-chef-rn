@@ -47,7 +47,9 @@ mutation CreateBrandList($input: CreateBrandListInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -68,7 +70,9 @@ mutation UpdateBrandList($input: UpdateBrandListInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -88,7 +92,9 @@ mutation DeleteBrandList($input: DeleteBrandListInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -112,7 +118,9 @@ mutation AddBrandToList($input: AddBrandToListInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -132,7 +140,9 @@ mutation RemoveBrandFromList($input: RemoveBrandFromListInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

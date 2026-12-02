@@ -62,7 +62,7 @@ describe('usePantrySettings.setDefault', () => {
       markDefault({
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'id',
+        issues: [{ path: 'id' }],
       }),
     ]);
 

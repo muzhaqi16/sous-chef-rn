@@ -169,7 +169,7 @@ describe('useShoppingListReminder', () => {
                 __typename: 'ValidationError',
                 code: 'VALIDATION_FAILED',
                 message: 'bad date',
-                field: 'reminderDate',
+                issues: [{ path: 'reminderDate' }],
               },
             },
           },

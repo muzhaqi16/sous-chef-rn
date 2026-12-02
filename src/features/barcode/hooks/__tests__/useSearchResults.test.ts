@@ -756,7 +756,7 @@ describe('useSearchResults', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'invalid GTIN',
-            field: 'productDetails.primaryUpc',
+            issues: [{ path: 'productDetails.primaryUpc' }],
           },
         },
       });
@@ -788,7 +788,7 @@ describe('useSearchResults', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'bad',
-            field: 'name',
+            issues: [{ path: 'name' }],
           },
         },
       });

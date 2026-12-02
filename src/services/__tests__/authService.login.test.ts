@@ -140,7 +140,7 @@ describe('authService.login — LoginResult union', () => {
       data: {
         login: {
           __typename: 'ValidationError',
-          field: 'email',
+          issues: [{ path: 'email' }],
           code: 'SOME_UNMAPPED_CODE',
           message: 'Email is invalid.',
         },

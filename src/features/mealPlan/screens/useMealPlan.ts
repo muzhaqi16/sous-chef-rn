@@ -76,7 +76,7 @@ export function useMealPlan(
   }).filter((item): item is MealPlanMain_ItemFragment => item !== null);
 
   // An explicit null: a by-id query reports a miss as null data, not an error
-  // (only a mutation raises RESOURCE_NOT_FOUND). Settled reads only, and never
+  // (only a mutation raises NOT_FOUND). Settled reads only, and never
   // a skipped one, which an unacknowledged create is.
   const planNotFound = !loading && !error && !!data && data.mealPlan === null;
 

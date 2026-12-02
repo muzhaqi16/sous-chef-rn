@@ -29,7 +29,9 @@ mutation MarkHomeAsDefault(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

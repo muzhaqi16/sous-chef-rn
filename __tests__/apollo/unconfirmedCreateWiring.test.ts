@@ -15,7 +15,7 @@ import {
  * `Pantry.itemsConnection` BEFORE firing — that is what makes the row appear
  * instantly and survive offline. But it also makes the row tappable, and both
  * pantry detail screens query the server by that id. Until the create lands the
- * server has no such row, so the read can only return `RESOURCE_NOT_FOUND`, and
+ * server has no such row, so the read can only return `NOT_FOUND`, and
  * `errorPolicy: 'all'` leaves the query parked in an error state that never
  * retries on its own.
  *

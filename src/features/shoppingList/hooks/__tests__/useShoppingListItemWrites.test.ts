@@ -86,7 +86,7 @@ function setup(outcome: 'applied' | 'refused') {
               __typename: 'ValidationError',
               code: ErrorCode.ValidationFailed,
               message: 'refused',
-              field: null,
+              issues: [],
             },
     },
   });

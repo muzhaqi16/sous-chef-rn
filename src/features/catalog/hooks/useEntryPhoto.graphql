@@ -42,7 +42,9 @@ mutation UpdateHomeItemPhoto(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -87,7 +89,9 @@ mutation DeleteHomeItemPhoto(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

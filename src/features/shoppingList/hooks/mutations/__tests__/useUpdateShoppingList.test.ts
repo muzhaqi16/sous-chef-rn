@@ -103,7 +103,7 @@ describe('useUpdateShoppingList', () => {
                   __typename: 'ValidationError',
                   code: ErrorCode.ValidationFailed,
                   message: 'Name too long',
-                  field: 'name',
+                  issues: [{ path: 'name' }],
                 },
               },
             },

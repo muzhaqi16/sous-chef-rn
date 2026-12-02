@@ -65,7 +65,7 @@ const PARTY = invite('inv-2', 'list-2', 'Party');
 const refusedAccept = (refusal: {
   __typename: 'NotFoundError' | 'ValidationError' | 'ForbiddenError';
   code: ErrorCode;
-  field?: string;
+  issues?: { path: string }[];
 }) =>
   recordMock(AcceptShoppingListInviteDocument, {
     data: { acceptShoppingListInvite: refusal },
@@ -288,7 +288,7 @@ describe('usePendingListInvites', () => {
       refusedAccept({
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'inviteId',
+        issues: [{ path: 'inviteId' }],
       }),
     );
     const [groceries] = result.current.pending.invites;

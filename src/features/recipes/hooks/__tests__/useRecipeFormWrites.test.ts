@@ -46,14 +46,14 @@ const REFUSAL = {
   __typename: 'ValidationError',
   code: ErrorCode.ValidationFailed,
   message: 'nope',
-  field: 'name',
+  issues: [{ path: 'name' }],
 };
 
 // The app's copy, never the server's `message`: `name` has no `errors.field`
 // entry, so the body is the caller's fallback.
 const REFUSED_FAILURE = {
   code: ErrorCode.ValidationFailed,
-  field: REFUSAL.field,
+  field: 'name',
   body: t('recipes.updateRecipeFailed'),
 };
 

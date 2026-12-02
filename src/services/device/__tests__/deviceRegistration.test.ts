@@ -552,7 +552,7 @@ describe('a device update is judged by its result, not by not throwing', () => {
   it('does not report a refused token rotation as delivered', async () => {
     mockAcquireToken.mockResolvedValueOnce('apns-1');
     mockGetToken.mockResolvedValueOnce('apns-2');
-    refuse('NotFoundError', 'RESOURCE_NOT_FOUND');
+    refuse('NotFoundError', 'NOT_FOUND');
 
     registerDeviceInBackground();
     await flush();

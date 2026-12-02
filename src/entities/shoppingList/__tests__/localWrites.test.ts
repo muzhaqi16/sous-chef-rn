@@ -18,7 +18,7 @@ import {
   GetShoppingListItemsFilteredDocument,
   MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
@@ -95,7 +95,7 @@ function setup() {
       AddItemToShoppingList: addRows,
       UpdateShoppingListItem: updateRow,
       RemoveItemFromShoppingList: removeRows,
-      RemoveItemsFromShoppingList: removeRows,
+      BulkRemoveItemsFromShoppingList: removeRows,
     }),
   };
 }
@@ -817,7 +817,7 @@ describe('with a list of both kinds of row', () => {
       const inputs: RemoveRowsInputs = { listId: 'list-1' };
 
       list.writes.begin(
-        RemoveItemsFromShoppingListDocument,
+        BulkRemoveItemsFromShoppingListDocument,
         { input: { shoppingListId: 'list-1', ids: ['held', 'bought'] } },
         inputs,
       );

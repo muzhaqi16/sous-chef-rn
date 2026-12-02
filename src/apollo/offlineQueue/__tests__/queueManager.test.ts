@@ -2205,14 +2205,14 @@ describe('QueueManager', () => {
               __typename: 'BatchAddShoppingListItemsPayload',
               results: [
                 {
-                  __typename: 'BatchAddShoppingListItemResult',
+                  __typename: 'AddShoppingListItemOutcome',
                   index: 0,
                   success: true,
                   failure: null,
                   item: { __typename: 'ShoppingListItem', id: 'row-1' },
                 },
                 {
-                  __typename: 'BatchAddShoppingListItemResult',
+                  __typename: 'AddShoppingListItemOutcome',
                   index: 1,
                   success: false,
                   failure: {

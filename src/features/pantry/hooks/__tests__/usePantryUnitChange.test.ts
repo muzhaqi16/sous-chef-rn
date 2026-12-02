@@ -153,7 +153,7 @@ describe('change', () => {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'raw server words',
-        field: 'quantity',
+        issues: [{ path: 'quantity' }],
       }),
     ).resolves.toEqual({
       status: 'failed',

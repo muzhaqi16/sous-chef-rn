@@ -484,7 +484,7 @@ function cookMock(outcome: CookOutcome) {
         markRecipeAsCooked: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: null,
+          issues: [],
         },
       },
     });

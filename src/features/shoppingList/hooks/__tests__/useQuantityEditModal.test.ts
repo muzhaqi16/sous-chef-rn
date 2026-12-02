@@ -319,7 +319,7 @@ describe('saving a quantity', () => {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'Invalid fraction format',
-        field: 'quantity',
+        issues: [{ path: 'quantity' }],
       },
     });
 

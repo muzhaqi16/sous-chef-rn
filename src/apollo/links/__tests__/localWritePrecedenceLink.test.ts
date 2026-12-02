@@ -304,7 +304,7 @@ describe('localWritePrecedenceLink', () => {
           code: ErrorCode.ValidationFailed,
           disposition: ErrorDisposition.Fail,
           message: 'Too many stores',
-          field: 'pinned',
+          issues: [{ path: 'pinned' }],
         },
       },
     });

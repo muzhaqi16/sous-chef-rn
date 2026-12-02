@@ -159,7 +159,7 @@ describe('a refused registration', () => {
         data: {
           register: {
             __typename: 'ValidationError',
-            field: 'email',
+            issues: [{ path: 'email' }],
             code: ErrorCode.ValidationFailed,
             disposition: ErrorDisposition.Fail,
             message: 'Email is invalid.',

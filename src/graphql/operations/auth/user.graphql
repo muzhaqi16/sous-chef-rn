@@ -107,7 +107,9 @@ mutation UpdateUserProfile($input: UpdateProfileInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -136,7 +138,9 @@ mutation UpdateUserPreferences($input: UpdateSettingsInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -159,7 +163,9 @@ mutation DeleteAccount {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -187,7 +193,9 @@ mutation CompleteOnboarding {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

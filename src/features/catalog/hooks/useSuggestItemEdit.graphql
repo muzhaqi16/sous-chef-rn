@@ -37,7 +37,9 @@ mutation CreateItemSuggestion($input: CreateItemSuggestionInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on NotFoundError {
       resource
@@ -67,7 +69,9 @@ mutation UpdateItem($input: UpdateItemInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on NotFoundError {
       resource

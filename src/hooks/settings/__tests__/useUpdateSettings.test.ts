@@ -28,7 +28,7 @@ const refused = ({ once = false } = {}) =>
       updateSettings: {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'shopping',
+        issues: [{ path: 'shopping' }],
       },
     },
   });

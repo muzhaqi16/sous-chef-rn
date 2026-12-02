@@ -240,7 +240,9 @@ mutation RecordPantryStockCheck(
         failure {
           code
           disposition
-          field
+          issues {
+            path
+          }
         }
         pantryItem {
           id
@@ -265,7 +267,9 @@ mutation RecordPantryStockCheck(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

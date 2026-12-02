@@ -97,7 +97,7 @@ describe('useShoppingListTemplate', () => {
                 __typename: 'ValidationError',
                 code: 'VALIDATION_FAILED',
                 message: 'bad',
-                field: 'templateName',
+                issues: [{ path: 'templateName' }],
               },
             },
           },

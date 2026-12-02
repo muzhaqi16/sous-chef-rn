@@ -272,7 +272,7 @@ describe('usePublishRecipe', () => {
         updateRecipe: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'status',
+          issues: [{ path: 'status' }],
         },
       },
     });

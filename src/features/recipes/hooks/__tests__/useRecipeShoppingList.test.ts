@@ -338,7 +338,7 @@ const REFUSED: AddData = {
   addItemsToShoppingList: {
     __typename: 'ValidationError',
     code: ErrorCode.ValidationFailed,
-    field: 'quantity',
+    issues: [{ path: 'quantity' }],
   },
 };
 

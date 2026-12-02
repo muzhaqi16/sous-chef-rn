@@ -7,7 +7,7 @@ import { queuedMutationFor } from '#/test-utils/queuedMutation';
 import { ForkRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   AddItemToShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -525,7 +525,7 @@ describe('QueueStore', () => {
         store.addMutation(
           makeMutation({
             id: 'clear',
-            ...queuedMutationFor(RemoveItemsFromShoppingListDocument),
+            ...queuedMutationFor(BulkRemoveItemsFromShoppingListDocument),
             variables: {
               input: { shoppingListId: 'list-1', ids: ['sli-new', 'sli-1'] },
             },
@@ -556,7 +556,7 @@ describe('QueueStore', () => {
         store.addMutation(
           makeMutation({
             id: 'clear',
-            ...queuedMutationFor(RemoveItemsFromShoppingListDocument),
+            ...queuedMutationFor(BulkRemoveItemsFromShoppingListDocument),
             variables: {
               input: { shoppingListId: 'list-1', ids: ['sli-new'] },
             },

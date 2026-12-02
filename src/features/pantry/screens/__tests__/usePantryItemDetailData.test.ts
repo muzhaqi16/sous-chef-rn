@@ -152,10 +152,8 @@ describe('usePantryItemDetailData: an item the server holds nothing for', () => 
     expect(result.current.itemError).toBeUndefined();
   });
 
-  it('reads a RESOURCE_NOT_FOUND refusal as removed', async () => {
-    const { result } = renderDetail(
-      refusedWith(TopLevelErrorCode.ResourceNotFound),
-    );
+  it('reads a NOT_FOUND refusal as removed', async () => {
+    const { result } = renderDetail(refusedWith(TopLevelErrorCode.NotFound));
 
     await drainTimers();
     expect(result.current.deletedOnServer).toBe(true);

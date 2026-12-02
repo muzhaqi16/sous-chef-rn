@@ -93,7 +93,9 @@ mutation CreateHome($input: CreateHomeInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -117,7 +119,9 @@ mutation UpdateHome($input: UpdateHomeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -141,7 +145,9 @@ mutation EnableHomeJoinLink($input: EnableHomeJoinLinkInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -165,7 +171,9 @@ mutation UpdateHomeJoinCode($input: UpdateHomeJoinCodeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -214,7 +222,9 @@ mutation TransferHomeOwnership(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -239,7 +249,9 @@ mutation DeleteHome($input: DeleteHomeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -264,7 +276,9 @@ mutation InviteToHome($input: InviteToHomeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -300,7 +314,9 @@ mutation AcceptHomeInvite($input: AcceptHomeInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -323,7 +339,9 @@ mutation DeclineHomeInvite($input: DeclineHomeInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -347,7 +365,9 @@ mutation UpdateMembership($input: UpdateMembershipInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -372,7 +392,9 @@ mutation RemoveMember($input: RemoveMemberInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -397,7 +419,9 @@ mutation DeleteHomeInvite($input: DeleteHomeInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -432,7 +456,9 @@ mutation JoinHomeByCode($input: JoinHomeByCodeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -457,7 +483,9 @@ mutation LeaveHome($input: LeaveHomeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

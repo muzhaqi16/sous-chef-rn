@@ -307,7 +307,7 @@ describe('a new recipe', () => {
               code: ErrorCode.ValidationFailed,
               disposition: ErrorDisposition.Fail,
               message: 'Name is too long',
-              field: 'input.name',
+              issues: [{ path: 'input.name' }],
             },
           },
         }),

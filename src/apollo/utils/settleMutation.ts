@@ -11,6 +11,7 @@ import { isTranslationKey, t, type TranslationKey } from '#i18n';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import {
   extractMutationPayload,
+  firstIssuePath,
   isErrorTypename,
 } from '#utils/errors/mutationPayload';
 import {
@@ -147,7 +148,11 @@ function failureFromPayload(payload: object): Failure {
   const code = 'code' in payload ? payload.code : undefined;
   const disposition =
     'disposition' in payload ? payload.disposition : undefined;
-  const field = 'field' in payload ? payload.field : undefined;
+  // A `ValidationError` names its fields in `issues`; `UnitEligibilityError` in `field`.
+  const field =
+    'field' in payload
+      ? payload.field
+      : firstIssuePath('issues' in payload ? payload.issues : null);
   const resource = 'resource' in payload ? payload.resource : undefined;
   const validUnits = 'validUnits' in payload ? payload.validUnits : undefined;
   const denial = 'denial' in payload ? payload.denial : undefined;
@@ -200,8 +205,9 @@ type Classified =
 // unsafe-enum comparison.
 const VALIDATION_UMBRELLA: string = ErrorCode.ValidationFailed;
 
+// One spelling on both channels: a `NotFoundError` member and a thrown error.
 export const isGoneCode = (code: string | null): boolean =>
-  code === ErrorCode.NotFound || code === TopLevelErrorCode.ResourceNotFound;
+  code === ErrorCode.NotFound;
 
 function classify(
   result: MutationResult<unknown> | undefined,

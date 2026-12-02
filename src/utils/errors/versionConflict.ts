@@ -1,15 +1,12 @@
-import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 
 /**
- * The optimistic-lock failure, in both spellings the contract uses: the union
- * member's `code` and the thrown `extensions.code`. `CONFLICT` refuses on state
- * (already completed, already a member) and is deliberately not one of them.
+ * The optimistic-lock failure: one spelling for the union member's `code` and
+ * the thrown `extensions.code`. `CONFLICT` refuses on state (already completed,
+ * already a member) and is deliberately not it.
  */
-const VERSION_CONFLICT_CODES: readonly string[] = [
-  ErrorCode.VersionConflict,
-  TopLevelErrorCode.ResourceVersionConflict,
-];
+const VERSION_CONFLICT_CODE: string = ErrorCode.VersionConflict;
 
 /**
  * Minimal shape of a GraphQL error carrying conflict metadata in `extensions`.
@@ -28,7 +25,7 @@ function asConflictError(error: unknown): ConflictErrorLike | null {
 }
 
 export const isVersionConflictCode = (code: unknown): boolean =>
-  typeof code === 'string' && VERSION_CONFLICT_CODES.includes(code);
+  code === VERSION_CONFLICT_CODE;
 
 export function isVersionConflictError(error: unknown): boolean {
   const err = asConflictError(error);

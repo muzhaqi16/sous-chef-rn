@@ -141,7 +141,7 @@ describe('useRecipeCapture', () => {
         createRecipeCapture: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'url',
+          issues: [{ path: 'url' }],
         },
       },
     });

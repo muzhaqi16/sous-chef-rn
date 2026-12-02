@@ -31,7 +31,7 @@ type Payload = NonNullable<
   >['movePurchasedItemsToPantry']
 >;
 type Line = {
-  __typename: 'MovePurchasedLineResult';
+  __typename: 'MovePurchasedLineOutcome';
   shoppingListItemId: string;
   success: boolean;
   itemName: string;
@@ -43,7 +43,7 @@ type Line = {
 };
 
 const stocked = (id: string): Line => ({
-  __typename: 'MovePurchasedLineResult',
+  __typename: 'MovePurchasedLineOutcome',
   shoppingListItemId: id,
   success: true,
   itemName: id,
@@ -54,7 +54,7 @@ const failedLine = (
   code: ErrorCode,
   errorId: string | null = null,
 ): Line => ({
-  __typename: 'MovePurchasedLineResult',
+  __typename: 'MovePurchasedLineOutcome',
   shoppingListItemId: `failed-${itemName}`,
   success: false,
   itemName,

@@ -59,7 +59,7 @@ const refused = {
       __typename: 'ValidationError',
       code: 'VALIDATION_FAILED',
       message: 'Name is required',
-      field: 'name',
+      issues: [{ path: 'name' }],
     },
   },
 };

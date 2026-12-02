@@ -397,7 +397,7 @@ describe('useUsualStoreWrites', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Value is out of the permitted range',
-          field: 'target',
+          issues: [{ path: 'target' }],
         },
       },
     });
@@ -429,7 +429,7 @@ describe('useUsualStoreWrites', () => {
     const refusal = {
       code: ErrorCode.ValidationFailed,
       message: 'Value is out of the permitted range',
-      field: 'target',
+      issues: [{ path: 'target' }],
     };
     const add = recordMock(AddUsualStoreDocument, {
       data: { addUsualStore: { __typename: 'ValidationError', ...refusal } },

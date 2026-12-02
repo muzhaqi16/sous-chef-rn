@@ -19,7 +19,7 @@ import {
   MarkShoppingListActiveDocument,
   MarkShoppingListAsDefaultDocument,
   RemoveItemFromShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
   UpdateShoppingListReminderDocument,
@@ -342,7 +342,7 @@ describe('UpdateShoppingListItem', () => {
   });
 });
 
-describe('RemoveItemFromShoppingList and RemoveItemsFromShoppingList', () => {
+describe('RemoveItemFromShoppingList and BulkRemoveItemsFromShoppingList', () => {
   it('takes the line away at once, and after a reopen', () => {
     const write = writeOf(
       RemoveItemFromShoppingListDocument,
@@ -360,7 +360,7 @@ describe('RemoveItemFromShoppingList and RemoveItemsFromShoppingList', () => {
 
   it('settles once the server answers the removal', () => {
     const write = writeOf(
-      RemoveItemsFromShoppingListDocument,
+      BulkRemoveItemsFromShoppingListDocument,
       { input: { ids: ['line-1'] } },
       { listId: 'list-1' },
     );
@@ -368,8 +368,8 @@ describe('RemoveItemFromShoppingList and RemoveItemsFromShoppingList', () => {
 
     // A removal answers its rows' keys and the list's totals, never the rows.
     rows.confirm(write.id, {
-      removeItemsFromShoppingList: {
-        __typename: 'RemoveItemsFromShoppingListPayload',
+      bulkRemoveItemsFromShoppingList: {
+        __typename: 'BulkRemoveItemsFromShoppingListPayload',
         shoppingList: {
           __typename: 'ShoppingList',
           id: 'list-1',

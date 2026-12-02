@@ -1093,7 +1093,7 @@ describe('restocking', () => {
         restockPantryItem: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'amount.packages.size',
+          issues: [{ path: 'amount.packages.size' }],
         },
       },
     });
@@ -1270,7 +1270,7 @@ describe('a refused write', () => {
       __typename: 'ValidationError',
       code: ErrorCode.UnitInvalid,
       message: "Cannot use in 'jar'",
-      field: 'usageUnitId',
+      issues: [{ path: 'usageUnitId' }],
     });
   const unitRefusals: {
     write: string;
@@ -1304,7 +1304,7 @@ describe('a refused write', () => {
           __typename: 'ValidationError',
           code: ErrorCode.UnitInvalid,
           message: "Cannot restock in 'slice'",
-          field: 'unitId',
+          issues: [{ path: 'unitId' }],
         }),
       confirm: restock,
       modal: 'restockModal',
@@ -1380,7 +1380,7 @@ describe('a refused write', () => {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'Cannot use more than available quantity',
-        field: 'amount',
+        issues: [{ path: 'amount' }],
       }),
     ]);
 

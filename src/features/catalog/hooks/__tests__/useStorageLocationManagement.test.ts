@@ -191,7 +191,7 @@ function buildDeleteLocationMock(
               __typename: 'ValidationError',
               message,
               code: refusal.code ?? ErrorCode.ValidationFailed,
-              field: refusal.field ?? null,
+              issues: refusal.field ? [{ path: refusal.field }] : [],
             },
       },
     },

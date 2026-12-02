@@ -222,7 +222,9 @@ mutation CreateItem($input: CreateItemInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -245,7 +247,9 @@ mutation MarkSuggestionDismissed($input: MarkSuggestionDismissedInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -264,7 +268,9 @@ mutation MarkSuggestionActive($input: MarkSuggestionActiveInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -295,7 +301,9 @@ mutation MarkItemForReview($input: MarkItemForReviewInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

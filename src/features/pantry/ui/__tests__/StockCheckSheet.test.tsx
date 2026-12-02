@@ -188,7 +188,7 @@ it('says why on the field the server names', async () => {
             success: false,
             failure: {
               code: ErrorCode.ValidationFailed,
-              field: 'remainingNetWeight',
+              issues: [{ path: 'remainingNetWeight' }],
             },
             pantryItem: null,
           },

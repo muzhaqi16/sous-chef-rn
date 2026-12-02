@@ -35,7 +35,9 @@ mutation AcceptShoppingListInvite($input: AcceptShoppingListInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -62,7 +64,9 @@ mutation DeclineShoppingListInvite($input: DeclineShoppingListInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

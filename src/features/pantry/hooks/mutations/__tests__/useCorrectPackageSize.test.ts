@@ -149,7 +149,7 @@ it('restores the batch and says why when the correction is refused', async () =>
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'raw server words',
-        field: 'correction.packageSize',
+        issues: [{ path: 'correction.packageSize' }],
       },
     },
   });
@@ -250,7 +250,7 @@ describe('a count of what a package holds', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'raw server words',
-          field: 'measurementProfile',
+          issues: [{ path: 'measurementProfile' }],
         },
       },
     });

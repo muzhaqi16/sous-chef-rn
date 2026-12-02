@@ -118,7 +118,7 @@ describe('useWastePantryItemBatch (local-first)', () => {
                 __typename: 'ValidationError',
                 code: ErrorCode.ValidationFailed,
                 message: 'bad batch',
-                field: 'batchId',
+                issues: [{ path: 'batchId' }],
               },
             },
           },

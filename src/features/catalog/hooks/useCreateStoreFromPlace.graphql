@@ -17,7 +17,9 @@ mutation CreateStoreFromPlace($input: CreateStoreFromPlaceInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

@@ -70,7 +70,9 @@ mutation CreateMealPlan($input: CreateMealPlanInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -95,7 +97,9 @@ mutation UpdateMealPlan($input: UpdateMealPlanInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -120,7 +124,9 @@ mutation DeleteMealPlan($input: DeleteMealPlanInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -150,7 +156,9 @@ mutation CreateMealPlanItem($input: CreateMealPlanItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -180,7 +188,9 @@ mutation UpdateMealPlanItem($input: UpdateMealPlanItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -209,7 +219,9 @@ mutation DeleteMealPlanItem($input: DeleteMealPlanItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

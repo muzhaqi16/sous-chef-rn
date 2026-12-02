@@ -36,7 +36,10 @@ describe('a queued check-in', () => {
         {
           index: 2,
           success: false,
-          failure: { code: 'VALIDATION_FAILED' },
+          failure: {
+            code: 'VALIDATION_FAILED',
+            issues: [{ path: 'totalPaid', message: 'Must be positive' }],
+          },
           pantryItem: null,
         },
       ],
@@ -72,6 +75,7 @@ describe('a queued check-in', () => {
     const draft = useReceiptDraftStore.getState().draft;
     expect(draft?.added).toEqual([0]);
     expect(draft?.failed).toEqual({ 2: 'VALIDATION_FAILED' });
+    expect(draft?.failedOn).toEqual({ 2: 'totalPaid' });
     expect(draft?.checkIn?.state).toBe('idle');
   });
 

@@ -47,7 +47,7 @@ describe('useMealPlan', () => {
 
   it('skips the detail query until the local-first create is acknowledged', async () => {
     // The row does not exist server-side yet, so this read could only come back
-    // RESOURCE_NOT_FOUND.
+    // NOT_FOUND.
     unconfirmedCreates.mark('plan-1');
     const get = recordMock(GetMealPlanDocument, {
       error: new Error('should not fire while unconfirmed'),

@@ -61,7 +61,7 @@ const validationErrorMock = (): MockFor<
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'Invalid quantity',
-        field: 'newQuantity',
+        issues: [{ path: 'newQuantity' }],
       },
     },
   },

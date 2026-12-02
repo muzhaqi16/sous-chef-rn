@@ -17,7 +17,7 @@ import { isGoneCode } from '#apollo/utils/settleMutation';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 import {
-  deleteMultipleNotificationsWrite,
+  bulkDeleteNotificationsWrite,
   deleteNotificationWrite,
   markAllNotificationsAsReadWrite,
   markNotificationAsReadWrite,
@@ -37,7 +37,7 @@ export function useNotificationSync() {
   const markAllRead = useLocalWrite(markAllNotificationsAsReadWrite, {
     fallback: t('notifications.actionFailed'),
   });
-  const removeMultiple = useLocalWrite(deleteMultipleNotificationsWrite, {
+  const removeMultiple = useLocalWrite(bulkDeleteNotificationsWrite, {
     fallback: t('notifications.deleteFailed'),
     removal: true,
   });

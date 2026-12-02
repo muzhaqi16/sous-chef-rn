@@ -234,7 +234,7 @@ export function useStockCheckAnswer() {
         .map(result => ({
           pantryItemId: result.pantryItemId,
           why: refusalOf(result.failure?.code, t),
-          field: result.failure?.field ?? null,
+          field: result.failure?.issues[0]?.path ?? null,
         })),
     };
   };

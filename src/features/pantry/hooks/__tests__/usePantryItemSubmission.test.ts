@@ -328,7 +328,7 @@ describe('the outcome', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'The server’s own words',
-          field: 'shelfLife',
+          issues: [{ path: 'shelfLife' }],
         },
       },
     });

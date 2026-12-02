@@ -112,7 +112,7 @@ const refusedCookMock = () =>
       markRecipeAsCooked: {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'servings',
+        issues: [{ path: 'servings' }],
       },
     },
   });

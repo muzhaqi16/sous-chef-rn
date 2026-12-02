@@ -15,7 +15,9 @@ mutation Login($input: LoginInput!) {
       }
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -33,7 +35,9 @@ mutation Register($input: RegisterInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -51,7 +55,9 @@ mutation RefreshToken($input: RefreshInput!) {
       refreshToken
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -81,7 +87,9 @@ mutation VerifyEmail($input: VerifyEmailInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -98,7 +106,9 @@ mutation RequestPasswordReset($input: RequestPasswordResetInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -119,7 +129,9 @@ mutation ValidatePasswordResetToken($input: ValidatePasswordResetTokenInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -136,7 +148,9 @@ mutation ResetPassword($input: ResetPasswordInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -156,7 +170,9 @@ mutation ResendVerificationEmail($input: ResendVerificationEmailInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -178,7 +194,9 @@ mutation ChangePassword($input: ChangePasswordInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -204,7 +222,9 @@ mutation IssueDeviceCredential($input: IssueDeviceCredentialInput!) {
       }
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -231,7 +251,9 @@ mutation ExchangeDeviceCredential($input: ExchangeDeviceCredentialInput!) {
       }
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on Error {
       code
@@ -265,7 +287,9 @@ mutation RevokeDeviceCredential($input: RevokeDeviceCredentialInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

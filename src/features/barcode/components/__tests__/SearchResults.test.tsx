@@ -96,7 +96,7 @@ const refusedOn = (field: string) =>
         code: ErrorCode.ValidationFailed,
         disposition: ErrorDisposition.Fail,
         message: 'refused',
-        field,
+        issues: [{ path: field }],
       },
     },
   });

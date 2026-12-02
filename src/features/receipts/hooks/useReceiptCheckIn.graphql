@@ -29,7 +29,9 @@ mutation CreateReceiptCheckIn(
           code
           disposition
           errorId
-          field
+          issues {
+            path
+          }
         }
         item {
           id
@@ -71,7 +73,9 @@ mutation CreateReceiptCheckIn(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

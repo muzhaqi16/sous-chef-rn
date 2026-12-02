@@ -116,7 +116,9 @@ mutation DeleteMealTemplate($input: DeleteMealTemplateInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -141,7 +143,9 @@ mutation CreateMealTemplate($input: CreateMealTemplateInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -166,7 +170,9 @@ mutation UpdateMealTemplate($input: UpdateMealTemplateInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -194,7 +200,9 @@ mutation AddTemplateItem($input: AddTemplateItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -223,7 +231,9 @@ mutation UpdateTemplateItem($input: UpdateTemplateItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -250,7 +260,9 @@ mutation RemoveTemplateItem($input: RemoveTemplateItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

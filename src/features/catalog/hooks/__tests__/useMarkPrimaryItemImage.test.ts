@@ -88,7 +88,7 @@ describe('useMarkPrimaryItemImage', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'That photo is not approved.',
-          field: 'imageId',
+          issues: [{ path: 'imageId' }],
         },
       },
     });

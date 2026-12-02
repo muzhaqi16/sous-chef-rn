@@ -114,7 +114,7 @@ const completionRefused = () =>
         code: ErrorCode.ValidationFailed,
         disposition: ErrorDisposition.Fail,
         message: 'Onboarding could not be completed.',
-        field: null,
+        issues: [],
       },
     },
   });
@@ -144,7 +144,7 @@ const linkRefused = () =>
         code: ErrorCode.ValidationFailed,
         disposition: ErrorDisposition.Fail,
         message: 'No link.',
-        field: null,
+        issues: [],
       },
     },
   });

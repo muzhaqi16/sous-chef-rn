@@ -55,7 +55,7 @@ const NAMELESS: Answer = {
   code: ErrorCode.ValidationFailed,
   // Server English; the app shows its own copy for the field.
   message: 'This item has no name to record a purchase against.',
-  field: 'itemName',
+  issues: [{ path: 'itemName' }],
 };
 
 interface Setup {

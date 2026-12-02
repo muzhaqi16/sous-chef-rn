@@ -72,7 +72,7 @@ describe('useShoppingListBudget', () => {
                 __typename: 'ValidationError',
                 code: 'VALIDATION_FAILED',
                 message: 'price tracking refused',
-                field: 'priceTracking',
+                issues: [{ path: 'priceTracking' }],
               },
             },
           },

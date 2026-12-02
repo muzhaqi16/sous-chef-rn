@@ -282,7 +282,7 @@ describe('a refused plan', () => {
           code: ErrorCode.ValidationFailed,
           disposition: ErrorDisposition.Fail,
           message: 'Too long',
-          field: 'input.name',
+          issues: [{ path: 'input.name' }],
         }),
       ],
     });

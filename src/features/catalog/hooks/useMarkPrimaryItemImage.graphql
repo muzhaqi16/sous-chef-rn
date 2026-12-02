@@ -31,7 +31,9 @@ mutation MarkPrimaryItemImage($input: MarkPrimaryItemImageInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

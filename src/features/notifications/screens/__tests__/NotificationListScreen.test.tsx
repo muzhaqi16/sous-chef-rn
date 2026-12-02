@@ -28,7 +28,7 @@ import {
   MarkNotificationAsReadDocument,
 } from '#features/notifications/graphql/notificationMutations.generated';
 import {
-  DeleteMultipleNotificationsDocument,
+  BulkDeleteNotificationsDocument,
   MarkAllNotificationsAsReadDocument,
 } from '#features/notifications/graphql/bulkNotificationMutations.generated';
 import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
@@ -193,10 +193,10 @@ const deleted = () =>
   });
 
 const deletedMany = () =>
-  recordMock(DeleteMultipleNotificationsDocument, {
+  recordMock(BulkDeleteNotificationsDocument, {
     data: {
-      deleteMultipleNotifications: {
-        __typename: 'DeleteMultipleNotificationsPayload',
+      bulkDeleteNotifications: {
+        __typename: 'BulkDeleteNotificationsPayload',
         summary: { __typename: 'BulkSummary', total: 1 },
         notificationSummary: summary,
       },
@@ -476,7 +476,7 @@ describe('the list actions', () => {
     );
 
     fireEvent.press(screen.getByText(t('labels.clearRead')));
-    await act(() => log.landed(DeleteMultipleNotificationsDocument));
+    await act(() => log.landed(BulkDeleteNotificationsDocument));
 
     expect(cleared.fired).toEqual([{ input: { ids: ['low'] } }]);
   });

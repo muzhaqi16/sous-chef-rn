@@ -16,7 +16,9 @@ mutation CreateReceiptParse($input: CreateReceiptParseInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

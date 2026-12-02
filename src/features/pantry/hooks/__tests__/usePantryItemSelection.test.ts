@@ -194,7 +194,7 @@ describe('usePantryItemSelection.addItem', () => {
       createPantryItem: {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'item.id',
+        issues: [{ path: 'item.id' }],
       },
     };
     const refused = recordMock(CreatePantryItemDocument, {

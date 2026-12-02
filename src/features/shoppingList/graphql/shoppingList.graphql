@@ -393,7 +393,9 @@ mutation CreateShoppingList($input: CreateShoppingListInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -417,7 +419,9 @@ mutation UpdateShoppingList($input: UpdateShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -441,7 +445,9 @@ mutation CompleteShoppingList($input: CompleteShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -465,7 +471,9 @@ mutation MarkShoppingListActive($input: MarkShoppingListActiveInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -491,7 +499,9 @@ mutation CreateRecurringShoppingList(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -515,7 +525,9 @@ mutation CancelRecurring($input: CancelRecurringInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -539,7 +551,9 @@ mutation MarkAsTemplate($input: MarkAsTemplateInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -563,7 +577,9 @@ mutation UpdateShoppingListReminder($input: UpdateShoppingListReminderInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -587,7 +603,9 @@ mutation DeleteShoppingListReminder($input: DeleteShoppingListReminderInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -611,7 +629,9 @@ mutation MarkShoppingListAsDefault($input: MarkShoppingListAsDefaultInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -636,7 +656,9 @@ mutation DeleteShoppingList($input: DeleteShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -666,7 +688,9 @@ mutation AddCollaborator($input: InviteToShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -695,7 +719,9 @@ mutation RemoveCollaborator($input: RemoveShoppingListCollaboratorInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -718,7 +744,7 @@ mutation AddItemToShoppingList($input: AddItemsToShoppingListInput!) {
         failure {
           code
           disposition
-          reason
+          message
           errorId
         }
         packageSizeCleared
@@ -739,7 +765,9 @@ mutation AddItemToShoppingList($input: AddItemsToShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -772,7 +800,9 @@ mutation UpdateShoppingListItem($input: UpdateShoppingListItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -799,7 +829,9 @@ mutation RemoveItemFromShoppingList($input: RemoveItemFromShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -827,7 +859,9 @@ mutation UpdateCollaboratorRole($input: UpdateCollaboratorRoleInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -857,7 +891,9 @@ mutation UpdateCollaboratorPermissions(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -902,7 +938,9 @@ mutation MoveShoppingItemToPantry(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -916,18 +954,17 @@ mutation MoveShoppingItemToPantry(
 # replayed offline clear deletes only those and never touches items other members
 # added/purchased after the request was built (unlike the `deleteShoppingListItems`
 # filter mutation, whose purchased filter is re-evaluated at drain time).
-mutation RemoveItemsFromShoppingList(
-  $input: RemoveItemsFromShoppingListInput!
+mutation BulkRemoveItemsFromShoppingList(
+  $input: BulkRemoveItemsFromShoppingListInput!
 ) {
-  removeItemsFromShoppingList(input: $input) {
+  bulkRemoveItemsFromShoppingList(input: $input) {
     __typename
-    ... on RemoveItemsFromShoppingListPayload {
+    ... on BulkRemoveItemsFromShoppingListPayload {
       summary {
         total
         succeeded
         failed
         skipped
-        executionTime
       }
       shoppingListItems {
         id
@@ -943,7 +980,9 @@ mutation RemoveItemsFromShoppingList(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -967,7 +1006,9 @@ mutation ShareShoppingList($input: ShareShoppingListInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -994,7 +1035,9 @@ mutation JoinShoppingListByShareCode(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

@@ -51,7 +51,9 @@ mutation UpdateDietarySharing($input: UpdateDietarySharingInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

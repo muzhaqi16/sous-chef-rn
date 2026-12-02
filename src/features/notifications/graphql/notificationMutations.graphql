@@ -28,7 +28,9 @@ mutation MarkNotificationAsRead($input: MarkNotificationAsReadInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -56,7 +58,9 @@ mutation DeleteNotification($input: DeleteNotificationInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

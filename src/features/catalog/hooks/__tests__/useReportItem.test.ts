@@ -114,7 +114,7 @@ describe('useReportItem', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Reason is too long',
-          field: 'reason',
+          issues: [{ path: 'reason' }],
         },
       },
     });

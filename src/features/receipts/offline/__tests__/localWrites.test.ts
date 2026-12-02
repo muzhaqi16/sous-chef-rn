@@ -170,7 +170,7 @@ function answered(
 }
 
 const recorded = (index: number, id: string, quantity: number) => ({
-  __typename: 'ReceiptCheckInLineResult',
+  __typename: 'ReceiptCheckInLineOutcome',
   index,
   clientId: String(index),
   success: true,
@@ -178,7 +178,7 @@ const recorded = (index: number, id: string, quantity: number) => ({
 });
 
 const refused = (index: number) => ({
-  __typename: 'ReceiptCheckInLineResult',
+  __typename: 'ReceiptCheckInLineOutcome',
   index,
   clientId: String(index),
   success: false,

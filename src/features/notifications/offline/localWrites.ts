@@ -16,7 +16,7 @@ import {
 } from '#features/notifications/utils/notificationCacheWrites';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import {
-  DeleteMultipleNotificationsDocument,
+  BulkDeleteNotificationsDocument,
   MarkAllNotificationsAsReadDocument,
 } from '#features/notifications/graphql/bulkNotificationMutations.generated';
 import {
@@ -76,7 +76,7 @@ export const deleteNotificationWrite = bindLocalWrite(
   DeleteNotificationDocument,
   removeNotifications,
 );
-export const deleteMultipleNotificationsWrite = bindLocalWrite(
-  DeleteMultipleNotificationsDocument,
+export const bulkDeleteNotificationsWrite = bindLocalWrite(
+  BulkDeleteNotificationsDocument,
   removeNotifications,
 );
