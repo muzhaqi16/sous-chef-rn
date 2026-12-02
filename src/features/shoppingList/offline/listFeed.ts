@@ -140,6 +140,9 @@ function replacing(
         case 'Recipe':
         case 'RecipeIngredient':
         case 'SavedRecipe':
+        case 'DismissedSuggestion':
+        case 'Store':
+        case 'UsualStore':
         default:
           // A row type a newer server added.
           break;
