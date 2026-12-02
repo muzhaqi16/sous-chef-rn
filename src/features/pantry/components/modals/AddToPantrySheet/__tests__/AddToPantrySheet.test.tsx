@@ -743,6 +743,8 @@ describe('a search result', () => {
             __typename: 'Pantry',
             id: PANTRY_ID,
             version: 1,
+            // The home `pantryData` reads the pantry's locations on.
+            home: { __typename: 'Home', id: 'h1' },
             stats: { totalItems: 70 },
           },
         },

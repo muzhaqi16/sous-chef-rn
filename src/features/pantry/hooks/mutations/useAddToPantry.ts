@@ -164,7 +164,7 @@ export function useAddToPantry({
       variables: { id: pantryId ?? '' },
       optimistic: true,
     });
-    return extractNodes(cached?.pantry?.storageLocationsConnection);
+    return extractNodes(cached?.pantry?.home.storageLocationsConnection);
   };
 
   /**

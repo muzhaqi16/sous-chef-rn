@@ -16,7 +16,6 @@ import {
   evictHomeRows,
   homeRowIds,
   homeRowsHeld,
-  listInHeldPantries,
   replaceHomeRows,
   type HomeRows,
 } from '../cache/feedRows';
@@ -72,12 +71,6 @@ function scopeRowsOf(rows: readonly SnapshotRow[]): HomeRows {
 
 const NO_ROWS: HomeRows = { members: [], invites: [], locations: [] };
 
-/** What a page needs read once applied. */
-interface PageFollowUp {
-  /** Locations the home did not list yet, for the summary to complete. */
-  newLocations: string[];
-}
-
 /** The join code and switch a home held before a pull wrote over them. */
 function joinOf(cache: ApolloCache, homeId: string): string | null {
   const join = cache.readFragment({
@@ -91,15 +84,14 @@ function joinOf(cache: ApolloCache, homeId: string): string | null {
 /**
  * Takes out what a page removed. A page holding a member, an invite or a
  * location, or moving what a held join link is made of, needs the summary;
- * else null, and nothing is read.
+ * else false, and nothing is read.
  */
 function applyChanges(
   cache: ApolloCache,
   homeId: string,
   page: HomePage,
   joinBefore: string | null,
-): PageFollowUp | null {
-  const held = homeRowsHeld(cache, homeId);
+): boolean {
   const changed = scopeRowsOf(page.changed);
   const removed: HomeRows = { members: [], invites: [], locations: [] };
   for (const { entityType, id } of page.removed) {
@@ -113,13 +105,7 @@ function applyChanges(
     page.changed.some(row => row.__typename === 'Home') &&
     joinOf(cache, homeId) !== joinBefore;
   const touched = homeRowIds(changed).length + homeRowIds(removed).length > 0;
-  return touched || joinMoved
-    ? {
-        newLocations: changed.locations.filter(
-          id => !held.locations.includes(id),
-        ),
-      }
-    : null;
+  return touched || joinMoved;
 }
 
 /**
@@ -148,7 +134,7 @@ async function readSummary(
     data: {
       members: idsOf(data.home.membersConnection),
       invites: idsOf(data.home.invitesConnection),
-      locations: idsOf(data.storageLocations),
+      locations: idsOf(data.home.storageLocationsConnection),
     },
   };
 }
@@ -160,16 +146,9 @@ async function readSummary(
 async function completeAfterPull(
   client: ApolloClient,
   homeId: string,
-  { newLocations }: PageFollowUp,
 ): Promise<FeedAnswer<true>> {
   const summary = await readSummary(client, homeId);
   if (summary.data === undefined) return summary;
-  const listed = new Set(summary.data.locations);
-  listInHeldPantries(
-    client.cache,
-    homeId,
-    newLocations.filter(id => listed.has(id)),
-  );
   return { data: true };
 }
 
@@ -227,7 +206,7 @@ export const homeFeedAdapter: FeedAdapter = {
     });
     if (error || !data) return { error };
     const pages: FeedPage[] = data.syncChanges.map(page => {
-      let followUp: PageFollowUp | null = null;
+      let needsSummary = false;
       return {
         scopeId: page.scope.id,
         status: page.status,
@@ -235,7 +214,7 @@ export const homeFeedAdapter: FeedAdapter = {
         hasMore: page.hasMore,
         applied: page.applied,
         apply: cache => {
-          followUp = applyChanges(
+          needsSummary = applyChanges(
             cache,
             page.scope.id,
             page,
@@ -243,8 +222,8 @@ export const homeFeedAdapter: FeedAdapter = {
           );
         },
         afterApply: () =>
-          followUp
-            ? completeAfterPull(client, page.scope.id, followUp)
+          needsSummary
+            ? completeAfterPull(client, page.scope.id)
             : Promise.resolve({ data: true }),
       };
     });

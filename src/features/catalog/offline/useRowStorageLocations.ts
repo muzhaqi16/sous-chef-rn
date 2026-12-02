@@ -18,12 +18,18 @@ const HOME_KIND: string = SyncScopeKind.Home;
 /**
  * A home's locations as `GetStorageLocations` answers them, from the replica:
  * a parent's name is its row's, and a location's item count is the stacks
- * held in it.
+ * held in it. A home whose row is not held is not found.
  */
 function readLocations(
   store: RowStore,
   homeId: string,
 ): GetStorageLocationsQuery {
+  const [heldHome] = store.read(
+    `SELECT * FROM ${HOME_TABLE.name} WHERE id = ?`,
+    [homeId],
+  );
+  if (!heldHome) return { __typename: 'Query', home: null };
+  const home = decodeRow(HOME_TABLE, heldHome);
   const locations = store
     .read(
       `SELECT * FROM ${STORAGE_LOCATION_TABLE.name} WHERE homeId = ? ORDER BY sortOrder, name, id`,
@@ -41,41 +47,50 @@ function readLocations(
   );
   return {
     __typename: 'Query',
-    storageLocations: {
-      __typename: 'StorageLocationConnection',
-      totalCount: locations.length,
-      edges: locations.map(location => {
-        const parent = location.parentLocation;
-        return {
-          __typename: 'StorageLocationEdge',
-          cursor: location.id,
-          node: {
-            __typename: 'StorageLocation',
-            version: location.version,
-            id: location.id,
-            name: location.name,
-            type: location.type,
-            color: location.color,
-            temperature: location.temperature,
-            description: location.description,
-            isClimateControlled: location.isClimateControlled,
-            capacity: location.capacity,
-            capacityUnit: location.capacityUnit,
-            sortOrder: location.sortOrder,
-            isDefault: location.isDefault,
-            currentItemCount: counts.get(location.id) ?? 0,
-            parentLocation: parent
-              ? {
-                  __typename: 'StorageLocation',
-                  version: parent.version,
-                  id: parent.id,
-                  name: names.get(parent.id) ?? '',
-                }
-              : null,
-          },
-        };
-      }),
-      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
+    home: {
+      __typename: 'Home',
+      id: home.id,
+      version: home.version,
+      storageLocationsConnection: {
+        __typename: 'StorageLocationConnection',
+        totalCount: locations.length,
+        edges: locations.map(location => {
+          const parent = location.parentLocation;
+          return {
+            __typename: 'StorageLocationEdge',
+            cursor: location.id,
+            node: {
+              __typename: 'StorageLocation',
+              version: location.version,
+              id: location.id,
+              name: location.name,
+              type: location.type,
+              color: location.color,
+              temperature: location.temperature,
+              description: location.description,
+              isClimateControlled: location.isClimateControlled,
+              capacity: location.capacity,
+              capacityUnit: location.capacityUnit,
+              sortOrder: location.sortOrder,
+              isDefault: location.isDefault,
+              currentItemCount: counts.get(location.id) ?? 0,
+              parentLocation: parent
+                ? {
+                    __typename: 'StorageLocation',
+                    version: parent.version,
+                    id: parent.id,
+                    name: names.get(parent.id) ?? '',
+                  }
+                : null,
+            },
+          };
+        }),
+        pageInfo: {
+          __typename: 'PageInfo',
+          hasNextPage: false,
+          endCursor: null,
+        },
+      },
     },
   };
 }
@@ -98,7 +113,7 @@ export function useRowStorageLocations(
   );
   const data = useTableRead<GetStorageLocationsQuery | undefined>(
     homeId && held ? store : null,
-    [STORAGE_LOCATION_TABLE.name, PANTRY_ITEM_TABLE.name],
+    [HOME_TABLE.name, STORAGE_LOCATION_TABLE.name, PANTRY_ITEM_TABLE.name],
     `locations:${homeId ?? ''}`,
     open => (homeId ? readLocations(open, homeId) : undefined),
     undefined,

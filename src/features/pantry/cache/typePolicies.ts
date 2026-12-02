@@ -1,11 +1,9 @@
 import type { TypePolicies } from '@apollo/client';
-import type { FieldFunctionOptions } from '@apollo/client';
 import {
   mergeConnectionByNodeId,
   itemsConnectionFieldPolicy,
   readByIdFromCache,
 } from '#apollo/cacheFieldPolicies';
-import type { CachedConnection, CachedEdge } from '#apollo/cacheFieldPolicies';
 import { isRecord } from '#utils/isRecord';
 
 /**
@@ -33,7 +31,6 @@ export const pantryTypePolicies: TypePolicies = {
           ];
         },
       },
-      storageLocationsConnection: mergeConnectionByNodeId([]),
       // `today` only moves the expiring window; keying on it would empty a warm
       // cache at midnight.
       suggestions: {
@@ -94,38 +91,6 @@ export const pantryTypePolicies: TypePolicies = {
       // `PantryItemDetail_pantryItem` field still goes to the network, so this
       // needs a detail-complete optimistic write.
       pantryItem: readByIdFromCache('PantryItem'),
-      storageLocations: {
-        // Different homes have different storage locations - cache separately
-        keyArgs: ['homeId'],
-        // Apollo's dangling-ref filtering skips `edge.node` in a connection:
-        // without this read an evicted node leaves the query incomplete, and
-        // offline `usePreservedNodes` freezes the pre-delete list.
-        read(
-          existing: CachedConnection | undefined,
-          { canRead }: FieldFunctionOptions,
-        ) {
-          if (!existing?.edges?.length) return existing;
-          const validEdges = existing.edges.filter((edge: CachedEdge) =>
-            edge.node ? canRead(edge.node) : false,
-          );
-          if (validEdges.length === existing.edges.length) return existing;
-          const dropped = existing.edges.length - validEdges.length;
-          return {
-            ...existing,
-            edges: validEdges,
-            totalCount:
-              typeof existing.totalCount === 'number'
-                ? Math.max(0, existing.totalCount - dropped)
-                : existing.totalCount,
-          };
-        },
-        merge(existing: unknown = [], incoming: unknown) {
-          if (incoming == null) {
-            return existing;
-          }
-          return incoming;
-        },
-      },
     },
   },
 };

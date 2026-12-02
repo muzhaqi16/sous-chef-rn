@@ -1,5 +1,8 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
+import {
+  HOME_TABLE,
+  STORAGE_LOCATION_TABLE,
+} from '#entities/home/homeRows.generated';
 import {
   isDueBy,
   pantryCountsOf,
@@ -168,6 +171,7 @@ const itemNodeOf = (row: PantryItemRow): ItemNode => ({
  * One pantry as `GetPantry` answers it, from the replica: its stacks as the
  * filters and order ask, its counts derived by the API's rules over every
  * stack held, and its home's locations, each counting the stacks held in it.
+ * Undefined until its home's row is held.
  */
 function readPantry(
   store: RowStore,
@@ -181,6 +185,12 @@ function readPantry(
   ]);
   if (!held) return undefined;
   const pantry = decodeRow(PANTRY_TABLE, held);
+  const [heldHome] = store.read(
+    `SELECT * FROM ${HOME_TABLE.name} WHERE id = ?`,
+    [pantry.homeId],
+  );
+  if (!heldHome) return undefined;
+  const home = decodeRow(HOME_TABLE, heldHome);
   const stacks = store
     .read(`SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`, [
       pantryId,
@@ -229,37 +239,42 @@ function readPantry(
         },
         totalCount: items.length,
       },
-      storageLocationsConnection: {
-        __typename: 'StorageLocationConnection',
-        edges: locations.map(location => ({
-          __typename: 'StorageLocationEdge',
-          cursor: location.id,
-          node: {
-            __typename: 'StorageLocation',
-            version: location.version,
-            id: location.id,
-            name: location.name,
-            type: location.type,
-            color: location.color,
-            temperature: location.temperature,
-            isDefault: location.isDefault,
-            currentItemCount: homeWide.get(location.id) ?? 0,
-            parentLocation: location.parentLocation
-              ? {
-                  __typename: 'StorageLocation',
-                  version: location.parentLocation.version,
-                  id: location.parentLocation.id,
-                  name: names.get(location.parentLocation.id) ?? '',
-                }
-              : null,
+      home: {
+        __typename: 'Home',
+        id: home.id,
+        version: home.version,
+        storageLocationsConnection: {
+          __typename: 'StorageLocationConnection',
+          edges: locations.map(location => ({
+            __typename: 'StorageLocationEdge',
+            cursor: location.id,
+            node: {
+              __typename: 'StorageLocation',
+              version: location.version,
+              id: location.id,
+              name: location.name,
+              type: location.type,
+              color: location.color,
+              temperature: location.temperature,
+              isDefault: location.isDefault,
+              currentItemCount: homeWide.get(location.id) ?? 0,
+              parentLocation: location.parentLocation
+                ? {
+                    __typename: 'StorageLocation',
+                    version: location.parentLocation.version,
+                    id: location.parentLocation.id,
+                    name: names.get(location.parentLocation.id) ?? '',
+                  }
+                : null,
+            },
+          })),
+          pageInfo: {
+            __typename: 'PageInfo',
+            hasNextPage: false,
+            endCursor: null,
           },
-        })),
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
+          totalCount: locations.length,
         },
-        totalCount: locations.length,
       },
     },
   };
@@ -305,7 +320,12 @@ export function useRowPantry({
   const store = heldReplica();
   const data = useTableRead(
     store,
-    [PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name, STORAGE_LOCATION_TABLE.name],
+    [
+      PANTRY_TABLE.name,
+      PANTRY_ITEM_TABLE.name,
+      HOME_TABLE.name,
+      STORAGE_LOCATION_TABLE.name,
+    ],
     `pantry:${JSON.stringify([pantryId, filters, orderBy, today])}`,
     open =>
       pantryId
@@ -379,7 +399,8 @@ export function rowPantryLocations(store: RowStore, pantryId: string) {
       null,
       null,
       '',
-    )?.pantry?.storageLocationsConnection.edges.map(({ node }) => node) ?? []
+    )?.pantry?.home.storageLocationsConnection.edges.map(({ node }) => node) ??
+    []
   );
 }
 

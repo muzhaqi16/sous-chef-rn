@@ -78,17 +78,16 @@ const locationRef = (id: string) => ({ __typename: 'StorageLocation', id });
 export type CreateLocationInputs = {
   location: LocalStorageLocation;
   homeId: string;
-  pantryId?: string;
 };
 
 export const createLocation: LocalWrite<CreateLocationInputs> = {
-  apply(cache, { inputs: { location, homeId, pantryId } }) {
+  apply(cache, { inputs: { location, homeId } }) {
     if (!isHeld(cache, locationRef(location.id))) {
       writeLocalStorageLocation(cache, location);
     }
-    listStorageLocation(cache, location.id, homeId, pantryId);
+    listStorageLocation(cache, location.id, homeId);
   },
-  commit(cache, { inputs: { location, homeId, pantryId } }, data) {
+  commit(cache, { inputs: { location, homeId } }, data) {
     const payload: unknown = appliedPayload(data);
     const created = isRecord(payload) ? payload.storageLocation : undefined;
     const answered = isRecord(created) ? created.homeId : undefined;
@@ -96,7 +95,6 @@ export const createLocation: LocalWrite<CreateLocationInputs> = {
       cache,
       location.id,
       typeof answered === 'string' ? answered : homeId,
-      pantryId,
     );
   },
 };
@@ -145,16 +143,16 @@ export const updateLocation: LocalWrite<LocationFieldsInputs> = {
   }),
 };
 
-export type RemoveLocationInputs = { pantryId?: string };
+export type RemoveLocationInputs = { homeId?: string };
 
 export const removeLocation: LocalWrite<RemoveLocationInputs> = {
-  apply(cache, { variables, inputs: { pantryId } }) {
+  apply(cache, { variables, inputs: { homeId } }) {
     const id = inputIdOf(variables);
-    if (id) unlistStorageLocation(cache, id, pantryId, { evictItem: false });
+    if (id) unlistStorageLocation(cache, id, homeId, { evictItem: false });
   },
-  commit(cache, { variables, inputs: { pantryId } }) {
+  commit(cache, { variables, inputs: { homeId } }) {
     const id = inputIdOf(variables);
-    if (id) unlistStorageLocation(cache, id, pantryId, { evictItem: true });
+    if (id) unlistStorageLocation(cache, id, homeId, { evictItem: true });
   },
 };
 

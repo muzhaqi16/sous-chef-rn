@@ -208,18 +208,21 @@ function renderForm({
           data: {
             pantry: {
               id: 'p1',
-              storageLocationsConnection: {
-                edges: [
-                  {
-                    node: {
-                      __typename: 'StorageLocation',
-                      id: 'loc-freezer',
-                      name: 'Freezer',
-                      type: StorageType.Freezer,
-                      temperature: StorageState.Frozen,
+              home: {
+                id: 'h1',
+                storageLocationsConnection: {
+                  edges: [
+                    {
+                      node: {
+                        __typename: 'StorageLocation',
+                        id: 'loc-freezer',
+                        name: 'Freezer',
+                        type: StorageType.Freezer,
+                        temperature: StorageState.Frozen,
+                      },
                     },
-                  },
-                ],
+                  ],
+                },
               },
             },
           },

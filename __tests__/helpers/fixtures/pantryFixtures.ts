@@ -30,7 +30,7 @@ import { asAbbreviation, readingAsAbbreviation } from './unitLabels';
 type Pantry = NonNullable<Unmasked<GetPantryQuery>['pantry']>;
 type PantryItemNode = Pantry['itemsConnection']['edges'][number]['node'];
 type StorageLocationNode =
-  Pantry['storageLocationsConnection']['edges'][number]['node'];
+  Pantry['home']['storageLocationsConnection']['edges'][number]['node'];
 type PageInfo = Pantry['itemsConnection']['pageInfo'];
 
 const pageInfo = (): PageInfo => ({
@@ -203,12 +203,13 @@ function storageLocationNode(loc: StorageLocationFixture): StorageLocationNode {
 export function pantryData(pantry: PantryFixture): Unmasked<GetPantryQuery> {
   const items = pantry.items ?? [];
   const storageLocations = pantry.storageLocations ?? [];
+  const homeId = pantry.homeId ?? 'h1';
   return {
     __typename: 'Query',
     pantry: {
       __typename: 'Pantry',
       id: pantry.id,
-      homeId: pantry.homeId ?? 'h1',
+      homeId,
       name: pantry.name ?? `Pantry ${pantry.id}`,
       description: pantry.description ?? null,
       isDefault: pantry.isDefault ?? false,
@@ -234,11 +235,16 @@ export function pantryData(pantry: PantryFixture): Unmasked<GetPantryQuery> {
         items.map(pantryItemNode),
         pantry.totalItems ?? items.length,
       ),
-      storageLocationsConnection: connection(
-        'StorageLocationConnection',
-        'StorageLocationEdge',
-        storageLocations.map(storageLocationNode),
-      ),
+      home: {
+        __typename: 'Home',
+        id: homeId,
+        version: 1,
+        storageLocationsConnection: connection(
+          'StorageLocationConnection',
+          'StorageLocationEdge',
+          storageLocations.map(storageLocationNode),
+        ),
+      },
     },
   };
 }

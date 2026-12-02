@@ -107,33 +107,38 @@ query GetPantry(
       }
       totalCount
     }
-    storageLocationsConnection(
-      first: $storageLocationsFirst
-      after: $storageLocationsCursor
-    ) {
-      edges {
-        node {
-          version
-          id
-          name
-          type
-          color
-          temperature
-          isDefault
-          currentItemCount
-          parentLocation {
+    # The home's locations, which every pantry of the home shares.
+    home {
+      id
+      version
+      storageLocationsConnection(
+        first: $storageLocationsFirst
+        after: $storageLocationsCursor
+      ) {
+        edges {
+          node {
             version
             id
             name
+            type
+            color
+            temperature
+            isDefault
+            currentItemCount
+            parentLocation {
+              version
+              id
+              name
+            }
           }
+          cursor
         }
-        cursor
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        totalCount
       }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
     }
   }
 }

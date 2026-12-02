@@ -13,7 +13,7 @@ import {
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import type { RowStore } from '#replica/rowStore';
 import { useStore } from '#store';
-import { listInHeldPantries } from '../cache/feedRows';
+import { listInHome } from '../cache/feedRows';
 import { addToHomesCache } from '../hooks/homeCacheUpdaters';
 import { homeFeedAdapter } from './homeFeed';
 import { importHeldHomes } from './homeImport';
@@ -31,9 +31,9 @@ const locationIdsOf = (store: RowStore, homeId: string): Set<string> =>
 
 /**
  * The homes over the replica. Until their readers move, Apollo's cache still
- * lists the person's homes and a held pantry's locations, so a home read in
- * full joins the list, an evicted one leaves it, and a new location joins its
- * home's held pantries.
+ * lists the person's homes and a home's locations, so a home read in full
+ * joins the list, an evicted one leaves it, and a new location joins its
+ * home's list.
  */
 const HOME_ROWS: RowFeedSpec = {
   kind: SyncScopeKind.Home,
@@ -49,7 +49,7 @@ const HOME_ROWS: RowFeedSpec = {
   applyPage: ({ cache, store, scopeId, changed }, land) => {
     const held = locationIdsOf(store, scopeId);
     land();
-    listInHeldPantries(
+    listInHome(
       cache,
       scopeId,
       changed

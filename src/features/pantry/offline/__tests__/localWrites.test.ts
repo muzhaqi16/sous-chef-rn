@@ -82,6 +82,8 @@ type Row = NonNullable<
 const NOW = '2026-10-30T10:00:00.000Z';
 const TODAY = '2026-10-30';
 const PANTRY_ID = 'pantry-1';
+// The home `pantryData` reads the pantry's locations on.
+const HOME = { id: 'h1' };
 const TABLE = {
   CreatePantryItem: createItem,
   UpdatePantryItemQuantity: setStock,
@@ -305,7 +307,7 @@ describe('creating a stack', () => {
       createPantryItem: {
         __typename: 'CreatePantryItemPayload',
         pantryItem: { id: 'minted', version: 1 },
-        pantry: { id: PANTRY_ID, stats: { totalItems: 2 } },
+        pantry: { id: PANTRY_ID, home: HOME, stats: { totalItems: 2 } },
       },
     });
 
@@ -941,7 +943,7 @@ describe('a restock', () => {
 });
 
 describe('a write the server landed on the survivor of a merge', () => {
-  const merged = { id: PANTRY_ID, stats: { totalItems: 1 } };
+  const merged = { id: PANTRY_ID, home: HOME, stats: { totalItems: 1 } };
 
   it.each<[string, (device: Device) => PendingWrite, Record<string, unknown>]>([
     [
@@ -1028,7 +1030,7 @@ describe('removing a stack', () => {
       deletePantryItem: {
         __typename: 'DeletePantryItemPayload',
         pantryItem: { id: 'held' },
-        pantry: { id: PANTRY_ID, stats: { totalItems: 1 } },
+        pantry: { id: PANTRY_ID, home: HOME, stats: { totalItems: 1 } },
       },
     });
 
@@ -1059,7 +1061,7 @@ describe('removing a stack', () => {
         deletePantryItem: {
           __typename: 'DeletePantryItemPayload',
           pantryItem: { id: 'held' },
-          pantry: { id: PANTRY_ID, stats: { totalItems: 0 } },
+          pantry: { id: PANTRY_ID, home: HOME, stats: { totalItems: 0 } },
         },
       },
       { readInFlight: true },

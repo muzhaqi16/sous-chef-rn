@@ -18,8 +18,9 @@ import {
 } from '#features/catalog/offline/localWrites';
 
 /** Flat storage-location node as returned by `GetStorageLocations`. */
-type FlatStorageLocation =
-  GetStorageLocationsQuery['storageLocations']['edges'][number]['node'];
+type FlatStorageLocation = NonNullable<
+  GetStorageLocationsQuery['home']
+>['storageLocationsConnection']['edges'][number]['node'];
 
 /** Flat node augmented with the nested children built by {@link buildTreeFromFlatList}. */
 type StorageLocationTreeNode = FlatStorageLocation & {
@@ -77,19 +78,12 @@ function buildTreeFromFlatList(
  * Hook for managing storage locations in a home
  * Follows the same pattern as useShoppingListManagement and usePantryManagement
  */
-export function useStorageLocationManagement(
-  homeId: string | undefined,
-  pantryId?: string,
-) {
+export function useStorageLocationManagement(homeId: string | undefined) {
   const { t } = useTranslation();
   const { data, loading, error, refetch } = useStorageLocationsRead(homeId);
 
-  // Reuse the lightweight create hook — it handles both ROOT_QUERY and
-  // Pantry.storageLocationsConnection cache updates so PantryMain tabs sync instantly.
-  const { createLocation, creating } = useCreateStorageLocation(
-    homeId,
-    pantryId,
-  );
+  // The home's one list is what the pantry tabs read too, so they sync at once.
+  const { createLocation, creating } = useCreateStorageLocation(homeId);
 
   // Every write here replays safely: update and set-default write absolute
   // fields on an existing `id`, and a delete converges server-side (`converged:
@@ -170,7 +164,7 @@ export function useStorageLocationManagement(
   };
 
   const deleteLocation = async (id: string) => {
-    const inputs: RemoveLocationInputs = { pantryId };
+    const inputs: RemoveLocationInputs = { homeId };
     const settled = await remove.send({ input: { id } }, inputs);
     if (settled.failure) return false;
 
@@ -194,7 +188,10 @@ export function useStorageLocationManagement(
   };
 
   // Preserve data even when query fails to prevent cascade failures
-  const locations = usePreservedNodes(data?.storageLocations, homeId ?? '');
+  const locations = usePreservedNodes(
+    data?.home?.storageLocationsConnection,
+    homeId ?? '',
+  );
 
   // The tree derives from the flat list, which the create/update/delete cache
   // updaters keep fresh; no mutation touches `storageLocationTree`. Keyed on

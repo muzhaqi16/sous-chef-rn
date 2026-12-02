@@ -76,7 +76,7 @@ export function usePantryItemFormData({
   useApolloErrorLogger(GetPantryDocument, pantryError);
 
   const storageLocations = extractNodes(
-    pantryData?.pantry?.storageLocationsConnection,
+    pantryData?.pantry?.home.storageLocationsConnection,
   );
 
   return {

@@ -37,7 +37,9 @@ let log = operationLog();
 const HOME_ID = 'home-1';
 
 type Connection = NonNullable<
-  MockDataFor<typeof GetStorageLocationsDocument>['storageLocations']
+  NonNullable<
+    MockDataFor<typeof GetStorageLocationsDocument>['home']
+  >['storageLocationsConnection']
 >;
 type LocationNode = NonNullable<
   NonNullable<NonNullable<Connection['edges']>[number]>['node']
@@ -74,15 +76,19 @@ const FRIDGE = location('loc-fridge', 'Fridge', {
 const locationsRead = (
   nodes: LocationNode[],
 ): MockDataFor<typeof GetStorageLocationsDocument> => ({
-  storageLocations: {
-    __typename: 'StorageLocationConnection',
-    edges: nodes.map(node => ({
-      __typename: 'StorageLocationEdge',
-      cursor: node.id ?? '',
-      node,
-    })),
-    pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-    totalCount: nodes.length,
+  home: {
+    __typename: 'Home',
+    id: HOME_ID,
+    storageLocationsConnection: {
+      __typename: 'StorageLocationConnection',
+      edges: nodes.map(node => ({
+        __typename: 'StorageLocationEdge',
+        cursor: node.id ?? '',
+        node,
+      })),
+      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
+      totalCount: nodes.length,
+    },
   },
 });
 

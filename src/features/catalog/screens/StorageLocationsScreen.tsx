@@ -14,7 +14,6 @@ import {
 } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLocationForm';
 import type { GetStorageLocationsQuery } from '#features/catalog/graphql/storageLocation.generated';
-import { useSelectedPantryId } from '#store/useAppStore';
 import { StyleSheet } from 'react-native-unistyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
@@ -28,8 +27,9 @@ type RouteParams = {
 };
 
 /** Flat storage-location node from `GetStorageLocations` — the richest shape. */
-type FlatStorageLocationNode =
-  GetStorageLocationsQuery['storageLocations']['edges'][number]['node'];
+type FlatStorageLocationNode = NonNullable<
+  GetStorageLocationsQuery['home']
+>['storageLocationsConnection']['edges'][number]['node'];
 
 /**
  * What the render/edit/delete handlers take: flat rows and the derived tree
@@ -48,7 +48,6 @@ export const StorageLocationsScreen: React.FC<
   useScreenTransition('StorageLocationsScreen');
   const { homeId } = route.params;
   const { goBack } = useAppNavigation();
-  const selectedPantryId = useSelectedPantryId();
   const [sheetVisible, setSheetVisible] = useState(false);
   const [editingLocation, setEditingLocation] =
     useState<StorageLocationInitialData | null>(null);
@@ -66,7 +65,7 @@ export const StorageLocationsScreen: React.FC<
     createLocation,
     state: locationsState,
     refetch,
-  } = useStorageLocationManagement(homeId, selectedPantryId ?? undefined);
+  } = useStorageLocationManagement(homeId);
 
   // Open sheet for editing — map nested parentLocation to flat parentLocationId.
   const handleOpenEdit = (location: StorageNode) => {

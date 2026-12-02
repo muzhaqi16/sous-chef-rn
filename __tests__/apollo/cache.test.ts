@@ -347,12 +347,9 @@ describe('cache.ts', () => {
     });
   });
 
-  // ─── Query-level merge policies ────────────────────────────────
+  // ─── Home.storageLocationsConnection ───────────────────────────
 
-  /** Result shape for the single-list query merge policies below. */
-  type ListResult<K extends string> = Record<K, { id: string }[] | null>;
-
-  describe('Query-level merge policies', () => {
+  describe('Home.storageLocationsConnection', () => {
     let cache: InMemoryCache;
 
     beforeEach(() => {
@@ -360,17 +357,11 @@ describe('cache.ts', () => {
     });
 
     const gql = require('graphql-tag').default;
-
-    it('Query.storageLocations drops an edge whose node was evicted', () => {
-      // The field is a CONNECTION keyed on a plain `homeId` argument, and
-      // Apollo's default broken-reference filtering only handles plain arrays
-      // of refs — so an optimistic delete's evict left `edge.node` dangling,
-      // `GetStorageLocations` went incomplete, and offline `usePreservedNodes`
-      // handed back the PRE-delete connection: the deleted row reappeared and
-      // the list froze at that snapshot for the rest of the session.
-      const QUERY = gql`
-        query GetLocations($homeId: ID!) {
-          storageLocations(homeId: $homeId) {
+    const QUERY = gql`
+      query GetLocations($homeId: ID!) {
+        home(id: $homeId) {
+          id
+          storageLocationsConnection(first: 100) {
             edges {
               node {
                 id
@@ -380,32 +371,36 @@ describe('cache.ts', () => {
             totalCount
           }
         }
-      `;
+      }
+    `;
+    type LocationsResult = {
+      home: {
+        storageLocationsConnection: { edges: unknown[]; totalCount: number };
+      };
+    };
+    const node = (id: string, name: string) => ({
+      __typename: 'StorageLocationEdge',
+      node: { __typename: 'StorageLocation', id, name },
+    });
+
+    it('drops an edge whose node was evicted', () => {
+      // Apollo's default broken-reference filtering only handles plain arrays
+      // of refs — so an optimistic delete's evict left `edge.node` dangling,
+      // `GetStorageLocations` went incomplete, and offline `usePreservedNodes`
+      // handed back the PRE-delete connection: the deleted row reappeared and
+      // the list froze at that snapshot for the rest of the session.
       seedQuery(cache, {
         query: QUERY,
         variables: { homeId: 'h-1' },
         data: {
-          storageLocations: {
-            __typename: 'StorageLocationConnection',
-            totalCount: 2,
-            edges: [
-              {
-                __typename: 'StorageLocationEdge',
-                node: {
-                  __typename: 'StorageLocation',
-                  id: 'loc-1',
-                  name: 'Fridge',
-                },
-              },
-              {
-                __typename: 'StorageLocationEdge',
-                node: {
-                  __typename: 'StorageLocation',
-                  id: 'loc-2',
-                  name: 'Pantry',
-                },
-              },
-            ],
+          home: {
+            __typename: 'Home',
+            id: 'h-1',
+            storageLocationsConnection: {
+              __typename: 'StorageLocationConnection',
+              totalCount: 2,
+              edges: [node('loc-1', 'Fridge'), node('loc-2', 'Pantry')],
+            },
           },
         },
       });
@@ -418,40 +413,36 @@ describe('cache.ts', () => {
         optimistic: true,
         returnPartialData: true,
       });
-      const read = diff.result as {
-        storageLocations: { edges: unknown[]; totalCount: number };
-      };
+      const read = diff.result as LocationsResult;
 
       expect(diff.complete).toBe(true);
-      expect(read.storageLocations.edges).toHaveLength(1);
-      expect(read.storageLocations.totalCount).toBe(1);
+      expect(read.home.storageLocationsConnection.edges).toHaveLength(1);
+      expect(read.home.storageLocationsConnection.totalCount).toBe(1);
     });
 
-    it('Query.storageLocations preserves existing on null incoming', () => {
-      const QUERY = gql`
-        query GetStorageLocations($homeId: ID!) {
-          storageLocations(homeId: $homeId) {
-            id
-          }
-        }
-      `;
-      seedQuery(cache, {
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-        data: {
-          storageLocations: [{ __typename: 'StorageLocation', id: 'sl-1' }],
-        },
+    it('preserves existing on null incoming', () => {
+      const homeWith = (storageLocationsConnection: object | null) => ({
+        home: { __typename: 'Home', id: 'h-1', storageLocationsConnection },
       });
       seedQuery(cache, {
         query: QUERY,
         variables: { homeId: 'h-1' },
-        data: { storageLocations: null },
+        data: homeWith({
+          __typename: 'StorageLocationConnection',
+          totalCount: 1,
+          edges: [node('sl-1', 'Fridge')],
+        }),
       });
-      const result = cache.readQuery<ListResult<'storageLocations'>>({
+      seedQuery(cache, {
+        query: QUERY,
+        variables: { homeId: 'h-1' },
+        data: homeWith(null),
+      });
+      const result = cache.readQuery<LocationsResult>({
         query: QUERY,
         variables: { homeId: 'h-1' },
       });
-      expect(result?.storageLocations).toHaveLength(1);
+      expect(result?.home.storageLocationsConnection.edges).toHaveLength(1);
     });
   });
 

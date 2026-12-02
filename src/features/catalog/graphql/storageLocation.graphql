@@ -3,36 +3,40 @@
 # ============================================
 
 query GetStorageLocations($homeId: ID!) {
-  # The API's largest page: a home's locations nest, and the screen reads no next page.
-  storageLocations(homeId: $homeId, first: 100) {
-    edges {
-      node {
-        version
-        id
-        name
-        type
-        color
-        temperature
-        description
-        isClimateControlled
-        capacity
-        capacityUnit
-        sortOrder
-        isDefault
-        currentItemCount
-        parentLocation {
+  home(id: $homeId) {
+    id
+    version
+    # The API's largest page: a home's locations nest, and the screen reads no next page.
+    storageLocationsConnection(first: 100) {
+      edges {
+        node {
           version
           id
           name
+          type
+          color
+          temperature
+          description
+          isClimateControlled
+          capacity
+          capacityUnit
+          sortOrder
+          isDefault
+          currentItemCount
+          parentLocation {
+            version
+            id
+            name
+          }
         }
+        cursor
       }
-      cursor
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      totalCount
     }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
   }
 }
 

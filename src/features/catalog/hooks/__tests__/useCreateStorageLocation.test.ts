@@ -14,7 +14,6 @@ import { StorageType } from '#graphql/generated/schemaTypes';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 
 const HOME_ID = 'home-1';
-const PANTRY_ID = 'pantry-1';
 
 // Matches the server id validator (cuid2 or legacy cuid v1 / 24-char hex).
 const SERVER_ID_REGEX = /^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/;
@@ -44,7 +43,7 @@ describe('useCreateStorageLocation', () => {
   it('mints a client id, sends it with the create, and reports success', async () => {
     const { fired, mock } = successMock();
     const { result } = renderHookWithApollo(
-      () => useCreateStorageLocation(HOME_ID, PANTRY_ID),
+      () => useCreateStorageLocation(HOME_ID),
       { operationMocks: [mock] },
     );
 
@@ -73,7 +72,7 @@ describe('useCreateStorageLocation', () => {
   it('returns false when homeId is missing (no mutation fired)', async () => {
     const { fired, mock } = successMock();
     const { result } = renderHookWithApollo(
-      () => useCreateStorageLocation(undefined, PANTRY_ID),
+      () => useCreateStorageLocation(undefined),
       { operationMocks: [mock] },
     );
 
@@ -97,11 +96,15 @@ describe('useCreateStorageLocation', () => {
         variables: { homeId },
         data: {
           __typename: 'Query',
-          storageLocations: {
-            __typename: 'StorageLocationConnection',
-            edges: [],
-            pageInfo: {
-              __typename: 'PageInfo',
+          home: {
+            __typename: 'Home',
+            id: homeId,
+            storageLocationsConnection: {
+              __typename: 'StorageLocationConnection',
+              edges: [],
+              pageInfo: {
+                __typename: 'PageInfo',
+              },
             },
           },
         },
@@ -111,7 +114,7 @@ describe('useCreateStorageLocation', () => {
 
     const { mock } = successMock();
     const { result } = renderHookWithApollo(
-      () => useCreateStorageLocation(HOME_ID, PANTRY_ID),
+      () => useCreateStorageLocation(HOME_ID),
       { cache, operationMocks: [mock] },
     );
     await act(async () => {
@@ -127,7 +130,7 @@ describe('useCreateStorageLocation', () => {
           query: GetStorageLocationsDocument,
           variables: { homeId },
         })
-        ?.storageLocations.edges.map(edge => edge.node.name);
+        ?.home?.storageLocationsConnection.edges.map(edge => edge.node.name);
     expect(namesIn(HOME_ID)).toEqual(['Spice Rack']);
     expect(namesIn('home-2')).toEqual([]);
   });
@@ -139,11 +142,15 @@ describe('useCreateStorageLocation', () => {
       variables: { homeId: HOME_ID },
       data: {
         __typename: 'Query',
-        storageLocations: {
-          __typename: 'StorageLocationConnection',
-          edges: [],
-          pageInfo: {
-            __typename: 'PageInfo',
+        home: {
+          __typename: 'Home',
+          id: HOME_ID,
+          storageLocationsConnection: {
+            __typename: 'StorageLocationConnection',
+            edges: [],
+            pageInfo: {
+              __typename: 'PageInfo',
+            },
           },
         },
       },
@@ -152,7 +159,7 @@ describe('useCreateStorageLocation', () => {
       data: { createStorageLocation: null },
     });
     const { result } = renderHookWithApollo(
-      () => useCreateStorageLocation(HOME_ID, PANTRY_ID),
+      () => useCreateStorageLocation(HOME_ID),
       { cache, operationMocks: [queued.mock] },
     );
 
@@ -171,7 +178,7 @@ describe('useCreateStorageLocation', () => {
           variables: { homeId: HOME_ID },
           optimistic: true,
         })
-        ?.storageLocations.edges.map(edge => edge.node.name),
+        ?.home?.storageLocationsConnection.edges.map(edge => edge.node.name),
     ).toEqual(['Spice Rack']);
   });
 });

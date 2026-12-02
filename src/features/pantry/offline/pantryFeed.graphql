@@ -67,32 +67,37 @@ query PantryFeedSnapshot($input: SyncSnapshotInput!, $today: LocalDate!) {
         version
         homeId
         ...PantryReaders
-        # A view the Readers leave out, which the pantry screen reads. Not a
-        # feed row, so it goes here, on one pantry, and never on a pull.
-        storageLocationsConnection(first: 20) {
-          edges {
-            node {
-              version
-              id
-              name
-              type
-              color
-              temperature
-              isDefault
-              currentItemCount
-              parentLocation {
+        # A view the Readers leave out, which the pantry screen reads on the
+        # pantry's home. Not a feed row, so it goes here, on one pantry, and
+        # never on a pull.
+        home {
+          id
+          version
+          storageLocationsConnection(first: 20) {
+            edges {
+              node {
                 version
                 id
                 name
+                type
+                color
+                temperature
+                isDefault
+                currentItemCount
+                parentLocation {
+                  version
+                  id
+                  name
+                }
               }
+              cursor
             }
-            cursor
+            pageInfo {
+              hasNextPage
+              endCursor
+            }
+            totalCount
           }
-          pageInfo {
-            hasNextPage
-            endCursor
-          }
-          totalCount
         }
       }
       ... on PantryItem {

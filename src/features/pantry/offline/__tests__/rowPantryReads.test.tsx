@@ -109,6 +109,11 @@ beforeEach(() => {
   openReplica(REPLICA_SCOPES, ROW_MUTATORS);
   heldReplicaWrites()?.applyServer({
     rows: [
+      // The pantry's locations are its home's.
+      {
+        table: 'home',
+        row: { __typename: 'Home', id: 'home-1', version: 1, name: 'Flat' },
+      },
       {
         table: 'pantry',
         row: {

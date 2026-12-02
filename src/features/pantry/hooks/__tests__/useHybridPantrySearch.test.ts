@@ -183,15 +183,20 @@ describe('useHybridPantrySearch', () => {
               },
               totalCount: 1,
             },
-            storageLocationsConnection: {
-              __typename: 'StorageLocationConnection',
-              edges: [],
-              pageInfo: {
-                __typename: 'PageInfo',
-                hasNextPage: false,
-                endCursor: null,
+            home: {
+              __typename: 'Home',
+              id: 'h1',
+              version: 1,
+              storageLocationsConnection: {
+                __typename: 'StorageLocationConnection',
+                edges: [],
+                pageInfo: {
+                  __typename: 'PageInfo',
+                  hasNextPage: false,
+                  endCursor: null,
+                },
+                totalCount: 0,
               },
-              totalCount: 0,
             },
           },
         },

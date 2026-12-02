@@ -86,7 +86,7 @@ describe('makeCache', () => {
 });
 
 describe.each([
-  ['Pantry', 'storageLocationsConnection', 'StorageLocation'],
+  ['Home', 'storageLocationsConnection', 'StorageLocation'],
   ['ShoppingList', 'itemsConnection', 'ShoppingListItem'],
   ['Pantry', 'itemsConnection', 'PantryItem'],
 ])('%s.%s', (parentType, field, nodeType) => {
@@ -264,6 +264,9 @@ describe('a null answer keeps what the cache holds', () => {
   const listWith = (suggestions: object | null) => ({
     shoppingList: { __typename: 'ShoppingList', id: 'list-1', suggestions },
   });
+  const homeWith = (storageLocationsConnection: object | null) => ({
+    home: { __typename: 'Home', id: 'h1', storageLocationsConnection },
+  });
 
   it.each([
     [
@@ -274,13 +277,13 @@ describe('a null answer keeps what the cache holds', () => {
       { shoppingLists: null },
     ],
     [
-      'Query.storageLocations',
+      'Home.storageLocationsConnection',
       parse(
-        `query Locations($homeId: ID!) { storageLocations(homeId: $homeId) { ${CONNECTION} } }`,
+        `query Locations($id: ID!) { home(id: $id) { id storageLocationsConnection(first: 20) { ${CONNECTION} } } }`,
       ),
-      { homeId: 'h1' },
-      { storageLocations: pageOf('StorageLocation', ['s1']) },
-      { storageLocations: null },
+      { id: 'h1' },
+      homeWith(pageOf('StorageLocation', ['s1'])),
+      homeWith(null),
     ],
     [
       'ShoppingList.suggestions',

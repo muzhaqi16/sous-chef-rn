@@ -281,8 +281,8 @@ modifier gets `storeFieldName`, not `args`, and Apollo serializes key arguments
 in two forms (`cacheShapes.library.test.ts`): the colon form of an array-`keyArgs`
 field and the paren form of an unkeyed one. `variantArgument`, `matchesFilter`
 (`src/entities/shoppingList/connections.ts`), `skipUnmatchedFilterVariants`,
-`skipUnmatchedArgVariants`, `skipOtherHomeVariants` and `isUnfilteredVariant`
-parse both; a substring match on the name is never the test.
+`skipOtherHomeVariants` and `isUnfilteredVariant` parse both; a substring match
+on the name is never the test.
 `cacheUpdaters.test.ts` captures the real store key off `makeCache()`, so a
 fixture cannot drift from what Apollo writes.
 

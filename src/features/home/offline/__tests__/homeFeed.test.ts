@@ -42,7 +42,6 @@ jest.mock('#apollo/clientRegistry', () => ({
 
 const HOME = 'home-1';
 const OTHER_HOME = 'home-2';
-const PANTRY = 'pantry-1';
 
 const MEMBERS = gql`
   fragment TestFeedHomeMembers on Home {
@@ -81,20 +80,6 @@ const INVITES = gql`
   fragment TestFeedHomeInvites on Home {
     id
     invitesConnection(first: 20) {
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-
-const PANTRY_LOCATIONS = gql`
-  fragment TestFeedPantryLocations on Pantry {
-    id
-    homeId
-    storageLocationsConnection(first: 20) {
       edges {
         node {
           id
@@ -187,9 +172,9 @@ const summary = ({
       ...home(homeFields),
       membersConnection: edgesOf(members),
       invitesConnection: edgesOf([]),
+      storageLocationsConnection: edgesOf(locations),
       ...(mine && { myMembership: mine }),
     },
-    storageLocations: edgesOf(locations),
   },
 });
 
@@ -416,7 +401,7 @@ describe('a page on a held home', () => {
     expect(client.cache.extract()).not.toHaveProperty('Membership:member-2');
   });
 
-  it('lists a new location in each held pantry of the home', async () => {
+  it("lists a new location in its home's list, which each pantry reads", async () => {
     const client = await pullOnce(
       { changed: [location('loc-2')] },
       {
@@ -425,14 +410,14 @@ describe('a page on a held home', () => {
       },
       seeded => {
         holdHome(seeded, []);
-        seedFragment(seeded.cache, {
-          id: `Pantry:${PANTRY}`,
-          fragment: PANTRY_LOCATIONS,
+        seedQuery(seeded.cache, {
+          query: GetStorageLocationsDocument,
+          variables: { homeId: HOME },
           data: {
-            __typename: 'Pantry',
-            id: PANTRY,
-            homeId: HOME,
-            storageLocationsConnection: edgesOf([location('loc-1')]),
+            home: {
+              id: HOME,
+              storageLocationsConnection: edgesOf([location('loc-1')]),
+            },
           },
         });
       },
@@ -440,18 +425,11 @@ describe('a page on a held home', () => {
 
     expect(
       client.cache
-        .readFragment<{
-          storageLocationsConnection: { edges: { node: { id: string } }[] };
-        }>({ id: `Pantry:${PANTRY}`, fragment: PANTRY_LOCATIONS })
-        ?.storageLocationsConnection.edges.map(edge => edge.node.id),
-    ).toEqual(['loc-1', 'loc-2']);
-    expect(
-      client.cache
         .readQuery({
           query: GetStorageLocationsDocument,
           variables: { homeId: HOME },
         })
-        ?.storageLocations.edges.map(edge => edge.node.id),
+        ?.home?.storageLocationsConnection.edges.map(edge => edge.node.id),
     ).toEqual(['loc-1', 'loc-2']);
   });
 
@@ -540,7 +518,13 @@ describe('a page on a held home', () => {
           query: GetStorageLocationsDocument,
           variables: { homeId: HOME },
           data: {
-            storageLocations: edgesOf([location('loc-1'), location('loc-2')]),
+            home: {
+              id: HOME,
+              storageLocationsConnection: edgesOf([
+                location('loc-1'),
+                location('loc-2'),
+              ]),
+            },
           },
         });
       },
@@ -552,7 +536,7 @@ describe('a page on a held home', () => {
           query: GetStorageLocationsDocument,
           variables: { homeId: HOME },
         })
-        ?.storageLocations.edges.map(({ node }) => [
+        ?.home?.storageLocationsConnection.edges.map(({ node }) => [
           node.id,
           node.parentLocation?.id ?? null,
         ]),
@@ -764,7 +748,13 @@ describe('a full read of a home', () => {
           query: GetStorageLocationsDocument,
           variables: { homeId: HOME },
           data: {
-            storageLocations: edgesOf([location('loc-1'), location('loc-9')]),
+            home: {
+              id: HOME,
+              storageLocationsConnection: edgesOf([
+                location('loc-1'),
+                location('loc-9'),
+              ]),
+            },
           },
         }),
     );

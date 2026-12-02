@@ -35,6 +35,7 @@ export function writeLocalPantry(
       __typename: 'Pantry',
       id,
       homeId: input.homeId,
+      home: { __typename: 'Home', id: input.homeId },
       name: input.name,
       description: input.description ?? null,
       isDefault: input.isDefault ?? false,

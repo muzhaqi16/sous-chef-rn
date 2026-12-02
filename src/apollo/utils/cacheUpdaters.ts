@@ -93,7 +93,7 @@ interface RemoveOptions {
 }
 
 /**
- * Apollo serializes a `storeFieldName`'s args two ways, `storageLocations:{…}`
+ * Apollo serializes a `storeFieldName`'s args two ways, `itemsConnection:{…}`
  * (array `keyArgs`) or `things({…})` (none), so the FIRST delimiter decides
  * (`cacheShapes.library.test.ts`).
  */
@@ -127,25 +127,6 @@ function parseStoreFieldArgs(storeFieldName: string): ParsedStoreFieldArgs {
   }
   if (!isRecord(parsed)) return null;
   return { args: parsed };
-}
-
-/**
- * Skips cached variants whose TOP-LEVEL arguments do not match, for a field
- * keyed on a plain argument (`storageLocations(homeId:)`). A variant carrying
- * NONE of the named args is left alone; unparseable args are skipped.
- */
-export function skipUnmatchedArgVariants(
-  equals: Record<string, unknown>,
-): (storeFieldName: string) => boolean {
-  return storeFieldName => {
-    const parsed = parseStoreFieldArgs(storeFieldName);
-    if (!parsed) return false;
-    if ('unparseable' in parsed) return true;
-    const { args } = parsed;
-    return Object.entries(equals).some(
-      ([key, value]) => key in args && args[key] !== value,
-    );
-  };
 }
 
 /**

@@ -57,17 +57,21 @@ function persistedHolding(homes: readonly string[]): void {
     query: GetStorageLocationsDocument,
     variables: { homeId: HOME },
     data: {
-      storageLocations: {
-        edges: [
-          {
-            node: {
-              __typename: 'StorageLocation',
-              id: 'loc-1',
-              name: 'Fridge',
-              parentLocation: null,
+      home: {
+        __typename: 'Home',
+        id: HOME,
+        storageLocationsConnection: {
+          edges: [
+            {
+              node: {
+                __typename: 'StorageLocation',
+                id: 'loc-1',
+                name: 'Fridge',
+                parentLocation: null,
+              },
             },
-          },
-        ],
+          ],
+        },
       },
     },
   });

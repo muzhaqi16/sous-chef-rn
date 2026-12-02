@@ -6,7 +6,6 @@ import {
   createAddToParentConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
   skipUnmatchedFilterVariants,
-  skipUnmatchedArgVariants,
   safeEvict,
   safeEvictMany,
   adoptServerEntityId,
@@ -963,56 +962,6 @@ describe('skipUnmatchedFilterVariants', () => {
 });
 
 // ---------------------------------------------------------------------------
-// skipUnmatchedArgVariants
-// ---------------------------------------------------------------------------
-
-/**
- * The sibling matcher for a field keyed on a PLAIN argument rather than a
- * nested `filters` object. Apollo serializes those two shapes differently —
- * `storageLocations:{"homeId":"A"}` against `things({"filters":…})` — and a
- * guard that locates the arguments by searching for `(` sees nothing at all on
- * the colon form. `cacheShapes.library.test.ts` pins both forms to the
- * installed Apollo.
- */
-describe('skipUnmatchedArgVariants', () => {
-  const skip = (storeFieldName: string) =>
-    skipUnmatchedArgVariants({ homeId: 'A' })(storeFieldName);
-
-  it('skips a colon-form variant belonging to another home', () => {
-    expect(skip('storageLocations:{"homeId":"B"}')).toBe(true);
-  });
-
-  it('does not skip the colon-form variant it is scoped to', () => {
-    expect(skip('storageLocations:{"homeId":"A"}')).toBe(false);
-  });
-
-  it('skips a paren-form variant belonging to another home', () => {
-    expect(skip('storageLocations({"homeId":"B"})')).toBe(true);
-  });
-
-  it('does not skip the paren-form variant it is scoped to', () => {
-    expect(skip('storageLocations({"homeId":"A"})')).toBe(false);
-  });
-
-  // The paren form carries a `:` inside its JSON, so a guard that splits on the
-  // first `:` mis-parses it. Whichever delimiter comes first wins.
-  it('parses the paren form even though its JSON also contains a colon', () => {
-    expect(skip('things({"filters":{"homeId":"B"}})')).toBe(false);
-    expect(skip('things({"homeId":"B","other":{"a":1}})')).toBe(true);
-  });
-
-  it('leaves a variant carrying none of the named arguments alone', () => {
-    expect(skip('storageLocations:{"other":"x"}')).toBe(false);
-    expect(skip('storageLocations')).toBe(false);
-  });
-
-  it('skips when the args cannot be parsed', () => {
-    expect(skip('storageLocations:{not json')).toBe(true);
-    expect(skip('storageLocations({not json)')).toBe(true);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Direct cache helpers
 // ---------------------------------------------------------------------------
 
@@ -1155,9 +1104,9 @@ describe('direct cache helpers', () => {
  * and the whole list would read incomplete.
  */
 describe('an evicting removal', () => {
-  const LOCATIONS = gql`
+  const HOMES = gql`
     query EvictingRemovalProbe {
-      storageLocations {
+      homes {
         totalCount
         edges {
           node {
@@ -1169,12 +1118,12 @@ describe('an evicting removal', () => {
     }
   `;
   const STUB = gql`
-    fragment EvictingRemovalStub on StorageLocation {
+    fragment EvictingRemovalStub on Home {
       id
     }
   `;
   const node = (id: string) => ({
-    __typename: 'StorageLocation',
+    __typename: 'Home',
     id,
     name: id,
   });
@@ -1182,37 +1131,36 @@ describe('an evicting removal', () => {
   it('drops the edge too, so the response stub cannot bring the row back', () => {
     const cache = makeCache();
     seedQuery(cache, {
-      query: LOCATIONS,
+      query: HOMES,
       data: {
-        storageLocations: {
-          __typename: 'StorageLocationConnection',
+        homes: {
+          __typename: 'HomeConnection',
           totalCount: 2,
           edges: [
-            { __typename: 'StorageLocationEdge', node: node('loc-1') },
-            { __typename: 'StorageLocationEdge', node: node('loc-2') },
+            { __typename: 'HomeEdge', node: node('home-1') },
+            { __typename: 'HomeEdge', node: node('home-2') },
           ],
         },
       },
     });
 
-    createRemoveFromQueryConnectionUpdater(
-      'storageLocations',
-      'StorageLocation',
-    )(cache, 'loc-2', { evictItem: true });
+    createRemoveFromQueryConnectionUpdater('homes', 'Home')(cache, 'home-2', {
+      evictItem: true,
+    });
     seedFragment(cache, {
       fragment: STUB,
-      data: { __typename: 'StorageLocation', id: 'loc-2' },
+      data: { __typename: 'Home', id: 'home-2' },
     });
 
     const read = cache.diff<{
-      storageLocations: {
+      homes: {
         totalCount: number;
         edges: { node: { id: string } }[];
       };
-    }>({ query: LOCATIONS, returnPartialData: false, optimistic: false });
+    }>({ query: HOMES, returnPartialData: false, optimistic: false });
     expect(read.complete).toBe(true);
     expect(read.result).toMatchObject({
-      storageLocations: { totalCount: 1, edges: [{ node: { id: 'loc-1' } }] },
+      homes: { totalCount: 1, edges: [{ node: { id: 'home-1' } }] },
     });
   });
 });

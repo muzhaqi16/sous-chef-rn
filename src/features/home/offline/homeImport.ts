@@ -22,11 +22,16 @@ const fieldsNamed = (entity: unknown, field: string): unknown[] =>
     : [];
 
 /**
- * Every storage location the stored copy places in `homeId`: the home's
- * locations read, its pantries' locations, and any stored with its home.
+ * Every storage location the stored copy places in `homeId`: the home's list,
+ * the lists a build before read by home id and on its pantries, and any
+ * stored with its home.
  */
 function locationIdsOf(blob: NormalizedCacheObject, homeId: string) {
-  const ids = new Set<string>();
+  const ids = refsIn(
+    fieldsNamed(blob[`Home:${homeId}`], 'storageLocationsConnection'),
+    'StorageLocation',
+    new Set<string>(),
+  );
   const byHome = `"homeId":${JSON.stringify(homeId)}`;
   for (const [key, value] of Object.entries(blob.ROOT_QUERY ?? {})) {
     if (key.startsWith('storageLocations') && key.includes(byHome)) {

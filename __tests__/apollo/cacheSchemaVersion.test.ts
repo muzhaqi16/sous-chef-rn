@@ -29,11 +29,11 @@ import { createHash } from 'crypto';
  *
  * Re-record by running this test: the failure message prints the new hash.
  */
-// A stack's batches moved from `Query.pantryItemBatchesConnection` to
-// `PantryItem.batchesConnection`, and `Item.storePricesConnection` became
-// `storePrices`: an old blob's entries are keys nothing reads, so it restores
-// safely.
-const REVIEWED_CACHE_POLICY_HASH = 'dde8394a363fb140';
+// A home's locations moved from `Query.storageLocations` and
+// `Pantry.storageLocationsConnection` to `Home.storageLocationsConnection`, a
+// field an old blob never held: its entries are keys nothing reads, so it
+// restores safely.
+const REVIEWED_CACHE_POLICY_HASH = '9e8611d218c0b33a';
 
 const FEATURES = join('src', 'features');
 

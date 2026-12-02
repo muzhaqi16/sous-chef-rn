@@ -527,6 +527,52 @@ describe('optimistic entity completeness', () => {
       expect(diff.complete).toBe(true);
     });
 
+    // The pantry's locations are its home's: the create writes back what the
+    // home holds, never an empty list over it.
+    it("an optimistic pantry reads its home's held locations and keeps them", () => {
+      const cache = makeCache();
+      seedQuery(cache, {
+        query: GetStorageLocationsDocument,
+        variables: { homeId: 'home-1' },
+        data: {
+          home: {
+            id: 'home-1',
+            storageLocationsConnection: {
+              edges: [
+                { node: { __typename: 'StorageLocation', id: 'loc-1' } },
+                { node: { __typename: 'StorageLocation', id: 'loc-2' } },
+              ],
+            },
+          },
+        },
+      });
+
+      writeLocalPantry(
+        cache,
+        'pantry-1',
+        { homeId: 'home-1', name: 'Kitchen Pantry' },
+        todayKey(),
+      );
+
+      const locationIds = (
+        connection: { edges: { node: { id: string } }[] } | undefined,
+      ) => connection?.edges.map(({ node }) => node.id);
+      expect(
+        locationIds(
+          expectCompletePantry(readPantry(cache)).home
+            .storageLocationsConnection,
+        ),
+      ).toEqual(['loc-1', 'loc-2']);
+      expect(
+        locationIds(
+          cache.readQuery({
+            query: GetStorageLocationsDocument,
+            variables: { homeId: 'home-1' },
+          })?.home?.storageLocationsConnection,
+        ),
+      ).toEqual(['loc-1', 'loc-2']);
+    });
+
     it('keeps GetPantry complete after an optimistic add', async () => {
       const cache = await seedPantryCache();
 
@@ -1813,20 +1859,20 @@ describe('optimistic entity completeness', () => {
         GetStorageLocationsDocument,
         'StorageLocation',
       );
-      // The pantry's own connection feeds the add/edit storage picker, and a
+      // The pantry's home's list feeds the add/edit storage picker, and a
       // refused delete restores the `GetStorageLocations` node into it.
       expectWriterCoversReader(
         CreateStorageLocationDocument,
         'storageLocation',
         GetPantryDocument,
-        'StorageLocation in Pantry.storageLocationsConnection',
+        'StorageLocation in Home.storageLocationsConnection',
         'storageLocationsConnection',
       );
       expectWriterCoversReader(
         GetStorageLocationsDocument,
         'node',
         GetPantryDocument,
-        'restored StorageLocation in Pantry.storageLocationsConnection',
+        'restored StorageLocation in Home.storageLocationsConnection',
         'storageLocationsConnection',
       );
       expectWriterCoversReader(

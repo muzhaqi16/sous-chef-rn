@@ -37,7 +37,6 @@ interface Page {
 }
 
 const HOME: Entity = { __typename: 'Home', id: 'home-1' };
-const PANTRY: Entity = { __typename: 'Pantry', id: 'pantry-1' };
 const LIST: Entity = { __typename: 'ShoppingList', id: 'list-1' };
 
 /**
@@ -150,9 +149,9 @@ const HOMES = gql`
   }
 `;
 
-const PANTRY_LOCATIONS = gql`
-  query PantryLocations($id: ID!, $after: String) {
-    pantry(id: $id) {
+const HOME_LOCATIONS = gql`
+  query HomeLocations($id: ID!, $after: String) {
+    home(id: $id) {
       id
       storageLocationsConnection(after: $after) {
         edges {
@@ -351,10 +350,10 @@ const homes = connectionOn({
   field: 'homes',
   type: 'Home',
 });
-const pantryLocations = connectionOn({
-  query: PANTRY_LOCATIONS,
-  variables: { id: PANTRY.id },
-  parent: ['pantry', PANTRY],
+const homeLocations = connectionOn({
+  query: HOME_LOCATIONS,
+  variables: { id: HOME.id },
+  parent: ['home', HOME],
   field: 'storageLocationsConnection',
   type: 'StorageLocation',
 });
@@ -425,8 +424,8 @@ describe('cache pagination integration', () => {
   describe.each([
     ['Query.homes (mergeConnectionByNodeId)', homes],
     [
-      'Pantry.storageLocationsConnection (mergeConnectionByNodeId)',
-      pantryLocations,
+      'Home.storageLocationsConnection (mergeConnectionByNodeId)',
+      homeLocations,
     ],
     ['Query.recipes (mergeConnectionByNodeId)', recipes],
     [

@@ -6,14 +6,13 @@ import {
   dropHomeRows,
   evictHomeRows,
   homeRowsHeld,
-  listInHeldPantries,
+  listInHome,
   replaceHomeRows,
   type HomeRows,
 } from '../feedRows';
 
 const HOME = 'home-1';
 const OTHER_HOME = 'home-2';
-const PANTRY = 'pantry-1';
 
 const MEMBERS = gql`
   fragment TestHomeMembers on Home {
@@ -43,10 +42,9 @@ const INVITES = gql`
   }
 `;
 
-const PANTRY_LOCATIONS = gql`
-  fragment TestPantryLocations on Pantry {
+const HOME_LOCATIONS = gql`
+  fragment TestHomeLocations on Home {
     id
-    homeId
     storageLocationsConnection(first: 20) {
       edges {
         node {
@@ -104,23 +102,13 @@ function seedLocations(
     query: GetStorageLocationsDocument,
     variables: { homeId },
     data: {
-      storageLocations: {
-        totalCount: ids.length,
-        edges: nodes(ids, 'StorageLocation'),
+      home: {
+        id: homeId,
+        storageLocationsConnection: {
+          totalCount: ids.length,
+          edges: nodes(ids, 'StorageLocation'),
+        },
       },
-    },
-  });
-}
-
-function seedPantryLocations(cache: ApolloCache, ids: readonly string[]) {
-  seedFragment(cache, {
-    id: `Pantry:${PANTRY}`,
-    fragment: PANTRY_LOCATIONS,
-    data: {
-      __typename: 'Pantry',
-      id: PANTRY,
-      homeId: HOME,
-      storageLocationsConnection: { edges: nodes(ids, 'StorageLocation') },
     },
   });
 }
@@ -145,13 +133,14 @@ const invitesOf = (cache: ApolloCache) =>
 
 const locationsOf = (cache: ApolloCache, homeId = HOME) =>
   cache.readQuery({ query: GetStorageLocationsDocument, variables: { homeId } })
-    ?.storageLocations;
+    ?.home?.storageLocationsConnection;
 
-const pantryLocationsOf = (cache: ApolloCache) =>
+/** The ids a home lists, whether or not the device holds each row whole. */
+const locationIdsOf = (cache: ApolloCache, homeId = HOME) =>
   idsIn(
     cache.readFragment<{
       storageLocationsConnection: { edges: { node: { id: string } }[] };
-    }>({ id: `Pantry:${PANTRY}`, fragment: PANTRY_LOCATIONS })
+    }>({ id: `Home:${homeId}`, fragment: HOME_LOCATIONS })
       ?.storageLocationsConnection,
   );
 
@@ -206,38 +195,33 @@ describe('an invite another device made', () => {
 });
 
 describe('a location another device made', () => {
-  // The summary read has listed it for the home, complete.
-  it('joins each held pantry of its home, once', () => {
+  it("joins its home's list, once", () => {
     const cache = makeCache();
-    seedLocations(cache, HOME, ['loc-1', 'loc-2']);
-    seedPantryLocations(cache, ['loc-1']);
+    seedLocations(cache, HOME, ['loc-1']);
 
-    placed(cache, c => listInHeldPantries(c, HOME, ['loc-2', 'loc-2']));
+    placed(cache, c => listInHome(c, HOME, ['loc-2', 'loc-2']));
 
-    expect(pantryLocationsOf(cache)).toEqual(['loc-1', 'loc-2']);
-    expect(idsIn(locationsOf(cache))).toEqual(['loc-1', 'loc-2']);
+    expect(locationIdsOf(cache)).toEqual(['loc-1', 'loc-2']);
   });
 
-  it('joins no pantry of another home', () => {
+  it("joins no other home's list", () => {
     const cache = makeCache();
+    seedLocations(cache, HOME, ['loc-1']);
     seedLocations(cache, OTHER_HOME, ['loc-9']);
-    seedPantryLocations(cache, ['loc-1']);
 
-    placed(cache, c => listInHeldPantries(c, OTHER_HOME, ['loc-9']));
+    placed(cache, c => listInHome(c, OTHER_HOME, ['loc-8']));
 
-    expect(pantryLocationsOf(cache)).toEqual(['loc-1']);
+    expect(locationIdsOf(cache)).toEqual(['loc-1']);
   });
 
-  it('leaves every list and the cache when it was deleted', () => {
+  it('leaves the list and the cache when it was deleted', () => {
     const cache = makeCache();
     seedLocations(cache, HOME, ['loc-1', 'loc-2']);
-    seedPantryLocations(cache, ['loc-1', 'loc-2']);
 
     placed(cache, c => dropHomeRows(c, HOME, rows({ locations: ['loc-2'] })));
 
     expect(idsIn(locationsOf(cache))).toEqual(['loc-1']);
     expect(locationsOf(cache)?.totalCount).toBe(1);
-    expect(pantryLocationsOf(cache)).toEqual(['loc-1']);
     expect(cache.extract()).not.toHaveProperty('StorageLocation:loc-2');
   });
 });
@@ -285,12 +269,12 @@ describe('a home read in full', () => {
     expect(idsIn(membersOf(cache))).toEqual(['member-1', 'member-2']);
   });
 
-  it('takes a location only a held pantry listed out of it and the cache', () => {
+  it('takes a location only the list before the summary named off the device', () => {
     const cache = makeCache();
-    seedLocations(cache, HOME, ['loc-1']);
-    seedPantryLocations(cache, ['loc-1', 'loc-2']);
-
+    seedLocations(cache, HOME, ['loc-1', 'loc-2']);
     const before = homeRowsHeld(cache, HOME);
+    // The summary's answer is the home's list.
+    seedLocations(cache, HOME, ['loc-1']);
 
     placed(cache, c =>
       replaceHomeRows(c, HOME, {
@@ -300,16 +284,14 @@ describe('a home read in full', () => {
       }),
     );
 
-    expect(pantryLocationsOf(cache)).toEqual(['loc-1']);
+    expect(idsIn(locationsOf(cache))).toEqual(['loc-1']);
     expect(cache.extract()).not.toHaveProperty('StorageLocation:loc-2');
   });
 
-  it('lists what the summary listed in each held pantry', () => {
+  it('keeps the list the summary answered', () => {
     const cache = makeCache();
-    seedLocations(cache, HOME, ['loc-1', 'loc-2']);
-    seedPantryLocations(cache, ['loc-1']);
-
     const before = homeRowsHeld(cache, HOME);
+    seedLocations(cache, HOME, ['loc-1', 'loc-2']);
 
     placed(cache, c =>
       replaceHomeRows(c, HOME, {
@@ -319,7 +301,7 @@ describe('a home read in full', () => {
       }),
     );
 
-    expect(pantryLocationsOf(cache)).toEqual(['loc-1', 'loc-2']);
+    expect(idsIn(locationsOf(cache))).toEqual(['loc-1', 'loc-2']);
   });
 });
 
@@ -329,7 +311,6 @@ describe('a home the person has lost', () => {
     seedHome(cache, { members: ['member-1'], invites: ['invite-1'] });
     seedLocations(cache, HOME, ['loc-1']);
     seedLocations(cache, OTHER_HOME, ['loc-9']);
-    seedPantryLocations(cache, ['loc-1', 'loc-2']);
 
     placed(cache, c => evictHomeRows(c, HOME));
 
@@ -337,8 +318,7 @@ describe('a home the person has lost', () => {
     expect(stored).not.toHaveProperty('Membership:member-1');
     expect(stored).not.toHaveProperty('HomeInvite:invite-1');
     expect(stored).not.toHaveProperty('StorageLocation:loc-1');
-    expect(stored).not.toHaveProperty('StorageLocation:loc-2');
-    expect(locationsOf(cache)).toBeUndefined();
+    expect(idsIn(locationsOf(cache))).toEqual([]);
     expect(idsIn(locationsOf(cache, OTHER_HOME))).toEqual(['loc-9']);
   });
 });

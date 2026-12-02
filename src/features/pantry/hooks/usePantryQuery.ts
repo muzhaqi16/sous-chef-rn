@@ -157,7 +157,7 @@ export function usePantryQuery(
   ]);
   const items = usePreservedConnection(pantry?.itemsConnection, itemsKey);
   const storageLocations = usePreservedConnection(
-    pantry?.storageLocationsConnection,
+    pantry?.home.storageLocationsConnection,
     pantryId ?? '',
   );
 

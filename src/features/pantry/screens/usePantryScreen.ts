@@ -128,7 +128,7 @@ export function usePantryScreen() {
 
   // 5. Create storage location + tab construction + count merging
   const { createLocation, creating: creatingLocation } =
-    useCreateStorageLocation(selectedHomeId ?? undefined, pantry?.id);
+    useCreateStorageLocation(selectedHomeId ?? undefined);
 
   const defaultTabs = getDefaultPantryTabs(t);
 

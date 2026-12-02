@@ -1,8 +1,8 @@
 # A local-first create's pantry: everything a query reads on one, plus the
 # connection variants its screen reads, empty. `itemsConnection` keys on
 # `filters` and `orderBy`, but an argument-less selection is a different store
-# field; `storageLocationsConnection` keys on every argument, so `$first` is
-# the screen's page size.
+# field. The home's locations are written back as the cache holds them, so
+# their edges name their nodes; a home the cache lacks starts them empty.
 fragment pantry_row on Pantry {
   id
   ...PantryReaders
@@ -16,14 +16,21 @@ fragment pantry_row on Pantry {
       cursor
     }
   }
-  storageLocationsConnection(first: $first) {
-    totalCount
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    edges {
-      cursor
+  home {
+    id
+    version
+    storageLocationsConnection(first: $first) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          id
+        }
+      }
     }
   }
 }

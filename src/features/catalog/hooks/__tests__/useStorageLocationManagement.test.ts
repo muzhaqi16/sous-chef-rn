@@ -66,8 +66,9 @@ const mockToastError = jest.mocked(toastService.error);
 // ----------------------------------------------------------------------
 
 /** The node the storage-location query itself selects, so its `__typename` is that literal. */
-type StorageLocationNode =
-  GetStorageLocationsQuery['storageLocations']['edges'][number]['node'];
+type StorageLocationNode = NonNullable<
+  GetStorageLocationsQuery['home']
+>['storageLocationsConnection']['edges'][number]['node'];
 
 function buildLocationNode(
   overrides: Partial<StorageLocationNode> = {},
@@ -117,31 +118,34 @@ function buildGetLocationsMock(
     },
     result: {
       data: {
-        storageLocations: {
-          totalCount: 2,
-          edges: [
-            {
-              cursor: 'c1',
-              node: buildLocationNode({
-                id: 'loc-1',
-                name: 'Fridge',
-                sortOrder: 1,
-                isDefault: true,
-              }),
+        home: {
+          id: homeId,
+          storageLocationsConnection: {
+            totalCount: 2,
+            edges: [
+              {
+                cursor: 'c1',
+                node: buildLocationNode({
+                  id: 'loc-1',
+                  name: 'Fridge',
+                  sortOrder: 1,
+                  isDefault: true,
+                }),
+              },
+              {
+                cursor: 'c2',
+                node: buildLocationNode({
+                  id: 'loc-2',
+                  name: 'Pantry',
+                  sortOrder: 2,
+                  isDefault: false,
+                }),
+              },
+            ],
+            pageInfo: {
+              hasNextPage: false,
+              endCursor: null,
             },
-            {
-              cursor: 'c2',
-              node: buildLocationNode({
-                id: 'loc-2',
-                name: 'Pantry',
-                sortOrder: 2,
-                isDefault: false,
-              }),
-            },
-          ],
-          pageInfo: {
-            hasNextPage: false,
-            endCursor: null,
           },
         },
       },
@@ -447,7 +451,7 @@ describe('useStorageLocationManagement', () => {
 
   it('shows the copy for the field the server named', async () => {
     const { result } = renderHookWithApollo(
-      () => useStorageLocationManagement('home-1', 'pantry-1'),
+      () => useStorageLocationManagement('home-1'),
       {
         operationMocks: [
           buildGetLocationsMock(),

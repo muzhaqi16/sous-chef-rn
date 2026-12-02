@@ -2,6 +2,10 @@
 fragment PantryReaders on Pantry {
   id
   description
+  home {
+    id
+    version
+  }
   homeId
   isDefault
   name

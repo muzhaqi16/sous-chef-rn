@@ -204,19 +204,19 @@ query HomeFeedSummary($id: ID!, $wholePage: Int!) {
         }
       }
     }
-  }
-  storageLocations(homeId: $id, first: $wholePage) {
-    totalCount
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    edges {
-      cursor
-      node {
-        id
-        version
-        ...StorageLocationReaders
+    storageLocationsConnection(first: $wholePage) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          id
+          version
+          ...StorageLocationReaders
+        }
       }
     }
   }

@@ -1,11 +1,8 @@
 import type { ApolloCache } from '@apollo/client';
 import {
   createAddToParentConnectionUpdater,
-  createAddToQueryConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
-  createRemoveFromQueryConnectionUpdater,
-  isUnfilteredVariant,
-  skipUnmatchedArgVariants,
+  safeEvict,
 } from '#apollo/utils/cacheUpdaters';
 import { writeLocalEntity } from '#apollo/utils/writeLocalEntity';
 import type { CreateStorageLocationInput } from '#graphql/generated/schemaTypes';
@@ -26,22 +23,13 @@ export type LocalStorageLocation = Omit<
 /** The reference the connection writes identify a location by. */
 type LocationRef = { __typename: 'StorageLocation'; id: string };
 
-const addToStorageLocationsCache =
-  createAddToQueryConnectionUpdater<LocationRef>(
-    'storageLocations',
-    'StorageLocation',
-  );
-const addToPantryLocations = createAddToParentConnectionUpdater<LocationRef>(
-  'Pantry',
+const addToHomeLocations = createAddToParentConnectionUpdater<LocationRef>(
+  'Home',
   'storageLocationsConnection',
   'StorageLocation',
 );
-const removeFromStorageLocationsCache = createRemoveFromQueryConnectionUpdater(
-  'storageLocations',
-  'StorageLocation',
-);
-const removeFromPantryLocations = createRemoveFromParentConnectionUpdater(
-  'Pantry',
+const removeFromHomeLocations = createRemoveFromParentConnectionUpdater(
+  'Home',
   'storageLocationsConnection',
   'StorageLocation',
 );
@@ -81,63 +69,30 @@ export function writeLocalStorageLocation(
   });
 }
 
-/** Lists a location in its own home's list only: `storageLocations` is keyed by `homeId`. */
+/** Lists a location in its home's list, which every pantry of the home reads. */
 export function listStorageLocation(
   cache: ApolloCache,
   id: string,
   homeId: string,
-  pantryId: string | undefined,
 ): void {
-  const location: LocationRef = { __typename: 'StorageLocation', id };
-  addToStorageLocationsCache(cache, location, {
-    position: 'end',
-    skipStoreField: skipUnmatchedArgVariants({ homeId }),
-  });
-  if (pantryId) {
-    addToPantryLocations(cache, pantryId, location, { position: 'end' });
-  }
-}
-
-/** Takes a location out of both lists; `evictItem` does nothing in a layer. */
-export function unlistStorageLocation(
-  cache: ApolloCache,
-  id: string,
-  pantryId: string | undefined,
-  { evictItem }: { evictItem: boolean },
-): void {
-  if (pantryId) removeFromPantryLocations(cache, pantryId, id);
-  removeFromStorageLocationsCache(cache, id, { evictItem });
+  addToHomeLocations(
+    cache,
+    homeId,
+    { __typename: 'StorageLocation', id },
+    { position: 'end' },
+  );
 }
 
 /**
- * A location the feed brought, in its home's list and each held pantry of the
- * home. A pantry's sorted lists are the server's, so only the one every reader
- * shares takes it.
+ * Takes a location out of its home's list; `evictItem` does nothing in a
+ * layer. Without a home, only the eviction drops it.
  */
-export function placeStorageLocation(
+export function unlistStorageLocation(
   cache: ApolloCache,
   id: string,
-  homeId: string,
-  pantryIds: readonly string[],
+  homeId: string | undefined,
+  { evictItem }: { evictItem: boolean },
 ): void {
-  listStorageLocation(cache, id, homeId, undefined);
-  const location: LocationRef = { __typename: 'StorageLocation', id };
-  for (const pantryId of pantryIds) {
-    addToPantryLocations(cache, pantryId, location, {
-      position: 'end',
-      skipStoreField: storeFieldName => !isUnfilteredVariant(storeFieldName),
-    });
-  }
-}
-
-/** A location the feed removed, out of every list that names it; the caller evicts it. */
-export function unplaceStorageLocation(
-  cache: ApolloCache,
-  id: string,
-  pantryIds: readonly string[],
-): void {
-  for (const pantryId of pantryIds) {
-    removeFromPantryLocations(cache, pantryId, id);
-  }
-  removeFromStorageLocationsCache(cache, id);
+  if (homeId) removeFromHomeLocations(cache, homeId, id, { evictItem });
+  else if (evictItem) safeEvict(cache, 'StorageLocation', id);
 }
