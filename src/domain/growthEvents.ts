@@ -1,8 +1,10 @@
 import { Telemetry } from '#services/telemetry';
-import { useInstallReferralStore } from '#store/installReferralStore';
-import { sourceLabel } from './acquisition';
+import { accountAcquisition, sourceLabel } from './acquisition';
 
-/** A new account's steps to activation; each names where its install came from. */
+/**
+ * A new account's steps to activation; each names where its install came from,
+ * `none` for an account another sign-up on the install made.
+ */
 export type FunnelStep =
   | 'signup_completed'
   | 'onboarding_completed'
@@ -11,7 +13,7 @@ export type FunnelStep =
 export function trackFunnelStep(step: FunnelStep, method?: string): void {
   Telemetry.trackEvent(step, {
     ...(method ? { method } : {}),
-    acq_source: sourceLabel(useInstallReferralStore.getState().acquisition),
+    acq_source: sourceLabel(accountAcquisition()),
   });
 }
 

@@ -23,7 +23,10 @@ import {
 } from '#utils/authErrorCodes';
 import { recordSignIn } from '#hooks/settings/useFeatureHint';
 import { trackFunnelStep } from '#domain/growthEvents';
-import { registrationAcquisition } from '#domain/acquisition';
+import {
+  attributeInstallTo,
+  registrationAcquisition,
+} from '#domain/acquisition';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import {
   ExchangeDeviceCredentialDocument,
@@ -400,7 +403,6 @@ async function register(input: RegisterInput): Promise<RegisterOutcome> {
   }
 
   logger.info('Registration successful: verification email sent');
-  trackFunnelStep('signup_completed', 'email_password');
 
   // `register` issues no tokens, but `login` admits an unverified account.
   // Never after verifying instead: a deleted account is restored under its
@@ -409,7 +411,15 @@ async function register(input: RegisterInput): Promise<RegisterOutcome> {
     { email: input.email, password: input.password },
     { showRememberPrompt: false, quiet: true },
   );
-  return signedIn ? 'signedIn' : 'verificationSent';
+  if (!signedIn) return 'verificationSent';
+  // `register` answers alike for an address that already has an account, so
+  // only an unverified account admitted here is a sign-up.
+  const { user } = useStore.getState();
+  if (user && !user.emailVerified) {
+    attributeInstallTo(user.id);
+    trackFunnelStep('signup_completed', 'email_password');
+  }
+  return 'signedIn';
 }
 
 /**

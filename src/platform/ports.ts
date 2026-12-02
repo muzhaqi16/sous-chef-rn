@@ -176,7 +176,10 @@ export interface InstallReferral {
   installBeganAt: number;
 }
 
-/** The store's install referrer; null where the store keeps none (iOS). */
+/**
+ * The store's install referrer; null where the store keeps none (iOS) or never
+ * will. Rejects when the store cannot answer NOW, so a later launch asks again.
+ */
 export interface InstallReferrer {
   read(): Promise<InstallReferral | null>;
 }

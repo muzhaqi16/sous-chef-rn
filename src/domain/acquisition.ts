@@ -2,17 +2,21 @@ import { requirePlatform } from '#platform/install';
 import type { InstallReferral } from '#platform/ports';
 import type { AcquisitionInput } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
-import { isSignedIn } from '#store/slices/authSlice';
 import {
+  installReferralHydrated,
   useInstallReferralStore,
   type Acquisition,
   type InstallJoin,
 } from '#store/installReferralStore';
 import { Telemetry } from '#services/telemetry';
+import { logger } from '#utils/environment';
 
 /** Each tag's cap; the API caps `RegisterInput.acquisition` the same. */
 export const TAG_MAX_LENGTH = 64;
-/** An install begun longer ago is an update reading its old referral. */
+/**
+ * An empty store opened this long after the install began is cleared data,
+ * not a first launch; and a Play that cannot answer is asked for this long.
+ */
 export const FRESH_INSTALL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // The values a metric label may carry: any other tag is `other`, so a link
@@ -46,6 +50,8 @@ const MEDIUM_LABELS: ReadonlySet<string> = new Set([
 
 /** Play's own tags on an install no campaign link led to. */
 const PLAY_ORGANIC_SOURCE = 'google-play';
+/** Play's placeholder for a tag the link did not carry. */
+const PLAY_NOT_SET = '(not set)';
 
 const decoded = (text: string): string | null => {
   try {
@@ -75,8 +81,10 @@ const capped = (value: string | undefined): string | null => {
   return trimmed ? Array.from(trimmed).slice(0, TAG_MAX_LENGTH).join('') : null;
 };
 
-const tagOf = (pairs: Map<string, string>, key: string): string | null =>
-  capped(pairs.get(key))?.toLowerCase() ?? null;
+function tagOf(pairs: Map<string, string>, key: string): string | null {
+  const tag = capped(pairs.get(key))?.toLowerCase() ?? null;
+  return tag === PLAY_NOT_SET ? null : tag;
+}
 
 function joinTypeOf(medium: string | null): InstallJoin['type'] | null {
   if (medium === 'join-home') return 'join_home';
@@ -86,7 +94,8 @@ function joinTypeOf(medium: string | null): InstallJoin['type'] | null {
 
 /**
  * Where a referrer says the install came from, and the join an invite link
- * carried. The join code keeps its case: the API matches it exactly.
+ * carried. The join code is no tag: it keeps its case and length, as a tapped
+ * link's does, and the API matches it exactly.
  */
 export function readReferrer(referrer: string): {
   acquisition: Acquisition | null;
@@ -97,16 +106,37 @@ export function readReferrer(referrer: string): {
   if (!source) return { acquisition: null, join: null };
   const medium = tagOf(pairs, 'utm_medium');
   const type = source === 'invite' ? joinTypeOf(medium) : null;
-  const code = capped(pairs.get('utm_content'));
+  const code = pairs.get('utm_content')?.trim() ?? '';
   return {
     acquisition: { source, medium, campaign: tagOf(pairs, 'utm_campaign') },
     join: type && code ? { type, code } : null,
   };
 }
 
-/** Where this install came from, for the account a registration creates. */
+/**
+ * Where this install came from, for the account a registration creates: only
+ * the install's first sign-up, and never when usage data is declined.
+ */
 export function registrationAcquisition(): AcquisitionInput | null {
-  return useInstallReferralStore.getState().acquisition;
+  const { acquisition, attributedUserId } = useInstallReferralStore.getState();
+  if (attributedUserId !== null || useStore.getState().userConsent === false) {
+    return null;
+  }
+  return acquisition;
+}
+
+/** The install's sign-up created this account, so its source labels it. */
+export function attributeInstallTo(userId: string): void {
+  useInstallReferralStore.getState().attributeTo(userId);
+}
+
+/** Where the signed-in account came from: the install's source, if it signed up here. */
+export function accountAcquisition(): Acquisition | null {
+  const { acquisition, attributedUserId } = useInstallReferralStore.getState();
+  const userId = useStore.getState().user?.id;
+  return userId !== undefined && userId === attributedUserId
+    ? acquisition
+    : null;
 }
 
 /** The bounded `acq_source` label; `none` when the install's source is unknown. */
@@ -123,23 +153,38 @@ export function mediumLabel(acquisition: Acquisition | null): string {
   return MEDIUM_LABELS.has(medium) ? medium : 'other';
 }
 
-const isFresh = ({ installBeganAt }: InstallReferral, now: number) =>
-  installBeganAt > 0 && now - installBeganAt <= FRESH_INSTALL_MS;
+const isFresh = ({ installBeganAt }: InstallReferral, firstAskedAt: number) =>
+  installBeganAt > 0 && firstAskedAt - installBeganAt <= FRESH_INSTALL_MS;
+
+/** Play's answer, or `unavailable` when it cannot answer now. */
+async function askPlay(): Promise<InstallReferral | null | 'unavailable'> {
+  try {
+    return await requirePlatform('installReferrer').read();
+  } catch {
+    return 'unavailable';
+  }
+}
 
 async function recordInstallReferral(): Promise<void> {
-  const now = Date.now();
-  const referral = await requirePlatform('installReferrer')
-    .read()
-    .catch(() => null);
   const store = useInstallReferralStore.getState();
-  if (!referral || !isFresh(referral, now)) {
+  const now = Date.now();
+  const firstAskedAt = store.beginAsking(now);
+  if (firstAskedAt === null) {
+    store.recordReferral(null, null);
+    return;
+  }
+
+  const referral = await askPlay();
+  if (referral === 'unavailable') {
+    if (now - firstAskedAt > FRESH_INSTALL_MS) store.recordReferral(null, null);
+    return;
+  }
+  if (!referral || !isFresh(referral, firstAskedAt)) {
     store.recordReferral(null, null);
     return;
   }
   const { acquisition, join } = readReferrer(referral.referrer);
-  // A join waits for a first sign-in; an account already here is an update's.
-  const signedIn = isSignedIn(useStore.getState());
-  store.recordReferral(acquisition, signedIn ? null : join);
+  store.recordReferral(acquisition, join);
   Telemetry.trackEvent('install_attributed', {
     acq_source: sourceLabel(acquisition),
     acq_medium: mediumLabel(acquisition),
@@ -148,24 +193,24 @@ async function recordInstallReferral(): Promise<void> {
 
 let reading: Promise<void> | null = null;
 
+async function readOnce(): Promise<void> {
+  const hydrated = await installReferralHydrated();
+  // An unread store would be overwritten; the next launch tries again.
+  if (!hydrated || useInstallReferralStore.getState().checked) return;
+  await recordInstallReferral();
+}
+
 /**
- * Reads the store's install referrer once per install, as the app starts; a
- * later launch does nothing, and a call while one reads joins it. Waits for the
- * stored referral, which an unread one would overwrite.
+ * Reads the store's install referrer as the app starts, until one launch of
+ * this install has its answer; a call while one reads joins it.
  */
 export function startInstallReferral(): Promise<void> {
-  const { persist } = useInstallReferralStore;
-  if (!persist.hasHydrated()) {
-    return new Promise(resolve => {
-      const stop = persist.onFinishHydration(() => {
-        stop();
-        void startInstallReferral().then(resolve);
-      });
+  reading ??= readOnce()
+    .catch((error: unknown) => {
+      logger.warn('Install referral not recorded', error);
+    })
+    .then(() => {
+      reading = null;
     });
-  }
-  if (useInstallReferralStore.getState().checked) return Promise.resolve();
-  reading ??= recordInstallReferral().then(() => {
-    reading = null;
-  });
   return reading;
 }

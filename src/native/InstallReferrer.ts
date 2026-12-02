@@ -11,8 +11,8 @@ const referralOf = (value: unknown): InstallReferral | null => {
 };
 
 /**
- * Google Play's install referrer. The module answers null rather than reject
- * when Play cannot say; iOS has no such module, so it answers null there too.
+ * Google Play's install referrer. The module answers null when Play never will
+ * say and rejects when it cannot say now; iOS has no such module, so null.
  */
 export const InstallReferrer = {
   async read(): Promise<InstallReferral | null> {

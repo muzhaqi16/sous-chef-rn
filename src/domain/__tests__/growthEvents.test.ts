@@ -1,4 +1,5 @@
 import { Telemetry } from '#services/telemetry';
+import { useStore } from '#store';
 import { useInstallReferralStore } from '#store/installReferralStore';
 import {
   trackFunnelStep,
@@ -6,16 +7,24 @@ import {
   trackJoined,
 } from '#domain/growthEvents';
 
+const signedInAs = (id: string) =>
+  useStore.setState({
+    user: { id, email: `${id}@b.c`, emailVerified: false, onBoarded: false },
+    accessToken: 'token',
+  });
+
 describe('growth events', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    useInstallReferralStore.setState({ acquisition: null });
+    useStore.setState({ user: null, accessToken: null });
+    useInstallReferralStore.setState({
+      acquisition: { source: 'invite', medium: 'join-home', campaign: null },
+      attributedUserId: 'u1',
+    });
   });
 
   it('labels a funnel step with where the install came from', () => {
-    useInstallReferralStore.setState({
-      acquisition: { source: 'invite', medium: 'join-home', campaign: null },
-    });
+    signedInAs('u1');
 
     trackFunnelStep('signup_completed', 'email_password');
 
@@ -26,9 +35,22 @@ describe('growth events', () => {
   });
 
   it('labels a step on an install with no known source none', () => {
+    signedInAs('u1');
+    useInstallReferralStore.setState({ acquisition: null });
+
     trackFunnelStep('activation_reached');
 
     expect(Telemetry.trackEvent).toHaveBeenCalledWith('activation_reached', {
+      acq_source: 'none',
+    });
+  });
+
+  it("labels another account's steps on the same install none", () => {
+    signedInAs('u2');
+
+    trackFunnelStep('onboarding_completed');
+
+    expect(Telemetry.trackEvent).toHaveBeenCalledWith('onboarding_completed', {
       acq_source: 'none',
     });
   });
