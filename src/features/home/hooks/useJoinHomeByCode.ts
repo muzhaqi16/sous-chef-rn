@@ -17,6 +17,8 @@ import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { useTranslation } from '#i18n';
 import { addToHomesCache } from '#features/home/hooks/homeCacheUpdaters';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { heldReplica } from '#replica/heldReplica';
 
 interface UseJoinHomeByCodeArgs {
   code: string;
@@ -92,6 +94,11 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
    * `refetchQueries`: that re-runs only a list someone is watching.
    */
   async function loadHomes(): Promise<boolean> {
+    // With the replica open the feed brings the joined home's rows.
+    if (heldReplica()) {
+      feedEngine.catchUp();
+      return true;
+    }
     // `errorPolicy: 'all'` resolves a failed read with `error`, not a throw.
     const { data, error } = await client
       .query({ query: GetHomesDocument, fetchPolicy: 'network-only' })
