@@ -12384,11 +12384,16 @@ type RecipeContent {
   intolerances: [Intolerance!]!
   name: String!
   notes: String
+  """One serving's nutrition; null when none is known."""
+  nutritionPerServing: RecipeNutrition
   originalAuthor: String
   prepTimeMinutes: Int
   servings: Int!
+  source: String
+  sourceUrl: URL
   tags: [String!]!
   tips: String
+  totalTimeMinutes: Int
   videoUrl: URL
 }
 
@@ -12446,14 +12451,11 @@ type RecipeEdge implements Edge {
 }
 
 """
-One recipe field a revision changes: the live value, and the one proposed.
+One recipe field a revision changes. Its published value is that field of the
+revision's recipe, and its proposed value that field of proposed.
 """
 type RecipeFieldChange {
   field: RecipeContentField!
-  """The published value, as the Recipe field holds it; null when unset."""
-  from: JSON
-  """The proposed value; null clears the field."""
-  to: JSON
 }
 
 """
