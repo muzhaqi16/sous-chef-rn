@@ -203,6 +203,22 @@ Always include a __typename so the variant can be discriminated.
 union AcceptShoppingListInviteResult = AcceptShoppingListInvitePayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
 
 """
+An install's attribution labels: utm_source, utm_medium and utm_campaign. Each
+is cleaned as a name is (control characters dropped, whitespace collapsed and
+trimmed), lowercased, and cut to its first 64 characters, never refused; null,
+or nothing left after cleaning, records none. Carries no join code, share
+code or invitation token.
+"""
+input AcquisitionInput {
+  """The campaign that brought it, when one did."""
+  campaign: String
+  """How it came, e.g. join-home, join-list, email-invite, recipe."""
+  medium: String
+  """Where the install came from, e.g. invite, share."""
+  source: String
+}
+
+"""
 Indicates how a pantry item was originally acquired or added to the inventory
 """
 enum AcquisitionMethod {
@@ -13375,6 +13391,13 @@ Always include a __typename so the variant can be discriminated.
 union RegisterDeviceResult = ConflictError | ForbiddenError | NotFoundError | RegisterDevicePayload | ValidationError
 
 input RegisterInput {
+  """
+  Where the registrant came from, as the app read it from its install
+  referrer. Recorded only on the account this registration creates, and never
+  changed after; ignored for an email that already has an account, with the
+  same answer either way.
+  """
+  acquisition: AcquisitionInput
   email: EmailAddress!
   """
   The registrant's name: its first word becomes the first name, the rest the
