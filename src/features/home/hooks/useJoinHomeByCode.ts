@@ -27,11 +27,17 @@ interface UseJoinHomeByCodeArgs {
 
 /**
  * A join's verdict. `homeKnown` says the joined home is in the cached homes
- * list, so selecting it cannot read as a home the user has left. `body` is
- * localized copy, never the server's own.
+ * list, so selecting it cannot read as a home the user has left;
+ * `landingListId` is the list the link named, when the server answered it.
+ * `body` is localized copy, never the server's own.
  */
 export type JoinHomeOutcome =
-  | { joined: true; homeId: string; homeKnown: boolean }
+  | {
+      joined: true;
+      homeId: string;
+      homeKnown: boolean;
+      landingListId: string | null;
+    }
   | { joined: false; body: string };
 
 /** Preview the home a join code points at, then join it. */
@@ -65,9 +71,19 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
     },
   });
 
-  const joinHome = async (joinCode: string): Promise<JoinHomeOutcome> => {
+  /**
+   * The server answers the landing list only when it is a live list of the
+   * joined home the new member can read; any other id still joins.
+   */
+  const joinHome = async (
+    joinCode: string,
+    landingShoppingListId?: string,
+  ): Promise<JoinHomeOutcome> => {
+    const input = landingShoppingListId
+      ? { joinCode, landingShoppingListId }
+      : { joinCode };
     const settled = await settleMutation(
-      () => joinMutation({ variables: { input: { joinCode } } }),
+      () => joinMutation({ variables: { input } }),
       {
         document: JoinHomeByCodeDocument,
         fallback: t('joinHome.joinFailed'),
@@ -81,6 +97,7 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
         joined: true,
         homeId,
         homeKnown: payload.home != null || (await loadHomes()),
+        landingListId: payload.landingShoppingList?.id ?? null,
       };
     }
     return {

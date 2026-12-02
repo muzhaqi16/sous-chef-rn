@@ -2,6 +2,7 @@ import type { ApolloCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import type { DocumentNode } from 'graphql';
 import { invitationRefusalCopy } from '#domain/invitationRefusal';
+import { trackJoined } from '#domain/growthEvents';
 import {
   AcceptHomeInviteDocument,
   DeclineHomeInviteDocument,
@@ -149,6 +150,7 @@ export function useInvitationActions(
       ),
     );
     if (settled.failure) return { status: 'failed', failure: settled.failure };
+    trackJoined('home', 'email');
     const accepted = appliedPayload(settled.data);
     return { status: 'done', acceptedHomeId: accepted?.membership.homeId };
   };

@@ -247,6 +247,7 @@ const shared = () =>
   new Promise<Parameters<typeof shareUrl>>(resolve => {
     jest.mocked(shareUrl).mockImplementation(async (...args) => {
       resolve(args);
+      return true;
     });
   });
 
@@ -257,7 +258,7 @@ beforeEach(() => {
   log = operationLog();
   startTutorialSession();
   jest.mocked(deviceRegion).mockReturnValue('US');
-  jest.mocked(shareUrl).mockResolvedValue(undefined);
+  jest.mocked(shareUrl).mockResolvedValue(true);
   useStore.setState({ isOnline: true, apiReachable: null });
 });
 

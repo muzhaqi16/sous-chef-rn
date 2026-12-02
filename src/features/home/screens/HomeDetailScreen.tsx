@@ -32,6 +32,7 @@ import { getInviteDisplayName } from '#features/home/utils/inviteFormatters';
 import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
 import { buildJoinHomeUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
+import { trackInviteShared } from '#domain/growthEvents';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { canManageHome } from '#features/home/utils/homePermissions';
 import { homeTestIDs } from '#features/home/testIDs';
@@ -94,6 +95,8 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
   const handleCopyJoinCode = () => {
     if (home?.joinCode) {
       Clipboard.setString(home.joinCode);
+      // A tap while the last copy still shows is the same invite.
+      if (!copied) trackInviteShared('home', 'code');
       setCopied(true);
     }
   };
@@ -102,7 +105,9 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
     if (home?.joinCode) {
       // Prefer the server-built link; fall back to the client builder.
       const url = home.joinLink?.universal ?? buildJoinHomeUrl(home.joinCode);
-      void shareUrl(url, t('homeDetail.shareLinkMessage'));
+      void shareUrl(url, t('homeDetail.shareLinkMessage')).then(shared => {
+        if (shared) trackInviteShared('home', 'link');
+      });
     }
   };
 

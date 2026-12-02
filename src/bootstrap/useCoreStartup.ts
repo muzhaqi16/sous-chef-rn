@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHandler';
 import { ensureDeviceId } from '#services/auth/deviceId';
+import { startInstallReferral } from '#domain/acquisition';
 import { Telemetry } from '#services/telemetry';
 import { useAppStore, useIsHydrated } from '#store/useAppStore';
 import { scheduleIdle } from '#utils/scheduleIdle';
@@ -53,6 +54,9 @@ export function useCoreStartup(host: StartupHost): void {
       Telemetry.trackEvent('app_launched', {
         ...steps.launchProperties(),
         timestamp: new Date().toISOString(),
+      });
+      scheduleIdle(() => {
+        void startInstallReferral();
       });
 
       steps.afterStart();

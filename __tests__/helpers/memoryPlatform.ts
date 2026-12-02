@@ -194,6 +194,8 @@ export function createMemoryPlatform(): PlatformServices {
     haptics: { selection: () => {}, success: () => {}, warning: () => {} },
     screenReader: { announce: () => {} },
     reviewPrompt: { request: () => {} },
+    // A host whose store keeps no referrer, as iOS; a test that needs one mocks it.
+    installReferrer: { read: () => Promise.resolve(null) },
     // A test host that has never been asked; a test that needs a place mocks it.
     approximateLocation: {
       access: () => Promise.resolve(null),

@@ -112,8 +112,14 @@ describe('LandingAuthScreen', () => {
 
   // Each is its own link to its own page, not one target for the whole line.
   it.each([
-    ['Terms & Conditions', 'https://app.example.com/terms-of-use'],
-    ['Privacy Policy', 'https://app.example.com/privacy-policy'],
+    [
+      'Terms & Conditions',
+      'https://app.example.com/terms-of-use/?utm_source=app&utm_medium=in-app&utm_campaign=landing',
+    ],
+    [
+      'Privacy Policy',
+      'https://app.example.com/privacy-policy/?utm_source=app&utm_medium=in-app&utm_campaign=landing',
+    ],
   ])('offers "%s" as its own link to %s', async (name, url) => {
     const user = userEvent.setup();
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);

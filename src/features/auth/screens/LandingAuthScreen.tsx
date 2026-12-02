@@ -14,6 +14,9 @@ import { LocalImage } from '#components/atoms/LocalImage';
 import { authTestIDs } from '#features/auth/testIDs';
 import { motion } from '#theme/motion';
 
+// souschef.dev's own campaign tags, so its analytics can tell app traffic apart.
+const SITE_TAGS = '?utm_source=app&utm_medium=in-app&utm_campaign=landing';
+
 const { damping, stiffness, mass } = motion.spring.GENTLE;
 const logoEntering = ZoomIn.springify()
   .damping(damping)
@@ -81,7 +84,7 @@ export function LandingAuthScreen() {
           {'\n'}
           <Link
             variant="subtle"
-            href={getWebAppUrl('/terms-of-use')}
+            href={getWebAppUrl(`/terms-of-use/${SITE_TAGS}`)}
             testID={authTestIDs.termsLink}
           >
             {t('auth.termsLink')}
@@ -89,7 +92,7 @@ export function LandingAuthScreen() {
           {t('auth.legalAnd')}{' '}
           <Link
             variant="subtle"
-            href={getWebAppUrl('/privacy-policy')}
+            href={getWebAppUrl(`/privacy-policy/${SITE_TAGS}`)}
             testID={authTestIDs.privacyLink}
           >
             {t('auth.privacyLink')}

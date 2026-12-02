@@ -41,10 +41,12 @@ jest.mock('#hooks/auth/useEmailVerification', () => ({
 }));
 
 const mockToPantryMain = jest.fn();
+const mockToShoppingListMain = jest.fn();
 jest.mock('#hooks/navigation/useAppNavigation', () => ({
   useAppNavigation: jest.fn(() => ({
     goBack: mockGoBack,
     toPantryMain: mockToPantryMain,
+    toShoppingListMain: mockToShoppingListMain,
   })),
 }));
 // The sign-in redirect is the core link gate's, so it goes through the intents.
@@ -56,11 +58,13 @@ jest.mock('#hooks/auth/useIsLoggedOut', () => ({
 }));
 
 const mockSetSelectedHomeId = jest.fn();
+const mockSetSelectedShoppingListId = jest.fn();
 const mockSetPendingDeepLinkAction = jest.fn();
 jest.mock('#store', () => ({
   useStore: {
     getState: () => ({
       setSelectedHomeId: mockSetSelectedHomeId,
+      setSelectedShoppingListId: mockSetSelectedShoppingListId,
       setPendingDeepLinkAction: mockSetPendingDeepLinkAction,
     }),
     // HapticService.initialize subscribes to hapticFeedbackEnabled on first
@@ -80,10 +84,10 @@ jest.mock('#hooks/app/useIsApiUnavailable', () => ({
 }));
 
 // `route` prop shape for a static screen.
-const makeRoute = (joinCode?: string) => ({
+const makeRoute = (joinCode?: string, list?: string) => ({
   key: 'JoinHomeByCode-1',
   name: 'JoinHomeByCode' as const,
-  params: joinCode ? { joinCode } : {},
+  params: joinCode ? { joinCode, ...(list ? { list } : {}) } : {},
 });
 
 /** The code's preview through `resolveShareLink`; null when it names nothing. */
@@ -109,15 +113,22 @@ function buildPreviewMock(
   };
 }
 
-/** `home: null` is an answer without the home; omitted, the SDL fills one in. */
+/**
+ * `home: null` is an answer without the home; omitted, the SDL fills one in.
+ * `landing` is the list the link named, sent and answered as the landing list.
+ */
 function buildJoinMock(
   joinCode: string,
-  { home }: { home?: null } = {},
+  { home, landing }: { home?: null; landing?: string } = {},
 ): MockFor<typeof JoinHomeByCodeDocument> {
   return {
     request: {
       query: JoinHomeByCodeDocument,
-      variables: { input: { joinCode } },
+      variables: {
+        input: landing
+          ? { joinCode, landingShoppingListId: landing }
+          : { joinCode },
+      },
     },
     result: {
       data: {
@@ -142,6 +153,9 @@ function buildJoinMock(
             },
           },
           ...(home === null && { home }),
+          landingShoppingList: landing
+            ? { __typename: 'ShoppingList', id: landing }
+            : null,
         },
       },
     },
@@ -172,6 +186,18 @@ describe('JoinHomeByCodeScreen', () => {
     expect(mockToAuth).toHaveBeenCalled();
     expect(mockSetPendingDeepLinkAction).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'join_home', code: 'ABC123' }),
+    );
+  });
+
+  it("queues the link's list with its code when logged out", async () => {
+    mockUseIsLoggedOut.mockReturnValue(true);
+    renderWithApollo(
+      <JoinHomeByCodeScreen route={makeRoute('ABC123', 'list-7')} />,
+      { operationMocks: [] },
+    );
+    await drainTimers();
+    expect(mockSetPendingDeepLinkAction).toHaveBeenCalledWith(
+      expect.objectContaining({ code: 'ABC123', landingListId: 'list-7' }),
     );
   });
 
@@ -307,6 +333,27 @@ describe('JoinHomeByCodeScreen', () => {
     expect(mockSetSelectedHomeId).toHaveBeenCalledWith('home-1');
     expect(mockToPantryMain).toHaveBeenCalled();
     expect(toastService.success).toHaveBeenCalledWith('Joined "Family Home"');
+  });
+
+  it('opens the list a household list’s join link names', async () => {
+    const user = userEvent.setup();
+    const tree = renderWithApollo(
+      <JoinHomeByCodeScreen route={makeRoute('ABC123', 'list-7')} />,
+      {
+        operationMocks: [
+          buildPreviewMock('ABC123', { members: 2 }),
+          buildJoinMock('ABC123', { landing: 'list-7' }),
+        ],
+      },
+    );
+    await drainTimers();
+    await user.press(tree.getByText('Join Home'));
+
+    await drainTimers();
+    expect(mockSetSelectedHomeId).toHaveBeenCalledWith('home-1');
+    expect(mockSetSelectedShoppingListId).toHaveBeenCalledWith('list-7');
+    expect(mockToShoppingListMain).toHaveBeenCalled();
+    expect(mockToPantryMain).not.toHaveBeenCalled();
   });
 
   // The default-home guard clears a selected home missing from the cached homes

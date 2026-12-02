@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
 import { shareUrl } from '#native/share';
+import { trackInviteShared } from '#domain/growthEvents';
 import { Text } from '#components/atoms/Text';
 import { Button } from '#components/molecules/Button';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
@@ -25,8 +26,13 @@ const InviteHousehold = ({ homeId }: { homeId: string }) => {
     setFailed(false);
     const url = await inviteLink();
     setSharing(false);
-    if (url) await shareUrl(url, t('homeDetail.shareLinkMessage'));
-    else setFailed(true);
+    if (!url) {
+      setFailed(true);
+      return;
+    }
+    if (await shareUrl(url, t('homeDetail.shareLinkMessage'))) {
+      trackInviteShared('home', 'link');
+    }
   };
 
   return (

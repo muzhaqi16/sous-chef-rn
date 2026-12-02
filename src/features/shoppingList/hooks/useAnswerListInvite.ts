@@ -2,6 +2,7 @@ import type { ApolloCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import type { DocumentNode } from 'graphql';
 import { invitationRefusalCopy } from '#domain/invitationRefusal';
+import { trackJoined } from '#domain/growthEvents';
 import { createRemoveFromParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
 import {
   settleMutation,
@@ -136,6 +137,7 @@ export function useAnswerListInvite() {
       ),
     );
     if (settled.failure) return { status: 'failed', failure: settled.failure };
+    trackJoined('list', 'email');
     const accepted = appliedPayload(settled.data);
     return { status: 'done', listId: accepted?.shoppingList?.id ?? null };
   };

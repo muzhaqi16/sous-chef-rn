@@ -51,7 +51,10 @@ const homesMock = (ids: string[]): MockFor<typeof GetHomesDocument> => ({
 /** The rest of the node is completed from the SDL. */
 type JoinedHome = { __typename: 'Home'; id: string; name: string } | null;
 
-const joinMock = (home: JoinedHome = null) =>
+const joinMock = (
+  home: JoinedHome = null,
+  landingListId: string | null = null,
+) =>
   recordMock(JoinHomeByCodeDocument, {
     data: {
       joinHomeByCode: {
@@ -62,6 +65,9 @@ const joinMock = (home: JoinedHome = null) =>
           homeId: 'home-2',
         },
         home,
+        landingShoppingList: landingListId
+          ? { __typename: 'ShoppingList', id: landingListId }
+          : null,
       },
     },
   });
@@ -112,6 +118,7 @@ describe('useJoinHomeByCode', () => {
       joined: true,
       homeId: 'home-2',
       homeKnown: true,
+      landingListId: null,
     });
     expect(cachedHomeIds(cache)).toEqual(['home-1', 'home-2']);
   });
@@ -134,6 +141,7 @@ describe('useJoinHomeByCode', () => {
       joined: true,
       homeId: 'home-2',
       homeKnown: false,
+      landingListId: null,
     });
   });
 
@@ -170,6 +178,7 @@ describe('useJoinHomeByCode', () => {
         joined: true,
         homeId: 'home-2',
         homeKnown: true,
+        landingListId: null,
       });
       cachedWhenJoined = cache
         .readQuery({ query: GetHomesDocument })
@@ -210,6 +219,26 @@ describe('useJoinHomeByCode', () => {
 
 // A code never undoes a removal: the person is told why, in the app's words,
 // and where to turn.
+it('sends the list a join link names, and answers the one the server opens', async () => {
+  const join = joinMock(
+    { __typename: 'Home', id: 'home-2', name: 'Home 2' },
+    'list-7',
+  );
+  const { result } = renderHookWithApollo(
+    () => useJoinHomeByCode({ code: '', skip: true }),
+    { cache: seedCache([]), operationMocks: [join.mock] },
+  );
+
+  const outcome = await drained(() =>
+    result.current.joinHome('ABCD', 'list-7'),
+  );
+
+  expect(join.fired).toEqual([
+    { input: { joinCode: 'ABCD', landingShoppingListId: 'list-7' } },
+  ]);
+  expect(outcome).toMatchObject({ joined: true, landingListId: 'list-7' });
+});
+
 it('tells a removed member to ask for an invite back', async () => {
   const refused = recordMock(JoinHomeByCodeDocument, {
     data: {
@@ -258,6 +287,7 @@ describe('with the replica open', () => {
       joined: true,
       homeId: 'home-2',
       homeKnown: true,
+      landingListId: null,
     });
     expect(catchUp).toHaveBeenCalled();
   });

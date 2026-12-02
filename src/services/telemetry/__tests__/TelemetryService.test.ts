@@ -866,6 +866,34 @@ describe('TelemetryService', () => {
         ]),
       );
     });
+
+    it('labels an event with its install source, and nothing else it carries', async () => {
+      const service = new TelemetryService({
+        enabled: true,
+        enableMetrics: true,
+      });
+      service.trackEvent('install_attributed', {
+        acq_source: 'reddit',
+        acq_medium: 'social',
+        campaign: 'launch',
+      });
+      await service.flush();
+
+      const metrics: unknown = mockSendMetrics.mock.lastCall?.[0];
+      expect(metrics).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: 'app_events_total',
+            labels: expect.objectContaining({
+              event_name: 'install_attributed',
+              acq_source: 'reddit',
+              acq_medium: 'social',
+            }),
+          }),
+        ]),
+      );
+      expect(JSON.stringify(metrics)).not.toContain('launch');
+    });
   });
 
   // ------------------------------------------------------------------ trackScreenView

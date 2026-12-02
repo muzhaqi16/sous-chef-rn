@@ -19,7 +19,11 @@ const SIGN_IN_MESSAGE_KEY: Record<JoinLinkType, TranslationKey> = {
  * after sign-in. Returns `isLoggedOut` so the screen can show a loader and skip
  * its auth-only queries while the redirect happens.
  */
-export function useJoinLinkAuthGate(type: JoinLinkType, code: string): boolean {
+export function useJoinLinkAuthGate(
+  type: JoinLinkType,
+  code: string,
+  landingListId?: string,
+): boolean {
   const { t } = useTranslation();
   const { toAuth } = useNavigationIntents();
   const isLoggedOut = useIsLoggedOut();
@@ -32,12 +36,13 @@ export function useJoinLinkAuthGate(type: JoinLinkType, code: string): boolean {
       useStore.getState().setPendingDeepLinkAction({
         type,
         code,
+        ...(landingListId ? { landingListId } : {}),
         timestamp: Date.now(),
       });
       toastService.info(t(SIGN_IN_MESSAGE_KEY[type]));
     }
     toAuth();
-  }, [isLoggedOut, code, type, toAuth, t]);
+  }, [isLoggedOut, code, landingListId, type, toAuth, t]);
 
   return isLoggedOut;
 }
