@@ -29,13 +29,17 @@ export const reconcileCreateMealPlanItemReplay: ReplayReconcilerTable[string] =
     });
   };
 
-/** A delete of a meal the server does not have: only its record goes. */
-export const settleGoneMealPlanItem: ReplayReconcilerTable[string] = (
-  cache,
-  variables,
-) => {
-  const input: unknown = variables.input;
-  if (isRecord(input) && typeof input.id === 'string') {
-    safeEvict(cache, 'MealPlanItem', input.id);
-  }
-};
+/** A delete of a row the server does not have: only its record goes. */
+const settleGone =
+  (typename: string): ReplayReconcilerTable[string] =>
+  (cache, variables) => {
+    const input: unknown = variables.input;
+    if (isRecord(input) && typeof input.id === 'string') {
+      safeEvict(cache, typename, input.id);
+    }
+  };
+
+export const settleGoneMealPlanItem = settleGone('MealPlanItem');
+/** Also a plan deleted for good before plans were kept, or never reached. */
+export const settleGoneMealPlan = settleGone('MealPlan');
+export const settleGoneMealTemplate = settleGone('MealTemplate');

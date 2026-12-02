@@ -21,8 +21,10 @@ import {
 } from './pantry/graphql/pantry.generated';
 import {
   CreateMealPlanItemDocument,
+  DeleteMealPlanDocument,
   DeleteMealPlanItemDocument,
 } from './mealPlan/graphql/mealPlan.generated';
+import { DeleteMealTemplateDocument } from './mealPlan/graphql/mealTemplate.generated';
 import { RecordPantryStockCheckDocument } from './pantry/hooks/useStockCheck.generated';
 import { MarkRecipeAsCookedDocument } from './recipes/graphql/recipe.generated';
 import {
@@ -53,7 +55,9 @@ import {
 } from './shoppingList/offline/replayReconcilers';
 import {
   reconcileCreateMealPlanItemReplay,
+  settleGoneMealPlan,
   settleGoneMealPlanItem,
+  settleGoneMealTemplate,
 } from './mealPlan/offline/replayReconcilers';
 import { removeGoneNotification } from './notifications/offline/replayReconcilers';
 import {
@@ -317,6 +321,8 @@ export const FEATURE_GONE_REPLAYS: ByOperation<ReplayReconciler> = [
   [MarkNotificationAsReadDocument, removeGoneNotification],
   [DeleteNotificationDocument, removeGoneNotification],
   [DeleteMealPlanItemDocument, settleGoneMealPlanItem],
+  [DeleteMealPlanDocument, settleGoneMealPlan],
+  [DeleteMealTemplateDocument, settleGoneMealTemplate],
 ];
 
 const always = (): boolean => true;
