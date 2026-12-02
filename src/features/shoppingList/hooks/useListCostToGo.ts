@@ -8,7 +8,7 @@ import { usePreferredCurrency } from '#domain/money';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
-} from '#features/shoppingList/offline/listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { logger } from '#utils/environment';

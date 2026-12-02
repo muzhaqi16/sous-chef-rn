@@ -6,7 +6,7 @@ import { RowWrites, type RowEdit } from '#replica/rowWrites';
 import {
   LIST_ROW_TABLES,
   SHOPPING_LIST_ITEM_TABLE,
-} from '../listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 
 type LineTable = typeof SHOPPING_LIST_ITEM_TABLE;
 type RowOf<T> = T extends RowTable<infer R, unknown> ? R : never;

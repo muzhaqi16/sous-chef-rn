@@ -1,6 +1,6 @@
 import { decodeRow } from '#replica/rowTables';
 import { useApolloClient } from '@apollo/client/react';
-import { SHOPPING_LIST_ITEM_TABLE } from './listRows.generated';
+import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import {
   UseToggleShoppingItem_ItemFragmentDoc,

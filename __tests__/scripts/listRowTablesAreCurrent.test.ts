@@ -3,7 +3,7 @@ import path from 'path';
 import {
   LIST_ROW_TABLES,
   SHOPPING_LIST_ITEM_TABLE,
-} from '#features/shoppingList/offline/listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 
 /**
  * The row store's tables are derived from what the list feed's documents

@@ -9,13 +9,8 @@
 export const REPLICA_SCOPES = [
   {
     name: 'list',
-    out: [
-      'src',
-      'features',
-      'shoppingList',
-      'offline',
-      'listRows.generated.ts',
-    ],
+    // An entity's: the list's writes, the move to the pantry and receipts write it.
+    out: ['src', 'entities', 'shoppingList', 'listRows.generated.ts'],
     operations: ['ListFeedChanges', 'ListFeedSnapshot'],
     tablesConstant: 'LIST_ROW_TABLES',
     tables: [

@@ -4,7 +4,7 @@ import { useRowRead } from '#replica/useLiveRows';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   type ShoppingListItemRow,
-} from './listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 
 const readLine = (store: RowStore, id: string): ShoppingListItemRow | null => {

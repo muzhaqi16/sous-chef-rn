@@ -22,6 +22,14 @@ import {
 import { readIsPurchased } from '#entities/shoppingList/purchase';
 import { refuseReceiptCheckIn, resultsOf } from './receiptCheckIn';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import { completeLocalStack } from '#entities/pantryItem/localStackRow';
+import {
+  PANTRY_ITEM_TABLE,
+  type PantryItemFields,
+} from '#entities/pantryItem/pantryRows.generated';
+import { markLineBought } from '#entities/shoppingList/listRowEdits';
+import type { RowMutator, RowMutatorTable } from '#replica/rowWrites';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
 
 /** What one line shows until the server answers. */
@@ -96,6 +104,56 @@ export const checkIn: LocalWrite<CheckInInputs> = {
     refuseReceiptCheckIn(cache, variables);
   },
   recoverable: false,
+  // Held in the replica, its rows settle there; the receipt's record and the
+  // household's stores stay online, in Apollo's cache.
+  online: {
+    commit(cache, { inputs: { now, newStore } }) {
+      if (newStore) listNewUsualStore(cache, newStore, now);
+    },
+    refused(cache, { variables }) {
+      refuseReceiptCheckIn(cache, variables);
+    },
+  },
+};
+
+type CompletedCheckIn = {
+  /** The stacks its lines mint, complete, each its own (a joined line has none). */
+  stackRows?: PantryItemFields[];
+};
+
+/**
+ * A check-in, one write over two scopes: the stacks its lines mint, and the
+ * list lines it ticks, stamped moved where their stock went to the pantry.
+ * One write, so a refusal restores both and a replay records once.
+ */
+const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
+  captures: ['stackRows'],
+  capture: (_read, _variables, { given: { lines = [], now }, reference }) => ({
+    stackRows: now
+      ? lines.flatMap(({ stack }) =>
+          stack && !stack.joined
+            ? [completeLocalStack(reference, stack.id, stack.row, now)]
+            : [],
+        )
+      : [],
+  }),
+  apply: (edit, { inputs: { listId, lines, now, stackRows = [] } }) => {
+    for (const row of stackRows) {
+      if (!edit.read(PANTRY_ITEM_TABLE, row.id))
+        edit.put(PANTRY_ITEM_TABLE, row);
+    }
+    if (!listId) return;
+    for (const { stack, listLineId } of lines) {
+      if (listLineId) {
+        markLineBought(edit, listLineId, now, { movedToPantry: !!stack });
+      }
+    }
+  },
+};
+
+/** What a receipt check-in changes in the replica's rows. */
+export const RECEIPT_ROW_MUTATORS: RowMutatorTable = {
+  [operationNameOf(CreateReceiptCheckInDocument)]: checkInRows,
 };
 
 // Each document this feature sends as a local write, bound to its write.

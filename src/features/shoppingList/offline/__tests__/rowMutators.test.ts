@@ -28,7 +28,7 @@ import {
   LIST_ROW_TABLES,
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
-} from '../listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { LIST_ROW_MUTATORS } from '../localWrites';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import { Items_ItemDepartmentFragmentDoc } from '#entities/shoppingList/items.generated';

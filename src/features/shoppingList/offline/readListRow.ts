@@ -3,7 +3,7 @@ import { decodeRow } from '#replica/rowTables';
 import {
   SHOPPING_LIST_TABLE,
   type ShoppingListRow,
-} from './listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 
 /**
  * A list's row where the replica holds it, as a write reads its lock before

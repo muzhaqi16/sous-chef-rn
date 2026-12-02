@@ -139,7 +139,10 @@ import {
   updateDietaryProfileWrite,
   updateDietarySharingWrite,
 } from './profile/offline/localWrites';
-import { createReceiptCheckInWrite } from './receipts/offline/localWrites';
+import {
+  createReceiptCheckInWrite,
+  RECEIPT_ROW_MUTATORS,
+} from './receipts/offline/localWrites';
 import {
   addRecipeToFavoritesWrite,
   createRecipeWrite,
@@ -355,4 +358,5 @@ export const FEATURE_ROW_MUTATORS: RowMutatorTable = {
   ...HOME_ROW_MUTATORS,
   ...LOCATION_ROW_MUTATORS,
   ...PANTRY_ROW_MUTATORS,
+  ...RECEIPT_ROW_MUTATORS,
 };

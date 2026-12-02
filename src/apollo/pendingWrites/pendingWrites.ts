@@ -15,11 +15,13 @@ import type { Settled } from '#apollo/utils/settleMutation';
 import { generateEntityId } from '#utils/generateEntityId';
 import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
+import { errorService } from '#services/errorService';
 import { LOCAL_WRITES } from './localWriteRegistry';
 import { ApolloLayers } from './apolloLayers';
 import type { LocalEffects, ReferenceReader } from './localEffects';
 import type {
   RegisteredConflict,
+  RegisteredWrite,
   LocalInputs,
   LocalWriteTable,
   PendingWrite,
@@ -71,7 +73,10 @@ export class PendingWrites {
   /** The online tier's entities, read from this cache with its pending layers. */
   private readonly reference: ReferenceReader;
 
-  constructor(cache: ApolloCache, private readonly table: LocalWriteTable) {
+  constructor(
+    private readonly cache: ApolloCache,
+    private readonly table: LocalWriteTable,
+  ) {
     this.layers = new ApolloLayers(cache, table);
     this.reference = referenceReaderOf(cache);
   }
@@ -348,14 +353,38 @@ export class PendingWrites {
   refuse(id: string): void {
     const holder = this.holderOf(id);
     this.queued.delete(id);
+    const write = holder === this.replica ? holder.get(id) : undefined;
     holder?.refuse(id);
+    if (write) {
+      this.onOnline(write, online => online.refused?.(this.cache, write));
+    }
   }
 
   /** The server has it. `data` is its answer, or undefined for a removal it answered gone. */
   confirm(id: string, data?: unknown): void {
     const holder = this.holderOf(id);
     this.queued.delete(id);
+    const write = holder === this.replica ? holder.get(id) : undefined;
     holder?.confirm(id, data);
+    if (write) {
+      this.onOnline(write, online => online.commit?.(this.cache, write, data));
+    }
+  }
+
+  /** A replica-held write's change to what stays online, reported if it throws. */
+  private onOnline(
+    write: PendingWrite,
+    run: (online: NonNullable<RegisteredWrite['online']>) => void,
+  ): void {
+    const online = this.table[write.operationName]?.online;
+    if (!online) return;
+    try {
+      run(online);
+    } catch (error) {
+      errorService.reportError(error, {
+        operation: `Settle ${write.operationName} online`,
+      });
+    }
   }
 
   /** A create the server merged: the writes held behind it go to the surviving row. */

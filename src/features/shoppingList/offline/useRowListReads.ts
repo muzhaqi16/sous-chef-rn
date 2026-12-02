@@ -14,7 +14,7 @@ import {
   SHOPPING_LIST_TABLE,
   type ShoppingListCollaboratorRow,
   type ShoppingListRow,
-} from './listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import { queueStore } from '#apollo/offlineQueue/queueStore';

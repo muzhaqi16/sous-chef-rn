@@ -18,7 +18,7 @@ import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/us
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
-} from '../listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';

@@ -9,7 +9,7 @@ import {
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
-} from './listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { useListLine } from './useListLine';
 
 /** A list line read by its own fragment; see `useRowFragment`. */

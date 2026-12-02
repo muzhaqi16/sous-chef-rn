@@ -15,7 +15,7 @@ import {
   SHOPPING_LIST_COLLABORATOR_TABLE,
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
-} from './listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { listFeedAdapter } from './listFeed';
 import { importHeldLists } from './listImport';
 import {

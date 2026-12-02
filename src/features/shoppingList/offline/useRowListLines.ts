@@ -9,7 +9,7 @@ import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
   type ShoppingListItemRow,
-} from './listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 
 /** A line as the list's own read selects it. */

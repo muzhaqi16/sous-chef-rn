@@ -1,7 +1,7 @@
 import {
   LIST_ROW_TABLES,
   SHOPPING_LIST_ITEM_TABLE,
-} from '#features/shoppingList/offline/listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { StoreDepartment } from '#graphql/generated/schemaTypes';
 import { RowStore } from '../rowStore';
 import { decodeRow, encodeColumns, encodeRow, schemaOf } from '../rowTables';

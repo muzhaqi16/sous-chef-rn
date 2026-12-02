@@ -14,7 +14,7 @@ import {
   pulled,
   wholeList,
 } from '#/test-utils/feedServer';
-import { SHOPPING_LIST_ITEM_TABLE } from '../listRows.generated';
+import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';

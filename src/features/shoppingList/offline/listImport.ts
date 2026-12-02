@@ -14,7 +14,7 @@ import {
   type ListFeed_ShardFragment,
 } from './listFeed.generated';
 import { feedRowsOf } from '#apollo/feed/rowFeedParts';
-import { LIST_ROW_TABLES } from './listRows.generated';
+import { LIST_ROW_TABLES } from '#entities/shoppingList/listRows.generated';
 
 /** The ids of the rows a stored shard lists under `connection`. */
 function shardIds(shard: unknown, connection: string): string[] {

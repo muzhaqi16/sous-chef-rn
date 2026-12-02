@@ -4,7 +4,7 @@ import { useRowListWithCollaborators } from '#features/shoppingList/offline/useR
 import type {
   ShoppingListCollaboratorRow,
   ShoppingListRow,
-} from '#features/shoppingList/offline/listRows.generated';
+} from '#entities/shoppingList/listRows.generated';
 import { useTranslation } from '#i18n';
 import { useUser } from '#store/useAppStore';
 import { useDataState } from '#hooks/data/useDataState';

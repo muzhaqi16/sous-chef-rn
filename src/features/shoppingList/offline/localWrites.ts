@@ -56,8 +56,11 @@ import {
   SHOPPING_LIST_TABLE,
   type ShoppingListFields,
   type ShoppingListItemFields,
-} from './listRows.generated';
-import { completionRateOf } from '#entities/shoppingList/completionRate';
+} from '#entities/shoppingList/listRows.generated';
+import {
+  markLineBought,
+  moveListCounts,
+} from '#entities/shoppingList/listRowEdits';
 import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
 import { List_RowFragmentDoc } from '#entities/shoppingList/list.generated';
 import {
@@ -139,30 +142,6 @@ export const moveShoppingItemToPantryWrite = bindLocalWrite(
 
 // What the same writes change in the row store, while `localReplica` is on.
 // Answers land as rows, so none has a `commit`.
-
-type ListEdit = Pick<RowEdit, 'read' | 'patch'>;
-
-/** The list's counts after `added` lines and `ticked` more bought. */
-function moveListCounts(
-  edit: ListEdit,
-  listId: string,
-  added: number,
-  ticked: number,
-): void {
-  const list = edit.read(SHOPPING_LIST_TABLE, listId);
-  if (!list) return;
-  const totalItems = Math.max(0, list.totalItems + added);
-  const completedItems = Math.min(
-    totalItems,
-    Math.max(0, list.completedItems + ticked),
-  );
-  edit.patch(SHOPPING_LIST_TABLE, listId, {
-    totalItems,
-    completedItems,
-    remainingItems: totalItems - completedItems,
-    completionRate: completionRateOf(completedItems, totalItems),
-  });
-}
 
 /** New lines and lists, complete in the row's shape, taken as the write is made. */
 type CompletedLines = { lines?: readonly ShoppingListItemFields[] };
@@ -462,15 +441,7 @@ const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
       moveListCounts(edit, line.listId, -1, line.isPurchased ? -1 : 0);
       return;
     }
-    edit.patch(SHOPPING_LIST_ITEM_TABLE, line.id, {
-      purchaseInfo: {
-        ...line.purchaseInfo,
-        isPurchased: true,
-        movedToPantryAt: now,
-      },
-      updatedAt: now,
-    });
-    if (!line.isPurchased) moveListCounts(edit, line.listId, 0, 1);
+    markLineBought(edit, line.id, now, { movedToPantry: true });
   },
   removes: ({ variables }) => {
     const moved = movedLineOf(variables);

@@ -70,6 +70,20 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
   refused?: (cache: ApolloCache, write: PendingWrite<TInputs>) => void;
   /** False when `refused` hands the write back to a retry of its own. */
   recoverable?: false;
+  /**
+   * What a write whose rows the local replica holds still changes in Apollo's
+   * cache, for data that stays online (a receipt's record, the household's
+   * stores): run on its answer and on a refusal, as `commit` and `refused`
+   * run for a write held as a layer.
+   */
+  online?: {
+    commit?: (
+      cache: ApolloCache,
+      write: PendingWrite<TInputs>,
+      data: unknown,
+    ) => void;
+    refused?: (cache: ApolloCache, write: PendingWrite<TInputs>) => void;
+  };
   /** How a stale write learns what became of it; absent, the person decides. */
   conflict?: ConflictRead<TInputs>;
   /**
@@ -112,6 +126,10 @@ export interface RegisteredWrite {
   commit?(cache: ApolloCache, write: PendingWrite, data: unknown): void;
   refused?(cache: ApolloCache, write: PendingWrite): void;
   recoverable?: false;
+  online?: {
+    commit?(cache: ApolloCache, write: PendingWrite, data: unknown): void;
+    refused?(cache: ApolloCache, write: PendingWrite): void;
+  };
   conflict?: RegisteredConflict;
   settlesFromFeed?: true;
   keyed?: true;

@@ -9,7 +9,7 @@ type FeedRegistryModule = typeof import('#apollo/feed/feedRegistry');
 type WriteRegistryModule =
   typeof import('#apollo/pendingWrites/localWriteRegistry');
 type ListRowsModule =
-  typeof import('#features/shoppingList/offline/listRows.generated');
+  typeof import('#entities/shoppingList/listRows.generated');
 
 /**
  * Whether the suite runs as the build that holds lists in the local replica:
@@ -54,7 +54,7 @@ export function landSeededListRows(
   if (!LOCAL_REPLICA_ON) return;
   const { LIST_ROW_TABLES, SHOPPING_LIST_TABLE } =
     jest.requireActual<ListRowsModule>(
-      '#features/shoppingList/offline/listRows.generated',
+      '#entities/shoppingList/listRows.generated',
     );
   const tableOf = new Map(
     LIST_ROW_TABLES.map(table => [table.typename, table.name]),
