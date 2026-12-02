@@ -1,7 +1,9 @@
 import { decodeRow } from '#replica/rowTables';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
+import { useSyncExternalStore } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { positionOf, subscribeToPositions } from '#apollo/feed/feedPositions';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import type { GetShoppingListsLiteQuery } from '#features/shoppingList/graphql/shoppingList.generated';
 import type {
@@ -222,6 +224,30 @@ export function useRowListDetail(listId: string | null) {
     refetch: catchUp,
   };
 }
+
+/**
+ * Whether a line the rows lack is gone: its list is out of the person's
+ * reach, or the feed has read the list in full without it.
+ */
+export function useRowLineGone(listId: string | null): boolean {
+  const store = heldReplica();
+  const reach = useTableRead(
+    store,
+    REACH_TABLE,
+    'list-reach',
+    open => reachOf(open, LIST_KIND),
+    null,
+  );
+  const readInFull = useSyncExternalStore(
+    subscribeToPositions,
+    () => !!store && !!listId && !!positionOf(listId)?.cursor,
+  );
+  const outOfReach = !!listId && reach !== null && !reach.has(listId);
+  return outOfReach || readInFull;
+}
+
+/** Asks the feed again, as a row read's retry does. */
+export const retryRowRead = catchUp;
 
 /**
  * A list's people as the replica holds them, for what the person may do to

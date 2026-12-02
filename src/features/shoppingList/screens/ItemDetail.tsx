@@ -119,7 +119,7 @@ export const ShoppingListItemDetail: React.FC<
   // its detail-only reads are guarded, and a section made only of them waits
   // for `detail`.
   const { item, detail, heldOnly, notFound, state, retry } =
-    useShoppingListItemDetail(itemId);
+    useShoppingListItemDetail(itemId, listId);
   const shelfPrices = useStoreShelfPrices(item?.item?.id, listId);
 
   const handleEdit = () => {

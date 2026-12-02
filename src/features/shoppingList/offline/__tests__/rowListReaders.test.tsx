@@ -1,10 +1,12 @@
 import { makeCache } from '#apollo/cache';
+import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { readCopyableList } from '#features/shoppingList/cache/copySource';
 import { useOpenListLinesFor } from '#features/shoppingList/hooks/useOpenListLinesFor';
 import { useShoppingListTemplates } from '#features/shoppingList/hooks/useShoppingListTemplates';
 import { useStoreModeCart } from '#features/shoppingList/hooks/useStoreModeCart';
+import { useShoppingListItemDetail } from '#features/shoppingList/screens/useShoppingListItemDetail';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import {
   endReplicaProcess,
@@ -17,7 +19,7 @@ import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 /**
  * With `localReplica` on, the list's readers that wrote or matched against
  * Apollo's cache read the rows: store mode's match, a receipt's open lines,
- * the templates, and a copy's source list.
+ * the templates, a copy's source list, and a line's detail screen.
  */
 
 const LIST = 'list-1';
@@ -90,9 +92,12 @@ beforeEach(() => {
   heldReplica()?.transaction(tx =>
     writePosition(tx, 'SHOPPING_LIST', LIST, 'c1', 0),
   );
+  // As the feed does when its page lands: the position held in memory too.
+  holdPosition(LIST, { kind: 'SHOPPING_LIST', cursor: 'c1', snapshotAt: 0 });
 });
 
 afterEach(() => {
+  clearPositions();
   resetSessionScopedStores();
   endReplicaProcess();
 });
@@ -145,4 +150,24 @@ it('copies a list the feed read in full, and not one it read in part', () => {
 
   expect(readCopyableList(makeCache(), 'template-1').coverage).toBe('partial');
   expect(readCopyableList(makeCache(), 'list-9').coverage).toBe('none');
+});
+
+it("shows a line's detail from its row and asks the network nothing", () => {
+  const { result } = renderHookWithApollo(
+    () => useShoppingListItemDetail('line-milk', LIST),
+    { operationMocks: [] },
+  );
+
+  expect(result.current.item?.itemName).toBe('item-milk');
+  expect(result.current.notFound).toBe(false);
+});
+
+it('reads a line its list was read in full without as not found', () => {
+  const { result } = renderHookWithApollo(
+    () => useShoppingListItemDetail('line-gone', LIST),
+    { operationMocks: [] },
+  );
+
+  expect(result.current.item).toBeNull();
+  expect(result.current.notFound).toBe(true);
 });
