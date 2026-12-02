@@ -52,6 +52,11 @@ function scopeRowsOf(rows: readonly SnapshotRow[]): HomeRows {
       case 'StorageLocation':
         sorted.locations.push(row.id);
         break;
+      // A home's stores and usual stores come with its scope; nothing here
+      // holds them.
+      case 'Store':
+      case 'UsualStore':
+        break;
       // This feed asks for homes, so another kind's rows reach only its own.
       case 'Home':
       case 'Pantry':
@@ -74,8 +79,6 @@ function scopeRowsOf(rows: readonly SnapshotRow[]): HomeRows {
       case 'RecipeIngredient':
       case 'SavedRecipe':
       case 'DismissedSuggestion':
-      case 'Store':
-      case 'UsualStore':
       default:
         // A row type a newer server added.
         break;
