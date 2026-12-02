@@ -725,7 +725,7 @@ enum BatchStatus {
 
 """Brand type for product manufacturers and retailers"""
 type Brand {
-  """Child brands, by name"""
+  """Child brands, by name: at most the first 50"""
   children: [Brand!]!
   createdAt: DateTime!
   description: String
@@ -751,6 +751,10 @@ type BrandConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -823,10 +827,18 @@ input BrandOpsInput {
   removeBrandIds: [ID!]
 }
 
-"""Order by options for brands"""
-input BrandOrderBy {
-  createdAt: SortOrder
-  name: SortOrder
+"""
+One key brand rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input BrandOrder {
+  direction: SortOrder!
+  field: BrandOrderField!
+}
+
+"""A key brand rows sort by"""
+enum BrandOrderField {
+  CREATED_AT
+  NAME
 }
 
 """The owner a source record names for a product's brand."""
@@ -962,18 +974,11 @@ Always include a __typename so the variant can be discriminated.
 """
 union CancelRecurringResult = CancelRecurringPayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
 
-"""One page of randomCatalogRecipes; a random draw has no later page"""
-type CatalogRecipeConnection {
-  """False when the catalog could not be asked; the page is then empty"""
+"""randomCatalogRecipes' draw"""
+type CatalogRecipeDraw {
+  """False when the catalog could not be asked; recipes is then empty"""
   catalogAvailable: Boolean!
-  edges: [CatalogRecipeEdge!]!
-  pageInfo: PageInfo!
-}
-
-"""One randomCatalogRecipes result"""
-type CatalogRecipeEdge {
-  cursor: String!
-  node: CatalogRecipeHit!
+  recipes: [CatalogRecipeHit!]!
 }
 
 """
@@ -1005,29 +1010,25 @@ type CatalogRecipeHit {
 }
 
 """
-One ranked page of catalogRecipesByIngredients; a ranked list has no later page
+One catalogRecipesByIngredients result and how it uses the listed ingredients
 """
-type CatalogRecipeMatchConnection {
+type CatalogRecipeMatch {
+  """How many ingredients it needs that were not listed"""
+  missedIngredientCount: Int!
+  recipe: CatalogRecipeHit!
+  """How many of the listed ingredients the recipe uses"""
+  usedIngredientCount: Int!
+}
+
+"""catalogRecipesByIngredients' ranked recipes"""
+type CatalogRecipeMatches {
   """
   False when the catalog could not be asked for every result. The results
   whose details could not be read are left out; asking again later may
   find them.
   """
   catalogAvailable: Boolean!
-  edges: [CatalogRecipeMatchEdge!]!
-  pageInfo: PageInfo!
-}
-
-"""
-One catalogRecipesByIngredients result and how it uses the listed ingredients
-"""
-type CatalogRecipeMatchEdge {
-  cursor: String!
-  """How many ingredients it needs that were not listed"""
-  missedIngredientCount: Int!
-  node: CatalogRecipeHit!
-  """How many of the listed ingredients the recipe uses"""
-  usedIngredientCount: Int!
+  matches: [CatalogRecipeMatch!]!
 }
 
 """Category type for organizing items"""
@@ -1096,6 +1097,10 @@ type CategoryConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -1130,10 +1135,18 @@ input CategoryOpsInput {
   removeCategoryIds: [ID!]
 }
 
-"""Order by options for categories"""
-input CategoryOrderBy {
+"""
+One key category rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input CategoryOrder {
+  direction: SortOrder!
+  field: CategoryOrderField!
+}
+
+"""A key category rows sort by"""
+enum CategoryOrderField {
   """Sorts by name"""
-  name: SortOrder
+  NAME
 }
 
 """A category, named exactly one way: by id, by slug, or by name."""
@@ -1223,14 +1236,6 @@ input ChangePantryItemUnitInput {
 }
 
 type ChangePantryItemUnitPayload {
-  """
-  The stack's batches after this write, read as pantryItemBatchesConnection
-  reads them, so a client updates its batch list without a second request.
-  """
-  batchesConnection(
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): PantryItemBatchConnection!
   """
   True when this call was a replay of a write already applied: it wrote nothing,
   and this payload is read as it stands now.
@@ -1465,6 +1470,7 @@ interface Connection {
   edges: [Edge!]!
   pageInfo: PageInfo!
   totalCount: Int
+  totalCountCapped: Boolean!
 }
 
 """Sub-input for connectivity info"""
@@ -1526,14 +1532,6 @@ input ConvertExpiredToWasteInput {
 }
 
 type ConvertExpiredToWastePayload {
-  """
-  The stack's batches after this write, read as pantryItemBatchesConnection
-  reads them, so a client updates its batch list without a second request.
-  """
-  batchesConnection(
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): PantryItemBatchConnection!
   pantry: Pantry
   pantryItem: PantryItem!
   storageLocation: StorageLocation
@@ -1583,6 +1581,10 @@ type CookingLogConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -3395,6 +3397,10 @@ type DeviceConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -4085,6 +4091,10 @@ type ExternalSourceMappingConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -4303,6 +4313,8 @@ type Home {
   dietaryNeeds: [MemberDietaryNeeds!]!
   id: ID!
   invitesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
   ): HomeInviteConnection!
@@ -4321,6 +4333,8 @@ type Home {
   joinLink: ShareLink
   maxMembers: Int
   membersConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
   ): MembershipConnection!
@@ -4345,6 +4359,8 @@ type Home {
   whose pantry view (`canViewPantry`) is off.
   """
   pantriesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
   ): PantryConnection!
@@ -4367,6 +4383,8 @@ type Home {
     first: Int
   ): PurchaseConnection!
   shoppingListsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
   ): ShoppingListConnection!
@@ -4395,6 +4413,10 @@ type HomeConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -4519,6 +4541,10 @@ type HomeInviteConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -5163,6 +5189,8 @@ type Item {
   This item's records in external catalogs such as USDA or Open Food Facts, with each source's own data, oldest first. isPrimary marks the authoritative one.
   """
   externalSourcesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
     """Records from any of these catalogs only; every record when omitted"""
@@ -5373,13 +5401,13 @@ type Item {
   """
   The item's shelf price at each store that collected one in the 90 days
   before today: current prices first, cheapest first, compared per kilogram,
-  litre or piece when every one states it. Forward only, via first: the
-  ranking has no cursor.
+  litre or piece when every one states it. A ranked list of at most first
+  prices: the ranking has no later page.
   """
-  storePricesConnection(
+  storePrices(
     """How many stores: 20 when omitted, at most 100"""
     first: Int
-  ): ItemStorePriceConnection!
+  ): [ItemStorePrice!]!
   """
   The unit households use this product in (a stack's consume unit, or a use
   stated in another unit than its stack's), by the same rule as
@@ -5483,6 +5511,10 @@ type ItemConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -5657,20 +5689,24 @@ input ItemNetWeightInput {
 }
 
 """
-Sort options for item lists (items, searchItems). Object-map convention:
-set the field(s) to sort by to ASC or DESC. Every field set is applied, in the
-order declared here, whatever order the request writes them in.
+One key item rows sort by, and its direction. A list of them applies in list order; ties end by id.
 """
-input ItemOrderBy {
-  createdAt: SortOrder
-  name: SortOrder
+input ItemOrder {
+  direction: SortOrder!
+  field: ItemOrderField!
+}
+
+"""A key items sort by (items, searchItems)"""
+enum ItemOrderField {
+  CREATED_AT
+  NAME
   """
   An onboarding staple's place in the list, 1 first (ASC), by the recipes calling for it; an unranked item sorts last
   """
-  onboardingRank: SortOrder
-  popularity: SortOrder
-  shelfLife: SortOrder
-  updatedAt: SortOrder
+  ONBOARDING_RANK
+  POPULARITY
+  SHELF_LIFE
+  UPDATED_AT
 }
 
 """
@@ -5821,20 +5857,6 @@ type ItemStorePrice {
   typicalPrice: CurrencyAmount!
   """What the price buys: one of this unit"""
   unit: Unit!
-}
-
-"""One page of an item's store prices, cheapest current price first."""
-type ItemStorePriceConnection {
-  edges: [ItemStorePriceEdge!]!
-  pageInfo: PageInfo!
-  """
-  The number of store prices on this page; a ranked list has no later page to count
-  """
-  totalCount: Int!
-}
-
-type ItemStorePriceEdge {
-  node: ItemStorePrice!
 }
 
 type ItemSuggestion {
@@ -6530,7 +6552,12 @@ type MealPlan {
   """
   The shopping lists generated from this plan that the caller may view, newest first; a list they may not view is left out
   """
-  generatedShoppingListsConnection: ShoppingListConnection!
+  generatedShoppingListsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): ShoppingListConnection!
   """That home; null for a personal plan"""
   home: Home
   """The home the plan is shared with; null for a personal plan"""
@@ -6608,6 +6635,10 @@ type MealPlanConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -6747,6 +6778,10 @@ type MealPlanItemConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -6776,11 +6811,19 @@ type MealPlanNutritionSummary {
   totalProtein: Float!
 }
 
-"""Order by options for meal plans"""
-input MealPlanOrderBy {
-  createdAt: SortOrder
+"""
+One key meal plan rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input MealPlanOrder {
+  direction: SortOrder!
+  field: MealPlanOrderField!
+}
+
+"""A key meal plan rows sort by"""
+enum MealPlanOrderField {
+  CREATED_AT
   """Sorts by the first day the plan covers"""
-  startDate: SortOrder
+  START_DATE
 }
 
 """The day's planned, not-yet-completed meals (MEAL_PLAN_REMINDER)."""
@@ -6891,6 +6934,10 @@ type MealTemplateConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -6946,6 +6993,10 @@ type MealTemplateItemConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -6987,18 +7038,26 @@ input MealTemplateItemInput {
   servings: Int
 }
 
-"""Order by options for meal templates"""
-input MealTemplateOrderBy {
+"""
+One key meal template rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input MealTemplateOrder {
+  direction: SortOrder!
+  field: MealTemplateOrderField!
+}
+
+"""A key meal template rows sort by"""
+enum MealTemplateOrderField {
   """Sorts by when the template was created"""
-  createdAt: SortOrder
+  CREATED_AT
   """Sorts by name"""
-  name: SortOrder
+  NAME
   """
   Sorts by when the template last changed; creating a meal plan from it counts as a change
   """
-  updatedAt: SortOrder
+  UPDATED_AT
   """Sorts by how many meal plans have been created from the template"""
-  usageCount: SortOrder
+  USAGE_COUNT
 }
 
 """
@@ -7238,6 +7297,10 @@ type MembershipConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -8482,6 +8545,10 @@ type NotificationConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -8547,9 +8614,18 @@ input NotificationFilters {
   unreadOnly: Boolean
 }
 
-"""Whether an expiry reminder has been read."""
-enum NotificationOrderBy {
-  SENT_AT_DESC
+"""
+One key notification rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input NotificationOrder {
+  direction: SortOrder!
+  field: NotificationOrderField!
+}
+
+"""A key notification rows sort by"""
+enum NotificationOrderField {
+  """When the notification was sent"""
+  SENT_AT
 }
 
 """A pantry item a notification names, as it was named when sent."""
@@ -9195,7 +9271,7 @@ type Pantry {
     """
     Sort order; most recently added first when omitted. Fields apply in the order createdAt, addedAt, itemName, currentQuantity, expiresOn, not request order
     """
-    orderBy: PantryItemOrderBy
+    orderBy: [PantryItemOrder!]
   ): PantryItemConnection!
   ledgerAnalytics(filters: AnalyticsFilters, granularity: PeriodGranularity): LedgerAnalytics!
   location: String
@@ -9272,6 +9348,10 @@ type PantryConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -9345,6 +9425,15 @@ type PantryItem {
   and keep displayAmount for seeding an edit, which is in the stack's own unit.
   """
   amountLeft: Measure!
+  """The stack's batches, newest first, optionally only those in one status"""
+  batchesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+    """Only batches in this status"""
+    status: BatchStatus
+  ): PantryItemBatchConnection!
   """
   This stack's own brand, independent of the catalog item's brands; null when none is set
   """
@@ -9581,7 +9670,7 @@ type PantryItem {
     """Page size: default 20, at most 100"""
     first: Int
     """Sort order; most recent movement first when omitted"""
-    orderBy: PantryItemUsageOrderBy
+    orderBy: [PantryItemUsageOrder!]
   ): PantryItemUsageConnection!
   """
   The stack's revision, incremented on every change. Send it back as version on
@@ -9693,6 +9782,10 @@ type PantryItemBatchConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -9719,6 +9812,10 @@ type PantryItemConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -9781,14 +9878,22 @@ input PantryItemFilters {
   today: LocalDate
 }
 
-"""Order by options for pantry items"""
-input PantryItemOrderBy {
-  addedAt: SortOrder
-  createdAt: SortOrder
-  currentQuantity: SortOrder
+"""
+One key pantry item rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input PantryItemOrder {
+  direction: SortOrder!
+  field: PantryItemOrderField!
+}
+
+"""A key pantry item rows sort by"""
+enum PantryItemOrderField {
+  ADDED_AT
+  CREATED_AT
+  CURRENT_QUANTITY
   """Sorts by expiry date. Items dated the same day are ordered by id."""
-  expiresOn: SortOrder
-  itemName: SortOrder
+  EXPIRES_ON
+  ITEM_NAME
 }
 
 """
@@ -9948,6 +10053,10 @@ type PantryItemUsageConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -9961,10 +10070,18 @@ type PantryItemUsageEdge implements Edge {
   node: PantryItemUsage!
 }
 
-"""Order by options for a stack's stock movements"""
-input PantryItemUsageOrderBy {
+"""
+One key pantry item usage rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input PantryItemUsageOrder {
+  direction: SortOrder!
+  field: PantryItemUsageOrderField!
+}
+
+"""A key pantry item usage rows sort by"""
+enum PantryItemUsageOrderField {
   """Sorts by when the movement happened"""
-  usedAt: SortOrder
+  USED_AT
 }
 
 type PantryStats {
@@ -10712,6 +10829,10 @@ type PurchaseConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -10774,10 +10895,18 @@ input PurchaseInfoInput {
   totalCost: CurrencyAmountInput
 }
 
-"""Order by options for purchases"""
-input PurchaseOrderBy {
+"""
+One key purchase rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input PurchaseOrder {
+  direction: SortOrder!
+  field: PurchaseOrderField!
+}
+
+"""A key purchase rows sort by"""
+enum PurchaseOrderField {
   """Sorts by when the purchase was made"""
-  purchaseDate: SortOrder
+  PURCHASE_DATE
 }
 
 type PurchaseStats {
@@ -10889,7 +11018,7 @@ type Query {
     """
     Sort order; by name when omitted. Fields apply in declaration order, not request order
     """
-    orderBy: BrandOrderBy
+    orderBy: [BrandOrder!]
   ): BrandConnection!
   """
   Check if conversion is possible between two units
@@ -10909,8 +11038,8 @@ type Query {
   canDeleteAccount: CanDeleteAccountResult!
   """
   External catalog recipes ranked by how many of the named ingredients they
-  use, ignoring pantry staples such as water, salt and flour. Forward only:
-  the ranking has no later page.
+  use, ignoring pantry staples such as water, salt and flour. A ranked list
+  of at most first recipes: the ranking has no later page.
   
   Screened as recipeSuggestions is: everything the caller's dietary profile
   holds, at any severity, leaves out a recipe not tagged with a held diet or
@@ -10931,7 +11060,7 @@ type Query {
     1 to 20 ingredient names, each at most 100 characters; case and order do not matter
     """
     ingredients: [String!]!
-  ): CatalogRecipeMatchConnection!
+  ): CatalogRecipeMatches!
   """
   Get categories with filtering and cursor-based pagination. The top-level
   categories are `filters: { parentId: null }`.
@@ -10944,7 +11073,7 @@ type Query {
     """Page size: default 20, at most 100"""
     first: Int
     """Sort order; by display position, then name, when omitted"""
-    orderBy: CategoryOrderBy
+    orderBy: [CategoryOrder!]
   ): CategoryConnection!
   """
   Ranked consumption-eligible units for a CATALOG item, for a stack described
@@ -11045,7 +11174,8 @@ type Query {
   admin removed, is left out. Every RecipeFilters field but includeDeleted
   applies; a difficulty, or a status other than PUBLISHED, has no catalog
   equivalent, so no catalog result follows. The cursor belongs to this query
-  only.
+  only. endCursor marks where the catalog continues even when a page has no
+  catalog result; hasNextPage is false while catalogAvailable is false.
   """
   findRecipes(
     """Resume after this cursor: a previous page's endCursor"""
@@ -11056,7 +11186,7 @@ type Query {
     first: Int
     """The search text, at most 200 characters"""
     query: String!
-  ): RecipeSearchConnection!
+  ): RecipeSearchNodeConnection!
   """Fetch a single home by its ID."""
   home(
     """The id of the Home to read"""
@@ -11106,8 +11236,8 @@ type Query {
   request's mode does not apply is refused with a validation error naming
   it, never ignored. The orderBy applies in every mode: isPopular and
   isTrending still select the most popular items, and isRecent the newest,
-  then return them in the requested order. totalCount stops at 10,000: that
-  figure means at least that many.
+  then return them in the requested order. totalCount stops at 10,000, and
+  totalCountCapped then says more match.
   """
   items(
     """Resume after this cursor: a previous page's endCursor"""
@@ -11119,7 +11249,7 @@ type Query {
     """
     Sort order; most popular first when omitted, and newest first for isRecent. Fields apply in declaration order, not request order
     """
-    orderBy: ItemOrderBy
+    orderBy: [ItemOrder!]
   ): ItemConnection!
   """
   Match a recipe's ingredients against a pantry's contents, so the caller can
@@ -11160,7 +11290,7 @@ type Query {
     """
     Sort order; newest first when omitted. Fields apply in declaration order, not request order
     """
-    orderBy: MealPlanOrderBy
+    orderBy: [MealPlanOrder!]
   ): MealPlanConnection!
   """Get a single meal template by ID"""
   mealTemplate(
@@ -11178,7 +11308,7 @@ type Query {
     """
     Sort order; newest first when omitted. Fields apply in declaration order, not request order
     """
-    orderBy: MealTemplateOrderBy
+    orderBy: [MealTemplateOrder!]
   ): MealTemplateConnection!
   """
   Every server-owned feature flag resolved for the caller: one entry per
@@ -11231,20 +11361,6 @@ type Query {
     id: ID!
   ): PantryItem
   """
-  Get batches for a pantry item, optionally filtered by status, with
-  cursor-based pagination (Relay spec).
-  """
-  pantryItemBatchesConnection(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Page size: default 20, at most 100"""
-    first: Int
-    """The pantry item's id"""
-    pantryItemId: ID!
-    """Only batches in this status"""
-    status: BatchStatus
-  ): PantryItemBatchConnection!
-  """
   pantryItem(id:) for many ids in one read: the stacks the caller may view,
   in the order asked, each once. An id a merge absorbed reads as its
   survivor; one naming no stack, or a stack the caller cannot view, is left
@@ -11274,7 +11390,7 @@ type Query {
   """
   A random draw of external catalog recipes suiting every listed diet and
   free of every listed intolerance. The draw is shared by every caller asking
-  the same, until the catalog cache expires. Forward only.
+  the same, until the catalog cache expires. At most first recipes.
   """
   randomCatalogRecipes(
     """Diets every recipe must suit"""
@@ -11283,7 +11399,7 @@ type Query {
     first: Int
     """Intolerances no recipe may contain"""
     intolerances: [Intolerance!]
-  ): CatalogRecipeConnection!
+  ): CatalogRecipeDraw!
   """
   A receipt parse the caller created; null for any other. Deleted after 7 days.
   """
@@ -11357,7 +11473,7 @@ type Query {
     The caller's own calendar date, as YYYY-MM-DD. With it, stock expiring within 3 days lifts the recipes that use it
     """
     today: LocalDate
-  ): RecipeSuggestionConnection!
+  ): [RecipeSuggestion!]!
   """
   The calling user's own recipes — both those they created and those they
   saved.
@@ -11433,8 +11549,8 @@ type Query {
   no cursor, so only its first page is served: after is refused with a
   validation error until an orderBy is named. Ranking reads a
   bounded set of candidates: every exact name, and of a very common word the
-  shortest names holding it at each level. totalCount stops
-  at 10,000: that figure means at least that many.
+  shortest names holding it at each level. totalCount stops at 10,000, and
+  totalCountCapped then says more match.
   """
   searchItems(
     """Resume after this cursor: a previous page's endCursor"""
@@ -11446,7 +11562,7 @@ type Query {
     """
     Sort order; ranked by relevance when omitted. Fields apply in declaration order, not request order
     """
-    orderBy: ItemOrderBy
+    orderBy: [ItemOrder!]
     """The search text, at least three characters"""
     query: String!
   ): ItemConnection!
@@ -11458,14 +11574,13 @@ type Query {
   An item just created or edited may be missing for a short while, until it
   has been indexed. Requires sign-in.
   
-  One page only, via first: vector-distance ordering does not compose with
-  keyset cursors, so after is not offered rather than being accepted and
-  rejected at runtime.
+  A ranked list of at most first items: vector-distance ordering has no
+  later page.
   """
   searchItemsSemantic(
     """Narrows the matches by item type"""
     filters: SemanticItemFilters
-    """Page size: default 20, at most 100"""
+    """How many items: 20 when omitted, at most 100"""
     first: Int
     """
     Leave out matches farther than this distance, from 0 (identical) to 1 (anything); 0.35 when omitted
@@ -11473,7 +11588,7 @@ type Query {
     maxDistance: Float
     """What to search for, in plain words"""
     prompt: String!
-  ): ItemConnection!
+  ): [Item!]!
   """Search units by name or symbol. Default limit: 10"""
   searchUnits(
     """At most this many: default 10, at most 100"""
@@ -11549,6 +11664,8 @@ type Query {
   Requires user to be a member of the home
   """
   storageLocations(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
     """The home's id"""
@@ -12033,6 +12150,8 @@ type Recipe {
   imageUrl: URL
   """The recipe's ingredients in display order."""
   ingredientsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
   ): RecipeIngredientConnection!
@@ -12071,6 +12190,8 @@ type Recipe {
   unauthenticated.
   """
   missingIngredientsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
     """
@@ -12135,7 +12256,7 @@ type Recipe {
     """
     Sort order; newest first when omitted. Fields apply in declaration order, not request order
     """
-    orderBy: RecipeReviewOrderBy
+    orderBy: [RecipeReviewOrder!]
   ): RecipeReviewConnection!
   """
   The viewer's saved entry for this recipe (folder, tags, notes, cook count), or null when not saved or anonymous.
@@ -12359,6 +12480,10 @@ type RecipeConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -12580,6 +12705,10 @@ type RecipeIngredientConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -12783,6 +12912,10 @@ type RecipeReviewConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -12796,9 +12929,18 @@ type RecipeReviewEdge implements Edge {
   node: RecipeReview!
 }
 
-input RecipeReviewOrderBy {
-  createdAt: SortOrder
-  rating: SortOrder
+"""
+One key recipe review rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input RecipeReviewOrder {
+  direction: SortOrder!
+  field: RecipeReviewOrderField!
+}
+
+"""A key recipe review rows sort by"""
+enum RecipeReviewOrderField {
+  CREATED_AT
+  RATING
 }
 
 """
@@ -12855,8 +12997,14 @@ enum RecipeRevisionStatus {
   WITHDRAWN
 }
 
-"""One page of findRecipes"""
-type RecipeSearchConnection {
+"""A findRecipes result: a recipe the API holds, or one the catalog found"""
+union RecipeSearchNode = CatalogRecipeHit | Recipe
+
+"""
+A page of RecipeSearchNode results. Read "edges" for the rows and "pageInfo" to decide
+whether to request another page.
+"""
+type RecipeSearchNodeConnection implements Connection {
   """
   False when this page needed the catalog and it could not be asked (its
   budget spent, the caller's daily allowance spent, or the catalog down).
@@ -12864,23 +13012,30 @@ type RecipeSearchConnection {
   later resumes the catalog.
   """
   catalogAvailable: Boolean!
-  edges: [RecipeSearchEdge!]!
-  """
-  endCursor marks where the catalog continues even when this page has no
-  catalog result; hasNextPage is false while catalogAvailable is false.
-  """
+  """The rows in this page, in the connection's sort order."""
+  edges: [RecipeSearchNodeEdge!]!
+  """Cursors and flags describing where this page sits in the full result."""
   pageInfo: PageInfo!
+  """
+  Total rows matching the query across all pages. Computed only when selected; null when not available.
+  """
+  totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
-"""One findRecipes result and its position"""
-type RecipeSearchEdge {
-  """Pass as after to resume just past this result"""
+"""
+One RecipeSearchNode in a paginated result, paired with the cursor that identifies its
+position. Pass the cursor as "after" to resume from just past this edge.
+"""
+type RecipeSearchNodeEdge implements Edge {
+  """Opaque position marker for this edge. Do not parse or construct it."""
   cursor: String!
+  """The RecipeSearchNode this edge wraps."""
   node: RecipeSearchNode!
 }
-
-"""A findRecipes result: a recipe the API holds, or one the catalog found"""
-union RecipeSearchNode = CatalogRecipeHit | Recipe
 
 type RecipeSourceMapping {
   id: ID!
@@ -12923,20 +13078,13 @@ input RecipeStepInput {
   text: String!
 }
 
-"""One ranked page of recipe suggestions."""
-type RecipeSuggestionConnection {
-  edges: [RecipeSuggestionEdge!]!
-  pageInfo: PageInfo!
-}
-
 """A suggested recipe, and why it was suggested."""
-type RecipeSuggestionEdge {
+type RecipeSuggestion {
   """
   The share of the recipe's non-optional ingredients the pantries in scope
   hold, from 0 to 100, pantry basics left out.
   """
   coverage: Int!
-  cursor: String!
   """
   The stacks in the pantries in scope expiring within 3 days of today that
   the recipe would use; empty when today was not sent.
@@ -12946,7 +13094,7 @@ type RecipeSuggestionEdge {
   How many non-optional ingredients, pantry basics left out, the pantries in scope lack: what is left to buy
   """
   missingIngredientCount: Int!
-  node: Recipe!
+  recipe: Recipe!
   """
   The non-optional ingredients, pantry basics left out, the pantries in scope hold
   """
@@ -13621,6 +13769,10 @@ type ReviewSubmissionConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -13706,6 +13858,10 @@ type SavedRecipeConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -13821,6 +13977,8 @@ type ShoppingList {
   The list's ACTIVE and PENDING collaborators, most recently invited first by default
   """
   collaboratorsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
   ): ShoppingListCollaboratorConnection!
@@ -13911,7 +14069,7 @@ type ShoppingList {
     """
     Sort order; newest first when omitted. Fields apply in declaration order, not request order
     """
-    orderBy: ShoppingListItemOrderBy
+    orderBy: [ShoppingListItemOrder!]
   ): ShoppingListItemConnection!
   """The list's name"""
   name: String!
@@ -14112,6 +14270,10 @@ type ShoppingListCollaboratorConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -14138,6 +14300,10 @@ type ShoppingListConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -14307,7 +14473,7 @@ type ShoppingListItem {
     """
     Sort order; most recent purchase first when omitted. Fields apply in declaration order, not request order
     """
-    orderBy: PurchaseOrderBy
+    orderBy: [PurchaseOrder!]
   ): PurchaseConnection!
   """
   How much to buy, counted in unit. An add that states none writes 1, and unmarking a purchase resets it to 1; null after an update cleared it
@@ -14373,6 +14539,10 @@ type ShoppingListItemConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -14398,10 +14568,18 @@ input ShoppingListItemFilters {
   itemIds: [ID!]
 }
 
-"""Order by options for shopping list items"""
-input ShoppingListItemOrderBy {
+"""
+One key shopping list item rows sort by, and its direction. A list of them applies in list order; ties end by id.
+"""
+input ShoppingListItemOrder {
+  direction: SortOrder!
+  field: ShoppingListItemOrderField!
+}
+
+"""A key shopping list item rows sort by"""
+enum ShoppingListItemOrderField {
   """Sorts by the position the shopper arranged the list in"""
-  sortOrder: SortOrder
+  SORT_ORDER
 }
 
 """Purchase state for a shopping list item"""
@@ -14464,6 +14642,10 @@ type ShoppingListOwnershipConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """
@@ -14839,6 +15021,10 @@ type StorageLocationConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """Count of pantry items in a specific storage location."""
@@ -14988,6 +15174,10 @@ type StoreConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """Cost breakdown by store"""
@@ -15545,6 +15735,10 @@ type SyncScopeConnection implements Connection {
   Total rows matching the query across all pages. Computed only when selected; null when not available.
   """
   totalCount: Int
+  """
+  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
+  """
+  totalCountCapped: Boolean!
 }
 
 """One scope to pull, and how far this device has read it."""
@@ -16714,15 +16908,6 @@ input UpdatePantryItemInput {
 
 type UpdatePantryItemPayload {
   """
-  The stack's batches after this write, read as pantryItemBatchesConnection
-  reads them: an expiresOn edit dates or clears every active batch, so a
-  client updates its batch list without a second request.
-  """
-  batchesConnection(
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): PantryItemBatchConnection!
-  """
   True when this call was a replay of a write already applied: it wrote nothing,
   and this payload is read as it stands now.
   """
@@ -17346,7 +17531,12 @@ type User {
   active collaborator, newest first by default. Empty for anyone but the user
   themselves, admins included.
   """
-  collaboratedShoppingListsConnection: ShoppingListConnection!
+  collaboratedShoppingListsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): ShoppingListConnection!
   """
   The user's cooking statistics. Null for anyone but the user themselves,
   admins included.
@@ -17400,7 +17590,12 @@ type User {
   The user's ACTIVE home memberships, newest first by default. Empty unless
   the caller is this user or an admin.
   """
-  membershipsConnection: MembershipConnection!
+  membershipsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): MembershipConnection!
   """
   Which notifications the user receives and how they are delivered. Null
   unless the caller is this user or an admin.
@@ -17418,7 +17613,7 @@ type User {
     """Page size: default 20, at most 100"""
     first: Int
     """Sort order; most recently sent first when omitted"""
-    orderBy: NotificationOrderBy
+    orderBy: [NotificationOrder!]
   ): NotificationConnection!
   """
   Whether the user has finished onboarding; completeOnboarding sets it.
@@ -17431,6 +17626,8 @@ type User {
   user or an admin.
   """
   pendingCollaborationInvitesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
     """Page size: default 20, at most 100"""
     first: Int
   ): ShoppingListCollaboratorConnection!
@@ -17438,7 +17635,12 @@ type User {
   Pending, unexpired home invites sent to the user's email address, newest
   first. Empty unless the caller is this user or an admin.
   """
-  pendingHomeInvitesConnection: HomeInviteConnection!
+  pendingHomeInvitesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): HomeInviteConnection!
   """
   The user's profile; every live account has one, created with the account,
   and a deleted one has none: deletion purges it, and a restore writes an
@@ -17476,7 +17678,12 @@ type User {
   The user's shopping-list ownership entries, newest first by default. Empty
   unless the caller is this user or an admin.
   """
-  shoppingListOwnershipsConnection: ShoppingListOwnershipConnection!
+  shoppingListOwnershipsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): ShoppingListOwnershipConnection!
 }
 
 """
