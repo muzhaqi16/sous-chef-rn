@@ -45,7 +45,6 @@ export const commonStyles = StyleSheet.create(theme => ({
       (theme.sizes.touchTarget.md - theme.sizes.icon.md) / 2,
   },
 
-  // Cancel the body's inset before the header applies its own.
   settingsSectionTitle: {
     ...theme.type.bodyStrong,
     color: theme.colors.textPrimary,

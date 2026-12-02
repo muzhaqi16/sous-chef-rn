@@ -125,6 +125,8 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  // A test that fails before its own clear would leave the feed holding a pantry.
+  clearPositions();
 });
 
 describe('usePantrySubscriptions', () => {
@@ -345,6 +347,32 @@ describe('usePantrySubscriptions', () => {
     expect(summaryReads(client.query)).toHaveLength(1);
     expect(client.query).toHaveBeenCalledTimes(1);
     expect(mockAddToConnection).not.toHaveBeenCalled();
+  });
+
+  it('reads nothing for its own echo, for a pantry the feed holds', async () => {
+    // The reply stated the counts, and what it left out names no origin, so
+    // the feed pulls it: a recount here would read them a second time.
+    holdPosition('pantry-1', {
+      kind: SyncScopeKind.Pantry,
+      cursor: 'kept',
+      snapshotAt: 0,
+    });
+    const getOnData = captureOnData(mockRegister);
+    renderHookWithApollo(() => usePantrySubscriptions('user-1'));
+    const client = makeClient();
+
+    await deliver(
+      getOnData(),
+      {
+        ...itemEvent(MutationType.ItemRemoved, 'user-1'),
+        originatorClientId: 'device_this',
+      },
+      client,
+    );
+    await flushSummaryRead();
+
+    expect(client.query).not.toHaveBeenCalled();
+    expect(mockRemoveFromConnection).not.toHaveBeenCalled();
   });
 
   it('skips an echo while a local delete is in flight', async () => {

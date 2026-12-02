@@ -5,6 +5,8 @@
     "mealsTitle": "Comidas de hoy",
     "nothingPlanned": "Nada planificado para hoy",
     "planMeal": "Planifica una comida",
+    "nothingLeft": "No quedan comidas para hoy",
+    "openMealPlan": "Abre tu plan de comidas",
     "itemsLeft_one": "Queda {{count}} artículo por comprar",
     "itemsLeft_other": "Quedan {{count}} artículos por comprar",
     "householdHint": "Cambia o gestiona tus hogares",

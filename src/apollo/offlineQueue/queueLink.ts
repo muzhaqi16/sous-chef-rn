@@ -6,6 +6,7 @@ import { logger } from '#utils/environment';
 import { Telemetry } from '#services/telemetry';
 import { isNetworkError } from '#utils/isNetworkError';
 import { isGatewayFault, isServerFault } from '#utils/isServerFault';
+import { rateLimitWaitMs } from '#utils/errors/rateLimit';
 import { useStore } from '#store';
 import { shouldTreatAsOffline } from '#store/slices/networkSlice';
 import { queueStore } from './queueStore';
@@ -47,6 +48,7 @@ export type QueuedReason =
   | 'network-error'
   | 'gateway-fault'
   | 'server-fault'
+  | 'rate-limited'
   | 'behind-queued';
 
 /** Never queued, even offline. */
@@ -132,14 +134,22 @@ export const createQueueLink = () => {
       });
     }
 
+    // Inside a rate limit's wait the API refuses it, so it waits in the queue
+    // for the drain that the wait holds.
+    if (replayable && queueManager.isDrainHeld()) {
+      return new Observable(observer => {
+        enqueueAndComplete(operation, observer, 'rate-limited');
+      });
+    }
+
     if (!localFirst) {
       return forward(operation);
     }
 
     // Local-first online: saved first, so a killed app replays it, then
     // forwarded, falling back to the queue when no result came, from a network
-    // failure or a 5xx. Any result, a GraphQL or validation error included,
-    // propagates normally.
+    // failure, a 5xx or a rate limit. Any result, a GraphQL or validation error
+    // included, propagates normally.
     return new Observable(observer => {
       const journaled = journalWrite(operation);
       let settled = false;
@@ -147,9 +157,24 @@ export const createQueueLink = () => {
         settled = true;
         if (journaled) queueStore.answered(journaled.id);
       };
+      const queueInstead = (reason: QueuedReason, refusal: unknown) => {
+        settled = true;
+        if (reason === 'rate-limited') holdForRateLimit(refusal);
+        logger.info(
+          `Queue Link: ${reason} while online — queuing local-first mutation ${operation.operationName}`,
+        );
+        enqueueAndComplete(operation, observer, reason, journaled);
+      };
       let received = false;
       const subscription = forward(operation).subscribe({
         next: result => {
+          // Apollo Server sends its own refusals, a per-operation limit's among
+          // them, as `application/graphql-response+json`, which the HTTP link
+          // hands on as an answer whatever the status.
+          if (result.data == null && rateLimitWaitMs(result) !== null) {
+            queueInstead('rate-limited', result);
+            return;
+          }
           received = true;
           settle();
           queueManager.followAnsweredMerge(
@@ -166,11 +191,7 @@ export const createQueueLink = () => {
         error: error => {
           const reason = received ? null : queuedReasonFor(error);
           if (reason) {
-            settled = true;
-            logger.info(
-              `Queue Link: ${reason} while online — queuing local-first mutation ${operation.operationName}`,
-            );
-            enqueueAndComplete(operation, observer, reason, journaled);
+            queueInstead(reason, error);
           } else {
             settle();
             observer.error(error);
@@ -267,7 +288,14 @@ function journalWrite(operation: ApolloLink.Operation): QueuedMutation | null {
 function queuedReasonFor(error: unknown): QueuedReason | null {
   if (isNetworkError(error)) return 'network-error';
   if (isGatewayFault(error)) return 'gateway-fault';
+  if (rateLimitWaitMs(error) !== null) return 'rate-limited';
   return isServerFault(error) ? 'server-fault' : null;
+}
+
+/** A refusal for a rate limit holds every replay, as a refused replay does. */
+function holdForRateLimit(refusal: unknown): void {
+  const wait = rateLimitWaitMs(refusal);
+  if (wait !== null) queueManager.holdDrain(wait);
 }
 
 /**

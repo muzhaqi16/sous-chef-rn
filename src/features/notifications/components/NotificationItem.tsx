@@ -77,6 +77,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
               name="close"
               size="sm"
               tone="textTertiary"
+              pulled
               onPress={handleDismiss}
               accessibilityLabel={t('notifications.dismissA11y')}
             />

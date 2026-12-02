@@ -13,6 +13,7 @@ import { Card } from '#components/atoms/Card';
 import { FieldRow } from '#components/atoms/FieldRow';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
+import { DatePickerField } from '#components/molecules/DatePickerField';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { useHeldUnitResolver } from '#features/catalog/hooks/useResolveUnit';
@@ -25,6 +26,7 @@ import {
 } from '#utils/formatQuantity';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { fromDateKey, toDateKey } from '#utils/dateUtils';
 import type { ScanAmountFormValues } from './scanAmountFormConfig';
 
 interface ScanAmountSectionProps {
@@ -43,7 +45,10 @@ interface ScanAmountSectionProps {
 
 const AS_DECIMAL: QuantityDisplayOptions = { notation: 'decimal' };
 
-/** What a pantry add from a scan records, read as text and opened to edit. */
+/**
+ * What a pantry add from a scan records: the amount, read as text and opened
+ * to edit, and the label's expiry date, a field in either state.
+ */
 export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
   form,
   editing,
@@ -89,6 +94,7 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
     control,
     name: 'sizeUnitDisplay',
   });
+  const { field: expiryField } = useController({ control, name: 'expiresOn' });
 
   // Read here, closed or open: a field state subscribes when it is read, and a
   // refusal arrives as the card opens.
@@ -114,6 +120,18 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
       ? t('barcode.amount.joinsHeld', { amount: stated, held: joins.amount })
       : stated;
 
+  const expiry = (
+    <DatePickerField
+      label={t('labels.expirationDate')}
+      value={expiryField.value ? fromDateKey(expiryField.value) : null}
+      onChange={date => expiryField.onChange(date ? toDateKey(date) : null)}
+      placeholder={t('instructions.expiryOptional')}
+      minimumDate={new Date()}
+      clearable
+      testID={barcodeTestIDs.scanExpiry}
+    />
+  );
+
   if (!editing) {
     return (
       <Card style={styles.summaryCard}>
@@ -134,6 +152,7 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
           </Text>
           <Icon name="chevron-forward" size="xs" tone="primary" />
         </AppPressable>
+        {expiry}
         {action}
       </Card>
     );
@@ -231,6 +250,7 @@ export const ScanAmountSection: React.FC<ScanAmountSectionProps> = ({
           unitTestID={barcodeTestIDs.scanAmountSizeUnit}
         />
       ) : null}
+      {expiry}
       {action}
     </Card>
   );

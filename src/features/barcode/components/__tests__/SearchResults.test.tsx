@@ -40,6 +40,8 @@ import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
+import { kitTestIDs } from '#components/testIDs';
+import { todayKey } from '#utils/dateUtils';
 import {
   asAbbreviation,
   readingAsAbbreviation,
@@ -244,6 +246,36 @@ describe('a pantry add', () => {
     const [fired] = add.fired;
     expect(fired?.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(sentAdd(add)).toMatchObject({ today: fired?.today });
+  });
+
+  it('leaves a date left blank to the server, which estimates it', async () => {
+    const add = created();
+    openResults({}, { answers: [add] });
+
+    await pressAdd();
+    await log.requested(CreatePantryItemDocument);
+
+    expect(sentAdd(add).expiresOn).toBeUndefined();
+  });
+
+  it('sends the date the label states, picked without opening the amount', async () => {
+    const add = created();
+    openResults({}, { answers: [add] });
+    const user = userEvent.setup();
+
+    await user.press(screen.getByText(t('instructions.expiryOptional')));
+    await user.press(
+      screen.getByTestId(
+        `${kitTestIDs.datePickerCalendar(
+          barcodeTestIDs.scanExpiry,
+        )}.day_${todayKey()}`,
+      ),
+    );
+    expect(screen.queryByTestId(barcodeTestIDs.scanAmountQuantity)).toBeNull();
+    await pressAdd();
+    await log.requested(CreatePantryItemDocument);
+
+    expect(sentAdd(add).expiresOn).toBe(todayKey());
   });
 
   // The device's units are a persisted store, which hydrates after mount.

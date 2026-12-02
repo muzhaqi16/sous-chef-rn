@@ -27,6 +27,8 @@ export interface ScanAmountFormValues extends PackageContentsValues {
   /** The unit as its field shows it; `unitId` is the unit it names. */
   unitDisplay: string;
   unitId: string | null;
+  /** The date the label states, as a date key; none leaves the server's estimate. */
+  expiresOn: string | null;
 }
 
 interface UnitChoice {
@@ -80,6 +82,7 @@ export const scanAmountSchema: ObjectSchema<ScanAmountFormValues> = object({
           context.parent.sizeInput,
         ),
     ),
+  expiresOn: string().nullable().defined(),
 });
 
 /** A package of several pieces ("6 x 250mL"), counted as its pieces. */
@@ -169,6 +172,7 @@ export function scanAmountDefaults(
     sizeUnitDisplay: unitLabel(size?.unit),
     sizeUnitId: size?.unit.id ?? null,
     sizeUnitType: null,
+    expiresOn: null,
   };
 }
 

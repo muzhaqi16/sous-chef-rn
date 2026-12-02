@@ -200,7 +200,6 @@ export const ListSettings: React.FC<
             ]
           : undefined
       }
-      scroll="form"
     >
       {!canEdit && listId ? (
         <>

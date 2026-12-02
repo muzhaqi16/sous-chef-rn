@@ -92,11 +92,13 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
   const canRemove = canManage && !isHomeLinked && !isOwner && !isCurrentUser;
 
   return (
-    <AppPressable
-      style={styles.memberCard}
-      onPress={canManage ? onPress : undefined}
-    >
-      <View style={styles.memberInfo}>
+    // The remove control sits beside the card's press: inside it, the press
+    // would take its tap and a screen reader would never reach it.
+    <View style={styles.memberCard}>
+      <AppPressable
+        style={styles.memberInfo}
+        onPress={canManage ? onPress : undefined}
+      >
         <View style={styles.avatar}>
           <Text role="bodyStrong" style={styles.avatarText}>
             {displayName[0]?.toUpperCase() ?? '?'}
@@ -128,17 +130,18 @@ export const CollaboratorMemberCard: React.FC<CollaboratorMemberCardProps> = ({
             )}
           </View>
         </View>
-      </View>
+      </AppPressable>
       {!!canRemove && (
         <IconButton
           name="close"
           size="sm"
           tone="error"
+          pulled
           onPress={onRemove}
           accessibilityLabel={t('shoppingListScreens.removeMemberA11y')}
         />
       )}
-    </AppPressable>
+    </View>
   );
 };
 

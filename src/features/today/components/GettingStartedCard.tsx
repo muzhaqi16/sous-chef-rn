@@ -74,6 +74,7 @@ export const GettingStartedCard = ({
         </View>
         <IconButton
           name="close"
+          pulled
           onPress={onHide}
           accessibilityLabel={t('today.gettingStarted.hide')}
           testID={todayTestIDs.gettingStartedHide}

@@ -12,7 +12,7 @@ import { isAuthRefusalCode } from '#utils/authErrorCodes';
 import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { isVersionConflictCode } from '#utils/errors/versionConflict';
-import { getRateLimitDetails } from '#utils/errors/rateLimit';
+import { rateLimitWaitMs } from '#utils/errors/rateLimit';
 import { asDisposition, refusalEnvelopeOf } from '#utils/errors/graphqlErrors';
 import {
   isErrorTypename,
@@ -226,9 +226,6 @@ function readStatusCode(error: unknown): number | undefined {
  */
 const UNIT_RESOURCE = 'unit';
 
-/** The wait when a rate-limit refusal states none. */
-const RATE_LIMIT_FALLBACK_SECONDS = 60;
-
 /**
  * A missing unit row is the only unit refusal a vocabulary refresh can clear;
  * `UNIT_INVALID` is absent on purpose, since a retry re-sends the same unit.
@@ -356,17 +353,15 @@ export function classifyError(error: unknown): QueueError {
   if (disposition === ErrorDisposition.Retry) {
     // `retryable: false` skips the in-run loop, as a re-send inside the window
     // is refused again; QueueManager holds every drain until `retryAfterMs`.
-    const pacing = getRateLimitDetails(error);
-    if (pacing) {
-      const seconds = pacing.retryAfter ?? 0;
+    const retryAfterMs = rateLimitWaitMs(error);
+    if (retryAfterMs !== null) {
       return {
         type: 'server',
         message,
         code,
         timestamp: Date.now(),
         retryable: false,
-        retryAfterMs:
-          (seconds > 0 ? seconds : RATE_LIMIT_FALLBACK_SECONDS) * 1000,
+        retryAfterMs,
       };
     }
     // A resolver crash answers 200 with this code, and masking hides a crash on

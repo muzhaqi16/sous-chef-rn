@@ -40,6 +40,13 @@ export const kitTestIDs = {
   toast: (type: string) => `toast-${type}`,
   /** The calendar a `DatePickerField` opens, by the field's own testID. */
   datePickerCalendar: (fieldTestID: string) => `${fieldTestID}-calendar`,
+  /** A `MonthCalendar`'s paging arrows and title, by the calendar's testID. */
+  calendarPrevious: (calendarTestID: string) => `${calendarTestID}.previous`,
+  calendarNext: (calendarTestID: string) => `${calendarTestID}.next`,
+  calendarTitle: (calendarTestID: string) => `${calendarTestID}.title`,
+  /** A month of the calendar's year view, by its `YYYY-MM`. */
+  calendarMonth: (calendarTestID: string, month: string) =>
+    `${calendarTestID}.month_${month}`,
   pageIndicator: (index: number) => `page-indicator-${index}`,
   alertButton: (index: number) => `alert-button-${index}`,
   /** `SettingRow`'s default ids, by the setting's key. */

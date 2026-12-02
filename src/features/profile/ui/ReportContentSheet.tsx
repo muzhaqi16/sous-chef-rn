@@ -185,7 +185,6 @@ export const ReportContentSheet: React.FC<ReportContentSheetProps> = ({
       headerFromContent
       visible={visible}
       onDismiss={onDismiss}
-      snapPoints={['90%']}
       contentContainerStyle={styles.content}
     >
       {opening?.payload ? (

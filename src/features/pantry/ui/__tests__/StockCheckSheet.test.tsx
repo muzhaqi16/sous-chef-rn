@@ -97,7 +97,7 @@ it('records Threw out with the reason picked', async () => {
   expect(onDismiss).toHaveBeenCalled();
 });
 
-it("keeps a refused row's answer open and says why", async () => {
+it("keeps a refused row's answer open and says why, the round saved", async () => {
   const recorded = recordMock(RecordPantryStockCheckDocument, {
     data: {
       recordPantryStockCheck: {
@@ -115,12 +115,16 @@ it("keeps a refused row's answer open and says why", async () => {
     },
   });
   const onDismiss = jest.fn();
-  renderWithApollo(<StockCheckSheet visible onDismiss={onDismiss} />, {
-    operationMocks: [
-      toCheck(stack('eggs', 4), stack('milk', 7)).mock,
-      recorded.mock,
-    ],
-  });
+  const onSaved = jest.fn();
+  renderWithApollo(
+    <StockCheckSheet visible onDismiss={onDismiss} onSaved={onSaved} />,
+    {
+      operationMocks: [
+        toCheck(stack('eggs', 4), stack('milk', 7)).mock,
+        recorded.mock,
+      ],
+    },
+  );
   await drainTimers();
 
   pick('eggs', StockCheckAnswer.StillHave);
@@ -134,6 +138,8 @@ it("keeps a refused row's answer open and says why", async () => {
     ),
   ).toBeSelected();
   expect(onDismiss).not.toHaveBeenCalled();
+  // Put away for the day: the refused row is answered again in this opening.
+  expect(onSaved).toHaveBeenCalledTimes(1);
 });
 
 it('says why a counted row was refused on its amount, the field checked again', async () => {
@@ -288,6 +294,32 @@ it('offers Still good in place of Still have on a row whose date has come', asyn
   expect(answer('yogurt', StockCheckAnswer.StillHave)).toBeNull();
   expect(answer('rice', StockCheckAnswer.StillHave)).toBeTruthy();
   expect(answer('rice', StockCheckAnswer.StillGood)).toBeNull();
+});
+
+it('keeps Still good named while its save moves the date on', async () => {
+  const recorded = recordMock(RecordPantryStockCheckDocument, { held: true });
+  const yogurt = stack('yogurt', 2, {
+    expiresOn: '2026-11-14',
+    stepDays: 4,
+    kind: ExpiryKind.PerishableEstimate,
+  });
+  renderWithApollo(<StockCheckSheet visible onDismiss={jest.fn()} />, {
+    operationMocks: [toCheck(yogurt).mock, recorded.mock],
+  });
+  await drainTimers();
+
+  pick('yogurt', StockCheckAnswer.StillGood);
+  await save();
+
+  // Sent and unanswered: the device holds the date moved on already.
+  expect(recorded.fired).toHaveLength(1);
+  const stillGood = screen.getByTestId(
+    pantryTestIDs.stockCheckAnswer('yogurt', StockCheckAnswer.StillGood),
+  );
+  expect(stillGood).toBeSelected();
+  expect(
+    within(stillGood).getByText(t('pantryScreen.stockCheckStillGood')),
+  ).toBeTruthy();
 });
 
 // Each check's stacks are cached under its own ids (`Query.pantryItemsByIds`).

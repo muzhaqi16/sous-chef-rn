@@ -9,7 +9,10 @@ interface QuickAddButtonProps {
   testID?: string;
 }
 
-/** A row's trailing +: adds the row's subject without opening it. */
+/**
+ * A row's trailing +: adds the row's subject without opening it. Its fill takes
+ * the row's inset, the target reaching past it.
+ */
 export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
   onPress,
   accessibilityLabel,
@@ -26,5 +29,6 @@ export const QuickAddButton: React.FC<QuickAddButtonProps> = ({
     loading={loading}
     testID={testID}
     filled={{ size: 'md', tone: 'primaryLight' }}
+    pulled
   />
 );

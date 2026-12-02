@@ -322,6 +322,9 @@ export function useShoppingListSubscriptions(userId?: string) {
           // device that sent it, which is what this tests.
           if (isSelfEcho(payload, userId)) return;
 
+          // Its next pull brings the list's row, which states the totals.
+          if (feedKeeps(payload.listId)) return;
+
           // This stream carries every list the user can reach, so read back
           // only the ones the cache is holding.
           const cachedList = client.cache.readFragment({

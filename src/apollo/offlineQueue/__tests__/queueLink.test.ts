@@ -32,6 +32,7 @@ import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/s
 import { CreateRecipeReviewDocument } from '#features/recipes/graphql/recipeReview.generated';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 
@@ -79,6 +80,8 @@ jest.mock('../queueManager', () => ({
     followAnsweredMerge: jest.fn(),
     drainAfterPass: jest.fn(),
     withdrawUnqueueableWrite: jest.fn(),
+    holdDrain: jest.fn(),
+    isDrainHeld: jest.fn(() => false),
   },
 }));
 
@@ -282,6 +285,128 @@ describe('createQueueLink', () => {
           done();
         },
       });
+    });
+
+    it('queues a write refused for a rate limit, and holds replays for its wait', async () => {
+      mockedGetState.mockReturnValue({
+        isOnline: true,
+        user: { id: 'user-1' },
+      });
+      const operation = makeOperation({
+        query: MOCK_MUTATION,
+        operationName: 'DeleteItem',
+        variables: { input: { id: 'item-1' } },
+        context: { localFirst: true },
+      });
+      const refused = new ServerError('HTTP', {
+        response: new Response('', { status: 429 }),
+        bodyText: JSON.stringify({
+          errors: [
+            {
+              message: 'Rate limit exceeded',
+              extensions: {
+                code: TopLevelErrorCode.OperationRateLimited,
+                retryAfter: 17,
+              },
+            },
+          ],
+        }),
+      });
+
+      const queuedReason = await new Promise((resolve, reject) => {
+        let seen: unknown;
+        link.request(operation, failingForward(refused)).subscribe({
+          next: result => {
+            seen = result.extensions?.queuedReason;
+          },
+          error: reject,
+          complete: () => resolve(seen),
+        });
+      });
+
+      expect(queuedReason).toBe('rate-limited');
+      expect(queueStore.handBack).toHaveBeenCalledTimes(1);
+      expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000);
+    });
+
+    // Apollo Server answers a per-operation limit in
+    // `application/graphql-response+json`, which the HTTP link passes on as an
+    // answer rather than an error.
+    it('queues a write whose answer is a rate-limit refusal', async () => {
+      mockedGetState.mockReturnValue({
+        isOnline: true,
+        user: { id: 'user-1' },
+      });
+      const operation = makeOperation({
+        query: MOCK_MUTATION,
+        operationName: 'DeleteItem',
+        variables: { input: { id: 'item-1' } },
+        context: { localFirst: true },
+      });
+      const refusedAnswer: ApolloLink.ForwardFunction = jest.fn(
+        () =>
+          new Observable<ApolloLink.Result>(observer => {
+            observer.next({
+              data: null,
+              errors: [
+                {
+                  message: 'Rate limit exceeded',
+                  extensions: {
+                    code: TopLevelErrorCode.OperationRateLimited,
+                    retryAfter: 17,
+                  },
+                },
+              ],
+            });
+            observer.complete();
+          }),
+      );
+
+      const queuedReason = await new Promise((resolve, reject) => {
+        let seen: unknown;
+        link.request(operation, refusedAnswer).subscribe({
+          next: result => {
+            seen = result.extensions?.queuedReason;
+          },
+          error: reject,
+          complete: () => resolve(seen),
+        });
+      });
+
+      expect(queuedReason).toBe('rate-limited');
+      expect(queueStore.handBack).toHaveBeenCalledTimes(1);
+      expect(queueStore.answered).not.toHaveBeenCalled();
+      expect(queueManager.holdDrain).toHaveBeenCalledWith(17_000);
+    });
+
+    it('queues a write sent inside a rate limit wait without sending it', async () => {
+      mockedGetState.mockReturnValue({
+        isOnline: true,
+        user: { id: 'user-1' },
+      });
+      (queueManager.isDrainHeld as jest.Mock).mockReturnValueOnce(true);
+      const operation = makeOperation({
+        query: MOCK_MUTATION,
+        operationName: 'DeleteItem',
+        variables: { input: { id: 'item-1' } },
+        context: { localFirst: true },
+      });
+      const forward = makeForward();
+
+      const queuedReason = await new Promise((resolve, reject) => {
+        let seen: unknown;
+        link.request(operation, forward).subscribe({
+          next: result => {
+            seen = result.extensions?.queuedReason;
+          },
+          error: reject,
+          complete: () => resolve(seen),
+        });
+      });
+
+      expect(queuedReason).toBe('rate-limited');
+      expect(forward).not.toHaveBeenCalled();
+      expect(queueStore.addMutation).toHaveBeenCalledTimes(1);
     });
 
     it('queues a localFirst mutation when online and the request fails with a network error', done => {

@@ -143,10 +143,10 @@ export const BarcodeScannerScreen: React.FC<
 
   // 3) `useBarcodeOutput` normalizes VisionCamera's native output (iOS) and
   //    MLKit (Android) to `{ value, format }`. Formats are limited to the ones
-  //    grocery items actually carry, for scan throughput.
+  //    grocery items actually carry, for scan throughput. No QR: a pack's QR is
+  //    a website or coupon, and the camera reads it before the bars beside it.
   const barcodeOutput = useBarcodeOutput({
     formats: [
-      'qr', // product info, coupons
       'ean-13', // most common grocery barcode
       'upc-a', // US standard
       'upc-e', // UPC compressed

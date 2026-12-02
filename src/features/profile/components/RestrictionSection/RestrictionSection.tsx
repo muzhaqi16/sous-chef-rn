@@ -42,6 +42,7 @@ export const RestrictionSection: React.FC<RestrictionSectionProps> = ({
           onPress={onAddPress}
           accessibilityLabel={t('labels.addNamed', { name: title })}
           filled={{ size: 'sm', tone: 'primaryLight' }}
+          pulled
         />
       </View>
       {/* Chip grid showing existing items */}

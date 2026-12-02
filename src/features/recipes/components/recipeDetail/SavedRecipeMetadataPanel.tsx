@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconButton } from '#components/atoms/IconButton';
+import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
@@ -119,10 +119,12 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     gap: theme.spacing.xs,
   },
+  // Whole targets side by side, the run pulled by their slack at its ends.
   ratingStars: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing['2xs'],
+    margin: -iconTargetSlack(theme, 'xsPlus'),
   },
   tagsDisplayRow: {
     flexDirection: 'row',

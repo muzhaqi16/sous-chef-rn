@@ -60,15 +60,18 @@ jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () => {
       onChangeText,
       error,
       testID = 'field-unit',
+      reserveDropdownSpace,
     }: {
       value?: string;
       onChangeText?: (text: string) => void;
       error?: string;
       testID?: string;
+      reserveDropdownSpace?: boolean;
     }) => (
       <View>
         <TextInput testID={testID} value={value} onChangeText={onChangeText} />
         {error ? <Text testID={`${testID}-error`}>{error}</Text> : null}
+        {reserveDropdownSpace ? <View testID={`${testID}-reserves`} /> : null}
       </View>
     ),
   };
@@ -506,6 +509,15 @@ describe('a receipt line that counts packages', () => {
     fireEvent.changeText(screen.getByTestId('field-unit'), 'carton');
 
     expect(screen.getByTestId(EACH_HOLDS)).toBeOnTheScreen();
+  });
+
+  // The sheet sizes to its content: a unit's suggestions get room under the
+  // field, or the last ones open past the sheet's bottom edge.
+  it('reserves room for the suggestions under both unit fields', () => {
+    renderCarton();
+
+    expect(screen.getByTestId('field-unit-reserves')).toBeOnTheScreen();
+    expect(screen.getByTestId(`${SIZE_UNIT}-reserves`)).toBeOnTheScreen();
   });
 });
 

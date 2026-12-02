@@ -44,7 +44,7 @@ describe('Screen', () => {
     expect(scrollContentBottom()).toBeLessThan(getScrollClearancePadding(0));
   });
 
-  describe('a footer in a form', () => {
+  describe('a footer on a scrolling page', () => {
     // The keyboard-controller mock renders KeyboardStickyView as a View with its props.
     const stickyHosts = () =>
       screen.UNSAFE_root.findAll(
@@ -73,7 +73,7 @@ describe('Screen', () => {
 
     it('rides above the keyboard, and a focused field clears it', () => {
       render(
-        <Screen scroll="form" footer={<Text>Continue</Text>}>
+        <Screen footer={<Text>Continue</Text>}>
           <Text>Body</Text>
         </Screen>,
       );
@@ -91,7 +91,7 @@ describe('Screen', () => {
         .mocked(useSafeAreaInsets)
         .mockReturnValue({ ...NO_INSETS, top: 47, bottom: 34 });
       render(
-        <Screen scroll="form" footer={<Text>Continue</Text>}>
+        <Screen footer={<Text>Continue</Text>}>
           <Text>Body</Text>
         </Screen>,
       );
@@ -102,9 +102,9 @@ describe('Screen', () => {
       });
     });
 
-    it('stays put outside a form', () => {
+    it('stays put on a page that does not scroll', () => {
       render(
-        <Screen scroll="scroll" footer={<Text>Continue</Text>}>
+        <Screen scroll="none" footer={<Text>Continue</Text>}>
           <Text>Body</Text>
         </Screen>,
       );

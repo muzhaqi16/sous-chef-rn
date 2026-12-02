@@ -43,6 +43,8 @@ export const RelinkItemSheet: React.FC<RelinkItemSheetProps> = ({
   onConflictRefresh,
 }) => {
   const { t } = useTranslation();
+  // Read here: the sheet's content renders in gorhom's portal, outside the navigator.
+  const { toPantryItemDetail } = useAppNavigation();
   // Each opening searches for the stack as it stood when it opened.
   const opening = useOpening(visible, stack);
 
@@ -51,7 +53,6 @@ export const RelinkItemSheet: React.FC<RelinkItemSheetProps> = ({
       mode="form"
       visible={visible}
       onDismiss={onDismiss}
-      snapPoints={['85%']}
       title={t('relinkItem.title')}
       contentContainerStyle={commonStyles.bottomSheetContent}
     >
@@ -61,6 +62,7 @@ export const RelinkItemSheet: React.FC<RelinkItemSheetProps> = ({
           stack={opening.payload}
           onDismiss={onDismiss}
           onConflictRefresh={onConflictRefresh}
+          onOpenExisting={itemId => toPantryItemDetail({ itemId })}
         />
       ) : null}
     </Sheet>
@@ -68,13 +70,12 @@ export const RelinkItemSheet: React.FC<RelinkItemSheetProps> = ({
 };
 
 /** One opening: a fresh search, started on the entry's own name. */
-const RelinkContent: React.FC<Omit<RelinkItemSheetProps, 'visible'>> = ({
-  onDismiss,
-  stack,
-  onConflictRefresh,
-}) => {
+const RelinkContent: React.FC<
+  Omit<RelinkItemSheetProps, 'visible'> & {
+    onOpenExisting: (pantryItemId: string) => void;
+  }
+> = ({ onDismiss, stack, onConflictRefresh, onOpenExisting }) => {
   const { t } = useTranslation();
-  const { toPantryItemDetail } = useAppNavigation();
   const autocomplete = useItemAutocomplete({ debounceMs: 0 });
   const { handleSearchTermChange } = autocomplete;
   const { moveToItem, moving } = useMovePantryItem();
@@ -110,8 +111,7 @@ const RelinkContent: React.FC<Omit<RelinkItemSheetProps, 'visible'>> = ({
         { text: t('labels.cancel'), style: 'cancel' },
         {
           text: t('relinkItem.openExisting'),
-          onPress: () =>
-            toPantryItemDetail({ itemId: outcome.existingPantryItemId }),
+          onPress: () => onOpenExisting(outcome.existingPantryItemId),
         },
       ],
     );

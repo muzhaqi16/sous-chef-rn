@@ -236,7 +236,6 @@ export const MarkCookedModal: React.FC<MarkCookedModalProps> = ({
       headerFromContent
       visible={visible}
       onDismiss={form.onClose}
-      snapPoints={['55%']}
       contentContainerStyle={styles.contentContainer}
       style={styles.scrollView}
     >

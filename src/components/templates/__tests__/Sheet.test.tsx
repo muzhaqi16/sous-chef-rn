@@ -148,32 +148,22 @@ describe('Sheet', () => {
     },
   );
 
-  // gorhom lifts a short sheet whole above the keyboard; a keyboard-aware
-  // scroll in it would make that room again and push the field out of view.
+  // A form names no stops: sized to its content, gorhom lifts it whole above
+  // the keyboard.
   it.each([
-    ['30%', false],
-    ['55%', false],
-    ['85%', true],
-  ])('scrolls a %s form keyboard-aware: %s', (snap, keyboardAware) => {
+    ['a form with no stops', { mode: 'form' as const }, true],
+    ['a sheet with stops', { snapPoints: ['50%'] }, false],
+  ])('sizes %s to its content: %s', (_name, shape, contentSized) => {
     render(
-      <Sheet
-        mode="form"
-        visible
-        onDismiss={() => undefined}
-        snapPoints={[snap]}
-      >
+      <Sheet visible onDismiss={() => undefined} {...shape}>
         <Text>a field</Text>
       </Sheet>,
     );
 
-    // The keyboard-aware scroll is a ScrollView here; gorhom's is a View.
-    let node = screen.getByText('a field').parent;
-    let inKeyboardAware = false;
-    while (node) {
-      if (String(node.type) === 'RCTScrollView') inKeyboardAware = true;
-      node = node.parent;
-    }
-    expect(inKeyboardAware).toBe(keyboardAware);
+    const [modal] = screen.UNSAFE_root.findAll(
+      node => typeof node.props.handleComponent === 'function',
+    );
+    expect(modal?.props.enableDynamicSizing).toBe(contentSized);
   });
 
   // A sheet stacked over its host pushes, where gorhom's `switch` minimizes it.

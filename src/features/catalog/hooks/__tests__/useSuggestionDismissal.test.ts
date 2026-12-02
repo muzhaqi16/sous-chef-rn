@@ -21,7 +21,12 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
-import { ErrorCode, SuggestionSurface } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  SuggestionSurface,
+  TopLevelErrorCode,
+} from '#graphql/generated/schemaTypes';
+import { ServerError } from '@apollo/client/errors';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import type { SuggestionParent } from '#features/catalog/cache/suggestions';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
@@ -35,6 +40,8 @@ jest.mock('#apollo/offlineQueue/queueManager', () => ({
     requestDrain: jest.fn(),
     drainAfterPass: jest.fn(),
     withdrawUnqueueableWrite: jest.fn(),
+    isDrainHeld: jest.fn(() => false),
+    holdDrain: jest.fn(),
   },
 }));
 
@@ -253,28 +260,6 @@ describe('useSuggestionDismissal', () => {
     expect(mockError).not.toHaveBeenCalled();
   });
 
-  it('tells a throttled dismissal how long to wait, and restores the item', async () => {
-    const { mock } = recordMock(UpdateSuggestionDismissalDocument, {
-      error: Object.assign(new Error('rate limited'), {
-        errors: [
-          {
-            message: 'Too many requests',
-            extensions: { code: 'OPERATION_RATE_LIMITED', retryAfter: 600 },
-          },
-        ],
-      }),
-    });
-    const { result, cache } = render([mock]);
-
-    dismissItem(result.current.dismissSuggestion);
-    await drainTimers();
-
-    expect(mockError).toHaveBeenCalledWith(
-      'Too many requests. Please try again in 10 minutes.',
-    );
-    expect(shown(cache)).toEqual(SHOWN);
-  });
-
   it('Undo puts the suggestion back in its place at once, then undismisses it', async () => {
     const dismissal = dismissed();
     const undismiss = activated();
@@ -408,6 +393,53 @@ describe('useSuggestionDismissal while offline', () => {
   afterEach(() => {
     queueStore.clearQueueForUser(USER.id);
     useStore.setState({ user: null, isOnline: true, apiReachable: null });
+  });
+
+  it('waits out a rate limit quietly, keeping the dismissal to send later', async () => {
+    useStore.setState({ isOnline: true, apiReachable: true });
+    queueStore.setCurrentUserId(USER.id);
+    const throttled = new ApolloLink(
+      () =>
+        new Observable(observer => {
+          observer.error(
+            new ServerError('HTTP', {
+              response: new Response('', { status: 429 }),
+              bodyText: JSON.stringify({
+                errors: [
+                  {
+                    message: 'Too many requests',
+                    extensions: {
+                      code: TopLevelErrorCode.OperationRateLimited,
+                      retryAfter: 600,
+                    },
+                  },
+                ],
+              }),
+            }),
+          );
+        }),
+    );
+    const cache = seeded();
+    const client = new ApolloClient({
+      cache,
+      link: ApolloLink.from([createQueueLink(), throttled]),
+      defaultOptions: APOLLO_DEFAULT_OPTIONS,
+    });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(ApolloProvider, { client, children });
+    const { result } = renderHook(
+      () => useSuggestionDismissal(SuggestionSurface.Pantry, PANTRY),
+      { wrapper },
+    );
+
+    dismissItem(result.current.dismissSuggestion);
+    await drainTimers();
+
+    expect(mockError).not.toHaveBeenCalled();
+    expect(shown(cache)).toEqual(DISMISSED);
+    expect(
+      queueStore.getMutationsForUser(USER.id).map(m => m.operationName),
+    ).toEqual(['UpdateSuggestionDismissal']);
   });
 
   // A queued dismissal counts as settled, and neither write names a row: sent

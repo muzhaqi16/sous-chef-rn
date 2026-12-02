@@ -218,12 +218,13 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
     amountForm.setError(onField, { type: 'server', message: reason });
   };
 
-  const addItem = (amount: ScanAmount | null) => {
+  const addItem = (amount: ScanAmount | null, expiresOn: string | null) => {
     void executeWithLoadingState(
       async () => {
         if (source === 'pantry' && pantryId && amount) {
-          // A held product joins its stack, or opens one of its own.
-          const outcome = await addToPantry(item, amount);
+          // A held product joins its stack, or opens one of its own; a date
+          // stated is the new package's.
+          const outcome = await addToPantry(item, amount, expiresOn);
           if (outcome.status === 'rejected') {
             showPantryRefusal(outcome.reason, outcome.field);
             return;
@@ -282,6 +283,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
         scanAmountOf(values, prefilledAmount, {
           labelPiece: labelPieceOf(item),
         }),
+        values.expiresOn,
       ),
     errors => {
       setIsEditingAmount(true);
@@ -300,7 +302,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
       );
       return;
     }
-    addItem(null);
+    addItem(null, null);
   };
 
   const handlePrice = (quantity: number, totalPrice: number | null) => {

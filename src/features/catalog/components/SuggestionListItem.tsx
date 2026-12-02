@@ -87,6 +87,7 @@ export const SuggestionListItem = ({
                   name="close"
                   size="sm"
                   tone="iconTertiary"
+                  pulled="start"
                   onPress={onDismiss}
                   accessibilityLabel={t('labels.dismissNamed', {
                     name: title,

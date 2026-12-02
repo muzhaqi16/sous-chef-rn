@@ -97,7 +97,6 @@ export const RestockPantryItemModal: React.FC<RestockPantryItemModalProps> = ({
       visible={visible}
       pantryItemId={pantryItemId}
       onClose={onClose}
-      snapPoint="80%"
       unitToggleLabel={t('restockItem.restockBy')}
       currentQuantityLabel={t('restockItem.currentLabel')}
       operation={PantryOperation.Restock}

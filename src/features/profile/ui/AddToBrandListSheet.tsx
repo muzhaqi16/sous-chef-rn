@@ -49,7 +49,6 @@ export const AddToBrandListSheet: React.FC<AddToBrandListSheetProps> = ({
       mode="form"
       visible={visible}
       onDismiss={onDismiss}
-      snapPoints={['60%']}
       title={t('brandLists.pickList')}
       contentContainerStyle={commonStyles.bottomSheetContent}
     >

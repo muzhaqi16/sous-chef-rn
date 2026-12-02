@@ -42,6 +42,7 @@ import { NotificationSummaryDocument } from '#features/notifications/graphql/not
 import { todayTestIDs } from '#features/today/testIDs';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { ItemCardSkeleton } from '#components/molecules/ItemCardSkeleton';
+import { useMealIsOver } from '#features/today/hooks/useMealIsOver';
 import { TodayCountsDocument } from '../useTodayOverview.generated';
 import { TodayMain } from '../TodayMain';
 
@@ -71,6 +72,10 @@ jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-03-10' }));
 // Build flags: on, as in a build that ships these features.
 jest.mock('#hooks/settings/useFeatureFlag', () => ({
   useFeatureFlag: jest.fn(() => true),
+}));
+// The phone's clock: no meal's time has passed unless a case says.
+jest.mock('#features/today/hooks/useMealIsOver', () => ({
+  useMealIsOver: jest.fn(),
 }));
 // The test renderer has no layout to measure; this reports a fixed rect so the
 // wiring is what is under test.
@@ -142,11 +147,22 @@ const plans = (withPlan = true, held = false) =>
     },
   });
 
-const MEALS = connectionOf([
+/** A meal as a plan's mock states it; the SDL completes the rest. */
+interface MealFixture {
+  id: string;
+  date: string;
+  mealType: MealType;
+  isCompleted?: boolean;
+  customMealName: string | null;
+  recipe: { id: string; name: string } | null;
+}
+
+const MEALS = connectionOf<MealFixture>([
   {
     id: 'mi1',
     date: TODAY,
     mealType: MealType.Dinner,
+    isCompleted: false,
     customMealName: null,
     recipe: { id: 'r1', name: 'Shakshuka' },
   },
@@ -159,12 +175,38 @@ const MEALS = connectionOf([
   },
 ]);
 
+/** A full day, one meal of each kind but brunch, `done` marked done. */
+const FULL_DAY = [
+  { id: 'breakfast', mealType: MealType.Breakfast, name: 'Bagels' },
+  { id: 'lunch', mealType: MealType.Lunch, name: 'Greek Salad' },
+  { id: 'snack', mealType: MealType.Snack, name: 'Cashews' },
+  { id: 'dinner', mealType: MealType.Dinner, name: 'Pasta Fagioli' },
+  { id: 'dessert', mealType: MealType.Dessert, name: 'Affogato' },
+];
+const fullDay = (done: string[] = []) =>
+  connectionOf<MealFixture>(
+    FULL_DAY.map(({ id, mealType, name }) => ({
+      id,
+      date: TODAY,
+      mealType,
+      isCompleted: done.includes(id),
+      customMealName: name,
+      recipe: null,
+    })),
+  );
+
 /** The plan covering today, or none; a failed read errors. */
 const currentPlan = ({
   none = false,
   fails = false,
   held = false,
-}: { none?: boolean; fails?: boolean; held?: boolean } = {}) =>
+  meals = MEALS,
+}: {
+  none?: boolean;
+  fails?: boolean;
+  held?: boolean;
+  meals?: typeof MEALS;
+} = {}) =>
   fails
     ? recordMock(CurrentMealPlanDocument, {
         error: new Error('Network request failed'),
@@ -178,12 +220,12 @@ const currentPlan = ({
                 id: 'mp1',
                 startDate: '2026-03-09',
                 endDate: '2026-03-15',
-                mealPlanItemsConnection: MEALS,
+                mealPlanItemsConnection: meals,
               },
         },
       });
 
-const plan = (fails = false) =>
+const plan = (fails = false, meals = MEALS) =>
   fails
     ? recordMock(GetMealPlanDocument, {
         error: new Error('Network request failed'),
@@ -194,25 +236,20 @@ const plan = (fails = false) =>
             id: 'mp1',
             startDate: '2026-03-09',
             endDate: '2026-03-15',
-            mealPlanItemsConnection: connectionOf([
-              {
-                id: 'mi1',
-                date: TODAY,
-                mealType: MealType.Dinner,
-                customMealName: null,
-                recipe: { id: 'r1', name: 'Shakshuka' },
-              },
-              {
-                id: 'mi2',
-                date: '2026-03-11',
-                mealType: MealType.Lunch,
-                customMealName: null,
-                recipe: { id: 'r2', name: 'Soup' },
-              },
-            ]),
+            mealPlanItemsConnection: meals,
           },
         },
       });
+
+/** Today as `fullDay` plans it, every other section as by default. */
+const answersFor = (meals: typeof MEALS) => [
+  currentPlan({ meals }),
+  counts(),
+  plans(),
+  plan(false, meals),
+  suggestions(),
+  lists(),
+];
 
 const suggestions = (count = 5, coverage = 80, held = false) =>
   recordMock(RecipeSuggestionsDocument, {
@@ -349,6 +386,7 @@ const watchTutorial = () => {
 beforeEach(() => {
   jest.restoreAllMocks();
   jest.clearAllMocks();
+  jest.mocked(useMealIsOver).mockReturnValue(() => false);
   log = operationLog();
   resetSessionScopedStores();
   useStore.setState({
@@ -528,6 +566,72 @@ describe("today's meals", () => {
     expect(
       screen.queryByTestId(todayTestIDs.nothingPlanned),
     ).not.toBeOnTheScreen();
+  });
+
+  it('lists the next three meals, leaving out a passed one, and opens Meal Plan for the rest', async () => {
+    jest
+      .mocked(useMealIsOver)
+      .mockReturnValue(mealType => mealType === MealType.Breakfast);
+    await openToday({ answers: answersFor(fullDay()) });
+    await everything();
+
+    expect(
+      screen.queryByTestId(todayTestIDs.mealRow('breakfast')),
+    ).not.toBeOnTheScreen();
+    for (const id of ['lunch', 'snack', 'dinner']) {
+      expect(screen.getByTestId(todayTestIDs.mealRow(id))).toBeTruthy();
+    }
+    expect(
+      screen.queryByTestId(todayTestIDs.mealRow('dessert')),
+    ).not.toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId(todayTestIDs.mealsSeeAll));
+
+    expect(mockNav.toMealPlanMain).toHaveBeenCalled();
+  });
+
+  it('leaves out a meal marked done', async () => {
+    await openToday({ answers: answersFor(fullDay(['breakfast', 'lunch'])) });
+    await everything();
+
+    expect(
+      screen.queryByTestId(todayTestIDs.mealRow('breakfast')),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(todayTestIDs.mealRow('lunch')),
+    ).not.toBeOnTheScreen();
+    for (const id of ['snack', 'dinner', 'dessert']) {
+      expect(screen.getByTestId(todayTestIDs.mealRow(id))).toBeTruthy();
+    }
+  });
+
+  it('offers no "See all" when every meal of the day is listed', async () => {
+    await openToday();
+    await everything();
+
+    expect(screen.getByTestId(todayTestIDs.mealRow('mi1'))).toBeTruthy();
+    expect(
+      screen.queryByTestId(todayTestIDs.mealsSeeAll),
+    ).not.toBeOnTheScreen();
+  });
+
+  it('says no meals are left once the day’s are done, never "nothing planned"', async () => {
+    await openToday({
+      answers: answersFor(fullDay(FULL_DAY.map(({ id }) => id))),
+    });
+    await everything();
+    await landed(GetMealPlansDocument);
+
+    expect(
+      screen.queryByTestId(todayTestIDs.nothingPlanned),
+    ).not.toBeOnTheScreen();
+    expect(
+      screen.queryByTestId(todayTestIDs.mealsSeeAll),
+    ).not.toBeOnTheScreen();
+
+    fireEvent.press(screen.getByTestId(todayTestIDs.nothingLeft));
+
+    expect(mockNav.toMealPlanMain).toHaveBeenCalled();
   });
 
   it('says nothing is planned, and opens Meal Plan from there', async () => {

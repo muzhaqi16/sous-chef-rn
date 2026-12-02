@@ -697,8 +697,7 @@ export class QueueManager {
         ...(faults && { faults }),
       });
       if (queueError.retryAfterMs !== undefined) {
-        this.drainNotBefore = Date.now() + queueError.retryAfterMs;
-        this.requestDrain(queueError.retryAfterMs);
+        this.holdDrain(queueError.retryAfterMs);
       }
       logger.info(
         `🕓 Queue: ${mutation.id} deferred (transient ${queueError.type}) — stays PENDING for next drain`,
@@ -1258,6 +1257,19 @@ export class QueueManager {
     if (!this.drainTimer) return;
     clearTimeout(this.drainTimer);
     this.drainTimer = null;
+  }
+
+  /** Replays nothing for `ms`: the API refused a write for a rate limit. */
+  holdDrain(ms: number): void {
+    // Each budget refuses on its own clock: a shorter wait never lifts a longer one.
+    const now = Date.now();
+    this.drainNotBefore = Math.max(this.drainNotBefore, now + ms);
+    this.requestDrain(this.drainNotBefore - now);
+  }
+
+  /** A rate limit's wait is running, so the API would refuse a write sent now. */
+  isDrainHeld(): boolean {
+    return this.drainNotBefore > Date.now();
   }
 
   /** Lifts a rate-limit hold; the budget it tracked belonged to the old session. */

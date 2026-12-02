@@ -98,7 +98,6 @@ export const RecipeStepEditor: React.FC<RecipeStepEditorProps> = ({
       headerFromContent
       visible={visible}
       onDismiss={onDismiss}
-      snapPoints={['50%']}
       contentContainerStyle={styles.content}
     >
       {opening ? (

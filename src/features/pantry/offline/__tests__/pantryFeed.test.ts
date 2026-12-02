@@ -15,6 +15,8 @@ import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
 import { useStore } from '#store';
 import { replacePantryStacks } from '#features/pantry/cache/feedRows';
+import { dropPantryItem } from '#entities/pantryItem/items';
+import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 
 jest.mock('#services/auth/deviceId');
 
@@ -258,6 +260,69 @@ describe('a page on a held pantry', () => {
     await pullAfter([pantry(), stack('stack-1')], {
       changed: [pantry(), stack('stack-2')],
     });
+
+    expect(summaries).toEqual([PANTRY]);
+  });
+
+  it('reads nothing again for a page that only repeats this device’s own delete', async () => {
+    const client = await pullAfter(
+      [pantry(), stack('stack-1'), stack('stack-2')],
+      {
+        removed: [
+          { entityType: 'PantryItem', id: 'stack-1' },
+          { entityType: 'PantryItemBatch', id: 'batch-1' },
+        ],
+      },
+      seeded => {
+        seedFragment(seeded.cache, {
+          id: `Pantry:${PANTRY}`,
+          fragment: FROZEN_STACKS,
+          data: {
+            __typename: 'Pantry',
+            id: PANTRY,
+            itemsConnection: { edges: [] },
+          },
+        });
+        // The delete's answer took the row out before its poke arrived.
+        seeded.cache.batch({
+          optimistic: false,
+          update: cache => dropPantryItem(cache, PANTRY, 'stack-1'),
+        });
+      },
+    );
+
+    expect(summaries).toEqual([]);
+    expect(
+      client.cache.readFragment({
+        id: `Pantry:${PANTRY}`,
+        fragment: FROZEN_STACKS,
+      }),
+    ).not.toBeNull();
+    expect(stacksOf(client)).toEqual(['stack-2']);
+  });
+
+  it('reads no counts for a stack this device’s own answer returned at that version', async () => {
+    await pullAfter(
+      [pantry(), stack('stack-1')],
+      { changed: [pantry(), stack('stack-1', { version: 2 })] },
+      seeded =>
+        jest
+          .spyOn(pendingWritesOf(seeded.cache), 'answeredVersionOf')
+          .mockImplementation(id => (id === 'stack-1' ? 2 : undefined)),
+    );
+
+    expect(summaries).toEqual([]);
+  });
+
+  it('reads the counts again when the stack moved past this device’s answer', async () => {
+    await pullAfter(
+      [pantry(), stack('stack-1')],
+      { changed: [pantry(), stack('stack-1', { version: 3 })] },
+      seeded =>
+        jest
+          .spyOn(pendingWritesOf(seeded.cache), 'answeredVersionOf')
+          .mockImplementation(id => (id === 'stack-1' ? 2 : undefined)),
+    );
 
     expect(summaries).toEqual([PANTRY]);
   });

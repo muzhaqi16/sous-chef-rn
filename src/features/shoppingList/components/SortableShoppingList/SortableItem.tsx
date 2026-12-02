@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { IconButton } from '#components/atoms/IconButton';
+import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { RowCard } from '#components/atoms/RowCard';
 import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { useTranslation } from '#i18n';
@@ -205,7 +205,7 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   const trailingActions = (() => {
     const stockedIndicator = isPurchased && isStocked && (
       <View
-        style={styles.moveToPantryButton}
+        style={styles.stockedIndicator}
         accessibilityLabel={t('shoppingList.alreadyInPantry')}
         testID={shoppingListTestIDs.itemStocked(itemId)}
       >
@@ -228,7 +228,8 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
           onPress={() => onMoveToPantry(itemId)}
           accessibilityLabel={t('moveToPantry.title')}
           testID={shoppingListTestIDs.itemMoveToPantry(itemId)}
-          style={styles.moveToPantryButton}
+          // Its start stays whole beside the quantity's target.
+          pulled="end"
         />
       </View>
     );
@@ -384,9 +385,9 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
 };
 
 const styles = StyleSheet.create(theme => ({
-  moveToPantryButton: {
-    paddingVertical: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.sm,
+  // Where the move-to-pantry button was, so the quantity holds its place.
+  stockedIndicator: {
+    paddingStart: iconTargetSlack(theme, 'md'),
   },
   rightElementContainer: {
     flexDirection: 'row',

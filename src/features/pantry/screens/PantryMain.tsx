@@ -30,10 +30,10 @@ import { useTutorialSession } from '#hooks/ui/tutorialSession';
 import { noteTipFact } from '#hooks/settings/useFeatureHint';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { GUIDE_TOURS } from '#domain/guides';
-import { useSoonestDatedItem } from '#features/pantry/hooks/useSoonestDatedItem';
 import { useExpiryPushAsk } from '#features/notifications/screens/useExpiryPushAsk';
 import { Telemetry } from '#services/telemetry';
 import { useStore } from '#store';
+import { useAppStore } from '#store/useAppStore';
 import { usePantryScreen } from '#features/pantry/screens/usePantryScreen';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import {
@@ -292,13 +292,18 @@ function PantryMainContent({
     GUIDE_TOURS.stock,
   );
   const offline = useIsApiUnavailable();
+  // Dated food is the other half of a new account's activation, noted once.
+  const datedItemNoted = useAppStore(state => {
+    const userId = state.user?.id;
+    return !!userId && (state.tipFacts[userId] ?? []).includes('datedItem');
+  });
   // The first dated food here, onboarding's staples or a receipt's, brings the
   // one ask to turn notifications on.
-  const datedItemName = useSoonestDatedItem(screen.pantry?.id, {
-    skip: !isPantryFocused,
+  const datedItemName = useExpiryPushAsk({
+    pantryId: screen.pantry?.id,
+    isFocused: isPantryFocused,
+    nameWanted: !datedItemNoted,
   });
-  useExpiryPushAsk({ datedItemName, isFocused: isPantryFocused });
-  // Dated food is the other half of a new account's activation.
   useEffect(() => {
     if (datedItemName) noteTipFact('datedItem');
   }, [datedItemName]);

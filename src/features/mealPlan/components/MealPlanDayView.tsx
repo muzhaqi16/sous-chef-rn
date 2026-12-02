@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
 import type { MealType } from '#graphql/generated/schemaTypes';
-import { MonthCalendar } from '#components/atoms/MonthCalendar';
+import { MonthCalendar } from '#components/molecules/MonthCalendar';
 import { AlertBanner } from '#components/molecules/AlertBanner';
 import { CalendarToggleBar } from '#features/mealPlan/components/CalendarToggleBar';
 import { DayMealList } from '#features/mealPlan/components/DayMealList';

@@ -287,6 +287,37 @@ describe('its search', () => {
     ).toBeTruthy();
   });
 
+  // The query goes out a timer after the term lands; read as "nothing found"
+  // in between, the overview unmounts and remounts, and every row exits.
+  it('keeps the suggestions standing until the search answers', async () => {
+    await openSheet(
+      {
+        suggestions: suggestionsOf({
+          state: 'ready',
+          grouped: { lowStock: [item('Eggs')] },
+        }),
+      },
+      [
+        recordMock(AutocompleteItemsDocument, {
+          data: { autocompleteItems: found('Milk') },
+          held: true,
+        }),
+      ],
+    );
+    const row = screen.getByText('Eggs');
+
+    fireEvent.changeText(
+      screen.getByTestId(catalogTestIDs.addItemSheetSearchInput(PREFIX)),
+      'mi',
+    );
+    await log.requested(AutocompleteItemsDocument);
+
+    expect(screen.getByText('Eggs')).toBe(row);
+    expect(
+      screen.queryByTestId(catalogTestIDs.addManuallyButton(PREFIX)),
+    ).not.toBeOnTheScreen();
+  });
+
   it('adds a result picked, and clears for the next', async () => {
     await openSheet({}, [searching('Milk')]);
     await search('milk');

@@ -615,9 +615,13 @@ states the badge too.
 
 **The pantry's counts follow the same rule.** A local write moves
 `stats.totalItems` by a delta (`adjustPantryItemCount`), the one count a row
-alone can settle. Every `ITEM_CHANGED` event, another device's AND this
-device's own echo, re-reads the whole `stats`, header and location tabs
-together, through `PantrySummaryForEvent`, coalesced in `usePantrySubscriptions`.
+alone can settle, and its answer states the whole `stats` (every pantry-item
+mutation spreads `PantryReaders`). For a pantry the change feed holds, a pull
+re-reads `stats` only when it brings a change this device does not already show
+(`pantryFeed.ts`). Without the feed, every `ITEM_CHANGED` event, another
+device's AND this device's own echo, re-reads the whole `stats`, header and
+location tabs together, through `PantrySummaryForEvent`, coalesced in
+`usePantrySubscriptions`.
 The server pushes no stats event: `PANTRY_UPDATED` is pantry metadata (its
 schema doc), so without the re-read a remote delete removes the row and leaves
 the header and tabs counting it.

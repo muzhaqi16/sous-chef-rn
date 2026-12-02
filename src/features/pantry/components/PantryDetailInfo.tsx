@@ -1,5 +1,5 @@
 import React from 'react';
-import { IconButton } from '#components/atoms/IconButton';
+import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
@@ -150,6 +150,7 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
               tone="primary"
               onPress={onCorrectPackageSize}
               accessibilityLabel={t('correctWeight.title')}
+              pulled="end"
               style={styles.correctWeightButton}
             />
           )}
@@ -385,9 +386,9 @@ const styles = StyleSheet.create(theme => ({
     borderBottomWidth: theme.borderWidth.hairline,
     borderBottomColor: theme.colors.divider,
   },
+  // The glyph a gap from the value; the target reaches past it.
   correctWeightButton: {
-    marginLeft: theme.spacing.sm,
-    padding: theme.spacing.xs,
+    marginStart: theme.spacing.sm - iconTargetSlack(theme, 'xs'),
   },
   notesSection: {
     marginTop: theme.spacing.md,

@@ -161,7 +161,7 @@ export const PhotoCaptureSheet: React.FC<PhotoCaptureSheetProps> = ({
   sending,
   onDismiss,
 }) => (
-  <CaptureSheetShell visible={visible} snapPoint="70%" onDismiss={onDismiss}>
+  <CaptureSheetShell visible={visible} onDismiss={onDismiss}>
     {() => <PhotoForm onSend={onSend} sending={sending} onClose={onDismiss} />}
   </CaptureSheetShell>
 );

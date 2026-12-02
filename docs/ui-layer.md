@@ -27,7 +27,7 @@ optional:
 
 - **`Screen`** (`src/components/templates/Screen.tsx`) takes `header`
   (`standard | tab | none`, plus title, actions, back and close), `scroll`
-  (`none | scroll | form | list`), `gutter`, `refresh`,
+  (`none | scroll | list`), `gutter`, `refresh`,
   `state`, `footer`, and — in `scroll` mode — `onScroll` (an animated scroll
   handler) and `scrollTestID`. It never applies the top inset: the navigator
   does, and `__tests__/navigation/screenTopInset.test.tsx` renders the
@@ -76,15 +76,21 @@ optional:
   its horizontal inset; `gutter="none"` is for a `scroll="list"` screen whose
   list owns its content inset. Content below the scaffold carries no edge inset
   of its own (`__tests__/ui/pageGutterHasOneAuthor.test.ts`).
-- **Trailing space.** `scroll | form | none` pad by the bottom inset plus
+- **Trailing space.** `scroll | none` pad by the bottom inset plus
   `layout.pageBottom`; a `footer` takes the inset instead. A `list` child reads
   the same value from `useScreenListInset()`.
-- **A form's footer rides the keyboard.** In `scroll="form"` the footer sits in
-  a `KeyboardStickyView` (dropping the home-indicator inset while open, with a
-  `ThemeEpochSentinel` for its themed descendants), and the scroll view's
-  `bottomOffset` is the footer's measured height, so a focused field clears it.
-  A primary action that must stay reachable while typing belongs in the
-  footer, as `OnboardingStepScaffold`'s does.
+- **Every scrolling page keeps a focused field above the keyboard.** `scroll`,
+  the default, is `ThemedKeyboardAwareScrollView`, so a page that gains an input
+  needs no mode of its own. Measured on an SM-S908U1 (`localRelease`, A/B/A,
+  20 opens and ~1,380 scrolled frames a set, 2026-11-30): Profile's
+  `screen_interactive_duration_ms` median 26.5 / 27.5 / 26.9 ms and janky frames
+  130 / 133 / 140 against a plain `ScrollView`, inside the control-to-control
+  spread. Its footer sits in a `KeyboardStickyView` (dropping the
+  home-indicator inset while open, with a `ThemeEpochSentinel` for its themed
+  descendants), and the scroll view's `bottomOffset` is the footer's measured
+  height, so a focused field clears it. A primary action that must stay
+  reachable while typing belongs in the footer, as `OnboardingStepScaffold`'s
+  does.
 - **Back or close.** A pushed screen shows back; one presented from the bottom
   (modal or `slide_from_bottom` card) shows close in the same slot.
 - **Presets.** `SubScreen` is a pushed screen whose back returns to the previous
@@ -100,8 +106,8 @@ optional:
   `eslint/boundaries.js`). It takes `view | form | list`. `view`, the default,
   scrolls its content in one `BottomSheetScrollView`: a content-sized sheet
   takes its height from it and scrolls once the content passes the window, as
-  gorhom's own dynamic-sizing example does. `form` is the same for inputs and
-  turns keyboard-aware past 60%. In every mode the inputs inside resolve to
+  gorhom's own dynamic-sizing example does. `form` is the same for inputs: it names no
+  stops, so it sizes to its content and gorhom lifts it above the keyboard. In every mode the inputs inside resolve to
   gorhom's `BottomSheetTextInput` themselves. `list` puts its child in a plain
   `flex: 1` view the modal bounds, and clears the home indicator there unless
   `bottomInset="content"` says the content pads its own scroll. A scroll view
@@ -193,8 +199,15 @@ Three rules, each held by a test:
 3. **Space is measured to what is drawn.** A touch target larger than its
    drawing is pulled by its slack, so it never takes room in the layout: a
    `TextLink` lays out at its text's height, a chip strip at its chips'
-   (`chipTargetSlack`), bar actions on the gutter (`gutterTargetGeometry`).
-   `hitSlop` cannot stand in: a touch never reaches past the parent.
+   (`chipTargetSlack`), bar actions on the gutter (`gutterTargetGeometry`), and
+   an `IconButton` at its glyph or fill (`pulled`): a row's control takes the
+   row's inset and slot gap, a heading's action leaves the heading its own
+   height. A side beside another target stays whole (`pulled="start"` or
+   `"end"`), as overhangs would overlap; a run of buttons keeps its targets
+   whole and is pulled at its ends (`iconTargetSlack`). Inside a text field the
+   border clips, so a control there keeps its target and its slack is the
+   glyph's inset. `hitSlop` cannot stand in: a touch never reaches past the
+   parent.
 
 - **`leadIn={false}`** only where the first child brings its own lead-in: a tab
   strip, or a list that starts the page, whose content takes `pageTop` from
@@ -607,29 +620,26 @@ they read it.
   In a sheet its `autoFocus` waits for the sheet to stop moving, once: a field
   focused while the sheet slides in is measured under the keyboard and scrolled
   out of view.
-- **A content-sized sheet (`enableDynamicSizing`) takes no keyboard-aware
-  scrollable.** `KeyboardAwareScrollView` pads its content by the keyboard's
-  height, and gorhom sizes the sheet to that content, so focusing a field grows
-  the sheet by a whole keyboard. Such a sheet is `view` (`PurchaseAmountSheet`,
-  `QuantityEditSheet`), whose plain scroll view pads nothing, and lets gorhom's
-  `interactive` lift seat it on the keyboard.
-- **A tall fixed-snap-point sheet with inputs uses `BottomSheetFormScrollView`.**
-  `Sheet mode="form"` picks it when the tallest snap point passes 60%. A shorter
-  sheet scrolls in gorhom's own view: gorhom's `interactive` lift raises it whole
-  above the keyboard, so a keyboard-aware scroll would make that room a second
-  time and push the field out of view (`formSheetHasOneStop.test.ts`).
-  A taller one has one stop and `extend`, so gorhom leaves it where it is and
-  the scroll alone makes the room; a second stop would make gorhom move it,
-  locking its content below the top stop, and the scroll would overshoot by the
-  move (`formSheetHasOneStop.test.ts`). The same holds for any sheet set to
-  `extend`.
+- **A form sheet names no stops; it sizes to its content** (`sheetStops.test.ts`).
+  gorhom's `interactive` lift raises it whole above the keyboard, and once the
+  content passes what is left above the keyboard gorhom shrinks the content area
+  to fit. Its scroll view is plain: a keyboard-aware one scrolls by the field's
+  position measured before gorhom moves the sheet, and overshoots by the move.
+  Measured on the Pixel 7 emulator with the real keyboard (2026-11-30): Adjust
+  Quantity, the barcode Add Item form's Description and its lowest field (SKU)
+  all sat above the keyboard with the header in view; the lowest field sat flush
+  on it, brought there by Android's own scroll-to-focus. iOS has no such scroll,
+  so a field below what gorhom's shrink leaves visible is checked on iOS.
+- **A sheet set to `extend` has one stop** (`sheetStops.test.ts`): gorhom locks
+  its content below its top stop, so from a lower one it moves the sheet and a
+  keyboard-aware scroll overshoots by that move.
   `BottomSheetFormScrollView` is a gorhom-registered `KeyboardAwareScrollView`
   that also supplies the input context. The raw `BottomSheetKeyboardAwareScrollView` supplies the keyboard
   offset but not the input context, so its inputs would resolve to RN's; only
   `BottomSheetFormScrollView` may import it.
 - **`bottomOffset` defaults to the density-scaled `theme.spacing.md`**, applied as
   a `withUnistyles` mapping in `BottomSheetKeyboardAwareScrollView` (sheets) and
-  `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (full-screen forms).
+  `ThemedKeyboardAwareScrollView` in `themedComponents.tsx` (scrolling pages).
   - Pass the prop only to override deliberately.
   - Never pass `undefined`: an explicit `undefined` overrides the mapping.
   - It measures from the input's bottom edge, not the caret its docstring

@@ -30,6 +30,7 @@ import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerReci
 import { GetShoppingListsLiteDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { PantryReadersFragmentDoc } from '#graphql/readers/pantryReaders.generated';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { useMealIsOver } from '#features/today/hooks/useMealIsOver';
 import { TodayCountsDocument } from '../useTodayOverview.generated';
 import { useTodayOverview } from '../useTodayOverview';
 
@@ -39,6 +40,10 @@ jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-03-10' }));
 // A build flag: on unless a case switches it off.
 jest.mock('#hooks/settings/useFeatureFlag', () => ({
   useFeatureFlag: jest.fn(() => true),
+}));
+// The phone's clock: no meal's time has passed unless a case says.
+jest.mock('#features/today/hooks/useMealIsOver', () => ({
+  useMealIsOver: jest.fn(),
 }));
 
 const KITCHEN_HOME: HomeFixture = {
@@ -107,11 +112,22 @@ const failedCounts = () =>
 
 const PLAN = { id: 'mp1', startDate: '2026-03-09', endDate: '2026-03-15' };
 
-const MEALS = connectionOf([
+/** A meal as a plan's mock states it; the SDL completes the rest. */
+interface MealFixture {
+  id: string;
+  date: string;
+  mealType: MealType;
+  isCompleted?: boolean;
+  customMealName: string | null;
+  recipe: { id: string; name: string } | null;
+}
+
+const MEALS = connectionOf<MealFixture>([
   {
     id: 'mi1',
     date: TODAY,
     mealType: MealType.Dinner,
+    isCompleted: false,
     customMealName: null,
     recipe: { id: 'r1', name: 'Shakshuka' },
   },
@@ -124,8 +140,33 @@ const MEALS = connectionOf([
   },
 ]);
 
+/** Every kind of meal today, in the day's order, `done` marked done. */
+const fullDay = (done: MealType[] = []) =>
+  connectionOf<MealFixture>(
+    [
+      MealType.Breakfast,
+      MealType.Brunch,
+      MealType.Lunch,
+      MealType.Snack,
+      MealType.Dinner,
+      MealType.Dessert,
+    ].map(mealType => ({
+      id: mealType,
+      date: TODAY,
+      mealType,
+      isCompleted: done.includes(mealType),
+      customMealName: mealType,
+      recipe: null,
+    })),
+  );
+
 /** The server naming the plan covering today; without it, the list decides. */
-const currentPlanMock = ({ none = false, fails = false, held = false } = {}) =>
+const currentPlanMock = ({
+  none = false,
+  fails = false,
+  held = false,
+  meals = MEALS,
+} = {}) =>
   fails
     ? recordMock(CurrentMealPlanDocument, {
         error: new Error('Network request failed'),
@@ -135,7 +176,7 @@ const currentPlanMock = ({ none = false, fails = false, held = false } = {}) =>
         data: {
           currentMealPlan: none
             ? null
-            : { ...PLAN, mealPlanItemsConnection: MEALS },
+            : { ...PLAN, mealPlanItemsConnection: meals },
         },
       });
 
@@ -144,10 +185,20 @@ const plansMock = (withPlan = true) =>
     data: { mealPlans: connectionOf(withPlan ? [PLAN] : []) },
   });
 
-const planMock = () =>
+const planMock = (meals = MEALS) =>
   recordMock(GetMealPlanDocument, {
-    data: { mealPlan: { ...PLAN, mealPlanItemsConnection: MEALS } },
+    data: { mealPlan: { ...PLAN, mealPlanItemsConnection: meals } },
   });
+
+/** Today as `meals` plans it, every other section as by default. */
+const mocksFor = (meals: typeof MEALS) => [
+  countsMock(),
+  currentPlanMock({ meals }),
+  plansMock(),
+  planMock(meals),
+  suggestionsMock(),
+  listsMock(),
+];
 
 const suggestionsMock = (count = 5) =>
   recordMock(RecipeSuggestionsDocument, {
@@ -262,6 +313,7 @@ beforeEach(() => {
   resetSessionScopedStores();
   useStore.setState({ user: COOK, isOnline: true, apiReachable: true });
   jest.mocked(useFeatureFlag).mockReturnValue(true);
+  jest.mocked(useMealIsOver).mockReturnValue(() => false);
 });
 
 afterEach(() => {
@@ -301,6 +353,31 @@ it("lists only today's meals, each with its meal type and recipe", async () => {
     mealTypeLabel: 'Dinner',
     recipeId: 'r1',
   });
+  expect(result.current.overview.moreMeals).toBe(false);
+});
+
+it("lists the first three of today's meals neither done nor passed", async () => {
+  jest
+    .mocked(useMealIsOver)
+    .mockReturnValue(mealType => mealType === MealType.Brunch);
+  const { result } = renderOverview(mocksFor(fullDay([MealType.Breakfast])));
+
+  await shows(result, overview => overview.meals.length > 0);
+
+  expect(result.current.overview.meals.map(meal => meal.id)).toEqual([
+    MealType.Lunch,
+    MealType.Snack,
+    MealType.Dinner,
+  ]);
+  expect(result.current.overview.moreMeals).toBe(true);
+});
+
+it('lists no meal once all of today’s are done, and says the day held some', async () => {
+  const { result } = renderOverview(mocksFor(fullDay(Object.values(MealType))));
+
+  await shows(result, overview => overview.moreMeals);
+
+  expect(result.current.overview.meals).toEqual([]);
 });
 
 it('previews no suggestions with pantry suggestions switched off', async () => {

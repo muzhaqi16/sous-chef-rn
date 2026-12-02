@@ -7,26 +7,28 @@ import { useNotificationSettings } from '#features/notifications/hooks/useNotifi
 import { featureHintsSuppressed } from '#hooks/settings/useFeatureHint';
 import { useUnpromptedSlot } from '#hooks/ui/tutorialSession';
 import { useOverlayOpen } from '#components/providers/OverlayBackdropProvider';
+import { useSoonestDatedItem } from '#features/pantry/hooks/useSoonestDatedItem';
 import { useTurnOnPush } from './useTurnOnPush';
 
 const EXPIRY_PUSH_ASK = 'expiry_push_ask';
 
 /**
- * Asks to turn notifications on once the pantry first holds dated food, on
- * the screen where the dates show: once per account on this device, never
- * while push is already on, never during onboarding. The ask names the food
- * that expires first; the system prompt shows only after a yes. It is an
- * unasked prompt: it takes the session's one slot, so it never shares the
- * screen with a tour, and it waits while a sheet or dialog is up.
+ * Asks once per account, where the dates show, to turn notifications on once
+ * the pantry holds dated food: never with push on or during onboarding. It
+ * names the food expiring first; the system prompt follows a yes. Unasked, it
+ * takes the session's one slot and waits out a sheet or dialog. The food is
+ * read only while the ask can still show or the caller wants it, and returned.
  */
 export function useExpiryPushAsk({
-  datedItemName,
+  pantryId,
   isFocused,
+  nameWanted,
 }: {
-  /** The pantry's dated stock that expires first; null when nothing is dated. */
-  datedItemName: string | null;
+  pantryId: string | null | undefined;
   isFocused: boolean;
-}) {
+  /** The caller reads the returned name too. */
+  nameWanted: boolean;
+}): string | null {
   const user = useUser();
   const userId = user?.id;
   const answered = useAppStore(state =>
@@ -43,17 +45,18 @@ export function useExpiryPushAsk({
   const pushOn = hasPermission === true && settings.pushEnabled;
   const known = hasPreferences && hasPermission !== null;
   // Detox runs keep the dialog out of the way, as they do tips.
-  const shouldAsk =
+  const mayAsk =
     !featureHintsSuppressed() &&
-    isFocused &&
-    datedItemName !== null &&
     !!user?.onBoarded &&
     !!userId &&
     !answered &&
     known &&
-    !pushOn &&
-    slot.free &&
-    !overlayOpen;
+    !pushOn;
+  const datedItemName = useSoonestDatedItem(pantryId, {
+    skip: !isFocused || !(mayAsk || nameWanted),
+  });
+  const shouldAsk =
+    mayAsk && isFocused && datedItemName !== null && slot.free && !overlayOpen;
 
   // One dialog per visit, however often this re-renders while it shows.
   const askedRef = useRef(false);
@@ -80,4 +83,6 @@ export function useExpiryPushAsk({
   useEffect(() => {
     if (shouldAsk && datedItemName && userId) ask(datedItemName, userId);
   }, [shouldAsk, datedItemName, userId]);
+
+  return datedItemName;
 }

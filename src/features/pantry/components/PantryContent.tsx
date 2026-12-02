@@ -313,6 +313,8 @@ export const PantryContent = React.forwardRef<
                       <IconButton
                         name="add"
                         tone="primary"
+                        // Its start stays whole beside the last chip.
+                        pulled="end"
                         onPress={onAddLocation}
                         accessibilityLabel={t('labels.addLocation')}
                         testID={kitTestIDs.filterTabAction(

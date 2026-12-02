@@ -18,10 +18,8 @@ import { SheetHeader } from '#components/templates/SheetHeader';
 import { useOpening } from '#hooks/ui/useOpening';
 import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { MealType } from '#graphql/generated/schemaTypes';
-import {
-  MEAL_TYPE_LABEL_KEYS,
-  MEAL_TYPE_ORDER,
-} from '#features/mealPlan/utils/mealPlanEnumLabels';
+import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
+import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import {
   useSavedRecipes,
   type SavedRecipeNode,

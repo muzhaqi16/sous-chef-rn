@@ -5,23 +5,24 @@ import { hydrateWhenStarted } from '#store/persistedStores';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
 
 interface StockCheckEntryState {
-  /** The stacks the check held when its entry was put away with Not now. */
-  putAway: string[];
-  putAwayNow: (stackIds: string[]) => void;
+  /** The household's day the entry was last put away, a `LocalDate` key. */
+  putAwayOn: string | null;
+  putAwayFor: (day: string) => void;
 }
 
 export const useStockCheckEntryStore = create<StockCheckEntryState>()(
   persist(
     set => ({
-      putAway: [],
-      putAwayNow: stackIds => set({ putAway: stackIds }),
+      putAwayOn: null,
+      putAwayFor: day => set({ putAwayOn: day }),
     }),
     {
       name: 'sous-chef-stock-check-entry',
       storage: createJSONStorage(() => zustandStorage),
       skipHydration: true,
-      version: 1,
-      partialize: state => ({ putAway: state.putAway }),
+      version: 2,
+      migrate: () => ({ putAwayOn: null }),
+      partialize: state => ({ putAwayOn: state.putAwayOn }),
     },
   ),
 );
@@ -30,5 +31,5 @@ hydrateWhenStarted(useStockCheckEntryStore);
 
 // What one person put away is theirs: the next person sees the check.
 registerSessionScopedStore('stockCheckEntry', () =>
-  useStockCheckEntryStore.setState({ putAway: [] }),
+  useStockCheckEntryStore.setState({ putAwayOn: null }),
 );

@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useState } from 'react';
 import type { ScrollViewProps, StyleProp, ViewStyle } from 'react-native';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import {
   BottomSheetHandle,
   BottomSheetScrollView,
@@ -15,8 +15,6 @@ import {
   useStandardBottomSheet,
   type UseStandardBottomSheetOptions,
 } from '#hooks/ui/useStandardBottomSheet';
-import { BottomSheetFormScrollView } from '#components/atoms/BottomSheetFormScrollView';
-import { parseDecimalInput } from '#utils/parseDecimalInput';
 import {
   SheetHeaderOutlet,
   SheetHeaderStoreProvider,
@@ -26,27 +24,6 @@ import {
 import { SheetCloseGuardProvider, useSheetCloseGuard } from './SheetCloseGuard';
 
 export type SheetMode = 'view' | 'form' | 'list';
-
-/**
- * A phone keyboard takes under 40% of the screen, so gorhom's `interactive`
- * lift raises a sheet up to this share of it whole above the keyboard.
- */
-const LIFTED_WHOLE = 0.6;
-
-/** The tallest a sheet's snap points make it, as a share of the window. */
-function tallestShare(
-  snapPoints: readonly (string | number)[],
-  windowHeight: number,
-): number {
-  return Math.max(
-    0,
-    ...snapPoints.map(point =>
-      typeof point === 'number'
-        ? point / windowHeight
-        : parseDecimalInput(point.replace('%', '')) / 100,
-    ),
-  );
-}
 
 /**
  * The sheet's bar in gorhom's handle slot, which gorhom measures into a
@@ -79,13 +56,17 @@ export type SheetModalOptions = Pick<
   | 'enableContentPanningGesture'
 >;
 
-export interface SheetProps extends UseStandardBottomSheetOptions {
+export interface SheetProps
+  extends Omit<UseStandardBottomSheetOptions, 'snapPoints'> {
   children: React.ReactNode;
+  /** The sheet's stops. Without them it sizes to its content. */
+  snapPoints?: UseStandardBottomSheetOptions['snapPoints'];
   /**
    * `view` one scroll view, which a content-sized sheet takes its height from
    * and which scrolls once the content passes the window; `form` the same for
-   * inputs, keyboard-aware past `LIFTED_WHOLE`; `list` the child unwrapped, for
-   * content that scrolls itself and so needs the modal's height.
+   * inputs, sized to its content so gorhom lifts it above the keyboard; `list`
+   * the child unwrapped, for content that scrolls itself and so needs the
+   * modal's height.
    */
   mode?: SheetMode;
   /**
@@ -97,9 +78,6 @@ export interface SheetProps extends UseStandardBottomSheetOptions {
   style?: StyleProp<ViewStyle>;
   /** Ignored by `list`. Default `false`. */
   showsVerticalScrollIndicator?: boolean;
-  /** Keyboard bottom offset override for `form`. Defaults to the
-   *  density-scaled `theme.spacing.md` inside the scroll view. */
-  bottomOffset?: number;
   /** The sheet's bar, `SheetHeader`, held above the content in every mode. */
   header?: React.ReactNode;
   /**
@@ -130,7 +108,6 @@ export const Sheet: React.FC<SheetProps> = ({
   contentContainerStyle,
   style,
   showsVerticalScrollIndicator = false,
-  bottomOffset,
   header,
   headerFromContent = false,
   title,
@@ -140,20 +117,16 @@ export const Sheet: React.FC<SheetProps> = ({
   ...sheetOptions
 }) => {
   const closeGuard = useSheetCloseGuard();
-  // gorhom lifts a short sheet whole above the keyboard, so a keyboard-aware
-  // scroll would make that room a second time and push the field out of view.
-  // A taller form keeps its one stop and its scroll alone makes the room.
-  const { height: windowHeight } = useWindowDimensions();
-  const keyboardAware =
-    mode === 'form' &&
-    tallestShare(sheetOptions.snapPoints, windowHeight) > LIFTED_WHOLE;
+  const { snapPoints = [], enableDynamicSizing, ...options } = sheetOptions;
   const {
     ref,
     modalProps,
     contentContainerStyle: insetStyle,
   } = useStandardBottomSheet({
-    ...sheetOptions,
-    ...(keyboardAware && { keyboardBehavior: 'extend' }),
+    ...options,
+    snapPoints,
+    enableDynamicSizing:
+      snapPoints.length === 0 || enableDynamicSizing === true,
     discardGuard: closeGuard,
   });
 
@@ -195,31 +168,15 @@ export const Sheet: React.FC<SheetProps> = ({
   // Probe: gorhomContentContainerStyle.library.test.ts.
   const containerStyle = [[styles.stack, contentContainerStyle, insetStyle]];
 
-  const content = (() => {
-    if (mode === 'list') {
-      // A plain flex parent: `BottomSheetView` is absolutely positioned with no
-      // height, so a scrollable inside it never scrolls. The inset keeps the
-      // last row clear of the home indicator.
-      return (
-        <View style={[styles.fill, bottomInset === 'container' && insetStyle]}>
-          {children}
-        </View>
-      );
-    }
-    if (keyboardAware) {
-      return (
-        <BottomSheetFormScrollView
-          {...scrollProps}
-          contentContainerStyle={containerStyle}
-          // Forwarded only when set: spreading `bottomOffset: undefined` would
-          // override the scroll view's theme-mapped default.
-          {...(bottomOffset !== undefined ? { bottomOffset } : {})}
-        >
-          {children}
-        </BottomSheetFormScrollView>
-      );
-    }
-    return (
+  // A list's child scrolls itself, in a plain flex parent: `BottomSheetView` is
+  // absolutely positioned with no height, so a scrollable inside it never
+  // scrolls. The inset keeps the last row clear of the home indicator.
+  const content =
+    mode === 'list' ? (
+      <View style={[styles.fill, bottomInset === 'container' && insetStyle]}>
+        {children}
+      </View>
+    ) : (
       <BottomSheetScrollView
         {...scrollProps}
         contentContainerStyle={containerStyle}
@@ -227,7 +184,6 @@ export const Sheet: React.FC<SheetProps> = ({
         {children}
       </BottomSheetScrollView>
     );
-  })();
 
   return (
     <BottomSheetModal

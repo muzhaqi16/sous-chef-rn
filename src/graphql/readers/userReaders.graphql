@@ -44,6 +44,10 @@ fragment UserReaders on User {
     enabled
     flag
   }
+  mealTimes {
+    mealType
+    time
+  }
   notificationPreferences {
     id
     collaborationInvites
