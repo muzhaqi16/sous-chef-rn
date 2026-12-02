@@ -416,7 +416,7 @@ input AdjustPantryItemQuantityInput {
   id: ID!
   idempotencyKey: ID
   """The actual quantity from physical count"""
-  newQuantity: Float!
+  newQuantity: FlexibleQuantity!
   """
   The unit newQuantity is stated in, when not the stack's: converted exactly
   within one kind (2.5 lb onto a gram stack; dozens onto pieces). Another kind
@@ -982,7 +982,7 @@ type CatalogRecipeHit {
   """
   freeOf: [Intolerance!]!
   """An image the catalog hosts"""
-  imageUrl: String
+  imageUrl: URL
   """How many people liked the recipe in the catalog"""
   likes: Int
   name: String!
@@ -1206,7 +1206,7 @@ input ChangePantryItemUnitInput {
   """
   What the stack holds in the new unit; read with RECOUNT, or where no route exists
   """
-  quantity: Float
+  quantity: FlexibleQuantity
   resolution: PantryUnitChangeResolution
   """The new tracking unit"""
   unitId: ID!
@@ -2035,11 +2035,11 @@ input CreatePantryInput {
 input CreatePantryItemInput {
   """
   What was bought, as move and restock take it: a measured amount, or a count
-  of packages the server sizes. Exclusive with quantity and unit. Packages no
-  size can be found for, landing in a unit of weight or volume, are counted
-  in a counted stack of the item instead.
+  of packages the server sizes (one package of a scanned product is its
+  package). Packages no size can be found for, landing in a unit of weight or
+  volume, are counted in a counted stack of the item instead.
   """
-  amount: StockAmountInput
+  amount: StockAmountInput!
   brand: BrandRefInput
   """
   The unit this household uses the stack in (a jar of honey, by the
@@ -2078,7 +2078,6 @@ input CreatePantryItemInput {
   netWeight: NetWeightInput
   pantryId: ID!
   purchase: PurchaseInfoInput
-  quantity: Float
   storage: StorageDetailsInput
   tags: [String!]
   thresholds: InventoryThresholdsInput
@@ -2087,7 +2086,6 @@ input CreatePantryItemInput {
   item's shelf life; without it no expiry is set.
   """
   today: LocalDate
-  unit: UnitRefInput
   """
   The label shown for the unit, e.g. "cans" on a stack counted in piece. When
   omitted: the name the unit reference used, else the item's name for the unit,
@@ -2336,7 +2334,7 @@ input CreateRecipeCaptureInput {
   """
   The post or page the text came from: kept as attribution, never fetched
   """
-  sourceUrl: String
+  sourceUrl: URL
   """
   Text a client shared, such as a caption, within a deployment limit on its characters
   """
@@ -2346,7 +2344,7 @@ input CreateRecipeCaptureInput {
   page is refused: share the post's text instead. Send one of url, text or
   photos.
   """
-  url: String
+  url: URL
 }
 
 type CreateRecipeCapturePayload {
@@ -2750,12 +2748,12 @@ type CurrencySpend {
 """A notice an external catalog's licence or terms ask a reader to see."""
 type DataAttribution {
   """The licence the source's data is under, or null when it names none."""
-  licenseUrl: String
+  licenseUrl: URL
   """The notice to show, as written."""
   notice: String!
   source: ExternalSource!
   """The source's page for this item, or its home page."""
-  sourceUrl: String
+  sourceUrl: URL
 }
 
 enum DataSource {
@@ -3763,7 +3761,7 @@ type EntryImage {
   served as stored, at most 1600 px on its long side: it has no rendition and
   is not among Item.photos.
   """
-  url: String!
+  url: URL!
 }
 
 """Whose choice an entry's photo is."""
@@ -4693,9 +4691,9 @@ type ImageCredit {
   """The licence the photo is under, such as CC BY-SA 3.0."""
   license: String!
   """The licence's text."""
-  licenseUrl: String!
+  licenseUrl: URL!
   """The page the photo came from."""
-  sourceUrl: String!
+  sourceUrl: URL!
   """Who the photo is credited to."""
   text: String!
 }
@@ -4714,7 +4712,7 @@ input ImageInput {
   Which angle this photo shows. Validated — an unrecognised value is rejected rather than stored un-groupable.
   """
   perspective: ImagePerspective
-  url: String!
+  url: URL!
   width: Int
 }
 
@@ -4832,7 +4830,7 @@ type IngredientSubstitutePart {
 
 """Input for ingredient usage when marking recipe as cooked"""
 input IngredientUsageInput {
-  actualQuantity: Float!
+  actualQuantity: FlexibleQuantity!
   actualUnitId: ID!
   """
   A pantry stack to draw on first for this ingredient: one of the
@@ -4938,8 +4936,8 @@ enum Intolerance {
 
 """Reusable sub-input for inventory thresholds (low stock alerts)"""
 input InventoryThresholdsInput {
-  minQuantity: Float
-  restockQuantity: Float
+  minQuantity: FlexibleQuantity
+  restockQuantity: FlexibleQuantity
 }
 
 enum InviteStatus {
@@ -5175,7 +5173,7 @@ type Item {
   """
   imageCredit: ImageCredit
   """URL of the primary photo, or its thumbnail rendition when one exists."""
-  imageUrl: String
+  imageUrl: URL
   """
   At most ONE image row — the best single asset for the primary photo. This
   field cannot express a gallery; select "photos" for that.
@@ -5601,7 +5599,7 @@ type ItemImage {
   solely to its submitter and to admins.
   """
   status: ItemImageStatus!
-  url: String!
+  url: URL!
 }
 
 """
@@ -5704,7 +5702,7 @@ type ItemPhoto {
   """
   status: ItemImageStatus!
   """URL of the original upload."""
-  url: String!
+  url: URL!
   """
   Size renditions derived from this photo (THUMBNAIL, SIZE_512, …). Empty
   until the processing job has run — fall back to "url" while it is.
@@ -5849,7 +5847,7 @@ type ItemSuggestion {
   defaultUnit: ItemUnitSuggestion
   displayUnit: String
   id: ID!
-  imageUrl: String
+  imageUrl: URL
   """CONCEPT for what recipes name; PRODUCT for one brand and pack size"""
   level: ItemLevel!
   name: String!
@@ -7090,7 +7088,7 @@ type MeasureReading {
 """An amount in a unit."""
 input MeasuredAmountInput {
   """Greater than zero."""
-  quantity: Float!
+  quantity: FlexibleQuantity!
   """
   The unit by id, symbol or name, instead of unitId: a typed unit such as
   "lbs" or "fl oz", resolved as the vocabulary resolves it, and never made. One
@@ -7157,7 +7155,7 @@ enum MeasurementRegionBasis {
 
 """Reusable sub-input for media assets (images)"""
 input MediaAssetsInput {
-  imageUrl: String
+  imageUrl: URL
   images: [ImageInput!]
 }
 
@@ -8382,7 +8380,7 @@ input NetworkLocationInput {
   value keeps the one recorded.
   """
   language: String
-  timezone: String
+  timezone: TimeZone
 }
 
 """
@@ -9843,7 +9841,7 @@ type PantryItemSuggestion {
   """Unique suggestion ID (itemId or pantryItemId depending on source)"""
   id: ID!
   """Primary image URL"""
-  imageUrl: String
+  imageUrl: URL
   """The catalog Item ID - always present"""
   itemId: ID!
   """Last quantity used (for RECENTLY_DELETED source)"""
@@ -10018,7 +10016,7 @@ input PantryStockCheckEntryInput {
   stack's tracking unit or in quantityUnitId. With remainingNetWeight it is
   the count of packages found, as adjustPantryItemQuantity's newQuantity is.
   """
-  quantity: Float
+  quantity: FlexibleQuantity
   """
   SOME_LEFT only: the unit quantity is stated in, as AdjustPantryItemQuantityInput.newQuantityUnitId
   """
@@ -10448,7 +10446,7 @@ input PreviewPantryItemUnitChangeInput {
   """
   What the stack holds in the new unit; read with RECOUNT, or where no route exists
   """
-  quantity: Float
+  quantity: FlexibleQuantity
   resolution: PantryUnitChangeResolution
   """The new tracking unit"""
   unitId: ID!
@@ -10823,7 +10821,7 @@ input PurchaseTrackingInput {
   """
   purchasedPrice: CurrencyAmountInput
   """How much was bought. Refused beside isPurchased false."""
-  purchasedQuantity: Float
+  purchasedQuantity: FlexibleQuantity
 }
 
 """
@@ -12013,7 +12011,7 @@ type Recipe {
   """
   Link to the original recipe: sourceUrl when set, else the external source's own link; null when neither exists.
   """
-  externalUrl: String
+  externalUrl: URL
   """
   The recipe this one was forked from. Null for an original recipe, or when the
   original is gone or not visible to the viewer.
@@ -12038,7 +12036,7 @@ type Recipe {
   """Unique identifier of the recipe."""
   id: ID!
   """URL of the recipe's image, or null when it has none."""
-  imageUrl: String
+  imageUrl: URL
   """The recipe's ingredients in display order."""
   ingredientsConnection(
     """Page size: default 20, at most 100"""
@@ -12245,7 +12243,7 @@ type RecipeCaptureDraft {
   cookTimeMinutes: Int
   description: String
   """The source's https image, a link the server never downloads"""
-  imageUrl: String
+  imageUrl: URL
   lines: [ParsedIngredientLine!]!
   name: String
   prepTimeMinutes: Int
@@ -12398,7 +12396,7 @@ type RecipeContent {
   diets: [Diet!]!
   difficulty: Difficulty!
   healthGoals: [HealthGoal!]!
-  imageUrl: String
+  imageUrl: URL
   """
   The whole ingredient list, in order: the proposed one, or the published one when the revision leaves it alone.
   """
@@ -12634,7 +12632,7 @@ input RecipeIngredientInput {
   """
   Positive when present; omitted or null when the recipe states no amount.
   """
-  quantity: Float
+  quantity: FlexibleQuantity
   section: String
   sortOrder: Int
   unitId: ID
@@ -14556,7 +14554,7 @@ type ShoppingListSuggestion {
   """
   id: ID!
   """Primary image URL"""
-  imageUrl: String
+  imageUrl: URL
   """The catalog Item ID - always present"""
   itemId: ID!
   """Last quantity used (for RECENTLY_DELETED source)"""
@@ -16735,7 +16733,7 @@ input UpdatePantryItemQuantityInput {
   """
   The stack's new amount, in its own tracking unit or in unitId. The unit changes through changePantryItemUnit.
   """
-  quantity: String!
+  quantity: FlexibleQuantity!
   """
   The unit quantity is stated in: the stack's own, or a count multiple of it
   (2 doz for a stack of pieces), restated in the stack's unit. Any other unit
@@ -17225,7 +17223,7 @@ input UsageAmountInput @oneOf {
   The amount, in the use's usageUnitId. A use larger than the stack holds by no more than a
   hundredth of a gram or millilitre empties it; a larger one is refused, stating what remains.
   """
-  quantity: Float
+  quantity: FlexibleQuantity
 }
 
 """Comprehensive usage analytics for a pantry"""
@@ -17245,7 +17243,7 @@ type UsageAnalytics {
 """Usage breakdown by item - top consumed items"""
 type UsageByItem {
   count: Int!
-  imageUrl: String
+  imageUrl: URL
   itemId: ID!
   itemName: String!
   """
@@ -17854,7 +17852,7 @@ type WasteAnalytics {
 """Waste breakdown by item - most wasted items"""
 type WasteByItem {
   count: Int!
-  imageUrl: String
+  imageUrl: URL
   itemId: ID!
   itemName: String!
   """
