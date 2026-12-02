@@ -4284,7 +4284,10 @@ enum HealthGoal {
 input HealthInfoInput {
   allergens: [AllergenInput!]
   healthBenefits: [HealthBenefitInput!]
-  ingredients: JSON
+  """
+  The ingredient statements, replacing the stored ones; null clears them.
+  """
+  ingredients: [ItemIngredientStatementInput!]
 }
 
 """Home/household for managing pantries and shopping lists"""
@@ -5188,11 +5191,6 @@ type Item {
   field cannot express a gallery; select "photos" for that.
   """
   images: [ItemImage!]!
-  """
-  The item's ingredient list as supplied when it was created or edited, with no
-  fixed shape. Null when none was supplied.
-  """
-  ingredients: JSON
   """Whether this item has been soft-deleted (admin visibility)"""
   isDeleted: Boolean!
   """
@@ -5217,14 +5215,6 @@ type Item {
   the barcode has no record.
   """
   matchedVariation: ProductVariation
-  """
-  Sparse per-item flags and enrichment summary (dietary booleans, aggregation
-  completeness, etc.).
-  
-  Moderation and audit keys the server writes are returned to admins only;
-  every other key is returned to all callers.
-  """
-  metadata: JSON
   """The item's display name."""
   name: String!
   """
@@ -5255,14 +5245,6 @@ type Item {
   a concept's typical values.
   """
   nutritionFacts: NutritionFacts
-  """
-  Nutrition as aggregated from this item's sources, in the legacy Json mirror.
-  
-  Prefer `nutritionFacts`, which is the same data in structured form. This
-  field stays authoritative for now and carries any key the structured form
-  has no field for.
-  """
-  nutritions: JSON
   """Where the product comes from; null when no record states a country"""
   origin: ProductOrigin
   """
@@ -5621,6 +5603,15 @@ enum ItemImageStatus {
   APPROVED
   PENDING
   REJECTED
+}
+
+"""An ingredient statement: a person's (source omitted), or a source's."""
+input ItemIngredientStatementInput {
+  """Whether it is the statement the item shows."""
+  isPrimary: Boolean!
+  """The source that stated it; omit for a person's own statement."""
+  source: String
+  text: String!
 }
 
 """
@@ -12096,13 +12087,8 @@ type Recipe {
   """The author's free-text notes, or null when none."""
   notes: String
   """
-  Detailed nutrition breakdown as the author or import source supplied it, with
-  no fixed shape. Null when none was supplied.
-  """
-  nutritionData: JSON
-  """
-  One serving's nutrition, typed: read from nutritionData whichever shape it
-  holds, with calories from caloriesPerServing when set. Null when nothing
+  One serving's nutrition, typed: read from the stored nutrition breakdown,
+  with calories from caloriesPerServing when set. Null when nothing
   is known.
   """
   nutritionPerServing: RecipeNutrition
