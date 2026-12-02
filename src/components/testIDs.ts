@@ -33,6 +33,7 @@ export const kitTestIDs = {
   stateLoading: 'state-loading',
   stateOffline: 'state-offline',
   stateError: 'state-error',
+  stateUnavailable: 'state-unavailable',
 
   /** A floating tab bar button, by its route name. */
   tab: (routeName: string) =>

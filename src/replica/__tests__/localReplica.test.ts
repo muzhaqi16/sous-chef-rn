@@ -14,13 +14,17 @@ import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { errorService } from '#services/errorService';
 import {
   endReplicaProcess,
   openReplica,
+  reopenReplica,
   REPLICA_DATABASE,
+  resetReplica,
   restoreReplica,
 } from '../localReplica';
 import { heldReplica, heldReplicaWrites } from '../heldReplica';
+import { replicaStatus, watchReplicaStatus } from '../replicaStatus';
 
 // Jest runs no dynamic `import()`, so the emit itself is what the store promises.
 jest.mock('#utils/emitHistogram');
@@ -107,6 +111,57 @@ describe('the replica at the restore step', () => {
       expect.any(Number),
       { outcome: 'failed' },
     );
+  });
+});
+
+describe('an open that failed', () => {
+  const failOnce = () =>
+    jest
+      .spyOn(requirePlatform('rowDatabase'), 'open')
+      .mockImplementationOnce(() => {
+        throw new Error('disk I/O error');
+      });
+
+  it('is reported once, and opens on a retry, its watchers told', () => {
+    failOnce();
+    const report = jest.spyOn(errorService, 'reportError');
+    const heard = jest.fn();
+    const stop = watchReplicaStatus(heard);
+    const cache = new InMemoryCache();
+    const attach = jest.spyOn(pendingWritesOf(cache), 'setReplica');
+
+    expect(restoreReplica(cache, REPLICA_SCOPES, ROW_MUTATORS)).toBe(false);
+    expect(replicaStatus()).toBe('failed');
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(report).toHaveBeenCalledWith(expect.any(Error), {
+      operation: 'replicaOpen',
+    });
+
+    expect(reopenReplica()).toBe(true);
+
+    expect(replicaStatus()).toBe('open');
+    expect(heldReplica()).not.toBeNull();
+    expect(attach).toHaveBeenCalledWith(heldReplicaWrites());
+    expect(heard).toHaveBeenCalledTimes(2);
+    expect(report).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('removes the file on a reset, then opens anew', () => {
+    memoryRowDatabase()
+      .open(REPLICA_DATABASE)
+      .connection.run('CREATE TABLE IF NOT EXISTS left_behind (id TEXT)');
+    failOnce();
+    restoreReplica(new InMemoryCache(), REPLICA_SCOPES, ROW_MUTATORS);
+
+    expect(resetReplica()).toBe(true);
+
+    expect(replicaStatus()).toBe('open');
+    expect(
+      heldReplica()?.read(
+        "SELECT name FROM sqlite_master WHERE name = 'left_behind'",
+      ),
+    ).toEqual([]);
   });
 });
 

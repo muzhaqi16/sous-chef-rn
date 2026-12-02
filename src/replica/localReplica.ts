@@ -7,8 +7,8 @@ import {
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { requirePlatform } from '#platform/install';
 import type { RowDatabaseOpening } from '#platform/ports';
+import { errorService } from '#services/errorService';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
-import { logger } from '#utils/environment';
 import { emitHistogram } from '#utils/emitHistogram';
 import { launchStage } from '#utils/launchStage';
 import { markDuration } from '#utils/measureMarks';
@@ -16,6 +16,7 @@ import { RowStore, type RowWriter } from './rowStore';
 import { schemaOf, type RowTable } from './rowTables';
 import { RowWrites, type RowMutatorTable } from './rowWrites';
 import { heldReplica, heldReplicaWrites, holdReplica } from './heldReplica';
+import { setReplicaStatus } from './replicaStatus';
 
 /**
  * A scope the replica holds: the feed kind that fills it and its tables. The
@@ -35,6 +36,8 @@ const RETIRED_DATABASES = ['shopping-lists'];
 
 let heldTables: readonly string[] = [];
 let shownThrough: ApolloCache | null = null;
+/** Launch's restore step, kept so a failed open can be tried again. */
+let restoring: Parameters<typeof restoreReplica> | null = null;
 
 /**
  * Opens the replica over every scope's tables, its rows changed by
@@ -58,7 +61,7 @@ export function openReplica(
   } catch (error) {
     // The scopes stay in Apollo's cache: a store that cannot open never stops a launch.
     store?.close();
-    logger.warn('The local replica did not open', error);
+    errorService.reportError(error, { operation: 'replicaOpen' });
     reportOpen('failed', performance.now() - started);
     return null;
   }
@@ -103,11 +106,35 @@ export function restoreReplica(
   scopes: readonly ReplicaScope[],
   mutators: RowMutatorTable,
 ): boolean {
+  restoring = [cache, scopes, mutators];
   const writes = openReplica(scopes, mutators) ? heldReplicaWrites() : null;
-  if (!writes) return false;
+  if (!writes) {
+    setReplicaStatus('failed');
+    return false;
+  }
   pendingWritesOf(cache).setReplica(writes);
   shownThrough = cache;
+  // Told last, so a screen it renders again finds the pending writes on the rows.
+  setReplicaStatus('open');
   return true;
+}
+
+/** Launch's restore step again, after its open failed; true where it opened. */
+export function reopenReplica(): boolean {
+  return restoring ? restoreReplica(...restoring) : false;
+}
+
+/**
+ * Removes the replica's file, then opens it again. What the file held is the
+ * server's to send again, and the person's changes wait in the queue.
+ */
+export function resetReplica(): boolean {
+  try {
+    requirePlatform('rowDatabase').remove(REPLICA_DATABASE);
+  } catch (error) {
+    errorService.reportError(error, { operation: 'replicaReset' });
+  }
+  return reopenReplica();
 }
 
 /**
@@ -237,4 +264,6 @@ export function endReplicaProcess(): void {
   heldReplica()?.close();
   holdReplica(null);
   heldTables = [];
+  restoring = null;
+  setReplicaStatus('unopened');
 }

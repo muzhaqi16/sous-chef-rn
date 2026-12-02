@@ -54,6 +54,7 @@ import { getDefaultPantryTabs } from '#features/pantry/components/pantryDisplay/
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import type { Translate } from '#i18n/types';
 import { Screen } from '#components/templates/Screen';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 
@@ -587,14 +588,22 @@ const PantryMainFallback: React.FC = () => {
 };
 
 // The screen-level boundary keeps a mutation failure from resetting the whole app.
-export const PantryMain: React.FC = () => (
-  <PantryErrorBoundary>
-    <DeferredScreen
-      fallback={<PantryMainFallback />}
-      component={PantryMainInner}
-    />
-  </PantryErrorBoundary>
-);
+export const PantryMain: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <PantryErrorBoundary>
+      <HeldDataGate
+        header={{ variant: 'tab', title: t('labels.pantry') }}
+        testID={pantryTestIDs.screen}
+      >
+        <DeferredScreen
+          fallback={<PantryMainFallback />}
+          component={PantryMainInner}
+        />
+      </HeldDataGate>
+    </PantryErrorBoundary>
+  );
+};
 // Under `gutter="none"` the skeleton rows take the gutter `PantryContent`'s
 // rows take.
 const styles = StyleSheet.create(theme => ({

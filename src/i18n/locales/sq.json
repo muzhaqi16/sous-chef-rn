@@ -450,6 +450,7 @@
     "remainingWeight": "Pesha e mbetur",
     "remove": "Hiq",
     "rename": "Riemërto",
+    "resetDeviceData": "Rivendos të dhënat e pajisjes",
     "restockTo": "Riplotëso deri në",
     "retake": "Rifoto",
     "retry": "Provo sërish",
@@ -736,7 +737,9 @@
     "errorBody": "Diçka shkoi keq gjatë ngarkimit. Kontrollo lidhjen dhe provo sërish.",
     "offlineBody": "Je pa internet dhe kjo nuk është shkarkuar ende. Rilidhu për ta ngarkuar.",
     "partialTitle": "Pjesa tjetër kërkon lidhje",
-    "partialBody": "Kaq ka pajisja jote për momentin."
+    "partialBody": "Kaq ka pajisja jote për momentin.",
+    "unavailableTitle": "Hapësira ruajtëse e pajisjes nuk është e disponueshme",
+    "unavailableBody": "Listat, qilarët dhe shtëpitë nuk hapen dot në këtë pajisje. Rivendosja fshin vetëm kopjen e kësaj pajisjeje."
   },
   "tabBar": {
     "actionButtonHint": "Hap veprimin për skedën aktuale",
