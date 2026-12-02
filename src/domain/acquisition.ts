@@ -1,5 +1,6 @@
 import { requirePlatform } from '#platform/install';
 import type { InstallReferral } from '#platform/ports';
+import type { AcquisitionInput } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { isSignedIn } from '#store/slices/authSlice';
 import {
@@ -101,6 +102,11 @@ export function readReferrer(referrer: string): {
     acquisition: { source, medium, campaign: tagOf(pairs, 'utm_campaign') },
     join: type && code ? { type, code } : null,
   };
+}
+
+/** Where this install came from, for the account a registration creates. */
+export function registrationAcquisition(): AcquisitionInput | null {
+  return useInstallReferralStore.getState().acquisition;
 }
 
 /** The bounded `acq_source` label; `none` when the install's source is unknown. */

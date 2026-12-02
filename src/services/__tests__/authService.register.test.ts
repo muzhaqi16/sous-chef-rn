@@ -22,6 +22,7 @@ import { recordMock, type MockDataFor } from '#/test-utils/apolloMockProvider';
 import { registerTestClient } from '#/test-utils/registeredClient';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
 import { useStore } from '#store';
+import { useInstallReferralStore } from '#store/installReferralStore';
 import { toastService } from '#services/toastService';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import {
@@ -78,6 +79,41 @@ beforeEach(() => {
     apiReachable: true,
     authIsLoading: false,
     navigationState: 'auth',
+  });
+  useInstallReferralStore.setState({ acquisition: null });
+});
+
+describe('where the install came from', () => {
+  it('rides with the registration that creates the account', async () => {
+    useInstallReferralStore.setState({
+      acquisition: { source: 'reddit', medium: 'social', campaign: 'launch' },
+    });
+    const register = registered();
+    registerTestClient([register, signingIn()]);
+
+    await authService.register(INPUT);
+
+    expect(register.fired).toEqual([
+      {
+        input: {
+          ...INPUT,
+          acquisition: {
+            source: 'reddit',
+            medium: 'social',
+            campaign: 'launch',
+          },
+        },
+      },
+    ]);
+  });
+
+  it('is left out when the install named none', async () => {
+    const register = registered();
+    registerTestClient([register, signingIn()]);
+
+    await authService.register(INPUT);
+
+    expect(register.fired).toEqual([{ input: INPUT }]);
   });
 });
 

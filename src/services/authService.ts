@@ -23,6 +23,7 @@ import {
 } from '#utils/authErrorCodes';
 import { recordSignIn } from '#hooks/settings/useFeatureHint';
 import { trackFunnelStep } from '#domain/growthEvents';
+import { registrationAcquisition } from '#domain/acquisition';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import {
   ExchangeDeviceCredentialDocument,
@@ -374,9 +375,10 @@ async function register(input: RegisterInput): Promise<RegisterOutcome> {
     async () => {
       // Bound to the device, as `login` explains.
       await ensureDeviceId();
+      const acquisition = registrationAcquisition();
       return requireApolloClient().mutate({
         mutation: RegisterDocument,
-        variables: { input },
+        variables: { input: acquisition ? { ...input, acquisition } : input },
       });
     },
     {

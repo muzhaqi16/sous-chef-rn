@@ -342,7 +342,9 @@ metric-contract test reads a table's first column as metric names.
 `src/domain/acquisition.ts`; any other tag becomes `other`. Those allowlists
 follow the tagging convention souschef.dev and the API share: lowercase
 kebab-case, `utm_source` / `utm_medium` / `utm_campaign`. The campaign is never
-a label, because it is unbounded; Play Console reports installs per campaign.
+a label, because it is unbounded; Play Console reports installs per campaign,
+and registration sends source, medium and campaign (`RegisterInput.acquisition`)
+for the API to store on the account it creates.
 
 ### GraphQL sampling
 
