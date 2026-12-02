@@ -1,11 +1,17 @@
 import {
   dropReplicaForSeeds,
+  landListRows,
+  LOCAL_REPLICA_ON,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
+import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
 
 // With `localReplica` on, the seeds land as rows and the readers read them there.
 beforeEach(openReplicaForSeeds);
-afterEach(dropReplicaForSeeds);
+afterEach(() => {
+  clearPositions();
+  dropReplicaForSeeds();
+});
 ('use no memo');
 
 import React from 'react';
@@ -17,6 +23,8 @@ import {
   completeMockedResponse,
   recordMock,
   renderWithApollo,
+  seedCache,
+  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { makeCache } from '#apollo/cache';
@@ -54,7 +62,7 @@ function buildShoppingListItem(overrides: Record<string, unknown> = {}) {
     itemName: 'Bread',
     // Stated, or completion gives the line a household photo.
     image: null,
-    quantity: '2',
+    quantity: 2,
     quantityInput: '2',
     unitName: 'loaves',
     category: 'Bakery',
@@ -131,13 +139,45 @@ beforeEach(() => {
 describe('ShoppingListItemDetail', () => {
   const route = { params: { listId: 'sl1', itemId: 'si1' } };
 
-  /** The detail, open on `line`, its read landed. */
-  async function openDetail(line: Record<string, unknown>) {
+  /**
+   * The detail, open on `line`, its read landed. With the replica open the
+   * line is its row in a list the feed read in full, and the detail asks
+   * nothing; `more` answers what else the screen reads.
+   */
+  async function openDetail(
+    line: Record<string, unknown> | null,
+    more: MockLink.MockedResponse[] = [],
+  ) {
+    // Lands as the feed's row, completed for every field the feed reads.
+    const cache = seedCache([]);
+    if (line && LOCAL_REPLICA_ON) {
+      seedQuery(cache, {
+        query: GetShoppingListItemDocument,
+        variables: { id: 'si1' },
+        data: { shoppingListItem: { ...line, id: 'si1' } },
+      });
+      // A line known by its unit's name only, as the feed sends it: completion
+      // would give the row a catalog unit over that name.
+      landListRows([
+        { table: 'shopping_list_item', row: { id: 'si1', unit: null } },
+      ]);
+    }
+    if (LOCAL_REPLICA_ON) {
+      holdPosition('sl1', {
+        kind: 'SHOPPING_LIST',
+        cursor: 'c1',
+        snapshotAt: 0,
+      });
+    }
     renderWithApollo(<ShoppingListItemDetail route={route} />, {
+      cache,
       links: [log.link],
-      operationMocks: [buildItemMock('si1', line)],
+      operationMocks: [
+        ...(LOCAL_REPLICA_ON ? [] : [buildItemMock('si1', line)]),
+        ...more,
+      ],
     });
-    await log.landed(GetShoppingListItemDocument);
+    if (!LOCAL_REPLICA_ON) await log.landed(GetShoppingListItemDocument);
   }
 
   it('opens the line’s edit', async () => {
@@ -246,11 +286,7 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it('renders the item name', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
   });
 
@@ -266,80 +302,53 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it('shows category', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getByText('Bakery')).toBeTruthy();
   });
 
   it('shows priority as a label, not the raw integer', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getByText('High')).toBeTruthy();
     expect(screen.queryByText('2')).toBeNull();
   });
 
   it('shows the brand and package size', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            brand: { __typename: 'Brand', id: 'brand-1', name: 'Oatly' },
-            netWeight: 500,
-            netWeightUnit: asAbbreviation({
-              __typename: 'Unit',
-              id: 'unit-g',
-              name: 'gram',
-              symbol: 'g',
-            }),
-          }),
-        ),
-      ],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        brand: { __typename: 'Brand', id: 'brand-1', name: 'Oatly' },
+        netWeight: 500,
+        netWeightUnit: asAbbreviation({
+          __typename: 'Unit',
+          id: 'unit-g',
+          name: 'gram',
+          symbol: 'g',
+        }),
+      }),
+    );
     expect(screen.getByText('Oatly')).toBeTruthy();
     expect(screen.getByText('500 g')).toBeTruthy();
   });
 
   it('shows the estimated price', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getByText('$4.59')).toBeTruthy();
   });
 
   it('shows no estimate or amount paid with prices turned off', async () => {
     useStore.setState({ budgetAndPrices: false });
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            purchaseInfo: {
-              __typename: 'ShoppingListItemPurchaseInfo',
-              isPurchased: true,
-              movedToPantryAt: null,
-              purchasedQuantity: 2,
-              purchasedPrice: money(3.5),
-              purchaseDate: '2026-08-19T00:00:00Z',
-              purchasedBy: null,
-            },
-          }),
-        ),
-      ],
-    });
-
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        purchaseInfo: {
+          __typename: 'ShoppingListItemPurchaseInfo',
+          isPurchased: true,
+          movedToPantryAt: null,
+          purchasedQuantity: 2,
+          purchasedPrice: money(3.5),
+          purchaseDate: '2026-08-19T00:00:00Z',
+          purchasedBy: null,
+        },
+      }),
+    );
     expect(screen.getByText('Costco')).toBeTruthy();
     expect(screen.queryByText('$4.59')).toBeNull();
     expect(screen.queryByText('Total paid')).toBeNull();
@@ -348,10 +357,7 @@ describe('ShoppingListItemDetail', () => {
 
   describe('prices at stores', () => {
     const lineWithItem = () =>
-      buildItemMock(
-        'si1',
-        buildShoppingListItem({ item: { __typename: 'Item', id: 'cat-1' } }),
-      );
+      buildShoppingListItem({ item: { __typename: 'Item', id: 'cat-1' } });
     const priceAt = (id: string, name: string, amount: number) => ({
       store: { id, name },
       price: money(amount),
@@ -388,12 +394,7 @@ describe('ShoppingListItemDetail', () => {
         priceAt('s-aldi', 'ALDI', 1.99),
         priceAt('s-ge', 'Giant Eagle', 2.49),
       ]);
-      renderWithApollo(<ShoppingListItemDetail route={route} />, {
-        links: [log.link],
-        operationMocks: [lineWithItem(), shelf.mock],
-      });
-
-      await log.landed(GetShoppingListItemDocument);
+      await openDetail(lineWithItem(), [shelf.mock]);
       await log.landed(StoreShelfPricesDocument);
       expect(screen.getByText(t('storeShelfPrices.title'))).toBeTruthy();
       expect(
@@ -422,12 +423,7 @@ describe('ShoppingListItemDetail', () => {
           },
         ],
       );
-      renderWithApollo(<ShoppingListItemDetail route={route} />, {
-        links: [log.link],
-        operationMocks: [lineWithItem(), shelf.mock],
-      });
-
-      await log.landed(GetShoppingListItemDocument);
+      await openDetail(lineWithItem(), [shelf.mock]);
       await log.landed(StoreShelfPricesDocument);
       expect(screen.getByText(t('storeShelfPrices.similarTitle'))).toBeTruthy();
       expect(screen.getByText('Kroger Whole Milk')).toBeTruthy();
@@ -439,12 +435,7 @@ describe('ShoppingListItemDetail', () => {
     it('shows and asks for none with prices turned off', async () => {
       useStore.setState({ budgetAndPrices: false });
       const shelf = shelfMock([priceAt('s-aldi', 'ALDI', 1.99)]);
-      renderWithApollo(<ShoppingListItemDetail route={route} />, {
-        links: [log.link],
-        operationMocks: [lineWithItem(), shelf.mock],
-      });
-
-      await log.landed(GetShoppingListItemDocument);
+      await openDetail(lineWithItem(), [shelf.mock]);
       expect(screen.getByText('Costco')).toBeTruthy();
       expect(screen.queryByText(t('storeShelfPrices.title'))).toBeNull();
       expect(shelf.fired).toEqual([]);
@@ -452,61 +443,43 @@ describe('ShoppingListItemDetail', () => {
 
     it('shows no section for an item no store has priced', async () => {
       const shelf = shelfMock([]);
-      renderWithApollo(<ShoppingListItemDetail route={route} />, {
-        links: [log.link],
-        operationMocks: [lineWithItem(), shelf.mock],
-      });
-
-      await log.landed(GetShoppingListItemDocument);
+      await openDetail(lineWithItem(), [shelf.mock]);
       await log.landed(StoreShelfPricesDocument);
       expect(shelf.fired).toHaveLength(1);
-      await log.landed(GetShoppingListItemDocument);
       expect(screen.getByText('Costco')).toBeTruthy();
       expect(screen.queryByText(t('storeShelfPrices.title'))).toBeNull();
     });
   });
 
   it('shows the preferred store', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getByText('Costco')).toBeTruthy();
   });
 
   it('names who purchased the item from their profile', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            purchaseInfo: {
-              __typename: 'ShoppingListItemPurchaseInfo',
-              isPurchased: true,
-              movedToPantryAt: null,
-              purchasedQuantity: 2,
-              purchasedPrice: money(3.5),
-              purchaseDate: '2026-08-19T00:00:00Z',
-              purchasedBy: {
-                __typename: 'User',
-                id: 'u2',
-                displayName: null,
-                profile: {
-                  __typename: 'UserProfile',
-                  id: 'profile-2',
-                  displayName: 'Sam',
-                  avatar: null,
-                },
-              },
+    await openDetail(
+      buildShoppingListItem({
+        purchaseInfo: {
+          __typename: 'ShoppingListItemPurchaseInfo',
+          isPurchased: true,
+          movedToPantryAt: null,
+          purchasedQuantity: 2,
+          purchasedPrice: money(3.5),
+          purchaseDate: '2026-08-19T00:00:00Z',
+          purchasedBy: {
+            __typename: 'User',
+            id: 'u2',
+            displayName: null,
+            profile: {
+              __typename: 'UserProfile',
+              id: 'profile-2',
+              displayName: 'Sam',
+              avatar: null,
             },
-          }),
-        ),
-      ],
-    });
-
-    await log.landed(GetShoppingListItemDocument);
+          },
+        },
+      }),
+    );
     expect(screen.getByText('Purchased By')).toBeTruthy();
     expect(screen.getByText('Sam')).toBeTruthy();
   });
@@ -514,59 +487,43 @@ describe('ShoppingListItemDetail', () => {
   // A profile without a display name, or one kept private, still names the
   // purchaser to someone sharing the list.
   it('names the purchaser by the name the shared list gives them', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            purchaseInfo: {
-              __typename: 'ShoppingListItemPurchaseInfo',
-              isPurchased: true,
-              movedToPantryAt: null,
-              purchasedQuantity: 1,
-              purchasedPrice: null,
-              purchaseDate: '2026-10-16T00:00:00Z',
-              purchasedBy: {
-                __typename: 'User',
-                id: 'u3',
-                displayName: 'John',
-                profile: null,
-              },
-            },
-          }),
-        ),
-      ],
-    });
-
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        purchaseInfo: {
+          __typename: 'ShoppingListItemPurchaseInfo',
+          isPurchased: true,
+          movedToPantryAt: null,
+          purchasedQuantity: 1,
+          purchasedPrice: null,
+          purchaseDate: '2026-10-16T00:00:00Z',
+          purchasedBy: {
+            __typename: 'User',
+            id: 'u3',
+            displayName: 'John',
+            profile: null,
+          },
+        },
+      }),
+    );
     expect(screen.getByText('Purchased By')).toBeTruthy();
     expect(screen.getByText('John')).toBeTruthy();
     expect(screen.queryByText('Someone')).toBeNull();
   });
 
   it('shows the total paid, with the per-unit price beneath it', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            purchaseInfo: {
-              __typename: 'ShoppingListItemPurchaseInfo',
-              isPurchased: true,
-              movedToPantryAt: null,
-              purchasedQuantity: 2,
-              purchasedPrice: money(3.5),
-              purchaseDate: '2026-08-19T00:00:00Z',
-              purchasedBy: null,
-            },
-          }),
-        ),
-      ],
-    });
-
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        purchaseInfo: {
+          __typename: 'ShoppingListItemPurchaseInfo',
+          isPurchased: true,
+          movedToPantryAt: null,
+          purchasedQuantity: 2,
+          purchasedPrice: money(3.5),
+          purchaseDate: '2026-08-19T00:00:00Z',
+          purchasedBy: null,
+        },
+      }),
+    );
     expect(screen.getByText('Total paid')).toBeTruthy();
     // The API stores 3.50 PER UNIT; the shopper paid 7.00 for the two.
     expect(screen.getByText('$7.00')).toBeTruthy();
@@ -576,79 +533,51 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it('omits the per-unit line when one unit was bought', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            purchaseInfo: {
-              __typename: 'ShoppingListItemPurchaseInfo',
-              isPurchased: true,
-              movedToPantryAt: null,
-              purchasedQuantity: 1,
-              purchasedPrice: money(3.5),
-              purchaseDate: '2026-08-19T00:00:00Z',
-              purchasedBy: null,
-            },
-          }),
-        ),
-      ],
-    });
-
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        purchaseInfo: {
+          __typename: 'ShoppingListItemPurchaseInfo',
+          isPurchased: true,
+          movedToPantryAt: null,
+          purchasedQuantity: 1,
+          purchasedPrice: money(3.5),
+          purchaseDate: '2026-08-19T00:00:00Z',
+          purchasedBy: null,
+        },
+      }),
+    );
     expect(screen.getByText('Total paid')).toBeTruthy();
     expect(screen.getByText('$3.50')).toBeTruthy();
     expect(screen.queryByText('$3.50 per loaves')).toBeNull();
   });
 
   it('omits the purchaser row when the item is not purchased', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(screen.queryByText('Purchased By')).toBeNull();
   });
 
   it('shows notes', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getByText('Get whole wheat')).toBeTruthy();
   });
 
   it('shows purchase history panel', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getByText('Purchase History')).toBeTruthy();
   });
 
   it("dates the most recent purchase by a receipt's printed day", async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            purchaseHistory: {
-              __typename: 'PurchaseHistorySummary',
-              previouslyPurchased: true,
-              purchaseCount: 1,
-              lastPurchaseDate: '2026-10-17T00:00:00Z',
-            },
-          }),
-        ),
-      ],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        purchaseHistory: {
+          __typename: 'PurchaseHistorySummary',
+          previouslyPurchased: true,
+          purchaseCount: 1,
+          lastPurchaseDate: '2026-10-17T00:00:00Z',
+        },
+      }),
+    );
     expect(screen.getByText('Oct 17, 2026')).toBeTruthy();
   });
 
@@ -661,34 +590,22 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it('shows added-by info', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getByText('Added By')).toBeTruthy();
     expect(screen.getByText('Test User')).toBeTruthy();
   });
 
   it('names who last edited the line by the name the list shares', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            lastEditedBy: {
-              __typename: 'User',
-              id: 'u2',
-              displayName: 'Sam',
-              profile: null,
-            },
-          }),
-        ),
-      ],
-    });
-
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        lastEditedBy: {
+          __typename: 'User',
+          id: 'u2',
+          displayName: 'Sam',
+          profile: null,
+        },
+      }),
+    );
     expect(screen.getByText('Last Edited By')).toBeTruthy();
     expect(screen.getByText('Sam')).toBeTruthy();
   });
@@ -698,42 +615,30 @@ describe('ShoppingListItemDetail', () => {
       addedContext: AddedContext,
       fromMealPlan = false,
     ) =>
-      renderWithApollo(<ShoppingListItemDetail route={route} />, {
-        links: [log.link],
-        operationMocks: [
-          buildItemMock(
-            'si1',
-            buildShoppingListItem({
-              source: {
-                __typename: 'ShoppingListItemSource',
-                addedContext,
-                isFromMealPlan: fromMealPlan,
-              },
-            }),
-          ),
-        ],
-      });
+      openDetail(
+        buildShoppingListItem({
+          source: {
+            __typename: 'ShoppingListItemSource',
+            addedContext,
+            isFromMealPlan: fromMealPlan,
+          },
+        }),
+      );
 
     it('names a low-stock line', async () => {
-      renderWithSource(AddedContext.LowStock);
-
-      await log.landed(GetShoppingListItemDocument);
+      await renderWithSource(AddedContext.LowStock);
       expect(screen.getByText('Added From')).toBeTruthy();
       expect(screen.getByText('A low-stock item')).toBeTruthy();
     });
 
     it('names a line added from a recipe', async () => {
-      renderWithSource(AddedContext.FromRecipe);
-
-      await log.landed(GetShoppingListItemDocument);
+      await renderWithSource(AddedContext.FromRecipe);
       expect(screen.getByText('Added From')).toBeTruthy();
       expect(screen.getByText('A recipe')).toBeTruthy();
     });
 
     it('says nothing for a line someone typed in', async () => {
-      renderWithSource(AddedContext.Manual);
-
-      await log.landed(GetShoppingListItemDocument);
+      await renderWithSource(AddedContext.Manual);
       expect(screen.getByText('Added By')).toBeTruthy();
       expect(screen.queryByText('Added From')).toBeNull();
       expect(screen.queryByText('From Meal Plan')).toBeNull();
@@ -742,54 +647,38 @@ describe('ShoppingListItemDetail', () => {
     // A meal-plan line keeps its own row; a second one naming the same origin
     // would say it twice.
     it('leaves a meal-plan line to its own row', async () => {
-      renderWithSource(AddedContext.FromMealPlan, true);
-
-      await log.landed(GetShoppingListItemDocument);
+      await renderWithSource(AddedContext.FromMealPlan, true);
       expect(screen.getByText('From Meal Plan')).toBeTruthy();
       expect(screen.queryByText('Added From')).toBeNull();
     });
   });
 
   it('renders the hero image when one resolves and images are enabled', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            item: {
-              __typename: 'Item',
-              id: 'i1',
-              imageUrl: 'https://cdn.example.com/bread.jpg',
-              photos: [],
-            },
-          }),
-        ),
-      ],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        item: {
+          __typename: 'Item',
+          id: 'i1',
+          imageUrl: 'https://cdn.example.com/bread.jpg',
+          photos: [],
+        },
+      }),
+    );
     expect(screen.getByTestId('shopping-item-hero-image')).toBeTruthy();
   });
 
   // The household overrides the item photo on its own entries.
   it("leads the hero with the household's own photo", async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            image: {
-              __typename: 'EntryImage',
-              url: 'https://signed.example.com/our-bread.jpg',
-              source: EntryImageSource.Household,
-              catalogImageId: null,
-            },
-          }),
-        ),
-      ],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        image: {
+          __typename: 'EntryImage',
+          url: 'https://signed.example.com/our-bread.jpg',
+          source: EntryImageSource.Household,
+          catalogImageId: null,
+        },
+      }),
+    );
     expect(
       screen.UNSAFE_root.findAll(
         node => node.props.uri === 'https://signed.example.com/our-bread.jpg',
@@ -801,55 +690,37 @@ describe('ShoppingListItemDetail', () => {
     useStore
       .getState()
       .setUserPreference('u1', { showShoppingListImages: false });
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            item: {
-              __typename: 'Item',
-              id: 'i1',
-              imageUrl: 'https://cdn.example.com/bread.jpg',
-              photos: [],
-            },
-          }),
-        ),
-      ],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        item: {
+          __typename: 'Item',
+          id: 'i1',
+          imageUrl: 'https://cdn.example.com/bread.jpg',
+          photos: [],
+        },
+      }),
+    );
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(screen.queryByTestId('shopping-item-hero-image')).toBeNull();
   });
 
   it('omits the hero when no image is available', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(screen.queryByTestId('shopping-item-hero-image')).toBeNull();
   });
 
   it('collapses the hero when its image fails to load', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            item: {
-              __typename: 'Item',
-              id: 'i1',
-              imageUrl: 'https://cdn.example.com/broken.jpg',
-              photos: [],
-            },
-          }),
-        ),
-      ],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        item: {
+          __typename: 'Item',
+          id: 'i1',
+          imageUrl: 'https://cdn.example.com/broken.jpg',
+          photos: [],
+        },
+      }),
+    );
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     // A photo that cannot load drops the hero, not a broken placeholder. The
     // native load is the boundary: the image reports it as `CachedImage` does.
@@ -858,24 +729,17 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it("offers to report a public catalog item's photo", async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            item: {
-              __typename: 'Item',
-              id: 'i1',
-              canSuggest: true,
-              imageUrl: 'https://cdn.test/bread.jpg',
-              photos: [],
-            },
-          }),
-        ),
-      ],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(
+      buildShoppingListItem({
+        item: {
+          __typename: 'Item',
+          id: 'i1',
+          canSuggest: true,
+          imageUrl: 'https://cdn.test/bread.jpg',
+          photos: [],
+        },
+      }),
+    );
     expect(
       screen.getByTestId('shopping-item-report-photo-button'),
     ).toBeTruthy();
@@ -884,31 +748,24 @@ describe('ShoppingListItemDetail', () => {
   // The hero photo carries no label: the flag says the user's upload awaits
   // review, and explains rather than reporting it.
   it("marks the flag over the user's photo awaiting review", async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [
-        buildItemMock(
-          'si1',
-          buildShoppingListItem({
-            item: {
-              __typename: 'Item',
-              id: 'i1',
-              canSuggest: true,
-              imageUrl: 'https://cdn.test/bread.jpg',
-              photos: [
-                {
-                  __typename: 'ItemPhoto',
-                  id: 'mine',
-                  url: 'https://cdn.test/mine.jpg',
-                  status: ItemImageStatus.Pending,
-                },
-              ],
+    await openDetail(
+      buildShoppingListItem({
+        item: {
+          __typename: 'Item',
+          id: 'i1',
+          canSuggest: true,
+          imageUrl: 'https://cdn.test/bread.jpg',
+          photos: [
+            {
+              __typename: 'ItemPhoto',
+              id: 'mine',
+              url: 'https://cdn.test/mine.jpg',
+              status: ItemImageStatus.Pending,
             },
-          }),
-        ),
-      ],
-    });
-    await log.landed(GetShoppingListItemDocument);
+          ],
+        },
+      }),
+    );
     const flag = screen.getByLabelText(t('itemPhotos.pendingReviewAction'));
 
     fireEvent.press(flag);
@@ -919,11 +776,7 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it('offers no photo report on a line with no catalog item', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(buildShoppingListItem());
     expect(screen.getAllByText('Bread')[0]).toBeTruthy();
     expect(
       screen.queryByTestId('shopping-item-report-photo-button'),
@@ -931,11 +784,7 @@ describe('ShoppingListItemDetail', () => {
   });
 
   it('says a line the server holds nothing for is not found', async () => {
-    renderWithApollo(<ShoppingListItemDetail route={route} />, {
-      links: [log.link],
-      operationMocks: [buildItemMock('si1', null)],
-    });
-    await log.landed(GetShoppingListItemDocument);
+    await openDetail(null);
     expect(screen.getByText('Item not found')).toBeTruthy();
   });
 
@@ -944,7 +793,10 @@ describe('ShoppingListItemDetail', () => {
   // offline, the real `offlineReadLink` answers that miss with `data: null`;
   // before the device reports its link (or with only the breaker open) the miss
   // goes to the network and fails there with `data: undefined`.
-  describe('when the detail query cannot be answered', () => {
+  // Apollo's read only: with the replica open the detail reads its row and
+  // asks nothing (`rowListReaders.test.tsx`). Goes with that path.
+  const describeOnApollo = LOCAL_REPLICA_ON ? describe.skip : describe;
+  describeOnApollo('when the detail query cannot be answered', () => {
     const LIST_VARIABLES = { id: 'sl1', first: 50, isPurchased: false };
     const initialNetwork = useStore.getState();
 
