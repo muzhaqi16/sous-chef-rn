@@ -196,7 +196,7 @@ both sides.
 
 | Metric                                   | Labels                               | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app_events_total`                       | `event_name`, `method`               | User events (login, add_item, etc.)                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `app_events_total`                       | `event_name`, `method`, `acq_*`      | User events (login, add_item, etc.); `acq_source` / `acq_medium` name the install's source (§ Acquisition and growth events)                                                                                                                                                                                                                                                                                                                                                                                      |
 | `app_errors_total`                       | `component`, `operation`, `is_fatal` | Application errors; for a failed request `component` is its error code                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `app_starts_total`                       |                                      | App launch count                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `screen_views_total`                     | `screen_name`                        | Screen navigation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -316,6 +316,33 @@ never reaches Loki, and console output is stripped from release builds. Use
 `Telemetry.*`.
 
 Histogram bucket boundaries: `[10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000]` ms.
+
+### Acquisition and growth events
+
+These are `app_events_total` events, listed here rather than in a table: the
+metric-contract test reads a table's first column as metric names.
+
+- **install_attributed** `{acq_source, acq_medium}`: once per install, on
+  Android, when Play's install referrer says the install began within 7 days.
+  An older install is an update reading its old referral, and it is ignored.
+  iOS has no referrer, so iOS attribution lives in App Store Connect's
+  campaign reports (`ct=`).
+- **signup_completed** `{method, acq_source}`, **onboarding_completed**
+  `{acq_source}` and **activation_reached** `{acq_source}`: the new-account
+  funnel, split by install source. `none` means the source is unknown (iOS, an
+  install Play did not make, or an install from before this build).
+- **home_invite_shared** / **list_invite_shared** `{method: link|code|email}`:
+  `link` counts the share sheet reporting a share (Android also counts a
+  dismissed sheet), `code` counts a copied join code, and `email` counts an
+  invitation the API sent.
+- **home_joined** / **list_joined** `{method: link|code|email}`: `link`
+  includes a join an invite link carried through the install.
+
+`acq_source` and `acq_medium` are bounded by the allowlists in
+`src/domain/acquisition.ts`; any other tag becomes `other`. Those allowlists
+follow the tagging convention souschef.dev and the API share: lowercase
+kebab-case, `utm_source` / `utm_medium` / `utm_campaign`. The campaign is never
+a label, because it is unbounded; Play Console reports installs per campaign.
 
 ### GraphQL sampling
 

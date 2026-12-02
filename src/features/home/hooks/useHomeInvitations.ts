@@ -15,6 +15,7 @@ import { appliedPayload } from '#utils/errors/mutationPayload';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { createAddToParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
 import { t } from '#i18n';
+import { trackInviteShared, trackJoined } from '#domain/growthEvents';
 import { errorService, localizedErrorMessage } from '#services/errorService';
 
 const addInviteToHomeCache = createAddToParentConnectionUpdater(
@@ -122,7 +123,9 @@ export function useHomeInvitations({
         present: 'none',
       },
     );
-    return settled.failure?.body ?? null;
+    if (settled.failure) return settled.failure.body;
+    trackInviteShared('home', 'email');
+    return null;
   };
 
   const joinHomeByCode = async (joinCode: string) => {
@@ -135,6 +138,7 @@ export function useHomeInvitations({
     );
     const payload = appliedPayload(settled.data);
     if (!payload) return false;
+    trackJoined('home', 'code');
 
     // The PROP, not a cache read: the question is whether the user had zero
     // homes BEFORE this join, and the prop is that pre-join snapshot (a cache

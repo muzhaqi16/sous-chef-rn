@@ -162,6 +162,9 @@ dependencies {
     // In-app review sheet (ReviewPromptModule); its testing FakeReviewManager
     // drives debug builds, which Play did not install.
     implementation("com.google.android.play:review:2.0.2")
+    // Where a Play install came from (InstallReferrerModule). Called directly, not
+    // by reflection as react-native-device-info's copy is, so R8 keeps it.
+    implementation("com.android.installreferrer:installreferrer:2.2")
 
     // Detox dependencies
     androidTestImplementation('com.wix:detox:+')

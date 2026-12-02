@@ -33,8 +33,17 @@ describe('shareUrl', () => {
     });
   });
 
+  it('resolves whether the sheet shared', async () => {
+    await expect(shareUrl(`${BASE}/join-list/XYZ`)).resolves.toBe(true);
+    shareSpy.mockResolvedValueOnce({
+      action: Share.dismissedAction,
+      activityType: undefined,
+    });
+    await expect(shareUrl(`${BASE}/join-list/XYZ`)).resolves.toBe(false);
+  });
+
   it('swallows share-sheet errors instead of throwing', async () => {
     shareSpy.mockRejectedValueOnce(new Error('user dismissed'));
-    await expect(shareUrl(`${BASE}/join-list/XYZ`)).resolves.toBeUndefined();
+    await expect(shareUrl(`${BASE}/join-list/XYZ`)).resolves.toBe(false);
   });
 });

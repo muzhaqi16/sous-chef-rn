@@ -1,6 +1,7 @@
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import { completeOnboardingWrite } from '#apollo/pendingWrites/sharedWrites';
+import { trackFunnelStep } from '#domain/growthEvents';
 
 /** An absolute set, so a replay lands the same state; onboarding finishes offline. */
 export function useCompleteOnboarding(userId: string | undefined) {
@@ -19,7 +20,9 @@ export function useCompleteOnboarding(userId: string | undefined) {
           fields: { onBoarded: true },
         },
       );
-      return settled.status !== 'failed';
+      if (settled.status === 'failed') return false;
+      trackFunnelStep('onboarding_completed');
+      return true;
     },
   };
 }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useAppStore, useIsHydrated, useIsSignedIn } from '#store/useAppStore';
+import { useInstallReferralStore } from '#store/installReferralStore';
 import { useNavigationIntents } from '#platform/screen';
 import { logger } from '#utils/environment';
 import type { DeepLinkAction } from '#store/slices/navigationSlice';
@@ -53,11 +54,40 @@ export const useDeepLinkRouter = (): void => {
       toJoinByShareCode(action.code);
     }
     clearPendingDeepLinkAction();
+    // A link tapped since the install is the newer intent: one join screen.
+    useInstallReferralStore.getState().clearPendingJoin();
   }, [
     isHydrated,
     pendingDeepLinkAction,
     isAuthenticated,
     clearPendingDeepLinkAction,
+    toJoinHomeByCode,
+    toJoinByShareCode,
+  ]);
+
+  // An invite link carried through the install waits for the first sign-in,
+  // however long sign-up takes; a link tapped since replaces it.
+  const installJoin = useInstallReferralStore(state => state.pendingJoin);
+  useEffect(() => {
+    if (
+      !isHydrated ||
+      !isAuthenticated ||
+      pendingDeepLinkAction ||
+      !installJoin
+    ) {
+      return;
+    }
+    useInstallReferralStore.getState().clearPendingJoin();
+    if (installJoin.type === 'join_home') {
+      toJoinHomeByCode(installJoin.code);
+    } else {
+      toJoinByShareCode(installJoin.code);
+    }
+  }, [
+    isHydrated,
+    isAuthenticated,
+    pendingDeepLinkAction,
+    installJoin,
     toJoinHomeByCode,
     toJoinByShareCode,
   ]);

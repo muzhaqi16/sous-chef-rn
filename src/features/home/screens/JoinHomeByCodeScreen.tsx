@@ -13,6 +13,7 @@ import { SousChefLoader } from '#components/atoms/SousChefLoader';
 import { useJoinHomeByCode } from '#features/home/hooks/useJoinHomeByCode';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useJoinLinkAuthGate } from '#hooks/deepLink/useJoinLinkAuthGate';
+import { trackJoined } from '#domain/growthEvents';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
@@ -78,6 +79,7 @@ export const JoinHomeByCodeScreen: React.FC<
           toastService.error(outcome.body);
           return;
         }
+        trackJoined('home', code === initialCode ? 'link' : 'code');
 
         // An unknown home would read as one the user left, and be swapped
         // back out; it is selected once the homes list next has it.

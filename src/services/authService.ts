@@ -22,6 +22,7 @@ import {
   isStaleSignInTokenCode,
 } from '#utils/authErrorCodes';
 import { recordSignIn } from '#hooks/settings/useFeatureHint';
+import { trackFunnelStep } from '#domain/growthEvents';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import {
   ExchangeDeviceCredentialDocument,
@@ -397,6 +398,7 @@ async function register(input: RegisterInput): Promise<RegisterOutcome> {
   }
 
   logger.info('Registration successful: verification email sent');
+  trackFunnelStep('signup_completed', 'email_password');
 
   // `register` issues no tokens, but `login` admits an unverified account.
   // Never after verifying instead: a deleted account is restored under its

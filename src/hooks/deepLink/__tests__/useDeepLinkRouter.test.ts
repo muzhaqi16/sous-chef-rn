@@ -4,6 +4,7 @@ import type { DeepLinkAction } from '#store/slices/navigationSlice';
 import { useDeepLinkRouter } from '../useDeepLinkRouter';
 import { getI18n } from '#i18n/config';
 import { memoryIntents } from '#/test-utils/memoryPlatform';
+import { useInstallReferralStore } from '#store/installReferralStore';
 
 const mockToJoinHomeByCode = jest.spyOn(memoryIntents(), 'toJoinHomeByCode');
 const mockToJoinByShareCode = jest.spyOn(memoryIntents(), 'toJoinByShareCode');
@@ -33,6 +34,7 @@ describe('useDeepLinkRouter', () => {
     mockIsHydrated = true;
     mockSignedIn = true;
     mockPending = null;
+    useInstallReferralStore.setState({ pendingJoin: null });
   });
 
   it('replays a pending join_list once authenticated', () => {
@@ -88,5 +90,46 @@ describe('useDeepLinkRouter', () => {
       getI18n().t('joinLink.staleHome'),
     );
     expect(mockClearPending).toHaveBeenCalled();
+  });
+
+  describe('a join an invite link carried through the install', () => {
+    it('opens once signed in, however long sign-up took, and is taken', () => {
+      useInstallReferralStore.setState({
+        pendingJoin: { type: 'join_list', code: 'LIST9' },
+      });
+
+      renderHook(() => useDeepLinkRouter());
+
+      expect(mockToJoinByShareCode).toHaveBeenCalledWith('LIST9');
+      expect(useInstallReferralStore.getState().pendingJoin).toBeNull();
+    });
+
+    it('waits for a sign-in', () => {
+      mockSignedIn = false;
+      useInstallReferralStore.setState({
+        pendingJoin: { type: 'join_home', code: 'HOME9' },
+      });
+
+      renderHook(() => useDeepLinkRouter());
+
+      expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
+      expect(useInstallReferralStore.getState().pendingJoin).toEqual({
+        type: 'join_home',
+        code: 'HOME9',
+      });
+    });
+
+    it('is replaced by a link tapped since', () => {
+      mockPending = { type: 'join_list', code: 'LIST1', timestamp: Date.now() };
+      useInstallReferralStore.setState({
+        pendingJoin: { type: 'join_home', code: 'HOME9' },
+      });
+
+      renderHook(() => useDeepLinkRouter());
+
+      expect(mockToJoinByShareCode).toHaveBeenCalledWith('LIST1');
+      expect(mockToJoinHomeByCode).not.toHaveBeenCalled();
+      expect(useInstallReferralStore.getState().pendingJoin).toBeNull();
+    });
   });
 });
