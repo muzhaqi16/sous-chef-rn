@@ -3804,6 +3804,20 @@ enum Difficulty {
 }
 
 """
+An item a person asked not to be suggested on one surface. Carried in their
+account's feed; written by updateSuggestionDismissal.
+"""
+type DismissedSuggestion {
+  """When it was dismissed"""
+  createdAt: DateTime!
+  id: ID!
+  """The item no longer suggested"""
+  item: Item!
+  """Where it is no longer suggested"""
+  surface: SuggestionSurface!
+}
+
+"""
 An amount as it is shown: the number, the unit, and the common fraction it reads as.
 """
 type DisplayAmount {
@@ -15578,7 +15592,7 @@ input SyncChangesInput {
 }
 
 """A row a sync page can carry."""
-union SyncEntity = BrandList | BrandListEntry | DietaryRestriction | Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | Recipe | RecipeIngredient | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation | User
+union SyncEntity = BrandList | BrandListEntry | DietaryRestriction | DismissedSuggestion | Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | Recipe | RecipeIngredient | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation | Store | User | UsualStore
 
 """What changed in one scope since a cursor."""
 type SyncPage {
