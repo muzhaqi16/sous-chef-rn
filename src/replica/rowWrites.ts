@@ -188,6 +188,41 @@ export class RowWrites implements LocalEffects {
     return this.writes;
   }
 
+  /**
+   * A held row as the server last stated it, under any pending write (a
+   * delete has already taken it from view), else as it shows: by its type and
+   * id, or by id alone from whichever table holds it.
+   */
+  heldRow(
+    id: string,
+    typename: string | null,
+  ): Readonly<Record<string, unknown>> | null {
+    const named = typename ? this.byTypename.get(typename) : undefined;
+    const tables = typename
+      ? named
+        ? [named]
+        : []
+      : [...this.byName.values()];
+    for (const table of tables) {
+      const [shadow] = this.store.read(
+        'SELECT row FROM row_shadow WHERE table_name = ? AND id = ?',
+        [table.name, id],
+      );
+      const stated =
+        typeof shadow?.row === 'string'
+          ? (JSON.parse(shadow.row) as SqlRow)
+          : null;
+      const [shown] = stated
+        ? []
+        : this.store.read(`SELECT * FROM ${table.name} WHERE id = ?`, [id]);
+      const row = stated ?? shown;
+      if (!row) continue;
+      const decoded = decodeRow(table, row);
+      if (isRecord(decoded)) return decoded;
+    }
+    return null;
+  }
+
   /** A new write: it shows at once, over the writes before it. */
   begin(write: PendingWrite): void {
     this.store.transaction(tx => {
