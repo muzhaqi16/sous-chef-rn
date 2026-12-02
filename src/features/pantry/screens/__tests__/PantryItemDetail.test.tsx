@@ -244,7 +244,7 @@ function renderDetail({
 /** The detail once its stack has been read. */
 async function openDetail(options: Open = {}) {
   const client = renderDetail(options);
-  await log.landed(GetPantryItemDocument);
+  await log.settled(GetPantryItemDocument);
   return client;
 }
 

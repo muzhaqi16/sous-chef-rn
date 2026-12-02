@@ -344,6 +344,13 @@ code relies on.
   joined with `client.query` (`renderWithApollo` returns `client`); a schema
   resolver's call, for what a screen sent. `waitFor` and `findBy*` owe a
   timeout, and a fake clock ties the test to the code's timers.
+- **A read's first answer is not always its last.** Two reads of one entity
+  (`me`, a stack and its batches) race: when one writes the entity while the
+  other is in flight, Apollo sends the other again once it answers, and a
+  failure in between never shows. A state that follows a read awaits
+  `settled(Doc)`, all its requests answered. A test of a failed read answers
+  the sibling after it: MockLink's answers wait 20 to 50 ms at random, so
+  their order is not the order sent.
 - **`act` holds the updates made while it is awaited.** A debounced term's
   update must render before its request goes, so await `requested` outside
   `act`, then `answered` in it; inside, the two wait on each other.

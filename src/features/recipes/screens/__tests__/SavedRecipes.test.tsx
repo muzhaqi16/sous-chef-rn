@@ -454,7 +454,7 @@ describe('the folder filter', () => {
         }),
       ],
     });
-    await log.landed(SavedRecipeFoldersDocument);
+    await log.settled(SavedRecipeFoldersDocument);
 
     expect(tab('folder')).toBeTruthy();
   });
