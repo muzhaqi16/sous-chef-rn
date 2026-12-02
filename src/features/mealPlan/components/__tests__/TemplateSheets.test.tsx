@@ -58,6 +58,7 @@ const template = (
   overrides: Partial<MealTemplateDisplayFragment> = {},
 ): MealTemplateDisplayFragment => ({
   __typename: 'MealTemplate',
+  version: 1,
   id: 'tmpl-1',
   name: 'Weekly Healthy',
   description: null,

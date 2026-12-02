@@ -1,25 +1,37 @@
 import { gql, type TypedDocumentNode } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import {
+  recordMock,
   renderHookWithApollo,
   seedCache,
   seedQuery,
+  type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { settledInAct } from '#/test-utils/settledInAct';
 import { cacheShows } from '#/test-utils/cacheWaits';
+import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   CreateMealTemplateDocument,
   UpdateMealTemplateDocument,
   CreateMealTemplateItemDocument,
   GetMealTemplateForEditDocument,
+  UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
-import { TemplateCategory, MealType } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  TemplateCategory,
+  MealType,
+} from '#graphql/generated/schemaTypes';
+import { alertService } from '#services/alertService';
+import { t } from '#i18n';
 import { useMealTemplateEditor } from '../useMealTemplateEditor';
+import { useMealTemplateForEdit } from '../useMealTemplateForEdit';
 
 const TEMPLATE = {
   __typename: 'MealTemplate',
   id: 'tpl-1',
+  version: 3,
   name: 'Weeknight Dinners',
   description: null,
   category: TemplateCategory.Weekly,
@@ -210,9 +222,6 @@ describe('updateItem maps the @oneOf meal ref onto BOTH fields', () => {
   const {
     MealTemplateItemFragmentDoc,
   } = require('#features/mealPlan/graphql/mealPlanFragments.generated');
-  const {
-    UpdateMealTemplateItemDocument,
-  } = require('#features/mealPlan/graphql/mealTemplate.generated');
 
   const RECIPE = {
     __typename: 'Recipe',
@@ -227,6 +236,7 @@ describe('updateItem maps the @oneOf meal ref onto BOTH fields', () => {
   const RECIPE_BACKED_ITEM = {
     __typename: 'MealTemplateItem',
     id: 'item-1',
+    version: 2,
     dayOffset: 0,
     mealType: MealType.Dinner,
     customMealName: null,
@@ -339,7 +349,6 @@ describe('updateItem maps the @oneOf meal ref onto BOTH fields', () => {
 
 describe("a row loaded by the editor's own query", () => {
   const {
-    UpdateMealTemplateItemDocument,
     DeleteMealTemplateItemDocument,
   } = require('#features/mealPlan/graphql/mealTemplate.generated');
 
@@ -348,6 +357,7 @@ describe("a row loaded by the editor's own query", () => {
   const EDITOR_LOADED_ITEM = {
     __typename: 'MealTemplateItem',
     id: 'item-9',
+    version: 2,
     dayOffset: 1,
     mealType: MealType.Lunch,
     customMealName: 'Soup',
@@ -369,6 +379,7 @@ describe("a row loaded by the editor's own query", () => {
         mealTemplate: {
           __typename: 'MealTemplate',
           id: 'tpl-9',
+          version: 3,
           name: 'Week',
           description: null,
           category: TemplateCategory.Custom,
@@ -384,6 +395,7 @@ describe("a row loaded by the editor's own query", () => {
                 node: {
                   __typename: 'MealTemplateItem',
                   id: 'item-9',
+                  version: 2,
                   dayOffset: 1,
                   mealType: MealType.Lunch,
                   customMealName: 'Soup',
@@ -415,7 +427,10 @@ describe("a row loaded by the editor's own query", () => {
       })
       ?.mealTemplate?.itemsConnection.edges.map(edge => edge.node.id) ?? null;
 
-  const queued = (document: TypedDocumentNode, field: string) => ({
+  const queued = <TData, TVariables>(
+    document: TypedDocumentNode<TData, TVariables>,
+    field: string,
+  ) => ({
     request: { query: document, variables: () => true },
     result: { data: { [field]: null } },
     maxUsageCount: Number.POSITIVE_INFINITY,
@@ -688,5 +703,247 @@ describe("a row loaded by the editor's own query", () => {
 
     expect(added).toBe(false);
     expect(mealsInEditor(cache)).toEqual(['item-9']);
+  });
+});
+
+describe('an edit states the version of the row it was made from', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  const TEMPLATE_AT = gql`
+    fragment EditorTemplateAt on MealTemplate {
+      name
+      version
+    }
+  `;
+
+  const ITEM_AT = gql`
+    fragment EditorItemAt on MealTemplateItem {
+      version
+    }
+  `;
+
+  /** The template as the editor's query reads it, at `version`. */
+  const editorRead = (
+    version: number,
+    name: string,
+  ): MockDataFor<typeof GetMealTemplateForEditDocument> => ({
+    mealTemplate: {
+      __typename: 'MealTemplate',
+      id: 'tpl-9',
+      version,
+      name,
+      itemsConnection: {
+        totalCount: 1,
+        edges: [
+          {
+            node: {
+              __typename: 'MealTemplateItem',
+              id: 'item-9',
+              version: version - 1,
+              customMealName: 'Soup',
+            },
+          },
+        ],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      },
+    },
+  });
+
+  const EDIT_VARS = { id: 'tpl-9', itemsFirst: MEALS_PAGE_SIZE };
+
+  const loadedAt = (version: number) => {
+    const cache = makeCache();
+    seedQuery(cache, {
+      query: GetMealTemplateForEditDocument,
+      variables: EDIT_VARS,
+      data: { __typename: 'Query', ...editorRead(version, 'Week') },
+    });
+    return cache;
+  };
+
+  it('sends the template and the meal at the versions the cache holds', async () => {
+    const cache = loadedAt(3);
+    const template = recordMock(UpdateMealTemplateDocument, {
+      data: {
+        updateMealTemplate: {
+          __typename: 'UpdateMealTemplatePayload',
+          mealTemplate: { id: 'tpl-9', name: 'Renamed', version: 4 },
+        },
+      },
+    });
+    const item = recordMock(UpdateMealTemplateItemDocument, {
+      data: {
+        updateMealTemplateItem: {
+          __typename: 'UpdateMealTemplateItemPayload',
+          mealTemplateItem: { id: 'item-9', servings: 6, version: 3 },
+        },
+      },
+    });
+    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
+      cache,
+      operationMocks: [template.mock, item.mock],
+    });
+
+    const renamed = await settledInAct(() =>
+      result.current.updateTemplate('tpl-9', { name: 'Renamed' }),
+    );
+    const resized = await settledInAct(() =>
+      result.current.updateItem({ id: 'item-9', servings: 6 }),
+    );
+
+    expect([renamed, resized]).toEqual([true, true]);
+    // The caller states no version: the cache's is the lock.
+    expect(template.fired).toEqual([
+      { input: { id: 'tpl-9', name: 'Renamed', version: 3 } },
+    ]);
+    expect(item.fired).toEqual([
+      { input: { id: 'item-9', servings: 6, version: 2 } },
+    ]);
+  });
+
+  it('sends no edit of a row the cache holds no version of', async () => {
+    const template = recordMock(UpdateMealTemplateDocument);
+    const item = recordMock(UpdateMealTemplateItemDocument);
+    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
+      operationMocks: [template.mock, item.mock],
+    });
+
+    const renamed = await settledInAct(() =>
+      result.current.updateTemplate('tpl-9', { name: 'Renamed' }),
+    );
+    const resized = await settledInAct(() =>
+      result.current.updateItem({ id: 'item-9', servings: 6 }),
+    );
+
+    expect([renamed, resized]).toEqual([false, false]);
+    expect(template.fired).toEqual([]);
+    expect(item.fired).toEqual([]);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('labels.error'),
+      t('mealTemplateBuilder.failedToSave'),
+    );
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('labels.error'),
+      t('mealTemplateBuilder.failedToSaveItem'),
+    );
+  });
+
+  describe('refused at a stale version', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    /** The editor beside the builder's own read of the template. */
+    function useEditorOnTemplate() {
+      useMealTemplateForEdit('tpl-9');
+      return useMealTemplateEditor();
+    }
+
+    const readTemplateAt = (cache: ReturnType<typeof makeCache>) =>
+      cache.readFragment<{ name: string; version: number }>({
+        id: 'MealTemplate:tpl-9',
+        fragment: TEMPLATE_AT,
+        optimistic: true,
+      });
+
+    const readItemAt = (cache: ReturnType<typeof makeCache>) =>
+      cache.readFragment<{ version: number }>({
+        id: 'MealTemplateItem:item-9',
+        fragment: ITEM_AT,
+        optimistic: true,
+      });
+
+    it("shows the other member's template and says the rename was not saved", async () => {
+      const cache = makeCache();
+      const screenRead = recordMock(GetMealTemplateForEditDocument, {
+        data: editorRead(3, 'Week'),
+        maxUsageCount: 1,
+      });
+      const reRead = recordMock(GetMealTemplateForEditDocument, {
+        data: editorRead(4, 'Their week'),
+      });
+      const update = recordMock(UpdateMealTemplateDocument, {
+        data: {
+          updateMealTemplate: {
+            __typename: 'ConflictError',
+            code: ErrorCode.VersionConflict,
+            message: 'raw server English',
+          },
+        },
+      });
+      const { result } = renderHookWithApollo(useEditorOnTemplate, {
+        cache,
+        operationMocks: [screenRead.mock, reRead.mock, update.mock],
+      });
+      await drainTimers();
+      expect(readTemplateAt(cache)?.version).toBe(3);
+
+      const saved = await drained(() =>
+        result.current.updateTemplate('tpl-9', { name: 'Renamed' }),
+      );
+      await drainTimers();
+
+      expect(saved).toBe(false);
+      expect(update.fired).toEqual([
+        { input: { id: 'tpl-9', name: 'Renamed', version: 3 } },
+      ]);
+      expect(reRead.fired).toHaveLength(1);
+      expect(readTemplateAt(cache)).toMatchObject({
+        name: 'Their week',
+        version: 4,
+      });
+      expect(alertService.alert).toHaveBeenCalledTimes(1);
+      expect(alertService.alert).toHaveBeenCalledWith(
+        t('errors.changedElsewhereTitle'),
+        t('errors.changedElsewhereLatestShown'),
+      );
+    });
+
+    it("shows the other member's meal and says the edit was not saved", async () => {
+      const cache = makeCache();
+      const screenRead = recordMock(GetMealTemplateForEditDocument, {
+        data: editorRead(3, 'Week'),
+        maxUsageCount: 1,
+      });
+      const reRead = recordMock(GetMealTemplateForEditDocument, {
+        data: editorRead(4, 'Week'),
+      });
+      const update = recordMock(UpdateMealTemplateItemDocument, {
+        data: {
+          updateMealTemplateItem: {
+            __typename: 'ConflictError',
+            code: ErrorCode.VersionConflict,
+            message: 'raw server English',
+          },
+        },
+      });
+      const { result } = renderHookWithApollo(useEditorOnTemplate, {
+        cache,
+        operationMocks: [screenRead.mock, reRead.mock, update.mock],
+      });
+      await drainTimers();
+
+      const saved = await drained(() =>
+        result.current.updateItem({ id: 'item-9', servings: 6 }),
+      );
+      await drainTimers();
+
+      expect(saved).toBe(false);
+      expect(update.fired).toEqual([
+        { input: { id: 'item-9', servings: 6, version: 2 } },
+      ]);
+      expect(reRead.fired).toHaveLength(1);
+      expect(readItemAt(cache)?.version).toBe(3);
+      expect(alertService.alert).toHaveBeenCalledWith(
+        t('errors.changedElsewhereTitle'),
+        t('errors.changedElsewhereLatestShown'),
+      );
+    });
   });
 });

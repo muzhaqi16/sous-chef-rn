@@ -49,6 +49,7 @@ const template = (
   __typename: 'Query',
   mealTemplate: {
     __typename: 'MealTemplate',
+    version: 1,
     id: TEMPLATE_ID,
     name: 'Weeknights',
     description: 'Quick dinners',
@@ -76,6 +77,7 @@ const template = (
           __typename: 'MealTemplateItemEdge',
           node: {
             __typename: 'MealTemplateItem',
+            version: 1,
             id: 'ti-1',
             dayOffset: 0,
             mealType: MealType.Dinner,
@@ -97,6 +99,7 @@ const template = (
           __typename: 'MealTemplateItemEdge',
           node: {
             __typename: 'MealTemplateItem',
+            version: 1,
             id: 'ti-2',
             dayOffset: 2,
             mealType: MealType.Lunch,

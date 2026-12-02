@@ -22,6 +22,7 @@ import { useMealTemplateForEdit } from '../useMealTemplateForEdit';
 
 const item = (id: string, dayOffset: number): MealTemplateItemFragment => ({
   __typename: 'MealTemplateItem',
+  version: 1,
   id,
   dayOffset,
   mealType: MealType.Dinner,

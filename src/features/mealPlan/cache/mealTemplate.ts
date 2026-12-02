@@ -74,6 +74,9 @@ export function writeLocalMealTemplate(
       homeId: input.homeId ?? null,
       home: home && isHeld(cache, home) ? home : null,
       user: { __typename: 'User', id: ownerId },
+      // What the server gives a new row, so an edit queued behind this create
+      // has a version to state.
+      version: 1,
       itemsConnection: {
         __typename: 'MealTemplateItemConnection',
         edges: (input.items ?? []).flatMap(({ id: itemId, ...item }) =>

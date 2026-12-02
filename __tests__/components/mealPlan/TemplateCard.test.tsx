@@ -46,6 +46,7 @@ const makeTemplate = (
   overrides: Partial<MealTemplateDisplayFragment> = {},
 ): MealTemplateDisplayFragment => ({
   __typename: 'MealTemplate',
+  version: 1,
   id: 't1',
   name: 'Weekly Dinner Plan',
   description: 'A balanced dinner plan',

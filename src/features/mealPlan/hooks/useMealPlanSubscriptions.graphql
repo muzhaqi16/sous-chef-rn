@@ -4,6 +4,7 @@
 # every reader of `MealTemplate.itemsConnection`.
 query MealTemplateItemsForEvent($id: ID!, $itemsFirst: Int!) {
   mealTemplate(id: $id) {
+    version
     id
     itemsConnection(first: $itemsFirst) {
       edges {

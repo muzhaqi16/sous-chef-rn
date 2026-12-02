@@ -6,6 +6,8 @@
 import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { readVersion } from '#apollo/utils/entityWriteChain';
+import { alertService } from '#services/alertService';
 import { generateEntityId } from '#utils/generateEntityId';
 import { readRecipeRef } from '#features/mealPlan/cache/mealTemplateItem';
 import { useCreateMealTemplate } from '#features/mealPlan/hooks/useCreateMealTemplate';
@@ -25,20 +27,28 @@ import {
   updateMealTemplateWrite,
   updateMealTemplateItemWrite,
 } from '#features/mealPlan/offline/localWrites';
+import { GetMealTemplateForEditDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 
 export function useMealTemplateEditor() {
   const { t } = useTranslation();
   const client = useApolloClient();
   const { createTemplate: create, creating } = useCreateMealTemplate();
 
+  // A stale version means another member changed the row since: show theirs.
+  const showLatest = () => {
+    void client.refetchQueries({ include: [GetMealTemplateForEditDocument] });
+  };
+
   const updateMealTemplate = useLocalWrite(updateMealTemplateWrite, {
     fallback: t('mealTemplateBuilder.failedToSave'),
+    onVersionConflict: showLatest,
   });
   const addTemplateItem = useLocalWrite(createMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToAddItem'),
   });
   const updateTemplateItem = useLocalWrite(updateMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToSaveItem'),
+    onVersionConflict: showLatest,
   });
   const removeTemplateItem = useLocalWrite(deleteMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToRemoveItem'),
@@ -51,12 +61,22 @@ export function useMealTemplateEditor() {
 
   const updateTemplate = async (
     id: string,
-    input: Omit<UpdateMealTemplateInput, 'id'>,
+    input: Omit<UpdateMealTemplateInput, 'id' | 'version'>,
   ): Promise<boolean> => {
+    const entity = { __typename: 'MealTemplate', id };
+    const version = readVersion(client.cache, entity);
+    if (version === undefined) {
+      alertService.alert(
+        t('labels.error'),
+        t('mealTemplateBuilder.failedToSave'),
+      );
+      return false;
+    }
+
     const settled = await updateMealTemplate.send(
-      { input: { ...input, id } },
+      { input: { ...input, id, version } },
       {
-        entity: { __typename: 'MealTemplate', id },
+        entity,
         fields: {
           name: input.name ?? undefined,
           description: input.description,
@@ -82,9 +102,18 @@ export function useMealTemplateEditor() {
   };
 
   const updateItem = async (
-    input: UpdateMealTemplateItemInput,
+    input: Omit<UpdateMealTemplateItemInput, 'version'>,
   ): Promise<boolean> => {
     const { id, meal, ...flatFields } = input;
+    const entity = { __typename: 'MealTemplateItem', id };
+    const version = readVersion(client.cache, entity);
+    if (version === undefined) {
+      alertService.alert(
+        t('labels.error'),
+        t('mealTemplateBuilder.failedToSaveItem'),
+      );
+      return false;
+    }
     // `meal` is an @oneOf ref naming one of `customMealName` / `recipe`, but
     // the entity carries both, so BOTH are written: the other would keep the
     // value it replaces, and offline no response reconciles it.
@@ -99,8 +128,8 @@ export function useMealTemplateEditor() {
     };
 
     const settled = await updateTemplateItem.send(
-      { input },
-      { entity: { __typename: 'MealTemplateItem', id }, fields: fields },
+      { input: { ...input, version } },
+      { entity, fields: fields },
     );
     return settled.status !== 'failed';
   };

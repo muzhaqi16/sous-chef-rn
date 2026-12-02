@@ -25,4 +25,5 @@ fragment MealTemplateReaders on MealTemplate {
   user {
     id
   }
+  version
 }

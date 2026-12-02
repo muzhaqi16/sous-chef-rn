@@ -276,9 +276,11 @@ subscription MealPlanEvents($homeId: ID!) {
         id
       }
       ... on MealTemplate {
+        version
         id
       }
       ... on MealTemplateItem {
+        version
         id
       }
     }

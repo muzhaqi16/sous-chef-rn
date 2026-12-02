@@ -88,6 +88,9 @@ export function localTemplateItem(
   return {
     __typename: 'MealTemplateItem',
     id,
+    // What the server gives a new row, so an edit queued behind this create
+    // has a version to state.
+    version: 1,
     dayOffset: input.dayOffset,
     mealType: input.mealType,
     customMealName: input.meal.customMealName ?? null,

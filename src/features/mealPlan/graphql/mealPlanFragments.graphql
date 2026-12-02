@@ -60,6 +60,7 @@ fragment MealPlanDisplay on MealPlan {
 #   useMealTemplateEditor.ts (optimistic local-first create write)
 # Kept shared — every consumer needs the identical template shape.
 fragment MealTemplateDisplay on MealTemplate {
+  version
   id
   name
   description
@@ -93,6 +94,7 @@ fragment MealTemplateDisplay on MealTemplate {
 # Read via useFragment by: useMealTemplate.ts
 # Kept shared — every consumer needs the identical item shape.
 fragment MealTemplateItemFragment on MealTemplateItem {
+  version
   id
   dayOffset
   mealType

@@ -83,6 +83,7 @@ jest.mock('#components/atoms/Icon', () => ({
 describe('TemplatePreviewSheet', () => {
   const mockTemplate: MealTemplateDisplayFragment = {
     __typename: 'MealTemplate',
+    version: 1,
     id: 'tmpl-1',
     name: 'Weekly Healthy',
     description: 'A healthy weekly plan',
