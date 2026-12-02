@@ -548,10 +548,9 @@ enum AppTheme {
   SYSTEM
 }
 
-"""Authentication response containing tokens"""
+"""A signed-in session: its tokens and the account it is for."""
 type AuthPayload {
-  accessToken: String!
-  refreshToken: String!
+  session: SessionTokens!
   user: User!
 }
 
@@ -3486,10 +3485,9 @@ meaning on a password sign-in, and a nullable field there would read as a
 promise that path does not keep.
 """
 type DeviceCredentialSessionPayload {
-  accessToken: String!
   """The credential's new expiry, extended by this exchange."""
   credentialExpiresAt: DateTime!
-  refreshToken: String!
+  session: SessionTokens!
   user: User!
 }
 
@@ -4437,9 +4435,15 @@ type Home {
     """Page size: default 20, at most 100"""
     first: Int
   ): PurchaseConnection!
+  """
+  The home's shopping lists, oldest first by default. The one read of a
+  home's lists; every list the caller can read is me.shoppingListsConnection.
+  """
   shoppingListsConnection(
     """Resume after this cursor: a previous page's endCursor"""
     after: String
+    """Narrows the list: every field given must match"""
+    filters: ShoppingListFilters
     """Page size: default 20, at most 100"""
     first: Int
   ): ShoppingListConnection!
@@ -6531,66 +6535,6 @@ Always include a __typename so the variant can be discriminated.
 """
 union MarkStorageLocationAsDefaultResult = ConflictError | ForbiddenError | MarkStorageLocationAsDefaultPayload | NotFoundError | ValidationError
 
-"""
-Input to restore a previously-dismissed item so it can be suggested again.
-"""
-input MarkSuggestionActiveInput {
-  """
-  A CUID2 minted per restore for an offline queue: a resend under a spent key writes nothing, so it never undoes a later markSuggestionDismissed
-  """
-  idempotencyKey: ID
-  """Catalog item to start suggesting again."""
-  itemId: ID!
-  """Which surface to restore it on (pantry vs shopping)."""
-  surface: SuggestionSurface!
-}
-
-type MarkSuggestionActivePayload {
-  """Always false — the item can be suggested again on this surface."""
-  dismissed: Boolean!
-  """The item the dismissal was removed for."""
-  itemId: ID!
-  """Surface the item was restored on."""
-  surface: SuggestionSurface!
-}
-
-"""
-Result of MarkSuggestionActive. Select on MarkSuggestionActivePayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union MarkSuggestionActiveResult = ConflictError | ForbiddenError | MarkSuggestionActivePayload | NotFoundError | ValidationError
-
-"""
-Input to hide a catalog item from a user's suggestions on a given surface.
-"""
-input MarkSuggestionDismissedInput {
-  """
-  A CUID2 minted per dismissal for an offline queue: a resend under a spent key writes nothing, so it never undoes a later markSuggestionActive
-  """
-  idempotencyKey: ID
-  """Catalog item to stop suggesting."""
-  itemId: ID!
-  """Which surface to hide it from (pantry vs shopping)."""
-  surface: SuggestionSurface!
-}
-
-type MarkSuggestionDismissedPayload {
-  """Always true — the item is now dismissed on this surface."""
-  dismissed: Boolean!
-  """The item the dismissal applies to."""
-  itemId: ID!
-  """Surface the dismissal applies to."""
-  surface: SuggestionSurface!
-}
-
-"""
-Result of MarkSuggestionDismissed. Select on MarkSuggestionDismissedPayload for the
-success case; every other member is a business error carrying a message.
-Always include a __typename so the variant can be discriminated.
-"""
-union MarkSuggestionDismissedResult = ConflictError | ForbiddenError | MarkSuggestionDismissedPayload | NotFoundError | ValidationError
-
 """Meal plan for organizing meals over a period"""
 type MealPlan {
   """What the plan's meals cost; null when none was recorded."""
@@ -8150,24 +8094,6 @@ type Mutation {
   """
   markStorageLocationAsDefault(input: MarkStorageLocationAsDefaultInput!): MarkStorageLocationAsDefaultResult!
   """
-  Mark a previously-dismissed item active again so it can appear in your
-  suggestions on the given surface. Restoring an item not dismissed, or a
-  resend under a spent idempotencyKey, writes nothing and answers as the first
-  send did.
-  """
-  markSuggestionActive(input: MarkSuggestionActiveInput!): MarkSuggestionActiveResult!
-  """
-  Mark a catalog item dismissed from your pantry or shopping suggestions
-  ("stop suggesting this"). Non-destructive and reversible via
-  markSuggestionActive — the item's history and frequency data are preserved.
-  Affects the RECENTLY_DELETED, FREQUENTLY_ADDED, and POPULAR sources on the
-  chosen surface; low-stock and expiring-soon alerts are never suppressed.
-  Dismissals are per-user, so on shared lists/homes only your own
-  suggestions are affected. Dismissing an item already dismissed, or a resend
-  under a spent idempotencyKey, writes nothing and answers as the first send did.
-  """
-  markSuggestionDismissed(input: MarkSuggestionDismissedInput!): MarkSuggestionDismissedResult!
-  """
   Move every purchased line not yet stocked to the home's default pantry; home
   lists only. The lines stay on the list, stamped
   purchaseInfo.movedToPantryAt, so a repeat acts on nothing (total: 0).
@@ -8388,6 +8314,18 @@ type Mutation {
   Requires user to have edit permissions in the home
   """
   updateStorageLocation(input: UpdateStorageLocationInput!): UpdateStorageLocationResult!
+  """
+  Hide a catalog item from your pantry or shopping suggestions ("stop
+  suggesting this"), or let it be suggested again. Non-destructive: the
+  item's history and frequency data are preserved. Affects the
+  RECENTLY_DELETED, FREQUENTLY_ADDED, and POPULAR sources on the chosen
+  surface; low-stock and expiring-soon alerts are never suppressed.
+  Dismissals are per-user, so on shared lists/homes only your own
+  suggestions are affected. Setting the state the item already has, or a
+  resend under a spent idempotencyKey, writes nothing and answers as the
+  first send did.
+  """
+  updateSuggestionDismissal(input: UpdateSuggestionDismissalInput!): UpdateSuggestionDismissalResult!
   """Update a template item"""
   updateTemplateItem(input: UpdateTemplateItemInput!): UpdateTemplateItemResult!
   """
@@ -11207,12 +11145,6 @@ type Query {
     today: LocalDate!
   ): MealPlan
   """
-  The account's device credentials - the signed-in-devices list. Live entries
-  only; a revoked or expired credential is not shown, because it is not
-  something a person can act on.
-  """
-  deviceCredentials: [DeviceCredential!]!
-  """
   The caller's devices, narrowed by filters. An administrator reads every
   user's devices, or one user's through filters.userId.
   """
@@ -11258,13 +11190,6 @@ type Query {
     """The token from the invite link"""
     token: String!
   ): HomeInvite
-  """Get homes where the current user is a member."""
-  homes(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): HomeConnection!
   """
   Fetch a single item by its ID. An id a merge removed returns the item it
   was merged into.
@@ -11368,36 +11293,11 @@ type Query {
     """
     orderBy: [MealTemplateOrder!]
   ): MealTemplateConnection!
-  """
-  Every server-owned feature flag resolved for the caller: one entry per
-  FeatureFlagName. Read it at sign-in and on resync and keep it for offline
-  use; an operation behind a flag that is off is refused with
-  FEATURE_DISABLED whatever the client cached.
-  """
-  myFeatureFlags: [FeatureFlagState!]!
-  """
-  Everything the caller sent for review, newest first, as one timeline: their
-  reports on people, recipes and reviews, their reports on items and photos,
-  their suggested edits, and the photos they uploaded for moderation. A photo
-  approved on arrival was never sent for review and is not listed.
-  """
-  myReviewSubmissions(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): ReviewSubmissionConnection!
   """Fetch a single notification by its ID."""
   notification(
     """The id of the Notification to read"""
     id: ID!
   ): Notification
-  """
-  The signed-in caller's notification badge: the unread count and whether an
-  unread notification is URGENT. Every notification write that changes it
-  returns it too.
-  """
-  notificationSummary: NotificationSummary!
   """What a client's queue and pulls have to keep to. It needs no session."""
   offlineLimits: OfflineLimits!
   """
@@ -11419,15 +11319,15 @@ type Query {
     id: ID!
   ): PantryItem
   """
-  pantryItem(id:) for many ids in one read: the stacks the caller may view,
-  in the order asked, each once. An id a merge absorbed reads as its
-  survivor; one naming no stack, or a stack the caller cannot view, is left
-  out. At most 100 ids; more is VALIDATION_FAILED on ids.
+  pantryItem(id:) for many ids in one read: one entry per id, in the order
+  asked. An id a merge absorbed reads as its survivor; one naming no stack,
+  or a stack the caller cannot view, reads null. At most 100 ids; more is
+  VALIDATION_FAILED on ids.
   """
   pantryItemsByIds(
     """The ids of the PantryItems to read"""
     ids: [ID!]!
-  ): [PantryItem!]!
+  ): [PantryItem]!
   """
   Ingredient lines a user pastes, read as a capture reads them: amount, unit,
   name, handling and catalog candidates. Writes nothing.
@@ -11533,16 +11433,6 @@ type Query {
     today: LocalDate
   ): [RecipeSuggestion!]!
   """
-  The calling user's own recipes — both those they created and those they
-  saved.
-  """
-  recipes(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): RecipeConnection!
-  """
   Catalog candidates for each line of a receipt, whichever parser read it:
   the printed code first, then a receipt alias at the receipt's chain, then
   the store's own item number, then scored search. Reads only; check the
@@ -11591,8 +11481,6 @@ type Query {
     """The pantry item's id"""
     pantryItemId: ID!
   ): [RankedUnit!]!
-  """List all folder names the user has organized saved recipes into."""
-  savedRecipeFolders: [String!]!
   """
   Search items with cursor-based pagination (Relay spec).
   
@@ -11675,39 +11563,19 @@ type Query {
     id: ID!
   ): ShoppingListItem
   """
-  shoppingListItem(id:) for many ids in one read: the items the caller may
-  view, in the order asked, each once. One missing, removed, or on a list the
-  caller cannot view is left out. At most 100 ids; more is VALIDATION_FAILED
-  on ids.
+  shoppingListItem(id:) for many ids in one read: one entry per id, in the
+  order asked. One missing, removed, or on a list the caller cannot view
+  reads null. At most 100 ids; more is VALIDATION_FAILED on ids.
   """
   shoppingListItemsByIds(
     """The ids of the ShoppingListItems to read"""
     ids: [ID!]!
-  ): [ShoppingListItem!]!
+  ): [ShoppingListItem]!
   """
   Where a shopping list costs less, line by line. Refused as a read of the
   list is to a caller who cannot read it.
   """
   shoppingListStoreSavings(input: ShoppingListStoreSavingsInput!): ShoppingListStoreSavings!
-  """
-  Get shopping lists accessible to the current user (owned, collaborated, or home-based).
-  The default list is `filters: { isDefault: true }`; a list's collaborators
-  are ShoppingList.collaboratorsConnection.
-  
-  homeId narrows the page to one home's lists, which the caller must be
-  able to view (FORBIDDEN otherwise); it never widens the
-  owner/collaborator/member scope the caller already has.
-  """
-  shoppingLists(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Narrows the list: every field given must match"""
-    filters: ShoppingListFilters
-    """Page size: default 20, at most 100"""
-    first: Int
-    """Only this home's; every one the caller may read when omitted"""
-    homeId: ID
-  ): ShoppingListConnection!
   """
   Get a single storage location by ID
   Requires user to be a member of the home
@@ -12216,8 +12084,6 @@ type Recipe {
   Whether the recipe was imported from an external source rather than created in the app.
   """
   isExternal: Boolean!
-  """Whether status is PUBLISHED."""
-  isPublished: Boolean!
   """
   Whether the viewer has saved this recipe; false for an anonymous viewer.
   """
@@ -13213,10 +13079,11 @@ Always include a __typename so the variant can be discriminated.
 """
 union RefreshResult = AuthenticationError | ConflictError | ForbiddenError | NotFoundError | RefreshTokenPayload | ValidationError
 
-"""Token refresh response"""
+"""
+The renewed session: a new access token and the refresh token that replaces the one sent.
+"""
 type RefreshTokenPayload {
-  accessToken: String!
-  refreshToken: String!
+  session: SessionTokens!
 }
 
 """Sub-input for regional/locale settings"""
@@ -14040,8 +13907,6 @@ type ShoppingList {
   householdInviteLink: ShareLink
   """The list's unique identifier"""
   id: ID!
-  """Whether status is COMPLETED; always in step with status"""
-  isCompleted: Boolean!
   """
   Whether the list is marked as a default list. markShoppingListAsDefault
   sets it and clears it on every other list the caller owns; deleting a
@@ -14060,12 +13925,6 @@ type ShoppingList {
   the server does not make them on its own.
   """
   isRecurring: Boolean!
-  """
-  Whether the list is a reusable template, set with markAsTemplate. A client
-  copies a template into a new list with createShoppingList and
-  addItemsToShoppingList.
-  """
-  isTemplate: Boolean!
   """
   The items on the list, newest first by default, optionally narrowed by filters
   """
@@ -14392,14 +14251,15 @@ which part of the list changed.
 union ShoppingListEventNode = ShoppingList | ShoppingListCollaborator | ShoppingListItem
 
 input ShoppingListFilters {
-  isCompleted: Boolean
   isDefault: Boolean
   isRecurring: Boolean
-  isTemplate: Boolean
   """
   Every word of it, in any order and ignoring case and punctuation, in the list's name or description
   """
   search: String
+  """
+  Only lists in this status; a template is TEMPLATE, a completed list COMPLETED
+  """
   status: ListStatus
   tags: [String!]
 }
@@ -17287,6 +17147,38 @@ Always include a __typename so the variant can be discriminated.
 union UpdateStorageLocationResult = ConflictError | ForbiddenError | NotFoundError | UpdateStorageLocationPayload | ValidationError
 
 """
+Whether a catalog item is hidden from a user's suggestions on one surface.
+"""
+input UpdateSuggestionDismissalInput {
+  """True stops suggesting it; false lets it be suggested again."""
+  dismissed: Boolean!
+  """
+  A CUID2 minted per write for an offline queue: a resend under a spent key writes nothing, so it never undoes a later write
+  """
+  idempotencyKey: ID
+  """The catalog item."""
+  itemId: ID!
+  """Which surface (pantry vs shopping)."""
+  surface: SuggestionSurface!
+}
+
+type UpdateSuggestionDismissalPayload {
+  """Whether the item is now hidden from suggestions on this surface."""
+  dismissed: Boolean!
+  """The item the dismissal applies to."""
+  itemId: ID!
+  """Surface the dismissal applies to."""
+  surface: SuggestionSurface!
+}
+
+"""
+Result of UpdateSuggestionDismissal. Select on UpdateSuggestionDismissalPayload for the
+success case; every other member is a business error carrying a message.
+Always include a __typename so the variant can be discriminated.
+"""
+union UpdateSuggestionDismissalResult = ConflictError | ForbiddenError | NotFoundError | UpdateSuggestionDismissalPayload | ValidationError
+
+"""
 Changes to one template meal, by the template's owner or a member of its
 home with a role of MEMBER or above. An omitted field stays unchanged. A
 recipe the meal names must be one the caller can see.
@@ -17558,6 +17450,12 @@ type User {
   """
   defaultHomeId: ID
   """
+  The user's device credentials, the signed-in-devices list. Live entries
+  only; a revoked or expired credential is not shown. Empty for anyone but
+  the user themselves.
+  """
+  deviceCredentials: [DeviceCredential!]!
+  """
   The user's dietary restrictions, cuisine and ingredient preferences and
   nutrition targets. Null unless the caller is this user or an admin.
   """
@@ -17587,6 +17485,24 @@ type User {
   email: EmailAddress
   """Null unless the caller is this user or an admin. See email."""
   emailVerified: Boolean
+  """
+  Every server-owned feature flag resolved for the user: one entry per
+  FeatureFlagName. Read it at sign-in and on resync and keep it for offline
+  use; an operation behind a flag that is off is refused with
+  FEATURE_DISABLED whatever the client cached. Empty for anyone but the user
+  themselves.
+  """
+  featureFlags: [FeatureFlagState!]!
+  """
+  The homes the user is an ACTIVE member of, newest first. Empty for anyone
+  but the user themselves.
+  """
+  homesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): HomeConnection!
   """The user's unique identifier"""
   id: ID!
   """
@@ -17604,6 +17520,12 @@ type User {
   unless the caller is this user or an admin.
   """
   notificationPreferences: NotificationPreferences
+  """
+  The user's notification badge: the unread count and whether an unread
+  notification is URGENT. Every notification write that changes it returns
+  it too. Null for anyone but the user themselves.
+  """
+  notificationSummary: NotificationSummary
   """
   The user's notifications, most recently sent first by default. Empty
   unless the caller is this user or an admin.
@@ -17661,8 +17583,36 @@ type User {
   author) it nulled the list containing it.
   """
   purchaseStats: PurchaseStats
+  """
+  The user's own recipes, those they created and those they saved, newest
+  first. Empty for anyone but the user themselves.
+  """
+  recipesConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): RecipeConnection!
+  """
+  Everything the user sent for review, newest first, as one timeline: their
+  reports on people, recipes and reviews, their reports on items and photos,
+  their suggested edits, and the photos they uploaded for moderation. A photo
+  approved on arrival was never sent for review and is not listed. Empty for
+  anyone but the user themselves.
+  """
+  reviewSubmissionsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): ReviewSubmissionConnection!
   """Null unless the caller is this user or an admin. See email."""
   role: UserRole
+  """
+  The folder names the user has organized saved recipes into. Empty for
+  anyone but the user themselves.
+  """
+  savedRecipeFolders: [String!]!
   """
   Recipes the user saved, most recently saved first by default. Empty unless
   the caller is this user or an admin.
@@ -17687,6 +17637,20 @@ type User {
     """Page size: default 20, at most 100"""
     first: Int
   ): ShoppingListOwnershipConnection!
+  """
+  Every shopping list the user can read: owned, collaborated, or in one of
+  their homes, most recently updated first by default. The default list is
+  `filters: { isDefault: true }`; a home's lists alone are
+  Home.shoppingListsConnection. Empty for anyone but the user themselves.
+  """
+  shoppingListsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Narrows the list: every field given must match"""
+    filters: ShoppingListFilters
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): ShoppingListConnection!
 }
 
 """
