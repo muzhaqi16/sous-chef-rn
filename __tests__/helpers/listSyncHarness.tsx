@@ -28,7 +28,6 @@ import { createHeldFieldLink } from '#apollo/links/heldFieldLink';
 import { createAnswerNotesLink } from '#apollo/links/answerNotesLink';
 import { FEATURE_ANSWER_NOTES } from '#features/registry.cache';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { LOCAL_REPLICA_ON } from './listRowSeed';
 import { clearPositions } from '#apollo/feed/feedPositions';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
@@ -58,7 +57,6 @@ import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingLi
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { usePendingMutationCount } from '#hooks/offline/usePendingMutationCount';
 import type { UpdateShoppingListItemInput } from '#graphql/generated/schemaTypes';
-import { isAbortError } from '#features/shoppingList/utils/abort';
 import { completeAnswer } from './apolloMockProvider';
 import { withDeadline } from './cacheWaits';
 import { operationLog } from './operationLog';
@@ -90,10 +88,6 @@ export const OTHER_USER = {
   email: 'other@souschef.dev',
 };
 export const LIST_ID = 'list-1';
-
-// The suite on the row store, as the spike build runs:
-// `FEATURE_FLAGS=localReplica=on npx jest --testPathPattern __tests__/sync/`.
-const ROWS_ON = LOCAL_REPLICA_ON;
 
 /** An access token the refresh scheduler can read, expiring in an hour. */
 const ACCESS_TOKEN = [
@@ -175,7 +169,6 @@ export class ListServer {
   private readonly lostReplies = new Map<string, () => void>();
   private readonly held: Array<{
     name: string;
-    matches: (variables: Variables) => boolean;
     received: () => void;
     released: Promise<void>;
     delivered: () => void;
@@ -265,13 +258,13 @@ export class ListServer {
   }
 
   /**
-   * Holds the next answer to `document` whose variables match: taken as the
-   * server stands when the request arrives, handed over only on `release`.
+   * Holds the next answer to `document`: taken as the server stands when the
+   * request arrives, handed over only on `release`.
    */
-  holdNextAnswer(
-    document: DocumentNode,
-    matches: (variables: Variables) => boolean = () => true,
-  ): { received: Promise<void>; release: () => Promise<void> } {
+  holdNextAnswer(document: DocumentNode): {
+    received: Promise<void>;
+    release: () => Promise<void>;
+  } {
     let release = () => {};
     const released = new Promise<void>(resolve => {
       release = resolve;
@@ -286,7 +279,6 @@ export class ListServer {
     });
     this.held.push({
       name: operationNameOf(document),
-      matches,
       received,
       released,
       delivered,
@@ -771,9 +763,7 @@ export class ListServer {
             data,
           ) as ApolloLink.Result['data'],
         };
-        const hold = this.held.find(
-          entry => entry.name === name && entry.matches(operation.variables),
-        );
+        const hold = this.held.find(entry => entry.name === name);
         if (hold) {
           this.held.splice(this.held.indexOf(hold), 1);
           this.withheld += 1;
@@ -961,17 +951,13 @@ export class ListSyncHarness {
   async open(listId = LIST_ID): Promise<void> {
     this.rendered?.unmount();
     this.latest = null;
-    if (ROWS_ON) {
-      // As launch's restore step does, where it ran before this client.
-      restoreReplica(this.client.cache, REPLICA_SCOPES, ROW_MUTATORS);
-      await act(async () => {
-        feedEngine.start([SyncScopeKind.ShoppingList]);
-        await settleFeed(this.server);
-      });
-      if (!heldReplicaWrites()) {
-        throw new Error('The replica did not open with localReplica on');
-      }
-    }
+    // As launch's restore step does, where it ran before this client.
+    restoreReplica(this.client.cache, REPLICA_SCOPES, ROW_MUTATORS);
+    await act(async () => {
+      feedEngine.start([SyncScopeKind.ShoppingList]);
+      await settleFeed(this.server);
+    });
+    if (!heldReplicaWrites()) throw new Error('The replica did not open');
     const client = this.client;
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(ApolloProvider, { client, children });
@@ -1059,24 +1045,15 @@ export class ListSyncHarness {
     await act(async () => {
       await queueManager.processQueue();
       await queueManager.whenIdle();
-      if (ROWS_ON) await settleFeed(this.server);
+      await settleFeed(this.server);
     });
   }
 
-  /**
-   * A re-read of the list, sent now and answered only when told: the lines to
-   * buy on Apollo's cache, the feed's full read on the row store.
-   */
+  /** The feed's full read of the list, sent now and answered only when told. */
   async lateRead(listId = LIST_ID): Promise<{ release: () => Promise<void> }> {
-    const held = ROWS_ON
-      ? this.server.holdNextAnswer(ListFeedSnapshotDocument)
-      : this.server.holdNextAnswer(
-          GetShoppingListItemsFilteredDocument,
-          variables => variables.isPurchased === false,
-        );
+    const held = this.server.holdNextAnswer(ListFeedSnapshotDocument);
     act(() => {
-      if (ROWS_ON) feedEngine.refresh(SyncScopeKind.ShoppingList, listId);
-      else void this.client.refetchObservableQueries();
+      feedEngine.refresh(SyncScopeKind.ShoppingList, listId);
     });
     await held.received;
     return held;
@@ -1086,24 +1063,15 @@ export class ListSyncHarness {
   async deliver(held: { release: () => Promise<void> }): Promise<void> {
     await act(async () => {
       await held.release();
-      if (ROWS_ON) await settleFeed(this.server);
+      await settleFeed(this.server);
     });
   }
 
   /** The device asks the server again for what is on screen, as a resync does. */
   async receive(): Promise<void> {
-    if (ROWS_ON) {
-      await act(async () => {
-        feedEngine.catchUp();
-        await settleFeed(this.server);
-      });
-      return;
-    }
     await act(async () => {
-      await this.client.refetchObservableQueries().catch((error: unknown) => {
-        // A re-read supersedes one still on its way; the app's refetch skips it.
-        if (!isAbortError(error)) throw error;
-      });
+      feedEngine.catchUp();
+      await settleFeed(this.server);
     });
   }
 
@@ -1115,11 +1083,9 @@ export class ListSyncHarness {
     flushCachePersistence();
     this.rendered?.unmount();
     this.rendered = null;
-    if (ROWS_ON) {
-      feedEngine.stop();
-      clearPositions();
-      endReplicaProcess();
-    }
+    feedEngine.stop();
+    clearPositions();
+    endReplicaProcess();
     queueStore.invalidateCache();
     queueStore.setCurrentUserId(USER.id);
     this.client = createApolloClient();
@@ -1163,15 +1129,13 @@ export class ListSyncHarness {
   async stop(): Promise<void> {
     this.rendered?.unmount();
     this.rendered = null;
-    if (ROWS_ON) {
-      feedEngine.stop();
-      clearPositions();
-      resetSessionScopedStores();
-      endReplicaProcess();
-      // A pass here is real only if the list never read Apollo's cache.
-      if (this.server.received(GetShoppingListItemsFilteredDocument) > 0) {
-        throw new Error('The list read Apollo, not the row store');
-      }
+    feedEngine.stop();
+    clearPositions();
+    resetSessionScopedStores();
+    endReplicaProcess();
+    // A pass here is real only if the list never read Apollo's cache.
+    if (this.server.received(GetShoppingListItemsFilteredDocument) > 0) {
+      throw new Error('The list read Apollo, not the row store');
     }
     // A drain the test scheduled would otherwise run in the next one.
     queueManager.cancelPendingDrain();

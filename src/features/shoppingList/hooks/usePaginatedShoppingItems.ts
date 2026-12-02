@@ -58,9 +58,9 @@ type UsePaginatedShoppingItemsResult = HookReturn<
  * on `itemsConnection` is what keeps their cache entries separate.
  */
 /**
- * The list's lines: from the row store while the \`localReplica\` flag is on,
- * else from Apollo. Both are called, the other one skipped, so the hooks a
- * render calls never change.
+ * The list's lines: from the row store while it is open, else from Apollo.
+ * Both are called, the other one skipped, so the hooks a render calls never
+ * change.
  */
 export function usePaginatedShoppingItems(
   options: UsePaginatedShoppingItemsOptions,

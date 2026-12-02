@@ -323,8 +323,8 @@ export const updateSuggestionDismissalWrite = bindLocalWrite(
   updateSuggestionDismissal,
 );
 
-// What the storage location writes change in the replica's rows, while
-// `localReplica` is on. A location is its home's row.
+// What the storage location writes change in the replica's rows, while it is
+// open. A location is its home's row.
 
 /** A location a create makes, whole, taken as it is made. */
 type CompletedLocation = { locationRow?: StorageLocationFields };

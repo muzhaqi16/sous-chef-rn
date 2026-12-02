@@ -9,6 +9,7 @@ import { useUserSubscriptions } from '#hooks/subscriptions/useUserSubscriptions'
 import { useDeviceTimezoneSync } from '#features/notifications/hooks/useDeviceTimezoneSync';
 import { useMarkPushOpenedRead } from '#features/notifications/hooks/useMarkPushOpenedRead';
 import { useAccountCurrencySync } from '#features/profile/hooks/useAccountCurrencySync';
+import { useServerFeatureFlagsRead } from '#hooks/settings/useFeatureFlag';
 
 interface AuthenticatedSubscriptionsProps {
   userId: string;
@@ -38,6 +39,7 @@ export const AuthenticatedSubscriptions: React.FC<
   // on another device reaches this one only through the resync's re-read.
   useDeviceTimezoneSync();
   useAccountCurrencySync();
+  useServerFeatureFlagsRead();
   // A push can be opened before this mounts; it is marked read once it does.
   useMarkPushOpenedRead();
 

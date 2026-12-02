@@ -72,12 +72,12 @@ export interface RowFragmentOptions<TData> {
 }
 
 /**
- * A row read by its own fragment: from Apollo's cache, or with the
- * `localReplica` flag on from the replica. The replica holds every field the
- * row's readers select (`listedFragmentsCoverCells.test.ts` holds each read to
- * its table), so a fragment's selection picked out of it is the fragment's
- * whole answer, unless a field it selects was never filled; then the read is
- * partial, as Apollo's is.
+ * A row read by its own fragment: from the replica while it is open, else
+ * from Apollo's cache. The replica holds every field the row's readers select
+ * (`listedFragmentsCoverCells.test.ts` holds each read to its table), so a
+ * fragment's selection picked out of it is the fragment's whole answer, unless
+ * a field it selects was never filled; then the read is partial, as Apollo's
+ * is.
  */
 export function useRowFragment<TData, TRow>(
   table: RowTable<TRow, unknown>,

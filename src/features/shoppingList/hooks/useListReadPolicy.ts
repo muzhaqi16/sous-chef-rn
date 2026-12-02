@@ -2,7 +2,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { positionOf, subscribeToPositions } from '#apollo/feed/feedPositions';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { holdListInMemory } from '../offline/listShards';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,8 +21,6 @@ const SYNCED_READ: { fetchPolicy: 'cache-first'; refetchOn: false } = {
 export function useListReadPolicy(
   listId: string | null | undefined,
 ): typeof SYNCED_READ | undefined {
-  const feedOn = useFeatureFlag('listChangeFeed');
-
   // Before the first read below it: a stored list counts as held. Adjusting
   // state while rendering, as an effect would run after that read has missed.
   const [inMemory, setInMemory] = useState<string | null>(null);
@@ -34,7 +31,7 @@ export function useListReadPolicy(
 
   const synced = useSyncExternalStore(
     subscribeToPositions,
-    () => feedOn && !!listId && positionOf(listId) !== undefined,
+    () => !!listId && positionOf(listId) !== undefined,
   );
 
   useEffect(() => {

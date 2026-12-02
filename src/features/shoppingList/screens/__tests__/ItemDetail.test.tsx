@@ -1,12 +1,11 @@
 import {
   dropReplicaForSeeds,
   landListRows,
-  LOCAL_REPLICA_ON,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
 
-// With `localReplica` on, the seeds land as rows and the readers read them there.
+// The seeds land as rows and the readers read them there.
 beforeEach(openReplicaForSeeds);
 afterEach(() => {
   clearPositions();
@@ -15,28 +14,20 @@ afterEach(() => {
 ('use no memo');
 
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { ApolloClient, ApolloLink } from '@apollo/client';
-import { ApolloProvider } from '@apollo/client/react';
-import { MockLink } from '@apollo/client/testing';
+import { fireEvent, screen } from '@testing-library/react-native';
+import type { MockLink } from '@apollo/client/testing';
 import {
-  completeMockedResponse,
   recordMock,
   renderWithApollo,
   seedCache,
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { makeCache } from '#apollo/cache';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { createOfflineReadLink } from '#apollo/links/offlineReadLink';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import { useStore } from '#store';
 import { kitTestIDs } from '#components/testIDs';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { ShoppingListItemDetail } from '../ItemDetail';
-import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetShoppingListItemDocument } from '../useShoppingListItemDetail.generated';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -140,9 +131,8 @@ describe('ShoppingListItemDetail', () => {
   const route = { params: { listId: 'sl1', itemId: 'si1' } };
 
   /**
-   * The detail, open on `line`, its read landed. With the replica open the
-   * line is its row in a list the feed read in full, and the detail asks
-   * nothing; `more` answers what else the screen reads.
+   * The detail, open on `line`: its row in a list the feed read in full, so
+   * the detail asks nothing; `more` answers what else the screen reads.
    */
   async function openDetail(
     line: Record<string, unknown> | null,
@@ -150,7 +140,7 @@ describe('ShoppingListItemDetail', () => {
   ) {
     // Lands as the feed's row, completed for every field the feed reads.
     const cache = seedCache([]);
-    if (line && LOCAL_REPLICA_ON) {
+    if (line) {
       seedQuery(cache, {
         query: GetShoppingListItemDocument,
         variables: { id: 'si1' },
@@ -162,22 +152,16 @@ describe('ShoppingListItemDetail', () => {
         { table: 'shopping_list_item', row: { id: 'si1', unit: null } },
       ]);
     }
-    if (LOCAL_REPLICA_ON) {
-      holdPosition('sl1', {
-        kind: 'SHOPPING_LIST',
-        cursor: 'c1',
-        snapshotAt: 0,
-      });
-    }
+    holdPosition('sl1', {
+      kind: 'SHOPPING_LIST',
+      cursor: 'c1',
+      snapshotAt: 0,
+    });
     renderWithApollo(<ShoppingListItemDetail route={route} />, {
       cache,
       links: [log.link],
-      operationMocks: [
-        ...(LOCAL_REPLICA_ON ? [] : [buildItemMock('si1', line)]),
-        ...more,
-      ],
+      operationMocks: more,
     });
-    if (!LOCAL_REPLICA_ON) await log.landed(GetShoppingListItemDocument);
   }
 
   it('opens the line’s edit', async () => {
@@ -784,215 +768,5 @@ describe('ShoppingListItemDetail', () => {
   it('says a line the server holds nothing for is not found', async () => {
     await openDetail(null);
     expect(screen.getByText('Item not found')).toBeTruthy();
-  });
-
-  // The list's row caches a subset of what the detail selects, so the detail's
-  // own query is an incomplete cache read until it has answered once. Known
-  // offline, the real `offlineReadLink` answers that miss with `data: null`;
-  // before the device reports its link (or with only the breaker open) the miss
-  // goes to the network and fails there with `data: undefined`.
-  // Apollo's read only: with the replica open the detail reads its row and
-  // asks nothing (`rowListReaders.test.tsx`). Goes with that path.
-  const describeOnApollo = LOCAL_REPLICA_ON ? describe.skip : describe;
-  describeOnApollo('when the detail query cannot be answered', () => {
-    const LIST_VARIABLES = { id: 'sl1', first: 50, isPurchased: false };
-    const initialNetwork = useStore.getState();
-
-    afterEach(() => {
-      useStore.setState({
-        isOnline: initialNetwork.isOnline,
-        apiReachable: initialNetwork.apiReachable,
-      });
-      act(() => {
-        unconfirmedCreates.confirm('si1');
-      });
-    });
-
-    const listRowMock = () =>
-      recordMock(GetShoppingListItemsFilteredDocument, {
-        data: {
-          shoppingList: {
-            id: 'sl1',
-            itemsConnection: {
-              edges: [
-                {
-                  node: {
-                    id: 'si1',
-                    itemName: 'Bread',
-                    category: 'Bakery',
-                    notes: 'Get whole wheat',
-                    item: null,
-                  },
-                },
-              ],
-            },
-          },
-        },
-      }).mock;
-
-    const detailMock = () =>
-      recordMock(GetShoppingListItemDocument, {
-        data: {
-          shoppingListItem: {
-            id: 'si1',
-            itemName: 'Bread',
-            category: 'Bakery',
-            item: null,
-            storeInfo: { preferredStore: { id: 'store-1', name: 'Costco' } },
-          },
-        },
-      }).mock;
-
-    const failingDetailMock = () =>
-      recordMock(GetShoppingListItemDocument, {
-        error: new Error('Network request failed'),
-      }).mock;
-
-    /**
-     * The production cache and offline link, in front of a mocked API.
-     * `offline`: the device has reported no link. `failing`: it has not, and
-     * the request fails in transport.
-     */
-    async function renderDetail({
-      listCached,
-      network,
-      detail = network === 'failing' ? failingDetailMock() : detailMock(),
-    }: {
-      listCached: boolean;
-      network: 'online' | 'offline' | 'failing';
-      detail?: MockLink.MockedResponse;
-    }) {
-      const client = new ApolloClient({
-        cache: makeCache(),
-        link: ApolloLink.from([
-          log.link,
-          createOfflineReadLink(),
-          new MockLink([listRowMock(), detail].map(completeMockedResponse)),
-        ]),
-        defaultOptions: APOLLO_DEFAULT_OPTIONS,
-      });
-      if (listCached) {
-        await client.query({
-          query: GetShoppingListItemsFilteredDocument,
-          variables: LIST_VARIABLES,
-        });
-      }
-      if (network === 'offline') {
-        act(() => {
-          useStore.setState({ isOnline: false, apiReachable: null });
-        });
-      }
-      return render(
-        <ApolloProvider client={client}>
-          <ShoppingListItemDetail route={route} />
-        </ApolloProvider>,
-      );
-    }
-
-    it.each(['offline', 'failing'] as const)(
-      'renders the cached row (%s) instead of loading or not-found',
-      async network => {
-        await renderDetail({ listCached: true, network });
-
-        await log.landed(GetShoppingListItemDocument);
-        expect(screen.getByText('Bakery')).toBeTruthy();
-        expect(screen.getAllByText('Bread')[0]).toBeTruthy();
-        expect(screen.getByText('Get whole wheat')).toBeTruthy();
-        expect(screen.queryByTestId(kitTestIDs.stateLoading)).toBeNull();
-        expect(screen.queryByText('Item not found')).toBeNull();
-      },
-    );
-
-    it('claims nothing the row does not hold', async () => {
-      await renderDetail({ listCached: true, network: 'offline' });
-
-      await log.landed(GetShoppingListItemDocument);
-      expect(screen.getByText('Bakery')).toBeTruthy();
-      expect(screen.getByTestId(shoppingListTestIDs.itemPartial)).toBeTruthy();
-      // Never fetched, so neither "no history" nor "added: never" is known.
-      expect(screen.queryByText('No purchase history available')).toBeNull();
-      expect(screen.queryByText('Additional Details')).toBeNull();
-      expect(screen.queryByText('Added On')).toBeNull();
-      expect(screen.queryByText('Never')).toBeNull();
-    });
-
-    it('renders a line created here without asking the server for it', async () => {
-      unconfirmedCreates.mark('si1');
-      const noSuchLine = recordMock(GetShoppingListItemDocument, {
-        data: { shoppingListItem: null },
-      });
-      await renderDetail({
-        listCached: true,
-        network: 'online',
-        detail: noSuchLine.mock,
-      });
-
-      expect(screen.getByText('Bakery')).toBeTruthy();
-      expect(screen.queryByText('Item not found')).toBeNull();
-      expect(noSuchLine.fired).toHaveLength(0);
-    });
-
-    it('fills in the detail-only fields when the network answers', async () => {
-      await renderDetail({ listCached: true, network: 'online' });
-
-      await log.landed(GetShoppingListItemDocument);
-      expect(screen.getByText('Costco')).toBeTruthy();
-      expect(screen.getByText('Bakery')).toBeTruthy();
-    });
-
-    it('says a line the server has removed is not found, cached or not', async () => {
-      await renderDetail({
-        listCached: true,
-        network: 'online',
-        detail: recordMock(GetShoppingListItemDocument, {
-          data: { shoppingListItem: null },
-        }).mock,
-      });
-      await log.landed(GetShoppingListItemDocument);
-
-      expect(screen.getByText('Item not found')).toBeTruthy();
-    });
-
-    it('online, waits for the rest of a cached row without calling it partial', async () => {
-      await renderDetail({
-        listCached: true,
-        network: 'online',
-        detail: recordMock(GetShoppingListItemDocument, { held: true }).mock,
-      });
-      await log.requested(GetShoppingListItemDocument);
-
-      expect(screen.getByText('Bakery')).toBeTruthy();
-      expect(screen.queryByTestId(shoppingListTestIDs.itemPartial)).toBeNull();
-    });
-
-    it('reports an offline cache miss as offline', async () => {
-      await renderDetail({ listCached: false, network: 'offline' });
-
-      await log.landed(GetShoppingListItemDocument);
-      expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
-      expect(screen.queryByText('Item not found')).toBeNull();
-    });
-
-    it('loads the detail on retry once the connection is back', async () => {
-      await renderDetail({ listCached: false, network: 'offline' });
-      await log.landed(GetShoppingListItemDocument);
-      expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
-
-      act(() => {
-        useStore.setState({ isOnline: true, apiReachable: true });
-      });
-      fireEvent.press(screen.getByText('Try again'));
-
-      await log.landed(GetShoppingListItemDocument, 2);
-      expect(screen.getByText('Costco')).toBeTruthy();
-    });
-
-    it('reports a failed fetch with nothing cached, not a spinner', async () => {
-      await renderDetail({ listCached: false, network: 'failing' });
-
-      await log.landed(GetShoppingListItemDocument);
-      expect(screen.getByTestId(kitTestIDs.stateError)).toBeTruthy();
-      expect(screen.queryByTestId(kitTestIDs.stateLoading)).toBeNull();
-    });
   });
 });

@@ -5,7 +5,6 @@ import {
   holdPosition,
 } from '#apollo/feed/feedPositions';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
-import { buildAllows } from '#config/buildFlags';
 import { requirePlatform } from '#platform/install';
 import type { RowDatabaseOpening } from '#platform/ports';
 import { registerSessionScopedStore } from '#store/sessionScopedStores';
@@ -94,20 +93,17 @@ function removeRetired(): void {
 }
 
 /**
- * Launch's restore step, ahead of Apollo's shards and the pending writes:
- * where the build holds scopes as rows, the replica opens and shows their
- * writes from then on. The queue still reaches them through the cache's
- * pending writes, which hand them over. False where they stay in Apollo's cache.
+ * Launch's restore step, ahead of Apollo's shards and the pending writes: the
+ * replica opens and shows the scopes' writes from then on. The queue still
+ * reaches them through the cache's pending writes, which hand them over. False
+ * where it did not open, and the scopes stay in Apollo's cache.
  */
 export function restoreReplica(
   cache: ApolloCache,
   scopes: readonly ReplicaScope[],
   mutators: RowMutatorTable,
 ): boolean {
-  const writes =
-    buildAllows('localReplica') && openReplica(scopes, mutators)
-      ? heldReplicaWrites()
-      : null;
+  const writes = openReplica(scopes, mutators) ? heldReplicaWrites() : null;
   if (!writes) return false;
   pendingWritesOf(cache).setReplica(writes);
   shownThrough = cache;

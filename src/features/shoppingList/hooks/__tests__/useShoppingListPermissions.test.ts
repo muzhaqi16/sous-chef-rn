@@ -22,11 +22,10 @@ import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShop
 import {
   dropReplicaForSeeds,
   landListRows,
-  LOCAL_REPLICA_ON,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 
-// With `localReplica` on, the seeds land as rows and the readers read them there.
+// The seeds land as rows and the readers read them there.
 beforeEach(openReplicaForSeeds);
 afterEach(dropReplicaForSeeds);
 
@@ -140,17 +139,7 @@ describe('useShoppingListPermissions', () => {
     expect(result.current.canAddItems).toBe(false);
 
     await drained(async () => {
-      if (LOCAL_REPLICA_ON) {
-        landListRows([collaboratorRow(true)]);
-      } else {
-        cache.modify({
-          id: cache.identify({
-            __typename: 'ShoppingListCollaborator',
-            id: 'c1',
-          }),
-          fields: { canAddItems: () => true },
-        });
-      }
+      landListRows([collaboratorRow(true)]);
       await Promise.resolve();
     });
     expect(result.current.canAddItems).toBe(true);

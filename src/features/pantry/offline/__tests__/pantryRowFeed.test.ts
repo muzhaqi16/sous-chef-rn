@@ -19,11 +19,6 @@ import {
 } from '#/test-utils/feedServer';
 import { pantryFeedOnStore } from '../pantryRowFeed';
 
-// The build holds pantries as rows, as launch's restore step reads it.
-jest.mock('#config/buildFlags', () => ({
-  buildAllows: () => true,
-}));
-
 /**
  * The pantry feed over the replica: a page lands as rows and its position in
  * one transaction, a full read replaces the pantry's stacks and their batches,

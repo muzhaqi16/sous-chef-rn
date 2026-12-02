@@ -57,8 +57,8 @@ The API answers what changed in a scope since a cursor. One shopping list is one
 another, and one home a third, and the feed stops there. Account data, meal plans and recipes read
 through the persisted cache and refetch on resync. The contract is `docs/api/offline-sync.md` in
 `sous-chef-api`. `FeedEngine` runs one pass at a
-time, and what arrives during a pass joins it. It asks `syncScopes` and `mySyncPokes` for the kinds its
-flags start it with (`useChangeFeed`), since an unnamed kind is lists alone.
+time, and what arrives during a pass joins it. It asks `syncScopes` and `mySyncPokes` for the kinds
+`useChangeFeed` starts it with (lists, pantries and homes), since an unnamed kind is lists alone.
 
 - **Triggers.** A resync, once the queue is idle (`refetchEvents.ts`), a drained queue, and
   `mySyncPokes` (`useChangeFeed`), which holds no row, so a lost poke only delays a pull. A poke for the
@@ -91,15 +91,14 @@ flags start it with (`useChangeFeed`), since an unnamed kind is lists alone.
   Any other write replays and converges, so a miss costs a send. `applied` speaks for a row, not a write.
 - **`myShoppingListsEvents` stays** until a later change moves off it, for what the feed does not
   hold. For a held list its line and collaborator events do nothing: those writers count, and the pull
-  that follows states the totals, so applying both counts a row twice. `listChangeFeed` switches the
-  feed off, and with it every list reads as before.
+  that follows states the totals, so applying both counts a row twice.
 - **A signal is taken up before its request is sent**, so one landing during a pull or a scopes read
   costs another, and a failed request puts it back. Cleared after the answer, a poke landing while a
   pull was out was lost until the next trigger.
 - **Positions are written after the launch blob** (`feedStorage.saved`), and each kind says on restore
   whether its rows came back: a list by its shard, a pantry by its row in the blob.
 
-**Pantries** (`src/features/pantry/offline/pantryFeed.ts`, flag `pantryChangeFeed`):
+**Pantries** (`src/features/pantry/offline/pantryFeed.ts`):
 
 - **Rows stay in the launch blob**, not in shards: a shard costs about six times the blob per KB to
   restore (measured 2026-11-03), and the pantry on screen would hydrate at launch anyway.
@@ -122,7 +121,7 @@ flags start it with (`useChangeFeed`), since an unnamed kind is lists alone.
   origin, so the feed pulls it. Without the feed, a self-echo re-reads the summary, for the write
   whose answer leaves the counts out (`movePurchasedItemsToPantry`).
 
-**Homes** (`src/features/home/offline/homeFeed.ts`, flag `homeChangeFeed`): a home with its ACTIVE
+**Homes** (`src/features/home/offline/homeFeed.ts`): a home with its ACTIVE
 members, PENDING invites and live storage locations.
 
 - **A pull selects the stored columns its readers read**, not the Readers. `HomeReaders` carries
@@ -701,9 +700,9 @@ fetch stamps), the catalog freshness stamps
 (`sous-chef-opened-catalog-recipes`, as opening one needs the API), the receipt draft (`sous-chef-receipt-draft`, so a scan made offline
 survives a restart) and recipe captures (`sous-chef-recipe-captures`).
 
-**Local replica (behind `localReplica`, off by default while the scopes move).** It is the local replica that [`data-tiers-decision.md`](data-tiers-decision.md) decides every offline scope moves to. With the flag on, shopping lists, homes and pantries
+**Local replica.** It is the local replica that [`data-tiers-decision.md`](data-tiers-decision.md) decides every offline scope moves to. Shopping lists, homes and pantries
 are held as rows in one encrypted SQLite database (`src/replica/`, opened by
-`src/replica/localReplica.ts` over every scope a feed adapter declares in its `replica`) instead of Apollo's cache. Each kind's feed lands its
+`src/replica/localReplica.ts` over every scope a feed adapter declares in its `replica`) instead of Apollo's cache, which holds them only where the replica does not open. Each kind's feed lands its
 pages there through `src/apollo/feed/rowFeed.ts` (`feedOnReplica`: the kind's documents, tables and the rows a scope holds), reading documents of its own that select only stored columns, as the feed alone fills the replica. The list's writes change rows through `LIST_ROW_MUTATORS` in
 `offline/localWrites.ts` with the server's copy of each touched row shadowed until the write is answered,
 and the list's read hooks answer from it through selectors. The queue is unchanged: `PendingWrites` hands

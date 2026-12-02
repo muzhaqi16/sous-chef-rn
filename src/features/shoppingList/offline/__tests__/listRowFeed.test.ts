@@ -21,11 +21,6 @@ import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { listFeedOnStore } from '../listRowFeed';
 
-// The build holds lists as rows, as launch's restore step reads it.
-jest.mock('#config/buildFlags', () => ({
-  buildAllows: () => true,
-}));
-
 /**
  * The list feed over the row store: a page lands as rows and its position in
  * one transaction, a full read replaces the scope's server rows under the

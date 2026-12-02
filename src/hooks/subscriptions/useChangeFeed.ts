@@ -7,29 +7,13 @@ import {
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { positionOf } from '#apollo/feed/feedPositions';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useSubscriptionTransportRecovery } from './useSubscriptionTransportRecovery';
 
-interface KindSwitches {
-  lists: boolean;
-  pantries: boolean;
-  homes: boolean;
-}
-
-/** The one place a kind meets its flag. */
-const kindsOf = ({ lists, pantries, homes }: KindSwitches): SyncScopeKind[] => [
-  ...(lists ? [SyncScopeKind.ShoppingList] : []),
-  ...(pantries ? [SyncScopeKind.Pantry] : []),
-  ...(homes ? [SyncScopeKind.Home] : []),
+const FEED_KINDS: SyncScopeKind[] = [
+  SyncScopeKind.ShoppingList,
+  SyncScopeKind.Pantry,
+  SyncScopeKind.Home,
 ];
-
-function useKindSwitches(): KindSwitches {
-  return {
-    lists: useFeatureFlag('listChangeFeed'),
-    pantries: useFeatureFlag('pantryChangeFeed'),
-    homes: useFeatureFlag('homeChangeFeed'),
-  };
-}
 
 /**
  * Runs the change feed for the signed-in person. A poke holds no row and a lost
@@ -37,36 +21,24 @@ function useKindSwitches(): KindSwitches {
  * guarantees a catch-up.
  */
 export function useChangeFeed(userId: string): void {
-  const { lists, pantries, homes } = useKindSwitches();
-
   useEffect(() => {
-    const started = kindsOf({ lists, pantries, homes });
-    if (started.length === 0) return;
-    feedEngine.start(started);
+    feedEngine.start(FEED_KINDS);
     return () => feedEngine.stop();
-  }, [lists, pantries, homes, userId]);
+  }, [userId]);
 
-  const kinds = kindsOf({ lists, pantries, homes });
-  const skip = kinds.length === 0;
   const pokes = useSubscription<FeedPokesSubscription>(FeedPokesDocument, {
-    skip,
-    variables: { kinds },
+    variables: { kinds: FEED_KINDS },
     fetchPolicy: 'no-cache',
     onData: ({ data }) => {
       if (data.data) feedEngine.receivePoke(data.data.mySyncPokes);
     },
   });
-  useSubscriptionTransportRecovery(FeedPokesDocument, pokes, skip);
+  useSubscriptionTransportRecovery(FeedPokesDocument, pokes, false);
 }
 
 /**
- * Whether the feed keeps a scope of this kind current, so an event for it is
- * the feed's to apply. With the kind switched off, a position a launch restored
- * claims nothing, and the events apply as they always have.
+ * Whether the feed keeps this scope current, so an event for it is the feed's
+ * to apply. A position a launch restored claims the scope too.
  */
-export function useFeedKeeps(
-  kind: SyncScopeKind,
-): (scopeId: string) => boolean {
-  const on = kindsOf(useKindSwitches()).includes(kind);
-  return scopeId => on && positionOf(scopeId) !== undefined;
-}
+export const feedKeeps = (scopeId: string): boolean =>
+  positionOf(scopeId) !== undefined;

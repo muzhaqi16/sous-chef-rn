@@ -26,10 +26,10 @@ import {
 const LIST_KIND: string = SyncScopeKind.ShoppingList;
 
 /**
- * Where the list kind keeps its rows: the row store, where the build holds
- * lists as rows, else Apollo's shards. A save drops each held list's shard
- * while the store holds the lists: its position is the store's, so no Apollo
- * copy may vouch for it, and back on Apollo's path the list reads in full.
+ * Where the list kind keeps its rows: the row store while it is open, else
+ * Apollo's shards. A save drops each held list's shard while the store holds
+ * the lists: its position is the store's, so no Apollo copy may vouch for it,
+ * and back on Apollo's path the list reads in full.
  */
 function listStorage(shards: CacheShards): CacheShards {
   return {

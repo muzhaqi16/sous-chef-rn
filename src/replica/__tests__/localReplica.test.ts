@@ -3,7 +3,6 @@ import { createNodeRowDatabase } from '#/test-utils/nodeRowDatabase';
 import { emitHistogram } from '#utils/emitHistogram';
 import { resetLaunchStages } from '#utils/launchStage';
 import { requirePlatform } from '#platform/install';
-import { buildAllows } from '#config/buildFlags';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { memoryRowDatabase } from '#/test-utils/memoryPlatform';
 import {
@@ -26,10 +25,6 @@ import { heldReplica, heldReplicaWrites } from '../heldReplica';
 // Jest runs no dynamic `import()`, so the emit itself is what the store promises.
 jest.mock('#utils/emitHistogram');
 
-jest.mock('#config/buildFlags', () => ({
-  buildAllows: jest.fn(() => true),
-}));
-
 beforeEach(() => {
   (globalThis as { __APP_START_TIMESTAMP?: number }).__APP_START_TIMESTAMP =
     Date.now();
@@ -42,22 +37,9 @@ afterEach(() => {
   endReplicaProcess();
   clearPositions();
   jest.restoreAllMocks();
-  jest.mocked(buildAllows).mockReturnValue(true);
 });
 
 describe('the replica at the restore step', () => {
-  it('stays shut where the build keeps the scopes in Apollo’s cache', () => {
-    jest.mocked(buildAllows).mockReturnValue(false);
-    const open = jest.spyOn(requirePlatform('rowDatabase'), 'open');
-
-    expect(
-      restoreReplica(new InMemoryCache(), REPLICA_SCOPES, ROW_MUTATORS),
-    ).toBe(false);
-
-    expect(open).not.toHaveBeenCalled();
-    expect(heldReplica()).toBeNull();
-  });
-
   it('opens, and shows the scopes’ writes through the cache’s pending writes', () => {
     const cache = new InMemoryCache();
     const attach = jest.spyOn(pendingWritesOf(cache), 'setReplica');

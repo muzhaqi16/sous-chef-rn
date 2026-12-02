@@ -1,6 +1,4 @@
 import type { ApolloCache } from '@apollo/client';
-import { appConfig } from '#config/appConfig';
-import { resolveFeatureFlags } from '#config/featureFlags';
 import type { ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 import { money } from './fixtures/money';
@@ -12,16 +10,8 @@ type WriteRegistryModule =
 type ListRowsModule =
   typeof import('#entities/shoppingList/listRows.generated');
 
-/**
- * Whether the suite runs as the build that holds lists in the local replica:
- * `FEATURE_FLAGS=localReplica=on npx jest …`.
- */
-export const LOCAL_REPLICA_ON = resolveFeatureFlags(
-  appConfig.featureFlags,
-  process.env.FEATURE_FLAGS,
-).localReplica;
-
-// Loaded only in the replica build, so other runs never load the replica.
+// Loaded at first use, so a suite that seeds no list never loads the replica,
+// and past any mock the suite makes of these modules.
 const replica = () =>
   jest.requireActual<ReplicaModule>('#replica/localReplica');
 const handle = () =>
@@ -29,9 +19,8 @@ const handle = () =>
     '#replica/heldReplica',
   );
 
-/** In the replica build, opens the replica a seed lands list rows in. */
+/** Opens the replica a seed lands list rows in. */
 export function openReplicaForSeeds(): void {
-  if (!LOCAL_REPLICA_ON) return;
   const { REPLICA_SCOPES } = jest.requireActual<FeedRegistryModule>(
     '#apollo/feed/feedRegistry',
   );
@@ -42,17 +31,16 @@ export function openReplicaForSeeds(): void {
 }
 
 /**
- * In the replica build, the list rows a cache seed holds land in the replica
- * too, as the device holds them there, once the suite has opened it. A new row
- * is completed for the feed's selection (`complete`), as the feed answers it;
- * a row already held takes only what the seed's own selection states, as a
- * second write to Apollo's cache changes only its fields.
+ * The list rows a cache seed holds land in the replica too, as the device
+ * holds them there, once the suite has opened it. A new row is completed for
+ * the feed's selection (`complete`), as the feed answers it; a row already
+ * held takes only what the seed's own selection states, as a second write to
+ * Apollo's cache changes only its fields.
  */
 export function landSeededListRows(
   data: unknown,
   complete: (row: Record<string, unknown>) => Record<string, unknown>,
 ): void {
-  if (!LOCAL_REPLICA_ON) return;
   const { LIST_ROW_TABLES, SHOPPING_LIST_TABLE } =
     jest.requireActual<ListRowsModule>(
       '#entities/shoppingList/listRows.generated',
@@ -88,13 +76,12 @@ export function landSeededListRows(
   };
   visit(data);
   // Only where the suite opened the store: elsewhere the code under test
-  // reads Apollo's cache in either build.
+  // reads Apollo's cache.
   if (rows.length > 0) handle().heldReplicaWrites()?.applyServer({ rows });
 }
 
-/** In the replica build, the replica goes after each test, as the process does. */
+/** The replica goes after each test, as the process does. */
 export function dropReplicaForSeeds(): void {
-  if (!LOCAL_REPLICA_ON) return;
   jest
     .requireActual<typeof import('#store/sessionScopedStores')>(
       '#store/sessionScopedStores',
@@ -104,21 +91,19 @@ export function dropReplicaForSeeds(): void {
 }
 
 /**
- * In the replica build, rows land as the feed lands them, over what a seed
- * completed: a seed's unstated fields are completed from the SDL (a boolean
- * reads true), so a fixture states here what its subject turns on.
+ * Rows land as the feed lands them, over what a seed completed: a seed's
+ * unstated fields are completed from the SDL (a boolean reads true), so a
+ * fixture states here what its subject turns on.
  */
 export function landListRows(rows: readonly ServerRow[]): void {
-  if (!LOCAL_REPLICA_ON) return;
   handle().heldReplicaWrites()?.applyServer({ rows });
 }
 
 /**
- * In the replica build, a suite's client shows the scopes' writes through the
- * replica the suite opened, as launch's restore step attaches it.
+ * A suite's client shows the scopes' writes through the replica the suite
+ * opened, as launch's restore step attaches it.
  */
 export function attachReplicaForSeeds(cache: ApolloCache): void {
-  if (!LOCAL_REPLICA_ON) return;
   const writes = handle().heldReplicaWrites();
   if (!writes) return;
   jest
@@ -138,8 +123,8 @@ export interface UnboughtLine {
 }
 
 /**
- * In the replica build, lines not yet bought land on `listId`, as the feed
- * lands them, for the figures the device sums from them (the cost to go).
+ * Lines not yet bought land on `listId`, as the feed lands them, for the
+ * figures the device sums from them (the cost to go).
  */
 export function landUnboughtLines(
   listId: string,

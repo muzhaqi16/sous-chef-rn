@@ -629,7 +629,7 @@ export const markPantryAsDefaultWrite = bindLocalWrite(
   entityFields,
 );
 
-// What the same writes change in the replica's rows, while `localReplica` is on.
+// What the same writes change in the replica's rows, while it is open.
 // An answer's rows (the stack, its pantry, a restated batch page) land as the
 // server's on their own; the feed's pull after it brings what it leaves out
 // (a batch a use drew, a stack the server merged away).

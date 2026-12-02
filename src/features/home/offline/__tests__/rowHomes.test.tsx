@@ -22,7 +22,7 @@ import { useHomeQuery } from '../../hooks/useHomeQuery';
 import { rowDefaultPantryId, rowPantryCheck } from '../useRowHomes';
 
 /**
- * With `localReplica` on, the homes read answers from the replica in the shape
+ * With the replica open, the homes read answers from it in the shape
  * `GetHomes` answers: the default is the account's, the viewer's membership
  * the one with their id, and the pantries the ones held.
  */

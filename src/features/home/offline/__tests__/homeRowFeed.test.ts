@@ -19,11 +19,6 @@ import {
 } from '#/test-utils/feedServer';
 import { homeFeedOnStore } from '../homeRowFeed';
 
-// The build holds homes as rows, as launch's restore step reads it.
-jest.mock('#config/buildFlags', () => ({
-  buildAllows: () => true,
-}));
-
 /**
  * The home feed over the replica: a page lands as rows and its position in
  * one transaction, a full read replaces the home's rows, and none of them

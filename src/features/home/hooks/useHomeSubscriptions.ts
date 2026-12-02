@@ -13,7 +13,7 @@ import {
   HomeEventsDocument,
   type HomeEventsSubscription,
 } from '#operations/home/home.generated';
-import { HomeSubtype, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { HomeSubtype } from '#graphql/generated/schemaTypes';
 import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { fetchEventEntity } from '#services/subscriptions/fetchEventEntity';
 import { isSelfEcho } from '#services/subscriptions/isSelfEcho';
@@ -29,7 +29,7 @@ import {
   HomeInvitesForEventDocument,
   UseHomeSubscriptions_HomeFragmentDoc,
 } from './useHomeSubscriptions.generated';
-import { useFeedKeeps } from '#hooks/subscriptions/useChangeFeed';
+import { feedKeeps } from '#hooks/subscriptions/useChangeFeed';
 
 type HomeEventsPayload = HomeEventsSubscription['homeEvents'];
 
@@ -68,7 +68,6 @@ function concernsViewer(
  */
 export function useHomeSubscriptions(userId?: string) {
   const selectedHomeId = useSelectedHomeId() ?? undefined;
-  const feedKeeps = useFeedKeeps(SyncScopeKind.Home);
   const homeSkip = useEntitySubscriptionSkip(
     HomeEventsDocument,
     selectedHomeId,

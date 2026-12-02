@@ -7,7 +7,7 @@
 
 import { useSubscription } from '@apollo/client/react';
 import { useSelectedPantryId } from '#store/useAppStore';
-import { useFeedKeeps } from '#hooks/subscriptions/useChangeFeed';
+import { feedKeeps } from '#hooks/subscriptions/useChangeFeed';
 import {
   PantryEventsDocument,
   type PantryEventsSubscription,
@@ -27,11 +27,7 @@ import {
   CacheStrategy,
   type SubscriptionApolloClient,
 } from '#services/subscriptions/types';
-import {
-  MutationType,
-  PantrySubtype,
-  SyncScopeKind,
-} from '#graphql/generated/schemaTypes';
+import { MutationType, PantrySubtype } from '#graphql/generated/schemaTypes';
 import {
   createAddToParentConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
@@ -221,7 +217,6 @@ async function handleItemChanged(
  */
 export function usePantrySubscriptions(userId?: string) {
   const selectedPantryId = useSelectedPantryId() ?? undefined;
-  const feedKeeps = useFeedKeeps(SyncScopeKind.Pantry);
   const pantrySkip = useEntitySubscriptionSkip(
     PantryEventsDocument,
     selectedPantryId,

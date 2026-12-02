@@ -91,7 +91,7 @@ export const markHomeAsDefaultWrite = bindLocalWrite(
   markDefaultHome,
 );
 
-// What the same writes change in the replica's rows, while `localReplica` is on.
+// What the same writes change in the replica's rows, while it is open.
 
 /** A home a create makes and its creator's membership, whole, taken as it is made. */
 type CompletedHome = {

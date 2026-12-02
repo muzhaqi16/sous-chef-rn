@@ -140,7 +140,7 @@ export const moveShoppingItemToPantryWrite = bindLocalWrite(
   { ...moveToPantry, subject: { key: 'pantryItemId', mints: true } },
 );
 
-// What the same writes change in the row store, while `localReplica` is on.
+// What the same writes change in the row store, while it is open.
 // Answers land as rows, so none has a `commit`.
 
 /** New lines and lists, complete in the row's shape, taken as the write is made. */

@@ -34,11 +34,9 @@ import {
 import { useStore } from '#store';
 import { forgetShardMemory, hydrateListShard } from '../listShards';
 
+// Nothing here opens the replica, so lists keep Apollo's shards, as after a
+// failed open.
 jest.mock('#services/auth/deviceId');
-// Apollo's list shards: what a build keeping lists in Apollo's cache restores.
-jest.mock('#config/buildFlags', () => ({
-  buildAllows: () => false,
-}));
 
 let mockClient: ApolloClient | null = null;
 jest.mock('#apollo/clientRegistry', () => ({

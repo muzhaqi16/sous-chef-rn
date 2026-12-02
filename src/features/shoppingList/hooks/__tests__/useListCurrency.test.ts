@@ -4,7 +4,6 @@ import {
   seedCache,
   seedFragment,
 } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
 import { useStore } from '#store';
 import { useListCurrency } from '../useListCurrency';
 import {
@@ -15,11 +14,10 @@ import { act } from '@testing-library/react-native';
 import {
   dropReplicaForSeeds,
   landListRows,
-  LOCAL_REPLICA_ON,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 
-// With `localReplica` on, the seeds land as rows and the readers read them there.
+// The seeds land as rows and the readers read them there.
 beforeEach(openReplicaForSeeds);
 afterEach(dropReplicaForSeeds);
 
@@ -73,7 +71,7 @@ describe('useListCurrency', () => {
 
   // The account's would name the wrong one: the server records the price in
   // the list's, which the device has not read yet (a scan at launch).
-  it('names none until the list is read, and asks for it', async () => {
+  it('names none until the feed reads the list, and asks nothing', () => {
     const asked = listAnswer('USD');
     const { result } = renderHookWithApollo(() => useListCurrency('list-1'), {
       cache: seedCache([]),
@@ -81,28 +79,21 @@ describe('useListCurrency', () => {
     });
 
     expect(result.current).toBeNull();
-    if (LOCAL_REPLICA_ON) {
-      // The feed reads the list into the replica; nothing else is asked.
-      act(() =>
-        landListRows([
-          {
-            table: 'shopping_list',
-            row: {
-              __typename: 'ShoppingList',
-              id: 'list-1',
-              version: 1,
-              currency: 'USD',
-            },
+    act(() =>
+      landListRows([
+        {
+          table: 'shopping_list',
+          row: {
+            __typename: 'ShoppingList',
+            id: 'list-1',
+            version: 1,
+            currency: 'USD',
           },
-        ]),
-      );
-      expect(result.current).toBe('USD');
-      expect(asked.fired).toEqual([]);
-      return;
-    }
-    await drainTimers();
+        },
+      ]),
+    );
     expect(result.current).toBe('USD');
-    expect(asked.fired).toEqual([{ id: 'list-1' }]);
+    expect(asked.fired).toEqual([]);
   });
 
   it('names none and asks nothing without a list', () => {

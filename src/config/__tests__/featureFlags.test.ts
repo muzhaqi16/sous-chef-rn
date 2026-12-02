@@ -10,11 +10,7 @@ describe('resolveFeatureFlags', () => {
       deviceReceiptModel: false,
       deviceReceiptReading: true,
       gettingStarted: true,
-      homeChangeFeed: true,
       ingredientPaste: true,
-      listChangeFeed: true,
-      localReplica: true,
-      pantryChangeFeed: true,
       pantrySuggestions: true,
       pantryTrackingFoundation: true,
       receiptParsing: true,
@@ -55,13 +51,6 @@ describe('resolveFeatureFlags', () => {
     });
   });
 
-  it('lets a build turn the local replica off', () => {
-    expect(resolveFeatureFlags({}, 'localReplica=off')).toMatchObject({
-      localReplica: false,
-      listChangeFeed: true,
-    });
-  });
-
   it('lets a build turn reading receipts on the phone off', () => {
     expect(resolveFeatureFlags({}, 'deviceReceiptReading=off')).toMatchObject({
       deviceReceiptReading: false,
@@ -77,11 +66,7 @@ describe('resolveFeatureFlags', () => {
       deviceReceiptModel: false,
       deviceReceiptReading: true,
       gettingStarted: true,
-      homeChangeFeed: true,
       ingredientPaste: true,
-      listChangeFeed: true,
-      localReplica: true,
-      pantryChangeFeed: true,
       pantrySuggestions: true,
       pantryTrackingFoundation: true,
       receiptParsing: true,

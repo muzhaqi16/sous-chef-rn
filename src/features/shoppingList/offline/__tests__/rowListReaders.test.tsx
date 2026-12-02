@@ -18,7 +18,7 @@ import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 
 /**
- * With `localReplica` on, the list's readers that wrote or matched against
+ * With the replica open, the list's readers that wrote or matched against
  * Apollo's cache read the rows: store mode's match, a receipt's open lines,
  * the templates, a copy's source list, and a line's detail screen.
  */

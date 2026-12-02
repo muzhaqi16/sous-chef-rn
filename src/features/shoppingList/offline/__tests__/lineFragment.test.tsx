@@ -13,7 +13,7 @@ import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { useLineFragment } from '../useRowFragment';
 
 /**
- * With `localReplica` on, a line's cell and sheets read their fragments from
+ * With the replica open, a line's cell and sheets read their fragments from
  * the row store: each gets the fields its own fragment selects.
  */
 

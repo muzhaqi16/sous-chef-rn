@@ -7,15 +7,15 @@ import type { RowWrites } from './rowWrites';
 let held: { store: RowStore; writes: RowWrites } | null = null;
 
 /**
- * The replica, opened at launch where the build holds scopes as rows; null
- * where they live in Apollo's cache. It holds for the whole process.
+ * The replica, opened at launch; null where it did not open, and the scopes
+ * live in Apollo's cache. It holds for the whole process.
  */
 export const heldReplica = (): RowStore | null => held?.store ?? null;
 
 /** The engine showing the scopes' writes, once the replica has opened. */
 export const heldReplicaWrites = (): RowWrites | null => held?.writes ?? null;
 
-/** The replica `localReplica` opened, or null once its process ends. */
+/** The replica `openReplica` opened, or null once its process ends. */
 export function holdReplica(
   next: { store: RowStore; writes: RowWrites } | null,
 ): void {

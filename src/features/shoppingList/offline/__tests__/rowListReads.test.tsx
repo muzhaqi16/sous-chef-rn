@@ -25,7 +25,7 @@ import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 
 /**
- * With `localReplica` on, the list's read hooks answer from the row store in
+ * With the replica open, the list's read hooks answer from the row store in
  * the shapes their Apollo reads return (the typecheck holds the shapes).
  */
 

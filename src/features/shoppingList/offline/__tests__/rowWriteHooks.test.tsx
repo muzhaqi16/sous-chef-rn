@@ -24,11 +24,6 @@ import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 
-// The build holds lists as rows, as launch's restore step reads it.
-jest.mock('#config/buildFlags', () => ({
-  buildAllows: () => true,
-}));
-
 /**
  * With the row store open, the list's write hooks send as they always do:
  * `useLocalWrite` reaches the row store through the client's pending writes,

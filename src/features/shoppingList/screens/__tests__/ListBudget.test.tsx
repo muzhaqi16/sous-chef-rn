@@ -22,7 +22,7 @@ import {
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 
-// With `localReplica` on, the seeds land as rows and the readers read them there.
+// The seeds land as rows and the readers read them there.
 beforeEach(openReplicaForSeeds);
 afterEach(dropReplicaForSeeds);
 

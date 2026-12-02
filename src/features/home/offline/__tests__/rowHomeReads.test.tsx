@@ -30,7 +30,7 @@ import { HomeInviteSurfaceDocument } from '../../components/useHomeInviteSurface
 import { useHomeDetailRead } from '../../screens/useHomeDetailRead';
 
 /**
- * With `localReplica` on, one home's readers answer from its rows: the card,
+ * With the replica open, one home's readers answer from its rows: the card,
  * the detail, a member, its locations and its dietary needs. Its invites and
  * join code are the online read's, and offline nobody calls them "none".
  */

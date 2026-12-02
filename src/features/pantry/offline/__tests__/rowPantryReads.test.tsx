@@ -32,9 +32,9 @@ import { usePantryItemDetailData } from '../../screens/usePantryItemDetailData';
 jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-12-01' }));
 
 /**
- * With `localReplica` on, the pantry screen's read answers from the replica
- * in the shape `GetPantry` answers: the stacks as filtered and ordered, and
- * the counts the API stopped serving, derived by its rules.
+ * With the replica open, the pantry screen's read answers from it in the
+ * shape `GetPantry` answers: the stacks as filtered and ordered, and the
+ * counts the API stopped serving, derived by its rules.
  */
 
 const PIECE = {
