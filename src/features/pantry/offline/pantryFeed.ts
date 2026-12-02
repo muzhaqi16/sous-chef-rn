@@ -141,6 +141,10 @@ function replacing(
         case 'MealTemplate':
         case 'MealTemplateItem':
         case 'User':
+        case 'Notification':
+        case 'Recipe':
+        case 'RecipeIngredient':
+        case 'SavedRecipe':
         default:
           // A row type a newer server added.
           break;

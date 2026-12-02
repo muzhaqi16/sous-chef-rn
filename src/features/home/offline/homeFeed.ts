@@ -69,6 +69,10 @@ function scopeRowsOf(rows: readonly SnapshotRow[]): HomeRows {
       case 'MealTemplate':
       case 'MealTemplateItem':
       case 'User':
+      case 'Notification':
+      case 'Recipe':
+      case 'RecipeIngredient':
+      case 'SavedRecipe':
       default:
         // A row type a newer server added.
         break;
