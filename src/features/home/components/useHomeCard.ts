@@ -2,7 +2,7 @@ import { useFragment } from '@apollo/client/react';
 import type { HomeMembershipRow } from '#entities/home/homeRows.generated';
 import type { PantryRow } from '#entities/pantryItem/pantryRows.generated';
 import { heldReplica } from '#replica/heldReplica';
-import { useHomeInviteSurface } from '../hooks/useHomeInviteSurface';
+import { useHomeInviteSurface } from './useHomeInviteSurface';
 import { useRowHome } from '../offline/useRowHome';
 import {
   HomeCard_HomeFragmentDoc,
@@ -81,16 +81,11 @@ export function useHomeCard(homeId: string) {
   });
   const rows = useRowHome(onRows ? homeId : null);
   const surface = useHomeInviteSurface(onRows ? homeId : null);
-  if (!onRows) {
-    return {
-      home: apollo.complete ? apollo.data : null,
-      missing: apollo.missing,
-    };
-  }
+  const held = rows.home
+    ? cardOf(rows.home, rows.members, rows.pantries, surface)
+    : null;
   return {
-    home: rows.home
-      ? cardOf(rows.home, rows.members, rows.pantries, surface)
-      : null,
-    missing: undefined,
+    home: onRows ? held : apollo.complete ? apollo.data : null,
+    missing: onRows ? undefined : apollo.missing,
   };
 }

@@ -3,7 +3,7 @@ import type {
   HomeRow,
 } from '#entities/home/homeRows.generated';
 import type { PantryRow } from '#entities/pantryItem/pantryRows.generated';
-import type { HomeInviteSurfaceQuery } from '../hooks/useHomeInviteSurface.generated';
+import type { HomeInviteSurfaceQuery } from '../components/useHomeInviteSurface.generated';
 import type { HomeDetailScreen_HomeFragment } from './HomeDetailScreen.generated';
 
 type InviteSurface = HomeInviteSurfaceQuery['home'];

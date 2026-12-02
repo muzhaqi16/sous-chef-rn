@@ -862,13 +862,8 @@ const drawStockRows: RowMutator<DrawStockInputs> = {
     );
     if (used) {
       edit.patch(PANTRY_ITEM_TABLE, id, {
-        consumeUnit: {
-          __typename: 'Unit',
-          id: used.id,
-          name: used.name,
-          symbol: used.symbol,
-          localizedSymbolForms: used.localizedSymbolForms,
-        },
+        // The unit whole, as the row holds it: a read picks what it shows.
+        consumeUnit: { ...used, __typename: 'Unit' },
       });
     }
   },

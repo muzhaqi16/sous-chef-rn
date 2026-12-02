@@ -143,12 +143,7 @@ const itemNodeOf = (row: PantryItemRow): ItemNode => ({
         id: row.storageLocation.id,
       }
     : null,
-  unit: {
-    __typename: 'Unit',
-    id: row.unit.id,
-    symbol: row.unit.symbol,
-    localizedSymbolForms: row.unit.localizedSymbolForms,
-  },
+  unit: row.unit,
 });
 
 /**

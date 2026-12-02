@@ -5,7 +5,7 @@ import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useDataState } from '#hooks/data/useDataState';
 import { heldReplica } from '#replica/heldReplica';
 import { useUserId } from '#store/useAppStore';
-import { useHomeInviteSurface } from '../hooks/useHomeInviteSurface';
+import { useHomeInviteSurface } from '../components/useHomeInviteSurface';
 import { useRowHome } from '../offline/useRowHome';
 import { HomeDetailScreen_HomeFragmentDoc } from './HomeDetailScreen.generated';
 import { homeDetailOfRows } from './homeDetailOfRows';

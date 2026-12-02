@@ -35,20 +35,13 @@ export function useHomesRead({
     defaultHomeId,
     offline,
   });
-  if (onRows) {
-    return {
-      data: rows.data,
-      loading: rows.loading,
-      error: undefined,
-      refetch: rows.refetch,
-    };
-  }
   return {
-    data: apollo.data,
-    loading: apollo.loading,
-    error: apollo.error,
+    data: onRows ? rows.data : apollo.data,
+    loading: onRows ? rows.loading : apollo.loading,
+    error: onRows ? undefined : apollo.error,
     refetch: async () => {
-      await apollo.refetch();
+      if (onRows) await rows.refetch();
+      else await apollo.refetch();
     },
   };
 }

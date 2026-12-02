@@ -86,12 +86,8 @@ function shownAmount(row: StackRow, heldQuantity: number): ShownAmount {
     quantity: amount.quantity,
     // As the server states it, by the same rule, until it answers.
     ...statedAmount(amount.quantity, amount.unit, shownIn?.displayAsFraction),
-    unit: {
-      __typename: 'Unit',
-      id: amount.unit.id,
-      symbol: amount.unit.symbol,
-      localizedSymbolForms: amount.unit.localizedSymbolForms,
-    },
+    // The unit whole, as the row holds it: a read picks what it shows.
+    unit: { ...amount.unit, __typename: 'Unit' },
   };
 }
 

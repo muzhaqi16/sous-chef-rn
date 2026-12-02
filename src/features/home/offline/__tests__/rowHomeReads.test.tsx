@@ -26,7 +26,7 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { useHomeCard } from '../../components/useHomeCard';
 import { useHomeMemberCard } from '../../components/useHomeMemberCard';
 import { useHomeDietaryNeedsRead } from '../../hooks/useHomeDietaryNeedsRead';
-import { HomeInviteSurfaceDocument } from '../../hooks/useHomeInviteSurface.generated';
+import { HomeInviteSurfaceDocument } from '../../components/useHomeInviteSurface.generated';
 import { useHomeDetailRead } from '../../screens/useHomeDetailRead';
 
 /**

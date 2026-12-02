@@ -24,24 +24,22 @@ export function useHomeDietaryNeedsRead(
       : skipToken,
   );
   const { home, notFound } = useRowHome(onRows ? homeId ?? null : null);
-  if (onRows) {
-    return {
-      needs: home?.dietaryNeeds ?? (notFound ? [] : undefined),
-      loading: !!homeId && !home && !notFound && !offline,
-      error: undefined,
-      refetch: async () => {
-        feedEngine.catchUp();
-      },
-    };
-  }
   // `skipToken` keeps the last run's answer: with no home it is another's.
   const read = homeId ? apollo.data : undefined;
+  const heldNeeds = home?.dietaryNeeds ?? (notFound ? [] : undefined);
   return {
-    needs: read === undefined ? undefined : read.home?.dietaryNeeds ?? [],
-    loading: apollo.loading,
-    error: apollo.error,
+    needs: onRows
+      ? heldNeeds
+      : read === undefined
+      ? undefined
+      : read.home?.dietaryNeeds ?? [],
+    loading: onRows
+      ? !!homeId && !home && !notFound && !offline
+      : apollo.loading,
+    error: onRows ? undefined : apollo.error,
     refetch: async () => {
-      if (homeId) await apollo.refetch();
+      if (onRows) feedEngine.catchUp();
+      else if (homeId) await apollo.refetch();
     },
   };
 }

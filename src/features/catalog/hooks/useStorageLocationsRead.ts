@@ -31,15 +31,15 @@ export function useStorageLocationsRead(homeId: string | undefined) {
       : skipToken,
   );
   const rows = useRowStorageLocations(onRows ? homeId ?? null : null, offline);
-  if (onRows) return { ...rows, error: undefined };
   return {
     // `skipToken` keeps the last run's variables AND data, so a result for a
     // previous home is dropped.
-    data: variables.homeId === homeId ? result : undefined,
-    loading,
-    error,
+    data: onRows ? rows.data : variables.homeId === homeId ? result : undefined,
+    loading: onRows ? rows.loading : loading,
+    error: onRows ? undefined : error,
     refetch: async () => {
-      if (homeId) await refetch();
+      if (onRows) await rows.refetch();
+      else if (homeId) await refetch();
     },
   };
 }

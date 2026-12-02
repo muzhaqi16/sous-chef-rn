@@ -1,4 +1,5 @@
 import { skipToken, useQuery } from '@apollo/client/react';
+import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { HomeInviteSurfaceDocument } from './useHomeInviteSurface.generated';
 
 /**
@@ -6,11 +7,14 @@ import { HomeInviteSurfaceDocument } from './useHomeInviteSurface.generated';
  * until the server answers, which offline it cannot.
  */
 export function useHomeInviteSurface(homeId: string | null) {
-  const { data } = useQuery(
+  const { data, error } = useQuery(
     HomeInviteSurfaceDocument,
     homeId
       ? { variables: { homeId }, fetchPolicy: 'cache-and-network' }
       : skipToken,
   );
+  // Null is "not answered", which shows no invites and no switch; a failed
+  // read is reported here.
+  useApolloErrorLogger(HomeInviteSurfaceDocument, error);
   return data?.home ?? null;
 }
