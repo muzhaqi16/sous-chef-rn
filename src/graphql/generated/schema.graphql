@@ -5501,10 +5501,6 @@ A proposed edit to a PUBLIC catalog item, awaiting or having undergone admin
 review. The live item is only changed when a suggestion is APPROVED.
 """
 type ItemEditSuggestion {
-  """
-  Proposed field changes (a subset of UpdateItemInput's descriptive fields).
-  """
-  changes: JSON!
   createdAt: DateTime!
   id: ID!
   item: Item!
