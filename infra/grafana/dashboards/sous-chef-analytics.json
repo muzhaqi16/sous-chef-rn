@@ -826,7 +826,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Sign-ups, finished onboardings and activations in the range, by the install's source. none: unknown (iOS, or an install from before attribution).",
+      "description": "Sign-ups, finished onboardings and activations in the range, by the install's source. none: unknown (iOS, an install from before attribution, another account on the same install, or an event from a build that sent no source).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -867,7 +867,7 @@
       "pluginVersion": "9.0.0",
       "targets": [
         {
-          "expr": "sum by (event_name, acq_source) (increase(app_events_total{job=\"sous-chef-app\",env=~\"$environment\",platform=~\"$platform\",event_name=~\"signup_completed|onboarding_completed|activation_reached\"}[$__range]))",
+          "expr": "sum by (event_name, acq_source) (label_replace(label_replace(increase(app_events_total{job=\"sous-chef-app\",env=~\"$environment\",platform=~\"$platform\",event_name=~\"signup_completed|onboarding_completed|activation_reached\"}[$__range]), \"acq_source_missing\", \"true\", \"acq_source\", \"\"), \"acq_source\", \"none\", \"acq_source\", \"\"))",
           "format": "table",
           "instant": true,
           "refId": "A"
@@ -1025,7 +1025,7 @@
       "pluginVersion": "9.0.0",
       "targets": [
         {
-          "expr": "sum by (acq_source) (increase(app_events_total{job=\"sous-chef-app\",env=~\"$environment\",platform=~\"$platform\",event_name=\"activation_reached\"}[7d]))",
+          "expr": "sum by (acq_source) (label_replace(label_replace(increase(app_events_total{job=\"sous-chef-app\",env=~\"$environment\",platform=~\"$platform\",event_name=\"activation_reached\"}[7d]), \"acq_source_missing\", \"true\", \"acq_source\", \"\"), \"acq_source\", \"none\", \"acq_source\", \"\"))",
           "legendFormat": "{{acq_source}}",
           "refId": "A"
         }

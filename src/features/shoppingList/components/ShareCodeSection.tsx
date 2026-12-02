@@ -76,8 +76,9 @@ export const ShareCodeSection: React.FC<ShareCodeSectionProps> = ({
   const handleCopyShareCode = () => {
     if (shareCode) {
       Clipboard.setString(shareCode);
+      // A tap while the last copy still shows is the same invite.
+      if (!copied) trackInviteShared('list', 'code');
       setCopied(true);
-      trackInviteShared('list', 'code');
     }
   };
 

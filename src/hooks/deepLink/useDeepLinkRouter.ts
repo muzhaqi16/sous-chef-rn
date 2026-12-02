@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { useAppStore, useIsHydrated, useIsSignedIn } from '#store/useAppStore';
+import { useAppStore, useIsHydrated } from '#store/useAppStore';
 import { useInstallReferralStore } from '#store/installReferralStore';
+import { useIsMainApp } from '#hooks/navigation/useNavigationGuards';
 import { useNavigationIntents } from '#platform/screen';
 import { logger } from '#utils/environment';
 import type { DeepLinkAction } from '#store/slices/navigationSlice';
@@ -16,13 +17,15 @@ const STALE_MESSAGE_KEY: Record<DeepLinkAction['type'], TranslationKey> = {
 
 /**
  * Replays the join link `useJoinLinkAuthGate` queued for a logged-out visitor
- * once they sign in. Token links (verify, reset, invite) reach their screens
- * through the linking config instead.
+ * once they are signed in and past the verification, onboarding and sign-in
+ * gates: a join screen pushed over a gate refuses an unverified address, and
+ * its success lands on a tab that is not mounted yet. Token links (verify,
+ * reset, invite) reach their screens through the linking config instead.
  */
 export const useDeepLinkRouter = (): void => {
   const { toJoinHomeByCode, toJoinByShareCode } = useNavigationIntents();
   const isHydrated = useIsHydrated();
-  const isAuthenticated = useIsSignedIn();
+  const isInApp = useIsMainApp();
   const pendingDeepLinkAction = useAppStore(
     state => state.pendingDeepLinkAction,
   );
@@ -43,7 +46,7 @@ export const useDeepLinkRouter = (): void => {
       return;
     }
 
-    if (!isAuthenticated) {
+    if (!isInApp) {
       return;
     }
 
@@ -59,22 +62,17 @@ export const useDeepLinkRouter = (): void => {
   }, [
     isHydrated,
     pendingDeepLinkAction,
-    isAuthenticated,
+    isInApp,
     clearPendingDeepLinkAction,
     toJoinHomeByCode,
     toJoinByShareCode,
   ]);
 
-  // An invite link carried through the install waits for the first sign-in,
-  // however long sign-up takes; a link tapped since replaces it.
+  // An invite link carried through the install waits for the app, however
+  // long sign-up takes; a link tapped since replaces it.
   const installJoin = useInstallReferralStore(state => state.pendingJoin);
   useEffect(() => {
-    if (
-      !isHydrated ||
-      !isAuthenticated ||
-      pendingDeepLinkAction ||
-      !installJoin
-    ) {
+    if (!isHydrated || !isInApp || pendingDeepLinkAction || !installJoin) {
       return;
     }
     useInstallReferralStore.getState().clearPendingJoin();
@@ -85,7 +83,7 @@ export const useDeepLinkRouter = (): void => {
     }
   }, [
     isHydrated,
-    isAuthenticated,
+    isInApp,
     pendingDeepLinkAction,
     installJoin,
     toJoinHomeByCode,

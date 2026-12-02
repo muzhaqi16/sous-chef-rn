@@ -4,6 +4,7 @@ import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { ShareShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { alertService } from '#services/alertService';
+import { Telemetry } from '#services/telemetry';
 import { ShareCodeSection } from '../ShareCodeSection';
 
 jest.mock('#hooks/auth/useEmailVerification', () => ({
@@ -34,6 +35,26 @@ afterEach(() => {
 beforeEach(() => jest.clearAllMocks());
 
 describe('ShareCodeSection', () => {
+  it('counts taps on the code while its copy still shows as one invite', async () => {
+    const user = userEvent.setup();
+    renderWithApollo(
+      <ShareCodeSection listId="list-1" isPublic shareCode="CODE1" />,
+      { operationMocks: [] },
+    );
+    const copies = () =>
+      jest
+        .mocked(Telemetry.trackEvent)
+        .mock.calls.filter(([event]) => event === 'list_invite_shared');
+
+    await user.press(screen.getByText('CODE1'));
+    await user.press(screen.getByText('CODE1'));
+    expect(copies()).toEqual([['list_invite_shared', { method: 'code' }]]);
+
+    await drainTimers();
+    await user.press(screen.getByText('CODE1'));
+    expect(copies()).toHaveLength(2);
+  });
+
   it('tells a throttled toggle how long to wait, not that sharing failed', async () => {
     const user = userEvent.setup();
     const { mock, fired } = recordMock(ShareShoppingListDocument, {

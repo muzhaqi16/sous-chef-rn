@@ -94,8 +94,9 @@ export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
   const handleCopyJoinCode = () => {
     if (home?.joinCode) {
       Clipboard.setString(home.joinCode);
+      // A tap while the last copy still shows is the same invite.
+      if (!copied) trackInviteShared('home', 'code');
       setCopied(true);
-      trackInviteShared('home', 'code');
     }
   };
 
