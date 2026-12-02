@@ -285,7 +285,10 @@ function countObjects(
         selection.kind === Kind.FRAGMENT_SPREAD
           ? selection.name.value
           : undefined;
-      const fragment = name === undefined ? selection : fragments.get(name);
+      const fragment =
+        selection.kind === Kind.INLINE_FRAGMENT
+          ? selection
+          : fragments.get(selection.name.value);
       if (!fragment || (name !== undefined && open.has(name))) continue;
       const conditionName = fragment.typeCondition?.name.value;
       const condition = conditionName ? schema.getType(conditionName) : parent;
