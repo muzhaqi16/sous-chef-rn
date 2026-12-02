@@ -35,7 +35,11 @@ export interface LocalWriteSend<
   context: { localFirst: true; pendingWriteId: string };
   /** Masking applies only to what `mutate` returns; a commit reads the whole answer. */
   update: (cache: ApolloCache, result: { data?: unknown }) => void;
+  /** Set for a write the replica holds, whose answer settles in its rows only. */
+  fetchPolicy?: 'no-cache';
 }
+
+const REPLICA_SEND: { fetchPolicy: 'no-cache' } = { fetchPolicy: 'no-cache' };
 
 /** A write on its way, which a later write to its row or a child of it waits for. */
 interface Sending {
@@ -51,7 +55,6 @@ interface Answered {
 
 /** The replica, while it shows some operations' writes. */
 type Replica = LocalEffects & {
-  refresh(answer: unknown): void;
   uncaptured(write: PendingWrite): boolean;
 };
 
@@ -134,11 +137,6 @@ export class PendingWrites {
           }
         : write,
     );
-  }
-
-  /** A read's answer refreshes the rows the replica holds. */
-  refreshRows(answer: unknown): void {
-    this.replica?.refresh(answer);
   }
 
   /** Never inside `cache.batch`, which undoes a layer added in its `update`. */
@@ -279,6 +277,7 @@ export class PendingWrites {
         update: (_cache, result) => {
           data = result.data;
         },
+        ...this.sendPolicyOf(write.id),
       });
       if (settled.status === 'applied') {
         this.noteAnsweredVersion(subjectIds, data ?? settled.data);
@@ -461,6 +460,11 @@ export class PendingWrites {
   /** The store that shows `operationName`'s writes. */
   private effectsFor(operationName: string): LocalEffects {
     return this.replica?.binds(operationName) ? this.replica : this.layers;
+  }
+
+  /** A write the replica holds settles its answer in the rows, never in Apollo's cache. */
+  sendPolicyOf(id: string): { fetchPolicy?: 'no-cache' } {
+    return this.replica?.holds(id) ? REPLICA_SEND : {};
   }
 
   /** The store that holds the write `id`, if any does. */

@@ -103,6 +103,7 @@ const mockPendingWrites = {
   conflictOf: jest.fn(),
   drop: jest.fn(),
   restore: jest.fn(),
+  sendPolicyOf: jest.fn(() => ({})),
 };
 jest.mock('#apollo/pendingWrites/pendingWrites', () => ({
   pendingWritesOf: () => mockPendingWrites,

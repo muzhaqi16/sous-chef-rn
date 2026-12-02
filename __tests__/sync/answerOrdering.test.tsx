@@ -47,20 +47,22 @@ describe("An answer older than the device's copy does not replace it", () => {
     await harness.boot();
     const late = await harness.lateRead();
     harness.server.asMember(milk!.id, { itemName: 'Oat milk' });
-    harness.showDetail(milk!.id);
+    // The tick's answer carries the line as the server holds it, rename and all.
+    await harness.act(view => view.toggleItem(milk!.id));
     await harness.until(
-      view => view.detail?.itemName === 'Oat milk',
+      view => view.bought.some(line => line.itemName === 'Oat milk'),
       'the rename shown on the line',
     );
 
     await harness.deliver(late);
 
     await harness.until(
-      view => view.toBuy.some(line => line.itemName === 'Oat milk'),
+      view => view.toBuy.length === 0,
       'the list caught up',
     );
-    expect(harness.view.toBuy.map(line => line.itemName)).toEqual(['Oat milk']);
-    expect(harness.view.detail?.itemName).toBe('Oat milk');
+    expect(harness.view.bought.map(line => line.itemName)).toEqual([
+      'Oat milk',
+    ]);
   });
 
   it("lands a late list's rows and keeps the renamed row's new name", async () => {
@@ -69,9 +71,9 @@ describe("An answer older than the device's copy does not replace it", () => {
     harness.server.holds('Bread');
     const late = await harness.lateRead();
     harness.server.asMember(milk!.id, { itemName: 'Oat milk' });
-    harness.showDetail(milk!.id);
+    await harness.act(view => view.toggleItem(milk!.id));
     await harness.until(
-      view => view.detail?.itemName === 'Oat milk',
+      view => view.bought.some(line => line.itemName === 'Oat milk'),
       'the rename shown on the line',
     );
 
@@ -81,8 +83,8 @@ describe("An answer older than the device's copy does not replace it", () => {
       view => view.toBuy.some(line => line.itemName === 'Bread'),
       'Bread from the late read',
     );
-    expect(harness.view.toBuy.map(line => line.itemName).sort()).toEqual([
-      'Bread',
+    expect(harness.view.toBuy.map(line => line.itemName)).toEqual(['Bread']);
+    expect(harness.view.bought.map(line => line.itemName)).toEqual([
       'Oat milk',
     ]);
   });

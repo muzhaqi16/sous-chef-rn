@@ -19,11 +19,9 @@ import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHa
 import { createQueueLink } from '#apollo/offlineQueue/queueLink';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { ShoppingListItemForConflictDocument } from '#entities/shoppingList/shoppingListItemConflict.generated';
 import { createOfflineReadLink } from '#apollo/links/offlineReadLink';
 import { createLocalWritePrecedenceLink } from '#apollo/links/localWritePrecedenceLink';
 import { createAnswerOrderingLink } from '#apollo/links/answerOrderingLink';
-import { createRowAnswerLink } from '#apollo/links/rowAnswerLink';
 import { ListFeedSnapshotDocument } from '#features/shoppingList/offline/listFeed.generated';
 import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { createHeldFieldLink } from '#apollo/links/heldFieldLink';
@@ -484,11 +482,6 @@ export class ListServer {
       };
     },
 
-    ShoppingListItemForEdit: ({ id }) => {
-      const line = typeof id === 'string' ? this.lines.get(id) : undefined;
-      return { shoppingListItem: line ? this.lineRow(line) : null };
-    },
-
     ShoppingListItemForConflict: ({ id }) => {
       const line = typeof id === 'string' ? this.lines.get(id) : undefined;
       return { shoppingListItem: line ? this.lineRow(line) : null };
@@ -810,7 +803,7 @@ export type LineEdit = Omit<UpdateShoppingListItemInput, 'id' | 'version'>;
 const NO_LABELS = { brand: '', store: '', netWeightUnit: '' };
 
 /** The list as its screens use it: the lines, and what can be done to them. */
-export function useListUnderTest(listId: string, detailId?: string) {
+export function useListUnderTest(listId: string) {
   const { state: items, actions } = usePaginatedShoppingItems({ listId });
   const { toggleItem } = useToggleShoppingItem({
     listId,
@@ -818,7 +811,7 @@ export function useListUnderTest(listId: string, detailId?: string) {
   });
   const { addItem } = useAddShoppingItem({ listId });
   const { removeItem } = useRemoveShoppingItem({ listId });
-  const { itemData, updateItem } = useShoppingListItemWrites(listId, detailId);
+  const { updateItem } = useShoppingListItemWrites(listId, undefined);
   const { createShoppingList } = useCreateShoppingList('Not created');
   const { lists } = useShoppingListsLite();
   const { deleteShoppingList } = useDeleteShoppingList();
@@ -852,8 +845,6 @@ export function useListUnderTest(listId: string, detailId?: string) {
     toBuy: shown(false),
     bought: shown(true),
     lines,
-    /** The line the edit form shows, which watches its row directly. */
-    detail: itemData ? { id: itemData.id, itemName: itemData.itemName } : null,
     pendingCount,
     notSaved,
     toggleItem,
@@ -904,7 +895,6 @@ export function harnessLink(): ApolloLink {
     createOfflineReadLink(),
     createLocalWritePrecedenceLink(),
     createAnswerOrderingLink(),
-    createRowAnswerLink(),
     createHeldFieldLink(),
     createAnswerNotesLink(FEATURE_ANSWER_NOTES),
     createQueueLink(),
@@ -917,7 +907,7 @@ export class ListSyncHarness {
   readonly server = new ListServer();
   readonly log = operationLog();
   client!: ApolloClient;
-  private rendered: RenderHookResult<ListView, { detailId?: string }> | null =
+  private rendered: RenderHookResult<ListView, object> | null =
     null;
   private latest: ListView | null = null;
   /** Every render, in order, for what must hold "throughout". */
@@ -977,9 +967,9 @@ export class ListSyncHarness {
     let thrown: unknown;
     try {
       this.rendered = renderHook(
-        ({ detailId }: { detailId?: string }) => {
+        () => {
           try {
-            const view = useListUnderTest(listId, detailId);
+            const view = useListUnderTest(listId);
             useEffect(() => this.saw(view));
             return view;
           } catch (error) {
@@ -987,7 +977,7 @@ export class ListSyncHarness {
             throw error;
           }
         },
-        { wrapper, initialProps: {} },
+        { wrapper },
       );
     } catch (error) {
       // The renderer unmounts on a render error and reports only that.
@@ -1062,13 +1052,6 @@ export class ListSyncHarness {
     });
   }
 
-  /** Opens a line's edit form beside the list. */
-  showDetail(id: string): void {
-    act(() => {
-      this.rendered?.rerender({ detailId: id });
-    });
-  }
-
   /**
    * A re-read of the list, sent now and answered only when told: the lines to
    * buy on Apollo's cache, the feed's full read on the row store.
@@ -1086,17 +1069,6 @@ export class ListSyncHarness {
     });
     await held.received;
     return held;
-  }
-
-  /** The device reads one line again, as a detail or a conflict read does. */
-  async readLine(id: string): Promise<void> {
-    await act(async () => {
-      await this.client.query({
-        query: ShoppingListItemForConflictDocument,
-        variables: { id },
-        fetchPolicy: 'network-only',
-      });
-    });
   }
 
   /** Hands over a held answer, and lets what it changes render. */

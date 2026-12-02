@@ -6,7 +6,6 @@ import { createTelemetryLink } from './telemetryLink';
 import { createOfflineReadLink } from './offlineReadLink';
 import { createLocalWritePrecedenceLink } from './localWritePrecedenceLink';
 import { createAnswerOrderingLink } from './answerOrderingLink';
-import { createRowAnswerLink } from './rowAnswerLink';
 import { createHeldFieldLink } from './heldFieldLink';
 import { createAnswerNotesLink } from './answerNotesLink';
 import { createNetworkStatusLink } from './networkStatusLink';
@@ -58,7 +57,6 @@ export function createLink() {
     createLocalWritePrecedenceLink(), // A read in flight never undoes a local-first write
     // Under the precedence link, so it and Apollo only see ordered answers.
     createAnswerOrderingLink(), // An answer's older copy of a row never replaces a newer one
-    createRowAnswerLink(), // A read refreshes the rows the row store holds
     createHeldFieldLink(), // A failed field keeps the value the device holds
     createAnswerNotesLink(FEATURE_ANSWER_NOTES), // What only a server's answer records
     networkStatusLink, // Feed the API-reachability circuit breaker (one outcome/op)

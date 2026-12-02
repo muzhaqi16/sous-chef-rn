@@ -480,9 +480,11 @@ export class QueueManager {
     // Masking applies only to what `mutate` returns; `update` sees the fields
     // inside fragment spreads, which the reconcilers read.
     let unmaskedData: Record<string, unknown> | null | undefined;
+    const writeId = mutation.pendingWrite?.id;
     const result = await client.mutate({
       mutation: typedMutation,
       variables,
+      ...(writeId && pendingWritesOf(client.cache).sendPolicyOf(writeId)),
       context: {
         ...mutation.context,
         skipQueueLink: true,

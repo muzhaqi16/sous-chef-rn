@@ -8,7 +8,8 @@ import {
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { PendingWrites } from '../pendingWrites';
+import type { Settled } from '#apollo/utils/settleMutation';
+import { PendingWrites, type LocalWriteSend } from '../pendingWrites';
 import { LOCAL_WRITES } from '../localWriteRegistry';
 
 /**
@@ -108,6 +109,25 @@ describe('a write the row store binds', () => {
 
     expect(rows.holds(write.id)).toBe(false);
     expect(shown()).toMatchObject({ version: 2, itemName: 'Oat milk' });
+  });
+
+  it("is sent so its answer settles in the rows, never in Apollo's cache", async () => {
+    const sends: LocalWriteSend[] = [];
+    const unsent: Settled<unknown> = { status: 'failed', data: undefined };
+    const send = (variables: Record<string, unknown>) =>
+      pending.send(UpdateShoppingListItemDocument, variables, sent => {
+        sends.push(sent);
+        return Promise.resolve(unsent);
+      });
+
+    await send({ input: { id: 'a', version: 1, itemName: 'Oat milk' } });
+    pending.setReplica(null);
+    await send({ input: { id: 'a', version: 1, itemName: 'Oat milk' } });
+
+    expect(sends.map(({ fetchPolicy }) => fetchPolicy)).toEqual([
+      'no-cache',
+      undefined,
+    ]);
   });
 
   it("ends on the server's copy when the queue refuses it", () => {

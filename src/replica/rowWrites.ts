@@ -10,7 +10,6 @@ import { isRecord } from '#utils/isRecord';
 import { markDuration } from '#utils/measureMarks';
 import type { RowStore, RowWriter } from './rowStore';
 import {
-  absentFieldsOf,
   decodeRow,
   encodeColumns,
   encodeRow,
@@ -382,40 +381,6 @@ export class RowWrites implements LocalEffects {
     });
   }
 
-  /**
-   * A read's answer from outside the feed refreshes the rows the store holds
-   * and adds none, as no read selects a table's whole row. A nested object
-   * merges into the held one for the same reason.
-   */
-  refresh(data: unknown): void {
-    this.store.transaction(tx => {
-      const rows: ServerRow[] = [];
-      for (const { table, row } of this.rowsIn(data)) {
-        const shadow = this.shadowOf(tx, table, row.id);
-        const held = shadow ? shadow.row : this.visibleRow(tx, table, row.id);
-        if (!held) continue;
-        const known = decodeRow(this.tableNamed(table), held);
-        // The same row by its key: each field merges on its own. A field the
-        // store never held stays empty, not its type's default written back.
-        const absent: ReadonlySet<string> = isRecord(known)
-          ? absentFieldsOf(known)
-          : new Set();
-        const merged: Record<string, unknown> = isRecord(known)
-          ? Object.fromEntries(
-              Object.entries(known).filter(([key]) => !absent.has(key)),
-            )
-          : {};
-        for (const [key, value] of Object.entries(row)) {
-          merged[key] = mergeDeep(merged[key], value);
-        }
-        rows.push({ table, row: { ...merged, id: row.id } });
-      }
-      if (rows.length === 0) return;
-      const shadowed = this.landRows(tx, rows, []);
-      if (shadowed || this.writes.length > 0) this.rebuild(tx);
-    });
-  }
-
   /** The table rows an answer carries, wherever they sit in it. */
   private rowsIn(data: unknown): ServerRow[] {
     const found: ServerRow[] = [];
@@ -652,28 +617,6 @@ function reportApplyFailed(write: PendingWrite, error: unknown): void {
   errorService.reportError(error, {
     operation: `Apply ${write.operationName}`,
   });
-}
-
-/**
- * `incoming` over `held`: the same nested object merged; a list, or an object
- * for another entity, taken whole, as Apollo keys a nested entity by its id.
- */
-function mergeDeep(held: unknown, incoming: unknown): unknown {
-  if (
-    Array.isArray(incoming) ||
-    Array.isArray(held) ||
-    !isRecord(held) ||
-    !isRecord(incoming) ||
-    held.__typename !== incoming.__typename ||
-    held.id !== incoming.id
-  ) {
-    return incoming;
-  }
-  const merged: Record<string, unknown> = { ...held };
-  for (const [key, value] of Object.entries(incoming)) {
-    merged[key] = mergeDeep(held[key], value);
-  }
-  return merged;
 }
 
 /**

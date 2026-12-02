@@ -5,7 +5,6 @@ import {
   type OperationVariables,
 } from '@apollo/client';
 import { addTypenameToDocument } from '@apollo/client/utilities';
-import { LANDS_ITS_ROWS } from '#apollo/links/rowAnswerLink';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
 import type { RowTable } from '#replica/rowTables';
 import type { RowKey, ServerRow } from '#replica/rowWrites';
@@ -30,7 +29,7 @@ export function rawQuery(
       {
         query: addTypenameToDocument(query),
         variables,
-        context: { oneShot: true, [LANDS_ITS_ROWS]: true },
+        context: { oneShot: true },
       },
       { client },
     ).subscribe({
