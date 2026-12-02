@@ -1368,7 +1368,8 @@ union CompleteOnboardingResult = CompleteOnboardingPayload | ConflictError | For
 input CompleteShoppingListInput {
   completedShopDate: DateTime
   id: ID!
-  totalCost: Float
+  """In the list's currency"""
+  totalCost: CurrencyAmountInput
 }
 
 type CompleteShoppingListPayload {
@@ -1856,8 +1857,8 @@ A new meal plan. A personal plan whose dates overlap another plan of the
 caller's is refused (ConflictError); a plan shared with a home is not checked.
 """
 input CreateMealPlanInput {
-  """The plan's budget, in the caller's preferred currency"""
-  budgetAmount: Float
+  """The plan's budget"""
+  budgetAmount: CurrencyAmountInput
   """Free text about the plan"""
   description: String
   """Optional link to a dietary profile for nutrition goal tracking"""
@@ -2190,15 +2191,6 @@ union CreatePantryResult = ConflictError | CreatePantryPayload | ForbiddenError 
 
 input CreateReceiptCheckInInput {
   """
-  The ISO 4217 code of the currency the receipt prints, as the device read it
-  (receipt-rules' ParsedReceipt.currency). The check-in, its lines and its
-  orderDiscount are booked in it, added to the currencies when none is on
-  file; a receiptParseId's own currency wins over it. With neither, or a
-  code ISO 4217 does not list, the shopping list's currency, else the
-  user's. A check-in sent again keeps the first.
-  """
-  currency: String
-  """
   Client-minted CUID2 for the receipt. Sending the same id again, with the
   same pantryId and shoppingListId, returns the check-in it created and
   attempts only the lines not yet recorded, on the store and day it recorded.
@@ -2226,11 +2218,10 @@ input CreateReceiptCheckInInput {
   merchantHeader: String
   """
   A saving the receipt takes off the whole order rather than one line ("$5
-  off $50"), in the receipt's currency. It is counted in the household's
-  savings and changes no line's price. A check-in sent again keeps the
-  first value.
+  off $50"). It is counted in the household's savings and changes no line's
+  price. A check-in sent again keeps the first value.
   """
-  orderDiscount: Float
+  orderDiscount: CurrencyAmountInput
   """
   The pantry the stock goes to; the caller must be able to add items to it
   """
@@ -2449,7 +2440,8 @@ Always include a __typename so the variant can be discriminated.
 union CreateRecurringShoppingListResult = ConflictError | CreateRecurringShoppingListPayload | ForbiddenError | NotFoundError | ValidationError
 
 input CreateShoppingListInput {
-  budgetAmount: Float
+  """In the new list's currency: the creator's preferred"""
+  budgetAmount: CurrencyAmountInput
   description: String
   homeId: ID
   """
@@ -2702,8 +2694,21 @@ type Currency {
   updatedAt: DateTime!
 }
 
-"""An amount of money in one currency, rounded to its minor unit."""
+"""
+An amount of money and the currency it is in. A total is rounded to its
+currency's minor unit; a rate per unit of stock keeps its precision.
+"""
 type CurrencyAmount {
+  amount: Float!
+  currencyCode: CurrencyCode!
+}
+
+"""
+An amount of money a client states, with the currency it is in. The
+currency must be one the API lists as active.
+"""
+input CurrencyAmountInput {
+  """Never negative, and at most 999,999,999."""
   amount: Float!
   currencyCode: CurrencyCode!
 }
@@ -2712,15 +2717,17 @@ type CurrencyAmount {
 scalar CurrencyCode @specifiedBy(url: "https://www.iso.org/iso-4217-currency-codes.html")
 
 """
-How the currency on a pantry money figure was decided — observed from the
-purchase or the shopping list it came off, or assumed from the actor's
-preference, the system default, or the migration that introduced the column.
+How the currency on a pantry money figure was decided: stated by the client
+with the amount, observed from the purchase or the shopping list it came
+off, or assumed from the actor's preference, the system default, or the
+migration that introduced the column.
 """
 enum CurrencyProvenance {
   BACKFILL
   DEFAULT
   LIST
   PURCHASE
+  STATED
   USER
 }
 
@@ -2730,14 +2737,14 @@ the currency it is in, so spend is reported per currency and never summed
 across them.
 """
 type CurrencySpend {
-  """The currency, or null for purchases that record none."""
-  currency: Currency
   """Purchases in this currency that carry a price."""
   pricedPurchaseCount: Int!
   """Purchases in this currency, priced or not."""
   purchaseCount: Int!
-  """Sum of the prices that were recorded."""
-  totalSpent: Float!
+  """
+  Sum of the prices that were recorded; null for purchases that record no currency.
+  """
+  totalSpent: CurrencyAmount
 }
 
 """A notice an external catalog's licence or terms ask a reader to see."""
@@ -4613,20 +4620,19 @@ type HouseholdMoneyReport {
 type HouseholdPaidPrice {
   basis: PriceBasis
   """The price per kg, L or each, when the pack's facts allowed it"""
-  normalizedPrice: Float
+  normalizedPrice: CurrencyAmount
   onSale: Boolean!
   paidAt: DateTime!
   """Where it was bought; null when no store was recorded"""
   store: Store
   unit: Unit!
-  unitPrice: Float!
+  unitPrice: CurrencyAmount!
 }
 
 """
 What a household itself paid: its own purchases and receipts only; other households', catalog and manual prices never count. A member's purchase recorded with no home counts only in that member's own summary of their only home.
 """
 type HouseholdPriceSummary {
-  currency: Currency!
   """The household's newest paid price, however old; null when it has none"""
   lastPaid: HouseholdPaidPrice
   """Null below minimumObservations days; a sale price never counts"""
@@ -4666,7 +4672,7 @@ type HouseholdUsualPrice {
   """The basis the household bought by on the most days"""
   basis: PriceBasis!
   """The median price per basis; each day counts once, as that day's median"""
-  medianPrice: Float!
+  medianPrice: CurrencyAmount!
   """
   The usual price per one of a unit; null when the unit normalizes to another basis, or only by an assumed density or package size
   """
@@ -4675,7 +4681,7 @@ type HouseholdUsualPrice {
     The unit the price is per; omitted, the unit Item.trackingUnit answers for this barcode with no pantry, the unit a scan's add counts in
     """
     unitId: ID
-  ): Float
+  ): CurrencyAmount
 }
 
 """
@@ -5733,7 +5739,7 @@ least two households and two people supplied them. Estimates do not. Rows are
 cheapest first within each basis. Sale and regular prices both count.
 """
 type ItemPriceComparison {
-  currency: Currency!
+  """Every row in the viewer's currency"""
   rows: [PriceComparisonRow!]!
 }
 
@@ -5797,29 +5803,28 @@ type ItemStorePrice {
   How many of those days had a price in force: the typical price's sample
   """
   coveredDays: Int!
-  currency: Currency!
   """
   Listed within the last 8 days; a price that is not current is never the cheapest
   """
   isCurrent: Boolean!
   """The lowest price in force on any of those days"""
-  lowestPrice: Float!
+  lowestPrice: CurrencyAmount!
   normalizedBasis: PriceBasis
   """The price per kilogram, litre or piece, when the package is known"""
-  normalizedPrice: Float
+  normalizedPrice: CurrencyAmount
   onPromotion: Boolean!
   """The net quantity one unit holds, in packageNetWeightUnit"""
   packageNetWeight: Float
   packageNetWeightUnit: Unit
   """What a shopper pays now: the promotion when one applies"""
-  price: Float!
+  price: CurrencyAmount!
   """The shelf price before any promotion"""
-  regularPrice: Float!
+  regularPrice: CurrencyAmount!
   store: Store!
   """
   The median of the price in force on each day the 90 days before today cover
   """
-  typicalPrice: Float!
+  typicalPrice: CurrencyAmount!
   """What the price buys: one of this unit"""
   unit: Unit!
 }
@@ -5944,7 +5949,6 @@ type ItemUnitConversion {
 }
 
 input ItemUnitInput {
-  averagePricePerUnit: Float
   """For a package unit: the unit one package holds packageSize of"""
   contentUnit: UnitRefInput
   isDefault: Boolean
@@ -6509,14 +6513,10 @@ union MarkSuggestionDismissedResult = ConflictError | ForbiddenError | MarkSugge
 
 """Meal plan for organizing meals over a period"""
 type MealPlan {
-  """
-  What the plan's meals cost, in its owner's preferred currency; null when none was recorded.
-  """
-  actualCost: Float
-  """
-  The plan's budget, in its owner's preferred currency; null when none is set.
-  """
-  budgetAmount: Float
+  """What the plan's meals cost; null when none was recorded."""
+  actualCost: CurrencyAmount
+  """The plan's budget; null when none is set."""
+  budgetAmount: CurrencyAmount
   """When the plan was created"""
   createdAt: DateTime!
   """
@@ -7479,14 +7479,6 @@ Input for moving a shopping list item to the pantry.
 Creates a PantryItem from a ShoppingListItem after purchase.
 """
 input MoveShoppingItemToPantryInput {
-  """
-  Price paid per unit bought: per amount.measured unit, or per package for
-  amount.packages. Omitted, the line's purchasedPrice is the price paid,
-  recorded as PURCHASE whatever priceSource says; with neither, the purchase
-  records no price. An estimate is never a price paid, though it still values
-  the stock. A totalCost sent with it wins.
-  """
-  actualPrice: Float
   """What was bought: an amount in a unit, or a count of packages."""
   amount: StockAmountInput!
   """
@@ -7518,7 +7510,7 @@ input MoveShoppingItemToPantryInput {
   move already used returns IDEMPOTENT_REPLAY.
   """
   pantryItemId: ID
-  """Where actualPrice came from: PURCHASE (default) or RECEIPT_SCAN."""
+  """Where totalCost came from: PURCHASE (default) or RECEIPT_SCAN."""
   priceSource: PriceSource
   """
   The receipt this line was bought on: its store (over the line's preferred
@@ -7543,10 +7535,13 @@ input MoveShoppingItemToPantryInput {
   """
   today: LocalDate
   """
-  The total paid for the line, as the receipt states it. Recorded exactly; the
-  unit price is derived from it, and it wins over actualPrice.
+  The total paid for the line, as the receipt states it. Recorded exactly;
+  the unit price is derived from it. Omitted, the line's purchasedPrice is
+  the price paid, recorded as PURCHASE whatever priceSource says; with
+  neither, the purchase records no price. An estimate is never a price paid,
+  though it still values the stock.
   """
-  totalCost: Float
+  totalCost: CurrencyAmountInput
 }
 
 type MoveShoppingItemToPantryPayload {
@@ -9377,12 +9372,6 @@ type PantryItem {
   """
   consumeUnit: Unit
   """
-  The currency totalCost and costPerUnit are denominated in. Null when they
-  are, and null with them when the costed batches disagree about currency —
-  a sum across currencies is not a value, so none is reported.
-  """
-  costCurrency: Currency
-  """
   Value of the REMAINING stock, per unit of quantity — derived from the
   item's active batches alongside quantity itself.
   
@@ -9394,7 +9383,7 @@ type PantryItem {
   pantry has no average, and reporting one as $0.00 is worse than reporting
   nothing. For what a particular acquisition cost, read its batch.
   """
-  costPerUnit: Float
+  costPerUnit: CurrencyAmount
   """When the stack was created"""
   createdAt: DateTime!
   """Density for this stack in g/mL; the catalog's applies when null."""
@@ -9584,7 +9573,7 @@ type PantryItem {
   excluded rather than counted as free, so this is the value of the stock
   whose price is known — null when that is none of it.
   """
-  totalCost: Float
+  totalCost: CurrencyAmount
   """
   The tracking unit: quantity, heldQuantity and the low-stock thresholds are counted in it
   """
@@ -9629,14 +9618,10 @@ type PantryItemBatch {
   receipt figure. A record of the purchase, unchanged as the batch is drawn
   down.
   """
-  costPerUnit: Float
+  costPerUnit: CurrencyAmount
   createdAt: DateTime!
   """
-  What this batch's cost figures are in; null on a batch that carries no cost.
-  """
-  currency: Currency
-  """
-  How that currency was decided — observed from a purchase or list, or assumed.
+  How the batch's currency was decided: stated, observed from a purchase or list, or assumed. Null on a batch that carries no cost.
   """
   currencyProvenance: CurrencyProvenance
   depletedAt: DateTime
@@ -9683,7 +9668,7 @@ type PantryItemBatch {
   ACQUISITION and does not shrink as the batch is consumed — for the value of
   what is left, see unitCostBasis, or PantryItem.totalCost for the stack.
   """
-  totalCost: Float
+  totalCost: CurrencyAmount
   """
   Cost per one unit of this batch's value basis: its remainingNetWeight when
   the stack tracks weight, otherwise its quantity. Fixed at intake.
@@ -9692,7 +9677,7 @@ type PantryItemBatch {
   the cost was never known, which is why an unpriced batch leaves the stack's
   value incomplete rather than dragging it toward zero.
   """
-  unitCostBasis: Float
+  unitCostBasis: CurrencyAmount
   updatedAt: DateTime!
   """
   Rises with every stock change, so an older answer can be told from a newer one. It stays
@@ -9894,13 +9879,9 @@ type PantryItemUsage {
   """
   adjustmentReason: String
   """
-  On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one usageUnit, in currency; never an estimate. Null when the price is unknown (0 is a known price) and on every other row.
+  On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one usageUnit; never an estimate. Null when the price is unknown (0 is a known price) and on every other row.
   """
-  costPerUnit: Float
-  """
-  What this row's cost figures are in; null on a row that carries no cost.
-  """
-  currency: Currency
+  costPerUnit: CurrencyAmount
   """Unique identifier of this ledger row"""
   id: ID!
   """
@@ -9931,9 +9912,9 @@ type PantryItemUsage {
   """
   statedAmount: Measure
   """
-  On a purchase, the total paid, in currency. Null when it is unknown (0 is a known price) and on every other row.
+  On a purchase, the total paid. Null when it is unknown (0 is a known price) and on every other row.
   """
-  totalCost: Float
+  totalCost: CurrencyAmount
   """
   The name of the stack's tracking unit when the row was recorded; quantityUsed is in usageUnit, which can differ
   """
@@ -10014,12 +9995,10 @@ type PantryStats {
   totalItems: Int!
   """
   Value of the stock whose cost is known, summed over the pantry's items.
-  Null when those values are in more than one currency — a sum across
-  currencies is not a value. Zero for a pantry with nothing costed.
+  Null when nothing is costed, and when those values are in more than one
+  currency: a sum across currencies is not a value.
   """
-  totalValue: Float
-  """The currency totalValue is in; null when it is."""
-  valueCurrency: Currency
+  totalValue: CurrencyAmount
 }
 
 """One answer about one stack in recordPantryStockCheck"""
@@ -10330,14 +10309,11 @@ type ParsedPackages {
   size: ParsedPackSize!
 }
 
+"""
+A receipt as read. Its amounts are in the currency it prints, else the
+viewer's preferred: a check-in that states them so is booked in it.
+"""
 type ParsedReceipt {
-  """
-  The ISO 4217 code of the currency the receipt prints: a printed code, a
-  sign one currency alone uses, or a dollar sign placed by the store's
-  address; null when nothing printed decides one. A check-in of this parse
-  is booked in it.
-  """
-  currency: String
   """
   The receipt's lines. They add up as: every ITEM, FEE and DEPOSIT amount
   less every DISCOUNT amount, over the lines before the first PAYMENT line
@@ -10360,7 +10336,7 @@ type ParsedReceipt {
 """One printed line, every amount as printed and never corrected."""
 type ParsedReceiptLine {
   """The line's printed total; a discount is negative"""
-  amount: Float
+  amount: CurrencyAmount
   """
   On a DISCOUNT: the index in lines of the ITEM it reduces. A discount
   printed among the items always names one; one printed after the subtotal
@@ -10404,7 +10380,7 @@ type ParsedReceiptLine {
   text: String!
   """The quantity's unit as printed: lb, kg, ea"""
   unit: String
-  unitPrice: Float
+  unitPrice: CurrencyAmount
 }
 
 type ParsedReceiptMerchant {
@@ -10494,7 +10470,7 @@ type PriceComparisonRow {
   """Set when scope is CHAIN"""
   chain: StoreChain
   """The median price per basis over the window"""
-  medianPrice: Float!
+  medianPrice: CurrencyAmount!
   """
   Whether the row has the minimum observations a household's usual price needs, to show as a range
   """
@@ -10512,8 +10488,10 @@ enum PriceComparisonScope {
 
 """Price estimate information for a shopping list item"""
 type PriceEstimate {
-  """User-provided estimated price"""
-  estimated: Float
+  """
+  User-provided estimated price per one of the line's unit, in the list's currency
+  """
+  estimated: CurrencyAmount
 }
 
 """
@@ -10560,14 +10538,13 @@ type PriceStandIn {
 
 """A price suggested for a shopping line from recorded observations."""
 type PriceSuggestion {
-  """Per one of the line's unit"""
-  amount: Float!
   """The basis the observations were compared on"""
   basis: PriceBasis!
-  currency: Currency!
   observations: Int!
   """The latest observation behind it"""
   observedAt: DateTime!
+  """Per one of the line's unit"""
+  price: CurrencyAmount!
   scope: PriceSuggestionScope!
   """
   Priced from similar products of the same kind, because the line's own
@@ -10588,7 +10565,8 @@ enum PriceSuggestionScope {
 
 """Sub-input for pricing estimates"""
 input PricingEstimatesInput {
-  estimatedPrice: Float
+  """Per one of the line's unit, in the list's currency"""
+  estimatedPrice: CurrencyAmountInput
 }
 
 """
@@ -10674,12 +10652,10 @@ type ProposedStore {
 
 """Purchase record - contains financial and shopping data"""
 type Purchase {
-  """The currency every price on this purchase is in"""
-  currency: Currency!
   """
-  The discount taken, in this purchase's currency; 0 unless one was given, null once an update clears it
+  The discount taken; 0 unless one was given, null once an update clears it
   """
-  discountAmount: Float
+  discountAmount: CurrencyAmount
   """The purchase's unique identifier"""
   id: ID!
   """
@@ -10712,7 +10688,7 @@ type Purchase {
   """
   storeName: String
   """Null with unitPrice."""
-  totalPrice: Float
+  totalPrice: CurrencyAmount
   """The unit quantity is counted in"""
   unit: Unit!
   """
@@ -10720,7 +10696,7 @@ type Purchase {
   marked purchased without one. The purchase still counts; its amount is
   unknown rather than zero.
   """
-  unitPrice: Float
+  unitPrice: CurrencyAmount
   """
   The unit as written when the purchase was recorded. While it spells unit itself (its name or symbol, in any language) it reads in the request's language, agreeing with quantity, as unit.localizedSymbol(quantity:); a label of the client's own is returned as written
   """
@@ -10790,7 +10766,7 @@ input PurchaseInfoInput {
   Per unit bought: per unit or amount.measured unit, or per package for
   amount.packages. A totalCost sent with it wins.
   """
-  costPerUnit: Float
+  costPerUnit: CurrencyAmountInput
   """Where the price came from: PURCHASE (default) or RECEIPT_SCAN."""
   priceSource: PriceSource
   purchaseId: ID
@@ -10801,9 +10777,9 @@ input PurchaseInfoInput {
   receipt: ReceiptRefInput
   storeId: ID
   """
-  The total paid, recorded exactly; the unit price derives from it, over costPerUnit.
+  The total paid, recorded exactly; the unit price derives from it, over costPerUnit. In the same currency as costPerUnit.
   """
-  totalCost: Float
+  totalCost: CurrencyAmountInput
 }
 
 """Order by options for purchases"""
@@ -10818,18 +10794,16 @@ type PurchaseStats {
   records no price is unknown rather than zero, so it is not counted in
   the denominator. Null when no purchase carries a price.
   """
-  averagePurchaseAmount: Float
+  averagePurchaseAmount: CurrencyAmount
   """Every currency the account has purchased in, most-priced first."""
   byCurrency: [CurrencySpend!]!
-  """The currency the two figures above are denominated in; null with them."""
-  currency: Currency
   mostFrequentStore: String
   """
-  Total spend in the currency named below — the account's primary, being
-  the one it has priced the most purchases in. Never a sum across
-  currencies: see byCurrency. Null when no purchase carries a price.
+  Total spend in the account's primary currency, the one it has priced the
+  most purchases in. Never a sum across currencies: see byCurrency. Null
+  when no purchase carries a price.
   """
-  totalAmountSpent: Float
+  totalAmountSpent: CurrencyAmount
   totalPurchases: Int!
 }
 
@@ -10844,8 +10818,10 @@ input PurchaseTrackingInput {
   not applied, and the purchase keeps the product it was recorded on.
   """
   purchasedItem: PurchasedItemInput
-  """The price paid per unit bought. Refused beside isPurchased false."""
-  purchasedPrice: Float
+  """
+  The price paid per unit bought, in the list's currency. Refused beside isPurchased false.
+  """
+  purchasedPrice: CurrencyAmountInput
   """How much was bought. Refused beside isPurchased false."""
   purchasedQuantity: Float
 }
@@ -11704,7 +11680,7 @@ input ReceiptCheckInLineInput {
   """
   What the receipt printed as saved on the line; the purchase's original price per unit is its unit price plus the discount's share of each unit
   """
-  discount: Float
+  discount: CurrencyAmountInput
   """
   The user changed or chose the item rather than accepting the proposal; false
   when omitted. An item accepted as proposed, by any step, is remembered as
@@ -11770,7 +11746,7 @@ input ReceiptCheckInLineInput {
   recorded at nothing paid, with the discount as its saving, and observes no
   price.
   """
-  totalPaid: Float
+  totalPaid: CurrencyAmountInput
 }
 
 """One line's outcome in createReceiptCheckIn."""
@@ -12555,7 +12531,10 @@ type RecipeIngredient {
     """The home whose members' restrictions count"""
     homeId: ID!
   ): [DietaryAlert!]!
-  estimatedPrice: Float
+  """
+  The catalog provider's estimated price for this ingredient; null when it states none
+  """
+  estimatedPrice: CurrencyAmount
   id: ID!
   """
   The ingredient's image: an absolute http(s) address, or null. A catalog
@@ -12638,7 +12617,6 @@ type RecipeIngredientEdge implements Edge {
 input RecipeIngredientInput {
   aisle: String
   consistency: String
-  estimatedPrice: Float
   externalSources: [RecipeIngredientSourceInput!]
   image: String
   isOptional: Boolean
@@ -12723,10 +12701,6 @@ enum RecipeIngredientMatchKind {
   CONCEPT
   """A stack of the ingredient's own catalog item."""
   ITEM
-  """
-  No longer returned: every ingredient line is linked to a catalog item when it is written, and matches by ITEM or CONCEPT.
-  """
-  NAME @deprecated(reason: "No longer returned: ingredient lines are linked to a catalog item when written and match by ITEM or CONCEPT; an unlinked line answers NONE.")
   """No stack serves the ingredient."""
   NONE
 }
@@ -13524,7 +13498,7 @@ input RestockPantryItemInput {
   """
   Per unit restocked: per amount.measured unit, or per package for amount.packages.
   """
-  costPerUnit: Float
+  costPerUnit: CurrencyAmountInput
   """
   The new batch's expiry date as YYYY-MM-DD, with no time and no timezone. Null clears it
   where the field may be cleared.
@@ -13546,8 +13520,10 @@ input RestockPantryItemInput {
   plus the item's shelf life; without it no expiry is set.
   """
   today: LocalDate
-  """The total paid, recorded exactly; it wins over costPerUnit."""
-  totalCost: Float
+  """
+  The total paid, recorded exactly; it wins over costPerUnit. In the same currency as costPerUnit.
+  """
+  totalCost: CurrencyAmountInput
 }
 
 type RestockPantryItemPayload {
@@ -13836,7 +13812,7 @@ type ShoppingList {
   """
   The planned budget for the list, in the list's currency; null when none is set
   """
-  budgetAmount: Float
+  budgetAmount: CurrencyAmount
   """
   Whether items from this list can be moved to pantry.
   True only if the list is linked to a home.
@@ -13878,7 +13854,7 @@ type ShoppingList {
   with no estimated price is left out and counted by unpricedItems. Null
   when no line carries an estimated price, so an unknown cost never reads 0.
   """
-  estimatedTotal: Float
+  estimatedTotal: CurrencyAmount
   """
   The home this list belongs to; null when the caller cannot view that home,
   which includes any caller reading the list through its share code.
@@ -14038,7 +14014,7 @@ type ShoppingList {
   The amount actually spent, as recorded by completeShoppingList; null when
   none was recorded.
   """
-  totalCost: Float
+  totalCost: CurrencyAmount
   """How many items are on the list, purchased or not"""
   totalItems: Int!
   """
@@ -14171,18 +14147,16 @@ else its suggested price, times its quantity (1 when unset). Bought lines
 are left out.
 """
 type ShoppingListCostToGo {
-  """
-  The sum, rounded to the currency's decimal places; null when no line counted is priced, so an unknown cost never reads 0
-  """
-  amount: Float
-  """The currency amount is in: the list's, else the caller's preferred"""
-  currency: CurrencyCode!
   """Every line not yet bought, free text included"""
   lines: Int!
   """
-  The lines not yet bought with an estimate or a suggestion: the lines amount sums
+  The lines not yet bought with an estimate or a suggestion: the lines total sums
   """
   pricedLines: Int!
+  """
+  The sum in the list's currency, else the caller's preferred, rounded to its minor unit; null when no line counted is priced, so an unknown cost never reads 0
+  """
+  total: CurrencyAmount
 }
 
 """
@@ -14449,8 +14423,8 @@ type ShoppingListItemPurchaseInfo {
   purchaseDate: DateTime
   """Who purchased the item"""
   purchasedBy: User
-  """Actual price paid"""
-  purchasedPrice: Float
+  """Actual price paid per one of the line's unit, in the list's currency"""
+  purchasedPrice: CurrencyAmount
   """Actual quantity purchased (may differ from requested)"""
   purchasedQuantity: Float
 }
@@ -14506,7 +14480,9 @@ type ShoppingListOwnershipEdge implements Edge {
 
 """Sub-input for shopping list planning details"""
 input ShoppingListPlanningInput {
-  budgetAmount: Float
+  """In the list's currency: the one this input sets, else the list's own"""
+  budgetAmount: CurrencyAmountInput
+  """The currency the list's prices and budget are in"""
   currency: CurrencyCode
   plannedShopDate: DateTime
   reminderDate: DateTime
@@ -14524,14 +14500,14 @@ Where a list's lines cost less, line by line: each comparable line
 (unpurchased, a catalog item, a unit that converts without an assumption)
 priced at the list's store and the household's compared usual stores, at
 most 20 in all, current shelf prices first. Prices are counted as
-Item.priceComparison counts them; no household's prices are revealed.
+Item.priceComparison counts them; no household's prices are revealed. Every
+amount is in the list's currency.
 """
 type ShoppingListStoreSavings {
   """When the server answered: the prices are as of then"""
   answeredAt: DateTime!
   """Those with a total, cheapest first; then the rest"""
   candidates: [StoreSavingsCandidate!]!
-  currency: Currency!
 }
 
 input ShoppingListStoreSavingsInput {
@@ -14675,13 +14651,12 @@ type SimilarStorePrice {
   The basis every price in the list is compared at: the one most of them are sold by
   """
   basis: PriceBasis!
-  currency: Currency!
-  normalizedPrice: Float!
+  normalizedPrice: CurrencyAmount!
   """The net quantity one unit holds, in packageNetWeightUnit"""
   packageNetWeight: Float
   packageNetWeightUnit: Unit
   """What a shopper pays now, per one of unit"""
-  price: Float!
+  price: CurrencyAmount!
   """The product priced: another of the item's concept"""
   product: Item!
   store: Store!
@@ -15227,11 +15202,11 @@ type StoreSaving {
   """
   The list's store's amount less this store's: positive when this one is cheaper
   """
-  amount: Float!
+  amount: CurrencyAmount!
   """The lines SAME or SIMILAR at both stores"""
   coveredLines: Int!
   """The list's store's amount over those lines"""
-  targetAmount: Float!
+  targetAmount: CurrencyAmount!
 }
 
 """One store, or a whole chain, the list's lines are priced at."""
@@ -15255,15 +15230,13 @@ type StoreSavingsCandidate {
   """
   The SAME, SIMILAR and ESTIMATED amounts summed; null unless SAME and SIMILAR lines cover at least half the comparable lines
   """
-  total: Float
+  total: CurrencyAmount
 }
 
 """One line at one store."""
 type StoreSavingsLine {
-  """
-  What the line's quantity costs at this price, in the list's currency; null for NONE
-  """
-  amount: Float
+  """What the line's quantity costs at this price; null for NONE"""
+  amount: CurrencyAmount
   """Observed within the last 8 days"""
   isCurrent: Boolean!
   kind: StoreLineMatch!
@@ -15280,7 +15253,6 @@ type StoreSavingsLine {
 }
 
 input StoreSkuInput {
-  price: Float
   sku: String!
   storeId: ID!
 }
@@ -15967,8 +15939,7 @@ in different currencies, or of different units, are never averaged together.
 """
 type UnitCostAverage {
   """The average, rounded to the currency's minor unit"""
-  amount: Float!
-  currencyCode: CurrencyCode!
+  cost: CurrencyAmount!
   """
   The unit the cost is per, for its text in the request's language; null when the restocks named none
   """
@@ -16493,11 +16464,13 @@ union UpdateItemResult = ConflictError | ForbiddenError | NotFoundError | Update
 """Changes to a meal plan. An omitted field is left as it is."""
 input UpdateMealPlanInput {
   """
-  What the plan's meals cost, in the owner's preferred currency; null clears it, and the plan then reads 0
+  What the plan's meals cost, in the currency of the plan's other amount when it keeps one; null clears it
   """
-  actualCost: Float
-  """A new budget, in the owner's preferred currency; null clears it"""
-  budgetAmount: Float
+  actualCost: CurrencyAmountInput
+  """
+  A new budget, in the currency of the plan's other amount when it keeps one; null clears it
+  """
+  budgetAmount: CurrencyAmountInput
   """New free text; null clears it"""
   description: String
   """Link or unlink dietary profile for nutrition goal tracking"""
