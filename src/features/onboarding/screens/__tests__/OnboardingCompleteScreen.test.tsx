@@ -88,7 +88,6 @@ const usualStore = (
   id: `${HOME}:${id}`,
   addedVia,
   pinned: false,
-  compared: addedVia === UsualStoreSource.Receipt,
   lastUsedAt:
     addedVia === UsualStoreSource.Receipt ? '2026-11-01T12:00:00.000Z' : null,
   store: { __typename: 'Store', id, name, address: null, chain: null },

@@ -320,7 +320,6 @@ describe('the store a check-in adds to the household', () => {
     id: `${HOME_ID}:${id}`,
     addedVia: UsualStoreSource.Picked,
     pinned: false,
-    compared: true,
     lastUsedAt: NOW,
     store: { __typename: 'Store', id, name: id, address: null, chain: null },
     chain: null,

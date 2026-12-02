@@ -4,6 +4,11 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
+import {
+  dropReplicaForSeeds,
+  landListRows,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import { storeChoiceName } from '#domain/stores';
 import { t } from '#i18n';
@@ -11,12 +16,15 @@ import { writeUsualStores } from '#entities/store/usualStores';
 import { useUsualStores } from '#features/catalog/hooks/useUsualStores';
 import { UsualStoresDocument } from '#entities/store/usualStores.generated';
 
+/** An instant `days` before now: the 90-day window reads the real clock. */
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
 const giantEagle = {
   id: 'home-1:s1',
   addedVia: UsualStoreSource.Receipt,
   pinned: false,
-  compared: true,
-  lastUsedAt: '2026-10-20T12:00:00.000Z',
+  lastUsedAt: daysAgo(43),
   store: {
     id: 's1',
     name: 'Giant Eagle Banksville',
@@ -29,8 +37,7 @@ const anyAldi = {
   id: 'home-1:chain-aldi',
   addedVia: UsualStoreSource.Picked,
   pinned: false,
-  compared: true,
-  lastUsedAt: '2026-10-25T12:00:00.000Z',
+  lastUsedAt: daysAgo(38),
   store: null,
   chain: { id: 'chain-aldi', name: 'ALDI' },
 };
@@ -75,7 +82,7 @@ describe('useUsualStores', () => {
       pinned: false,
       compared: true,
       addedVia: UsualStoreSource.Receipt,
-      lastUsedAt: '2026-10-20T12:00:00.000Z',
+      lastUsedAt: giantEagle.lastUsedAt,
     });
   });
 
@@ -98,21 +105,20 @@ describe('useUsualStores', () => {
       answering([
         {
           ...giantEagle,
-          lastUsedAt: '2026-06-01T12:00:00.000Z',
-          compared: false,
+          lastUsedAt: daysAgo(180),
         },
         anyAldi,
         {
           ...giantEagle,
           id: 'home-1:s2',
           pinned: true,
-          lastUsedAt: '2026-05-01T12:00:00.000Z',
+          lastUsedAt: daysAgo(210),
           store: { ...giantEagle.store, id: 's2', name: 'Kroger Banksville' },
         },
         {
           ...giantEagle,
           id: 'home-1:s3',
-          lastUsedAt: '2026-10-28T12:00:00.000Z',
+          lastUsedAt: daysAgo(35),
           store: {
             ...giantEagle.store,
             id: 's3',
@@ -162,5 +168,44 @@ describe('useUsualStores', () => {
 
     expect(result.current.stores).toBeNull();
     expect(result.current.loading).toBe(true);
+  });
+});
+
+describe("a usual store one of its owner's lists targets", () => {
+  beforeEach(openReplicaForSeeds);
+  afterEach(dropReplicaForSeeds);
+
+  const listTargeting = (homeId: string) =>
+    landListRows([
+      {
+        table: 'shopping_list',
+        row: {
+          __typename: 'ShoppingList',
+          id: `list-${homeId}`,
+          version: 1,
+          homeId,
+          targetStore: { __typename: 'Store', id: 's1', name: 'Giant Eagle' },
+        },
+      },
+    ]);
+
+  it('is compared however long it went unused', async () => {
+    listTargeting('home-1');
+    const { result } = render(
+      answering([{ ...giantEagle, lastUsedAt: daysAgo(120) }]).mock,
+    );
+
+    await drainTimers();
+    expect(result.current.stores?.[0]?.compared).toBe(true);
+  });
+
+  it("is not compared for another household's list", async () => {
+    listTargeting('home-2');
+    const { result } = render(
+      answering([{ ...giantEagle, lastUsedAt: daysAgo(120) }]).mock,
+    );
+
+    await drainTimers();
+    expect(result.current.stores?.[0]?.compared).toBe(false);
   });
 });

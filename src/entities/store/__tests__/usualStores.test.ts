@@ -18,7 +18,6 @@ const entry = (
   id,
   addedVia: UsualStoreSource.Receipt,
   pinned: false,
-  compared: true,
   lastUsedAt: '2026-10-20T12:00:00.000Z',
   store: {
     __typename: 'Store',
@@ -146,7 +145,6 @@ describe('localUsualStore', () => {
     expect(learned).toMatchObject({
       addedVia: UsualStoreSource.Receipt,
       pinned: false,
-      compared: true,
       store: { name: 'Giant Eagle Banksville', address: '1 Banksville Rd' },
       chain: { name: 'Giant Eagle' },
     });

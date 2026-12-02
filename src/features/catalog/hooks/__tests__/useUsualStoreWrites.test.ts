@@ -63,7 +63,6 @@ const entry = (
   id: `home-1:${storeId}`,
   addedVia: UsualStoreSource.Receipt,
   pinned: false,
-  compared: true,
   lastUsedAt: '2026-10-20T12:00:00.000Z',
   store: { __typename: 'Store', id: storeId, name, address: null, chain: null },
   chain: null,

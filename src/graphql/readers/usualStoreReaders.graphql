@@ -6,7 +6,6 @@ fragment UsualStoreReaders on UsualStore {
     id
     name
   }
-  compared
   lastUsedAt
   pinned
   store {

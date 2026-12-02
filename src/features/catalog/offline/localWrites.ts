@@ -207,7 +207,7 @@ export const pinUsualStore: LocalWrite<PinUsualStoreInputs> = {
   ...usualStoresOf,
   apply(cache, { inputs: { homeId, choice, pinned } }) {
     replaceUsualStore(cache, homeId, storeChoiceKey(choice), held =>
-      held ? { ...held, pinned, compared: pinned || held.compared } : null,
+      held ? { ...held, pinned } : null,
     );
   },
   commit(cache, { inputs: { homeId } }, data) {

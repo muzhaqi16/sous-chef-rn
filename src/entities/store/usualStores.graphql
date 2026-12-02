@@ -13,7 +13,6 @@ query UsualStores($homeId: ID) {
     id
     addedVia
     pinned
-    compared
     lastUsedAt
     store {
       id

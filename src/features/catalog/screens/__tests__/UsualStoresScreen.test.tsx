@@ -34,7 +34,6 @@ const entry = (
   id: `home-1:${storeId}`,
   addedVia: UsualStoreSource.Receipt,
   pinned: false,
-  compared: true,
   lastUsedAt: '2026-10-20T12:00:00.000Z',
   store: { __typename: 'Store', id: storeId, name, address: null, chain: null },
   chain: null,
@@ -73,6 +72,8 @@ const rowOf = (name: string) => screen.getByLabelText(new RegExp(`^${name}`));
 
 beforeEach(() => {
   jest.useFakeTimers();
+  // The 90-day window reads the clock: the fixtures' uses are weeks before it.
+  jest.setSystemTime(new Date('2026-11-02T12:00:00.000Z'));
 });
 
 afterEach(() => {
@@ -107,8 +108,11 @@ describe('UsualStoresScreen', () => {
 
   it('marks a store unused for 90 days as not compared', async () => {
     renderScreen([
-      answering([entry('s1', 'Giant Eagle Banksville', { compared: false })])
-        .mock,
+      answering([
+        entry('s1', 'Giant Eagle Banksville', {
+          lastUsedAt: '2026-07-01T12:00:00.000Z',
+        }),
+      ]).mock,
     ]);
 
     await drainTimers();

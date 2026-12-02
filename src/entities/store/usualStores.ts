@@ -133,7 +133,6 @@ export function localUsualStore(
       id,
       addedVia,
       pinned: false,
-      compared: true,
       lastUsedAt: now,
       store: choice.store ? { __typename: 'Store', ...choice.store } : null,
       chain: choice.chain
