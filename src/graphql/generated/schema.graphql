@@ -547,6 +547,14 @@ type AuthenticationError implements Error {
 }
 
 """
+A notification a person wrote (an admin's bulk send): show its title and message as written.
+"""
+type AuthoredNotificationData {
+  """The details the author attached; null when there were none."""
+  details: String
+}
+
+"""
 A category lookup by name. Only PUBLIC, active categories match, ordered by
 sortOrder, then name.
 """
@@ -2367,7 +2375,8 @@ input CreateRecipeInput {
   """
   id: ID
   ingredients: [RecipeIngredientInput!]!
-  instructions: JSON!
+  """The method's steps in order; each is numbered by its place."""
+  instructions: [RecipeStepInput!]!
   media: RecipeMediaInput
   metadata: RecipeMetadataInput
   name: String!
@@ -8411,11 +8420,10 @@ type Notification {
   category: NotificationCategory
   createdAt: DateTime!
   """
-  The payload as typed data, one member per stored shape. Null for a type
-  the server does not write (authored content) and for a stored payload that
-  fits none of its type's shapes; `payload` still holds it.
+  What the notification carries, typed: the author's details for an authored
+  row, the request for a test, otherwise one member per shape its type stores.
   """
-  data: NotificationData
+  data: NotificationData!
   """When this notification expires. Null if it does not expire."""
   expiresAt: DateTime
   id: ID!
@@ -8434,7 +8442,6 @@ type Notification {
   been removed.
   """
   pantryItemId: ID
-  payload: JSON!
   priority: Priority!
   readAt: DateTime
   sentAt: DateTime!
@@ -8491,12 +8498,12 @@ type NotificationConnection implements Connection {
 }
 
 """
-A notification's payload as typed data: one member per shape the server
-stores, read from `Notification.payload`. Every figure is the one stored when
-the notification was sent, never recomputed. A client handles a member its
-build does not know by rendering from `type` and `payload`.
+What a notification carries, typed: one member per shape the server stores,
+plus an authored row's details and a test's request. Every figure is the one
+stored when the notification was sent, never recomputed. A client handles a
+member its build does not know by rendering from `type`.
 """
-union NotificationData = CollaborationAcceptedNotificationData | CollaborationDeclinedNotificationData | CollaborationInviteNotificationData | CollaboratorPermissionsUpdatedNotificationData | CollaboratorRemovedNotificationData | CollaboratorRoleChangedNotificationData | CookingReminderNotificationData | ExpiryDigestNotificationData | ExpiryReminderNotificationData | HomeInvitationNotificationData | ListReminderNotificationData | ListUpdatedNotificationData | LowStockNotificationData | MealPlanReminderNotificationData | MonthlyReportNotificationData | PantryChangeNotificationData | PantryWeeklyDigestNotificationData | RecipeRecommendationsNotificationData | RunningLowNotificationData | SharedListChangedNotificationData
+union NotificationData = AuthoredNotificationData | CollaborationAcceptedNotificationData | CollaborationDeclinedNotificationData | CollaborationInviteNotificationData | CollaboratorPermissionsUpdatedNotificationData | CollaboratorRemovedNotificationData | CollaboratorRoleChangedNotificationData | CookingReminderNotificationData | ExpiryDigestNotificationData | ExpiryReminderNotificationData | HomeInvitationNotificationData | ListReminderNotificationData | ListUpdatedNotificationData | LowStockNotificationData | MealPlanReminderNotificationData | MonthlyReportNotificationData | PantryChangeNotificationData | PantryWeeklyDigestNotificationData | RecipeRecommendationsNotificationData | RunningLowNotificationData | SharedListChangedNotificationData | TestNotificationData
 
 """
 One Notification in a paginated result, paired with the cursor that identifies its
@@ -12043,11 +12050,9 @@ type Recipe {
     first: Int
   ): RecipeIngredientConnection!
   """
-  The cooking steps as an ordered JSON array, each entry as the author or import
-  source supplied it, commonly an object with step and text. May be empty for an
-  imported recipe.
+  The method's steps in order; empty for an imported recipe whose source gave none.
   """
-  instructions: JSON!
+  instructions: [RecipeStep!]!
   """
   Food intolerances this recipe is flagged for, as recorded by its author or
   import source. A findRecipes intolerance filter excludes recipes flagged for
@@ -12250,7 +12255,7 @@ type RecipeCaptureDraft {
   servings: Int
   """The publisher or site"""
   sourceName: String
-  steps: [RecipeCaptureStep!]!
+  steps: [RecipeStep!]!
 }
 
 """Why a capture ended FAILED or UNAVAILABLE, as a closed code."""
@@ -12328,14 +12333,6 @@ enum RecipeCaptureStatus {
   UNAVAILABLE
 }
 
-"""A captured step, numbered by its place."""
-type RecipeCaptureStep {
-  """The heading the step falls under on its source; null when it has none"""
-  section: String
-  step: Int!
-  text: String!
-}
-
 type RecipeCaptureWarning {
   code: RecipeCaptureWarningCode!
 }
@@ -12401,7 +12398,7 @@ type RecipeContent {
   The whole ingredient list, in order: the proposed one, or the published one when the revision leaves it alone.
   """
   ingredients: [RecipeIngredientLine!]!
-  instructions: JSON!
+  instructions: [RecipeStep!]!
   intolerances: [Intolerance!]!
   name: String!
   notes: String
@@ -12920,6 +12917,26 @@ enum RecipeStatus {
   PENDING_REVIEW
   """Approved by an admin and visible to everyone."""
   PUBLISHED
+}
+
+"""One step of a recipe's method."""
+type RecipeStep {
+  """Its place in the method, from 1."""
+  number: Int!
+  """
+  The heading the step falls under, such as Sauce; null when it has none.
+  """
+  section: String
+  text: String!
+}
+
+"""One step of a recipe's method."""
+input RecipeStepInput {
+  """
+  The heading the step falls under, such as Sauce; null or omitted when it has none.
+  """
+  section: String
+  text: String!
 }
 
 """One ranked page of recipe suggestions."""
@@ -15630,6 +15647,14 @@ enum TemplateCategory {
   WEEKLY
 }
 
+"""
+A test notification the recipient sent themselves (sendTestNotification), of any type.
+"""
+type TestNotificationData {
+  """When the test was requested."""
+  requestedAt: DateTime!
+}
+
 """Sub-input for time estimates"""
 input TimeEstimatesInput {
   cookTimeMinutes: Int
@@ -16821,7 +16846,10 @@ input UpdateRecipeInput {
   list is unchanged.
   """
   ingredients: [RecipeIngredientInput!]
-  instructions: JSON
+  """
+  The method's steps in order, replacing the recipe's; each is numbered by its place.
+  """
+  instructions: [RecipeStepInput!]
   media: RecipeMediaInput
   metadata: RecipeMetadataInput
   name: String
