@@ -6,7 +6,7 @@ import {
   type PriceBasis,
   PriceComparisonScope,
 } from '#graphql/generated/schemaTypes';
-import { pricePerBasis } from '#domain/money';
+import { pricePerBasis, useCurrencyDecimals, type Money } from '#domain/money';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
 import { useSelectedHomeId } from '#store/useAppStore';
@@ -90,10 +90,9 @@ export function useStorePriceMemory(
       : skipToken,
   );
   useApolloErrorLogger(HouseholdUsualUnitPriceDocument, ownUnitPrice.error);
-  const money = (
-    amount: number,
-    currency: { code: string; decimalPlaces: number },
-  ) => formatCurrency(amount, currency.code, currency.decimalPlaces);
+  const decimalsOf = useCurrencyDecimals();
+  const money = ({ amount, currencyCode }: Money) =>
+    formatCurrency(amount, currencyCode, decimalsOf(currencyCode));
 
   const usual = summary?.usual ?? null;
   const last = summary?.lastPaid ?? null;
@@ -105,9 +104,9 @@ export function useStorePriceMemory(
     lastPaid = {
       price:
         normalized != null && last.basis && last.basis === basis
-          ? perBasis(t, last.basis, money(normalized, summary.currency))
+          ? perBasis(t, last.basis, money(normalized))
           : t('labels.pricePer.unit', {
-              price: money(last.unitPrice, summary.currency),
+              price: money(last.unitPrice),
               unit: unitLabel(last.unit),
             }),
       storeName: last.store?.name ?? null,
@@ -150,19 +149,23 @@ export function useStorePriceMemory(
   const compareToUsual = (paidPerUnit: number): string | null => {
     if (!summary || !unit || usualPerUnit === null) return null;
     // The usual is in the caller's currency, the typed price in the list's.
-    if (summary.currency.code !== recordsIn) return null;
-    const scale = 10 ** summary.currency.decimalPlaces;
+    const { currencyCode } = usualPerUnit;
+    if (currencyCode !== recordsIn) return null;
+    const scale = 10 ** (decimalsOf(currencyCode) ?? 2);
     const difference =
-      Math.round(paidPerUnit * scale) - Math.round(usualPerUnit * scale);
+      Math.round(paidPerUnit * scale) - Math.round(usualPerUnit.amount * scale);
     const usualText = t('labels.pricePer.unit', {
-      price: money(usualPerUnit, summary.currency),
+      price: money(usualPerUnit),
       unit: unitLabel(unit),
     });
     if (difference === 0) {
       return t('barcode.price.sameAsUsual', { usual: usualText });
     }
     const options = {
-      difference: money(Math.abs(difference) / scale, summary.currency),
+      difference: money({
+        amount: Math.abs(difference) / scale,
+        currencyCode,
+      }),
       usual: usualText,
     };
     return difference > 0
@@ -174,16 +177,12 @@ export function useStorePriceMemory(
     lastPaid,
     usual:
       summary && usual
-        ? perBasis(t, usual.basis, money(usual.medianPrice, summary.currency))
+        ? perBasis(t, usual.basis, money(usual.medianPrice))
         : null,
     typical:
       comparison && typicalRow
         ? {
-            price: perBasis(
-              t,
-              typicalRow.basis,
-              money(typicalRow.medianPrice, comparison.currency),
-            ),
+            price: perBasis(t, typicalRow.basis, money(typicalRow.medianPrice)),
             chainName: atStore ? null : chain?.name ?? null,
           }
         : null,

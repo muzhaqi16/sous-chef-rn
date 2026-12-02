@@ -15,6 +15,8 @@ import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { moveShoppingItemToPantryWrite } from '#features/shoppingList/offline/localWrites';
+import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { usePreferredCurrency } from '#domain/money';
 
 export interface MoveToPantryInput {
   pantryId: string;
@@ -44,6 +46,9 @@ export function useMoveToPantry({
   onSuccess,
 }: UseMoveToPantryOptions) {
   const { t } = useTranslation();
+  // A price paid off the list is in the list's currency, as the server records it.
+  const listCurrency = useListCurrency(currentListId);
+  const preferred = usePreferredCurrency();
   const move = useLocalWrite(moveShoppingItemToPantryWrite, {
     fallback: t('errors.moveToPantryFailedRetry'),
   });
@@ -57,8 +62,12 @@ export function useMoveToPantry({
     input: MoveToPantryInput,
   ): Promise<boolean> => {
     const pantryItemId = generateEntityId();
+    const totalCost =
+      input.totalCost === undefined
+        ? undefined
+        : { amount: input.totalCost, currencyCode: listCurrency ?? preferred };
     const inputs: MoveToPantryInputs = {
-      row: localMoveRow({ item, ...input }),
+      row: localMoveRow({ item, ...input, totalCost }),
       listId: currentListId,
       now: new Date().toISOString(),
     };
@@ -81,7 +90,7 @@ export function useMoveToPantry({
           expiresOn: input.expiresOn,
           today,
           removeFromList: input.removeFromList,
-          totalCost: input.totalCost,
+          totalCost,
           notes: input.notes,
           receipt: input.receipt,
           priceSource: input.priceSource,

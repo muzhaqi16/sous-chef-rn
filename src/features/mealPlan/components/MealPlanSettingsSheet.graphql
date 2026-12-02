@@ -7,8 +7,14 @@ fragment MealPlanSettingsSheet_mealPlan on MealPlan {
   description
   startDate
   endDate
-  budgetAmount
-  actualCost
+  budgetAmount {
+    amount
+    currencyCode
+  }
+  actualCost {
+    amount
+    currencyCode
+  }
   dietaryProfile {
     id
   }

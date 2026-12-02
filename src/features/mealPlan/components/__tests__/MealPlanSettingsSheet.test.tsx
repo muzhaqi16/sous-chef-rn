@@ -12,6 +12,7 @@ import {
   type MealPlanSettingsSheet_MealPlanFragment,
 } from '../MealPlanSettingsSheet.generated';
 import type { MealPlanPermissions } from '#features/mealPlan/utils/mealPlanPermissions';
+import { money } from '#/test-utils/fixtures/money';
 
 type MealPlanSettingsSheetProps = React.ComponentProps<
   typeof MealPlanSettingsSheet
@@ -195,7 +196,10 @@ describe('MealPlanSettingsSheet', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: 50, actualCost: 30 })}
+        mealPlanRef={makeMealPlan({
+          budgetAmount: money(50),
+          actualCost: money(30),
+        })}
       />,
     );
     expect(screen.getByText('Spent $30.00 of $50.00')).toBeTruthy();
@@ -207,7 +211,10 @@ describe('MealPlanSettingsSheet', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: 50, actualCost: null })}
+        mealPlanRef={makeMealPlan({
+          budgetAmount: money(50),
+          actualCost: null,
+        })}
       />,
     );
     expect(screen.getByText('Budget $50.00')).toBeTruthy();
@@ -218,7 +225,10 @@ describe('MealPlanSettingsSheet', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: 50, actualCost: 0 })}
+        mealPlanRef={makeMealPlan({
+          budgetAmount: money(50),
+          actualCost: money(0),
+        })}
       />,
     );
     expect(screen.getByText('Spent $0.00 of $50.00')).toBeTruthy();
@@ -228,7 +238,10 @@ describe('MealPlanSettingsSheet', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: null, actualCost: 30 })}
+        mealPlanRef={makeMealPlan({
+          budgetAmount: null,
+          actualCost: money(30),
+        })}
       />,
     );
     expect(screen.getByText('Spent $30.00')).toBeTruthy();
@@ -237,7 +250,7 @@ describe('MealPlanSettingsSheet', () => {
 
   it.each([
     ['no spend is recorded', null],
-    ['the recorded spend is zero', 0],
+    ['the recorded spend is zero', money(0)],
   ])('shows no cost line without a budget when %s', (_label, actualCost) => {
     render(
       <MealPlanSettingsSheet

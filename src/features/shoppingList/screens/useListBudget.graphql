@@ -4,8 +4,14 @@ fragment useListBudget_list on ShoppingList {
   version
   id
   currency
-  budgetAmount
-  totalCost
+  budgetAmount {
+    amount
+    currencyCode
+  }
+  totalCost {
+    amount
+    currencyCode
+  }
   priceTracking
   targetStore {
     id

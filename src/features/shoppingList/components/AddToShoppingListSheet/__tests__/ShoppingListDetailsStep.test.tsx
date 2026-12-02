@@ -189,7 +189,7 @@ describe('the details step', () => {
       unit: { id: 'unit-l' },
       brand: { id: 'brand-horizon' },
       netWeight: { netWeight: 500, netWeightUnitId: 'unit-g' },
-      pricing: { estimatedPrice: 3.5 },
+      pricing: { estimatedPrice: { amount: 3.5, currencyCode: 'USD' } },
       priority: 2,
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',

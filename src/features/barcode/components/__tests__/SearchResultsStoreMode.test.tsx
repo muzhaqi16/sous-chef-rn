@@ -36,6 +36,7 @@ import {
   type ListLine,
 } from '#/test-utils/fixtures/shoppingListFixtures';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
 import { barcodeTestIDs } from '#features/barcode/testIDs';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -72,12 +73,6 @@ const JAR = asAbbreviation({
   symbol: 'jar',
   type: UnitType.Count,
 });
-const USD: ShelfPrice['currency'] = {
-  __typename: 'Currency',
-  id: 'usd',
-  code: 'USD',
-  decimalPlaces: 2,
-};
 const SHELF_JAR = asAbbreviation({
   __typename: 'Unit',
   id: 'unit-jar',
@@ -106,7 +101,7 @@ const matchedLine = (bought = false, withUnit = true): ListLine => ({
   item: { __typename: 'Item', version: 1, id: ITEM.id },
   unit: withUnit ? JAR : null,
   unitName: 'jar',
-  priceEstimate: { __typename: 'PriceEstimate', estimated: 3.49 },
+  priceEstimate: { __typename: 'PriceEstimate', estimated: money(3.49) },
   suggestedPrice: null,
 });
 
@@ -177,15 +172,14 @@ const priceMemory = () =>
         id: ITEM.id,
         usualUnit: { id: JAR.id },
         householdPriceSummary: {
-          currency: USD,
           lastPaid: null,
           usual: {
             basis: PriceBasis.PerKg,
-            medianPrice: 7.69,
-            unitPrice: 3.49,
+            medianPrice: money(7.69),
+            unitPrice: money(3.49),
           },
         },
-        priceComparison: { currency: USD, rows: [] },
+        priceComparison: { rows: [] },
       },
       shoppingList: { id: 'list-1', targetStore: null },
     },
@@ -194,11 +188,11 @@ const priceMemory = () =>
 const shelfPrice = (): ShelfPrice => ({
   __typename: 'ItemStorePrice',
   store: { __typename: 'Store', id: 's-aldi', name: 'ALDI' },
-  price: 1.99,
-  regularPrice: 1.99,
+  price: money(1.99),
+  regularPrice: money(1.99),
   onPromotion: false,
-  typicalPrice: 1.99,
-  lowestPrice: 1.99,
+  typicalPrice: money(1.99),
+  lowestPrice: money(1.99),
   coveredDays: 90,
   normalizedPrice: null,
   normalizedBasis: null,
@@ -206,7 +200,6 @@ const shelfPrice = (): ShelfPrice => ({
   confirmedAt: '2026-10-16T18:11:52.922Z',
   aisle: null,
   unit: SHELF_JAR,
-  currency: USD,
 });
 
 const similarPrice = (): SimilarPrice => ({
@@ -218,7 +211,7 @@ const similarPrice = (): SimilarPrice => ({
     id: 'item-kroger-pb',
     name: 'Kroger Creamy Peanut Butter',
   },
-  price: 1.79,
+  price: money(1.79),
   unit: SHELF_JAR,
   packageNetWeight: 16,
   packageNetWeightUnit: asAbbreviation({
@@ -226,9 +219,8 @@ const similarPrice = (): SimilarPrice => ({
     id: 'unit-oz',
     symbol: 'oz',
   }),
-  normalizedPrice: 3.95,
+  normalizedPrice: money(3.95),
   basis: PriceBasis.PerKg,
-  currency: USD,
 });
 
 const shelfPrices = ({ similar = false } = {}) =>
@@ -558,7 +550,7 @@ describe('SearchResults from store mode', () => {
     expect(inputOf(tick.fired[0] ?? {})).toMatchObject({
       purchaseTracking: {
         purchasedQuantity: 2,
-        purchasedPrice: 3.5,
+        purchasedPrice: { amount: 3.5, currencyCode: 'USD' },
       },
     });
   });
@@ -578,7 +570,10 @@ describe('SearchResults from store mode', () => {
     await log.landed(UpdateShoppingListItemDocument);
 
     expect(inputOf(tick.fired[0] ?? {})).toMatchObject({
-      purchaseTracking: { purchasedQuantity: 2, purchasedPrice: 3.5 },
+      purchaseTracking: {
+        purchasedQuantity: 2,
+        purchasedPrice: { amount: 3.5, currencyCode: 'USD' },
+      },
     });
   });
 

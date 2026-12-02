@@ -38,6 +38,8 @@ import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEna
 import { refByIdOrName, typedItemRef } from '#utils/refInput';
 import { unitLabel } from '#utils/formatQuantity';
 import { MAX_SHOPPING_NOTE_LENGTH } from '#utils/validation/entryLimits';
+import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { usePreferredCurrency } from '#domain/money';
 
 type RouteParams = {
   listId: string;
@@ -53,6 +55,10 @@ export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
   const showPrices = useBudgetAndPricesEnabled();
   const navigation = useAppNavigation();
   const { listId, itemId } = route.params;
+  // A line's estimate is in its list's currency.
+  const listCurrency = useListCurrency(listId);
+  const preferredCurrency = usePreferredCurrency();
+  const currency = listCurrency ?? preferredCurrency;
   // Extract initialItemName (only present when navigating from AddItem route)
   const initialItemName =
     'initialItemName' in route.params
@@ -165,7 +171,7 @@ export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
           if (itemVersion == null) return;
 
           // Only send changed fields - sends raw quantityInput string
-          const input = buildDirtyInput();
+          const input = buildDirtyInput(currency);
           // A version conflict offers Refresh: leaving lets the list refetch.
           const updated = await updateItem(
             {
@@ -204,7 +210,12 @@ export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
             category,
             ...(showPrices &&
               estimatedPrice && {
-                pricing: { estimatedPrice: parseDecimalInput(estimatedPrice) },
+                pricing: {
+                  estimatedPrice: {
+                    amount: parseDecimalInput(estimatedPrice),
+                    currencyCode: currency,
+                  },
+                },
               }),
             // Always sent (0/1/2) so "low" persists, and so an edit can lower
             // priority back to it.

@@ -274,7 +274,7 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
     heldQuantity: number;
     stockBreakdown: { fullPackages: number };
     activeBatchCount: number;
-    purchase: { totalPrice: number | null } | null;
+    purchase: { totalPrice: { amount: number } | null } | null;
   };
   const { pantry } = await asTestUser<{
     pantry: { itemsConnection: { edges: { node: Node }[] } } | null;
@@ -283,7 +283,7 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
       id itemName quantity unit { symbol } netWeight netWeightUnit { symbol }
       remainingNetWeight amountLeft { value unit { symbol } }
       heldQuantity stockBreakdown { fullPackages } activeBatchCount
-      purchase { id totalPrice }
+      purchase { id totalPrice { amount currencyCode } }
     } } } } }`,
     { id: pantryId },
   );
@@ -303,7 +303,7 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
     heldQuantity: node.heldQuantity,
     fullPackages: node.stockBreakdown.fullPackages,
     activeBatchCount: node.activeBatchCount,
-    totalPaid: node.purchase?.totalPrice ?? null,
+    totalPaid: node.purchase?.totalPrice?.amount ?? null,
   }));
 }
 

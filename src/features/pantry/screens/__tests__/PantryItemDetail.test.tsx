@@ -56,6 +56,7 @@ import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockC
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { alertService } from '#services/alertService';
 import { PantryItemDetail } from '../PantryItemDetail';
+import { money } from '#/test-utils/fixtures/money';
 
 // The day stays fixed: the hook's midnight timer re-arms itself.
 jest.mock('#hooks/app/useToday', () => ({
@@ -178,8 +179,8 @@ const batchesAnswer = (
         batchNumber: index + 1,
         quantity: b.quantity,
         status: BatchStatus.Active,
-        costPerUnit: b.costPerUnit,
-        totalCost: b.totalCost ?? null,
+        costPerUnit: b.costPerUnit == null ? null : money(b.costPerUnit),
+        totalCost: b.totalCost == null ? null : money(b.totalCost),
         createdAt: b.createdAt ?? '2026-08-01T00:00:00Z',
         expiresOn: null,
         netWeight: null,

@@ -12,9 +12,11 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { toastService } from '#services/toastService';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { markAsTemplateWrite } from '#features/shoppingList/offline/localWrites';
+import { usePreferredCurrency } from '#domain/money';
 
 export function useShoppingListTemplate() {
   const { t } = useTranslation();
+  const currency = usePreferredCurrency();
   const mark = useLocalWrite(markAsTemplateWrite, {
     fallback: t('shoppingListScreens.failedToSaveTemplate'),
   });
@@ -54,6 +56,7 @@ export function useShoppingListTemplate() {
       name:
         firstNonBlank(name)?.trim() ??
         t('labels.copyOfName', { name: source.name }),
+      currency,
     });
 
     const listId = await copyList(derived, { homeId });

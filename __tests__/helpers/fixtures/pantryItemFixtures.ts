@@ -17,6 +17,7 @@ import {
   UnitType,
 } from '#graphql/generated/schemaTypes';
 import { asAbbreviation, readingAsAbbreviation } from './unitLabels';
+import { money } from './money';
 
 // Test fixtures need the fully unmasked shape so they can specify nested
 // fragment fields directly when seeding the cache.
@@ -148,7 +149,6 @@ export function pantryItemData(
         metric: heldReading(held, trackingUnit),
         imperial: heldReading(held, trackingUnit),
       },
-      costCurrency: null,
       version: 1,
       updatedAt: '2026-01-01',
       storageState:
@@ -242,8 +242,9 @@ export function pantryItemData(
       acquisitionMethod:
         (fixture.acquisitionMethod as AcquisitionMethod | undefined) ??
         AcquisitionMethod.Purchased,
-      costPerUnit: fixture.costPerUnit ?? null,
-      totalCost: fixture.totalCost ?? null,
+      costPerUnit:
+        fixture.costPerUnit == null ? null : money(fixture.costPerUnit),
+      totalCost: fixture.totalCost == null ? null : money(fixture.totalCost),
       purchase: null,
       usageRecordsConnection: {
         __typename: 'PantryItemUsageConnection',

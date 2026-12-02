@@ -4,7 +4,7 @@ import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
-import { usePreferredCurrency } from '#domain/money';
+import { resolveCurrency, usePreferredCurrency } from '#domain/money';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
@@ -24,7 +24,7 @@ const REPRICE_QUIET_MS = 1500;
 
 /**
  * What a list's unbought lines will cost: each one's estimate, else its
- * suggestion. `amount` is null when no unbought line has a price.
+ * suggestion. `total` is null when no unbought line has a price.
  */
 export type ListCostToGo = Omit<
   UseListCostToGo_ListFragment['costToGo'],
@@ -32,8 +32,8 @@ export type ListCostToGo = Omit<
 >;
 
 interface PricedLines {
-  /** The list's own currency, which the amount is in where it has one. */
-  currency: string | null;
+  /** The list's currency, else the account's: the one the sum is in. */
+  currency: string;
   sum: number;
   pricedLines: number;
   lines: number;
@@ -41,14 +41,23 @@ interface PricedLines {
 
 /**
  * The API's rule over the held lines not yet bought: each one's estimated
- * price, else its suggested price, times its quantity (1 when unset).
+ * price, else its suggested price, times its quantity (1 when unset). A price
+ * in another currency than the list's is left out, as an unpriced line is.
  */
-function pricedLinesOf(store: RowStore, listId: string): PricedLines | null {
+function pricedLinesOf(
+  store: RowStore,
+  listId: string,
+  preferred: string,
+): PricedLines | null {
   const [list] = store.read(
     `SELECT currency FROM ${SHOPPING_LIST_TABLE.name} WHERE id = ?`,
     [listId],
   );
   if (!list) return null;
+  const currency = resolveCurrency(
+    typeof list.currency === 'string' ? list.currency : null,
+    preferred,
+  );
   const unbought = store
     .read(
       `SELECT * FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE listId = ? AND (isPurchased = 0 OR isPurchased IS NULL)`,
@@ -58,18 +67,12 @@ function pricedLinesOf(store: RowStore, listId: string): PricedLines | null {
   let sum = 0;
   let pricedLines = 0;
   for (const line of unbought) {
-    const price =
-      line.priceEstimate.estimated ?? line.suggestedPrice?.amount ?? null;
-    if (price === null) continue;
+    const price = line.priceEstimate.estimated ?? line.suggestedPrice?.price;
+    if (price?.currencyCode !== currency) continue;
     pricedLines += 1;
-    sum += price * (line.quantity ?? 1);
+    sum += price.amount * (line.quantity ?? 1);
   }
-  return {
-    currency: typeof list.currency === 'string' ? list.currency : null,
-    sum,
-    pricedLines,
-    lines: unbought.length,
-  };
+  return { currency, sum, pricedLines, lines: unbought.length };
 }
 
 /**
@@ -81,15 +84,21 @@ function useRowCostToGo(listId: string | null): ListCostToGo | null {
   const priced = useTableRead(
     heldReplica(),
     [SHOPPING_LIST_ITEM_TABLE.name, SHOPPING_LIST_TABLE.name],
-    `cost-to-go:${listId ?? ''}`,
-    store => (listId ? pricedLinesOf(store, listId) : null),
+    `cost-to-go:${listId ?? ''}:${preferred}`,
+    store => (listId ? pricedLinesOf(store, listId, preferred) : null),
     null,
   );
   if (!priced) return null;
   return {
     // Null when no line counted is priced, so an unknown cost never reads 0.
-    amount: priced.pricedLines === 0 ? null : priced.sum,
-    currency: priced.currency ?? preferred,
+    total:
+      priced.pricedLines === 0
+        ? null
+        : {
+            __typename: 'CurrencyAmount',
+            amount: priced.sum,
+            currencyCode: priced.currency,
+          },
     pricedLines: priced.pricedLines,
     lines: priced.lines,
   };
@@ -157,4 +166,4 @@ export const formatCostToGo = (
   cost: ListCostToGo,
   format: FormatCurrency,
 ): string | null =>
-  cost.amount == null ? null : format(cost.amount, cost.currency);
+  cost.total ? format(cost.total.amount, cost.total.currencyCode) : null;

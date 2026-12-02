@@ -11,6 +11,7 @@ import { todayKey } from '#utils/dateUtils';
 import { classifyCreateResult, outcomeOf } from '../serverReceipt';
 import { fromServerReceipt } from '../fromServerReceipt';
 import { receiptReviewLines, seedChoice } from '../receiptReviewLines';
+import { money } from '#/test-utils/fixtures/money';
 
 // The phone's day: a read purchase day is held to a window around it.
 jest.mock('#utils/dateUtils', () => ({
@@ -56,12 +57,12 @@ describe('fromServerReceipt', () => {
         kind: ReceiptLineKind.Item,
         product: 'KRO WHL MILK',
         code: '0001111041700',
-        amount: 3.29,
+        amount: money(3.29),
       }),
       line({
         text: 'SC KROGER SAVINGS 0.50-',
         kind: ReceiptLineKind.Discount,
-        amount: -0.5,
+        amount: money(-0.5),
         appliesTo: 1,
       }),
       line({
@@ -70,21 +71,25 @@ describe('fromServerReceipt', () => {
         product: 'BANANAS',
         quantity: 2.14,
         unit: 'lb',
-        unitPrice: 0.59,
-        amount: 1.26,
+        unitPrice: money(0.59),
+        amount: money(1.26),
       }),
       line({
         text: 'BOTTLE DEPOSIT 0.10',
         kind: ReceiptLineKind.Deposit,
-        amount: 0.1,
+        amount: money(0.1),
       }),
       line({
         text: 'SUBTOTAL 4.15',
         kind: ReceiptLineKind.Subtotal,
-        amount: 4.15,
+        amount: money(4.15),
       }),
-      line({ text: 'TAX 0.00', kind: ReceiptLineKind.Tax, amount: 0 }),
-      line({ text: 'VISA 4.15', kind: ReceiptLineKind.Payment, amount: 4.15 }),
+      line({ text: 'TAX 0.00', kind: ReceiptLineKind.Tax, amount: money(0) }),
+      line({
+        text: 'VISA 4.15',
+        kind: ReceiptLineKind.Payment,
+        amount: money(4.15),
+      }),
     ],
   };
 
@@ -173,7 +178,7 @@ describe('fromServerReceipt', () => {
             kind: ReceiptLineKind.Item,
             quantity: 64,
             unit: 'fl oz',
-            amount: 4.29,
+            amount: money(4.29),
             packages: {
               __typename: 'ParsedPackages',
               count: 1,
@@ -190,7 +195,7 @@ describe('fromServerReceipt', () => {
             kind: ReceiptLineKind.Item,
             quantity: 2.13,
             unit: 'lb',
-            amount: 1.26,
+            amount: money(1.26),
           }),
         ],
       }),
@@ -223,8 +228,8 @@ describe('fromServerReceipt', () => {
           code: '000000040110',
           quantity: 2.21,
           unit: 'lb',
-          unitPrice: 0.46,
-          amount: 1.02,
+          unitPrice: money(0.46),
+          amount: money(1.02),
         }),
         // The text prints a code and a price the server did not give.
         line({
@@ -266,7 +271,7 @@ describe('fromServerReceipt', () => {
           product: 'BANANAS',
           quantity: 2.21,
           unit: 'lb',
-          amount: 1.02,
+          amount: money(1.02),
         }),
         // As the server folds it: its figures moved onto the item.
         line({
@@ -300,19 +305,18 @@ describe('fromServerReceipt', () => {
         __typename: 'ParsedReceipt',
         purchasedOn: null,
         purchaseTime: null,
-        currency: null,
         merchant: merchant('KROGER'),
         lines: [
           line({
             text: 'KRO WHL MILK 3.29 F',
             kind: ReceiptLineKind.Item,
             product: 'KRO WHL MILK',
-            amount: 3.29,
+            amount: money(3.29),
           }),
           line({
             text: 'SC KROGER SAVINGS 0.50-',
             kind: ReceiptLineKind.Discount,
-            amount: -0.5,
+            amount: money(-0.5),
             appliesTo: 0,
           }),
           line({
@@ -321,7 +325,7 @@ describe('fromServerReceipt', () => {
             product: 'BANANAS',
             quantity: 2.14,
             unit: 'lb',
-            amount: 1.26,
+            amount: money(1.26),
           }),
           line({
             text: '2.14 lb @ 0.59 /lb',
@@ -331,7 +335,7 @@ describe('fromServerReceipt', () => {
           line({
             text: 'SUBTOTAL 4.55',
             kind: ReceiptLineKind.Subtotal,
-            amount: 4.55,
+            amount: money(4.55),
           }),
         ],
       },
@@ -368,7 +372,7 @@ describe("a server line's plain name", () => {
             kind: ReceiptLineKind.Item,
             product: 'A-POTATO RUSSET ORG 3 LB',
             name: 'organic russet potatoes',
-            amount: 3.99,
+            amount: money(3.99),
           }),
         ],
       }),
@@ -389,7 +393,7 @@ describe("a server line's plain name", () => {
             text: 'KRO WHL MILK 3.29',
             kind: ReceiptLineKind.Item,
             product: 'KRO WHL MILK',
-            amount: 3.29,
+            amount: money(3.29),
           }),
         ],
       }),
@@ -417,7 +421,7 @@ describe('outcomeOf', () => {
     text: 'GV WHOLE MILK 3.48 N',
     kind: ReceiptLineKind.Item,
     product: 'GV WHOLE MILK',
-    amount: 3.48,
+    amount: money(3.48),
   });
 
   /** A parse the server finished, reading one item unless told otherwise. */
@@ -425,13 +429,11 @@ describe('outcomeOf', () => {
     warnings = [],
     purchasedOn = null,
     purchaseTime = null,
-    currency = null,
     lines = [MILK],
   }: {
     warnings?: Warning[];
     purchasedOn?: string | null;
     purchaseTime?: string | null;
-    currency?: string | null;
     lines?: ServerLine[];
   } = {}): ReceiptParseReadersFragment => ({
     __typename: 'ReceiptParse',
@@ -442,7 +444,6 @@ describe('outcomeOf', () => {
       __typename: 'ParsedReceipt',
       purchasedOn,
       purchaseTime,
-      currency,
       merchant: merchant('WALMART'),
       lines,
     },
@@ -468,7 +469,7 @@ describe('outcomeOf', () => {
             line({
               text: 'TOTAL 3.48',
               kind: ReceiptLineKind.Total,
-              amount: 3.48,
+              amount: money(3.48),
             }),
           ],
         }),
@@ -482,14 +483,27 @@ describe('outcomeOf', () => {
     });
   });
 
-  it('keeps the currency the receipt prints', () => {
-    expect(outcomeOf(parsed({ currency: 'USD' }))).toMatchObject({
-      parsed: { currency: 'USD' },
+  it('keeps the currency its amounts are in', () => {
+    const peso = line({
+      text: 'LECHE ENTERA 32.50',
+      kind: ReceiptLineKind.Item,
+      product: 'LECHE ENTERA',
+      amount: money(32.5, 'MXN'),
+    });
+    expect(outcomeOf(parsed({ lines: [peso] }))).toMatchObject({
+      parsed: { currency: 'MXN' },
     });
   });
 
-  it('names no currency where the receipt decides none', () => {
-    expect(outcomeOf(parsed())).not.toHaveProperty('parsed.currency');
+  it('names no currency where no amount states one', () => {
+    const unpriced = line({
+      text: 'GV WHOLE MILK',
+      kind: ReceiptLineKind.Item,
+      product: 'GV WHOLE MILK',
+    });
+    expect(outcomeOf(parsed({ lines: [unpriced] }))).not.toHaveProperty(
+      'parsed.currency',
+    );
   });
 
   it('calls a receipt the server could barely read unreadable, never an empty review', () => {

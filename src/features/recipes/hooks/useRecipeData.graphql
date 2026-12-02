@@ -98,7 +98,10 @@ fragment useRecipeData_recipe on Recipe {
         name
         quantity
         originalText
-        estimatedPrice
+        estimatedPrice {
+          amount
+          currencyCode
+        }
         item {
           version
           id

@@ -61,17 +61,18 @@ fragment useShoppingListSubscriptions_item on ShoppingListItem {
   sortOrder
   # The row reads it; a write that leaves it out blanks the row.
   suggestedPrice {
-    amount
-    substitute
-    currency {
-      id
-      code
-      decimalPlaces
+    price {
+      amount
+      currencyCode
     }
+    substitute
   }
   # Store mode totals it before suggestedPrice.
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   # Store mode groups by it; a write that leaves it out blanks the row.
   storeDepartment

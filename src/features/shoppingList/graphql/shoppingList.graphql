@@ -36,8 +36,14 @@ query GetShoppingListDetails($id: ID!) {
     }
     reminderEnabled
     reminderDate
-    budgetAmount
-    totalCost
+    budgetAmount {
+      amount
+      currencyCode
+    }
+    totalCost {
+      amount
+      currencyCode
+    }
     currency
     priceTracking
     ...useListAsksPrice_list
@@ -234,14 +240,15 @@ query GetShoppingListItemsFiltered(
           # Store mode adds up what is left to buy: a typed estimate, else the
           # suggestion, as the API's suggestedTotal does.
           priceEstimate {
-            estimated
+            estimated {
+              amount
+              currencyCode
+            }
           }
           suggestedPrice {
-            amount
-            currency {
-              id
-              code
-              decimalPlaces
+            price {
+              amount
+              currencyCode
             }
           }
           item {
@@ -281,13 +288,13 @@ query GetItemPurchaseHistory($itemId: ID!, $first: Int, $after: String) {
           id
           purchaseDate
           quantity
-          unitPrice
-          totalPrice
-          # The ISO code, not just the symbol: Intl needs the code to place the
-          # symbol where the locale places it (`4,50 €`, not `€4.50`).
-          currency {
-            id
-            code
+          unitPrice {
+            amount
+            currencyCode
+          }
+          totalPrice {
+            amount
+            currencyCode
           }
           unitSymbol
           # Who recorded the purchase; null once their account is gone. `email`

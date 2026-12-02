@@ -13,13 +13,28 @@ fragment useStoreShelfPrices_item on Item {
           id
           name
         }
-        price
-        regularPrice
+        price {
+          amount
+          currencyCode
+        }
+        regularPrice {
+          amount
+          currencyCode
+        }
         onPromotion
-        typicalPrice
-        lowestPrice
+        typicalPrice {
+          amount
+          currencyCode
+        }
+        lowestPrice {
+          amount
+          currencyCode
+        }
         coveredDays
-        normalizedPrice
+        normalizedPrice {
+          amount
+          currencyCode
+        }
         normalizedBasis
         isCurrent
         confirmedAt
@@ -31,11 +46,6 @@ fragment useStoreShelfPrices_item on Item {
             one
             other
           }
-        }
-        currency {
-          id
-          code
-          decimalPlaces
         }
       }
     }
@@ -50,7 +60,10 @@ fragment useStoreShelfPrices_item on Item {
       id
       name
     }
-    price
+    price {
+      amount
+      currencyCode
+    }
     unit {
       id
       symbol
@@ -68,13 +81,11 @@ fragment useStoreShelfPrices_item on Item {
         other
       }
     }
-    normalizedPrice
-    basis
-    currency {
-      id
-      code
-      decimalPlaces
+    normalizedPrice {
+      amount
+      currencyCode
     }
+    basis
   }
 }
 

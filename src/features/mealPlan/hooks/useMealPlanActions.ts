@@ -38,7 +38,10 @@ const shownPlanFields = (
   startDate: input.startDate ?? undefined,
   endDate: input.endDate ?? undefined,
   servings: input.servings ?? undefined,
-  budgetAmount: input.budgetAmount,
+  budgetAmount: input.budgetAmount && {
+    __typename: 'CurrencyAmount',
+    ...input.budgetAmount,
+  },
   updatedAt: new Date().toISOString(),
 });
 

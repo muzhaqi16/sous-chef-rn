@@ -118,7 +118,10 @@ function localItemFields(
     ...(input.pricing?.estimatedPrice !== undefined && {
       priceEstimate: {
         __typename: 'PriceEstimate',
-        estimated: input.pricing.estimatedPrice,
+        estimated: input.pricing.estimatedPrice && {
+          __typename: 'CurrencyAmount',
+          ...input.pricing.estimatedPrice,
+        },
       },
     }),
     ...(storeId !== undefined && {

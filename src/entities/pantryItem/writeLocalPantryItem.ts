@@ -7,6 +7,7 @@ import {
   type PackageSizeInput,
 } from '#graphql/generated/schemaTypes';
 import { writeLocalEntity } from '#apollo/utils/writeLocalEntity';
+import type { Money } from '#domain/money';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { GetPantryItemBatchesDocument } from './batches.generated';
 import { localAmountLeft } from './stock';
@@ -38,7 +39,8 @@ export interface LocalPantryItem {
   acquisitionMethod?: AcquisitionMethod | null;
   tags?: string[] | null;
   storageNotes?: string | null;
-  costPerUnit?: number | null;
+  /** A typed cost, in the currency it was typed in. */
+  costPerUnit?: Money | null;
   /** What one package holds as a count: 10 cans to the case. */
   portions?: { unitId: string; perPackage: number } | null;
   packageSize?: PackageSizeInput | null;
@@ -137,8 +139,15 @@ export function knownLocalPantryItem(
       acquisitionMethod: row.acquisitionMethod ?? undefined,
       tags: row.tags ?? [],
       storageNotes: row.storageNotes ?? null,
-      costPerUnit,
-      totalCost: costPerUnit === null ? null : costPerUnit * quantity,
+      costPerUnit: costPerUnit && {
+        __typename: 'CurrencyAmount',
+        ...costPerUnit,
+      },
+      totalCost: costPerUnit && {
+        __typename: 'CurrencyAmount',
+        amount: costPerUnit.amount * quantity,
+        currencyCode: costPerUnit.currencyCode,
+      },
       brand: row.brand ? { __typename: 'Brand', ...row.brand } : null,
       store: row.store ? { __typename: 'Store', ...row.store } : null,
     },

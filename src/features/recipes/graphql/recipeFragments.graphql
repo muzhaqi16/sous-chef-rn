@@ -8,7 +8,10 @@ fragment RecipeIngredientFragment on RecipeIngredient {
   id
   name
   quantity
-  estimatedPrice
+  estimatedPrice {
+    amount
+    currencyCode
+  }
   item {
     version
     id

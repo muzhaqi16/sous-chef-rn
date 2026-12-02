@@ -18,6 +18,7 @@ import {
   savingsAnswer,
   savingsLine,
 } from '#/test-utils/fixtures/listSavingsFixtures';
+import { money } from '#/test-utils/fixtures/money';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -62,14 +63,14 @@ const answer = savingsAnswer([
   candidate(GIANT_EAGLE, {
     isTarget: true,
     lines: [
-      cell(milk, { amount: 3.49 }),
-      cell(bacon, { amount: 7.49 }),
-      cell(oil, { amount: 9.99 }),
-      cell(saffron, { amount: 12.99 }),
+      cell(milk, { amount: money(3.49) }),
+      cell(bacon, { amount: money(7.49) }),
+      cell(oil, { amount: money(9.99) }),
+      cell(saffron, { amount: money(12.99) }),
     ],
   }),
   candidate(ALDI, {
-    total: 52,
+    total: money(52),
     savingVsTarget: saving(8, 7),
     standIn: {
       __typename: 'PriceStandIn',
@@ -77,10 +78,10 @@ const answer = savingsAnswer([
       store: { __typename: 'Store', id: 's-aldi-w', name: 'ALDI Wilkinsburg' },
     },
     lines: [
-      cell(milk, { amount: 2.99 }),
+      cell(milk, { amount: money(2.99) }),
       cell(bacon, {
         kind: StoreLineMatch.Similar,
-        amount: 5.99,
+        amount: money(5.99),
         product: {
           __typename: 'Item',
           version: 1,
@@ -92,7 +93,7 @@ const answer = savingsAnswer([
       }),
       cell(oil, {
         kind: StoreLineMatch.Estimated,
-        amount: 8.49,
+        amount: money(8.49),
         isCurrent: false,
         observedAt: SEEN,
       }),

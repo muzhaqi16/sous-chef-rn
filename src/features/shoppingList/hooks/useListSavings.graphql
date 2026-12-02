@@ -7,11 +7,6 @@
 query ListSavings($listId: ID!) {
   shoppingListStoreSavings(input: { listId: $listId }) {
     answeredAt
-    currency {
-      id
-      code
-      decimalPlaces
-    }
     candidates {
       store {
         id
@@ -30,10 +25,19 @@ query ListSavings($listId: ID!) {
           name
         }
       }
-      total
-      savingVsTarget {
+      total {
         amount
-        targetAmount
+        currencyCode
+      }
+      savingVsTarget {
+        amount {
+          amount
+          currencyCode
+        }
+        targetAmount {
+          amount
+          currencyCode
+        }
         coveredLines
         aboutTheSame
       }
@@ -54,7 +58,10 @@ query ListSavings($listId: ID!) {
           id
           name
         }
-        amount
+        amount {
+          amount
+          currencyCode
+        }
         isCurrent
         observedAt
         packageNetWeight

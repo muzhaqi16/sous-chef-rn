@@ -6,6 +6,7 @@
 
 import type { DeepPartial } from '@apollo/client/utilities';
 import type { PriceSuggestion } from '#graphql/generated/schemaTypes';
+import type { DecimalsOf } from '#domain/money';
 import { formatCurrency } from '#utils/formatters/number';
 
 /**
@@ -49,10 +50,12 @@ export const shownUnitPrice = (
 export const suggestedLineCost = (
   suggestion: DeepPartial<PriceSuggestion> | null | undefined,
   quantity: number,
+  decimalsOf: DecimalsOf,
 ): string | null => {
-  if (suggestion?.amount == null || !suggestion.currency?.code) return null;
-  const { code, decimalPlaces } = suggestion.currency;
-  const total = lineTotal(suggestion.amount, quantity);
+  const price = suggestion?.price;
+  if (price?.amount == null || !price.currencyCode) return null;
+  const decimalPlaces = decimalsOf(price.currencyCode);
+  const total = lineTotal(price.amount, quantity);
   if (Math.round(total * 10 ** (decimalPlaces ?? 2)) === 0) return null;
-  return formatCurrency(total, code, decimalPlaces);
+  return formatCurrency(total, price.currencyCode, decimalPlaces);
 };

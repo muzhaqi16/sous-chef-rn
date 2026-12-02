@@ -22,6 +22,7 @@ import {
 import type { ShoppingListItemPurchaseInfoFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useToggleShoppingItem } from '../useToggleShoppingItem';
+import { money } from '#/test-utils/fixtures/money';
 
 type Answer = MockDataFor<
   typeof UpdateShoppingListItemDocument
@@ -136,7 +137,7 @@ describe('a tick', () => {
   it('un-ticks a bought line with nothing beside the flag', async () => {
     const { hook, cache, sent } = renderToggle({
       lines: [line(true)],
-      record: { purchasedQuantity: 3, purchasedPrice: 4.5 },
+      record: { purchasedQuantity: 3, purchasedPrice: money(4.5) },
       answer: applied(false),
     });
 
@@ -279,7 +280,7 @@ describe('a recorded purchase', () => {
         purchaseTracking: {
           isPurchased: true,
           purchasedQuantity: 2,
-          purchasedPrice: 4.5,
+          purchasedPrice: { amount: 4.5, currencyCode: 'USD' },
           purchasedItem: { variation: 'var-1' },
         },
       },
@@ -319,7 +320,7 @@ describe('a recorded purchase', () => {
             isPurchased: true,
             movedToPantryAt: null,
             purchasedQuantity: 2,
-            purchasedPrice: 4.5,
+            purchasedPrice: money(4.5),
           },
         },
       },
@@ -339,7 +340,8 @@ describe('a recorded purchase', () => {
         purchaseRecordWatch('line-1'),
         () => purchaseRecordOf(cache, 'line-1'),
         record =>
-          record?.purchasedQuantity === 2 && record.purchasedPrice === 4.5,
+          record?.purchasedQuantity === 2 &&
+          record.purchasedPrice?.amount === 4.5,
       ),
     ).resolves.toBeUndefined();
   });

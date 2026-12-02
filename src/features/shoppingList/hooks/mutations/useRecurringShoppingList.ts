@@ -22,10 +22,12 @@ import {
   createRecurringShoppingListWrite,
 } from '#features/shoppingList/offline/localWrites';
 import { readListRow } from '#features/shoppingList/offline/readListRow';
+import { usePreferredCurrency } from '#domain/money';
 
 export function useRecurringShoppingList() {
   const { t } = useTranslation();
   const client = useApolloClient();
+  const currency = usePreferredCurrency();
   const setup = useLocalWrite(createRecurringShoppingListWrite, {
     fallback: t('shoppingListScreens.failedToSetRecurring'),
   });
@@ -98,6 +100,7 @@ export function useRecurringShoppingList() {
     const derived = nextRecurringList(source, {
       pattern: recurrence.recurringPattern,
       interval: recurrence.recurringInterval,
+      currency,
       name: t('shoppingListScreens.recurringListName', {
         name: source.name,
         date: formatMonthDayYear(new Date()),

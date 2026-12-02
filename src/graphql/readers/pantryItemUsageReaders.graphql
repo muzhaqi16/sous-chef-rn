@@ -3,10 +3,6 @@ fragment PantryItemUsageReaders on PantryItemUsage {
   id
   adjustmentKind
   adjustmentReason
-  currency {
-    id
-    code
-  }
   pantryItem {
     id
     quantity
@@ -17,7 +13,10 @@ fragment PantryItemUsageReaders on PantryItemUsage {
   statedAmount {
     ...MeasureReaders
   }
-  totalCost
+  totalCost {
+    amount
+    currencyCode
+  }
   usageUnit {
     id
     localizedSymbolForms {

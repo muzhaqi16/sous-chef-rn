@@ -40,6 +40,7 @@ import {
 } from './createMealPlanFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { toDateKey } from '#utils/dateUtils';
+import { usePreferredCurrency } from '#domain/money';
 
 const PLAN_TYPES = [MealPlanType.Weekly, MealPlanType.Monthly];
 
@@ -76,6 +77,8 @@ export const CreateMealPlanScreen: React.FC = () => {
     fetchPolicy: 'cache-first',
   });
   const selectedHomeId = useSelectedHomeId();
+  // A new plan's budget is in the account's currency.
+  const currency = usePreferredCurrency();
 
   const cooksFor = dietaryProfile?.cooksFor ?? null;
   const { control, handleSubmit, setError, getFieldState, setValue } =
@@ -157,7 +160,10 @@ export const CreateMealPlanScreen: React.FC = () => {
       startDate: toDateKey(startDate),
       endDate: toDateKey(endDate),
       servings: servingsValue,
-      budgetAmount: budgetValue,
+      budgetAmount:
+        budgetValue === undefined
+          ? undefined
+          : { amount: budgetValue, currencyCode: currency },
       dietaryProfileId:
         trackNutrition && dietaryProfile ? dietaryProfile.id : undefined,
       homeId,

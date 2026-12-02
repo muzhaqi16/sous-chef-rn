@@ -6,6 +6,7 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import type { MealPlanDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
 import { MealPlanType } from '#graphql/generated/schemaTypes';
+import { money } from '#/test-utils/fixtures/money';
 import {
   EMPTY_MEAL_PLAN_FILTERS,
   type MealPlanFilterState,
@@ -42,7 +43,7 @@ const displayPlan = (
   totalProtein: null,
   totalCarbs: null,
   totalFat: null,
-  actualCost: 0,
+  actualCost: money(0),
   budgetAmount: null,
   homeId: null,
   home: null,

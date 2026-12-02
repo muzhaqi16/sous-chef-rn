@@ -16,6 +16,9 @@ fragment usePurchaseAmountModal_item on ShoppingListItem {
     }
   }
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
 }

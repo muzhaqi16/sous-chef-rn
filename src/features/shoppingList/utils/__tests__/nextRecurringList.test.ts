@@ -89,6 +89,7 @@ describe('nextRecurringList', () => {
       pattern: RecurringPattern.Weekly,
       interval: 1,
       name: 'Weekly Shop - Mar 10',
+      currency: 'USD',
       now: NOW,
       mintId,
     });
@@ -110,6 +111,7 @@ describe('nextRecurringList', () => {
       pattern: RecurringPattern.Weekly,
       interval: null,
       name: 'Weekly Shop',
+      currency: 'USD',
       now: NOW,
       mintId,
     });

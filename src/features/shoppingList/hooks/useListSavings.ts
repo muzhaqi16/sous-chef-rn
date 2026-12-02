@@ -9,6 +9,11 @@ import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
+import {
+  useCurrencyDecimals,
+  type DecimalsOf,
+  type Money,
+} from '#domain/money';
 import { chainOption, storeOption, type StoreOption } from '#domain/stores';
 import { formatMonthDay } from '#utils/formatters/date';
 import {
@@ -97,15 +102,18 @@ function toListSavings(
   answer: Answer,
   t: Translate,
   readingSystem: UnitSystem,
+  decimalsOf: DecimalsOf,
 ): ListSavings {
-  const { code, decimalPlaces } = answer.currency;
-  const money = (amount: number) => formatCurrency(amount, code, decimalPlaces);
+  const placesOf = (code: string) => decimalsOf(code) ?? 2;
+  const money = ({ amount, currencyCode }: Money) =>
+    formatCurrency(amount, currencyCode, decimalsOf(currencyCode));
   // "About": to the whole unit, where one is not too coarse.
-  const roughly = (amount: number) =>
+  const roughly = ({ amount, currencyCode }: Money) =>
     Math.abs(amount) >= 1
-      ? formatApproximateCurrency(Math.abs(amount), code)
-      : money(Math.abs(amount));
-  const minor = (amount: number) => Math.round(amount * 10 ** decimalPlaces);
+      ? formatApproximateCurrency(Math.abs(amount), currencyCode)
+      : money({ amount: Math.abs(amount), currencyCode });
+  const minor = ({ amount, currencyCode }: Money) =>
+    Math.round(amount * 10 ** placesOf(currencyCode));
 
   const target = answer.candidates.find(candidate => candidate.isTarget);
   const atTarget = new Map(
@@ -118,10 +126,12 @@ function toListSavings(
     const there = isTarget ? undefined : atTarget.get(line.line.id);
     const thereKind = there ? kindOf(there.kind) : 'none';
     const thereAmount = thereKind === 'none' ? null : there?.amount ?? null;
-    // Only shelf prices at both compare, as the server's saving counts them.
+    // Only shelf prices at both compare, as the server's saving counts them,
+    // and only in one currency.
     const gap =
       amount !== null &&
       thereAmount !== null &&
+      amount.currencyCode === thereAmount.currencyCode &&
       onShelf(kind) &&
       onShelf(thereKind)
         ? minor(thereAmount) - minor(amount)
@@ -147,11 +157,14 @@ function toListSavings(
           : null,
       atListStore: thereAmount === null ? null : money(thereAmount),
       difference:
-        gap === 0
+        gap === 0 || amount === null
           ? null
           : {
               kind: gap > 0 ? 'cheaper' : 'dearer',
-              amount: money(Math.abs(gap) / 10 ** decimalPlaces),
+              amount: money({
+                amount: Math.abs(gap) / 10 ** placesOf(amount.currencyCode),
+                currencyCode: amount.currencyCode,
+              }),
             },
     };
   };
@@ -173,7 +186,7 @@ function toListSavings(
         : saving.aboutTheSame
         ? { kind: 'aboutTheSame', coveredLines: saving.coveredLines }
         : {
-            kind: saving.amount > 0 ? 'save' : 'more',
+            kind: saving.amount.amount > 0 ? 'save' : 'more',
             amount: roughly(saving.amount),
             coveredLines: saving.coveredLines,
           },
@@ -209,6 +222,7 @@ export function useListSavings(
 ) {
   const { t } = useTranslation();
   const readingSystem = useReadingSystem();
+  const decimalsOf = useCurrencyDecimals();
   const pricesShown = useBudgetAndPricesEnabled();
   const unavailable = useIsApiUnavailable();
   const { data, loading, error, refetch } = useQuery(
@@ -235,7 +249,9 @@ export function useListSavings(
   return {
     /** Budget & prices is on and there is a list: the comparison is asked for. */
     offered: asked,
-    savings: answer ? toListSavings(answer, t, readingSystem) : null,
+    savings: answer
+      ? toListSavings(answer, t, readingSystem, decimalsOf)
+      : null,
     loading: loading && !answer,
     /** The request failed or never could: the last answer, if any, stands. */
     failed: !!error || unavailable,

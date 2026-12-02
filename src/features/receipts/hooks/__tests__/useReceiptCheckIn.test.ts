@@ -53,7 +53,7 @@ const line = (
     pantryItemId: `pi-${index}`,
     item: { id: `item-${index}` },
     amount: { packages: { count: 1 } },
-    totalPaid: 1,
+    totalPaid: { amount: 1, currencyCode: 'USD' },
   },
 });
 

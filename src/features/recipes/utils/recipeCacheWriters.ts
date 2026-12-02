@@ -112,7 +112,8 @@ function writeRecipeRow(
                 name: ing.name,
                 quantity: ing.quantity ?? null,
                 originalText: ing.originalText ?? null,
-                estimatedPrice: ing.estimatedPrice ?? null,
+                // The server prices an ingredient; none is known before it answers.
+                estimatedPrice: null,
                 isOptional: ing.isOptional ?? false,
                 notes: ing.notes ?? null,
                 preparation: ing.preparation ?? null,

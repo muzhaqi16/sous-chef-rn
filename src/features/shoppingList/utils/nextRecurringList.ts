@@ -53,6 +53,8 @@ interface RollOptions {
   interval: number | null | undefined;
   /** Already resolved and localized by the caller. */
   name: string;
+  /** The new list's currency: its creator's preferred. */
+  currency: string;
   now?: Date;
   mintId?: () => string;
 }
@@ -71,6 +73,7 @@ export function nextRecurringList(
   return {
     ...listFromTemplate(source, {
       name: options.name,
+      currency: options.currency,
       ...(options.mintId && { mintId: options.mintId }),
     }),
     nextRecurringDate: advanceRecurringDate(

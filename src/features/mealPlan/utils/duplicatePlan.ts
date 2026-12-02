@@ -7,6 +7,7 @@ import type {
   MealPlanType,
   MealType,
 } from '#graphql/generated/schemaTypes';
+import type { Money } from '#domain/money';
 
 /** The source plan, as `useDuplicateMealPlan_mealPlan` caches it. */
 export interface SourcePlan {
@@ -14,7 +15,7 @@ export interface SourcePlan {
   description?: string | null;
   planType: MealPlanType;
   servings?: number | null;
-  budgetAmount?: number | null;
+  budgetAmount?: Money | null;
   homeId?: string | null;
   startDate: string;
   endDate: string;
@@ -74,7 +75,13 @@ export function duplicatePlan(
     planType: source.planType,
     ...(source.description != null && { description: source.description }),
     ...(source.servings != null && { servings: source.servings }),
-    ...(source.budgetAmount != null && { budgetAmount: source.budgetAmount }),
+    // The copy keeps the budget in the source's currency.
+    ...(source.budgetAmount != null && {
+      budgetAmount: {
+        amount: source.budgetAmount.amount,
+        currencyCode: source.budgetAmount.currencyCode,
+      },
+    }),
     ...(source.homeId != null && { homeId: source.homeId }),
   };
 

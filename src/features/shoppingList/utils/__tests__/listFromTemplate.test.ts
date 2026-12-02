@@ -3,6 +3,7 @@ import {
   type CopyableLine,
   type CopyableList,
 } from '../listFromTemplate';
+import { money } from '#/test-utils/fixtures/money';
 
 /**
  * The copy mirrors the server's `createFromTemplate`, read out of
@@ -31,7 +32,7 @@ const source = (over: Partial<CopyableList> = {}): CopyableList => ({
   id: 'template-1',
   name: 'Weekly Staples',
   description: 'Every week',
-  budgetAmount: 40,
+  budgetAmount: money(40),
   tags: ['staples'],
   homeId: 'home-1',
   lines: [line()],
@@ -44,15 +45,30 @@ beforeEach(() => {
 
 describe('listFromTemplate', () => {
   it('carries the settings the create input can express', () => {
-    const { list } = listFromTemplate(source(), { name: 'Groceries', mintId });
+    const { list } = listFromTemplate(source(), {
+      name: 'Groceries',
+      currency: 'USD',
+      mintId,
+    });
 
     expect(list).toEqual({
       name: 'Groceries',
       description: 'Every week',
-      budgetAmount: 40,
+      budgetAmount: { amount: 40, currencyCode: 'USD' },
       tags: ['staples'],
       homeId: 'home-1',
     });
+  });
+
+  // The new list is in its creator's currency, which refuses another's amount.
+  it("leaves out a budget in another currency than the new list's", () => {
+    const { list } = listFromTemplate(source(), {
+      name: 'Groceries',
+      currency: 'EUR',
+      mintId,
+    });
+
+    expect(list).not.toHaveProperty('budgetAmount');
   });
 
   it('omits a setting the source does not carry rather than sending null', () => {
@@ -63,7 +79,7 @@ describe('listFromTemplate', () => {
         tags: null,
         homeId: null,
       }),
-      { name: 'Groceries', mintId },
+      { name: 'Groceries', currency: 'USD', mintId },
     );
 
     expect(list).toEqual({ name: 'Groceries' });
@@ -72,14 +88,18 @@ describe('listFromTemplate', () => {
   it('mints one id per line', () => {
     const { items } = listFromTemplate(
       source({ lines: [line({ id: 'a' }), line({ id: 'b' })] }),
-      { name: 'Groceries', mintId },
+      { name: 'Groceries', currency: 'USD', mintId },
     );
 
     expect(items.map(i => i.id)).toEqual(['line-1', 'line-2']);
   });
 
   it('names a catalog line by its item id', () => {
-    const { items } = listFromTemplate(source(), { name: 'G', mintId });
+    const { items } = listFromTemplate(source(), {
+      name: 'G',
+      currency: 'USD',
+      mintId,
+    });
 
     expect(items[0]).toMatchObject({
       item: { itemId: 'item-1' },
@@ -95,7 +115,7 @@ describe('listFromTemplate', () => {
   it('sends the written name under a minted item id when the line has no catalog item', () => {
     const { items, skipped, display } = listFromTemplate(
       source({ lines: [line({ itemId: null, unitId: null })] }),
-      { name: 'G', mintId },
+      { name: 'G', currency: 'USD', mintId },
     );
 
     expect(skipped).toEqual([]);
@@ -111,7 +131,7 @@ describe('listFromTemplate', () => {
   it('reports a line naming neither an item nor a name rather than sending it blank', () => {
     const { items, skipped } = listFromTemplate(
       source({ lines: [line({ id: 'ghost', itemId: null, itemName: null })] }),
-      { name: 'G', mintId },
+      { name: 'G', currency: 'USD', mintId },
     );
 
     expect(items).toEqual([]);
@@ -128,7 +148,7 @@ describe('listFromTemplate', () => {
           line({ id: 'ghost', itemId: null, itemName: null }),
         ],
       }),
-      { name: 'G', mintId },
+      { name: 'G', currency: 'USD', mintId },
     );
 
     expect(items).toHaveLength(1);
@@ -138,7 +158,7 @@ describe('listFromTemplate', () => {
   it('omits the unit entirely when the line names none', () => {
     const { items } = listFromTemplate(
       source({ lines: [line({ unitId: null, unitName: null })] }),
-      { name: 'G', mintId },
+      { name: 'G', currency: 'USD', mintId },
     );
 
     expect(items[0]).not.toHaveProperty('unit');
@@ -147,7 +167,7 @@ describe('listFromTemplate', () => {
   it('omits a quantity the line does not carry, rather than defaulting to one', () => {
     const { items } = listFromTemplate(
       source({ lines: [line({ quantity: null })] }),
-      { name: 'G', mintId },
+      { name: 'G', currency: 'USD', mintId },
     );
 
     expect(items[0]).not.toHaveProperty('quantity');
@@ -156,6 +176,7 @@ describe('listFromTemplate', () => {
   it('hands the caller what each copied row should render, and where', () => {
     const { items, display } = listFromTemplate(source(), {
       name: 'G',
+      currency: 'USD',
       mintId,
     });
 
@@ -176,6 +197,7 @@ describe('listFromTemplate', () => {
   it('copies an empty template as an empty list rather than refusing', () => {
     const { list, items, skipped } = listFromTemplate(source({ lines: [] }), {
       name: 'Groceries',
+      currency: 'USD',
       mintId,
     });
 

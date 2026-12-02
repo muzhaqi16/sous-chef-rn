@@ -46,7 +46,8 @@ export interface CheckInLineToSend {
 
 /**
  * What every line was bought on, sent as given: the caller leaves out a field
- * it has no value for.
+ * it has no value for. Its amounts and its lines' are in the receipt's one
+ * currency.
  */
 export interface ReceiptToCheckIn
   extends Pick<
@@ -59,7 +60,6 @@ export interface ReceiptToCheckIn
     | 'merchant'
     | 'merchantHeader'
     | 'orderDiscount'
-    | 'currency'
   > {
   /** One per send: a receipt over the API's cap goes as several. */
   checkInIds: readonly string[];

@@ -42,6 +42,7 @@ import {
   useFirstShopTourContext,
 } from '#features/shoppingList/context/FirstShopTourContext';
 import { SwipeableListItem } from '../SortableItem';
+import { money } from '#/test-utils/fixtures/money';
 import {
   SortableItem_ItemFragmentDoc,
   type SortableItem_ItemFragment,
@@ -326,14 +327,8 @@ describe('a line to buy', () => {
 describe('its price', () => {
   const suggestedPrice: NonNullable<Line['suggestedPrice']> = {
     __typename: 'PriceSuggestion',
-    amount: 1.25,
+    price: money(1.25),
     substitute: false,
-    currency: {
-      __typename: 'Currency',
-      id: 'cur-usd',
-      code: 'USD',
-      decimalPlaces: 2,
-    },
   };
 
   // Per one of the line's unit, so the line costs that times its quantity.

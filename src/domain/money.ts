@@ -1,13 +1,14 @@
-import { PriceBasis } from '#graphql/generated/schemaTypes';
+import {
+  PriceBasis,
+  type CurrencyAmount,
+} from '#graphql/generated/schemaTypes';
 import type { Translate } from '#i18n/types';
 import { useAppStore } from '#store/useAppStore';
 import { DEFAULT_CURRENCY, formatCurrency } from '#utils/formatters/number';
 import { firstNonBlank } from '#utils/firstNonBlank';
 
-/** The shape of every denominated field (`PantryItem.costCurrency`, `Purchase.currency`, …). */
-export interface FigureCurrency {
-  code: string;
-}
+/** An amount and the currency it is in, as the API states every amount. */
+export type Money = Pick<CurrencyAmount, 'amount' | 'currencyCode'>;
 
 /**
  * A figure's own currency wins: a cost paid in euros stays euros. Only an
@@ -15,11 +16,11 @@ export interface FigureCurrency {
  * denominates new costs with.
  */
 export function resolveCurrency(
-  figureCurrency: FigureCurrency | null | undefined,
+  code: string | null | undefined,
   preferred: string,
 ): string {
   // Intl rejects a blank code rather than falling back.
-  return firstNonBlank(figureCurrency?.code, preferred) ?? DEFAULT_CURRENCY;
+  return firstNonBlank(code, preferred) ?? DEFAULT_CURRENCY;
 }
 
 /**
@@ -48,9 +49,17 @@ export type FormatCurrency = (
  * holds the currency table, Intl's own digits for the code.
  */
 export function useFormatCurrency(): FormatCurrency {
-  const decimals = useAppStore(state => state.currencyDecimals);
+  const decimalsOf = useCurrencyDecimals();
   return (amount, code) =>
-    formatCurrency(amount, code, code ? decimals[code] : undefined);
+    formatCurrency(amount, code, code ? decimalsOf(code) : undefined);
+}
+
+/** A currency's `decimalPlaces`, once the device holds the currency table. */
+export type DecimalsOf = (code: string) => number | undefined;
+
+export function useCurrencyDecimals(): DecimalsOf {
+  const decimals = useAppStore(state => state.currencyDecimals);
+  return code => decimals[code];
 }
 
 /** The account's currency, mirrored from `UserSettings.preferredCurrency`. */
@@ -59,19 +68,22 @@ export function usePreferredCurrency(): string {
 }
 
 /**
- * A figure in its own currency, else the account's. An absent amount reads as
- * the unknown marker; a caller that would rather omit its row tests the value.
+ * Money in its own currency. A bare amount is in `currencyCode`, else the
+ * account's. An absent amount reads as the unknown marker; a caller that would
+ * rather omit its row tests the value.
  */
 export type FormatMoney = (
-  amount: number | null | undefined,
-  figureCurrency?: FigureCurrency | null,
+  money: Money | number | null | undefined,
+  currencyCode?: string | null,
 ) => string;
 
 export function useMoney(): FormatMoney {
   const preferred = usePreferredCurrency();
   const format = useFormatCurrency();
-  return (amount, figureCurrency) =>
-    format(amount, resolveCurrency(figureCurrency, preferred));
+  return (money, currencyCode) =>
+    typeof money === 'object' && money !== null
+      ? format(money.amount, resolveCurrency(money.currencyCode, preferred))
+      : format(money, resolveCurrency(currencyCode, preferred));
 }
 
 /**

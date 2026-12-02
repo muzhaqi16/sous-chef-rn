@@ -15,8 +15,14 @@ fragment MealPlanDisplay on MealPlan {
   totalProtein
   totalCarbs
   totalFat
-  actualCost
-  budgetAmount
+  actualCost {
+    amount
+    currencyCode
+  }
+  budgetAmount {
+    amount
+    currencyCode
+  }
   homeId
   home {
     version

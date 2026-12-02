@@ -1,5 +1,6 @@
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import type { ListSavingsQuery } from '#features/shoppingList/hooks/useListSavings.generated';
+import { money } from './money';
 import { asAbbreviation } from './unitLabels';
 
 export type SavingsAnswer = ListSavingsQuery['shoppingListStoreSavings'];
@@ -8,13 +9,6 @@ export type SavingsCell = SavingsCandidate['lines'][number];
 
 export const ANSWERED_AT = '2026-10-29T15:00:00.000Z';
 export const SEEN_TODAY = '2026-10-29T09:00:00.000Z';
-
-const USD: SavingsAnswer['currency'] = {
-  __typename: 'Currency',
-  id: 'usd',
-  code: 'USD',
-  decimalPlaces: 2,
-};
 
 export const OZ: SavingsCell['packageNetWeightUnit'] = asAbbreviation({
   __typename: 'Unit',
@@ -55,7 +49,7 @@ export const cell = (
   __typename: 'StoreSavingsLine',
   line,
   kind: StoreLineMatch.Same,
-  amount: 3.49,
+  amount: money(3.49),
   isCurrent: true,
   observedAt: SEEN_TODAY,
   product: null,
@@ -74,7 +68,7 @@ export const candidate = (
   chain: null,
   isTarget: false,
   standIn: null,
-  total: 60,
+  total: money(60),
   savingVsTarget: null,
   lines: [],
   ...overrides,
@@ -86,8 +80,8 @@ export const saving = (
   aboutTheSame = false,
 ): SavingsCandidate['savingVsTarget'] => ({
   __typename: 'StoreSaving',
-  amount,
-  targetAmount: 60,
+  amount: money(amount),
+  targetAmount: money(60),
   coveredLines,
   aboutTheSame,
 });
@@ -97,6 +91,5 @@ export const savingsAnswer = (
 ): SavingsAnswer => ({
   __typename: 'ShoppingListStoreSavings',
   answeredAt: ANSWERED_AT,
-  currency: USD,
   candidates,
 });

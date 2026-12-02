@@ -18,6 +18,7 @@ import {
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
 import {
   dropReplicaForSeeds,
   landListRows,
@@ -459,7 +460,8 @@ describe('MoveToPantryModal', () => {
           isPurchased: true,
           movedToPantryAt: null,
           purchasedQuantity,
-          purchasedPrice,
+          purchasedPrice:
+            purchasedPrice === null ? null : money(purchasedPrice),
           purchaseDate: '2026-08-30T00:00:00Z',
           purchasedBy: null,
         },

@@ -127,7 +127,10 @@ fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
   # cache merge clears the rest on — the line re-entering an unpurchased state.
   movedToPantryAt
   purchasedQuantity
-  purchasedPrice
+  purchasedPrice {
+    amount
+    currencyCode
+  }
   purchaseDate
   purchasedBy {
     id
@@ -199,17 +202,18 @@ fragment AddedShoppingListItemFields on ShoppingListItem {
   sortOrder
   # The row reads it; a write that leaves it out blanks the row.
   suggestedPrice {
-    amount
-    substitute
-    currency {
-      id
-      code
-      decimalPlaces
+    price {
+      amount
+      currencyCode
     }
+    substitute
   }
   # Store mode totals it before suggestedPrice.
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   # Store mode groups by it; a write that leaves it out blanks the row.
   storeDepartment

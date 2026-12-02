@@ -38,6 +38,7 @@ import {
   StoreDepartment,
 } from '#graphql/generated/schemaTypes';
 import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
+import { money } from '#/test-utils/fixtures/money';
 
 /**
  * Each list write's change in the row store: it shows at once, holds across a
@@ -448,7 +449,7 @@ interface ListFieldsCase {
 const LIST_FIELDS: Record<string, ListFieldsCase> = {
   UpdateShoppingList: {
     document: UpdateShoppingListDocument,
-    fields: { name: 'Weekly shop', budgetAmount: 80, updatedAt: NOW },
+    fields: { name: 'Weekly shop', budgetAmount: money(80), updatedAt: NOW },
   },
   CompleteShoppingList: {
     document: CompleteShoppingListDocument,

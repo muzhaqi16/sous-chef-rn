@@ -8,6 +8,7 @@ import type {
   MealPlanType,
   MealType,
 } from '#graphql/generated/schemaTypes';
+import type { Money } from '#domain/money';
 
 /** The template a plan is built from, as the cache holds it. */
 export interface TemplateToPlan {
@@ -39,7 +40,7 @@ interface Options {
   startDate: string;
   name?: string | null;
   servings?: number | null;
-  budgetAmount?: number | null;
+  budgetAmount?: Money | null;
   dietaryProfileId?: string | null;
   planType: MealPlanType;
   mintId?: () => string;
@@ -70,7 +71,10 @@ export function planFromTemplate(
     templateId: source.id,
     ...(source.description != null && { description: source.description }),
     ...(options.budgetAmount != null && {
-      budgetAmount: options.budgetAmount,
+      budgetAmount: {
+        amount: options.budgetAmount.amount,
+        currencyCode: options.budgetAmount.currencyCode,
+      },
     }),
     ...(options.dietaryProfileId != null && {
       dietaryProfileId: options.dietaryProfileId,

@@ -68,6 +68,8 @@ import {
 import { toDateKey } from '#utils/dateUtils';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { useReceiptCurrency } from './useReceiptCurrency';
+import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { resolveCurrency, usePreferredCurrency } from '#domain/money';
 
 // The chain and its store number print above the items (`ALDI` / `Store #027`).
 const HEADER_LINES = 6;
@@ -207,7 +209,8 @@ const stockedBy = (
 export function useReceiptReview() {
   const { t } = useTranslation();
   const draft = useReceiptDraft();
-  const currency = useReceiptCurrency();
+  const receiptCurrency = useReceiptCurrency();
+  const preferredCurrency = usePreferredCurrency();
   const {
     chooseLine,
     setPurchasedOn,
@@ -227,6 +230,13 @@ export function useReceiptReview() {
     refetch: refetchLists,
   } = useShoppingListsLite({ fetchPolicy: 'cache-first' });
   const listId = useActiveShoppingListId(lists);
+  // The receipt's own currency, else the list's, else the account's: every
+  // amount the check-in sends states it.
+  const listCurrency = useListCurrency(listId);
+  const currency = resolveCurrency(
+    receiptCurrency ?? listCurrency,
+    preferredCurrency,
+  );
   const { pantry, currentHome } = useCurrentPantry();
   // The household's stores, to tell a receipt's new store from a known one.
   const homeId = currentHome?.id ?? null;
@@ -580,6 +590,7 @@ export function useReceiptReview() {
         ids,
         listLine,
         heldUnit: itemId ? heldUnitOf(itemId) : null,
+        currencyCode: currency,
         proposed: match?.preselect
           ? { ...match.preselect, preselected: true }
           : match?.guess && { ...match.guess, preselected: false },
@@ -615,8 +626,14 @@ export function useReceiptReview() {
           ...(receiptParseId ? { receiptParseId } : {}),
           ...(phoneMerchant ? { merchant: phoneMerchant } : {}),
           ...(!store && merchantHeader ? { merchantHeader } : {}),
-          ...(orderDiscount ? { orderDiscount } : {}),
-          ...(currency ? { currency } : {}),
+          ...(orderDiscount
+            ? {
+                orderDiscount: {
+                  amount: orderDiscount,
+                  currencyCode: currency,
+                },
+              }
+            : {}),
         },
         toSend,
       );

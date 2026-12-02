@@ -34,6 +34,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { AisleViewRouteDocument } from '../useAisleView.generated';
 import { StoreMode } from '../StoreMode';
+import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Keeping the screen awake is the device's.
@@ -224,8 +225,7 @@ describe('the trip', () => {
               id: ID,
               costToGo: {
                 __typename: 'ShoppingListCostToGo',
-                amount: 12.5,
-                currency: 'USD',
+                total: money(12.5),
                 pricedLines: 2,
                 lines: 2,
               },

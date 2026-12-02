@@ -15,6 +15,8 @@ import { useUpdateShoppingList } from '../useUpdateShoppingList';
 import { useShoppingListBudget } from '../useShoppingListBudget';
 import { ApolloClient } from '@apollo/client';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
+import type { Money } from '#domain/money';
+import { money } from '#/test-utils/fixtures/money';
 
 const LIST = {
   __typename: 'ShoppingList',
@@ -185,16 +187,19 @@ describe('useUpdateShoppingList', () => {
     await drained(async () => {
       const promise = result.current.updateShoppingList('list-1', {
         name: 'Groceries',
-        planning: { budgetAmount: 150, currency: 'USD' },
+        planning: {
+          budgetAmount: { amount: 150, currencyCode: 'USD' },
+          currency: 'USD',
+        },
       });
       expect(
-        cache.readFragment<{ budgetAmount: number | null }>({
+        cache.readFragment<{ budgetAmount: Money | null }>({
           id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
           fragment: UseUpdateShoppingList_ListFragmentDoc,
           fragmentName: 'useUpdateShoppingList_list',
           optimistic: true,
         })?.budgetAmount,
-      ).toBe(150);
+      ).toEqual(money(150));
       await promise;
     });
 
@@ -203,7 +208,10 @@ describe('useUpdateShoppingList', () => {
         input: {
           id: 'list-1',
           name: 'Groceries',
-          planning: { budgetAmount: 150, currency: 'USD' },
+          planning: {
+            budgetAmount: { amount: 150, currencyCode: 'USD' },
+            currency: 'USD',
+          },
           version: 1,
         },
       },

@@ -239,9 +239,8 @@ export const ShoppingListItemDetail: React.FC<
   // total they paid, with the split beneath it when it is not the same number.
   const purchaseInfo = item.purchaseInfo;
   const purchasedQuantity = purchaseInfo?.purchasedQuantity ?? null;
-  const perUnitPaid = purchaseInfo?.isPurchased
-    ? purchaseInfo.purchasedPrice ?? null
-    : null;
+  const paid = purchaseInfo?.isPurchased ? purchaseInfo.purchasedPrice : null;
+  const perUnitPaid = paid?.amount ?? null;
   const purchasedTotal =
     showPrices && purchasedQuantity != null
       ? totalFromUnitPrice(perUnitPaid, purchasedQuantity)
@@ -335,9 +334,11 @@ export const ShoppingListItemDetail: React.FC<
               <Text role="label">{netWeightDisplay}</Text>
             </DetailRow>
           )}
-          {estimatedPrice != null && (
+          {estimatedPrice?.amount != null && (
             <DetailRow label={t('shoppingListScreens.estimatedPrice')}>
-              <Text role="label">{money(estimatedPrice)}</Text>
+              <Text role="label">
+                {money(estimatedPrice.amount, estimatedPrice.currencyCode)}
+              </Text>
             </DetailRow>
           )}
           {!!purchaseInfo?.isPurchased && purchasedQuantity != null && (
@@ -351,10 +352,12 @@ export const ShoppingListItemDetail: React.FC<
           {purchasedTotal != null && (
             <DetailRow label={t('labels.totalPaid')}>
               <View style={styles.paidCell}>
-                <Text role="label">{money(purchasedTotal)}</Text>
+                <Text role="label">
+                  {money(purchasedTotal, paid?.currencyCode)}
+                </Text>
                 {perUnitSubline != null && (
                   <PerUnitHint
-                    price={money(perUnitSubline)}
+                    price={money(perUnitSubline, paid?.currencyCode)}
                     unit={unitLabel(lineUnit)}
                   />
                 )}

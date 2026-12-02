@@ -218,6 +218,8 @@ const milkInBottles =
 
 const fired = (checkIn: Recorded) => checkIn.fired.map(vars => inputOf(vars));
 const sent = (checkIn: Recorded) => sentLinesOf(checkIn.fired[0] ?? {});
+/** An amount the check-in states, in the account's currency. */
+const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 const refusing = (
   refuses: (line: SentCheckInLine) => boolean,
   options: { held?: boolean; maxUsageCount?: number } = {},
@@ -504,8 +506,8 @@ describe('useReceiptReview', () => {
             // A bare 1 with no unit is one package, for the API to size.
             amount: { packages: { count: 1 } },
             // What was paid, with the saving apart: the API records 3.29.
-            totalPaid: 2.79,
-            discount: 0.5,
+            totalPaid: usd(2.79),
+            discount: usd(0.5),
             rawText: 'KRO WHL MILK',
             resolvedBy: null,
             edited: true,
@@ -517,7 +519,7 @@ describe('useReceiptReview', () => {
             // A typed name goes under the id the device minted for it.
             item: { inline: { id: bananaIds?.newItemId, name: 'Bananas' } },
             amount: { measured: { quantity: 2.14, unitId: 'unit-lb' } },
-            totalPaid: 1.26,
+            totalPaid: usd(1.26),
             rawText: 'BANANAS',
             resolvedBy: null,
             edited: true,
@@ -786,11 +788,14 @@ describe('useReceiptReview', () => {
     await addChosen();
 
     expect(fired(checkIn)[0]).toEqual(
-      expect.objectContaining({ receiptParseId: 'parse-1', orderDiscount: 2 }),
+      expect.objectContaining({
+        receiptParseId: 'parse-1',
+        orderDiscount: usd(2),
+      }),
     );
   });
 
-  it('books the check-in in the currency the receipt prints, as read', async () => {
+  it('states the currency the receipt prints, as read, on every amount it sends', async () => {
     seedKroger({
       parsed: { ...parsedReceipt(KROGER_LINES, 'KROGER'), currency: 'MXN' },
     });
@@ -799,8 +804,11 @@ describe('useReceiptReview', () => {
 
     await addChosen();
 
-    expect(fired(checkIn)[0]).toEqual(
-      expect.objectContaining({ currency: 'MXN' }),
+    expect(sent(checkIn)[0]).toEqual(
+      expect.objectContaining({
+        totalPaid: { amount: 2.79, currencyCode: 'MXN' },
+        discount: { amount: 0.5, currencyCode: 'MXN' },
+      }),
     );
   });
 
@@ -1589,7 +1597,7 @@ describe('useReceiptReview', () => {
         expect.objectContaining({
           shoppingListItemId: 'sli-milk',
           amount: { packages: { count: 1 } },
-          totalPaid: 2.79,
+          totalPaid: usd(2.79),
         }),
         expect.not.objectContaining({ shoppingListItemId: expect.anything() }),
       ]);

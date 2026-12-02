@@ -20,6 +20,7 @@ import {
   GetPantryWasteAnalyticsDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { PantryAnalytics } from '../PantryAnalytics';
+import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Navigation is the boundary: with no navigator, the screen is focused while
@@ -106,11 +107,8 @@ const ledger = ({
 type Spent = NonNullable<Costs['totalSpent']>[number];
 type UnitCost = NonNullable<Costs['averageCostPerUnit']>[number];
 
-const spent = (amount: number, currencyCode: string): Spent => ({
-  __typename: 'CurrencyAmount',
-  amount,
-  currencyCode,
-});
+const spent = (amount: number, currencyCode: string): Spent =>
+  money(amount, currencyCode);
 
 const unitCost = (
   amount: number,
@@ -118,8 +116,7 @@ const unitCost = (
   unitSymbol: string | null,
 ): UnitCost => ({
   __typename: 'UnitCostAverage',
-  amount,
-  currencyCode,
+  cost: money(amount, currencyCode),
   unitSymbol,
   unit: null,
 });

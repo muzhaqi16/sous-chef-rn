@@ -19,6 +19,8 @@ import {
 } from '../useStoreShelfPrices.generated';
 import { useStoreShelfPrices } from '../useStoreShelfPrices';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
+import { useStore } from '#store';
 
 jest.mock('#hooks/settings/useFeatureFlag', () => ({
   useFeatureFlag: jest.fn(),
@@ -32,12 +34,6 @@ type StorePrice = Connection['edges'][number]['node'];
 type SimilarPrice =
   UseStoreShelfPrices_ItemFragment['similarStorePrices'][number];
 
-const USD: StorePrice['currency'] = {
-  __typename: 'Currency',
-  id: 'usd',
-  code: 'USD',
-  decimalPlaces: 2,
-};
 const usd = (amount: number) => formatCurrency(amount, 'USD', 2);
 const LB: StorePrice['unit'] = asAbbreviation({
   __typename: 'Unit',
@@ -69,11 +65,11 @@ const priceAt = (
 ): StorePrice => ({
   __typename: 'ItemStorePrice',
   store: at,
-  price: 2.49,
-  regularPrice: 2.49,
+  price: money(2.49),
+  regularPrice: money(2.49),
   onPromotion: false,
-  typicalPrice: 2.49,
-  lowestPrice: 2.49,
+  typicalPrice: money(2.49),
+  lowestPrice: money(2.49),
   coveredDays: 90,
   normalizedPrice: null,
   normalizedBasis: null,
@@ -81,7 +77,6 @@ const priceAt = (
   confirmedAt: SEEN,
   aisle: null,
   unit: LB,
-  currency: USD,
   ...overrides,
 });
 
@@ -107,13 +102,12 @@ const similarAt = (
     id: 'item-appleton',
     name: 'Appleton Farms Bacon',
   },
-  price: 4.49,
+  price: money(4.49),
   unit: PIECE,
   packageNetWeight: 12,
   packageNetWeightUnit: OZ,
-  normalizedPrice: 13.2,
+  normalizedPrice: money(13.2),
   basis: PriceBasis.PerKg,
-  currency: USD,
   ...overrides,
 });
 
@@ -191,6 +185,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  useStore.getState().setCurrencyDecimals({});
 });
 
 beforeEach(() => {
@@ -201,9 +196,9 @@ beforeEach(() => {
 describe('useStoreShelfPrices', () => {
   it('asks for an item no lookup brought, and keeps the server order', async () => {
     const answer = pricesMock([
-      priceAt(ALDI, { price: 1.99 }),
+      priceAt(ALDI, { price: money(1.99) }),
       priceAt(GIANT_EAGLE),
-      priceAt(KROGER, { price: 2.79 }),
+      priceAt(KROGER, { price: money(2.79) }),
     ]);
     const { result } = renderHookWithApollo(
       () => useStoreShelfPrices('item-1', 'list-1'),
@@ -263,11 +258,11 @@ describe('useStoreShelfPrices', () => {
   describe('the price', () => {
     it('reads per the unit it is sold in, with its price per kg', async () => {
       const row = await firstRow({
-        price: 1.29,
-        regularPrice: 1.29,
-        typicalPrice: 1.29,
-        lowestPrice: 1.29,
-        normalizedPrice: 2.8439631822,
+        price: money(1.29),
+        regularPrice: money(1.29),
+        typicalPrice: money(1.29),
+        lowestPrice: money(1.29),
+        normalizedPrice: money(2.8439631822),
         normalizedBasis: PriceBasis.PerKg,
       });
       expect(row.price).toBe(
@@ -278,11 +273,11 @@ describe('useStoreShelfPrices', () => {
 
     it('reads "each" for a piece, once', async () => {
       const row = await firstRow({
-        price: 0.89,
-        regularPrice: 0.89,
-        typicalPrice: 0.89,
-        lowestPrice: 0.89,
-        normalizedPrice: 0.89,
+        price: money(0.89),
+        regularPrice: money(0.89),
+        typicalPrice: money(0.89),
+        lowestPrice: money(0.89),
+        normalizedPrice: money(0.89),
         normalizedBasis: PriceBasis.Each,
         unit: PIECE,
       });
@@ -293,7 +288,7 @@ describe('useStoreShelfPrices', () => {
     // The wire can carry a basis this build's enum lacks.
     it('shows no per-unit line on a basis this build predates', async () => {
       const row = await firstRow({
-        normalizedPrice: 5.49,
+        normalizedPrice: money(5.49),
         normalizedBasis: 'PER_LB' as unknown as PriceBasis,
       });
       expect(row.price).toBe(
@@ -303,18 +298,13 @@ describe('useStoreShelfPrices', () => {
     });
 
     it('reads in its own currency and decimal places', async () => {
+      useStore.getState().setCurrencyDecimals({ JPY: 0 });
       const row = await firstRow({
-        price: 298,
-        regularPrice: 298,
-        typicalPrice: 298,
-        lowestPrice: 298,
+        price: money(298, 'JPY'),
+        regularPrice: money(298, 'JPY'),
+        typicalPrice: money(298, 'JPY'),
+        lowestPrice: money(298, 'JPY'),
         unit: PIECE,
-        currency: {
-          __typename: 'Currency',
-          id: 'jpy',
-          code: 'JPY',
-          decimalPlaces: 0,
-        },
       });
       expect(row.price).toContain('¥298');
       expect(row.price).not.toContain('298.00');
@@ -323,8 +313,8 @@ describe('useStoreShelfPrices', () => {
 
   it('shows the regular price a promotion replaces', async () => {
     const row = await firstRow({
-      price: 2.49,
-      regularPrice: 2.99,
+      price: money(2.49),
+      regularPrice: money(2.99),
       onPromotion: true,
     });
     expect(row.wasPrice).toBe(t('storeShelfPrices.was', { price: usd(2.99) }));
@@ -334,9 +324,9 @@ describe('useStoreShelfPrices', () => {
   describe('the usual and the low', () => {
     it('names the usual and a 90-day low under it', async () => {
       const row = await firstRow({
-        price: 1.99,
-        typicalPrice: 2.39,
-        lowestPrice: 1.99,
+        price: money(1.99),
+        typicalPrice: money(2.39),
+        lowestPrice: money(1.99),
       });
       expect(row.usual).toBe(
         t('storeShelfPrices.usually', { price: usd(2.39) }),
@@ -352,9 +342,9 @@ describe('useStoreShelfPrices', () => {
 
     it('names the span of a short history', async () => {
       const row = await firstRow({
-        price: 1.29,
-        typicalPrice: 1.49,
-        lowestPrice: 1.29,
+        price: money(1.29),
+        typicalPrice: money(1.49),
+        lowestPrice: money(1.29),
         coveredDays: 11,
       });
       expect(row.usual).toBe(
@@ -368,9 +358,9 @@ describe('useStoreShelfPrices', () => {
     const [stale, other] = await rowsFrom([
       priceAt(KROGER, {
         isCurrent: false,
-        price: 1.99,
-        typicalPrice: 2.39,
-        lowestPrice: 1.99,
+        price: money(1.99),
+        typicalPrice: money(2.39),
+        lowestPrice: money(1.99),
       }),
       priceAt(ALDI, { isCurrent: false }),
     ]);
@@ -385,8 +375,8 @@ describe('useStoreShelfPrices', () => {
   describe('the cheapest', () => {
     it('is the first current row when another is ranked', async () => {
       const rows = await rowsFrom([
-        priceAt(ALDI, { price: 1.99 }),
-        priceAt(KROGER, { price: 2.79 }),
+        priceAt(ALDI, { price: money(1.99) }),
+        priceAt(KROGER, { price: money(2.79) }),
       ]);
       expect(rows.map(row => row.isCheapest)).toEqual([true, false]);
       expect(rows[0]?.lastSeen).toBeNull();
@@ -400,7 +390,7 @@ describe('useStoreShelfPrices', () => {
   describe("the list's store", () => {
     it('is tagged when the cached list names it', async () => {
       const rows = await rowsFrom(
-        [priceAt(ALDI, { price: 1.99 }), priceAt(GIANT_EAGLE)],
+        [priceAt(ALDI, { price: money(1.99) }), priceAt(GIANT_EAGLE)],
         GIANT_EAGLE.id,
       );
       expect(rows.map(row => row.isListStore)).toEqual([false, true]);
@@ -457,13 +447,13 @@ describe('useStoreShelfPrices', () => {
   describe('similar products', () => {
     const oscarMayer = [
       priceAt(GIANT_EAGLE, {
-        price: 6.99,
-        normalizedPrice: 15.41,
+        price: money(6.99),
+        normalizedPrice: money(15.41),
         normalizedBasis: PriceBasis.PerKg,
       }),
       priceAt(KROGER, {
-        price: 7.49,
-        normalizedPrice: 16.51,
+        price: money(7.49),
+        normalizedPrice: money(16.51),
         normalizedBasis: PriceBasis.PerKg,
       }),
     ];
@@ -502,7 +492,7 @@ describe('useStoreShelfPrices', () => {
 
     it('leave out a product dearer per kg than the item at the same store', async () => {
       const { similarRows } = await similarFrom([
-        similarAt(GIANT_EAGLE, { normalizedPrice: 18 }),
+        similarAt(GIANT_EAGLE, { normalizedPrice: money(18) }),
       ]);
 
       expect(similarRows).toEqual([]);
@@ -510,7 +500,10 @@ describe('useStoreShelfPrices', () => {
 
     it('never read "might be cheaper" against another basis', async () => {
       const { similarRows } = await similarFrom([
-        similarAt(ALDI, { basis: PriceBasis.Each, normalizedPrice: 4.49 }),
+        similarAt(ALDI, {
+          basis: PriceBasis.Each,
+          normalizedPrice: money(4.49),
+        }),
       ]);
 
       expect(similarRows[0]?.mightBeCheaper).toBe(false);
@@ -518,7 +511,10 @@ describe('useStoreShelfPrices', () => {
 
     it('word a piece at its own per-piece price once, as the store rows do', async () => {
       const { similarRows } = await similarFrom([
-        similarAt(ALDI, { basis: PriceBasis.Each, normalizedPrice: 4.49 }),
+        similarAt(ALDI, {
+          basis: PriceBasis.Each,
+          normalizedPrice: money(4.49),
+        }),
       ]);
 
       expect(similarRows[0]).toMatchObject({

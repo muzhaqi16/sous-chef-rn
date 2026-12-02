@@ -6,7 +6,10 @@
 # server-derived and never written optimistically.
 fragment useShoppingListBudget_list on ShoppingList {
   id
-  budgetAmount
+  budgetAmount {
+    amount
+    currencyCode
+  }
   currency
   priceTracking
   version

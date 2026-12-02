@@ -102,12 +102,18 @@ fragment usePantryUnitChange_pantryItem on PantryItem {
   activeBatchCount
   remainingPortions
   lastUsedAt
-  totalCost
+  totalCost {
+    amount
+    currencyCode
+  }
   purchase {
     version
     id
     purchaseDate
-    totalPrice
+    totalPrice {
+      amount
+      currencyCode
+    }
     quantity
   }
 }

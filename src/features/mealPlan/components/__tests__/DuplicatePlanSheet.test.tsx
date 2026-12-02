@@ -10,6 +10,7 @@ import { t } from '#i18n';
 import type { MealPlanDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
 import { MealPlanType, MembershipRole } from '#graphql/generated/schemaTypes';
 import { DuplicatePlanSheet } from '../DuplicatePlanSheet';
+import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#components/atoms/Icon', () => ({
   Icon: (props: { name: string }) => {
@@ -36,7 +37,7 @@ describe('DuplicatePlanSheet', () => {
     totalProtein: null,
     totalCarbs: null,
     totalFat: null,
-    actualCost: 0,
+    actualCost: money(0),
     budgetAmount: null,
     homeId: null,
     version: 1,

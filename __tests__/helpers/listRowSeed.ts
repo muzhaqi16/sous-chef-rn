@@ -3,6 +3,7 @@ import { appConfig } from '#config/appConfig';
 import { resolveFeatureFlags } from '#config/featureFlags';
 import type { ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
+import { money } from './fixtures/money';
 
 type ReplicaModule = typeof import('#replica/localReplica');
 type FeedRegistryModule = typeof import('#apollo/feed/feedRegistry');
@@ -155,20 +156,14 @@ export function landUnboughtLines(
         shoppingList: { __typename: 'ShoppingList', id: listId },
         priceEstimate: {
           __typename: 'PriceEstimate',
-          estimated: estimated ?? null,
+          estimated: estimated === undefined ? null : money(estimated),
         },
         suggestedPrice:
           suggested === undefined
             ? null
             : {
                 __typename: 'PriceSuggestion',
-                amount: suggested,
-                currency: {
-                  __typename: 'Currency',
-                  id: 'USD',
-                  code: 'USD',
-                  decimalPlaces: 2,
-                },
+                price: money(suggested),
               },
         purchaseInfo: {
           __typename: 'ShoppingListItemPurchaseInfo',

@@ -38,6 +38,7 @@ import type { ShoppingListRowItem } from './types';
 import { motion } from '#theme/motion';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { suggestedLineCost } from '#entities/shoppingList/purchasePrice';
+import { useCurrencyDecimals } from '#domain/money';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
 
@@ -115,9 +116,10 @@ const SwipeableListItemComponent: React.FC<SwipeableListItemProps> = ({
   const quantity = data.quantity ?? 0;
   const quantityInput = data.quantityInput ?? null;
   const { showImages, readingSystem, showPrices } = useShoppingListRowOptions();
+  const decimalsOf = useCurrencyDecimals();
   // A substitute is similar products' price, never shown as the product's own.
   const suggested = isPurchased || !showPrices ? null : data.suggestedPrice;
-  const suggestedCost = suggestedLineCost(suggested, quantity);
+  const suggestedCost = suggestedLineCost(suggested, quantity, decimalsOf);
   const estimate = suggestedCost
     ? t(
         suggested?.substitute

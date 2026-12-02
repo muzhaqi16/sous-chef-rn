@@ -21,6 +21,8 @@ import { SHOPPING_ITEMS_PAGE_SIZE } from '#features/shoppingList/hooks/shoppingI
 import type { PurchasedItemInput } from '#graphql/generated/schemaTypes';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
 import { startSpan } from '#utils/measureMarks';
+import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { usePreferredCurrency } from '#domain/money';
 
 interface UseToggleShoppingItemOptions {
   listId: string | null | undefined;
@@ -34,6 +36,9 @@ export function useToggleShoppingItem({
   const client = useApolloClient();
   const readLine = useLineSnapshot();
   const { t } = useTranslation();
+  // A price paid off the list is in the list's currency.
+  const listCurrency = useListCurrency(listId);
+  const preferred = usePreferredCurrency();
 
   // An API unreachable while "online" queues for replay rather than raising a
   // blocking error. The server does not hold an update carrying only
@@ -165,7 +170,10 @@ export function useToggleShoppingItem({
             isPurchased: true,
             purchasedQuantity: amounts.purchasedQuantity,
             ...(amounts.purchasedPrice != null && {
-              purchasedPrice: amounts.purchasedPrice,
+              purchasedPrice: {
+                amount: amounts.purchasedPrice,
+                currencyCode: listCurrency ?? preferred,
+              },
             }),
             ...(bought && { purchasedItem: bought }),
           },

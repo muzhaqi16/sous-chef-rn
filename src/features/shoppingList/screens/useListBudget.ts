@@ -15,6 +15,7 @@ import { useShoppingListBudget } from '#features/shoppingList/hooks/mutations/us
 import { listOwnershipOf } from '#features/shoppingList/utils/ownershipHelpers';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { useListCostToGo } from '#features/shoppingList/hooks/useListCostToGo';
+import { resolveCurrency, usePreferredCurrency } from '#domain/money';
 import {
   ListBudgetDocument,
   UseListBudget_ListFragmentDoc,
@@ -105,6 +106,7 @@ export function useListBudget(listId: string) {
   const refetch = onRows ? rows.refetch : query.refetch;
 
   const costToGo = useListCostToGo(listId);
+  const preferred = usePreferredCurrency();
 
   const isOwner =
     listOwnershipOf(
@@ -131,10 +133,17 @@ export function useListBudget(listId: string) {
   const saveBudget = (input: string): BudgetSaveOutcome => {
     if (!isBudgetInput(input)) return 'invalid';
     const amount = budgetOf(input);
-    if (!list || amount === list.budgetAmount) return 'unchanged';
+    if (!list || amount === (list.budgetAmount?.amount ?? null)) {
+      return 'unchanged';
+    }
+    // A list's amounts are in its currency, else the account's.
+    const budgetAmount =
+      amount === null
+        ? null
+        : { amount, currencyCode: resolveCurrency(list.currency, preferred) };
     const planning = list.currency
-      ? { budgetAmount: amount, currency: list.currency }
-      : { budgetAmount: amount };
+      ? { budgetAmount, currency: list.currency }
+      : { budgetAmount };
     updateShoppingList(listId, { planning }).catch(reportFailure);
     return 'saved';
   };

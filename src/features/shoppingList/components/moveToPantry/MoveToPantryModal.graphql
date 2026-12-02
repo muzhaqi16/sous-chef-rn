@@ -33,7 +33,10 @@ query MoveToPantryPurchaseInfo($id: ID!) {
       isPurchased
       movedToPantryAt
       purchasedQuantity
-      purchasedPrice
+      purchasedPrice {
+        amount
+        currencyCode
+      }
       purchaseDate
       purchasedBy {
         id

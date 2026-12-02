@@ -6,6 +6,7 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { storeApi } from '#store';
 import { ListCostToGoDocument } from '../useListCostToGo.generated';
 import { useLiveCostToGo } from '../useListCostToGo';
+import { money } from '#/test-utils/fixtures/money';
 
 const costRead = () =>
   recordMock(ListCostToGoDocument, {
@@ -13,8 +14,7 @@ const costRead = () =>
       shoppingList: {
         id: 'list-1',
         costToGo: {
-          amount: 12.5,
-          currency: 'USD',
+          total: money(12.5),
           pricedLines: 2,
           lines: 3,
         },
@@ -44,7 +44,7 @@ describe('useLiveCostToGo', () => {
     await drainTimers();
 
     expect(read.fired).toHaveLength(1);
-    expect(result.current).toMatchObject({ amount: 12.5, lines: 3 });
+    expect(result.current).toMatchObject({ total: money(12.5), lines: 3 });
   });
 
   it('asks again once for a run of check-offs', async () => {

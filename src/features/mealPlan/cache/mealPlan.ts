@@ -46,7 +46,9 @@ export function writeLocalMealPlan(
       startDate: input.startDate,
       endDate: input.endDate,
       servings: input.servings ?? 2,
-      budgetAmount: input.budgetAmount ?? null,
+      budgetAmount: input.budgetAmount
+        ? { __typename: 'CurrencyAmount', ...input.budgetAmount }
+        : null,
       homeId: input.homeId ?? null,
       home: home && isHeld(cache, home) ? home : null,
       user: creator,

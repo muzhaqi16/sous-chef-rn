@@ -17,6 +17,7 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ShoppingListItemForEditDocument } from '../useShoppingListItemWrites.generated';
 import { toastService } from '#services/toastService';
+import { money } from '#/test-utils/fixtures/money';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
 import { useShoppingListItemWrites } from '../useShoppingListItemWrites';
 import {
@@ -200,7 +201,10 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
         symbol
       }
       priceEstimate {
-        estimated
+        estimated {
+          amount
+          currencyCode
+        }
       }
       storeInfo {
         preferredStore {
@@ -244,7 +248,7 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
   it('shows a price, a store and a picked brand at once', async () => {
     const shown = await shownWhilePending(
       {
-        pricing: { estimatedPrice: 4.5 },
+        pricing: { estimatedPrice: { amount: 4.5, currencyCode: 'USD' } },
         storePrefs: { preferredStoreId: 'store-1' },
         brand: { id: 'brand-1' },
       },
@@ -252,7 +256,7 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
     );
 
     expect(shown).toMatchObject({
-      priceEstimate: { estimated: 4.5 },
+      priceEstimate: { estimated: money(4.5) },
       storeInfo: { preferredStore: { id: 'store-1', name: 'Corner Shop' } },
       brand: { id: 'brand-1', name: 'Sunrise', version: 0 },
     });

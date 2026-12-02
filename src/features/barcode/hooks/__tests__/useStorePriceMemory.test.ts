@@ -20,12 +20,15 @@ import {
 } from '../useStorePriceMemory.generated';
 import { useStorePriceMemory } from '../useStorePriceMemory';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#store/useAppStore', () => ({
+  ...jest.requireActual<typeof import('#store/useAppStore')>(
+    '#store/useAppStore',
+  ),
   useSelectedHomeId: () => 'home-1',
 }));
 
-const USD = { id: 'usd', code: 'USD', decimalPlaces: 2 };
 const usd = (amount: number) => formatCurrency(amount, 'USD', 2);
 const PAID_AT = '2026-10-02T15:00:00.000Z';
 
@@ -37,7 +40,7 @@ const row = (
 ) => ({
   basis: PriceBasis.PerKg,
   scope,
-  medianPrice,
+  medianPrice: money(medianPrice),
   meetsMinimumSample,
   store: scope === PriceComparisonScope.Store ? { id: at } : null,
   chain: scope === PriceComparisonScope.Chain ? { id: at } : null,
@@ -51,6 +54,10 @@ const LIST = {
     chain: { id: 'chain-1', name: 'Giant Eagle' },
   },
 };
+
+// The household's prices are in US dollars.
+const inDollars = (amount: number | null | undefined) =>
+  amount == null ? null : money(amount);
 
 const memoryMock = (
   summary: {
@@ -78,13 +85,24 @@ const memoryMock = (
         // The unit the usual is priced in when asked for none: the jar.
         usualUnit: { id: 'u-jar' },
         householdPriceSummary: {
-          currency: USD,
           lastPaid: summary.lastPaid
-            ? { paidAt: PAID_AT, onSale: false, ...summary.lastPaid }
+            ? {
+                paidAt: PAID_AT,
+                onSale: false,
+                ...summary.lastPaid,
+                unitPrice: money(summary.lastPaid.unitPrice),
+                normalizedPrice: inDollars(summary.lastPaid.normalizedPrice),
+              }
             : null,
-          usual: summary.usual ? { unitPrice: null, ...summary.usual } : null,
+          usual: summary.usual
+            ? {
+                basis: summary.usual.basis,
+                medianPrice: money(summary.usual.medianPrice),
+                unitPrice: inDollars(summary.usual.unitPrice),
+              }
+            : null,
         },
-        priceComparison: { currency: USD, rows },
+        priceComparison: { rows },
       },
       shoppingList: LIST,
     },
@@ -194,12 +212,11 @@ describe('useStorePriceMemory', () => {
         usualUnit: { __typename: 'Unit', id: 'u-jar' },
         householdPriceSummary: {
           __typename: 'HouseholdPriceSummary',
-          currency: { __typename: 'Currency', ...USD },
           lastPaid: {
             __typename: 'HouseholdPaidPrice',
-            unitPrice: 6.49,
+            unitPrice: money(6.49),
             unit: asAbbreviation({ __typename: 'Unit', ...JAR }),
-            normalizedPrice: 6.5,
+            normalizedPrice: money(6.5),
             basis: 'PER_LB' as unknown as PriceBasis,
             store: null,
             paidAt: PAID_AT,
@@ -209,7 +226,6 @@ describe('useStorePriceMemory', () => {
         },
         priceComparison: {
           __typename: 'ItemPriceComparison',
-          currency: { __typename: 'Currency', ...USD },
           rows: [],
         },
       },
@@ -359,7 +375,7 @@ describe('useStorePriceMemory', () => {
       data: {
         item: {
           id: 'pb',
-          householdPriceSummary: { usual: { unitPrice: 5.99 } },
+          householdPriceSummary: { usual: { unitPrice: money(5.99) } },
         },
       },
     });

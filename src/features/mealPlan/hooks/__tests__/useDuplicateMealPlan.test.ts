@@ -167,7 +167,7 @@ describe('duplicating a meal plan', () => {
           planType: MealPlanType.Weekly,
           description: 'A week of food',
           servings: 4,
-          budgetAmount: 90,
+          budgetAmount: { amount: 90, currencyCode: 'USD' },
           homeId: 'home-1',
         },
       },

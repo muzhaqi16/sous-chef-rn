@@ -31,10 +31,9 @@ query GetPantryItem($id: ID!) {
           adjustmentReason
           adjustmentKind
           # A purchase's price: null on every other row, and when unknown.
-          totalCost
-          currency {
-            id
-            code
+          totalCost {
+            amount
+            currencyCode
           }
         }
       }

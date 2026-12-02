@@ -248,7 +248,7 @@ describe('moving a line to the pantry', () => {
       storageState: StorageState.Frozen,
       expiresOn: '2024-12-31',
       removeFromList: false,
-      totalCost: 5.99,
+      totalCost: { amount: 5.99, currencyCode: 'USD' },
       notes: 'Keep frozen',
       receipt: { purchasedOn: '2024-12-01', storeId: 'store-1' },
       priceSource: PriceSource.ReceiptScan,

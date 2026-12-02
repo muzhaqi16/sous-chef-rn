@@ -231,7 +231,10 @@ describe('what was paid', () => {
       'the cost typed, with prices on',
       true,
       { costPerUnit: '4.99' },
-      { costPerUnit: 4.99, acquisitionMethod: AcquisitionMethod.Purchased },
+      {
+        costPerUnit: { amount: 4.99, currencyCode: 'USD' },
+        acquisitionMethod: AcquisitionMethod.Purchased,
+      },
     ],
     [
       'only the store picked, with prices off',

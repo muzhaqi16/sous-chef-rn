@@ -2,6 +2,7 @@ import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { writeLocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
+import type { Money } from '#domain/money';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import { ExpiryKind, StorageType } from '#graphql/generated/schemaTypes';
 import { LocalStorageLocation_StorageLocationFragmentDoc } from '#entities/storageLocation/localStorageLocation.generated';
@@ -54,8 +55,8 @@ const CREATED_ITEM = gql`
 const detail = (cache: Cache, id: string) =>
   cache.diff<{
     pantryItem: {
-      costPerUnit: number | null;
-      totalCost: number | null;
+      costPerUnit: Money | null;
+      totalCost: Money | null;
       unit: { id: string };
       item: {
         name: string;
@@ -212,7 +213,7 @@ describe('writeLocalPantryItem', () => {
       {
         pantryId: 'pantry-1',
         itemName: 'Green onions',
-        costPerUnit: 0.59,
+        costPerUnit: { amount: 0.59, currencyCode: 'EUR' },
         quantity: 5,
       },
       NOW,
@@ -228,11 +229,10 @@ describe('writeLocalPantryItem', () => {
       NOW,
     );
 
-    // Unrounded, as the server stores it.
-    expect(detail(cache, 'row-5').result?.pantryItem?.totalCost).toBeCloseTo(
-      2.95,
-      10,
-    );
+    // Unrounded, as the server stores it, in the currency it was typed in.
+    const total = detail(cache, 'row-5').result?.pantryItem?.totalCost;
+    expect(total?.amount).toBeCloseTo(2.95, 10);
+    expect(total?.currencyCode).toBe('EUR');
     expect(detail(cache, 'row-6').result?.pantryItem).toMatchObject({
       costPerUnit: null,
       totalCost: null,

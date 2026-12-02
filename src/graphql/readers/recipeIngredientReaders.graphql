@@ -12,7 +12,10 @@ fragment RecipeIngredientReaders on RecipeIngredient {
     }
     value
   }
-  estimatedPrice
+  estimatedPrice {
+    amount
+    currencyCode
+  }
   image
   isOptional
   item {

@@ -3,8 +3,10 @@ fragment useListCostToGo_list on ShoppingList {
   version
   id
   costToGo {
-    amount
-    currency
+    total {
+      amount
+      currencyCode
+    }
     pricedLines
     lines
   }

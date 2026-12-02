@@ -2,12 +2,11 @@
 fragment PantryItemBatchReaders on PantryItemBatch {
   id
   batchNumber
-  costPerUnit
-  createdAt
-  currency {
-    id
-    code
+  costPerUnit {
+    amount
+    currencyCode
   }
+  createdAt
   depletedAt
   expiresAtIsManual
   expiresOn
@@ -36,7 +35,10 @@ fragment PantryItemBatchReaders on PantryItemBatch {
     id
     name
   }
-  totalCost
+  totalCost {
+    amount
+    currencyCode
+  }
   updatedAt
   version
   wasteReason

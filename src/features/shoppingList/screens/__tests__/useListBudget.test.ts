@@ -16,6 +16,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { useListBudget } from '../useListBudget';
+import { money } from '#/test-utils/fixtures/money';
 import {
   ListBudgetDocument,
   type ListBudgetQuery,
@@ -47,9 +48,9 @@ const LIST = {
   status: 'ACTIVE',
   isCompleted: false,
   completedShopDate: null,
-  budgetAmount: 60,
+  budgetAmount: money(60),
   currency: 'USD',
-  totalCost: 18.4,
+  totalCost: money(18.4),
   priceTracking: true,
   targetStore: null,
   version: 1,
@@ -135,8 +136,8 @@ describe('useListBudget', () => {
     const { result } = render({ operationMocks: [] });
 
     expect(result.current.list).toMatchObject({
-      budgetAmount: 60,
-      totalCost: 18.4,
+      budgetAmount: money(60),
+      totalCost: money(18.4),
     });
     expect(result.current.state).toBe('ready');
   });
@@ -154,8 +155,7 @@ describe('useListBudget', () => {
       {
         costToGo: {
           __typename: 'ShoppingListCostToGo',
-          amount: 7.5,
-          currency: 'USD',
+          total: money(7.5),
           pricedLines: 2,
           lines: 3,
         },
@@ -163,8 +163,7 @@ describe('useListBudget', () => {
     );
 
     expect(result.current.costToGo).toMatchObject({
-      amount: 7.5,
-      currency: 'USD',
+      total: money(7.5),
       pricedLines: 2,
       lines: 3,
     });
@@ -242,11 +241,14 @@ describe('useListBudget', () => {
     expect(update.fired[0]).toMatchObject({
       input: {
         id: 'list-1',
-        planning: { budgetAmount: 75, currency: 'USD' },
+        planning: {
+          budgetAmount: { amount: 75, currencyCode: 'USD' },
+          currency: 'USD',
+        },
       },
     });
     // Written before the answer, so it shows at once and offline.
-    expect(result.current.list?.budgetAmount).toBe(75);
+    expect(result.current.list?.budgetAmount).toEqual(money(75));
 
     act(() => {
       expect(result.current.saveBudget('')).toBe('saved');

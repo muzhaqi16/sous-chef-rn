@@ -20,7 +20,10 @@ fragment copySource_shoppingList on ShoppingList {
   id
   name
   description
-  budgetAmount
+  budgetAmount {
+    amount
+    currencyCode
+  }
   tags
   homeId
   unpurchasedLines: itemsConnection(

@@ -19,6 +19,7 @@ import {
   seedPurchaseRecord,
 } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useBatchMoveToPantry } from '../useBatchMoveToPantry';
+import { money } from '#/test-utils/fixtures/money';
 
 // The OS review sheet waits out four seconds of quiet toasts, a clock this
 // test does not run; `reviewPrompt.test.ts` holds that wait.
@@ -334,14 +335,14 @@ describe('the moved lines, in the cache', () => {
     seedPurchaseRecord(cache, 'line-1', {
       isPurchased,
       purchasedQuantity: 7,
-      purchasedPrice: 4.5,
+      purchasedPrice: money(4.5),
     });
 
     await moveAll({ cache, onScreen: [] });
 
     expect(purchaseRecordOf(cache, 'line-1')).toMatchObject({
       purchasedQuantity: 7,
-      purchasedPrice: 4.5,
+      purchasedPrice: money(4.5),
     });
   });
 });

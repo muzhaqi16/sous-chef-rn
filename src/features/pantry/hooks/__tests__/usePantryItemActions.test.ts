@@ -1041,10 +1041,11 @@ describe('restocking', () => {
       expiresAt: new Date(2026, 11, 31),
     });
 
+    // In the account's currency, as the form shows it.
     expect(m.fired[0]?.input).toMatchObject({
       amount: { measured: { quantity: 5, unitId: 'unit-kg' } },
-      costPerUnit: 2.5,
-      totalCost: 12.5,
+      costPerUnit: { amount: 2.5, currencyCode: 'USD' },
+      totalCost: { amount: 12.5, currencyCode: 'USD' },
       expiresOn: '2026-12-31',
     });
   });

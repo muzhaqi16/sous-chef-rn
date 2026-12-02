@@ -89,7 +89,10 @@ export function useUpdateShoppingList(fallbackErrorMessage: string) {
           }),
           ...(updates.status !== undefined && { status: updates.status }),
           ...(updates.planning?.budgetAmount !== undefined && {
-            budgetAmount: updates.planning.budgetAmount,
+            budgetAmount: updates.planning.budgetAmount && {
+              __typename: 'CurrencyAmount',
+              ...updates.planning.budgetAmount,
+            },
           }),
           ...(updates.planning?.currency !== undefined && {
             currency: updates.planning.currency,

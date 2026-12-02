@@ -88,7 +88,9 @@ export function useShoppingListItemForm(
       notes: item.notes ?? '',
       category: item.category ?? '',
       selectedUnitId: item.unit?.id ?? null,
-      estimatedPrice: formatNumberForInput(item.priceEstimate.estimated),
+      estimatedPrice: formatNumberForInput(
+        item.priceEstimate.estimated?.amount,
+      ),
       priority: item.priority,
       storeId: item.storeInfo.preferredStore?.id ?? null,
       storeName: item.storeInfo.preferredStore?.name ?? '',
@@ -140,8 +142,11 @@ export function useShoppingListItemForm(
   };
 
   // Only dirty fields, for edit mode. `dirtyFields` OMITS clean fields, so every
-  // read below is a truthiness check, never `=== false`.
-  const buildDirtyInput = (): Partial<UpdateShoppingListItemInput> => {
+  // read below is a truthiness check, never `=== false`. An estimate is in
+  // `currencyCode`, the list's.
+  const buildDirtyInput = (
+    currencyCode: string,
+  ): Partial<UpdateShoppingListItemInput> => {
     const input: Partial<UpdateShoppingListItemInput> = {};
     const v = getValues();
 
@@ -174,7 +179,7 @@ export function useShoppingListItemForm(
     if (dirtyFields.estimatedPrice) {
       input.pricing = {
         estimatedPrice: v.estimatedPrice
-          ? parseDecimalInput(v.estimatedPrice)
+          ? { amount: parseDecimalInput(v.estimatedPrice), currencyCode }
           : null,
       };
     }

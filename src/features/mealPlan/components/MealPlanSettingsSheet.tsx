@@ -171,7 +171,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         : t('mealPlanSettings.budgetOnly', {
             budget: money(mealPlan.budgetAmount),
           });
-  } else if (mealPlan.actualCost != null && mealPlan.actualCost > 0) {
+  } else if (mealPlan.actualCost != null && mealPlan.actualCost.amount > 0) {
     costLine = t('mealPlanSettings.spentAmount', {
       spent: money(mealPlan.actualCost),
     });

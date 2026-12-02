@@ -7,6 +7,7 @@ import {
   type UseDuplicateMealPlan_MealPlanFragment,
 } from '#features/mealPlan/hooks/useDuplicateMealPlan.generated';
 import { typedConnectionOf } from './connectionOf';
+import { money } from './money';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 
 type PlanMeal = PlanSource['mealPlanItems'][number];
@@ -51,7 +52,7 @@ export const planSource = (
   description: 'A week of food',
   planType: MealPlanType.Weekly,
   servings: 4,
-  budgetAmount: 90,
+  budgetAmount: money(90),
   homeId: 'home-1',
   startDate: '2026-01-05',
   endDate: '2026-01-11',

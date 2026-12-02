@@ -89,8 +89,8 @@ export function useStoreModeCart(
   // The hint is a bare number, so a suggestion in another currency would read
   // as one in the list's.
   const suggested =
-    open?.suggestedPrice?.currency.code === recordsIn
-      ? open.suggestedPrice.amount
+    open?.suggestedPrice?.price.currencyCode === recordsIn
+      ? open.suggestedPrice.price.amount
       : null;
   const line: PurchaseAmountItem | null = open
     ? {
@@ -99,7 +99,7 @@ export function useStoreModeCart(
         requestedQuantity: open.quantity ?? 1,
         unitName: firstNonBlank(unitLabel(open.unit), open.unitName) ?? null,
         // The price sheet's hint only: a typed estimate, else the suggestion.
-        estimatedPrice: open.priceEstimate.estimated ?? suggested,
+        estimatedPrice: open.priceEstimate.estimated?.amount ?? suggested,
       }
     : null;
 

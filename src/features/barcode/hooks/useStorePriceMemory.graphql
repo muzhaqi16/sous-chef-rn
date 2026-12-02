@@ -12,13 +12,11 @@ fragment useStorePriceMemory_item on Item {
     id
   }
   householdPriceSummary(homeId: $homeId) {
-    currency {
-      id
-      code
-      decimalPlaces
-    }
     lastPaid {
-      unitPrice
+      unitPrice {
+        amount
+        currencyCode
+      }
       unit {
         id
         name
@@ -28,7 +26,10 @@ fragment useStorePriceMemory_item on Item {
           other
         }
       }
-      normalizedPrice
+      normalizedPrice {
+        amount
+        currencyCode
+      }
       basis
       store {
         id
@@ -39,21 +40,25 @@ fragment useStorePriceMemory_item on Item {
     }
     usual {
       basis
-      medianPrice
-      unitPrice
+      medianPrice {
+        amount
+        currencyCode
+      }
+      unitPrice {
+        amount
+        currencyCode
+      }
     }
   }
   # What it typically costs by store and by chain, read for the list's store.
   priceComparison {
-    currency {
-      id
-      code
-      decimalPlaces
-    }
     rows {
       basis
       scope
-      medianPrice
+      medianPrice {
+        amount
+        currencyCode
+      }
       meetsMinimumSample
       store {
         id
@@ -102,7 +107,10 @@ query HouseholdUsualUnitPrice($itemId: ID!, $homeId: ID!, $unitId: ID!) {
     id
     householdPriceSummary(homeId: $homeId) {
       usual {
-        unitPrice(unitId: $unitId)
+        unitPrice(unitId: $unitId) {
+          amount
+          currencyCode
+        }
       }
     }
   }

@@ -22,6 +22,7 @@ import { useShoppingListTemplate } from '../useShoppingListTemplate';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
+import { money } from '#/test-utils/fixtures/money';
 
 const LIST_FRAGMENT = gql`
   fragment useShoppingListTemplate_list on ShoppingList {
@@ -126,7 +127,7 @@ describe('useShoppingListTemplate', () => {
       version: 1,
       name: 'Weekly Staples',
       description: 'Every week',
-      budgetAmount: 40,
+      budgetAmount: money(40),
       tags: ['staples'],
       homeId: 'home-1',
       unpurchasedLines: {
@@ -235,7 +236,7 @@ describe('useShoppingListTemplate', () => {
           id: newId,
           name: 'Groceries',
           description: 'Every week',
-          budgetAmount: 40,
+          budgetAmount: { amount: 40, currencyCode: 'USD' },
           homeId: 'home-1',
         },
       });
@@ -442,7 +443,7 @@ describe('useShoppingListTemplate', () => {
             id: 'template-1',
             name: 'Weekly Staples',
             description: 'Every week',
-            budgetAmount: 40,
+            budgetAmount: money(40),
             tags: ['staples'],
             homeId: 'home-1',
           },
@@ -491,7 +492,7 @@ describe('useShoppingListTemplate', () => {
         input: {
           name: 'Groceries',
           description: 'Every week',
-          budgetAmount: 40,
+          budgetAmount: { amount: 40, currencyCode: 'USD' },
           homeId: 'home-1',
           items: [
             { item: { itemId: 'item-open' } },

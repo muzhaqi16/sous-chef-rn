@@ -31,8 +31,5 @@ export function useListCurrency(
   );
   useApolloErrorLogger(ListCurrencyDocument, error);
   if (!read.complete) return null;
-  return resolveCurrency(
-    read.data.currency ? { code: read.data.currency } : null,
-    preferred,
-  );
+  return resolveCurrency(read.data.currency, preferred);
 }

@@ -154,7 +154,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
         {showsCost && batch.costPerUnit != null ? (
           <Text role="caption" tone="tertiary" style={styles.metaText}>
             {t('pantryItemDetail.batch.costPerUnit', {
-              cost: money(batch.costPerUnit, batch.currency),
+              cost: money(batch.costPerUnit),
             })}
           </Text>
         ) : null}

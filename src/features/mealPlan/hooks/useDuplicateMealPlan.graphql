@@ -9,7 +9,10 @@ fragment useDuplicateMealPlan_mealPlan on MealPlan {
   description
   planType
   servings
-  budgetAmount
+  budgetAmount {
+    amount
+    currencyCode
+  }
   homeId
   startDate
   endDate

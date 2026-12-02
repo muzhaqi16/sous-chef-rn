@@ -16,6 +16,7 @@ import { SHOPPING_ITEMS_PAGE_SIZE } from '#features/shoppingList/hooks/shoppingI
 import { useStoreModeCart } from '../useStoreModeCart';
 import { UseListCurrency_ListFragmentDoc } from '../useListCurrency.generated';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
 
 const mockClaimPurchased = jest.fn();
 const mockRecordPurchase = jest.fn();
@@ -66,14 +67,16 @@ const node = ({
         symbol: 'jar',
       })
     : null,
-  priceEstimate: { __typename: 'ShoppingListItemPriceEstimate', estimated },
+  priceEstimate: {
+    __typename: 'ShoppingListItemPriceEstimate',
+    estimated: estimated === null ? null : money(estimated),
+  },
   suggestedPrice:
     suggested === null
       ? null
       : {
           __typename: 'PriceSuggestion',
-          amount: suggested,
-          currency: { __typename: 'Currency', code: suggestedIn },
+          price: money(suggested, suggestedIn),
         },
   item: { __typename: 'Item', id: itemId },
 });

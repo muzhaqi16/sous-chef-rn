@@ -6,6 +6,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { localQuantity, packagesNeedSizing } from '#domain/stockAmount';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
+import type { Money } from '#domain/money';
 import { unitPriceFromTotal } from './purchasePrice';
 /** What a move reads of the list line it takes off the list. */
 interface MovedLine {
@@ -22,7 +23,8 @@ export interface LocalMoveArgs {
   amount: StockAmountInput;
   storageState?: StorageState;
   expiresOn?: string;
-  totalCost?: number;
+  /** The total paid, in the currency it was paid in. */
+  totalCost?: Money;
   removeFromList: boolean;
   currentListId: string | undefined;
 }
@@ -40,6 +42,14 @@ export function localMoveRow({
   'item' | 'pantryId' | 'amount' | 'storageState' | 'expiresOn' | 'totalCost'
 >): LocalPantryItem {
   const { measured, packages } = amount;
+  const perUnitAmount =
+    measured && totalCost
+      ? unitPriceFromTotal(totalCost.amount, measured.quantity)
+      : null;
+  const perUnit =
+    perUnitAmount === null || !totalCost
+      ? null
+      : { amount: perUnitAmount, currencyCode: totalCost.currencyCode };
   return {
     pantryId,
     itemName: item.itemName ?? '',
@@ -55,8 +65,6 @@ export function localMoveRow({
     storageState,
     expiresOn,
     acquisitionMethod: AcquisitionMethod.ShoppingList,
-    costPerUnit: measured
-      ? unitPriceFromTotal(totalCost ?? null, measured.quantity)
-      : null,
+    costPerUnit: perUnit,
   };
 }

@@ -8,6 +8,7 @@ import {
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { formatCurrency } from '#utils/formatters/number';
+import { money } from '#/test-utils/fixtures/money';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useStore } from '#store';
 import { ListBudget } from '../ListBudget';
@@ -46,13 +47,12 @@ const LIST = {
   status: 'ACTIVE',
   isCompleted: false,
   completedShopDate: null,
-  budgetAmount: 60,
+  budgetAmount: money(60),
   currency: 'USD',
-  totalCost: 18.4,
+  totalCost: money(18.4),
   costToGo: {
     __typename: 'ShoppingListCostToGo',
-    amount: 4,
-    currency: 'USD',
+    total: money(4),
     pricedLines: 1,
     lines: 2,
   },

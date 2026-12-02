@@ -51,9 +51,7 @@ export const UsageHistoryRow: React.FC<{
   const isAdjustment = usage.purpose === UsagePurpose.Adjustment;
   // Only a purchase carries one; 0 is a price, null is unknown.
   const pricePaid =
-    !showsCost || usage.totalCost == null
-      ? null
-      : money(usage.totalCost, usage.currency);
+    !showsCost || usage.totalCost == null ? null : money(usage.totalCost);
   // Gated on the KIND, not the purpose: a correction that finds stock is
   // recorded as a RESTOCK row and still carries one.
   const correction = correctionText(usage, t);

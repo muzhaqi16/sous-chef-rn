@@ -366,8 +366,10 @@ query GetPantryLedgerAnalytics(
         }
         # One average per currency AND unit: a kilogram and a piece do not average.
         averageCostPerUnit {
-          amount
-          currencyCode
+          cost {
+            amount
+            currencyCode
+          }
           unitSymbol
           unit {
             id
@@ -387,8 +389,10 @@ query GetPantryLedgerAnalytics(
           }
           itemCount
           averageCostPerUnit {
-            amount
-            currencyCode
+            cost {
+              amount
+              currencyCode
+            }
             unitSymbol
             unit {
               id
@@ -794,8 +798,14 @@ mutation RestockPantryItem(
       pantryItemUsage {
         id
         ...PantryItemUsageReaders
-        costPerUnit
-        totalCost
+        costPerUnit {
+          amount
+          currencyCode
+        }
+        totalCost {
+          amount
+          currencyCode
+        }
         pantryItem {
           id
           ...PantryItemReaders
@@ -1234,10 +1244,9 @@ query GetPantryItemUsageHistory(
           adjustmentReason
           adjustmentKind
           # A purchase's price: null on every other row, and when unknown.
-          totalCost
-          currency {
-            id
-            code
+          totalCost {
+            amount
+            currencyCode
           }
           # A recount stated in a unit, as stated ("2.5 lb" on a gram stack).
           statedAmount {

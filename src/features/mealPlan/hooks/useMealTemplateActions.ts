@@ -18,6 +18,7 @@ import { Telemetry } from '#services/telemetry';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { useTranslation } from '#i18n';
+import type { Money } from '#domain/money';
 import { deleteMealTemplateWrite } from '#features/mealPlan/offline/localWrites';
 
 /** What a plan made from a template states; its meals come from the cache. */
@@ -27,7 +28,7 @@ export interface PlanFromTemplateInput {
   startDate: string;
   name?: string | null;
   servings?: number | null;
-  budgetAmount?: number | null;
+  budgetAmount?: Money | null;
   dietaryProfileId?: string | null;
 }
 

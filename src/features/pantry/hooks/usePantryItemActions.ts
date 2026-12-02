@@ -20,6 +20,7 @@ import {
   useRecordPantryUsage,
   type PantryUsage,
 } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
+import { usePreferredCurrency } from '#domain/money';
 
 interface UsePantryItemActionsOptions {
   pantryId: string | undefined;
@@ -58,6 +59,10 @@ export function usePantryItemActions({
   const refetchRankedUnits = () => dropRankedUnits(client.cache);
 
   const { recordUsage: sendUsage } = useRecordPantryUsage();
+  // A typed cost is in the account's currency, as the form shows it.
+  const currency = usePreferredCurrency();
+  const inCurrency = (amount: number | undefined) =>
+    amount === undefined ? undefined : { amount, currencyCode: currency };
 
   /**
    * Consume and waste are one usage write; `purpose` tells them apart. The
@@ -133,8 +138,8 @@ export function usePantryItemActions({
       }),
       ...stated,
       notes: notes || undefined,
-      costPerUnit,
-      totalCost,
+      costPerUnit: inCurrency(costPerUnit),
+      totalCost: inCurrency(totalCost),
       expiresOn: expiresAt ? toDateKey(expiresAt) : null,
       present: contents ? 'none' : 'alert',
       on: { [TopLevelErrorCode.UnitInvalid]: refetchRankedUnits },

@@ -11,6 +11,7 @@ import {
   planSource,
   recipeDinner,
 } from '#/test-utils/fixtures/mealPlanFixtures';
+import { money } from '#/test-utils/fixtures/money';
 
 /**
  * A plan's meals carry absolute days (`LocalDate` keys) and a template's carry
@@ -148,7 +149,7 @@ describe('laying a template onto dates', () => {
     const { plan } = planFromTemplate(source, {
       startDate: '2026-02-02',
       planType: MealPlanType.Monthly,
-      budgetAmount: 80,
+      budgetAmount: money(80, 'EUR'),
       dietaryProfileId: 'profile-1',
       servings: 6,
       mintId,
@@ -162,7 +163,7 @@ describe('laying a template onto dates', () => {
       planType: MealPlanType.Monthly,
       templateId: 'template-1',
       description: 'Quick dinners',
-      budgetAmount: 80,
+      budgetAmount: { amount: 80, currencyCode: 'EUR' },
       dietaryProfileId: 'profile-1',
       servings: 6,
       homeId: 'home-1',

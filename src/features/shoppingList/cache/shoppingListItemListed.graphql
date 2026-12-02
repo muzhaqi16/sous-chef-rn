@@ -43,13 +43,11 @@ fragment shoppingListItem_listed on ShoppingListItem {
     movedToPantryAt
   }
   suggestedPrice {
-    amount
-    substitute
-    currency {
-      id
-      code
-      decimalPlaces
+    price {
+      amount
+      currencyCode
     }
+    substitute
   }
   # The photo this entry shows: the household's choice, the catalog's, else the viewer's pending one.
   image {
@@ -81,7 +79,10 @@ fragment shoppingListItem_listed on ShoppingListItem {
     }
   }
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   storeInfo {
     preferredStore {

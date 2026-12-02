@@ -8,6 +8,7 @@ import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { refByIdOrName } from '#utils/refInput';
 import { toDateKey } from '#utils/dateUtils';
 import type { AddPantryItemFormData } from '#features/pantry/types';
+import { usePreferredCurrency } from '#domain/money';
 
 export function usePantryItemSubmission({
   pantryId,
@@ -19,6 +20,7 @@ export function usePantryItemSubmission({
   const { t } = useTranslation();
   const { addItem, adding } = usePantryIntake(pantryId);
   const asksCost = useBudgetAndPricesEnabled();
+  const preferredCurrency = usePreferredCurrency();
 
   const handleConfirm = async ({
     itemName,
@@ -73,13 +75,18 @@ export function usePantryItemSubmission({
       parsedCost !== undefined && !isNaN(parsedCost) && parsedCost > 0
         ? parsedCost
         : undefined;
+    // A typed cost is in the account's currency, as the form shows it.
+    const cost =
+      costValue === undefined
+        ? undefined
+        : { amount: costValue, currencyCode: preferredCurrency };
     const purchase =
       storeId ||
       costValue !== undefined ||
       acquisitionMethod !== AcquisitionMethod.Purchased
         ? {
             storeId: storeId ?? undefined,
-            costPerUnit: costValue,
+            costPerUnit: cost,
             acquisitionMethod,
           }
         : undefined;
@@ -136,7 +143,7 @@ export function usePantryItemSubmission({
         : null,
       condition,
       acquisitionMethod,
-      costPerUnit: costValue ?? null,
+      costPerUnit: cost ?? null,
       storageNotes: storageNotes.trim() || null,
       tags: tagList ?? [],
     };

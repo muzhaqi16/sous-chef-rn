@@ -33,7 +33,6 @@ export const ListBudget: React.FC<StaticScreenProps<{ listId: string }>> = ({
       {list ? (
         <>
           <CostSummary
-            currency={list.currency}
             budgetAmount={list.budgetAmount}
             totalCost={list.totalCost}
             costToGo={budget.costToGo}
@@ -41,8 +40,8 @@ export const ListBudget: React.FC<StaticScreenProps<{ listId: string }>> = ({
           />
           <ListSavingsSection listId={listId} homeId={list.homeId ?? null} />
           <ListPriceSettings
-            currency={list.currency}
-            budgetAmount={list.budgetAmount}
+            currency={list.budgetAmount?.currencyCode ?? list.currency}
+            budgetAmount={list.budgetAmount?.amount ?? null}
             store={list.targetStore}
             priceTracking={list.priceTracking}
             canEdit={budget.canEdit}

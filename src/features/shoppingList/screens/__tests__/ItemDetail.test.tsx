@@ -40,6 +40,7 @@ import {
 import { toastService } from '#services/toastService';
 import { AddedContext } from '#graphql/generated/schemaTypes';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 const mockNav = jest
@@ -64,7 +65,7 @@ function buildShoppingListItem(overrides: Record<string, unknown> = {}) {
     item: null,
     priceEstimate: {
       __typename: 'PriceEstimate',
-      estimated: 4.59,
+      estimated: money(4.59),
     },
     storeInfo: {
       __typename: 'ShoppingListItemStoreInfo',
@@ -329,7 +330,7 @@ describe('ShoppingListItemDetail', () => {
               isPurchased: true,
               movedToPantryAt: null,
               purchasedQuantity: 2,
-              purchasedPrice: 3.5,
+              purchasedPrice: money(3.5),
               purchaseDate: '2026-08-19T00:00:00Z',
               purchasedBy: null,
             },
@@ -351,13 +352,13 @@ describe('ShoppingListItemDetail', () => {
         'si1',
         buildShoppingListItem({ item: { __typename: 'Item', id: 'cat-1' } }),
       );
-    const priceAt = (id: string, name: string, price: number) => ({
+    const priceAt = (id: string, name: string, amount: number) => ({
       store: { id, name },
-      price,
-      regularPrice: price,
+      price: money(amount),
+      regularPrice: money(amount),
       onPromotion: false,
-      typicalPrice: price,
-      lowestPrice: price,
+      typicalPrice: money(amount),
+      lowestPrice: money(amount),
       coveredDays: 90,
       normalizedPrice: null,
       normalizedBasis: null,
@@ -365,11 +366,6 @@ describe('ShoppingListItemDetail', () => {
       confirmedAt: '2026-10-26T12:00:00.000Z',
       aisle: null,
       unit: { id: 'u-lb', symbol: 'lb' },
-      currency: {
-        id: 'usd',
-        code: 'USD',
-        decimalPlaces: 2,
-      },
     });
     const shelfMock = (
       nodes: ReturnType<typeof priceAt>[],
@@ -417,13 +413,12 @@ describe('ShoppingListItemDetail', () => {
           {
             store: { id: 's-kroger', name: 'Kroger' },
             product: { id: 'cat-2', name: 'Kroger Whole Milk' },
-            price: 3.29,
+            price: money(3.29),
             unit: { id: 'u-gal', symbol: 'gal' },
             packageNetWeight: null,
             packageNetWeightUnit: null,
-            normalizedPrice: 0.87,
+            normalizedPrice: money(0.87),
             basis: 'PER_L',
-            currency: { id: 'usd', code: 'USD', decimalPlaces: 2 },
           },
         ],
       );
@@ -492,7 +487,7 @@ describe('ShoppingListItemDetail', () => {
               isPurchased: true,
               movedToPantryAt: null,
               purchasedQuantity: 2,
-              purchasedPrice: 3.5,
+              purchasedPrice: money(3.5),
               purchaseDate: '2026-08-19T00:00:00Z',
               purchasedBy: {
                 __typename: 'User',
@@ -562,7 +557,7 @@ describe('ShoppingListItemDetail', () => {
               isPurchased: true,
               movedToPantryAt: null,
               purchasedQuantity: 2,
-              purchasedPrice: 3.5,
+              purchasedPrice: money(3.5),
               purchaseDate: '2026-08-19T00:00:00Z',
               purchasedBy: null,
             },
@@ -592,7 +587,7 @@ describe('ShoppingListItemDetail', () => {
               isPurchased: true,
               movedToPantryAt: null,
               purchasedQuantity: 1,
-              purchasedPrice: 3.5,
+              purchasedPrice: money(3.5),
               purchaseDate: '2026-08-19T00:00:00Z',
               purchasedBy: null,
             },

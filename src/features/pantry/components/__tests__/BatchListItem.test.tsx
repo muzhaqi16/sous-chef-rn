@@ -21,6 +21,7 @@ import {
   asAbbreviation,
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
   useBudgetAndPricesEnabled: jest.fn(() => true),
@@ -51,7 +52,6 @@ const batch = (quantity: number): PantryItemBatchFragment => ({
   updatedAt: '2026-08-01',
   wasteReason: null,
   pantryItemId: 'pi1',
-  currency: null,
   store: null,
   purchase: null,
 });
@@ -128,7 +128,11 @@ describe('BatchListItem', () => {
       jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(true);
     });
 
-    const priced = { ...batch(2), costPerUnit: 1.25, totalCost: 2.5 };
+    const priced = {
+      ...batch(2),
+      costPerUnit: money(1.25),
+      totalCost: money(2.5),
+    };
 
     it('shows the cost per unit with budget & prices on', () => {
       renderWithApollo(<BatchListItem batch={priced} />, {

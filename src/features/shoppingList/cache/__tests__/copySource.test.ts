@@ -15,7 +15,10 @@ const LIST_ROW = gql`
     version
     name
     description
-    budgetAmount
+    budgetAmount {
+      amount
+      currencyCode
+    }
     tags
     homeId
   }

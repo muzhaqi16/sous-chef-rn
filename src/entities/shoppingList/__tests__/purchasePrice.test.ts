@@ -4,7 +4,9 @@ import {
   totalFromUnitPrice,
   unitPriceFromTotal,
 } from '#entities/shoppingList/purchasePrice';
+import type { DecimalsOf } from '#domain/money';
 import { formatCurrency } from '#utils/formatters/number';
+import { money } from '#/test-utils/fixtures/money';
 
 describe('unitPriceFromTotal', () => {
   it('divides the total paid by the quantity', () => {
@@ -60,32 +62,38 @@ describe('shownUnitPrice', () => {
 });
 
 describe('suggestedLineCost', () => {
+  const DECIMALS = new Map([
+    ['EUR', 2],
+    ['USD', 2],
+    ['JPY', 0],
+  ]);
+  const decimalsOf: DecimalsOf = code => DECIMALS.get(code);
+
   it("prices the line's quantity at its suggestion, in the suggestion's currency", () => {
     expect(
-      suggestedLineCost(
-        { amount: 4.99, currency: { code: 'EUR', decimalPlaces: 2 } },
-        3,
-      ),
+      suggestedLineCost({ price: money(4.99, 'EUR') }, 3, decimalsOf),
     ).toBe(formatCurrency(14.97, 'EUR', 2));
   });
 
   it('is null without a suggestion or its currency', () => {
-    expect(suggestedLineCost(null, 3)).toBeNull();
-    expect(suggestedLineCost({ amount: 4.99 }, 3)).toBeNull();
+    expect(suggestedLineCost(null, 3, decimalsOf)).toBeNull();
+    expect(
+      suggestedLineCost({ price: { amount: 4.99 } }, 3, decimalsOf),
+    ).toBeNull();
   });
 
   it('shows no estimate that rounds to nothing in its currency', () => {
     expect(
-      suggestedLineCost(
-        { amount: 0.004, currency: { code: 'USD', decimalPlaces: 2 } },
-        1,
-      ),
+      suggestedLineCost({ price: money(0.004, 'USD') }, 1, decimalsOf),
     ).toBeNull();
     expect(
-      suggestedLineCost(
-        { amount: 0.4, currency: { code: 'JPY', decimalPlaces: 0 } },
-        1,
-      ),
+      suggestedLineCost({ price: money(0.4, 'JPY') }, 1, decimalsOf),
+    ).toBeNull();
+  });
+
+  it('rounds to two places in a currency the device has no table entry for', () => {
+    expect(
+      suggestedLineCost({ price: money(0.004, 'CHF') }, 1, decimalsOf),
     ).toBeNull();
   });
 });
