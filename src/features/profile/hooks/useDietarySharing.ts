@@ -36,8 +36,9 @@ export function useDietarySharing() {
     },
   });
 
-  const memberships = (data?.homes.edges ?? []).flatMap(({ node }) =>
-    node.myMembership ? [{ home: node, membership: node.myMembership }] : [],
+  const memberships = (data?.me?.homesConnection.edges ?? []).flatMap(
+    ({ node }) =>
+      node.myMembership ? [{ home: node, membership: node.myMembership }] : [],
   );
 
   const setShared = async (homeId: string, shared: boolean) => {

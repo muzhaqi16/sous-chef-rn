@@ -17,14 +17,18 @@ import { useLazyHomeData } from '../useLazyHomeData';
 const homesMock = () =>
   recordMock(GetHomesDocument, {
     data: {
-      homes: {
-        __typename: 'HomeConnection',
-        edges: [
-          {
-            __typename: 'HomeEdge',
-            node: { __typename: 'Home', id: 'home-1', name: 'Flat' },
-          },
-        ],
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        homesConnection: {
+          __typename: 'HomeConnection',
+          edges: [
+            {
+              __typename: 'HomeEdge',
+              node: { __typename: 'Home', id: 'home-1', name: 'Flat' },
+            },
+          ],
+        },
       },
     },
   });

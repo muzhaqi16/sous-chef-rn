@@ -14,14 +14,18 @@ export const homeTypePolicies: TypePolicies = {
       membersConnection: mergeConnectionByNodeId([]),
       invitesConnection: mergeConnectionByNodeId(),
       pantriesConnection: mergeConnectionByNodeId([]),
-      shoppingListsConnection: mergeConnectionByNodeId([]),
+      shoppingListsConnection: mergeConnectionByNodeId(['filters']),
       purchasesConnection: mergeConnectionByNodeId(),
       storageLocationsConnection: mergeConnectionByNodeId([]),
     },
   },
+  User: {
+    fields: {
+      homesConnection: mergeConnectionByNodeId([]),
+    },
+  },
   Query: {
     fields: {
-      homes: mergeConnectionByNodeId([]),
       home: readByIdFromCache('Home'),
     },
   },

@@ -188,7 +188,7 @@ export function useOnboardingSetup() {
     state => state.setSelectedShoppingListId,
   );
 
-  const home = extractNodes(homesHeld?.homes)[0];
+  const home = extractNodes(homesHeld?.me?.homesConnection)[0];
   const homesState = useDataState({
     loading: homesQuery.loading,
     error: homesQuery.error,

@@ -27,11 +27,9 @@ fragment ShoppingListReaders on ShoppingList {
     version
   }
   homeId
-  isCompleted
   isDefault
   isPublic
   isRecurring
-  isTemplate
   name
   nextRecurringDate
   ownerships {

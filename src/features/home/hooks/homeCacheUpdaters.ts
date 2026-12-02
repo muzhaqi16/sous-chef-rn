@@ -3,21 +3,28 @@
  */
 
 import type { ApolloCache } from '@apollo/client';
-import { createAddToQueryConnectionUpdater } from '#apollo/utils/cacheUpdaters';
+import { createAddToMeConnectionUpdater } from '#apollo/utils/cacheUpdaters';
+import { meCacheId } from '#apollo/utils/meCacheId';
 
 // Cache updater utilities for homes
 // The connection write identifies the row by `__typename`.
-export const addToHomesCache = createAddToQueryConnectionUpdater<{
+export const addToHomesCache = createAddToMeConnectionUpdater<{
   __typename: 'Home';
   id: string;
-}>('homes', 'Home');
+}>('homesConnection', 'Home');
 
-/** Whether the server's `homes` list is cached: `modify` visits only a stored field. */
+/**
+ * Whether the server's homes list (`me.homesConnection`) is cached: `modify`
+ * visits only a stored field.
+ */
 export function holdsHomesList(cache: ApolloCache): boolean {
+  const id = meCacheId(cache);
+  if (!id) return false;
   let held = false;
   cache.modify({
+    id,
     fields: {
-      homes: (existing: unknown) => {
+      homesConnection: (existing: unknown) => {
         held = true;
         return existing;
       },

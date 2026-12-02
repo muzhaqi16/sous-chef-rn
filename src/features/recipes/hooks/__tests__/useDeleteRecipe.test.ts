@@ -8,22 +8,24 @@ import {
 import { DeleteRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import { useDeleteRecipe } from '../useDeleteRecipe';
 
-const LIST_FIELD = 'recipes({"first":20})';
+const LIST_FIELD = 'recipesConnection({"first":20})';
+const ME = 'User:user-1';
 
 type HeldList = { edges: { node: { __ref: string } }[] };
 
 const listed = (cache: ReturnType<typeof makeCache>) => {
-  const root: { [field: string]: unknown } =
-    cache.extract(true).ROOT_QUERY ?? {};
-  const list = root[LIST_FIELD] as HeldList | undefined;
+  const me: { [field: string]: unknown } = cache.extract(true)[ME] ?? {};
+  const list = me[LIST_FIELD] as HeldList | undefined;
   return list?.edges.map(edge => edge.node.__ref);
 };
 
 const seeded = () => {
   const cache = makeCache();
   cache.restore({
-    ROOT_QUERY: {
-      __typename: 'Query',
+    ROOT_QUERY: { __typename: 'Query', me: { __ref: ME } },
+    [ME]: {
+      __typename: 'User',
+      id: 'user-1',
       [LIST_FIELD]: {
         __typename: 'RecipeConnection',
         edges: [

@@ -299,7 +299,14 @@ describe('useRecipeFavoriteState', () => {
       const cache = seedFavoriteCache();
       seedQuery(cache, {
         query: SavedRecipeFoldersDocument,
-        data: { __typename: 'Query', savedRecipeFolders: ['Favorites'] },
+        data: {
+          __typename: 'Query',
+          me: {
+            __typename: 'User',
+            id: 'u1',
+            savedRecipeFolders: ['Favorites'],
+          },
+        },
       });
       const favorite = recordMock(AddRecipeToFavoritesDocument, {
         data: {
@@ -321,7 +328,7 @@ describe('useRecipeFavoriteState', () => {
       await save(result, 'Weeknight');
 
       expect(
-        cache.readQuery({ query: SavedRecipeFoldersDocument })
+        cache.readQuery({ query: SavedRecipeFoldersDocument })?.me
           ?.savedRecipeFolders,
       ).toEqual(['Favorites', 'Weeknight']);
       expect(mockToastSuccess).toHaveBeenCalledTimes(1);

@@ -12,34 +12,38 @@ type SheetProps = React.ComponentProps<typeof GenerateShoppingListSheet>;
 function listsMock() {
   return recordMock(GetShoppingListsLiteDocument, {
     data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        edges: [
-          {
-            __typename: 'ShoppingListEdge',
-            cursor: 'c1',
-            node: {
-              __typename: 'ShoppingList',
-              id: 'sl-1',
-              name: 'Weekly Groceries',
-              totalItems: 10,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          __typename: 'ShoppingListConnection',
+          edges: [
+            {
+              __typename: 'ShoppingListEdge',
+              cursor: 'c1',
+              node: {
+                __typename: 'ShoppingList',
+                id: 'sl-1',
+                name: 'Weekly Groceries',
+                totalItems: 10,
+              },
             },
-          },
-          {
-            __typename: 'ShoppingListEdge',
-            cursor: 'c2',
-            node: {
-              __typename: 'ShoppingList',
-              id: 'sl-2',
-              name: 'Party Supplies',
-              totalItems: 5,
+            {
+              __typename: 'ShoppingListEdge',
+              cursor: 'c2',
+              node: {
+                __typename: 'ShoppingList',
+                id: 'sl-2',
+                name: 'Party Supplies',
+                totalItems: 5,
+              },
             },
+          ],
+          pageInfo: {
+            __typename: 'PageInfo',
+            hasNextPage: false,
+            endCursor: null,
           },
-        ],
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
         },
       },
     },

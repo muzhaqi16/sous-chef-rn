@@ -5,14 +5,18 @@ import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
 
 const HOMES = gql`
   query TestHomes {
-    homes {
+    me {
       __typename
-      edges {
+      id
+      homesConnection {
         __typename
-        node {
+        edges {
           __typename
-          id
-          isDefault
+          node {
+            __typename
+            id
+            isDefault
+          }
         }
       }
     }
@@ -27,7 +31,11 @@ const HOME_FIELDS = gql`
 `;
 
 interface HomesResult {
-  homes: { edges: Array<{ node: { id: string; isDefault: boolean } }> };
+  me: {
+    homesConnection: {
+      edges: Array<{ node: { id: string; isDefault: boolean } }>;
+    };
+  } | null;
 }
 
 const seed = (homes: Array<{ id: string; isDefault: boolean }>) => {
@@ -35,12 +43,16 @@ const seed = (homes: Array<{ id: string; isDefault: boolean }>) => {
   seedQuery(cache, {
     query: HOMES,
     data: {
-      homes: {
-        __typename: 'HomeConnection',
-        edges: homes.map(home => ({
-          __typename: 'HomeEdge',
-          node: { __typename: 'Home', ...home },
-        })),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        homesConnection: {
+          __typename: 'HomeConnection',
+          edges: homes.map(home => ({
+            __typename: 'HomeEdge',
+            node: { __typename: 'Home', ...home },
+          })),
+        },
       },
     },
   });
@@ -48,7 +60,10 @@ const seed = (homes: Array<{ id: string; isDefault: boolean }>) => {
 };
 
 const holders = (cache: ReturnType<typeof makeCache>) =>
-  (cache.readQuery<HomesResult>({ query: HOMES })?.homes.edges ?? [])
+  (
+    cache.readQuery<HomesResult>({ query: HOMES })?.me?.homesConnection.edges ??
+    []
+  )
     .filter(edge => edge.node.isDefault)
     .map(edge => edge.node.id);
 

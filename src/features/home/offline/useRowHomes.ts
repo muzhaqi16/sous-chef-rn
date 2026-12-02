@@ -16,7 +16,8 @@ import type { RowStore } from '#replica/rowStore';
 import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 
-type HomeNode = GetHomesQuery['homes']['edges'][number]['node'];
+type HomeConnection = NonNullable<GetHomesQuery['me']>['homesConnection'];
+type HomeNode = HomeConnection['edges'][number]['node'];
 
 // A position's kind is the feed's string.
 const HOME_KIND: string = SyncScopeKind.Home;
@@ -77,52 +78,53 @@ function readHomes(
       .map(row => decodeRow(PANTRY_TABLE, row)),
   );
   const pantriesHeld = holdsKind(store, PANTRY_KIND);
-  return {
-    __typename: 'Query',
-    homes: {
-      __typename: 'HomeConnection',
-      totalCount: homes.length,
-      edges: homes.map(home => {
-        const homeMembers = members.get(home.id) ?? [];
-        const homePantries = pantries.get(home.id) ?? [];
-        return {
-          __typename: 'HomeEdge',
-          cursor: home.id,
-          node: {
-            __typename: 'Home',
-            id: home.id,
-            name: home.name,
-            isDefault: home.id === defaultHomeId,
-            version: home.version,
-            myMembership: myMembershipOf(homeMembers, userId),
-            pantriesConnection: {
-              __typename: 'PantryConnection',
-              totalCount: pantriesHeld ? homePantries.length : null,
-              edges: homePantries.map(pantry => ({
-                __typename: 'PantryEdge',
-                node: {
-                  __typename: 'Pantry',
-                  version: pantry.version,
-                  id: pantry.id,
-                  name: pantry.name,
-                  isDefault: pantry.isDefault,
-                },
-              })),
-              pageInfo: {
-                __typename: 'PageInfo',
-                hasNextPage: false,
-                endCursor: null,
+  const homesConnection: HomeConnection = {
+    __typename: 'HomeConnection',
+    totalCount: homes.length,
+    edges: homes.map(home => {
+      const homeMembers = members.get(home.id) ?? [];
+      const homePantries = pantries.get(home.id) ?? [];
+      return {
+        __typename: 'HomeEdge',
+        cursor: home.id,
+        node: {
+          __typename: 'Home',
+          id: home.id,
+          name: home.name,
+          isDefault: home.id === defaultHomeId,
+          version: home.version,
+          myMembership: myMembershipOf(homeMembers, userId),
+          pantriesConnection: {
+            __typename: 'PantryConnection',
+            totalCount: pantriesHeld ? homePantries.length : null,
+            edges: homePantries.map(pantry => ({
+              __typename: 'PantryEdge',
+              node: {
+                __typename: 'Pantry',
+                version: pantry.version,
+                id: pantry.id,
+                name: pantry.name,
+                isDefault: pantry.isDefault,
               },
-            },
-            membersConnection: {
-              __typename: 'MembershipConnection',
-              totalCount: homeMembers.length,
+            })),
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: false,
+              endCursor: null,
             },
           },
-        };
-      }),
-      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-    },
+          membersConnection: {
+            __typename: 'MembershipConnection',
+            totalCount: homeMembers.length,
+          },
+        },
+      };
+    }),
+    pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
+  };
+  return {
+    __typename: 'Query',
+    me: userId ? { __typename: 'User', id: userId, homesConnection } : null,
   };
 }
 

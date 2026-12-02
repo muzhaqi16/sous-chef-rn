@@ -44,14 +44,18 @@ const edge = (cursor: string, id: string, name: string) => ({
 function recipesMock() {
   return recordMock(MyRecipesDocument, {
     data: {
-      recipes: {
-        edges: [
-          edge('c1', 'r1', 'Pasta'),
-          edge('c2', 'r2', 'Salad'),
-          edge('c3', 'r3', 'Soup'),
-        ],
-        pageInfo: { hasNextPage: false, endCursor: null },
-        totalCount: 3,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        recipesConnection: {
+          edges: [
+            edge('c1', 'r1', 'Pasta'),
+            edge('c2', 'r2', 'Salad'),
+            edge('c3', 'r3', 'Soup'),
+          ],
+          pageInfo: { hasNextPage: false, endCursor: null },
+          totalCount: 3,
+        },
       },
     },
   });
@@ -65,17 +69,21 @@ function pagedRecipesMock() {
     ): MockDataFor<typeof MyRecipesDocument> => {
       const secondPage = vars.cursor === 'page-1';
       return {
-        recipes: {
-          edges: [
-            secondPage
-              ? edge('c2', 'r2', 'Lasagne')
-              : edge('c1', 'r1', 'Pasta'),
-          ],
-          pageInfo: {
-            hasNextPage: !secondPage,
-            endCursor: secondPage ? null : 'page-1',
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          recipesConnection: {
+            edges: [
+              secondPage
+                ? edge('c2', 'r2', 'Lasagne')
+                : edge('c1', 'r1', 'Pasta'),
+            ],
+            pageInfo: {
+              hasNextPage: !secondPage,
+              endCursor: secondPage ? null : 'page-1',
+            },
+            totalCount: 2,
           },
-          totalCount: 2,
         },
       };
     },

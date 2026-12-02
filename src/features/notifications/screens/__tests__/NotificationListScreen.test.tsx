@@ -133,16 +133,16 @@ const feed = (
         category && variables.after === after,
     error,
     data: {
-      notificationSummary: {
-        __typename: 'NotificationSummary',
-        id: ME,
-        unreadCount: rows.filter(r => r.status === NotificationStatus.Sent)
-          .length,
-        hasUrgent: false,
-      },
       me: {
         __typename: 'User',
         id: ME,
+        notificationSummary: {
+          __typename: 'NotificationSummary',
+          id: ME,
+          unreadCount: rows.filter(r => r.status === NotificationStatus.Sent)
+            .length,
+          hasUrgent: false,
+        },
         notificationsConnection: {
           __typename: 'NotificationConnection',
           totalCount: rows.length,
@@ -158,7 +158,9 @@ const feed = (
   });
 
 /** The badge as the server states it after a write. */
-const summary: NotificationSummaryQuery['notificationSummary'] = {
+const summary: NonNullable<
+  NonNullable<NotificationSummaryQuery['me']>['notificationSummary']
+> = {
   __typename: 'NotificationSummary',
   id: ME,
   unreadCount: 0,

@@ -320,15 +320,23 @@ describe('JoinHomeByCodeScreen', () => {
       request: { query: GetHomesDocument, variables: () => true },
       result: {
         data: {
-          homes: {
-            __typename: 'HomeConnection',
-            edges: [
-              {
-                __typename: 'HomeEdge',
-                cursor: 'home-1',
-                node: { __typename: 'Home', id: 'home-1', name: 'Family Home' },
-              },
-            ],
+          me: {
+            __typename: 'User',
+            id: 'user-1',
+            homesConnection: {
+              __typename: 'HomeConnection',
+              edges: [
+                {
+                  __typename: 'HomeEdge',
+                  cursor: 'home-1',
+                  node: {
+                    __typename: 'Home',
+                    id: 'home-1',
+                    name: 'Family Home',
+                  },
+                },
+              ],
+            },
           },
         },
       },
@@ -337,7 +345,7 @@ describe('JoinHomeByCodeScreen', () => {
     mockSetSelectedHomeId.mockImplementation(() => {
       cachedHomeIdsAtSelection = cache
         .readQuery({ query: GetHomesDocument })
-        ?.homes.edges.map(edge => edge.node.id);
+        ?.me?.homesConnection.edges.map(edge => edge.node.id);
     });
 
     const tree = renderWithApollo(

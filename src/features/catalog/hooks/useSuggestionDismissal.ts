@@ -10,13 +10,9 @@ import {
   type HeldSuggestion,
   type SuggestionParent,
 } from '#features/catalog/cache/suggestions';
-import type {
-  DismissSuggestionInputs,
-  UndoDismissalInputs,
-} from '#features/catalog/offline/localWrites';
 import {
-  markSuggestionActiveWrite,
-  markSuggestionDismissedWrite,
+  updateSuggestionDismissalWrite,
+  type SuggestionDismissalInputs,
 } from '#features/catalog/offline/localWrites';
 
 interface DismissTarget {
@@ -36,11 +32,11 @@ export function useSuggestionDismissal(
 ) {
   const { t } = useTranslation();
   const client = useApolloClient();
-  const dismiss = useLocalWrite(markSuggestionDismissedWrite, {
+  const dismiss = useLocalWrite(updateSuggestionDismissalWrite, {
     fallback: t('addItemSheet.dismissFailed'),
     present: 'toast',
   });
-  const undismiss = useLocalWrite(markSuggestionActiveWrite, {
+  const undismiss = useLocalWrite(updateSuggestionDismissalWrite, {
     fallback: t('addItemSheet.undoFailed'),
     present: 'toast',
   });
@@ -51,9 +47,16 @@ export function useSuggestionDismissal(
     held: HeldSuggestion[],
     dismissed: Promise<Settled<unknown>>,
   ) => {
-    const inputs: UndoDismissalInputs = { parent: from, held };
+    const inputs: SuggestionDismissalInputs = { parent: from, held };
     await undismiss.send(
-      { input: { itemId, surface, idempotencyKey: generateEntityId() } },
+      {
+        input: {
+          itemId,
+          surface,
+          dismissed: false,
+          idempotencyKey: generateEntityId(),
+        },
+      },
       inputs,
       {
         // A dismissal that failed left nothing to undo. One on its way or
@@ -69,11 +72,18 @@ export function useSuggestionDismissal(
     const held = readHeldSuggestions(client.cache, parent, itemId);
     // Already taken: this tap's dismissal is on its way.
     if (held.length === 0) return;
-    const inputs: DismissSuggestionInputs = { parent };
+    const inputs: SuggestionDismissalInputs = { parent, held };
     // One key per tap, kept by the queued write and its replays: a re-send
     // under a spent key writes nothing, so it never undoes a later Undo.
     const dismissed = dismiss.send(
-      { input: { itemId, surface, idempotencyKey: generateEntityId() } },
+      {
+        input: {
+          itemId,
+          surface,
+          dismissed: true,
+          idempotencyKey: generateEntityId(),
+        },
+      },
       inputs,
     );
     toastService.success(t('addItemSheet.dismissed', { name }), {

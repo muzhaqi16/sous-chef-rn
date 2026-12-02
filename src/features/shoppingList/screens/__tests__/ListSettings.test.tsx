@@ -89,12 +89,10 @@ const settingsList = (
   ...ownShoppingList('sl1', 'Weekly Groceries'),
   isDefault: false,
   status: ListStatus.Active,
-  isCompleted: false,
   completedShopDate: null,
   isRecurring: false,
   recurringPattern: null,
   nextRecurringDate: null,
-  isTemplate: false,
   templateName: null,
   basedOnTemplate: null,
   reminderEnabled: false,
@@ -168,7 +166,9 @@ interface Template {
 type TemplateEdge = NonNullable<
   NonNullable<
     NonNullable<
-      MockDataFor<typeof GetShoppingListTemplatesDocument>['shoppingLists']
+      NonNullable<
+        MockDataFor<typeof GetShoppingListTemplatesDocument>['me']
+      >['shoppingListsConnection']
     >['edges']
   >[number]
 >;
@@ -183,24 +183,28 @@ const NO_LINES = {
 const templatesRead = (templates: Template[]) =>
   recordMock(GetShoppingListTemplatesDocument, {
     data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        edges: templates.map(
-          ({ id, name }): TemplateEdge => ({
-            __typename: 'ShoppingListEdge',
-            cursor: id,
-            node: {
-              __typename: 'ShoppingList',
-              id,
-              name,
-              templateName: name,
-            },
-          }),
-        ),
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          __typename: 'ShoppingListConnection',
+          edges: templates.map(
+            ({ id, name }): TemplateEdge => ({
+              __typename: 'ShoppingListEdge',
+              cursor: id,
+              node: {
+                __typename: 'ShoppingList',
+                id,
+                name,
+                templateName: name,
+              },
+            }),
+          ),
+          pageInfo: {
+            __typename: 'PageInfo',
+            hasNextPage: false,
+            endCursor: null,
+          },
         },
       },
     },
@@ -461,10 +465,9 @@ describe('its status', () => {
     const reactivate = recordMock(MarkShoppingListActiveDocument, {
       held: true,
     });
-    await openSettings(
-      settingsList({ status: ListStatus.Completed, isCompleted: true }),
-      [reactivate],
-    );
+    await openSettings(settingsList({ status: ListStatus.Completed }), [
+      reactivate,
+    ]);
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.reactivateList')));
     await log.requested(MarkShoppingListActiveDocument);
@@ -581,7 +584,7 @@ describe('its repeats, reminder and template', () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const create = createAnswer();
     await openSettings(
-      settingsList({ isTemplate: true, templateName: 'Weekly' }),
+      settingsList({ status: ListStatus.Template, templateName: 'Weekly' }),
       [create],
       cachedForCopy(),
     );
@@ -846,19 +849,23 @@ describe('a new list', () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const homes = recordMock(GetHomesDocument, {
       data: {
-        homes: {
-          __typename: 'HomeConnection',
-          edges: [
-            {
-              __typename: 'HomeEdge',
-              cursor: 'h1',
-              node: { __typename: 'Home', id: 'h1', name: 'Family' },
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          homesConnection: {
+            __typename: 'HomeConnection',
+            edges: [
+              {
+                __typename: 'HomeEdge',
+                cursor: 'h1',
+                node: { __typename: 'Home', id: 'h1', name: 'Family' },
+              },
+            ],
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: false,
+              endCursor: null,
             },
-          ],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
           },
         },
       },
@@ -922,19 +929,23 @@ describe('a new list', () => {
   it('names the home picked, and goes back to none', async () => {
     const homes = recordMock(GetHomesDocument, {
       data: {
-        homes: {
-          __typename: 'HomeConnection',
-          edges: [
-            {
-              __typename: 'HomeEdge',
-              cursor: 'h1',
-              node: { __typename: 'Home', id: 'h1', name: 'Family' },
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          homesConnection: {
+            __typename: 'HomeConnection',
+            edges: [
+              {
+                __typename: 'HomeEdge',
+                cursor: 'h1',
+                node: { __typename: 'Home', id: 'h1', name: 'Family' },
+              },
+            ],
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: false,
+              endCursor: null,
             },
-          ],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
           },
         },
       },
@@ -1021,19 +1032,23 @@ describe('a new list from a saved template', () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
     const homes = recordMock(GetHomesDocument, {
       data: {
-        homes: {
-          __typename: 'HomeConnection',
-          edges: [
-            {
-              __typename: 'HomeEdge',
-              cursor: 'h1',
-              node: { __typename: 'Home', id: 'h1', name: 'Family' },
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          homesConnection: {
+            __typename: 'HomeConnection',
+            edges: [
+              {
+                __typename: 'HomeEdge',
+                cursor: 'h1',
+                node: { __typename: 'Home', id: 'h1', name: 'Family' },
+              },
+            ],
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: false,
+              endCursor: null,
             },
-          ],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
           },
         },
       },

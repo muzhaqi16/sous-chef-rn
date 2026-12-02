@@ -20,7 +20,7 @@ export function useCurrentHome() {
   useApolloErrorLogger(GetHomesDocument, error);
 
   // Preserve homes (connection-shape nodes) across incomplete cache reads.
-  const homes = usePreservedNodes(homesData?.homes, 'GetHomes');
+  const homes = usePreservedNodes(homesData?.me?.homesConnection, 'GetHomes');
 
   const currentHome = isHomeSelectionReady
     ? homes.find(h => h.id === selectedHomeId)

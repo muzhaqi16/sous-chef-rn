@@ -135,7 +135,7 @@ function openSaved({
   folders?: string[];
 } = {}) {
   const folderRead = recordMock(SavedRecipeFoldersDocument, {
-    data: { savedRecipeFolders: folders },
+    data: { me: { id: 'user-1', savedRecipeFolders: folders } },
   });
   const { client } = renderWithApollo(<SavedRecipes />, {
     links: [log.link],

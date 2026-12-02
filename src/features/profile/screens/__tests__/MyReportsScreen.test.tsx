@@ -33,7 +33,9 @@ jest.mock('#hooks/navigation/useAppNavigation');
 
 type Page = MockDataFor<typeof MyReviewSubmissionsDocument>;
 type Submission = NonNullable<
-  NonNullable<NonNullable<Page['myReviewSubmissions']>['edges']>[number]
+  NonNullable<
+    NonNullable<NonNullable<Page['me']>['reviewSubmissionsConnection']>['edges']
+  >[number]
 >['node'];
 
 const SENT_AT = '2026-10-03T09:00:00.000Z';
@@ -42,11 +44,14 @@ const page = (
   submissions: Submission[],
   endCursor: string | null = null,
 ): Page => ({
-  myReviewSubmissions: {
-    edges: submissions.map(node => ({
-      node: { sentAt: SENT_AT, senderNote: null, reviewNote: null, ...node },
-    })),
-    pageInfo: { hasNextPage: endCursor !== null, endCursor },
+  me: {
+    id: 'user-1',
+    reviewSubmissionsConnection: {
+      edges: submissions.map(node => ({
+        node: { sentAt: SENT_AT, senderNote: null, reviewNote: null, ...node },
+      })),
+      pageInfo: { hasNextPage: endCursor !== null, endCursor },
+    },
   },
 });
 

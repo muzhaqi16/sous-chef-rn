@@ -484,13 +484,17 @@ describe('revoking this device’s credential', () => {
 
   const listed = {
     data: {
-      deviceCredentials: [
-        {
-          __typename: 'DeviceCredential',
-          id: 'dc-1',
-          deviceId: MOCK_DEVICE_ID,
-        },
-      ],
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        deviceCredentials: [
+          {
+            __typename: 'DeviceCredential',
+            id: 'dc-1',
+            deviceId: MOCK_DEVICE_ID,
+          },
+        ],
+      },
     },
   };
 

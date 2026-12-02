@@ -107,7 +107,7 @@ async function warmActiveList(client: ApolloClient): Promise<void> {
     optimistic: false,
   });
   const id = activeShoppingListId(
-    held?.shoppingLists.edges.map(edge => edge.node) ?? [],
+    held?.me?.shoppingListsConnection.edges.map(edge => edge.node) ?? [],
     useStore.getState().selectedShoppingListId,
   );
   // The feed keeps a held list whole, and its rows are read from the device.

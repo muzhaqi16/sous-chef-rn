@@ -32,26 +32,29 @@ subscription NotificationEvents {
 
 # The badge alone: the server-event re-read, and what the badge readers watch.
 query NotificationSummary {
-  notificationSummary {
+  me {
     id
-    unreadCount
-    hasUrgent
+    notificationSummary {
+      id
+      unreadCount
+      hasUrgent
+    }
   }
 }
 
 # The page size is a variable: a literal multiplies the row's cost by it, and
 # the typed `data` puts that over the server's limit.
 query GetUnreadNotifications($first: Int = 50) {
-  # Server-authoritative badge: it stays correct when more are unread than the
-  # page below loads, and after a cache clear (a list recompute under-counts
-  # both).
-  notificationSummary {
-    id
-    unreadCount
-    hasUrgent
-  }
   me {
     id
+    # Server-authoritative badge: it stays correct when more are unread than
+    # the page below loads, and after a cache clear (a list recompute
+    # under-counts both).
+    notificationSummary {
+      id
+      unreadCount
+      hasUrgent
+    }
     notificationsConnection(
       filters: { unreadOnly: true }
       first: $first
@@ -80,15 +83,15 @@ query GetNotifications(
   $first: Int = 30
   $after: String
 ) {
-  # Server-authoritative badge, re-read with the history: it stays correct when
-  # more are unread than this page holds, as in GetUnreadNotifications.
-  notificationSummary {
-    id
-    unreadCount
-    hasUrgent
-  }
   me {
     id
+    # Server-authoritative badge, re-read with the history: it stays correct
+    # when more are unread than this page holds, as in GetUnreadNotifications.
+    notificationSummary {
+      id
+      unreadCount
+      hasUrgent
+    }
     notificationsConnection(
       filters: $filter
       first: $first

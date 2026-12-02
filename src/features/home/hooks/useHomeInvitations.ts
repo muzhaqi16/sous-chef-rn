@@ -23,7 +23,9 @@ const addInviteToHomeCache = createAddToParentConnectionUpdater(
   'HomeInvite',
 );
 
-type HomeNode = GetHomesQuery['homes']['edges'][number]['node'];
+type HomeNode = NonNullable<
+  GetHomesQuery['me']
+>['homesConnection']['edges'][number]['node'];
 
 interface UseHomeInvitationsOptions {
   homes: HomeNode[] | null;

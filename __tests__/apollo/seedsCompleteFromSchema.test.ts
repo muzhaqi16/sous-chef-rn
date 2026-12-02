@@ -10,27 +10,32 @@ describe('a cache seed', () => {
 
     seedQuery(cache, {
       query: GetShoppingListsLiteDocument,
-      variables: { homeId: 'home-1', first: 20 },
+      variables: { first: 20 },
       data: {
-        shoppingLists: {
-          edges: [
-            {
-              node: {
-                __typename: 'ShoppingList',
-                id: 'list-1',
-                name: 'Weekly',
+        me: {
+          id: 'user-1',
+          shoppingListsConnection: {
+            edges: [
+              {
+                node: {
+                  __typename: 'ShoppingList',
+                  id: 'list-1',
+                  name: 'Weekly',
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
     });
 
     const data = cache.readQuery({
       query: GetShoppingListsLiteDocument,
-      variables: { homeId: 'home-1', first: 20 },
+      variables: { first: 20 },
     });
-    expect(data?.shoppingLists.edges[0]?.node.name).toBe('Weekly');
+    expect(data?.me?.shoppingListsConnection.edges[0]?.node.name).toBe(
+      'Weekly',
+    );
   });
 
   it('completes a fragment on a type only an input reaches', () => {

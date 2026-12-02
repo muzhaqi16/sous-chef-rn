@@ -45,7 +45,6 @@ export function useCompleteShoppingList() {
         entity: { __typename: 'ShoppingList', id },
         fields: {
           status: ListStatus.Completed,
-          isCompleted: true,
           completedShopDate: now,
         },
       },
@@ -60,7 +59,6 @@ export function useCompleteShoppingList() {
         entity: { __typename: 'ShoppingList', id },
         fields: {
           status: ListStatus.Active,
-          isCompleted: false,
           completedShopDate: null,
         },
       },

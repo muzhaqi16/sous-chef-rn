@@ -138,24 +138,28 @@ function homesWith(
   membership: Membership,
 ): MockDataFor<typeof GetHomesDocument> {
   const data = homesData([{ id: 'home-1', pantries: [{ id: 'p1' }] }]);
+  const { me } = data;
   return {
     ...data,
-    homes: {
-      ...data.homes,
-      edges: data.homes.edges.map(edge => ({
-        ...edge,
-        node: {
-          ...edge.node,
-          myMembership: {
-            __typename: 'Membership',
-            id: 'm-home-1',
-            canEditPantry: true,
-            canAddItems: true,
-            canRemoveItems: true,
-            ...membership,
+    me: me && {
+      ...me,
+      homesConnection: {
+        ...me.homesConnection,
+        edges: me.homesConnection.edges.map(edge => ({
+          ...edge,
+          node: {
+            ...edge.node,
+            myMembership: {
+              __typename: 'Membership',
+              id: 'm-home-1',
+              canEditPantry: true,
+              canAddItems: true,
+              canRemoveItems: true,
+              ...membership,
+            },
           },
-        },
-      })),
+        })),
+      },
     },
   };
 }
@@ -230,7 +234,9 @@ function renderDetail({
       recordMock(GetPantryItemBatchesDocument, { data: batchesAnswer([]) })
         .mock,
       recordMock(CatalogRecipesForItemDocument, { data: noSuggestions }).mock,
-      recordMock(MyFeatureFlagsDocument, { data: { myFeatureFlags: [] } }).mock,
+      recordMock(MyFeatureFlagsDocument, {
+        data: { me: { id: 'user-1', featureFlags: [] } },
+      }).mock,
     ],
   }).client;
 }

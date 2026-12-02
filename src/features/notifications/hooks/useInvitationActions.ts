@@ -12,7 +12,7 @@ import {
 } from '#features/shoppingList/hooks/useAnswerListInvite';
 import type { InvitationData } from '#features/notifications/types';
 import {
-  createAddToQueryConnectionUpdater,
+  createAddToMeConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
   safeEvict,
 } from '#apollo/utils/cacheUpdaters';
@@ -30,7 +30,7 @@ import { firstNonBlank } from '#utils/firstNonBlank';
 import { useTranslation } from '#i18n';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 
-const addToHomes = createAddToQueryConnectionUpdater('homes', 'Home');
+const addToHomes = createAddToMeConnectionUpdater('homesConnection', 'Home');
 const removePendingHomeInvite = createRemoveFromParentConnectionUpdater(
   'User',
   'pendingHomeInvitesConnection',

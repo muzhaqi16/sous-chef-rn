@@ -337,11 +337,15 @@ async function setup({
   // The user's lists: list-1 while a test has selected it, else none.
   const lists = recordMock(GetShoppingListsLiteDocument, {
     dataFor: (): MockDataFor<typeof GetShoppingListsLiteDocument> => ({
-      shoppingLists: connectionOf(
-        useStore.getState().selectedShoppingListId
-          ? [{ id: 'list-1', isDefault: false }]
-          : [],
-      ),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: connectionOf(
+          useStore.getState().selectedShoppingListId
+            ? [{ id: 'list-1', isDefault: false }]
+            : [],
+        ),
+      },
     }),
   });
   const rendered = renderHookWithApollo(

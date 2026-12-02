@@ -111,10 +111,13 @@ const INVITED_HOME = gql`
 
 const HOMES = gql`
   query TestFeedHomes {
-    homes(first: 20) {
-      edges {
-        node {
-          id
+    me {
+      id
+      homesConnection(first: 20) {
+        edges {
+          node {
+            id
+          }
         }
       }
     }
@@ -671,17 +674,25 @@ describe('a full read of a home', () => {
         seedQuery(seeded.cache, {
           query: HOMES,
           data: {
-            homes: edgesOf([{ __typename: 'Home', id: OTHER_HOME }]),
+            me: {
+              __typename: 'User',
+              id: 'user-1',
+              homesConnection: edgesOf([
+                { __typename: 'Home', id: OTHER_HOME },
+              ]),
+            },
           },
         }),
     );
 
     expect(
       client.cache
-        .readQuery<{ homes: { edges: { node: { id: string } }[] } }>({
+        .readQuery<{
+          me: { homesConnection: { edges: { node: { id: string } }[] } };
+        }>({
           query: HOMES,
         })
-        ?.homes.edges.map(edge => edge.node.id),
+        ?.me.homesConnection.edges.map(edge => edge.node.id),
     ).toEqual([OTHER_HOME, HOME]);
   });
 
@@ -701,7 +712,13 @@ describe('a full read of a home', () => {
           query: GetHomesDocument,
           variables: { first: 20 },
           data: {
-            homes: edgesOf([{ __typename: 'Home', id: OTHER_HOME }]),
+            me: {
+              __typename: 'User',
+              id: 'user-1',
+              homesConnection: edgesOf([
+                { __typename: 'Home', id: OTHER_HOME },
+              ]),
+            },
           },
         });
       },
@@ -710,7 +727,7 @@ describe('a full read of a home', () => {
     expect(
       client.cache
         .readQuery({ query: GetHomesDocument, variables: { first: 20 } })
-        ?.homes.edges.map(edge => edge.node.id),
+        ?.me?.homesConnection.edges.map(edge => edge.node.id),
     ).toEqual([OTHER_HOME, HOME]);
   });
 
@@ -781,10 +798,14 @@ describe('a home the person has lost', () => {
       query: GetHomesDocument,
       variables: { first: 20 },
       data: {
-        homes: edgesOf([
-          { __typename: 'Home', id: HOME },
-          { __typename: 'Home', id: OTHER_HOME },
-        ]),
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          homesConnection: edgesOf([
+            { __typename: 'Home', id: HOME },
+            { __typename: 'Home', id: OTHER_HOME },
+          ]),
+        },
       },
     });
     useStore.setState({ selectedHomeId: HOME });

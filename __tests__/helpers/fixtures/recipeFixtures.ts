@@ -140,7 +140,6 @@ export const recipeRead = ({
   caloriesPerServing: null,
   nutritionPerServing: null,
   status: RecipeStatus.Published,
-  isPublished: true,
   publishedAt: null,
   reviewNote: null,
   pendingRevision: null,

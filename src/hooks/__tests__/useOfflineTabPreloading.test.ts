@@ -136,7 +136,9 @@ describe('useOfflineTabPreloading', () => {
       maxUsageCount: 1,
     });
     const retried = recordMock(GetShoppingListsLiteDocument, {
-      data: { shoppingLists: connectionOf([]) },
+      data: {
+        me: { id: 'user-1', shoppingListsConnection: connectionOf([]) },
+      },
     });
 
     const { rerender } = renderHookWithApollo(() => useOfflineTabPreloading(), {
@@ -206,7 +208,9 @@ describe('useOfflineTabPreloading', () => {
       dataFor: vars => ({ pantry: { id: String(vars.id) } }),
     });
     const lists = recordMock(GetShoppingListsLiteDocument, {
-      data: { shoppingLists: connectionOf([]) },
+      data: {
+        me: { id: 'user-1', shoppingListsConnection: connectionOf([]) },
+      },
     });
     const plans = recordMock(GetMealPlansDocument, {
       data: { mealPlans: connectionOf([]) },
@@ -267,7 +271,13 @@ describe('useOfflineTabPreloading', () => {
       const cache = makeCache();
       const lists = recordMock(GetShoppingListsLiteDocument, {
         data: {
-          shoppingLists: connectionOf([{ id: 'sl-1', isDefault: true }]),
+          me: {
+            __typename: 'User',
+            id: 'user-1',
+            shoppingListsConnection: connectionOf([
+              { id: 'sl-1', isDefault: true },
+            ]),
+          },
         },
       });
       const details = recordMock(GetShoppingListDetailsDocument, {

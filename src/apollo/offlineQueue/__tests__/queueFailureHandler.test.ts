@@ -50,6 +50,8 @@ jest.mock('#apollo/utils/cacheUpdaters', () => ({
   createRemoveFromParentConnectionUpdater: jest.fn(() => jest.fn()),
   createAddToQueryConnectionUpdater: jest.fn(() => jest.fn()),
   createRemoveFromQueryConnectionUpdater: jest.fn(() => jest.fn()),
+  createAddToMeConnectionUpdater: jest.fn(() => jest.fn()),
+  createRemoveFromMeConnectionUpdater: jest.fn(() => jest.fn()),
 }));
 jest.mock('#entities/shoppingList/purchase', () => ({
   writePurchaseInfo: jest.fn(),

@@ -8,7 +8,9 @@ import {
 import { useShoppingListTemplates } from '../useShoppingListTemplates';
 
 type TemplateEdge = MockPart<
-  GetShoppingListTemplatesQuery['shoppingLists']['edges'][number]
+  NonNullable<
+    GetShoppingListTemplatesQuery['me']
+  >['shoppingListsConnection']['edges'][number]
 >;
 
 function buildTemplate(
@@ -38,17 +40,21 @@ const templatesMock: MockFor<typeof GetShoppingListTemplatesDocument> = {
   },
   result: {
     data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        totalCount: 2,
-        edges: [
-          buildTemplate('tpl-1', 'Weekly Groceries', 'Weekly Staples', 12),
-          buildTemplate('tpl-2', 'Party List', null, 5),
-        ],
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          __typename: 'ShoppingListConnection',
+          totalCount: 2,
+          edges: [
+            buildTemplate('tpl-1', 'Weekly Groceries', 'Weekly Staples', 12),
+            buildTemplate('tpl-2', 'Party List', null, 5),
+          ],
+          pageInfo: {
+            __typename: 'PageInfo',
+            hasNextPage: false,
+            endCursor: null,
+          },
         },
       },
     },

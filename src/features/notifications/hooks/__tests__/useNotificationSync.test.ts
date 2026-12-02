@@ -53,7 +53,9 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-type Summary = NotificationSummaryQuery['notificationSummary'];
+type Summary = NonNullable<
+  NonNullable<NotificationSummaryQuery['me']>['notificationSummary']
+>;
 
 /** The caller's badge as the server states it; its id is the user id. */
 const summary = (unreadCount: number, hasUrgent = true): Summary => ({
@@ -100,7 +102,7 @@ const seedRows = (rows: Array<{ id: string; status: NotificationStatus }>) =>
 
 /**
  * A cache holding the rows the badge counts and, unless `unreadCount` is null,
- * the badge itself under `Query.notificationSummary`.
+ * the badge itself under `me.notificationSummary`.
  *
  * The rows matter: the hook asks the cache the list renders from whether a
  * notification is unread, not a Zustand mirror of it.
@@ -115,7 +117,11 @@ const seedFeed = (
       query: NotificationSummaryDocument,
       data: {
         __typename: 'Query',
-        notificationSummary: summary(unreadCount),
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          notificationSummary: summary(unreadCount),
+        },
       },
     });
   }
@@ -129,7 +135,7 @@ const UNREAD = NotificationStatus.Sent;
 const READ = NotificationStatus.Read;
 
 const readBadge = (cache: InMemoryCache) =>
-  cache.readQuery({ query: NotificationSummaryDocument, optimistic: true })
+  cache.readQuery({ query: NotificationSummaryDocument, optimistic: true })?.me
     ?.notificationSummary;
 
 type MarkReadRefusal = 'not-found' | 'forbidden';

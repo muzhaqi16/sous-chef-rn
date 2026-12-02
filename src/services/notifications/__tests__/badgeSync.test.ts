@@ -38,11 +38,15 @@ const writeCount = (count: number) =>
     query: NotificationSummaryDocument,
     data: {
       __typename: 'Query',
-      notificationSummary: {
-        __typename: 'NotificationSummary',
+      me: {
+        __typename: 'User',
         id: 'me',
-        unreadCount: count,
-        hasUrgent: false,
+        notificationSummary: {
+          __typename: 'NotificationSummary',
+          id: 'me',
+          unreadCount: count,
+          hasUrgent: false,
+        },
       },
     },
   });
@@ -109,7 +113,7 @@ describe('setupBadgeSync', () => {
   });
 
   // A notification write's payload states the summary; it lands on the
-  // normalized entity, never through `Query.notificationSummary` itself.
+  // normalized entity, never through `me.notificationSummary` itself.
   it("applies the count a write's payload states", async () => {
     writeCount(4);
     teardown = setupBadgeSync();

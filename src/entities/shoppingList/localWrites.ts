@@ -218,16 +218,8 @@ export const createList: LocalWrite<CreateListInputs> = {
     writeLocalShoppingList(cache, list.id, list, owner, now);
     rows.forEach(row => addLocalShoppingListItem(cache, list.id, row, now));
   },
-  // The server picks the home of a list that names none.
   commit(cache, { inputs: { list } }, data) {
-    const payload: unknown = appliedPayload(data);
-    const created = isRecord(payload) ? payload.shoppingList : undefined;
-    const answered = isRecord(created) ? created.homeId : undefined;
-    linkCreatedShoppingList(cache, {
-      __typename: 'ShoppingList',
-      id: list.id,
-      homeId: typeof answered === 'string' ? answered : list.homeId ?? null,
-    });
+    linkCreatedShoppingList(cache, { __typename: 'ShoppingList', id: list.id });
     keptRows(data).forEach(row =>
       addNewItemToShoppingListCache(cache, list.id, row, false),
     );

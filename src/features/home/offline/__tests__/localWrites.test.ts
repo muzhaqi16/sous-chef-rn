@@ -29,11 +29,14 @@ const CREATOR = { id: 'user-1', email: 'a@b.c', displayName: 'A' };
 
 const HOMES = gql`
   query LocalWritesHomes {
-    homes {
-      edges {
-        node {
-          id
-          isDefault
+    me {
+      id
+      homesConnection {
+        edges {
+          node {
+            id
+            isDefault
+          }
         }
       }
     }
@@ -41,7 +44,9 @@ const HOMES = gql`
 `;
 
 type Homes = {
-  homes: { edges: { node: { id: string; isDefault: boolean } }[] };
+  me: {
+    homesConnection: { edges: { node: { id: string; isDefault: boolean } }[] };
+  } | null;
 };
 
 function setup(
@@ -54,12 +59,16 @@ function setup(
   seedQuery(cache, {
     query: HOMES,
     data: {
-      homes: {
-        __typename: 'HomeConnection',
-        edges: held.map(home => ({
-          __typename: 'HomeEdge',
-          node: { __typename: 'Home', ...home },
-        })),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        homesConnection: {
+          __typename: 'HomeConnection',
+          edges: held.map(home => ({
+            __typename: 'HomeEdge',
+            node: { __typename: 'Home', ...home },
+          })),
+        },
       },
     },
   });
@@ -75,12 +84,12 @@ type Setup = ReturnType<typeof setup>;
 const homes = ({ cache }: Setup, optimistic = true) =>
   cache
     .readQuery<Homes>({ query: HOMES, optimistic })
-    ?.homes.edges.map(edge => edge.node.id);
+    ?.me?.homesConnection.edges.map(edge => edge.node.id);
 
 const defaults = ({ cache }: Setup, optimistic = true) =>
   cache
     .readQuery<Homes>({ query: HOMES, optimistic })
-    ?.homes.edges.filter(edge => edge.node.isDefault)
+    ?.me?.homesConnection.edges.filter(edge => edge.node.isDefault)
     .map(edge => edge.node.id);
 
 const home = ({ cache }: Setup, id: string, optimistic = true) =>

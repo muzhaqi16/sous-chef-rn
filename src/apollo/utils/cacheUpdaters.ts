@@ -4,6 +4,7 @@ import type { ModifierDetails } from '@apollo/client/cache';
 import { isRecord } from '#utils/isRecord';
 import { serializeError } from '#utils/errorSerialization';
 import { logger } from '#utils/environment';
+import { meCacheId } from './meCacheId';
 
 /**
  * Drops the retain `writeFragment`/`writeQuery` adds per explicitly written id;
@@ -127,23 +128,6 @@ function parseStoreFieldArgs(storeFieldName: string): ParsedStoreFieldArgs {
   }
   if (!isRecord(parsed)) return null;
   return { args: parsed };
-}
-
-/**
- * Skip cached variants scoped to a home other than `homeId`. A variant with no
- * or a null `homeId` reads as every home and takes the write; a null `homeId`
- * (a personal entity) skips every home-scoped variant.
- */
-export function skipOtherHomeVariants(
-  homeId: string | null,
-): (storeFieldName: string) => boolean {
-  return storeFieldName => {
-    const parsed = parseStoreFieldArgs(storeFieldName);
-    if (!parsed) return false;
-    if ('unparseable' in parsed) return true;
-    const variantHome = parsed.args.homeId;
-    return variantHome != null && variantHome !== homeId;
-  };
 }
 
 function isActiveFilter(value: unknown): boolean {
@@ -285,6 +269,29 @@ export function createAddToQueryConnectionUpdater<T extends ConnectionItem>(
 }
 
 /**
+ * Add an item to a connection on the signed-in user's record (`Query.me`),
+ * where the caller's own collections live. A cache that has not read `me`
+ * holds none of them, so it takes nothing.
+ */
+export function createAddToMeConnectionUpdater<T extends ConnectionItem>(
+  fieldName: string,
+  itemTypename: string,
+) {
+  return (
+    cache: ApolloCache,
+    newItem: T,
+    options: AddToConnectionOptions = {},
+  ): boolean => {
+    const id = meCacheId(cache);
+    if (!id) return false;
+    return tryModify(cache, `adding to User.${fieldName}`, {
+      id,
+      fields: { [fieldName]: addEdgeModifier(newItem, itemTypename, options) },
+    });
+  };
+}
+
+/**
  * `evictItem: true` also evicts the entity and gcs; the edge goes either way,
  * as a delete response's `{ id }` stub re-creates the entity and a dangling
  * edge then resolves to a row missing every field.
@@ -312,6 +319,41 @@ export function createRemoveFromQueryConnectionUpdater(
     } catch (error) {
       logger.warn(
         `Cache update failed for removing from ${fieldName}:`,
+        serializeError(error),
+      );
+      return false;
+    }
+  };
+}
+
+/** {@link createRemoveFromQueryConnectionUpdater} for a connection on `Query.me`. */
+export function createRemoveFromMeConnectionUpdater(
+  fieldName: string,
+  typename: string,
+) {
+  return (
+    cache: ApolloCache,
+    itemId: string,
+    { evictItem = false }: RemoveOptions = {},
+  ): boolean => {
+    try {
+      const id = meCacheId(cache);
+      let removed = false;
+      if (id) {
+        cache.modify({
+          id,
+          fields: {
+            [fieldName]: removeEdgeModifier(itemId, () => {
+              removed = true;
+            }),
+          },
+        });
+      }
+      if (evictItem) return evictEntity(cache, typename, itemId) || removed;
+      return removed;
+    } catch (error) {
+      logger.warn(
+        `Cache update failed for removing from User.${fieldName}:`,
         serializeError(error),
       );
       return false;

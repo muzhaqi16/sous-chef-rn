@@ -23,7 +23,9 @@ import type { GetHomeQuery } from '#features/home/screens/useHomeDetailManagemen
 // The document's own shapes. Annotating a builder with one narrows every
 // `__typename` inside it, and fails the build when the selection gains a field
 // the fixture does not supply.
-type HomeConnection = Unmasked<GetHomesQuery>['homes'];
+type HomeConnection = NonNullable<
+  Unmasked<GetHomesQuery>['me']
+>['homesConnection'];
 type HomeNode = HomeConnection['edges'][number]['node'];
 type PageInfo = HomeConnection['pageInfo'];
 
@@ -197,12 +199,24 @@ export function homeDetailNode(home: HomeFixture): HomeDetailNode {
 
 /**
  * Build the full GetHomes query result. Pass to `seedQuery(cache, { query: GetHomesDocument, data: ... })`
- * or to `recordMock(GetHomesDocument, { data: ... })`.
+ * or to `recordMock(GetHomesDocument, { data: ... })`. The homes hang off
+ * `me`, whose id is `viewerId`.
  */
-export function homesData(homes: HomeFixture[]): Unmasked<GetHomesQuery> {
+export function homesData(
+  homes: HomeFixture[],
+  viewerId = 'user-1',
+): Unmasked<GetHomesQuery> {
   return {
     __typename: 'Query',
-    homes: connection('HomeConnection', 'HomeEdge', homes.map(homeNode)),
+    me: {
+      __typename: 'User',
+      id: viewerId,
+      homesConnection: connection(
+        'HomeConnection',
+        'HomeEdge',
+        homes.map(homeNode),
+      ),
+    },
   };
 }
 
@@ -214,25 +228,28 @@ export function homesWithRole(
   homes: HomeFixture[],
   role: MembershipRole,
 ): MockDataFor<typeof GetHomesDocument> {
-  const data = homesData(homes);
+  const { me } = homesData(homes);
+  if (!me) return {};
   return {
-    ...data,
-    homes: {
-      ...data.homes,
-      edges: data.homes.edges.map(edge => ({
-        ...edge,
-        node: {
-          ...edge.node,
-          myMembership: {
-            __typename: 'Membership',
-            id: `m-${edge.node.id}`,
-            role,
-            canEditPantry: false,
-            canAddItems: false,
-            canRemoveItems: false,
+    me: {
+      ...me,
+      homesConnection: {
+        ...me.homesConnection,
+        edges: me.homesConnection.edges.map(edge => ({
+          ...edge,
+          node: {
+            ...edge.node,
+            myMembership: {
+              __typename: 'Membership',
+              id: `m-${edge.node.id}`,
+              role,
+              canEditPantry: false,
+              canAddItems: false,
+              canRemoveItems: false,
+            },
           },
-        },
-      })),
+        })),
+      },
     },
   };
 }

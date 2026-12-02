@@ -16,14 +16,18 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { writeLocalEntity } from '#apollo/utils/writeLocalEntity';
 import {
-  createAddToQueryConnectionUpdater,
-  createRemoveFromQueryConnectionUpdater,
+  createAddToMeConnectionUpdater,
+  createRemoveFromMeConnectionUpdater,
   skipUnmatchedFilterVariants,
 } from '#apollo/utils/cacheUpdaters';
+import { meCacheId } from '#apollo/utils/meCacheId';
 
-const addToMyRecipes = createAddToQueryConnectionUpdater('recipes', 'Recipe');
-const removeFromMyRecipes = createRemoveFromQueryConnectionUpdater(
-  'recipes',
+const addToMyRecipes = createAddToMeConnectionUpdater(
+  'recipesConnection',
+  'Recipe',
+);
+const removeFromMyRecipes = createRemoveFromMeConnectionUpdater(
+  'recipesConnection',
   'Recipe',
 );
 
@@ -163,7 +167,9 @@ export function upsertMyRecipesEdge(
  * cached lists of the user's recipes are dropped, so the next read fetches.
  */
 export function forgetMyRecipesLists(cache: ApolloCache): void {
-  cache.evict({ id: 'ROOT_QUERY', fieldName: 'recipes' });
+  const me = meCacheId(cache);
+  if (!me) return;
+  cache.evict({ id: me, fieldName: 'recipesConnection' });
   cache.gc();
 }
 

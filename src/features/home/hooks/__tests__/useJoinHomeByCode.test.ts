@@ -21,7 +21,9 @@ import { t } from '#i18n';
 
 type HomesData = MockDataFor<typeof GetHomesDocument>;
 type HomeEdgeData = NonNullable<
-  NonNullable<NonNullable<HomesData['homes']>['edges']>[number]
+  NonNullable<
+    NonNullable<NonNullable<HomesData['me']>['homesConnection']>['edges']
+  >[number]
 >;
 
 const homeEdge = (id: string): HomeEdgeData => ({
@@ -34,7 +36,14 @@ const homesMock = (ids: string[]): MockFor<typeof GetHomesDocument> => ({
   request: { query: GetHomesDocument, variables: () => true },
   result: {
     data: {
-      homes: { __typename: 'HomeConnection', edges: ids.map(homeEdge) },
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        homesConnection: {
+          __typename: 'HomeConnection',
+          edges: ids.map(homeEdge),
+        },
+      },
     },
   },
 });
@@ -65,7 +74,7 @@ const failingHomesMock = (): MockFor<typeof GetHomesDocument> => ({
 const cachedHomeIds = (cache: ReturnType<typeof seedCache>) =>
   cache
     .readQuery({ query: GetHomesDocument })
-    ?.homes.edges.map(edge => edge.node.id);
+    ?.me?.homesConnection.edges.map(edge => edge.node.id);
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -136,7 +145,9 @@ describe('useJoinHomeByCode', () => {
       () => {
         const homes = useQuery(GetHomesDocument);
         return {
-          homeIds: homes.data?.homes.edges.map(edge => edge.node.id),
+          homeIds: homes.data?.me?.homesConnection.edges.map(
+            edge => edge.node.id,
+          ),
           join: useJoinHomeByCode({ code: '', skip: true }),
         };
       },
@@ -162,7 +173,7 @@ describe('useJoinHomeByCode', () => {
       });
       cachedWhenJoined = cache
         .readQuery({ query: GetHomesDocument })
-        ?.homes.edges.map(edge => edge.node.id);
+        ?.me?.homesConnection.edges.map(edge => edge.node.id);
     });
 
     expect(cachedWhenJoined).toEqual(['home-1', 'home-2']);

@@ -26,7 +26,7 @@ export function useLazyHomeData() {
 
   // A failed read answers `undefined`: keep the last answer (preserve the
   // connection BEFORE extracting — see usePreservedConnection).
-  const homes = usePreservedNodes(homesData?.homes, 'GetHomes');
+  const homes = usePreservedNodes(homesData?.me?.homesConnection, 'GetHomes');
   const state = useDataState({
     loading,
     error,

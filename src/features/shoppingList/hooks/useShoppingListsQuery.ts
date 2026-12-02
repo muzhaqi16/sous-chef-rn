@@ -11,14 +11,14 @@ import { heldReplica } from '#replica/heldReplica';
 import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
 
 type ShoppingListEdge = NonNullable<
-  GetShoppingListsLiteQuery['shoppingLists']['edges']
->[number];
+  GetShoppingListsLiteQuery['me']
+>['shoppingListsConnection']['edges'][number];
 export type ShoppingListFromQuery = NonNullable<
   NonNullable<ShoppingListEdge>['node']
 >;
 
-// Every reader of `Query.shoppingLists` asks for this page: `first` is not a
-// key argument, so a smaller page read first answers the overview offline.
+// Every reader of `me.shoppingListsConnection` asks for this page: `first` is
+// not a key argument, so a smaller page read first answers the overview offline.
 export const SHOPPING_LISTS_PAGE_SIZE = 50;
 
 /**
@@ -61,8 +61,8 @@ function useApolloShoppingListsQuery(skip: boolean) {
   };
 
   // Falls back to the previous result so a failed refetch keeps the lists on screen.
-  const currentNodes = extractNodes(data?.shoppingLists);
-  const previousNodes = extractNodes(previousData?.shoppingLists);
+  const currentNodes = extractNodes(data?.me?.shoppingListsConnection);
+  const previousNodes = extractNodes(previousData?.me?.shoppingListsConnection);
   const lists: ShoppingListFromQuery[] =
     currentNodes.length > 0 ? currentNodes : previousNodes;
 

@@ -21,7 +21,7 @@ beforeEach(() => {
 function withFolders(folders: string[]) {
   return {
     mocks: {
-      Query: () => ({ savedRecipeFolders: folders }),
+      User: () => ({ savedRecipeFolders: folders }),
     },
   };
 }

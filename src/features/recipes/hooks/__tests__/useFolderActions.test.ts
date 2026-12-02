@@ -202,7 +202,11 @@ describe('folder actions move the recipes, not just the folder list', () => {
       query: SavedRecipeFoldersDocument,
       data: {
         __typename: 'Query',
-        savedRecipeFolders: ['Weeknight', 'Favorites'],
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          savedRecipeFolders: ['Weeknight', 'Favorites'],
+        },
       },
     });
     for (const id of ['saved-1', 'saved-2']) {

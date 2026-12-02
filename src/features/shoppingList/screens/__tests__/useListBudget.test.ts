@@ -46,7 +46,6 @@ const LIST = {
   name: 'Groceries',
   isDefault: false,
   status: 'ACTIVE',
-  isCompleted: false,
   completedShopDate: null,
   budgetAmount: money(60),
   currency: 'USD',

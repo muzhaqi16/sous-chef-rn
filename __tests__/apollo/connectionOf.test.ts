@@ -8,16 +8,19 @@ import { makeCache } from '#apollo/cache';
 
 const LISTS = gql`
   query Lists {
-    shoppingLists {
-      totalCount
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      edges {
-        node {
-          id
-          name
+    me {
+      id
+      shoppingListsConnection {
+        totalCount
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        edges {
+          node {
+            id
+            name
+          }
         }
       }
     }
@@ -44,18 +47,31 @@ describe('connectionOf', () => {
       endCursor: 'c1',
     });
 
-    seedQuery(cache, { query: LISTS, data: { shoppingLists } });
+    seedQuery(cache, {
+      query: LISTS,
+      data: {
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          shoppingListsConnection: shoppingLists,
+        },
+      },
+    });
 
     expect(cache.readQuery({ query: LISTS })).toEqual({
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        totalCount: 1,
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: 'c1',
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          __typename: 'ShoppingListConnection',
+          totalCount: 1,
+          pageInfo: {
+            __typename: 'PageInfo',
+            hasNextPage: false,
+            endCursor: 'c1',
+          },
+          edges: [{ __typename: 'ShoppingListEdge', node: weekly }],
         },
-        edges: [{ __typename: 'ShoppingListEdge', node: weekly }],
       },
     });
   });

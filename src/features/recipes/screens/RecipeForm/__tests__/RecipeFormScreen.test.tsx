@@ -92,15 +92,19 @@ function openForm({
       ...answers.map(answer => answer.mock),
       recordMock(MyFeatureFlagsDocument, {
         data: {
-          myFeatureFlags: paste
-            ? [
-                {
-                  __typename: 'FeatureFlagState',
-                  flag: FeatureFlagName.IngredientPaste,
-                  enabled: true,
-                },
-              ]
-            : [],
+          me: {
+            __typename: 'User',
+            id: 'user-1',
+            featureFlags: paste
+              ? [
+                  {
+                    __typename: 'FeatureFlagState',
+                    flag: FeatureFlagName.IngredientPaste,
+                    enabled: true,
+                  },
+                ]
+              : [],
+          },
         },
       }).mock,
     ],

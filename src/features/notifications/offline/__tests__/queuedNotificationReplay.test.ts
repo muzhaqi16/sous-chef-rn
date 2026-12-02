@@ -155,11 +155,15 @@ describe('a queued mark-read replayed later', () => {
       query: NotificationSummaryDocument,
       data: {
         __typename: 'Query',
-        notificationSummary: {
-          __typename: 'NotificationSummary',
+        me: {
+          __typename: 'User',
           id: 'user-1',
-          unreadCount: 4,
-          hasUrgent: true,
+          notificationSummary: {
+            __typename: 'NotificationSummary',
+            id: 'user-1',
+            unreadCount: 4,
+            hasUrgent: true,
+          },
         },
       },
     });
@@ -172,7 +176,7 @@ describe('a queued mark-read replayed later', () => {
     );
 
     expect(
-      mockClient.cache.readQuery({ query: NotificationSummaryDocument })
+      mockClient.cache.readQuery({ query: NotificationSummaryDocument })?.me
         ?.notificationSummary,
     ).toMatchObject({ unreadCount: 7, hasUrgent: false });
   });

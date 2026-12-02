@@ -23,13 +23,16 @@ const ROW = gql`
 
 const LIST = gql`
   query HeldList {
-    shoppingLists(first: 2) {
-      edges {
-        cursor
-        node {
-          id
-          name
-          description
+    me {
+      id
+      shoppingListsConnection(first: 2) {
+        edges {
+          cursor
+          node {
+            id
+            name
+            description
+          }
         }
       }
     }
@@ -133,13 +136,29 @@ describe('a partial answer', () => {
       node: { __typename: 'ShoppingList', id, name, description },
     });
     const connection = (...edges: ReturnType<typeof edge>[]) => ({
-      shoppingLists: { __typename: 'ShoppingListConnection', edges },
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          __typename: 'ShoppingListConnection',
+          edges,
+        },
+      },
     });
     const client = clientAnswering(
       LIST,
       {},
       connection(edge('b', null, 'B moved'), edge('a', 'a')),
-      [failed(['shoppingLists', 'edges', 0, 'node', 'description'])],
+      [
+        failed([
+          'me',
+          'shoppingListsConnection',
+          'edges',
+          0,
+          'node',
+          'description',
+        ]),
+      ],
     );
     seedQuery(client.cache, {
       query: LIST,
@@ -153,7 +172,9 @@ describe('a partial answer', () => {
       optimistic: false,
     });
     expect(
-      answered?.shoppingLists.edges.find(({ node }) => node.id === 'b')?.node,
+      answered?.me.shoppingListsConnection.edges.find(
+        ({ node }) => node.id === 'b',
+      )?.node,
     ).toMatchObject({ name: 'B moved', description: 'held' });
   });
 

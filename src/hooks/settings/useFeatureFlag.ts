@@ -22,6 +22,7 @@ export const useFeatureFlag = (flag: FeatureFlag): boolean => {
   const answer = data ?? previousData;
   if (!buildAllows(flag)) return false;
   if (!isServerOwned(flag)) return true;
-  if (!answer) return false;
-  return serverFlagsOf(answer.myFeatureFlags)[flag] ?? false;
+  const me = answer?.me;
+  if (!me) return false;
+  return serverFlagsOf(me.featureFlags)[flag] ?? false;
 };

@@ -32,7 +32,10 @@ export type HomeCreator = {
 /** The id a placeholder membership carries: the server mints the real one. */
 export const placeholderMembershipId = (homeId: string) => `${homeId}:owner`;
 
-/** Writes the home and its creator's membership, and lists it in `homes`. */
+/**
+ * Writes the home and its creator's membership, and lists it in
+ * `me.homesConnection`.
+ */
 export function writeLocalHome(
   cache: ApolloCache,
   id: string,

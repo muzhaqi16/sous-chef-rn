@@ -5,6 +5,7 @@ import {
   createRemoveFromQueryConnectionUpdater,
   createAddToParentConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
+  createRemoveFromMeConnectionUpdater,
   skipUnmatchedFilterVariants,
   safeEvict,
   safeEvictMany,
@@ -1106,12 +1107,15 @@ describe('direct cache helpers', () => {
 describe('an evicting removal', () => {
   const HOMES = gql`
     query EvictingRemovalProbe {
-      homes {
-        totalCount
-        edges {
-          node {
-            id
-            name
+      me {
+        id
+        homesConnection {
+          totalCount
+          edges {
+            node {
+              id
+              name
+            }
           }
         }
       }
@@ -1133,34 +1137,47 @@ describe('an evicting removal', () => {
     seedQuery(cache, {
       query: HOMES,
       data: {
-        homes: {
-          __typename: 'HomeConnection',
-          totalCount: 2,
-          edges: [
-            { __typename: 'HomeEdge', node: node('home-1') },
-            { __typename: 'HomeEdge', node: node('home-2') },
-          ],
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          homesConnection: {
+            __typename: 'HomeConnection',
+            totalCount: 2,
+            edges: [
+              { __typename: 'HomeEdge', node: node('home-1') },
+              { __typename: 'HomeEdge', node: node('home-2') },
+            ],
+          },
         },
       },
     });
 
-    createRemoveFromQueryConnectionUpdater('homes', 'Home')(cache, 'home-2', {
-      evictItem: true,
-    });
+    createRemoveFromMeConnectionUpdater('homesConnection', 'Home')(
+      cache,
+      'home-2',
+      { evictItem: true },
+    );
     seedFragment(cache, {
       fragment: STUB,
       data: { __typename: 'Home', id: 'home-2' },
     });
 
     const read = cache.diff<{
-      homes: {
-        totalCount: number;
-        edges: { node: { id: string } }[];
+      me: {
+        homesConnection: {
+          totalCount: number;
+          edges: { node: { id: string } }[];
+        };
       };
     }>({ query: HOMES, returnPartialData: false, optimistic: false });
     expect(read.complete).toBe(true);
     expect(read.result).toMatchObject({
-      homes: { totalCount: 1, edges: [{ node: { id: 'home-1' } }] },
+      me: {
+        homesConnection: {
+          totalCount: 1,
+          edges: [{ node: { id: 'home-1' } }],
+        },
+      },
     });
   });
 });

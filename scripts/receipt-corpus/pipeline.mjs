@@ -113,7 +113,7 @@ const graphql = async (token, query, variables) => {
 const LOGIN = `mutation Login($input: LoginInput!) {
   login(input: $input) {
     __typename
-    ... on AuthPayload { accessToken }
+    ... on AuthPayload { session { accessToken } }
     ... on Error { code message }
   }
 }`;
@@ -154,10 +154,10 @@ const RESOLVE = `query ResolveReceiptLines($input: ResolveReceiptLinesInput!) {
 const tokens = [];
 for (const account of accounts) {
   const { login } = await graphql(null, LOGIN, { input: account });
-  if (!login.accessToken) {
+  if (!login.session?.accessToken) {
     throw new Error(`${account.email}: ${login.code} ${login.message}`);
   }
-  tokens.push(login.accessToken);
+  tokens.push(login.session.accessToken);
 }
 
 const files = readdirSync(corpus)

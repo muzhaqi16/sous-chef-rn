@@ -455,7 +455,6 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
     document: CompleteShoppingListDocument,
     fields: {
       status: ListStatus.Completed,
-      isCompleted: true,
       completedShopDate: NOW,
     },
   },
@@ -463,12 +462,10 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
     document: MarkShoppingListActiveDocument,
     before: {
       status: ListStatus.Completed,
-      isCompleted: true,
       completedShopDate: NOW,
     },
     fields: {
       status: ListStatus.Active,
-      isCompleted: false,
       completedShopDate: null,
     },
   },
@@ -478,7 +475,7 @@ const LIST_FIELDS: Record<string, ListFieldsCase> = {
   },
   MarkAsTemplate: {
     document: MarkAsTemplateDocument,
-    fields: { isTemplate: true, templateName: 'Weekly shop' },
+    fields: { status: ListStatus.Template, templateName: 'Weekly shop' },
   },
   CreateRecurringShoppingList: {
     document: CreateRecurringShoppingListDocument,

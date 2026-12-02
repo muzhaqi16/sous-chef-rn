@@ -226,8 +226,6 @@ function completeList(
       homeId,
       home: homeId ? { __typename: 'Home', id: homeId } : null,
       status: ListStatus.Active,
-      isCompleted: false,
-      isTemplate: false,
       isRecurring: false,
       isPublic: false,
       canMoveToPantry: true,

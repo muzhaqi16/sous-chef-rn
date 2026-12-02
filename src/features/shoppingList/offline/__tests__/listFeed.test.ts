@@ -6,6 +6,7 @@ import {
   SyncPageStatus,
   SyncPokeKind,
   SyncScopeKind,
+  ListStatus,
 } from '#graphql/generated/schemaTypes';
 import { seedQuery } from '#/test-utils/apolloMockProvider';
 import {
@@ -49,7 +50,7 @@ const list = (totalItems: number) => ({
   id: LIST,
   version: 2,
   homeId: 'home-1',
-  isTemplate: false,
+  status: ListStatus.Active,
   totalItems,
 });
 
@@ -293,11 +294,15 @@ describe('a list the person no longer reaches', () => {
       query: GetShoppingListsLiteDocument,
       variables: { first: 50 },
       data: {
-        shoppingLists: {
-          edges: [
-            { node: { __typename: 'ShoppingList', id: LIST } },
-            { node: { __typename: 'ShoppingList', id: 'list-2' } },
-          ],
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          shoppingListsConnection: {
+            edges: [
+              { node: { __typename: 'ShoppingList', id: LIST } },
+              { node: { __typename: 'ShoppingList', id: 'list-2' } },
+            ],
+          },
         },
       },
     });
@@ -316,7 +321,7 @@ describe('a list the person no longer reaches', () => {
           query: GetShoppingListsLiteDocument,
           variables: { first: 50 },
         })
-        ?.shoppingLists.edges.map(edge => edge.node.id),
+        ?.me?.shoppingListsConnection.edges.map(edge => edge.node.id),
     ).toEqual(['list-2']);
   });
 });

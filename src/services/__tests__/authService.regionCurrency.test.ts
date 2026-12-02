@@ -96,8 +96,10 @@ const loginOk = (settings: Settings) => ({
   data: {
     login: {
       __typename: 'AuthPayload',
-      accessToken: 'access',
-      refreshToken: 'refresh',
+      session: {
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      },
       user: user(settings),
     },
   },

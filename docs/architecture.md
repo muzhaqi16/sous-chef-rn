@@ -314,7 +314,7 @@ each. The fork's `appConfig.featureFlags` overrides the default, and a build's
 flag only through `useFeatureFlag`, except launch code that runs before React,
 which asks `buildAllows` (`src/config/buildFlags.ts`), the build's half of the same answer. A flag the server owns
 (`src/config/serverFeatureFlags.ts` maps each `FeatureFlagName`) is on only where
-the build allows it AND the user's `myFeatureFlags` entry is `enabled`, which is
+the build allows it AND the user's `me.featureFlags` entry is `enabled`, which is
 true exactly when its state is `ON`: a feature that needs a plan the user lacks
 (`UPGRADE_REQUIRED`) reads as off. It is off until the first answer, and the
 cached answer holds offline; a `FEATURE_DISABLED` or `PREMIUM_REQUIRED` refusal

@@ -71,12 +71,13 @@ export const offerSavedFolder = (cache: ApolloCache, folder: string): void => {
   cache.updateQuery<SavedRecipeFoldersQuery>(
     { query: SavedRecipeFoldersDocument },
     existing => {
-      if (!existing || existing.savedRecipeFolders.includes(folder)) {
+      if (!existing?.me || existing.me.savedRecipeFolders.includes(folder)) {
         return existing;
       }
+      const { me } = existing;
       return {
         ...existing,
-        savedRecipeFolders: [...existing.savedRecipeFolders, folder],
+        me: { ...me, savedRecipeFolders: [...me.savedRecipeFolders, folder] },
       };
     },
   );

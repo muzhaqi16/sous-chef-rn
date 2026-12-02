@@ -41,6 +41,7 @@ import {
   StoreDepartment,
   SyncPageStatus,
   SyncScopeKind,
+  ListStatus,
 } from '#graphql/generated/schemaTypes';
 import { authService } from '#services/authService';
 import { storage } from '#store/deviceStorage';
@@ -673,7 +674,11 @@ export class ListServer {
           endCursor: null,
           hasMore: false,
           rows: [
-            { ...this.listRow(list), homeId: null, isTemplate: false },
+            {
+              ...this.listRow(list),
+              homeId: null,
+              status: ListStatus.Active,
+            },
             ...this.linesOf(list.id).map(line => this.lineRow(line)),
           ],
         },
@@ -683,13 +688,20 @@ export class ListServer {
     GetShoppingListsLite: () => {
       const lists = [...this.lists.values()];
       return {
-        shoppingLists: {
-          edges: lists.map(list => ({
-            cursor: list.id,
-            node: this.listRow(list),
-          })),
-          pageInfo: { hasNextPage: false, endCursor: lists.at(-1)?.id ?? null },
-          totalCount: lists.length,
+        me: {
+          __typename: 'User',
+          id: useStore.getState().user?.id ?? USER.id,
+          shoppingListsConnection: {
+            edges: lists.map(list => ({
+              cursor: list.id,
+              node: this.listRow(list),
+            })),
+            pageInfo: {
+              hasNextPage: false,
+              endCursor: lists.at(-1)?.id ?? null,
+            },
+            totalCount: lists.length,
+          },
         },
       };
     },
@@ -907,8 +919,7 @@ export class ListSyncHarness {
   readonly server = new ListServer();
   readonly log = operationLog();
   client!: ApolloClient;
-  private rendered: RenderHookResult<ListView, object> | null =
-    null;
+  private rendered: RenderHookResult<ListView, object> | null = null;
   private latest: ListView | null = null;
   /** Every render, in order, for what must hold "throughout". */
   readonly renders: ListView[] = [];

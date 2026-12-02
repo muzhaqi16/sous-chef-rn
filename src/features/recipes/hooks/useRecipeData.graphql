@@ -21,7 +21,6 @@ fragment useRecipeData_recipe on Recipe {
     sodium
   }
   status
-  isPublished
   publishedAt
   reviewNote
   # The author's edit to a PUBLISHED recipe, held for review while the recipe

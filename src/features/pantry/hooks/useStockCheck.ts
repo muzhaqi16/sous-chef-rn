@@ -19,6 +19,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { formatReading, readingOf, type ReadingSystem } from '#domain/measure';
 import { stillGoodMove, type StillGoodMove } from '#domain/expiry';
 import { useTranslation } from '#i18n';
+import { dedupeById } from '#utils/dedupeById';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import type { StockCheckInputs } from '#features/pantry/offline/localWrites';
 import {
@@ -356,7 +357,12 @@ export function useStockCheckOf(
   // skipToken keeps the last run's answer, which is another reminder's.
   const held =
     ids && sameIds(variables.ids, ids) ? data?.pantryItemsByIds : undefined;
-  const rows: StockCheckRow[] = (held ?? []).map(stack =>
+  // One entry per id: a gone stack reads null, and two ids merged into one
+  // stack read it twice.
+  const stacks = dedupeById(
+    (held ?? []).flatMap(stack => (stack ? [stack] : [])),
+  );
+  const rows: StockCheckRow[] = stacks.map(stack =>
     toStockCheckRow(stack, stack.pantryId, system, true, today),
   );
   const state: DataState = useDataState({

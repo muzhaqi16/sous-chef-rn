@@ -38,19 +38,23 @@ const homesMock = (
 ) =>
   recordMock(GetHomesDocument, {
     data: {
-      homes: {
-        edges: homes.map(home => ({
-          cursor: home.id,
-          node: {
-            id: home.id,
-            name: home.name,
-            pantriesConnection: {
-              edges: home.pantries.map((id, index) => ({
-                node: { id, isDefault: index === 0 },
-              })),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        homesConnection: {
+          edges: homes.map(home => ({
+            cursor: home.id,
+            node: {
+              id: home.id,
+              name: home.name,
+              pantriesConnection: {
+                edges: home.pantries.map((id, index) => ({
+                  node: { id, isDefault: index === 0 },
+                })),
+              },
             },
-          },
-        })),
+          })),
+        },
       },
     },
   });
@@ -58,11 +62,15 @@ const homesMock = (
 const listsMock = (lists: { id: string }[] = []) =>
   recordMock(GetShoppingListsLiteDocument, {
     data: {
-      shoppingLists: {
-        edges: lists.map(list => ({
-          cursor: list.id,
-          node: { id: list.id, isDefault: true },
-        })),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          edges: lists.map(list => ({
+            cursor: list.id,
+            node: { id: list.id, isDefault: true },
+          })),
+        },
       },
     },
   });
@@ -156,17 +164,21 @@ describe('useOnboardingSetup, a read that fails', () => {
     seedQuery(cache, {
       query: GetHomesDocument,
       data: {
-        homes: {
-          edges: [
-            {
-              cursor: 'home-1',
-              node: {
-                id: 'home-1',
-                name: 'Home',
-                pantriesConnection: { edges: [] },
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          homesConnection: {
+            edges: [
+              {
+                cursor: 'home-1',
+                node: {
+                  id: 'home-1',
+                  name: 'Home',
+                  pantriesConnection: { edges: [] },
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
     });

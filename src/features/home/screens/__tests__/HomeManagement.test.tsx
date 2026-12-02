@@ -62,24 +62,28 @@ const CABIN: Held = { id: 'home-2', name: 'Cabin' };
 /** The homes read, the person holding the role stated in each (owner by default). */
 const homesRead = (homes: Held[]): MockDataFor<typeof GetHomesDocument> => {
   const data = homesData(homes);
+  const { me } = data;
   return {
     ...data,
-    homes: {
-      ...data.homes,
-      edges: data.homes.edges.map(edge => {
-        const held = homes.find(home => home.id === edge.node.id);
-        return {
-          ...edge,
-          node: {
-            ...edge.node,
-            myMembership: {
-              ...edge.node.myMembership,
-              role: held?.role ?? MembershipRole.Owner,
-              canInviteOthers: held?.canInviteOthers ?? true,
+    me: me && {
+      ...me,
+      homesConnection: {
+        ...me.homesConnection,
+        edges: me.homesConnection.edges.map(edge => {
+          const held = homes.find(home => home.id === edge.node.id);
+          return {
+            ...edge,
+            node: {
+              ...edge.node,
+              myMembership: {
+                ...edge.node.myMembership,
+                role: held?.role ?? MembershipRole.Owner,
+                canInviteOthers: held?.canInviteOthers ?? true,
+              },
             },
-          },
-        };
-      }),
+          };
+        }),
+      },
     },
   };
 };

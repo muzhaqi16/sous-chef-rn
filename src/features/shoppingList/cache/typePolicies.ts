@@ -79,6 +79,14 @@ export const shoppingListTypePolicies: TypePolicies = {
       },
     },
   },
+  User: {
+    fields: {
+      // Not keyed on page size: a picker asking for fewer lists reads the
+      // collection the overview holds, offline included. `cache.modify` by
+      // field name still reaches every stored variant.
+      shoppingListsConnection: mergeConnectionByNodeId(['filters']),
+    },
+  },
   Query: {
     fields: {
       shoppingList: readByIdFromCache('ShoppingList'),
@@ -86,10 +94,6 @@ export const shoppingListTypePolicies: TypePolicies = {
       // An event read-back's (`ShoppingListItemsForEvents`): each batch names
       // other ids, so one slot, or the persisted cache keeps every batch's list.
       shoppingListItemsByIds: { keyArgs: false },
-      // Not keyed on page size: a picker asking for fewer lists reads the
-      // collection the overview holds, offline included. `cache.modify` by
-      // field name still reaches every stored variant.
-      shoppingLists: mergeConnectionByNodeId(['filters', 'homeId', 'orderBy']),
     },
   },
 };

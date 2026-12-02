@@ -24,7 +24,6 @@ const LIST = {
   name: 'Groceries',
   isDefault: false,
   status: 'ACTIVE',
-  isCompleted: false,
   completedShopDate: null,
   budgetAmount: null,
   currency: 'USD',

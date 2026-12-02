@@ -141,7 +141,6 @@ const makeBackendRecipe = (
   diets: [],
   freeOf: [],
   status: RecipeStatus.Draft,
-  isPublished: false,
   publishedAt: null,
   reviewNote: null,
   pendingRevision: null,

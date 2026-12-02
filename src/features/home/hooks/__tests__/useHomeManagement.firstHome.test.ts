@@ -82,14 +82,18 @@ beforeEach(() => {
 const noHomesMock = () =>
   recordMock(GetHomesDocument, {
     data: {
-      homes: {
-        __typename: 'HomeConnection',
-        edges: [],
-        totalCount: 0,
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        homesConnection: {
+          __typename: 'HomeConnection',
+          edges: [],
+          totalCount: 0,
+          pageInfo: {
+            __typename: 'PageInfo',
+            hasNextPage: false,
+            endCursor: null,
+          },
         },
       },
     },

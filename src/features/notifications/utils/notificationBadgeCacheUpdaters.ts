@@ -1,26 +1,26 @@
 import type { ApolloCache } from '@apollo/client';
-import type {
-  NotificationSummary,
-  Query,
-} from '#graphql/generated/schemaTypes';
+import type { NotificationSummary, User } from '#graphql/generated/schemaTypes';
+import { meCacheId } from '#apollo/utils/meCacheId';
 
 /**
- * Moves the cached badge (`Query.notificationSummary`) for a write the server
- * has not answered yet, so a queued write shows at once. A response states the
+ * Moves the cached badge (`me.notificationSummary`) for a write the server has
+ * not answered yet, so a queued write shows at once. A response states the
  * summary and normalization settles it, so none of these runs after one.
  */
 
 type Badge = Pick<NotificationSummary, 'unreadCount' | 'hasUrgent'>;
 
 /**
- * The cache id `ROOT_QUERY.notificationSummary` points at, or undefined before
- * a query has loaded the badge. `cache.modify` reads here: returning `existing`
- * unchanged writes nothing.
+ * The cache id the signed-in user's `notificationSummary` points at, or
+ * undefined before a query has loaded the badge. `cache.modify` reads here:
+ * returning `existing` unchanged writes nothing.
  */
 function cachedSummaryId(cache: ApolloCache): string | undefined {
+  const me = meCacheId(cache);
+  if (!me) return undefined;
   let id: string | undefined;
-  cache.modify<Pick<Query, 'notificationSummary'>>({
-    id: 'ROOT_QUERY',
+  cache.modify<Pick<User, 'notificationSummary'>>({
+    id: me,
     fields: {
       notificationSummary: (existing, { isReference }) => {
         if (isReference(existing)) id = existing.__ref;

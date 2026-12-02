@@ -151,8 +151,9 @@ async function openRecipe({
         recordMock(RecipeMissingIngredientsDocument, { held: true }).mock,
         recordMock(MySavedRecipesDocument, { held: true }).mock,
         recordMock(GetDietaryProfileDocument, { held: true }).mock,
-        recordMock(MyFeatureFlagsDocument, { data: { myFeatureFlags: [] } })
-          .mock,
+        recordMock(MyFeatureFlagsDocument, {
+          data: { me: { id: 'user-1', featureFlags: [] } },
+        }).mock,
         listsRead([ownShoppingList('list-1', 'Groceries')]).mock,
       ],
     },

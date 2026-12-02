@@ -163,7 +163,10 @@ const readListItems = batchedEventRead(async (client, ids) => {
     { ids },
     'ShoppingListItem',
   );
-  return data ? data.shoppingListItemsByIds.map(item => item.id) : null;
+  // A null entry is a line gone or unreadable: it reads as not returned.
+  return data
+    ? data.shoppingListItemsByIds.flatMap(item => (item ? [item.id] : []))
+    : null;
 });
 
 export function useShoppingListSubscriptions(userId?: string) {

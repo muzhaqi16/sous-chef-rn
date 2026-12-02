@@ -68,15 +68,15 @@ const seed = (
 ) => {
   const data: QueryDataFor<typeof GetNotificationsDocument> = {
     __typename: 'Query',
-    notificationSummary: {
-      __typename: 'NotificationSummary',
-      id: USER,
-      unreadCount: unread,
-      hasUrgent: false,
-    },
     me: {
       __typename: 'User',
       id: USER,
+      notificationSummary: {
+        __typename: 'NotificationSummary',
+        id: USER,
+        unreadCount: unread,
+        hasUrgent: false,
+      },
       notificationsConnection: {
         __typename: 'NotificationConnection',
         edges: rows.map(([id, status]) => ({
@@ -108,8 +108,8 @@ const feed = (cache: InMemoryCache) =>
     ?.me?.notificationsConnection.edges.map(edge => edge.node.id);
 
 const badge = (cache: InMemoryCache): number =>
-  cache.readQuery({ query: NotificationSummaryDocument })?.notificationSummary
-    .unreadCount ?? -1;
+  cache.readQuery({ query: NotificationSummaryDocument })?.me
+    ?.notificationSummary?.unreadCount ?? -1;
 
 describe('notification cache writes', () => {
   let cache: InMemoryCache;

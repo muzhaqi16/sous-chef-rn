@@ -14,7 +14,6 @@ const LIST_FRAGMENT = gql`
   fragment useCompleteShoppingList_list on ShoppingList {
     id
     status
-    isCompleted
     completedShopDate
     version
     updatedAt
@@ -25,7 +24,6 @@ const LIST = {
   __typename: 'ShoppingList',
   id: 'list-1',
   status: 'ACTIVE',
-  isCompleted: false,
   completedShopDate: null,
   version: 1,
   updatedAt: '2026-01-01T00:00:00Z',
@@ -34,7 +32,6 @@ const LIST = {
 const readState = (cache: ReturnType<typeof seedCache>) =>
   cache.readFragment<{
     status: string;
-    isCompleted: boolean;
     completedShopDate: string | null;
   }>({
     id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
@@ -73,7 +70,6 @@ describe('useCompleteShoppingList', () => {
       const promise = result.current.completeList('list-1');
       // Synchronous permanent write — visible before the mutation settles.
       expect(readState(cache)?.status).toBe('COMPLETED');
-      expect(readState(cache)?.isCompleted).toBe(true);
       resolved = await promise;
     });
 
@@ -111,7 +107,6 @@ describe('useCompleteShoppingList', () => {
     expect(resolved).toBe(false);
     await drainTimers();
     expect(readState(cache)?.status).toBe('ACTIVE');
-    expect(readState(cache)?.isCompleted).toBe(false);
   });
 
   it('reactivate writes ACTIVE optimistically and returns true on success', async () => {
@@ -119,7 +114,6 @@ describe('useCompleteShoppingList', () => {
       {
         ...LIST,
         status: 'COMPLETED',
-        isCompleted: true,
         completedShopDate: '2026-01-05T00:00:00Z',
       },
     ]);
@@ -138,7 +132,6 @@ describe('useCompleteShoppingList', () => {
                 shoppingList: {
                   id: 'list-1',
                   status: 'ACTIVE',
-                  isCompleted: false,
                   completedShopDate: null,
                   updatedAt: '2026-01-06T00:00:00Z',
                   version: 2,
@@ -154,7 +147,6 @@ describe('useCompleteShoppingList', () => {
     await drained(async () => {
       const promise = result.current.reactivateList('list-1');
       expect(readState(cache)?.status).toBe('ACTIVE');
-      expect(readState(cache)?.isCompleted).toBe(false);
       resolved = await promise;
     });
 

@@ -69,8 +69,10 @@ const signedIn = () =>
     data: {
       login: {
         __typename: 'AuthPayload',
-        accessToken: 'at',
-        refreshToken: 'rt',
+        session: {
+          accessToken: 'at',
+          refreshToken: 'rt',
+        },
         user: {
           __typename: 'User',
           id: 'u1',

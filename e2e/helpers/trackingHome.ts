@@ -49,12 +49,16 @@ async function deleteHome(homeId: string): Promise<void> {
  * never a spec home (a left-over one would be restored by every spec after it).
  */
 async function deleteLeftOverHomes(): Promise<string | null> {
-  const { homes } = await asTestUser<{
-    homes: {
-      edges: { node: { id: string; name: string; isDefault: boolean } }[];
-    };
-  }>('{ homes(first: 50) { edges { node { id name isDefault } } } }');
-  const all = homes.edges.map(edge => edge.node);
+  const { me } = await asTestUser<{
+    me: {
+      homesConnection: {
+        edges: { node: { id: string; name: string; isDefault: boolean } }[];
+      };
+    } | null;
+  }>(
+    '{ me { id homesConnection(first: 50) { edges { node { id name isDefault } } } } }',
+  );
+  const all = me?.homesConnection.edges.map(edge => edge.node) ?? [];
   const now = Date.now();
   const leftOver = all.filter(home => {
     const opened = SPEC_HOME.exec(home.name)?.[1];

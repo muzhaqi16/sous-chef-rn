@@ -7,7 +7,7 @@ import type {
 } from '#apollo/feed/types';
 import { readWholeScope } from '#apollo/feed/readWholeScope';
 import { isHeld } from '#apollo/utils/writeLocalEntity';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { ListStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { removeCollaboratorFromShoppingListCache } from '../cache/collaborators';
 import {
@@ -112,11 +112,10 @@ function replacing(
           collaborators.push(row.id);
           break;
         case 'ShoppingList':
-          if (gained && !row.isTemplate) {
+          if (gained && row.status !== ListStatus.Template) {
             addShoppingListToQueryCache(cache, {
               __typename: row.__typename,
               id: row.id,
-              homeId: row.homeId ?? null,
             });
           }
           break;

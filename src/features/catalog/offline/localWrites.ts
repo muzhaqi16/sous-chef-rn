@@ -68,10 +68,7 @@ import {
   RemoveUsualStoreDocument,
   UpdateUsualStoreDocument,
 } from '#features/catalog/hooks/useUsualStoreWrites.generated';
-import {
-  MarkSuggestionActiveDocument,
-  MarkSuggestionDismissedDocument,
-} from '#operations/item/item.generated';
+import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
 
 const locationRef = (id: string) => ({ __typename: 'StorageLocation', id });
 
@@ -240,12 +237,23 @@ export const removeUsualStore: LocalWrite<UsualStoreInputs> = {
   },
 };
 
-export type DismissSuggestionInputs = { parent: SuggestionParent };
+export type SuggestionDismissalInputs = {
+  parent: SuggestionParent;
+  /** The entries a dismissal takes, which an Undo puts back. */
+  held: HeldSuggestion[];
+};
 
 const itemIdOf = ({ input }: OperationVariables): string | undefined => {
   const value: unknown = input;
   return isRecord(value) && typeof value.itemId === 'string'
     ? value.itemId
+    : undefined;
+};
+
+const dismissedOf = ({ input }: OperationVariables): boolean | undefined => {
+  const value: unknown = input;
+  return isRecord(value) && typeof value.dismissed === 'boolean'
+    ? value.dismissed
     : undefined;
 };
 
@@ -257,40 +265,25 @@ const suggestionOf = {
   },
 };
 
-const leaveSuggestions: LocalWrite<DismissSuggestionInputs>['apply'] = (
-  cache,
-  { variables, inputs: { parent } },
-) => {
-  const itemId = itemIdOf(variables);
-  if (itemId) hideSuggestion(cache, parent, itemId);
-};
-
-export const dismissSuggestion: LocalWrite<DismissSuggestionInputs> = {
-  ...suggestionOf,
-  apply: leaveSuggestions,
-  // The answer states no list.
-  commit: leaveSuggestions,
-};
-
-export type UndoDismissalInputs = {
-  parent: SuggestionParent;
-  held: HeldSuggestion[];
-};
-
-const returnSuggestion: LocalWrite<UndoDismissalInputs>['apply'] = (
+/** A dismissal takes the item's entries; an Undo puts back the ones it took. */
+const showDismissal: LocalWrite<SuggestionDismissalInputs>['apply'] = (
   cache,
   { variables, inputs: { parent, held } },
 ) => {
   const itemId = itemIdOf(variables);
-  if (itemId) putSuggestionsBack(cache, parent, itemId, held);
+  const dismissed = dismissedOf(variables);
+  if (!itemId || dismissed === undefined) return;
+  if (dismissed) hideSuggestion(cache, parent, itemId);
+  else putSuggestionsBack(cache, parent, itemId, held);
 };
 
-export const undoDismissal: LocalWrite<UndoDismissalInputs> = {
-  ...suggestionOf,
-  apply: returnSuggestion,
-  // The answer states no list.
-  commit: returnSuggestion,
-};
+export const updateSuggestionDismissal: LocalWrite<SuggestionDismissalInputs> =
+  {
+    ...suggestionOf,
+    apply: showDismissal,
+    // The answer states no list.
+    commit: showDismissal,
+  };
 
 // Each document this feature sends as a local write, bound to its write.
 export const createStorageLocationWrite = bindLocalWrite(
@@ -325,13 +318,9 @@ export const removeUsualStoreWrite = bindLocalWrite(
   RemoveUsualStoreDocument,
   removeUsualStore,
 );
-export const markSuggestionDismissedWrite = bindLocalWrite(
-  MarkSuggestionDismissedDocument,
-  dismissSuggestion,
-);
-export const markSuggestionActiveWrite = bindLocalWrite(
-  MarkSuggestionActiveDocument,
-  undoDismissal,
+export const updateSuggestionDismissalWrite = bindLocalWrite(
+  UpdateSuggestionDismissalDocument,
+  updateSuggestionDismissal,
 );
 
 // What the storage location writes change in the replica's rows, while

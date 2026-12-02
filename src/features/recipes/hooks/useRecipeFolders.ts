@@ -4,14 +4,14 @@ import { SavedRecipeFoldersDocument } from '#features/recipes/graphql/recipe.gen
 
 /**
  * Hook to get folder names for saved recipes
- * Uses the dedicated savedRecipeFolders query for efficiency
+ * Uses the dedicated `me.savedRecipeFolders` query for efficiency
  */
 export function useRecipeFolders() {
   const { data, loading, error, refetch } = useQuery(
     SavedRecipeFoldersDocument,
     {},
   );
-  const folders = data?.savedRecipeFolders ?? [];
+  const folders = data?.me?.savedRecipeFolders ?? [];
   const state = useDataState({
     loading,
     error,

@@ -16,7 +16,11 @@ import { useShoppingListsLite } from '../useShoppingListsLite';
 const listEdge = (
   id: string,
   name: string,
-): MockPart<GetShoppingListsLiteQuery['shoppingLists']['edges'][number]> => ({
+): MockPart<
+  NonNullable<
+    GetShoppingListsLiteQuery['me']
+  >['shoppingListsConnection']['edges'][number]
+> => ({
   __typename: 'ShoppingListEdge',
   cursor: id,
   node: { __typename: 'ShoppingList', id, name },
@@ -25,14 +29,18 @@ const listEdge = (
 function overviewMock() {
   return recordMock(GetShoppingListsLiteDocument, {
     data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        totalCount: 2,
-        edges: [listEdge('sl-1', 'Weekly'), listEdge('sl-2', 'Party')],
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          __typename: 'ShoppingListConnection',
+          totalCount: 2,
+          edges: [listEdge('sl-1', 'Weekly'), listEdge('sl-2', 'Party')],
+          pageInfo: {
+            __typename: 'PageInfo',
+            hasNextPage: false,
+            endCursor: null,
+          },
         },
       },
     },
@@ -75,7 +83,9 @@ describe('useShoppingListsLite, a read that fails', () => {
     const { result } = renderHookWithApollo(() => useShoppingListsLite(), {
       operationMocks: [
         recordMock(GetShoppingListsLiteDocument, {
-          data: { shoppingLists: { edges: [] } },
+          data: {
+            me: { id: 'user-1', shoppingListsConnection: { edges: [] } },
+          },
         }).mock,
       ],
     });
@@ -105,16 +115,20 @@ function serverMock() {
         typeof vars.first === 'number' ? vars.first : SERVER_DEFAULT_PAGE;
       const size = Math.min(first, ALL_LISTS);
       return {
-        shoppingLists: {
-          __typename: 'ShoppingListConnection',
-          totalCount: ALL_LISTS,
-          edges: Array.from({ length: size }, (_, i) =>
-            listEdge(`sl-${i + 1}`, `List ${i + 1}`),
-          ),
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: size < ALL_LISTS,
-            endCursor: `c${size}`,
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          shoppingListsConnection: {
+            __typename: 'ShoppingListConnection',
+            totalCount: ALL_LISTS,
+            edges: Array.from({ length: size }, (_, i) =>
+              listEdge(`sl-${i + 1}`, `List ${i + 1}`),
+            ),
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: size < ALL_LISTS,
+              endCursor: `c${size}`,
+            },
           },
         },
       };
@@ -149,10 +163,9 @@ describe('useShoppingListsLite', () => {
       query: GetShoppingListsLiteDocument,
       variables: {},
     });
-    expect(offlineRead?.shoppingLists.edges.map(e => e.node.id)).toEqual([
-      'sl-1',
-      'sl-2',
-    ]);
+    expect(
+      offlineRead?.me?.shoppingListsConnection.edges.map(e => e.node.id),
+    ).toEqual(['sl-1', 'sl-2']);
 
     // The network never answers: what shows is the cache's.
     const pending = recordMock(GetShoppingListsLiteDocument, { held: true });
@@ -178,16 +191,20 @@ describe('useShoppingListsLite', () => {
 
     const shortPage = recordMock(GetShoppingListsLiteDocument, {
       data: {
-        shoppingLists: {
-          __typename: 'ShoppingListConnection',
-          totalCount: ALL_LISTS,
-          edges: Array.from({ length: SERVER_DEFAULT_PAGE }, (_, i) =>
-            listEdge(`sl-${i + 1}`, `List ${i + 1}`),
-          ),
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: true,
-            endCursor: `c${SERVER_DEFAULT_PAGE}`,
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          shoppingListsConnection: {
+            __typename: 'ShoppingListConnection',
+            totalCount: ALL_LISTS,
+            edges: Array.from({ length: SERVER_DEFAULT_PAGE }, (_, i) =>
+              listEdge(`sl-${i + 1}`, `List ${i + 1}`),
+            ),
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: true,
+              endCursor: `c${SERVER_DEFAULT_PAGE}`,
+            },
           },
         },
       },
@@ -205,7 +222,7 @@ describe('useShoppingListsLite', () => {
     const held = cache.readQuery({
       query: GetShoppingListsLiteDocument,
       variables: {},
-    })?.shoppingLists;
+    })?.me?.shoppingListsConnection;
     expect(held?.edges).toHaveLength(ALL_LISTS);
     expect(held?.pageInfo).toEqual(
       expect.objectContaining({ hasNextPage: false, endCursor: 'c30' }),

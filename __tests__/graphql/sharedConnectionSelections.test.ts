@@ -48,9 +48,7 @@ const mergedConnectionFields = (): string[] => {
         ...declarations.matchAll(
           /^\s*(\w+):\s*(?:\.\.\.)?mergeConnectionByNodeId\(/gm,
         ),
-      ]
-        .map(m => m[1]!)
-        .filter(name => name !== 'homes'),
+      ].map(m => m[1]!),
     ),
   ];
 };

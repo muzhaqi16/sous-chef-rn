@@ -18,7 +18,7 @@ export function useHomeQuery() {
 
   // Preserve homes data even when the query fails, to prevent cascade
   // failures. Each node carries `id` + `isDefault` directly.
-  const homes = usePreservedNodes(data?.homes, 'GetHomes');
+  const homes = usePreservedNodes(data?.me?.homesConnection, 'GetHomes');
 
   // Derive default home from isDefault field (no separate query needed)
   const remoteDefaultHomeId = homes.find(h => h.isDefault)?.id ?? null;
@@ -68,7 +68,7 @@ export function useHomeQuery() {
     loading,
     // A home list with zero homes is still an answer; a `data` the server
     // answered with errors and no list is the failure, never "0 homes".
-    hasResult: data?.homes != null || homes.length > 0,
+    hasResult: data?.me?.homesConnection != null || homes.length > 0,
     stats,
     refetch: memoizedRefetch,
   };

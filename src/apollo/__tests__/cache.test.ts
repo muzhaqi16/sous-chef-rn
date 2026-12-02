@@ -76,8 +76,13 @@ const pagedConnection = (
 };
 
 const LISTS_QUERY = parse(
-  `query Lists($homeId: ID, $first: Int) { shoppingLists(homeId: $homeId, first: $first) { ${CONNECTION} } }`,
+  `query Lists($filters: ShoppingListFilters, $first: Int) { me { id shoppingListsConnection(filters: $filters, first: $first) { ${CONNECTION} } } }`,
 );
+
+/** The signed-in user, holding `shoppingListsConnection` as answered. */
+const meWithLists = (shoppingListsConnection: object | null) => ({
+  me: { __typename: 'User', id: 'user-1', shoppingListsConnection },
+});
 
 describe('makeCache', () => {
   it('returns an InMemoryCache', () => {
@@ -224,39 +229,39 @@ describe('a cursorless refetch of ShoppingList.itemsConnection is authoritative 
 });
 
 describe('connections keyed on their real arguments', () => {
-  it('Query.shoppingLists serves every page size from one held collection per home', () => {
+  it('User.shoppingListsConnection serves every page size from one held collection per filter', () => {
     const cache = makeCache();
-    const write = (
-      variables: { homeId: string; first: number },
-      ids: string[],
-      page?: Page,
-    ) =>
+    type Variables = { filters?: { status: string }; first: number };
+    const TEMPLATES = { status: 'TEMPLATE' };
+    const write = (variables: Variables, ids: string[], page?: Page) =>
       seedQuery(cache, {
         query: LISTS_QUERY,
         variables,
-        data: { shoppingLists: pageOf('ShoppingList', ids, page) },
+        data: meWithLists(pageOf('ShoppingList', ids, page)),
       });
-    const readIds = (variables: { homeId: string; first: number }) =>
+    const readIds = (variables: Variables) =>
       idsOf(
-        cache.readQuery<{ shoppingLists: ConnectionRead }>({
+        cache.readQuery<{
+          me: { shoppingListsConnection: ConnectionRead } | null;
+        }>({
           query: LISTS_QUERY,
           variables,
-        })?.shoppingLists,
+        })?.me?.shoppingListsConnection,
       );
-    write({ homeId: 'h1', first: 50 }, idRange('sl-', 30));
-    write({ homeId: 'h2', first: 50 }, ['other']);
+    write({ first: 50 }, idRange('sl-', 30));
+    write({ filters: TEMPLATES, first: 50 }, ['other']);
 
     // A picker asking for a smaller page reads what the overview holds,
     // with no request of its own (offline included).
-    expect(readIds({ homeId: 'h1', first: 20 })).toEqual(idRange('sl-', 30));
+    expect(readIds({ first: 20 })).toEqual(idRange('sl-', 30));
 
     // Its own first page, when it lands, does not truncate the overview.
-    write({ homeId: 'h1', first: 20 }, idRange('sl-', 20), {
+    write({ first: 20 }, idRange('sl-', 20), {
       hasNextPage: true,
       totalCount: 30,
     });
-    expect(readIds({ homeId: 'h1', first: 50 })).toEqual(idRange('sl-', 30));
-    expect(readIds({ homeId: 'h2', first: 20 })).toEqual(['other']);
+    expect(readIds({ first: 50 })).toEqual(idRange('sl-', 30));
+    expect(readIds({ filters: TEMPLATES, first: 20 })).toEqual(['other']);
   });
 });
 
@@ -270,11 +275,11 @@ describe('a null answer keeps what the cache holds', () => {
 
   it.each([
     [
-      'Query.shoppingLists',
+      'User.shoppingListsConnection',
       LISTS_QUERY,
-      { homeId: 'h1' },
-      { shoppingLists: pageOf('ShoppingList', ['sl-1']) },
-      { shoppingLists: null },
+      {},
+      meWithLists(pageOf('ShoppingList', ['sl-1'])),
+      meWithLists(null),
     ],
     [
       'Home.storageLocationsConnection',

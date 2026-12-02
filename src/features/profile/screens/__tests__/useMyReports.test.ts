@@ -11,16 +11,20 @@ import { useMyReports } from '../useMyReports';
 type Page = MockDataFor<typeof MyReviewSubmissionsDocument>;
 
 const page = (ids: string[], endCursor: string | null): Page => ({
-  myReviewSubmissions: {
-    __typename: 'ReviewSubmissionConnection',
-    edges: ids.map(id => ({
-      __typename: 'ReviewSubmissionEdge',
-      node: { __typename: 'ItemSuggestionSubmission', id },
-    })),
-    pageInfo: {
-      __typename: 'PageInfo',
-      hasNextPage: endCursor !== null,
-      endCursor,
+  me: {
+    __typename: 'User',
+    id: 'user-1',
+    reviewSubmissionsConnection: {
+      __typename: 'ReviewSubmissionConnection',
+      edges: ids.map(id => ({
+        __typename: 'ReviewSubmissionEdge',
+        node: { __typename: 'ItemSuggestionSubmission', id },
+      })),
+      pageInfo: {
+        __typename: 'PageInfo',
+        hasNextPage: endCursor !== null,
+        endCursor,
+      },
     },
   },
 });

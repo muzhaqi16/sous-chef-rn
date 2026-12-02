@@ -1,4 +1,5 @@
 import { makeCache } from '#apollo/cache';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
@@ -65,7 +66,7 @@ const list = (id: string, over: Record<string, unknown> = {}) => ({
     budgetAmount: null,
     tags: [],
     homeId: 'home-1',
-    isTemplate: false,
+    status: ListStatus.Active,
     templateName: null,
     totalItems: 2,
     completedItems: 1,
@@ -82,7 +83,7 @@ beforeEach(() => {
       list('template-1', {
         name: 'Weekly',
         templateName: 'Weekly shop',
-        isTemplate: true,
+        status: ListStatus.Template,
         totalItems: 5,
       }),
       line('line-milk', 'item-milk', false),

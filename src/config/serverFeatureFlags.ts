@@ -2,7 +2,7 @@ import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import type { FeatureFlag } from './featureFlags';
 
 /*
- * The flags the server decides per user (`myFeatureFlags`), kept apart from
+ * The flags the server decides per user (`me.featureFlags`), kept apart from
  * `featureFlags.ts`: that module is on the launch path, and the schema's
  * enums are not.
  */

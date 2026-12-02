@@ -32,7 +32,7 @@ export function useShoppingListTemplates(options: { skip?: boolean } = {}) {
   useApolloErrorLogger(GetShoppingListTemplatesDocument, error);
 
   const templates: ShoppingListTemplateOption[] = (
-    onRows ? held : extractNodes(data?.shoppingLists)
+    onRows ? held : extractNodes(data?.me?.shoppingListsConnection)
   ).map(node => ({
     id: node.id,
     displayName: firstNonBlank(node.templateName) ?? node.name,

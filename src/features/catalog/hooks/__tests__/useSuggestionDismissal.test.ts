@@ -20,14 +20,12 @@ import {
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  MarkSuggestionDismissedDocument,
-  MarkSuggestionActiveDocument,
-} from '#operations/item/item.generated';
+import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
 import { ErrorCode, SuggestionSurface } from '#graphql/generated/schemaTypes';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import type { SuggestionParent } from '#features/catalog/cache/suggestions';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
+import { isRecord } from '#utils/isRecord';
 import { GetPantryItemSuggestionsDocument } from '#features/pantry/graphql/pantry.generated';
 
 import { toastService } from '#services/toastService';
@@ -96,11 +94,18 @@ const SHOWN = {
 };
 const DISMISSED = { lowStock: [], popular: ['item-2', 'item-3'] };
 
+/** The one write sets either state; each mock answers the sends of one. */
+const setting =
+  (hidden: boolean) =>
+  (variables: Record<string, unknown>): boolean =>
+    isRecord(variables.input) && variables.input.dismissed === hidden;
+
 const dismissed = (surface = SuggestionSurface.Pantry) =>
-  recordMock(MarkSuggestionDismissedDocument, {
+  recordMock(UpdateSuggestionDismissalDocument, {
+    match: setting(true),
     data: {
-      markSuggestionDismissed: {
-        __typename: 'MarkSuggestionDismissedPayload',
+      updateSuggestionDismissal: {
+        __typename: 'UpdateSuggestionDismissalPayload',
         itemId: 'item-1',
         surface,
         dismissed: true,
@@ -109,10 +114,11 @@ const dismissed = (surface = SuggestionSurface.Pantry) =>
   });
 
 const activated = () =>
-  recordMock(MarkSuggestionActiveDocument, {
+  recordMock(UpdateSuggestionDismissalDocument, {
+    match: setting(false),
     data: {
-      markSuggestionActive: {
-        __typename: 'MarkSuggestionActivePayload',
+      updateSuggestionDismissal: {
+        __typename: 'UpdateSuggestionDismissalPayload',
         itemId: 'item-1',
         surface: SuggestionSurface.Pantry,
         dismissed: false,
@@ -121,9 +127,10 @@ const activated = () =>
   });
 
 const refusedDismissal = () =>
-  recordMock(MarkSuggestionDismissedDocument, {
+  recordMock(UpdateSuggestionDismissalDocument, {
+    match: setting(true),
     data: {
-      markSuggestionDismissed: {
+      updateSuggestionDismissal: {
         __typename: 'NotFoundError',
         code: ErrorCode.NotFound,
         message: 'unknown item',
@@ -177,6 +184,7 @@ describe('useSuggestionDismissal', () => {
       input: {
         itemId: 'item-1',
         surface: SuggestionSurface.Pantry,
+        dismissed: true,
         idempotencyKey: expect.any(String),
       },
     });
@@ -233,8 +241,8 @@ describe('useSuggestionDismissal', () => {
   });
 
   it('leaves a queued dismissal hidden, with nothing reported', async () => {
-    const { mock } = recordMock(MarkSuggestionDismissedDocument, {
-      data: { markSuggestionDismissed: null },
+    const { mock } = recordMock(UpdateSuggestionDismissalDocument, {
+      data: { updateSuggestionDismissal: null },
     });
     const { result, cache } = render([mock]);
 
@@ -246,7 +254,7 @@ describe('useSuggestionDismissal', () => {
   });
 
   it('tells a throttled dismissal how long to wait, and restores the item', async () => {
-    const { mock } = recordMock(MarkSuggestionDismissedDocument, {
+    const { mock } = recordMock(UpdateSuggestionDismissalDocument, {
       error: Object.assign(new Error('rate limited'), {
         errors: [
           {
@@ -300,10 +308,11 @@ describe('useSuggestionDismissal', () => {
   });
 
   it('Undo waits for the dismissal to settle before undismissing', async () => {
-    const dismissal = recordMock(MarkSuggestionDismissedDocument, {
+    const dismissal = recordMock(UpdateSuggestionDismissalDocument, {
+      match: setting(true),
       data: {
-        markSuggestionDismissed: {
-          __typename: 'MarkSuggestionDismissedPayload',
+        updateSuggestionDismissal: {
+          __typename: 'UpdateSuggestionDismissalPayload',
           itemId: 'item-1',
           surface: SuggestionSurface.Pantry,
           dismissed: true,
@@ -345,9 +354,10 @@ describe('useSuggestionDismissal', () => {
 
   it('Undo that the server refuses takes the suggestion out again', async () => {
     const dismissal = dismissed();
-    const undismiss = recordMock(MarkSuggestionActiveDocument, {
+    const undismiss = recordMock(UpdateSuggestionDismissalDocument, {
+      match: setting(false),
       data: {
-        markSuggestionActive: {
+        updateSuggestionDismissal: {
           __typename: 'NotFoundError',
           code: ErrorCode.NotFound,
           message: 'unknown item',
@@ -367,7 +377,8 @@ describe('useSuggestionDismissal', () => {
 
   it('Undo reports a failure it has no code for in its own words', async () => {
     const dismissal = dismissed();
-    const undismiss = recordMock(MarkSuggestionActiveDocument, {
+    const undismiss = recordMock(UpdateSuggestionDismissalDocument, {
+      match: setting(false),
       error: new Error('socket closed'),
     });
     const { result } = render([dismissal.mock, undismiss.mock]);
@@ -429,10 +440,21 @@ describe('useSuggestionDismissal while offline', () => {
     pressUndo();
     await drainTimers();
 
-    expect(sent).toEqual(['MarkSuggestionDismissed']);
+    expect(sent).toEqual(['UpdateSuggestionDismissal']);
     expect(
-      queueStore.getMutationsForUser(USER.id).map(m => m.operationName),
-    ).toEqual(['MarkSuggestionDismissed', 'MarkSuggestionActive']);
+      queueStore
+        .getMutationsForUser(USER.id)
+        .map(m => [m.operationName, m.variables]),
+    ).toEqual([
+      [
+        'UpdateSuggestionDismissal',
+        { input: expect.objectContaining({ dismissed: true }) },
+      ],
+      [
+        'UpdateSuggestionDismissal',
+        { input: expect.objectContaining({ dismissed: false }) },
+      ],
+    ]);
     queueStore.clearCurrentUserId();
   });
 
@@ -455,19 +477,20 @@ describe('useSuggestionDismissal while offline', () => {
     pressUndo();
 
     // Each queued write keeps the key it was sent with, so its replays share it.
-    const input = {
+    const input = (hidden: boolean) => ({
       itemId: 'item-1',
       surface: SuggestionSurface.Pantry,
+      dismissed: hidden,
       idempotencyKey: expect.any(String),
-    };
+    });
     await drainTimers();
     expect(
       queueStore
         .getMutationsForUser(USER.id)
         .map(m => [m.operationName, m.variables]),
     ).toEqual([
-      ['MarkSuggestionDismissed', { input }],
-      ['MarkSuggestionActive', { input }],
+      ['UpdateSuggestionDismissal', { input: input(true) }],
+      ['UpdateSuggestionDismissal', { input: input(false) }],
     ]);
     const [dismissal, undo] = queueStore
       .getMutationsForUser(USER.id)

@@ -203,25 +203,32 @@ function buildTransitionEventMock(
 }
 
 // What the server-event re-read answers: the badge after the event.
-const summaryData: MockDataFor<typeof NotificationSummaryDocument> = {
-  notificationSummary: {
-    __typename: 'NotificationSummary',
-    id: 'user-1',
-    unreadCount: 0,
-    hasUrgent: false,
-  },
-};
-
-const unreadFeedData: MockDataFor<typeof GetUnreadNotificationsDocument> = {
-  notificationSummary: {
-    __typename: 'NotificationSummary',
-    id: 'user-1',
-    unreadCount: 0,
-    hasUrgent: false,
-  },
+const summaryAnswer = (
+  unreadCount = 0,
+): MockDataFor<typeof NotificationSummaryDocument> => ({
   me: {
     __typename: 'User',
     id: 'user-1',
+    notificationSummary: {
+      __typename: 'NotificationSummary',
+      id: 'user-1',
+      unreadCount,
+      hasUrgent: false,
+    },
+  },
+});
+const summaryData = summaryAnswer();
+
+const unreadFeedData: MockDataFor<typeof GetUnreadNotificationsDocument> = {
+  me: {
+    __typename: 'User',
+    id: 'user-1',
+    notificationSummary: {
+      __typename: 'NotificationSummary',
+      id: 'user-1',
+      unreadCount: 0,
+      hasUrgent: false,
+    },
     notificationsConnection: {
       __typename: 'NotificationConnection',
       edges: [],
@@ -258,19 +265,19 @@ const seededCache = (
   const cache = makeCache();
   const data: QueryDataFor<typeof GetUnreadNotificationsDocument> = {
     __typename: 'Query',
-    notificationSummary: {
-      __typename: 'NotificationSummary',
-      id: 'user-1',
-      unreadCount: rows.filter(r =>
-        [NotificationStatus.Pending, NotificationStatus.Sent].includes(
-          r.status,
-        ),
-      ).length,
-      hasUrgent: false,
-    },
     me: {
       __typename: 'User',
       id: 'user-1',
+      notificationSummary: {
+        __typename: 'NotificationSummary',
+        id: 'user-1',
+        unreadCount: rows.filter(r =>
+          [NotificationStatus.Pending, NotificationStatus.Sent].includes(
+            r.status,
+          ),
+        ).length,
+        hasUrgent: false,
+      },
       notificationsConnection: {
         __typename: 'NotificationConnection',
         edges: rows.map(r => ({
@@ -308,8 +315,8 @@ const seededCache = (
 };
 
 const badgeCount = (cache: ReturnType<typeof makeCache>): number =>
-  cache.readQuery({ query: NotificationSummaryDocument })?.notificationSummary
-    .unreadCount ?? -1;
+  cache.readQuery({ query: NotificationSummaryDocument })?.me
+    ?.notificationSummary?.unreadCount ?? -1;
 
 describe('useNotifications', () => {
   // The hook is now only the write side. Its read side — the feed, the unread
@@ -449,12 +456,7 @@ describe('useNotificationListener', () => {
   it('a CREATED event lands in the cache and re-reads the count', async () => {
     const cache = seededCache();
     const { mock, fired } = recordMock(NotificationSummaryDocument, {
-      data: {
-        notificationSummary: {
-          ...summaryData.notificationSummary,
-          unreadCount: 1,
-        },
-      },
+      data: summaryAnswer(1),
     });
 
     renderHookWithApollo(() => useNotificationListener(), {
@@ -485,7 +487,7 @@ describe('useNotificationListener', () => {
   // The badge is re-read, never moved here: a handler that asked the cache
   // "was this unread?" would answer from whatever wrote the row last, and
   // leave the badge stuck while the row moved.
-  it('READ subtype marks the row read AND re-reads Query.notificationSummary', async () => {
+  it('READ subtype marks the row read AND re-reads me.notificationSummary', async () => {
     const cache = seededCache([
       { id: 'notif-1', status: NotificationStatus.Sent },
     ]);

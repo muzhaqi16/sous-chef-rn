@@ -146,7 +146,7 @@ export const useDefaultHome = () => {
   }, [canAttemptQueries]);
 
   // Preserved across a failed query so consumers keep their homes.
-  const homesList = usePreservedNodes(homes?.homes, 'GetHomes');
+  const homesList = usePreservedNodes(homes?.me?.homesConnection, 'GetHomes');
 
   // Derive default home from isDefault field (no separate query needed)
   const remoteDefaultHomeId = homesList.find(h => h.isDefault)?.id ?? null;

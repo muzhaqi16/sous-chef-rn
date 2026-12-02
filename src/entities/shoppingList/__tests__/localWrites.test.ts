@@ -1027,12 +1027,15 @@ describe('moving a line to the pantry', () => {
 
 describe('a list', () => {
   const OVERVIEW = gql`
-    query LocalWritesOverview($homeId: ID) {
-      shoppingLists(first: 20, homeId: $homeId) {
-        totalCount
-        edges {
-          node {
-            id
+    query LocalWritesOverview {
+      me {
+        id
+        shoppingListsConnection(first: 20) {
+          totalCount
+          edges {
+            node {
+              id
+            }
           }
         }
       }
@@ -1043,17 +1046,20 @@ describe('a list', () => {
     const cache = makeCache();
     seedQuery(cache, {
       query: OVERVIEW,
-      variables: { homeId: 'home-a' },
       data: {
-        shoppingLists: {
-          __typename: 'ShoppingListConnection',
-          totalCount: 1,
-          edges: [
-            {
-              __typename: 'ShoppingListEdge',
-              node: { __typename: 'ShoppingList', id: 'held-list' },
-            },
-          ],
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          shoppingListsConnection: {
+            __typename: 'ShoppingListConnection',
+            totalCount: 1,
+            edges: [
+              {
+                __typename: 'ShoppingListEdge',
+                node: { __typename: 'ShoppingList', id: 'held-list' },
+              },
+            ],
+          },
         },
       },
     });
@@ -1068,14 +1074,14 @@ describe('a list', () => {
 
   type Overview = ReturnType<typeof overview>;
 
-  const listIds = ({ cache }: Overview, optimistic = true, homeId = 'home-a') =>
+  const listIds = ({ cache }: Overview, optimistic = true) =>
     cache
-      .readQuery<{ shoppingLists: { edges: { node: { id: string } }[] } }>({
-        query: OVERVIEW,
-        variables: { homeId },
-        optimistic,
-      })
-      ?.shoppingLists.edges.map(({ node }) => node.id);
+      .readQuery<{
+        me: {
+          shoppingListsConnection: { edges: { node: { id: string } }[] };
+        } | null;
+      }>({ query: OVERVIEW, optimistic })
+      ?.me?.shoppingListsConnection.edges.map(({ node }) => node.id);
 
   const create = ({ writes }: Overview, homeId: string | null = 'home-a') => {
     const inputs: CreateListInputs = {
@@ -1190,19 +1196,8 @@ describe('a list', () => {
     ).toBeUndefined();
   });
 
-  it('files an answered list under the home the server chose', () => {
+  it("lists an answered list among the user's lists", () => {
     const list = overview();
-    seedQuery(list.cache, {
-      query: OVERVIEW,
-      variables: { homeId: 'home-b' },
-      data: {
-        shoppingLists: {
-          __typename: 'ShoppingListConnection',
-          totalCount: 0,
-          edges: [],
-        },
-      },
-    });
     const { id } = create(list, null);
 
     list.writes.confirm(id, {
@@ -1213,8 +1208,7 @@ describe('a list', () => {
     });
     list.writes.rebuild();
 
-    expect(listIds(list)).toEqual(['held-list']);
-    expect(listIds(list, false, 'home-b')).toEqual(['minted-list']);
+    expect(listIds(list, false)).toEqual(['minted-list', 'held-list']);
   });
 
   it('stays listed while a read holds the answer', () => {

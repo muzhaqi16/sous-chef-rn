@@ -19,7 +19,9 @@ jest.mock('#apollo/refetchEvents', () => ({
 
 const homeEdge = (
   id: string,
-): MockPart<GetHomesQuery['homes']['edges'][number]> => ({
+): MockPart<
+  NonNullable<GetHomesQuery['me']>['homesConnection']['edges'][number]
+> => ({
   __typename: 'HomeEdge',
   cursor: id,
   node: { __typename: 'Home', id, name: id },
@@ -29,14 +31,18 @@ const homeEdge = (
 async function clientWithHomes() {
   const homes = recordMock(GetHomesDocument, {
     data: {
-      homes: {
-        __typename: 'HomeConnection',
-        totalCount: 2,
-        edges: [homeEdge('h1'), homeEdge('h2')],
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        homesConnection: {
+          __typename: 'HomeConnection',
+          totalCount: 2,
+          edges: [homeEdge('h1'), homeEdge('h2')],
+          pageInfo: {
+            __typename: 'PageInfo',
+            hasNextPage: false,
+            endCursor: null,
+          },
         },
       },
     },

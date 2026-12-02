@@ -175,7 +175,7 @@ type Restriction = NonNullable<
   >['restrictions']
 >[number];
 type FlagState = NonNullable<
-  MockDataFor<typeof MyFeatureFlagsDocument>['myFeatureFlags']
+  NonNullable<MockDataFor<typeof MyFeatureFlagsDocument>['me']>['featureFlags']
 >[number];
 
 let log = operationLog();
@@ -300,13 +300,17 @@ async function openRecipes({
         profileRead.mock,
         recordMock(MyFeatureFlagsDocument, {
           data: {
-            myFeatureFlags: flags.map(
-              (flag): FlagState => ({
-                __typename: 'FeatureFlagState',
-                flag,
-                enabled: true,
-              }),
-            ),
+            me: {
+              __typename: 'User',
+              id: 'user-1',
+              featureFlags: flags.map(
+                (flag): FlagState => ({
+                  __typename: 'FeatureFlagState',
+                  flag,
+                  enabled: true,
+                }),
+              ),
+            },
           },
         }).mock,
       ],

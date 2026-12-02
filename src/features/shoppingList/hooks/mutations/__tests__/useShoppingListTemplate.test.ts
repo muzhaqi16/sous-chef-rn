@@ -23,11 +23,12 @@ import { useStore } from '#store';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
 import { money } from '#/test-utils/fixtures/money';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 
 const LIST_FRAGMENT = gql`
   fragment useShoppingListTemplate_list on ShoppingList {
     id
-    isTemplate
+    status
     templateName
     version
     updatedAt
@@ -37,14 +38,14 @@ const LIST_FRAGMENT = gql`
 const LIST = {
   __typename: 'ShoppingList',
   id: 'list-1',
-  isTemplate: false,
+  status: ListStatus.Active,
   templateName: null,
   version: 1,
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
 const readTemplate = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ isTemplate: boolean; templateName: string | null }>({
+  cache.readFragment<{ status: ListStatus; templateName: string | null }>({
     id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
     fragment: LIST_FRAGMENT,
     fragmentName: 'useShoppingListTemplate_list',
@@ -60,7 +61,7 @@ afterEach(() => {
 });
 
 describe('useShoppingListTemplate', () => {
-  it('markAsTemplate writes the flags optimistically; a queued (null) result keeps them and returns true', async () => {
+  it('markAsTemplate writes the TEMPLATE status optimistically; a queued (null) result keeps it and returns true', async () => {
     const cache = seedCache([LIST]);
     const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
       cache,
@@ -75,13 +76,13 @@ describe('useShoppingListTemplate', () => {
     let resolved: boolean | undefined;
     await drained(async () => {
       const promise = result.current.markAsTemplate('list-1', 'Weekly Staples');
-      expect(readTemplate(cache)?.isTemplate).toBe(true);
+      expect(readTemplate(cache)?.status).toBe(ListStatus.Template);
       expect(readTemplate(cache)?.templateName).toBe('Weekly Staples');
       resolved = await promise;
     });
 
     expect(resolved).toBe(true);
-    expect(readTemplate(cache)?.isTemplate).toBe(true);
+    expect(readTemplate(cache)?.status).toBe(ListStatus.Template);
   });
 
   it('markAsTemplate reverts and returns false on a rejection', async () => {
@@ -110,7 +111,7 @@ describe('useShoppingListTemplate', () => {
 
     expect(resolved).toBe(false);
     await drainTimers();
-    expect(readTemplate(cache)?.isTemplate).toBe(false);
+    expect(readTemplate(cache)?.status).toBe(ListStatus.Active);
   });
 
   describe('createFromTemplate copies the template on the device', () => {

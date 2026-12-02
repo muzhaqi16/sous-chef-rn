@@ -90,7 +90,14 @@ function setup(saved: string[] = []) {
   });
   seedQuery(cache, {
     query: SavedRecipeFoldersDocument,
-    data: { __typename: 'Query', savedRecipeFolders: ['Dinner', 'Lunch'] },
+    data: {
+      __typename: 'Query',
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        savedRecipeFolders: ['Dinner', 'Lunch'],
+      },
+    },
   });
   seedFragment(cache, {
     fragment: SAVED_DETAILS,
@@ -133,7 +140,7 @@ const heart = ({ cache }: Setup, optimistic = true) =>
   })?.savedDetails?.id;
 
 const folders = ({ cache }: Setup, optimistic = true) =>
-  cache.readQuery({ query: SavedRecipeFoldersDocument, optimistic })
+  cache.readQuery({ query: SavedRecipeFoldersDocument, optimistic })?.me
     ?.savedRecipeFolders;
 
 const folderOf = (cache: InMemoryCache, id: string, optimistic = true) =>

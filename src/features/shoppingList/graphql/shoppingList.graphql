@@ -18,13 +18,11 @@ query GetShoppingListDetails($id: ID!) {
     updatedAt
     isDefault
     status
-    isCompleted
     completedShopDate
     isRecurring
     recurringPattern
     recurringInterval
     nextRecurringDate
-    isTemplate
     templateName
     # Read by `listFromTemplate` / `nextRecurringList` when this list is copied.
     description
@@ -97,77 +95,87 @@ query GetShoppingListDetails($id: ID!) {
 
 # Lightweight query for list selector - metadata only, no items/collaborators
 # Use this for dashboard/list views.
-query GetShoppingListsLite($homeId: ID, $first: Int, $after: String) {
-  shoppingLists(homeId: $homeId, first: $first, after: $after) {
-    edges {
-      cursor
-      node {
-        version
-        id
-        name
-        isDefault
-        totalItems
-        completedItems
-        homeId
-        home {
+query GetShoppingListsLite($first: Int, $after: String) {
+  me {
+    id
+    shoppingListsConnection(first: $first, after: $after) {
+      edges {
+        cursor
+        node {
           version
           id
           name
-          # The selector's delete mode: a home's OWNER and ADMINs delete its lists.
-          myMembership {
+          isDefault
+          totalItems
+          completedItems
+          homeId
+          home {
             version
             id
-            role
-          }
-        }
-        ownerships {
-          id
-          userId
-          user {
-            id
-            email
-            displayName
-            profile {
+            name
+            # The selector's delete mode: a home's OWNER and ADMINs delete its lists.
+            myMembership {
+              version
               id
+              role
+            }
+          }
+          ownerships {
+            id
+            userId
+            user {
+              id
+              email
               displayName
-              avatar
+              profile {
+                id
+                displayName
+                avatar
+              }
             }
           }
         }
       }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      totalCount
     }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
   }
 }
 
 # Lists the user saved as templates, for the "start from template" picker on
-# the create screen. `shoppingLists` is cached per `filters`, so this variant is
-# separate from the overview connection the list selector reads.
+# the create screen. `shoppingListsConnection` is cached per `filters`, so this
+# variant is separate from the overview connection the list selector reads.
 #
 # No lines: they would land in the `itemsConnection` entry the list screen reads,
 # without the fields it reads, leaving a template list unreadable there. A copy
 # reads the list the feed stores, and loads the rest itself (`copySource.ts`).
 query GetShoppingListTemplates($first: Int, $after: String) {
-  shoppingLists(filters: { isTemplate: true }, first: $first, after: $after) {
-    edges {
-      cursor
-      node {
-        version
-        id
-        name
-        templateName
-        totalItems
+  me {
+    id
+    shoppingListsConnection(
+      filters: { status: TEMPLATE }
+      first: $first
+      after: $after
+    ) {
+      edges {
+        cursor
+        node {
+          version
+          id
+          name
+          templateName
+          totalItems
+        }
       }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      totalCount
     }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
   }
 }
 

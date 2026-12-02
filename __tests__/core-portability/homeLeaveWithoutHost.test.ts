@@ -62,11 +62,15 @@ it('leaves a home and moves the selection on, with no device', async () => {
   useStore.getState().setSelectedHomeId('home-1');
   const homes = recordMock(GetHomesDocument, {
     data: {
-      homes: {
-        edges: [
-          { node: { __typename: 'Home', id: 'home-1', name: 'Beach House' } },
-          { node: { __typename: 'Home', id: 'home-2', name: 'City Flat' } },
-        ],
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        homesConnection: {
+          edges: [
+            { node: { __typename: 'Home', id: 'home-1', name: 'Beach House' } },
+            { node: { __typename: 'Home', id: 'home-2', name: 'City Flat' } },
+          ],
+        },
       },
     },
   });

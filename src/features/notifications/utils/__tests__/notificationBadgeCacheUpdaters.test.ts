@@ -6,7 +6,7 @@ import {
   clearUnreadNotificationCount,
 } from '../notificationBadgeCacheUpdaters';
 
-/** A cache whose `Query.notificationSummary` is `NotificationSummary:user-1`. */
+/** A cache whose `me.notificationSummary` is `NotificationSummary:user-1`. */
 const seedBadge = (
   unreadCount: number,
   hasUrgent = true,
@@ -17,11 +17,15 @@ const seedBadge = (
     query: NotificationSummaryDocument,
     data: {
       __typename: 'Query',
-      notificationSummary: {
-        __typename: 'NotificationSummary',
+      me: {
+        __typename: 'User',
         id: 'user-1',
-        unreadCount,
-        hasUrgent,
+        notificationSummary: {
+          __typename: 'NotificationSummary',
+          id: 'user-1',
+          unreadCount,
+          hasUrgent,
+        },
       },
     },
   });
@@ -29,7 +33,8 @@ const seedBadge = (
 };
 
 const readBadge = (cache: InMemoryCache) =>
-  cache.readQuery({ query: NotificationSummaryDocument })?.notificationSummary;
+  cache.readQuery({ query: NotificationSummaryDocument })?.me
+    ?.notificationSummary;
 
 describe('adjustUnreadNotificationCount', () => {
   it('shifts the count by the delta', () => {
@@ -73,9 +78,9 @@ describe('adjustUnreadNotificationCount', () => {
     expect(readBadge(cache)?.unreadCount).toBe(5);
   });
 
-  // The id is the caller's user id, which the cache knows only through the
-  // root field; a summary nothing points at is not the badge.
-  it('moves the summary Query.notificationSummary points at, and no other', () => {
+  // The id is the caller's user id, which the cache knows only through `me`;
+  // a summary nothing points at is not the badge.
+  it('moves the summary me.notificationSummary points at, and no other', () => {
     const cache = seedBadge(5, true, [
       {
         __typename: 'NotificationSummary',

@@ -14,8 +14,10 @@ jest.mock('#store/useAppStore', () => ({
   useUser: jest.fn(() => ({ id: 'user-1' })),
 }));
 
-const flags = (myFeatureFlags: { flag: FeatureFlagName; enabled: boolean }[]) =>
-  recordMock(MyFeatureFlagsDocument, { data: { myFeatureFlags } });
+const flags = (featureFlags: { flag: FeatureFlagName; enabled: boolean }[]) =>
+  recordMock(MyFeatureFlagsDocument, {
+    data: { me: { id: 'user-1', featureFlags } },
+  });
 
 beforeEach(() => {
   jest.useFakeTimers();

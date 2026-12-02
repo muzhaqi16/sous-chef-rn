@@ -20,10 +20,11 @@ import {
 import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { ListStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 
-export type ListedShoppingList =
-  GetShoppingListsLiteQuery['shoppingLists']['edges'][number]['node'];
+export type ListedShoppingList = NonNullable<
+  GetShoppingListsLiteQuery['me']
+>['shoppingListsConnection']['edges'][number]['node'];
 
 const NO_LISTS: ListedShoppingList[] = [];
 const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
@@ -53,13 +54,11 @@ const detailOf = (
   updatedAt: list.updatedAt,
   isDefault: list.isDefault,
   status: list.status,
-  isCompleted: list.isCompleted,
   completedShopDate: list.completedShopDate,
   isRecurring: list.isRecurring,
   recurringPattern: list.recurringPattern,
   recurringInterval: list.recurringInterval,
   nextRecurringDate: list.nextRecurringDate,
-  isTemplate: list.isTemplate,
   templateName: list.templateName,
   description: list.description,
   tags: list.tags,
@@ -118,10 +117,12 @@ const collaboratorOf = (
 const ownershipsOf = (list: ShoppingListRow): ShoppingListOwnershipFragment[] =>
   list.ownerships;
 
+// A row landed without its status (an upgrade's import) is not a template.
 const readLists = (store: RowStore) =>
   store
     .read(
-      `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE isTemplate = 0 OR isTemplate IS NULL ORDER BY isDefault DESC, updatedAt DESC, id`,
+      `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE status IS NOT ? ORDER BY isDefault DESC, updatedAt DESC, id`,
+      [ListStatus.Template],
     )
     .map(row => listedOf(decodeRow(SHOPPING_LIST_TABLE, row)));
 
@@ -308,7 +309,7 @@ export function useRowListWithCollaborators(listId: string | null) {
 
 const NO_TEMPLATES: ShoppingListRow[] = [];
 
-/** The account's templates from the replica: list rows marked as templates. */
+/** The account's templates from the replica: list rows in the TEMPLATE status. */
 export function useRowTemplates(active: boolean) {
   const store = heldReplica();
   return useTableRead(
@@ -318,7 +319,8 @@ export function useRowTemplates(active: boolean) {
     open =>
       open
         .read(
-          `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE isTemplate = 1 ORDER BY updatedAt DESC, id`,
+          `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE status = ? ORDER BY updatedAt DESC, id`,
+          [ListStatus.Template],
         )
         .map(row => decodeRow(SHOPPING_LIST_TABLE, row)),
     NO_TEMPLATES,

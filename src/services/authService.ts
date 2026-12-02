@@ -135,8 +135,7 @@ interface ResolvedAuthPayload {
 // the normalized cache, so this read is synchronous.
 function unmaskAuthPayload<
   T extends {
-    accessToken: string;
-    refreshToken: string;
+    session: { accessToken: string; refreshToken: string };
     user: { __typename: 'User'; id: string };
   },
 >(payload: T): ResolvedAuthPayload | null {
@@ -148,8 +147,8 @@ function unmaskAuthPayload<
   });
   if (!user) return null;
   return {
-    accessToken: payload.accessToken,
-    refreshToken: payload.refreshToken,
+    accessToken: payload.session.accessToken,
+    refreshToken: payload.session.refreshToken,
     user,
   };
 }

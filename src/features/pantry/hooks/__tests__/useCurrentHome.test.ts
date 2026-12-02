@@ -25,7 +25,12 @@ const homesAnswer = {
   request: { query: GetHomesDocument, variables: {} },
   result: {
     data: {
-      homes: { edges: [{ node: { id: 'home-1', name: 'Test Home' } }] },
+      me: {
+        id: 'user-1',
+        homesConnection: {
+          edges: [{ node: { id: 'home-1', name: 'Test Home' } }],
+        },
+      },
     },
   },
 };
@@ -69,7 +74,7 @@ describe('useCurrentHome', () => {
     const { cache, homes } = renderWithCachedHomes();
 
     await act(async () => {
-      cache.evict({ id: 'ROOT_QUERY', fieldName: 'homes' });
+      cache.evict({ id: 'User:user-1', fieldName: 'homesConnection' });
       cache.gc();
       await Promise.resolve();
     });

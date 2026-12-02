@@ -27,7 +27,9 @@ import { useStore } from '#store';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDefaultPantryId } from '#features/home/offline/useRowHomes';
 
-type HomeNode = GetHomesQuery['homes']['edges'][number]['node'];
+type HomeNode = NonNullable<
+  GetHomesQuery['me']
+>['homesConnection']['edges'][number]['node'];
 
 interface UseHomeSelectionOptions {
   homes: HomeNode[] | null;
@@ -78,7 +80,9 @@ export function useHomeSelection({
         : client.cache.readQuery({ query: GetHomesDocument, optimistic: true });
     const targetHome =
       homeFromProps ??
-      extractNodes(cachedHomes?.homes).find(home => home.id === homeId);
+      extractNodes(cachedHomes?.me?.homesConnection).find(
+        home => home.id === homeId,
+      );
     const hintedPantryId =
       defaultPantryOf(targetHome)?.id ??
       (store ? rowDefaultPantryId(store, homeId) : null);

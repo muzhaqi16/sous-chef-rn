@@ -42,7 +42,6 @@ export function usePublishRecipe() {
         entity,
         fields: {
           status: submitted ? RecipeStatus.PendingReview : RecipeStatus.Draft,
-          isPublished: false,
         },
       },
     );

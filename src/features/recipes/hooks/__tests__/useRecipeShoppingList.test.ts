@@ -6,6 +6,7 @@ import {
   AddedContext,
   CreateOutcome,
   ErrorCode,
+  ListStatus,
 } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
 import type { InMemoryCache } from '@apollo/client';
@@ -82,11 +83,15 @@ const shoppingListsMock = (
   request: { query: GetShoppingListsLiteDocument, variables: () => true },
   result: {
     data: {
-      shoppingLists: {
-        edges: listIds.map(id => ({
-          node: { id, name: 'My List', isDefault: true, totalItems: 0 },
-        })),
-        totalCount: listIds.length,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          edges: listIds.map(id => ({
+            node: { id, name: 'My List', isDefault: true, totalItems: 0 },
+          })),
+          totalCount: listIds.length,
+        },
       },
     },
   },
@@ -970,25 +975,30 @@ describe('useRecipeShoppingList — Add what is missing', () => {
 
 describe('useRecipeShoppingList — handleCreateListAndAddIngredients', () => {
   const LISTS_QUERY = gql`
-    query TestRecipeShoppingLists($homeId: ID, $filters: ShoppingListFilters) {
-      shoppingLists(homeId: $homeId, filters: $filters) {
-        totalCount
-        edges {
-          cursor
-          node {
-            id
+    query TestRecipeShoppingLists($filters: ShoppingListFilters) {
+      me {
+        id
+        shoppingListsConnection(filters: $filters) {
+          totalCount
+          edges {
+            cursor
+            node {
+              id
+            }
           }
         }
       }
     }
   `;
-  type Variant = { homeId?: string | null; filters?: { isTemplate: boolean } };
+  type Variant = { filters?: { status: ListStatus } };
   const readIds = (cache: InMemoryCache, variables: Variant) =>
     cache
       .readQuery<{
-        shoppingLists: { edges: Array<{ node: { id: string } }> };
+        me: {
+          shoppingListsConnection: { edges: Array<{ node: { id: string } }> };
+        } | null;
       }>({ query: LISTS_QUERY, variables })
-      ?.shoppingLists.edges.map(edge => edge.node.id);
+      ?.me?.shoppingListsConnection.edges.map(edge => edge.node.id);
 
   const createListMock: MockFor<typeof CreateShoppingListDocument> = {
     request: { query: CreateShoppingListDocument, variables: () => true },
@@ -1006,23 +1016,25 @@ describe('useRecipeShoppingList — handleCreateListAndAddIngredients', () => {
     }),
   };
 
-  it("adds the new list to its own home's and the unscoped variants only", async () => {
+  it("adds the new list to the user's lists, never to the templates", async () => {
     const cache = makeCache();
     const variants: Variant[] = [
-      { homeId: 'home-a' },
-      { homeId: 'home-b' },
-      { homeId: null },
-      { filters: { isTemplate: true } },
+      {},
+      { filters: { status: ListStatus.Template } },
     ];
     variants.forEach(variables =>
       seedQuery(cache, {
         query: LISTS_QUERY,
         variables,
         data: {
-          shoppingLists: {
-            __typename: 'ShoppingListConnection',
-            totalCount: 0,
-            edges: [],
+          me: {
+            __typename: 'User',
+            id: 'user-1',
+            shoppingListsConnection: {
+              __typename: 'ShoppingListConnection',
+              totalCount: 0,
+              edges: [],
+            },
           },
         },
       }),
@@ -1035,10 +1047,9 @@ describe('useRecipeShoppingList — handleCreateListAndAddIngredients', () => {
     await log.landed(CreateShoppingListDocument);
     await act(async () => undefined);
 
+    // The overview the hook read holds `sl-1`: one collection per filter.
     expect(variants.map(variables => readIds(cache, variables))).toEqual([
-      ['gen-id-1'],
-      [],
-      ['gen-id-1'],
+      ['gen-id-1', 'sl-1'],
       [],
     ]);
   });

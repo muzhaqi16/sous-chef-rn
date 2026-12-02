@@ -5,6 +5,10 @@ fragment UserReaders on User {
     totalRecipesCooked
   }
   defaultHomeId
+  deviceCredentials {
+    id
+    deviceId
+  }
   dietaryProfile {
     id
     calorieTarget
@@ -36,6 +40,10 @@ fragment UserReaders on User {
   displayName
   email
   emailVerified
+  featureFlags {
+    enabled
+    flag
+  }
   notificationPreferences {
     id
     collaborationInvites
@@ -60,6 +68,11 @@ fragment UserReaders on User {
     userId
     weeklyDigest
   }
+  notificationSummary {
+    id
+    hasUrgent
+    unreadCount
+  }
   profile {
     id
     avatar
@@ -72,6 +85,7 @@ fragment UserReaders on User {
     phone
     profileVisibility
   }
+  savedRecipeFolders
   settings {
     id
     budgetAndPrices

@@ -140,7 +140,7 @@ query ShoppingListSummaryForEvent($id: ID!) {
     version
     id
     name
-    isCompleted
+    status
     totalItems
     completedItems
     remainingItems

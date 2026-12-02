@@ -27,11 +27,7 @@ export const profileTypePolicies: TypePolicies = {
       // history feed keep separate paginated lists; edges merge by node id
       // so fetchMore appends pages.
       notificationsConnection: mergeConnectionByNodeId(['filters', 'orderBy']),
-    },
-  },
-  Query: {
-    fields: {
-      myReviewSubmissions: mergeConnectionByNodeId([]),
+      reviewSubmissionsConnection: mergeConnectionByNodeId([]),
     },
   },
 };

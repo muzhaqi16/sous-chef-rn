@@ -107,7 +107,9 @@ jest.mock('#apollo/utils/cacheUpdaters', () => ({
 // Helper builders ----------------------------------------------------------
 
 /** The node on the wire: the query's own selection plus the card's fragment. */
-type HomeNode = GetHomesQuery['homes']['edges'][number]['node'] &
+type HomeNode = NonNullable<
+  GetHomesQuery['me']
+>['homesConnection']['edges'][number]['node'] &
   HomeCard_HomeFragment;
 
 function buildHomeNode(args: {
@@ -175,18 +177,22 @@ function buildGetHomesMock(
     },
     result: {
       data: {
-        homes: {
-          __typename: 'HomeConnection',
-          totalCount: homes.length,
-          edges: homes.map(node => ({
-            __typename: 'HomeEdge',
-            cursor: node.id,
-            node,
-          })),
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          homesConnection: {
+            __typename: 'HomeConnection',
+            totalCount: homes.length,
+            edges: homes.map(node => ({
+              __typename: 'HomeEdge',
+              cursor: node.id,
+              node,
+            })),
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: false,
+              endCursor: null,
+            },
           },
         },
       },
@@ -256,14 +262,18 @@ describe('useDefaultHome', () => {
 
     const { fired, mock } = recordMock(GetHomesDocument, {
       data: {
-        homes: {
-          __typename: 'HomeConnection',
-          totalCount: 0,
-          edges: [],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
+        me: {
+          __typename: 'User',
+          id: 'user-1',
+          homesConnection: {
+            __typename: 'HomeConnection',
+            totalCount: 0,
+            edges: [],
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: false,
+              endCursor: null,
+            },
           },
         },
       },

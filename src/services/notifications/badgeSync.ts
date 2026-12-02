@@ -1,6 +1,6 @@
 /**
  * Keeps the OS app-icon badge in sync with the cached badge,
- * `Query.notificationSummary.unreadCount`: the server sets it on push delivery
+ * `me.notificationSummary.unreadCount`: the server sets it on push delivery
  * but cannot clear it when the user reads in-app. Watching the Apollo CACHE,
  * not a Zustand mirror, removes the need for a hydration gate — a miss reads
  * null, distinguishable from a real 0.
@@ -28,7 +28,7 @@ export const setupBadgeSync = (): (() => void) => {
       optimistic: true,
     });
 
-    const count = data?.notificationSummary.unreadCount;
+    const count = data?.me?.notificationSummary?.unreadCount;
     // A miss before anything is applied means "not loaded yet"; a miss AFTER is
     // `clearStore()` on sign-out, and the badge has to come off the icon.
     const next =

@@ -13,6 +13,7 @@ import { toastService } from '#services/toastService';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { markAsTemplateWrite } from '#features/shoppingList/offline/localWrites';
 import { usePreferredCurrency } from '#domain/money';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 
 export function useShoppingListTemplate() {
   const { t } = useTranslation();
@@ -34,7 +35,7 @@ export function useShoppingListTemplate() {
       { input: { id, templateName } },
       {
         entity: { __typename: 'ShoppingList', id },
-        fields: { isTemplate: true, templateName },
+        fields: { status: ListStatus.Template, templateName },
       },
     );
     return settled.status !== 'failed';

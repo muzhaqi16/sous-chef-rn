@@ -1773,12 +1773,13 @@ describe('optimistic entity completeness', () => {
     };
 
     // Every way the app links an entity into a collection a screen reads: a
-    // connection on a parent entity, or a connection at the query root.
+    // connection on a parent entity, at the query root, or on `me`.
     // `Query` is the root one — a regex naming a `Root` factory that does not
     // exist matched nothing and passed vacuously.
     const LINKING_FACTORIES = [
       'createAddToQueryConnectionUpdater',
       'createAddToParentConnectionUpdater',
+      'createAddToMeConnectionUpdater',
     ];
 
     const CACHE_UPDATERS_MODULE = 'src/apollo/utils/cacheUpdaters.ts';
@@ -1894,14 +1895,14 @@ describe('optimistic entity completeness', () => {
         'home',
         GetHomesDocument,
         'Home (createHome)',
-        'homes',
+        'homesConnection',
       );
       expectWriterCoversReader(
         AcceptHomeInviteDocument,
         'home',
         GetHomesDocument,
         'Home (acceptHomeInvite)',
-        'homes',
+        'homesConnection',
       );
       expectWriterCoversReader(
         AddRecipeToFavoritesDocument,
@@ -1910,7 +1911,7 @@ describe('optimistic entity completeness', () => {
         'SavedRecipe (addRecipeToFavorites)',
         'savedRecipesConnection',
       );
-      // Every feature's list picker reads `Query.shoppingLists` through
+      // Every feature's list picker reads `me.shoppingListsConnection` through
       // `GetShoppingListsLite`, so each creator must cover it. The
       // templates-only variant is deliberately not here: `list.ts` skips it,
       // because a created list is never a template.
@@ -1919,7 +1920,7 @@ describe('optimistic entity completeness', () => {
         'shoppingList',
         GetShoppingListsLiteDocument,
         'ShoppingList (createShoppingList)',
-        'shoppingLists',
+        'shoppingListsConnection',
       );
     });
 

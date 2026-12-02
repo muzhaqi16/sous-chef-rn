@@ -6,8 +6,10 @@ mutation Login($input: LoginInput!) {
   login(input: $input) {
     __typename
     ... on AuthPayload {
-      accessToken
-      refreshToken
+      session {
+        accessToken
+        refreshToken
+      }
       user {
         id
         ...UserReaders
@@ -51,8 +53,10 @@ mutation RefreshToken($input: RefreshInput!) {
   refresh(input: $input) {
     __typename
     ... on RefreshTokenPayload {
-      accessToken
-      refreshToken
+      session {
+        accessToken
+        refreshToken
+      }
     }
     ... on ValidationError {
       issues {
@@ -241,8 +245,10 @@ mutation ExchangeDeviceCredential($input: ExchangeDeviceCredentialInput!) {
   exchangeDeviceCredential(input: $input) {
     __typename
     ... on DeviceCredentialSessionPayload {
-      accessToken
-      refreshToken
+      session {
+        accessToken
+        refreshToken
+      }
       credentialExpiresAt
       user {
         id
@@ -267,9 +273,12 @@ mutation ExchangeDeviceCredential($input: ExchangeDeviceCredentialInput!) {
 # keychain holds the secret only. This finds it by the device id it is bound to,
 # which also reaches a credential issued before the current install.
 query MyDeviceCredentials {
-  deviceCredentials {
+  me {
     id
-    deviceId
+    deviceCredentials {
+      id
+      deviceId
+    }
   }
 }
 

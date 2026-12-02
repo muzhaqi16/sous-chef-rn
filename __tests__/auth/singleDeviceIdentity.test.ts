@@ -11,7 +11,7 @@ jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
 
-import { print } from 'graphql';
+import { getOperationAST, print } from 'graphql';
 import { recordMock } from '#/test-utils/apolloMockProvider';
 import { registerTestClient } from '#/test-utils/registeredClient';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
@@ -99,18 +99,22 @@ describe('every identity surface presents one value', () => {
     registerTestClient([
       recordMock(MyDeviceCredentialsDocument, {
         data: {
-          deviceCredentials: [
-            {
-              __typename: 'DeviceCredential',
-              id: 'other',
-              deviceId: 'device_someone_else',
-            },
-            {
-              __typename: 'DeviceCredential',
-              id: 'mine',
-              deviceId: thisDevice,
-            },
-          ],
+          me: {
+            __typename: 'User',
+            id: 'user-1',
+            deviceCredentials: [
+              {
+                __typename: 'DeviceCredential',
+                id: 'other',
+                deviceId: 'device_someone_else',
+              },
+              {
+                __typename: 'DeviceCredential',
+                id: 'mine',
+                deviceId: thisDevice,
+              },
+            ],
+          },
         },
       }),
       revoke,
@@ -123,7 +127,10 @@ describe('every identity surface presents one value', () => {
 });
 
 describe('the sign-in input carries no device field', () => {
+  // The operation only: the answer's `...UserReaders` selects the account's
+  // devices, which is a read, not a field of the input.
   it('travels in the header only', () => {
-    expect(print(LoginDocument)).not.toMatch(/deviceId/);
+    const operation = getOperationAST(LoginDocument);
+    expect(operation && print(operation)).not.toMatch(/deviceId/);
   });
 });

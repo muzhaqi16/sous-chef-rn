@@ -31,7 +31,7 @@ import {
 import { toastService } from '#services/toastService';
 import {
   AutocompleteItemsDocument,
-  MarkSuggestionDismissedDocument,
+  UpdateSuggestionDismissalDocument,
 } from '#operations/item/item.generated';
 import {
   CreatePantryItemDocument,
@@ -432,10 +432,10 @@ describe('a suggestion', () => {
     const { cache } = await openSheet({
       sections: { popular: [popular('item-b', 'Bread')] },
       answers: [
-        recordMock(MarkSuggestionDismissedDocument, {
+        recordMock(UpdateSuggestionDismissalDocument, {
           data: {
-            markSuggestionDismissed: {
-              __typename: 'MarkSuggestionDismissedPayload',
+            updateSuggestionDismissal: {
+              __typename: 'UpdateSuggestionDismissalPayload',
               itemId: 'item-b',
               dismissed: true,
             },
@@ -447,8 +447,8 @@ describe('a suggestion', () => {
     fireEvent.press(
       screen.getByLabelText(t('labels.dismissNamed', { name: 'Bread' })),
     );
-    await log.requested(MarkSuggestionDismissedDocument);
-    await log.landed(MarkSuggestionDismissedDocument);
+    await log.requested(UpdateSuggestionDismissalDocument);
+    await log.landed(UpdateSuggestionDismissalDocument);
 
     expect(suggested(cache)).toEqual([]);
   });

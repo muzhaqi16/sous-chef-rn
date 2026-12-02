@@ -1,7 +1,7 @@
 /**
  * Every cache write that changes a notification's state — local action and
  * server event both route through here. A transition moves the row AND the
- * badge (`Query.notificationSummary`) together, and only when the read-state
+ * badge (`me.notificationSummary`) together, and only when the read-state
  * actually changed, which is what makes a repeated event safe. The badge delta
  * stands only until the write's response states the summary.
  */

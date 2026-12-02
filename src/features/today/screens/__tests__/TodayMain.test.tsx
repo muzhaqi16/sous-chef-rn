@@ -229,19 +229,23 @@ const suggestions = (count = 5, coverage = 80, held = false) =>
 const lists = (withList = true) =>
   recordMock(GetShoppingListsLiteDocument, {
     data: {
-      shoppingLists: connectionOf(
-        withList
-          ? [
-              {
-                id: 'l1',
-                name: 'Weekly',
-                isDefault: true,
-                totalItems: 12,
-                completedItems: 7,
-              },
-            ]
-          : [],
-      ),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: connectionOf(
+          withList
+            ? [
+                {
+                  id: 'l1',
+                  name: 'Weekly',
+                  isDefault: true,
+                  totalItems: 12,
+                  completedItems: 7,
+                },
+              ]
+            : [],
+        ),
+      },
     },
   });
 
@@ -283,11 +287,15 @@ async function openToday({
   seedQuery(cache, {
     query: NotificationSummaryDocument,
     data: {
-      notificationSummary: {
-        __typename: 'NotificationSummary',
-        id: 'summary',
-        unreadCount: unread,
-        hasUrgent: false,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        notificationSummary: {
+          __typename: 'NotificationSummary',
+          id: 'summary',
+          unreadCount: unread,
+          hasUrgent: false,
+        },
       },
     },
   });

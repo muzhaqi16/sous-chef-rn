@@ -11,7 +11,7 @@ import { heldScopes, positionOf } from '#apollo/feed/feedPositions';
 import { apolloCachePersistence } from '#apollo/offline/ApolloCachePersistence';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
-import { SyncPageStatus } from '#graphql/generated/schemaTypes';
+import { SyncPageStatus, ListStatus } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import { storage } from '#store/deviceStorage';
 import {
@@ -60,7 +60,7 @@ const row = (id: string) => ({
   id,
   version: 1,
   homeId: 'home-1',
-  isTemplate: false,
+  status: ListStatus.Active,
 });
 
 let lastSaved: NormalizedCacheObject | null = null;

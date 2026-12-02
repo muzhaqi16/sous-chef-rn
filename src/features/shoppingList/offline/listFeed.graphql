@@ -53,8 +53,7 @@ query ListFeedSnapshot($input: SyncSnapshotInput!) {
       ... on ShoppingList {
         id
         version
-        homeId
-        isTemplate
+        status
         ...ShoppingListReaders
       }
       ... on ShoppingListItem {

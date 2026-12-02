@@ -79,10 +79,9 @@ import {
   createStoreWrite,
   deleteStorageLocationWrite,
   markStorageLocationAsDefaultWrite,
-  markSuggestionActiveWrite,
-  markSuggestionDismissedWrite,
   removeUsualStoreWrite,
   updateStorageLocationWrite,
+  updateSuggestionDismissalWrite,
   updateUsualStoreWrite,
 } from './catalog/offline/localWrites';
 import {
@@ -258,8 +257,7 @@ export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
   markAllNotificationsAsReadWrite,
   deleteNotificationWrite,
   bulkDeleteNotificationsWrite,
-  markSuggestionDismissedWrite,
-  markSuggestionActiveWrite,
+  updateSuggestionDismissalWrite,
   createReceiptCheckInWrite,
 ];
 

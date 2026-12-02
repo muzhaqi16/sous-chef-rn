@@ -35,14 +35,18 @@ jest.mock('#features/recipes/components/MyRecipeCard', () => ({
 function renderWithFailingSecondPage() {
   const firstPage = recordMock(MyRecipesDocument, {
     data: {
-      recipes: {
-        edges: [
-          {
-            cursor: 'page-1',
-            node: { id: 'recipe-1', name: 'Apple pie' },
-          },
-        ],
-        pageInfo: { hasNextPage: true, endCursor: 'page-1' },
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        recipesConnection: {
+          edges: [
+            {
+              cursor: 'page-1',
+              node: { id: 'recipe-1', name: 'Apple pie' },
+            },
+          ],
+          pageInfo: { hasNextPage: true, endCursor: 'page-1' },
+        },
       },
     },
     maxUsageCount: 1,

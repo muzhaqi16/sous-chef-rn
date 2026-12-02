@@ -33,8 +33,7 @@ export function useListArchiveSection({
   // Lifecycle status is read straight off the list (server-truth), not derived
   // from item counts.
   const status = shoppingList?.status ?? ListStatus.Active;
-  const isCompleted =
-    shoppingList?.isCompleted ?? status === ListStatus.Completed;
+  const isCompleted = status === ListStatus.Completed;
   const isArchived = status === ListStatus.Archived;
   const statusDisplay =
     status === ListStatus.Completed

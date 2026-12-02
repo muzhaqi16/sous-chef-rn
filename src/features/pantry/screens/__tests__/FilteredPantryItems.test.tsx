@@ -192,11 +192,15 @@ function renderScreen({
         }).mock,
         recordMock(GetShoppingListsLiteDocument, {
           data: {
-            shoppingLists: {
-              edges: [
-                { node: homeList('list-1', 'Groceries', role) },
-                { node: homeList('list-2', 'Weekend', role) },
-              ],
+            me: {
+              __typename: 'User',
+              id: 'user-1',
+              shoppingListsConnection: {
+                edges: [
+                  { node: homeList('list-1', 'Groceries', role) },
+                  { node: homeList('list-2', 'Weekend', role) },
+                ],
+              },
             },
           },
         }).mock,

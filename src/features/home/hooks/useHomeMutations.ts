@@ -104,7 +104,7 @@ export function useHomeMutations({
       query: GetHomesDocument,
       optimistic: true,
     });
-    const freshHomes = extractNodes(cachedData?.homes);
+    const freshHomes = extractNodes(cachedData?.me?.homesConnection);
     const isFirstHome = freshHomes.length === 1 && freshHomes[0]?.id === homeId;
     if (!isFirstHome) return;
 

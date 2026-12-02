@@ -58,7 +58,10 @@ function useApolloShoppingListsLite({
   );
 
   // A failed read answers `undefined`, not "no lists": keep the last answer.
-  const lists = usePreservedNodes(data?.shoppingLists, 'GetShoppingListsLite');
+  const lists = usePreservedNodes(
+    data?.me?.shoppingListsConnection,
+    'GetShoppingListsLite',
+  );
   const state = useDataState({
     loading,
     error,

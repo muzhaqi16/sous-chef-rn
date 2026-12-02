@@ -4,17 +4,21 @@
  */
 
 import type { ApolloCache, Reference } from '@apollo/client';
+import { meCacheId } from '#apollo/utils/meCacheId';
 import { DefaultHomeCacheWrites_IdentityFragmentDoc } from './defaultHomeCacheWrites.generated';
 
-/** Cached `homes` edge: normalized `{ node: Reference }`, or a bare ref. */
+/** Cached `homesConnection` edge: normalized `{ node: Reference }`, or a bare ref. */
 type HomeEdge = { node?: Reference } | Reference;
 
 const cachedHomes = (cache: ApolloCache) => {
   const found: Array<{ cacheId: string; homeId: unknown }> = [];
+  const me = meCacheId(cache);
+  if (!me) return found;
 
   cache.modify({
+    id: me,
     fields: {
-      homes(
+      homesConnection(
         existingHomes: { edges?: HomeEdge[]; readonly __ref?: string },
         { readField },
       ) {

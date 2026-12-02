@@ -22,16 +22,19 @@ const NOW = '2026-10-30T10:00:00.000Z';
 
 const RECIPES = gql`
   query PendingCreateRecipes {
-    recipes(first: 25) {
-      totalCount
-      edges {
-        node {
-          id
+    me {
+      id
+      recipesConnection(first: 25) {
+        totalCount
+        edges {
+          node {
+            id
+          }
         }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
       }
     }
   }
@@ -65,20 +68,26 @@ const FAVORITES_VIEWER = gql`
   }
 `;
 
-type Recipes = { recipes: { edges: { node: { id: string } }[] } };
+type Recipes = {
+  me: { recipesConnection: { edges: { node: { id: string } }[] } };
+};
 type Saved = {
   me: { savedRecipesConnection: { edges: { node: { id: string } }[] } };
 };
 
 const recipePage = (ids: string[]) => ({
-  recipes: {
-    __typename: 'RecipeConnection',
-    totalCount: ids.length,
-    edges: ids.map(id => ({
-      __typename: 'RecipeEdge',
-      node: { __typename: 'Recipe', id },
-    })),
-    pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
+  me: {
+    __typename: 'User',
+    id: 'user-1',
+    recipesConnection: {
+      __typename: 'RecipeConnection',
+      totalCount: ids.length,
+      edges: ids.map(id => ({
+        __typename: 'RecipeEdge',
+        node: { __typename: 'Recipe', id },
+      })),
+      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
+    },
   },
 });
 
@@ -118,7 +127,7 @@ type Setup = ReturnType<typeof setup>;
 const recipes = ({ cache }: Setup, optimistic = true) =>
   cache
     .readQuery<Recipes>({ query: RECIPES, optimistic })
-    ?.recipes.edges.map(({ node }) => node.id);
+    ?.me.recipesConnection.edges.map(({ node }) => node.id);
 
 const saved = ({ cache }: Setup, optimistic = true) =>
   cache

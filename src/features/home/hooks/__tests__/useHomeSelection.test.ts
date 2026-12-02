@@ -18,7 +18,9 @@ jest.mock('#services/errorService');
 
 // The GetHomes connection-node shape this hook consumes. Derived from the
 // generated query so it stays in sync.
-type MockHomeNode = GetHomesQuery['homes']['edges'][number]['node'];
+type MockHomeNode = NonNullable<
+  GetHomesQuery['me']
+>['homesConnection']['edges'][number]['node'];
 
 /** `pantries` is a shorthand: it is written out as a real connection. */
 type MockHomeNodeOverrides = Partial<MockHomeNode> & {

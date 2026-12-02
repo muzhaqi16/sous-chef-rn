@@ -30,7 +30,10 @@ query GetRecipeReviews($id: ID!) {
 }
 
 query SavedRecipeFolders {
-  savedRecipeFolders
+  me {
+    id
+    savedRecipeFolders
+  }
 }
 
 # ============================================

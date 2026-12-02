@@ -6,6 +6,7 @@ import { useStore } from '#store';
 import {
   CollaboratorRole,
   CollaboratorStatus,
+  ListStatus,
 } from '#graphql/generated/schemaTypes';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
@@ -52,7 +53,7 @@ const list = (
     id,
     version: 1,
     name,
-    isTemplate: false,
+    status: ListStatus.Active,
     isDefault: false,
     totalItems: 1,
     completedItems: 0,
@@ -66,7 +67,7 @@ beforeEach(() => {
   heldReplicaWrites()?.applyServer({
     rows: [
       list('list-1', 'Groceries', { isDefault: true }),
-      list('list-2', 'Weekly template', { isTemplate: true }),
+      list('list-2', 'Weekly template', { status: ListStatus.Template }),
       {
         table: 'shopping_list_item',
         row: {

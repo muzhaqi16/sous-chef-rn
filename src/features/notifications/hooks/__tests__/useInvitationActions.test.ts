@@ -175,7 +175,9 @@ describe('useInvitationActions: a home invite answered by link alone', () => {
   it('writes the joined home into the homes list', async () => {
     const cache = makeCache();
     const homes = recordMock(GetHomesDocument, {
-      data: { homes: { edges: [], totalCount: 0 } },
+      data: {
+        me: { id: USER_ID, homesConnection: { edges: [], totalCount: 0 } },
+      },
     });
     const accept = recordMock(AcceptHomeInviteDocument, {
       data: {
@@ -207,7 +209,7 @@ describe('useInvitationActions: a home invite answered by link alone', () => {
     expect(
       cache
         .readQuery({ query: GetHomesDocument })
-        ?.homes.edges.map(edge => edge.node.id),
+        ?.me?.homesConnection.edges.map(edge => edge.node.id),
     ).toEqual(['home-9']);
   });
 });

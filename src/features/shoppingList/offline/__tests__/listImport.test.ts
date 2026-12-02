@@ -5,7 +5,7 @@ import { clearPositions, positionOf } from '#apollo/feed/feedPositions';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { apolloCachePersistence } from '#apollo/offline/ApolloCachePersistence';
-import { SyncPageStatus } from '#graphql/generated/schemaTypes';
+import { SyncPageStatus, ListStatus } from '#graphql/generated/schemaTypes';
 import { requirePlatform } from '#platform/install';
 import {
   endReplicaProcess,
@@ -55,7 +55,7 @@ const row = (id: string) => ({
   id,
   version: 1,
   homeId: 'home-1',
-  isTemplate: false,
+  status: ListStatus.Active,
 });
 
 /** A 4.10.x device: two lists read in full by the feed, then persisted. */

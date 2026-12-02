@@ -128,7 +128,7 @@ Map and reasoning: `docs/architecture.md`.
 - **A feature store calls `registerSessionScopedStore(name, reset)`**
   (`sessionEndLeavesNoData.test.ts`).
 - **Notifications live in the cache** (`notificationCacheWrites.ts`): the badge
-  is `Query.notificationSummary` (`NotificationSummary:<userId>`), stated by
+  is `me.notificationSummary` (`NotificationSummary:<userId>`), stated by
   every notification write's payload; a local write moves it by a delta only
   until the response lands, never after one; a server event re-reads
   `notificationSummary`; `addNotificationToFeed` scopes with

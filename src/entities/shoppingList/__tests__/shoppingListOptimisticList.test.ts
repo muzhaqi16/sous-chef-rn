@@ -13,15 +13,18 @@ import { List_RowFragmentDoc } from '#entities/shoppingList/list.generated';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
 
 const LISTS_OVERVIEW_QUERY = gql`
-  query TestShoppingLists($homeId: ID) {
-    shoppingLists(filters: { homeId: $homeId }) {
-      totalCount
-      edges {
-        cursor
-        node {
-          id
-          name
-          isDefault
+  query TestShoppingLists {
+    me {
+      id
+      shoppingListsConnection {
+        totalCount
+        edges {
+          cursor
+          node {
+            id
+            name
+            isDefault
+          }
         }
       }
     }
@@ -49,30 +52,17 @@ const LIST_BY_ID_QUERY = gql`
 
 const TEMPLATES_QUERY = gql`
   query TestShoppingListTemplates {
-    shoppingLists(filters: { isTemplate: true }) {
-      totalCount
-      edges {
-        cursor
-        node {
-          id
-          name
-          templateName
-        }
-      }
-    }
-  }
-`;
-
-const LISTS_BY_HOME_QUERY = gql`
-  query TestShoppingListsByHome($homeId: ID) {
-    shoppingLists(homeId: $homeId) {
-      totalCount
-      edges {
-        cursor
-        node {
-          id
-          name
-          isDefault
+    me {
+      id
+      shoppingListsConnection(filters: { status: TEMPLATE }) {
+        totalCount
+        edges {
+          cursor
+          node {
+            id
+            name
+            templateName
+          }
         }
       }
     }
@@ -85,12 +75,15 @@ const LIST_ID = 'c0000000000000000000list1';
 function seedEmptyOverview(cache: ReturnType<typeof makeCache>) {
   seedQuery(cache, {
     query: LISTS_OVERVIEW_QUERY,
-    variables: { homeId: null },
     data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        totalCount: 0,
-        edges: [],
+      me: {
+        __typename: 'User',
+        id: OWNER.id,
+        shoppingListsConnection: {
+          __typename: 'ShoppingListConnection',
+          totalCount: 0,
+          edges: [],
+        },
       },
     },
   });
@@ -194,7 +187,7 @@ describe('writeLocalShoppingList: the row', () => {
 
 describe('writeLocalShoppingList: the caches it joins', () => {
   it('leaves the templates connection alone — a new list is never a template', () => {
-    // `Query.shoppingLists` is keyed by `filters`, and a cache.modify write
+    // `User.shoppingListsConnection` is keyed by `filters`, and a cache.modify write
     // fans out across every variant. The template picker's variant selects
     // `templateName`, which an optimistic list has no value for, so a leaked
     // edge would make the whole read incomplete and blank the picker.
@@ -203,21 +196,25 @@ describe('writeLocalShoppingList: the caches it joins', () => {
     seedQuery(cache, {
       query: TEMPLATES_QUERY,
       data: {
-        shoppingLists: {
-          __typename: 'ShoppingListConnection',
-          totalCount: 1,
-          edges: [
-            {
-              __typename: 'ShoppingListEdge',
-              cursor: 'tpl-cursor',
-              node: {
-                __typename: 'ShoppingList',
-                id: 'template-1',
-                name: 'Weekly Groceries',
-                templateName: 'Weekly Staples',
+        me: {
+          __typename: 'User',
+          id: OWNER.id,
+          shoppingListsConnection: {
+            __typename: 'ShoppingListConnection',
+            totalCount: 1,
+            edges: [
+              {
+                __typename: 'ShoppingListEdge',
+                cursor: 'tpl-cursor',
+                node: {
+                  __typename: 'ShoppingList',
+                  id: 'template-1',
+                  name: 'Weekly Groceries',
+                  templateName: 'Weekly Staples',
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
     });
@@ -225,15 +222,15 @@ describe('writeLocalShoppingList: the caches it joins', () => {
     writeList(cache);
 
     const templates = cache.readQuery<{
-      shoppingLists: {
-        totalCount: number;
-        edges: Array<{ node: { id: string } }>;
+      me: {
+        shoppingListsConnection: {
+          totalCount: number;
+          edges: Array<{ node: { id: string } }>;
+        };
       };
-    }>({ query: TEMPLATES_QUERY });
-    expect(templates?.shoppingLists.totalCount).toBe(1);
-    expect(templates?.shoppingLists.edges.map(e => e.node.id)).toEqual([
-      'template-1',
-    ]);
+    }>({ query: TEMPLATES_QUERY })?.me.shoppingListsConnection;
+    expect(templates?.totalCount).toBe(1);
+    expect(templates?.edges.map(e => e.node.id)).toEqual(['template-1']);
   });
 
   it('adds the list to the cached overview connection', () => {
@@ -243,66 +240,17 @@ describe('writeLocalShoppingList: the caches it joins', () => {
     writeList(cache);
 
     const overview = cache.readQuery<{
-      shoppingLists: {
-        totalCount: number;
-        edges: Array<{ node: { id: string; name: string } }>;
+      me: {
+        shoppingListsConnection: {
+          totalCount: number;
+          edges: Array<{ node: { id: string; name: string } }>;
+        };
       };
-    }>({ query: LISTS_OVERVIEW_QUERY, variables: { homeId: null } });
-    expect(overview?.shoppingLists.totalCount).toBe(1);
-    expect(overview?.shoppingLists.edges[0]!.node).toMatchObject({
+    }>({ query: LISTS_OVERVIEW_QUERY })?.me.shoppingListsConnection;
+    expect(overview?.totalCount).toBe(1);
+    expect(overview?.edges[0]!.node).toMatchObject({
       id: LIST_ID,
       name: 'Groceries',
-    });
-  });
-
-  describe('home-scoped overview variants', () => {
-    const seedHomeVariant = (
-      cache: ReturnType<typeof makeCache>,
-      homeId: string | null,
-    ) =>
-      seedQuery(cache, {
-        query: LISTS_BY_HOME_QUERY,
-        variables: { homeId },
-        data: {
-          shoppingLists: {
-            __typename: 'ShoppingListConnection',
-            totalCount: 0,
-            edges: [],
-          },
-        },
-      });
-    const readHomeIds = (
-      cache: ReturnType<typeof makeCache>,
-      homeId: string | null,
-    ) =>
-      cache
-        .readQuery<{
-          shoppingLists: { edges: Array<{ node: { id: string } }> };
-        }>({ query: LISTS_BY_HOME_QUERY, variables: { homeId } })
-        ?.shoppingLists.edges.map(e => e.node.id);
-
-    it("adds a home's list to that home's and the unscoped variants, never another home's", () => {
-      const cache = makeCache();
-      seedHomeVariant(cache, 'home-a');
-      seedHomeVariant(cache, 'home-b');
-      seedHomeVariant(cache, null);
-
-      writeList(cache, { name: 'Groceries', homeId: 'home-a' });
-
-      expect(readHomeIds(cache, 'home-a')).toEqual([LIST_ID]);
-      expect(readHomeIds(cache, 'home-b')).toEqual([]);
-      expect(readHomeIds(cache, null)).toEqual([LIST_ID]);
-    });
-
-    it('adds a personal list to no home-scoped variant', () => {
-      const cache = makeCache();
-      seedHomeVariant(cache, 'home-a');
-      seedHomeVariant(cache, null);
-
-      writeList(cache);
-
-      expect(readHomeIds(cache, 'home-a')).toEqual([]);
-      expect(readHomeIds(cache, null)).toEqual([LIST_ID]);
     });
   });
 

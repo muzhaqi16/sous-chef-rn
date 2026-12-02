@@ -163,19 +163,23 @@ const suggestionsMock = (count = 5) =>
 const listsMock = (withList = true) =>
   recordMock(GetShoppingListsLiteDocument, {
     data: {
-      shoppingLists: connectionOf(
-        withList
-          ? [
-              {
-                id: 'l1',
-                name: 'Weekly',
-                isDefault: true,
-                totalItems: 12,
-                completedItems: 7,
-              },
-            ]
-          : [],
-      ),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: connectionOf(
+          withList
+            ? [
+                {
+                  id: 'l1',
+                  name: 'Weekly',
+                  isDefault: true,
+                  totalItems: 12,
+                  completedItems: 7,
+                },
+              ]
+            : [],
+        ),
+      },
     },
   });
 

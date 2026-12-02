@@ -50,19 +50,25 @@ let log = operationLog();
 let thisDevice = '';
 
 type ListedCredential = NonNullable<
-  MockDataFor<typeof MyDeviceCredentialsDocument>['deviceCredentials']
+  NonNullable<
+    MockDataFor<typeof MyDeviceCredentialsDocument>['me']
+  >['deviceCredentials']
 >[number];
 
 const listing = (...deviceIds: string[]) =>
   recordMock(MyDeviceCredentialsDocument, {
     data: {
-      deviceCredentials: deviceIds.map(
-        (deviceId, index): ListedCredential => ({
-          __typename: 'DeviceCredential',
-          id: `dc-${index}`,
-          deviceId,
-        }),
-      ),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        deviceCredentials: deviceIds.map(
+          (deviceId, index): ListedCredential => ({
+            __typename: 'DeviceCredential',
+            id: `dc-${index}`,
+            deviceId,
+          }),
+        ),
+      },
     },
   });
 
@@ -260,8 +266,10 @@ describe('a fingerprint sign-in', () => {
       data: {
         exchangeDeviceCredential: {
           __typename: 'DeviceCredentialSessionPayload',
-          accessToken: 'at',
-          refreshToken: 'rt',
+          session: {
+            accessToken: 'at',
+            refreshToken: 'rt',
+          },
           user: {
             __typename: 'User',
             id: 'u1',

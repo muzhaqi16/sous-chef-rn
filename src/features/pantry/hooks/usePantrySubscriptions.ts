@@ -134,7 +134,10 @@ const readPantryItems = batchedEventRead(async (client, ids) => {
     fieldName: 'pantryItemsByIds',
     args: { ids },
   });
-  return data ? data.pantryItemsByIds.map(item => item.id) : null;
+  // A null entry is a stack gone or unreadable: it reads as not returned.
+  return data
+    ? data.pantryItemsByIds.flatMap(item => (item ? [item.id] : []))
+    : null;
 });
 
 async function handleItemChanged(

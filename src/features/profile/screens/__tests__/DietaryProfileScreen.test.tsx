@@ -43,7 +43,9 @@ type Restriction = NonNullable<NonNullable<Profile['restrictions']>[number]>;
 type SharingEdge = NonNullable<
   NonNullable<
     NonNullable<
-      MockDataFor<typeof DietarySharingHomesDocument>['homes']
+      NonNullable<
+        MockDataFor<typeof DietarySharingHomesDocument>['me']
+      >['homesConnection']
     >['edges']
   >[number]
 >;
@@ -113,29 +115,33 @@ async function openDietary({
       ...read.map(each => each.mock),
       recordMock(DietarySharingHomesDocument, {
         data: {
-          homes: {
-            __typename: 'HomeConnection',
-            edges: homes.map(
-              (name): SharingEdge => ({
-                __typename: 'HomeEdge',
-                cursor: name,
-                node: {
-                  __typename: 'Home',
-                  version: 1,
-                  id: `home-${name}`,
-                  name,
-                  myMembership: {
+          me: {
+            __typename: 'User',
+            id: 'user-1',
+            homesConnection: {
+              __typename: 'HomeConnection',
+              edges: homes.map(
+                (name): SharingEdge => ({
+                  __typename: 'HomeEdge',
+                  cursor: name,
+                  node: {
+                    __typename: 'Home',
                     version: 1,
-                    id: `member-${name}`,
-                    sharesDietaryNeeds: false,
+                    id: `home-${name}`,
+                    name,
+                    myMembership: {
+                      version: 1,
+                      id: `member-${name}`,
+                      sharesDietaryNeeds: false,
+                    },
                   },
-                },
-              }),
-            ),
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
+                }),
+              ),
+              pageInfo: {
+                __typename: 'PageInfo',
+                hasNextPage: false,
+                endCursor: null,
+              },
             },
           },
         },

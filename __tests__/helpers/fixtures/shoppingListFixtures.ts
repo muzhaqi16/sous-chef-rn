@@ -38,7 +38,9 @@ type Connection = NonNullable<
 >;
 type ListsEdge = NonNullable<
   NonNullable<
-    MockDataFor<typeof GetShoppingListsLiteDocument>['shoppingLists']
+    NonNullable<
+      MockDataFor<typeof GetShoppingListsLiteDocument>['me']
+    >['shoppingListsConnection']
   >['edges']
 >[number];
 export type ListLine = NonNullable<
@@ -188,11 +190,15 @@ export const listsRead = (
   recordMock(GetShoppingListsLiteDocument, {
     held,
     data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        edges: lists.map(
-          (node): ListsEdge => ({ __typename: 'ShoppingListEdge', node }),
-        ),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          __typename: 'ShoppingListConnection',
+          edges: lists.map(
+            (node): ListsEdge => ({ __typename: 'ShoppingListEdge', node }),
+          ),
+        },
       },
     },
   });

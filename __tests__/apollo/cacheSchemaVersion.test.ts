@@ -29,11 +29,11 @@ import { createHash } from 'crypto';
  *
  * Re-record by running this test: the failure message prints the new hash.
  */
-// A home's locations moved from `Query.storageLocations` and
-// `Pantry.storageLocationsConnection` to `Home.storageLocationsConnection`, a
-// field an old blob never held: its entries are keys nothing reads, so it
-// restores safely.
-const REVIEWED_CACHE_POLICY_HASH = '9e8611d218c0b33a';
+// The caller's homes, recipes, lists and review submissions moved from `Query`
+// to `User.*Connection` on `me`, and `Home.shoppingListsConnection` keys on
+// `filters`: an old blob holds the old keys, which nothing reads, so it
+// restores safely and the moved reads miss and refetch.
+const REVIEWED_CACHE_POLICY_HASH = 'c75a809d52f180e3';
 
 const FEATURES = join('src', 'features');
 

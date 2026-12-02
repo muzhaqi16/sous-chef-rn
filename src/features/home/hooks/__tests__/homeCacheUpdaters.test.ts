@@ -1,21 +1,21 @@
 jest.mock('#apollo/utils/cacheUpdaters', () => ({
   ...jest.requireActual('#apollo/utils/cacheUpdaters'),
-  createAddToQueryConnectionUpdater: jest.fn(() => jest.fn()),
+  createAddToMeConnectionUpdater: jest.fn(() => jest.fn()),
 }));
 
 import type { ApolloCache } from '@apollo/client';
 import { addToHomesCache } from '../homeCacheUpdaters';
 
 // Access mock fns AFTER module-level code has executed
-const { createAddToQueryConnectionUpdater } = jest.requireMock(
+const { createAddToMeConnectionUpdater } = jest.requireMock(
   '#apollo/utils/cacheUpdaters',
 );
 
 describe('home hooks utils', () => {
   describe('addToHomesCache', () => {
-    it('is created via createAddToQueryConnectionUpdater with homes and Home', () => {
-      expect(createAddToQueryConnectionUpdater).toHaveBeenCalledWith(
-        'homes',
+    it('is created via createAddToMeConnectionUpdater with homesConnection and Home', () => {
+      expect(createAddToMeConnectionUpdater).toHaveBeenCalledWith(
+        'homesConnection',
         'Home',
       );
     });
@@ -36,7 +36,7 @@ describe('home hooks utils', () => {
 
       addToHomesCache(mockCache, mockItem, options);
 
-      // addToHomesCache is the return value of createAddToQueryConnectionUpdater
+      // addToHomesCache is the return value of createAddToMeConnectionUpdater
       // which is a jest.fn() - so it was called
       expect(addToHomesCache).toBeDefined();
     });

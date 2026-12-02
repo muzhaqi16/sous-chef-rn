@@ -5,19 +5,29 @@ import {
 } from '#features/recipes/graphql/recipe.generated';
 import { isRecord } from '#utils/isRecord';
 
-function readFolders(cache: ApolloCache): string[] | undefined {
+type FolderOwner = NonNullable<SavedRecipeFoldersQuery['me']>;
+
+/** The signed-in user with their folder names, once a read has cached them. */
+function readFolderOwner(cache: ApolloCache): FolderOwner | undefined {
   return (
     cache.readQuery<SavedRecipeFoldersQuery>({
       query: SavedRecipeFoldersDocument,
       optimistic: true,
-    })?.savedRecipeFolders ?? undefined
+    })?.me ?? undefined
   );
 }
 
-function writeFolders(cache: ApolloCache, folders: string[]): void {
+function writeFolders(
+  cache: ApolloCache,
+  owner: FolderOwner,
+  folders: string[],
+): void {
   cache.writeQuery<SavedRecipeFoldersQuery>({
     query: SavedRecipeFoldersDocument,
-    data: { __typename: 'Query', savedRecipeFolders: folders },
+    data: {
+      __typename: 'Query',
+      me: { ...owner, savedRecipeFolders: folders },
+    },
   });
 }
 
@@ -52,10 +62,12 @@ export function moveSavedFolder(
   folder: string,
   moveTo: string | null,
 ): void {
-  const folders = readFolders(cache);
-  if (folders) {
+  const owner = readFolderOwner(cache);
+  if (owner) {
+    const folders = owner.savedRecipeFolders;
     writeFolders(
       cache,
+      owner,
       moveTo
         ? folders.map(name => (name === folder ? moveTo : name))
         : folders.filter(name => name !== folder),

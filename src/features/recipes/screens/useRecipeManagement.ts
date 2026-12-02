@@ -14,8 +14,8 @@ import { useLoadRemainingPages } from '#hooks/utils/useLoadRemainingPages';
  * scalars its local search matches on.
  */
 export type MyRecipeNode = NonNullable<
-  MyRecipesQuery['recipes']
->['edges'][number]['node'];
+  MyRecipesQuery['me']
+>['recipesConnection']['edges'][number]['node'];
 
 interface RecipeManagementOptions {
   /**
@@ -47,7 +47,7 @@ export function useRecipeManagement({
 
   const connectionData = useConnectionData({
     data,
-    selector: d => d.recipes,
+    selector: d => d.me?.recipesConnection,
     key: 'MyRecipes',
     loading,
     observable,

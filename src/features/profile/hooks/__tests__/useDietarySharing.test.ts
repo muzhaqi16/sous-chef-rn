@@ -18,29 +18,33 @@ const homesMock = (server = { 'home-1': false, 'home-2': true }) =>
   recordMock(DietarySharingHomesDocument, {
     maxUsageCount: 1,
     data: {
-      homes: {
-        edges: [
-          {
-            node: {
-              id: 'home-1',
-              name: 'Test Home',
-              myMembership: {
-                id: 'm-1',
-                sharesDietaryNeeds: server['home-1'],
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        homesConnection: {
+          edges: [
+            {
+              node: {
+                id: 'home-1',
+                name: 'Test Home',
+                myMembership: {
+                  id: 'm-1',
+                  sharesDietaryNeeds: server['home-1'],
+                },
               },
             },
-          },
-          {
-            node: {
-              id: 'home-2',
-              name: 'Beach House',
-              myMembership: {
-                id: 'm-2',
-                sharesDietaryNeeds: server['home-2'],
+            {
+              node: {
+                id: 'home-2',
+                name: 'Beach House',
+                myMembership: {
+                  id: 'm-2',
+                  sharesDietaryNeeds: server['home-2'],
+                },
               },
             },
-          },
-        ],
+          ],
+        },
       },
     },
   });

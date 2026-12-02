@@ -34,7 +34,9 @@ type HomeFixture = {
 };
 
 type HomeNode = NonNullable<
-  NonNullable<MockDataFor<typeof GetHomesDocument>['homes']>['edges']
+  NonNullable<
+    NonNullable<MockDataFor<typeof GetHomesDocument>['me']>['homesConnection']
+  >['edges']
 >[number]['node'];
 
 function homeNode(h: HomeFixture): HomeNode {
@@ -83,20 +85,24 @@ function homeNode(h: HomeFixture): HomeNode {
 
 function homesMock(homes: HomeFixture[] | null): MockedResponse {
   const data: MockDataFor<typeof GetHomesDocument> = {
-    homes: homes
+    me: homes
       ? {
-          __typename: 'HomeConnection',
-          edges: homes.map((h, i) => ({
-            __typename: 'HomeEdge',
-            cursor: `c${i}`,
-            node: homeNode(h),
-          })),
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
+          __typename: 'User',
+          id: 'user-1',
+          homesConnection: {
+            __typename: 'HomeConnection',
+            edges: homes.map((h, i) => ({
+              __typename: 'HomeEdge',
+              cursor: `c${i}`,
+              node: homeNode(h),
+            })),
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: false,
+              endCursor: null,
+            },
+            totalCount: homes.length,
           },
-          totalCount: homes.length,
         }
       : null,
   };
@@ -212,10 +218,11 @@ describe('useHomeQuery', () => {
     expect(result.current.hasResult).toBe(false);
   });
 
-  // One home the server cannot resolve nulls the whole answer: `data` comes
-  // back defined with no `homes`, which must read as a failure, never as 0 homes.
+  // One home the server cannot resolve nulls the whole answer up to `me`:
+  // `data` comes back defined with no homes, which must read as a failure,
+  // never as 0 homes.
   it('has no result when the server answers with errors and no homes', async () => {
-    const { mock } = recordMock(GetHomesDocument, { data: { homes: null } });
+    const { mock } = recordMock(GetHomesDocument, { data: { me: null } });
     const { result } = renderHookWithApollo(() => useHomeQuery(), {
       operationMocks: [
         {
@@ -224,7 +231,14 @@ describe('useHomeQuery', () => {
             data: null,
             errors: [
               new GraphQLError("Home with ID 'h-gone' not found", {
-                path: ['homes', 'edges', 0, 'node', 'membersConnection'],
+                path: [
+                  'me',
+                  'homesConnection',
+                  'edges',
+                  0,
+                  'node',
+                  'membersConnection',
+                ],
                 extensions: { code: 'NOT_FOUND' },
               }),
             ],

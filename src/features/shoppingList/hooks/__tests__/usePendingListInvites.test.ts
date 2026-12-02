@@ -87,19 +87,23 @@ async function withPendingInvites(
   const refetched = recordMock(GetPendingListInvitesDocument, later);
   const lists = recordMock(GetShoppingListsLiteDocument, {
     data: {
-      shoppingLists: {
-        edges: [
-          {
-            node: {
-              __typename: 'ShoppingList',
-              version: 1,
-              id: 'list-own',
-              homeId: null,
-              home: null,
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        shoppingListsConnection: {
+          edges: [
+            {
+              node: {
+                __typename: 'ShoppingList',
+                version: 1,
+                id: 'list-own',
+                homeId: null,
+                home: null,
+              },
             },
-          },
-        ],
-        totalCount: 1,
+          ],
+          totalCount: 1,
+        },
       },
     },
   });
@@ -132,7 +136,7 @@ const pendingIds = (cache: InMemoryCache) =>
 const listIds = (cache: InMemoryCache) =>
   cache
     .readQuery({ query: GetShoppingListsLiteDocument, variables: LISTS })
-    ?.shoppingLists.edges.map(edge => edge.node.id);
+    ?.me?.shoppingListsConnection.edges.map(edge => edge.node.id);
 
 const holdsInvite = (cache: InMemoryCache, id: string) =>
   Object.keys(cache.extract()).includes(

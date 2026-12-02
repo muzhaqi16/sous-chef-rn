@@ -49,8 +49,10 @@ const registered = () =>
 const signingIn = (
   login: MockDataFor<typeof LoginDocument>['login'] = {
     __typename: 'AuthPayload',
-    accessToken: 'at',
-    refreshToken: 'rt',
+    session: {
+      accessToken: 'at',
+      refreshToken: 'rt',
+    },
     user: {
       __typename: 'User',
       id: USER_ID,

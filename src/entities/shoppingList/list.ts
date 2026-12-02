@@ -1,6 +1,7 @@
 /**
  * The `ShoppingList` entity itself: the local list, its place in the overview
- * query's cache, and the reconcile that adopts the server id.
+ * query's cache (`me.shoppingListsConnection`), and the reconcile that adopts
+ * the server id.
  */
 
 import type { ApolloCache } from '@apollo/client';
@@ -12,19 +13,19 @@ import {
   NEUTRAL_LOCAL_SHOPPING_LIST,
   NEUTRAL_LOCAL_SHOPPING_LIST_BY_TYPE,
 } from './shoppingListRowNeutral.generated';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import {
   type AddToConnectionOptions,
-  createAddToQueryConnectionUpdater,
-  createRemoveFromQueryConnectionUpdater,
+  createAddToMeConnectionUpdater,
+  createRemoveFromMeConnectionUpdater,
   safeEvict,
-  skipOtherHomeVariants,
+  variantArgument,
 } from '#apollo/utils/cacheUpdaters';
 import {
   hideEntity,
   isHeld,
   writeLocalEntity,
 } from '#apollo/utils/writeLocalEntity';
-import { matchesFilter } from './connections';
 
 /** What a list's row holds, as far as the cache knows it. */
 type ShoppingListRow = Record<string, unknown> & {
@@ -34,38 +35,36 @@ type ShoppingListRow = Record<string, unknown> & {
 };
 
 // The connection write identifies the row by `__typename`.
-const addToShoppingListsQueryCache = createAddToQueryConnectionUpdater<{
+const addToShoppingListsQueryCache = createAddToMeConnectionUpdater<{
   __typename: 'ShoppingList';
   id: string;
-}>('shoppingLists', 'ShoppingList');
+}>('shoppingListsConnection', 'ShoppingList');
 
 /**
- * A created list is never a template, so the `filters: { isTemplate: true }` variant
- * must not take it: that variant selects `templateName`, which an optimistic list
- * lacks, and one edge missing it makes the whole picker query read incomplete.
+ * A created list is never a template, so the `filters: { status: TEMPLATE }`
+ * variant must not take it: that variant selects `templateName`, which an
+ * optimistic list lacks, and one edge missing it makes the whole picker query
+ * read incomplete.
  */
 const isTemplateListVariant = (storeFieldName: string) =>
-  matchesFilter(storeFieldName, 'isTemplate', true);
+  variantArgument(storeFieldName, 'status') === ListStatus.Template;
 
 /**
- * Adds a list to `Query.shoppingLists`: every cached variant except the
- * templates-only one and those scoped to another home.
+ * Adds a list to `me.shoppingListsConnection`: every cached variant except the
+ * templates-only one.
  */
 export const addShoppingListToQueryCache = (
   cache: ApolloCache,
-  list: { __typename: 'ShoppingList'; id: string; homeId: string | null },
+  list: { __typename: 'ShoppingList'; id: string },
   options: AddToConnectionOptions = {},
-): boolean => {
-  const isOtherHome = skipOtherHomeVariants(list.homeId);
-  return addToShoppingListsQueryCache(cache, list, {
+): boolean =>
+  addToShoppingListsQueryCache(cache, list, {
     ...options,
-    skipStoreField: storeFieldName =>
-      isTemplateListVariant(storeFieldName) || isOtherHome(storeFieldName),
+    skipStoreField: isTemplateListVariant,
   });
-};
 
-const removeShoppingListFromQueryCache = createRemoveFromQueryConnectionUpdater(
-  'shoppingLists',
+const removeShoppingListFromQueryCache = createRemoveFromMeConnectionUpdater(
+  'shoppingListsConnection',
   'ShoppingList',
 );
 
@@ -175,7 +174,7 @@ export function writeLocalShoppingList(
 }
 
 /**
- * Remove a list entirely: `Query.shoppingLists` has no dangling-edge read filter
+ * Remove a list entirely: `me.shoppingListsConnection` has no dangling-edge read filter
  * (unlike `itemsConnection`), so the edge is filtered and `totalCount` decremented
  * explicitly before the entity is evicted. Also the local-first list delete.
  */
@@ -200,7 +199,7 @@ export function hideShoppingList(cache: ApolloCache, listId: string): void {
 /** What a create's answer cannot state: the overview's edge and the item lists. */
 export function linkCreatedShoppingList(
   cache: ApolloCache,
-  list: { __typename: 'ShoppingList'; id: string; homeId: string | null },
+  list: { __typename: 'ShoppingList'; id: string },
 ): void {
   writeEmptyItemVariants(cache, list.id);
   addShoppingListToQueryCache(cache, list);
