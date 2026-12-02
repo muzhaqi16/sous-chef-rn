@@ -4443,6 +4443,15 @@ type Home {
     """Page size: default 20, at most 100"""
     first: Int
   ): ShoppingListConnection!
+  """
+  The home's storage locations, by name. Every pantry of the home shares them.
+  """
+  storageLocationsConnection(
+    """Resume after this cursor: a previous page's endCursor"""
+    after: String
+    """Page size: default 20, at most 100"""
+    first: Int
+  ): StorageLocationConnection!
   tags: [String!]!
   timezone: TimeZone
   type: HomeType!
@@ -9344,12 +9353,6 @@ type Pantry {
   maximum of 50.
   """
   stockToConfirm(limit: Int = 20, today: LocalDate!): [PantryItem!]!
-  storageLocationsConnection(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): StorageLocationConnection!
   """
   Items worth adding to this pantry, one list per section. An item appears at
   most once, in the first section that offers it: lowStock, expiringSoon,
@@ -11713,19 +11716,6 @@ type Query {
     """The id of the StorageLocation to read"""
     id: ID!
   ): StorageLocation
-  """
-  Get all active storage locations for a home (flat list)
-  Returns locations by name
-  Requires user to be a member of the home
-  """
-  storageLocations(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Page size: default 20, at most 100"""
-    first: Int
-    """The home's id"""
-    homeId: ID!
-  ): StorageLocationConnection!
   """
   The places to shop near a zip or a point, nearest first, one row per place:
   the stores on file, and the OpenStreetMap places around them. A store row is
