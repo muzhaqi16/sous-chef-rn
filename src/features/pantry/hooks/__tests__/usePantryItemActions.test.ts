@@ -1120,15 +1120,18 @@ describe('restocking', () => {
       variables: { pantryItemId: 'item-1' },
       data: {
         __typename: 'Query',
-        pantryItemBatchesConnection: {
-          __typename: 'PantryItemBatchConnection',
-          totalCount: 1,
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
+        pantryItem: {
+          id: 'item-1',
+          batchesConnection: {
+            __typename: 'PantryItemBatchConnection',
+            totalCount: 1,
+            pageInfo: {
+              __typename: 'PageInfo',
+              hasNextPage: false,
+              endCursor: null,
+            },
+            edges: [],
           },
-          edges: [],
         },
       },
     });

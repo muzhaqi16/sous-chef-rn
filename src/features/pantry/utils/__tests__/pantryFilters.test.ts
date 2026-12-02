@@ -3,7 +3,11 @@ import {
   locationFilterToQueryFilter,
   sortOptionToOrderBy,
 } from '../pantryFilters';
-import { StorageState, SortOrder } from '#graphql/generated/schemaTypes';
+import {
+  PantryItemOrderField,
+  StorageState,
+  SortOrder,
+} from '#graphql/generated/schemaTypes';
 import {
   PantrySortOption,
   PantrySortDirection,
@@ -103,67 +107,17 @@ describe('locationFilterToQueryFilter', () => {
 });
 
 describe('sortOptionToOrderBy', () => {
-  it('maps "name" + "asc" to { itemName: SortOrder.Asc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.NAME, PantrySortDirection.ASC),
-    ).toEqual({
-      itemName: SortOrder.Asc,
-    });
-  });
-
-  it('maps "name" + "desc" to { itemName: SortOrder.Desc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.NAME, PantrySortDirection.DESC),
-    ).toEqual({
-      itemName: SortOrder.Desc,
-    });
-  });
-
-  it('maps "expiry" + "asc" to { expiresOn: SortOrder.Asc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.EXPIRY, PantrySortDirection.ASC),
-    ).toEqual({
-      expiresOn: SortOrder.Asc,
-    });
-  });
-
-  it('maps "expiry" + "desc" to { expiresOn: SortOrder.Desc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.EXPIRY, PantrySortDirection.DESC),
-    ).toEqual({
-      expiresOn: SortOrder.Desc,
-    });
-  });
-
-  it('maps "quantity" + "asc" to { currentQuantity: SortOrder.Asc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.QUANTITY, PantrySortDirection.ASC),
-    ).toEqual({
-      currentQuantity: SortOrder.Asc,
-    });
-  });
-
-  it('maps "quantity" + "desc" to { currentQuantity: SortOrder.Desc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.QUANTITY, PantrySortDirection.DESC),
-    ).toEqual({
-      currentQuantity: SortOrder.Desc,
-    });
-  });
-
-  it('maps "recent" + "asc" to { addedAt: SortOrder.Asc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.RECENT, PantrySortDirection.ASC),
-    ).toEqual({
-      addedAt: SortOrder.Asc,
-    });
-  });
-
-  it('maps "recent" + "desc" to { addedAt: SortOrder.Desc }', () => {
-    expect(
-      sortOptionToOrderBy(PantrySortOption.RECENT, PantrySortDirection.DESC),
-    ).toEqual({
-      addedAt: SortOrder.Desc,
-    });
+  it.each([
+    [PantrySortOption.NAME, PantryItemOrderField.ItemName],
+    [PantrySortOption.EXPIRY, PantryItemOrderField.ExpiresOn],
+    [PantrySortOption.QUANTITY, PantryItemOrderField.CurrentQuantity],
+    [PantrySortOption.RECENT, PantryItemOrderField.AddedAt],
+  ])('maps "%s" to the one key %s, in either direction', (option, field) => {
+    expect(sortOptionToOrderBy(option, PantrySortDirection.ASC)).toEqual([
+      { field, direction: SortOrder.Asc },
+    ]);
+    expect(sortOptionToOrderBy(option, PantrySortDirection.DESC)).toEqual([
+      { field, direction: SortOrder.Desc },
+    ]);
   });
 });

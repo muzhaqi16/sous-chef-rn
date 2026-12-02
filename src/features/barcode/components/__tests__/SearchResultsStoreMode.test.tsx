@@ -61,8 +61,7 @@ import { SearchResults, type SearchResultsProps } from '../SearchResults';
 
 let log = operationLog();
 
-type ShelfPrice =
-  UseStoreShelfPrices_ItemFragment['storePricesConnection']['edges'][number]['node'];
+type ShelfPrice = UseStoreShelfPrices_ItemFragment['storePrices'][number];
 type SimilarPrice =
   UseStoreShelfPrices_ItemFragment['similarStorePrices'][number];
 
@@ -228,10 +227,7 @@ const shelfPrices = ({ similar = false } = {}) =>
     data: {
       item: {
         id: ITEM.id,
-        storePricesConnection: {
-          __typename: 'ItemStorePriceConnection',
-          edges: [{ __typename: 'ItemStorePriceEdge', node: shelfPrice() }],
-        },
+        storePrices: [shelfPrice()],
         similarStorePrices: similar ? [similarPrice()] : [],
       },
     },

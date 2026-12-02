@@ -80,18 +80,18 @@ const pantryHolding = (
   });
 };
 
-type MatchEdge = NonNullable<
+type Match = NonNullable<
   NonNullable<
     MockDataFor<
       typeof CatalogRecipesByIngredientsDocument
     >['catalogRecipesByIngredients']
-  >['edges']
+  >['matches']
 >[number];
 
-type RandomEdge = NonNullable<
+type RandomHit = NonNullable<
   NonNullable<
     MockDataFor<typeof RandomCatalogRecipesDocument>['randomCatalogRecipes']
-  >['edges']
+  >['recipes']
 >[number];
 
 const hit = (id: number, name = `Recipe ${id}`) => ({
@@ -100,22 +100,22 @@ const hit = (id: number, name = `Recipe ${id}`) => ({
   name,
 });
 
-const matchEdge = (id: number, used = 2, missed = 1): MatchEdge => ({
+const match = (id: number, used = 2, missed = 1): Match => ({
   usedIngredientCount: used,
   missedIngredientCount: missed,
-  node: hit(id),
+  recipe: hit(id),
 });
 
-const randomEdge = (id: number): RandomEdge => ({ node: hit(id) });
+const randomHit = (id: number): RandomHit => hit(id);
 
-const byIngredientsMock = (edges: MatchEdge[]) =>
+const byIngredientsMock = (matches: Match[]) =>
   recordMock(CatalogRecipesByIngredientsDocument, {
-    data: { catalogRecipesByIngredients: { edges, catalogAvailable: true } },
+    data: { catalogRecipesByIngredients: { matches, catalogAvailable: true } },
   });
 
-const randomMock = (edges: RandomEdge[]) =>
+const randomMock = (recipes: RandomHit[]) =>
   recordMock(RandomCatalogRecipesDocument, {
-    data: { randomCatalogRecipes: { edges, catalogAvailable: true } },
+    data: { randomCatalogRecipes: { recipes, catalogAvailable: true } },
   });
 
 const renderDiscovery = (
@@ -157,12 +157,11 @@ const cachedRandomPage = (
 ): RandomCatalogRecipesQuery => ({
   __typename: 'Query',
   randomCatalogRecipes: {
-    __typename: 'CatalogRecipeConnection',
+    __typename: 'CatalogRecipeDraw',
     catalogAvailable,
-    edges: ids(count).map(id => ({
-      __typename: 'CatalogRecipeEdge',
-      cursor: String(id),
-      node: { __typename: 'CatalogRecipeHit', ...hitNode(id) },
+    recipes: ids(count).map(id => ({
+      __typename: 'CatalogRecipeHit',
+      ...hitNode(id),
     })),
   },
 });
@@ -173,14 +172,13 @@ const cachedPantryPage = (
 ): CatalogRecipesByIngredientsQuery => ({
   __typename: 'Query',
   catalogRecipesByIngredients: {
-    __typename: 'CatalogRecipeMatchConnection',
+    __typename: 'CatalogRecipeMatches',
     catalogAvailable,
-    edges: ids(count).map(id => ({
-      __typename: 'CatalogRecipeMatchEdge',
-      cursor: String(id),
+    matches: ids(count).map(id => ({
+      __typename: 'CatalogRecipeMatch',
       usedIngredientCount: 1,
       missedIngredientCount: 0,
-      node: { __typename: 'CatalogRecipeHit', ...hitNode(id) },
+      recipe: { __typename: 'CatalogRecipeHit', ...hitNode(id) },
     })),
   },
 });
@@ -209,7 +207,7 @@ beforeEach(() => {
 
 describe('useCatalogDiscovery', () => {
   it('asks for random catalog recipes, screened by the profile, for an empty pantry', async () => {
-    const random = randomMock([randomEdge(1), randomEdge(2)]);
+    const random = randomMock([randomHit(1), randomHit(2)]);
     const byIngredients = byIngredientsMock([]);
     const { result } = renderDiscovery([random.mock, byIngredients.mock]);
 
@@ -238,7 +236,7 @@ describe('useCatalogDiscovery', () => {
   it("asks for what the pantry's items make, naming at most 20 of them", async () => {
     const names = Array.from({ length: 25 }, (_, index) => `item ${index}`);
     pantryHolding(names);
-    const byIngredients = byIngredientsMock([matchEdge(200, 2, 1)]);
+    const byIngredients = byIngredientsMock([match(200, 2, 1)]);
     const random = randomMock([]);
     const { result } = renderDiscovery([byIngredients.mock, random.mock]);
 
@@ -266,7 +264,7 @@ describe('useCatalogDiscovery', () => {
       'Tomatoes, diced',
       ...Array.from({ length: 18 }, (_, index) => `item ${index}`),
     ]);
-    const byIngredients = byIngredientsMock([matchEdge(1)]);
+    const byIngredients = byIngredientsMock([match(1)]);
     const { result } = renderDiscovery([byIngredients.mock]);
 
     await drainTimers();
@@ -283,7 +281,7 @@ describe('useCatalogDiscovery', () => {
 
   it('names an item the pantry holds twice once', async () => {
     pantryHolding(['Milk', 'eggs', 'milk']);
-    const byIngredients = byIngredientsMock([matchEdge(1)]);
+    const byIngredients = byIngredientsMock([match(1)]);
     const { result } = renderDiscovery([byIngredients.mock]);
 
     await drainTimers();
@@ -296,7 +294,7 @@ describe('useCatalogDiscovery', () => {
 
   it('shows 15 recipes at a time', async () => {
     const { result } = renderDiscovery([
-      randomMock(ids(25).map(randomEdge)).mock,
+      randomMock(ids(25).map(randomHit)).mock,
     ]);
 
     await drainTimers();
@@ -311,7 +309,7 @@ describe('useCatalogDiscovery', () => {
 
   it('is loading while the pantry loads, and asks for nothing yet', () => {
     pantryHolding([], { loading: true });
-    const random = randomMock([randomEdge(1)]);
+    const random = randomMock([randomHit(1)]);
     const byIngredients = byIngredientsMock([]);
     const { result } = renderDiscovery([random.mock, byIngredients.mock]);
 
@@ -323,7 +321,7 @@ describe('useCatalogDiscovery', () => {
 
   it('is loading until the API answers', async () => {
     const random = recordMock(RandomCatalogRecipesDocument, {
-      data: { randomCatalogRecipes: { edges: [randomEdge(1)] } },
+      data: { randomCatalogRecipes: { recipes: [randomHit(1)] } },
       held: true,
     });
     const { result } = renderDiscovery([random.mock]);
@@ -353,7 +351,7 @@ describe('useCatalogDiscovery', () => {
 
   it('says it failed when the catalog could not be asked and nothing came back', async () => {
     const random = recordMock(RandomCatalogRecipesDocument, {
-      data: { randomCatalogRecipes: { edges: [], catalogAvailable: false } },
+      data: { randomCatalogRecipes: { recipes: [], catalogAvailable: false } },
     });
     const { result } = renderDiscovery([random.mock]);
 
@@ -377,7 +375,7 @@ describe('useCatalogDiscovery', () => {
 
   it('keeps its rows while the pantry refetches', async () => {
     pantryHolding(['tomato']);
-    const byIngredients = byIngredientsMock([matchEdge(1)]);
+    const byIngredients = byIngredientsMock([match(1)]);
     const { result, rerender } = renderDiscovery([byIngredients.mock]);
     await drainTimers();
     expect(result.current.rows).toHaveLength(1);
@@ -400,7 +398,7 @@ describe('useCatalogDiscovery', () => {
     });
     pantryHolding(['tomato']);
     const { result, rerender } = renderDiscovery(
-      [byIngredientsMock(ids(25).map(id => matchEdge(id))).mock],
+      [byIngredientsMock(ids(25).map(id => match(id))).mock],
       undefined,
       cache,
     );
@@ -424,7 +422,7 @@ describe('useCatalogDiscovery', () => {
       data: cachedPantryPage(0, false),
     });
     pantryHolding(['tomato']);
-    const byIngredients = byIngredientsMock([matchEdge(1), matchEdge(2)]);
+    const byIngredients = byIngredientsMock([match(1), match(2)]);
     const { result } = renderDiscovery([byIngredients.mock], undefined, cache);
 
     await drainTimers();
@@ -448,7 +446,7 @@ describe('useCatalogDiscovery', () => {
       Date.now(),
     );
     pantryHolding(['tomato']);
-    const byIngredients = byIngredientsMock([matchEdge(1)]);
+    const byIngredients = byIngredientsMock([match(1)]);
     const { result } = renderDiscovery([byIngredients.mock], undefined, cache);
 
     await drainTimers();
@@ -458,7 +456,7 @@ describe('useCatalogDiscovery', () => {
 
   it('asks the API again on refresh', async () => {
     pantryHolding(['tomato']);
-    const byIngredients = byIngredientsMock([matchEdge(1)]);
+    const byIngredients = byIngredientsMock([match(1)]);
     const { result } = renderDiscovery([byIngredients.mock]);
     await drainTimers();
     expect(result.current.rows).toHaveLength(1);
@@ -474,7 +472,7 @@ describe('useCatalogDiscovery', () => {
     const found = recordMock(CatalogRecipesByIngredientsDocument, {
       data: {
         catalogRecipesByIngredients: {
-          edges: [matchEdge(1), matchEdge(2), matchEdge(3)],
+          matches: [match(1), match(2), match(3)],
           catalogAvailable: true,
         },
       },
@@ -482,7 +480,7 @@ describe('useCatalogDiscovery', () => {
     });
     const degraded = recordMock(CatalogRecipesByIngredientsDocument, {
       data: {
-        catalogRecipesByIngredients: { edges: [], catalogAvailable: false },
+        catalogRecipesByIngredients: { matches: [], catalogAvailable: false },
       },
     });
     const { result } = renderDiscovery(
@@ -503,7 +501,7 @@ describe('useCatalogDiscovery', () => {
       cache.readQuery({
         query: CatalogRecipesByIngredientsDocument,
         variables: PANTRY_VARIABLES,
-      })?.catalogRecipesByIngredients.edges,
+      })?.catalogRecipesByIngredients.matches,
     ).toHaveLength(3);
   });
 
@@ -512,7 +510,7 @@ describe('useCatalogDiscovery', () => {
     const found = recordMock(CatalogRecipesByIngredientsDocument, {
       data: {
         catalogRecipesByIngredients: {
-          edges: [matchEdge(1)],
+          matches: [match(1)],
           catalogAvailable: true,
         },
       },
@@ -521,7 +519,7 @@ describe('useCatalogDiscovery', () => {
     const again = recordMock(CatalogRecipesByIngredientsDocument, {
       data: {
         catalogRecipesByIngredients: {
-          edges: [matchEdge(2)],
+          matches: [match(2)],
           catalogAvailable: true,
         },
       },
@@ -546,7 +544,7 @@ describe('useCatalogDiscovery', () => {
   });
 
   it('reorders the random draw it holds on refresh, asking for nothing', async () => {
-    const random = randomMock(ids(25).map(randomEdge));
+    const random = randomMock(ids(25).map(randomHit));
     const { result } = renderDiscovery([random.mock]);
     await drainTimers();
     expect(result.current.rows).toHaveLength(15);
@@ -570,7 +568,7 @@ describe('useCatalogDiscovery', () => {
 
   it('asks the API again on refresh when its random draw came without the catalog', async () => {
     const degraded = recordMock(RandomCatalogRecipesDocument, {
-      data: { randomCatalogRecipes: { edges: [], catalogAvailable: false } },
+      data: { randomCatalogRecipes: { recipes: [], catalogAvailable: false } },
     });
     const { result } = renderDiscovery([degraded.mock]);
     await drainTimers();
@@ -596,7 +594,7 @@ describe('useCatalogDiscovery', () => {
     const byIngredients = recordMock(CatalogRecipesByIngredientsDocument, {
       data: {
         catalogRecipesByIngredients: {
-          edges: [matchEdge(1), matchEdge(2)],
+          matches: [match(1), match(2)],
           catalogAvailable: true,
         },
       },
@@ -618,8 +616,8 @@ describe('useCatalogDiscovery', () => {
 describe('useCatalogDiscovery: switched off', () => {
   it('asks for no recipes, but the ingredient picker still sees the pantry', () => {
     pantryHolding(['tomato']);
-    const byIngredients = byIngredientsMock([matchEdge(1)]);
-    const random = randomMock([randomEdge(1)]);
+    const byIngredients = byIngredientsMock([match(1)]);
+    const random = randomMock([randomHit(1)]);
 
     const { result } = renderDiscovery([byIngredients.mock, random.mock], {
       enabled: false,
@@ -662,7 +660,7 @@ describe('useCatalogDiscovery: focus gate on the pantry watch', () => {
     // The Recipes tab stays mounted while hidden: a focus change alone must
     // not cost a request.
     pantryHolding(['tomato', 'pasta']);
-    const byIngredients = byIngredientsMock([matchEdge(200)]);
+    const byIngredients = byIngredientsMock([match(200)]);
     const { result } = renderDiscovery([byIngredients.mock]);
     await drainTimers();
     expect(result.current.rows).toHaveLength(1);

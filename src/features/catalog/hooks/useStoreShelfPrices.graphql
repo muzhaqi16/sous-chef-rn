@@ -6,47 +6,43 @@
 fragment useStoreShelfPrices_item on Item {
   version
   id
-  storePricesConnection(first: 10) {
-    edges {
-      node {
-        store {
-          id
-          name
-        }
-        price {
-          amount
-          currencyCode
-        }
-        regularPrice {
-          amount
-          currencyCode
-        }
-        onPromotion
-        typicalPrice {
-          amount
-          currencyCode
-        }
-        lowestPrice {
-          amount
-          currencyCode
-        }
-        coveredDays
-        normalizedPrice {
-          amount
-          currencyCode
-        }
-        normalizedBasis
-        isCurrent
-        confirmedAt
-        aisle
-        unit {
-          id
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
-        }
+  storePrices(first: 10) {
+    store {
+      id
+      name
+    }
+    price {
+      amount
+      currencyCode
+    }
+    regularPrice {
+      amount
+      currencyCode
+    }
+    onPromotion
+    typicalPrice {
+      amount
+      currencyCode
+    }
+    lowestPrice {
+      amount
+      currencyCode
+    }
+    coveredDays
+    normalizedPrice {
+      amount
+      currencyCode
+    }
+    normalizedBasis
+    isCurrent
+    confirmedAt
+    aisle
+    unit {
+      id
+      symbol
+      localizedSymbolForms {
+        one
+        other
       }
     }
   }

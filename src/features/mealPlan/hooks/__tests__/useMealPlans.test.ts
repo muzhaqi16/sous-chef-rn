@@ -11,7 +11,7 @@ import { operationLog } from '#/test-utils/operationLog';
 import { act } from '@testing-library/react-native';
 import { connectionOf } from '#/test-utils/fixtures/connectionOf';
 import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
-import { SortOrder } from '#graphql/generated/schemaTypes';
+import { MealPlanOrderField, SortOrder } from '#graphql/generated/schemaTypes';
 import { MealPlanDisplayFragmentDoc } from '#features/mealPlan/graphql/mealPlanFragments.generated';
 import { addDaysToKey } from '#utils/dateUtils';
 import { useMealPlans } from '../useMealPlans';
@@ -240,7 +240,9 @@ describe('useMealPlans', () => {
     expect(recorded.fired).toContainEqual({
       first: 3,
       filters: { startDate: TODAY },
-      orderBy: { startDate: SortOrder.Asc },
+      orderBy: [
+        { field: MealPlanOrderField.StartDate, direction: SortOrder.Asc },
+      ],
     });
   });
 
@@ -356,7 +358,9 @@ describe('useMealPlans', () => {
       expect(server.fired).toContainEqual(
         expect.objectContaining({
           filters: { startDate: TODAY },
-          orderBy: { startDate: SortOrder.Asc },
+          orderBy: [
+            { field: MealPlanOrderField.StartDate, direction: SortOrder.Asc },
+          ],
         }),
       );
     });

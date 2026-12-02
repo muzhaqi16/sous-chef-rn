@@ -26,24 +26,27 @@ async function loadItem() {
   });
   const batches = recordMock(GetPantryItemBatchesDocument, {
     data: {
-      pantryItemBatchesConnection: {
-        totalCount: 2,
-        edges: [
-          {
-            node: {
-              __typename: 'PantryItemBatch',
-              id: 'b1',
-              status: BatchStatus.Active,
+      pantryItem: {
+        id: 'pi-1',
+        batchesConnection: {
+          totalCount: 2,
+          edges: [
+            {
+              node: {
+                __typename: 'PantryItemBatch',
+                id: 'b1',
+                status: BatchStatus.Active,
+              },
             },
-          },
-          {
-            node: {
-              __typename: 'PantryItemBatch',
-              id: 'b2',
-              status: BatchStatus.Active,
+            {
+              node: {
+                __typename: 'PantryItemBatch',
+                id: 'b2',
+                status: BatchStatus.Active,
+              },
             },
-          },
-        ],
+          ],
+        },
       },
     },
   });
@@ -113,14 +116,25 @@ describe('usePantryItemDetailData: an item the server holds nothing for', () => 
     },
   });
 
-  const renderDetail = (item: MockedResponse) =>
+  // The batches are read off the same stack, so the server answers them alike.
+  const batchesRefusedWith = (
+    code: string,
+  ): MockFor<typeof GetPantryItemBatchesDocument> => ({
+    request: { query: GetPantryItemBatchesDocument, variables: () => true },
+    result: {
+      data: null,
+      errors: [{ message: 'refused', extensions: { code } }],
+    },
+  });
+
+  const renderDetail = (
+    item: MockedResponse,
+    batches: MockedResponse = recordMock(GetPantryItemBatchesDocument, {
+      data: { pantryItem: null },
+    }).mock,
+  ) =>
     renderHookWithApollo(() => usePantryItemDetailData('pi-1'), {
-      operationMocks: [
-        item,
-        recordMock(GetPantryItemBatchesDocument, {
-          data: { pantryItemBatchesConnection: { totalCount: 0, edges: [] } },
-        }).mock,
-      ],
+      operationMocks: [item, batches],
     });
 
   afterEach(() => {
@@ -150,7 +164,10 @@ describe('usePantryItemDetailData: an item the server holds nothing for', () => 
   // A pantry the caller may not view refuses its stacks: the item is there,
   // just not theirs to see, so it is neither removed nor worth retrying.
   it('reads a FORBIDDEN refusal as hidden, not removed', async () => {
-    const { result } = renderDetail(refusedWith(ErrorCode.Forbidden));
+    const { result } = renderDetail(
+      refusedWith(ErrorCode.Forbidden),
+      batchesRefusedWith(ErrorCode.Forbidden),
+    );
 
     await drainTimers();
     expect(result.current.hiddenFromViewer).toBe(true);
@@ -168,15 +185,22 @@ describe('usePantryItemDetailData: an item the server holds nothing for', () => 
     expect(result.current.deletedOnServer).toBe(true);
   });
 
-  it.each<[string, MockedResponse]>([
+  it.each<[string, MockedResponse, MockedResponse]>([
     [
       'the network fails',
       recordMock(GetPantryItemDocument, { error: new Error('network down') })
         .mock,
+      recordMock(GetPantryItemBatchesDocument, {
+        error: new Error('network down'),
+      }).mock,
     ],
-    ['access is refused', refusedWith(ErrorCode.Forbidden)],
-  ])('keeps the item when %s', async (_label, item) => {
-    const { result } = renderDetail(item);
+    [
+      'access is refused',
+      refusedWith(ErrorCode.Forbidden),
+      batchesRefusedWith(ErrorCode.Forbidden),
+    ],
+  ])('keeps the item when %s', async (_label, item, batches) => {
+    const { result } = renderDetail(item, batches);
 
     await drainTimers();
     expect(result.current.itemError).toBeDefined();

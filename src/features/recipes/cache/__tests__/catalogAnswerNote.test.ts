@@ -25,9 +25,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const page = (catalogAvailable: boolean): RandomCatalogRecipesQuery => ({
   __typename: 'Query',
   randomCatalogRecipes: {
-    __typename: 'CatalogRecipeConnection',
+    __typename: 'CatalogRecipeDraw',
     catalogAvailable,
-    edges: [],
+    recipes: [],
   },
 });
 

@@ -8,8 +8,8 @@ const suggestion = (
   used: string[],
 ): RecipeRow => ({
   source: 'suggestion',
-  edge: {
-    __typename: 'RecipeSuggestionEdge',
+  suggestion: {
+    __typename: 'RecipeSuggestion',
     coverage,
     missingIngredientCount,
     usedIngredients: used.map(name => ({
@@ -19,7 +19,7 @@ const suggestion = (
       item: null,
     })),
     expiringStacks: [],
-    node: {
+    recipe: {
       __typename: 'Recipe',
       version: 1,
       id: 'r1',

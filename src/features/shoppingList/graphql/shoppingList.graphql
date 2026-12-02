@@ -196,7 +196,7 @@ query GetShoppingListItemsFiltered(
       first: $first
       after: $after
       filters: { isPurchased: $isPurchased, itemIds: $itemIds }
-      orderBy: { sortOrder: ASC }
+      orderBy: [{ field: SORT_ORDER, direction: ASC }]
     ) {
       totalCount
       edges {

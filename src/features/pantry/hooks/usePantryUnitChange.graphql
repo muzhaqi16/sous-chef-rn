@@ -137,14 +137,11 @@ mutation ChangePantryItemUnit(
         ...PantryItemReaders
         ...usePantryUnitChange_pantryItem
         ...restatedStack_usage
+        ...restatedStack_batches
       }
       pantry {
         id
         ...PantryReaders
-      }
-      # GetPantryItemBatches' page, at its size.
-      batchesConnection(first: $batchesFirst) {
-        ...writeRestatedBatches_page
       }
     }
     ... on Error {

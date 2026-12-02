@@ -232,7 +232,7 @@ describe('operations sharing a merged connection field', () => {
       const found: Set<string>[] = [];
       visit(def, {
         Field(node) {
-          if (node.name.value === 'pantryItemBatchesConnection') {
+          if (node.name.value === 'batchesConnection') {
             found.push(fieldNames(node.selectionSet));
           }
         },

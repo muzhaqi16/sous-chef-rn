@@ -7,29 +7,26 @@ import { seedQuery } from '#/test-utils/apolloMockProvider';
 
 const ranking = (...ids: string[]): RecipeSuggestionsQuery => ({
   __typename: 'Query',
-  recipeSuggestions: {
-    __typename: 'RecipeSuggestionConnection',
-    edges: ids.map(id => ({
-      __typename: 'RecipeSuggestionEdge',
-      coverage: 50,
-      missingIngredientCount: 0,
-      usedIngredients: [],
-      expiringStacks: [],
-      node: {
-        __typename: 'Recipe',
-        version: 1,
-        id,
-        name: id,
-        imageUrl: null,
-        servings: 2,
-        totalTimeMinutes: null,
-      },
-    })),
-  },
+  recipeSuggestions: ids.map(id => ({
+    __typename: 'RecipeSuggestion',
+    coverage: 50,
+    missingIngredientCount: 0,
+    usedIngredients: [],
+    expiringStacks: [],
+    recipe: {
+      __typename: 'Recipe',
+      version: 1,
+      id,
+      name: id,
+      imageUrl: null,
+      servings: 2,
+      totalTimeMinutes: null,
+    },
+  })),
 });
 
 const idsIn = (data: RecipeSuggestionsQuery | null) =>
-  data?.recipeSuggestions.edges.map(edge => edge.node.id);
+  data?.recipeSuggestions.map(suggestion => suggestion.recipe.id);
 
 describe('Query.recipeSuggestions', () => {
   it('replaces a ranking with the next one for the same day, never merging', () => {

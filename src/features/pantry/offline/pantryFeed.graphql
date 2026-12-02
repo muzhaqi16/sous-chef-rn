@@ -145,3 +145,9 @@ fragment pantryFeed_items on Pantry {
     }
   }
 }
+
+# The stack a held batch belongs to, whose page a removal reads again.
+fragment pantryFeed_batch on PantryItemBatch {
+  id
+  pantryItemId
+}

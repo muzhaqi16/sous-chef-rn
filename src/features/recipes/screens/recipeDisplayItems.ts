@@ -8,10 +8,10 @@ import {
   rowKey,
   type FoundHit,
   type FoundRecipe,
-  type IngredientMatchEdge,
+  type IngredientMatch,
   type RandomHit,
   type RecipeRow,
-  type RecipeSuggestionEdge,
+  type RecipeSuggestion,
 } from '#features/recipes/utils/recipeRows';
 import {
   recipeCardBasics,
@@ -73,10 +73,10 @@ function randomDisplayItem(hit: RandomHit, translate: Translate): CardContent {
 
 /** What the pantry can make, its badge how much of it the pantry holds. */
 function pantryDisplayItem(
-  edge: IngredientMatchEdge,
+  match: IngredientMatch,
   translate: Translate,
 ): CardContent {
-  const { node: hit, usedIngredientCount, missedIngredientCount } = edge;
+  const { recipe: hit, usedIngredientCount, missedIngredientCount } = match;
   const totalIngredients = usedIngredientCount + missedIngredientCount;
   const subtitleParts: string[] = [];
   if (hit.likes) {
@@ -118,10 +118,11 @@ function pantryDisplayItem(
  * uses up first. Only a recipe ready to cook shows how much is held.
  */
 function suggestionDisplayItem(
-  edge: RecipeSuggestionEdge,
+  suggestion: RecipeSuggestion,
   translate: Translate,
 ): CardContent {
-  const { node, coverage, missingIngredientCount, usedIngredients } = edge;
+  const { recipe, coverage, missingIngredientCount, usedIngredients } =
+    suggestion;
   const tier = suggestionTier({
     coverage,
     missingIngredientCount,
@@ -129,7 +130,7 @@ function suggestionDisplayItem(
   });
   // One name per item: two stacks of milk are still "Uses milk".
   const named = new Set<string>();
-  const expiring = edge.expiringStacks
+  const expiring = suggestion.expiringStacks
     .map(stack => stack.itemName.trim())
     .filter(name => {
       const key = name.toLocaleLowerCase();
@@ -161,21 +162,21 @@ function suggestionDisplayItem(
     );
   }
   subtitleParts.push(
-    translate('labels.servingsCount', { count: node.servings }),
+    translate('labels.servingsCount', { count: recipe.servings }),
   );
-  if (node.totalTimeMinutes) {
+  if (recipe.totalTimeMinutes) {
     subtitleParts.push(
-      translate('labels.min', { count: node.totalTimeMinutes }),
+      translate('labels.min', { count: recipe.totalTimeMinutes }),
     );
   }
 
-  const imageUrl = node.imageUrl ?? undefined;
+  const imageUrl = recipe.imageUrl ?? undefined;
   return {
-    title: node.name,
+    title: recipe.name,
     subtitle: subtitleParts.join(' • '),
     badge: coverageBadge(coverage, translate, tier === 'ready'),
     imageUrl,
-    target: { recipeId: node.id, row: { name: node.name, imageUrl } },
+    target: { recipeId: recipe.id, row: { name: recipe.name, imageUrl } },
   };
 }
 
@@ -188,9 +189,9 @@ function cardContent(row: RecipeRow, translate: Translate): CardContent {
     case 'random':
       return randomDisplayItem(row.hit, translate);
     case 'pantry':
-      return pantryDisplayItem(row.edge, translate);
+      return pantryDisplayItem(row.match, translate);
     case 'suggestion':
-      return suggestionDisplayItem(row.edge, translate);
+      return suggestionDisplayItem(row.suggestion, translate);
   }
 }
 

@@ -29,8 +29,7 @@ jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
   useBudgetAndPricesEnabled: jest.fn(),
 }));
 
-type Connection = UseStoreShelfPrices_ItemFragment['storePricesConnection'];
-type StorePrice = Connection['edges'][number]['node'];
+type StorePrice = UseStoreShelfPrices_ItemFragment['storePrices'][number];
 type SimilarPrice =
   UseStoreShelfPrices_ItemFragment['similarStorePrices'][number];
 
@@ -84,11 +83,6 @@ const ALDI = store('s-aldi', 'ALDI');
 const GIANT_EAGLE = store('s-ge', 'Giant Eagle');
 const KROGER = store('s-kroger', 'Kroger - Weirton');
 
-const connectionOf = (nodes: StorePrice[]): Connection => ({
-  __typename: 'ItemStorePriceConnection',
-  edges: nodes.map(node => ({ __typename: 'ItemStorePriceEdge', node })),
-});
-
 /** Appleton Farms bacon, 12 oz, at $4.49: $13.20 a kilogram. */
 const similarAt = (
   at: SimilarPrice['store'],
@@ -116,7 +110,7 @@ const pricesMock = (nodes: StorePrice[]) =>
     data: {
       item: {
         id: 'item-1',
-        storePricesConnection: connectionOf(nodes),
+        storePrices: nodes,
         similarStorePrices: [],
       },
     },
@@ -137,7 +131,7 @@ const cacheWith = (
       __typename: 'Item',
       version: 1,
       id: 'item-1',
-      storePricesConnection: connectionOf(nodes),
+      storePrices: nodes,
       similarStorePrices: similar,
     },
   });
@@ -244,7 +238,7 @@ describe('useStoreShelfPrices', () => {
         __typename: 'Item',
         version: 1,
         id: 'item-1',
-        storePricesConnection: connectionOf([priceAt(GIANT_EAGLE)]),
+        storePrices: [priceAt(GIANT_EAGLE)],
         similarStorePrices: [],
       },
     });

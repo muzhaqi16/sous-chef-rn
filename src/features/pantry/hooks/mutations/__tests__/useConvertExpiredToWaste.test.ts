@@ -233,13 +233,13 @@ describe('useConvertExpiredToWaste — a stack held in batches', () => {
             heldQuantity: 1,
             condition: ItemCondition.Good,
             activeBatchCount: 1,
-          },
-          batchesConnection: {
-            totalCount: 1,
-            pageInfo: { hasNextPage: false, endCursor: null },
-            edges: [
-              { node: { __typename: 'PantryItemBatch', id: 'batch-kept' } },
-            ],
+            batchesConnection: {
+              totalCount: 1,
+              pageInfo: { hasNextPage: false, endCursor: null },
+              edges: [
+                { node: { __typename: 'PantryItemBatch', id: 'batch-kept' } },
+              ],
+            },
           },
         },
       }),
@@ -266,7 +266,7 @@ describe('useConvertExpiredToWaste — a stack held in batches', () => {
       optimistic: true,
       query: GetPantryItemBatchesDocument,
       variables: { pantryItemId: 'item-1' },
-    })?.pantryItemBatchesConnection;
+    })?.pantryItem?.batchesConnection;
     expect(batches?.edges.map(edge => edge.node.id)).toEqual(['batch-kept']);
     expect(refetchQueries).not.toHaveBeenCalled();
     refetchQueries.mockRestore();

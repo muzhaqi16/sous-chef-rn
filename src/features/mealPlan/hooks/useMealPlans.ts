@@ -4,8 +4,10 @@ import type { CurrentPlanAnswer } from '#features/mealPlan/types';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import {
+  MealPlanOrderField,
   SortOrder,
   type MealPlanFilters,
+  type MealPlanOrder,
 } from '#graphql/generated/schemaTypes';
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
 import {
@@ -25,11 +27,15 @@ import {
 
 const PAGE_SIZE = 20;
 
+const byStartDate = (direction: SortOrder): MealPlanOrder[] => [
+  { field: MealPlanOrderField.StartDate, direction },
+];
+
 /** The Plan tab's list, which `useOfflineTabPreloading` warms. */
 export const UNFILTERED_PLANS_VARIABLES = {
   first: PAGE_SIZE,
   filters: undefined,
-  orderBy: { startDate: SortOrder.Desc },
+  orderBy: byStartDate(SortOrder.Desc),
 };
 
 /** Plans overlapping today, nearest first: a handful covers every real case. */
@@ -65,7 +71,7 @@ export function useMealPlanList(
     skipped
       ? skipToken
       : {
-          variables: { first, filters, orderBy: { startDate: orderBy } },
+          variables: { first, filters, orderBy: byStartDate(orderBy) },
           ...heldFetchPolicy(fetchPolicy),
         },
   );
@@ -77,7 +83,7 @@ export function useMealPlanList(
       variables.filters ?? null,
       variables.orderBy,
       variables.first,
-    ]) === JSON.stringify([filters ?? null, { startDate: orderBy }, first]);
+    ]) === JSON.stringify([filters ?? null, byStartDate(orderBy), first]);
   const data =
     isLoggedOut || (skip && !lastRunIsThisVariant) ? undefined : result;
 

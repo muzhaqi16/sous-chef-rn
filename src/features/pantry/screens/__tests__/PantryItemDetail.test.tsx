@@ -169,28 +169,32 @@ const batchesAnswer = (
     createdAt?: string;
   }>,
 ): MockDataFor<typeof GetPantryItemBatchesDocument> => ({
-  pantryItemBatchesConnection: {
-    __typename: 'PantryItemBatchConnection',
-    edges: batches.map((b, index) => ({
-      __typename: 'PantryItemBatchEdge',
-      node: {
-        __typename: 'PantryItemBatch',
-        id: b.id,
-        batchNumber: index + 1,
-        quantity: b.quantity,
-        status: BatchStatus.Active,
-        costPerUnit: b.costPerUnit == null ? null : money(b.costPerUnit),
-        totalCost: b.totalCost == null ? null : money(b.totalCost),
-        createdAt: b.createdAt ?? '2026-08-01T00:00:00Z',
-        expiresOn: null,
-        netWeight: null,
-      },
-    })),
+  pantryItem: {
+    __typename: 'PantryItem',
+    id: milk.id,
+    batchesConnection: {
+      __typename: 'PantryItemBatchConnection',
+      edges: batches.map((b, index) => ({
+        __typename: 'PantryItemBatchEdge',
+        node: {
+          __typename: 'PantryItemBatch',
+          id: b.id,
+          batchNumber: index + 1,
+          quantity: b.quantity,
+          status: BatchStatus.Active,
+          costPerUnit: b.costPerUnit == null ? null : money(b.costPerUnit),
+          totalCost: b.totalCost == null ? null : money(b.totalCost),
+          createdAt: b.createdAt ?? '2026-08-01T00:00:00Z',
+          expiresOn: null,
+          netWeight: null,
+        },
+      })),
+    },
   },
 });
 
 const noSuggestions: MockDataFor<typeof CatalogRecipesForItemDocument> = {
-  catalogRecipesByIngredients: { edges: [] },
+  catalogRecipesByIngredients: { matches: [] },
 };
 
 let log = operationLog();
@@ -604,17 +608,20 @@ describe('discarding what has expired', () => {
   it('is offered when an active batch is past its date', async () => {
     const batches = recordMock(GetPantryItemBatchesDocument, {
       data: {
-        pantryItemBatchesConnection: {
-          edges: [
-            {
-              node: {
-                __typename: 'PantryItemBatch',
-                id: 'b1',
-                status: BatchStatus.Active,
-                expiresOn: day(-2),
+        pantryItem: {
+          id: milk.id,
+          batchesConnection: {
+            edges: [
+              {
+                node: {
+                  __typename: 'PantryItemBatch',
+                  id: 'b1',
+                  status: BatchStatus.Active,
+                  expiresOn: day(-2),
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
     });
@@ -737,9 +744,9 @@ describe('recipes to try', () => {
     const suggestions = recordMock(CatalogRecipesForItemDocument, {
       data: {
         catalogRecipesByIngredients: {
-          edges: [
+          matches: [
             {
-              node: {
+              recipe: {
                 __typename: 'CatalogRecipeHit',
                 provider: ExternalSource.Spoonacular,
                 providerRecipeId: '42',

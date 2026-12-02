@@ -44,28 +44,31 @@ function historyMock(
   page?: { totalCount?: number; hasNextPage?: boolean },
 ) {
   const data: MockDataFor<typeof GetPantryItemBatchHistoryDocument> = {
-    pantryItemBatchesConnection: {
-      __typename: 'PantryItemBatchConnection',
-      totalCount: page?.totalCount ?? batches.length,
-      pageInfo: {
-        __typename: 'PageInfo',
-        hasNextPage: page?.hasNextPage ?? false,
-        endCursor: page?.hasNextPage ? 'c1' : null,
-      },
-      edges: batches.map(b => ({
-        __typename: 'PantryItemBatchEdge',
-        node: {
-          __typename: 'PantryItemBatch',
-          id: b.id,
-          batchNumber: b.batchNumber,
-          quantity: b.quantity,
-          status: b.status,
-          expiresOn: b.expiresOn ?? null,
-          depletedAt: b.depletedAt ?? null,
-          costPerUnit: null,
-          totalCost: null,
+    pantryItem: {
+      id: 'pi1',
+      batchesConnection: {
+        __typename: 'PantryItemBatchConnection',
+        totalCount: page?.totalCount ?? batches.length,
+        pageInfo: {
+          __typename: 'PageInfo',
+          hasNextPage: page?.hasNextPage ?? false,
+          endCursor: page?.hasNextPage ? 'c1' : null,
         },
-      })),
+        edges: batches.map(b => ({
+          __typename: 'PantryItemBatchEdge',
+          node: {
+            __typename: 'PantryItemBatch',
+            id: b.id,
+            batchNumber: b.batchNumber,
+            quantity: b.quantity,
+            status: b.status,
+            expiresOn: b.expiresOn ?? null,
+            depletedAt: b.depletedAt ?? null,
+            costPerUnit: null,
+            totalCost: null,
+          },
+        })),
+      },
     },
   };
   return recordMock(GetPantryItemBatchHistoryDocument, {

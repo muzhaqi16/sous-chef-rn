@@ -527,17 +527,17 @@ describe('ConvertExpiredToWaste', () => {
           quantity: 0,
           heldQuantity: 0,
           version: 2,
+          batchesConnection: {
+            edges: [
+              {
+                node: serverBatch('b-1', {
+                  status: BatchStatus.Wasted,
+                  quantity: 0,
+                }),
+              },
+            ],
+          },
         }),
-        batchesConnection: {
-          edges: [
-            {
-              node: serverBatch('b-1', {
-                status: BatchStatus.Wasted,
-                quantity: 0,
-              }),
-            },
-          ],
-        },
       },
     });
 

@@ -146,12 +146,8 @@ const randomAnswer = (
   nodes: CatalogNode[],
 ): MockDataFor<typeof RandomCatalogRecipesDocument> => ({
   randomCatalogRecipes: {
-    __typename: 'CatalogRecipeConnection',
-    edges: nodes.map(node => ({
-      __typename: 'CatalogRecipeEdge',
-      cursor: node.providerRecipeId,
-      node,
-    })),
+    __typename: 'CatalogRecipeDraw',
+    recipes: nodes,
     catalogAvailable: true,
   },
 });
@@ -160,13 +156,12 @@ const pantryAnswer = (
   nodes: CatalogNode[],
 ): MockDataFor<typeof CatalogRecipesByIngredientsDocument> => ({
   catalogRecipesByIngredients: {
-    __typename: 'CatalogRecipeMatchConnection',
-    edges: nodes.map(node => ({
-      __typename: 'CatalogRecipeMatchEdge',
-      cursor: node.providerRecipeId,
+    __typename: 'CatalogRecipeMatches',
+    matches: nodes.map(node => ({
+      __typename: 'CatalogRecipeMatch',
       usedIngredientCount: 2,
       missedIngredientCount: 1,
-      node,
+      recipe: node,
     })),
     catalogAvailable: true,
   },
@@ -381,9 +376,9 @@ const searchAnswer = (
   }: { hasNextPage?: boolean; catalogAvailable?: boolean } = {},
 ): MockDataFor<typeof SearchRecipesDocument> => ({
   findRecipes: {
-    __typename: 'RecipeSearchConnection',
+    __typename: 'RecipeSearchNodeConnection',
     edges: names.map((name, index) => ({
-      __typename: 'RecipeSearchEdge',
+      __typename: 'RecipeSearchNodeEdge',
       cursor: `c-${index}`,
       node: {
         __typename: 'Recipe',

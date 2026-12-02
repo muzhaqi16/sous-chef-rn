@@ -218,13 +218,11 @@ const suggestions = (count = 5, coverage = 80, held = false) =>
   recordMock(RecipeSuggestionsDocument, {
     held,
     data: {
-      recipeSuggestions: {
-        edges: Array.from({ length: count }, (_, index) => ({
-          coverage,
-          expiringStacks: [],
-          node: { id: `s${index + 1}`, name: `Recipe ${index + 1}` },
-        })),
-      },
+      recipeSuggestions: Array.from({ length: count }, (_, index) => ({
+        coverage,
+        expiringStacks: [],
+        recipe: { id: `s${index + 1}`, name: `Recipe ${index + 1}` },
+      })),
     },
   });
 

@@ -5,7 +5,7 @@
 
 import type {
   PantryItemFilters,
-  PantryItemOrderBy,
+  PantryItemOrder,
 } from '#graphql/generated/schemaTypes';
 import { usePantryQuery, type PantryQueryOptions } from './usePantryQuery';
 import { usePantryStats } from './usePantryStats';
@@ -13,7 +13,7 @@ import { usePantryItemMutations } from './mutations/usePantryItemMutations';
 
 export interface PantryManagementOptions extends PantryQueryOptions {
   filters?: PantryItemFilters | null;
-  orderBy?: PantryItemOrderBy | null;
+  orderBy?: PantryItemOrder[] | null;
   /** Page size; defaults to the whole page (see `usePantryQuery`). */
   first?: number;
 }

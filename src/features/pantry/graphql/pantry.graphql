@@ -7,7 +7,7 @@ query GetPantry(
   $itemsCursor: String
   $itemsFirst: Int = 50
   $itemsFilter: PantryItemFilters
-  $itemsOrderBy: PantryItemOrderBy
+  $itemsOrderBy: [PantryItemOrder!]
   $storageLocationsCursor: String
   $storageLocationsFirst: Int = 20
   # The viewer's calendar date, so the expiring and expired counts split where
@@ -627,11 +627,6 @@ mutation UpdatePantryItem(
     __typename
     ... on UpdatePantryItemPayload {
       converged
-      # GetPantryItemBatches' page, at its size: a date edit moves every
-      # active batch's date.
-      batchesConnection(first: $batchesFirst) {
-        ...writeRestatedBatches_page
-      }
       storageLocation {
         version
         id
@@ -646,6 +641,8 @@ mutation UpdatePantryItem(
         id
         ...PantryItemReaders
         ...useUpdatePantryItem_pantryItem
+        # A date edit moves every active batch's date.
+        ...restatedStack_batches
       }
       pantry {
         id
@@ -978,14 +975,11 @@ mutation ConvertExpiredToWaste(
         ...PantryItemReaders
         ...useConvertExpiredToWaste_pantryItem
         ...restatedStack_usage
+        ...restatedStack_batches
       }
       pantry {
         id
         ...PantryReaders
-      }
-      # GetPantryItemBatches' page, at its size.
-      batchesConnection(first: $batchesFirst) {
-        ...writeRestatedBatches_page
       }
     }
     ... on Error {
@@ -1015,8 +1009,8 @@ query GetPantryItemBatchHistory(
   $first: Int
   $after: String
 ) {
-  # The units its rows read off the stack (`BatchListItem_pantryItem`), in the
-  # same request; a core document spreads no component's fragment.
+  # The stack's batches, and the units its rows read off it
+  # (`BatchListItem_pantryItem`); a core document spreads no component's fragment.
   pantryItem(id: $pantryItemId) {
     version
     id
@@ -1049,21 +1043,17 @@ query GetPantryItemBatchHistory(
         other
       }
     }
-  }
-  pantryItemBatchesConnection(
-    pantryItemId: $pantryItemId
-    first: $first
-    after: $after
-  ) {
-    totalCount
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    edges {
-      node {
-        id
-        ...PantryItemBatchFragment
+    batchesConnection(first: $first, after: $after) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          ...PantryItemBatchFragment
+        }
       }
     }
   }
@@ -1219,7 +1209,7 @@ query GetPantryItemUsageHistory(
     usageRecordsConnection(
       first: $first
       after: $after
-      orderBy: { usedAt: DESC }
+      orderBy: [{ field: USED_AT, direction: DESC }]
     ) {
       totalCount
       pageInfo {

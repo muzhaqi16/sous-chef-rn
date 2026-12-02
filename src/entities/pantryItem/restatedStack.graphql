@@ -1,16 +1,20 @@
 # What a write that restates a stack's batches returns for its detail screen:
-# the batch page `writeRestatedBatches` writes over GetPantryItemBatches, and
-# the usage summary's first page, which normalizes onto the stack.
-fragment writeRestatedBatches_page on PantryItemBatchConnection {
-  totalCount
-  pageInfo {
-    hasNextPage
-    endCursor
-  }
-  edges {
-    node {
-      id
-      ...PantryItemBatchFragment
+# GetPantryItemBatches' page, at its size, which normalizes onto the stack as
+# the usage summary's first page does.
+fragment restatedStack_batches on PantryItem {
+  version
+  id
+  batchesConnection(first: $batchesFirst) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    edges {
+      node {
+        id
+        ...PantryItemBatchFragment
+      }
     }
   }
 }
@@ -20,7 +24,10 @@ fragment writeRestatedBatches_page on PantryItemBatchConnection {
 fragment restatedStack_usage on PantryItem {
   version
   id
-  usageRecordsConnection(first: 5, orderBy: { usedAt: DESC }) {
+  usageRecordsConnection(
+    first: 5
+    orderBy: [{ field: USED_AT, direction: DESC }]
+  ) {
     totalCount
     pageInfo {
       hasNextPage

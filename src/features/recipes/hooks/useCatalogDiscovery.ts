@@ -64,8 +64,8 @@ function shownOf(
       const page = byIngredients?.catalogRecipesByIngredients;
       return {
         page,
-        rows: (page?.edges ?? []).map(
-          (edge): RecipeRow => ({ source: 'pantry', edge }),
+        rows: (page?.matches ?? []).map(
+          (match): RecipeRow => ({ source: 'pantry', match }),
         ),
       };
     }
@@ -73,8 +73,8 @@ function shownOf(
       const page = random?.randomCatalogRecipes;
       return {
         page,
-        rows: (page?.edges ?? []).map(
-          (edge): RecipeRow => ({ source: 'random', hit: edge.node }),
+        rows: (page?.recipes ?? []).map(
+          (hit): RecipeRow => ({ source: 'random', hit }),
         ),
       };
     }

@@ -7,9 +7,8 @@ query CatalogRecipesForItem($ingredients: [String!]!, $first: Int) {
     first: $first
     excludeDietaryConflicts: true
   ) {
-    edges {
-      cursor
-      node {
+    matches {
+      recipe {
         provider
         providerRecipeId
         name

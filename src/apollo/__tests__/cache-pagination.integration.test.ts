@@ -191,7 +191,7 @@ const LIST_ITEMS = gql`
 `;
 
 const PANTRY_ITEMS = gql`
-  query PantryItems($id: ID!, $after: String, $orderBy: PantryItemOrderBy) {
+  query PantryItems($id: ID!, $after: String, $orderBy: [PantryItemOrder!]) {
     pantry(id: $id) {
       id
       itemsConnection(after: $after, orderBy: $orderBy) {
@@ -234,7 +234,7 @@ const USAGE_RECORDS = gql`
       usageRecordsConnection(
         first: $first
         after: $after
-        orderBy: { usedAt: DESC }
+        orderBy: [{ field: USED_AT, direction: DESC }]
       ) {
         edges {
           node {
@@ -252,19 +252,22 @@ const USAGE_RECORDS = gql`
 `;
 
 // The detail screen reads a 100-edge window with no cursor; the history screen
-// pages. Both key to pantryItemBatchesConnection({pantryItemId}), so each write
-// has to leave the field able to satisfy the other's read.
+// pages. Both key to the stack's batchesConnection({}), so each write has to
+// leave the field able to satisfy the other's read.
 const BATCH_DETAIL = gql`
   query BatchDetail($pantryItemId: ID!) {
-    pantryItemBatchesConnection(pantryItemId: $pantryItemId, first: 100) {
-      totalCount
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      edges {
-        node {
-          id
+    pantryItem(id: $pantryItemId) {
+      id
+      batchesConnection(first: 100) {
+        totalCount
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        edges {
+          node {
+            id
+          }
         }
       }
     }
@@ -273,19 +276,18 @@ const BATCH_DETAIL = gql`
 
 const BATCH_HISTORY = gql`
   query BatchHistory($pantryItemId: ID!, $first: Int, $after: String) {
-    pantryItemBatchesConnection(
-      pantryItemId: $pantryItemId
-      first: $first
-      after: $after
-    ) {
-      totalCount
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      edges {
-        node {
-          id
+    pantryItem(id: $pantryItemId) {
+      id
+      batchesConnection(first: $first, after: $after) {
+        totalCount
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        edges {
+          node {
+            id
+          }
         }
       }
     }
@@ -386,13 +388,15 @@ const usageRecords = connectionOn({
 const batchDetail = connectionOn({
   query: BATCH_DETAIL,
   variables: { pantryItemId: 'pi-1' },
-  field: 'pantryItemBatchesConnection',
+  parent: ['pantryItem', { __typename: 'PantryItem', id: 'pi-1' }],
+  field: 'batchesConnection',
   type: 'PantryItemBatch',
 });
 const batchHistory = connectionOn({
   query: BATCH_HISTORY,
   variables: { pantryItemId: 'pi-1', first: 30 },
-  field: 'pantryItemBatchesConnection',
+  parent: ['pantryItem', { __typename: 'PantryItem', id: 'pi-1' }],
+  field: 'batchesConnection',
   type: 'PantryItemBatch',
 });
 const listRows = connectionOn({
@@ -776,7 +780,7 @@ describe('cache pagination integration', () => {
     });
   });
 
-  describe('pantryItemBatchesConnection shared by two operations', () => {
+  describe("a stack's batchesConnection shared by two operations", () => {
     // A detail write selecting no pageInfo strips it off the shared field, and
     // the history read goes permanently incomplete: offline it renders empty
     // over a cache holding every batch.

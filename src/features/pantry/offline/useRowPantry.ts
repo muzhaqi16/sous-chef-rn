@@ -12,10 +12,11 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import type { GetPantryQuery } from '#features/pantry/graphql/pantry.generated';
 import {
+  PantryItemOrderField,
   SortOrder,
   SyncScopeKind,
   type PantryItemFilters,
-  type PantryItemOrderBy,
+  type PantryItemOrder,
 } from '#graphql/generated/schemaTypes';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { REACH_TABLE, reachOf } from '#replica/localReplica';
@@ -91,33 +92,50 @@ function filtered(
 
 type Comparable = string | number | null;
 
-const ORDERED: ReadonlyArray<
-  [keyof PantryItemOrderBy, (row: PantryItemRow) => Comparable]
-> = [
-  ['addedAt', row => row.createdAt],
-  ['createdAt', row => row.createdAt],
-  ['currentQuantity', row => row.heldQuantity],
-  ['expiresOn', row => row.expiresOn],
-  ['itemName', row => row.itemName.toLocaleLowerCase()],
+function orderValueOf(
+  field: PantryItemOrderField,
+): (row: PantryItemRow) => Comparable {
+  switch (field) {
+    case PantryItemOrderField.AddedAt:
+    case PantryItemOrderField.CreatedAt:
+      return row => row.createdAt;
+    case PantryItemOrderField.CurrentQuantity:
+      return row => row.heldQuantity;
+    case PantryItemOrderField.ExpiresOn:
+      return row => row.expiresOn;
+    case PantryItemOrderField.ItemName:
+      return row => row.itemName.toLocaleLowerCase();
+  }
+}
+
+const NEWEST_ADDED: PantryItemOrder[] = [
+  { field: PantryItemOrderField.AddedAt, direction: SortOrder.Desc },
 ];
 
-/** The order the API answers in: the one asked for, else the newest added first. */
+/**
+ * The order the API answers in: each key asked for in turn, else the newest
+ * added first, and ties by id.
+ */
 function ordered(
   rows: PantryItemRow[],
-  orderBy: PantryItemOrderBy | null | undefined,
+  orderBy: PantryItemOrder[] | null | undefined,
 ): PantryItemRow[] {
-  const [key, valueOf] =
-    ORDERED.find(([name]) => orderBy?.[name]) ?? ORDERED[0] ?? [];
-  if (!key || !valueOf) return rows;
-  const direction = orderBy?.[key] ?? SortOrder.Desc;
-  const sign = direction === SortOrder.Asc ? 1 : -1;
+  const keys = (orderBy?.length ? orderBy : NEWEST_ADDED).map(
+    ({ field, direction }) => ({
+      valueOf: orderValueOf(field),
+      sign: direction === SortOrder.Asc ? 1 : -1,
+    }),
+  );
   return rows.sort((a, b) => {
-    const [x, y] = [valueOf(a), valueOf(b)];
-    // A stack with no value goes last either way, as the API sorts nulls.
-    if (x === y) return a.id.localeCompare(b.id);
-    if (x === null) return 1;
-    if (y === null) return -1;
-    return x < y ? -sign : sign;
+    for (const { valueOf, sign } of keys) {
+      const [x, y] = [valueOf(a), valueOf(b)];
+      if (x === y) continue;
+      // A stack with no value goes last either way, as the API sorts nulls.
+      if (x === null) return 1;
+      if (y === null) return -1;
+      return x < y ? -sign : sign;
+    }
+    return a.id.localeCompare(b.id);
   });
 }
 
@@ -155,7 +173,7 @@ function readPantry(
   store: RowStore,
   pantryId: string,
   filters: PantryItemFilters | null | undefined,
-  orderBy: PantryItemOrderBy | null | undefined,
+  orderBy: PantryItemOrder[] | null | undefined,
   today: string,
 ): GetPantryQuery | undefined {
   const [held] = store.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE id = ?`, [
@@ -280,7 +298,7 @@ export function useRowPantry({
 }: {
   pantryId: string | null;
   filters: PantryItemFilters | null | undefined;
-  orderBy: PantryItemOrderBy | null | undefined;
+  orderBy: PantryItemOrder[] | null | undefined;
   today: string;
   offline: boolean;
 }) {

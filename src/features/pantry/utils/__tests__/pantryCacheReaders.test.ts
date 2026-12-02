@@ -28,7 +28,7 @@ const PANTRY = gql`
     $id: ID!
     $itemsFirst: Int
     $itemsFilter: PantryItemFilters
-    $itemsOrderBy: PantryItemOrderBy
+    $itemsOrderBy: [PantryItemOrder!]
   ) {
     pantry(id: $id) {
       __typename
@@ -218,7 +218,7 @@ describe('findCachedPantryItemDuplicate', () => {
         variables: {
           itemsFirst: 100,
           itemsFilter: { search: 'oat' },
-          itemsOrderBy: { itemName: 'ASC' },
+          itemsOrderBy: [{ field: 'ITEM_NAME', direction: 'ASC' }],
           id: 'p-1',
         },
         data: {
@@ -308,7 +308,7 @@ describe('server mode, where the field is keyed on the live filter and sort', ()
   const SERVER_MODE_VARIABLES = {
     itemsFirst: 100,
     itemsFilter: { search: 'app' },
-    itemsOrderBy: { itemName: 'ASC' },
+    itemsOrderBy: [{ field: 'ITEM_NAME', direction: 'ASC' }],
   };
 
   const seedServerMode = (pantryId = 'p-1') => {

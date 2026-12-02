@@ -66,11 +66,11 @@ const renderSearch = (operationMocks: MockedResponse[], cache = makeCache()) =>
 
 const ingredientPage = (providerRecipeId: string, name: string) => ({
   catalogRecipesByIngredients: {
-    edges: [
+    matches: [
       {
         usedIngredientCount: 2,
         missedIngredientCount: 1,
-        node: { providerRecipeId, name },
+        recipe: { providerRecipeId, name },
       },
     ],
     catalogAvailable: true,
@@ -492,7 +492,7 @@ describe('useRecipeSearch', () => {
       { ingredients: names.slice(0, 20).sort(), first: 25 },
     ]);
     const [row] = result.current.rows;
-    expect(row?.source === 'pantry' && row.edge.usedIngredientCount).toBe(2);
+    expect(row?.source === 'pantry' && row.match.usedIngredientCount).toBe(2);
     expect(result.current.query).toBe('');
     expect(result.current.hasMore).toBe(false);
   });

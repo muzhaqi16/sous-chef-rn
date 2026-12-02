@@ -3,6 +3,7 @@
 import { renderHook, act } from '@testing-library/react-native';
 import { usePantrySorting } from '../usePantrySorting';
 import { sortOptionToOrderBy } from '#features/pantry/utils/pantryFilters';
+import { PantryItemOrderField } from '#graphql/generated/schemaTypes';
 import {
   PantrySortOption,
   PantrySortDirection,
@@ -207,10 +208,14 @@ describe('usePantrySorting', () => {
 
   // What server mode asks for: pantries past one page must not reverse.
   describe.each([
-    [PantrySortOption.NAME, 'itemName', ['a', 'b', 'c']],
-    [PantrySortOption.EXPIRY, 'expiresOn', ['a', 'b', 'c']],
-    [PantrySortOption.QUANTITY, 'currentQuantity', ['a', 'b', 'c']],
-    [PantrySortOption.RECENT, 'addedAt', ['a', 'b', 'c']],
+    [PantrySortOption.NAME, PantryItemOrderField.ItemName, ['a', 'b', 'c']],
+    [PantrySortOption.EXPIRY, PantryItemOrderField.ExpiresOn, ['a', 'b', 'c']],
+    [
+      PantrySortOption.QUANTITY,
+      PantryItemOrderField.CurrentQuantity,
+      ['a', 'b', 'c'],
+    ],
+    [PantrySortOption.RECENT, PantryItemOrderField.AddedAt, ['a', 'b', 'c']],
   ] as const)('%s, as the server orders it', (option, field, ascending) => {
     const items: TestItem[] = [
       {
@@ -247,7 +252,7 @@ describe('usePantrySorting', () => {
         );
 
         const order = sortOptionToOrderBy(option, direction);
-        expect(Object.keys(order)).toEqual([field]);
+        expect(order.map(key => key.field)).toEqual([field]);
         expect(result.current.sortItems([...items]).map(i => i.id)).toEqual(
           direction === PantrySortDirection.ASC
             ? [...ascending]

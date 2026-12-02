@@ -157,8 +157,8 @@ async function fetchIngredientPage(
     if (!found) return { error: result.error };
     return {
       page: {
-        rows: found.edges.map(
-          (edge): RecipeRow => ({ source: 'pantry', edge }),
+        rows: found.matches.map(
+          (match): RecipeRow => ({ source: 'pantry', match }),
         ),
         next: null,
         resume: null,

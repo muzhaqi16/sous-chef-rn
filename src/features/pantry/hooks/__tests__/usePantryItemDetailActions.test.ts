@@ -658,16 +658,19 @@ describe('correcting a package size', () => {
       query: GetPantryItemBatchesDocument,
       variables: { pantryItemId: 'item-1' },
       data: {
-        pantryItemBatchesConnection: {
-          edges: [
-            {
-              node: {
-                __typename: 'PantryItemBatch',
-                id: 'batch-1',
-                status: BatchStatus.Active,
+        pantryItem: {
+          id: 'item-1',
+          batchesConnection: {
+            edges: [
+              {
+                node: {
+                  __typename: 'PantryItemBatch',
+                  id: 'batch-1',
+                  status: BatchStatus.Active,
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
     });

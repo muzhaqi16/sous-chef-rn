@@ -12,27 +12,30 @@ async function loadHistory() {
   const cache = makeCache();
   const get = recordMock(GetPantryItemBatchHistoryDocument, {
     data: {
-      pantryItemBatchesConnection: {
-        totalCount: 2,
-        pageInfo: { hasNextPage: false, endCursor: null },
-        edges: [
-          {
-            node: {
-              id: 'b1',
-              batchNumber: 1,
-              status: BatchStatus.Active,
-              expiresOn: '2030-01-01',
+      pantryItem: {
+        id: 'pi-1',
+        batchesConnection: {
+          totalCount: 2,
+          pageInfo: { hasNextPage: false, endCursor: null },
+          edges: [
+            {
+              node: {
+                id: 'b1',
+                batchNumber: 1,
+                status: BatchStatus.Active,
+                expiresOn: '2030-01-01',
+              },
             },
-          },
-          {
-            node: {
-              id: 'b2',
-              batchNumber: 2,
-              status: BatchStatus.Active,
-              expiresOn: '2030-02-01',
+            {
+              node: {
+                id: 'b2',
+                batchNumber: 2,
+                status: BatchStatus.Active,
+                expiresOn: '2030-02-01',
+              },
             },
-          },
-        ],
+          ],
+        },
       },
     },
   });

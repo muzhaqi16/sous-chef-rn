@@ -1,8 +1,9 @@
 import {
   StorageState,
   SortOrder,
+  PantryItemOrderField,
   type PantryItemFilters,
-  type PantryItemOrderBy,
+  type PantryItemOrder,
 } from '#graphql/generated/schemaTypes';
 import {
   PantrySortOption,
@@ -39,24 +40,27 @@ export function locationFilterToQueryFilter(
   }
 }
 
-/** Maps a UI sort option + direction to the GraphQL PantryItemOrderBy input. */
+function sortFieldOf(option: PantrySortOption): PantryItemOrderField {
+  switch (option) {
+    case PantrySortOption.NAME:
+      return PantryItemOrderField.ItemName;
+    case PantrySortOption.EXPIRY:
+      return PantryItemOrderField.ExpiresOn;
+    case PantrySortOption.QUANTITY:
+      return PantryItemOrderField.CurrentQuantity;
+    case PantrySortOption.RECENT:
+      return PantryItemOrderField.AddedAt;
+  }
+}
+
+/** Maps a UI sort option + direction to the GraphQL `orderBy` list. */
 export function sortOptionToOrderBy(
   option: PantrySortOption,
   direction: PantrySortDirection,
-): PantryItemOrderBy {
+): PantryItemOrder[] {
   const sortOrder =
     direction === PantrySortDirection.ASC ? SortOrder.Asc : SortOrder.Desc;
-
-  switch (option) {
-    case PantrySortOption.NAME:
-      return { itemName: sortOrder };
-    case PantrySortOption.EXPIRY:
-      return { expiresOn: sortOrder };
-    case PantrySortOption.QUANTITY:
-      return { currentQuantity: sortOrder };
-    case PantrySortOption.RECENT:
-      return { addedAt: sortOrder };
-  }
+  return [{ field: sortFieldOf(option), direction: sortOrder }];
 }
 
 /** Client-side mirror of {@link locationFilterToQueryFilter}. */

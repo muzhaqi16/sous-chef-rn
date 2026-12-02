@@ -52,7 +52,10 @@ query MoveToPantryPurchaseInfo($id: ID!) {
     # but no unit, and the LINE's unit is nullable — while `Purchase.unit` is
     # not, because the server falls back to the item's tracking unit or "piece".
     # An explicit ordering: `first: 1` unordered is not the latest purchase.
-    purchasesConnection(first: 1, orderBy: { purchaseDate: DESC }) {
+    purchasesConnection(
+      first: 1
+      orderBy: [{ field: PURCHASE_DATE, direction: DESC }]
+    ) {
       # A selection writing `edges` writes a PAGE, and a page with no
       # `pageInfo` merges as "this covers the whole list" — which would strip
       # the cursor off the shared field if anything else ever keys to it.

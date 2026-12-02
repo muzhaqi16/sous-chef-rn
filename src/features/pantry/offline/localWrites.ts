@@ -48,8 +48,6 @@ import {
   dropBatchesPage,
   moveDueBatches,
   typedExpiryKind,
-  isBatchesPage,
-  writeRestatedBatches,
 } from '#entities/pantryItem/restatedStack';
 import {
   bumpStock,
@@ -444,12 +442,7 @@ export const discardExpired: LocalWrite<DiscardExpiredInputs> = {
   },
   commit(cache, { variables }, data) {
     const stack = stackOf(variables);
-    const payload: unknown = appliedPayload(data);
-    if (!stack || !isRecord(payload)) return;
-    leaveMergedStack(cache, stack.id, payload);
-    if (isBatchesPage(payload.batchesConnection)) {
-      writeRestatedBatches(cache, stack.id, payload.batchesConnection);
-    }
+    if (stack) leaveMergedStack(cache, stack.id, appliedPayload(data));
   },
 };
 
@@ -542,7 +535,7 @@ type PantryRowInputs = EntityFieldsInputs & {
 };
 
 // A date edit moves every active batch's date with the stack's, and the answer
-// restates the batches.
+// restates the batches on the stack.
 export const updatePantryRow: LocalWrite<PantryRowInputs> = {
   ...entityFields,
   keyed: true,
@@ -563,14 +556,6 @@ export const updatePantryRow: LocalWrite<PantryRowInputs> = {
     const { today } = write.inputs;
     if (expiresOn === null || (today && expiresOn >= today)) {
       clearExpired(cache, stack);
-    }
-  },
-  commit(cache, { variables }, data) {
-    const stack = stackOf(variables);
-    const payload: unknown = appliedPayload(data);
-    if (!stack || !isRecord(payload)) return;
-    if (isBatchesPage(payload.batchesConnection)) {
-      writeRestatedBatches(cache, stack.id, payload.batchesConnection);
     }
   },
 };

@@ -52,45 +52,41 @@ query SearchItemsSemantic(
     maxDistance: $maxDistance
     filters: $filters
   ) {
-    edges {
-      node {
+    version
+    id
+    name
+    type
+    level
+    imageUrl
+    netWeight
+    # The household's one-tap unit, as autocomplete's defaultUnit.
+    quickAddUnit {
+      id
+      name
+      symbol
+      localizedSymbol
+      localizedSymbolForms {
+        one
+        other
+      }
+      type
+    }
+    brands {
+      id
+      brand {
+        version
+        id
+        name
+      }
+    }
+    categories {
+      id
+      isPrimary
+      category {
         version
         id
         name
         type
-        level
-        imageUrl
-        netWeight
-        # The household's one-tap unit, as autocomplete's defaultUnit.
-        quickAddUnit {
-          id
-          name
-          symbol
-          localizedSymbol
-          localizedSymbolForms {
-            one
-            other
-          }
-          type
-        }
-        brands {
-          id
-          brand {
-            version
-            id
-            name
-          }
-        }
-        categories {
-          id
-          isPrimary
-          category {
-            version
-            id
-            name
-            type
-          }
-        }
       }
     }
   }

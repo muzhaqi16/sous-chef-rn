@@ -3,7 +3,22 @@
 fragment writeLocalPantryItem_row on PantryItem {
   id
   ...PantryItemReaders
-  usageRecordsConnection(first: 5, orderBy: { usedAt: DESC }) {
+  usageRecordsConnection(
+    first: 5
+    orderBy: [{ field: USED_AT, direction: DESC }]
+  ) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    edges {
+      node {
+        id
+      }
+    }
+  }
+  batchesConnection(first: 100) {
     totalCount
     pageInfo {
       hasNextPage

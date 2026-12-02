@@ -454,13 +454,13 @@ describe('what the server screened by the restrictions before', () => {
         homeId: 'home-1',
         excludeDietaryConflicts: true,
       },
-      data: { recipeSuggestions: { edges: [] } },
+      data: { recipeSuggestions: [] },
     });
     seedQuery(screen.cache, {
       query: CatalogRecipesByIngredientsDocument,
       variables: { ingredients: ['milk'], first: 25 },
       data: {
-        catalogRecipesByIngredients: { edges: [], catalogAvailable: true },
+        catalogRecipesByIngredients: { matches: [], catalogAvailable: true },
       },
     });
     return screen;

@@ -417,12 +417,15 @@ describe('usePantryRestock', () => {
         variables: { pantryItemId: ROW_ID },
         data: {
           __typename: 'Query',
-          pantryItemBatchesConnection: {
-            __typename: 'PantryItemBatchConnection',
-            pageInfo: {
-              __typename: 'PageInfo',
+          pantryItem: {
+            id: ROW_ID,
+            batchesConnection: {
+              __typename: 'PantryItemBatchConnection',
+              pageInfo: {
+                __typename: 'PageInfo',
+              },
+              edges: [],
             },
-            edges: [],
           },
         },
       });
@@ -448,6 +451,10 @@ describe('usePantryRestock', () => {
           present: 'none',
         });
       });
+
+      // A pending write's layer copies the stack whole, its page included,
+      // until the layers are laid again over the root.
+      pendingWritesOf(cache).rebuild();
 
       expect(readBatches(cache)).toBeNull();
     });

@@ -381,9 +381,7 @@ describe('ShoppingListItemDetail', () => {
         data: {
           item: {
             id: 'cat-1',
-            storePricesConnection: {
-              edges: nodes.map(node => ({ node })),
-            },
+            storePrices: nodes,
             similarStorePrices,
           },
         },

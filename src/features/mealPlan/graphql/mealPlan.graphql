@@ -6,7 +6,7 @@ query GetMealPlans(
   $first: Int
   $after: String
   $filters: MealPlanFilters
-  $orderBy: MealPlanOrderBy
+  $orderBy: [MealPlanOrder!]
 ) {
   mealPlans(
     first: $first

@@ -29,9 +29,11 @@ import { createHash } from 'crypto';
  *
  * Re-record by running this test: the failure message prints the new hash.
  */
-// `Query.pantryItemsByIds` is keyed by `ids`: an old blob's single list is a
-// key nothing reads, so it restores safely.
-const REVIEWED_CACHE_POLICY_HASH = 'b6f2dfc82bb1cbe7';
+// A stack's batches moved from `Query.pantryItemBatchesConnection` to
+// `PantryItem.batchesConnection`, and `Item.storePricesConnection` became
+// `storePrices`: an old blob's entries are keys nothing reads, so it restores
+// safely.
+const REVIEWED_CACHE_POLICY_HASH = 'dde8394a363fb140';
 
 const FEATURES = join('src', 'features');
 

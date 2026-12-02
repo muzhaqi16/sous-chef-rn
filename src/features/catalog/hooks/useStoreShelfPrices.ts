@@ -55,8 +55,7 @@ export interface SimilarShelfPriceRow {
   mightBeCheaper: boolean;
 }
 
-type StorePrice =
-  UseStoreShelfPrices_ItemFragment['storePricesConnection']['edges'][number]['node'];
+type StorePrice = UseStoreShelfPrices_ItemFragment['storePrices'][number];
 type SimilarPrice =
   UseStoreShelfPrices_ItemFragment['similarStorePrices'][number];
 
@@ -201,12 +200,12 @@ function similarRowOf(
  * cheaper per kg, L or piece than the item there.
  */
 function similarRowsOf(
-  edges: UseStoreShelfPrices_ItemFragment['storePricesConnection']['edges'],
+  prices: UseStoreShelfPrices_ItemFragment['storePrices'],
   similar: UseStoreShelfPrices_ItemFragment['similarStorePrices'],
   t: Translate,
   decimalsOf: DecimalsOf,
 ): SimilarShelfPriceRow[] {
-  const current = edges.map(({ node }) => node).filter(node => node.isCurrent);
+  const current = prices.filter(node => node.isCurrent);
   const cheapestSame = new Map<string, number>();
   const sameAt = new Map<string, StorePrice>();
   for (const node of current) {
@@ -280,19 +279,19 @@ export function useStoreShelfPrices(
     from: subject ? { __typename: 'ShoppingList', id: subject.listId } : null,
   });
 
-  const edges = item.complete ? item.data.storePricesConnection.edges : [];
+  const prices = item.complete ? item.data.storePrices : [];
   const listStoreId = list.complete ? list.data.targetStore?.id : undefined;
   return {
     similarRows: item.complete
-      ? similarRowsOf(edges, item.data.similarStorePrices, t, decimalsOf)
+      ? similarRowsOf(prices, item.data.similarStorePrices, t, decimalsOf)
       : [],
-    rows: edges.map(({ node }, index) =>
+    rows: prices.map((node, index) =>
       rowOf(
         node,
         {
           // The server ranks current prices first, so a stale first row means
           // none is current.
-          isCheapest: index === 0 && node.isCurrent && edges.length > 1,
+          isCheapest: index === 0 && node.isCurrent && prices.length > 1,
           isListStore: node.store.id === listStoreId,
         },
         t,

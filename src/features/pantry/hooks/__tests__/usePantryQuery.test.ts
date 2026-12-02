@@ -8,7 +8,8 @@ import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { PAGE_SIZE } from '#features/pantry/constants/pagination';
 import {
-  type PantryItemOrderBy,
+  type PantryItemOrder,
+  PantryItemOrderField,
   SortOrder,
 } from '#graphql/generated/schemaTypes';
 import type { RootState } from '#store/index';
@@ -135,7 +136,9 @@ describe('usePantryQuery', () => {
     // implicitly correct (the schema doesn't validate variable values, only
     // shape — so this test mainly ensures no runtime error from passing
     // orderBy through).
-    const orderBy: PantryItemOrderBy = { itemName: SortOrder.Asc };
+    const orderBy: PantryItemOrder[] = [
+      { field: PantryItemOrderField.ItemName, direction: SortOrder.Asc },
+    ];
     const { result } = renderHookWithApollo(
       () => usePantryQuery('pantry-1', null, orderBy),
       {

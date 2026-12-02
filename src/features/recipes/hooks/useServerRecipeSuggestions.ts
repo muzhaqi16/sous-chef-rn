@@ -50,8 +50,8 @@ export function useServerRecipeSuggestions(
   );
   // A failed ask answers `undefined`: the last answer for this day and home
   // stands until a new one, and never stands in for another home's.
-  const edges = usePreservedQueryData(
-    data?.recipeSuggestions.edges,
+  const suggestions = usePreservedQueryData(
+    data?.recipeSuggestions,
     undefined,
     `${today}:${homeId ?? ''}`,
   );
@@ -59,15 +59,16 @@ export function useServerRecipeSuggestions(
   const [refreshing, setRefreshing] = useState(false);
 
   return {
-    rows: (edges ?? []).map(
-      (edge): RecipeRow => ({ source: 'suggestion', edge }),
+    rows: (suggestions ?? []).map(
+      (suggestion): RecipeRow => ({ source: 'suggestion', suggestion }),
     ),
     loading: enabled && loading && !data,
     /** Some suggestion uses what the pantry holds; else they are only ideas. */
-    fromPantry: (edges ?? []).some(edge => edge.coverage > 0),
+    fromPantry: (suggestions ?? []).some(suggestion => suggestion.coverage > 0),
     refreshing: enabled && refreshing,
     /** It answered with nothing, or could not answer: someone else may fill in. */
-    unanswered: enabled && (edges?.length === 0 || (!!error && !edges)),
+    unanswered:
+      enabled && (suggestions?.length === 0 || (!!error && !suggestions)),
     refresh: async () => {
       if (!enabled) return;
       await executeRefreshWithFinally(refetch, setRefreshing);

@@ -1,25 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
-import type { Unmasked } from '@apollo/client/masking';
 import { GetPantryItemBatchesDocument } from './batches.generated';
 import { BatchStatus, ExpiryKind } from '#graphql/generated/schemaTypes';
-import { isRecord } from '#utils/isRecord';
-import type { WriteRestatedBatches_PageFragment } from './restatedStack.generated';
-
-/**
- * A stack's batches as a write's payload restates them, over the detail's
- * GetPantryItemBatches page. A first page replaces the window it covers.
- */
-export function writeRestatedBatches(
-  cache: ApolloCache,
-  pantryItemId: string,
-  page: Unmasked<WriteRestatedBatches_PageFragment>,
-): void {
-  cache.writeQuery({
-    query: GetPantryItemBatchesDocument,
-    variables: { pantryItemId },
-    data: { __typename: 'Query', pantryItemBatchesConnection: page },
-  });
-}
 
 /** A typed date is stated (`LABEL`); no date has no kind. */
 export const typedExpiryKind = (expiresOn: string | null): ExpiryKind | null =>
@@ -39,7 +20,7 @@ export function dateActiveBatches(
     variables: { pantryItemId },
     optimistic: true,
   });
-  const active = (page?.pantryItemBatchesConnection.edges ?? []).filter(
+  const active = (page?.pantryItem?.batchesConnection.edges ?? []).filter(
     ({ node }) => node.status === BatchStatus.Active,
   );
   for (const { node } of active) {
@@ -76,7 +57,7 @@ export function moveDueBatches(
     optimistic: true,
   });
   let earliest: BatchDate | null = null;
-  for (const { node } of page?.pantryItemBatchesConnection.edges ?? []) {
+  for (const { node } of page?.pantryItem?.batchesConnection.edges ?? []) {
     if (node.status !== BatchStatus.Active || !node.expiresOn) continue;
     const due = node.expiresOn <= today;
     if (due) {
@@ -110,20 +91,13 @@ export function moveDueBatches(
   return earliest;
 }
 
-/** An answer's `batchesConnection`, which a commit reads as `unknown`. */
-export const isBatchesPage = (
-  page: unknown,
-): page is Unmasked<WriteRestatedBatches_PageFragment> =>
-  isRecord(page) && Array.isArray(page.edges);
-
 /** A new batch is the server's to build, so the screen reads the page again. */
 export function dropBatchesPage(
   cache: ApolloCache,
   pantryItemId: string,
 ): void {
   cache.evict({
-    id: 'ROOT_QUERY',
-    fieldName: 'pantryItemBatchesConnection',
-    args: { pantryItemId },
+    id: cache.identify({ __typename: 'PantryItem', id: pantryItemId }),
+    fieldName: 'batchesConnection',
   });
 }

@@ -34,14 +34,15 @@ export function usePantryBatchHistory(pantryItemId: string) {
     {
       variables: { pantryItemId, first: PAGE_SIZE },
       notifyOnNetworkStatusChange: true,
-      // NOT the app-wide `'all'`: a field error would write a null over
-      // `ROOT_QUERY.pantryItemBatchesConnection(...)`, which the detail screen
-      // reads to derive its costs, where it sticks and persists to MMKV.
+      // NOT the app-wide `'all'`: a field error nulls the non-null
+      // `batchesConnection` and so `pantryItem`, and `'all'` WRITES that null
+      // onto `ROOT_QUERY.pantryItem({id})` — the field the detail screen reads —
+      // where it sticks and persists to MMKV.
       errorPolicy: 'none',
     },
   );
 
-  const connection = data?.pantryItemBatchesConnection;
+  const connection = data?.pantryItem?.batchesConnection;
   // Edges arrive MASKED, so `edge.node.status` is undefined; a waste or an
   // open changes only masked fields, so the sort and counts read each live.
   const materialized = useFragmentList({

@@ -574,36 +574,39 @@ describe('from one batch', () => {
       query: GetPantryItemBatchesDocument,
       variables: { pantryItemId: 'held' },
       data: {
-        pantryItemBatchesConnection: {
-          __typename: 'PantryItemBatchConnection',
-          totalCount: 2,
-          pageInfo: { __typename: 'PageInfo', hasNextPage: false },
-          edges: [
-            {
-              __typename: 'PantryItemBatchEdge',
-              node: {
-                __typename: 'PantryItemBatch',
-                id: 'b4',
-                status: BatchStatus.Active,
-                quantity: 4,
-                isOpened: false,
-                openedAt: null,
-                depletedAt: null,
+        pantryItem: {
+          id: 'held',
+          batchesConnection: {
+            __typename: 'PantryItemBatchConnection',
+            totalCount: 2,
+            pageInfo: { __typename: 'PageInfo', hasNextPage: false },
+            edges: [
+              {
+                __typename: 'PantryItemBatchEdge',
+                node: {
+                  __typename: 'PantryItemBatch',
+                  id: 'b4',
+                  status: BatchStatus.Active,
+                  quantity: 4,
+                  isOpened: false,
+                  openedAt: null,
+                  depletedAt: null,
+                },
               },
-            },
-            {
-              __typename: 'PantryItemBatchEdge',
-              node: {
-                __typename: 'PantryItemBatch',
-                id: 'b6',
-                status: BatchStatus.Active,
-                quantity: 6,
-                isOpened: false,
-                openedAt: null,
-                depletedAt: null,
+              {
+                __typename: 'PantryItemBatchEdge',
+                node: {
+                  __typename: 'PantryItemBatch',
+                  id: 'b6',
+                  status: BatchStatus.Active,
+                  quantity: 6,
+                  isOpened: false,
+                  openedAt: null,
+                  depletedAt: null,
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
     });
@@ -617,7 +620,7 @@ describe('from one batch', () => {
         variables: { pantryItemId: 'held' },
         optimistic,
       })
-      ?.pantryItemBatchesConnection.edges.find(({ node }) => node.id === id)
+      ?.pantryItem?.batchesConnection.edges.find(({ node }) => node.id === id)
       ?.node;
 
   const wasteWhole = ({ writes }: Device, batchId: string, holds: number) =>
@@ -754,9 +757,9 @@ describe('a stock check', () => {
       expiryKind: ExpiryKind,
     ): NonNullable<
       NonNullable<
-        MockDataFor<
-          typeof GetPantryItemBatchesDocument
-        >['pantryItemBatchesConnection']
+        NonNullable<
+          MockDataFor<typeof GetPantryItemBatchesDocument>['pantryItem']
+        >['batchesConnection']
       >['edges']
     >[number] => ({
       __typename: 'PantryItemBatchEdge',
@@ -773,14 +776,17 @@ describe('a stock check', () => {
       query: GetPantryItemBatchesDocument,
       variables: { pantryItemId: 'held' },
       data: {
-        pantryItemBatchesConnection: {
-          __typename: 'PantryItemBatchConnection',
-          totalCount: 2,
-          pageInfo: { __typename: 'PageInfo', hasNextPage: false },
-          edges: [
-            batch('due', '2026-10-29', ExpiryKind.Label),
-            batch('ahead', '2026-10-31', ExpiryKind.Label),
-          ],
+        pantryItem: {
+          id: 'held',
+          batchesConnection: {
+            __typename: 'PantryItemBatchConnection',
+            totalCount: 2,
+            pageInfo: { __typename: 'PageInfo', hasNextPage: false },
+            edges: [
+              batch('due', '2026-10-29', ExpiryKind.Label),
+              batch('ahead', '2026-10-31', ExpiryKind.Label),
+            ],
+          },
         },
       },
     });
@@ -1075,33 +1081,36 @@ describe('dating a stack', () => {
       query: GetPantryItemBatchesDocument,
       variables: { pantryItemId: 'held' },
       data: {
-        pantryItemBatchesConnection: {
-          __typename: 'PantryItemBatchConnection',
-          totalCount: 2,
-          pageInfo: { __typename: 'PageInfo', hasNextPage: false },
-          edges: [
-            {
-              __typename: 'PantryItemBatchEdge',
-              node: {
-                __typename: 'PantryItemBatch',
-                id: 'active',
-                status: BatchStatus.Active,
-                expiresOn: '2026-10-01',
-                expiresAtIsManual: false,
-                expiryKind: ExpiryKind.PerishableEstimate,
+        pantryItem: {
+          id: 'held',
+          batchesConnection: {
+            __typename: 'PantryItemBatchConnection',
+            totalCount: 2,
+            pageInfo: { __typename: 'PageInfo', hasNextPage: false },
+            edges: [
+              {
+                __typename: 'PantryItemBatchEdge',
+                node: {
+                  __typename: 'PantryItemBatch',
+                  id: 'active',
+                  status: BatchStatus.Active,
+                  expiresOn: '2026-10-01',
+                  expiresAtIsManual: false,
+                  expiryKind: ExpiryKind.PerishableEstimate,
+                },
               },
-            },
-            {
-              __typename: 'PantryItemBatchEdge',
-              node: {
-                __typename: 'PantryItemBatch',
-                id: 'used',
-                status: BatchStatus.Depleted,
-                expiresOn: '2026-09-01',
-                expiresAtIsManual: false,
+              {
+                __typename: 'PantryItemBatchEdge',
+                node: {
+                  __typename: 'PantryItemBatch',
+                  id: 'used',
+                  status: BatchStatus.Depleted,
+                  expiresOn: '2026-09-01',
+                  expiresAtIsManual: false,
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
     });
@@ -1115,7 +1124,7 @@ describe('dating a stack', () => {
         variables: { pantryItemId: 'held' },
         optimistic,
       })
-      ?.pantryItemBatchesConnection.edges.map(({ node }) => ({
+      ?.pantryItem?.batchesConnection.edges.map(({ node }) => ({
         id: node.id,
         expiresOn: node.expiresOn,
         expiresAtIsManual: node.expiresAtIsManual,
@@ -1138,9 +1147,9 @@ describe('dating a stack', () => {
   const restatedPage = (
     expiresOn: string | null,
   ): NonNullable<
-    MockDataFor<
-      typeof GetPantryItemBatchesDocument
-    >['pantryItemBatchesConnection']
+    NonNullable<
+      MockDataFor<typeof GetPantryItemBatchesDocument>['pantryItem']
+    >['batchesConnection']
   > => ({
     __typename: 'PantryItemBatchConnection',
     totalCount: 1,
@@ -1171,7 +1180,7 @@ describe('dating a stack', () => {
         query: GetPantryItemBatchesDocument,
         variables: { pantryItemId: 'held' },
         optimistic: true,
-      })?.pantryItemBatchesConnection.edges ?? [];
+      })?.pantryItem?.batchesConnection.edges ?? [];
     expect(active?.node).toMatchObject({
       id: 'active',
       expiresOn: '2026-11-25',
@@ -1212,7 +1221,7 @@ describe('dating a stack', () => {
     ]);
   });
 
-  // Only the commit's write of the page can drop the used-up batch.
+  // Only the answer's page can drop the used-up batch.
   it('clears them, and the answer restates the batch page', () => {
     const device = withBatches();
     const write = update(device, { expiresOn: null });
@@ -1221,8 +1230,11 @@ describe('dating a stack', () => {
     answer(device, write, {
       updatePantryItem: {
         __typename: 'UpdatePantryItemPayload',
-        pantryItem: { id: 'held', version: 2 },
-        batchesConnection: restatedPage(null),
+        pantryItem: {
+          id: 'held',
+          version: 2,
+          batchesConnection: restatedPage(null),
+        },
       },
     } satisfies MockDataFor<typeof UpdatePantryItemDocument>);
 
@@ -1253,8 +1265,11 @@ describe('dating a stack', () => {
     answer(device, discard(device, false), {
       convertExpiredToWaste: {
         __typename: 'ConvertExpiredToWastePayload',
-        pantryItem: { id: 'held', version: 2 },
-        batchesConnection: restatedPage('2026-10-01'),
+        pantryItem: {
+          id: 'held',
+          version: 2,
+          batchesConnection: restatedPage('2026-10-01'),
+        },
       },
     });
 

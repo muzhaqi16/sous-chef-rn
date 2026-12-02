@@ -9,7 +9,6 @@ import {
 import { writeLocalEntity } from '#apollo/utils/writeLocalEntity';
 import type { Money } from '#domain/money';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import { GetPantryItemBatchesDocument } from './batches.generated';
 import { localAmountLeft } from './stock';
 import { typedExpiryKind } from './restatedStack';
 import { WriteLocalPantryItem_RowFragmentDoc } from './writeLocalPantryItem.generated';
@@ -174,25 +173,5 @@ export function writeLocalPantryItem(
     neutral,
     neutralByType,
     known: { ...known, amountLeft: localAmountLeft(cache, quantity, unitId) },
-  });
-
-  // Batches are their own query, keyed on `pantryItemId`; empty is what a new
-  // row has, and what lets its detail screen render offline.
-  cache.writeQuery({
-    query: GetPantryItemBatchesDocument,
-    variables: { pantryItemId: id },
-    data: {
-      __typename: 'Query',
-      pantryItemBatchesConnection: {
-        __typename: 'PantryItemBatchConnection',
-        totalCount: 0,
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
-        },
-        edges: [],
-      },
-    },
   });
 }

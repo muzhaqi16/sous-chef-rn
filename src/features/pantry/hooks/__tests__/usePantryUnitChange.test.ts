@@ -101,18 +101,21 @@ describe('change', () => {
       data: {
         changePantryItemUnit: {
           __typename: 'ChangePantryItemUnitPayload',
-          batchesConnection: {
-            totalCount: 1,
-            pageInfo: { hasNextPage: false, endCursor: null },
-            edges: [
-              {
-                node: {
-                  __typename: 'PantryItemBatch',
-                  id: 'batch-1',
-                  quantity: 0.5,
+          pantryItem: {
+            id: 'pi-1',
+            batchesConnection: {
+              totalCount: 1,
+              pageInfo: { hasNextPage: false, endCursor: null },
+              edges: [
+                {
+                  node: {
+                    __typename: 'PantryItemBatch',
+                    id: 'batch-1',
+                    quantity: 0.5,
+                  },
                 },
-              },
-            ],
+              ],
+            },
           },
         },
       },
@@ -129,7 +132,7 @@ describe('change', () => {
     const batches = cache.readQuery({
       query: GetPantryItemBatchesDocument,
       variables: { pantryItemId: 'pi-1' },
-    })?.pantryItemBatchesConnection;
+    })?.pantryItem?.batchesConnection;
     expect(batches?.edges.map(edge => edge.node.id)).toEqual(['batch-1']);
     expect(refetchQueries).not.toHaveBeenCalled();
     refetchQueries.mockRestore();

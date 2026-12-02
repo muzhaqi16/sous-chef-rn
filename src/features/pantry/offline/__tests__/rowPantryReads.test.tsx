@@ -2,6 +2,7 @@ import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import {
   ExpiryKind,
+  PantryItemOrderField,
   SortOrder,
   StorageState,
   StorageType,
@@ -207,7 +208,10 @@ it.each([
 
 it('orders as asked', () => {
   const { result } = renderHookWithApollo(
-    () => usePantryQuery('pantry-1', null, { itemName: SortOrder.Asc }),
+    () =>
+      usePantryQuery('pantry-1', null, [
+        { field: PantryItemOrderField.ItemName, direction: SortOrder.Asc },
+      ]),
     { operationMocks: [] },
   );
 

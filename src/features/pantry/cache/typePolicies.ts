@@ -70,6 +70,8 @@ export const pantryTypePolicies: TypePolicies = {
       // Without a policy, keyArgs is every argument and a `fetchMore` page
       // lands under its own cursor — the list never grows.
       usageRecordsConnection: mergeConnectionByNodeId(['orderBy']),
+      // Each status filter keeps its own edge list; edges merge by node id.
+      batchesConnection: mergeConnectionByNodeId(['status']),
       // Today's answer replaces the last; the day is not part of its key.
       stockConfidence: {
         keyArgs: false,
@@ -92,13 +94,6 @@ export const pantryTypePolicies: TypePolicies = {
       // `PantryItemDetail_pantryItem` field still goes to the network, so this
       // needs a detail-complete optimistic write.
       pantryItem: readByIdFromCache('PantryItem'),
-      // Batches for a pantry item are a Relay connection keyed by the item
-      // (and optional status filter), so each item — and each active/all
-      // view — keeps its own cached edge list; edges merge by node id.
-      pantryItemBatchesConnection: mergeConnectionByNodeId([
-        'pantryItemId',
-        'status',
-      ]),
       storageLocations: {
         // Different homes have different storage locations - cache separately
         keyArgs: ['homeId'],

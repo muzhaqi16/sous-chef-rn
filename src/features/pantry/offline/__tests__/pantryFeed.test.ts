@@ -138,16 +138,19 @@ function seedBatchPages(
       query: GetPantryItemBatchesDocument,
       variables: { pantryItemId: stackId },
       data: {
-        pantryItemBatchesConnection: {
-          edges: [
-            {
-              node: {
-                __typename: 'PantryItemBatch',
-                id: batchId,
-                pantryItemId: stackId,
+        pantryItem: {
+          id: stackId,
+          batchesConnection: {
+            edges: [
+              {
+                node: {
+                  __typename: 'PantryItemBatch',
+                  id: batchId,
+                  pantryItemId: stackId,
+                },
               },
-            },
-          ],
+            ],
+          },
         },
       },
     });

@@ -42,7 +42,8 @@ export function usePantryItemDetailData(itemId: string) {
 
   // No status filter: the derived costs and the expired-batch check both read
   // the whole active set from this one fetch, while the section shows a few.
-  // Resolves the pantry item first, so it 404s on an unconfirmed id too.
+  // Read off the stack, so it waits for the create's ack as the stack's read
+  // does: before it, the server answers the stack null.
   const {
     data: batchesData,
     error: batchesError,
@@ -51,7 +52,13 @@ export function usePantryItemDetailData(itemId: string) {
     GetPantryItemBatchesDocument,
     isUnconfirmed || onRows
       ? skipToken
-      : { variables: { pantryItemId: itemId } },
+      : {
+          variables: { pantryItemId: itemId },
+          // NOT the app-wide `'all'`: a field error nulls the non-null
+          // `batchesConnection` and so `pantryItem`, and `'all'` WRITES that
+          // null onto `ROOT_QUERY.pantryItem({id})`, which then reads as removed.
+          errorPolicy: 'none',
+        },
   );
   useApolloErrorLogger(GetPantryItemBatchesDocument, batchesError);
 
@@ -96,7 +103,7 @@ export function usePantryItemDetailData(itemId: string) {
     fragment: PantryItemBatchFragmentDoc,
     fragmentName: 'PantryItemBatchFragment',
     from:
-      batchesData?.pantryItemBatchesConnection.edges.map(edge => edge.node) ??
+      batchesData?.pantryItem?.batchesConnection.edges.map(edge => edge.node) ??
       [],
   });
   const rowBatches = useRowBatches(onRows ? itemId : null);
@@ -119,7 +126,7 @@ export function usePantryItemDetailData(itemId: string) {
     batchPricing: summarizeBatchPricing(batches),
     batchTotalCount: onRows
       ? rowBatches.length
-      : batchesData?.pantryItemBatchesConnection.totalCount ?? undefined,
+      : batchesData?.pantryItem?.batchesConnection.totalCount ?? undefined,
     // The usage ledger is history, read online: none is shown until it answers.
     recentUsage: itemData?.pantryItem?.usageRecordsConnection ?? null,
     deletedOnServer,

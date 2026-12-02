@@ -11,7 +11,7 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import type {
   PantryItemFilters,
-  PantryItemOrderBy,
+  PantryItemOrder,
 } from '#graphql/generated/schemaTypes';
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
 import { usePagination } from '#hooks/utils/usePagination';
@@ -49,7 +49,7 @@ export function pantryQueryVariables(
   }: {
     itemsFirst?: number;
     itemsFilter?: PantryItemFilters | null;
-    itemsOrderBy?: PantryItemOrderBy | null;
+    itemsOrderBy?: PantryItemOrder[] | null;
   } = {},
 ) {
   return {
@@ -65,7 +65,7 @@ export function pantryQueryVariables(
 export function usePantryQuery(
   pantryId: string | undefined,
   itemsFilter?: PantryItemFilters | null,
-  itemsOrderBy?: PantryItemOrderBy | null,
+  itemsOrderBy?: PantryItemOrder[] | null,
   // Defaults to the API max so a typical pantry arrives in one page, making
   // client-side sort/filter/search instant.
   itemsFirst: number = PAGE_SIZE.MAX,

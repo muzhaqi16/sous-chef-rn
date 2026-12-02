@@ -29,7 +29,7 @@ fragment copySource_shoppingList on ShoppingList {
   unpurchasedLines: itemsConnection(
     filters: { isPurchased: false }
     first: $copyableItemLimit
-    orderBy: { sortOrder: ASC }
+    orderBy: [{ field: SORT_ORDER, direction: ASC }]
   ) {
     edges {
       node {
@@ -59,7 +59,7 @@ fragment copySource_shoppingList on ShoppingList {
   purchasedLines: itemsConnection(
     filters: { isPurchased: true }
     first: $copyableItemLimit
-    orderBy: { sortOrder: ASC }
+    orderBy: [{ field: SORT_ORDER, direction: ASC }]
   ) {
     edges {
       node {

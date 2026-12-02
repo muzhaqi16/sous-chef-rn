@@ -55,7 +55,7 @@ query GetUnreadNotifications($first: Int = 50) {
     notificationsConnection(
       filters: { unreadOnly: true }
       first: $first
-      orderBy: SENT_AT_DESC
+      orderBy: [{ field: SENT_AT, direction: DESC }]
     ) {
       edges {
         node {
@@ -93,7 +93,7 @@ query GetNotifications(
       filters: $filter
       first: $first
       after: $after
-      orderBy: SENT_AT_DESC
+      orderBy: [{ field: SENT_AT, direction: DESC }]
     ) {
       edges {
         node {

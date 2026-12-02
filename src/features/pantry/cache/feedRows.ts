@@ -3,11 +3,11 @@ import {
   isUnfilteredVariant,
   safeEvict,
   safeEvictMany,
-  skipUnmatchedArgVariants,
   type ConnectionData,
 } from '#apollo/utils/cacheUpdaters';
 import { isRecord } from '#utils/isRecord';
 import {
+  PantryFeed_BatchFragmentDoc,
   PantryFeed_ItemsFragmentDoc,
   type PantryFeed_ItemsFragment,
   type PantryFeedSnapshotQuery,
@@ -77,6 +77,30 @@ export function dropPantryStack(
   dropBatchesPage(cache, stackId);
 }
 
+/** Keeps the stack's batch pages that list the batch, or those that do not. */
+function keepBatchPages(
+  cache: ApolloCache,
+  pantryItemId: string,
+  batchId: string,
+  keepListing: boolean,
+): void {
+  cache.modify({
+    id: cache.identify({ __typename: STACK, id: pantryItemId }),
+    fields: {
+      batchesConnection(
+        existing: ConnectionData | undefined,
+        { readField, DELETE },
+      ) {
+        if (!existing) return existing;
+        const listed = (existing.edges ?? []).some(
+          edge => readField<string>('id', edge.node) === batchId,
+        );
+        return listed === keepListing ? existing : DELETE;
+      },
+    },
+  });
+}
+
 /**
  * A batch its stack's page may not hold: the order is the server's, so the
  * page is read again. A batch already listed changed in place.
@@ -86,41 +110,17 @@ export function placePantryBatch(
   pantryItemId: string,
   batchId: string,
 ): void {
-  const otherStack = skipUnmatchedArgVariants({ pantryItemId });
-  cache.modify({
-    id: 'ROOT_QUERY',
-    fields: {
-      pantryItemBatchesConnection(
-        existing: ConnectionData | undefined,
-        { readField, storeFieldName, DELETE },
-      ) {
-        if (!existing || otherStack(storeFieldName)) return existing;
-        const listed = (existing.edges ?? []).some(
-          edge => readField<string>('id', edge.node) === batchId,
-        );
-        return listed ? existing : DELETE;
-      },
-    },
-  });
+  keepBatchPages(cache, pantryItemId, batchId, true);
 }
 
 /** A batch another device removed, and the page that listed it, whose count it moved. */
 export function dropPantryBatch(cache: ApolloCache, batchId: string): void {
-  cache.modify({
-    id: 'ROOT_QUERY',
-    fields: {
-      pantryItemBatchesConnection(
-        existing: ConnectionData | undefined,
-        { readField, DELETE },
-      ) {
-        if (!existing) return existing;
-        const listed = (existing.edges ?? []).some(
-          edge => readField<string>('id', edge.node) === batchId,
-        );
-        return listed ? DELETE : existing;
-      },
-    },
+  const held = cache.readFragment({
+    id: cache.identify({ __typename: BATCH, id: batchId }),
+    fragment: PantryFeed_BatchFragmentDoc,
+    optimistic: false,
   });
+  if (held) keepBatchPages(cache, held.pantryItemId, batchId, false);
   safeEvict(cache, BATCH, batchId);
 }
 

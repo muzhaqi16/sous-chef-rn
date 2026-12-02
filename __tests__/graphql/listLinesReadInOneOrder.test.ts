@@ -22,7 +22,7 @@ import type { ShoppingList } from '#graphql/generated/schemaTypes';
  * request in another order replaces the rows in that order and leaves its
  * cursor, which the next page then sends with the arranged order.
  */
-const ARRANGED = '{sortOrder: ASC}';
+const ARRANGED = '[{field: SORT_ORDER, direction: ASC}]';
 const LIST: ShoppingList['__typename'] = 'ShoppingList';
 
 const ROOT = path.join(__dirname, '..', '..');

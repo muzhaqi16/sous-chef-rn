@@ -22,27 +22,29 @@ jest.mock('#hooks/app/useToday', () => ({
 // The cards as the list shows them, in the copy of en.json.
 const shown = (rows: RecipeRow[]) => toDisplayItems(rows, getI18n().t);
 
-type Edge = NonNullable<
+type Suggestion = NonNullable<
   NonNullable<
-    NonNullable<
-      MockDataFor<typeof RecipeSuggestionsDocument>['recipeSuggestions']
-    >['edges']
+    MockDataFor<typeof RecipeSuggestionsDocument>['recipeSuggestions']
   >[number]
 >;
 
 // `expiringStacks` is stated even when empty: left out, the SDL fills entries.
-const edge = (id: string, coverage: number, expiring: string[] = []): Edge => ({
+const suggestion = (
+  id: string,
+  coverage: number,
+  expiring: string[] = [],
+): Suggestion => ({
   coverage,
   expiringStacks: expiring.map((itemName, index) => ({
     id: `stack-${id}-${index}`,
     itemName,
   })),
-  node: { id },
+  recipe: { id },
 });
 
-const suggestionsMock = (edges: Edge[]) =>
+const suggestionsMock = (ranked: Suggestion[]) =>
   recordMock(RecipeSuggestionsDocument, {
-    data: { recipeSuggestions: { edges } },
+    data: { recipeSuggestions: ranked },
     maxUsageCount: Number.POSITIVE_INFINITY,
   });
 
@@ -54,11 +56,11 @@ const renderSuggestions = (operationMocks: MockedResponse[], enabled = true) =>
 /** A ranking the server gives for one home only. */
 const homeRanking = (
   homeId: string,
-  edges: Edge[],
+  ranked: Suggestion[],
   options: { held?: boolean } = {},
 ) =>
   recordMock(RecipeSuggestionsDocument, {
-    data: { recipeSuggestions: { edges } },
+    data: { recipeSuggestions: ranked },
     match: vars => vars.homeId === homeId,
     maxUsageCount: Number.POSITIVE_INFINITY,
     ...options,
@@ -81,7 +83,7 @@ beforeEach(() => {
 describe('useServerRecipeSuggestions per home', () => {
   it("asks for the selected home's ranking", async () => {
     useStore.setState({ selectedHomeId: 'home-a' });
-    const homeA = homeRanking('home-a', [edge('r-a', 90)]);
+    const homeA = homeRanking('home-a', [suggestion('r-a', 90)]);
     const { result } = renderSuggestions([homeA.mock]);
 
     await drainTimers();
@@ -96,7 +98,7 @@ describe('useServerRecipeSuggestions per home', () => {
   });
 
   it('asks for every pantry the user may view when no home is selected', async () => {
-    const suggestions = suggestionsMock([edge('r-1', 50)]);
+    const suggestions = suggestionsMock([suggestion('r-1', 50)]);
     const { result } = renderSuggestions([suggestions.mock]);
 
     await drainTimers();
@@ -107,8 +109,10 @@ describe('useServerRecipeSuggestions per home', () => {
 
   it("shows the new home's ranking after a switch, never the old one's meanwhile", async () => {
     useStore.setState({ selectedHomeId: 'home-a' });
-    const homeA = homeRanking('home-a', [edge('r-a', 90)]);
-    const homeB = homeRanking('home-b', [edge('r-b', 40)], { held: true });
+    const homeA = homeRanking('home-a', [suggestion('r-a', 90)]);
+    const homeB = homeRanking('home-b', [suggestion('r-b', 40)], {
+      held: true,
+    });
     const { result } = renderSuggestions([homeA.mock, homeB.mock]);
     await drainTimers();
     expect(ids(result.current.rows)).toEqual(['recipe-r-a']);
@@ -133,7 +137,7 @@ describe('useServerRecipeSuggestions per home', () => {
   it("shows a home's own cached ranking when switching back offline", async () => {
     useStore.setState({ selectedHomeId: 'home-a' });
     const homeA = recordMock(RecipeSuggestionsDocument, {
-      data: { recipeSuggestions: { edges: [edge('r-a', 90)] } },
+      data: { recipeSuggestions: [suggestion('r-a', 90)] },
       match: vars => vars.homeId === 'home-a',
       maxUsageCount: 1,
     });
@@ -142,7 +146,7 @@ describe('useServerRecipeSuggestions per home', () => {
       match: vars => vars.homeId === 'home-a',
       maxUsageCount: Number.POSITIVE_INFINITY,
     });
-    const homeB = homeRanking('home-b', [edge('r-b', 40)]);
+    const homeB = homeRanking('home-b', [suggestion('r-b', 40)]);
     const { result } = renderSuggestions([
       homeA.mock,
       homeAOffline.mock,
@@ -167,7 +171,7 @@ describe('useServerRecipeSuggestions per home', () => {
 
   it("keeps no other home's answer when the new home's ask fails", async () => {
     useStore.setState({ selectedHomeId: 'home-a' });
-    const homeA = homeRanking('home-a', [edge('r-a', 90)]);
+    const homeA = homeRanking('home-a', [suggestion('r-a', 90)]);
     const refused = recordMock(RecipeSuggestionsDocument, {
       error: new Error('not a member of this home'),
       match: vars => vars.homeId === 'home-gone',
@@ -197,13 +201,13 @@ describe("yesterday's ranking on a new day", () => {
         homeId,
         excludeDietaryConflicts: true,
       },
-      data: { recipeSuggestions: { edges: [edge('r-yesterday', 50)] } },
+      data: { recipeSuggestions: [suggestion('r-yesterday', 50)] },
     });
     return cache;
   };
 
   it('shows at once, and one request replaces it', async () => {
-    const suggestions = suggestionsMock([edge('r-today', 80)]);
+    const suggestions = suggestionsMock([suggestion('r-today', 80)]);
     const { result } = renderHookWithApollo(
       () => useServerRecipeSuggestions(true),
       { cache: cacheHolding(), operationMocks: [suggestions.mock] },
@@ -236,7 +240,9 @@ describe("yesterday's ranking on a new day", () => {
 
   it("never answers for a home it isn't", async () => {
     useStore.setState({ selectedHomeId: 'home-b' });
-    const homeB = homeRanking('home-b', [edge('r-b', 40)], { held: true });
+    const homeB = homeRanking('home-b', [suggestion('r-b', 40)], {
+      held: true,
+    });
     const { result } = renderHookWithApollo(
       () => useServerRecipeSuggestions(true),
       { cache: cacheHolding('home-a'), operationMocks: [homeB.mock] },
@@ -249,7 +255,7 @@ describe("yesterday's ranking on a new day", () => {
 describe('useServerRecipeSuggestions', () => {
   it("lists the server's suggestions in its order, each opening its recipe", async () => {
     const { result } = renderSuggestions([
-      suggestionsMock([edge('r-own', 80), edge('r-pub', 60)]).mock,
+      suggestionsMock([suggestion('r-own', 80), suggestion('r-pub', 60)]).mock,
     ]);
 
     await drainTimers();
@@ -266,7 +272,7 @@ describe('useServerRecipeSuggestions', () => {
   });
 
   it("asks for one page, with the device's date", async () => {
-    const suggestions = suggestionsMock([edge('r-1', 50)]);
+    const suggestions = suggestionsMock([suggestion('r-1', 50)]);
     const { result } = renderSuggestions([suggestions.mock]);
 
     await drainTimers();
@@ -293,7 +299,7 @@ describe('useServerRecipeSuggestions', () => {
     },
   ])('$name', async ({ expiring, uses }) => {
     const { result } = renderSuggestions([
-      suggestionsMock([edge('r-1', 70, expiring)]).mock,
+      suggestionsMock([suggestion('r-1', 70, expiring)]).mock,
     ]);
 
     await drainTimers();
@@ -303,7 +309,7 @@ describe('useServerRecipeSuggestions', () => {
   });
 
   it('asks the server again on refresh', async () => {
-    const suggestions = suggestionsMock([edge('r-1', 50)]);
+    const suggestions = suggestionsMock([suggestion('r-1', 50)]);
     const { result } = renderSuggestions([suggestions.mock]);
     await drainTimers();
     expect(result.current.rows).toHaveLength(1);
@@ -335,7 +341,7 @@ describe('useServerRecipeSuggestions', () => {
 
   it('keeps its last answer when a later ask fails', async () => {
     const answered = recordMock(RecipeSuggestionsDocument, {
-      data: { recipeSuggestions: { edges: [edge('r-1', 50)] } },
+      data: { recipeSuggestions: [suggestion('r-1', 50)] },
       maxUsageCount: 1,
     });
     const failed = recordMock(RecipeSuggestionsDocument, {
@@ -353,7 +359,7 @@ describe('useServerRecipeSuggestions', () => {
   });
 
   it('asks for nothing when switched off', () => {
-    const suggestions = suggestionsMock([edge('r-1', 50)]);
+    const suggestions = suggestionsMock([suggestion('r-1', 50)]);
     const { result } = renderSuggestions([suggestions.mock], false);
 
     expect(suggestions.fired).toEqual([]);
