@@ -160,14 +160,6 @@ export function skipUnmatchedFilterVariants(
   };
 }
 
-/** What a cached variant was read with for `key`: in its `filters`, else top-level. */
-export function variantArgument(storeFieldName: string, key: string): unknown {
-  const parsed = parseStoreFieldArgs(storeFieldName);
-  if (!parsed || 'unparseable' in parsed) return undefined;
-  const { filters } = parsed.args;
-  return isRecord(filters) && key in filters ? filters[key] : parsed.args[key];
-}
-
 /** A variant read with no filter and no order: every row, in the client's order. */
 export function isUnfilteredVariant(storeFieldName: string): boolean {
   const parsed = parseStoreFieldArgs(storeFieldName);

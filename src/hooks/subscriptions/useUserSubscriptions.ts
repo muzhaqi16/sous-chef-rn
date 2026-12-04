@@ -24,7 +24,6 @@ import {
   UserSubtype,
 } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store/index';
-import { safeEvict } from '#apollo/utils/cacheUpdaters';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { authService } from '#services/authService';
@@ -75,14 +74,9 @@ function handleAddedToHome(
   if (!ownAccept) toastService.success(t('accountEvents.addedToHome'));
 }
 
-function handleRemovedFromShoppingList(
-  payload: UserEventPayload,
-  client: SubscriptionApolloClient,
-) {
+function handleRemovedFromShoppingList(payload: UserEventPayload) {
   const listId = payload.parents?.shoppingListId;
   if (!listId) return;
-
-  safeEvict(client.cache, 'ShoppingList', listId);
 
   const store = useStore.getState();
   if (store.selectedShoppingListId === listId) {
@@ -152,7 +146,7 @@ export function useUserSubscriptions(userId?: string) {
           break;
 
         case UserSubtype.RemovedFromShoppingList:
-          handleRemovedFromShoppingList(payload, client);
+          handleRemovedFromShoppingList(payload);
           break;
 
         case UserSubtype.AddedToShoppingList:
