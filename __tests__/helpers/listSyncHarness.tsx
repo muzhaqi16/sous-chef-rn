@@ -641,27 +641,6 @@ export class ListServer {
         },
       };
     },
-
-    GetShoppingListsLite: () => {
-      const lists = [...this.lists.values()];
-      return {
-        me: {
-          __typename: 'User',
-          id: useStore.getState().user?.id ?? USER.id,
-          shoppingListsConnection: {
-            edges: lists.map(list => ({
-              cursor: list.id,
-              node: this.listRow(list),
-            })),
-            pageInfo: {
-              hasNextPage: false,
-              endCursor: lists.at(-1)?.id ?? null,
-            },
-            totalCount: lists.length,
-          },
-        },
-      };
-    },
   };
 
   /** The transport: what the device's requests reach. */
