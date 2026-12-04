@@ -4462,10 +4462,8 @@ type Home {
   """
   The household's purchases, every member's: each one recorded for this home
   (Purchase.homeId), with its buyer as `purchasedBy`. Readable by any member who
-  can view the home, guests included, whatever their pantry view. These are
-  the purchases `moneyReport` sums, so over the same period its totalCount
-  equals moneyReport.purchaseCount. Only a purchase's buyer may update or
-  delete it.
+  can view the home, guests included, whatever their pantry view. Only a
+  purchase's buyer may update or delete it.
   """
   purchasesConnection(
     """Resume after this cursor: a previous page's endCursor"""
@@ -15181,7 +15179,8 @@ What a sync scope covers. One list is one scope. A kind appears here once a pull
 """
 enum SyncScopeKind {
   """
-  One home, with its active memberships, pending invites and live storage locations
+  One home, with its active memberships, its live storage locations, and the
+  stores and usual stores the household owns. Invites are read online.
   """
   HOME
   """One meal plan, with its meals"""
@@ -15192,7 +15191,11 @@ enum SyncScopeKind {
   PANTRY
   SHOPPING_LIST
   """
-  One account, the caller's own: its profile and preferences, dietary restrictions and brand lists
+  One account, the caller's own: the user with its profile, settings,
+  notification preferences and dietary profile, then its dietary restrictions,
+  brand lists and their entries, notifications, own recipes and their
+  ingredients, saved recipes, the stores and usual stores it owns, and its
+  dismissed suggestions
   """
   USER
 }
