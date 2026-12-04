@@ -2,10 +2,8 @@
  * What each profile write changes on the device, as a pending layer. The
  * server's answer writes its own rows; `commit` adds what it cannot state.
  */
-import {
-  entityFields,
-  type EntityFieldsInputs,
-} from '#apollo/pendingWrites/entityFields';
+import { entityFields } from '#apollo/pendingWrites/entityFields';
+import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import type { LocalWrite } from '#apollo/pendingWrites/types';
 import { appliedPayload } from '#utils/errors/mutationPayload';

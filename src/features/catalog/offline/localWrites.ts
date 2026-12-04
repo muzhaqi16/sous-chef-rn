@@ -35,7 +35,7 @@ import {
   defineRowWrite,
   type RegisteredRowWrite,
 } from '#apollo/pendingWrites/defineRowWrite';
-import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
+import type { ReferenceReader } from '#replica/pendingWrite';
 import {
   STORAGE_LOCATION_TABLE,
   type StorageLocationFields,

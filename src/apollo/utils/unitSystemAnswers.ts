@@ -1,9 +1,7 @@
 import type { ApolloCache, ApolloClient } from '@apollo/client';
 import type { Query } from '#graphql/generated/schemaTypes';
-import {
-  entityFields,
-  type EntityFieldsInputs,
-} from '#apollo/pendingWrites/entityFields';
+import { entityFields } from '#apollo/pendingWrites/entityFields';
+import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import type { LocalWrite } from '#apollo/pendingWrites/types';
 import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 import { isRecord } from '#utils/isRecord';

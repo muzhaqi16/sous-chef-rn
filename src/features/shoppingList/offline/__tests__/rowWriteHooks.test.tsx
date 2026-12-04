@@ -20,6 +20,7 @@ import {
   SHOPPING_LIST_TABLE,
 } from '#entities/shoppingList/listRows.generated';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
+import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
@@ -59,7 +60,7 @@ it('ticks a line in the row store, and queues it as before', async () => {
     [],
     [createQueueLink(), ApolloLink.empty()],
   );
-  restoreReplica(client.cache, REPLICA_SCOPES, ROW_MUTATORS);
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(client.cache));
   const store = heldReplica();
   heldReplicaWrites()?.applyServer({
     rows: [
@@ -116,7 +117,7 @@ it('renames a list in the row store, its lock read from the row, and queues it',
     [],
     [createQueueLink(), ApolloLink.empty()],
   );
-  restoreReplica(client.cache, REPLICA_SCOPES, ROW_MUTATORS);
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(client.cache));
   const store = heldReplica();
   heldReplicaWrites()?.applyServer({
     rows: [

@@ -2,9 +2,10 @@ import type { ApolloCache, OperationVariables } from '@apollo/client';
 import { orderAnswer } from '#apollo/links/answerOrderingLink';
 import { errorService } from '#services/errorService';
 import { isRecord } from '#utils/isRecord';
-import type { LocalEffects } from './localEffects';
+import type { LocalEffects } from '#replica/pendingWrite';
 import { readFenceOf } from './readFence';
-import type { LocalInputs, LocalWriteTable, PendingWrite } from './types';
+import type { LocalWriteTable } from './types';
+import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 
 const REBUILD_WINDOW_MS = 50;
 

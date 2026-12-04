@@ -657,7 +657,7 @@ function generate(schema, target) {
       : '') +
     (target.unmasked
       ? "import type { Unmasked } from '@apollo/client/masking';\n" +
-        "import type { NeutralByType } from '#apollo/utils/writeLocalEntity';\n"
+        "import type { NeutralByType } from '#replica/localEntity';\n"
       : '') +
     `import type {\n${typeNames.map(t => `  ${t},`).join('\n')}\n} from '${
       target.typesFrom

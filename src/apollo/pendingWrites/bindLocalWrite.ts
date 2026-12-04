@@ -1,5 +1,6 @@
 import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
-import type { LocalInputs, LocalWrite, LocalWriteBinding } from './types';
+import type { LocalWrite, LocalWriteBinding } from './types';
+import type { LocalInputs } from '#replica/pendingWrite';
 
 /** Binds a document to the local write it sends as; does nothing at runtime. */
 export const bindLocalWrite = <

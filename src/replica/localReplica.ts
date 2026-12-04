@@ -1,10 +1,4 @@
-import type { ApolloCache } from '@apollo/client';
-import {
-  forgetPosition,
-  heldScopes,
-  holdPosition,
-} from '#apollo/feed/feedPositions';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import { forgetPosition, heldScopes, holdPosition } from './feedPositions';
 import { requirePlatform } from '#platform/install';
 import type { RowDatabaseOpening } from '#platform/ports';
 import { errorService } from '#services/errorService';
@@ -35,7 +29,8 @@ export const REPLICA_DATABASE = 'local-replica';
 const RETIRED_DATABASES = ['shopping-lists'];
 
 let heldTables: readonly string[] = [];
-let shownThrough: ApolloCache | null = null;
+/** Where the open replica's writes are shown; told null when it closes. */
+let shownThrough: ((writes: RowWrites | null) => void) | null = null;
 /** Launch's restore step, kept so a failed open can be tried again. */
 let restoring: Parameters<typeof restoreReplica> | null = null;
 
@@ -96,24 +91,23 @@ function removeRetired(): void {
 }
 
 /**
- * Launch's restore step, ahead of Apollo's shards and the pending writes: the
- * replica opens and shows the scopes' writes from then on. The queue still
- * reaches them through the cache's pending writes, which hand them over. False
- * where it did not open, and the scopes stay in Apollo's cache.
+ * Launch's restore step, ahead of the pending writes: the replica opens and
+ * shows the scopes' writes from then on, handed to `show`, through which the
+ * queue reaches them. False where it did not open.
  */
 export function restoreReplica(
-  cache: ApolloCache,
   scopes: readonly ReplicaScope[],
   mutators: RowMutatorTable,
+  show: (writes: RowWrites | null) => void,
 ): boolean {
-  restoring = [cache, scopes, mutators];
+  restoring = [scopes, mutators, show];
   const writes = openReplica(scopes, mutators) ? heldReplicaWrites() : null;
   if (!writes) {
     setReplicaStatus('failed');
     return false;
   }
-  pendingWritesOf(cache).setReplica(writes);
-  shownThrough = cache;
+  show(writes);
+  shownThrough = show;
   // Told last, so a screen it renders again finds the pending writes on the rows.
   setReplicaStatus('open');
   return true;
@@ -259,7 +253,7 @@ registerSessionScopedStore('localReplica', () => {
  * the next open finds the rows as the process left them.
  */
 export function endReplicaProcess(): void {
-  if (shownThrough) pendingWritesOf(shownThrough).setReplica(null);
+  shownThrough?.(null);
   shownThrough = null;
   heldReplica()?.close();
   holdReplica(null);

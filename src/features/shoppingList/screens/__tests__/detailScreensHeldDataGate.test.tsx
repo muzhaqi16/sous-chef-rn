@@ -7,6 +7,7 @@ import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { requirePlatform } from '#platform/install';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
+import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { AddEditItem } from '../AddEditItem';
@@ -26,7 +27,7 @@ function renderUnavailable(element: React.ReactElement): void {
       throw new Error('disk I/O error');
     });
   const cache = makeCache();
-  restoreReplica(cache, REPLICA_SCOPES, ROW_MUTATORS);
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cache));
   renderWithApollo(element, { cache, operationMocks: [] });
 }
 

@@ -11,7 +11,7 @@ import {
   type RegisteredRowWrite,
 } from '#apollo/pendingWrites/defineRowWrite';
 import { entityFields } from '#apollo/pendingWrites/entityFields';
-import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
+import type { ReferenceReader } from '#replica/pendingWrite';
 import {
   HOME_MEMBERSHIP_TABLE,
   HOME_TABLE,

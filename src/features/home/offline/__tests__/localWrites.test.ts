@@ -4,7 +4,7 @@ import {
   PendingWrites,
   referenceReaderOf,
 } from '#apollo/pendingWrites/pendingWrites';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   HOME_MEMBERSHIP_TABLE,

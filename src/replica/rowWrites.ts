@@ -3,8 +3,9 @@ import type { SqlRow, SqlValue } from '#platform/ports';
 import type {
   CaptureContext,
   LocalEffects,
-} from '#apollo/pendingWrites/localEffects';
-import type { LocalInputs, PendingWrite } from '#apollo/pendingWrites/types';
+  LocalInputs,
+  PendingWrite,
+} from './pendingWrite';
 import { errorService } from '#services/errorService';
 import { isRecord } from '#utils/isRecord';
 import { markDuration } from '#utils/measureMarks';

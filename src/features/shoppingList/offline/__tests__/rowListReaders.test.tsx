@@ -1,5 +1,5 @@
 import { ListStatus } from '#graphql/generated/schemaTypes';
-import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
+import { clearPositions, holdPosition } from '#replica/feedPositions';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { readCopyableList } from '#features/shoppingList/cache/copySource';

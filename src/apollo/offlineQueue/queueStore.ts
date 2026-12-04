@@ -12,7 +12,7 @@ import {
 } from './queuedSubject';
 import { MUTATION_DOCUMENTS } from '#graphql/generated/mutationDocuments.generated';
 import { isOwnKey } from '#utils/isOwnKey';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { replayWindowMs } from './replayWindow';
 
 const QUEUE_STORAGE_KEY = 'apollo-mutation-queue';

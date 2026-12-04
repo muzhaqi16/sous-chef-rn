@@ -1,4 +1,4 @@
-import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
+import type { ReferenceReader } from '#replica/pendingWrite';
 import type { RowRead } from '#replica/rowWrites';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import type { PantryItemFields } from './pantryRows.generated';

@@ -1,4 +1,4 @@
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { errorService } from '#services/errorService';
 import { RowStore } from '../rowStore';
 import { decodeRow, schemaOf, type RowTable } from '../rowTables';

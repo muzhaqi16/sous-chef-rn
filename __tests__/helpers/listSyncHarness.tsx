@@ -17,7 +17,10 @@ import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHandler';
 import { createQueueLink } from '#apollo/offlineQueue/queueLink';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import {
+  pendingWritesOf,
+  showReplicaIn,
+} from '#apollo/pendingWrites/pendingWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { createOfflineReadLink } from '#apollo/links/offlineReadLink';
 import { createLocalWritePrecedenceLink } from '#apollo/links/localWritePrecedenceLink';
@@ -27,7 +30,7 @@ import { createHeldFieldLink } from '#apollo/links/heldFieldLink';
 import { createAnswerNotesLink } from '#apollo/links/answerNotesLink';
 import { FEATURE_ANSWER_NOTES } from '#features/registry.cache';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { clearPositions } from '#apollo/feed/feedPositions';
+import { clearPositions } from '#replica/feedPositions';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
 import { heldReplicaWrites } from '#replica/heldReplica';
@@ -911,7 +914,11 @@ export class ListSyncHarness {
     this.rendered?.unmount();
     this.latest = null;
     // As launch's restore step does, where it ran before this client.
-    restoreReplica(this.client.cache, REPLICA_SCOPES, ROW_MUTATORS);
+    restoreReplica(
+      REPLICA_SCOPES,
+      ROW_MUTATORS,
+      showReplicaIn(this.client.cache),
+    );
     await act(async () => {
       feedEngine.start([SyncScopeKind.ShoppingList]);
       await settleFeed(this.server);

@@ -11,12 +11,8 @@ import type {
   RowMutatorTable,
 } from '#replica/rowWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import type {
-  LocalInputs,
-  LocalWrite,
-  LocalWriteBinding,
-  RegisteredWrite,
-} from './types';
+import type { LocalWrite, LocalWriteBinding, RegisteredWrite } from './types';
+import type { LocalInputs } from '#replica/pendingWrite';
 
 /** The parts of a local write that change Apollo's cache. */
 type ApolloPart = 'capture' | 'apply' | 'commit' | 'refused' | 'online';

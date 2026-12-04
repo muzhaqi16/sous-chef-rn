@@ -18,14 +18,13 @@ import { isRecord } from '#utils/isRecord';
 import { errorService } from '#services/errorService';
 import { LOCAL_WRITES } from './localWriteRegistry';
 import { ApolloLayers } from './apolloLayers';
-import type { LocalEffects, ReferenceReader } from './localEffects';
+import type { LocalEffects, ReferenceReader } from '#replica/pendingWrite';
 import type {
   RegisteredConflict,
   RegisteredWrite,
-  LocalInputs,
   LocalWriteTable,
-  PendingWrite,
 } from './types';
+import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 
 /** What `send` hands the mutation: a replay reads the same context off its entry. */
 export interface LocalWriteSend<
@@ -546,3 +545,10 @@ export function pendingWritesOf(cache: ApolloCache): PendingWrites {
   instances.set(cache, created);
   return created;
 }
+
+/** Shows the open replica's writes through `cache`'s pending writes (`restoreReplica`). */
+export const showReplicaIn =
+  (cache: ApolloCache) =>
+  (replica: Replica | null): void => {
+    pendingWritesOf(cache).setReplica(replica);
+  };

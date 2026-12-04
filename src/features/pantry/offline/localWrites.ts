@@ -9,7 +9,7 @@ import type {
   Reference,
 } from '@apollo/client';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
-import type { EntityFieldsInputs } from '#apollo/pendingWrites/entityFields';
+import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import type { ConflictRead } from '#apollo/pendingWrites/types';
 import {
   BatchStatus,
@@ -53,7 +53,7 @@ import {
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
-import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
+import type { ReferenceReader } from '#replica/pendingWrite';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,

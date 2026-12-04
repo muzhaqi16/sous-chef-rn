@@ -15,6 +15,7 @@ import { apolloCachePersistence } from './offline/ApolloCachePersistence';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { restoreReplica } from '#replica/localReplica';
+import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { queueStore } from './offlineQueue/queueStore';
 import { pendingWritesOf } from './pendingWrites/pendingWrites';
 import { onCacheWrite } from './utils/onCacheWrite';
@@ -65,7 +66,7 @@ export function restorePersistedCache(): void {
     );
     cacheInstance.restore(persistedCache);
   }
-  restoreReplica(cacheInstance, REPLICA_SCOPES, ROW_MUTATORS);
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cacheInstance));
   // From the queue, not the cache: losing the cache costs a refetch, never a change.
   pendingWritesOf(cacheInstance).restore(queueStore.getPendingWrites());
 

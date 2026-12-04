@@ -3,7 +3,7 @@ import {
   landListRows,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
-import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
+import { clearPositions, holdPosition } from '#replica/feedPositions';
 
 // The seeds land as rows and the readers read them there.
 beforeEach(openReplicaForSeeds);

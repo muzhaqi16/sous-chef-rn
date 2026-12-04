@@ -22,7 +22,7 @@ import {
   heldScopes,
   holdPosition,
   positionOf,
-} from './feedPositions';
+} from '#replica/feedPositions';
 import { adapterOfKind, FEED_ADAPTERS } from './feedRegistry';
 import type { FeedAdapter, FeedPage } from './types';
 

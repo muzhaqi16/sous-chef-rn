@@ -71,7 +71,7 @@ import {
   NEUTRAL_LOCAL_SHOPPING_LIST,
   NEUTRAL_LOCAL_SHOPPING_LIST_BY_TYPE,
 } from '#entities/shoppingList/shoppingListRowNeutral.generated';
-import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
+import type { ReferenceReader } from '#replica/pendingWrite';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 
 // What each write changes in the replica's rows. Answers land as rows, so

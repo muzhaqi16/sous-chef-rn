@@ -41,7 +41,7 @@ import {
   heldScopes,
   holdPosition,
   positionOf,
-} from '../feedPositions';
+} from '#replica/feedPositions';
 
 jest.mock('#services/auth/deviceId');
 

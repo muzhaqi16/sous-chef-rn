@@ -3,7 +3,7 @@ import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useSyncExternalStore } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { positionOf, subscribeToPositions } from '#apollo/feed/feedPositions';
+import { positionOf, subscribeToPositions } from '#replica/feedPositions';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import type {
   ShoppingListCollaboratorFragment,

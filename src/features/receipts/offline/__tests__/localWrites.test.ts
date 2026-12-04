@@ -1,6 +1,6 @@
 import { makeCache } from '#apollo/cache';
 import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { completeSeed, seedQuery } from '#/test-utils/apolloMockProvider';
 import { UsualStoreSource } from '#graphql/generated/schemaTypes';

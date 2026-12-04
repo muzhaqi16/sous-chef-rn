@@ -4,18 +4,7 @@ import type {
   TypedDocumentNode,
 } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
-
-/** What a write read outside its variables when made. Queued with it, so JSON. */
-export type LocalInputs = Readonly<Record<string, unknown>>;
-
-/** A change the server has not taken yet. */
-export interface PendingWrite<TInputs extends LocalInputs = LocalInputs> {
-  id: string;
-  operationName: string;
-  document: DocumentNode;
-  variables: OperationVariables;
-  inputs: TInputs;
-}
+import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 
 /**
  * The row a write's input names, where it is not `input.id` as a

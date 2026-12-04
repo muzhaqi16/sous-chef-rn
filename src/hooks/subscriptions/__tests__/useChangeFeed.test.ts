@@ -5,7 +5,7 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import { errorService } from '#services/errorService';
 import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { clearPositions } from '#apollo/feed/feedPositions';
+import { clearPositions } from '#replica/feedPositions';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useChangeFeed } from '../useChangeFeed';

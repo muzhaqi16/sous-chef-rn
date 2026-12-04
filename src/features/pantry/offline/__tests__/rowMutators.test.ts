@@ -2,7 +2,7 @@ import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
 import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   PANTRY_ITEM_BATCH_TABLE,

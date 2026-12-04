@@ -4,7 +4,7 @@ import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
 import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
 import { LOCAL_WRITES } from '#apollo/pendingWrites/localWriteRegistry';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';

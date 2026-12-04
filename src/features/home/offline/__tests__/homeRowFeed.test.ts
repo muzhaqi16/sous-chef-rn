@@ -1,5 +1,5 @@
 import { registerApolloClient } from '#apollo/clientRegistry';
-import { clearPositions } from '#apollo/feed/feedPositions';
+import { clearPositions } from '#replica/feedPositions';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
@@ -8,6 +8,7 @@ import {
   holdsKind,
   restoreReplica,
 } from '#replica/localReplica';
+import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import {
@@ -56,7 +57,7 @@ const cursorOf = (scope: string) =>
 function openWith(server: Partial<Server>) {
   const client = clientOver(server);
   registerApolloClient(client);
-  restoreReplica(client.cache, REPLICA_SCOPES, ROW_MUTATORS);
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(client.cache));
   return client;
 }
 

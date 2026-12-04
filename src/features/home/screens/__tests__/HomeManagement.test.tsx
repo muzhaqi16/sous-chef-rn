@@ -55,6 +55,7 @@ import {
   REPLICA_DATABASE,
   restoreReplica,
 } from '#replica/localReplica';
+import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { memoryRowDatabase } from '#/test-utils/memoryPlatform';
 import { HomeManagement } from '../HomeManagement';
 
@@ -560,7 +561,7 @@ describe('where the device’s store did not open', () => {
         throw new Error('disk I/O error');
       });
     const cache = makeCache();
-    restoreReplica(cache, REPLICA_SCOPES, ROW_MUTATORS);
+    restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cache));
     renderWithApollo(<HomeManagement />, {
       cache,
       links: [log.link],

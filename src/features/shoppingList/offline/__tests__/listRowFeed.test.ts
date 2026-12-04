@@ -1,8 +1,8 @@
 import { decodeRow } from '#replica/rowTables';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { registerApolloClient } from '#apollo/clientRegistry';
-import { clearPositions } from '#apollo/feed/feedPositions';
+import { clearPositions } from '#replica/feedPositions';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -15,6 +15,7 @@ import {
 } from '#/test-utils/feedServer';
 import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
+import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
@@ -59,7 +60,7 @@ const named = (id: string, itemName: string, version = 1) => ({
 function openWith(server: Parameters<typeof clientOver>[0]) {
   const client = clientOver(server);
   registerApolloClient(client);
-  restoreReplica(client.cache, REPLICA_SCOPES, ROW_MUTATORS);
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(client.cache));
   return client;
 }
 

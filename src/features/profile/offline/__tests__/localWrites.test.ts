@@ -1,7 +1,7 @@
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import type { PendingWrite } from '#replica/pendingWrite';
 import {
   completeSeed,
   seedFragment,
@@ -21,7 +21,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { CatalogRecipesByIngredientsDocument } from '#features/recipes/hooks/useCatalogDiscovery.generated';
-import type { EntityFieldsInputs } from '#apollo/pendingWrites/entityFields';
+import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import type { LocalBrandEntry } from '#features/profile/cache/brandLists';
 import {
   AddBrandToListDocument,

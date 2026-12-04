@@ -9,8 +9,11 @@ import {
   clearPositions,
   holdPosition,
   positionOf,
-} from '#apollo/feed/feedPositions';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+} from '#replica/feedPositions';
+import {
+  pendingWritesOf,
+  showReplicaIn,
+} from '#apollo/pendingWrites/pendingWrites';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
@@ -48,7 +51,9 @@ describe('the replica at the restore step', () => {
     const cache = new InMemoryCache();
     const attach = jest.spyOn(pendingWritesOf(cache), 'setReplica');
 
-    expect(restoreReplica(cache, REPLICA_SCOPES, ROW_MUTATORS)).toBe(true);
+    expect(
+      restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cache)),
+    ).toBe(true);
 
     expect(heldReplica()).not.toBeNull();
     expect(attach).toHaveBeenCalledWith(heldReplicaWrites());
@@ -90,7 +95,11 @@ describe('the replica at the restore step', () => {
     }));
 
     expect(
-      restoreReplica(new InMemoryCache(), REPLICA_SCOPES, ROW_MUTATORS),
+      restoreReplica(
+        REPLICA_SCOPES,
+        ROW_MUTATORS,
+        showReplicaIn(new InMemoryCache()),
+      ),
     ).toBe(true);
     expect(heldReplica()?.opening).toBe('memory');
   });
@@ -103,7 +112,11 @@ describe('the replica at the restore step', () => {
       });
 
     expect(
-      restoreReplica(new InMemoryCache(), REPLICA_SCOPES, ROW_MUTATORS),
+      restoreReplica(
+        REPLICA_SCOPES,
+        ROW_MUTATORS,
+        showReplicaIn(new InMemoryCache()),
+      ),
     ).toBe(false);
     expect(heldReplica()).toBeNull();
     expect(emitHistogram).toHaveBeenCalledWith(
@@ -130,7 +143,9 @@ describe('an open that failed', () => {
     const cache = new InMemoryCache();
     const attach = jest.spyOn(pendingWritesOf(cache), 'setReplica');
 
-    expect(restoreReplica(cache, REPLICA_SCOPES, ROW_MUTATORS)).toBe(false);
+    expect(
+      restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cache)),
+    ).toBe(false);
     expect(replicaStatus()).toBe('failed');
     expect(report).toHaveBeenCalledTimes(1);
     expect(report).toHaveBeenCalledWith(expect.any(Error), {
@@ -152,7 +167,11 @@ describe('an open that failed', () => {
       .open(REPLICA_DATABASE)
       .connection.run('CREATE TABLE IF NOT EXISTS left_behind (id TEXT)');
     failOnce();
-    restoreReplica(new InMemoryCache(), REPLICA_SCOPES, ROW_MUTATORS);
+    restoreReplica(
+      REPLICA_SCOPES,
+      ROW_MUTATORS,
+      showReplicaIn(new InMemoryCache()),
+    );
 
     expect(resetReplica()).toBe(true);
 
