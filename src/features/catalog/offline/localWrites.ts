@@ -404,6 +404,16 @@ const locationFieldsRows: RowMutator<LocationFieldsInputs> = {
   commit: (_read, { inputs: { displacedId } }) => displaced(displacedId),
 };
 
+const updateLocationRows: RowMutator<LocationFieldsInputs> = {
+  ...locationFieldsRows,
+  // What the person saw: a stale edit is compared with it (`conflictOutcome`).
+  capture: (read, variables) => {
+    const id = inputIdOf(variables);
+    const row = id ? read.read(STORAGE_LOCATION_TABLE, id) : null;
+    return row ? { baseline: { ...row } } : {};
+  },
+};
+
 const removeLocationRows: RowMutator<RemoveLocationInputs> = {
   apply: (edit, { variables }) => {
     const id = inputIdOf(variables);
@@ -418,7 +428,7 @@ const removeLocationRows: RowMutator<RemoveLocationInputs> = {
 /** What each local-first storage location write changes in the replica's rows. */
 export const LOCATION_ROW_MUTATORS: RowMutatorTable = {
   [operationNameOf(CreateStorageLocationDocument)]: createLocationRows,
-  [operationNameOf(UpdateStorageLocationDocument)]: locationFieldsRows,
+  [operationNameOf(UpdateStorageLocationDocument)]: updateLocationRows,
   [operationNameOf(MarkStorageLocationAsDefaultDocument)]: locationFieldsRows,
   [operationNameOf(DeleteStorageLocationDocument)]: removeLocationRows,
 };

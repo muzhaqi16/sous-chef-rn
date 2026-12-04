@@ -251,6 +251,13 @@ describe('UpdateStorageLocation', () => {
     expect(location('loc-1')).toMatchObject({ name: 'Cold room' });
   });
 
+  // A stale edit settles against the row as the person saw it.
+  it('carries the location as it was before the edit', () => {
+    expect(rename().inputs).toMatchObject({
+      baseline: { id: 'loc-1', name: 'Fridge', version: 1 },
+    });
+  });
+
   it("settles on the server's location", () => {
     const write = rename();
     rows.begin(write);
