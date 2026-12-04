@@ -3,17 +3,33 @@ import type { MockDataFor } from '#/test-utils/apolloMockProvider';
 import {
   recordMock,
   renderHookWithApollo,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
-import {
-  CreateStorageLocationDocument,
-  GetStorageLocationsDocument,
-} from '#features/catalog/graphql/storageLocation.generated';
-import { makeCache } from '#apollo/cache';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { CreateStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
+import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
 import { StorageType } from '#graphql/generated/schemaTypes';
+import { heldReplica } from '#replica/heldReplica';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 
 const HOME_ID = 'home-1';
+
+/** The names of a home's locations, as the replica holds them. */
+const namesIn = (homeId: string) =>
+  heldReplica()
+    ?.read(`SELECT name FROM ${STORAGE_LOCATION_TABLE.name} WHERE homeId = ?`, [
+      homeId,
+    ])
+    .map(row => row.name);
+
+holdListsInReplica();
+
+beforeEach(() => {
+  holdHomes([
+    { id: HOME_ID, name: 'Home' },
+    { id: 'home-2', name: 'Cabin' },
+  ]);
+});
 
 // Matches the server id validator (cuid2 or legacy cuid v1 / 24-char hex).
 const SERVER_ID_REGEX = /^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/;
@@ -89,33 +105,10 @@ describe('useCreateStorageLocation', () => {
   });
 
   it("adds the new location to its own home's list only", async () => {
-    const cache = makeCache();
-    const seedEmpty = (homeId: string) =>
-      seedQuery(cache, {
-        query: GetStorageLocationsDocument,
-        variables: { homeId },
-        data: {
-          __typename: 'Query',
-          home: {
-            __typename: 'Home',
-            id: homeId,
-            storageLocationsConnection: {
-              __typename: 'StorageLocationConnection',
-              edges: [],
-              pageInfo: {
-                __typename: 'PageInfo',
-              },
-            },
-          },
-        },
-      });
-    seedEmpty(HOME_ID);
-    seedEmpty('home-2');
-
     const { mock } = successMock();
     const { result } = renderHookWithApollo(
       () => useCreateStorageLocation(HOME_ID),
-      { cache, operationMocks: [mock] },
+      { operationMocks: [mock] },
     );
     await act(async () => {
       await result.current.createLocation({
@@ -124,43 +117,17 @@ describe('useCreateStorageLocation', () => {
       });
     });
 
-    const namesIn = (homeId: string) =>
-      cache
-        .readQuery({
-          query: GetStorageLocationsDocument,
-          variables: { homeId },
-        })
-        ?.home?.storageLocationsConnection.edges.map(edge => edge.node.name);
     expect(namesIn(HOME_ID)).toEqual(['Spice Rack']);
     expect(namesIn('home-2')).toEqual([]);
   });
 
   it('shows a queued location from its local row alone', async () => {
-    const cache = makeCache();
-    seedQuery(cache, {
-      query: GetStorageLocationsDocument,
-      variables: { homeId: HOME_ID },
-      data: {
-        __typename: 'Query',
-        home: {
-          __typename: 'Home',
-          id: HOME_ID,
-          storageLocationsConnection: {
-            __typename: 'StorageLocationConnection',
-            edges: [],
-            pageInfo: {
-              __typename: 'PageInfo',
-            },
-          },
-        },
-      },
-    });
     const queued = recordMock(CreateStorageLocationDocument, {
       data: { createStorageLocation: null },
     });
     const { result } = renderHookWithApollo(
       () => useCreateStorageLocation(HOME_ID),
-      { cache, operationMocks: [queued.mock] },
+      { operationMocks: [queued.mock] },
     );
 
     await act(async () => {
@@ -170,15 +137,6 @@ describe('useCreateStorageLocation', () => {
       });
     });
 
-    // A strict read: one field the row lacks and the whole list reads empty.
-    expect(
-      cache
-        .readQuery({
-          query: GetStorageLocationsDocument,
-          variables: { homeId: HOME_ID },
-          optimistic: true,
-        })
-        ?.home?.storageLocationsConnection.edges.map(edge => edge.node.name),
-    ).toEqual(['Spice Rack']);
+    expect(namesIn(HOME_ID)).toEqual(['Spice Rack']);
   });
 });

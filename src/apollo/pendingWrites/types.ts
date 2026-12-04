@@ -102,16 +102,14 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
 /** The row a stale write is compared with, on the device and on the server. */
 export interface ConflictRead<TInputs extends LocalInputs = LocalInputs> {
   typename: string;
-  /** Asks the server for the row, by `id`. */
+  /** Asks the server for the row, by `id`: its one root field is the row. */
   query: DocumentNode;
-  /** The row's fields a write can change. */
-  fragment: DocumentNode;
   /** What the write changed, in the row's own field names. */
   changed: (inputs: TInputs) => Readonly<Record<string, unknown>>;
 }
 
 /** Where a conflict's row is read from, which is all the kernel asks of it. */
-export type ConflictRow = Pick<ConflictRead, 'typename' | 'query' | 'fragment'>;
+export type ConflictRow = Pick<ConflictRead, 'typename' | 'query'>;
 
 /**
  * A write as the kernel holds it, whatever its inputs. Its members are methods,

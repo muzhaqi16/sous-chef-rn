@@ -5,16 +5,19 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import type { OperationVariables } from '@apollo/client';
 import {
-  bindLocalWrite,
-  replicaOnly,
-} from '#apollo/pendingWrites/bindLocalWrite';
-import type {
-  RowEdit,
-  RowMutator,
-  RowMutatorTable,
-  RowRead,
-} from '#replica/rowWrites';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
+import {
+  asQueued,
+  withCurrentUnits,
+} from '#apollo/offlineQueue/replayPreparation';
+import { adoptAnsweredStack } from '#entities/pantryItem/answeredStack';
+import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
+import {
+  reconcileShoppingAddReplay,
+  reconcileShoppingCreateReplay,
+} from './replayReconcilers';
 import { ListStatus, StoreDepartment } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
 import type { LocalShoppingListItem } from '#entities/shoppingList/items';
@@ -25,15 +28,9 @@ import type {
   RemoveRowsInputs,
   UpdateRowInputs,
 } from '#entities/shoppingList/localWrites';
-import type { EntityFieldsInputs } from '#apollo/pendingWrites/entityFields';
 import {
-  addRows,
-  createList,
+  listLineConflict,
   movedLineOf,
-  moveToPantry,
-  removeList,
-  removeRows,
-  updateRow,
 } from '#entities/shoppingList/localWrites';
 import {
   AddItemToShoppingListDocument,
@@ -77,76 +74,8 @@ import {
 import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 
-const listFields = replicaOnly<EntityFieldsInputs>();
-
-// Each document this feature sends as a local write, bound to its write.
-export const addItemToShoppingListWrite = bindLocalWrite(
-  AddItemToShoppingListDocument,
-  { ...addRows, subject: { key: 'items', mints: true } },
-);
-export const createShoppingListWrite = bindLocalWrite(
-  CreateShoppingListDocument,
-  createList,
-);
-export const deleteShoppingListWrite = bindLocalWrite(
-  DeleteShoppingListDocument,
-  removeList,
-);
-export const updateShoppingListItemWrite = bindLocalWrite(
-  UpdateShoppingListItemDocument,
-  updateRow,
-);
-export const removeItemFromShoppingListWrite = bindLocalWrite(
-  RemoveItemFromShoppingListDocument,
-  { ...removeRows, subject: { deletes: true } },
-);
-export const bulkRemoveItemsFromShoppingListWrite = bindLocalWrite(
-  BulkRemoveItemsFromShoppingListDocument,
-  { ...removeRows, subject: { key: 'ids', deletes: true } },
-);
-export const updateShoppingListWrite = bindLocalWrite(
-  UpdateShoppingListDocument,
-  listFields,
-);
-export const completeShoppingListWrite = bindLocalWrite(
-  CompleteShoppingListDocument,
-  listFields,
-);
-export const markShoppingListAsActiveWrite = bindLocalWrite(
-  MarkShoppingListAsActiveDocument,
-  listFields,
-);
-export const markShoppingListAsDefaultWrite = bindLocalWrite(
-  MarkShoppingListAsDefaultDocument,
-  listFields,
-);
-export const markShoppingListAsTemplateWrite = bindLocalWrite(
-  MarkShoppingListAsTemplateDocument,
-  listFields,
-);
-export const createRecurringShoppingListWrite = bindLocalWrite(
-  CreateRecurringShoppingListDocument,
-  listFields,
-);
-export const cancelRecurringWrite = bindLocalWrite(
-  CancelRecurringDocument,
-  listFields,
-);
-export const updateShoppingListReminderWrite = bindLocalWrite(
-  UpdateShoppingListReminderDocument,
-  listFields,
-);
-export const deleteShoppingListReminderWrite = bindLocalWrite(
-  DeleteShoppingListReminderDocument,
-  listFields,
-);
-export const moveShoppingItemToPantryWrite = bindLocalWrite(
-  MoveShoppingItemToPantryDocument,
-  { ...moveToPantry, subject: { key: 'pantryItemId', mints: true } },
-);
-
-// What the same writes change in the replica's rows. Answers land as rows,
-// so none has a `commit`.
+// What each write changes in the replica's rows. Answers land as rows, so
+// none has a `commit`.
 
 /** New lines and lists, complete in the row's shape, taken as the write is made. */
 type CompletedLines = { lines?: readonly ShoppingListItemFields[] };
@@ -460,21 +389,107 @@ const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
   },
 };
 
-export const LIST_ROW_MUTATORS: RowMutatorTable = {
-  [operationNameOf(MoveShoppingItemToPantryDocument)]: moveToPantryMutator,
-  [operationNameOf(AddItemToShoppingListDocument)]: addRowsMutator,
-  [operationNameOf(UpdateShoppingListItemDocument)]: updateRowMutator,
-  [operationNameOf(RemoveItemFromShoppingListDocument)]: removeRowsMutator,
-  [operationNameOf(BulkRemoveItemsFromShoppingListDocument)]: removeRowsMutator,
-  [operationNameOf(CreateShoppingListDocument)]: createListMutator,
-  [operationNameOf(DeleteShoppingListDocument)]: deleteListMutator,
-  [operationNameOf(UpdateShoppingListDocument)]: listFieldsMutator,
-  [operationNameOf(CompleteShoppingListDocument)]: listFieldsMutator,
-  [operationNameOf(MarkShoppingListAsActiveDocument)]: listFieldsMutator,
-  [operationNameOf(MarkShoppingListAsDefaultDocument)]: listFieldsMutator,
-  [operationNameOf(MarkShoppingListAsTemplateDocument)]: listFieldsMutator,
-  [operationNameOf(CreateRecurringShoppingListDocument)]: listFieldsMutator,
-  [operationNameOf(CancelRecurringDocument)]: listFieldsMutator,
-  [operationNameOf(UpdateShoppingListReminderDocument)]: listFieldsMutator,
-  [operationNameOf(DeleteShoppingListReminderDocument)]: listFieldsMutator,
-};
+// Each document this feature sends as a local write: its rows, and how its
+// replay is restated and settled.
+export const addItemToShoppingListWrite = defineRowWrite(
+  AddItemToShoppingListDocument,
+  {
+    subject: { key: 'items', mints: true },
+    rows: addRowsMutator,
+    prepare: withCurrentUnits,
+    mergeReporter: reconcileShoppingAddReplay,
+  },
+);
+export const createShoppingListWrite = defineRowWrite(
+  CreateShoppingListDocument,
+  { rows: createListMutator, mergeReporter: reconcileShoppingCreateReplay },
+);
+export const deleteShoppingListWrite = defineRowWrite(
+  DeleteShoppingListDocument,
+  { rows: deleteListMutator },
+);
+export const updateShoppingListItemWrite = defineRowWrite(
+  UpdateShoppingListItemDocument,
+  {
+    keyed: true,
+    // A pull confirming the row has put it where the server has it.
+    settlesFromFeed: true,
+    conflict: listLineConflict,
+    rows: updateRowMutator,
+    prepare: withCurrentUnits,
+    overwritesQuantity: 'whenSet',
+  },
+);
+export const removeItemFromShoppingListWrite = defineRowWrite(
+  RemoveItemFromShoppingListDocument,
+  { subject: { deletes: true }, rows: removeRowsMutator, prepare: asQueued },
+);
+export const bulkRemoveItemsFromShoppingListWrite = defineRowWrite(
+  BulkRemoveItemsFromShoppingListDocument,
+  { subject: { key: 'ids', deletes: true }, rows: removeRowsMutator },
+);
+export const updateShoppingListWrite = defineRowWrite(
+  UpdateShoppingListDocument,
+  { rows: listFieldsMutator },
+);
+export const completeShoppingListWrite = defineRowWrite(
+  CompleteShoppingListDocument,
+  { rows: listFieldsMutator },
+);
+export const markShoppingListAsActiveWrite = defineRowWrite(
+  MarkShoppingListAsActiveDocument,
+  { rows: listFieldsMutator },
+);
+export const markShoppingListAsDefaultWrite = defineRowWrite(
+  MarkShoppingListAsDefaultDocument,
+  { rows: listFieldsMutator },
+);
+export const markShoppingListAsTemplateWrite = defineRowWrite(
+  MarkShoppingListAsTemplateDocument,
+  { rows: listFieldsMutator },
+);
+export const createRecurringShoppingListWrite = defineRowWrite(
+  CreateRecurringShoppingListDocument,
+  { rows: listFieldsMutator },
+);
+export const cancelRecurringWrite = defineRowWrite(CancelRecurringDocument, {
+  rows: listFieldsMutator,
+});
+export const updateShoppingListReminderWrite = defineRowWrite(
+  UpdateShoppingListReminderDocument,
+  { rows: listFieldsMutator },
+);
+export const deleteShoppingListReminderWrite = defineRowWrite(
+  DeleteShoppingListReminderDocument,
+  { rows: listFieldsMutator },
+);
+export const moveShoppingItemToPantryWrite = defineRowWrite(
+  MoveShoppingItemToPantryDocument,
+  {
+    subject: { key: 'pantryItemId', mints: true },
+    rows: moveToPantryMutator,
+    // `pantryItemId` is a HINT, honoured only when the move creates a stack:
+    // a pantry that already stocks the item restocks that stack, by its id.
+    mergeReporter: adoptAnsweredStack('pantryItemId'),
+  },
+);
+
+/** The shopping list writes, for the kernel's list. */
+export const LIST_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  addItemToShoppingListWrite,
+  createShoppingListWrite,
+  deleteShoppingListWrite,
+  updateShoppingListItemWrite,
+  removeItemFromShoppingListWrite,
+  bulkRemoveItemsFromShoppingListWrite,
+  updateShoppingListWrite,
+  completeShoppingListWrite,
+  markShoppingListAsActiveWrite,
+  markShoppingListAsDefaultWrite,
+  markShoppingListAsTemplateWrite,
+  createRecurringShoppingListWrite,
+  cancelRecurringWrite,
+  updateShoppingListReminderWrite,
+  deleteShoppingListReminderWrite,
+  moveShoppingItemToPantryWrite,
+];

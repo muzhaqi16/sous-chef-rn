@@ -1,3 +1,4 @@
+import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
 import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
@@ -39,7 +40,7 @@ import { localStorageLocation } from '#entities/storageLocation/localStorageLoca
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
-import { PANTRY_ROW_MUTATORS, type AddStockInputs } from '../localWrites';
+import { PANTRY_ROW_WRITES, type AddStockInputs } from '../localWrites';
 
 /**
  * Each pantry write's change in the replica: it shows at once, holds across a
@@ -98,7 +99,7 @@ const shadowCount = () =>
 
 function reopen(pending: readonly PendingWrite[]) {
   store = RowStore.open(name, schemaOf(TABLES));
-  rows = new RowWrites(store, TABLES, PANTRY_ROW_MUTATORS);
+  rows = new RowWrites(store, TABLES, rowMutatorsOf(PANTRY_ROW_WRITES));
   rows.restore(pending);
 }
 

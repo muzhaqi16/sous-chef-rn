@@ -1,3 +1,4 @@
+import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import { makeCache } from '#apollo/cache';
 import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
 import type { PendingWrite } from '#apollo/pendingWrites/types';
@@ -15,7 +16,7 @@ import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
 } from '#entities/shoppingList/listRows.generated';
-import { LIST_ROW_MUTATORS } from '../localWrites';
+import { LIST_ROW_WRITES } from '../localWrites';
 
 /**
  * A move to the pantry is one write over two scopes: the stack it makes and
@@ -32,7 +33,7 @@ let rows: RowWrites;
 
 function reopen(pending: readonly PendingWrite[]) {
   store = RowStore.open(name, schemaOf(TABLES));
-  rows = new RowWrites(store, TABLES, LIST_ROW_MUTATORS);
+  rows = new RowWrites(store, TABLES, rowMutatorsOf(LIST_ROW_WRITES));
   rows.restore(pending);
 }
 

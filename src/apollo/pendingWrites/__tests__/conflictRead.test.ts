@@ -1,13 +1,5 @@
-import { makeCache } from '#apollo/cache';
-import { seedFragment } from '#/test-utils/apolloMockProvider';
-import { UpdateStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
-import {
-  StorageLocationConflict_StorageLocationFragmentDoc,
-  type StorageLocationConflict_StorageLocationFragment,
-} from '#features/catalog/offline/storageLocationConflict.generated';
-import { updateRow } from '#entities/shoppingList/localWrites';
+import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
 import { conflictOutcome } from '../conflictRead';
-import { pendingWritesOf } from '../pendingWrites';
 
 describe('conflictOutcome', () => {
   it('reads every changed field holding what was sent as landed', () => {
@@ -119,7 +111,7 @@ describe('conflictOutcome', () => {
 
 describe('the changed fields of a shopping edit', () => {
   it('states a tick in the row’s own shape', () => {
-    const changed = updateRow.conflict?.changed({
+    const changed = updateShoppingListItemWrite.write.conflict?.changed({
       purchase: { listId: 'list-1', isPurchased: true, now: 'now' },
     });
 
@@ -132,84 +124,5 @@ describe('the changed fields of a shopping edit', () => {
         },
       ),
     ).toBe('landed');
-  });
-});
-
-describe('a write’s baseline', () => {
-  const edit = (id: string, name: string) => ({
-    document: UpdateStorageLocationDocument,
-    variables: { input: { id, version: 3, name } },
-    given: { id, fields: { name } },
-  });
-
-  const cacheHolding = () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      id: cache.identify({ __typename: 'StorageLocation', id: 'location-1' }),
-      fragment: StorageLocationConflict_StorageLocationFragmentDoc,
-      data: {
-        __typename: 'StorageLocation',
-        id: 'location-1',
-        version: 3,
-        name: 'as loaded',
-      },
-    });
-    return cache;
-  };
-
-  const baselineOf = (inputs: Readonly<Record<string, unknown>>) =>
-    inputs.baseline as StorageLocationConflict_StorageLocationFragment;
-
-  it('is the row as the person saw it, before the write', () => {
-    const write = edit('location-1', 'mine');
-
-    const { inputs } = pendingWritesOf(cacheHolding()).begin(
-      write.document,
-      write.variables,
-      write.given,
-    );
-
-    expect(baselineOf(inputs).name).toBe('as loaded');
-  });
-
-  it('shows an earlier pending write, which is what the person saw', () => {
-    const writes = pendingWritesOf(cacheHolding());
-    const first = edit('location-1', 'first edit');
-    const second = edit('location-1', 'second edit');
-    writes.begin(first.document, first.variables, first.given);
-
-    const { inputs } = writes.begin(
-      second.document,
-      second.variables,
-      second.given,
-    );
-
-    expect(baselineOf(inputs).name).toBe('first edit');
-  });
-
-  it('survives the queue’s JSON', () => {
-    const write = edit('location-1', 'mine');
-
-    const { inputs } = pendingWritesOf(cacheHolding()).begin(
-      write.document,
-      write.variables,
-      write.given,
-    );
-
-    expect(baselineOf(JSON.parse(JSON.stringify(inputs))).name).toBe(
-      'as loaded',
-    );
-  });
-
-  it('is absent for a row the device does not hold', () => {
-    const write = edit('location-unknown', 'mine');
-
-    const { inputs } = pendingWritesOf(makeCache()).begin(
-      write.document,
-      write.variables,
-      write.given,
-    );
-
-    expect(inputs.baseline).toBeUndefined();
   });
 });

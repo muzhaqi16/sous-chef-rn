@@ -183,11 +183,15 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   the key; connections stay with their edge writers.
 - **A response that states a count settles it**: no handler adjusts on top
   (`carriesListTotals`, `carriesPantryCount`).
-- **A local-first write is one `LocalWrite`**, bound to its document by
+- **A write of a row the device holds is one `defineRowWrite`** beside it (a
+  feature's `offline/localWrites.ts`): its queue settings, the rows it changes and
+  its replay hooks, listed in that feature's `*_ROW_WRITES`; the kernel derives
+  its tables from them (`localWriteCoverage.test.ts`).
+- **Any other local-first write is one `LocalWrite`**, bound to its document by
   `bindLocalWrite` beside it (a feature's `offline/localWrites.ts`; shared documents'
-  `sharedWrites.ts`) and sent through `useLocalWrite(binding, settle)` (its core
-  `sendLocalWrite` outside a hook), which checks the inputs against the write; held
-  as an optimistic layer (`localWriteCoverage.test.ts`): the root holds
+  `sharedWrites.ts`). Both are sent through `useLocalWrite(binding, settle)` (its core
+  `sendLocalWrite` outside a hook), which checks the inputs against the write; a
+  `LocalWrite` is held as an optimistic layer: the root holds
   only what the server said, and a refusal just drops the layer. `apply` re-runs, so it
   is deterministic (`sous-chef/local-write-is-deterministic`). **`commit` writes what
   the answer does NOT state**, so read the mutation's selection first; no gate catches

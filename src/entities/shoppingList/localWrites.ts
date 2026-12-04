@@ -1,16 +1,9 @@
-/**
- * What the queue reads of each shopping-list write: its inputs, its subject
- * and how a stale one settles. The replica's mutators show the change.
- */
+/** What each shopping-list write takes, and how a stale line edit settles. */
 import type { OperationVariables } from '@apollo/client';
 import type { RowFields } from '#apollo/pendingWrites/conflictRead';
-import { replicaOnly } from '#apollo/pendingWrites/bindLocalWrite';
 import type { ConflictRead } from '#apollo/pendingWrites/types';
 import { isRecord } from '#utils/isRecord';
-import {
-  ShoppingListItemConflict_ShoppingListItemFragmentDoc,
-  ShoppingListItemForConflictDocument,
-} from './shoppingListItemConflict.generated';
+import { ShoppingListItemForConflictDocument } from './shoppingListItemConflict.generated';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import type { LocalShoppingListItem } from './items';
 
@@ -19,8 +12,6 @@ export type AddRowsInputs = {
   rows: LocalShoppingListItem[];
   now: string;
 };
-
-export const addRows = replicaOnly<AddRowsInputs>();
 
 export type UpdateRowInputs = {
   /** What the row shows meanwhile, in its own field names. */
@@ -32,24 +23,14 @@ export type UpdateRowInputs = {
 
 export type RemoveRowsInputs = { listId: string };
 
-const rowConflict: ConflictRead<UpdateRowInputs> = {
+export const listLineConflict: ConflictRead<UpdateRowInputs> = {
   typename: 'ShoppingListItem',
   query: ShoppingListItemForConflictDocument,
-  fragment: ShoppingListItemConflict_ShoppingListItemFragmentDoc,
   changed: ({ fields, purchase }) => ({
     ...fields,
     ...(purchase && { purchaseInfo: { isPurchased: purchase.isPurchased } }),
   }),
 };
-
-export const updateRow = replicaOnly<UpdateRowInputs>({
-  keyed: true,
-  // A pull confirming the row has put it where the server has it.
-  settlesFromFeed: true,
-  conflict: rowConflict,
-});
-
-export const removeRows = replicaOnly<RemoveRowsInputs>();
 
 export type CreateListInputs = {
   list: {
@@ -69,8 +50,6 @@ export type CreateListInputs = {
   now: string;
 };
 
-export const createList = replicaOnly<CreateListInputs>();
-
 export type MoveToPantryInputs = {
   row: LocalPantryItem;
   /** The list on screen; the line stays as it is without one. */
@@ -87,8 +66,3 @@ export function movedLineOf(variables: OperationVariables) {
     ? { pantryItemId, lineId: id, removeFromList }
     : null;
 }
-
-/** A move to the pantry: the replica shows both scopes. */
-export const moveToPantry = replicaOnly<MoveToPantryInputs>();
-
-export const removeList = replicaOnly();

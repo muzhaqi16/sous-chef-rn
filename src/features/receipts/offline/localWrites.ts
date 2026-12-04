@@ -3,23 +3,28 @@
  * lines it ticks are the replica's rows; the receipt's record and the
  * household's stores stay online, in Apollo's cache.
  */
-import type { LocalWrite } from '#apollo/pendingWrites/types';
 import { isRecord } from '#utils/isRecord';
 import {
   listNewUsualStore,
   type NewUsualStore,
 } from '#entities/store/usualStores';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
-import { refuseReceiptCheckIn } from './receiptCheckIn';
-import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+import {
+  reconcileReceiptCheckInReplay,
+  refuseReceiptCheckIn,
+  settleConvergedReceiptCheckIn,
+} from './receiptCheckIn';
+import {
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
 import {
   PANTRY_ITEM_TABLE,
   type PantryItemFields,
 } from '#entities/pantryItem/pantryRows.generated';
 import { markLineBought } from '#entities/shoppingList/listRowEdits';
-import type { RowMutator, RowMutatorTable } from '#replica/rowWrites';
+import type { RowMutator } from '#replica/rowWrites';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
 
 /** What one line shows until the server answers. */
@@ -42,38 +47,6 @@ export type CheckInInputs = {
   now: string;
   /** The store it adds to the household's, known once the store exists. */
   newStore?: NewUsualStore;
-};
-
-export const checkIn: LocalWrite<CheckInInputs> = {
-  // It adds its store to the usual ones, so taking that store off waits for it.
-  orderedBy({ variables }) {
-    const input: unknown = variables.input;
-    return isRecord(input) && typeof input.storeId === 'string'
-      ? input.storeId
-      : undefined;
-  },
-  // Where the replica did not open, the stacks show nowhere until the feed.
-  apply(cache, { inputs: { now, newStore } }) {
-    if (newStore) listNewUsualStore(cache, newStore, now);
-  },
-  // The answer states no usual stores, so the new one is listed here.
-  commit(cache, { inputs: { now, newStore } }) {
-    if (newStore) listNewUsualStore(cache, newStore, now);
-  },
-  refused(cache, { variables }) {
-    refuseReceiptCheckIn(cache, variables);
-  },
-  recoverable: false,
-  // Held in the replica, its rows settle there; the receipt's record and the
-  // household's stores stay online, in Apollo's cache.
-  online: {
-    commit(cache, { inputs: { now, newStore } }) {
-      if (newStore) listNewUsualStore(cache, newStore, now);
-    },
-    refused(cache, { variables }) {
-      refuseReceiptCheckIn(cache, variables);
-    },
-  },
 };
 
 type CompletedCheckIn = {
@@ -111,16 +84,48 @@ const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
   },
 };
 
-/** What a receipt check-in changes in the replica's rows. */
-export const RECEIPT_ROW_MUTATORS: RowMutatorTable = {
-  [operationNameOf(CreateReceiptCheckInDocument)]: checkInRows,
-};
-
-// Each document this feature sends as a local write, bound to its write.
-export const createReceiptCheckInWrite = bindLocalWrite(
+export const createReceiptCheckInWrite = defineRowWrite(
   CreateReceiptCheckInDocument,
   {
-    ...checkIn,
     subject: { key: 'lines', rowKey: 'pantryItemId', mints: true },
+    // It adds its store to the usual ones, so taking that store off waits for it.
+    orderedBy({ variables }) {
+      const input: unknown = variables.input;
+      return isRecord(input) && typeof input.storeId === 'string'
+        ? input.storeId
+        : undefined;
+    },
+    recoverable: false,
+    rows: checkInRows,
+    settled: reconcileReceiptCheckInReplay,
+    converged: settleConvergedReceiptCheckIn,
+    apollo: {
+      // Where the replica did not open, the stacks show nowhere until the feed.
+      apply(cache, { inputs: { now, newStore } }) {
+        if (newStore) listNewUsualStore(cache, newStore, now);
+      },
+      // The answer states no usual stores, so the new one is listed here.
+      commit(cache, { inputs: { now, newStore } }) {
+        if (newStore) listNewUsualStore(cache, newStore, now);
+      },
+      refused(cache, { variables }) {
+        refuseReceiptCheckIn(cache, variables);
+      },
+      // Held in the replica, its rows settle there; the receipt's record and
+      // the household's stores stay online, in Apollo's cache.
+      online: {
+        commit(cache, { inputs: { now, newStore } }) {
+          if (newStore) listNewUsualStore(cache, newStore, now);
+        },
+        refused(cache, { variables }) {
+          refuseReceiptCheckIn(cache, variables);
+        },
+      },
+    },
   },
 );
+
+/** The receipt writes, for the kernel's list. */
+export const RECEIPT_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  createReceiptCheckInWrite,
+];

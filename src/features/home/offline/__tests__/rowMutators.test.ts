@@ -1,3 +1,4 @@
+import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
 import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
@@ -15,7 +16,7 @@ import {
   MarkStorageLocationAsDefaultDocument,
   UpdateStorageLocationDocument,
 } from '#features/catalog/graphql/storageLocation.generated';
-import { LOCATION_ROW_MUTATORS } from '#features/catalog/offline/localWrites';
+import { LOCATION_ROW_WRITES } from '#features/catalog/offline/localWrites';
 import { StorageType } from '#graphql/generated/schemaTypes';
 import {
   CreateHomeDocument,
@@ -24,7 +25,7 @@ import {
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
-import { HOME_ROW_MUTATORS } from '../localWrites';
+import { HOME_ROW_WRITES } from '../localWrites';
 
 /**
  * Each home write's change in the replica: it shows at once, holds across a
@@ -33,7 +34,7 @@ import { HOME_ROW_MUTATORS } from '../localWrites';
  */
 
 const NOW = '2026-12-01T12:00:00.000Z';
-const MUTATORS = { ...HOME_ROW_MUTATORS, ...LOCATION_ROW_MUTATORS };
+const MUTATORS = rowMutatorsOf([...HOME_ROW_WRITES, ...LOCATION_ROW_WRITES]);
 let opened = 0;
 let name = '';
 let store: RowStore;
@@ -231,14 +232,11 @@ describe('CreateStorageLocation', () => {
 });
 
 describe('UpdateStorageLocation', () => {
-  const rename = () =>
+  const rename = (id = 'loc-1', newName = 'Cold room') =>
     writeOf(
       UpdateStorageLocationDocument,
-      { input: { id: 'loc-1' } },
-      {
-        id: 'loc-1',
-        fields: { name: 'Cold room' },
-      },
+      { input: { id } },
+      { id, fields: { name: newName } },
     );
 
   it('shows the edit at once, and after a reopen', () => {
@@ -253,9 +251,24 @@ describe('UpdateStorageLocation', () => {
 
   // A stale edit settles against the row as the person saw it.
   it('carries the location as it was before the edit', () => {
-    expect(rename().inputs).toMatchObject({
+    const { inputs } = rename();
+
+    expect(inputs).toMatchObject({
       baseline: { id: 'loc-1', name: 'Fridge', version: 1 },
     });
+    expect(JSON.parse(JSON.stringify(inputs))).toEqual(inputs);
+  });
+
+  it('carries an earlier pending edit, which is what the person saw', () => {
+    rows.begin(rename('loc-1', 'First edit'));
+
+    expect(rename('loc-1', 'Second edit').inputs).toMatchObject({
+      baseline: { name: 'First edit' },
+    });
+  });
+
+  it('carries no baseline for a location the device does not hold', () => {
+    expect(rename('loc-unknown').inputs.baseline).toBeUndefined();
   });
 
   it("settles on the server's location", () => {

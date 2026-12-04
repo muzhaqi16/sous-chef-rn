@@ -207,6 +207,14 @@ feature changes another's rows through that feature's public hook (`useAddShoppi
 `registry.data.ts` lists the bindings, and `LOCAL_WRITES` is derived from them, keyed by operation name,
 because a write restored from the queue carries a deserialized document.
 
+A write of a row the replica holds is declared once, with `defineRowWrite(Document, { rows, … })`
+(`src/apollo/pendingWrites/defineRowWrite.ts`): its queue settings, the rows it changes, and how its
+replay is restated and settled (`prepare`, `mergeReporter`, `settled`, `converged`, `gone`,
+`refusedRows`, `overwritesQuantity`), on one input type. Each feature lists them in its
+`*_ROW_WRITES`, and the kernel derives `LOCAL_WRITES`, `ROW_MUTATORS` and the replay tables from
+that list. A write whose answer carries a held row is declared this way or states why not
+(`localWriteCoverage.test.ts`).
+
 Lifecycle of a local-first mutation:
 
 ```

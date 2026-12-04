@@ -25,14 +25,13 @@ import {
   type LocalRestriction,
 } from '#features/profile/cache/restrictions';
 import { dropScreenedAnswers } from '#features/profile/cache/screenedAnswers';
+import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import {
-  bindLocalWrite,
-  replicaOnly,
-} from '#apollo/pendingWrites/bindLocalWrite';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
 import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
-import type { RowMutatorTable } from '#replica/rowWrites';
 import {
   AddBrandToListDocument,
   CreateBrandListDocument,
@@ -159,17 +158,16 @@ export const removeDietaryRestrictionWrite = bindLocalWrite(
   RemoveDietaryRestrictionDocument,
   removeRestriction,
 );
-export const updateDietarySharingWrite = bindLocalWrite(
+/** A home's sharing switch is the viewer's own membership row. */
+export const updateDietarySharingWrite = defineRowWrite(
   UpdateDietarySharingDocument,
-  replicaOnly<EntityFieldsInputs>(),
+  { rows: entityFieldsMutator([HOME_MEMBERSHIP_TABLE]) },
 );
 
-/** A home's sharing switch is the viewer's own membership row. */
-export const PROFILE_ROW_MUTATORS: RowMutatorTable = {
-  [operationNameOf(UpdateDietarySharingDocument)]: entityFieldsMutator([
-    HOME_MEMBERSHIP_TABLE,
-  ]),
-};
+/** The profile writes the replica holds, for the kernel's list. */
+export const PROFILE_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  updateDietarySharingWrite,
+];
 export const createBrandListWrite = bindLocalWrite(
   CreateBrandListDocument,
   createBrandList,

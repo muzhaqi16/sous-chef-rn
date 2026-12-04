@@ -12,7 +12,7 @@ import { UnitType } from '#graphql/generated/schemaTypes';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import { pantryTrackingExamples } from '#/test-utils/fixtures/pantryTrackingFixtures';
-import { cookRecipe, type CookRecipeInputs } from '../localWrites';
+import { markRecipeAsCookedWrite, type CookRecipeInputs } from '../localWrites';
 
 const NOW = '2026-11-15T18:00:00.000Z';
 
@@ -73,7 +73,9 @@ function stocked() {
   return {
     cache,
     rows,
-    meals: new PendingWrites(cache, { MarkRecipeAsCooked: cookRecipe }),
+    meals: new PendingWrites(cache, {
+      MarkRecipeAsCooked: markRecipeAsCookedWrite.write,
+    }),
   };
 }
 type Device = ReturnType<typeof stocked>;

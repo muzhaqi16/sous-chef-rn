@@ -1,3 +1,4 @@
+import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import { makeCache } from '#apollo/cache';
 import {
   PendingWrites,
@@ -26,7 +27,7 @@ import {
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import { UseDefaultHomeId_UserFragmentDoc } from '../../hooks/useDefaultHomeId.generated';
 import {
-  HOME_ROW_MUTATORS,
+  HOME_ROW_WRITES,
   markDefaultHome,
   type MarkDefaultHomeInputs,
 } from '../localWrites';
@@ -127,7 +128,11 @@ describe('creating a home', () => {
       `home-create-rows-${opened}`,
       schemaOf(HOME_ROW_TABLES),
     );
-    const rows = new RowWrites(store, HOME_ROW_TABLES, HOME_ROW_MUTATORS);
+    const rows = new RowWrites(
+      store,
+      HOME_ROW_TABLES,
+      rowMutatorsOf(HOME_ROW_WRITES),
+    );
     const operationName = operationNameOf(CreateHomeDocument);
     const variables = {
       input: { id: 'home-new', name: 'Cabin', createDefaultPantry: false },

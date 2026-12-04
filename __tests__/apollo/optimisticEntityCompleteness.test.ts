@@ -70,10 +70,6 @@ import {
 } from '#operations/home/home.generated';
 import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
 import {
-  CreateStorageLocationDocument,
-  GetStorageLocationsDocument,
-} from '#features/catalog/graphql/storageLocation.generated';
-import {
   AddRecipeToFavoritesDocument,
   GetRecipeDocument,
   type GetRecipeQuery,
@@ -740,8 +736,6 @@ describe('optimistic entity completeness', () => {
    */
   describe('every connection-linking writer is accounted for', () => {
     const LINKING_MODULES: Record<string, string> = {
-      'src/entities/storageLocation/storageLocations.ts':
-        'covered: the GetStorageLocations reader is compared below',
       'src/features/home/hooks/useHomeInvitations.ts':
         'covered: InviteToHome is compared below',
       'src/features/home/hooks/homeCacheUpdaters.ts':
@@ -826,12 +820,6 @@ describe('optimistic entity completeness', () => {
     });
 
     it('each covered writer selects everything its readers read off a node', () => {
-      expectWriterCoversReader(
-        CreateStorageLocationDocument,
-        'storageLocation',
-        GetStorageLocationsDocument,
-        'StorageLocation',
-      );
       expectWriterCoversReader(
         InviteToHomeDocument,
         'homeInvite',

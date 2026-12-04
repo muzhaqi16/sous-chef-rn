@@ -1,3 +1,4 @@
+import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import { makeCache } from '#apollo/cache';
 import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
 import type { PendingWrite } from '#apollo/pendingWrites/types';
@@ -16,7 +17,7 @@ import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
 import {
-  RECEIPT_ROW_MUTATORS,
+  RECEIPT_ROW_WRITES,
   type CheckInInputs,
   type LocalCheckInLine,
 } from '../localWrites';
@@ -36,7 +37,7 @@ let rows: RowWrites;
 
 function reopen(pending: readonly PendingWrite[]) {
   store = RowStore.open(name, schemaOf(TABLES));
-  rows = new RowWrites(store, TABLES, RECEIPT_ROW_MUTATORS);
+  rows = new RowWrites(store, TABLES, rowMutatorsOf(RECEIPT_ROW_WRITES));
   rows.restore(pending);
 }
 

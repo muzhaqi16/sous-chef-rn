@@ -14,7 +14,7 @@ import { useReceiptDraftStore } from '../../store/receiptDraftStore';
 import { seedDraft } from '../../__tests__/helpers/receiptFixtures';
 import { CreateReceiptCheckInDocument } from '../../hooks/useReceiptCheckIn.generated';
 import {
-  checkIn,
+  createReceiptCheckInWrite,
   type CheckInInputs,
   type LocalCheckInLine,
 } from '../localWrites';
@@ -24,7 +24,7 @@ const PANTRY_ID = 'pantry-1';
 
 function setup() {
   const cache = makeCache();
-  const table = { CreateReceiptCheckIn: checkIn };
+  const table = { CreateReceiptCheckIn: createReceiptCheckInWrite.write };
   return { cache, writes: new PendingWrites(cache, table) };
 }
 
@@ -98,7 +98,7 @@ describe('a check-in', () => {
   // It adds its store to the usual ones, and a removal names that store.
   it('keeps the order of the store it was sent with', () => {
     const sent = (input: Record<string, unknown>) =>
-      checkIn.orderedBy?.({
+      createReceiptCheckInWrite.write.orderedBy?.({
         id: 'write-1',
         operationName: operationNameOf(CreateReceiptCheckInDocument),
         document: CreateReceiptCheckInDocument,

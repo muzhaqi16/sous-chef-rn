@@ -5,12 +5,13 @@
 import type { LocalWrite } from '#apollo/pendingWrites/types';
 import type { CreateHomeInput } from '#graphql/generated/schemaTypes';
 import type { HomeCreator } from '#features/home/cache/optimisticHome';
+import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import {
-  bindLocalWrite,
-  replicaOnly,
-} from '#apollo/pendingWrites/bindLocalWrite';
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
+import { entityFields } from '#apollo/pendingWrites/entityFields';
 import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
-import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   HOME_MEMBERSHIP_TABLE,
   HOME_TABLE,
@@ -23,7 +24,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { UpdateHomeDocument } from '#operations/home/home.generated';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
-import type { RowMutator, RowMutatorTable } from '#replica/rowWrites';
+import type { RowMutator } from '#replica/rowWrites';
 import {
   Home_MembershipRowFragmentDoc,
   Home_RowFragmentDoc,
@@ -46,8 +47,6 @@ export type CreateHomeInputs = {
   now: string;
 };
 
-export const createHome = replicaOnly<CreateHomeInputs>();
-
 export type MarkDefaultHomeInputs = {
   homeId: string;
   /** The account whose default moves; absent on a write queued before it was taken. */
@@ -64,14 +63,11 @@ export const markDefaultHome: LocalWrite<MarkDefaultHomeInputs> = {
   },
 };
 
-// Each document this feature sends as a local write, bound to its write.
-export const createHomeWrite = bindLocalWrite(CreateHomeDocument, createHome);
+// The default home is the person's setting, not a home's column.
 export const markHomeAsDefaultWrite = bindLocalWrite(
   MarkHomeAsDefaultDocument,
   markDefaultHome,
 );
-
-// What the same writes change in the replica's rows, while it is open.
 
 /** A home a create makes and its creator's membership, whole, taken as it is made. */
 type CompletedHome = {
@@ -161,12 +157,16 @@ const createHomeRows: RowMutator<CreateHomeInputs & CompletedHome> = {
   },
 };
 
-/**
- * What each local-first home write changes in the replica's rows. The default
- * home is the person's setting, not a home's column, so choosing it changes
- * no home row.
- */
-export const HOME_ROW_MUTATORS: RowMutatorTable = {
-  [operationNameOf(CreateHomeDocument)]: createHomeRows,
-  [operationNameOf(UpdateHomeDocument)]: entityFieldsMutator([HOME_TABLE]),
-};
+export const createHomeWrite = defineRowWrite(CreateHomeDocument, {
+  rows: createHomeRows,
+});
+export const updateHomeWrite = defineRowWrite(UpdateHomeDocument, {
+  rows: entityFieldsMutator([HOME_TABLE]),
+  apollo: { apply: entityFields.apply },
+});
+
+/** The home writes, for the kernel's list. */
+export const HOME_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  createHomeWrite,
+  updateHomeWrite,
+];

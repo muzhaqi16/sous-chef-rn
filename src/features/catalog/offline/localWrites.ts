@@ -3,13 +3,9 @@
  * server's answer writes its own rows; `commit` adds what it cannot state.
  */
 import type { ApolloCache, OperationVariables } from '@apollo/client';
-import {
-  rowBaseline,
-  type RowFields,
-} from '#apollo/pendingWrites/conflictRead';
+import type { RowFields } from '#apollo/pendingWrites/conflictRead';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import type { ConflictRead, LocalWrite } from '#apollo/pendingWrites/types';
-import { writeEntityFields } from '#apollo/utils/localFirstFields';
 import { isHeld } from '#apollo/utils/writeLocalEntity';
 import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import { appliedPayload } from '#utils/errors/mutationPayload';
@@ -19,12 +15,7 @@ import {
   writeLocalStore,
   type LocalStore,
 } from '#features/catalog/cache/localStore';
-import {
-  listStorageLocation,
-  unlistStorageLocation,
-  writeLocalStorageLocation,
-  type LocalStorageLocation,
-} from '#entities/storageLocation/storageLocations';
+import type { LocalStorageLocation } from '#entities/storageLocation/storageLocations';
 import {
   isUsualStoreList,
   keepUsualStores,
@@ -38,13 +29,13 @@ import {
   type HeldSuggestion,
   type SuggestionParent,
 } from '#features/catalog/cache/suggestions';
-import {
-  StorageLocationConflict_StorageLocationFragmentDoc,
-  StorageLocationForConflictDocument,
-} from './storageLocationConflict.generated';
+import { StorageLocationForConflictDocument } from './storageLocationConflict.generated';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
+import {
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
 import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
-import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   STORAGE_LOCATION_TABLE,
   type StorageLocationFields,
@@ -55,7 +46,7 @@ import {
   NEUTRAL_LOCAL_STORAGE_LOCATION_BY_TYPE,
 } from '#entities/storageLocation/storageLocationRowNeutral.generated';
 import { columnFieldsOf } from '#replica/rowTables';
-import type { RowMutator, RowMutatorTable } from '#replica/rowWrites';
+import type { RowMutator } from '#replica/rowWrites';
 import {
   CreateStorageLocationDocument,
   DeleteStorageLocationDocument,
@@ -70,30 +61,9 @@ import {
 } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
 
-const locationRef = (id: string) => ({ __typename: 'StorageLocation', id });
-
 export type CreateLocationInputs = {
   location: LocalStorageLocation;
   homeId: string;
-};
-
-export const createLocation: LocalWrite<CreateLocationInputs> = {
-  apply(cache, { inputs: { location, homeId } }) {
-    if (!isHeld(cache, locationRef(location.id))) {
-      writeLocalStorageLocation(cache, location);
-    }
-    listStorageLocation(cache, location.id, homeId);
-  },
-  commit(cache, { inputs: { location, homeId } }, data) {
-    const payload: unknown = appliedPayload(data);
-    const created = isRecord(payload) ? payload.storageLocation : undefined;
-    const answered = isRecord(created) ? created.homeId : undefined;
-    listStorageLocation(
-      cache,
-      location.id,
-      typeof answered === 'string' ? answered : homeId,
-    );
-  },
 };
 
 export type LocationFieldsInputs = {
@@ -106,52 +76,13 @@ export type LocationFieldsInputs = {
   baseline?: RowFields;
 };
 
-function clearDefault(cache: ApolloCache, displacedId: string | undefined) {
-  if (displacedId) {
-    writeEntityFields(cache, locationRef(displacedId), { isDefault: false });
-  }
-}
-
-export const locationFields: LocalWrite<LocationFieldsInputs> = {
-  apply(cache, { inputs: { id, fields, displacedId } }) {
-    if (isHeld(cache, locationRef(id))) {
-      writeEntityFields(cache, locationRef(id), fields);
-    }
-    clearDefault(cache, displacedId);
-  },
-  commit(cache, { inputs: { displacedId } }) {
-    clearDefault(cache, displacedId);
-  },
-};
-
 const locationConflict: ConflictRead<LocationFieldsInputs> = {
   typename: 'StorageLocation',
   query: StorageLocationForConflictDocument,
-  fragment: StorageLocationConflict_StorageLocationFragmentDoc,
   changed: ({ fields }) => fields,
 };
 
-/** An edit sends the version it read, so a stale one settles from the row. */
-export const updateLocation: LocalWrite<LocationFieldsInputs> = {
-  ...locationFields,
-  conflict: locationConflict,
-  capture: (cache, variables) => ({
-    baseline: rowBaseline(cache, locationConflict, variables),
-  }),
-};
-
 export type RemoveLocationInputs = { homeId?: string };
-
-export const removeLocation: LocalWrite<RemoveLocationInputs> = {
-  apply(cache, { variables, inputs: { homeId } }) {
-    const id = inputIdOf(variables);
-    if (id) unlistStorageLocation(cache, id, homeId, { evictItem: false });
-  },
-  commit(cache, { variables, inputs: { homeId } }) {
-    const id = inputIdOf(variables);
-    if (id) unlistStorageLocation(cache, id, homeId, { evictItem: true });
-  },
-};
 
 export type CreateStoreInputs = { store: LocalStore };
 
@@ -286,22 +217,6 @@ export const updateSuggestionDismissal: LocalWrite<SuggestionDismissalInputs> =
   };
 
 // Each document this feature sends as a local write, bound to its write.
-export const createStorageLocationWrite = bindLocalWrite(
-  CreateStorageLocationDocument,
-  createLocation,
-);
-export const updateStorageLocationWrite = bindLocalWrite(
-  UpdateStorageLocationDocument,
-  updateLocation,
-);
-export const markStorageLocationAsDefaultWrite = bindLocalWrite(
-  MarkStorageLocationAsDefaultDocument,
-  locationFields,
-);
-export const deleteStorageLocationWrite = bindLocalWrite(
-  DeleteStorageLocationDocument,
-  removeLocation,
-);
 export const createStoreWrite = bindLocalWrite(
   CreateStoreDocument,
   createStore,
@@ -425,10 +340,28 @@ const removeLocationRows: RowMutator<RemoveLocationInputs> = {
   },
 };
 
-/** What each local-first storage location write changes in the replica's rows. */
-export const LOCATION_ROW_MUTATORS: RowMutatorTable = {
-  [operationNameOf(CreateStorageLocationDocument)]: createLocationRows,
-  [operationNameOf(UpdateStorageLocationDocument)]: updateLocationRows,
-  [operationNameOf(MarkStorageLocationAsDefaultDocument)]: locationFieldsRows,
-  [operationNameOf(DeleteStorageLocationDocument)]: removeLocationRows,
-};
+/** An edit sends the version it read, so a stale one settles from the row. */
+export const updateStorageLocationWrite = defineRowWrite(
+  UpdateStorageLocationDocument,
+  { conflict: locationConflict, rows: updateLocationRows },
+);
+export const createStorageLocationWrite = defineRowWrite(
+  CreateStorageLocationDocument,
+  { rows: createLocationRows },
+);
+export const markStorageLocationAsDefaultWrite = defineRowWrite(
+  MarkStorageLocationAsDefaultDocument,
+  { rows: locationFieldsRows },
+);
+export const deleteStorageLocationWrite = defineRowWrite(
+  DeleteStorageLocationDocument,
+  { rows: removeLocationRows },
+);
+
+/** The storage location writes, for the kernel's list. */
+export const LOCATION_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  createStorageLocationWrite,
+  updateStorageLocationWrite,
+  markStorageLocationAsDefaultWrite,
+  deleteStorageLocationWrite,
+];

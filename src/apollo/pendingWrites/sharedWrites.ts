@@ -5,14 +5,12 @@ import {
   UpdateUserProfileDocument,
 } from '#operations/auth/user.generated';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
-import { UpdateHomeDocument } from '#operations/home/home.generated';
 import { bindLocalWrite } from './bindLocalWrite';
 import { entityFields } from './entityFields';
 import type { RegisteredBinding } from './types';
 
 // The shared documents' local writes: sent from several features, the kit and
 // the auth service, so they belong to the kernel.
-export const updateHomeWrite = bindLocalWrite(UpdateHomeDocument, entityFields);
 export const updateUserPreferencesWrite = bindLocalWrite(
   UpdateUserPreferencesDocument,
   settingsFields,
@@ -31,7 +29,6 @@ export const updateUserProfileWrite = bindLocalWrite(
 );
 
 export const SHARED_LOCAL_WRITES: readonly RegisteredBinding[] = [
-  updateHomeWrite,
   updateUserPreferencesWrite,
   updateNotificationPreferencesWrite,
   completeOnboardingWrite,

@@ -18,16 +18,23 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { isRecord } from '#utils/isRecord';
 import { todayKey } from '#utils/dateUtils';
-import {
-  PantryItemConflict_PantryItemFragmentDoc,
-  PantryItemForConflictDocument,
-} from './pantryItemConflict.generated';
+import { PantryItemForConflictDocument } from './pantryItemConflict.generated';
 import { typedExpiryKind } from '#entities/pantryItem/restatedStack';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import {
-  bindLocalWrite,
-  replicaOnly,
-} from '#apollo/pendingWrites/bindLocalWrite';
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
+import {
+  asQueued,
+  withCurrentUnits,
+} from '#apollo/offlineQueue/replayPreparation';
+import { adoptAnsweredStack } from '#entities/pantryItem/answeredStack';
+import {
+  keepRefusedStockCheckRows,
+  preparePantryItemCreate,
+  retryStockCheckAsItStands,
+} from './replayPreparers';
 import {
   AdjustPantryItemQuantityDocument,
   ConvertExpiredToWasteDocument,
@@ -47,7 +54,6 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
-import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
@@ -66,12 +72,7 @@ import { heldStorageLocation } from '#entities/storageLocation/localStorageLocat
 import { isLowOnStock } from '#entities/pantryItem/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import { columnFieldsOf } from '#replica/rowTables';
-import type {
-  RowEdit,
-  RowMutator,
-  RowMutatorTable,
-  RowRead,
-} from '#replica/rowWrites';
+import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
 
 /**
  * The stack a write names. Read from its variables, which the queue moves onto
@@ -83,14 +84,6 @@ function stackIdOf(variables: OperationVariables): string | null {
   const id: unknown = input.pantryItemId ?? input.id;
   return typeof id === 'string' ? id : null;
 }
-
-/** The stack a delta landed on: the payload's own, else its ledger row's. */
-export const answeredStack = (payload: Record<string, unknown>): unknown =>
-  isRecord(payload.pantryItem)
-    ? payload.pantryItem
-    : isRecord(payload.pantryItemUsage)
-    ? payload.pantryItemUsage.pantryItem
-    : undefined;
 
 export type CreateItemInputs = { row: LocalPantryItem; now: string };
 
@@ -192,7 +185,6 @@ export type RemovePantryInputs = { homeId?: string | null };
 const pantryRowConflict: ConflictRead<EntityFieldsInputs> = {
   typename: 'PantryItem',
   query: PantryItemForConflictDocument,
-  fragment: PantryItemConflict_PantryItemFragmentDoc,
   changed: ({ fields }) => fields,
 };
 
@@ -207,97 +199,6 @@ type PantryRowInputs = EntityFieldsInputs & {
   /** The day the edit was made: a date not before it has expired nothing. */
   today?: string;
 };
-
-export const createItem = replicaOnly<CreateItemInputs>();
-export const setStock = replicaOnly<SetStockInputs>();
-export const recordStockCheck = replicaOnly<StockCheckInputs>();
-export const drawStock = replicaOnly<DrawStockInputs>();
-/** A whole batch thrown out: it is wasted, and its stack holds that much less. */
-export const wasteBatch = replicaOnly<WasteBatchInputs>({
-  // It moves its stack, so it stays behind that stack's writes.
-  orderedBy: ({ inputs: { pantryItemId } }) => pantryItemId,
-});
-export const addStock = replicaOnly<AddStockInputs>();
-export const discardExpired = replicaOnly<DiscardExpiredInputs>();
-export const removeItem = replicaOnly<RemoveItemInputs>();
-export const createPantry = replicaOnly<CreatePantryInputs>();
-export const removePantry = replicaOnly<RemovePantryInputs>();
-const pantryFields = replicaOnly<EntityFieldsInputs>();
-export const updatePantryRow = replicaOnly<PantryRowInputs>({
-  keyed: true,
-  conflict: pantryRowConflict,
-});
-
-// Each document this feature sends as a local write, bound to its write.
-export const createPantryItemWrite = bindLocalWrite(
-  CreatePantryItemDocument,
-  createItem,
-);
-export const updatePantryItemWrite = bindLocalWrite(
-  UpdatePantryItemDocument,
-  updatePantryRow,
-);
-export const updatePantryItemQuantityWrite = bindLocalWrite(
-  UpdatePantryItemQuantityDocument,
-  // Stated, or the queue reads a type off its input's name:
-  // `PantryItemQuantity`, which is no type.
-  { ...setStock, subject: { key: 'id' } },
-);
-export const adjustPantryItemQuantityWrite = bindLocalWrite(
-  AdjustPantryItemQuantityDocument,
-  setStock,
-);
-export const recordPantryStockCheckWrite = bindLocalWrite(
-  RecordPantryStockCheckDocument,
-  {
-    ...recordStockCheck,
-    subject: { key: 'entries', rowKey: 'pantryItemId' },
-  },
-);
-export const deletePantryItemWrite = bindLocalWrite(
-  DeletePantryItemDocument,
-  removeItem,
-);
-export const createPantryItemUsageWrite = bindLocalWrite(
-  CreatePantryItemUsageDocument,
-  { ...drawStock, subject: { key: 'pantryItemId' } },
-);
-export const restockPantryItemWrite = bindLocalWrite(
-  RestockPantryItemDocument,
-  addStock,
-);
-export const convertExpiredToWasteWrite = bindLocalWrite(
-  ConvertExpiredToWasteDocument,
-  discardExpired,
-);
-export const openPantryItemBatchWrite = bindLocalWrite(
-  OpenPantryItemBatchDocument,
-  pantryFields,
-);
-export const wastePantryItemBatchWrite = bindLocalWrite(
-  WastePantryItemBatchDocument,
-  wasteBatch,
-);
-export const correctPantryItemPackageSizeWrite = bindLocalWrite(
-  CorrectPantryItemPackageSizeDocument,
-  pantryFields,
-);
-export const createPantryWrite = bindLocalWrite(
-  CreatePantryDocument,
-  createPantry,
-);
-export const updatePantryWrite = bindLocalWrite(
-  UpdatePantryDocument,
-  pantryFields,
-);
-export const deletePantryWrite = bindLocalWrite(
-  DeletePantryDocument,
-  removePantry,
-);
-export const markPantryAsDefaultWrite = bindLocalWrite(
-  MarkPantryAsDefaultDocument,
-  pantryFields,
-);
 
 // What the same writes change in the replica's rows.
 // An answer's rows (the stack, its pantry, a restated batch page) land as the
@@ -656,22 +557,116 @@ const markDefaultPantryRows: RowMutator<MarkDefaultPantryInputs> = {
     })),
 };
 
-/** What each local-first pantry write changes in the replica's rows. */
-export const PANTRY_ROW_MUTATORS: RowMutatorTable = {
-  [operationNameOf(CreatePantryItemDocument)]: createItemRows,
-  [operationNameOf(UpdatePantryItemDocument)]: updateItemRows,
-  [operationNameOf(UpdatePantryItemQuantityDocument)]: setStockRows,
-  [operationNameOf(AdjustPantryItemQuantityDocument)]: setStockRows,
-  [operationNameOf(RecordPantryStockCheckDocument)]: stockCheckRows,
-  [operationNameOf(DeletePantryItemDocument)]: removeItemRows,
-  [operationNameOf(CreatePantryItemUsageDocument)]: drawStockRows,
-  [operationNameOf(RestockPantryItemDocument)]: addStockRows,
-  [operationNameOf(ConvertExpiredToWasteDocument)]: discardExpiredRows,
-  [operationNameOf(OpenPantryItemBatchDocument)]: fieldRows,
-  [operationNameOf(WastePantryItemBatchDocument)]: wasteBatchRows,
-  [operationNameOf(CorrectPantryItemPackageSizeDocument)]: fieldRows,
-  [operationNameOf(CreatePantryDocument)]: createPantryRows,
-  [operationNameOf(UpdatePantryDocument)]: fieldRows,
-  [operationNameOf(DeletePantryDocument)]: removePantryRows,
-  [operationNameOf(MarkPantryAsDefaultDocument)]: markDefaultPantryRows,
-};
+// Each document this feature sends as a local write: its rows, and how its
+// replay is restated and settled.
+export const createPantryItemWrite = defineRowWrite(CreatePantryItemDocument, {
+  rows: createItemRows,
+  prepare: preparePantryItemCreate,
+  // Replayed with `forceAdd`, so a stack for the same item and unit that
+  // another member added meanwhile absorbs it under its own id.
+  mergeReporter: adoptAnsweredStack('id'),
+});
+export const updatePantryItemWrite = defineRowWrite(UpdatePantryItemDocument, {
+  keyed: true,
+  conflict: pantryRowConflict,
+  rows: updateItemRows,
+  prepare: withCurrentUnits,
+  overwritesQuantity: 'whenSet',
+});
+export const updatePantryItemQuantityWrite = defineRowWrite(
+  UpdatePantryItemQuantityDocument,
+  {
+    // Stated, or the queue reads a type off its input's name:
+    // `PantryItemQuantity`, which is no type.
+    subject: { key: 'id' },
+    rows: setStockRows,
+    prepare: withCurrentUnits,
+    overwritesQuantity: 'always',
+  },
+);
+export const adjustPantryItemQuantityWrite = defineRowWrite(
+  AdjustPantryItemQuantityDocument,
+  { rows: setStockRows, overwritesQuantity: 'always' },
+);
+export const recordPantryStockCheckWrite = defineRowWrite(
+  RecordPantryStockCheckDocument,
+  {
+    subject: { key: 'entries', rowKey: 'pantryItemId' },
+    rows: stockCheckRows,
+    prepare: retryStockCheckAsItStands,
+    refusedRows: keepRefusedStockCheckRows,
+  },
+);
+export const deletePantryItemWrite = defineRowWrite(DeletePantryItemDocument, {
+  rows: removeItemRows,
+  prepare: asQueued,
+});
+// A delta queued against a stack the server has since merged into another
+// (USM-3) lands on the survivor: deltas move with it, while a set or a
+// removal is withdrawn, as for a merged create.
+export const createPantryItemUsageWrite = defineRowWrite(
+  CreatePantryItemUsageDocument,
+  {
+    subject: { key: 'pantryItemId' },
+    rows: drawStockRows,
+    mergeReporter: adoptAnsweredStack('pantryItemId'),
+  },
+);
+export const restockPantryItemWrite = defineRowWrite(
+  RestockPantryItemDocument,
+  { rows: addStockRows, mergeReporter: adoptAnsweredStack('id') },
+);
+export const convertExpiredToWasteWrite = defineRowWrite(
+  ConvertExpiredToWasteDocument,
+  { rows: discardExpiredRows, mergeReporter: adoptAnsweredStack('id') },
+);
+export const openPantryItemBatchWrite = defineRowWrite(
+  OpenPantryItemBatchDocument,
+  { rows: fieldRows },
+);
+/** A whole batch thrown out: it is wasted, and its stack holds that much less. */
+export const wastePantryItemBatchWrite = defineRowWrite(
+  WastePantryItemBatchDocument,
+  {
+    // It moves its stack, so it stays behind that stack's writes.
+    orderedBy: ({ inputs: { pantryItemId } }) => pantryItemId,
+    rows: wasteBatchRows,
+  },
+);
+export const correctPantryItemPackageSizeWrite = defineRowWrite(
+  CorrectPantryItemPackageSizeDocument,
+  { rows: fieldRows },
+);
+export const createPantryWrite = defineRowWrite(CreatePantryDocument, {
+  rows: createPantryRows,
+});
+export const updatePantryWrite = defineRowWrite(UpdatePantryDocument, {
+  rows: fieldRows,
+});
+export const deletePantryWrite = defineRowWrite(DeletePantryDocument, {
+  rows: removePantryRows,
+});
+export const markPantryAsDefaultWrite = defineRowWrite(
+  MarkPantryAsDefaultDocument,
+  { rows: markDefaultPantryRows },
+);
+
+/** The pantry writes, for the kernel's list. */
+export const PANTRY_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  createPantryItemWrite,
+  updatePantryItemWrite,
+  updatePantryItemQuantityWrite,
+  adjustPantryItemQuantityWrite,
+  recordPantryStockCheckWrite,
+  deletePantryItemWrite,
+  createPantryItemUsageWrite,
+  restockPantryItemWrite,
+  convertExpiredToWasteWrite,
+  openPantryItemBatchWrite,
+  wastePantryItemBatchWrite,
+  correctPantryItemPackageSizeWrite,
+  createPantryWrite,
+  updatePantryWrite,
+  deletePantryWrite,
+  markPantryAsDefaultWrite,
+];

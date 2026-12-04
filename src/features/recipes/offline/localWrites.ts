@@ -23,8 +23,8 @@ import {
   bumpStockFields,
   drawInsideFields,
 } from '#entities/pantryItem/stockRows';
-import type { RowMutator, RowMutatorTable } from '#replica/rowWrites';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+import type { RowMutator } from '#replica/rowWrites';
+import { withCurrentMealVersion } from './cookReplay';
 import {
   removeMyRecipesEdge,
   upsertMyRecipesEdge,
@@ -32,6 +32,10 @@ import {
   type RecipeCreatedBy,
 } from '#features/recipes/utils/recipeCacheWriters';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
+import {
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
 import { entityFields } from '#apollo/pendingWrites/entityFields';
 import {
   AddRecipeToFavoritesDocument,
@@ -194,15 +198,6 @@ function completeMeal(
 }
 
 /**
- * A cook's planned meal, which stays in Apollo's cache. Held in the replica,
- * its answer reaches only the rows, so the meal is marked again as it lands.
- */
-export const cookRecipe: LocalWrite<CookRecipeInputs> = {
-  apply: (cache, { inputs }) => completeMeal(cache, inputs),
-  online: { commit: (cache, { inputs }) => completeMeal(cache, inputs) },
-};
-
-/**
  * A reviewed cook draws what it states on the stacks it names, at once, as a
  * use does: an exact count or what a package holds in its own unit. Anything
  * else waits for the server, whose stacks the feed brings.
@@ -221,16 +216,26 @@ const cookRows: RowMutator<CookRecipeInputs> = {
   },
 };
 
-/** What a recipe write changes in the replica's rows. */
-export const RECIPE_ROW_MUTATORS: RowMutatorTable = {
-  [operationNameOf(MarkRecipeAsCookedDocument)]: cookRows,
-};
-
-// Each document this feature sends as a local write, bound to its write.
-export const markRecipeAsCookedWrite = bindLocalWrite(
+export const markRecipeAsCookedWrite = defineRowWrite(
   MarkRecipeAsCookedDocument,
-  cookRecipe,
+  {
+    rows: cookRows,
+    prepare: withCurrentMealVersion,
+    // A cook's planned meal stays in Apollo's cache. Held in the replica, its
+    // answer reaches only the rows, so the meal is marked again as it lands.
+    apollo: {
+      apply: (cache, { inputs }) => completeMeal(cache, inputs),
+      online: { commit: (cache, { inputs }) => completeMeal(cache, inputs) },
+    },
+  },
 );
+
+/** The recipe writes the replica holds, for the kernel's list. */
+export const RECIPE_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  markRecipeAsCookedWrite,
+];
+
+// The rest of this feature's writes, held as layers in Apollo's cache.
 export const createRecipeWrite = bindLocalWrite(
   CreateRecipeDocument,
   createRecipe,

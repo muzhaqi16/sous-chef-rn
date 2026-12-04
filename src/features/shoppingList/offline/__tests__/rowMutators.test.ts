@@ -1,3 +1,4 @@
+import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import { gql } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
@@ -30,7 +31,7 @@ import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
 } from '#entities/shoppingList/listRows.generated';
-import { LIST_ROW_MUTATORS } from '../localWrites';
+import { LIST_ROW_WRITES } from '../localWrites';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import {
   ListStatus,
@@ -96,7 +97,7 @@ const shadowCount = () =>
 function reopen(pending: readonly PendingWrite[]) {
   const again = RowStore.open(name, schemaOf(LIST_ROW_TABLES));
   store = again;
-  rows = new RowWrites(store, LIST_ROW_TABLES, LIST_ROW_MUTATORS);
+  rows = new RowWrites(store, LIST_ROW_TABLES, rowMutatorsOf(LIST_ROW_WRITES));
   rows.restore(pending);
 }
 
