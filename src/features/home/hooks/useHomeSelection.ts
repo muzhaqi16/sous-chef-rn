@@ -24,7 +24,7 @@ import {
 } from '#features/home/offline/useRowHomes';
 
 interface UseHomeSelectionOptions {
-  homes: HeldHome[] | null;
+  homes: readonly HeldHome[];
   remoteDefaultHomeId: string | null;
 }
 
@@ -65,7 +65,7 @@ export function useHomeSelection({
     // not exist" — the server decides.
     const store = heldReplica();
     const hintedPantryId =
-      defaultPantryOf(homes?.find(home => home.id === homeId))?.id ??
+      defaultPantryOf(homes.find(home => home.id === homeId))?.id ??
       (store ? rowDefaultPantryId(store, homeId) : null);
 
     // Read at call time, not from the render closure: `createHome`'s

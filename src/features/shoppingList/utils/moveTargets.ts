@@ -4,11 +4,7 @@ interface HomeWithPantries {
   id: string;
   name: string;
   myMembership: { role: MembershipRole; canAddItems: boolean } | null;
-  pantriesConnection: {
-    edges: Array<{
-      node: { id: string; name: string; isDefault: boolean };
-    }>;
-  };
+  pantries: readonly MoveTarget[];
 }
 
 export interface MoveTarget {
@@ -18,7 +14,7 @@ export interface MoveTarget {
 }
 
 export type MoveTargets =
-  | { status: 'ready'; pantries: MoveTarget[] }
+  | { status: 'ready'; pantries: readonly MoveTarget[] }
   | { status: 'noPantry' }
   | { status: 'notAllowed'; homeName: string };
 
@@ -44,9 +40,7 @@ export function moveTargets(
   selectedHomeId: string | null,
 ): MoveTargets {
   const home = homes.find(candidate => candidate.id === selectedHomeId);
-  const pantries = (home?.pantriesConnection.edges ?? []).map(
-    ({ node }) => node,
-  );
+  const pantries = home?.pantries ?? [];
   if (!home || pantries.length === 0) return { status: 'noPantry' };
   if (!canAddTo(home)) return { status: 'notAllowed', homeName: home.name };
   return { status: 'ready', pantries };

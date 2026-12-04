@@ -4,8 +4,9 @@ import { useRowHomes } from '../offline/useRowHomes';
 import { useDefaultHomeId } from './useDefaultHomeId';
 
 /**
- * The person's homes from the replica, which derives each home's default and
- * the viewer's membership. Every reader of the homes list reads through here.
+ * The person's homes from the replica, with each home's default, the viewer's
+ * membership and the pantries held. Every reader of the homes list reads
+ * through here.
  */
 export function useHomesRead({ skip = false }: { skip?: boolean } = {}) {
   const userId = useUserId() ?? null;

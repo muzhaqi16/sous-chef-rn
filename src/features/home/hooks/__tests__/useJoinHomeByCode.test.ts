@@ -1,53 +1,19 @@
-import { useApolloClient, useQuery } from '@apollo/client/react';
-import type { MockDataFor, MockFor } from '#/test-utils/apolloMockProvider';
 import {
   recordMock,
   renderHookWithApollo,
   seedCache,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import {
-  GetHomesDocument,
-  JoinHomeByCodeDocument,
-} from '#operations/home/home.generated';
+import { JoinHomeByCodeDocument } from '#operations/home/home.generated';
 import { useJoinHomeByCode } from '../useJoinHomeByCode';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import {
-  attachReplicaForSeeds,
   dropReplicaForSeeds,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
-
-type HomesData = MockDataFor<typeof GetHomesDocument>;
-type HomeEdgeData = NonNullable<
-  NonNullable<
-    NonNullable<NonNullable<HomesData['me']>['homesConnection']>['edges']
-  >[number]
->;
-
-const homeEdge = (id: string): HomeEdgeData => ({
-  __typename: 'HomeEdge',
-  cursor: id,
-  node: { __typename: 'Home', id, name: `Home ${id}` },
-});
-
-const homesMock = (ids: string[]): MockFor<typeof GetHomesDocument> => ({
-  request: { query: GetHomesDocument, variables: () => true },
-  result: {
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        homesConnection: {
-          __typename: 'HomeConnection',
-          edges: ids.map(homeEdge),
-        },
-      },
-    },
-  },
-});
 
 /** The rest of the node is completed from the SDL. */
 type JoinedHome = { __typename: 'Home'; id: string; name: string } | null;
@@ -73,149 +39,12 @@ const joinMock = (
     },
   });
 
-const failingHomesMock = (): MockFor<typeof GetHomesDocument> => ({
-  request: { query: GetHomesDocument, variables: () => true },
-  error: new Error('network down'),
-});
-
-const cachedHomeIds = (cache: ReturnType<typeof seedCache>) =>
-  cache
-    .readQuery({ query: GetHomesDocument })
-    ?.me?.homesConnection.edges.map(edge => edge.node.id);
-
 beforeEach(() => {
   jest.useFakeTimers();
 });
 
 afterEach(() => {
   jest.useRealTimers();
-});
-
-describe('useJoinHomeByCode', () => {
-  // The join's own answer carries the home, so no second read can fail it.
-  it('puts the joined home in the list from its own answer, with the list read failing', async () => {
-    const join = joinMock({ __typename: 'Home', id: 'home-2', name: 'Shared' });
-    const cache = seedCache([]);
-    const { result } = renderHookWithApollo(
-      () => ({
-        client: useApolloClient(),
-        join: useJoinHomeByCode({ code: '', skip: true }),
-      }),
-      {
-        cache,
-        operationMocks: [homesMock(['home-1']), join.mock, failingHomesMock()],
-      },
-    );
-    await drained(() =>
-      result.current.client.query({ query: GetHomesDocument }),
-    );
-
-    let outcome: Awaited<
-      ReturnType<typeof result.current.join.joinHome>
-    > | null = null;
-    outcome = await drained(() => result.current.join.joinHome('ABCD'));
-
-    expect(outcome).toEqual({
-      joined: true,
-      homeId: 'home-2',
-      homeKnown: true,
-      landingListId: null,
-    });
-    expect(cachedHomeIds(cache)).toEqual(['home-1', 'home-2']);
-  });
-
-  it('reports the home unknown when the answer has none and the list read fails', async () => {
-    const join = joinMock();
-    const { result } = renderHookWithApollo(
-      () => useJoinHomeByCode({ code: '', skip: true }),
-      {
-        cache: seedCache([]),
-        operationMocks: [join.mock, failingHomesMock()],
-      },
-    );
-
-    let outcome: Awaited<ReturnType<typeof result.current.joinHome>> | null =
-      null;
-    outcome = await drained(() => result.current.joinHome('ABCD'));
-
-    expect(outcome).toEqual({
-      joined: true,
-      homeId: 'home-2',
-      homeKnown: false,
-      landingListId: null,
-    });
-  });
-
-  // Without a home in the answer, the list is read before the caller selects.
-  it('has the joined home in the homes list when it reports joined', async () => {
-    const join = joinMock();
-    const cache = seedCache([]);
-    const { result } = renderHookWithApollo(
-      () => {
-        const homes = useQuery(GetHomesDocument);
-        return {
-          homeIds: homes.data?.me?.homesConnection.edges.map(
-            edge => edge.node.id,
-          ),
-          join: useJoinHomeByCode({ code: '', skip: true }),
-        };
-      },
-      {
-        cache,
-        operationMocks: [
-          homesMock(['home-1']),
-          join.mock,
-          homesMock(['home-1', 'home-2']),
-        ],
-      },
-    );
-    await drainTimers();
-    expect(result.current.homeIds).toEqual(['home-1']);
-
-    let cachedWhenJoined: string[] | undefined;
-    await drained(async () => {
-      const outcome = await result.current.join.joinHome('ABCD');
-      expect(outcome).toEqual({
-        joined: true,
-        homeId: 'home-2',
-        homeKnown: true,
-        landingListId: null,
-      });
-      cachedWhenJoined = cache
-        .readQuery({ query: GetHomesDocument })
-        ?.me?.homesConnection.edges.map(edge => edge.node.id);
-    });
-
-    expect(cachedWhenJoined).toEqual(['home-1', 'home-2']);
-  });
-  // Nothing watches the homes list while the join screen is on top, and a
-  // refetch re-runs only watched queries.
-  it('loads the joined home into the cached list when no screen watches it', async () => {
-    const join = joinMock();
-    const cache = seedCache([]);
-    const { result } = renderHookWithApollo(
-      () => ({
-        client: useApolloClient(),
-        join: useJoinHomeByCode({ code: '', skip: true }),
-      }),
-      {
-        cache,
-        operationMocks: [
-          homesMock(['home-1']),
-          join.mock,
-          homesMock(['home-1', 'home-2']),
-        ],
-      },
-    );
-    // Cached by a one-off read, so no observer is left watching it.
-    await drained(() =>
-      result.current.client.query({ query: GetHomesDocument }),
-    );
-
-    await drained(() => result.current.join.joinHome('ABCD'));
-
-    expect(cachedHomeIds(cache)).toEqual(['home-1', 'home-2']);
-  });
 });
 
 // A code never undoes a removal: the person is told why, in the app's words,
@@ -265,25 +94,32 @@ it('tells a removed member to ask for an invite back', async () => {
 });
 
 describe('with the replica open', () => {
+  beforeEach(() => {
+    openReplicaForSeeds();
+  });
+
   afterEach(() => {
     dropReplicaForSeeds();
     jest.restoreAllMocks();
   });
 
-  // The feed brings the joined home's rows; a read of the list would land
-  // only in Apollo's cache, which the replica's screens do not read.
-  it('asks the feed for a joined home the answer did not carry, not the network', async () => {
-    openReplicaForSeeds();
-    const cache = seedCache([]);
-    attachReplicaForSeeds(cache);
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+  const joining = () => {
     const join = joinMock();
     const { result } = renderHookWithApollo(
       () => useJoinHomeByCode({ code: '', skip: true }),
-      { cache, operationMocks: [join.mock] },
+      { operationMocks: [join.mock] },
     );
+    return () => result.current.joinHome('ABCD');
+  };
 
-    const outcome = await drained(() => result.current.joinHome('ABCD'));
+  // The default-home guard swaps out a selected home the device does not hold.
+  it('reports the joined home known once the feed holds its row', async () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockImplementation(() => {
+      holdHomes([{ id: 'home-2', name: 'Home 2' }]);
+    });
+    const join = joining();
+
+    const outcome = await drained(join);
 
     expect(outcome).toEqual({
       joined: true,
@@ -292,5 +128,29 @@ describe('with the replica open', () => {
       landingListId: null,
     });
     expect(catchUp).toHaveBeenCalled();
+  });
+
+  it('waits for the row of a read still running', async () => {
+    jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    jest
+      .spyOn(feedEngine, 'whenSettled')
+      .mockReturnValue(new Promise<void>(() => {}));
+    const join = joining();
+
+    const outcome = join();
+    await drainTimers();
+    holdHomes([{ id: 'home-2', name: 'Home 2' }]);
+
+    await expect(outcome).resolves.toMatchObject({ homeKnown: true });
+  });
+
+  it('reports the home unknown when the pass ends without it', async () => {
+    jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    jest.spyOn(feedEngine, 'whenSettled').mockResolvedValue();
+    const join = joining();
+
+    const outcome = await drained(join);
+
+    expect(outcome).toMatchObject({ joined: true, homeKnown: false });
   });
 });

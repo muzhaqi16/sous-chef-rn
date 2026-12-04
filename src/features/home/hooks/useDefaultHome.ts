@@ -9,23 +9,13 @@ import {
 } from '#store/useAppStore';
 import { useStore } from '#store';
 import { holdsSessionTokens } from '#store/slices/authSlice';
-import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
-import { pantriesOf, defaultPantryOf } from '#domain/homePantries';
+import { defaultPantryOf } from '#domain/homePantries';
 import { logger } from '#utils/environment';
 import { heldReplica } from '#replica/heldReplica';
-import { rowPantryCheck } from '../offline/useRowHomes';
+import { rowPantryCheck, type HeldHome } from '../offline/useRowHomes';
 import { useHomesRead } from './useHomesRead';
 
-/**
- * True only when the connection holds the whole set: a home whose pantries
- * are not held yet answers no count, and absence from it proves nothing.
- */
-const isConnectionComplete = (connection: {
-  totalCount?: number | null;
-  edges?: readonly unknown[] | null;
-}) =>
-  typeof connection.totalCount === 'number' &&
-  (connection.edges?.length ?? 0) === connection.totalCount;
+const NO_HOMES: readonly HeldHome[] = [];
 
 /** The three answers a validation can have. `unknown` is not `invalid`. */
 type SelectionCheck = 'valid' | 'invalid' | 'unknown';
@@ -67,17 +57,15 @@ export const useDefaultHome = () => {
   const isHomeSelectionReady = useIsHomeSelectionReady();
   const setIsHomeSelectionReady = useSetIsHomeSelectionReady();
 
-  // Cache-first: a same-user cold start paints from the persisted cache, and a
-  // fresh login misses (logout clears the store) and fetches that user's homes.
   const {
-    data: homes,
+    homes,
     loading,
     refetch: refetchHomes,
   } = useHomesRead({ skip: !canAttemptQueries });
 
-  // Opens the pantry query alongside GetHomes when the persisted pair checks
-  // out against the restored cache. `unknown` takes no shortcut and repairs
-  // nothing; the ready effect below re-answers it once GetHomes lands.
+  // Opens the pantry read alongside the homes read when the persisted pair
+  // checks out against the held rows. `unknown` takes no shortcut and repairs
+  // nothing; the ready effect below re-answers it once the homes are held.
   useEffect(() => {
     if (
       !canAttemptQueries ||
@@ -117,8 +105,7 @@ export const useDefaultHome = () => {
     }
   }, [canAttemptQueries]);
 
-  // Preserved across a failed query so consumers keep their homes.
-  const homesList = usePreservedNodes(homes?.me?.homesConnection, 'GetHomes');
+  const homesList = homes ?? NO_HOMES;
 
   // Derive default home from isDefault field (no separate query needed)
   const remoteDefaultHomeId = homesList.find(h => h.isDefault)?.id ?? null;
@@ -136,11 +123,9 @@ export const useDefaultHome = () => {
   // restore a pantry from a home the user left, and `GetPantry` would read it.
   // Judged only on a complete connection: empty means "not loaded", not "absent".
   const selectedHome = homesList.find(h => h.id === selectedHomeId);
-  const selectedHomePantries = pantriesOf(selectedHome);
-  const selectedHomeHasCompletePantries = !!(
-    selectedHome?.pantriesConnection &&
-    isConnectionComplete(selectedHome.pantriesConnection)
-  );
+  const selectedHomePantries = selectedHome?.pantries ?? [];
+  // A home whose pantries are not all held proves nothing by an absence.
+  const selectedHomeHasCompletePantries = !!selectedHome?.pantriesComplete;
   const isSelectedPantryStale = !!(
     selectedPantryId &&
     isSelectedHomeValid &&

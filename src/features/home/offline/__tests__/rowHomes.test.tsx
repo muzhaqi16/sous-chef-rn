@@ -22,9 +22,8 @@ import { useHomeQuery } from '../../hooks/useHomeQuery';
 import { rowDefaultPantryId, rowPantryCheck } from '../useRowHomes';
 
 /**
- * With the replica open, the homes read answers from it in the shape
- * `GetHomes` answers: the default is the account's, the viewer's membership
- * the one with their id, and the pantries the ones held.
+ * The homes read answers from the replica: the default is the account's, the
+ * viewer's membership the one with their id, and the pantries the ones held.
  */
 
 const home = (id: string, name: string, createdAt: string) => ({
@@ -161,16 +160,16 @@ it('counts a home’s pantries only once every pantry reached is held', () => {
     operationMocks: [],
     cache: accountCache(null),
   });
-  const pantriesOf = () => result.current.homes[0]?.pantriesConnection;
-  expect(pantriesOf()?.edges.map(edge => edge.node.name)).toEqual([
+  const first = () => result.current.homes[0];
+  expect(first()?.pantries.map(each => each.name)).toEqual([
     'Garage',
     'Kitchen',
   ]);
-  expect(pantriesOf()?.totalCount).toBeNull();
+  expect(first()?.pantriesComplete).toBe(false);
 
   act(() => reachRead('PANTRY', ['p-1', 'p-2', 'p-3']));
 
-  expect(pantriesOf()?.totalCount).toBe(2);
+  expect(first()?.pantriesComplete).toBe(true);
   expect(result.current.stats.totalPantries).toBe(3);
 });
 

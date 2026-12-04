@@ -10,13 +10,11 @@ import { useHomeState, useHasUnverifiedEmail } from '#store/useAppStore';
 import { rowDefaultPantryId } from '../offline/useRowHomes';
 
 interface UseHomeMutationsOptions {
-  refetch: () => Promise<void>;
   setSelectedPantryId: (pantryId: string | null) => void;
 }
 
 /** Home create mutation. */
 export function useHomeMutations({
-  refetch,
   setSelectedPantryId,
 }: UseHomeMutationsOptions) {
   const hasUnverifiedEmail = useHasUnverifiedEmail();
@@ -24,9 +22,7 @@ export function useHomeMutations({
 
   // One home create, wherever it is made — the local-first one, which writes
   // the home and the creator's membership before it fires.
-  const { createHome: createHomeWrite, creating } = useCreateHome(() => {
-    void refetch();
-  });
+  const { createHome: createHomeWrite, creating } = useCreateHome();
   // `createDefaultPantry` is forced off so no pantry carries a server-minted
   // id, which makes minting the home's first pantry this caller's job.
   const { createPantry, creating: creatingPantry } = useCreatePantry();

@@ -10,9 +10,7 @@ const home = (
   id,
   name: `Home ${id}`,
   myMembership: { role, canAddItems },
-  pantriesConnection: {
-    edges: pantries.map(p => ({ node: { ...p, name: `Pantry ${p.id}` } })),
-  },
+  pantries: pantries.map(p => ({ ...p, name: `Pantry ${p.id}` })),
 });
 
 describe('moveTargets', () => {

@@ -1,7 +1,6 @@
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { generateEntityId } from '#utils/generateEntityId';
-import { extractNodes } from '#utils/connectionUtils';
 import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { updateDietarySharingWrite } from '#features/profile/offline/localWrites';
 
@@ -19,13 +18,13 @@ export interface DietarySharingHome {
  */
 export function useDietarySharing() {
   const { t } = useTranslation();
-  const { data } = useHomesRead();
+  const { homes: held } = useHomesRead();
   const updateSharing = useLocalWrite(updateDietarySharingWrite, {
     fallback: t('dietary.sharingFailed'),
     present: 'toast',
   });
 
-  const memberships = extractNodes(data?.me?.homesConnection).flatMap(home =>
+  const memberships = (held ?? []).flatMap(home =>
     home.myMembership ? [{ home, membership: home.myMembership }] : [],
   );
 

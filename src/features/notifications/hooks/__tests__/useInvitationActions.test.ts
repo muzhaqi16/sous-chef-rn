@@ -11,8 +11,8 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   AcceptHomeInviteDocument,
   DeclineHomeInviteDocument,
-  GetHomesDocument,
 } from '#operations/home/home.generated';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
 import type { InvitationData } from '#features/notifications/types';
 import { useInvitationActions } from '../useInvitationActions';
@@ -172,13 +172,8 @@ describe('useInvitationActions: a home invite the server refuses', () => {
 // The accept-invite screen answers a link this way: no notification, only the
 // token, and the home it joins must still reach the homes list.
 describe('useInvitationActions: a home invite answered by link alone', () => {
-  it('writes the joined home into the homes list', async () => {
-    const cache = makeCache();
-    const homes = recordMock(GetHomesDocument, {
-      data: {
-        me: { id: USER_ID, homesConnection: { edges: [], totalCount: 0 } },
-      },
-    });
+  it('reads the joined home in through the feed', async () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
     const accept = recordMock(AcceptHomeInviteDocument, {
       data: {
         acceptHomeInvite: {
@@ -188,28 +183,19 @@ describe('useInvitationActions: a home invite answered by link alone', () => {
       },
     });
     const { result } = renderHookWithApollo(
-      () => ({
-        client: useApolloClient(),
-        actions: useInvitationActions(null, USER_ID),
-      }),
-      { cache, operationMocks: [homes.mock, accept.mock] },
+      () => useInvitationActions(null, USER_ID),
+      { operationMocks: [accept.mock] },
     );
-    await act(async () => {
-      await result.current.client.query({ query: GetHomesDocument });
-    });
 
     let outcome:
-      | Awaited<ReturnType<typeof result.current.actions.acceptHome>>
+      | Awaited<ReturnType<typeof result.current.acceptHome>>
       | undefined;
     await act(async () => {
-      outcome = await result.current.actions.acceptHome(TOKEN);
+      outcome = await result.current.acceptHome(TOKEN);
     });
 
     expect(outcome).toEqual({ status: 'done', acceptedHomeId: 'home-9' });
-    expect(
-      cache
-        .readQuery({ query: GetHomesDocument })
-        ?.me?.homesConnection.edges.map(edge => edge.node.id),
-    ).toEqual(['home-9']);
+    expect(catchUp).toHaveBeenCalled();
+    catchUp.mockRestore();
   });
 });

@@ -7,9 +7,9 @@ import {
   InviteToHomeDocument,
   JoinHomeByCodeDocument,
   ResolveShareLinkDocument,
-  type GetHomesQuery,
 } from '#operations/home/home.generated';
 import { homeLink } from '#features/home/utils/shareLink';
+import type { HeldHome } from '../offline/useRowHomes';
 import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { settleMutation } from '#apollo/utils/settleMutation';
@@ -24,12 +24,8 @@ const addInviteToHomeCache = createAddToParentConnectionUpdater(
   'HomeInvite',
 );
 
-type HomeNode = NonNullable<
-  GetHomesQuery['me']
->['homesConnection']['edges'][number]['node'];
-
 interface UseHomeInvitationsOptions {
-  homes: HomeNode[] | null;
+  homes: readonly HeldHome[];
   refetch: () => Promise<void>;
   setSelectedHomeId: (homeId: string) => void;
 }
@@ -148,7 +144,7 @@ export function useHomeInvitations({
     // server makes a first joined home the default, and `useDefaultHome`
     // adopts its pantry once the homes list holds it.
     const { homeId } = payload.membership;
-    if ((homes ?? []).length === 0) {
+    if (homes.length === 0) {
       setSelectedHomeId(homeId);
     }
 

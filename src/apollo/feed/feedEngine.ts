@@ -170,7 +170,7 @@ export class FeedEngine {
       });
   }
 
-  /** @internal Resolves when the pass running now has ended. */
+  /** Resolves when the pass running now has ended. */
   whenSettled(): Promise<void> {
     return this.pass;
   }

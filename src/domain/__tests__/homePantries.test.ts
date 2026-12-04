@@ -1,7 +1,7 @@
 import { defaultPantryOf } from '../homePantries';
 
 const home = (...pantries: Array<{ id: string; isDefault: boolean }>) => ({
-  pantriesConnection: { edges: pantries.map(node => ({ node })) },
+  pantries,
 });
 
 describe('defaultPantryOf', () => {
@@ -23,7 +23,6 @@ describe('defaultPantryOf', () => {
 
   it.each([
     ['no pantries', home()],
-    ['no connection', {}],
     ['no home', null],
     ['an unread home', undefined],
   ])('has nothing to open on with %s', (_, input) => {

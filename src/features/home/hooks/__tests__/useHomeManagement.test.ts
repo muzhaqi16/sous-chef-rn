@@ -109,7 +109,6 @@ describe('useHomeManagement', () => {
 
     const { useHomeMutations } = jest.requireMock('../useHomeMutations');
     expect(useHomeMutations).toHaveBeenCalledWith({
-      refetch: mockHomeQuery.refetch,
       setSelectedPantryId: mockHomeSelection.setSelectedPantryId,
     });
   });

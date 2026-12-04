@@ -62,12 +62,7 @@ import { UseDuplicateMealPlan_MealPlanFragmentDoc } from '#features/mealPlan/hoo
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import * as cacheUpdaters from '#apollo/utils/cacheUpdaters';
-import {
-  InviteToHomeDocument,
-  GetHomesDocument,
-  CreateHomeDocument,
-  AcceptHomeInviteDocument,
-} from '#operations/home/home.generated';
+import { InviteToHomeDocument } from '#operations/home/home.generated';
 import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
 import {
   AddRecipeToFavoritesDocument,
@@ -312,32 +307,6 @@ function expectWriterCoversReader(
     label,
     missing: [...required].filter(field => !written.has(field)).sort(),
   }).toEqual({ label, missing: [] });
-}
-
-/**
- * Asserts two writers of the same entity select the identical field set. A
- * reader comparison catches both drifting below what a screen reads; it does
- * not catch one being edited and its twin forgotten, which is the shape a
- * per-feature copy of a mutation actually fails in.
- */
-function expectWritersAgree(
-  a: { document: DocumentNode; field: string; label: string },
-  b: { document: DocumentNode; field: string; label: string },
-): void {
-  const fieldsOf = (writer: typeof a): string[] =>
-    [
-      ...flattenSelection(
-        findFieldSelection(writer.document, writer.field),
-        fragmentsOf(writer.document),
-      ),
-    ].sort();
-  const left = fieldsOf(a);
-  const right = fieldsOf(b);
-  expectSelected(left.length, a.label);
-  expect({
-    [`only in ${a.label}`]: left.filter(field => !right.includes(field)),
-    [`only in ${b.label}`]: right.filter(field => !left.includes(field)),
-  }).toEqual({ [`only in ${a.label}`]: [], [`only in ${b.label}`]: [] });
 }
 
 describe('optimistic entity completeness', () => {
@@ -738,10 +707,6 @@ describe('optimistic entity completeness', () => {
     const LINKING_MODULES: Record<string, string> = {
       'src/features/home/hooks/useHomeInvitations.ts':
         'covered: InviteToHome is compared below',
-      'src/features/home/hooks/homeCacheUpdaters.ts':
-        'covered: CreateHome is compared below',
-      'src/features/notifications/hooks/useInvitationActions.ts':
-        'covered: AcceptHomeInvite is compared below',
       'src/features/mealPlan/cache/mealPlan.ts':
         'covered: CreateMealPlan is compared below against GetMealPlans',
       'src/features/mealPlan/cache/mealTemplate.ts':
@@ -828,20 +793,6 @@ describe('optimistic entity completeness', () => {
         'invitesConnection',
       );
       expectWriterCoversReader(
-        CreateHomeDocument,
-        'home',
-        GetHomesDocument,
-        'Home (createHome)',
-        'homesConnection',
-      );
-      expectWriterCoversReader(
-        AcceptHomeInviteDocument,
-        'home',
-        GetHomesDocument,
-        'Home (acceptHomeInvite)',
-        'homesConnection',
-      );
-      expectWriterCoversReader(
         AddRecipeToFavoritesDocument,
         'savedRecipe',
         MySavedRecipesDocument,
@@ -897,20 +848,6 @@ describe('optimistic entity completeness', () => {
         GetMealTemplateForEditDocument,
         'MealTemplateItem (updateMealTemplateItem, read by the editor)',
         'itemsConnection',
-      );
-    });
-
-    // Two entities are each written by two independent per-feature copies of
-    // the same mutation. They are field-identical today; this is what holds
-    // them that way when one side is edited.
-    it('twin writers of one entity select the same fields', () => {
-      expectWritersAgree(
-        { document: CreateHomeDocument, field: 'home', label: 'CreateHome' },
-        {
-          document: AcceptHomeInviteDocument,
-          field: 'home',
-          label: 'AcceptHomeInvite',
-        },
       );
     });
   });

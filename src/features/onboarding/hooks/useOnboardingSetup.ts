@@ -2,7 +2,6 @@ import { t as tGlobal, useTranslation } from '#i18n';
 import { HomeType } from '#graphql/generated/schemaTypes';
 import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import { defaultPantryOf } from '#domain/homePantries';
-import { extractNodes } from '#utils/connectionUtils';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { errorService } from '#services/errorService';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
@@ -164,7 +163,7 @@ export function useOnboardingSetup() {
   const hasUnverifiedEmail = useHasUnverifiedEmail();
   const homesQuery = useHomesRead({ skip: !userId });
   const homesHeld = usePreservedQueryData(
-    homesQuery.data,
+    homesQuery.homes,
     undefined,
     userId ?? '',
   );
@@ -174,9 +173,7 @@ export function useOnboardingSetup() {
     state: listsState,
     refetch: refetchLists,
   } = useShoppingListsLite({ skip: !userId });
-  const { createHome } = useCreateHome(() => {
-    void homesQuery.refetch();
-  });
+  const { createHome } = useCreateHome();
   const { createPantry } = useCreatePantry();
   const { createShoppingList } = useCreateShoppingList(
     t('errors.createShoppingListFailed'),
@@ -188,7 +185,7 @@ export function useOnboardingSetup() {
     state => state.setSelectedShoppingListId,
   );
 
-  const home = extractNodes(homesHeld?.me?.homesConnection)[0];
+  const home = homesHeld?.[0];
   const homesState = useDataState({
     loading: homesQuery.loading,
     hasResult: homesHeld !== undefined,

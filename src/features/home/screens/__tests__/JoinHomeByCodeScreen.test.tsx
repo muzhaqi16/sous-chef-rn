@@ -9,21 +9,22 @@ import {
   ShareLinkTargetType,
 } from '#graphql/generated/schemaTypes';
 import type { MockFor } from '#/test-utils/apolloMockProvider';
-import {
-  renderWithApollo,
-  seedCache,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+import { renderWithApollo, seedQuery } from '#/test-utils/apolloMockProvider';
 import { makeCache } from '#apollo/cache';
 import { kitTestIDs } from '#components/testIDs';
 import { t } from '#i18n';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { operationLog } from '#/test-utils/operationLog';
 import {
-  GetHomesDocument,
   JoinHomeByCodeDocument,
   ResolveShareLinkDocument,
 } from '#operations/home/home.generated';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { JoinHomeByCodeScreen } from '../JoinHomeByCodeScreen';
 
 const mockGoBack = jest.fn();
@@ -113,13 +114,10 @@ function buildPreviewMock(
   };
 }
 
-/**
- * `home: null` is an answer without the home; omitted, the SDL fills one in.
- * `landing` is the list the link named, sent and answered as the landing list.
- */
+/** `landing` is the list the link named, sent and answered as the landing list. */
 function buildJoinMock(
   joinCode: string,
-  { home, landing }: { home?: null; landing?: string } = {},
+  { landing }: { landing?: string } = {},
 ): MockFor<typeof JoinHomeByCodeDocument> {
   return {
     request: {
@@ -152,7 +150,6 @@ function buildJoinMock(
               id: 'user-1',
             },
           },
-          ...(home === null && { home }),
           landingShoppingList: landing
             ? { __typename: 'ShoppingList', id: landing }
             : null,
@@ -175,6 +172,16 @@ describe('JoinHomeByCodeScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockUseIsLoggedOut.mockReturnValue(false);
+    // The feed reads the joined home in.
+    openReplicaForSeeds();
+    jest.spyOn(feedEngine, 'catchUp').mockImplementation(() => {
+      holdHomes([{ id: 'home-1', name: 'Family Home' }]);
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    dropReplicaForSeeds();
   });
 
   it('queues the code and redirects to auth when logged out', async () => {
@@ -356,79 +363,38 @@ describe('JoinHomeByCodeScreen', () => {
     expect(mockToPantryMain).not.toHaveBeenCalled();
   });
 
-  // The default-home guard clears a selected home missing from the cached homes
-  // list and reselects the account default, so the joined home has to be in
-  // that list by the time it is selected — with no screen watching the list.
-  // An answer without the home falls back to reading the list.
-  it('selects the joined home only once the cached homes list holds it', async () => {
+  // The default-home guard clears a selected home missing from the homes the
+  // device holds and reselects the account default, so the joined home has to
+  // be held by the time it is selected — with no screen watching the list.
+  it('selects the joined home only once its row is held', async () => {
     const user = userEvent.setup();
-    const cache = seedCache([]);
-    const homesMock: MockFor<typeof GetHomesDocument> = {
-      request: { query: GetHomesDocument, variables: () => true },
-      result: {
-        data: {
-          me: {
-            __typename: 'User',
-            id: 'user-1',
-            homesConnection: {
-              __typename: 'HomeConnection',
-              edges: [
-                {
-                  __typename: 'HomeEdge',
-                  cursor: 'home-1',
-                  node: {
-                    __typename: 'Home',
-                    id: 'home-1',
-                    name: 'Family Home',
-                  },
-                },
-              ],
-            },
-          },
-        },
-      },
-    };
-    let cachedHomeIdsAtSelection: string[] | undefined;
-    mockSetSelectedHomeId.mockImplementation(() => {
-      cachedHomeIdsAtSelection = cache
-        .readQuery({ query: GetHomesDocument })
-        ?.me?.homesConnection.edges.map(edge => edge.node.id);
-    });
-
     const tree = renderWithApollo(
       <JoinHomeByCodeScreen route={makeRoute('ABC123')} />,
       {
-        cache,
         operationMocks: [
           buildPreviewMock('ABC123', { members: 2 }),
-          buildJoinMock('ABC123', { home: null }),
-          homesMock,
+          buildJoinMock('ABC123'),
         ],
       },
     );
     await drainTimers();
-    expect(tree.getByText('Join Home')).toBeTruthy();
     await user.press(tree.getByText('Join Home'));
 
     await drainTimers();
     expect(mockSetSelectedHomeId).toHaveBeenCalledWith('home-1');
     expect(mockSetSelectedHomeId).toHaveBeenCalledTimes(1);
-    expect(cachedHomeIdsAtSelection).toEqual(['home-1']);
   });
 
-  it('keeps the current home when the joined home cannot be loaded', async () => {
+  it('keeps the current home when the joined home cannot be read in', async () => {
+    jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    jest.spyOn(feedEngine, 'whenSettled').mockResolvedValue();
     const user = userEvent.setup();
-    const failingHomes: MockFor<typeof GetHomesDocument> = {
-      request: { query: GetHomesDocument, variables: () => true },
-      error: new Error('network down'),
-    };
     const tree = renderWithApollo(
       <JoinHomeByCodeScreen route={makeRoute('ABC123')} />,
       {
         operationMocks: [
           buildPreviewMock('ABC123', { members: 2 }),
-          buildJoinMock('ABC123', { home: null }),
-          failingHomes,
+          buildJoinMock('ABC123'),
         ],
       },
     );

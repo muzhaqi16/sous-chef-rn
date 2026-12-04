@@ -1,25 +1,25 @@
 import { useState } from 'react';
 import { useSelectedPantryId } from '#store/useAppStore';
-import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
 import { useDataState } from '#hooks/data/useDataState';
+import type { HeldHome } from '../offline/useRowHomes';
 import { useHomesRead } from './useHomesRead';
 
+const NO_HOMES: readonly HeldHome[] = [];
+
 /**
- * useLazyHomeData - Lazy-loads home data only when explicitly requested.
- *
- * Used in ShoppingListMain for "Move to Pantry" feature.
- * Prevents unnecessary home queries during shopping list refresh.
+ * The homes, read only once asked for: the "Move to Pantry" picker and the
+ * list settings' home picker.
  */
 export function useLazyHomeData() {
   const selectedPantryId = useSelectedPantryId();
 
   const [requested, setRequested] = useState(false);
-  const { data: homesData, loading } = useHomesRead({ skip: !requested });
+  const { homes: held, loading } = useHomesRead({ skip: !requested });
 
-  const homes = usePreservedNodes(homesData?.me?.homesConnection, 'GetHomes');
+  const homes = held ?? NO_HOMES;
   const state = useDataState({
     loading,
-    hasResult: homes.length > 0 || !!homesData,
+    hasResult: held !== undefined,
     isEmpty: homes.length === 0,
     skipped: !requested,
   });
@@ -31,7 +31,7 @@ export function useLazyHomeData() {
   return {
     homes,
     selectedPantryId,
-    isLoaded: !!homesData,
+    isLoaded: held !== undefined,
     state,
     fetchHomeData,
   };

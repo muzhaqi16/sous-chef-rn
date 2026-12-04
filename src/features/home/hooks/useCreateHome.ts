@@ -1,5 +1,3 @@
-import { useApolloClient } from '@apollo/client/react';
-import { holdsHomesList } from '#features/home/hooks/homeCacheUpdaters';
 import type { CreateHomeInputs } from '#features/home/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
@@ -16,14 +14,13 @@ export type CreateHomeOutcome =
   | { status: 'rejected'; id: string; failure: SettledFailure };
 
 /**
- * The one home create. Local-first: the home, the creator's Owner membership
- * and the homes-list edge are written under a minted id before firing.
+ * The one home create. Local-first: the home and the creator's Owner
+ * membership are written under a minted id before firing.
  * `createDefaultPantry` is forced OFF — a server-minted pantry id is one no
  * offline pantry write could name as its parent.
  */
-export function useCreateHome(onHomesCacheMiss?: () => void) {
+export function useCreateHome() {
   const { t } = useTranslation();
-  const client = useApolloClient();
   const user = useUser();
   const create = useLocalWrite(createHomeWrite, {
     fallback: t('errors.createHomeFailed'),
@@ -37,11 +34,6 @@ export function useCreateHome(onHomesCacheMiss?: () => void) {
   ): Promise<CreateHomeOutcome> => {
     const id = generateEntityId();
     const input = { ...fields, id, createDefaultPantry: false };
-
-    // `useDefaultHome` fires the app's only GetHomes fetch once per session,
-    // and during onboarding that happens when the account has zero homes — so a
-    // miss here leaves the new home out of an otherwise authoritative empty list.
-    if (user && !holdsHomesList(client.cache)) onHomesCacheMiss?.();
 
     const inputs: CreateHomeInputs = {
       home: input,

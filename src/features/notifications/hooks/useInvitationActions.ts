@@ -1,5 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import type { DocumentNode } from 'graphql';
 import { invitationRefusalCopy } from '#domain/invitationRefusal';
 import { trackJoined } from '#domain/growthEvents';
@@ -13,7 +14,6 @@ import {
 } from '#features/shoppingList/hooks/useAnswerListInvite';
 import type { InvitationData } from '#features/notifications/types';
 import {
-  createAddToMeConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
   safeEvict,
 } from '#apollo/utils/cacheUpdaters';
@@ -31,7 +31,6 @@ import { firstNonBlank } from '#utils/firstNonBlank';
 import { useTranslation } from '#i18n';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 
-const addToHomes = createAddToMeConnectionUpdater('homesConnection', 'Home');
 const removePendingHomeInvite = createRemoveFromParentConnectionUpdater(
   'User',
   'pendingHomeInvitesConnection',
@@ -107,7 +106,6 @@ export function useInvitationActions(
         dropSpentHomeInvite(cache, data);
         return;
       }
-      addToHomes(cache, payload.membership.home, { position: 'end' });
       if (inviteId && userId) {
         removePendingHomeInvite(cache, userId, inviteId, { evictItem: true });
       }
@@ -151,6 +149,8 @@ export function useInvitationActions(
     );
     if (settled.failure) return { status: 'failed', failure: settled.failure };
     trackJoined('home', 'email');
+    // The home joined what the person reaches: the feed reads it in.
+    feedEngine.catchUp();
     const accepted = appliedPayload(settled.data);
     return { status: 'done', acceptedHomeId: accepted?.membership.homeId };
   };
