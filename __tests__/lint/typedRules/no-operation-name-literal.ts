@@ -5,7 +5,7 @@ testTypedRule('no-operation-name-literal', {
     // A label that shares an operation's spelling in a slot that is not one.
     'declare function useScreenTransition(screenName: string): void;\nuseScreenTransition("MyRecipes");',
     // A literal-union slot is checked by tsc.
-    'declare function send(operationName: "GetPantry" | "GetHomes"): void;\nsend("GetPantry");',
+    'declare function send(operationName: "GetMealPlan" | "GetHomes"): void;\nsend("GetMealPlan");',
     // Not an operation name.
     'const operationName = "NotAnOperation";',
   ],
@@ -19,11 +19,11 @@ testTypedRule('no-operation-name-literal', {
       errors: ['operationNameLiteral', 'operationNameLiteral'],
     },
     {
-      code: 'declare function register(config: { subscriptionName: string }): void;\nregister({ subscriptionName: "PantryEvents" });',
+      code: 'declare function register(config: { subscriptionName: string }): void;\nregister({ subscriptionName: "FeedPokes" });',
       errors: ['operationNameLiteral'],
     },
     {
-      code: 'declare function logError(operationName: string): void;\nlogError(`GetPantry`);',
+      code: 'declare function logError(operationName: string): void;\nlogError(`GetMealPlan`);',
       errors: ['operationNameLiteral'],
     },
   ],

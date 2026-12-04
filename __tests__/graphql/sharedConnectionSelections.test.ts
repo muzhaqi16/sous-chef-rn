@@ -259,9 +259,9 @@ describe('operations sharing a merged connection field', () => {
     const byName = (name: string) =>
       DEFINITIONS.find(def => nameOf(def) === name)!;
 
-    // Read through `readFragment` alone.
-    expect(canWrite(byName('homePantries_home'))).toBe(false);
-    expect(canWrite(byName('useDefaultHome_home'))).toBe(false);
+    // Read through `useFragment` alone.
+    expect(canWrite(byName('useHeldStores_store'))).toBe(false);
+    expect(canWrite(byName('SavedRecipeRow_savedRecipe'))).toBe(false);
     // Written directly, never spread: only the use scan can catch these.
     expect(canWrite(byName('favorites_savedDetails'))).toBe(true);
     expect(canWrite(byName('favorites_row'))).toBe(true);

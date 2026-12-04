@@ -48,7 +48,6 @@ export function usePantryManagement(
     state: {
       items: pantryItems,
       pantryStorageLocations,
-      stats,
       totalCount,
       loading,
       hasResult,
