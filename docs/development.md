@@ -302,8 +302,8 @@ code relies on.
    `await Promise.resolve()` doesn't flush Apollo's microtask chain.
 
 4. **Schema-driven `mocks` for deep selections.** Queries with 3-4 levels of
-   fragment spreads (`GetPantry`, etc.) are impractical to mock literally —
-   use `{ mocks: { Query: () => ({ pantry: { id: 'p1' } }) } }` and let
+   fragment spreads (`GetMealPlan`, etc.) are impractical to mock literally —
+   use `{ mocks: { Query: () => ({ mealPlan: { id: 'mp1' } }) } }` and let
    `@graphql-tools/mock` fill the rest.
 
 5. **The mock provider doesn't auto-flatten connections.** If a query selects
@@ -312,13 +312,7 @@ code relies on.
    `normalize*` helper, or (b) update the production hook to read the
    connection edges directly.
 
-6. **Subscription hooks with `customOnData`.** When a hook delegates to
-   `subscriptionService.register({ customOnData })`, keep mocking
-   `subscriptionService.register` to capture and invoke `customOnData`
-   directly. Driving a real subscription event through `MockedProvider` is
-   brittle and not what the cache-update assertion is testing.
-
-7. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
+6. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
    can't normalize/cache the entity. The schema-driven path adds it
    automatically; literal `operationMocks` must include it explicitly. Use the
    generated TypeScript types as a structural reference.

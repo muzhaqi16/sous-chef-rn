@@ -12,7 +12,7 @@ import { WriteLocalPantryItem_RowFragmentDoc } from './writeLocalPantryItem.gene
 /**
  * A stack a write makes, as the replica's row, complete until the server
  * answers: what the write knows, else what the online tier holds, else the
- * schema's neutral, as `writeLocalPantryItem` writes it to Apollo's cache.
+ * schema's neutral.
  */
 export function completeLocalStack(
   read: RowRead,

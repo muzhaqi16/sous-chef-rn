@@ -67,16 +67,16 @@ Moving one scope alone deletes none of the kernel, and leaves a permanent hybrid
    - its correctness gaps close;
    - held data survives app updates;
    - launch telemetry ships on today's path, as the cutover's control.
-2. **The three feed scopes together** (`move-feed-scopes-to-local-replica`): shopping lists, pantries and homes, with storage locations. Their Apollo paths are deleted.
+2. **The three feed scopes together** (`move-feed-scopes-to-local-replica`): shopping lists, pantries and homes, with storage locations. Their Apollo paths are deleted. **Moved (2026-12-04):** the three are rows only, and their writes are each one `defineRowWrite`.
 3. **The scopes the API is adding feed kinds for:** meal plans, recipes (favourites, custom recipes), custom catalog entries (stores, usual stores, suggestions), profile and preferences, notifications. Each joins the replica when its kind ships, one change per scope.
 
-| Scope                                | Feed kind | Answer (API, 2026-12-01)        |
-| ------------------------------------ | --------- | ------------------------------- |
-| Meal plans and templates             | Coming    | Shape in the API's plan         |
-| Recipes (favourites, custom recipes) | Coming    | Shape in the API's plan         |
-| Profile and preferences              | Coming    | Shape in the API's plan         |
-| Stores, usual stores, suggestions    | Coming    | Shape in the API's plan         |
-| Notifications                        | Coming    | Shape in the API's plan         |
+| Scope                                | Feed kind | Answer (API, 2026-12-01) |
+| ------------------------------------ | --------- | ------------------------ |
+| Meal plans and templates             | Coming    | Shape in the API's plan  |
+| Recipes (favourites, custom recipes) | Coming    | Shape in the API's plan  |
+| Profile and preferences              | Coming    | Shape in the API's plan  |
+| Stores, usual stores, suggestions    | Coming    | Shape in the API's plan  |
+| Notifications                        | Coming    | Shape in the API's plan  |
 
 **Decided by the user (2026-12-01): a feed kind for each, and none goes online-only.** The 2026-11-03 decision that stopped the feed at `SHOPPING_LIST`, `PANTRY` and `HOME` is withdrawn. The aim is one pattern on every client, so the web host joins on the same contract. The API designs each kind as a plan before any code: its root and who reaches it, its entity types, conflict policy, snapshot and `ReachChanged`, with the history the server keeps left out. Earlier the same day, with no kind coming, a full read on reconnect had been chosen to fill these scopes; it is not built.
 
@@ -90,5 +90,4 @@ Moving one scope alone deletes none of the kernel, and leaves a permanent hybrid
   - `optimisticEntityCompleteness`;
   - `find-stale-cache-fields`;
   - `listedFragmentsCoverCells`.
-- **Persistence:** the shards and their position bookkeeping in `ApolloCachePersistence`.
 - **The readers fragments** (`src/graphql/readers/`), where only replica entities used them.

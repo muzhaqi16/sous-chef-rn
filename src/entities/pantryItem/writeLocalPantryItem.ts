@@ -50,8 +50,8 @@ const localItemIdFor = (pantryItemId: string): string =>
   `local-item-${pantryItemId}`;
 
 /**
- * What a local-first create knows of its row, the same for Apollo's cache and
- * the replica: the rest is held data or the schema's neutral (`neutral`),
+ * What a local-first create knows of its row: the rest is held data or the
+ * schema's neutral (`neutral`),
  * until the server's row replaces it. `amountLeft` is the writer's, as it
  * reads its unit where the row is written.
  */
