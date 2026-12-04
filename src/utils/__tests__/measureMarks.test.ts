@@ -50,7 +50,7 @@ describe('a measuring build', () => {
   it('reports a duration and a frame sample', async () => {
     markDuration('rowsRestored 3 pending', 4.25);
     sampleFrames('scrollFrames', 0);
-    await nextFrame();
+    while (measured().length < 2) await nextFrame();
 
     expect(measured()).toEqual([
       '[measure] rowsRestored 3 pending 4.3ms',

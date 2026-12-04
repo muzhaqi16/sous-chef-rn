@@ -73,12 +73,14 @@ export function sampleFrames(name: string, ms: number): void {
     frames += 1;
     longest = Math.max(longest, now - last);
     last = now;
-    if (now - started < ms) {
+    const elapsed = now - started;
+    // A frame can carry the start's own timestamp: no time yet to rate.
+    if (elapsed < ms || elapsed <= 0) {
       requestAnimationFrame(tick);
       return;
     }
     sampling = false;
-    const fps = frames / ((now - started) / 1000);
+    const fps = frames / (elapsed / 1000);
     report(`${name} ${fps.toFixed(1)}fps longest ${longest.toFixed(1)}ms`);
   };
   requestAnimationFrame(tick);
