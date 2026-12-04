@@ -44,9 +44,9 @@ function createSheetBar(bar: SheetHeaderStore) {
 }
 
 /**
- * gorhom options a sheet sets beyond the standard ones: `push` to stack over a
- * host sheet, an Android keyboard that resizes. A key left out keeps the
- * standard value. Input its content holds is guarded by `useSheetUnsavedInput`.
+ * gorhom options a sheet sets beyond the standard ones: `push` to stack over
+ * (and dim) a host sheet, an Android keyboard that resizes. A key left out keeps
+ * the standard value. Input its content holds is guarded by `useSheetUnsavedInput`.
  */
 export type SheetModalOptions = Pick<
   BottomSheetModalProps,
@@ -118,6 +118,7 @@ export const Sheet: React.FC<SheetProps> = ({
 }) => {
   const closeGuard = useSheetCloseGuard();
   const { snapPoints = [], enableDynamicSizing, ...options } = sheetOptions;
+  const { stackBehavior, ...gorhomOptions } = modalOptions ?? {};
   const {
     ref,
     modalProps,
@@ -128,6 +129,7 @@ export const Sheet: React.FC<SheetProps> = ({
     enableDynamicSizing:
       snapPoints.length === 0 || enableDynamicSizing === true,
     discardGuard: closeGuard,
+    stackBehavior,
   });
 
   const headerStore = useSheetHeaderStore();
@@ -189,7 +191,7 @@ export const Sheet: React.FC<SheetProps> = ({
     <BottomSheetModal
       ref={ref}
       {...modalProps}
-      {...modalOptions}
+      {...gorhomOptions}
       handleComponent={SheetBar}
     >
       <SheetCloseGuardProvider value={closeGuard}>

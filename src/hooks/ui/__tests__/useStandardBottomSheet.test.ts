@@ -416,6 +416,37 @@ describe('useStandardBottomSheet', () => {
     expect(result.current.modalProps.backdropComponent).toBeUndefined();
   });
 
+  it('gives a sheet pushed over a host the scrim that dims the host', () => {
+    const { result } = renderHook(() =>
+      useStandardBottomSheet({ ...defaultOptions, stackBehavior: 'push' }),
+    );
+
+    expect(result.current.modalProps.stackBehavior).toBe('push');
+    expect(result.current.modalProps.backdropComponent).toEqual(
+      expect.any(Function),
+    );
+  });
+
+  it('gives a switching sheet no scrim: gorhom minimizes its host', () => {
+    const { result } = renderHook(() =>
+      useStandardBottomSheet({ ...defaultOptions, stackBehavior: 'switch' }),
+    );
+
+    expect(result.current.modalProps.backdropComponent).toBeUndefined();
+  });
+
+  it('claims the backdrop with the flag the scrim reads', () => {
+    const { result } = renderHook(() =>
+      useStandardBottomSheet({ ...defaultOptions, stackBehavior: 'push' }),
+    );
+
+    act(() => result.current.modalProps.onAnimate?.(-1, 0, 1000, 0));
+
+    expect(mockBackdropClaim).toHaveBeenCalledWith(
+      expect.objectContaining({ overHost: expect.anything() }),
+    );
+  });
+
   describe('auto present/dismiss', () => {
     it('calls present on ref when visible changes to true', () => {
       const { result, rerender } = renderHook(

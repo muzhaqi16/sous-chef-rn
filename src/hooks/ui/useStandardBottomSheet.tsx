@@ -100,6 +100,8 @@ export interface UseStandardBottomSheetOptions {
   ) => void;
   /** Asked before a close the owner did not make: a drag, the backdrop, Back. */
   discardGuard?: SheetDiscardGuard;
+  /** `push` keeps a host sheet open beneath this one, and dims it. */
+  stackBehavior?: BottomSheetModalProps['stackBehavior'];
 }
 
 // Gorhom expects the snap-point type literal even though we don't branch on it.
@@ -109,9 +111,9 @@ type SnapPointType = Parameters<
 
 /**
  * BottomSheetModal boilerplate: ref, insets, configs, back handler,
- * present/dismiss reconciliation, common props. `backdropComponent` is
- * deliberately ABSENT — the dim is the app-level `GlobalBackdrop`, claimed and
- * released here, decoupling the slot from the portal's mount.
+ * present/dismiss reconciliation, common props. The dim is the app-level
+ * `GlobalBackdrop`, claimed and released here, decoupling the slot from the
+ * portal's mount; a `push` sheet's `backdropComponent` only dims its host.
  */
 export function useStandardBottomSheet({
   visible,
@@ -122,6 +124,7 @@ export function useStandardBottomSheet({
   onChange: userOnChange,
   onAnimate: userOnAnimate,
   discardGuard,
+  stackBehavior,
 }: UseStandardBottomSheetOptions) {
   const insets = useSafeAreaInsets();
   const ref = useRef<GorhomBottomSheetModal<unknown>>(null);
@@ -162,6 +165,7 @@ export function useStandardBottomSheet({
     onChange: handleBackdrop,
     onAnimate: handleBackdropAnimate,
     release: releaseBackdrop,
+    hostScrim,
   } = useBottomSheetBackdropClaim(guardedRef);
 
   // 'interactive' lifts the sheet by the keyboard height measured from its
@@ -335,6 +339,8 @@ export function useStandardBottomSheet({
     keyboardBehavior: resolvedKeyboardBehavior,
     keyboardBlurBehavior: 'restore',
     android_keyboardInputMode: 'adjustPan',
+    stackBehavior,
+    backdropComponent: stackBehavior === 'push' ? hostScrim : undefined,
   };
 
   const contentContainerStyle = { paddingBottom: insets.bottom + 16 };
