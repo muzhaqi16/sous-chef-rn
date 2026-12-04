@@ -37,8 +37,6 @@
       "historyTitle": "Historial de lotes",
       "historySummary_one": "{{active}} activo de {{total}}",
       "historySummary_other": "{{active}} activos de {{total}}",
-      "historyTotal_one": "{{count}} lote",
-      "historyTotal_other": "{{count}} lotes",
       "emptyTitle": "Aún sin lotes",
       "packageSize": "Paquete: {{size}}"
     },

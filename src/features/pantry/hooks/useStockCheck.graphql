@@ -1,5 +1,73 @@
+# A stack as the check shows it, read from the pantry's rows.
+fragment useStockCheck_pantryItem on PantryItem {
+  version
+  id
+  pantryId
+  itemName
+  # The stack's own unit, which "Some left" counts in.
+  unit {
+    id
+    symbol
+    localizedSymbolForms {
+      one
+      other
+    }
+  }
+  amountLeft {
+    value
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+  }
+  # A package's contents, in the net-weight unit "Some left" can count them in.
+  packageSize {
+    value
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+  }
+  netWeightUnit {
+    id
+    symbol
+  }
+  # The date and where a Still good would move it, once it has come.
+  expiresOn
+  expiryKind
+  stillGoodStepDays
+  stillGoodKind
+}
+
 # The stacks most worth a "still have it?" check today, in the server's order,
-# with why each is doubtful. At most five: a check stays small.
+# with why each is doubtful. At most five: a check stays small. Each stack is
+# read from the pantry's rows.
 query StockToConfirm($pantryId: ID!, $today: LocalDate!) {
   pantry(id: $pantryId) {
     id
@@ -7,67 +75,6 @@ query StockToConfirm($pantryId: ID!, $today: LocalDate!) {
     stockToConfirm(limit: 5, today: $today) {
       id
       version
-      itemName
-      # The stack's own unit, which "Some left" counts in; as the stock
-      # writers select it, since the check's local write rewrites it.
-      unit {
-        id
-        symbol
-        localizedSymbolForms {
-          one
-          other
-        }
-      }
-      amountLeft {
-        value
-        unitId
-        metric {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-        imperial {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-      }
-      # A package's contents, in the net-weight unit "Some left" can count them in.
-      packageSize {
-        value
-        unitId
-        metric {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-        imperial {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-      }
-      netWeightUnit {
-        id
-        symbol
-      }
-      # The date and where a Still good would move it, once it has come.
-      expiresOn
-      expiryKind
-      stillGoodStepDays
-      stillGoodKind
       stockConfidence(today: $today) {
         level
         reasons
@@ -77,72 +84,13 @@ query StockToConfirm($pantryId: ID!, $today: LocalDate!) {
   }
 }
 
-# The stacks a reminder names, read as the check shows them, each with the
-# pantry its answer goes to. A merged id reads as its survivor; a gone one is
-# left out.
+# The stacks a reminder names, each with how sure the server is of it; the
+# stack itself is read from the pantry's rows. A merged id reads as its
+# survivor; a gone one is left out.
 query StockCheckOfStacks($ids: [ID!]!, $today: LocalDate!) {
   pantryItemsByIds(ids: $ids) {
     id
     version
-    pantryId
-    itemName
-    unit {
-      id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-    }
-    amountLeft {
-      value
-      unitId
-      metric {
-        value
-        unitId
-        symbol
-        localizedSymbol
-        displayAsFraction
-        type
-      }
-      imperial {
-        value
-        unitId
-        symbol
-        localizedSymbol
-        displayAsFraction
-        type
-      }
-    }
-    packageSize {
-      value
-      unitId
-      metric {
-        value
-        unitId
-        symbol
-        localizedSymbol
-        displayAsFraction
-        type
-      }
-      imperial {
-        value
-        unitId
-        symbol
-        localizedSymbol
-        displayAsFraction
-        type
-      }
-    }
-    netWeightUnit {
-      id
-      symbol
-    }
-    # The date and where a Still good would move it, once it has come.
-    expiresOn
-    expiryKind
-    stillGoodStepDays
-    stillGoodKind
     stockConfidence(today: $today) {
       level
       reasons

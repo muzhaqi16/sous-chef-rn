@@ -8,7 +8,6 @@ import {
   type MockDataFor,
   recordMock,
   renderHookWithApollo,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import {
@@ -18,7 +17,6 @@ import {
 } from '#/test-utils/fixtures/shoppingListFixtures';
 import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { heldStacks, landPantry } from '#/test-utils/fixtures/pantryFixtures';
-import { pantryItemData } from '#/test-utils/fixtures/pantryItemFixtures';
 import { t } from '#i18n';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -36,7 +34,6 @@ import {
   CreatePantryItemUsageDocument,
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { usePantryItemDetailActions } from '../usePantryItemDetailActions';
 
 type Params = Parameters<typeof usePantryItemDetailActions>[0];
@@ -63,18 +60,7 @@ function stocked(owner = 'pantry-1') {
     id: 'pantry-other',
     items: [{ id: 'item-9', itemName: 'Jam' }],
   });
-  const cache = makeCache();
-  const { pantryItem } = pantryItemData({
-    id: 'item-1',
-    itemName: 'Milk',
-    quantity: 3,
-  });
-  seedQuery(cache, {
-    query: GetPantryItemDocument,
-    variables: { id: 'item-1' },
-    data: { pantryItem: pantryItem && { ...pantryItem, pantryId: owner } },
-  });
-  return cache;
+  return makeCache();
 }
 
 const deleted: MockDataFor<typeof DeletePantryItemDocument> = {

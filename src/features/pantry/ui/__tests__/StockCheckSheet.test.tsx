@@ -2,9 +2,11 @@ import React from 'react';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import {
   inputOf,
+  landListSeed,
   recordMock,
   renderWithApollo,
 } from '#/test-utils/apolloMockProvider';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { kitTestIDs } from '#components/testIDs';
 import {
@@ -54,9 +56,34 @@ const stack = (
   },
 });
 
+holdListsInReplica();
+
+/** What the server names of `stacks`; the check reads each from its row, held here. */
+const asked = (
+  ...stacks: (Pick<
+    ReturnType<typeof stack>,
+    'id' | 'version' | 'stockConfidence'
+  > &
+    Record<string, unknown>)[]
+) => {
+  landListSeed(
+    stacks.map(({ stockConfidence, ...row }) => ({
+      __typename: 'PantryItem',
+      pantryId: 'P1',
+      quantity: 2,
+      ...row,
+    })),
+  );
+  return stacks.map(({ id, version, stockConfidence }) => ({
+    id,
+    version,
+    stockConfidence,
+  }));
+};
+
 const toCheck = (...stacks: ReturnType<typeof stack>[]) =>
   recordMock(StockToConfirmDocument, {
-    data: { pantry: { id: 'P1', stockToConfirm: stacks } },
+    data: { pantry: { id: 'P1', stockToConfirm: asked(...stacks) } },
   });
 
 const pick = (id: string, answer: StockCheckAnswer) =>
@@ -210,7 +237,7 @@ it('says why on the field the server names', async () => {
   renderWithApollo(<StockCheckSheet visible onDismiss={jest.fn()} />, {
     operationMocks: [
       recordMock(StockToConfirmDocument, {
-        data: { pantry: { id: 'P1', stockToConfirm: [carton] } },
+        data: { pantry: { id: 'P1', stockToConfirm: asked(carton) } },
       }).mock,
       recorded.mock,
     ],
@@ -327,7 +354,7 @@ it("shows none of a reminder's stacks in the next one's check", async () => {
   const named = (id: string, answered: boolean) =>
     recordMock(StockCheckOfStacksDocument, {
       ...(answered
-        ? { data: { pantryItemsByIds: [{ ...stack(id, 2), pantryId: 'P1' }] } }
+        ? { data: { pantryItemsByIds: asked(stack(id, 2)) } }
         : { held: true }),
       match: vars => JSON.stringify(vars.ids) === JSON.stringify([id]),
     });

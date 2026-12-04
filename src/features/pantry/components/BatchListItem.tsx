@@ -1,11 +1,10 @@
-import { useStackFragment } from './useStackFragment';
+import { useBatchFragment, useStackFragment } from './useStackFragment';
 import React from 'react';
 import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { useMoney } from '#domain/money';
 import { useTranslation } from '#i18n';
 import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
 import { View } from 'react-native';
-import { useFragment } from '@apollo/client/react';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { BatchStatus, UnitType } from '#graphql/generated/schemaTypes';
@@ -61,14 +60,12 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
   const money = useMoney();
   const readingSystem = useReadingSystem();
   const showsCost = useBudgetAndPricesEnabled();
-  // Per-entity cache subscription: re-renders only when this batch's
-  // PantryItemBatchFragment fields change (e.g., status, isOpened, quantity
-  // updated by openBatch / wasteBatch mutations). Falls back to the source
-  // prop on cache miss so the list cell never blanks out.
-  const fragmentResult = useFragment({
+  // The batch's own row, so an open or a waste re-renders this cell alone;
+  // the prop stands in while the row is not held whole.
+  const fragmentResult = useBatchFragment({
     fragment: PantryItemBatchFragmentDoc,
     fragmentName: 'PantryItemBatchFragment',
-    from: batchSource,
+    id: batchSource.id,
   });
   const batch = fragmentResult.complete ? fragmentResult.data : batchSource;
   // A batch reads as its stack does: "1 doz" when that is whole or a common

@@ -37,8 +37,6 @@
       "historyTitle": "Cronologia lotti",
       "historySummary_one": "{{active}} attivo su {{total}}",
       "historySummary_other": "{{active}} attivi su {{total}}",
-      "historyTotal_one": "{{count}} lotto",
-      "historyTotal_other": "{{count}} lotti",
       "emptyTitle": "Nessun lotto",
       "packageSize": "Confezione: {{size}}"
     },

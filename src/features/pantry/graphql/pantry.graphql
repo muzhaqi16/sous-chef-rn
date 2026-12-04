@@ -873,64 +873,6 @@ mutation ConvertExpiredToWaste(
 # BATCH OPERATIONS
 # ============================================
 
-# The batch-history screen's read. Depleted and wasted batches are never pruned,
-# so this is the one unbounded list in the pantry — it pages rather than taking
-# a fixed slice.
-query GetPantryItemBatchHistory(
-  $pantryItemId: ID!
-  $first: Int
-  $after: String
-) {
-  # The stack's batches, and the units its rows read off it
-  # (`BatchListItem_pantryItem`); a core document spreads no component's fragment.
-  pantryItem(id: $pantryItemId) {
-    version
-    id
-    unit {
-      id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-    }
-    displayUnit {
-      id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-      type
-      hasStandardCountFactor
-      baseUnitId
-      conversionFactor
-      commonFractions
-    }
-    netWeightUnit {
-      id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-    }
-    batchesConnection(first: $first, after: $after) {
-      totalCount
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      edges {
-        node {
-          id
-          ...PantryItemBatchFragment
-        }
-      }
-    }
-  }
-}
-
 mutation OpenPantryItemBatch($input: OpenPantryItemBatchInput!) {
   openPantryItemBatch(input: $input) {
     __typename

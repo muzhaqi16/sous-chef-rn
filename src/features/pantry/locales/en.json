@@ -37,8 +37,6 @@
       "historyTitle": "Batch history",
       "historySummary_one": "{{active}} active of {{total}}",
       "historySummary_other": "{{active}} active of {{total}}",
-      "historyTotal_one": "{{count}} batch",
-      "historyTotal_other": "{{count}} batches",
       "emptyTitle": "No batches yet",
       "packageSize": "Package: {{size}}"
     },

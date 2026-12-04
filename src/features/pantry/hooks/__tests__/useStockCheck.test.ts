@@ -37,13 +37,13 @@ jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-11-15' }));
 
 const PIECE = { id: 'unit-piece', symbol: 'pc' };
 
+/** A stack's row, as the check shows it. */
 const stack = (id: string, version: number) => ({
   id,
   version,
   itemName: id,
   // The unit "Some left" counts in: the stack's own.
   unit: PIECE,
-  stockConfidence: { level: StockConfidence.Low, reasons: [] },
 });
 
 beforeEach(() => jest.useFakeTimers());
@@ -62,6 +62,21 @@ const holdStacks = (...stacks: Record<string, unknown>[]) =>
     })),
   );
 
+/**
+ * The stacks the server names for a check, each with how sure it is; the
+ * check reads each from its row, held here as `rows` states it.
+ */
+const named = (
+  ...rows: (ReturnType<typeof stack> & Record<string, unknown>)[]
+) => {
+  holdStacks(...rows);
+  return rows.map(({ id, version }) => ({
+    id,
+    version,
+    stockConfidence: { level: StockConfidence.Low, reasons: [] },
+  }));
+};
+
 // CHECK-01 / CHECK-03: each row goes against the version it was seen at, under
 // one observation time and key; a row the server finds moved comes back.
 it('sends each answer against the version seen, and hands back a stale row', async () => {
@@ -69,7 +84,10 @@ it('sends each answer against the version seen, and hands back a stale row', asy
   const milk = context.items.milk.stackId;
   const rows = recordMock(StockToConfirmDocument, {
     data: {
-      pantry: { id: 'P1', stockToConfirm: [stack(eggs, 4), stack(milk, 7)] },
+      pantry: {
+        id: 'P1',
+        stockToConfirm: named(stack(eggs, 4), stack(milk, 7)),
+      },
     },
   });
   const recorded = recordMock(RecordPantryStockCheckDocument, {
@@ -135,7 +153,7 @@ it('sends each answer against the version seen, and hands back a stale row', asy
 it('sends Threw out with the reason picked', async () => {
   const eggs = context.items.eggs.stackId;
   const rows = recordMock(StockToConfirmDocument, {
-    data: { pantry: { id: 'P1', stockToConfirm: [stack(eggs, 4)] } },
+    data: { pantry: { id: 'P1', stockToConfirm: named(stack(eggs, 4)) } },
   });
   const recorded = recordMock(RecordPantryStockCheckDocument, {
     data: { recordPantryStockCheck: null },
@@ -175,7 +193,7 @@ it('shows a partial package as found while the check is queued', async () => {
   };
   holdStacks(carton);
   const rows = recordMock(StockToConfirmDocument, {
-    data: { pantry: { id: 'P1', stockToConfirm: [carton] } },
+    data: { pantry: { id: 'P1', stockToConfirm: named(carton) } },
   });
   const queued = recordMock(RecordPantryStockCheckDocument, {
     data: { recordPantryStockCheck: null },
@@ -226,7 +244,10 @@ describe('what is left to check after an answer', () => {
   const twoRows = () =>
     recordMock(StockToConfirmDocument, {
       data: {
-        pantry: { id: 'P1', stockToConfirm: [stack(eggs, 4), stack(milk, 7)] },
+        pantry: {
+          id: 'P1',
+          stockToConfirm: named(stack(eggs, 4), stack(milk, 7)),
+        },
       },
     });
   const useUpEggs = async (result: {
@@ -283,7 +304,10 @@ it('reads a stack with no confidence answer as unknown, never HIGH', async () =>
     data: {
       pantry: {
         id: 'P1',
-        stockToConfirm: [{ ...stack('eggs', 1), stockConfidence: null }],
+        stockToConfirm: named(stack('eggs', 1)).map(entry => ({
+          ...entry,
+          stockConfidence: null,
+        })),
       },
     },
   });
@@ -309,7 +333,7 @@ it("reads an earlier day's confidence as unknown until today's answer arrives", 
         id: 'P1',
         stockToConfirm: [
           {
-            ...stack('eggs', 1),
+            ...named(stack('eggs', 1))[0]!,
             stockConfidence: {
               level: StockConfidence.Low,
               reasons: [],
@@ -348,7 +372,7 @@ it("reads an earlier day's confidence as unknown until today's answer arrives", 
 it("shows no other pantry's check after a switch, while this one's is read", async () => {
   mockPantry = { id: 'P1', name: 'Kitchen', home: 'H1' };
   const p1 = recordMock(StockToConfirmDocument, {
-    data: { pantry: { id: 'P1', stockToConfirm: [stack('P1-eggs', 2)] } },
+    data: { pantry: { id: 'P1', stockToConfirm: named(stack('P1-eggs', 2)) } },
     match: vars => vars.pantryId === 'P1',
   });
   const p2 = recordMock(StockToConfirmDocument, {
@@ -388,12 +412,12 @@ it('is offline, never an empty check, when the device holds no answer', async ()
 // A reminder can name stacks in two pantries of a home: a check belongs to
 // one pantry, so each pantry's answers go as a check of their own.
 it('answers named stacks in two pantries as one check each', async () => {
-  const named = recordMock(StockCheckOfStacksDocument, {
+  const reminder = recordMock(StockCheckOfStacksDocument, {
     data: {
-      pantryItemsByIds: [
+      pantryItemsByIds: named(
         { ...stack('milk', 2), pantryId: 'P1' },
         { ...stack('peas', 5), pantryId: 'P2' },
-      ],
+      ),
     },
   });
   const recorded = recordMock(RecordPantryStockCheckDocument, {
@@ -401,7 +425,7 @@ it('answers named stacks in two pantries as one check each', async () => {
   });
   const { result } = renderHookWithApollo(
     () => useStockCheckOf(['milk', 'peas']),
-    { operationMocks: [named.mock, recorded.mock] },
+    { operationMocks: [reminder.mock, recorded.mock] },
   );
   await drainTimers();
   const [milkRow, peasRow] = result.current.rows;
@@ -434,9 +458,9 @@ it('moves a due stack on by its step when it is answered Still good', async () =
     stillGoodKind: ExpiryKind.PerishableEstimate,
   };
   const rice = { ...stack('rice', 2), expiresOn: '2027-03-01' };
-  holdStacks(due, rice);
+  const asked = named(due, rice);
   const rows = recordMock(StockToConfirmDocument, {
-    data: { pantry: { id: 'P1', stockToConfirm: [due, rice] } },
+    data: { pantry: { id: 'P1', stockToConfirm: asked } },
   });
   const queued = recordMock(RecordPantryStockCheckDocument, {
     data: { recordPantryStockCheck: null },

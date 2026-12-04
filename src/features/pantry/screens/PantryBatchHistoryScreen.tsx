@@ -16,6 +16,8 @@ import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 
 const keyExtractor = (item: PantryItemBatchFragment) => item.id;
+// Every batch is held on the device: there is no next page, and no read to retry.
+const nothingToAsk = () => undefined;
 const getItemType = (item: PantryItemBatchFragment) =>
   item.status === BatchStatus.Active ? 'active' : 'inactive';
 
@@ -33,16 +35,7 @@ const PantryBatchHistoryScreenContent: React.FC<
   const { wastingBatchId, setWastingBatchId, confirmBatchWaste } =
     useBatchWaste();
   const permissions = usePantryPermissions();
-  const {
-    batches,
-    totalCount,
-    activeCount,
-    state,
-    loadMore,
-    hasNextPage,
-    isFetchingMore,
-    retry,
-  } = usePantryBatchHistory(pantryItemId);
+  const { batches, activeCount } = usePantryBatchHistory(pantryItemId);
 
   const renderItem = ({
     item,
@@ -60,23 +53,21 @@ const PantryBatchHistoryScreenContent: React.FC<
         title={t('pantryItemDetail.batch.historyTitle')}
         subtitle={itemName}
         items={batches}
-        state={state}
-        onRetry={retry}
-        onEndReached={loadMore}
-        hasNextPage={hasNextPage}
-        isFetchingMore={isFetchingMore}
+        state={batches.length > 0 ? 'ready' : 'empty'}
+        onRetry={nothingToAsk}
+        onEndReached={nothingToAsk}
+        hasNextPage={false}
+        isFetchingMore={false}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         getItemType={getItemType}
         summary={
           <Text role="caption" tone="secondary">
-            {activeCount === null
-              ? t('pantryItemDetail.batch.historyTotal', { count: totalCount })
-              : t('pantryItemDetail.batch.historySummary', {
-                  active: activeCount,
-                  total: totalCount,
-                  count: activeCount,
-                })}
+            {t('pantryItemDetail.batch.historySummary', {
+              active: activeCount,
+              total: batches.length,
+              count: activeCount,
+            })}
           </Text>
         }
         emptyIcon="layers-outline"

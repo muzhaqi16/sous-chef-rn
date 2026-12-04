@@ -8,7 +8,6 @@ import type { ApolloClient, InMemoryCache } from '@apollo/client';
 import {
   type MockDataFor,
   type MockFor,
-  type QueryDataFor,
   recordMock,
   renderWithApollo,
   landListSeed,
@@ -23,6 +22,7 @@ import {
 } from '#/test-utils/listRowSeed';
 import {
   pantryItemData,
+  pantryStackRow,
   type PantryItemFixture,
 } from '#/test-utils/fixtures/pantryItemFixtures';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
@@ -92,9 +92,7 @@ const mockNav = jest
 
 type ItemPhotoFixture = NonNullable<PantryItemFixture['photos']>[number];
 type PackageSize = NonNullable<
-  NonNullable<
-    QueryDataFor<typeof GetPantryItemDocument>['pantryItem']
-  >['packageSize']
+  ReturnType<typeof pantryStackRow>['packageSize']
 >;
 
 const milk: PantryItemFixture = {
@@ -175,7 +173,7 @@ interface Open {
   /** Whether the device holds the stack's row; it does once the feed read it. */
   held?: boolean;
   /** The stack's row as held, where `item` does not state it. */
-  row?: ReturnType<typeof pantryItemData>['pantryItem'];
+  row?: ReturnType<typeof pantryStackRow>;
   /** The stack's batches the device holds. */
   batches?: Array<Record<string, unknown> & { id: string }>;
 }
@@ -189,7 +187,7 @@ function renderDetail({
   cache = makeCache(),
   answers = [],
   held = true,
-  row = pantryItemData(item).pantryItem,
+  row = pantryStackRow(item),
   batches = [],
 }: Open = {}) {
   const { role, ...rights } = membership;
@@ -972,9 +970,7 @@ describe('weights in the user’s unit system', () => {
     metric: [number, ReadingUnit],
     imperial: [number, ReadingUnit],
   ) => {
-    const data = pantryItemData(milk);
-    const item = data.pantryItem;
-    if (!item) throw new Error('fixture has no item');
+    const item = pantryStackRow(milk);
     item.netWeight = value;
     item.netWeightUnit = asAbbreviation({
       __typename: 'Unit',
@@ -983,10 +979,7 @@ describe('weights in the user’s unit system', () => {
       symbol: stored.symbol,
     });
     item.packageSize = measure(value, stored, metric, imperial);
-    return {
-      row: item,
-      answers: [recordMock(GetPantryItemDocument, { data })],
-    };
+    return { row: item };
   };
 
   it.each([
@@ -1050,22 +1043,16 @@ describe('weights in the user’s unit system', () => {
   );
 
   it('reads what it holds in the user’s system, not in stored grams', async () => {
-    const data = pantryItemData({
+    const item = pantryStackRow({
       ...milk,
       quantity: 907.18,
       heldQuantity: 907.18,
       unitSymbol: 'g',
       unitName: 'gram',
     });
-    const item = data.pantryItem;
-    if (!item) throw new Error('fixture has no item');
     item.amountLeft = measure(907.18, g, [907.18, g], [2, lb]);
     item.amountLeft.unitId = item.unit.id;
-    await openDetail({
-      system: UnitSystem.Imperial,
-      row: item,
-      answers: [recordMock(GetPantryItemDocument, { data })],
-    });
+    await openDetail({ system: UnitSystem.Imperial, row: item });
 
     expect(screen.getAllByText('2 lb').length).toBeGreaterThan(0);
     expect(screen.queryByText('907.18 g')).toBeNull();

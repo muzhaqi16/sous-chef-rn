@@ -1,52 +1,27 @@
-import { makeCache } from '#apollo/cache';
 import {
-  recordMock,
+  landListSeed,
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { GetPantryItemBatchHistoryDocument } from '#features/pantry/graphql/pantry.generated';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { BatchStatus } from '#graphql/generated/schemaTypes';
 import { usePantryBatchHistory } from '../usePantryBatchHistory';
 
-async function loadHistory() {
-  const cache = makeCache();
-  const get = recordMock(GetPantryItemBatchHistoryDocument, {
-    data: {
-      pantryItem: {
-        id: 'pi-1',
-        batchesConnection: {
-          totalCount: 2,
-          pageInfo: { hasNextPage: false, endCursor: null },
-          edges: [
-            {
-              node: {
-                id: 'b1',
-                batchNumber: 1,
-                status: BatchStatus.Active,
-                expiresOn: '2030-01-01',
-              },
-            },
-            {
-              node: {
-                id: 'b2',
-                batchNumber: 2,
-                status: BatchStatus.Active,
-                expiresOn: '2030-02-01',
-              },
-            },
-          ],
-        },
-      },
-    },
-  });
-  const rendered = renderHookWithApollo(() => usePantryBatchHistory('pi-1'), {
-    operationMocks: [get.mock],
-    cache,
-  });
-  await drainTimers();
-  expect(rendered.result.current.batches).toHaveLength(2);
-  return { cache, ...rendered };
-}
+const batch = (
+  id: string,
+  batchNumber: number,
+  status: BatchStatus,
+  expiresOn: string,
+) => ({
+  __typename: 'PantryItemBatch',
+  id,
+  pantryItemId: 'pi-1',
+  batchNumber,
+  status,
+  expiresOn,
+});
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -57,20 +32,37 @@ afterEach(() => {
 });
 
 describe('usePantryBatchHistory', () => {
-  // Wasting a batch edits only the batch, so the history query's result stays
-  // the same object; the count and the order follow the batch itself.
-  it('counts and orders a wasted batch as inactive', async () => {
-    const { cache, result } = await loadHistory();
+  it('lists active batches first, soonest to expire first', async () => {
+    landListSeed([
+      batch('b1', 1, BatchStatus.Depleted, '2029-01-01'),
+      batch('b2', 2, BatchStatus.Active, '2030-02-01'),
+      batch('b3', 3, BatchStatus.Active, '2030-01-01'),
+    ]);
+    const { result } = renderHookWithApollo(() =>
+      usePantryBatchHistory('pi-1'),
+    );
+    await drainTimers();
+
+    expect(result.current.batches.map(b => b.id)).toEqual(['b3', 'b2', 'b1']);
     expect(result.current.activeCount).toBe(2);
-    expect(result.current.batches.map(b => b.id)).toEqual(['b1', 'b2']);
+  });
+
+  it('counts and orders a wasted batch as inactive', async () => {
+    landListSeed([
+      batch('b1', 1, BatchStatus.Active, '2030-01-01'),
+      batch('b2', 2, BatchStatus.Active, '2030-02-01'),
+    ]);
+    const { result } = renderHookWithApollo(() =>
+      usePantryBatchHistory('pi-1'),
+    );
+    await drainTimers();
+    expect(result.current.activeCount).toBe(2);
 
     await drained(async () => {
-      cache.modify({
-        id: cache.identify({ __typename: 'PantryItemBatch', id: 'b1' }),
-        fields: { status: () => BatchStatus.Wasted },
-      });
+      landListSeed(batch('b1', 1, BatchStatus.Wasted, '2030-01-01'));
       await Promise.resolve();
     });
+
     expect(result.current.activeCount).toBe(1);
     expect(result.current.batches.map(b => b.id)).toEqual(['b2', 'b1']);
   });

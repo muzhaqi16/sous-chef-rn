@@ -102,6 +102,14 @@ const stack = (id: string, itemName: string, version = 1) => ({
   netWeightUnit: null,
 });
 
+/** The stacks a check names, held as the pantry's rows; the server names their ids. */
+const named = (...stacks: ReturnType<typeof stack>[]) => {
+  landListSeed(stacks.map(row => ({ __typename: 'PantryItem', ...row })));
+  return stacks.map(({ id, version }) => ({ id, version }));
+};
+
+holdListsInReplica();
+
 /** Renders the handler and opens `notification` the way a tap does. */
 const open = async (
   notification: DisplayNotification,
@@ -162,10 +170,10 @@ describe('with stock checks off', () => {
 it('checks every stack a grouped reminder names', async () => {
   const stacks = recordMock(StockCheckOfStacksDocument, {
     data: {
-      pantryItemsByIds: [
+      pantryItemsByIds: named(
         stack('chicken', 'Chicken Breast'),
         stack('beef', 'Ground Beef'),
-      ],
+      ),
     },
   });
   await open(
@@ -184,12 +192,9 @@ it('checks every stack a grouped reminder names', async () => {
 });
 
 describe('a stack the pantry holds', () => {
-  holdListsInReplica();
-
   it('is emptied when its reminder is answered Used up', async () => {
-    landListSeed([{ __typename: 'PantryItem', ...stack('milk', 'Milk', 3) }]);
     const stacks = recordMock(StockCheckOfStacksDocument, {
-      data: { pantryItemsByIds: [stack('milk', 'Milk', 3)] },
+      data: { pantryItemsByIds: named(stack('milk', 'Milk', 3)) },
     });
     const recorded = recordMock(RecordPantryStockCheckDocument, {
       data: { recordPantryStockCheck: null },

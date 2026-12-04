@@ -1,9 +1,11 @@
 import { act } from '@testing-library/react-native';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { StockToConfirmDocument } from '../../hooks/useStockCheck.generated';
 import { useStockCheckEntryStore } from '../../store/stockCheckEntryStore';
 import { useStockCheckEntry } from '../useStockCheckEntry';
@@ -21,13 +23,21 @@ jest.mock('#features/pantry/hooks/useCurrentPantry', () => ({
   useCurrentPantry: () => ({ pantry: { id: 'P1', name: 'Kitchen' } }),
 }));
 
+holdListsInReplica();
+
 const renderEntry = async () => {
+  const stacks = ['milk', 'eggs'];
+  landListSeed(
+    stacks.map(id => ({
+      __typename: 'PantryItem',
+      id,
+      pantryId: 'P1',
+      itemName: id,
+    })),
+  );
   const inDoubt = recordMock(StockToConfirmDocument, {
     data: {
-      pantry: {
-        id: 'P1',
-        stockToConfirm: ['milk', 'eggs'].map(id => ({ id, itemName: id })),
-      },
+      pantry: { id: 'P1', stockToConfirm: stacks.map(id => ({ id })) },
     },
   });
   const view = renderHookWithApollo(() => useStockCheckEntry(), {

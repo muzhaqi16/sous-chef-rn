@@ -37,8 +37,6 @@
       "historyTitle": "Historiku i loteve",
       "historySummary_one": "{{active}} aktiv nga {{total}}",
       "historySummary_other": "{{active}} aktive nga {{total}}",
-      "historyTotal_one": "{{count}} grup",
-      "historyTotal_other": "{{count}} grupe",
       "emptyTitle": "Ende pa lote",
       "packageSize": "Paketimi: {{size}}"
     },

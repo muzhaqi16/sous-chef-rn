@@ -33,7 +33,7 @@ async function loadItem() {
   ]);
   const item = recordMock(GetPantryItemDocument, {
     data: {
-      pantryItem: { __typename: 'PantryItem', id: 'pi-1', itemName: 'Milk' },
+      pantryItem: { __typename: 'PantryItem', id: 'pi-1' },
     },
   });
   const rendered = renderHookWithApollo(() => usePantryItemDetailData('pi-1'), {
