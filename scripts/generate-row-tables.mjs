@@ -11,88 +11,20 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import {
-  getNamedType,
-  isEnumType,
-  isInterfaceType,
-  isLeafType,
-  isListType,
-  isNonNullType,
-  isObjectType,
-  isUnionType,
-  Kind,
-} from 'graphql';
+import { getNamedType, isObjectType, isUnionType, Kind } from 'graphql';
 import { fromRoot } from './lib/tooling.mjs';
 import { loadDocuments, loadSchema } from './lib/graphqlDocuments.mjs';
 import { REPLICA_SCOPES } from './lib/replicaScopes.mjs';
+import { rowTypeRenderer } from './lib/rowTypes.mjs';
 
 const CHECK = process.argv.includes('--check');
-/** Codegen's scalar map, output side (`codegen.ts`). */
-const SCALARS = {
-  ID: 'string',
-  String: 'string',
-  Int: 'number',
-  Float: 'number',
-  Boolean: 'boolean',
-  DateTime: 'string',
-  Date: 'string',
-  LocalDate: 'string',
-  EmailAddress: 'string',
-  URL: 'string',
-  TimeZone: 'string',
-  CountryCode: 'string',
-  CurrencyCode: 'string',
-  JSON: 'JsonValue',
-  BigInt: 'string',
-  IPv4: 'IPv4',
-  FlexibleQuantity: 'string',
-};
 
 const schema = loadSchema('generate-row-tables');
 const { fragments, operations } = loadDocuments();
-/** The enums the scope being generated names, for its imports. */
-let enumsUsed = new Set();
-
-/** Whether a selection under `condition` applies to `typeName`. */
-function appliesTo(condition, typeName) {
-  if (!condition) return true;
-  if (condition === typeName) return true;
-  const type = schema.getType(condition);
-  if (isUnionType(type)) return type.getTypes().some(t => t.name === typeName);
-  if (isInterfaceType(type)) {
-    return schema.getPossibleTypes(type).some(t => t.name === typeName);
-  }
-  return false;
-}
-
-/** The fields a selection set asks of `typeName`, by response key, merged. */
-function fieldsOf(selectionSet, typeName, into = new Map()) {
-  for (const selection of selectionSet?.selections ?? []) {
-    if (selection.kind === Kind.FIELD) {
-      if (selection.name.value === '__typename') continue;
-      const key = selection.alias?.value ?? selection.name.value;
-      const held = into.get(key) ?? {
-        name: selection.name.value,
-        selections: [],
-      };
-      if (selection.selectionSet) held.selections.push(selection.selectionSet);
-      into.set(key, held);
-    } else if (selection.kind === Kind.INLINE_FRAGMENT) {
-      if (appliesTo(selection.typeCondition?.name.value, typeName)) {
-        fieldsOf(selection.selectionSet, typeName, into);
-      }
-    } else if (selection.kind === Kind.FRAGMENT_SPREAD) {
-      const fragment = fragments.get(selection.name.value);
-      if (!fragment) {
-        throw new Error(`No fragment ${selection.name.value} in the documents`);
-      }
-      if (appliesTo(fragment.typeCondition.name.value, typeName)) {
-        fieldsOf(fragment.selectionSet, typeName, into);
-      }
-    }
-  }
-  return into;
-}
+const { enumsUsed, fieldsOf, fieldType, columnOf } = rowTypeRenderer(
+  schema,
+  fragments,
+);
 
 /** Every selection set the operations make on the row type's entries. */
 function rowSelections(typeName, operationNames) {
@@ -124,92 +56,6 @@ function rowSelections(typeName, operationNames) {
   return found;
 }
 
-function leafType(named) {
-  if (isEnumType(named)) {
-    enumsUsed.add(named.name);
-    return named.name;
-  }
-  const mapped = SCALARS[named.name];
-  if (!mapped) throw new Error(`No TypeScript type for scalar ${named.name}`);
-  return mapped;
-}
-
-/** The TypeScript type a field's selection answers with. */
-function tsTypeOf(type, selections) {
-  if (isNonNullType(type)) return tsTypeOf(type.ofType, selections).base;
-  const inner = (() => {
-    if (isListType(type)) {
-      const item = isNonNullType(type.ofType)
-        ? tsTypeOf(type.ofType.ofType, selections).base
-        : `${tsTypeOf(type.ofType, selections).base} | null`;
-      return `Array<${item}>`;
-    }
-    if (isLeafType(type)) return leafType(type);
-    if (isUnionType(type)) {
-      throw new Error(`A row field selects the union ${type.name}`);
-    }
-    const merged = new Map();
-    for (const set of selections) fieldsOf(set, type.name, merged);
-    return objectType(type, merged, '  ');
-  })();
-  return { base: inner, nullable: `${inner} | null` };
-}
-
-function fieldType(parent, key, { name, selections }) {
-  const field = parent.getFields()[name];
-  if (!field) throw new Error(`${parent.name} has no field ${name}`);
-  const { type } = field;
-  if (isNonNullType(type)) return tsTypeOf(type.ofType, selections).base;
-  return `${tsTypeOf(type, selections).base} | null`;
-}
-
-/** An object's TypeScript shape, named by \`__typename\` as codegen's types are. */
-function objectType(type, merged, indent) {
-  const typename = isInterfaceType(type)
-    ? schema
-        .getPossibleTypes(type)
-        .map(possible => `'${possible.name}'`)
-        .join(' | ')
-    : `'${type.name}'`;
-  const lines = [
-    `${indent}  __typename: ${typename};`,
-    ...[...merged]
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([key, entry]) => {
-        const rendered = fieldType(type, key, entry).replace(
-          /\n/g,
-          `\n${indent}`,
-        );
-        return `${indent}  ${key}: ${rendered};`;
-      }),
-  ];
-  return `{\n${lines.join('\n')}\n${indent}}`;
-}
-
-/** How a column stores its field, and whether it may hold null. */
-function columnOf(parent, key, entry) {
-  const { type } = parent.getFields()[entry.name];
-  const nullable = !isNonNullType(type);
-  const bare = isNonNullType(type) ? type.ofType : type;
-  if (isListType(bare) || !isLeafType(bare)) return { kind: 'json', nullable };
-  if (isEnumType(bare)) {
-    enumsUsed.add(bare.name);
-    return { kind: 'text', nullable };
-  }
-  switch (bare.name) {
-    case 'Int':
-      return { kind: 'integer', nullable };
-    case 'Float':
-      return { kind: 'real', nullable };
-    case 'Boolean':
-      return { kind: 'boolean', nullable };
-    default:
-      return SCALARS[bare.name] === 'string' || bare.name === 'ID'
-        ? { kind: 'text', nullable }
-        : { kind: 'json', nullable };
-  }
-}
-
 /** The leaf a lifted column copies, and how it is stored. */
 function liftedOf(rowType, { name, path }) {
   let type = schema.getType(rowType);
@@ -235,7 +81,7 @@ function liftedOf(rowType, { name, path }) {
 
 /** Writes, or with `--check` compares, one scope's generated module. */
 function generateScope(scope) {
-  enumsUsed = new Set();
+  enumsUsed.clear();
   const tables = scope.tables.map(spec => {
     const type = schema.getType(spec.typename);
     const merged = new Map();
