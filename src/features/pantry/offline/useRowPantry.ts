@@ -13,6 +13,7 @@ import {
   PANTRY_ITEM_TABLE,
   PANTRY_TABLE,
   type PantryItemRow,
+  type PantryRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import {
   PantryItemOrderField,
@@ -28,38 +29,12 @@ import type { RowStore } from '#replica/rowStore';
 import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 
-/** A stack as the pantry list shows it; each cell reads the rest by `id`. */
-export type PantryListItemNode = { __typename: 'PantryItem' } & Pick<
-  PantryItemRow,
-  | 'version'
-  | 'id'
-  | 'itemName'
-  | 'itemId'
-  | 'quantity'
-  | 'heldQuantity'
-  | 'displayAmount'
-  | 'expiresOn'
-  | 'expiryKind'
-  | 'storageState'
-  | 'isLowStock'
-  | 'createdAt'
-  | 'updatedAt'
-  | 'storageLocation'
-  | 'unit'
->;
-
-/** One pantry as the device holds it. */
-export interface PantryRead {
-  id: string;
-  homeId: string;
-  name: string;
-  description: string | null;
-  isDefault: boolean;
-  version: number;
+/** One pantry as the device holds it, with its stacks and its home's locations. */
+export type PantryRead = PantryRow & {
   stats: ReturnType<typeof pantryCountsOf>;
-  items: PantryListItemNode[];
+  items: PantryItemRow[];
   storageLocations: HeldLocation[];
-}
+};
 
 /** A horizon past any stock's date, as `SoonestDatedItem` asks with. */
 const WHOLE_HORIZON_DAYS = 3650;
@@ -169,25 +144,6 @@ function ordered(
   });
 }
 
-const itemNodeOf = (row: PantryItemRow): PantryListItemNode => ({
-  __typename: 'PantryItem',
-  version: row.version,
-  id: row.id,
-  itemName: row.itemName,
-  itemId: row.itemId,
-  quantity: row.quantity,
-  heldQuantity: row.heldQuantity,
-  displayAmount: row.displayAmount,
-  expiresOn: row.expiresOn,
-  expiryKind: row.expiryKind,
-  storageState: row.storageState,
-  isLowStock: row.isLowStock,
-  createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
-  storageLocation: row.storageLocation,
-  unit: row.unit,
-});
-
 /**
  * One pantry from the replica: its stacks as the filters and order ask, its
  * counts derived by the API's rules over every stack held, and its home's
@@ -212,14 +168,9 @@ function readPantry(
     .map(row => decodeRow(PANTRY_ITEM_TABLE, row));
   const storageLocations = readHeldLocations(store, pantry.homeId);
   return {
-    id: pantry.id,
-    homeId: pantry.homeId,
-    name: pantry.name,
-    description: pantry.description,
-    isDefault: pantry.isDefault,
-    version: pantry.version,
+    ...pantry,
     stats: pantryCountsOf(stacks.map(counted), today, storageLocations),
-    items: ordered(filtered(stacks, filters, today), orderBy).map(itemNodeOf),
+    items: ordered(filtered(stacks, filters, today), orderBy),
     storageLocations,
   };
 }

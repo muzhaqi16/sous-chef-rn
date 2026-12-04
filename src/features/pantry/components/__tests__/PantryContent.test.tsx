@@ -23,7 +23,6 @@ import {
 } from '#components/providers/OverlayBackdropProvider';
 
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import type { PantryListNode } from '../pantryDisplay/renderItem';
 import type { PantryContentProps } from '../pantryDisplay/types';
 import { sortOptionLabelKey } from '../PantrySortModal';
 import { PantryContent } from '../PantryContent';
@@ -31,9 +30,7 @@ import { PantryContent } from '../PantryContent';
 /** The rows the screen hands over, each readable by its card from the replica. */
 function stocked(rows: PantryItemFixture[]) {
   landPantry({ id: 'p1', items: rows });
-  return heldStacks('p1').map(
-    (row): PantryListNode => ({ ...row, __typename: 'PantryItem' }),
-  );
+  return heldStacks('p1');
 }
 
 holdListsInReplica();

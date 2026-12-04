@@ -3,7 +3,7 @@ import type { ListRenderItemInfo } from '@shopify/flash-list';
 import { PantryItemCard } from '../PantryItemCard';
 import type { PantryListItemNode } from '#features/pantry/hooks/usePantryQuery';
 
-/** The `GetPantry` node shape: the direct fields the screen-level hooks read. */
+/** A stack as the pantry list holds it; each cell reads its own row by id. */
 export type PantryListNode = PantryListItemNode;
 
 /**
