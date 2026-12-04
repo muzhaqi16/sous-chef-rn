@@ -89,9 +89,8 @@ time, and what arrives during a pass joins it. It asks `syncScopes` and `mySyncP
   write only when its `LocalWrite` sets `settlesFromFeed` and it names that one row, dropping the layer
   without `commit`, as the page has placed the row; writes behind it move to the version it reached.
   Any other write replays and converges, so a miss costs a send. `applied` speaks for a row, not a write.
-- **`myShoppingListsEvents` stays** until a later change moves off it, for what the feed does not
-  hold. For a held list its line and collaborator events do nothing: those writers count, and the pull
-  that follows states the totals, so applying both counts a row twice.
+- **No event stream runs beside the feed**: its pokes are the one subscription, and what it does not
+  hold yet (meal plans, the account) is read again on a resync.
 - **A signal is taken up before its request is sent**, so one landing during a pull or a scopes read
   costs another, and a failed request puts it back. Cleared after the answer, a poke landing while a
   pull was out was lost until the next trigger.
@@ -148,10 +147,7 @@ members, PENDING invites and live storage locations.
   home's list and every held pantry's; then they leave the cache in one sweep (one `gc()`).
 - **Eviction is `dropHome`** (`src/domain/dropHome.ts`): the Home and the selection, with no
   announcement. `forgetHome` adds the announcement through `refetchEvents`, which imports the engine,
-  so the adapter can't use it. `userEvents` REMOVED_FROM_HOME still runs `forgetHome`, and a reconnect
-  resyncs anyway.
-- **`homeEvents` stands down** for a held home; `myMembership` follows the person's row by
-  normalization.
+  so the adapter can't use it.
 
 ## 2. Write path — the implemented pattern
 
@@ -384,11 +380,11 @@ row's absolute count ahead of the answer:
 **Cooking.** A recipe is cooked one way, from its page or a planned meal: `useRecipeCookingActions`
 under `RecipeCookFlow`. The review scales each draw once, by servings / `Recipe.servings`, and the
 confirm sends one `markRecipeAsCooked` with `exactStacks`, the stacks drawn and a cooking-log id minted
-once and queued with it, so a replay converges on that log and draws nothing twice. Its local write
-(`cookRecipe`) draws what the device can prove at once, as a use does; a draw only the server can
+once and queued with it, so a replay converges on that log and draws nothing twice. Its row mutator
+(`cookRows`) draws what the device can prove at once, as a use does; a draw only the server can
 convert waits. COOK-01's 12 eggs and 64 fl oz less 4 eggs and 16 fl oz read 8 and 48 at once and after
-any replay. A planned meal's cook names the meal and its version (C4), and the same layer shows the meal
-done with its `cookingLogId` (COOK-02, `docs/meal-planning.md`). A draw stops at what its stack holds,
+any replay. A planned meal's cook names the meal and its version (C4), and the meal shows done with its
+`cookingLogId` when the answer lands (COOK-02, `docs/meal-planning.md`). A draw stops at what its stack holds,
 so the result is read from the rows the cook recorded (`cookOutcome`), never from what was asked:
 
 - a stack another member emptied records no row, and is reported not deducted;
@@ -703,7 +699,7 @@ survives a restart) and recipe captures (`sous-chef-recipe-captures`).
 **Local replica.** It is the local replica that [`data-tiers-decision.md`](data-tiers-decision.md) decides every offline scope moves to. Shopping lists, homes and pantries
 are held as rows in one encrypted SQLite database (`src/replica/`, opened by
 `src/replica/localReplica.ts` over every scope a feed adapter declares in its `replica`) instead of Apollo's cache, which holds them only where the replica does not open. Each kind's feed lands its
-pages there through `src/apollo/feed/rowFeed.ts` (`feedOnReplica`: the kind's documents, tables and the rows a scope holds), reading documents of its own that select only stored columns, as the feed alone fills the replica. The list's writes change rows through `LIST_ROW_MUTATORS` in
+pages there through `src/apollo/feed/rowFeed.ts` (`feedOnReplicaOnly`: the kind's documents, tables and the rows a scope holds), reading documents of its own that select only stored columns, as the feed alone fills the replica. The list's writes change rows through `LIST_ROW_MUTATORS` in
 `offline/localWrites.ts` with the server's copy of each touched row shadowed until the write is answered,
 and the list's read hooks answer from it through selectors. The queue is unchanged: `PendingWrites` hands
 the row store the writes it binds. The spike, `spike-sqlite-shopping-list-store`, measures this against
@@ -884,8 +880,8 @@ were queueable. Areas, with what is worth knowing beyond the pattern:
   in the delta's transaction, and a replay answers the row with `converged: true`.
 - **Catalog:** storage locations (create, update, delete, default), stores, usual stores (ordered by
   `useUsualStoreWrites`' `writeOrder`).
-- **Home:** create (`writeLocalHome` with a placeholder owner membership, which goes with the layer
-  when the server's answer lands), update (`useUpdateHomeFields`), mark default. Delete, leave,
+- **Home:** create (`createHomeRows`: the home and a placeholder owner membership as rows, until the
+  server's answer lands), update (`useUpdateHomeFields`), mark default. Delete, leave,
   transfer, invites and membership are online-only.
 - **Meal plans:** plan and item create, update, toggle completed, delete, duplicate; meal templates and
   their items. An item create that collides on (mealPlanId, date, mealType, recipeId) returns the
@@ -1019,7 +1015,7 @@ replay only after their parent has landed — the drain reads the parent referen
 | Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `feedStorage.ts`; `src/features/shoppingList/offline/listFeed.ts`, `src/features/pantry/offline/pantryFeed.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | List shards                                        | `src/features/shoppingList/offline/listShards.ts`, `scopeStorage` in `ApolloCachePersistence.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Local row writers (`writeLocalEntity`)             | `src/apollo/utils/writeLocalEntity.ts`; `writeLocalPantryItem`, `writeLocalPantry` (`src/features/pantry/cache/`), `writeLocalHome` (`src/features/home/cache/optimisticHome.ts`), `writeLocalStorageLocation` (`src/features/catalog/hooks/useCreateStorageLocation.ts`), `writeLocalShoppingList` and `addLocalShoppingListItem` (`src/features/shoppingList/cache/`), `writeLocalRecipe` (`src/features/recipes/utils/recipeCacheWriters.ts`), `writeLocalFavorite` (`src/features/recipes/cache/favorites.ts`), `writeLocalMealPlan` (`src/features/mealPlan/cache/`), `writeLocalMealTemplate` and `addTemplateItemToCache` (`src/features/mealPlan/cache/`) |
+| Local row writers (`writeLocalEntity`)             | `src/apollo/utils/writeLocalEntity.ts`; `writeLocalPantryItem`, `writeLocalPantry` (`src/features/pantry/cache/`), `writeLocalStorageLocation` (`src/features/catalog/hooks/useCreateStorageLocation.ts`), `writeLocalShoppingList` and `addLocalShoppingListItem` (`src/features/shoppingList/cache/`), `writeLocalRecipe` (`src/features/recipes/utils/recipeCacheWriters.ts`), `writeLocalFavorite` (`src/features/recipes/cache/favorites.ts`), `writeLocalMealPlan` (`src/features/mealPlan/cache/`), `writeLocalMealTemplate` and `addTemplateItemToCache` (`src/features/mealPlan/cache/`) |
 | Field-edit write                                   | `src/apollo/pendingWrites/entityFields.ts`, `bindLocalWrite.ts`, `useLocalWrite.ts`; `src/apollo/utils/localFirstFields.ts` (`writeEntityFields`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Write-outcome settling and classification          | `src/apollo/utils/settleMutation.ts` (`settleMutation`, `settledStatus`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Optimistic-entity completeness guard               | `__tests__/apollo/optimisticEntityCompleteness.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |

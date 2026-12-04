@@ -21,7 +21,7 @@ import { UpdateDeviceDocument } from '#operations/auth/device.generated';
 import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
 import { GetMealPlanDocument } from '#features/mealPlan/screens/useMealPlan.generated';
 import { GetNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { operationNameOf } from '#apollo/utils/documentOperation';
@@ -139,15 +139,17 @@ describe('authLink', () => {
 
   describe('headers', () => {
     it('sends the API key and device ID on every request', async () => {
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers['x-api-key']).toBe('test-api-key');
       expect(headers['x-device-id']).toBe(thisDevice);
     });
 
     it('names the write, the same on a first send and a replay', async () => {
-      const first = await run(GetPantryDocument, { pendingWriteId: 'write-1' });
-      const replay = await run(GetPantryDocument, {
+      const first = await run(GetPantryItemDocument, {
+        pendingWriteId: 'write-1',
+      });
+      const replay = await run(GetPantryItemDocument, {
         pendingWriteId: 'write-1',
       });
 
@@ -156,7 +158,7 @@ describe('authLink', () => {
     });
 
     it('sends no operation id with no pending write', async () => {
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers).not.toHaveProperty('x-operation-id');
     });
@@ -167,7 +169,7 @@ describe('authLink', () => {
     it('omits the device id when storage has not opened', async () => {
       jest.spyOn(deviceIdentity, 'getDeviceId').mockReturnValueOnce(null);
 
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers).not.toHaveProperty('x-device-id');
       expect(headers['x-api-key']).toBe('test-api-key');
@@ -176,7 +178,7 @@ describe('authLink', () => {
     it('attaches the bearer token when one is held', async () => {
       useStore.setState({ accessToken: makeToken(3600) });
 
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers.authorization).toBe(
         `Bearer ${useStore.getState().accessToken}`,
@@ -187,7 +189,7 @@ describe('authLink', () => {
     it("sends a sign-in's own token while none is stored", async () => {
       const signInToken = makeToken(3600);
 
-      const headers = await run(GetPantryDocument, { signInToken });
+      const headers = await run(GetPantryItemDocument, { signInToken });
 
       expect(headers.authorization).toBe(`Bearer ${signInToken}`);
     });
@@ -195,7 +197,7 @@ describe('authLink', () => {
     it('never lets a sign-in token outrank the stored one', async () => {
       useStore.setState({ accessToken: makeToken(3600) });
 
-      const headers = await run(GetPantryDocument, {
+      const headers = await run(GetPantryItemDocument, {
         signInToken: makeToken(7200),
       });
 
@@ -205,7 +207,7 @@ describe('authLink', () => {
     });
 
     it('omits the authorization header when no token is held', async () => {
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers).not.toHaveProperty('authorization');
       // The unauthenticated request still identifies the client.
@@ -255,7 +257,7 @@ describe('authLink', () => {
     it('cancels the operation instead of sending it', async () => {
       sessionEnding();
 
-      const error = await runExpectingError(GetPantryDocument);
+      const error = await runExpectingError(GetPantryItemDocument);
 
       expect(error.message).toContain('Operation cancelled');
     });
@@ -265,9 +267,9 @@ describe('authLink', () => {
       sessionEnding();
 
       await expect(run(RefreshTokenDocument)).resolves.toBeDefined();
-      expect((await runExpectingError(GetPantryDocument)).message).toContain(
-        'Operation cancelled',
-      );
+      expect(
+        (await runExpectingError(GetPantryItemDocument)).message,
+      ).toContain('Operation cancelled');
     });
 
     // The sign-out's own device delete dispatches before the gate closes and
@@ -301,7 +303,7 @@ describe('authLink', () => {
     it('fires a server refresh', async () => {
       useStore.setState({ accessToken: makeToken(120) }); // inside the 5-minute buffer
 
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(mockedProactiveRefresh).toHaveBeenCalled();
       expect(useStore.getState().needsTokenRefresh).toBe(false);
@@ -319,7 +321,7 @@ describe('authLink', () => {
       let outcome: Headers = {};
       await withDeadline(
         done => {
-          void run(GetPantryDocument).then(headers => {
+          void run(GetPantryItemDocument).then(headers => {
             outcome = headers;
             done();
           });
@@ -338,7 +340,7 @@ describe('authLink', () => {
       const current = makeToken(120);
       useStore.setState({ accessToken: current });
 
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers.authorization).toBe(`Bearer ${current}`);
       expect(headers.authorization).not.toContain('new-token');
@@ -353,7 +355,7 @@ describe('authLink', () => {
     it('defers the refresh rather than attempting one', async () => {
       useStore.setState({ accessToken: makeToken(120) });
 
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(useStore.getState().needsTokenRefresh).toBe(true);
       expect(mockedProactiveRefresh).not.toHaveBeenCalled();
@@ -362,7 +364,7 @@ describe('authLink', () => {
     it('still sends the expiring token so a cached read can proceed', async () => {
       useStore.setState({ accessToken: makeToken(120) });
 
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers.authorization).toBe(
         `Bearer ${useStore.getState().accessToken}`,
@@ -378,7 +380,7 @@ describe('authLink', () => {
     ])('never invalidates the session for an %s token', async (_case, ttl) => {
       useStore.setState({ accessToken: makeToken(ttl) });
 
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(useStore.getState().accessToken).not.toBeNull();
     });
@@ -386,7 +388,7 @@ describe('authLink', () => {
     it('never invalidates the session for an undecodable token', async () => {
       useStore.setState({ accessToken: 'not-a-jwt' });
 
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(useStore.getState().accessToken).not.toBeNull();
     });
@@ -396,7 +398,7 @@ describe('authLink', () => {
     it('leaves a token outside the buffer alone', async () => {
       useStore.setState({ accessToken: makeToken(3600) });
 
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(mockedProactiveRefresh).not.toHaveBeenCalled();
       expect(useStore.getState().needsTokenRefresh).toBe(false);
@@ -407,7 +409,7 @@ describe('authLink', () => {
         accessToken: makeToken(REFRESH_BUFFER_MS / 1000 + 60),
       });
 
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(mockedProactiveRefresh).not.toHaveBeenCalled();
     });
@@ -417,7 +419,7 @@ describe('authLink', () => {
         accessToken: makeToken(REFRESH_BUFFER_MS / 1000 - 60),
       });
 
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(mockedProactiveRefresh).toHaveBeenCalled();
     });
@@ -425,7 +427,7 @@ describe('authLink', () => {
     it('refreshes an already-expired token', async () => {
       useStore.setState({ accessToken: makeToken(-60) });
 
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(mockedProactiveRefresh).toHaveBeenCalled();
     });
@@ -433,13 +435,13 @@ describe('authLink', () => {
     it('treats an undecodable token as expiring', async () => {
       useStore.setState({ accessToken: 'not-a-jwt' });
 
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(mockedProactiveRefresh).toHaveBeenCalled();
     });
 
     it('does not attempt a refresh when there is no token at all', async () => {
-      await run(GetPantryDocument);
+      await run(GetPantryItemDocument);
 
       expect(mockedProactiveRefresh).not.toHaveBeenCalled();
       expect(useStore.getState().needsTokenRefresh).toBe(false);
@@ -452,7 +454,7 @@ describe('authLink', () => {
       useStore.setState({ accessToken: expired });
       mockedProactiveRefresh.mockResolvedValue('rotated-token');
 
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers.authorization).toBe('Bearer rotated-token');
       expect(headers.authorization).not.toContain(expired);
@@ -467,7 +469,7 @@ describe('authLink', () => {
       );
       useStore.setState({ accessToken: makeToken(-60) });
 
-      const inFlight = run(GetPantryDocument);
+      const inFlight = run(GetPantryItemDocument);
       let settled = false;
       void inFlight.then(() => {
         settled = true;
@@ -488,7 +490,7 @@ describe('authLink', () => {
 
       const batch = await Promise.all(
         [
-          GetPantryDocument,
+          GetPantryItemDocument,
           MyFeatureFlagsDocument,
           GetRecipeDocument,
           GetNotificationsDocument,
@@ -512,7 +514,7 @@ describe('authLink', () => {
       useStore.setState({ accessToken: expired });
       mockedProactiveRefresh.mockResolvedValue(null);
 
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers.authorization).toBe(`Bearer ${expired}`);
       expect(useStore.getState().accessToken).not.toBeNull();
@@ -527,7 +529,7 @@ describe('authLink', () => {
       useStore.setState({ accessToken: expired });
       mockedProactiveRefresh.mockRejectedValue(new Error('Refresh failed'));
 
-      const headers = await run(GetPantryDocument);
+      const headers = await run(GetPantryItemDocument);
 
       expect(headers.authorization).toBe(`Bearer ${expired}`);
       expect(useStore.getState().accessToken).not.toBeNull();
@@ -541,7 +543,7 @@ describe('authLink', () => {
       mockedProactiveRefresh.mockRejectedValue(new Error('Refresh failed'));
 
       const batch = await Promise.all(
-        Array.from({ length: 6 }, () => run(GetPantryDocument)),
+        Array.from({ length: 6 }, () => run(GetPantryItemDocument)),
       );
 
       expect(batch.map(headers => headers.authorization)).toEqual(

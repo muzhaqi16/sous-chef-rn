@@ -52,10 +52,7 @@ mutation ConfirmProfileImageUpload($input: ConfirmProfileImageUploadInput!) {
   }
 }
 
-mutation ConfirmItemImageUpload(
-  $input: ConfirmItemImageUploadInput!
-  $today: LocalDate!
-) {
+mutation ConfirmItemImageUpload($input: ConfirmItemImageUploadInput!) {
   confirmItemImageUpload(input: $input) {
     __typename
     ... on ConfirmItemImageUploadPayload {

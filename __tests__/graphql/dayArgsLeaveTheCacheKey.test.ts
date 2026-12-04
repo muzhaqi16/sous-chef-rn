@@ -78,7 +78,7 @@ describe('a date stays out of the cache key', () => {
   it('finds the dated fields', () => {
     expect(fields).toEqual(
       expect.arrayContaining([
-        'Pantry.stats',
+        'Pantry.stockToConfirm',
         'Pantry.suggestions',
         'Query.recipeSuggestions',
       ]),

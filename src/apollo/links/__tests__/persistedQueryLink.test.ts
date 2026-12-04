@@ -9,7 +9,7 @@ import { Observable } from 'rxjs';
 import { persistedQueryLink } from '../persistedQueryLink';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { GetUnreadNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
 
 interface CapturedRequest {
@@ -61,9 +61,9 @@ describe('persistedQueryLink', () => {
     {
       // Deep fragment composition — exercises fragment ordering, which
       // sortTopLevelDefinitions must neutralize on both sides.
-      operationName: operationNameOf(GetPantryDocument),
-      document: GetPantryDocument,
-      variables: { id: 'pantry-1' },
+      operationName: operationNameOf(GetPantryItemDocument),
+      document: GetPantryItemDocument,
+      variables: { id: 'stack-1' },
     },
     {
       // Codegen emits this one's fragments in an order that differs from the

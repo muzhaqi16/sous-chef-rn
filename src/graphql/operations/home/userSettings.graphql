@@ -1,7 +1,4 @@
-mutation MarkHomeAsDefault(
-  $input: MarkHomeAsDefaultInput!
-  $today: LocalDate!
-) {
+mutation MarkHomeAsDefault($input: MarkHomeAsDefaultInput!) {
   markHomeAsDefault(input: $input) {
     __typename
     ... on MarkHomeAsDefaultPayload {

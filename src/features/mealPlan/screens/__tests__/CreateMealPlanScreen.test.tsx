@@ -7,27 +7,22 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
-  seedQuery,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { homesWithRole } from '#/test-utils/fixtures/homeFixtures';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toDateKey } from '#utils/dateUtils';
-import {
-  ErrorCode,
-  ErrorDisposition,
-  MembershipRole,
-} from '#graphql/generated/schemaTypes';
-import { GetHomesDocument } from '#operations/home/home.generated';
+import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
 import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { CreateMealPlanScreen } from '../CreateMealPlanScreen';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -43,6 +38,8 @@ const HOME = {
 };
 
 let log = operationLog();
+
+holdListsInReplica();
 
 type Profile = NonNullable<
   NonNullable<
@@ -65,10 +62,10 @@ function openCreate({
   answers?: ReturnType<typeof recordMock>[];
 } = {}) {
   const cache = makeCache();
-  seedQuery(cache, {
-    query: GetHomesDocument,
-    data: homesWithRole(homes, MembershipRole.Owner),
-  });
+  holdHomes(
+    homes.map(({ id, name }) => ({ id, name: name ?? id })),
+    ME,
+  );
   const dietaryProfile: Profile | null = profile
     ? {
         __typename: 'DietaryProfile',

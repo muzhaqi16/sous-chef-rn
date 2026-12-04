@@ -1,23 +1,18 @@
-/** Fetches the user's homes, preserves them across failures, computes stats. */
+/** Reads the user's homes and computes their stats. */
 
 import { useState } from 'react';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { getConnectionTotalCount } from '#utils/connectionUtils';
 import { useHomesRead } from './useHomesRead';
 
 /**
- * The client defaults supply the policies. Returns connection-shape nodes, so a
- * consumer wanting a flat pantry array calls
- * `extractNodes(home.pantriesConnection)` itself.
+ * Returns connection-shape nodes, so a consumer wanting a flat pantry array
+ * calls `extractNodes(home.pantriesConnection)` itself.
  */
 export function useHomeQuery() {
-  const { data, loading, error, refetch } = useHomesRead();
-  useApolloErrorLogger(GetHomesDocument, error);
+  const { data, loading, refetch } = useHomesRead();
 
-  // Preserve homes data even when the query fails, to prevent cascade
-  // failures. Each node carries `id` + `isDefault` directly.
+  // Each node carries `id` + `isDefault` directly.
   const homes = usePreservedNodes(data?.me?.homesConnection, 'GetHomes');
 
   // Derive default home from isDefault field (no separate query needed)
@@ -66,8 +61,7 @@ export function useHomeQuery() {
     homes,
     remoteDefaultHomeId,
     loading,
-    // A home list with zero homes is still an answer; a `data` the server
-    // answered with errors and no list is the failure, never "0 homes".
+    // A home list with zero homes is still an answer.
     hasResult: data?.me?.homesConnection != null || homes.length > 0,
     stats,
     refetch: memoizedRefetch,

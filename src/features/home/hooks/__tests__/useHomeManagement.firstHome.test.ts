@@ -13,9 +13,10 @@ import {
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   CreateHomeDocument,
-  GetHomesDocument,
   JoinHomeByCodeDocument,
 } from '#operations/home/home.generated';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { alertService } from '#services/alertService';
@@ -64,8 +65,12 @@ jest.mock('#store/useAppStore', () => ({
 
 jest.mock('#services/errorService');
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.useFakeTimers();
+  // A user with no homes at all.
+  holdHomes([]);
 });
 
 afterEach(() => {
@@ -77,27 +82,6 @@ beforeEach(() => {
   mockStoreState.selectedHomeId = null;
   mockStoreState.selectedPantryId = null;
 });
-
-/** A user with no homes at all. */
-const noHomesMock = () =>
-  recordMock(GetHomesDocument, {
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        homesConnection: {
-          __typename: 'HomeConnection',
-          edges: [],
-          totalCount: 0,
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-        },
-      },
-    },
-  });
 
 /**
  * The server echoes the id the CLIENT minted — that is what makes the create
@@ -115,15 +99,16 @@ const createdHomeMock = () =>
           __typename: 'Home',
           id: (vars.input as { id: string }).id,
           name: 'First Home',
-          // `createHome` makes a first home the account default on the server.
-          isDefault: true,
-          // Empty: the selected pantry is the client-minted one, read from the
-          // cache before its own request settles.
+          // Empty: the selected pantry is the client-minted one, read from its
+          // row before its own request settles.
           pantriesConnection: {
             __typename: 'PantryConnection',
             edges: [],
             totalCount: 0,
           },
+          // A new home has no invites, and no member but its creator.
+          invitesConnection: { edges: [], totalCount: 0 },
+          membersConnection: { edges: [], totalCount: 1 },
         },
       },
     }),
@@ -172,17 +157,11 @@ const joinedHomeMock = () =>
 
 describe('first home becomes the default', () => {
   it('adopts a newly created first home without MarkHomeAsDefault, and with no alert', async () => {
-    const homes = noHomesMock();
     const create = createdHomeMock();
     const markDefault = markDefaultMock();
 
     const { result } = renderHookWithApollo(() => useHomeManagement(), {
-      operationMocks: [
-        homes.mock,
-        create.mock,
-        createdPantryMock().mock,
-        markDefault.mock,
-      ],
+      operationMocks: [create.mock, createdPantryMock().mock, markDefault.mock],
     });
 
     await drainTimers();
@@ -192,7 +171,7 @@ describe('first home becomes the default', () => {
 
     const mintedId = (create.fired[0] as { input: { id: string } }).input.id;
     expect(mockStoreState.setSelectedHomeId).toHaveBeenCalledWith(mintedId);
-    // The client-minted default pantry, adopted from the cache.
+    // The client-minted default pantry, adopted from its row.
     expect(mockStoreState.setSelectedPantryId).toHaveBeenCalledWith(
       expect.any(String),
     );
@@ -203,11 +182,10 @@ describe('first home becomes the default', () => {
   });
 
   it('selects a joined first home without MarkHomeAsDefault', async () => {
-    const homes = noHomesMock();
     const markDefault = markDefaultMock();
 
     const { result } = renderHookWithApollo(() => useHomeManagement(), {
-      operationMocks: [homes.mock, joinedHomeMock().mock, markDefault.mock],
+      operationMocks: [joinedHomeMock().mock, markDefault.mock],
     });
 
     await drainTimers();

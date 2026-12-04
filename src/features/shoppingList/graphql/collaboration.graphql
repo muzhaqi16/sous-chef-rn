@@ -70,9 +70,3 @@ mutation DeclineShoppingListInvite($input: DeclineShoppingListInviteInput!) {
     }
   }
 }
-
-# NOTE: The former `CollaborationChanges($listId)` subscription has been folded
-# into `myShoppingListsEvents` (see shoppingList.graphql) as the
-# COLLABORATION_CHANGED subtype — one user-scoped stream now carries collaborator
-# lifecycle alongside item/list/status events, keeping the per-user concurrent-
-# subscription count low (the server caps it cluster-wide).

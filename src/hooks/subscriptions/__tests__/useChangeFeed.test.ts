@@ -1,12 +1,14 @@
 import { ApolloLink } from '@apollo/client';
 import { Observable } from 'rxjs';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { errorService } from '#services/errorService';
 import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
+import { clearPositions } from '#apollo/feed/feedPositions';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { feedKeeps, useChangeFeed } from '../useChangeFeed';
+import { useChangeFeed } from '../useChangeFeed';
 
 jest.mock('#apollo/feed/feedEngine', () => ({
   feedEngine: { start: jest.fn(), stop: jest.fn(), receivePoke: jest.fn() },
@@ -48,22 +50,40 @@ describe('the kinds the feed asks for', () => {
   });
 });
 
-describe('whether the feed keeps a home', () => {
-  const HOME = 'home-1';
-  const hold = () =>
-    holdPosition(HOME, {
-      kind: SyncScopeKind.Home,
-      cursor: 'c',
-      snapshotAt: Date.now(),
+describe('a failure of the live channel', () => {
+  // The device's only subscription: refused, it gets no live updates at all.
+  it('is reported when the transport did not cause it', async () => {
+    jest.useFakeTimers();
+    const report = jest.spyOn(errorService, 'reportError').mockImplementation();
+    const refusing = new ApolloLink(
+      () =>
+        new Observable(observer => {
+          observer.next({
+            errors: [
+              {
+                message: 'Too many subscriptions',
+                extensions: { code: 'SUBSCRIPTION_LIMIT_EXCEEDED' },
+              },
+            ],
+          });
+          observer.complete();
+        }),
+    );
+
+    renderHookWithApollo(() => useChangeFeed('user-1'), {
+      operationMocks: [],
+      links: [refusing],
     });
+    await drainTimers();
 
-  it('keeps a home it holds a position for', () => {
-    hold();
-
-    expect(feedKeeps(HOME)).toBe(true);
-  });
-
-  it('keeps no home it holds no position for', () => {
-    expect(feedKeeps(HOME)).toBe(false);
+    expect(report).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        operation: 'subscriptionError',
+        subscription: operationNameOf(FeedPokesDocument),
+      }),
+    );
+    report.mockRestore();
+    jest.useRealTimers();
   });
 });

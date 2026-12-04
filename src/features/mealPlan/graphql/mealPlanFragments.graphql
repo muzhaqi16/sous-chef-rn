@@ -1,8 +1,8 @@
 # Canonical shape for a MealPlan list-card.
-# Spread by: mealPlan.graphql (GetMealPlans, MealPlanForEvent, CreateMealPlan,
-#   UpdateMealPlan) and useMealPlan.graphql (CurrentMealPlan) — 5 operations
+# Spread by: mealPlan.graphql (GetMealPlans, CreateMealPlan, UpdateMealPlan)
+#   and useMealPlan.graphql (CurrentMealPlan) — 4 operations
 # Read via useFragment by: useMealPlans.ts
-# Kept shared — all 5 consumers need the identical list-card shape.
+# Kept shared — all 4 consumers need the identical list-card shape.
 fragment MealPlanDisplay on MealPlan {
   id
   name
@@ -28,11 +28,6 @@ fragment MealPlanDisplay on MealPlan {
     version
     id
     name
-    myMembership {
-      version
-      id
-      role
-    }
   }
   # Direct owner — drives OWNER permission gating (see mealPlanPermissions).
   user {
@@ -54,7 +49,7 @@ fragment MealPlanDisplay on MealPlan {
 
 # Canonical shape for a MealTemplate.
 # Spread by: mealTemplate.graphql (GetMealTemplates, GetMealTemplate,
-#   MealTemplateForEvent, CreateMealTemplate, UpdateMealTemplate)
+#   CreateMealTemplate, UpdateMealTemplate)
 # Read via useFragment by: TemplateCard.tsx; via cache.readFragment by:
 #   useMealTemplateActions.ts (deleteTemplate snapshot),
 #   useMealTemplateEditor.ts (optimistic local-first create write)
@@ -75,11 +70,6 @@ fragment MealTemplateDisplay on MealTemplate {
     version
     id
     name
-    myMembership {
-      version
-      id
-      role
-    }
   }
   user {
     id
@@ -89,8 +79,7 @@ fragment MealTemplateDisplay on MealTemplate {
 }
 
 # Canonical shape for a MealTemplateItem.
-# Spread by: mealTemplate.graphql (GetMealTemplate, UpdateMealTemplateItem),
-#   useMealPlanSubscriptions.graphql (MealTemplateItemsForEvent)
+# Spread by: mealTemplate.graphql (GetMealTemplate, UpdateMealTemplateItem)
 # Read via useFragment by: useMealTemplate.ts
 # Kept shared — every consumer needs the identical item shape.
 fragment MealTemplateItemFragment on MealTemplateItem {

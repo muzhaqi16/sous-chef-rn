@@ -1,11 +1,11 @@
 import { act } from '@testing-library/react-native';
-import { gql } from '@apollo/client';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
-  seedCache,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import { heldBatch } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { alertService } from '#services/alertService';
 import { ErrorCode, UnitType } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
@@ -21,39 +21,33 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-const BATCH = gql`
-  fragment TestBatchSize on PantryItemBatch {
-    netWeight
-    remainingNetWeight
-  }
-`;
+const STACK = {
+  __typename: 'PantryItem',
+  id: 'pi-1',
+  pantryId: 'pantry-1',
+  version: 4,
+  portionUnitId: null,
+  netWeightUnit: { __typename: 'Unit', id: 'u-oz' },
+};
 
-// Only what a screen that offers the correction has cached: nothing the
-// response alone carries.
-function seed() {
-  return seedCache([
-    {
-      __typename: 'PantryItem',
-      id: 'pi-1',
-      version: 4,
-      portionUnitId: null,
-      netWeightUnit: { __typename: 'Unit', id: 'u-oz' },
-    },
+holdListsInReplica();
+
+// Only what a screen that offers the correction holds: nothing the response
+// alone carries.
+beforeEach(() => {
+  landListSeed([
+    STACK,
     {
       __typename: 'PantryItemBatch',
       id: 'b-1',
+      pantryItemId: 'pi-1',
       netWeight: 32,
       remainingNetWeight: 16,
     },
   ]);
-}
+});
 
-const readBatch = (cache: ReturnType<typeof seed>) =>
-  cache.readFragment<{ netWeight: number; remainingNetWeight: number }>({
-    optimistic: true,
-    id: cache.identify({ __typename: 'PantryItemBatch', id: 'b-1' }),
-    fragment: BATCH,
-  });
+const readBatch = () => heldBatch('b-1');
 
 const correction = {
   pantryItemId: 'pi-1',
@@ -73,7 +67,6 @@ it('sends the batch, its size, the stack version and an idempotency key', async 
     },
   });
   const { result } = renderHookWithApollo(() => useCorrectPackageSize(), {
-    cache: seed(),
     operationMocks: [m.mock],
   });
 
@@ -93,18 +86,15 @@ it('sends the batch, its size, the stack version and an idempotency key', async 
         // Without the key a queued replay writes the history row twice.
         idempotencyKey: expect.any(String),
       },
-      today: expect.any(String),
     },
   ]);
 });
 
 it('keeps the same fraction of the package: 16 of 32 oz becomes 11 of 22', async () => {
-  const cache = seed();
   const m = recordMock(CorrectPantryItemPackageSizeDocument, {
     data: { correctPantryItemPackageSize: null },
   });
   const { result } = renderHookWithApollo(() => useCorrectPackageSize(), {
-    cache,
     operationMocks: [m.mock],
   });
 
@@ -112,18 +102,16 @@ it('keeps the same fraction of the package: 16 of 32 oz becomes 11 of 22', async
     await result.current.correctPackageSize(correction);
   });
 
-  expect(readBatch(cache)).toEqual(
+  expect(readBatch()).toEqual(
     expect.objectContaining({ netWeight: 22, remainingNetWeight: 11 }),
   );
 });
 
 it('waits for the server when the size is stated in another unit', async () => {
-  const cache = seed();
   const m = recordMock(CorrectPantryItemPackageSizeDocument, {
     data: { correctPantryItemPackageSize: null },
   });
   const { result } = renderHookWithApollo(() => useCorrectPackageSize(), {
-    cache,
     operationMocks: [m.mock],
   });
 
@@ -136,13 +124,12 @@ it('waits for the server when the size is stated in another unit', async () => {
   });
 
   // The batch records its size in oz; only the server converts grams.
-  expect(readBatch(cache)).toEqual(
+  expect(readBatch()).toEqual(
     expect.objectContaining({ netWeight: 32, remainingNetWeight: 16 }),
   );
 });
 
 it('restores the batch and says why when the correction is refused', async () => {
-  const cache = seed();
   const m = recordMock(CorrectPantryItemPackageSizeDocument, {
     data: {
       correctPantryItemPackageSize: {
@@ -154,7 +141,6 @@ it('restores the batch and says why when the correction is refused', async () =>
     },
   });
   const { result } = renderHookWithApollo(() => useCorrectPackageSize(), {
-    cache,
     operationMocks: [m.mock],
   });
 
@@ -164,7 +150,7 @@ it('restores the batch and says why when the correction is refused', async () =>
   });
 
   expect(refused).toBe(t('errors.field.packageSize'));
-  expect(readBatch(cache)).toEqual(
+  expect(readBatch()).toEqual(
     expect.objectContaining({ netWeight: 32, remainingNetWeight: 16 }),
   );
   expect(alertService.alert).not.toHaveBeenCalled();
@@ -179,12 +165,10 @@ describe('a count of what a package holds', () => {
   };
 
   it('defines what the stack is used by, and leaves its size alone', async () => {
-    const cache = seed();
     const update = recordMock(UpdatePantryItemDocument, {
       data: { updatePantryItem: null },
     });
     const { result } = renderHookWithApollo(() => useCorrectPackageSize(), {
-      cache,
       operationMocks: [update.mock],
     });
 
@@ -203,31 +187,20 @@ describe('a count of what a package holds', () => {
             portionsPerTrackingUnit: 10,
           },
         },
-        today: expect.any(String),
         batchesFirst: 100,
       },
     ]);
-    expect(readBatch(cache)).toEqual(
+    expect(readBatch()).toEqual(
       expect.objectContaining({ netWeight: 32, remainingNetWeight: 16 }),
     );
   });
 
   it('corrects the batch when the stack is already used by that unit', async () => {
-    const cache = seed();
-    seedFragment(cache, {
-      fragment: gql`
-        fragment TestPortion on PantryItem {
-          id
-          portionUnitId
-        }
-      `,
-      data: { __typename: 'PantryItem', id: 'pi-1', portionUnitId: 'u-can' },
-    });
+    landListSeed([{ ...STACK, portionUnitId: 'u-can' }]);
     const correct = recordMock(CorrectPantryItemPackageSizeDocument, {
       data: { correctPantryItemPackageSize: null },
     });
     const { result } = renderHookWithApollo(() => useCorrectPackageSize(), {
-      cache,
       operationMocks: [correct.mock],
     });
 
@@ -255,7 +228,6 @@ describe('a count of what a package holds', () => {
       },
     });
     const { result } = renderHookWithApollo(() => useCorrectPackageSize(), {
-      cache: seed(),
       operationMocks: [update.mock],
     });
 

@@ -17,7 +17,40 @@ import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 
 type HomeConnection = NonNullable<GetHomesQuery['me']>['homesConnection'];
-type HomeNode = HomeConnection['edges'][number]['node'];
+type HomeEdge = HomeConnection['edges'][number];
+
+/** The viewer's own membership, as a held home carries it. */
+export type ViewerMembership = { __typename: 'Membership' } & Pick<
+  HomeMembershipRow,
+  | 'version'
+  | 'id'
+  | 'role'
+  | 'canManageHome'
+  | 'canViewPantry'
+  | 'canEditPantry'
+  | 'canAddItems'
+  | 'canRemoveItems'
+  | 'canInviteOthers'
+  | 'sharesDietaryNeeds'
+>;
+
+/** A listed home with what the rows derive: the default flag and the viewer's membership. */
+export type HeldHome = HomeEdge['node'] & {
+  isDefault: boolean;
+  myMembership: ViewerMembership | null;
+};
+
+/** The person's homes, in the shape `GetHomes` answers with the derived fields. */
+export interface HeldHomes {
+  __typename: 'Query';
+  me: {
+    __typename: 'User';
+    id: string;
+    homesConnection: Omit<HomeConnection, 'edges'> & {
+      edges: (Omit<HomeEdge, 'node'> & { node: HeldHome })[];
+    };
+  } | null;
+}
 
 // A position's kind is the feed's string.
 const HOME_KIND: string = SyncScopeKind.Home;
@@ -36,7 +69,7 @@ const groupBy = <T extends { homeId: string }>(rows: readonly T[]) => {
 const myMembershipOf = (
   members: readonly HomeMembershipRow[],
   userId: string | null,
-): HomeNode['myMembership'] => {
+): ViewerMembership | null => {
   const mine = members.find(member => member.userId === userId);
   if (!mine) return null;
   return {
@@ -50,6 +83,7 @@ const myMembershipOf = (
     canAddItems: mine.canAddItems,
     canRemoveItems: mine.canRemoveItems,
     canInviteOthers: mine.canInviteOthers,
+    sharesDietaryNeeds: mine.sharesDietaryNeeds,
   };
 };
 
@@ -63,7 +97,7 @@ function readHomes(
   store: RowStore,
   userId: string | null,
   defaultHomeId: string | null,
-): GetHomesQuery {
+): HeldHomes {
   const homes = store
     .read(`SELECT * FROM ${HOME_TABLE.name} ORDER BY createdAt, id`)
     .map(row => decodeRow(HOME_TABLE, row));
@@ -78,7 +112,7 @@ function readHomes(
       .map(row => decodeRow(PANTRY_TABLE, row)),
   );
   const pantriesHeld = holdsKind(store, PANTRY_KIND);
-  const homesConnection: HomeConnection = {
+  const homesConnection: NonNullable<HeldHomes['me']>['homesConnection'] = {
     __typename: 'HomeConnection',
     totalCount: homes.length,
     edges: homes.map(home => {
@@ -157,7 +191,7 @@ export function useRowHomes({
     open => holdsKind(open, HOME_KIND),
     false,
   );
-  const data = useTableRead<GetHomesQuery | undefined>(
+  const data = useTableRead<HeldHomes | undefined>(
     active && held ? store : null,
     [
       HOME_TABLE.name,

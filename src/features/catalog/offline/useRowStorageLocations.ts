@@ -15,15 +15,31 @@ import { useTableRead } from '#replica/useLiveRows';
 // A position's kind is the feed's string.
 const HOME_KIND: string = SyncScopeKind.Home;
 
+type LocationsHome = NonNullable<GetStorageLocationsQuery['home']>;
+type LocationConnection = LocationsHome['storageLocationsConnection'];
+type LocationEdge = LocationConnection['edges'][number];
+
+/** A location with the count of the stacks held in it. */
+export type HeldLocation = LocationEdge['node'] & { currentItemCount: number };
+
+/** A home's locations, in the shape `GetStorageLocations` answers, with counts. */
+export interface HeldLocations {
+  __typename: 'Query';
+  home:
+    | (Omit<LocationsHome, 'storageLocationsConnection'> & {
+        storageLocationsConnection: Omit<LocationConnection, 'edges'> & {
+          edges: (Omit<LocationEdge, 'node'> & { node: HeldLocation })[];
+        };
+      })
+    | null;
+}
+
 /**
  * A home's locations as `GetStorageLocations` answers them, from the replica:
  * a parent's name is its row's, and a location's item count is the stacks
  * held in it. A home whose row is not held is not found.
  */
-function readLocations(
-  store: RowStore,
-  homeId: string,
-): GetStorageLocationsQuery {
+function readLocations(store: RowStore, homeId: string): HeldLocations {
   const [heldHome] = store.read(
     `SELECT * FROM ${HOME_TABLE.name} WHERE id = ?`,
     [homeId],
@@ -111,7 +127,7 @@ export function useRowStorageLocations(
     open => holdsKind(open, HOME_KIND),
     false,
   );
-  const data = useTableRead<GetStorageLocationsQuery | undefined>(
+  const data = useTableRead<HeldLocations | undefined>(
     homeId && held ? store : null,
     [HOME_TABLE.name, STORAGE_LOCATION_TABLE.name, PANTRY_ITEM_TABLE.name],
     `locations:${homeId ?? ''}`,

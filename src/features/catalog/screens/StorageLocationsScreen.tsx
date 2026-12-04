@@ -13,7 +13,7 @@ import {
   type StorageLocationInitialData,
 } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLocationForm';
-import type { GetStorageLocationsQuery } from '#features/catalog/graphql/storageLocation.generated';
+import type { HeldLocation } from '#features/catalog/offline/useRowStorageLocations';
 import { StyleSheet } from 'react-native-unistyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
@@ -26,10 +26,8 @@ type RouteParams = {
   homeId: string;
 };
 
-/** Flat storage-location node from `GetStorageLocations` — the richest shape. */
-type FlatStorageLocationNode = NonNullable<
-  GetStorageLocationsQuery['home']
->['storageLocationsConnection']['edges'][number]['node'];
+/** Flat storage-location node, as the replica holds it — the richest shape. */
+type FlatStorageLocationNode = HeldLocation;
 
 /**
  * What the render/edit/delete handlers take: flat rows and the derived tree

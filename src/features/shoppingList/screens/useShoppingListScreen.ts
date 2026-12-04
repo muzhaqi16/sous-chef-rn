@@ -4,6 +4,7 @@ import { useUser } from '#store/useAppStore';
 import { requirePlatform } from '#platform/install';
 import { isShoppingListOwner } from '#features/shoppingList/utils/ownershipHelpers';
 import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';
+import { useViewerHomeRoles } from '#features/home/hooks/useViewerMembership';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { isResourceAccessLostError } from '#utils/errors/graphqlErrors';
 import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
@@ -101,12 +102,16 @@ export function useShoppingListScreen() {
     rawPurchasedItems: filteredPurchasedItems,
   });
 
+  const homeRoles = useViewerHomeRoles();
   const listDataWithOwnership = lists.map(list => {
     const isOwner = isShoppingListOwner(list, user?.id);
     return {
       ...list,
       _isOwner: isOwner,
-      _canDelete: canDeleteShoppingList(isOwner, list.home?.myMembership?.role),
+      _canDelete: canDeleteShoppingList(
+        isOwner,
+        list.homeId ? homeRoles.get(list.homeId) : undefined,
+      ),
     };
   });
 

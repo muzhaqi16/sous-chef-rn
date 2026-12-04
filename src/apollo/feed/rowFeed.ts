@@ -3,11 +3,7 @@ import {
   SyncPageStatus,
   type SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
-import {
-  writePosition,
-  writeReach,
-  type ReplicaScope,
-} from '#replica/localReplica';
+import { writePosition, writeReach } from '#replica/localReplica';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import type { RowTable } from '#replica/rowTables';
@@ -246,39 +242,5 @@ export function feedOnReplicaOnly(spec: RowFeedSpec): FeedAdapter {
       current()?.holdsStoredRows(cache, id) ?? false,
     reached: ids => current()?.reached?.(ids),
     replica: { kind: spec.kind, tables: spec.tables },
-  };
-}
-
-/**
- * A scope's feed: the replica's while it is open, `apollo`'s otherwise, with
- * the scope's tables declared for the replica.
- */
-export function feedOnReplica(
-  spec: RowFeedSpec,
-  apollo: FeedAdapter,
-): FeedAdapter {
-  let built: { rows: RowWrites; feed: FeedAdapter } | null = null;
-  const current = (): FeedAdapter => {
-    const rows = heldReplicaWrites();
-    const store = heldReplica();
-    if (!rows || !store) return apollo;
-    if (built?.rows !== rows) {
-      built = { rows, feed: rowFeedAdapter(spec, rows, store) };
-    }
-    return built.feed;
-  };
-  const replica: ReplicaScope = {
-    kind: spec.kind,
-    tables: spec.tables,
-  };
-  return {
-    kind: spec.kind,
-    pull: (client, scopes) => current().pull(client, scopes),
-    snapshot: (client, id) => current().snapshot(client, id),
-    evict: (cache, id) => current().evict(cache, id),
-    isOnScreen: id => current().isOnScreen(id),
-    holdsStoredRows: (cache, id) => current().holdsStoredRows(cache, id),
-    reached: ids => current().reached?.(ids),
-    replica,
   };
 }

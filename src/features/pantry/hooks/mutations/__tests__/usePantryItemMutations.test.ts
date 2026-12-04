@@ -1,13 +1,12 @@
 'use no memo';
 
-import { gql } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
+import { heldStacks, landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { DeletePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { usePantryItemMutations } from '../usePantryItemMutations';
@@ -18,17 +17,12 @@ jest.mock('#utils/generateId', () => ({
   generateId: () => 'mock-id',
 }));
 
-jest.mock('#services/subscriptions/SubscriptionService', () => ({
-  subscriptionService: {
-    registerPendingDelete: jest.fn(),
-    unregisterPendingDelete: jest.fn(),
-  },
-}));
-
 const defaultOptions = {
   pantryId: 'pantry-1',
   refetch: jest.fn().mockResolvedValue(undefined),
 };
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -56,122 +50,7 @@ function convergedDeleteMock() {
   });
 }
 
-const PANTRY = gql`
-  query SeedPantryForDelete($id: ID!) {
-    pantry(id: $id) {
-      __typename
-      id
-      stats {
-        __typename
-        totalItems
-      }
-      itemsConnection {
-        __typename
-        totalCount
-        edges {
-          __typename
-          cursor
-          node {
-            __typename
-            id
-          }
-        }
-      }
-    }
-  }
-`;
-
-interface SeededPantry {
-  pantry: {
-    stats: { totalItems: number };
-    itemsConnection: { edges: { node: { id: string } }[] };
-  } | null;
-}
-
-function seededCache(itemIds: string[]) {
-  const cache = makeCache();
-  seedQuery(cache, {
-    query: PANTRY,
-    variables: { id: 'pantry-1' },
-    data: {
-      pantry: {
-        __typename: 'Pantry',
-        id: 'pantry-1',
-        stats: { __typename: 'PantryStats', totalItems: itemIds.length },
-        itemsConnection: {
-          __typename: 'PantryItemConnection',
-          totalCount: itemIds.length,
-          edges: itemIds.map(id => ({
-            __typename: 'PantryItemEdge',
-            cursor: id,
-            node: { __typename: 'PantryItem', id },
-          })),
-        },
-      },
-    },
-  });
-  return cache;
-}
-
-function readPantry(cache: ReturnType<typeof makeCache>) {
-  return cache.readQuery<SeededPantry>({
-    optimistic: true,
-    query: PANTRY,
-    variables: { id: 'pantry-1' },
-  })?.pantry;
-}
-
-function deleteErrorMock() {
-  return recordMock(DeletePantryItemDocument, {
-    error: new Error('Delete failed'),
-  });
-}
-
 describe('usePantryItemMutations', () => {
-  it('removeItem registers pending delete before mutation', async () => {
-    const {
-      subscriptionService,
-    } = require('#services/subscriptions/SubscriptionService');
-    const m = deleteMock();
-
-    const { result } = renderHookWithApollo(
-      () => usePantryItemMutations(defaultOptions),
-      { operationMocks: [m.mock] },
-    );
-
-    await act(async () => {
-      await result.current.removeItem('item-1');
-    });
-
-    expect(subscriptionService.registerPendingDelete).toHaveBeenCalledWith(
-      'item-1',
-      'pantry-1',
-      'PantryItem',
-      'Pantry',
-      'itemsConnection',
-    );
-  });
-
-  it('removeItem unregisters pending delete after success', async () => {
-    const {
-      subscriptionService,
-    } = require('#services/subscriptions/SubscriptionService');
-    const m = deleteMock();
-
-    const { result } = renderHookWithApollo(
-      () => usePantryItemMutations(defaultOptions),
-      { operationMocks: [m.mock] },
-    );
-
-    await act(async () => {
-      await result.current.removeItem('item-1');
-    });
-
-    expect(subscriptionService.unregisterPendingDelete).toHaveBeenCalledWith(
-      'item-1',
-    );
-  });
-
   it('removeItem does nothing when pantryId is undefined', async () => {
     const m = deleteMock();
     const { result } = renderHookWithApollo(
@@ -188,30 +67,6 @@ describe('usePantryItemMutations', () => {
     });
 
     expect(m.fired).toEqual([]);
-  });
-
-  it('removeItem unregisters pending delete on error', async () => {
-    const {
-      subscriptionService,
-    } = require('#services/subscriptions/SubscriptionService');
-    const m = deleteErrorMock();
-
-    const { result } = renderHookWithApollo(
-      () => usePantryItemMutations(defaultOptions),
-      { operationMocks: [m.mock] },
-    );
-
-    await act(async () => {
-      try {
-        await result.current.removeItem('item-1');
-      } catch {
-        // Expected - removeItem re-throws the error
-      }
-    });
-
-    expect(subscriptionService.unregisterPendingDelete).toHaveBeenCalledWith(
-      'item-1',
-    );
   });
 
   it('removeItem treats an item already gone as removed, not as a failure', async () => {
@@ -244,12 +99,15 @@ describe('usePantryItemMutations', () => {
 
   it('removeItem treats a converged delete as removed, with nothing to restore', async () => {
     const { alertService } = require('#services/alertService');
-    const cache = seededCache(['item-1', 'item-2']);
+    landPantry({
+      id: 'pantry-1',
+      items: [{ id: 'item-1' }, { id: 'item-2' }],
+    });
     const m = convergedDeleteMock();
 
     const { result } = renderHookWithApollo(
       () => usePantryItemMutations(defaultOptions),
-      { operationMocks: [m.mock], cache },
+      { operationMocks: [m.mock] },
     );
 
     let removed: boolean | undefined;
@@ -258,43 +116,25 @@ describe('usePantryItemMutations', () => {
     });
 
     expect(removed).toBe(true);
-    expect(
-      readPantry(cache)?.itemsConnection.edges.map(e => e.node.id),
-    ).toEqual(['item-2']);
+    expect(heldStacks('pantry-1').map(stack => stack.id)).toEqual(['item-2']);
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(defaultOptions.refetch).not.toHaveBeenCalled();
   });
 
-  it('removeItem drops the pantry count by exactly one for a row it removes', async () => {
-    const cache = seededCache(['item-1', 'item-2']);
+  it('removeItem leaves the other stacks alone when the row is already gone', async () => {
+    // Another device took the row before the user's delete.
+    landPantry({ id: 'pantry-1', items: [{ id: 'item-2' }] });
     const m = convergedDeleteMock();
 
     const { result } = renderHookWithApollo(
       () => usePantryItemMutations(defaultOptions),
-      { operationMocks: [m.mock], cache },
+      { operationMocks: [m.mock] },
     );
 
     await act(async () => {
       await result.current.removeItem('item-1');
     });
 
-    expect(readPantry(cache)?.stats.totalItems).toBe(1);
-  });
-
-  it('removeItem leaves the pantry count alone when the row is already gone', async () => {
-    // A realtime removal took the row, and its count, before the user's delete.
-    const cache = seededCache(['item-2']);
-    const m = convergedDeleteMock();
-
-    const { result } = renderHookWithApollo(
-      () => usePantryItemMutations(defaultOptions),
-      { operationMocks: [m.mock], cache },
-    );
-
-    await act(async () => {
-      await result.current.removeItem('item-1');
-    });
-
-    expect(readPantry(cache)?.stats.totalItems).toBe(1);
+    expect(heldStacks('pantry-1').map(stack => stack.id)).toEqual(['item-2']);
   });
 });

@@ -22,6 +22,7 @@ import {
   MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { todayKey } from '#utils/dateUtils';
 import type { DocumentNode } from 'graphql';
 import type { QueuedMutation } from '#apollo/offlineQueue/types';
@@ -82,16 +83,16 @@ describe('prepareReplay', () => {
 
     await expect(
       prepare(queued(AdjustPantryItemQuantityDocument, variables)),
-    ).resolves.toEqual({ ...variables, today: todayKey() });
+    ).resolves.toEqual(variables);
     expect(
       hasReplayPreparation(operationNameOf(AdjustPantryItemQuantityDocument)),
     ).toBe(false);
   });
 
-  it('counts totals on the day the replay runs, not the day it was queued', async () => {
+  it('reads back on the day the replay runs, not the day it was queued', async () => {
     const replayed = await prepare(
-      queued(UpdatePantryItemDocument, {
-        input: { id: 'row-1', itemName: 'Oat milk', version: 2 },
+      queued(RecordPantryStockCheckDocument, {
+        input: { pantryId: 'pantry-1', idempotencyKey: 'check-1', entries: [] },
         today: '2026-01-01',
       }),
     );
@@ -109,11 +110,9 @@ describe('prepareReplay', () => {
           idempotencyKey: 'key-1',
           today: '2026-01-01',
         },
-        today: '2026-01-01',
       }),
     );
 
-    expect(replayed.today).toBe(todayKey());
     expect(replayed.input).toMatchObject({ today: '2026-01-01' });
   });
 

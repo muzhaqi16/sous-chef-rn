@@ -21,7 +21,8 @@ import {
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
-import { DietarySharingHomesDocument } from '#features/profile/hooks/useDietarySharing.generated';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { DietaryRestrictionSelector } from '#features/profile/components/DietaryRestrictionSelector';
 import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
 import { CookingPreferencesSheet } from '#features/profile/components/CookingPreferencesSheet/CookingPreferencesSheet';
@@ -40,15 +41,6 @@ type Profile = NonNullable<
   >['dietaryProfile']
 >;
 type Restriction = NonNullable<NonNullable<Profile['restrictions']>[number]>;
-type SharingEdge = NonNullable<
-  NonNullable<
-    NonNullable<
-      NonNullable<
-        MockDataFor<typeof DietarySharingHomesDocument>['me']
-      >['homesConnection']
-    >['edges']
-  >[number]
->;
 
 const VEGETARIAN: Restriction = {
   __typename: 'DietaryRestriction',
@@ -108,60 +100,22 @@ async function openDietary({
           data: { me: { __typename: 'User', id: ME, dietaryProfile: profile } },
         }),
       ];
-  const homesRead = recordMock(DietarySharingHomesDocument, {
-    held: profileFails,
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        homesConnection: {
-          __typename: 'HomeConnection',
-          edges: homes.map(
-            (name): SharingEdge => ({
-              __typename: 'HomeEdge',
-              cursor: name,
-              node: {
-                __typename: 'Home',
-                version: 1,
-                id: `home-${name}`,
-                name,
-                myMembership: {
-                  version: 1,
-                  id: `member-${name}`,
-                  sharesDietaryNeeds: false,
-                },
-              },
-            }),
-          ),
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-        },
-      },
-    },
-  });
+  holdHomes(
+    homes.map(name => ({ id: `home-${name}`, name })),
+    ME,
+  );
   renderWithApollo(<DietaryProfileScreen />, {
     links: [log.link],
     operationMocks: [
       ...answers.map(answer => answer.mock),
       ...read.map(each => each.mock),
-      homesRead.mock,
     ],
   });
   if (profileFails) {
-    // The homes answer after the failure: their write to `me` while the read
-    // is in flight would send it again (Apollo repairs a partial result).
     await log.settled(GetDietaryProfileDocument);
-    await act(async () => {
-      homesRead.release?.();
-    });
-    await log.landed(DietarySharingHomesDocument);
     return;
   }
   if (!profileHeld) await log.landed(GetDietaryProfileDocument);
-  await log.landed(DietarySharingHomesDocument);
 }
 
 /** Presses a button of the last alert raised. */
@@ -183,6 +137,8 @@ const updated = () =>
       },
     },
   });
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();

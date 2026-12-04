@@ -12,6 +12,7 @@ import {
   listOwnershipOf,
 } from '#features/shoppingList/utils/ownershipHelpers';
 import { useUser } from '#store/useAppStore';
+import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 
 interface ListMembershipOptions {
   listId: string | undefined;
@@ -42,8 +43,9 @@ export function useListMembershipSection({
     : null;
   const ownership = listOwnershipOf(listId, snapshot, user?.id);
   const isOwner = ownership === 'owner';
+  const homeMembership = useViewerMembership(shoppingList?.homeId);
   const role = snapshot
-    ? getShoppingListRole(snapshot, user?.id, shoppingList?.home?.myMembership)
+    ? getShoppingListRole(snapshot, user?.id, homeMembership)
     : null;
 
   // The email arm is guarded: both sides are nullable, and null-to-null would
@@ -56,7 +58,7 @@ export function useListMembershipSection({
   // Only a home MEMBER is told to "leave the home first". A direct collaborator
   // on a since-linked list has an orphaned row and must be able to leave the
   // list itself — gating on homeId alone dead-ends them.
-  const isHomeMember = !!shoppingList?.home?.myMembership;
+  const isHomeMember = !!homeMembership;
 
   // Leaving a home evicts only the Home, not a home-linked ShoppingList a
   // non-owner reached through it, so with every access path gone this pops back

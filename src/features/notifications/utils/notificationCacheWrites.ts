@@ -1,17 +1,11 @@
 /**
- * Every cache write that changes a notification's state — local action and
- * server event both route through here. A transition moves the row AND the
+ * Every cache write that changes a notification's state routes through here. A transition moves the row AND the
  * badge (`me.notificationSummary`) together, and only when the read-state
  * actually changed, which is what makes a repeated event safe. The badge delta
  * stands only until the write's response states the summary.
  */
 import type { ApolloCache } from '@apollo/client';
-import type { NotificationCategory } from '#graphql/generated/schemaTypes';
 import { NotificationStatus } from '#graphql/generated/schemaTypes';
-import {
-  createAddToParentConnectionUpdater,
-  skipUnmatchedFilterVariants,
-} from '#apollo/utils/cacheUpdaters';
 import { hideEntity } from '#apollo/utils/writeLocalEntity';
 import {
   adjustUnreadNotificationCount,
@@ -50,7 +44,7 @@ export function readNotificationStatus(
 }
 
 /** Write a notification's status, touching nothing else. */
-export function writeNotificationStatus(
+function writeNotificationStatus(
   cache: ApolloCache,
   id: string,
   status: NotificationStatus,
@@ -76,7 +70,7 @@ export function applyNotificationRead(cache: ApolloCache, id: string): boolean {
  * connection's `read` policy filters and counts down on the next read — cheaper
  * than editing each cached variant's edge list.
  */
-export function evictNotification(
+function evictNotification(
   cache: ApolloCache,
   id: string,
   /** False in a multi-delete; call `cache.gc()` once at the end instead. */
@@ -117,39 +111,6 @@ export function applyNotificationRemoved(
   if (!evictNotification(cache, id)) return false;
   if (wasUnread) adjustUnreadNotificationCount(cache, -1);
   return true;
-}
-
-const addToNotificationsConnection = createAddToParentConnectionUpdater(
-  'User',
-  'notificationsConnection',
-  'Notification',
-);
-
-/**
- * Adds the edge for an already-normalized notification. `cache.modify` runs for
- * EVERY cached `notificationsConnection(filters:…)` variant, so `skipStoreField`
- * keeps a pantry notification out of the recipes feed. The badge is NOT touched
- * — a subscription event reseeds it (see `useNotificationListener`).
- */
-export function addNotificationToFeed(
-  cache: ApolloCache,
-  userId: string | null | undefined,
-  id: string,
-  category: NotificationCategory,
-): void {
-  if (!userId) return;
-  addToNotificationsConnection(
-    cache,
-    userId,
-    { __typename: 'Notification', id },
-    {
-      position: 'start',
-      skipStoreField: skipUnmatchedFilterVariants({
-        category,
-        unreadOnly: true,
-      }),
-    },
-  );
 }
 
 /**

@@ -777,6 +777,8 @@ export class QueueManager {
         error: queueError,
       };
     }
+    // The screen shows the server's row from here, whatever the outcome.
+    pendingWrites.landRead({ ...row, __typename: conflict.typename });
 
     const outcome = mutation.overwrites
       ? 'merge'

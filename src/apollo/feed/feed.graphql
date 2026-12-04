@@ -27,5 +27,9 @@ subscription FeedPokes($kinds: [SyncScopeKind!]) {
     }
     originDeviceId
     originOperationId
+    work {
+      type
+      id
+    }
   }
 }

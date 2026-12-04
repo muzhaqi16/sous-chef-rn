@@ -72,13 +72,11 @@ export function useMoveToPantry({
       now: new Date().toISOString(),
     };
 
-    // Read when the user acts. A queued replay re-dates only the top-level
-    // `$today` (`prepareReplay`); `input.today` keeps this day, so a default
-    // expiry counts from the day of the move, not the day it syncs.
+    // Read when the user acts, so a default expiry counts from the day of the
+    // move, not the day a queued replay syncs.
     const today = todayKey();
     const settled = await move.send(
       {
-        today,
         input: {
           id: item.id,
           pantryId: input.pantryId,

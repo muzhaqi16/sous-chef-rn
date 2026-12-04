@@ -13,7 +13,6 @@ import { useTranslation } from '#i18n';
 import type { MarkDefaultHomeInputs } from '#features/home/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useDefaultHomeSyncStore } from '#features/home/store/useDefaultHomeSyncStore';
-import { todayKey } from '#utils/dateUtils';
 import { useUserId } from '#store/useAppStore';
 import { markHomeAsDefaultWrite } from '#features/home/offline/localWrites';
 
@@ -47,10 +46,7 @@ export const useMarkHomeAsDefault = () => {
     const inputs: MarkDefaultHomeInputs = userId
       ? { homeId, userId }
       : { homeId };
-    const settled = await markDefault.send(
-      { input: { id: homeId }, today: todayKey() },
-      inputs,
-    );
+    const settled = await markDefault.send({ input: { id: homeId } }, inputs);
 
     if (settled.failure) {
       // Here, not `onFailed`: refused with a home's create, this never settles.

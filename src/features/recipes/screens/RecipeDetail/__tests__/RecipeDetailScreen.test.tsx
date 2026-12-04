@@ -13,10 +13,8 @@ import {
   recordMock,
   renderWithApollo,
   type MockDataFor,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { homesWithRole } from '#/test-utils/fixtures/homeFixtures';
 import {
   recipeIngredientRead,
   recipeRead,
@@ -36,12 +34,10 @@ import {
   DietaryAlertState,
   ExternalSource,
   ExternalSyncStatus,
-  MembershipRole,
   RecipeStatus,
 } from '#graphql/generated/schemaTypes';
 import { hasTipFact } from '#hooks/settings/useFeatureHint';
 import { formatMonthDayYear } from '#utils/formatters/date';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import {
@@ -67,6 +63,7 @@ import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRec
 import { isRecord } from '#utils/isRecord';
 import { kitTestIDs } from '#components/testIDs';
 import { RecipeDetail } from '../index';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The route is the boundary: the screen reads which recipe from it.
@@ -114,19 +111,7 @@ async function openRecipe({
 }: Visit = {}) {
   mockRoute.params = params;
   const cache = makeCache();
-  seedQuery(cache, {
-    query: GetHomesDocument,
-    data: homesWithRole(
-      [
-        {
-          id: 'h1',
-          name: 'Home',
-          pantries: [{ id: 'p1', name: 'Kitchen', isDefault: true }],
-        },
-      ],
-      MembershipRole.Owner,
-    ),
-  });
+  holdHomes([{ id: 'h1', name: 'Home', pantries: ['p1'] }], ME);
   const read = readFails
     ? recordMock(GetRecipeDocument, {
         error: new Error('Network request failed'),

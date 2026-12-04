@@ -1,28 +1,13 @@
 /**
- * Local-first invariant: after an optimistic add, the list query that renders
- * the new row must still read COMPLETE from the cache.
+ * Local-first invariant: after an optimistic add, the query that renders the
+ * new row must still read COMPLETE from the cache. With no `returnPartialData`,
+ * ONE missing field makes `useQuery` hand back no data and go to the network;
+ * offline there is no network, so the row stays invisible for the whole
+ * session, with no error anywhere.
  *
- * Why this matters more than it looks. Apollo has no `returnPartialData` on
- * these hooks, so ONE missing field anywhere in the selection makes `useQuery`
- * hand back no data at all and go to the network:
- *
- *  - Online that is invisible. The background refetch returns the full node a
- *    few hundred ms later and the list repaints.
- *  - Offline there is no refetch. `offlineReadLink` re-reads the same
- *    incomplete cache, reports a miss, and `usePantryQuery`'s
- *    `errorPolicy: 'ignore'` + `usePreservedConnection` re-serve the
- *    PRE-ADD snapshot. The item is queued and replays fine on reconnect, but it
- *    is invisible for the whole offline session — the local-first promise
- *    silently broken, with no error anywhere.
- *
- * One field short is enough: a row without `createdAt`, which `GetPantry`
- * selects on every node, strands the whole list.
- *
- * Two writers are covered, because both produce the entity the list reads:
- *  1. the optimistic entity written before the mutation fires, and
- *  2. the mutation's own response shape (`CreatePantryItem`), which a queued
- *     create's replay lands too, possibly while still offline, where a missing
- *     field leaves the row invisible until a full network read.
+ * Two writers are covered, because both produce the entity a list reads: the
+ * optimistic entity written before the mutation fires, and the mutation's own
+ * answer, which a queued create's replay lands too, possibly while offline.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -30,16 +15,11 @@ import { graphql, print, Kind, type DocumentNode } from 'graphql';
 import type { SelectionSetNode, FragmentDefinitionNode } from 'graphql';
 import { makeExecutableSchema } from '@graphql-tools/schema';
 import { addMocksToSchema } from '@graphql-tools/mock';
-import { gql, type ApolloCache } from '@apollo/client';
-import {
-  Home_MembershipRowFragmentDoc,
-  Home_RowFragmentDoc,
-} from '#features/home/cache/home.generated';
+import type { ApolloCache } from '@apollo/client';
 import type { Unmasked } from '@apollo/client/masking';
 import {
   MealPlanType,
   MealType,
-  UnitType,
   type CreateRecipeInput,
 } from '#graphql/generated/schemaTypes';
 import { MealPlanReadersFragmentDoc } from '#graphql/readers/mealPlanReaders.generated';
@@ -57,7 +37,6 @@ import { writeLocalFavorite } from '#features/recipes/cache/favorites';
 import { makeCache } from '#apollo/cache';
 import {
   GetMealPlansDocument,
-  MealPlanForEventDocument,
   CreateMealPlanDocument,
   CreateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
@@ -69,7 +48,6 @@ import {
   GetMealTemplatesDocument,
   GetMealTemplateDocument,
   GetMealTemplateForEditDocument,
-  MealTemplateForEventDocument,
   CreateMealTemplateDocument,
   UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
@@ -85,26 +63,12 @@ import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import * as cacheUpdaters from '#apollo/utils/cacheUpdaters';
 import {
-  GetPantryDocument,
-  CreatePantryItemDocument,
-  type GetPantryQuery,
-} from '#features/pantry/graphql/pantry.generated';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
-import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
-import { MoveShoppingItemToPantryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
-import { PantryItemsForEventsDocument } from '#features/pantry/hooks/usePantrySubscriptions.generated';
-import { NotificationForEventDocument } from '#features/notifications/hooks/useNotifications.generated';
-import { GetNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
-import {
   InviteToHomeDocument,
   GetHomesDocument,
   CreateHomeDocument,
   AcceptHomeInviteDocument,
-  type GetHomesQuery,
 } from '#operations/home/home.generated';
 import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
-import { writeLocalHome } from '#features/home/cache/optimisticHome';
 import {
   CreateStorageLocationDocument,
   GetStorageLocationsDocument,
@@ -123,18 +87,7 @@ import {
   type MyRecipesQuery,
 } from '#features/recipes/screens/useRecipeManagement.generated';
 import { writeLocalRecipe } from '#features/recipes/utils/recipeCacheWriters';
-import {
-  writeLocalPantryItem,
-  type LocalPantryItem,
-} from '#entities/pantryItem/writeLocalPantryItem';
-import {
-  addToPantryItemsCache,
-  type PantryItemRef,
-} from '#entities/pantryItem/items';
-import { writeLocalPantry } from '#features/pantry/cache/pantry';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import { todayKey } from '#utils/dateUtils';
-import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
+import { seedQuery } from '#/test-utils/apolloMockProvider';
 
 const NOW = '2026-10-30T10:00:00.000Z';
 
@@ -193,96 +146,9 @@ async function runAgainstSchema<T = Record<string, unknown>>(
   return result.data as T;
 }
 
-/**
- * Writes an answer as Apollo does when it arrives, through its own document, so
- * aliased fields land under their field names. Linking a row whose entity was
- * never written would merge the response object by its keys instead.
- */
-function landAnswer(
-  cache: ApolloCache,
-  document: DocumentNode,
-  variables: Record<string, unknown>,
-  result: object,
-): void {
-  const operation = document.definitions.find(
-    definition => definition.kind === Kind.OPERATION_DEFINITION,
-  );
-  cache.write({
-    query: document,
-    variables,
-    result,
-    dataId:
-      operation?.kind === Kind.OPERATION_DEFINITION &&
-      operation.operation === 'query'
-        ? 'ROOT_QUERY'
-        : 'ROOT_MUTATION',
-  });
-}
-
 /** Renders `diff.missing` as a readable assertion message. */
 const describeMissing = (missing: unknown): string =>
   missing ? JSON.stringify(missing, null, 2) : 'none';
-
-/** Union of the unit fields every pantry list consumer reads. */
-const TestUnitFragment = gql`
-  fragment _TestUnit on Unit {
-    id
-    name
-    symbol
-    type
-    displayAsFraction
-  }
-`;
-
-const PANTRY_VARS = { id: 'pantry-1', itemsFirst: 50, today: '2026-09-22' };
-
-/** A local create, as production makes one: write the row, then link it. */
-function addLocalRow(
-  cache: ApolloCache,
-  id: string,
-  row: LocalPantryItem,
-): void {
-  writeLocalPantryItem(cache, id, row, NOW);
-  addToPantryItemsCache(cache, row.pantryId, { __typename: 'PantryItem', id });
-}
-
-async function seedPantryCache() {
-  const cache = makeCache();
-  // `Unmasked` because writeQuery takes the full shape, fragment spreads
-  // included — the masked type hides them behind $fragmentRefs.
-  const data = await runAgainstSchema<Unmasked<GetPantryQuery>>(
-    GetPantryDocument,
-    PANTRY_VARS,
-  );
-  // The mocked schema resolves every field, so the pantry is always present.
-  data.pantry!.id = 'pantry-1';
-  seedQuery(cache, { query: GetPantryDocument, variables: PANTRY_VARS, data });
-  return cache;
-}
-
-const readPantry = (cache: ReturnType<typeof makeCache>) =>
-  cache.diff<Unmasked<GetPantryQuery>>({
-    query: GetPantryDocument,
-    variables: PANTRY_VARS,
-    optimistic: true,
-    returnPartialData: true,
-  });
-
-/**
- * Asserts the diff read complete and hands back the pantry for field-by-field
- * reads. `expect(...).toBe(true)` checks at runtime but doesn't narrow the
- * DiffResult union, and the incomplete arm types every field as optional.
- */
-function expectCompletePantry(
-  diff: ReturnType<typeof readPantry>,
-): NonNullable<Unmasked<GetPantryQuery>['pantry']> {
-  expect(describeMissing(diff.missing)).toBe('none');
-  expect(diff.complete).toBe(true);
-  if (!diff.complete || !diff.result.pantry) {
-    throw new Error('pantry diff was incomplete');
-  }
-  return diff.result.pantry;
-}
 
 /** Flattens a selection set to dotted leaf paths, resolving fragment spreads. */
 function flattenSelection(
@@ -479,526 +345,6 @@ function expectWritersAgree(
 }
 
 describe('optimistic entity completeness', () => {
-  describe('pantry', () => {
-    it('seeded pantry reads complete (baseline)', async () => {
-      const cache = await seedPantryCache();
-      expect(readPantry(cache).complete).toBe(true);
-    });
-
-    // A pantry created OFFLINE has never been fetched, so the optimistic write
-    // is the only thing in the cache. One field short and `GetPantry` returns
-    // nothing at all, which shows as an empty pantry the user cannot add to.
-    it('an optimistic-only pantry reads complete for GetPantry', () => {
-      const cache = makeCache();
-      writeLocalPantry(
-        cache,
-        'pantry-1',
-        {
-          homeId: 'home-1',
-          name: 'Kitchen Pantry',
-          isDefault: true,
-        },
-        todayKey(),
-      );
-
-      const diff = readPantry(cache);
-      expect(describeMissing(diff.missing)).toBe('none');
-      expect(diff.complete).toBe(true);
-    });
-
-    // The pantry's locations are its home's: the create writes back what the
-    // home holds, never an empty list over it.
-    it("an optimistic pantry reads its home's held locations and keeps them", () => {
-      const cache = makeCache();
-      seedQuery(cache, {
-        query: GetStorageLocationsDocument,
-        variables: { homeId: 'home-1' },
-        data: {
-          home: {
-            id: 'home-1',
-            storageLocationsConnection: {
-              edges: [
-                { node: { __typename: 'StorageLocation', id: 'loc-1' } },
-                { node: { __typename: 'StorageLocation', id: 'loc-2' } },
-              ],
-            },
-          },
-        },
-      });
-
-      writeLocalPantry(
-        cache,
-        'pantry-1',
-        { homeId: 'home-1', name: 'Kitchen Pantry' },
-        todayKey(),
-      );
-
-      const locationIds = (
-        connection: { edges: { node: { id: string } }[] } | undefined,
-      ) => connection?.edges.map(({ node }) => node.id);
-      expect(
-        locationIds(
-          expectCompletePantry(readPantry(cache)).home
-            .storageLocationsConnection,
-        ),
-      ).toEqual(['loc-1', 'loc-2']);
-      expect(
-        locationIds(
-          cache.readQuery({
-            query: GetStorageLocationsDocument,
-            variables: { homeId: 'home-1' },
-          })?.home?.storageLocationsConnection,
-        ),
-      ).toEqual(['loc-1', 'loc-2']);
-    });
-
-    it('keeps GetPantry complete after an optimistic add', async () => {
-      const cache = await seedPantryCache();
-
-      addLocalRow(cache, 'client-cuid-1', {
-        pantryId: 'pantry-1',
-        itemName: 'Offline Milk',
-        quantity: 2,
-      });
-
-      expectCompletePantry(readPantry(cache));
-    });
-
-    it('keeps GetPantry complete when the item carries a cached unit', async () => {
-      const cache = await seedPantryCache();
-      // A unit id at an add site always comes from something already fetched
-      // (unit autocomplete, an item's defaultUnit), so model that.
-      seedFragment(cache, {
-        id: cache.identify({ __typename: 'Unit', id: 'unit-1' }),
-        fragment: TestUnitFragment,
-        fragmentName: '_TestUnit',
-        data: asAbbreviation({
-          __typename: 'Unit',
-          id: 'unit-1',
-          name: 'liter',
-          symbol: 'L',
-          type: UnitType.Volume,
-          displayAsFraction: false,
-        }),
-      });
-
-      addLocalRow(cache, 'client-cuid-2', {
-        pantryId: 'pantry-1',
-        itemName: 'Offline Milk',
-        quantity: 2,
-        unitId: 'unit-1',
-      });
-
-      const pantry = expectCompletePantry(readPantry(cache));
-      // The cached unit is referenced, not overwritten with placeholders.
-      const edge = pantry.itemsConnection.edges.find(
-        e => e.node.id === 'client-cuid-2',
-      );
-      expect(edge?.node.unit?.symbol).toBe('L');
-    });
-
-    it('keeps GetPantry complete when the unit is NOT cached', async () => {
-      const cache = await seedPantryCache();
-
-      addLocalRow(cache, 'client-cuid-3', {
-        pantryId: 'pantry-1',
-        itemName: 'Offline Milk',
-        unitId: 'never-fetched-unit',
-      });
-
-      // No complete Unit to reference → no unit at all, rather than a stub that
-      // would strand the read.
-      expectCompletePantry(readPantry(cache));
-    });
-
-    it('keeps GetPantry complete after the CreatePantryItem response lands', async () => {
-      const cache = await seedPantryCache();
-      // The mocks resolve every field regardless of the input, so this only
-      // has to satisfy the required-variable check.
-      const variables = {
-        input: {
-          pantryId: 'pantry-1',
-          item: { id: 'item-1' },
-          amount: { measured: { quantity: 1 } },
-        },
-        today: '2026-09-22',
-      };
-      const created = await runAgainstSchema<{
-        createPantryItem: { pantryItem: PantryItemRef & { pantryId: string } };
-      }>(CreatePantryItemDocument, variables);
-      const pantryItem = created.createPantryItem.pantryItem;
-      pantryItem.id = 'server-item-1';
-      pantryItem.pantryId = 'pantry-1';
-
-      landAnswer(cache, CreatePantryItemDocument, variables, created);
-      addToPantryItemsCache(cache, 'pantry-1', pantryItem);
-
-      expectCompletePantry(readPantry(cache));
-    });
-
-    it('keeps GetPantry complete after a MoveShoppingItemToPantry response lands', async () => {
-      // A move that RESTOCKS an existing stack returns that stack's id, and
-      // this response is the only field source for the row linked into the
-      // connection — on the online update and on the offline replay alike.
-      const cache = await seedPantryCache();
-      const variables = {
-        input: {
-          id: 'list-item-1',
-          pantryId: 'pantry-1',
-          amount: { measured: { quantity: 1 } },
-        },
-        today: '2026-09-22',
-      };
-      const moved = await runAgainstSchema<{
-        moveShoppingItemToPantry: {
-          pantryItem: PantryItemRef & { pantryId: string };
-        };
-      }>(MoveShoppingItemToPantryDocument, variables);
-      const pantryItem = moved.moveShoppingItemToPantry.pantryItem;
-      pantryItem.id = 'server-item-restocked';
-      pantryItem.pantryId = 'pantry-1';
-
-      landAnswer(cache, MoveShoppingItemToPantryDocument, variables, moved);
-      addToPantryItemsCache(cache, 'pantry-1', pantryItem);
-
-      expectCompletePantry(readPantry(cache));
-    });
-
-    it('keeps GetPantry complete after a CreateReceiptCheckIn response lands', async () => {
-      // A checked-in line answers with the stack it recorded, the held one on a
-      // restock: the only field source for the row the reconcile links.
-      const cache = await seedPantryCache();
-      const variables = {
-        input: {
-          id: 'checkin-1',
-          pantryId: 'pantry-1',
-          purchasedOn: '2026-10-15',
-          lines: [],
-        },
-        today: '2026-10-15',
-      };
-      const checkedIn = await runAgainstSchema<{
-        createReceiptCheckIn: {
-          results: { pantryItem: PantryItemRef & { pantryId: string } }[];
-        };
-      }>(CreateReceiptCheckInDocument, variables);
-      const [first] = checkedIn.createReceiptCheckIn.results;
-      expect(first).toBeDefined();
-      const pantryItem = first!.pantryItem;
-      pantryItem.id = 'server-item-checked-in';
-      pantryItem.pantryId = 'pantry-1';
-
-      landAnswer(cache, CreateReceiptCheckInDocument, variables, checkedIn);
-      addToPantryItemsCache(cache, 'pantry-1', pantryItem);
-
-      expectCompletePantry(readPantry(cache));
-    });
-
-    it('keeps GetPantry complete after a pantry event read-back lands', async () => {
-      // A housemate's add arrives as an envelope plus an id; the handler reads
-      // the values back with PantryItemsForEvents and links the row. A cache
-      // write triggers no fetch on a mounted watcher, so a field this misses
-      // blanks the viewer's list until the screen is remounted.
-      const cache = await seedPantryCache();
-      const variables = { ids: ['server-item-from-event'] };
-      const event = await runAgainstSchema<{
-        pantryItemsByIds: Array<PantryItemRef & { pantryId: string }>;
-      }>(PantryItemsForEventsDocument, variables);
-      const [item] = event.pantryItemsByIds;
-      if (!item) throw new Error('the schema answered no row');
-      item.id = 'server-item-from-event';
-      item.pantryId = 'pantry-1';
-
-      landAnswer(cache, PantryItemsForEventsDocument, variables, event);
-      addToPantryItemsCache(cache, 'pantry-1', item);
-
-      expectCompletePantry(readPantry(cache));
-    });
-
-    // The LIST cases above are the only completeness this file ever asserted,
-    // which is exactly why the DETAIL gap survived: an optimistic item was
-    // list-complete and detail-incomplete, so tapping a freshly created row
-    // sent `GetPantryItem` to a server that had no such id yet. Offline that
-    // has no recovery at all.
-    describe('detail queries', () => {
-      it('keeps GetPantryItem complete after an optimistic add', async () => {
-        const cache = await seedPantryCache();
-        addLocalRow(cache, 'client-cuid-detail', {
-          pantryId: 'pantry-1',
-          itemName: 'Offline Milk',
-          quantity: 2,
-        });
-
-        const diff = cache.diff({
-          query: GetPantryItemDocument,
-          variables: { id: 'client-cuid-detail' },
-          optimistic: true,
-          returnPartialData: true,
-        });
-        expect(describeMissing(diff.missing)).toBe('none');
-        expect(diff.complete).toBe(true);
-      });
-
-      it('keeps GetPantryItem complete for a row carrying a unit', async () => {
-        // A unit cached with the five fields the LIST selects, while the detail
-        // selects eleven: the local row must complete the unit, or the detail
-        // read reports `Can't find field 'isMetric'` and blanks offline. It
-        // bites precisely when the Unit IS cached, which no case above covers.
-        const cache = await seedPantryCache();
-        seedFragment(cache, {
-          id: 'Unit:unit-1',
-          fragment: gql`
-            fragment _SeedListShapedUnit on Unit {
-              id
-              name
-              symbol
-              type
-              displayAsFraction
-            }
-          `,
-          data: asAbbreviation({
-            __typename: 'Unit',
-            id: 'unit-1',
-            name: 'gram',
-            symbol: 'g',
-            type: 'WEIGHT',
-            displayAsFraction: false,
-          }),
-        });
-
-        addLocalRow(cache, 'client-cuid-unit', {
-          pantryId: 'pantry-1',
-          itemName: 'Offline Flour',
-          quantity: 2,
-          unitId: 'unit-1',
-        });
-
-        const diff = cache.diff({
-          query: GetPantryItemDocument,
-          variables: { id: 'client-cuid-unit' },
-          optimistic: true,
-          returnPartialData: true,
-        });
-        expect(describeMissing(diff.missing)).toBe('none');
-        expect(diff.complete).toBe(true);
-      });
-
-      it('writes the measurement profile a stack has not been given yet', () => {
-        // A stack seeds its portion profile from the catalog server-side, so an
-        // offline create has none. The fields must still be WRITTEN as null:
-        // absent is not null to `cache.diff`, and one missing field makes the
-        // whole detail read incomplete, which blanks the screen offline.
-        const cache = makeCache();
-        writeLocalPantryItem(
-          cache,
-          'client-cuid-profile',
-          { pantryId: 'pantry-1', itemName: 'Offline Garlic', quantity: 1 },
-          NOW,
-        );
-        const row = cache.extract()['PantryItem:client-cuid-profile'];
-
-        expect(row).toHaveProperty('portionUnitId', null);
-        expect(row).toHaveProperty('portionUnit', null);
-        expect(row).toHaveProperty('remainingPortions', null);
-      });
-
-      it('keeps GetPantryItemBatches complete after an optimistic add', async () => {
-        const cache = await seedPantryCache();
-        addLocalRow(cache, 'client-cuid-batches', {
-          pantryId: 'pantry-1',
-          itemName: 'Offline Milk',
-          quantity: 1,
-        });
-
-        const diff = cache.diff({
-          query: GetPantryItemBatchesDocument,
-          variables: { pantryItemId: 'client-cuid-batches' },
-          optimistic: true,
-          returnPartialData: true,
-        });
-        expect(describeMissing(diff.missing)).toBe('none');
-        expect(diff.complete).toBe(true);
-      });
-
-      // The stub supplies neutral values for catalog fields the client cannot
-      // know. It must never supply them for an item that HAS them: the user
-      // usually picks from the catalog, and defaulting `photos` or
-      // `nutritionFacts` onto a real `Item` would blank the detail screen's
-      // carousel and nutrition panel until a refetch. Group-at-a-time reads are what make
-      // that safe, so this is the test that keeps the grouping honest.
-      it('never overwrites catalog fields an Item already has', async () => {
-        const cache = await seedPantryCache();
-        const realItem = {
-          __typename: 'Item',
-          version: 1,
-          id: 'catalog-item-1',
-          name: 'Whole Milk',
-          canEdit: true,
-          imageUrl: 'https://example.test/milk.png',
-          images: [
-            {
-              __typename: 'ItemImage',
-              id: 'image-1',
-              url: 'https://a',
-              kind: null,
-            },
-          ],
-          photos: [
-            {
-              __typename: 'ItemPhoto',
-              id: 'photo-1',
-              url: 'https://p',
-              perspective: 'FRONT',
-              isPrimary: true,
-              status: 'READY',
-              credit: null,
-              variants: [],
-            },
-          ],
-          shelfLifeDays: 7,
-          shelfLifeOpenedDays: 3,
-          shownNutrition: {
-            __typename: 'ShownNutrition',
-            facts: {
-              __typename: 'NutritionFacts',
-              id: 'facts-1',
-              calories: 42,
-              totalFat: 1,
-              saturatedFat: null,
-              transFat: null,
-              cholesterol: null,
-              sodium: null,
-              totalCarbs: 5,
-              dietaryFiber: null,
-              totalSugars: null,
-              addedSugars: null,
-              protein: 3,
-              vitaminD: null,
-              calcium: null,
-              iron: null,
-              potassium: null,
-              servingSize: 100,
-              servingUnit: 'ml',
-            },
-            typicalOf: null,
-          },
-          categories: [
-            {
-              __typename: 'ItemCategory',
-              id: 'item-cat-1',
-              isPrimary: true,
-              category: {
-                __typename: 'Category',
-                version: 1,
-                id: 'cat-1',
-                name: 'Dairy',
-              },
-            },
-          ],
-        };
-        seedFragment(cache, {
-          id: cache.identify(realItem),
-          fragment: gql`
-            fragment _SeedCatalogItem on Item {
-              id
-              version
-              name
-              canEdit
-              imageUrl
-              images {
-                id
-                url
-                kind
-              }
-              photos {
-                id
-                url
-                perspective
-                isPrimary
-                status
-                credit {
-                  license
-                  licenseUrl
-                  sourceUrl
-                  text
-                }
-                variants {
-                  id
-                  url
-                  kind
-                }
-              }
-              shelfLifeDays
-              shelfLifeOpenedDays
-              shownNutrition {
-                facts {
-                  id
-                  calories
-                  totalFat
-                  saturatedFat
-                  transFat
-                  cholesterol
-                  sodium
-                  totalCarbs
-                  dietaryFiber
-                  totalSugars
-                  addedSugars
-                  protein
-                  vitaminD
-                  calcium
-                  iron
-                  potassium
-                  servingSize
-                  servingUnit
-                }
-                typicalOf {
-                  id
-                  name
-                }
-              }
-              categories {
-                id
-                isPrimary
-                category {
-                  id
-                  version
-                  name
-                }
-              }
-            }
-          `,
-          data: realItem,
-        });
-
-        addLocalRow(cache, 'client-cuid-catalog', {
-          pantryId: 'pantry-1',
-          itemName: 'Whole Milk',
-          itemId: 'catalog-item-1',
-          quantity: 1,
-        });
-
-        const diff = cache.diff<{
-          pantryItem: { item: typeof realItem } | null;
-        }>({
-          query: GetPantryItemDocument,
-          variables: { id: 'client-cuid-catalog' },
-          optimistic: true,
-          returnPartialData: true,
-        });
-        expect(diff.complete).toBe(true);
-
-        const readItem = diff.result?.pantryItem?.item;
-        expect(readItem?.name).toBe('Whole Milk');
-        expect(readItem?.canEdit).toBe(true);
-        expect(readItem?.imageUrl).toBe('https://example.test/milk.png');
-        expect(readItem?.photos).toHaveLength(1);
-        expect(readItem?.shelfLifeDays).toBe(7);
-        expect(readItem?.shownNutrition?.facts?.calories).toBe(42);
-        expect(readItem?.categories?.[0]?.category?.name).toBe('Dairy');
-      });
-    });
-  });
-
   describe('meal plans, templates and saved recipes', () => {
     const readsComplete = (
       cache: ApolloCache,
@@ -1387,133 +733,6 @@ describe('optimistic entity completeness', () => {
     });
   });
 
-  describe('home', () => {
-    const HOME_INPUT = {
-      name: 'Offline Home',
-      description: 'Made with no network',
-      allowJoinCode: false,
-      // The client mints the pantry itself, through the local-first
-      // `CreatePantry`, because a server-minted pantry id is one no offline
-      // pantry write can name as its parent.
-      createDefaultPantry: false,
-    };
-    const CREATOR = {
-      id: 'user-1',
-      email: 'user@example.com',
-      displayName: 'Tani',
-    };
-
-    it('keeps GetHomes complete after an optimistic home create', async () => {
-      const cache = makeCache();
-      const vars = { first: 20 };
-      const data = await runAgainstSchema<Unmasked<GetHomesQuery>>(
-        GetHomesDocument,
-        vars,
-      );
-      seedQuery(cache, { query: GetHomesDocument, variables: vars, data });
-
-      writeLocalHome(
-        cache,
-        'client-home-1',
-        { ...HOME_INPUT, id: 'client-home-1' },
-        CREATOR,
-        NOW,
-      );
-
-      const diff = cache.diff({
-        query: GetHomesDocument,
-        variables: vars,
-        optimistic: true,
-        returnPartialData: true,
-      });
-      expect(describeMissing(diff.missing)).toBe('none');
-      expect(diff.complete).toBe(true);
-    });
-
-    // The list node and the DETAIL query select different things, so a home
-    // satisfying only the first appears and then dead-ends when opened.
-    it('keeps GetHome complete after an optimistic home create', () => {
-      const cache = makeCache();
-      writeLocalHome(
-        cache,
-        'client-home-detail',
-        { ...HOME_INPUT, id: 'client-home-detail' },
-        CREATOR,
-        NOW,
-      );
-
-      const diff = cache.diff({
-        query: GetHomeDocument,
-        variables: { homeId: 'client-home-detail' },
-        optimistic: true,
-        returnPartialData: true,
-      });
-      expect(describeMissing(diff.missing)).toBe('none');
-      expect(diff.complete).toBe(true);
-    });
-
-    // Every permission gate reads the cache, so the placeholder has to grant
-    // what the server grants an owner or the creator cannot use their own home.
-    it('writes the creator an Owner membership with every capability', () => {
-      const cache = makeCache();
-      writeLocalHome(
-        cache,
-        'client-home-2',
-        { ...HOME_INPUT, id: 'client-home-2' },
-        CREATOR,
-        NOW,
-      );
-      const home = cache.readFragment({
-        id: 'Home:client-home-2',
-        fragment: Home_RowFragmentDoc,
-        fragmentName: 'home_row',
-      });
-      if (!home) throw new Error('the local home did not resolve');
-
-      expect(home.myMembership).toMatchObject({
-        role: 'OWNER',
-        status: 'ACTIVE',
-        canManageHome: true,
-        canViewPantry: true,
-        canEditPantry: true,
-        canAddItems: true,
-        canRemoveItems: true,
-        canInviteOthers: true,
-      });
-      // The same row is the home's only member, so the members list shows the
-      // creator rather than an empty home.
-      expect(home.membersConnection.totalCount).toBe(1);
-      const [member] = home.membersConnection.edges;
-      expect(
-        cache.readFragment({
-          id: `Membership:${member?.node.id ?? ''}`,
-          fragment: Home_MembershipRowFragmentDoc,
-          fragmentName: 'home_membershipRow',
-        })?.userId,
-      ).toBe('user-1');
-    });
-  });
-
-  describe('notifications', () => {
-    // Notifications are never created locally, so there is no optimistic
-    // entity here. The same failure mode still reaches them by a different
-    // route: a live event's row is read back by `NotificationForEvent`, and
-    // then an edge for it is added to the feed connection. If that read
-    // selects less than the feed query reads off a node, the new edge points
-    // at an incomplete entity — and one incomplete node makes the WHOLE
-    // `GetNotifications` read incomplete, so the list goes blank on arrival
-    // rather than gaining a row.
-    it("an event's read-back writes every field the feed reads off a node", () => {
-      expectWriterCoversReader(
-        NotificationForEventDocument,
-        'notification',
-        GetNotificationsDocument,
-        'NotificationForEvent',
-        'notificationsConnection',
-      );
-    });
-  });
-
   /**
    * The cases above each name their writer. This block asks the opposite
    * question — is every writer named? — by deriving the subject list from the
@@ -1521,18 +740,12 @@ describe('optimistic entity completeness', () => {
    */
   describe('every connection-linking writer is accounted for', () => {
     const LINKING_MODULES: Record<string, string> = {
-      'src/entities/pantryItem/items.ts':
-        'covered: the GetPantry cases above (optimistic, CreatePantryItem, MoveShoppingItemToPantry, CreateReceiptCheckIn, PantryItemsForEvents)',
-      'src/features/pantry/hooks/usePantrySubscriptions.ts':
-        'covered: the pantry event read-back case, and the fragment comparison below',
-      'src/features/notifications/utils/notificationCacheWrites.ts':
-        'covered: the notification event read-back case above',
       'src/entities/storageLocation/storageLocations.ts':
         'covered: the GetStorageLocations reader is compared below',
       'src/features/home/hooks/useHomeInvitations.ts':
         'covered: InviteToHome is compared below',
       'src/features/home/hooks/homeCacheUpdaters.ts':
-        'covered: the optimistic home create case above, and CreateHome is compared below',
+        'covered: CreateHome is compared below',
       'src/features/notifications/hooks/useInvitationActions.ts':
         'covered: AcceptHomeInvite is compared below',
       'src/features/mealPlan/cache/mealPlan.ts':
@@ -1543,8 +756,6 @@ describe('optimistic entity completeness', () => {
         'covered: the local meal cases above (the plan listing it, GetMealPlan after an add), and CreateMealPlanItem is compared below against the meals GetMealPlan reads',
       'src/features/mealPlan/cache/mealTemplateItem.ts':
         'covered: the local item cases above (GetMealTemplate and GetMealTemplateForEdit after an add), and UpdateMealTemplateItem is compared below against both',
-      'src/features/mealPlan/hooks/useMealPlanSubscriptions.ts':
-        'covered: both event read-backs (MealPlanForEvent, MealTemplateForEvent) are compared below — it links a bare ref, so completeness rests entirely on the read-back',
       'src/features/recipes/cache/favorites.ts':
         'covered: AddRecipeToFavorites is compared below against MySavedRecipes; the optimistic row spreads SavedRecipeReaders',
       'src/features/recipes/utils/recipeCacheWriters.ts':
@@ -1616,38 +827,10 @@ describe('optimistic entity completeness', () => {
 
     it('each covered writer selects everything its readers read off a node', () => {
       expectWriterCoversReader(
-        MoveShoppingItemToPantryDocument,
-        'pantryItem',
-        GetPantryDocument,
-        'PantryItem',
-      );
-      expectWriterCoversReader(
-        PantryItemsForEventsDocument,
-        'pantryItemsByIds',
-        GetPantryDocument,
-        'PantryItem',
-      );
-      expectWriterCoversReader(
         CreateStorageLocationDocument,
         'storageLocation',
         GetStorageLocationsDocument,
         'StorageLocation',
-      );
-      // The pantry's home's list feeds the add/edit storage picker, and a
-      // refused delete restores the `GetStorageLocations` node into it.
-      expectWriterCoversReader(
-        CreateStorageLocationDocument,
-        'storageLocation',
-        GetPantryDocument,
-        'StorageLocation in Home.storageLocationsConnection',
-        'storageLocationsConnection',
-      );
-      expectWriterCoversReader(
-        GetStorageLocationsDocument,
-        'node',
-        GetPantryDocument,
-        'restored StorageLocation in Home.storageLocationsConnection',
-        'storageLocationsConnection',
       );
       expectWriterCoversReader(
         InviteToHomeDocument,
@@ -1691,24 +874,10 @@ describe('optimistic entity completeness', () => {
         'mealPlans',
       );
       expectWriterCoversReader(
-        MealPlanForEventDocument,
-        'mealPlan',
-        GetMealPlansDocument,
-        'MealPlan (event read-back)',
-        'mealPlans',
-      );
-      expectWriterCoversReader(
         CreateMealTemplateDocument,
         'mealTemplate',
         GetMealTemplatesDocument,
         'MealTemplate (createMealTemplate)',
-        'mealTemplates',
-      );
-      expectWriterCoversReader(
-        MealTemplateForEventDocument,
-        'mealTemplate',
-        GetMealTemplatesDocument,
-        'MealTemplate (event read-back)',
         'mealTemplates',
       );
       // A meal is an edge of its plan's one list: what the screen reads off

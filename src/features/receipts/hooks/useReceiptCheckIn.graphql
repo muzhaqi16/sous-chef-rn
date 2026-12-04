@@ -1,10 +1,7 @@
 # One receipt recorded in one call: each line's purchase, its stock and the
 # list line it ticks. Each result names what the line wrote, its item after
 # matching included, so the device re-points the rows it wrote under its ids.
-mutation CreateReceiptCheckIn(
-  $input: CreateReceiptCheckInInput!
-  $today: LocalDate!
-) {
+mutation CreateReceiptCheckIn($input: CreateReceiptCheckInInput!) {
   createReceiptCheckIn(input: $input) {
     __typename
     ... on CreateReceiptCheckInPayload {

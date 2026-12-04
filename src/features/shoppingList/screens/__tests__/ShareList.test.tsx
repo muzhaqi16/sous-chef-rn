@@ -33,6 +33,7 @@ import {
   UpdateCollaboratorRoleDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ShareList } from '../ShareList';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -335,17 +336,12 @@ describe('a list in a home', () => {
   const inHome: ShoppingListNode = {
     ...sharedWithMe(),
     homeId: 'h1',
-    home: {
-      __typename: 'Home',
-      id: 'h1',
-      name: 'Family',
-      myMembership: {
-        __typename: 'Membership',
-        id: 'm1',
-        role: MembershipRole.Member,
-      },
-    },
+    home: { __typename: 'Home', id: 'h1', name: 'Family' },
   };
+
+  beforeEach(() => {
+    holdHomes([{ id: 'h1', name: 'Family', role: MembershipRole.Member }], ME);
+  });
 
   it('is shared through the home, not here', async () => {
     await openShare(inHome);

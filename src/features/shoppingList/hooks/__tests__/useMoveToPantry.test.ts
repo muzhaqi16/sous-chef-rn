@@ -1,11 +1,10 @@
 import { act } from '@testing-library/react-native';
-import { gql, type InMemoryCache } from '@apollo/client';
+import type { InMemoryCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import {
   inputOf,
   recordMock,
   renderHookWithApollo,
-  seedFragment,
   type MockDataFor,
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
@@ -20,6 +19,11 @@ import {
 } from '#/test-utils/fixtures/shoppingListFixtures';
 import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import {
+  heldStack,
+  heldStacks,
+  landPantry,
+} from '#/test-utils/fixtures/pantryFixtures';
 import { MoveShoppingItemToPantryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import {
@@ -33,7 +37,6 @@ import { onTutorialEvent } from '#domain/tutorialEvents';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
 import { t } from '#i18n';
-import { cacheShows } from '#/test-utils/cacheWaits';
 import { useMoveToPantry, type MoveToPantryInput } from '../useMoveToPantry';
 
 type Answer = MockDataFor<
@@ -66,6 +69,7 @@ const echoed =
       pantryItem: {
         __typename: 'PantryItem',
         id: String(inputOf(variables).pantryItemId),
+        pantryId: MOVE.pantryId,
         ...(expiresOn && { expiresOn }),
       },
     },
@@ -76,80 +80,6 @@ const REFUSED: Answer = {
   code: ErrorCode.Conflict,
   message: 'Pantry item was modified',
 };
-
-/** What a pantry holds: 63 stacks counted, none of them on the page. */
-const PANTRY = gql`
-  fragment MovePantryProbe on Pantry {
-    id
-    stats {
-      totalItems
-    }
-    itemsConnection {
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-
-function pantryWith63(cache: InMemoryCache) {
-  seedFragment(cache, {
-    fragment: PANTRY,
-    data: {
-      __typename: 'Pantry',
-      id: 'pantry-1',
-      stats: { __typename: 'PantryStats', totalItems: 63 },
-      itemsConnection: { __typename: 'PantryItemConnection', edges: [] },
-    },
-  });
-}
-
-const pantryTotal = (cache: InMemoryCache) =>
-  cache.readFragment<{ stats: { totalItems: number } }>({
-    id: 'Pantry:pantry-1',
-    fragment: PANTRY,
-    optimistic: true,
-  })?.stats.totalItems;
-
-const rowOf = <T>(
-  cache: InMemoryCache,
-  id: string,
-  fragment: ReturnType<typeof gql>,
-) =>
-  cache.readFragment<T>({
-    id: cache.identify({ __typename: 'PantryItem', id }),
-    fragment,
-    optimistic: true,
-  });
-
-const isCached = (cache: InMemoryCache, typename: string, id: string) =>
-  `${typename}:${id}` in cache.extract(true);
-
-/** A stack as the pantry shows it, its expiry included. */
-const STACK = gql`
-  fragment MoveStackProbe on PantryItem {
-    id
-    expiresOn
-  }
-`;
-
-/**
- * Resolves once the stack reads as `ok` says. An answer reaches what the
- * pantry shows when the move's layer is next rebuilt.
- */
-const stackShows = (
-  cache: InMemoryCache,
-  id: string,
-  ok: (stack: { expiresOn: string | null } | null) => boolean,
-) =>
-  cacheShows(
-    cache,
-    { fragment: STACK, from: `PantryItem:${id}` },
-    () => rowOf<{ expiresOn: string | null }>(cache, id, STACK),
-    ok,
-  );
 
 interface Move {
   /** The answer, or a function of what was sent; `null` is a queued move. */
@@ -217,7 +147,6 @@ describe('moving a line to the pantry', () => {
     expect(moved).toBe(true);
     const [variables] = sent.fired;
     expect(variables).toEqual({
-      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       input: expect.objectContaining({
         id: 'line-1',
         pantryId: 'pantry-1',
@@ -226,7 +155,7 @@ describe('moving a line to the pantry', () => {
         amount: { measured: { quantity: 2 } },
         removeFromList: true,
         // Kept by a queued replay, so an expiry counts from the day of the move.
-        today: variables?.today,
+        today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       }),
     });
   });
@@ -322,37 +251,26 @@ describe('moving a line to the pantry', () => {
 });
 
 describe('the pantry, as the move shows it', () => {
-  it('counts the stack it adds, under the id it sent', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
+  holdListsInReplica();
+  beforeEach(() => landPantry({ id: 'pantry-1' }));
 
-    const { sent } = await moveLine({ cache, answer: null });
+  it('holds the stack it adds, under the id it sent', async () => {
+    const { sent } = await moveLine({ answer: null });
 
-    expect(pantryTotal(cache)).toBe(64);
-    expect(isCached(cache, 'PantryItem', mintedId(sent))).toBe(true);
+    expect(heldStacks('pantry-1').map(({ id }) => id)).toEqual([
+      mintedId(sent),
+    ]);
   });
 
   it('shows the stack as a detail screen reads it, offline', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
-
     const { sent } = await moveLine({
-      cache,
       answer: null,
       input: { amount: { measured: { quantity: 5 } }, totalCost: 0.59 },
     });
 
-    expect(
-      rowOf<{ acquisitionMethod: string }>(
-        cache,
-        mintedId(sent),
-        gql`
-          fragment MoveDetailProbe on PantryItem {
-            acquisitionMethod
-          }
-        `,
-      ),
-    ).toMatchObject({ acquisitionMethod: 'SHOPPING_LIST' });
+    expect(heldStack(mintedId(sent))).toMatchObject({
+      acquisitionMethod: 'SHOPPING_LIST',
+    });
   });
 
   // The server counts packages of a counted line in its unit, and sizes those
@@ -364,11 +282,7 @@ describe('the pantry, as the move shows it', () => {
   ])(
     'shows two packages as %s until the server answers',
     async (_, type, shownUnitId) => {
-      const cache = makeCache();
-      pantryWith63(cache);
-
       const { sent } = await moveLine({
-        cache,
         answer: null,
         line: displayedLine({
           quantity: 1,
@@ -383,70 +297,44 @@ describe('the pantry, as the move shows it', () => {
         input: { amount: { packages: { count: 2 } }, totalCost: 3.98 },
       });
 
-      expect(
-        rowOf<{ quantity: number; unit: { id: string } }>(
-          cache,
-          mintedId(sent),
-          gql`
-            fragment MovePackagesProbe on PantryItem {
-              quantity
-              unit {
-                id
-              }
-            }
-          `,
-        ),
-      ).toMatchObject({ quantity: 2, unit: { id: shownUnitId } });
+      expect(heldStack(mintedId(sent))).toMatchObject({
+        quantity: 2,
+        unit: { id: shownUnitId },
+      });
     },
   );
 
-  it('takes back the stack and its count when refused', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
+  it('takes back the stack when refused', async () => {
+    const { sent } = await moveLine({ answer: REFUSED });
 
-    const { sent } = await moveLine({ cache, answer: REFUSED });
-
-    expect(pantryTotal(cache)).toBe(63);
-    expect(isCached(cache, 'PantryItem', mintedId(sent))).toBe(false);
+    expect(heldStack(mintedId(sent))).toBeNull();
+    expect(heldStacks('pantry-1')).toEqual([]);
   });
 
   // A different id means the server restocked a stack it held.
-  it('drops the stack it showed, and takes the count from the answer, when the server restocks another', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
-
+  it('drops the stack it showed when the server restocks another', async () => {
     const { sent } = await moveLine({
-      cache,
       answer: {
         __typename: 'MoveShoppingItemToPantryPayload',
-        pantryItem: { __typename: 'PantryItem', id: 'held-stack' },
-        pantry: {
-          __typename: 'Pantry',
-          id: 'pantry-1',
-          stats: { __typename: 'PantryStats', totalItems: 63 },
+        pantryItem: {
+          __typename: 'PantryItem',
+          id: 'held-stack',
+          pantryId: 'pantry-1',
         },
       },
     });
 
-    await expect(
-      stackShows(cache, mintedId(sent), stack => stack === null),
-    ).resolves.toBeUndefined();
-    expect(pantryTotal(cache)).toBe(63);
+    expect(heldStack(mintedId(sent))).toBeNull();
+    expect(heldStacks('pantry-1').map(({ id }) => id)).toEqual(['held-stack']);
   });
 
   it("shows the server's default expiry once the answer lands", async () => {
-    const { sent, cache } = await moveLine({
+    const { sent } = await moveLine({
       answer: echoed({ expiresOn: '2026-10-12' }),
       input: { removeFromList: false },
     });
 
-    await expect(
-      stackShows(
-        cache,
-        mintedId(sent),
-        stack => stack?.expiresOn === '2026-10-12',
-      ),
-    ).resolves.toBeUndefined();
+    expect(heldStack(mintedId(sent))?.expiresOn).toBe('2026-10-12');
   });
 });
 

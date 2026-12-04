@@ -2,7 +2,10 @@ import { makeCache } from '#apollo/cache';
 import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
 import type { PendingWrite } from '#apollo/pendingWrites/types';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { PANTRY_ROW_TABLES } from '#entities/pantryItem/pantryRows.generated';
+import {
+  PANTRY_ITEM_TABLE,
+  PANTRY_ROW_TABLES,
+} from '#entities/pantryItem/pantryRows.generated';
 import {
   LIST_ROW_TABLES,
   SHOPPING_LIST_ITEM_TABLE,
@@ -12,7 +15,11 @@ import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceip
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
-import { RECEIPT_ROW_MUTATORS, type CheckInInputs } from '../localWrites';
+import {
+  RECEIPT_ROW_MUTATORS,
+  type CheckInInputs,
+  type LocalCheckInLine,
+} from '../localWrites';
 
 /**
  * A receipt check-in is one write over two scopes: the stacks its lines mint
@@ -33,30 +40,26 @@ function reopen(pending: readonly PendingWrite[]) {
   rows.restore(pending);
 }
 
-const checkIn = (): PendingWrite => {
+const minted = (id: string, itemName = 'Milk', quantity = 1) => ({
+  id,
+  row: { pantryId: 'pantry-1', itemName, quantity },
+});
+
+const LINES: LocalCheckInLine[] = [
+  { stack: minted('s-milk'), listLineId: 'line-1' },
+  // A line kept out of the pantry still ticks its list line.
+  { listLineId: 'line-2' },
+  { stack: minted('s-eggs', 'Eggs', 12) },
+];
+
+const checkIn = (lines: LocalCheckInLine[] = LINES): PendingWrite => {
   const operationName = operationNameOf(CreateReceiptCheckInDocument);
   const variables = { input: { id: 'check-in-1' } };
   const given: CheckInInputs = {
     pantryId: 'pantry-1',
     listId: 'list-1',
     now: NOW,
-    lines: [
-      {
-        stack: {
-          id: 's-milk',
-          row: { pantryId: 'pantry-1', itemName: 'Milk', quantity: 1 },
-        },
-        listLineId: 'line-1',
-      },
-      // A line kept out of the pantry still ticks its list line.
-      { listLineId: 'line-2' },
-      {
-        stack: {
-          id: 's-eggs',
-          row: { pantryId: 'pantry-1', itemName: 'Eggs', quantity: 12 },
-        },
-      },
-    ],
+    lines,
   };
   return {
     id: `${operationName}-${Math.random()}`,
@@ -90,6 +93,11 @@ const list = () => {
 const stacks = () =>
   store.read('SELECT id FROM pantry_item ORDER BY id').map(({ id }) => id);
 
+const stack = (id: string) => {
+  const [row] = store.read('SELECT * FROM pantry_item WHERE id = ?', [id]);
+  return row ? decodeRow(PANTRY_ITEM_TABLE, row) : null;
+};
+
 const shadowCount = () =>
   store.read('SELECT COUNT(*) AS n FROM row_shadow')[0]?.n;
 
@@ -108,9 +116,24 @@ const serverLine = (id: string, over: Record<string, unknown> = {}) => ({
   },
 });
 
-const serverStack = (id: string) => ({
+const serverStack = (id: string, quantity = 1) => ({
   table: 'pantry_item',
-  row: { __typename: 'PantryItem', id, version: 1, pantryId: 'pantry-1' },
+  row: {
+    __typename: 'PantryItem',
+    id,
+    version: 1,
+    pantryId: 'pantry-1',
+    quantity,
+  },
+});
+
+/** The server's answer: each line's outcome, the stack it landed on or none. */
+const answer = (...landedOn: ({ id: string; quantity: number } | null)[]) => ({
+  createReceiptCheckIn: {
+    results: landedOn.map(landed => ({
+      pantryItem: landed && serverStack(landed.id, landed.quantity).row,
+    })),
+  },
 });
 
 const serverList = (completedItems: number) => ({
@@ -206,4 +229,61 @@ it('replays the one write after a restart, and settles on its answer', () => {
 
   expect(stacks()).toEqual(['s-eggs', 's-milk']);
   expect(shadowCount()).toBe(0);
+});
+
+it('shows nothing of its own for a line joined to an earlier row', () => {
+  rows.begin(
+    checkIn([
+      { stack: minted('s-milk') },
+      { stack: { ...minted('s-milk-2'), joined: true } },
+    ]),
+  );
+
+  expect(stacks()).toEqual(['s-milk']);
+});
+
+it('dates each row when it was made, not when it is rebuilt', () => {
+  const write = checkIn();
+  rows.begin(write);
+
+  reopen([write]);
+
+  expect(stack('s-milk')).toMatchObject({ createdAt: NOW });
+});
+
+it('withdraws a line the server refused and keeps the rest', () => {
+  const write = checkIn([
+    { stack: minted('s-milk') },
+    { stack: minted('s-eggs') },
+  ]);
+  rows.begin(write);
+
+  rows.confirm(write.id, answer({ id: 's-milk', quantity: 1 }, null));
+
+  expect(stacks()).toEqual(['s-milk']);
+});
+
+// The amount is the server's, so a row that took two lines holds both.
+it('ends two lines of one product on one row, at the amount the server states', () => {
+  const write = checkIn([{ stack: minted('s-a') }, { stack: minted('s-b') }]);
+  rows.begin(write);
+
+  rows.confirm(
+    write.id,
+    answer({ id: 's-a', quantity: 2 }, { id: 's-a', quantity: 2 }),
+  );
+
+  expect(stacks()).toEqual(['s-a']);
+  expect(stack('s-a')).toMatchObject({ quantity: 2 });
+});
+
+it('adds a line merged into a held stack to that row', () => {
+  rows.applyServer({ rows: [serverStack('held', 3)] });
+  const write = checkIn([{ stack: minted('s-a') }]);
+  rows.begin(write);
+
+  rows.confirm(write.id, answer({ id: 'held', quantity: 4 }));
+
+  expect(stacks()).toEqual(['held']);
+  expect(stack('held')).toMatchObject({ quantity: 4 });
 });

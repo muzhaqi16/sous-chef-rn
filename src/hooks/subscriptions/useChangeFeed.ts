@@ -5,9 +5,24 @@ import {
   type FeedPokesSubscription,
 } from '#apollo/feed/feed.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { positionOf } from '#apollo/feed/feedPositions';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { SettledWorkType, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  announceWorkSettled,
+  type SettledWork,
+} from '#services/subscriptions/settledWork';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import { reportSubscriptionError } from '#utils/subscriptionErrorHandler';
 import { useSubscriptionTransportRecovery } from './useSubscriptionTransportRecovery';
+
+const WORK_KINDS: Record<SettledWorkType, SettledWork['kind']> = {
+  [SettledWorkType.ReceiptParse]: 'receiptParse',
+  [SettledWorkType.RecipeCapture]: 'recipeCapture',
+};
+
+const settledWorkOf = (work: {
+  type: SettledWorkType;
+  id: string;
+}): SettledWork => ({ kind: WORK_KINDS[work.type], id: work.id });
 
 const FEED_KINDS: SyncScopeKind[] = [
   SyncScopeKind.ShoppingList,
@@ -30,15 +45,16 @@ export function useChangeFeed(userId: string): void {
     variables: { kinds: FEED_KINDS },
     fetchPolicy: 'no-cache',
     onData: ({ data }) => {
-      if (data.data) feedEngine.receivePoke(data.data.mySyncPokes);
+      if (!data.data) return;
+      const poke = data.data.mySyncPokes;
+      if (poke.work) announceWorkSettled(settledWorkOf(poke.work));
+      else feedEngine.receivePoke(poke);
+    },
+    // Transport churn is recovered below; any other failure leaves the device
+    // without live updates, so it is reported.
+    onError: error => {
+      reportSubscriptionError(operationNameOf(FeedPokesDocument), error);
     },
   });
   useSubscriptionTransportRecovery(FeedPokesDocument, pokes, false);
 }
-
-/**
- * Whether the feed keeps this scope current, so an event for it is the feed's
- * to apply. A position a launch restored claims the scope too.
- */
-export const feedKeeps = (scopeId: string): boolean =>
-  positionOf(scopeId) !== undefined;

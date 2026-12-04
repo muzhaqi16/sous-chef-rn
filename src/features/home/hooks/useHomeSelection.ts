@@ -1,19 +1,12 @@
 /**
  * Switching which home is active. The device-local selection and the account
- * default (`Home.isDefault`) are different things and may differ;
+ * default (the account's `defaultHomeId`) are different things and may differ;
  * `setDefaultHome` moves both. Auto-selection lives in `useDefaultHome`.
  */
 
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
-import { useApolloClient } from '@apollo/client/react';
-import {
-  GetHomesDocument,
-  type GetHomesQuery,
-} from '#operations/home/home.generated';
-import { extractNodes } from '#utils/connectionUtils';
 import { defaultPantryOf } from '#domain/homePantries';
-import { readDefaultPantryId } from '#features/home/utils/homePantries';
 import { useMarkHomeAsDefault } from '#features/home/hooks/useMarkHomeAsDefault';
 import { isDefaultHomeSyncPending } from '#features/home/store/useDefaultHomeSyncStore';
 import {
@@ -25,14 +18,13 @@ import {
 } from '#store/useAppStore';
 import { useStore } from '#store';
 import { heldReplica } from '#replica/heldReplica';
-import { rowDefaultPantryId } from '#features/home/offline/useRowHomes';
-
-type HomeNode = NonNullable<
-  GetHomesQuery['me']
->['homesConnection']['edges'][number]['node'];
+import {
+  rowDefaultPantryId,
+  type HeldHome,
+} from '#features/home/offline/useRowHomes';
 
 interface UseHomeSelectionOptions {
-  homes: HomeNode[] | null;
+  homes: HeldHome[] | null;
   remoteDefaultHomeId: string | null;
 }
 
@@ -46,7 +38,6 @@ export function useHomeSelection({
   const setHomeAndPantry = useSetHomeAndPantry();
   const setIsHomeSelectionReady = useSetIsHomeSelectionReady();
 
-  const client = useApolloClient();
   const { markAsDefault } = useMarkHomeAsDefault();
 
   /**
@@ -70,21 +61,11 @@ export function useHomeSelection({
     }
 
     // Best-effort, for the pantry hint only. A home created or joined moments
-    // ago is in neither the prop nor the cache, so a miss means "not visible
-    // yet", never "does not exist" — the server decides.
-    const homeFromProps = homes?.find(home => home.id === homeId);
+    // ago may not be held yet, so a miss means "not visible yet", never "does
+    // not exist" — the server decides.
     const store = heldReplica();
-    const cachedHomes =
-      homeFromProps || store
-        ? null
-        : client.cache.readQuery({ query: GetHomesDocument, optimistic: true });
-    const targetHome =
-      homeFromProps ??
-      extractNodes(cachedHomes?.me?.homesConnection).find(
-        home => home.id === homeId,
-      );
     const hintedPantryId =
-      defaultPantryOf(targetHome)?.id ??
+      defaultPantryOf(homes?.find(home => home.id === homeId))?.id ??
       (store ? rowDefaultPantryId(store, homeId) : null);
 
     // Read at call time, not from the render closure: `createHome`'s
@@ -118,11 +99,7 @@ export function useHomeSelection({
       // Queued, or a payload with no pantry: the home may have been written to
       // the device since, and readiness must not be declared on a home whose
       // pantry is still unresolved.
-      setSelectedPantryId(
-        store
-          ? rowDefaultPantryId(store, homeId)
-          : readDefaultPantryId(client.cache, homeId),
-      );
+      setSelectedPantryId(store ? rowDefaultPantryId(store, homeId) : null);
     }
 
     setIsHomeSelectionReady(true);

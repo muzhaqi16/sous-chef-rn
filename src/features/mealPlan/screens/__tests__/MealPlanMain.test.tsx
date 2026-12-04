@@ -44,6 +44,8 @@ import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.gen
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { GetMealTemplatesDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { MealPlanMain } from '../MealPlanMain';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The reviewed cook is a capability; every other flag reads as the build has it.
@@ -124,17 +126,7 @@ const holderOf = (holder: Holder): HolderFields =>
     : {
         user: { __typename: 'User', id: 'user-2' },
         homeId: 'h1',
-        home: {
-          __typename: 'Home',
-          version: 1,
-          id: 'h1',
-          name: 'Home',
-          myMembership: {
-            version: 1,
-            id: 'member-1',
-            role: MembershipRole.Guest,
-          },
-        },
+        home: { __typename: 'Home', version: 1, id: 'h1', name: 'Home' },
       };
 
 const listed = (holder: Holder): ListedPlan => ({
@@ -295,6 +287,8 @@ async function openPlans({
   return { planRead, current };
 }
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockTrackingFoundation = false;
@@ -312,6 +306,8 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
   });
+  // A plan someone else holds in the home is read by a guest there.
+  holdHomes([{ id: 'h1', name: 'Home', role: MembershipRole.Guest }], ME);
   mockNav.navigation.getState.mockReturnValue({
     type: 'tab',
     index: 0,
@@ -530,7 +526,16 @@ describe('a meal', () => {
   // answer or another member's completion cannot deduct the meal twice.
   it('with the reviewed cook, completes the meal in the cook itself', async () => {
     mockTrackingFoundation = true;
-    const cooked = recordMock(MarkRecipeAsCookedDocument, { held: true });
+    const cooked = recordMock(MarkRecipeAsCookedDocument, {
+      held: true,
+      data: {
+        markRecipeAsCooked: {
+          __typename: 'MarkRecipeAsCookedPayload',
+          converged: false,
+          skippedIngredients: [],
+        },
+      },
+    });
     const updated = recordMock(UpdateMealPlanItemDocument, { held: true });
     await openPlans({ answers: [cooked, updated] });
     await userEvent
@@ -558,7 +563,12 @@ describe('a meal', () => {
       mealPlanItemVersion: 1,
     });
     expect(updated.fired).toEqual([]);
-    // Held, the cook's layer shows the meal done.
+
+    // The cook is the replica's write; the meal, still Apollo's, shows done
+    // once the cook's answer lands.
+    cooked.release();
+    await log.landed(MarkRecipeAsCookedDocument);
+    await act(async () => undefined);
     expect(
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')).props
         .accessibilityLabel,

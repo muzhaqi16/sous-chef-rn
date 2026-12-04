@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import type { ApolloCache } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
 import { safeEvictMany } from '#apollo/utils/cacheUpdaters';
 import {
@@ -13,14 +12,13 @@ import { holdsSessionTokens } from '#store/slices/authSlice';
 import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
 import { pantriesOf, defaultPantryOf } from '#domain/homePantries';
 import { logger } from '#utils/environment';
-import { UseDefaultHome_HomeFragmentDoc } from './useDefaultHome.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { rowPantryCheck } from '../offline/useRowHomes';
 import { useHomesRead } from './useHomesRead';
 
 /**
- * True only when the cached connection holds the whole set. `GetHomes` pages
- * pantries at `first: 10`, so absence from a partial page proves nothing.
+ * True only when the connection holds the whole set: a home whose pantries
+ * are not held yet answers no count, and absence from it proves nothing.
  */
 const isConnectionComplete = (connection: {
   totalCount?: number | null;
@@ -34,28 +32,11 @@ type SelectionCheck = 'valid' | 'invalid' | 'unknown';
 
 /** `unknown` when the device holds too little to convict the selection. */
 const checkPantryBelongsToHome = (
-  cache: ApolloCache,
   homeId: string,
   pantryId: string,
 ): SelectionCheck => {
   const store = heldReplica();
-  if (store) return rowPantryCheck(store, homeId, pantryId);
-  const cacheId = cache.identify({ __typename: 'Home', id: homeId });
-  const home =
-    cacheId &&
-    cache.readFragment({
-      id: cacheId,
-      fragment: UseDefaultHome_HomeFragmentDoc,
-      optimistic: true,
-    });
-
-  const connection = home ? home.pantriesConnection : null;
-  if (!connection) return 'unknown';
-  if (!isConnectionComplete(connection)) return 'unknown';
-
-  return connection.edges.some(edge => edge.node.id === pantryId)
-    ? 'valid'
-    : 'invalid';
+  return store ? rowPantryCheck(store, homeId, pantryId) : 'unknown';
 };
 
 /**
@@ -92,11 +73,7 @@ export const useDefaultHome = () => {
     data: homes,
     loading,
     refetch: refetchHomes,
-  } = useHomesRead({
-    skip: !canAttemptQueries,
-    fetchPolicy: 'cache-first',
-    errorPolicy: 'ignore',
-  });
+  } = useHomesRead({ skip: !canAttemptQueries });
 
   // Opens the pantry query alongside GetHomes when the persisted pair checks
   // out against the restored cache. `unknown` takes no shortcut and repairs
@@ -112,11 +89,7 @@ export const useDefaultHome = () => {
     }
 
     if (
-      checkPantryBelongsToHome(
-        client.cache,
-        selectedHomeId,
-        selectedPantryId,
-      ) !== 'valid'
+      checkPantryBelongsToHome(selectedHomeId, selectedPantryId) !== 'valid'
     ) {
       return;
     }
@@ -129,7 +102,6 @@ export const useDefaultHome = () => {
     selectedPantryId,
     isHomeSelectionReady,
     setIsHomeSelectionReady,
-    client,
   ]);
 
   // The app-wide "core data is loading" signal the reference-data warmers wait

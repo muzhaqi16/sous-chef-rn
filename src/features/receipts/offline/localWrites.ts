@@ -1,21 +1,16 @@
 /**
- * What a receipt check-in changes on the device, as a pending layer. The
- * server's answer writes each line's rows and the totals; `commit` lists them.
+ * What a receipt check-in changes on the device: the stacks it mints and the
+ * lines it ticks are the replica's rows; the receipt's record and the
+ * household's stores stay online, in Apollo's cache.
  */
 import type { LocalWrite } from '#apollo/pendingWrites/types';
-import { appliedPayload } from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
   listNewUsualStore,
   type NewUsualStore,
 } from '#entities/store/usualStores';
-import {
-  listAnsweredPantryItem,
-  showLocalPantryItem,
-  type PantryItemRef,
-} from '#entities/pantryItem/items';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
-import { refuseReceiptCheckIn, resultsOf } from './receiptCheckIn';
+import { refuseReceiptCheckIn } from './receiptCheckIn';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
@@ -57,31 +52,13 @@ export const checkIn: LocalWrite<CheckInInputs> = {
       ? input.storeId
       : undefined;
   },
-  // Where the replica did not open, only the stacks show, in Apollo's pantry.
-  apply(cache, { inputs: { lines, now, newStore } }) {
+  // Where the replica did not open, the stacks show nowhere until the feed.
+  apply(cache, { inputs: { now, newStore } }) {
     if (newStore) listNewUsualStore(cache, newStore, now);
-    for (const { stack } of lines) {
-      if (stack && !stack.joined) {
-        const ref: PantryItemRef = { __typename: 'PantryItem', id: stack.id };
-        showLocalPantryItem(cache, ref, stack.row, now);
-      }
-    }
   },
-  // A line the server refused had only its layer, and one it merged into a held
-  // stack answers that stack's id, so the minted row was never the server's.
   // The answer states no usual stores, so the new one is listed here.
-  commit(cache, { inputs: { pantryId, lines, now, newStore } }, data) {
-    const payload: unknown = appliedPayload(data);
-    if (!isRecord(payload)) return;
+  commit(cache, { inputs: { now, newStore } }) {
     if (newStore) listNewUsualStore(cache, newStore, now);
-    for (const { index, success, pantryItem } of resultsOf(data)) {
-      const stack = lines[index]?.stack;
-      if (!success || !stack) continue;
-      listAnsweredPantryItem(cache, pantryId, stack.id, {
-        pantryItem,
-        pantry: payload.pantry,
-      });
-    }
   },
   refused(cache, { variables }) {
     refuseReceiptCheckIn(cache, variables);
@@ -111,11 +88,11 @@ type CompletedCheckIn = {
  */
 const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
   captures: ['stackRows'],
-  capture: (_read, _variables, { given: { lines = [], now }, reference }) => ({
+  capture: (read, _variables, { given: { lines = [], now }, reference }) => ({
     stackRows: now
       ? lines.flatMap(({ stack }) =>
           stack && !stack.joined
-            ? [completeLocalStack(reference, stack.id, stack.row, now)]
+            ? [completeLocalStack(read, reference, stack.id, stack.row, now)]
             : [],
         )
       : [],

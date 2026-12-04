@@ -19,7 +19,13 @@ import {
   settleMutation,
   type SettleStatus,
 } from '#apollo/utils/settleMutation';
-import { chainVersionedWrite } from '#apollo/utils/entityWriteChain';
+import {
+  chainEntityWrite,
+  UnreadVersionError,
+} from '#apollo/utils/entityWriteChain';
+import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { decodeRow } from '#replica/rowTables';
 import { appliedPayload, isAlreadyGone } from '#utils/errors/mutationPayload';
 import { useCrudOperations } from '#features/home/hooks/useCrudOperations';
 import { forgetHome } from '#domain/forgetHome';
@@ -35,6 +41,24 @@ const removeFromInvites = createRemoveFromParentConnectionUpdater(
   'invitesConnection',
   'HomeInvite',
 );
+
+/**
+ * The membership's version: the newer of its last answer's, which only Apollo
+ * holds, and the row the feed read.
+ */
+const membershipVersion = (
+  answered: number | undefined,
+  membershipId: string,
+): number | undefined => {
+  const [row] =
+    heldReplica()?.read(
+      `SELECT * FROM ${HOME_MEMBERSHIP_TABLE.name} WHERE id = ?`,
+      [membershipId],
+    ) ?? [];
+  const held = row ? decodeRow(HOME_MEMBERSHIP_TABLE, row).version : undefined;
+  if (answered === undefined) return held;
+  return held === undefined ? answered : Math.max(answered, held);
+};
 
 /** A removal landed, or the server says its row is already gone. */
 const removalLanded = <TData>(data: TData | null | undefined) =>
@@ -103,7 +127,7 @@ export function useHomeMembership(
     return settled.status !== 'failed';
   };
 
-  /** One membership edit, stating the version the cache holds for that row. */
+  /** One membership edit, stating the version the device holds for that row. */
   const updateMembership = (
     membershipId: string,
     fields: Omit<UpdateMembershipInput, 'id' | 'version'>,
@@ -111,13 +135,19 @@ export function useHomeMembership(
     settleWrite(
       UpdateMembershipDocument,
       () =>
-        chainVersionedWrite(
+        chainEntityWrite(
           client.cache,
           { __typename: 'Membership', id: membershipId },
-          version =>
-            updateMembershipMutation({
-              variables: { input: { id: membershipId, ...fields, version } },
-            }),
+          answered => {
+            const version = membershipVersion(answered, membershipId);
+            return version === undefined
+              ? Promise.reject(new UnreadVersionError('Membership'))
+              : updateMembershipMutation({
+                  variables: {
+                    input: { id: membershipId, ...fields, version },
+                  },
+                });
+          },
         ),
       t('errors.updateMemberRoleFailed'),
     );

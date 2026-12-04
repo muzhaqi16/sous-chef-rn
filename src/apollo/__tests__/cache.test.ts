@@ -36,9 +36,6 @@ const pageOf = (
 const idsOf = (connection: ConnectionRead | undefined) =>
   connection?.edges.map(edge => edge.node.id);
 
-const idRange = (prefix: string, count: number, from = 0) =>
-  Array.from({ length: count }, (_, i) => `${prefix}${from + i}`);
-
 /** `<parent>(id).<field>(after:)` as a screen pages it, on a fresh cache. */
 const pagedConnection = (
   parentType: string,
@@ -81,138 +78,75 @@ describe('makeCache', () => {
   });
 });
 
-describe.each([
-  ['Home', 'storageLocationsConnection', 'StorageLocation'],
-  ['Pantry', 'itemsConnection', 'PantryItem'],
-])('%s.%s', (parentType, field, nodeType) => {
-  const open = pagedConnection(parentType, field, nodeType);
+describe.each([['Home', 'storageLocationsConnection', 'StorageLocation']])(
+  '%s.%s',
+  (parentType, field, nodeType) => {
+    const open = pagedConnection(parentType, field, nodeType);
 
-  it('dedupes a row the next page restates', () => {
-    const list = open();
-    list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
-    list.write(['n2', 'n3'], { after: 'c2', endCursor: 'c3' });
+    it('dedupes a row the next page restates', () => {
+      const list = open();
+      list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
+      list.write(['n2', 'n3'], { after: 'c2', endCursor: 'c3' });
 
-    expect(list.ids()).toEqual(['n1', 'n2', 'n3']);
-    expect(list.pageInfo()).toMatchObject({
-      hasNextPage: false,
-      endCursor: 'c3',
+      expect(list.ids()).toEqual(['n1', 'n2', 'n3']);
+      expect(list.pageInfo()).toMatchObject({
+        hasNextPage: false,
+        endCursor: 'c3',
+      });
     });
-  });
 
-  it('keeps the later pages when page 1 is refetched with more to come', () => {
-    const list = open();
-    list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
-    list.write(['n3'], { after: 'c2', endCursor: 'c3' });
-    list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
+    it('keeps the later pages when page 1 is refetched with more to come', () => {
+      const list = open();
+      list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
+      list.write(['n3'], { after: 'c2', endCursor: 'c3' });
+      list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
 
-    expect(list.ids()).toEqual(['n1', 'n2', 'n3']);
-    // The loaded window still ends where the last page left it.
-    expect(list.pageInfo()).toMatchObject({
-      hasNextPage: false,
-      endCursor: 'c3',
+      expect(list.ids()).toEqual(['n1', 'n2', 'n3']);
+      // The loaded window still ends where the last page left it.
+      expect(list.pageInfo()).toMatchObject({
+        hasNextPage: false,
+        endCursor: 'c3',
+      });
     });
-  });
 
-  it('replaces the whole list when a refetch has no next page', () => {
-    const list = open();
-    list.write(['n1'], { hasNextPage: true, endCursor: 'c1' });
-    list.write(['n2'], { after: 'c1', endCursor: 'c2' });
-    list.write(['n1'], { endCursor: 'c1' });
+    it('replaces the whole list when a refetch has no next page', () => {
+      const list = open();
+      list.write(['n1'], { hasNextPage: true, endCursor: 'c1' });
+      list.write(['n2'], { after: 'c1', endCursor: 'c2' });
+      list.write(['n1'], { endCursor: 'c1' });
 
-    expect(list.ids()).toEqual(['n1']);
-  });
-
-  // `hasNextPage` on a restated page is what a derived write refuses on.
-  it('takes the hasNextPage of a restated page that now has more', () => {
-    const list = open();
-    list.write(['n1', 'n2']);
-    list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
-
-    expect(list.ids()).toEqual(['n1', 'n2']);
-    expect(list.pageInfo()).toMatchObject({
-      hasNextPage: true,
-      endCursor: 'c2',
+      expect(list.ids()).toEqual(['n1']);
     });
-  });
 
-  it.each([
-    [
-      'keeps the held rows over an empty page with no count',
-      null,
-      ['n1', 'n2'],
-    ],
-    ['clears on an authoritatively empty page', 0, []],
-  ])('%s', (_name, totalCount, expected) => {
-    const list = open();
-    list.write(['n1', 'n2']);
-    list.write([], { totalCount });
+    // `hasNextPage` on a restated page is what a derived write refuses on.
+    it('takes the hasNextPage of a restated page that now has more', () => {
+      const list = open();
+      list.write(['n1', 'n2']);
+      list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
 
-    expect(list.ids()).toEqual(expected);
-  });
-});
+      expect(list.ids()).toEqual(['n1', 'n2']);
+      expect(list.pageInfo()).toMatchObject({
+        hasNextPage: true,
+        endCursor: 'c2',
+      });
+    });
 
-describe('a cursorless refetch of Pantry.itemsConnection is authoritative for the page it covers', () => {
-  const open = pagedConnection('Pantry', 'itemsConnection', 'PantryItem');
-  /** Two pages loaded, four items, more still to come. */
-  const twoPages = () => {
-    const list = open();
-    list.write(['a', 'b'], { hasNextPage: true, endCursor: 'c2' });
-    list.write(['c', 'd'], { after: 'c2', hasNextPage: true, endCursor: 'c4' });
-    return list;
-  };
+    it.each([
+      [
+        'keeps the held rows over an empty page with no count',
+        null,
+        ['n1', 'n2'],
+      ],
+      ['clears on an authoritatively empty page', 0, []],
+    ])('%s', (_name, totalCount, expected) => {
+      const list = open();
+      list.write(['n1', 'n2']);
+      list.write([], { totalCount });
 
-  // Every refreshed page states more to come, as on a list long enough to paginate.
-  it.each([
-    ['drops an entry removed elsewhere', ['a', 'c'], ['a', 'c', 'd']],
-    [
-      'drops a page-1 entry the refresh no longer lists',
-      ['b', 'c'],
-      ['b', 'c', 'd'],
-    ],
-    ['lands an entry that now sorts first', ['d', 'a'], ['d', 'a', 'b', 'c']],
-    [
-      'keeps the entry an insert at the top pushes past page 1',
-      ['n', 'a'],
-      ['n', 'a', 'b', 'c', 'd'],
-    ],
-    ['keeps pages the refresh did not cover', ['a', 'b'], ['a', 'b', 'c', 'd']],
-    [
-      'replaces the window when the page shares no entry with it',
-      ['x', 'y'],
-      ['x', 'y'],
-    ],
-  ])('%s', (_name, page, expected) => {
-    const list = twoPages();
-    list.write(page, { hasNextPage: true, endCursor: 'c2' });
-
-    expect(list.ids()).toEqual(expected);
-  });
-
-  it('skips nothing when fetchMore resumes after the merge', () => {
-    const list = twoPages();
-    list.write(['n', 'a'], { hasNextPage: true, endCursor: 'c2' });
-    // The surviving tail keeps the cached cursor, so the next page follows `d`.
-    expect(list.pageInfo()?.endCursor).toBe('c4');
-
-    list.write(['e', 'f'], { after: 'c4', endCursor: 'c6' });
-
-    expect(list.ids()).toEqual(['n', 'a', 'b', 'c', 'd', 'e', 'f']);
-  });
-
-  it('restarts from the refreshed page when it meets none of the held rows', () => {
-    const list = open();
-    // As a persisted blob from a build that capped the list can hold it.
-    list.write(idRange('r', 100, 26), { hasNextPage: true, endCursor: 'c125' });
-    list.write(idRange('r', 25, 1), { hasNextPage: true, endCursor: 'c25' });
-
-    expect(list.ids()).toEqual(idRange('r', 25, 1));
-    expect(list.pageInfo()?.endCursor).toBe('c25');
-
-    list.write(idRange('r', 25, 26), { after: 'c25', hasNextPage: true });
-
-    expect(list.ids()).toEqual(idRange('r', 50, 1));
-  });
-});
+      expect(list.ids()).toEqual(expected);
+    });
+  },
+);
 
 describe('a null answer keeps what the cache holds', () => {
   const listWith = (suggestions: object | null) => ({

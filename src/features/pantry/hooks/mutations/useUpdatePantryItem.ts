@@ -21,7 +21,7 @@ import { buildDirtyUpdateInput } from './utils';
 import type { DirtyFieldFlags, FormDataInput } from './types';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { logger } from '#utils/environment';
-import { toDateKey, todayKey } from '#utils/dateUtils';
+import { toDateKey } from '#utils/dateUtils';
 import { updatePantryItemWrite } from '#features/pantry/offline/localWrites';
 
 interface UseUpdatePantryItemOptions {
@@ -152,7 +152,6 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
     const settled = await update.send(
       {
         input: { ...updateInput, id: itemId, version: currentItem.version },
-        today: todayKey(),
       },
       {
         entity: { __typename: 'PantryItem', id: itemId },
@@ -173,7 +172,6 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
     const settled = await update.send(
       {
         input: { id: itemId, version: currentItem.version, expiresOn: null },
-        today: todayKey(),
       },
       {
         entity: { __typename: 'PantryItem', id: itemId },

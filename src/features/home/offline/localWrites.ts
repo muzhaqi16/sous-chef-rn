@@ -1,16 +1,14 @@
 /**
- * What each home write changes on the device, as a pending layer. The server's
- * answer writes its own rows; `commit` adds what it cannot state.
+ * What each home write changes on the device: a home's in the replica's rows,
+ * the account's default home as a pending layer in Apollo's cache.
  */
 import type { LocalWrite } from '#apollo/pendingWrites/types';
 import type { CreateHomeInput } from '#graphql/generated/schemaTypes';
+import type { HomeCreator } from '#features/home/cache/optimisticHome';
 import {
-  writeLocalHome,
-  type HomeCreator,
-} from '#features/home/cache/optimisticHome';
-import { addToHomesCache } from '#features/home/hooks/homeCacheUpdaters';
-import { applyDefaultHome } from '#features/home/utils/defaultHomeCacheWrites';
-import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
+  bindLocalWrite,
+  replicaOnly,
+} from '#apollo/pendingWrites/bindLocalWrite';
 import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
@@ -48,20 +46,7 @@ export type CreateHomeInputs = {
   now: string;
 };
 
-export const createHome: LocalWrite<CreateHomeInputs> = {
-  apply(cache, { inputs: { home, creator, now } }) {
-    if (creator) writeLocalHome(cache, home.id, home, creator, now);
-  },
-  // The answer states the home whole, with the server's membership in place of
-  // the placeholder, which leaves with this layer.
-  commit(cache, { inputs: { home } }) {
-    addToHomesCache(
-      cache,
-      { __typename: 'Home', id: home.id },
-      { position: 'end' },
-    );
-  },
-};
+export const createHome = replicaOnly<CreateHomeInputs>();
 
 export type MarkDefaultHomeInputs = {
   homeId: string;
@@ -71,16 +56,11 @@ export type MarkDefaultHomeInputs = {
 
 export const markDefaultHome: LocalWrite<MarkDefaultHomeInputs> = {
   apply(cache, { inputs: { homeId, userId } }) {
-    applyDefaultHome(cache, homeId);
     if (!userId) return;
     cache.writeFragment({
       fragment: UseDefaultHomeId_UserFragmentDoc,
       data: { __typename: 'User', id: userId, defaultHomeId: homeId },
     });
-  },
-  // The answer states the account's default, never a home's flag.
-  commit(cache, { inputs: { homeId } }) {
-    applyDefaultHome(cache, homeId);
   },
 };
 
@@ -102,7 +82,7 @@ type CompletedHome = {
 /**
  * The home and the creator's Owner membership, complete until the server
  * answers: what the create knows, else what the online tier holds, else the
- * schema's neutral, as `writeLocalHome` writes them to Apollo's cache.
+ * schema's neutral.
  */
 function completeHome(
   reference: ReferenceReader,
@@ -155,10 +135,6 @@ function completeHome(
       version: 1,
       createdAt: now,
       updatedAt: now,
-      myMembership: {
-        __typename: 'Membership',
-        id: placeholderMembershipId(home.id),
-      },
     },
   });
   // Its connections are other rows: the membership is its own row.

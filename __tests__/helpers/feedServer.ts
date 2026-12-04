@@ -10,19 +10,9 @@ import {
   ListFeedSnapshotDocument,
 } from '#features/shoppingList/offline/listFeed.generated';
 import {
-  PantryFeedChangesDocument,
-  PantryFeedSnapshotDocument,
-  PantryFeedSummaryDocument,
-} from '#features/pantry/offline/pantryFeed.generated';
-import {
   PantryReplicaChangesDocument,
   PantryReplicaSnapshotDocument,
 } from '#features/pantry/offline/pantryReplica.generated';
-import {
-  HomeFeedChangesDocument,
-  HomeFeedSnapshotDocument,
-  HomeFeedSummaryDocument,
-} from '#features/home/offline/homeFeed.generated';
 import {
   HomeReplicaChangesDocument,
   HomeReplicaSnapshotDocument,
@@ -82,8 +72,6 @@ export interface Server {
   pantrySnapshot: (input: SnapshotInput['input']) => unknown;
   homePull: (input: PullInput['input']) => unknown;
   homeSnapshot: (input: SnapshotInput['input']) => unknown;
-  /** A home's computed values and people; its default states the home alone. */
-  homeSummary: (id: string) => unknown;
 }
 
 export const listed = (scopes: readonly Scope[], hasNextPage = false) => ({
@@ -115,9 +103,7 @@ export const wholeList = (
 
 export const pulls: PullInput['input'][] = [];
 export const pantryPulls: PullInput['input'][] = [];
-export const summaries: string[] = [];
 export const homePulls: PullInput['input'][] = [];
-export const homeSummaries: string[] = [];
 export const scopeReads: { kinds?: string[] | null }[] = [];
 export const snapshots: SnapshotInput['input'][] = [];
 
@@ -155,14 +141,6 @@ export function clientOver(server: Partial<Server>): ApolloClient {
         snapshots.push(input);
         return (server.snapshot ?? (() => wholeList([])))(input);
       }),
-      mock(PantryFeedChangesDocument as never, ({ input }: PullInput) => {
-        pantryPulls.push(input);
-        return (server.pantryPull ?? (() => pulled([])))(input);
-      }),
-      mock(PantryFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
-        snapshots.push(input);
-        return (server.pantrySnapshot ?? (() => wholeList([])))(input);
-      }),
       mock(PantryReplicaChangesDocument as never, ({ input }: PullInput) => {
         pantryPulls.push(input);
         return (server.pantryPull ?? (() => pulled([])))(input);
@@ -174,18 +152,6 @@ export function clientOver(server: Partial<Server>): ApolloClient {
           return (server.pantrySnapshot ?? (() => wholeList([])))(input);
         },
       ),
-      mock(PantryFeedSummaryDocument as never, ({ id }: { id: string }) => {
-        summaries.push(id);
-        return { data: { pantry: { __typename: 'Pantry', id } } };
-      }),
-      mock(HomeFeedChangesDocument as never, ({ input }: PullInput) => {
-        homePulls.push(input);
-        return (server.homePull ?? (() => pulled([])))(input);
-      }),
-      mock(HomeFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
-        snapshots.push(input);
-        return (server.homeSnapshot ?? (() => wholeList([])))(input);
-      }),
       mock(HomeReplicaChangesDocument as never, ({ input }: PullInput) => {
         homePulls.push(input);
         return (server.homePull ?? (() => pulled([])))(input);
@@ -194,14 +160,6 @@ export function clientOver(server: Partial<Server>): ApolloClient {
         snapshots.push(input);
         return (server.homeSnapshot ?? (() => wholeList([])))(input);
       }),
-      mock(HomeFeedSummaryDocument as never, ({ id }: { id: string }) => {
-        homeSummaries.push(id);
-        return (
-          server.homeSummary ??
-          (() => ({ data: { home: { __typename: 'Home', id } } }))
-        )(id);
-      }),
     ]),
   });
 }
-

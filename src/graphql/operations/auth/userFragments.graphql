@@ -19,7 +19,6 @@ fragment LoginUser on User {
     version
     id
     name
-    isDefault
     # An argument, so it shares the one stored list GetHomes keeps.
     pantriesConnection(first: 20) {
       edges {

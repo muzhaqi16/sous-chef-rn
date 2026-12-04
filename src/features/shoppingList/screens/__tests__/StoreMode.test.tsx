@@ -33,6 +33,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { AisleViewRouteDocument } from '../useAisleView.generated';
 import { StoreMode } from '../StoreMode';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Keeping the screen awake is the device's.
@@ -140,6 +141,7 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
   });
+  holdHomes([{ id: 'h1', name: 'Family' }], 'u1');
 });
 
 describe('the trip', () => {

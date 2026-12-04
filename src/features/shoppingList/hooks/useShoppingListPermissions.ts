@@ -3,6 +3,7 @@ import {
   type ShoppingListPermissionFlags,
 } from '#features/shoppingList/utils/shoppingListPermissions';
 import { useRowListPeople } from '#features/shoppingList/offline/useRowListReads';
+import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 
 /** What the caller may do to the list it is showing. */
 export interface ShoppingListPermissions extends ShoppingListPermissionFlags {
@@ -23,16 +24,15 @@ const NOTHING_ALLOWED: ShoppingListPermissions = {
   resolved: false,
 };
 
-/** The membership shape the permission resolver accepts, without re-declaring it. */
-type HomeMembership = Parameters<typeof getShoppingListPermissionsWithOwner>[2];
-
 interface ListDetails {
   id: string;
   homeId?: string | null;
-  home?: { myMembership?: HomeMembership } | null;
 }
 
-/** What the caller may do to the list, from the list's own rows of its people. */
+/**
+ * What the caller may do to the list, from the list's own rows of its people
+ * and the caller's membership of its home.
+ */
 export function useShoppingListPermissions(
   listDetails: ListDetails | null | undefined,
   userId: string | undefined,
@@ -40,6 +40,7 @@ export function useShoppingListPermissions(
   const { collaborators, ownership } = useRowListPeople(
     listDetails?.id ?? null,
   );
+  const membership = useViewerMembership(listDetails?.homeId);
 
   if (!listDetails) return NOTHING_ALLOWED;
 
@@ -52,7 +53,7 @@ export function useShoppingListPermissions(
       ownership,
     },
     userId,
-    listDetails.home?.myMembership ?? null,
+    membership,
   );
 
   return { ...permissions, resolved: true };

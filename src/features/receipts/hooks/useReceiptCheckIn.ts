@@ -247,7 +247,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
       lines: localLines(receipt.pantryId, lines),
       now: new Date().toISOString(),
     };
-    const settled = createCheckIn.send({ input, today }, inputs, {
+    const settled = createCheckIn.send({ input }, inputs, {
       ready: async (write, amend) => {
         const placed = await turn;
         if (!placed) return null;

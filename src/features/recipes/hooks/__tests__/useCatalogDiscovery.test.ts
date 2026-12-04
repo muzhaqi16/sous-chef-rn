@@ -632,30 +632,7 @@ describe('useCatalogDiscovery: switched off', () => {
   });
 });
 
-describe('useCatalogDiscovery: focus gate on the pantry watch', () => {
-  const pantryWatchArgs = (skip: boolean) => [
-    'pantry-1',
-    { skip, fetchPolicy: 'cache-first' },
-  ];
-
-  it('watches the pantry while focused and stands the watch down while blurred', () => {
-    renderDiscovery([randomMock([]).mock]);
-    expect(mockUsePantryManagement).toHaveBeenLastCalledWith(
-      ...pantryWatchArgs(false),
-    );
-
-    focus();
-    blur();
-    expect(mockUsePantryManagement).toHaveBeenLastCalledWith(
-      ...pantryWatchArgs(true),
-    );
-
-    focus();
-    expect(mockUsePantryManagement).toHaveBeenLastCalledWith(
-      ...pantryWatchArgs(false),
-    );
-  });
-
+describe('useCatalogDiscovery: a hidden tab', () => {
   it('does not ask again across a blur/focus cycle when the pantry is unchanged', async () => {
     // The Recipes tab stays mounted while hidden: a focus change alone must
     // not cost a request.

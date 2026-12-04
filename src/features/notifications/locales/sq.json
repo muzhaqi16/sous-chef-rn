@@ -74,6 +74,7 @@
     },
     "copy": {
       "title": {
+        "ACCOUNT_WARNING": "Paralajmërim për llogarinë",
         "COLLABORATION_ACCEPTED": "Ftesa u pranua",
         "COLLABORATION_DECLINED": "Ftesa u refuzua",
         "COLLABORATION_INVITE": "Ftesë për një listë blerjesh",
@@ -105,6 +106,7 @@
         "unknown": "Njoftim"
       },
       "message": {
+        "ACCOUNT_WARNING": "Një moderator e ka paralajmëruar llogarinë tënde.",
         "homeInvitation": "{{inviterName}} të ftoi të bashkohesh me {{homeName}}",
         "homeInvitationNoInviter": "Ke një ftesë për t'u bashkuar me {{homeName}}",
         "homeInvitationGeneric": "Ke një ftesë për t'u bashkuar me një shtëpi",

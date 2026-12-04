@@ -52,12 +52,6 @@ import { formatMonthDayYear } from '#utils/formatters/date';
 import { ListSettings } from '../ListSettings';
 
 jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('#services/subscriptions/SubscriptionService', () => ({
-  subscriptionService: {
-    registerParentDeletion: jest.fn(),
-    unregisterParentDeletion: jest.fn(),
-  },
-}));
 
 const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
@@ -99,18 +93,18 @@ const settingsList = (
   ...overrides,
 });
 
-/** A list in a home, owned by someone else, read by a member of `role`. */
-const homeList = (role: MembershipRole) =>
-  settingsList({
+/**
+ * A list in a home, owned by someone else, read by a member of `role`: the
+ * viewer's membership is the home's row, held here.
+ */
+const homeList = (role: MembershipRole) => {
+  holdHomes([{ id: 'h1', name: 'Family', role }], USER_ID);
+  return settingsList({
     homeId: 'h1',
-    home: {
-      __typename: 'Home',
-      id: 'h1',
-      name: 'Family',
-      myMembership: { __typename: 'Membership', id: 'm1', role },
-    },
+    home: { __typename: 'Home', id: 'h1', name: 'Family' },
     ownerships: [ownedBy(OTHER_ID)],
   });
+};
 
 let log = operationLog();
 
@@ -655,12 +649,7 @@ describe('a list someone else owns', () => {
     await openSettings(
       settingsList({
         homeId: 'h1',
-        home: {
-          __typename: 'Home',
-          id: 'h1',
-          name: 'Family',
-          myMembership: null,
-        },
+        home: { __typename: 'Home', id: 'h1', name: 'Family' },
         ownerships: [ownedBy(OTHER_ID)],
         collaborators: [listCollaborator(USER_ID)],
       }),

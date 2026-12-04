@@ -616,6 +616,7 @@ describe('a signal', () => {
       : null,
     originDeviceId,
     originOperationId: null,
+    work: null,
   });
 
   const started = async (server: Partial<Server>) => {

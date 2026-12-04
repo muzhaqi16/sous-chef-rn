@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/data/useDataState';
 import { useHomesRead } from './useHomesRead';
 
@@ -16,28 +14,17 @@ export function useLazyHomeData() {
   const selectedPantryId = useSelectedPantryId();
 
   const [requested, setRequested] = useState(false);
-  const {
-    data: homesData,
-    loading,
-    error,
-    refetch,
-  } = useHomesRead({ skip: !requested, fetchPolicy: 'cache-first' });
-  useApolloErrorLogger(GetHomesDocument, error);
+  const { data: homesData, loading } = useHomesRead({ skip: !requested });
 
-  // A failed read answers `undefined`: keep the last answer (preserve the
-  // connection BEFORE extracting — see usePreservedConnection).
   const homes = usePreservedNodes(homesData?.me?.homesConnection, 'GetHomes');
   const state = useDataState({
     loading,
-    error,
     hasResult: homes.length > 0 || !!homesData,
     isEmpty: homes.length === 0,
     skipped: !requested,
   });
 
   const fetchHomeData = () => {
-    // A failed read stays failed until it is asked again.
-    if (error) void refetch();
     setRequested(true);
   };
 

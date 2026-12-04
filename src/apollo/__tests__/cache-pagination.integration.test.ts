@@ -167,26 +167,6 @@ const HOME_LOCATIONS = gql`
   }
 `;
 
-const PANTRY_ITEMS = gql`
-  query PantryItems($id: ID!, $after: String, $orderBy: [PantryItemOrder!]) {
-    pantry(id: $id) {
-      id
-      itemsConnection(after: $after, orderBy: $orderBy) {
-        edges {
-          node {
-            id
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-        totalCount
-      }
-    }
-  }
-`;
-
 const RECIPES = gql`
   query Recipes($after: String) {
     me {
@@ -315,13 +295,6 @@ const homeLocations = connectionOn({
   field: 'storageLocationsConnection',
   type: 'StorageLocation',
 });
-const pantryItems = connectionOn({
-  query: PANTRY_ITEMS,
-  variables: { id: 'p-1' },
-  parent: ['pantry', { __typename: 'Pantry', id: 'p-1' }],
-  field: 'itemsConnection',
-  type: 'PantryItem',
-});
 const recipes = connectionOn({
   query: RECIPES,
   variables: {},
@@ -377,7 +350,6 @@ describe('cache pagination integration', () => {
       'PantryItem.usageRecordsConnection (mergeConnectionByNodeId)',
       usageRecords,
     ],
-    ['Pantry.itemsConnection (itemsConnectionFieldPolicy)', pantryItems],
   ])('%s', (_name, open) => {
     it('appends a fetchMore page and keeps it, and its cursor, through a cursorless refetch of page one', () => {
       const conn = open();
@@ -482,62 +454,6 @@ describe('cache pagination integration', () => {
       });
     });
   });
-
-  it.each([
-    [
-      'Pantry.itemsConnection',
-      pantryItems,
-      { orderBy: 'NAME_ASC' },
-      { orderBy: 'NAME_DESC' },
-    ],
-  ])(
-    'keeps each key argument of %s in its own entry',
-    (_name, open, one, other) => {
-      const conn = open();
-      conn.write(['a', 'b'], { variables: one });
-      conn.write(['b', 'a'], { variables: other });
-
-      expect(conn.ids(one)).toEqual(['a', 'b']);
-      expect(conn.ids(other)).toEqual(['b', 'a']);
-    },
-  );
-
-  // Forward-only paging can never bring a dropped row back.
-  describe.each([['Pantry.itemsConnection', pantryItems, 250, 100]])(
-    '%s past one page',
-    (_name, open, total, pageSize) => {
-      const all = Array.from({ length: total }, (_, i) => `r${i}`);
-      const loadAll = () => {
-        const conn = open();
-        for (let start = 0; start < total; start += pageSize) {
-          conn.write(all.slice(start, start + pageSize), {
-            after: start === 0 ? undefined : `after-r${start - 1}`,
-            hasNextPage: start + pageSize < total,
-            totalCount: total,
-          });
-        }
-        return conn;
-      };
-
-      it('keeps every row in order, through a refetch of its first page', () => {
-        const conn = loadAll();
-        expect(conn.ids()).toEqual(all);
-
-        conn.write(all.slice(0, pageSize), {
-          hasNextPage: true,
-          totalCount: total,
-        });
-        expect(conn.ids()).toEqual(all);
-      });
-
-      it('holds every row through a persist and a restore', () => {
-        const reopened = open();
-        reopened.cache.restore(loadAll().cache.extract());
-
-        expect(reopened.ids()).toEqual(all);
-      });
-    },
-  );
 
   describe('User.homesConnection', () => {
     it("takes a refetched row's new fields and keeps the page after it", () => {

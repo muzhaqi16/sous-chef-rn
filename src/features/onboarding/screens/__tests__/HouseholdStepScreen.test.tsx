@@ -15,8 +15,9 @@ import { useStore } from '#store';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
 import { HouseholdStepScreen } from '../HouseholdStepScreen';
-import { HouseholdGreetingHomeDocument } from '#features/onboarding/hooks/useHouseholdGreeting.generated';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 const mockNavigateToNextStep = jest.fn();
 jest.mock('../useOnboardingNavigation', () => ({
@@ -51,17 +52,9 @@ const cachedCooksFor = (cache: ApolloCache) =>
     'DietaryProfile:dp-1'
   ]?.cooksFor;
 
-/** The selected home as the greeting reads it, the user in `role`. */
-const greetingHome = (name: string, role: MembershipRole) =>
-  recordMock(HouseholdGreetingHomeDocument, {
-    data: {
-      home: {
-        id: 'home-1',
-        name,
-        myMembership: { id: 'm-1', role },
-      },
-    },
-  });
+/** The selected home as the device holds it, the user in `role`. */
+const greetingHome = (name: string, role: MembershipRole) => () =>
+  holdHomes([{ id: 'home-1', name, role }]);
 
 async function renderStep(
   update = queuedUpdate(),
@@ -69,9 +62,10 @@ async function renderStep(
   home = greetingHome("Maya's home", MembershipRole.Owner),
 ) {
   const cache = makeCache();
+  home();
   renderWithApollo(<HouseholdStepScreen />, {
     cache,
-    operationMocks: [profileMock(savedCooksFor).mock, update.mock, home.mock],
+    operationMocks: [profileMock(savedCooksFor).mock, update.mock],
   });
   await drainTimers();
   expect(cachedCooksFor(cache)).toBe(savedCooksFor);
@@ -83,6 +77,8 @@ const checked = (choice: 'one' | 'two' | 'family') =>
     .accessibilityState?.checked;
 
 const recordedCooksFor = () => useOnboardingProgressStore.getState().cooksFor;
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.useFakeTimers();

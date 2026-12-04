@@ -13,9 +13,8 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import { logger } from '#utils/environment';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
-import type { writeHeldStock } from '#entities/pantryItem/stock';
+import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import type { SetStockInputs } from '#features/pantry/offline/localWrites';
-import { todayKey } from '#utils/dateUtils';
 import { statedAmount } from '#utils/formatQuantity';
 import { updatePantryItemQuantityWrite } from '#features/pantry/offline/localWrites';
 
@@ -25,8 +24,11 @@ interface UseUpdatePantryItemQuantityOptions {
 
 /** A unit as the stack's shown amount holds it, whole from the cache. */
 export type StatedUnit = NonNullable<
-  Parameters<typeof writeHeldStock>[3]
->['unit'] & { conversionFactor: number; displayAsFraction: boolean };
+  PantryItemFields['displayAmount']
+>['unit'] & {
+  conversionFactor: number;
+  displayAsFraction: boolean;
+};
 
 interface UpdateQuantityParams {
   itemId: string;
@@ -100,7 +102,6 @@ export function useUpdatePantryItemQuantity({
     };
     const settled = await setQuantity.send(
       {
-        today: todayKey(),
         input: {
           id: itemId,
           // Separators normalized, fraction preserved: the server parses

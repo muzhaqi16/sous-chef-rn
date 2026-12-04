@@ -172,21 +172,6 @@ const TARGETS = [
     },
   },
   {
-    graphql: fromRoot('src', 'features', 'pantry', 'cache', 'pantry.graphql'),
-    out: fromRoot(
-      'src',
-      'features',
-      'pantry',
-      'cache',
-      'pantryRowNeutral.generated.ts',
-    ),
-    typesFrom: './pantry.generated',
-    unmasked: true,
-    fragments: {
-      pantry_row: ['NEUTRAL_LOCAL_PANTRY', 'Pantry_RowFragment'],
-    },
-  },
-  {
     graphql: fromRoot(
       'src',
       'entities',

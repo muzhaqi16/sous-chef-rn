@@ -2,30 +2,8 @@
 fragment PantryReaders on Pantry {
   id
   description
-  home {
-    id
-    version
-  }
   homeId
   isDefault
   name
-  stats(today: $today) {
-    expiredCount
-    expiringCount
-    lowStockCount
-    storageLocationCounts {
-      itemCount
-      name
-      storageLocationId
-      type
-    }
-    storageStateCounts {
-      ambient
-      frozen
-      none
-      refrigerated
-    }
-    totalItems
-  }
   version
 }

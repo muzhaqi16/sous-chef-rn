@@ -191,7 +191,6 @@ export function useOnboardingSetup() {
   const home = extractNodes(homesHeld?.me?.homesConnection)[0];
   const homesState = useDataState({
     loading: homesQuery.loading,
-    error: homesQuery.error,
     hasResult: homesHeld !== undefined,
     isEmpty: !home,
     skipped: !userId,

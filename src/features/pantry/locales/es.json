@@ -77,8 +77,6 @@
     "deleteWarning": "Eliminar esta despensa quitará permanentemente todos los artículos que contiene. Esta acción no se puede deshacer.",
     "deleteConfirmMessage": "¿Seguro que quieres eliminar esta despensa? Esta acción no se puede deshacer y eliminará todos los artículos.",
     "nameEmptyError": "El nombre de la despensa no puede estar vacío",
-    "loadErrorTitle": "Error al cargar la despensa",
-    "loadErrorMessage": "No se pudieron cargar los datos. Inténtalo de nuevo.",
     "userCreatedDescription": "Despensa creada por el usuario"
   },
   "pantryAnalytics": {
@@ -172,8 +170,7 @@
     "countedAs": "Recuento: {{amount}}",
     "systemReason": {
       "stackMerged": "Ajuste tras combinar artículos",
-      "stackPurged": "Retirada administrativa",
-      "stackRemoved": "Retirado del inventario"
+      "stackPurged": "Retirada administrativa"
     }
   },
   "recordWaste": {

@@ -209,6 +209,8 @@ interface Visit {
   answers?: ReturnType<typeof recordMock>[];
   /** The list the device last showed. */
   selected?: string | null;
+  /** The viewer's role in the lists' home. */
+  role?: MembershipRole;
 }
 
 /** The list tab as HomeTabs mounts it, over the lists the device holds. */
@@ -219,9 +221,10 @@ async function openListTab({
   holdLists = false,
   selected = lists[0]?.id ?? null,
   answers = [],
+  role = MembershipRole.Owner,
 }: Visit = {}) {
   useStore.setState({ selectedShoppingListId: selected });
-  holdHomes([{ id: 'h1', name: 'Family', pantries: ['p1'] }]);
+  holdHomes([{ id: 'h1', name: 'Family', role, pantries: ['p1'] }]);
   landLists(
     lists.filter(({ id }) => held.includes(id)),
     { reached: holdLists ? null : lists.map(({ id }) => id) },
@@ -537,12 +540,9 @@ describe('the tabs', () => {
 
   it('offer a guest no Clear', async () => {
     await openListTab({
-      lists: [
-        homeShoppingList('list-1', 'Groceries', {
-          role: MembershipRole.Guest,
-        }),
-      ],
+      lists: [homeShoppingList('list-1', 'Groceries')],
       lines: [MILK],
+      role: MembershipRole.Guest,
     });
 
     expect(screen.getByLabelText('Milk')).toBeTruthy();
@@ -775,10 +775,7 @@ describe('the + menu', () => {
   });
 
   it('says why a guest may not add', async () => {
-    const guest = homeShoppingList('list-1', 'Groceries', {
-      role: MembershipRole.Guest,
-    });
-    await openListTab({ lists: [guest, WEEKEND] });
+    await openListTab({ role: MembershipRole.Guest });
 
     expect(menuEntry('search')).toMatchObject({
       disabledReason: t('shoppingListScreen.noAddPermission'),

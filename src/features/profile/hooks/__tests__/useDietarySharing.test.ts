@@ -4,50 +4,25 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { toastService } from '#services/toastService';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
-import {
-  DietarySharingHomesDocument,
-  UpdateDietarySharingDocument,
-} from '../useDietarySharing.generated';
+import { useStore } from '#store';
+import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
+import { UpdateDietarySharingDocument } from '../useDietarySharing.generated';
 import { useDietarySharing } from '../useDietarySharing';
 
-/** The homes as the server holds them: home-1 unshared, home-2 shared. */
-// Each answers once, so a re-read after a refusal is the next one's.
-const homesMock = (server = { 'home-1': false, 'home-2': true }) =>
-  recordMock(DietarySharingHomesDocument, {
-    maxUsageCount: 1,
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        homesConnection: {
-          edges: [
-            {
-              node: {
-                id: 'home-1',
-                name: 'Test Home',
-                myMembership: {
-                  id: 'm-1',
-                  sharesDietaryNeeds: server['home-1'],
-                },
-              },
-            },
-            {
-              node: {
-                id: 'home-2',
-                name: 'Beach House',
-                myMembership: {
-                  id: 'm-2',
-                  sharesDietaryNeeds: server['home-2'],
-                },
-              },
-            },
-          ],
-        },
-      },
-    },
-  });
+holdListsInReplica();
+
+/** The caller's membership in `homeId`, as an answer restates it. */
+const membership = (homeId: string, shared: boolean) => ({
+  id: `member-${homeId}`,
+  homeId,
+  role: MembershipRole.Owner,
+  userId: 'user-1',
+  user: { id: 'user-1' },
+  sharesDietaryNeeds: shared,
+});
 
 const sharedOf = (
   homes: ReturnType<typeof useDietarySharing>['homes'],
@@ -59,7 +34,7 @@ async function renderSharing(
   ...more: ReturnType<typeof recordMock>[]
 ) {
   const rendered = renderHookWithApollo(() => useDietarySharing(), {
-    operationMocks: [homesMock().mock, update.mock, ...more.map(m => m.mock)],
+    operationMocks: [update.mock, ...more.map(m => m.mock)],
   });
   await drainTimers();
   expect(rendered.result.current.homes).toHaveLength(2);
@@ -68,6 +43,21 @@ async function renderSharing(
 
 beforeEach(() => {
   jest.useFakeTimers();
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'member@example.com',
+      emailVerified: true,
+      onBoarded: true,
+    },
+    isOnline: true,
+    apiReachable: true,
+  });
+  // The homes as the server holds them: home-1 unshared, home-2 shared.
+  holdHomes([
+    { id: 'home-1', name: 'Test Home' },
+    { id: 'home-2', name: 'Beach House', rights: { sharesDietaryNeeds: true } },
+  ]);
 });
 
 afterEach(() => {
@@ -92,7 +82,7 @@ describe('useDietarySharing', () => {
       data: {
         updateDietarySharing: {
           __typename: 'UpdateDietarySharingPayload',
-          membership: { id: 'm-1', sharesDietaryNeeds: true },
+          membership: membership('home-1', true),
         },
       },
     });
@@ -142,12 +132,10 @@ describe('useDietarySharing', () => {
         },
       },
     });
-    const reread = homesMock();
-    const { result } = await renderSharing(update, reread);
+    const { result } = await renderSharing(update);
 
     await drained(() => result.current.setShared('home-1', true));
     expect(sharedOf(result.current.homes, 'home-1')).toBe(false);
-    expect(reread.fired).toHaveLength(1);
     expect(toast).toHaveBeenCalledTimes(1);
   });
 
@@ -162,7 +150,7 @@ describe('useDietarySharing', () => {
         data: {
           updateDietarySharing: {
             __typename: 'UpdateDietarySharingPayload',
-            membership: { id: 'm-2', sharesDietaryNeeds: shared },
+            membership: membership('home-2', shared),
           },
         },
       });
@@ -179,8 +167,7 @@ describe('useDietarySharing', () => {
     });
     const on = applied(true);
     const off = applied(false);
-    const reread = homesMock({ 'home-1': false, 'home-2': false });
-    const { result } = await renderSharing(refusedLate, on, off, reread);
+    const { result } = await renderSharing(refusedLate, on, off);
 
     let first: Promise<void> | undefined;
     act(() => {
@@ -192,7 +179,6 @@ describe('useDietarySharing', () => {
     await drained(() => result.current.setShared('home-2', false));
     refusedLate.release();
     await drained(() => first);
-    expect(reread.fired).toHaveLength(1);
     await drainTimers();
     expect(sharedOf(result.current.homes, 'home-2')).toBe(false);
   });

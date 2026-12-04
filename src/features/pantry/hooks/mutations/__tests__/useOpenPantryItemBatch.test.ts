@@ -1,46 +1,36 @@
 import { act } from '@testing-library/react-native';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-import { gql } from '@apollo/client';
 import {
+  landListSeed,
   renderHookWithApollo,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
+import { heldBatch } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { OpenPantryItemBatchDocument } from '#features/pantry/graphql/pantry.generated';
 import { alertService } from '#services/alertService';
 import { useOpenPantryItemBatch } from '../useOpenPantryItemBatch';
 
-beforeEach(() => jest.clearAllMocks());
+holdListsInReplica();
 
-const READ_BATCH = gql`
-  fragment _readOpenState on PantryItemBatch {
-    id
-    isOpened
-    openedAt
-  }
-`;
-
-const seedBatch = () =>
-  seedCache([
+beforeEach(() => {
+  jest.clearAllMocks();
+  landListSeed([
+    { __typename: 'PantryItem', id: 'stack-1', pantryId: 'pantry-1' },
     {
       __typename: 'PantryItemBatch',
       id: 'batch-1',
+      pantryItemId: 'stack-1',
       isOpened: false,
       openedAt: null,
     },
   ]);
+});
 
-const readIsOpened = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ isOpened: boolean }>({
-    optimistic: true,
-    id: 'PantryItemBatch:batch-1',
-    fragment: READ_BATCH,
-  })?.isOpened;
+const readIsOpened = () => heldBatch('batch-1')?.isOpened;
 
 describe('useOpenPantryItemBatch (local-first)', () => {
   it('writes isOpened PERMANENTLY before settle; a queued (null) result keeps it', async () => {
-    const cache = seedBatch();
     const { result } = renderHookWithApollo(() => useOpenPantryItemBatch(), {
-      cache,
       operationMocks: [
         {
           request: {
@@ -57,18 +47,16 @@ describe('useOpenPantryItemBatch (local-first)', () => {
     await act(async () => {
       const promise = result.current.openBatch('batch-1');
       // Synchronous permanent write — visible before the mutation settles.
-      expect(readIsOpened(cache)).toBe(true);
+      expect(readIsOpened()).toBe(true);
       resolved = await promise;
     });
 
     expect(resolved).toBe(true);
-    expect(readIsOpened(cache)).toBe(true);
+    expect(readIsOpened()).toBe(true);
   });
 
   it('reverts isOpened on a rejection', async () => {
-    const cache = seedBatch();
     const { result } = renderHookWithApollo(() => useOpenPantryItemBatch(), {
-      cache,
       operationMocks: [
         {
           request: {
@@ -95,7 +83,7 @@ describe('useOpenPantryItemBatch (local-first)', () => {
     });
 
     expect(resolved).toBe(false);
-    expect(readIsOpened(cache)).toBe(false);
+    expect(readIsOpened()).toBe(false);
     // A union-error payload carries no transport error, so onError never fires —
     // the hook must surface its own alert rather than reverting silently.
     // Its own localized copy, as none names the field (`id`), not the

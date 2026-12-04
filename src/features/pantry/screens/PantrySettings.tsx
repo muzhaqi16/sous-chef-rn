@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { View } from 'react-native';
@@ -16,12 +16,7 @@ import { usePantrySettings } from '#features/pantry/hooks/usePantrySettings';
 import { useSelectedHomeId, useSetSelectedPantryId } from '#store/useAppStore';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { StaticScreenProps } from '@react-navigation/native';
-import { errorService } from '#services/errorService';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
-import {
-  executeWithLoadingState,
-  executeAsyncWithCleanup,
-} from '#utils/finallyHelpers';
+import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { Text } from '#components/atoms/Text';
 import { SubScreen } from '#components/templates/SubScreen';
@@ -56,32 +51,19 @@ export const PantrySettings: React.FC<
     pantry,
     pantryItemCount,
     loadingPantry,
-    pantryError,
     setDefault,
     createPantry,
     savePantryFields,
     deletePantry,
   } = usePantrySettings({ pantryId, homeId: selectedHomeId });
 
-  useEffect(() => {
-    if (!pantryError || !pantryId) return;
-    errorService.reportError(pantryError, {
-      operation: 'PantrySettings.loadPantry',
-    });
-    alertService.alert(
-      t('pantrySettings.loadErrorTitle'),
-      t('pantrySettings.loadErrorMessage'),
-    );
-  }, [pantryError, pantryId, t]);
-
-  const readValues: PantrySettingsFormValues | undefined =
-    pantry && !pantryError
-      ? {
-          name: pantry.name,
-          description: pantry.description ?? '',
-          isDefault: pantry.isDefault,
-        }
-      : undefined;
+  const readValues: PantrySettingsFormValues | undefined = pantry
+    ? {
+        name: pantry.name,
+        description: pantry.description ?? '',
+        isDefault: pantry.isDefault,
+      }
+    : undefined;
   const { control, handleSubmit, setValue } = useForm<PantrySettingsFormValues>(
     {
       resolver: yupResolver(pantrySettingsSchema),
@@ -163,20 +145,11 @@ export const PantrySettings: React.FC<
         : t('labels.deletePantry'),
       t('pantrySettings.deleteConfirmMessage'),
       destructiveConfirm(t('labels.delete'), () => {
-        // Stops the subscription racing the delete.
-        subscriptionService.registerParentDeletion(pantryId);
-
-        void executeAsyncWithCleanup(
-          async () => {
-            const outcome = await deletePantry(pantryId);
-            if (outcome.status === 'rejected') return;
-            setSelectedPantryId(null);
-            goBack();
-          },
-          () => {
-            subscriptionService.unregisterParentDeletion(pantryId);
-          },
-        );
+        void deletePantry(pantryId).then(outcome => {
+          if (outcome.status === 'rejected') return;
+          setSelectedPantryId(null);
+          goBack();
+        });
       }),
     );
   };

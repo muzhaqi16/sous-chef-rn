@@ -56,6 +56,7 @@ interface Answered {
 /** The replica, while it shows some operations' writes. */
 type Replica = LocalEffects & {
   uncaptured(write: PendingWrite): boolean;
+  landRead(data: unknown): void;
 };
 
 /**
@@ -340,6 +341,11 @@ export class PendingWrites {
 
   conflictOf(operationName: string): RegisteredConflict | undefined {
     return this.table[operationName]?.conflict;
+  }
+
+  /** A row read from the server, as the replica holds it where it holds the row. */
+  landRead(data: unknown): void {
+    this.replica?.landRead(data);
   }
 
   /** Writes the person sent back: they show again, and the queue carries them. */

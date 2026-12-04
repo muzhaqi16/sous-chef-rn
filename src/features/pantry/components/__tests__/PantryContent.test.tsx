@@ -5,10 +5,11 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import {
-  pantryRows,
-  seedPantry,
+  heldStacks,
+  landPantry,
   type PantryItemFixture,
 } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { t } from '#i18n';
 
 import {
@@ -27,13 +28,15 @@ import type { PantryContentProps } from '../pantryDisplay/types';
 import { sortOptionLabelKey } from '../PantrySortModal';
 import { PantryContent } from '../PantryContent';
 
-/** The rows the screen hands over, each readable by its card from the cache. */
+/** The rows the screen hands over, each readable by its card from the replica. */
 function stocked(rows: PantryItemFixture[]) {
-  const cache = makeCache();
-  seedPantry(cache, { id: 'p1', items: rows });
-  const items: PantryListNode[] = pantryRows(cache, 'p1', false);
-  return { cache, items };
+  landPantry({ id: 'p1', items: rows });
+  return heldStacks('p1').map(
+    (row): PantryListNode => ({ ...row, __typename: 'PantryItem' }),
+  );
 }
+
+holdListsInReplica();
 
 /** A sheet's claim on the backdrop, as every sheet makes it. */
 function Sheet({ open }: { open: boolean }) {
@@ -57,14 +60,14 @@ function renderContent(
   over: Partial<PantryContentProps> = {},
   rows: PantryItemFixture[] = [],
 ) {
-  const { cache, items } = stocked(rows);
+  const items = stocked(rows);
   const ui = (next: Partial<PantryContentProps>, sheetOpen = false) => (
     <OverlayBackdropProvider>
       <Sheet open={sheetOpen} />
       <PantryContent {...props({ items, ...over, ...next })} />
     </OverlayBackdropProvider>
   );
-  const view = renderWithApollo(ui({}), { cache });
+  const view = renderWithApollo(ui({}), { cache: makeCache() });
   return {
     items,
     /** The same content with props the screen has since changed. */
@@ -125,15 +128,6 @@ describe('waiting on rows', () => {
     expect(skeletonShown()).toBe(false);
     expect(screen.getByTestId(pantryTestIDs.emptyState)).toBeTruthy();
   });
-
-  it('waits on skeletons until a server search answers', () => {
-    const { update } = renderContent({ locationCounts: { all: 1 } }, MILK);
-
-    update({ searching: true, items: [], searchQuery: 'mil' });
-
-    expect(skeletonShown()).toBe(true);
-    expect(screen.queryByTestId(pantryTestIDs.emptyState)).toBeNull();
-  });
 });
 
 describe('the order of the rows', () => {
@@ -153,12 +147,6 @@ describe('the order of the rows', () => {
     expect(shownNames()).toEqual(['Apples', 'Beans', 'Rice']);
   });
 
-  it("keeps the server's order when the server sorts", () => {
-    renderContent({ ...byName, useServerSort: true }, unsorted);
-
-    expect(shownNames()).toEqual(['Rice', 'Beans', 'Apples']);
-  });
-
   it('names the sort on the sort button', () => {
     renderContent(byName, unsorted);
 
@@ -172,9 +160,8 @@ describe('the order of the rows', () => {
   });
 });
 
-// A tab arrives from its data hook with its own rows or with none, never the
-// tab it left (`usePantryQueryFilterSwitch.test.ts`), so the list shows what it
-// is handed, while the network checks it too.
+// A tab arrives from its data hook with its own rows, never the tab it left,
+// so the list shows what it is handed.
 describe('switching what the list shows', () => {
   const counts = { all: 1, fridge: 1, freezer: 0, pantry: 0 };
 
@@ -268,33 +255,7 @@ describe('the chrome', () => {
   });
 });
 
-describe('a partial list offline', () => {
-  it('says a narrowed tab may miss rows the device never loaded', () => {
-    renderContent(
-      { mayHoldMore: true, onRefresh: jest.fn(), locationFilter: 'fridge' },
-      MILK,
-    );
-
-    expect(screen.getByTestId(pantryTestIDs.listPartial)).toBeTruthy();
-  });
-
-  it('says nothing on the whole pantry, whose rows are all it claims', () => {
-    renderContent({ mayHoldMore: true, onRefresh: jest.fn() }, MILK);
-
-    expect(screen.queryByTestId(pantryTestIDs.listPartial)).toBeNull();
-  });
-});
-
 describe('the rows', () => {
-  it('asks for the next page at the end of the list', () => {
-    const onEndReached = jest.fn();
-    renderContent({ onEndReached }, MILK);
-
-    fireEvent(screen.getByTestId(pantryTestIDs.list), 'endReached');
-
-    expect(onEndReached).toHaveBeenCalledTimes(1);
-  });
-
   it('deletes a row once it has slid away', async () => {
     const deleted = new Promise<string>(resolve => {
       renderContent({ onItemDelete: resolve }, MILK);

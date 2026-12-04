@@ -3,14 +3,9 @@ import { useApolloClient } from '@apollo/client/react';
 import type { ApolloClient } from '@apollo/client';
 import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { UNFILTERED_PLANS_VARIABLES } from '#features/mealPlan/hooks/useMealPlans';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
-import { pantryQueryVariables } from '#features/pantry/hooks/usePantryQuery';
-import { todayKey } from '#utils/dateUtils';
-import { useStore } from '#store';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import { useAppStore, useIsPantryQueryComplete } from '#store/useAppStore';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { heldReplica } from '#replica/heldReplica';
 import { errorService } from '#services/errorService';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 
@@ -18,10 +13,10 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
  * Warms sibling tabs' queries into the cache. `HomeTabs` is lazy, so an
  * unvisited tab has nothing cached and is unusable offline — and a shape change
  * purges the persisted cache. The tab stays unmounted; only data is warmed,
- * online-only and `cache-first`. Pantry is warmed too: Today, not Pantry, is the
- * tab a launch mounts. Recipes is excluded: its discovery's variables come from
- * the pantry and the dietary profile as they load. The lists are the device's
- * rows, so nothing warms them. What the host adds follows the tabs: its
+ * online-only and `cache-first`. Recipes is excluded: its discovery's variables
+ * come from the pantry and the dietary profile as they load. Lists, pantries
+ * and homes are the device's rows, so nothing warms them. What the host adds
+ * follows the tabs: its
  * screens own the reads the core cannot name.
  */
 
@@ -49,21 +44,6 @@ export interface WarmTarget {
  * variables — so a mismatched pair is a compile error here, not a wrong warm.
  */
 const WARM_TARGETS: WarmTarget[] = [
-  {
-    name: operationNameOf(GetPantryDocument),
-    // The Pantry screen's client-mode read; a pantry over `PAGE_SIZE.MAX`
-    // reads filtered pages the warm cannot know.
-    warm: client => {
-      const pantryId = useStore.getState().selectedPantryId;
-      // The replica holds the pantry whole: there is nothing to warm.
-      if (!pantryId || heldReplica()) return Promise.resolve();
-      return client.query({
-        query: GetPantryDocument,
-        variables: pantryQueryVariables(pantryId, todayKey()),
-        ...WARM_OPTIONS,
-      });
-    },
-  },
   {
     name: operationNameOf(GetMealPlansDocument),
     warm: client =>

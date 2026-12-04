@@ -1,6 +1,6 @@
 import { toastService } from '#services/toastService';
 import { useDataState } from '#hooks/data/useDataState';
-import type { GetStorageLocationsQuery } from '#features/catalog/graphql/storageLocation.generated';
+import type { HeldLocation } from '#features/catalog/offline/useRowStorageLocations';
 import { useStorageLocationsRead } from './useStorageLocationsRead';
 import type {
   LocationFieldsInputs,
@@ -17,10 +17,8 @@ import {
   updateStorageLocationWrite,
 } from '#features/catalog/offline/localWrites';
 
-/** Flat storage-location node as returned by `GetStorageLocations`. */
-type FlatStorageLocation = NonNullable<
-  GetStorageLocationsQuery['home']
->['storageLocationsConnection']['edges'][number]['node'];
+/** Flat storage-location node, as the replica holds it. */
+type FlatStorageLocation = HeldLocation;
 
 /** Flat node augmented with the nested children built by {@link buildTreeFromFlatList}. */
 type StorageLocationTreeNode = FlatStorageLocation & {
@@ -80,7 +78,7 @@ function buildTreeFromFlatList(
  */
 export function useStorageLocationManagement(homeId: string | undefined) {
   const { t } = useTranslation();
-  const { data, loading, error, refetch } = useStorageLocationsRead(homeId);
+  const { data, loading, refetch } = useStorageLocationsRead(homeId);
 
   // The home's one list is what the pantry tabs read too, so they sync at once.
   const { createLocation, creating } = useCreateStorageLocation(homeId);
@@ -201,7 +199,6 @@ export function useStorageLocationManagement(homeId: string | undefined) {
   // to add one the household may already have.
   const state = useDataState({
     loading,
-    error,
     hasResult: !!data,
     isEmpty: locations.length === 0,
     skipped: !homeId,

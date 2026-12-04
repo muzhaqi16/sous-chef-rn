@@ -119,7 +119,6 @@ what the response cannot state; `refetchQueries` comes last.
 | A binding to `entityFields`              | A plain edit of one row's fields                                            | `useUpdateSettings`, `useUpdateHomeFields`                                 |
 | A cache updater on edges and counts      | A row joins, leaves or moves between filtered connections                   | `moveShoppingListItemTo*`                                                  |
 | `cache.modify` on parent aggregates      | Parent stat fields the response does not carry                              | `useRecipeReviews` (`Pantry.stats` merges by its policy instead)           |
-| A read-back by query                     | A server event, whose envelope carries only an id                           | `usePantrySubscriptions` (`PantrySummaryForEvent`)                         |
 | `refetchQueries` (last resort)           | Reproducing the result would duplicate server logic                         | `useMealPlanActions`, `useUpdateShoppingList`                              |
 
 - No write passes an `optimisticResponse`: what shows before the answer is a
@@ -565,19 +564,17 @@ site states a policy only when it differs:
 
 ## Server events
 
-### Event subscriptions are uncached
+### The one subscription is the feed's pokes
 
-An event subscription is an envelope whose `node` is `__typename` + `id`, so it
-runs `fetchPolicy: 'no-cache'` (`eventSubscriptionFetchPolicy.test.ts`): cached,
-an event would re-create a row it announces gone as a bare `{ id }` and leave
-every query over it incomplete, costing a full-page refetch. Nothing is
-normalized; each handler acts on the event's `subtype` — reads a changed row
-back by query, removes and evicts a deleted one through the remove updaters,
-moves a row between filtered connections — because the payload says what
-happened and the cache cannot. Every `useSubscription` is followed by
-`useSubscriptionTransportRecovery` (`transportRecoveryCoverage.test.ts`).
+The app opens one subscription, `mySyncPokes` (`useChangeFeed`): a poke names
+a scope and holds no row, so it runs `fetchPolicy: 'no-cache'` and the feed
+pulls the change. The API caps each person's subscriptions, and no domain
+event subscription is opened. Every `useSubscription` is followed by
+`useSubscriptionTransportRecovery` (`transportRecoveryCoverage.test.ts`); a
+failure that is not transport churn is reported (`reportSubscriptionError`),
+since the device then gets no live updates.
 
-### Server events, the unread badge, and write scoping
+### The unread badge
 
 The notification feed, each row's read-state and the unread badge live in the
 Apollo cache and nowhere else ([architecture.md](architecture.md) § State).
@@ -586,8 +583,7 @@ The badge is `me { notificationSummary { id unreadCount hasUrgent } }`, whose
 `GetUnreadNotifications` and `GetNotifications` select it on `me`, and
 `useUnreadNotificationCount` and the OS badge (`badgeSync.ts`) read it from the
 cache. `src/features/notifications/utils/notificationCacheWrites.ts` is the one
-place the transitions are applied — by the user acting locally AND by the
-subscription handler. The Zustand slice keeps only `openedFromPush`, which the
+place the transitions are applied. The Zustand slice keeps only `openedFromPush`, which the
 cache genuinely cannot hold: a push tapped before the signed-in app is there to
 mark its notification read.
 
@@ -603,34 +599,10 @@ offline write shows at once; no handler applies a delta after a response. A
 queued write's replay writes its response the same way. A refusal carries no
 summary, so its rollback is the one delta that follows a response.
 
-**A server-delivered event re-reads the badge.** The event carries a row's id
-and new status, not what it was before, so a handler cannot know whether the
-count moved; and the server counts unread notifications this device never paged
-in, which a local ±1 could only approximate. `useNotificationListener` calls
-`reseedUnreadCount()` on every server event instead, which re-reads
-`me.notificationSummary` through the `NotificationSummary` query
-(`network-only`, coalesced over 300 ms); an aggregate `BULK_*` event, whose rows
-are unknown here, re-reads the unread feed (`GetUnreadNotifications`), which
-states the badge too.
-
-**The pantry's counts follow the same rule.** A local write moves
-`stats.totalItems` by a delta (`adjustPantryItemCount`), the one count a row
-alone can settle, and its answer states the whole `stats` (every pantry-item
-mutation spreads `PantryReaders`). For a pantry the change feed holds, a pull
-re-reads `stats` only when it brings a change this device does not already show
-(`pantryFeed.ts`). Without the feed, every `ITEM_CHANGED` event, another
-device's AND this device's own echo, re-reads the whole `stats`, header and
-location tabs together, through `PantrySummaryForEvent`, coalesced in
-`usePantrySubscriptions`.
-The server pushes no stats event: `PANTRY_UPDATED` is pantry metadata (its
-schema doc), so without the re-read a remote delete removes the row and leaves
-the header and tabs counting it.
-
-**`addNotificationToFeed` must scope its write.** `notificationsConnection` is
-keyed on `filters` and `cache.modify` runs for EVERY cached variant, so the
-`skipStoreField: skipUnmatchedFilterVariants({ category, unreadOnly: true })`
-guard is what keeps a pantry notification out of the recipes feed
-([a cached variant is told apart by its arguments](#list-membership-the-cache-updaters)).
+**A resync re-reads the badge.** No event announces a new notification.
+`GetUnreadNotifications`, active app-wide from launch, states the badge on
+`me`, and a resync (`RefetchEventManager`: foreground, reconnect, the queue
+drained) re-asks it; between resyncs only this device's own writes move it.
 
 ---
 
@@ -967,5 +939,5 @@ watcher ([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspen
 - **Resync**: `src/apollo/refetchEvents.ts`.
 - **Fragment reads**: `useFragmentList` (`src/hooks/apollo/useFragmentList.ts`); `useRecipeData` for a single masked entity.
 - **Cache updaters**: `src/apollo/utils/cacheUpdaters.ts`; field patches in `src/apollo/utils/localFirstFields.ts`.
-- **Subscriptions**: `src/hooks/subscriptions/` and `src/services/subscriptions/SubscriptionService.ts`.
+- **Subscriptions**: `src/hooks/subscriptions/` (`useChangeFeed`, `useSubscriptionTransportRecovery`).
 - **Error handling**: `src/apollo/utils/settleMutation.ts` (it also reports a failed write, quiet for a network failure during a known outage), `src/services/errorService.ts`, `src/utils/errors/versionConflict.ts`.

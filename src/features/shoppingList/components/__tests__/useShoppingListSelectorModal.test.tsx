@@ -35,6 +35,7 @@ import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/useP
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // No navigator: the screen counts as focused while mounted.
@@ -48,12 +49,6 @@ jest.mock('@react-navigation/native', () => {
     useRoute: () => ({ params: {} }),
   };
 });
-jest.mock('#services/subscriptions/SubscriptionService', () => ({
-  subscriptionService: {
-    registerParentDeletion: jest.fn(),
-    unregisterParentDeletion: jest.fn(),
-  },
-}));
 
 // A skeleton's minimum time on screen is a clock, held by its own test.
 jest.mock('#features/shoppingList/hooks/useMinimumVisible', () => ({
@@ -76,21 +71,14 @@ const GROCERIES: ShoppingListNode = {
 };
 /** Alex's list in our home, which as a member I may not delete. */
 const PARTY: ShoppingListNode = {
-  ...homeShoppingList('list-2', 'Party', {
-    role: MembershipRole.Member,
-    homeName: 'Family Home',
-  }),
+  ...homeShoppingList('list-2', 'Party', { homeName: 'Family Home' }),
   ownerships: [listOwner(ALEX, 'Alex')],
   totalItems: 0,
   completedItems: 0,
 };
 /** Alex's list in a home I run, which I may delete. */
 const CAMPING: ShoppingListNode = {
-  ...homeShoppingList('list-3', 'Camping', {
-    role: MembershipRole.Admin,
-    homeId: 'h2',
-    homeName: 'Cabin',
-  }),
+  ...homeShoppingList('list-3', 'Camping', { homeId: 'h2', homeName: 'Cabin' }),
   ownerships: [listOwner(ALEX, 'Alex')],
   totalItems: 0,
   completedItems: 0,
@@ -206,6 +194,13 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
   });
+  holdHomes(
+    [
+      { id: 'h1', name: 'Family Home', role: MembershipRole.Member },
+      { id: 'h2', name: 'Cabin', role: MembershipRole.Admin },
+    ],
+    ME,
+  );
 });
 
 describe('the switcher', () => {

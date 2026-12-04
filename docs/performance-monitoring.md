@@ -395,7 +395,6 @@ All performance data is reported to the Telemetry system:
 - `app_memory_used_bytes` - Current memory usage
 - `app_memory_limit_bytes` - Memory limit
 - `app_memory_usage_percent` - Memory usage percentage
-- `cache_persist_shard_kb` - Lists stored apart from the launch blob
 
 ## Performance Considerations
 

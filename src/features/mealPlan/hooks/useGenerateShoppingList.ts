@@ -1,5 +1,3 @@
-import { useState } from 'react';
-import { useScreenFocusEffect } from '#platform/screen';
 import { useApolloClient, useFragment } from '@apollo/client/react';
 import {
   UseGenerateShoppingList_MealPlanFragmentDoc,
@@ -82,19 +80,8 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
     from: mealPlanId ? { __typename: 'MealPlan', id: mealPlanId } : null,
   });
 
-  // Cache-only: the pantry tab mounts at cold start, and a miss reads as "not
-  // checked", never an empty pantry. Stands down while blurred; the preserved
-  // connection holds the last read.
-  const [isFocused, setIsFocused] = useState(true);
-  const [onFocusChange] = useState(() => () => {
-    setIsFocused(true);
-    return () => setIsFocused(false);
-  });
-  useScreenFocusEffect(onFocusChange);
-  const pantry = usePantryQuery(pantryId ?? undefined, null, null, undefined, {
-    skip: !isFocused,
-    fetchPolicy: 'cache-only',
-  });
+  // A pantry not held reads as "not checked", never an empty pantry.
+  const pantry = usePantryQuery(pantryId ?? undefined);
 
   const { createShoppingList, loading: creating } = useCreateShoppingList(
     t('generateShoppingList.generateFailed'),
@@ -188,8 +175,6 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
       }),
     );
 
-    // Held rows are deducted however much of the pantry is held; only a whole
-    // pantry lets the check say it was complete.
     const pantryHeld: PantryHolding = {
       coverage: coverageOfPantry(pantry.state),
       rows: pantry.state.pantryItems.map(row => ({
@@ -293,17 +278,12 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
   };
 }
 
-/** How much of the pantry the cache-only read holds: none, its start, or all. */
+/** A held pantry is held whole. */
 const coverageOfPantry = ({
   hasResult,
-  hasMore,
 }: {
   hasResult: boolean;
-  hasMore: boolean;
-}): CollectionCoverage => {
-  if (!hasResult) return 'none';
-  return hasMore ? 'partial' : 'complete';
-};
+}): CollectionCoverage => (hasResult ? 'complete' : 'none');
 
 const defaultListName = (planName: string | null | undefined) =>
   tGlobal('generateShoppingList.defaultName', { name: planName ?? '' });

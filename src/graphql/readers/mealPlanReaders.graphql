@@ -26,11 +26,6 @@ fragment MealPlanReaders on MealPlan {
   endDate
   home {
     id
-    myMembership {
-      id
-      role
-      version
-    }
     name
     version
   }

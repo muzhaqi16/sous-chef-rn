@@ -2,14 +2,14 @@ import { act } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import { alertService } from '#services/alertService';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { operationLog } from '#/test-utils/operationLog';
-import { cacheShows } from '#/test-utils/cacheWaits';
 import { t } from '#i18n';
-import { todayKey } from '#utils/dateUtils';
 import {
   ErrorCode,
   ExpiryKind,
@@ -17,50 +17,43 @@ import {
   StorageState,
   StorageType,
 } from '#graphql/generated/schemaTypes';
-import { PantryItem_ListedFragmentDoc } from '#features/pantry/cache/pantryItemListed.generated';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import {
-  UseUpdatePantryItem_PantryItemFragmentDoc,
-  type UseUpdatePantryItem_PantryItemFragment,
-} from '../useUpdatePantryItem.generated';
+import type { UseUpdatePantryItem_PantryItemFragment } from '../useUpdatePantryItem.generated';
 import type { DirtyFieldFlags, FormDataInput } from '../types';
 import { useUpdatePantryItem } from '../useUpdatePantryItem';
 
 const STACK = 'stack-1';
-const SHOWN = {
-  fragment: UseUpdatePantryItem_PantryItemFragmentDoc,
-  fragmentName: 'useUpdatePantryItem_pantryItem',
-} as const;
 
-/** Milk sized in grams, as its detail holds it. */
-function heldStack(version = 3) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    ...SHOWN,
-    id: `PantryItem:${STACK}`,
-    data: {
-      __typename: 'PantryItem',
-      id: STACK,
-      version,
-      itemName: 'Milk',
-      storageState: StorageState.Ambient,
-      condition: ItemCondition.Good,
-      expiresOn: '2026-11-20',
-      tags: ['dairy'],
-      minQuantity: 1,
-      restockQuantity: 4,
-      storageNotes: 'Top shelf',
-      netWeight: 1360.78,
-      netWeightUnit: { __typename: 'Unit', id: 'unit-g' },
-      storageLocation: {
-        __typename: 'StorageLocation',
-        id: 'loc-fridge',
-        name: 'Fridge',
-      },
-      brand: { __typename: 'Brand', id: 'brand-old', name: 'Acme' },
+holdListsInReplica();
+
+/** The feed has read one stack, stating `fields`. */
+const landStack = (fields: Record<string, unknown>) =>
+  landListSeed([
+    { __typename: 'PantryItem', id: STACK, pantryId: 'p1', ...fields },
+  ]);
+
+/** Milk sized in grams, as the feed holds it. */
+function holdStack(version = 3) {
+  landStack({
+    version,
+    itemName: 'Milk',
+    storageState: StorageState.Ambient,
+    condition: ItemCondition.Good,
+    expiresOn: '2026-11-20',
+    tags: ['dairy'],
+    minQuantity: 1,
+    restockQuantity: 4,
+    storageNotes: 'Top shelf',
+    netWeight: 1360.78,
+    netWeightUnit: { __typename: 'Unit', id: 'unit-g' },
+    storageLocation: {
+      __typename: 'StorageLocation',
+      id: 'loc-fridge',
+      name: 'Fridge',
     },
+    brand: { __typename: 'Brand', id: 'brand-old', name: 'Acme' },
   });
-  return cache;
+  return makeCache();
 }
 
 /** The form as it opens on that stack. */
@@ -72,21 +65,7 @@ const FORM: FormDataInput = {
   unit: 'g',
 };
 
-const shown = (cache: ReturnType<typeof makeCache>) =>
-  cache.readFragment({
-    ...SHOWN,
-    id: `PantryItem:${STACK}`,
-    optimistic: true,
-  });
-
-/** Resolves once the stack, as the cache shows it, is named `name` again. */
-const namedAgain = (cache: ReturnType<typeof makeCache>, name: string) =>
-  cacheShows(
-    cache,
-    { ...SHOWN, from: `PantryItem:${STACK}` },
-    () => shown(cache)?.itemName,
-    seen => seen === name,
-  );
+const shown = () => heldStack(STACK);
 
 let log = operationLog();
 
@@ -316,32 +295,25 @@ describe('what shows before the server answers', () => {
       shows: { netWeight: 1360.78 },
     },
   ])('shows $what', async ({ edit, shows }) => {
-    const cache = heldStack();
-    const { save } = renderUpdate(cache, [held()]);
+    const { save } = renderUpdate(holdStack(), [held()]);
 
     await act(async () => {
       void save(edit);
     });
 
-    expect(shown(cache)).toMatchObject(shows);
+    expect(shown()).toMatchObject(shows);
   });
 });
 
 describe('what is sent', () => {
   // A stack a list holds can be edited with nothing read first.
   it('only the change, at the version the device holds', async () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      fragment: PantryItem_ListedFragmentDoc,
-      fragmentName: 'pantryItem_listed',
-      data: { __typename: 'PantryItem', id: STACK, version: 7 },
-    });
+    landStack({ version: 7 });
     const update = queued();
-    const { saved } = renderUpdate(cache, [update]);
+    const { saved } = renderUpdate(makeCache(), [update]);
 
     await saved({ input: { itemName: 'Oat milk' }, dirty: { itemName: true } });
 
-    expect(update.fired[0]).toMatchObject({ today: todayKey() });
     expect(update.fired[0]?.input).toEqual({
       id: STACK,
       version: 7,
@@ -352,7 +324,7 @@ describe('what is sent', () => {
 
   it('a picked location and brand by their ids', async () => {
     const update = queued();
-    const { saved } = renderUpdate(heldStack(), [update]);
+    const { saved } = renderUpdate(holdStack(), [update]);
 
     await saved({
       input: { location: 'Chest freezer', brand: 'Sunrise' },
@@ -371,14 +343,14 @@ describe('what is sent', () => {
 
   it('nothing for an edit that changes nothing, which stands', async () => {
     const update = queued();
-    const { saved } = renderUpdate(heldStack(), [update]);
+    const { saved } = renderUpdate(holdStack(), [update]);
 
     expect(await saved({ dirty: {} })).toBe(true);
     expect(update.fired).toEqual([]);
   });
 
   it('stands once it is queued', async () => {
-    const { saved } = renderUpdate(heldStack(), [queued()]);
+    const { saved } = renderUpdate(holdStack(), [queued()]);
 
     expect(
       await saved({
@@ -392,17 +364,12 @@ describe('what is sent', () => {
 describe('a refusal', () => {
   /** Saves a rename the server refuses, and lets the stack snap back. */
   async function refusedRename(answer: ReturnType<typeof recordMock>) {
-    const cache = heldStack();
-    const { save } = renderUpdate(cache, [answer]);
-    let stands: boolean | undefined;
-    await act(async () => {
-      const back = namedAgain(cache, 'Milk');
-      stands = await save({
-        input: { itemName: 'Oat milk' },
-        dirty: { itemName: true },
-      });
-      await back;
+    const { saved } = renderUpdate(holdStack(), [answer]);
+    const stands = await saved({
+      input: { itemName: 'Oat milk' },
+      dirty: { itemName: true },
     });
+    expect(shown()?.itemName).toBe('Milk');
     return stands;
   }
 
@@ -425,7 +392,7 @@ describe('a refusal', () => {
     const refetch = jest.fn();
     const alert = jest.spyOn(alertService, 'alert');
     const { saved } = renderUpdate(
-      heldStack(),
+      holdStack(),
       [refused(null, ErrorCode.VersionConflict)],
       refetch,
     );
@@ -455,21 +422,14 @@ it('says so when the device holds no such stack, rather than saving nothing', as
 // Stop tracking the date: the date and its kind go at once, as the edit
 // form's cleared date takes them, whatever the server says later.
 it('stops tracking the date: no date and no kind before the server answers', async () => {
-  const cache = makeCache();
-  seedFragment(cache, {
-    fragment: PantryItem_ListedFragmentDoc,
-    fragmentName: 'pantryItem_listed',
-    data: {
-      __typename: 'PantryItem',
-      id: STACK,
-      version: 4,
-      expiresOn: '2026-11-20',
-      expiryKind: ExpiryKind.PerishableEstimate,
-    },
+  landStack({
+    version: 4,
+    expiresOn: '2026-11-20',
+    expiryKind: ExpiryKind.PerishableEstimate,
   });
   const update = queued();
   const { result } = renderHookWithApollo(() => useUpdatePantryItem({}), {
-    cache,
+    cache: makeCache(),
     links: [log.link],
     operationMocks: [update.mock],
   });
@@ -484,8 +444,5 @@ it('stops tracking the date: no date and no kind before the server answers', asy
     expiresOn: null,
     idempotencyKey: expect.any(String),
   });
-  expect(cache.extract(true)[`PantryItem:${STACK}`]).toMatchObject({
-    expiresOn: null,
-    expiryKind: null,
-  });
+  expect(shown()).toMatchObject({ expiresOn: null, expiryKind: null });
 });

@@ -63,7 +63,7 @@ describe('useShoppingListPermissions', () => {
 
   it('resolves once the list details are there', () => {
     const { result } = renderPermissions(
-      { id: 'list-1', homeId: null, home: null },
+      { id: 'list-1', homeId: null },
       'user-1',
     );
 

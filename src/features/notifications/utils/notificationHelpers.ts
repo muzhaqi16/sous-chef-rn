@@ -60,6 +60,7 @@ export const getNotificationAction = (
     case NotificationType.RecipeRecommendations:
     case NotificationType.WeeklyDigest:
     case NotificationType.MonthlyReport:
+    case NotificationType.AccountWarning:
     default:
       return { requiresAction: false };
   }
@@ -757,6 +758,7 @@ export const getNotificationCopy = (
       return { title, message: buildWeeklyDigestMessage(data, t) };
     case NotificationType.MonthlyReport:
       return { title, message: buildMonthlyReportMessage(data, t) };
+    case NotificationType.AccountWarning:
     case NotificationType.HomeJoined:
     case NotificationType.RecipeSaved:
     case NotificationType.RecipeCooked:

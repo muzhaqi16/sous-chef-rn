@@ -484,9 +484,7 @@ const RecipeMainInner: React.FC = () => {
             ListFooterComponent={
               <PaginationFooter
                 hasMore={screen.searchHasMore || screen.discoveryHasMore}
-                isFetchingMore={
-                  screen.searchLoadingMore || screen.pantryLoadingMore
-                }
+                isFetchingMore={screen.searchLoadingMore}
                 itemCount={screen.items.length}
                 SkeletonComponent={ItemCardSkeleton}
                 skeletonCount={2}

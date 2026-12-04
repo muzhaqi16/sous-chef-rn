@@ -3,7 +3,11 @@
  * its pantries, read in full by the feed. A suite using them opens the replica
  * (`holdListsInReplica`, or `openReplicaForSeeds`).
  */
-import { MembershipRole, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  MembershipRole,
+  MembershipStatus,
+  SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import { holdScopes } from '../listRowSeed';
 
@@ -14,6 +18,17 @@ export interface HeldHome {
   role?: MembershipRole;
   /** The home's pantries, the first its default. */
   pantries?: readonly string[];
+  /** Pantry rights other than the role's, and whether the viewer shares their diet. */
+  rights?: Partial<
+    Record<
+      | 'canEditPantry'
+      | 'canAddItems'
+      | 'canRemoveItems'
+      | 'canInviteOthers'
+      | 'sharesDietaryNeeds',
+      boolean
+    >
+  >;
 }
 
 const VIEWER = 'user-1';
@@ -22,8 +37,10 @@ const VIEWER = 'user-1';
 export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
   heldReplicaWrites()?.applyServer({
     rows: homes.flatMap(
-      ({ id, name, role = MembershipRole.Owner, pantries = [] }) => {
+      ({ id, name, role = MembershipRole.Owner, pantries = [], rights }) => {
         const owner = role === MembershipRole.Owner;
+        // A guest holds only the pantry rights granted to it, none by default.
+        const grants = role !== MembershipRole.Guest;
         return [
           { table: 'home', row: { __typename: 'Home', id, version: 1, name } },
           {
@@ -34,13 +51,18 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
               version: 1,
               homeId: id,
               userId: viewer,
+              user: { __typename: 'User', id: viewer, displayName: null },
+              displayName: null,
+              status: MembershipStatus.Active,
               role,
               canManageHome: owner,
               canViewPantry: true,
-              canEditPantry: true,
-              canAddItems: true,
-              canRemoveItems: true,
+              canEditPantry: grants,
+              canAddItems: grants,
+              canRemoveItems: grants,
               canInviteOthers: owner,
+              sharesDietaryNeeds: false,
+              ...rights,
             },
           },
           ...pantries.map((pantryId, index) => ({

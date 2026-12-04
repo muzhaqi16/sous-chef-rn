@@ -9,17 +9,18 @@ import {
 } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   type MockDataFor,
   recordMock,
   renderWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import {
-  pantryData,
-  pantryReadOf,
-  readPantry,
-  seedPantry,
+  heldStack,
+  landPantry,
+  stackRow,
 } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { screenShows } from '#/test-utils/cacheWaits';
 import { t } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
@@ -35,7 +36,6 @@ import {
 } from '#operations/item/item.generated';
 import {
   CreatePantryItemDocument,
-  GetPantryDocument,
   GetPantryItemSuggestionsDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
@@ -91,34 +91,21 @@ const found = (id: string, name: string, unitId: string | null): Found => ({
 });
 
 /** One stack of milk, counted in pieces of `unitType`, and a freezer. */
-function stockedPantry(unitType = UnitType.Count, totalItems?: number) {
-  const cache = makeCache();
-  const data = pantryData({
+function stockedPantry(unitType = UnitType.Count) {
+  landPantry({
     id: PANTRY_ID,
-    items: [{ id: 'pi-1', itemName: 'Milk', quantity: 3 }],
     storageLocations: [{ id: 'loc-1', name: 'Chest freezer' }],
-    totalItems,
   });
-  for (const edge of data.pantry!.itemsConnection.edges) {
-    edge.node.unit = { ...edge.node.unit, type: unitType };
-  }
-  seedPantry(cache, { id: PANTRY_ID }, data);
-  return cache;
-}
-/** A pantry of `totalItems` stacks, none of them loaded on the device. */
-function unloadedPantry(totalItems: number) {
-  const cache = makeCache();
-  seedPantry(
-    cache,
-    { id: PANTRY_ID },
-    pantryData({ id: PANTRY_ID, totalItems }),
-  );
-  return cache;
+  const milk = stackRow(PANTRY_ID, {
+    id: 'pi-1',
+    itemName: 'Milk',
+    quantity: 3,
+  });
+  landListSeed([{ ...milk, unit: { ...milk.unit, type: unitType } }]);
+  return makeCache();
 }
 const STOCKED_ITEM = 'item-pi-1';
 const STOCKED_UNIT = 'unit-piece';
-
-const pantryRead = (cache: ApolloCache) => readPantry(cache, PANTRY_ID);
 
 const created = (
   over: { match?: (vars: unknown) => boolean; held?: boolean } = {},
@@ -156,6 +143,8 @@ const refusedRestock = () =>
   });
 
 let log = operationLog();
+
+holdListsInReplica();
 
 // Fresh per test: a write still on its way when a test ends calls the
 // callbacks it was rendered with.
@@ -257,18 +246,6 @@ const suggestedAgain = (client: ApolloClient, itemId: string) =>
     { query: GetPantryItemSuggestionsDocument, variables: SUGGESTIONS_READ },
     () => suggested(client.cache),
     ids => ids.includes(itemId),
-  );
-
-/**
- * Resolves once the pantry, as its screen watches it, counts `total`. A
- * confirmed write's layer is rebuilt after a short window, not on its answer.
- */
-const pantryCounts = (client: ApolloClient, total: number) =>
-  screenShows(
-    client,
-    { query: GetPantryDocument, variables: pantryReadOf(PANTRY_ID) },
-    () => pantryRead(client.cache)?.stats.totalItems,
-    seen => seen === total,
   );
 
 /** Lets a refused write's answer land, and its suggestion come back. */
@@ -650,7 +627,7 @@ describe('a search result', () => {
 
   it('restocks a stack held by volume by one package, never by one litre', async () => {
     const restock = restocked('pi-1', { held: true });
-    const { cache } = await openSheet({
+    await openSheet({
       cache: stockedPantry(UnitType.Volume),
       answers: [restock],
       searchFinds: [found(STOCKED_ITEM, 'Milk', STOCKED_UNIT)],
@@ -663,7 +640,7 @@ describe('a search result', () => {
     expect(restock.fired[0]).toMatchObject({
       input: { id: 'pi-1', amount: { packages: { count: 1 } } },
     });
-    expect(pantryRead(cache)?.itemsConnection.edges[0]?.node.quantity).toBe(3);
+    expect(heldStack('pi-1')?.quantity).toBe(3);
   });
 
   it.each([
@@ -728,48 +705,6 @@ describe('a search result', () => {
       t('errors.addItemFailedRetry'),
     );
     expect(onItemAdded).not.toHaveBeenCalled();
-  });
-
-  // A stack the device cannot see (past the loaded window, or a collaborator's
-  // add) is joined by the server, which answers with that stack's id: the
-  // header count must not stay one up.
-  it('leaves the pantry count where it was when the server joins it to a stack', async () => {
-    const joined = recordMock(CreatePantryItemDocument, {
-      data: {
-        createPantryItem: {
-          __typename: 'CreatePantryItemPayload',
-          pantryItem: { id: 'pi-1', version: 1 },
-          pantry: {
-            __typename: 'Pantry',
-            id: PANTRY_ID,
-            version: 1,
-            // The home `pantryData` reads the pantry's locations on.
-            home: { __typename: 'Home', id: 'h1' },
-            stats: { totalItems: 70 },
-          },
-        },
-      },
-      held: true,
-    });
-    const { cache, client } = await openSheet({
-      cache: unloadedPantry(70),
-      answers: [joined],
-      searchFinds: [found(STOCKED_ITEM, 'Milk', null)],
-    });
-    await search('Mi');
-
-    fireEvent.press(result('Milk'));
-    await log.requested(CreatePantryItemDocument);
-    expect(pantryRead(cache)?.stats.totalItems).toBe(71);
-    await act(async () => {
-      const settled = pantryCounts(client, 70);
-      joined.release();
-      await log.answered(CreatePantryItemDocument);
-      await settled;
-    });
-
-    expect(pantryRead(cache)?.stats.totalItems).toBe(70);
-    expect(pantryRead(cache)?.itemsConnection.totalCount).toBe(70);
   });
 });
 

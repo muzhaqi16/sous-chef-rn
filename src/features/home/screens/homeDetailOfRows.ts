@@ -8,6 +8,27 @@ import type { HomeDetailScreen_HomeFragment } from './HomeDetailScreen.generated
 
 type InviteSurface = HomeInviteSurfaceQuery['home'];
 
+/** The viewer's own membership, as the detail screen reads it. */
+type DetailMembership = { __typename: 'Membership' } & Pick<
+  HomeMembershipRow,
+  | 'version'
+  | 'id'
+  | 'role'
+  | 'status'
+  | 'displayName'
+  | 'canManageHome'
+  | 'canViewPantry'
+  | 'canEditPantry'
+  | 'canAddItems'
+  | 'canRemoveItems'
+  | 'canInviteOthers'
+>;
+
+/** A home's detail with the viewer's membership, which the rows derive. */
+export type HomeDetail = HomeDetailScreen_HomeFragment & {
+  myMembership: DetailMembership | null;
+};
+
 const NO_PAGE: HomeDetailScreen_HomeFragment['membersConnection']['pageInfo'] =
   { __typename: 'PageInfo', hasNextPage: false, endCursor: null };
 
@@ -22,7 +43,7 @@ export function homeDetailOfRows(
   pantries: readonly PantryRow[],
   surface: InviteSurface | null,
   viewerId: string | null,
-): HomeDetailScreen_HomeFragment {
+): HomeDetail {
   const mine = members.find(member => member.userId === viewerId);
   const invites = surface?.invitesConnection;
   return {

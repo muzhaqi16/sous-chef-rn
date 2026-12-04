@@ -3,18 +3,14 @@ import { useTranslation } from '#i18n';
 
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
-import { useHybridPantrySearch } from '#features/pantry/hooks/useHybridPantrySearch';
+import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 import { useAppStore } from '#store/useAppStore';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useShallow } from 'zustand/shallow';
 import {
   type LocationFilter,
-  locationFilterToQueryFilter,
-  sortOptionToOrderBy,
   filterByLocation,
 } from '#features/pantry/utils/pantryFilters';
-import { PAGE_SIZE } from '#features/pantry/constants/pagination';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useDataState } from '#hooks/data/useDataState';
 import type { ChipOption } from '#components/molecules/ChipScrollRow';
@@ -56,75 +52,28 @@ export function usePantryScreen() {
     })),
   );
 
-  // 4. Location filter + pantry management + hybrid search
+  // 4. Location filter + pantry read + search, all over the stacks held
   const [locationFilter, setLocationFilter] = useState<LocationFilter>('all');
-  const isOffline = useIsApiUnavailable();
-
-  const locationQueryFilter = locationFilterToQueryFilter(locationFilter);
-  const queryFilter = locationQueryFilter;
-  const orderBy = sortOptionToOrderBy(pantrySortOption, pantrySortDirection);
-
-  // CLIENT mode keeps a STABLE query cache key (no per-sort/per-filter
-  // variables), so sort/filter/search run on the loaded items with no refetch and
-  // cold start always hits cache. Pantries over PAGE_SIZE.MAX fall back to SERVER
-  // mode. The decision reads the argument-free `stats.totalItems` — the filtered
-  // count would oscillate.
-  const [serverMode, setServerMode] = useState(false);
-  const mainFilter = serverMode ? queryFilter : null;
-  const mainOrderBy = serverMode ? orderBy : null;
+  const [searchQuery, setSearchQuery] = useState('');
 
   const {
     state: {
       items: rawPantryItems,
       pantryStorageLocations,
-      stats,
       totalCount,
       loading,
-      error: pantryError,
       hasResult,
       skipped,
-      hasMore,
-      isLoadingMore,
       locationCounts,
     },
-    actions: { removeItem, refetch, loadMore },
-  } = usePantryManagement(pantry?.id, {
-    filters: mainFilter,
-    orderBy: mainOrderBy,
-  });
+    actions: { removeItem, refetch },
+  } = usePantryManagement(pantry?.id);
 
-  // Adjusting state during render: flip mode once the true total is known.
-  const nextServerMode = !isOffline && (stats?.totalItems ?? 0) > PAGE_SIZE.MAX;
-  if (nextServerMode !== serverMode) {
-    setServerMode(nextServerMode);
-  }
-
-  // In client mode the main query is unfiltered, so apply the location filter
-  // locally; in server mode the query already returned the filtered page.
-  const locationFilteredItems = serverMode
-    ? rawPantryItems
-    : filterByLocation(rawPantryItems, locationFilter);
-
-  const {
+  const pantryItems = useLocalSearch(
+    filterByLocation(rawPantryItems, locationFilter),
     searchQuery,
-    setSearchQuery,
-    searchActive,
-    isSearching,
-    useServerSort,
-    activeItems,
-    removeFromResults,
-  } = useHybridPantrySearch({
-    pantryId: pantry?.id,
-    locationQueryFilter,
-    orderBy,
-    items: locationFilteredItems,
-    totalCount,
-    hasMore,
-    loading,
-    serverAvailable: !isOffline,
-  });
-
-  const pantryItems = activeItems;
+    ['itemName'],
+  );
 
   // 5. Create storage location + tab construction + count merging
   const { createLocation, creating: creatingLocation } =
@@ -198,14 +147,12 @@ export function usePantryScreen() {
   // "add your first item" empty state, which invites duplicates.
   const itemsState = useDataState({
     loading,
-    error: pantryError,
     hasResult,
     skipped: skipped && !homesUnanswered,
     isEmpty: rawPantryItems.length === 0,
   });
 
-  const isLoadingInitial =
-    (!isReady || loading) && !pantryError && pantryItems.length === 0;
+  const isLoadingInitial = (!isReady || loading) && pantryItems.length === 0;
 
   // 7. Sort change handler
   const handleSortChange = (
@@ -216,9 +163,7 @@ export function usePantryScreen() {
     setPantrySortDirection(direction);
   };
 
-  // 8. handleRemoveItem (wraps removeItem + removeFromResults)
   const handleRemoveItem = async (id: string) => {
-    removeFromResults(id);
     await removeItem(id);
   };
 
@@ -242,7 +187,7 @@ export function usePantryScreen() {
       : null;
 
   // Reset UI state on pantry switch, via adjusting-state-during-render (no
-  // ref.current read). No refetch() needed — Apollo re-executes on variables.id.
+  // ref.current read). The row read follows the pantry id by itself.
   const [prevPantryId, setPrevPantryId] = useState<string | undefined>(
     pantry?.id,
   );
@@ -281,15 +226,6 @@ export function usePantryScreen() {
     // Search
     searchQuery,
     setSearchQuery,
-    searchActive,
-    isSearching,
-    useServerSort,
-
-    // Pagination
-    loadMore,
-    hasMore,
-    isLoadingMore,
-    mayHoldMore: isOffline && hasMore,
 
     // Location filter
     locationFilter,

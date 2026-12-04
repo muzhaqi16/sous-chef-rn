@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { t } from '#i18n';
 import type { MealPlanDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
-import { MealPlanType, MembershipRole } from '#graphql/generated/schemaTypes';
+import { MealPlanType } from '#graphql/generated/schemaTypes';
 import { DuplicatePlanSheet } from '../DuplicatePlanSheet';
 import { money } from '#/test-utils/fixtures/money';
 
@@ -48,12 +48,6 @@ describe('DuplicatePlanSheet', () => {
       version: 1,
       id: 'home-1',
       name: 'Test Home',
-      myMembership: {
-        __typename: 'Membership',
-        version: 1,
-        id: 'm-1',
-        role: MembershipRole.Owner,
-      },
     },
     user: {
       __typename: 'User',

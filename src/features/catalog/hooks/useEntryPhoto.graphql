@@ -2,10 +2,7 @@
 # with every live entry of the household for the item, so the rows and the
 # detail settle from the response with no refetch.
 
-mutation UpdateHomeItemPhoto(
-  $input: UpdateHomeItemPhotoInput!
-  $today: LocalDate!
-) {
+mutation UpdateHomeItemPhoto($input: UpdateHomeItemPhotoInput!) {
   updateHomeItemPhoto(input: $input) {
     __typename
     ... on HomeItemPhotoPayload {
@@ -49,10 +46,7 @@ mutation UpdateHomeItemPhoto(
   }
 }
 
-mutation DeleteHomeItemPhoto(
-  $input: DeleteHomeItemPhotoInput!
-  $today: LocalDate!
-) {
+mutation DeleteHomeItemPhoto($input: DeleteHomeItemPhotoInput!) {
   deleteHomeItemPhoto(input: $input) {
     __typename
     ... on HomeItemPhotoPayload {

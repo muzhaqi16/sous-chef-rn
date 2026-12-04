@@ -1,9 +1,12 @@
 import {
   inputOf,
+  landListSeed,
   recordMock,
   renderHookWithApollo,
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { makeCache } from '#apollo/cache';
 import { t } from '#i18n';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
@@ -45,6 +48,19 @@ const stack = (id: string, version: number) => ({
 
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
+
+holdListsInReplica();
+
+/** The pantry's own rows for the stacks a check lists. */
+const holdStacks = (...stacks: Record<string, unknown>[]) =>
+  landListSeed(
+    stacks.map(fields => ({
+      __typename: 'PantryItem',
+      pantryId: 'P1',
+      quantity: 2,
+      ...fields,
+    })),
+  );
 
 // CHECK-01 / CHECK-03: each row goes against the version it was seen at, under
 // one observation time and key; a row the server finds moved comes back.
@@ -151,28 +167,21 @@ it('sends Threw out with the reason picked', async () => {
 it('shows a partial package as found while the check is queued', async () => {
   const milk = context.items.milk.stackId;
   const floz = { id: 'unit-floz', symbol: 'fl oz' };
-  const cache = makeCache();
+  const carton = {
+    ...stack(milk, 3),
+    unit: { id: 'unit-carton', symbol: 'carton' },
+    packageSize: { value: 64, unitId: floz.id },
+    netWeightUnit: floz,
+  };
+  holdStacks(carton);
   const rows = recordMock(StockToConfirmDocument, {
-    data: {
-      pantry: {
-        id: 'P1',
-        stockToConfirm: [
-          {
-            ...stack(milk, 3),
-            unit: { id: 'unit-carton', symbol: 'carton' },
-            packageSize: { value: 64, unitId: floz.id },
-            netWeightUnit: floz,
-          },
-        ],
-      },
-    },
+    data: { pantry: { id: 'P1', stockToConfirm: [carton] } },
   });
   const queued = recordMock(RecordPantryStockCheckDocument, {
     data: { recordPantryStockCheck: null },
   });
   const { result } = renderHookWithApollo(() => useStockCheck(), {
     operationMocks: [rows.mock, queued.mock],
-    cache,
   });
   await drainTimers();
   const [milkRow] = result.current.rows;
@@ -203,11 +212,10 @@ it('shows a partial package as found while the check is queued', async () => {
       },
     ],
   });
-  expect(
-    cache.extract(true)[
-      cache.identify({ __typename: 'PantryItem', id: milk })!
-    ],
-  ).toMatchObject({ quantity: 1, remainingNetWeight: 40 });
+  expect(heldStack(milk)).toMatchObject({
+    quantity: 1,
+    remainingNetWeight: 40,
+  });
 });
 
 // A check moves the list it came from: the server's answer restates it, and
@@ -254,6 +262,7 @@ describe('what is left to check after an answer', () => {
   });
 
   it('drops a row the check emptied while the write is queued', async () => {
+    holdStacks(stack(eggs, 4), stack(milk, 7));
     const queued = recordMock(RecordPantryStockCheckDocument, {
       data: { recordPantryStockCheck: null },
     });
@@ -417,30 +426,23 @@ it('answers named stacks in two pantries as one check each', async () => {
 // on by the server's step at once, as a guess, before the answer lands.
 it('moves a due stack on by its step when it is answered Still good', async () => {
   const yogurt = context.items.milk.stackId;
-  const cache = makeCache();
+  const due = {
+    ...stack(yogurt, 3),
+    expiresOn: '2026-11-13',
+    expiryKind: ExpiryKind.Label,
+    stillGoodStepDays: 4,
+    stillGoodKind: ExpiryKind.PerishableEstimate,
+  };
+  const rice = { ...stack('rice', 2), expiresOn: '2027-03-01' };
+  holdStacks(due, rice);
   const rows = recordMock(StockToConfirmDocument, {
-    data: {
-      pantry: {
-        id: 'P1',
-        stockToConfirm: [
-          {
-            ...stack(yogurt, 3),
-            expiresOn: '2026-11-13',
-            expiryKind: ExpiryKind.Label,
-            stillGoodStepDays: 4,
-            stillGoodKind: ExpiryKind.PerishableEstimate,
-          },
-          { ...stack('rice', 2), expiresOn: '2027-03-01' },
-        ],
-      },
-    },
+    data: { pantry: { id: 'P1', stockToConfirm: [due, rice] } },
   });
   const queued = recordMock(RecordPantryStockCheckDocument, {
     data: { recordPantryStockCheck: null },
   });
   const { result } = renderHookWithApollo(() => useStockCheck(), {
     operationMocks: [rows.mock, queued.mock],
-    cache,
   });
   await drainTimers();
   const [yogurtRow, riceRow] = result.current.rows;
@@ -462,11 +464,7 @@ it('moves a due stack on by its step when it is answered Still good', async () =
       { pantryItemId: yogurt, answer: 'STILL_GOOD', expectedVersion: 3 },
     ],
   });
-  expect(
-    cache.extract(true)[
-      cache.identify({ __typename: 'PantryItem', id: yogurt })!
-    ],
-  ).toMatchObject({
+  expect(heldStack(yogurt)).toMatchObject({
     expiresOn: '2026-11-19',
     expiryKind: ExpiryKind.PerishableEstimate,
   });

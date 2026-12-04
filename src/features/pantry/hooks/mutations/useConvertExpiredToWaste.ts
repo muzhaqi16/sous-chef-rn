@@ -35,7 +35,6 @@ export function useConvertExpiredToWaste({
     };
     const settled = await convert.send(
       {
-        today,
         input: { id: pantryItemId, idempotencyKey: generateEntityId(), today },
       },
       inputs,

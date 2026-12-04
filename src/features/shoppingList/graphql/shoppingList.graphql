@@ -626,10 +626,7 @@ mutation UpdateCollaboratorPermissions(
   }
 }
 
-mutation MoveShoppingItemToPantry(
-  $input: MoveShoppingItemToPantryInput!
-  $today: LocalDate!
-) {
+mutation MoveShoppingItemToPantry($input: MoveShoppingItemToPantryInput!) {
   moveShoppingItemToPantry(input: $input) {
     __typename
     ... on MoveShoppingItemToPantryPayload {

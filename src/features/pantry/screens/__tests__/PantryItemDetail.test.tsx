@@ -11,12 +11,17 @@ import {
   type QueryDataFor,
   recordMock,
   renderWithApollo,
+  landListSeed,
   seedFragment,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { screenShows } from '#/test-utils/cacheWaits';
-import { homesData } from '#/test-utils/fixtures/homeFixtures';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { landPantry, stackRow } from '#/test-utils/fixtures/pantryFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import {
   pantryItemData,
   type PantryItemFixture,
@@ -45,7 +50,6 @@ import {
 import { kitTestIDs } from '#components/testIDs';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { GetUserSettingsDocument } from '#operations/auth/user.generated';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
 import { PantryItem_ListedFragmentDoc } from '#features/pantry/cache/pantryItemListed.generated';
@@ -134,36 +138,6 @@ const VIEWER: Membership = {
   canRemoveItems: false,
 };
 
-function homesWith(
-  membership: Membership,
-): MockDataFor<typeof GetHomesDocument> {
-  const data = homesData([{ id: 'home-1', pantries: [{ id: 'p1' }] }]);
-  const { me } = data;
-  return {
-    ...data,
-    me: me && {
-      ...me,
-      homesConnection: {
-        ...me.homesConnection,
-        edges: me.homesConnection.edges.map(edge => ({
-          ...edge,
-          node: {
-            ...edge.node,
-            myMembership: {
-              __typename: 'Membership',
-              id: 'm-home-1',
-              canEditPantry: true,
-              canAddItems: true,
-              canRemoveItems: true,
-              ...membership,
-            },
-          },
-        })),
-      },
-    },
-  };
-}
-
 const batchesAnswer = (
   batches: Array<{
     id: string;
@@ -223,7 +197,21 @@ function renderDetail({
   cache = makeCache(),
   answers = [],
 }: Open = {}) {
-  seedQuery(cache, { query: GetHomesDocument, data: homesWith(membership) });
+  // A member's rights are their membership row, which the device holds only
+  // with the replica open: a restricted member's detail reads its rows.
+  if (membership !== OWNER) {
+    const { role, ...rights } = membership;
+    openReplicaForSeeds();
+    rowsOpen = true;
+    holdHomes([{ id: 'home-1', name: 'Home', role, rights }]);
+    landPantry({ id: 'p1', homeId: 'home-1' });
+    landListSeed([
+      {
+        ...stackRow('p1', { id: itemId, itemName: item.itemName ?? 'Milk' }),
+        expiresOn: item.expiresOn ?? null,
+      },
+    ]);
+  }
   writeUnitSystemSettings(cache, system, system);
   return renderWithApollo(<PantryItemDetail route={{ params: { itemId } }} />, {
     cache,
@@ -281,6 +269,8 @@ const pressHeaderAction = (testID: string) => {
   fireEvent(action, 'dismiss');
 };
 
+let rowsOpen = false;
+
 beforeEach(() => {
   jest.clearAllMocks();
   log = operationLog();
@@ -303,6 +293,8 @@ beforeEach(() => {
 
 // The in-flight mark is module state: a failed test must not leave one behind.
 afterEach(() => {
+  if (rowsOpen) dropReplicaForSeeds();
+  rowsOpen = false;
   unconfirmedCreates.confirm('pi1');
   mockStockChecks = true;
 });

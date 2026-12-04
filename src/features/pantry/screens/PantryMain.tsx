@@ -437,10 +437,6 @@ function PantryMainContent({
   });
   const stockStep = stockGuide.currentStep;
 
-  // A server search answers with one page of results, so the list behind it is
-  // not paged while it shows: a further page would load rows the search hides.
-  const pagesTheList = !screen.searchActive;
-
   return (
     <Screen
       testID={pantryTestIDs.screen}
@@ -470,7 +466,6 @@ function PantryMainContent({
         initialSortOption={screen.pantrySortOption}
         initialSortDirection={screen.pantrySortDirection}
         onSortChange={screen.handleSortChange}
-        useServerSort={screen.useServerSort}
         onItemPress={onItemPress}
         onItemEdit={permissions.canEditItems ? handleEditItem : undefined}
         onItemDelete={permissions.canRemoveItems ? handleDeleteItem : undefined}
@@ -486,18 +481,9 @@ function PantryMainContent({
         onCreatePantry={onCreatePantry}
         onAddItem={handleAddItem}
         onRefresh={screen.handleRefresh}
-        onEndReached={
-          pagesTheList && screen.hasMore && screen.pantryItems.length > 0
-            ? screen.loadMore
-            : undefined
-        }
-        isLoadingMore={pagesTheList ? screen.isLoadingMore : false}
-        hasMore={pagesTheList ? screen.hasMore : false}
-        mayHoldMore={screen.mayHoldMore}
         refreshing={screen.isRefreshing}
         loading={screen.isLoadingInitial}
         itemsFailure={screen.itemsFailure}
-        searching={screen.isSearching}
         scrollHandler={scrollHandler}
         onScrollBeginDrag={scrollBeginDragHandler}
         onScrollEndDrag={scrollEndDragHandler}

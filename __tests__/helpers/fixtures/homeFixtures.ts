@@ -16,8 +16,6 @@ import {
   MembershipStatus,
 } from '#graphql/generated/schemaTypes';
 import type { GetHomesQuery } from '#operations/home/home.generated';
-import type { MockDataFor } from '../apolloMockProvider';
-import type { GetHomesDocument } from '#operations/home/home.generated';
 import type { GetHomeQuery } from '#features/home/screens/useHomeDetailManagement.generated';
 
 // The document's own shapes. Annotating a builder with one narrows every
@@ -92,7 +90,6 @@ export function homeNode(home: HomeFixture): HomeNode {
     __typename: 'Home',
     id: home.id,
     name: home.name ?? `Home ${home.id}`,
-    isDefault: home.isDefault ?? false,
     version: home.version ?? 1,
     membersConnection: connection(
       'MembershipConnection',
@@ -149,18 +146,6 @@ export function homeNode(home: HomeFixture): HomeNode {
         isDefault: p.isDefault ?? false,
       })),
     ),
-    myMembership: {
-      __typename: 'Membership',
-      version: 1,
-      id: `mm-${home.id}`,
-      role: MembershipRole.Owner,
-      canManageHome: true,
-      canViewPantry: true,
-      canEditPantry: true,
-      canAddItems: true,
-      canRemoveItems: true,
-      canInviteOthers: true,
-    },
   };
 }
 
@@ -175,11 +160,6 @@ export function homeDetailNode(home: HomeFixture): HomeDetailNode {
   const listNode = homeNode(home);
   return {
     ...listNode,
-    myMembership: listNode.myMembership && {
-      ...listNode.myMembership,
-      status: MembershipStatus.Active,
-      displayName: null,
-    },
     // The detail fragment selects more per member than the list does; an empty
     // connection satisfies either, and no consumer of this fixture reads them.
     membersConnection: { ...listNode.membersConnection, edges: [] },
@@ -216,40 +196,6 @@ export function homesData(
         'HomeEdge',
         homes.map(homeNode),
       ),
-    },
-  };
-}
-
-/**
- * The homes as the app reads them, the person holding `role` in each. The
- * role is stated: left to completion, it would be any role.
- */
-export function homesWithRole(
-  homes: HomeFixture[],
-  role: MembershipRole,
-): MockDataFor<typeof GetHomesDocument> {
-  const { me } = homesData(homes);
-  if (!me) return {};
-  return {
-    me: {
-      ...me,
-      homesConnection: {
-        ...me.homesConnection,
-        edges: me.homesConnection.edges.map(edge => ({
-          ...edge,
-          node: {
-            ...edge.node,
-            myMembership: {
-              __typename: 'Membership',
-              id: `m-${edge.node.id}`,
-              role,
-              canEditPantry: false,
-              canAddItems: false,
-              canRemoveItems: false,
-            },
-          },
-        })),
-      },
     },
   };
 }

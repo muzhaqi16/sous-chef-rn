@@ -1,4 +1,3 @@
-import type { ApolloCache } from '@apollo/client';
 import {
   StorageType,
   type AcquisitionMethod,
@@ -6,12 +5,9 @@ import {
   type StorageState,
   type PackageSizeInput,
 } from '#graphql/generated/schemaTypes';
-import { writeLocalEntity } from '#apollo/utils/writeLocalEntity';
 import type { Money } from '#domain/money';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import { localAmountLeft } from './stock';
 import { typedExpiryKind } from './restatedStack';
-import { WriteLocalPantryItem_RowFragmentDoc } from './writeLocalPantryItem.generated';
 import {
   NEUTRAL_LOCAL_PANTRY_ITEM,
   NEUTRAL_LOCAL_PANTRY_ITEM_BY_TYPE,
@@ -151,27 +147,4 @@ export function knownLocalPantryItem(
       store: row.store ? { __typename: 'Store', ...row.store } : null,
     },
   };
-}
-
-/**
- * Writes a local-first create's row complete for every screen that reads a
- * pantry item, so it renders from the cache before the server has it. What the
- * create does not know is held data or the schema's neutral value, until the
- * server's row replaces it.
- */
-export function writeLocalPantryItem(
-  cache: ApolloCache,
-  id: string,
-  row: LocalPantryItem,
-  now: string,
-): void {
-  const { neutral, neutralByType, quantity, unitId, known } =
-    knownLocalPantryItem(id, row, now);
-  writeLocalEntity(cache, {
-    fragment: WriteLocalPantryItem_RowFragmentDoc,
-    fragmentName: 'writeLocalPantryItem_row',
-    neutral,
-    neutralByType,
-    known: { ...known, amountLeft: localAmountLeft(cache, quantity, unitId) },
-  });
 }

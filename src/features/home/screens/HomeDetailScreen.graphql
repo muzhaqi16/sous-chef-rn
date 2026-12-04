@@ -17,19 +17,6 @@ fragment HomeDetailScreen_home on Home {
   version
   createdAt
   updatedAt
-  myMembership {
-    version
-    id
-    role
-    status
-    displayName
-    canManageHome
-    canViewPantry
-    canEditPantry
-    canAddItems
-    canRemoveItems
-    canInviteOthers
-  }
   # Every member: a home seats 50 by default, and 100 is the API's largest page.
   membersConnection(first: 100) {
     edges {

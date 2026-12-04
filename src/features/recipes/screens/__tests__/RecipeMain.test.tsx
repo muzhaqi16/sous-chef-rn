@@ -13,13 +13,12 @@ import { isRecord } from '#utils/isRecord';
 import {
   recordMock,
   renderWithApollo,
-  seedQuery,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import { homesWithRole } from '#/test-utils/fixtures/homeFixtures';
-import { pantryData } from '#/test-utils/fixtures/pantryFixtures';
+import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { Telemetry } from '#services/telemetry';
@@ -28,11 +27,8 @@ import {
   ExternalSource,
   FeatureFlagName,
   Intolerance,
-  MembershipRole,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
-import { GetHomesDocument } from '#operations/home/home.generated';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import {
@@ -64,6 +60,7 @@ import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStor
 import { RecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
 import { kitTestIDs } from '#components/testIDs';
 import { RecipeMain } from '../RecipeMain';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Navigation is the boundary: no navigator, so the tab counts as focused.
@@ -180,6 +177,8 @@ type FlagState = NonNullable<
 
 let log = operationLog();
 
+holdListsInReplica();
+
 interface Visit {
   /** What the pantry holds; none means an empty pantry and random recipes. */
   pantry?: string[];
@@ -214,20 +213,7 @@ async function openRecipes({
   profileHeld = false,
 }: Visit = {}) {
   const cache = makeCache();
-  // The app reads the homes before any tab mounts; the tabs read them cache-only.
-  seedQuery(cache, {
-    query: GetHomesDocument,
-    data: homesWithRole(
-      [
-        {
-          id: 'h1',
-          name: 'Home',
-          pantries: [{ id: 'p1', name: 'Kitchen', isDefault: true }],
-        },
-      ],
-      MembershipRole.Owner,
-    ),
-  });
+  holdHomes([{ id: 'h1', name: 'Home', pantries: ['p1'] }], ME);
   const discovery =
     pantry.length > 0
       ? recordMock(CatalogRecipesByIngredientsDocument, {
@@ -240,16 +226,14 @@ async function openRecipes({
           held,
           maxUsageCount: then.length > 0 ? 1 : undefined,
         });
-  const pantryRead = recordMock(GetPantryDocument, {
-    data: pantryData({
-      id: 'p1',
-      name: 'Kitchen',
-      items: pantry.map((itemName, index) => ({
-        id: `item-${index}`,
-        itemName,
-      })),
-    }),
-    maxUsageCount: 10,
+  landPantry({
+    id: 'p1',
+    name: 'Kitchen',
+    isDefault: true,
+    items: pantry.map((itemName, index) => ({
+      id: `item-${index}`,
+      itemName,
+    })),
   });
   const profileRead = recordMock(GetDietaryProfileDocument, {
     held: profileHeld,
@@ -296,7 +280,6 @@ async function openRecipes({
         ...answers.map(answer => answer.mock),
         discovery.mock,
         ...then.map(answer => answer.mock),
-        pantryRead.mock,
         profileRead.mock,
         recordMock(MyFeatureFlagsDocument, {
           data: {
@@ -317,8 +300,7 @@ async function openRecipes({
     },
   );
   if (profileHeld) {
-    // Discovery waits for the pantry, so with it in, only the profile holds it.
-    await log.landed(GetPantryDocument);
+    // The pantry is held, so only the profile holds discovery back.
     await act(async () => undefined);
     return { cache, discovery, profileRead };
   }

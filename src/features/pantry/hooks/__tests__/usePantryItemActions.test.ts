@@ -6,7 +6,9 @@ import type { MockDataFor } from '#/test-utils/apolloMockProvider';
 import {
   recordMock,
   renderHookWithApollo,
+  landListSeed,
   seedCache,
+  type SeedEntry,
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import {
@@ -34,12 +36,12 @@ import { usePantryItemActions } from '../usePantryItemActions';
 import {
   InTrackingUnit_EnteredUnitFragmentDoc,
   InTrackingUnit_PantryItemFragmentDoc,
-  WriteHeldStock_InsideFragmentDoc,
-  WriteHeldStock_PantryItemFragmentDoc,
-  WriteHeldStock_ShownInFragmentDoc,
 } from '#entities/pantryItem/stock.generated';
 import { UsePantryItemActions_IdFragmentDoc } from '../usePantryItemActions.generated';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { heldStack, landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { heldReplicaWrites } from '#replica/heldReplica';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#utils/isNetworkError', () => ({
   isNetworkError: jest.fn(() => false),
@@ -72,12 +74,31 @@ const ITEM_FRAGMENTS = [
   UsePantryItemActions_IdFragmentDoc,
   STOCK,
   InTrackingUnit_PantryItemFragmentDoc,
-  WriteHeldStock_PantryItemFragmentDoc,
 ];
 
+holdListsInReplica();
+
+/**
+ * The feed has landed `stacks` in pantry p-1, and Apollo holds what the hook
+ * reads of them by id.
+ */
+function hold(
+  stacks: (Record<string, unknown> & { __typename: string; id: string })[],
+  more: SeedEntry[] = [],
+) {
+  landPantry({ id: 'p-1' });
+  landListSeed(stacks.map(stack => ({ ...stack, pantryId: 'p-1' })));
+  return seedCache([
+    ...stacks.flatMap(data =>
+      ITEM_FRAGMENTS.map(fragment => ({ fragment, data })),
+    ),
+    ...more,
+  ]);
+}
+
 const seedPantryItems = (ids: string[] = ['item-1', 'item-2'], quantity = 5) =>
-  seedCache(
-    ids.flatMap(id => {
+  hold(
+    ids.map(id => {
       const unit = asAbbreviation({
         __typename: 'Unit',
         id: 'unit-1',
@@ -99,23 +120,14 @@ const seedPantryItems = (ids: string[] = ['item-1', 'item-2'], quantity = 5) =>
         },
         unit,
       };
-      return ITEM_FRAGMENTS.map(fragment => ({ fragment, data }));
+      return data;
     }),
   );
 
 type Cache = ReturnType<typeof seedPantryItems>;
 
-const cachedItem = (cache: Cache, id = 'item-1') =>
-  cache.readFragment<{
-    quantity: number;
-    remainingPortions: number | null;
-    consumeUnit: { id: string } | null;
-  }>({
-    optimistic: true,
-    id: cache.identify({ __typename: 'PantryItem', id }),
-    fragment: STOCK,
-    returnPartialData: true,
-  });
+/** The stack as the device shows it, its pending writes included. */
+const heldItem = (id = 'item-1') => heldStack(id);
 
 const PIECE = asAbbreviation({
   __typename: 'Unit',
@@ -152,11 +164,10 @@ const seedEggs = (held: number) => {
     unit: PIECE,
     displayUnit: DOZEN,
   };
-  return seedCache([
-    ...ITEM_FRAGMENTS.map(fragment => ({ fragment, data })),
-    { fragment: WriteHeldStock_ShownInFragmentDoc, data },
-    { fragment: InTrackingUnit_EnteredUnitFragmentDoc, data: DOZEN },
-  ]);
+  return hold(
+    [data],
+    [{ fragment: InTrackingUnit_EnteredUnitFragmentDoc, data: DOZEN }],
+  );
 };
 
 /** Two cans of soup, 18 servings in all: a serving does not convert to a can. */
@@ -189,13 +200,10 @@ const seedSoup = () => {
     portionsPerTrackingUnit: 9,
     remainingPortions: 18,
     portionUnit: { __typename: 'Unit', id: 'serving' },
-    stockBreakdown: null,
+    stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 1 },
     activeBatchCount: 1,
   };
-  return seedCache([
-    ...ITEM_FRAGMENTS.map(fragment => ({ fragment, data })),
-    { fragment: WriteHeldStock_InsideFragmentDoc, data },
-  ]);
+  return hold([data]);
 };
 
 const createOptions = () => ({
@@ -576,7 +584,6 @@ describe('using some', () => {
     await consume(result, { quantity: 2, notes: 'For dinner' });
 
     expect(m.fired).toContainEqual({
-      today: expect.any(String),
       input: {
         pantryItemId: 'item-1',
         amount: { quantity: 2 },
@@ -594,7 +601,7 @@ describe('using some', () => {
   // then; held open, it would judge the amount against itself.
   it('closes the sheet as the use is sent, before the server answers', async () => {
     const m = consumeMock();
-    const { result, cache } = renderActions([m]);
+    const { result } = renderActions([m]);
     act(() => result.current.handleConsumeItem('item-1'));
 
     let answered: Promise<unknown> = Promise.resolve();
@@ -603,7 +610,7 @@ describe('using some', () => {
     });
 
     expect(result.current.consumeModal.visible).toBe(false);
-    expect(cachedItem(cache)).toMatchObject({ quantity: 3 });
+    expect(heldItem()).toMatchObject({ quantity: 3 });
     await act(async () => {
       expect(await answered).toBe('applied');
     });
@@ -659,11 +666,11 @@ describe('using some', () => {
     const failing = recordMock(CreatePantryItemUsageDocument, {
       error: new Error('network down'),
     });
-    const { result, cache } = renderActions([failing]);
+    const { result } = renderActions([failing]);
 
     await consume(result, { quantity: 2 });
 
-    expect(cachedItem(cache)).toMatchObject({ quantity: 5, heldQuantity: 5 });
+    expect(heldItem()).toMatchObject({ quantity: 5, heldQuantity: 5 });
     expect(result.current.consumeModal.visible).toBe(false);
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
@@ -676,11 +683,11 @@ describe('using some', () => {
 
   it('keeps a queued use, closes the modal and says nothing', async () => {
     const queued = queuedUsage();
-    const { result, cache } = renderActions([queued]);
+    const { result } = renderActions([queued]);
 
     await consume(result, { quantity: 2 });
 
-    expect(cachedItem(cache)).toMatchObject({
+    expect(heldItem()).toMatchObject({
       quantity: 3,
       heldQuantity: 3,
       // The amount as shown moves with it, in the unit the stack counts in.
@@ -705,34 +712,34 @@ describe('using some', () => {
   ])(
     'the unit a write is stated in: $write',
     async ({ record, remembered }) => {
-      const { result, cache } = renderActions([queuedUsage()]);
+      const { result } = renderActions([queuedUsage()]);
 
       await record(result);
 
-      expect(cachedItem(cache)?.consumeUnit?.id ?? null).toBe(remembered);
+      expect(heldItem()?.consumeUnit?.id ?? null).toBe(remembered);
     },
   );
 
   // USE-05 offline: the device has no route from ounces to the stack's unit,
   // so the use waits for the server's conversion; a provable use never does.
   it('holds a queued use in a unit it cannot convert, and still moves a provable one', async () => {
-    const { result, cache } = renderActions([queuedUsage(), queuedUsage()]);
+    const { result } = renderActions([queuedUsage(), queuedUsage()]);
 
     await consume(result, { quantity: 4, unitId: 'unit-oz' });
-    expect(cachedItem(cache)).toMatchObject({ quantity: 5, heldQuantity: 5 });
+    expect(heldItem()).toMatchObject({ quantity: 5, heldQuantity: 5 });
 
     await consume(result, { quantity: 2 });
-    expect(cachedItem(cache)).toMatchObject({ quantity: 3, heldQuantity: 3 });
+    expect(heldItem()).toMatchObject({ quantity: 3, heldQuantity: 3 });
   });
 
   it('draws portions stated in a unit that does not convert to the stack', async () => {
-    const { result, cache } = renderActions([queuedUsage()], seedSoup());
+    const { result } = renderActions([queuedUsage()], seedSoup());
 
     await consume(result, { quantity: 2, unitId: 'serving' });
 
     // 18 - 2 = 16 servings; one batch of 9-serving cans holds 16 / 9 of a can,
     // an exact fraction as the server keeps it for a portion-counted stack.
-    expect(cachedItem(cache)).toMatchObject({
+    expect(heldItem()).toMatchObject({
       quantity: expect.closeTo(16 / 9, 6),
       heldQuantity: expect.closeTo(16 / 9, 6),
       remainingPortions: 16,
@@ -784,40 +791,18 @@ const seedPackages = ({
     portionUnit: null,
     stockBreakdown: { __typename: 'StockBreakdown', fullPackages: count },
   };
-  return seedCache([
-    ...ITEM_FRAGMENTS.map(fragment => ({ fragment, data })),
-    { fragment: WriteHeldStock_InsideFragmentDoc, data },
-  ]);
+  return hold([data]);
 };
 
-const CONTENTS = gql`
-  fragment _ItemActionsContentsProbe on PantryItem {
-    id
-    quantity
-    heldQuantity
-    remainingNetWeight
-    stockBreakdown {
-      fullPackages
-    }
-    amountLeft {
-      value
-      unitId
-    }
-  }
-`;
-
 /** The row as shown, or (`optimistic: false`) as the server's answers left it. */
-const contentsOf = (cache: Cache, optimistic = true) =>
-  cache.readFragment({
-    optimistic,
-    id: cache.identify({ __typename: 'PantryItem', id: 'item-1' }),
-    fragment: CONTENTS,
-    returnPartialData: true,
-  });
+const contentsOf = (optimistic = true) =>
+  optimistic
+    ? heldStack('item-1')
+    : heldReplicaWrites()?.heldRow('item-1', 'PantryItem') ?? null;
 
 describe('using what a package holds', () => {
   it('USE-02 moves every figure of a one-batch carton before the answer', async () => {
-    const { result, cache } = renderActions(
+    const { result } = renderActions(
       [queuedUsage()],
       seedPackages({ count: 1, size: 64, batches: 1, inside: 'floz' }),
     );
@@ -825,7 +810,7 @@ describe('using what a package holds', () => {
     await consume(result, { quantity: 8, unitId: 'floz' });
 
     // 64 - 8 = 56 fl oz; 56 / 64 = 0.875 carton; one carton, none unopened.
-    expect(contentsOf(cache)).toMatchObject({
+    expect(contentsOf()).toMatchObject({
       remainingNetWeight: 56,
       heldQuantity: 0.875,
       quantity: 1,
@@ -835,7 +820,7 @@ describe('using what a package holds', () => {
   });
 
   it('USE-03 takes one can of a six-can pack and its contents with it', async () => {
-    const { result, cache } = renderActions(
+    const { result } = renderActions(
       [queuedUsage()],
       seedPackages({ count: 6, size: 250, batches: 1, inside: 'ml' }),
     );
@@ -843,7 +828,7 @@ describe('using what a package holds', () => {
     await consume(result, { quantity: 1 });
 
     // 6 - 1 = 5 cans; 5 x 250 = 1250 mL, neither size applied twice.
-    expect(contentsOf(cache)).toMatchObject({
+    expect(contentsOf()).toMatchObject({
       quantity: 5,
       heldQuantity: 5,
       remainingNetWeight: 1250,
@@ -872,7 +857,7 @@ describe('using what a package holds', () => {
         },
       },
     });
-    const { result, cache } = renderActions(
+    const { result } = renderActions(
       [answer],
       seedPackages({ count: 2, size: 16, batches: 2, inside: 'oz' }),
     );
@@ -889,7 +874,7 @@ describe('using what a package holds', () => {
     });
 
     // 32 - 12 = 20 oz is certain; which pack it came from is not, yet.
-    expect(contentsOf(cache)).toMatchObject({
+    expect(contentsOf()).toMatchObject({
       remainingNetWeight: 20,
       amountLeft: { value: 20, unitId: 'oz' },
       heldQuantity: 2,
@@ -903,7 +888,7 @@ describe('using what a package holds', () => {
     });
 
     // Pack A 4 oz, pack B 16 oz: 1.25 packs held, one unopened, two packs.
-    expect(contentsOf(cache, false)).toMatchObject({
+    expect(contentsOf(false)).toMatchObject({
       remainingNetWeight: 20,
       heldQuantity: 1.25,
       quantity: 2,
@@ -920,7 +905,6 @@ describe('wasting some', () => {
     await waste(result, { composted: true, notes: 'Past date' });
 
     expect(m.fired).toContainEqual({
-      today: expect.any(String),
       input: {
         pantryItemId: 'item-1',
         amount: { quantity: 1 },
@@ -939,12 +923,12 @@ describe('wasting some', () => {
 
   it('keeps a queued waste, closes the modal and says nothing', async () => {
     const queued = queuedUsage();
-    const { result, cache } = renderActions([queued]);
+    const { result } = renderActions([queued]);
 
     await waste(result);
 
     expect(queued.fired).toHaveLength(1);
-    expect(cachedItem(cache)).toMatchObject({ quantity: 4, heldQuantity: 4 });
+    expect(heldItem()).toMatchObject({ quantity: 4, heldQuantity: 4 });
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(result.current.wasteModal.visible).toBe(false);
   });
@@ -953,11 +937,11 @@ describe('wasting some', () => {
     const failing = recordMock(CreatePantryItemUsageDocument, {
       error: new Error('Server error'),
     });
-    const { result, cache } = renderActions([failing]);
+    const { result } = renderActions([failing]);
 
     await waste(result);
 
-    expect(cachedItem(cache)).toMatchObject({
+    expect(heldItem()).toMatchObject({
       quantity: 5,
       heldQuantity: 5,
       displayAmount: { quantity: 5 },
@@ -969,34 +953,34 @@ describe('wasting some', () => {
 
 describe('on a stack of pieces shown in dozens', () => {
   it('shows what is left in pieces when it is no common fraction of a dozen', async () => {
-    const { result, cache } = renderActions([queuedUsage()], seedEggs(36));
+    const { result } = renderActions([queuedUsage()], seedEggs(36));
 
     await consume(result, { quantity: 25, unitId: 'pc', itemId: 'eggs' });
 
-    expect(cachedItem(cache, 'eggs')).toMatchObject({
+    expect(heldItem('eggs')).toMatchObject({
       heldQuantity: 11,
       displayAmount: { quantity: 11, unit: { id: 'pc', symbol: 'pc' } },
     });
   });
 
   it('shows what is left in dozens when it is a common fraction of one', async () => {
-    const { result, cache } = renderActions([queuedUsage()], seedEggs(36));
+    const { result } = renderActions([queuedUsage()], seedEggs(36));
 
     await consume(result, { quantity: 4, unitId: 'pc', itemId: 'eggs' });
 
-    expect(cachedItem(cache, 'eggs')).toMatchObject({
+    expect(heldItem('eggs')).toMatchObject({
       heldQuantity: 32,
       displayAmount: { quantity: 32 / 12, unit: { id: 'doz' } },
     });
   });
 
   it('moves the stock by the pieces a dozen entry names', async () => {
-    const { result, cache } = renderActions([queuedUsage()], seedEggs(36));
+    const { result } = renderActions([queuedUsage()], seedEggs(36));
 
     // ⅓ doz typed to three decimals is 4 eggs, as the server reads it.
     await waste(result, { quantity: 0.333, unitId: 'doz', itemId: 'eggs' });
 
-    expect(cachedItem(cache, 'eggs')).toMatchObject({
+    expect(heldItem('eggs')).toMatchObject({
       heldQuantity: 32,
       displayAmount: { quantity: 32 / 12, unit: { id: 'doz' } },
     });
@@ -1011,7 +995,6 @@ describe('restocking', () => {
     await restock(result, { quantity: 3, notes: 'Bought more' });
 
     expect(m.fired).toContainEqual({
-      today: expect.any(String),
       input: {
         id: 'item-1',
         amount: { measured: { quantity: 3, unitId: undefined } },
@@ -1023,9 +1006,6 @@ describe('restocking', () => {
         today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       },
     });
-    // The input's day is the one the stats are read on: the day of the restock.
-    const [fired] = m.fired;
-    expect(fired?.input).toMatchObject({ today: fired?.today });
     expect(result.current.restockModal.visible).toBe(false);
   });
 
@@ -1154,7 +1134,7 @@ describe('restocking', () => {
     await restock(result, { quantity: 3 });
 
     expect(batches()).toEqual(before);
-    expect(cachedItem(cache)).toMatchObject({ quantity: 8, heldQuantity: 8 });
+    expect(heldItem()).toMatchObject({ quantity: 8, heldQuantity: 8 });
     expect(result.current.restockModal.visible).toBe(false);
     expect(alertService.alert).not.toHaveBeenCalled();
   });
@@ -1163,41 +1143,18 @@ describe('restocking', () => {
     const failing = recordMock(RestockPantryItemDocument, {
       error: new Error('Server error'),
     });
-    const { result, cache } = renderActions([failing]);
+    const { result } = renderActions([failing]);
 
     await restock(result, { quantity: 2 });
 
-    expect(cachedItem(cache)).toMatchObject({ quantity: 5, heldQuantity: 5 });
+    expect(heldItem()).toMatchObject({ quantity: 5, heldQuantity: 5 });
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(result.current.restockModal.visible).toBe(true);
   });
 });
 
-// A local write is a layer the answer replaces, so a figure the answer leaves
-// out goes back to the old read.
+// The answer's row lands as the server's, under the writes still pending.
 describe('what the answer leaves on the row', () => {
-  const ANSWERED = gql`
-    fragment UsePantryItemActionsAnswered on PantryItem {
-      remainingPortions
-      amountLeft {
-        value
-      }
-      consumeUnit {
-        id
-      }
-    }
-  `;
-  const answered = (cache: Cache) =>
-    cache.readFragment<{
-      remainingPortions: number;
-      amountLeft: { value: number };
-      consumeUnit: { id: string } | null;
-    }>({
-      id: 'PantryItem:item-1',
-      fragment: ANSWERED,
-      returnPartialData: true,
-    });
-
   it('takes the amount and the last unit from a use', async () => {
     const m = consumeMock({
       __typename: 'CreatePantryItemUsagePayload',
@@ -1213,11 +1170,11 @@ describe('what the answer leaves on the row', () => {
         },
       },
     });
-    const { result, cache } = renderActions([m]);
+    const { result } = renderActions([m]);
 
     await consume(result, { purpose: UsagePurpose.General, unitId: 'can' });
 
-    expect(answered(cache)).toMatchObject({
+    expect(heldItem()).toMatchObject({
       remainingPortions: 18,
       amountLeft: { value: 18 },
       consumeUnit: { id: 'can' },
@@ -1238,11 +1195,11 @@ describe('what the answer leaves on the row', () => {
         },
       },
     });
-    const { result, cache } = renderActions([m]);
+    const { result } = renderActions([m]);
 
     await restock(result);
 
-    expect(answered(cache)).toMatchObject({
+    expect(heldItem()).toMatchObject({
       remainingPortions: 18,
       amountLeft: { value: 18 },
     });

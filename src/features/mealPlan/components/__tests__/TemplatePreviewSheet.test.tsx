@@ -8,10 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { t } from '#i18n';
 import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
-import {
-  MembershipRole,
-  TemplateCategory,
-} from '#graphql/generated/schemaTypes';
+import { TemplateCategory } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useMealTemplate } from '#features/mealPlan/hooks/useMealTemplate';
@@ -101,12 +98,6 @@ describe('TemplatePreviewSheet', () => {
       version: 1,
       id: 'home-1',
       name: 'My Home',
-      myMembership: {
-        __typename: 'Membership',
-        version: 1,
-        id: 'mem-1',
-        role: MembershipRole.Owner,
-      },
     },
     user: { __typename: 'User', id: 'user-1' },
   };

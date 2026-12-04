@@ -24,7 +24,7 @@ _does_, start at the [project README](../README.md).
 | [Data tiers — decision record](data-tiers-decision.md)                            | Where data lives: the local replica for everything a person changes offline, Apollo for transport and online-only data; the one-tier rule, the order scopes move in, and what goes when the last one leaves Apollo. |
 | [Local-first architecture](local-first-architecture.md)                           | How writes apply instantly and offline — the mutation queue, replay on reconnect, conflict handling, and what "complete optimistic entity" means in practice.                                                       |
 | [Session & transport](session-and-transport.md)                                   | How a session ends, how tokens rotate on both transports, and how WebSocket close codes are read — the verdict table and the mechanisms behind it.                                                                  |
-| [Subscriptions — echo, budget, device identity](subscriptions-echo-and-budget.md) | Why echo suppression keys on the DEVICE and not the user, the subscription budget, and where device identity comes from.                                                                                            |
+| [Subscriptions — budget, device identity](subscriptions-echo-and-budget.md) | The one subscription and the budget it spends, and where device identity comes from. |
 
 ## Features
 

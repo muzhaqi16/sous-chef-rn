@@ -26,10 +26,8 @@ import { restockPantryItemWrite } from '#features/pantry/offline/localWrites';
 function restockVariables(
   input: Omit<RestockPantryItemInput, 'today' | 'idempotencyKey'>,
 ) {
-  const today = todayKey();
   return {
-    today,
-    input: { ...input, today, idempotencyKey: generateEntityId() },
+    input: { ...input, today: todayKey(), idempotencyKey: generateEntityId() },
   };
 }
 
@@ -100,7 +98,7 @@ export function usePantryRestock(pantryId: string | undefined) {
       ...details
     }: PantryRestockOptions,
   ): Promise<PantryRestockOutcome> => {
-    const heldUnit = readStackUnit(client.cache, pantryItemId);
+    const heldUnit = readStackUnit(pantryItemId);
     const amount =
       stated ??
       resolveIntakeDraft({

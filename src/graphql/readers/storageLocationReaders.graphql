@@ -4,7 +4,6 @@ fragment StorageLocationReaders on StorageLocation {
   capacity
   capacityUnit
   color
-  currentItemCount
   description
   homeId
   isClimateControlled

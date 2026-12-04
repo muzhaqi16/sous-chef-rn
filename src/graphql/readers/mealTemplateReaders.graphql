@@ -8,11 +8,6 @@ fragment MealTemplateReaders on MealTemplate {
   durationDays
   home {
     id
-    myMembership {
-      id
-      role
-      version
-    }
     name
     version
   }

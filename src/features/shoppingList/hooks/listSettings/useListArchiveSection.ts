@@ -2,7 +2,6 @@ import { useTranslation } from '#i18n';
 import { ListStatus } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { destructiveConfirm } from '#services/destructiveConfirm';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { toastService } from '#services/toastService';
 import { useCompleteShoppingList } from '#features/shoppingList/hooks/mutations/useCompleteShoppingList';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
@@ -58,15 +57,10 @@ export function useListArchiveSection({
   };
 
   const deleteList = async (id: string) => {
-    // Suppresses subscription races; the service auto-cleans after 10s.
-    subscriptionService.registerParentDeletion(id);
     // The hook reports a refusal by returning false and has already said so;
     // leaving the screen anyway strands the person on a list that still exists.
     const deleted = await deleteShoppingList(id);
-    if (!deleted) {
-      subscriptionService.unregisterParentDeletion(id);
-      return;
-    }
+    if (!deleted) return;
     // useShoppingListSelection then auto-selects the next list; leaving
     // unmounts this screen's query watcher, so a late subscription update
     // cannot trigger a refetch of the deleted list.

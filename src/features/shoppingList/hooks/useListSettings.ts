@@ -14,6 +14,7 @@ import { useListDetailsSection } from './listSettings/useListDetailsSection';
 import { useListMembershipSection } from './listSettings/useListMembershipSection';
 import { useListRecurrenceSection } from './listSettings/useListRecurrenceSection';
 import { useListReminderSection } from './listSettings/useListReminderSection';
+import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 
 /**
  * Everything the list-settings screen needs that is not markup, one group per
@@ -68,6 +69,7 @@ export const useListSettings = (listId: string | undefined) => {
   // The API's EDIT, which every section but the default and sharing takes:
   // the owner, a home's MEMBER and above, a collaborator holding canEdit.
   const permissions = useShoppingListPermissions(shoppingList, user?.id);
+  const homeMembership = useViewerMembership(shoppingList?.homeId);
   const details = useListDetailsSection({
     listId,
     shoppingList,
@@ -93,10 +95,7 @@ export const useListSettings = (listId: string | undefined) => {
     detailsState,
     saving,
     canEdit: membership.isOwner || permissions.canEditList,
-    canDelete: canDeleteShoppingList(
-      membership.isOwner,
-      shoppingList?.home?.myMembership?.role,
-    ),
+    canDelete: canDeleteShoppingList(membership.isOwner, homeMembership?.role),
     formatDate: (dateString?: string | null) =>
       dateString ? formatMonthDayYear(new Date(dateString)) : t('labels.never'),
     details,

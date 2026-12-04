@@ -1,7 +1,7 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
 import {
-  HOME_TABLE,
   STORAGE_LOCATION_TABLE,
+  type StorageLocationRow,
 } from '#entities/home/homeRows.generated';
 import {
   isDueBy,
@@ -13,7 +13,6 @@ import {
   PANTRY_TABLE,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
-import type { GetPantryQuery } from '#features/pantry/graphql/pantry.generated';
 import {
   PantryItemOrderField,
   SortOrder,
@@ -28,14 +27,56 @@ import type { RowStore } from '#replica/rowStore';
 import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 
-type Pantry = NonNullable<GetPantryQuery['pantry']>;
-type ItemNode = Pantry['itemsConnection']['edges'][number]['node'];
+/** A stack as the pantry list shows it; each cell reads the rest by `id`. */
+export type PantryListItemNode = { __typename: 'PantryItem' } & Pick<
+  PantryItemRow,
+  | 'version'
+  | 'id'
+  | 'itemName'
+  | 'itemId'
+  | 'quantity'
+  | 'heldQuantity'
+  | 'displayAmount'
+  | 'expiresOn'
+  | 'expiryKind'
+  | 'storageState'
+  | 'isLowStock'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'storageLocation'
+  | 'unit'
+>;
+
+/** A location of the pantry's home, counting the stacks held in it. */
+export type PantryLocationNode = Pick<
+  StorageLocationRow,
+  'version' | 'id' | 'name' | 'type' | 'color' | 'temperature' | 'isDefault'
+> & {
+  __typename: 'StorageLocation';
+  currentItemCount: number;
+  parentLocation: {
+    __typename: 'StorageLocation';
+    version: number;
+    id: string;
+    name: string;
+  } | null;
+};
+
+/** One pantry as the device holds it. */
+export interface PantryRead {
+  id: string;
+  homeId: string;
+  name: string;
+  description: string | null;
+  isDefault: boolean;
+  version: number;
+  stats: ReturnType<typeof pantryCountsOf>;
+  items: PantryListItemNode[];
+  storageLocations: PantryLocationNode[];
+}
 
 /** A horizon past any stock's date, as `SoonestDatedItem` asks with. */
 const WHOLE_HORIZON_DAYS = 3650;
-
-/** The answer for a pantry the person does not reach. */
-const NOT_FOUND: GetPantryQuery = { __typename: 'Query', pantry: null };
 
 // A position's kind is the feed's string.
 const PANTRY_KIND: string = SyncScopeKind.Pantry;
@@ -142,7 +183,7 @@ function ordered(
   });
 }
 
-const itemNodeOf = (row: PantryItemRow): ItemNode => ({
+const itemNodeOf = (row: PantryItemRow): PantryListItemNode => ({
   __typename: 'PantryItem',
   version: row.version,
   id: row.id,
@@ -157,49 +198,16 @@ const itemNodeOf = (row: PantryItemRow): ItemNode => ({
   isLowStock: row.isLowStock,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
-  storageLocation: row.storageLocation
-    ? {
-        __typename: 'StorageLocation',
-        version: row.storageLocation.version,
-        id: row.storageLocation.id,
-      }
-    : null,
+  storageLocation: row.storageLocation,
   unit: row.unit,
 });
 
-/**
- * One pantry as `GetPantry` answers it, from the replica: its stacks as the
- * filters and order ask, its counts derived by the API's rules over every
- * stack held, and its home's locations, each counting the stacks held in it.
- * Undefined until its home's row is held.
- */
-function readPantry(
-  store: RowStore,
-  pantryId: string,
-  filters: PantryItemFilters | null | undefined,
-  orderBy: PantryItemOrder[] | null | undefined,
-  today: string,
-): GetPantryQuery | undefined {
-  const [held] = store.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE id = ?`, [
-    pantryId,
-  ]);
-  if (!held) return undefined;
-  const pantry = decodeRow(PANTRY_TABLE, held);
-  const [heldHome] = store.read(
-    `SELECT * FROM ${HOME_TABLE.name} WHERE id = ?`,
-    [pantry.homeId],
-  );
-  if (!heldHome) return undefined;
-  const home = decodeRow(HOME_TABLE, heldHome);
-  const stacks = store
-    .read(`SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`, [
-      pantryId,
-    ])
-    .map(row => decodeRow(PANTRY_ITEM_TABLE, row));
+/** A home's locations, each counting the stacks held in it across the home. */
+function readLocations(store: RowStore, homeId: string): PantryLocationNode[] {
   const locations = store
     .read(
       `SELECT * FROM ${STORAGE_LOCATION_TABLE.name} WHERE homeId = ? ORDER BY sortOrder, name, id`,
-      [pantry.homeId],
+      [homeId],
     )
     .map(row => decodeRow(STORAGE_LOCATION_TABLE, row));
   const names = new Map(locations.map(({ id, name }) => [id, name]));
@@ -210,99 +218,67 @@ function readPantry(
       )
       .map(({ id, n }) => [String(id), Number(n)]),
   );
-  const items = ordered(filtered(stacks, filters, today), orderBy);
+  return locations.map(location => ({
+    __typename: 'StorageLocation',
+    version: location.version,
+    id: location.id,
+    name: location.name,
+    type: location.type,
+    color: location.color,
+    temperature: location.temperature,
+    isDefault: location.isDefault,
+    currentItemCount: homeWide.get(location.id) ?? 0,
+    parentLocation: location.parentLocation
+      ? {
+          __typename: 'StorageLocation',
+          version: location.parentLocation.version,
+          id: location.parentLocation.id,
+          name: names.get(location.parentLocation.id) ?? '',
+        }
+      : null,
+  }));
+}
+
+/**
+ * One pantry from the replica: its stacks as the filters and order ask, its
+ * counts derived by the API's rules over every stack held, and its home's
+ * locations. Undefined while its row is not held.
+ */
+function readPantry(
+  store: RowStore,
+  pantryId: string,
+  filters: PantryItemFilters | null | undefined,
+  orderBy: PantryItemOrder[] | null | undefined,
+  today: string,
+): PantryRead | undefined {
+  const [held] = store.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE id = ?`, [
+    pantryId,
+  ]);
+  if (!held) return undefined;
+  const pantry = decodeRow(PANTRY_TABLE, held);
+  const stacks = store
+    .read(`SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`, [
+      pantryId,
+    ])
+    .map(row => decodeRow(PANTRY_ITEM_TABLE, row));
+  const storageLocations = readLocations(store, pantry.homeId);
   return {
-    __typename: 'Query',
-    pantry: {
-      __typename: 'Pantry',
-      id: pantry.id,
-      homeId: pantry.homeId,
-      name: pantry.name,
-      description: pantry.description,
-      isDefault: pantry.isDefault,
-      version: pantry.version,
-      stats: {
-        __typename: 'PantryStats',
-        ...countsShape(pantryCountsOf(stacks.map(counted), today, locations)),
-      },
-      itemsConnection: {
-        __typename: 'PantryItemConnection',
-        edges: items.map(row => ({
-          __typename: 'PantryItemEdge',
-          node: itemNodeOf(row),
-          cursor: row.id,
-        })),
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
-        },
-        totalCount: items.length,
-      },
-      home: {
-        __typename: 'Home',
-        id: home.id,
-        version: home.version,
-        storageLocationsConnection: {
-          __typename: 'StorageLocationConnection',
-          edges: locations.map(location => ({
-            __typename: 'StorageLocationEdge',
-            cursor: location.id,
-            node: {
-              __typename: 'StorageLocation',
-              version: location.version,
-              id: location.id,
-              name: location.name,
-              type: location.type,
-              color: location.color,
-              temperature: location.temperature,
-              isDefault: location.isDefault,
-              currentItemCount: homeWide.get(location.id) ?? 0,
-              parentLocation: location.parentLocation
-                ? {
-                    __typename: 'StorageLocation',
-                    version: location.parentLocation.version,
-                    id: location.parentLocation.id,
-                    name: names.get(location.parentLocation.id) ?? '',
-                  }
-                : null,
-            },
-          })),
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-          totalCount: locations.length,
-        },
-      },
-    },
+    id: pantry.id,
+    homeId: pantry.homeId,
+    name: pantry.name,
+    description: pantry.description,
+    isDefault: pantry.isDefault,
+    version: pantry.version,
+    stats: pantryCountsOf(stacks.map(counted), today, storageLocations),
+    items: ordered(filtered(stacks, filters, today), orderBy).map(itemNodeOf),
+    storageLocations,
   };
 }
 
-/** The counts in the shape `GetPantry`'s stats take. */
-const countsShape = (
-  counts: ReturnType<typeof pantryCountsOf>,
-): Omit<Pantry['stats'], '__typename'> => ({
-  totalItems: counts.totalItems,
-  expiringCount: counts.expiringCount,
-  expiredCount: counts.expiredCount,
-  lowStockCount: counts.lowStockCount,
-  storageStateCounts: {
-    __typename: 'StorageStateCounts',
-    ...counts.storageStateCounts,
-  },
-  storageLocationCounts: counts.storageLocationCounts.map(entry => ({
-    __typename: 'StorageLocationCount',
-    ...entry,
-  })),
-});
-
 /**
- * A pantry from the replica, in the shape `GetPantry` answers. A pantry it
- * does not hold is not found once the reach is read and leaves it out (and no
- * create of it waits to be sent); before that it is loading while the server
- * can be reached.
+ * A pantry from the replica. A pantry it does not hold is not found (`null`)
+ * once the reach is read and leaves it out, and no create of it waits to be
+ * sent; before that it is loading while the server can be reached.
  */
 export function useRowPantry({
   pantryId,
@@ -320,12 +296,7 @@ export function useRowPantry({
   const store = heldReplica();
   const data = useTableRead(
     store,
-    [
-      PANTRY_TABLE.name,
-      PANTRY_ITEM_TABLE.name,
-      HOME_TABLE.name,
-      STORAGE_LOCATION_TABLE.name,
-    ],
+    [PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name, STORAGE_LOCATION_TABLE.name],
     `pantry:${JSON.stringify([pantryId, filters, orderBy, today])}`,
     open =>
       pantryId
@@ -347,7 +318,7 @@ export function useRowPantry({
     !reach.has(pantryId) &&
     !queueStore.holdsCreateFor(pantryId);
   return {
-    data: notFound ? NOT_FOUND : data,
+    data: notFound ? null : data,
     loading: !!pantryId && !data && !notFound && !offline,
     refetch: async () => {
       feedEngine.catchUp();
@@ -391,17 +362,15 @@ export function useRowPantryCounts(
 }
 
 /** A pantry's storage locations, read once from the replica with no watcher. */
-export function rowPantryLocations(store: RowStore, pantryId: string) {
-  return (
-    readPantry(
-      store,
-      pantryId,
-      null,
-      null,
-      '',
-    )?.pantry?.home.storageLocationsConnection.edges.map(({ node }) => node) ??
-    []
+export function rowPantryLocations(
+  store: RowStore,
+  pantryId: string,
+): PantryLocationNode[] {
+  const [held] = store.read(
+    `SELECT homeId FROM ${PANTRY_TABLE.name} WHERE id = ?`,
+    [pantryId],
   );
+  return held ? readLocations(store, String(held.homeId)) : [];
 }
 
 /**

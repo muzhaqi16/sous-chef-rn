@@ -381,6 +381,28 @@ export class RowWrites implements LocalEffects {
     });
   }
 
+  /**
+   * A read's rows land over the server's copies held: a read states only the
+   * fields it selects, so a row not held waits for the feed's whole one.
+   */
+  landRead(data: unknown): void {
+    const rows = this.rowsIn(data).filter(({ table, row }) =>
+      this.holdsServerRow(table, row.id),
+    );
+    if (rows.length > 0) this.applyServer({ rows });
+  }
+
+  private holdsServerRow(table: string, id: string): boolean {
+    const [shadow] = this.store.read(
+      'SELECT row FROM row_shadow WHERE table_name = ? AND id = ?',
+      [table, id],
+    );
+    if (shadow) return shadow.row !== null;
+    return (
+      this.store.read(`SELECT id FROM ${table} WHERE id = ?`, [id]).length > 0
+    );
+  }
+
   /** The table rows an answer carries, wherever they sit in it. */
   private rowsIn(data: unknown): ServerRow[] {
     const found: ServerRow[] = [];

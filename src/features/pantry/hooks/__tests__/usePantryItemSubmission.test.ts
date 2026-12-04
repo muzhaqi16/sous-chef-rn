@@ -5,7 +5,8 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { pantryRows, seedPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { heldStacks, landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
@@ -35,20 +36,19 @@ const form = (
   ...over,
 });
 
-/** The pantry as its screen holds it, with one location to pick. */
+/** The pantry as the device holds it, with one location to pick. */
 function pantryHolding() {
-  const cache = makeCache();
-  seedPantry(cache, {
+  landPantry({
     id: PANTRY_ID,
     storageLocations: [
       { id: 'loc-1', name: 'Chest freezer', type: StorageType.Freezer },
     ],
   });
-  return cache;
+  return makeCache();
 }
 
-const addedRow = (cache: ReturnType<typeof makeCache>) => {
-  const [row] = pantryRows(cache, PANTRY_ID);
+const addedRow = () => {
+  const [row] = heldStacks(PANTRY_ID);
   if (!row) throw new Error('the add published no row');
   return row;
 };
@@ -58,7 +58,7 @@ const created = (held = false) =>
     data: {
       createPantryItem: {
         __typename: 'CreatePantryItemPayload',
-        pantryItem: { id: 'pi-new', version: 1 },
+        pantryItem: { id: 'pi-new', version: 1, pantryId: PANTRY_ID },
       },
     },
     held,
@@ -93,6 +93,8 @@ async function sent(values: AddPantryItemFormData) {
   await renderSubmission([create]).confirm(values);
   return create.fired[0]?.input;
 }
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -266,7 +268,7 @@ describe('what was paid', () => {
 
 describe('the row, before the server answers', () => {
   it('shows what the form states beyond the input', async () => {
-    const { cache, result } = renderSubmission([created(true)]);
+    const { result } = renderSubmission([created(true)]);
 
     await act(async () => {
       void result.current.handleConfirm(
@@ -281,7 +283,7 @@ describe('the row, before the server answers', () => {
       await log.requested(CreatePantryItemDocument);
     });
 
-    expect(addedRow(cache)).toMatchObject({
+    expect(addedRow()).toMatchObject({
       unit: { id: 'unit-cup' },
       expiresOn: '2026-06-15',
       storageNotes: 'Keep cool',
@@ -303,14 +305,14 @@ describe('the row, before the server answers', () => {
       { name: 'Garage', type: StorageType.Custom },
     ],
   ])('shows %s', async (_what, over, location) => {
-    const { cache, result } = renderSubmission([created(true)]);
+    const { result } = renderSubmission([created(true)]);
 
     await act(async () => {
       void result.current.handleConfirm(form(over));
       await log.requested(CreatePantryItemDocument);
     });
 
-    expect(addedRow(cache).storageLocation).toMatchObject(location);
+    expect(addedRow().storageLocation).toMatchObject(location);
   });
 });
 

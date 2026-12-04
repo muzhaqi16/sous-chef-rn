@@ -1,6 +1,6 @@
 /**
- * Work the server finishes in the background, announced on the user's event
- * stream so the screen waiting on it asks once instead of polling.
+ * Work the server finishes in the background, announced by a `WORK_SETTLED`
+ * poke so the screen waiting on it asks once instead of polling.
  */
 export interface SettledWork {
   kind: 'receiptParse' | 'recipeCapture';

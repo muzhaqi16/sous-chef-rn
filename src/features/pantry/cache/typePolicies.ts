@@ -1,36 +1,16 @@
 import type { TypePolicies } from '@apollo/client';
 import {
   mergeConnectionByNodeId,
-  itemsConnectionFieldPolicy,
   readByIdFromCache,
 } from '#apollo/cacheFieldPolicies';
-import { isRecord } from '#utils/isRecord';
 
 /**
- * The pantry's cache shape: windowed item connections keyed on what partitions
- * them, and by-id redirects so a locally-created row reads before the server
- * has it.
+ * The cache shape of the pantry's online reads: its suggestions, its stock
+ * check, and a stack's batches and uses. Its stacks are the replica's rows.
  */
 export const pantryTypePolicies: TypePolicies = {
   Pantry: {
     fields: {
-      itemsConnection: {
-        ...itemsConnectionFieldPolicy(),
-        // Keyed on every filter but `today`, which only moves the expiring
-        // window: keying on it would leave the expiring list a cache miss the
-        // next day, offline included, and a stranded entry per day.
-        keyArgs: (args: Record<string, unknown> | null) => {
-          const filters = args?.filters;
-          if (!isRecord(filters) || !('today' in filters)) {
-            return ['filters', 'orderBy'];
-          }
-          return [
-            'filters',
-            Object.keys(filters).filter(key => key !== 'today'),
-            'orderBy',
-          ];
-        },
-      },
       // `today` only moves the expiring window; keying on it would empty a warm
       // cache at midnight.
       suggestions: {
@@ -39,13 +19,6 @@ export const pantryTypePolicies: TypePolicies = {
           if (incoming == null) return existing;
           return incoming;
         },
-      },
-      // `true` is Apollo's shorthand for `mergeObjects(existing, incoming)`.
-      // Unkeyed: a write made on one day must land on the entry `GetPantry`
-      // reads after midnight moves its `today`.
-      stats: {
-        keyArgs: false,
-        merge: true,
       },
       // Judged on the viewer's day, cached without it: a new day keeps the last
       // check offline until the read confirms the day (`useStockCheck`).

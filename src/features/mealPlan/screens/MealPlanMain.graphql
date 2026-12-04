@@ -28,11 +28,6 @@ fragment MealPlanMain_mealPlan on MealPlan {
     version
     id
     name
-    myMembership {
-      version
-      id
-      role
-    }
   }
   # Direct owner — drives OWNER permission gating (see mealPlanPermissions).
   user {

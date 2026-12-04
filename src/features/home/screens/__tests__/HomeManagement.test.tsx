@@ -10,10 +10,15 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
+  seedFragment,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { homesData } from '#/test-utils/fixtures/homeFixtures';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { t } from '#i18n';
@@ -26,7 +31,6 @@ import {
 } from '#graphql/generated/schemaTypes';
 import {
   CreateHomeDocument,
-  GetHomesDocument,
   InviteToHomeDocument,
   JoinHomeByCodeDocument,
   ResolveShareLinkDocument,
@@ -40,6 +44,8 @@ import { InviteUserModal } from '#features/home/components/InviteUserModal';
 import { homeTestIDs } from '#features/home/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { makeCache } from '#apollo/cache';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { UseDefaultHomeId_UserFragmentDoc } from '#features/home/hooks/useDefaultHomeId.generated';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { requirePlatform } from '#platform/install';
@@ -71,60 +77,50 @@ interface Held {
 const KITCHEN: Held = { id: 'home-1', name: 'Kitchen', isDefault: true };
 const CABIN: Held = { id: 'home-2', name: 'Cabin' };
 
-/** The homes read, the person holding the role stated in each (owner by default). */
-const homesRead = (homes: Held[]): MockDataFor<typeof GetHomesDocument> => {
-  const data = homesData(homes);
-  const { me } = data;
-  return {
-    ...data,
-    me: me && {
-      ...me,
-      homesConnection: {
-        ...me.homesConnection,
-        edges: me.homesConnection.edges.map(edge => {
-          const held = homes.find(home => home.id === edge.node.id);
-          return {
-            ...edge,
-            node: {
-              ...edge.node,
-              myMembership: {
-                ...edge.node.myMembership,
-                role: held?.role ?? MembershipRole.Owner,
-                canInviteOthers: held?.canInviteOthers ?? true,
-              },
-            },
-          };
-        }),
-      },
-    },
-  };
+let rowsOpen = false;
+
+/** The account default, as sign-in and the settings read state it. */
+const accountDefault = (homeId: string | null) => {
+  const cache = makeCache();
+  seedFragment(cache, {
+    fragment: UseDefaultHomeId_UserFragmentDoc,
+    fragmentName: 'useDefaultHomeId_user',
+    data: { __typename: 'User', id: 'user-1', defaultHomeId: homeId },
+  });
+  return cache;
 };
 
+/**
+ * The homes the feed has read, the person holding the role stated in each
+ * (owner by default); `held: false` before the feed has read them.
+ */
 async function openHomes({
   homes = [KITCHEN, CABIN],
-  readFails = false,
+  held = true,
   answers = [],
 }: {
   homes?: Held[];
-  readFails?: boolean;
+  held?: boolean;
   answers?: ReturnType<typeof recordMock>[];
 } = {}) {
+  openReplicaForSeeds();
+  rowsOpen = true;
+  if (held) {
+    holdHomes(
+      homes.map(({ id, name, role, canInviteOthers = true }) => ({
+        id,
+        name,
+        role,
+        rights: { canInviteOthers },
+      })),
+    );
+  }
   renderWithApollo(<HomeManagement />, {
+    cache: accountDefault(homes.find(home => home.isDefault)?.id ?? null),
     links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      ...(readFails
-        ? [
-            recordMock(GetHomesDocument, {
-              error: new Error('Network request failed'),
-              maxUsageCount: 1,
-            }).mock,
-          ]
-        : []),
-      recordMock(GetHomesDocument, { data: homesRead(homes) }).mock,
-    ],
+    operationMocks: answers.map(answer => answer.mock),
   });
-  await log.landed(GetHomesDocument);
+  await act(async () => undefined);
 }
 
 const cardOf = (homeId: string) => {
@@ -146,7 +142,13 @@ const created = () =>
     dataFor: (vars): MockDataFor<typeof CreateHomeDocument> => ({
       createHome: {
         __typename: 'CreateHomePayload',
-        home: { __typename: 'Home', id: idOf(vars), isDefault: false },
+        home: {
+          __typename: 'Home',
+          id: idOf(vars),
+          // A new home has no invites, and no member but its creator.
+          invitesConnection: { edges: [], totalCount: 0 },
+          membersConnection: { edges: [], totalCount: 1 },
+        },
       },
     }),
   });
@@ -207,14 +209,18 @@ beforeEach(() => {
   });
 });
 
-describe('the homes', () => {
-  it('say they could not be read, and are read again', async () => {
-    await openHomes({ readFails: true });
+afterEach(() => {
+  if (rowsOpen) dropReplicaForSeeds();
+  rowsOpen = false;
+});
 
-    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetHomesDocument, 2);
+describe('the homes', () => {
+  it('are shown from the device offline', async () => {
+    useStore.setState({ isOnline: false });
+    await openHomes();
 
     expect(screen.getByText('Kitchen')).toBeTruthy();
+    expect(screen.getByText('Cabin')).toBeTruthy();
   });
 
   it('list the server default first, marked Default', async () => {
@@ -272,14 +278,16 @@ describe('the homes', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('read again on a pull', async () => {
+  it('ask the feed again on a pull', async () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
     await openHomes();
 
-    act(() => {
+    await act(async () => {
       screen.UNSAFE_getByType(SubScreen).props.refresh.onRefresh();
     });
 
-    await log.requested(GetHomesDocument, 2);
+    expect(catchUp).toHaveBeenCalled();
+    catchUp.mockRestore();
   });
 });
 
@@ -389,8 +397,8 @@ describe('a new home', () => {
     ).toBe(false);
   });
 
-  it('can be started when the homes could not be read', async () => {
-    await openHomes({ readFails: true });
+  it('can be started before the homes are held', async () => {
+    await openHomes({ held: false });
 
     await openForm(userEvent.setup());
 
@@ -490,7 +498,19 @@ describe('making a home the default', () => {
       answers: [
         recordMock(MarkHomeAsDefaultDocument, {
           data: {
-            markHomeAsDefault: { __typename: 'MarkHomeAsDefaultPayload' },
+            markHomeAsDefault: {
+              __typename: 'MarkHomeAsDefaultPayload',
+              settings: {
+                __typename: 'UserSettings',
+                id: 'settings-1',
+                user: {
+                  __typename: 'User',
+                  id: 'user-1',
+                  defaultHomeId: CABIN.id,
+                },
+              },
+              defaultPantry: null,
+            },
           },
         }),
       ],

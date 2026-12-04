@@ -4,7 +4,6 @@ import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/u
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { presentFailure } from '#utils/errors/presentFailure';
-import { todayKey } from '#utils/dateUtils';
 
 /**
  * `receiptCorrectionRecorded`: the household's next receipt reads the stock's
@@ -32,7 +31,6 @@ export function useMovePantryItem() {
         changeItem({
           variables: {
             input: { id: stack.id, itemId, version: stack.version },
-            today: todayKey(),
           },
         }),
       {

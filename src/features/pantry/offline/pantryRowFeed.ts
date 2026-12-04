@@ -1,5 +1,5 @@
 import {
-  feedOnReplica,
+  feedOnReplicaOnly,
   heldUnder,
   type RowFeedSpec,
 } from '#apollo/feed/rowFeed';
@@ -10,9 +10,9 @@ import {
   PANTRY_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
 import type { RowStore } from '#replica/rowStore';
 import type { RowKey } from '#replica/rowWrites';
-import { pantryFeedAdapter } from './pantryFeed';
 import {
   PantryReplicaChangesDocument,
   PantryReplicaSnapshotDocument,
@@ -42,8 +42,8 @@ const PANTRY_ROWS: RowFeedSpec = {
   changes: PantryReplicaChangesDocument,
   snapshot: PantryReplicaSnapshotDocument,
   rowsOf: rowsOfPantry,
-  isOnScreen: id => pantryFeedAdapter.isOnScreen(id),
+  isOnScreen: id => useStore.getState().selectedPantryId === id,
 };
 
-/** The pantry feed: the replica's while it is open, Apollo's cache's otherwise. */
-export const pantryFeedOnStore = feedOnReplica(PANTRY_ROWS, pantryFeedAdapter);
+/** The pantry feed, which only the replica holds. */
+export const pantryFeedOnStore = feedOnReplicaOnly(PANTRY_ROWS);

@@ -9,6 +9,7 @@ import {
   PANTRY_ROW_TABLES,
   PANTRY_TABLE,
 } from '#entities/pantryItem/pantryRows.generated';
+import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
 import {
   AdjustPantryItemQuantityDocument,
   ConvertExpiredToWasteDocument,
@@ -36,7 +37,7 @@ import {
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
-import { PANTRY_ROW_MUTATORS } from '../localWrites';
+import { PANTRY_ROW_MUTATORS, type AddStockInputs } from '../localWrites';
 
 /**
  * Each pantry write's change in the replica: it shows at once, holds across a
@@ -45,6 +46,8 @@ import { PANTRY_ROW_MUTATORS } from '../localWrites';
  */
 
 const NOW = '2026-12-01T12:00:00.000Z';
+// A stack reads its location from the home's rows, held beside it.
+const TABLES = [...PANTRY_ROW_TABLES, STORAGE_LOCATION_TABLE];
 let opened = 0;
 let name = '';
 let store: RowStore;
@@ -92,8 +95,8 @@ const shadowCount = () =>
   store.read('SELECT COUNT(*) AS n FROM row_shadow')[0]?.n;
 
 function reopen(pending: readonly PendingWrite[]) {
-  store = RowStore.open(name, schemaOf(PANTRY_ROW_TABLES));
-  rows = new RowWrites(store, PANTRY_ROW_TABLES, PANTRY_ROW_MUTATORS);
+  store = RowStore.open(name, schemaOf(TABLES));
+  rows = new RowWrites(store, TABLES, PANTRY_ROW_MUTATORS);
   rows.restore(pending);
 }
 
@@ -491,6 +494,131 @@ describe('RestockPantryItem', () => {
 
     expect(stack('s-1')).toMatchObject({ activeBatchCount: 2, version: 2 });
     expect(batch('b-2')).toMatchObject({ quantity: 2 });
+  });
+});
+
+describe('what packages hold, as a write moves the stack', () => {
+  const unit = (id: string, type: UnitType) => ({
+    ...PIECE,
+    id,
+    name: id,
+    symbol: id,
+    localizedSymbolForms: { __typename: 'PluralForms', one: id, other: id },
+    type,
+  });
+  /** `s-pk`, holding `count` packages counted as the server counts whole ones. */
+  const packed = (count: number, over: Record<string, unknown>) =>
+    rows.applyServer({
+      rows: [
+        {
+          table: 'pantry_item',
+          row: serverStack('s-pk', {
+            quantity: Math.ceil(count),
+            heldQuantity: count,
+            stockBreakdown: {
+              __typename: 'StockBreakdown',
+              fullPackages: Math.floor(count),
+            },
+            ...over,
+          }),
+        },
+      ],
+    });
+  const CASE = {
+    unit: unit('case', UnitType.Count),
+    portionUnit: unit('can', UnitType.Count),
+    portionUnitId: 'can',
+    portionsPerTrackingUnit: 10,
+  };
+  const BAG = {
+    unit: unit('bag', UnitType.Count),
+    netWeightUnit: unit('lb', UnitType.Weight),
+    netWeight: 5,
+  };
+  const JAR = {
+    unit: unit('jar', UnitType.Count),
+    netWeightUnit: unit('oz', UnitType.Weight),
+    netWeight: 16,
+  };
+  const restock = (contents?: AddStockInputs['contents']) =>
+    rows.begin(
+      writeOf(
+        RestockPantryItemDocument,
+        { input: { id: 's-pk' } },
+        { delta: 1, pantryId: 'pantry-1', now: NOW, contents },
+      ),
+    );
+
+  it('reads 19 cans after a case joins 9', () => {
+    packed(0.9, { ...CASE, remainingPortions: 9 });
+
+    restock();
+
+    expect(stack('s-pk')?.amountLeft).toMatchObject({
+      value: 19,
+      unitId: 'can',
+    });
+  });
+
+  it('keeps a restocked bag whole beside a whole one', () => {
+    packed(1, { ...BAG, remainingNetWeight: 5 });
+
+    restock();
+
+    expect(stack('s-pk')).toMatchObject({
+      stockBreakdown: { fullPackages: 2 },
+      amountLeft: { value: 2, unitId: 'bag' },
+    });
+  });
+
+  // IN-05: each batch keeps its own size; the stack's default restates none.
+  it('adds a jar of another size beside the held jar, which keeps its size', () => {
+    packed(1, { ...JAR, remainingNetWeight: 16 });
+
+    restock({ size: { netWeight: 24, netWeightUnitId: 'oz' } });
+
+    // 16 + 24 = 40 oz, never 2 x 16; the default stays the held jar's 16.
+    expect(stack('s-pk')).toMatchObject({
+      netWeight: 16,
+      remainingNetWeight: 40,
+      heldQuantity: 2,
+      stockBreakdown: { fullPackages: 2 },
+    });
+  });
+
+  it('leaves the contents unknown for a size in a unit the stack does not hold', () => {
+    packed(1, { ...JAR, remainingNetWeight: 16 });
+
+    restock({ size: { netWeight: 700, netWeightUnitId: 'g' } });
+
+    expect(stack('s-pk')).toMatchObject({
+      remainingNetWeight: null,
+      heldQuantity: 2,
+    });
+  });
+
+  it('moves what the packages hold with the count a stock check found', () => {
+    packed(2, { ...BAG, remainingNetWeight: 10 });
+
+    rows.begin(
+      writeOf(
+        RecordPantryStockCheckDocument,
+        { today: '2026-12-01', input: { pantryId: 'pantry-1', entries: [] } },
+        {
+          pantryId: 'pantry-1',
+          rows: [{ pantryItemId: 's-pk', itemName: 'Flour', held: 1.5 }],
+          now: NOW,
+        },
+      ),
+    );
+
+    // 1.5 of two 5 lb bags: 7.5 lb, never the 10 lb held before.
+    expect(stack('s-pk')).toMatchObject({
+      quantity: 1.5,
+      heldQuantity: 1.5,
+      remainingNetWeight: 7.5,
+      amountLeft: expect.objectContaining({ value: 7.5, unitId: 'lb' }),
+    });
   });
 });
 

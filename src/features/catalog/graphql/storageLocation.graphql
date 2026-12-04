@@ -22,7 +22,6 @@ query GetStorageLocations($homeId: ID!) {
           capacityUnit
           sortOrder
           isDefault
-          currentItemCount
           parentLocation {
             version
             id

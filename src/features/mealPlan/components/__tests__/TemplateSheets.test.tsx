@@ -6,6 +6,8 @@ import {
   TemplateCategory,
 } from '#graphql/generated/schemaTypes';
 import { TemplateSheets } from '../TemplateSheets';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 interface PreviewProps {
   visible: boolean;
@@ -52,7 +54,10 @@ jest.mock('#hooks/navigation/useAppNavigation', () => ({
 
 jest.mock('#store/useAppStore', () => ({
   useUser: () => ({ id: 'user-1' }),
+  useUserId: () => 'user-1',
 }));
+
+holdListsInReplica();
 
 const template = (
   overrides: Partial<MealTemplateDisplayFragment> = {},
@@ -109,23 +114,13 @@ describe('TemplateSheets', () => {
   });
 
   it('offers only duplicate on a home template the user may only view', () => {
+    holdHomes([{ id: 'home-1', name: 'Family', role: MembershipRole.Guest }]);
     render(<TemplateSheets browserVisible onCloseBrowser={jest.fn()} />);
     openPreview(
       template({
         homeId: 'home-1',
         user: { __typename: 'User', id: 'someone-else' },
-        home: {
-          __typename: 'Home',
-          version: 1,
-          id: 'home-1',
-          name: 'Family',
-          myMembership: {
-            __typename: 'Membership',
-            version: 1,
-            id: 'mem-1',
-            role: MembershipRole.Guest,
-          },
-        },
+        home: { __typename: 'Home', version: 1, id: 'home-1', name: 'Family' },
       }),
     );
 

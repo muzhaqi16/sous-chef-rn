@@ -2,10 +2,12 @@ import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   inputOf,
+  landListSeed,
   recordMock,
   renderWithApollo,
 } from '#/test-utils/apolloMockProvider';
-import { makeCache } from '#apollo/cache';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { drainTimers } from '#/test-utils/drainTimers';
 import {
   NotificationCategory,
@@ -181,34 +183,35 @@ it('checks every stack a grouped reminder names', async () => {
   expect(screen.getByTestId(pantryTestIDs.stockCheckRow('beef'))).toBeTruthy();
 });
 
-it('empties a stack its reminder is answered Used up for', async () => {
-  const cache = makeCache();
-  const stacks = recordMock(StockCheckOfStacksDocument, {
-    data: { pantryItemsByIds: [stack('milk', 'Milk', 3)] },
-  });
-  const recorded = recordMock(RecordPantryStockCheckDocument, {
-    data: { recordPantryStockCheck: null },
-  });
-  await open(reminder({ pantryItemId: 'milk' }), {
-    operationMocks: [stacks.mock, recorded.mock],
-    cache,
-  });
+describe('a stack the pantry holds', () => {
+  holdListsInReplica();
 
-  fireEvent.press(
-    screen.getByTestId(
-      pantryTestIDs.stockCheckAnswer('milk', StockCheckAnswer.UsedUp),
-    ),
-  );
-  fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
-  await drainTimers();
+  it('is emptied when its reminder is answered Used up', async () => {
+    landListSeed([{ __typename: 'PantryItem', ...stack('milk', 'Milk', 3) }]);
+    const stacks = recordMock(StockCheckOfStacksDocument, {
+      data: { pantryItemsByIds: [stack('milk', 'Milk', 3)] },
+    });
+    const recorded = recordMock(RecordPantryStockCheckDocument, {
+      data: { recordPantryStockCheck: null },
+    });
+    await open(reminder({ pantryItemId: 'milk' }), {
+      operationMocks: [stacks.mock, recorded.mock],
+    });
 
-  expect(inputOf(recorded.fired[0]!)).toMatchObject({
-    pantryId: 'P1',
-    entries: [{ pantryItemId: 'milk', answer: 'USED_UP', expectedVersion: 3 }],
+    fireEvent.press(
+      screen.getByTestId(
+        pantryTestIDs.stockCheckAnswer('milk', StockCheckAnswer.UsedUp),
+      ),
+    );
+    fireEvent.press(screen.getByTestId(pantryTestIDs.stockCheckSave));
+    await drainTimers();
+
+    expect(inputOf(recorded.fired[0]!)).toMatchObject({
+      pantryId: 'P1',
+      entries: [
+        { pantryItemId: 'milk', answer: 'USED_UP', expectedVersion: 3 },
+      ],
+    });
+    expect(heldStack('milk')).toMatchObject({ quantity: 0 });
   });
-  expect(
-    cache.extract(true)[
-      cache.identify({ __typename: 'PantryItem', id: 'milk' })!
-    ],
-  ).toMatchObject({ quantity: 0 });
 });

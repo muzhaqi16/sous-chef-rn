@@ -1,7 +1,7 @@
 'use no memo';
 
 import React from 'react';
-import { gql, type InMemoryCache } from '@apollo/client';
+import type { InMemoryCache } from '@apollo/client';
 
 import {
   act,
@@ -11,14 +11,16 @@ import {
 } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   type MockDataFor,
   recordMock,
   renderWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { heldStack, landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { fromDateKey } from '#utils/dateUtils';
@@ -42,11 +44,9 @@ import {
 } from '#features/catalog/ui/AddItemForm/fields';
 import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
 import {
-  GetPantryDocument,
   UpdatePantryItemDocument,
   UpdatePantryItemQuantityDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { PantryItem_ListedFragmentDoc } from '#features/pantry/cache/pantryItemListed.generated';
 import { PreviewPantryItemUnitChangeDocument } from '#features/pantry/hooks/usePantryUnitChange.generated';
 import { conditionLabelKey } from '#features/pantry/utils/itemEnumLabels';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -54,8 +54,7 @@ import {
   GetUnitBySymbolDocument,
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
-import { PantryItemForm_PantryItemFragmentDoc } from '../PantryItemForm.generated';
-import { PantryItemForEditDocument } from '../usePantryItemFormData.generated';
+import type { PantryItemForEditDocument } from '../usePantryItemFormData.generated';
 import { PantryItemForm } from '../PantryItemForm';
 
 // The day stays fixed: the hook's midnight timer re-arms itself.
@@ -150,32 +149,18 @@ const flour: Stack = {
   storageState: StorageState.Ambient,
 };
 
-const SAVED = gql`
-  fragment PantryItemFormTestSaved on PantryItem {
-    quantity
-    storageState
-    tags
-    storageLocation {
-      id
-      name
-    }
-  }
-`;
+/** The stack as the device holds it, the pending write included. */
+const saved = () => heldStack('item-1');
 
-/** The stack as the cache holds it, the pending write included. */
-const saved = (cache: InMemoryCache) =>
-  cache.readFragment<{
-    quantity: number;
-    storageState: StorageState;
-    tags: string[];
-    storageLocation: { id: string; name: string } | null;
-  }>({ id: 'PantryItem:item-1', fragment: SAVED, optimistic: true });
+/** The feed has read `stack` into pantry p1. */
+const landStack = (stack: Stack) =>
+  landListSeed([{ ...stack, __typename: 'PantryItem', pantryId: 'p1' }]);
 
 let log = operationLog();
 
 interface Render {
-  /** The stack the edit read answers with. */
-  stack?: Stack;
+  /** The stack the device holds; null for one it does not. */
+  stack?: Stack | null;
   /** Answers that take precedence over the reads every open makes. */
   answers?: ReturnType<typeof recordMock>[];
   cache?: InMemoryCache;
@@ -192,6 +177,18 @@ function renderForm({
   onSuccess,
 }: Render = {}) {
   writeUnitSystemSettings(cache, system, system);
+  if (stack) landStack(stack);
+  landPantry({
+    id: 'p1',
+    storageLocations: [
+      {
+        id: 'loc-freezer',
+        name: 'Freezer',
+        type: StorageType.Freezer,
+        temperature: StorageState.Frozen,
+      },
+    ],
+  });
   renderWithApollo(
     <FieldRendererProvider renderers={catalogFieldRenderers}>
       <PantryItemForm itemId="item-1" onSuccess={onSuccess} />
@@ -201,32 +198,7 @@ function renderForm({
       links: [log.link],
       operationMocks: [
         ...answers.map(answer => answer.mock),
-        recordMock(PantryItemForEditDocument, { data: { pantryItem: stack } })
-          .mock,
         recordMock(GetHomeDocument, { data: { home: { id: 'h1' } } }).mock,
-        recordMock(GetPantryDocument, {
-          data: {
-            pantry: {
-              id: 'p1',
-              home: {
-                id: 'h1',
-                storageLocationsConnection: {
-                  edges: [
-                    {
-                      node: {
-                        __typename: 'StorageLocation',
-                        id: 'loc-freezer',
-                        name: 'Freezer',
-                        type: StorageType.Freezer,
-                        temperature: StorageState.Frozen,
-                      },
-                    },
-                  ],
-                },
-              },
-            },
-          },
-        }).mock,
         recordMock(SearchUnitsDocument, {
           dataFor: ({ query }) => searchable(query),
         }).mock,
@@ -236,13 +208,8 @@ function renderForm({
   return cache;
 }
 
-/** The form once its stack and its pantry's locations are read. */
-async function openForm(options: Render = {}) {
-  const cache = renderForm(options);
-  await log.landed(PantryItemForEditDocument);
-  await log.landed(GetPantryDocument);
-  return cache;
-}
+/** The form over the stack and the locations the device holds. */
+const openForm = renderForm;
 
 const goTo = (page: PageName) =>
   fireEvent.press(
@@ -284,6 +251,8 @@ function pickFreezer() {
   fireEvent.press(screen.getByText('Freezer'));
 }
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
   log = operationLog();
@@ -298,40 +267,8 @@ beforeEach(() => {
 });
 
 describe('opening the form', () => {
-  it('waits on the stack with no Save, never calling it missing', async () => {
-    const read = recordMock(PantryItemForEditDocument, {
-      data: { pantryItem: flour },
-      held: true,
-    });
-    renderForm({ answers: [read] });
-    await act(async () => {
-      await log.requested(PantryItemForEditDocument);
-    });
-
-    expect(screen.queryByText(t('errors.itemNotFound'))).toBeNull();
-    expect(saveButton()).toBeDisabled();
-
-    read.release();
-    await log.landed(PantryItemForEditDocument);
-    expect(field(t('itemForm.placeholderItemName'))).toHaveDisplayValue(
-      'Flour',
-    );
-  });
-
-  it('says a stack the server no longer has is not found, closable but with no Save', async () => {
-    await openForm({
-      answers: [
-        recordMock(PantryItemForEditDocument, { data: { pantryItem: null } }),
-      ],
-    });
-
-    expect(screen.getByText(t('errors.itemNotFound'))).toBeTruthy();
-    expect(saveButton()).toBeDisabled();
-    expect(screen.getByTestId(kitTestIDs.headerCloseButton)).toBeTruthy();
-  });
-
-  it('closes by going back', async () => {
-    await openForm();
+  it('closes by going back', () => {
+    openForm();
 
     // Each picker's sheet renders inline in Jest, with its own close; the
     // screen's comes first.
@@ -341,22 +278,10 @@ describe('opening the form', () => {
   });
 
   describe('offline', () => {
-    const noServer = () =>
-      recordMock(PantryItemForEditDocument, {
-        error: new Error('This is not available offline yet'),
-      });
-
     beforeEach(() => useStore.setState({ apiReachable: false }));
 
-    it('opens a listed row on what the list holds, with Save', async () => {
-      const cache = makeCache();
-      seedFragment(cache, {
-        fragment: PantryItem_ListedFragmentDoc,
-        fragmentName: 'pantryItem_listed',
-        data: { __typename: 'PantryItem', id: 'item-1', itemName: 'Flour' },
-      });
-
-      await openForm({ cache, answers: [noServer()] });
+    it('opens a held stack, with Save', () => {
+      openForm();
 
       expect(field(t('itemForm.placeholderItemName'))).toHaveDisplayValue(
         'Flour',
@@ -364,8 +289,8 @@ describe('opening the form', () => {
       expect(saveButton()).toBeEnabled();
     });
 
-    it('says a stack the device does not hold is not available, with no Save', async () => {
-      await openForm({ answers: [noServer()] });
+    it('says a stack the device does not hold is not available, with no Save', () => {
+      openForm({ stack: null });
 
       expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
       expect(screen.queryByText(t('errors.itemNotFound'))).toBeNull();
@@ -378,7 +303,7 @@ describe('opening the form', () => {
 
 describe('the stack the form opens on', () => {
   it('names it and its brand', async () => {
-    await openForm({ stack: { ...flour, brand: { name: 'Acme' } } });
+    openForm({ stack: { ...flour, brand: { name: 'Acme' } } });
 
     expect(field(t('itemForm.placeholderItemName'))).toHaveDisplayValue(
       'Flour',
@@ -388,7 +313,7 @@ describe('the stack the form opens on', () => {
 
   // The quantity takes a cooking fraction; the decimal-pad fields have no `/`.
   it('states its amounts as each field reads them', async () => {
-    await openForm({
+    openForm({
       stack: {
         ...flour,
         quantity: 1.33333334,
@@ -409,7 +334,7 @@ describe('the stack the form opens on', () => {
   });
 
   it('shows where and how it is kept, and when it expires', async () => {
-    await openForm({
+    openForm({
       stack: {
         ...flour,
         storageState: StorageState.Frozen,
@@ -434,30 +359,20 @@ describe('the stack the form opens on', () => {
     );
   });
 
-  // The cache holds the fields before the read answers. Re-seeding during render
-  // updated every mounted field mid-render, which React refuses.
-  it('re-seeds from a late answer, keeping what the user typed', async () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      fragment: PantryItemForm_PantryItemFragmentDoc,
-      fragmentName: 'PantryItemForm_pantryItem',
-      data: { ...flour, brand: { name: 'Acme' } },
-    });
-    const read = recordMock(PantryItemForEditDocument, {
-      data: {
-        pantryItem: {
-          ...flour,
-          itemName: 'Bread flour',
-          brand: { name: 'Bakers' },
-        },
-      },
-      held: true,
-    });
-    renderForm({ cache, answers: [read] });
+  // A newer copy of the stack can land while the form is open. Re-seeding
+  // during render updated every mounted field mid-render, which React refuses.
+  it('re-seeds from a newer copy, keeping what the user typed', () => {
+    openForm({ stack: { ...flour, brand: { name: 'Acme' } } });
     fireEvent.changeText(field(t('itemForm.placeholderItemName')), 'Rye flour');
 
-    read.release();
-    await log.landed(PantryItemForEditDocument);
+    act(() =>
+      landStack({
+        ...flour,
+        version: 2,
+        itemName: 'Bread flour',
+        brand: { name: 'Bakers' },
+      }),
+    );
 
     expect(field(t('itemForm.placeholderItemName'))).toHaveDisplayValue(
       'Rye flour',
@@ -491,7 +406,7 @@ describe('the package size', () => {
   it.each([UnitSystem.Imperial, UnitSystem.Metric])(
     'opens a %s user on the stored 1360.78 g',
     async system => {
-      await openForm({ stack: honey, system });
+      openForm({ stack: honey, system });
       goTo('Product');
 
       expect(field(localizeNumericHint(t('labels.eG145')))).toHaveDisplayValue(
@@ -504,7 +419,7 @@ describe('the package size', () => {
 
 describe('where it is kept', () => {
   it("takes a picked location's temperature", async () => {
-    await openForm();
+    openForm();
 
     pickFreezer();
 
@@ -513,29 +428,29 @@ describe('where it is kept', () => {
 
   it('saves a picked location as that location', async () => {
     const update = heldUpdate();
-    const cache = await openForm({ answers: [update] });
+    openForm({ answers: [update] });
     pickFreezer();
 
     fireEvent.press(saveButton());
     await log.requested(UpdatePantryItemDocument);
 
-    expect(saved(cache)?.storageLocation).toEqual({
-      __typename: 'StorageLocation',
+    expect(saved()?.storageLocation).toMatchObject({
       id: 'loc-freezer',
       name: 'Freezer',
+      type: StorageType.Freezer,
     });
   });
 
   it('saves a picked storage state', async () => {
     const update = heldUpdate();
-    const cache = await openForm({ answers: [update] });
+    openForm({ answers: [update] });
     goTo('Storage');
 
     fireEvent.press(chip(t('storageState.FROZEN'), false));
     fireEvent.press(saveButton());
     await log.requested(UpdatePantryItemDocument);
 
-    expect(saved(cache)?.storageState).toBe(StorageState.Frozen);
+    expect(saved()?.storageState).toBe(StorageState.Frozen);
   });
 });
 
@@ -543,7 +458,7 @@ describe('saving', () => {
   it('holds Save while the save is in flight, and reports success once it lands', async () => {
     const onSuccess = jest.fn();
     const update = heldUpdate();
-    await openForm({ answers: [update], onSuccess });
+    openForm({ answers: [update], onSuccess });
     fireEvent.changeText(field(t('itemForm.placeholderItemName')), 'Rye flour');
 
     fireEvent.press(saveButton());
@@ -560,7 +475,7 @@ describe('saving', () => {
 
   it('keeps tags under More options, and saves them as a list', async () => {
     const update = heldUpdate();
-    const cache = await openForm({
+    openForm({
       stack: { ...flour, tags: [] },
       answers: [update],
     });
@@ -575,7 +490,7 @@ describe('saving', () => {
     fireEvent.press(saveButton());
     await log.requested(UpdatePantryItemDocument);
 
-    expect(saved(cache)?.tags).toEqual(['baking', 'gluten']);
+    expect(saved()?.tags).toEqual(['baking', 'gluten']);
   });
 });
 
@@ -590,7 +505,7 @@ describe('the quantity', () => {
         },
       },
     });
-    const cache = await openForm({ answers: [update] });
+    openForm({ answers: [update] });
     goTo('Inventory');
     const quantity = screen.getByTestId(pantryTestIDs.editItemQuantityInput);
     const user = userEvent.setup();
@@ -605,7 +520,7 @@ describe('the quantity', () => {
 
     fireEvent.press(saveButton());
     await log.requested(UpdatePantryItemQuantityDocument);
-    expect(saved(cache)?.quantity).toBe(2);
+    expect(saved()?.quantity).toBe(2);
   });
 
   // The seeded amount reaches the schema through the resolver's context.
@@ -613,7 +528,7 @@ describe('the quantity', () => {
     const update = recordMock(UpdatePantryItemQuantityDocument, {
       held: true,
     });
-    await openForm({ answers: [update] });
+    openForm({ answers: [update] });
     goTo('Inventory');
     const quantity = screen.getByTestId(pantryTestIDs.editItemQuantityInput);
     const user = userEvent.setup();
@@ -628,7 +543,7 @@ describe('the quantity', () => {
 
   it('lets an empty stack save its other fields, keeping its 0', async () => {
     const update = heldUpdate();
-    await openForm({ stack: { ...flour, quantity: 0 }, answers: [update] });
+    openForm({ stack: { ...flour, quantity: 0 }, answers: [update] });
     pickFreezer();
 
     fireEvent.press(saveButton());
@@ -642,7 +557,7 @@ describe('the quantity', () => {
     const preview = recordMock(PreviewPantryItemUnitChangeDocument, {
       held: true,
     });
-    await openForm({ answers: [preview] });
+    openForm({ answers: [preview] });
     goTo('Inventory');
 
     fireEvent.changeText(
@@ -671,7 +586,7 @@ describe('the quantity', () => {
 
 describe('the net weight', () => {
   it('asks for the unit of a typed weight until one is picked', async () => {
-    await openForm();
+    openForm();
     goTo('Product');
 
     await userEvent
@@ -691,7 +606,7 @@ describe('the net weight', () => {
   });
 
   it('reports a unit the API does not know on its field, from any page', async () => {
-    await openForm({
+    openForm({
       answers: [
         recordMock(GetUnitBySymbolDocument, { data: { unitBySymbol: null } }),
       ],

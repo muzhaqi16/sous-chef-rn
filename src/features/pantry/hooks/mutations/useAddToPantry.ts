@@ -2,15 +2,12 @@ import { heldReplica } from '#replica/heldReplica';
 import { rowPantryLocations } from '#features/pantry/offline/useRowPantry';
 import { useApolloClient } from '@apollo/client/react';
 import {
-  GetPantryDocument,
   GetPantryItemSuggestionsDocument,
-  type GetPantryQuery,
   type GetPantryItemSuggestionsQuery,
 } from '#features/pantry/graphql/pantry.generated';
 import { findCachedPantryItemDuplicate } from '#features/pantry/utils/pantryCacheReaders';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { usePantryRestock } from '#features/pantry/hooks/usePantryRestock';
-import { extractNodes } from '#utils/connectionUtils';
 import {
   putSuggestionBack,
   takeSuggestion,
@@ -155,16 +152,10 @@ export function useAddToPantry({
     });
   };
 
-  /** The pantry's storage locations, read once from cache with no watcher. */
+  /** The pantry's storage locations, read once with no watcher. */
   const readStorageLocations = () => {
     const store = heldReplica();
-    if (store && pantryId) return rowPantryLocations(store, pantryId);
-    const cached = client.readQuery<GetPantryQuery>({
-      query: GetPantryDocument,
-      variables: { id: pantryId ?? '' },
-      optimistic: true,
-    });
-    return extractNodes(cached?.pantry?.home.storageLocationsConnection);
+    return store && pantryId ? rowPantryLocations(store, pantryId) : [];
   };
 
   /**
@@ -177,12 +168,11 @@ export function useAddToPantry({
     unitId: string | null | undefined,
   ) =>
     (unitId
-      ? findCachedPantryItemDuplicate(client.cache, pantryId, {
+      ? findCachedPantryItemDuplicate(pantryId, {
           itemId,
           unitId,
         })
-      : null) ??
-    findCachedPantryItemDuplicate(client.cache, pantryId, { itemId });
+      : null) ?? findCachedPantryItemDuplicate(pantryId, { itemId });
 
   /** Restock the row by one of the product, as its stack counts it. */
   const restockItem = (

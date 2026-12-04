@@ -52,9 +52,6 @@ const catalog: CatalogDiscoveryResult = {
   refresh: jest.fn(),
   pantryItems: [],
   hasPantryItems: false,
-  pantryHasMore: false,
-  pantryLoadingMore: false,
-  loadMorePantryItems: jest.fn(),
   discoveryHasMore: true,
   loadMoreDiscovery: jest.fn(),
 };

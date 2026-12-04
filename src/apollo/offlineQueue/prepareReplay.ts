@@ -45,8 +45,8 @@ export async function prepareReplay(
 }
 
 /**
- * `$today` only dates what the response reads back (`Pantry.stats`), so a
- * replay counts on the day it runs, whatever day it was queued.
+ * `$today` only dates what the response reads back (`stockToConfirm`), so a
+ * replay reads back on the day it runs, whatever day it was queued.
  */
 function withReplayDay(
   mutation: QueuedMutation,

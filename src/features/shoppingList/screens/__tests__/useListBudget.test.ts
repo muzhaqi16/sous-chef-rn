@@ -25,6 +25,7 @@ import {
   landUnboughtLines,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 // The seeds land as rows and the readers read them there.
 beforeEach(openReplicaForSeeds);
@@ -142,20 +143,13 @@ describe('useListBudget', () => {
   // The API gates the budget, store and tracking on EDIT, not on ownership.
   it("offers them to a home's member on a list another member made", () => {
     useStore.setState({ user: { ...OWNER, id: 'user-2' } });
+    holdHomes(
+      [{ id: 'home-1', name: 'Home', role: MembershipRole.Member }],
+      'user-2',
+    );
     const { result } = render(
       { operationMocks: [] },
-      {
-        homeId: 'home-1',
-        home: {
-          __typename: 'Home',
-          id: 'home-1',
-          myMembership: {
-            __typename: 'Membership',
-            id: 'm-2',
-            role: MembershipRole.Member,
-          },
-        },
-      },
+      { homeId: 'home-1', home: { __typename: 'Home', id: 'home-1' } },
     );
 
     expect(result.current.canEdit).toBe(true);

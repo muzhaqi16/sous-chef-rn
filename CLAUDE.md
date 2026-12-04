@@ -129,10 +129,8 @@ Map and reasoning: `docs/architecture.md`.
 - **Notifications live in the cache** (`notificationCacheWrites.ts`): the badge
   is `me.notificationSummary` (`NotificationSummary:<userId>`), stated by
   every notification write's payload; a local write moves it by a delta only
-  until the response lands, never after one; a server event re-reads
-  `notificationSummary`; `addNotificationToFeed` scopes with
-  `skipUnmatchedFilterVariants` — `docs/apollo-client-patterns.md` § Server
-  events, the unread badge, and write scoping.
+  until the response lands, never after one; a resync re-reads it —
+  `docs/apollo-client-patterns.md` § The unread badge.
 
 ## TypeScript & comments
 
@@ -263,11 +261,9 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   (`transientQueriesDeclineResync.test.ts`), and a lazy query re-issued to refresh
   sets `nextFetchPolicy: 'network-only'`. Probe:
   `lazyReexecuteFetchPolicy.test.tsx`.
-- **Envelope + `node { id }` event subscriptions run `fetchPolicy: 'no-cache'`**
-  (`eventSubscriptionFetchPolicy.test.ts`); **every `useSubscription` is followed
-  by `useSubscriptionTransportRecovery`** (`transportRecoveryCoverage.test.ts`);
-  **a WebSocket close is judged by code** (`src/apollo/links/wsCloseCodes.ts`),
-  never reason.
+- **Every `useSubscription` is followed by `useSubscriptionTransportRecovery`**
+  (`transportRecoveryCoverage.test.ts`); **a WebSocket close is judged by code**
+  (`src/apollo/links/wsCloseCodes.ts`), never reason.
 
 ## Session end & token rotation
 

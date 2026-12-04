@@ -1,24 +1,11 @@
 'use no memo';
 
-const mockUsePantryQuery = jest.fn();
-jest.mock('#features/pantry/hooks/usePantryQuery', () => {
-  const actual = jest.requireActual<
-    typeof import('#features/pantry/hooks/usePantryQuery')
-  >('#features/pantry/hooks/usePantryQuery');
-  return {
-    ...actual,
-    usePantryQuery: (...args: Parameters<typeof actual.usePantryQuery>) => {
-      mockUsePantryQuery(...args);
-      return actual.usePantryQuery(...args);
-    },
-  };
-});
-
 import { memoryScreen } from '#/test-utils/memoryPlatform';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   completeMockedResponse,
   recordMock,
+  landListSeed,
   renderHookWithApollo,
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
@@ -42,9 +29,8 @@ import {
 import { t } from '#i18n';
 import { act } from '@testing-library/react-native';
 import { useGenerateShoppingList } from '../useGenerateShoppingList';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
-import { pantryQueryVariables } from '#features/pantry/hooks/usePantryQuery';
-import { todayKey } from '#utils/dateUtils';
+import { landPantry, stackRow } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 /**
  * The list is built from the cached plan, so these assert on what the hook
@@ -213,29 +199,6 @@ describe('generating a shopping list from a cached meal plan', () => {
 
     expect(await result.current.generateShoppingList({})).toBeNull();
     expect(create.fired).toHaveLength(0);
-  });
-
-  it('stands its pantry watcher down while the tab is blurred', () => {
-    renderHookWithApollo(() => useGenerateShoppingList(PLAN_ID), {
-      operationMocks: [],
-    });
-    expect(mockUsePantryQuery).toHaveBeenLastCalledWith(
-      undefined,
-      null,
-      null,
-      undefined,
-      { skip: false, fetchPolicy: 'cache-only' },
-    );
-
-    act(() => memoryScreen().setFocused(false));
-
-    expect(mockUsePantryQuery).toHaveBeenLastCalledWith(
-      undefined,
-      null,
-      null,
-      undefined,
-      { skip: true, fetchPolicy: 'cache-only' },
-    );
   });
 
   it('does not expose an offline gate — the action is derived, not requested', () => {
@@ -756,9 +719,9 @@ describe('generating a shopping list from a cached meal plan', () => {
     );
   });
 
-  // The pantry the device holds is read cache-only: a pantry past its first
-  // page is held only in part until the pantry feed has read it whole.
-  describe('with a pantry held only in part', () => {
+  // A pantry the device holds is held whole, so the check is complete offline.
+  describe('with the pantry held', () => {
+    holdListsInReplica();
     afterEach(() => {
       useStore.setState({
         user: null,
@@ -767,7 +730,7 @@ describe('generating a shopping list from a cached meal plan', () => {
       });
     });
 
-    it('deducts the stock it holds, and says the check was partial', async () => {
+    it('deducts the stock it holds, offline', async () => {
       useStore.setState({
         apiReachable: false,
         user: {
@@ -781,30 +744,16 @@ describe('generating a shopping list from a cached meal plan', () => {
       });
       const create = createMock();
       const cache = seedPlan(planOf(twoMeals));
-      seedQuery(cache, {
-        query: GetPantryDocument,
-        variables: pantryQueryVariables('pantry-1', todayKey()),
-        data: {
-          pantry: {
-            __typename: 'Pantry',
-            id: 'pantry-1',
-            itemsConnection: {
-              edges: [
-                {
-                  node: {
-                    id: 'stack-1',
-                    itemId: 'item-1',
-                    quantity: 2,
-                    unit: { id: 'unit-1' },
-                  },
-                },
-              ],
-              pageInfo: { hasNextPage: true, endCursor: 'c-stack-1' },
-              totalCount: 300,
-            },
-          },
+      landPantry({ id: 'pantry-1' });
+      const stack = stackRow('pantry-1', { id: 'stack-1', quantity: 2 });
+      landListSeed([
+        {
+          ...stack,
+          itemId: 'item-1',
+          item: { __typename: 'Item', id: 'item-1', version: 1 },
+          unit: { ...stack.unit, id: 'unit-1' },
         },
-      });
+      ]);
 
       const { result } = renderHookWithApollo(
         () => useGenerateShoppingList(PLAN_ID),
@@ -818,7 +767,7 @@ describe('generating a shopping list from a cached meal plan', () => {
         input?: { items?: Array<{ quantity: number }> };
       };
       expect(fired.input?.items?.map(item => item.quantity)).toEqual([4, 2]);
-      expect(toastService.info).toHaveBeenCalledWith(
+      expect(toastService.info).not.toHaveBeenCalledWith(
         t('generateShoppingList.pantryPartlyChecked'),
       );
       expect(toastService.info).not.toHaveBeenCalledWith(

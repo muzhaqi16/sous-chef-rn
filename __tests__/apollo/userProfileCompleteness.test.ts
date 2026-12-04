@@ -8,8 +8,7 @@
  * `loading && !profile` gate shows `ProfileSkeleton` until the network answers,
  * bounded by httpLink's 10s abort. That is the bug this file pins: the profile
  * screen sat on its skeleton for ten seconds because `LoginUser` wrote three of
- * the fields `GetUserProfile` reads, `PartialUser` five, and the `UserEvents`
- * `UserProfile` node ten.
+ * the fields `GetUserProfile` reads and `PartialUser` five.
  *
  * The `User.profile` type policy unions fields and can never SHRINK a complete
  * record, so this is not about a later write undoing an earlier one. It is
@@ -32,7 +31,6 @@ import {
   graphql,
   print,
   Kind,
-  OperationTypeNode,
   type DocumentNode,
   type FieldNode,
   type SelectionSetNode,
@@ -44,9 +42,7 @@ import type { Unmasked } from '@apollo/client/masking';
 import { makeCache } from '#apollo/cache';
 import {
   GetUserProfileDocument,
-  UserEventsDocument,
   type GetUserProfileQuery,
-  type UserEventsSubscription,
 } from '#operations/auth/user.generated';
 import {
   LoginDocument,
@@ -86,8 +82,6 @@ const mockedSchema = addMocksToSchema({
     // Result unions default to their first member — an error type — which would
     // leave the success inline fragment unmatched and the payload undefined.
     LoginResult: () => ({ __typename: 'AuthPayload' }),
-    // The subscription node union: we are testing the UserProfile branch.
-    UserEventNode: () => ({ __typename: 'UserProfile', id: PROFILE_ID }),
     UserProfile: () => ({ id: PROFILE_ID }),
   },
 });
@@ -138,25 +132,6 @@ const requiredProfileSelection = (): SelectionSetNode => {
     throw new Error('GetUserProfile selects no profile fields');
   }
   return profile.selectionSet;
-};
-
-/**
- * A query document whose ROOT selection is the profile shape, for
- * `cache.diff({ id })` — which reads the given entity as the root. This is how
- * `readFragment` works internally, and it lets the entity be checked on its own
- * even when nothing has linked it to `ROOT_QUERY.me` yet (the subscription
- * case).
- */
-const profileEntityQuery: DocumentNode = {
-  kind: Kind.DOCUMENT,
-  definitions: [
-    {
-      kind: Kind.OPERATION_DEFINITION,
-      operation: OperationTypeNode.QUERY,
-      name: { kind: Kind.NAME, value: 'ProfileShapeGetUserProfileReads' },
-      selectionSet: requiredProfileSelection(),
-    },
-  ],
 };
 
 /** Field names `GetUserProfile` reads off `UserProfile`. */
@@ -220,16 +195,16 @@ const LinkMeDocument = gql`
 
 describe('current user profile cache completeness', () => {
   describe('every writer selects the shape GetUserProfile reads', () => {
-    it.each([
-      ['Login (LoginUser fragment)', LoginDocument],
-      ['UserEvents (UserProfile node)', UserEventsDocument],
-    ])('%s', (_label, document) => {
-      const written = profileFieldsWrittenBy(document);
-      const missing = requiredProfileFields().filter(
-        field => !written.has(field),
-      );
-      expect(missing).toEqual([]);
-    });
+    it.each([['Login (LoginUser fragment)', LoginDocument]])(
+      '%s',
+      (_label, document) => {
+        const written = profileFieldsWrittenBy(document);
+        const missing = requiredProfileFields().filter(
+          field => !written.has(field),
+        );
+        expect(missing).toEqual([]);
+      },
+    );
   });
 
   it('a login response alone makes GetUserProfile read complete', async () => {
@@ -257,34 +232,6 @@ describe('current user profile cache completeness', () => {
 
     const diff = cache.diff<Unmasked<GetUserProfileQuery>>({
       query: GetUserProfileDocument,
-      optimistic: true,
-      returnPartialData: true,
-    });
-    expect(describeMissing(diff.missing)).toBe('none');
-    expect(diff.complete).toBe(true);
-  });
-
-  it('a PROFILE_CHANGED event writes a complete UserProfile entity', async () => {
-    const cache = makeCache();
-    const data = await runAgainstSchema<Unmasked<UserEventsSubscription>>(
-      UserEventsDocument,
-      { userId: 'user-1' },
-    );
-    // Apollo writes a subscription result under ROOT_SUBSCRIPTION; what matters
-    // is the normalized entity it seeds.
-    cache.write({
-      query: UserEventsDocument,
-      variables: { userId: 'user-1' },
-      dataId: 'ROOT_SUBSCRIPTION',
-      result: data,
-    });
-
-    const node = data.userEvents.node;
-    expect(node?.__typename).toBe('UserProfile');
-
-    const diff = cache.diff({
-      id: cache.identify({ __typename: 'UserProfile', id: PROFILE_ID }),
-      query: profileEntityQuery,
       optimistic: true,
       returnPartialData: true,
     });

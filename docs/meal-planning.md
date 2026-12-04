@@ -6,8 +6,8 @@ Meal plans cover a date range (`WEEKLY` or `MONTHLY` from the create form) and h
 meals, each either a saved recipe or a free-text custom meal, on a date and a
 `MealType`. Users complete meals (optionally deducting pantry stock), generate a
 shopping list from a plan, duplicate plans, and move between plans and reusable
-templates. A plan is personal or linked to a home; home plans sync to other members
-through a subscription.
+templates. A plan is personal or linked to a home; other members see a home plan's
+changes on their next resync.
 
 Every write is local-first: it lands in the cache before it fires and replays through
 the offline queue (`docs/local-first-architecture.md`).
@@ -84,19 +84,18 @@ model in `utils/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useMealTemplateEditor`                                           | Builder writes: create/update template, add/update/remove template items                                               |
 | `useMealPlanPermissions`                                          | `canEdit`, `canDelete`, `canDuplicate`, `canGenerateShoppingList`, `canSaveAsTemplate`                                 |
 | `useMealPlanSelectorConfig`                                       | Config for the plan selector (rows, create / from template / new template actions)                                     |
-| `useMealPlanSubscriptions`                                        | `MealPlanEvents` for the selected home; mounted in `src/bootstrap/AuthenticatedSubscriptions.tsx`                      |
 
 ## GraphQL
 
-**`graphql/mealPlan.graphql`** — queries `GetMealPlans`, `MealPlanForEvent`;
-mutations `CreateMealPlan`, `UpdateMealPlan`, `DeleteMealPlan`, `CreateMealPlanItem`,
-`UpdateMealPlanItem`, `DeleteMealPlanItem`; subscription `MealPlanEvents`.
+**`graphql/mealPlan.graphql`** — query `GetMealPlans`; mutations `CreateMealPlan`,
+`UpdateMealPlan`, `DeleteMealPlan`, `CreateMealPlanItem`, `UpdateMealPlanItem`,
+`DeleteMealPlanItem`.
 `GetMealPlan` spreads the plan screen's fragments, so it lives beside that screen
 (`screens/useMealPlan.graphql`) with the hook that runs it; the core hooks refetch it
 by name.
 
 **`graphql/mealTemplate.graphql`** — `GetMealTemplates`, `GetMealTemplate`,
-`GetMealTemplateForEdit`, `MealTemplateForEvent`; `CreateMealTemplate`,
+`GetMealTemplateForEdit`; `CreateMealTemplate`,
 `UpdateMealTemplate`, `DeleteMealTemplate`, `CreateMealTemplateItem`, `UpdateMealTemplateItem`,
 `DeleteMealTemplateItem`.
 
@@ -138,14 +137,11 @@ A plan's `startDate` / `endDate` and a meal's `date` are calendar days (`LocalDa
 `YYYY-MM-DD`): sent with `toDateKey`, compared as keys, and turned into a `Date` only
 with `fromDateKey` — `new Date('2026-09-21')` is UTC midnight, the previous day west of
 UTC. Both ends of a plan are days of the plan. `updateMealPlan` and `updateMealPlanItem`
-state the `version` the cache holds (`chainVersionedWrite`).
+state the `version` of the row they edit.
 
-**Subscription.** `MealPlanEvents(homeId)` is one stream for plan, plan-item, template
-and template-item changes, discriminated by `subtype`. The payload is an envelope plus
-`node { id }`, run with `fetchPolicy: 'no-cache'`. Self-echoes are dropped by
-originating device. A new plan or template is read back with `MealPlanForEvent` /
-`MealTemplateForEvent`; plan and item changes trigger a debounced `GetMealPlan`
-refetch, held while a local delete is pending. Personal plans emit no events.
+**Another device's change** shows on the next resync (foreground, reconnect, the
+queue drained) or a pull to refresh: no event stream carries meal plans until they
+move to the local replica.
 
 ## Data model
 
@@ -228,7 +224,9 @@ A recipe meal is cooked as it is completed, once. Checking one with no cook yet
   `plannedMeal`. Servings, deduction and the reviewed draws are the recipe page's, and
   the one `markRecipeAsCooked` names `mealPlanItemId` and `mealPlanItemVersion`: the
   cook, its draws and the completion commit together, and the meal's `cookingLogId`
-  names the cook (COOK-02). Its layer shows the meal done and linked before the answer.
+  names the cook (COOK-02). The meal shows done and linked when the answer lands: the
+  cook's draws are the replica's rows, and the meal stays in Apollo's cache until meal
+  plans move to the replica.
   A meal another cook completed is refused (`CONFLICT`), and one changed since it was
   read is `VERSION_CONFLICT`; either moves no stock and re-reads the plan. The cooking
   log keeps the servings and notes; the meal keeps its planned servings.
@@ -244,8 +242,8 @@ draws nothing. A completed meal with `usedPantryItems` shows a "pantry updated" 
 ### Deleting a meal
 
 Swipe-to-delete on `MealPlanItemCard`. The write's layer hides the row and its edge
-in the plan's `mealPlanItemsConnection`, it is registered as a pending delete so a
-subscription echo cannot re-add it, and a refusal drops the layer. A replayed delete
+in the plan's `mealPlanItemsConnection`, it is registered as a pending delete, and a
+refusal drops the layer. A replayed delete
 answers `converged`, which settles as applied.
 
 ### Generating a shopping list
@@ -339,8 +337,7 @@ client-side (name search, active only, weekly/monthly) without changing the acti
 | `src/features/mealPlan/screens/useActiveMealPlan.ts`                         | Active plan resolution                                   |
 | `src/features/mealPlan/hooks/useGenerateShoppingList.ts`                     | Client-derived shopping list                             |
 | `src/features/mealPlan/hooks/useMealTemplateActions.ts`                      | Plan ↔ template conversions                              |
-| `src/features/mealPlan/hooks/useMealPlanSubscriptions.ts`                    | Home meal-plan event stream                              |
-| `src/features/mealPlan/graphql/mealPlan.graphql`                             | Plan and meal operations, subscription                   |
+| `src/features/mealPlan/graphql/mealPlan.graphql`                             | Plan and meal operations                                 |
 | `src/features/mealPlan/graphql/mealTemplate.graphql`                         | Template operations                                      |
 | `src/features/mealPlan/graphql/mealPlanFragments.graphql`                    | Shared plan and template fragments                       |
 | `src/features/recipes/screens/useSavedRecipes.ts`                            | Saved recipes (paginated), read by `AddMealSheet`        |

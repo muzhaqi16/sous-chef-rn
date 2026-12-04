@@ -141,6 +141,7 @@ import {
   updateBrandListWrite,
   updateDietaryProfileWrite,
   updateDietarySharingWrite,
+  PROFILE_ROW_MUTATORS,
 } from './profile/offline/localWrites';
 import {
   createReceiptCheckInWrite,
@@ -153,6 +154,7 @@ import {
   deleteRecipeWrite,
   forkRecipeWrite,
   markRecipeAsCookedWrite,
+  RECIPE_ROW_MUTATORS,
   removeRecipeFromFavoritesWrite,
   updateFavoriteRecipeWrite,
   updateRecipeWrite,
@@ -363,4 +365,6 @@ export const FEATURE_ROW_MUTATORS: RowMutatorTable = {
   ...LOCATION_ROW_MUTATORS,
   ...PANTRY_ROW_MUTATORS,
   ...RECEIPT_ROW_MUTATORS,
+  ...RECIPE_ROW_MUTATORS,
+  ...PROFILE_ROW_MUTATORS,
 };

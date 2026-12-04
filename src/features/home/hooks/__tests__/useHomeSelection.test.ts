@@ -10,17 +10,14 @@ import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
-import type { GetHomesQuery } from '#operations/home/home.generated';
+import type { HeldHome } from '#features/home/offline/useRowHomes';
 import { useHomeSelection } from '../useHomeSelection';
 import { useDefaultHomeSyncStore } from '#features/home/store/useDefaultHomeSyncStore';
 
 jest.mock('#services/errorService');
 
-// The GetHomes connection-node shape this hook consumes. Derived from the
-// generated query so it stays in sync.
-type MockHomeNode = NonNullable<
-  GetHomesQuery['me']
->['homesConnection']['edges'][number]['node'];
+// The held home this hook consumes.
+type MockHomeNode = HeldHome;
 
 /** `pantries` is a shorthand: it is written out as a real connection. */
 type MockHomeNodeOverrides = Partial<MockHomeNode> & {
@@ -74,6 +71,7 @@ const createMockHomeNode = (
       canAddItems: true,
       canRemoveItems: true,
       canInviteOthers: true,
+      sharesDietaryNeeds: false,
     },
     pantriesConnection: {
       __typename: 'PantryConnection',
@@ -279,7 +277,6 @@ describe('useHomeSelection', () => {
       expect(success!).toBe(true);
       expect(m.fired).toContainEqual({
         input: { id: 'brand-new-home' },
-        today: expect.any(String),
       });
       expect(alertService.alert).not.toHaveBeenCalled();
       // No local record, so no pantry hint — the server's `defaultPantry` is

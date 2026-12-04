@@ -5,17 +5,12 @@
 import type { OperationVariables } from '@apollo/client';
 import type { RowFields } from '#apollo/pendingWrites/conflictRead';
 import { replicaOnly } from '#apollo/pendingWrites/bindLocalWrite';
-import type { ConflictRead, LocalWrite } from '#apollo/pendingWrites/types';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import type { ConflictRead } from '#apollo/pendingWrites/types';
 import { isRecord } from '#utils/isRecord';
 import {
   ShoppingListItemConflict_ShoppingListItemFragmentDoc,
   ShoppingListItemForConflictDocument,
 } from './shoppingListItemConflict.generated';
-import {
-  listAnsweredPantryItem,
-  showLocalPantryItem,
-} from '#entities/pantryItem/items';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import type { LocalShoppingListItem } from './items';
 
@@ -93,27 +88,7 @@ export function movedLineOf(variables: OperationVariables) {
     : null;
 }
 
-/**
- * A move to the pantry. The replica shows both scopes; where it did not open,
- * only the stack it makes shows, in Apollo's pantry.
- */
-export const moveToPantry: LocalWrite<MoveToPantryInputs> = {
-  apply(cache, { variables, inputs: { row, now } }) {
-    const moved = movedLineOf(variables);
-    if (!moved) return;
-    showLocalPantryItem(
-      cache,
-      { __typename: 'PantryItem', id: moved.pantryItemId },
-      row,
-      now,
-    );
-  },
-  commit(cache, { variables, inputs: { row } }, data) {
-    const moved = movedLineOf(variables);
-    if (!moved) return;
-    const payload: unknown = appliedPayload(data);
-    listAnsweredPantryItem(cache, row.pantryId, moved.pantryItemId, payload);
-  },
-};
+/** A move to the pantry: the replica shows both scopes. */
+export const moveToPantry = replicaOnly<MoveToPantryInputs>();
 
 export const removeList = replicaOnly();

@@ -1,10 +1,10 @@
 import { makeCache } from '#apollo/cache';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
-import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { UpdateStorageLocationDocument } from '#features/catalog/graphql/storageLocation.generated';
 import {
-  PantryItemConflict_PantryItemFragmentDoc,
-  type PantryItemConflict_PantryItemFragment,
-} from '#features/pantry/offline/pantryItemConflict.generated';
+  StorageLocationConflict_StorageLocationFragmentDoc,
+  type StorageLocationConflict_StorageLocationFragment,
+} from '#features/catalog/offline/storageLocationConflict.generated';
 import { updateRow } from '#entities/shoppingList/localWrites';
 import { conflictOutcome } from '../conflictRead';
 import { pendingWritesOf } from '../pendingWrites';
@@ -136,35 +136,32 @@ describe('the changed fields of a shopping edit', () => {
 });
 
 describe('a write’s baseline', () => {
-  const edit = (id: string, storageNotes: string) => ({
-    document: UpdatePantryItemDocument,
-    variables: { input: { id, version: 3, storageNotes } },
-    given: {
-      entity: { __typename: 'PantryItem', id },
-      fields: { storageNotes },
-    },
+  const edit = (id: string, name: string) => ({
+    document: UpdateStorageLocationDocument,
+    variables: { input: { id, version: 3, name } },
+    given: { id, fields: { name } },
   });
 
   const cacheHolding = () => {
     const cache = makeCache();
     seedFragment(cache, {
-      id: cache.identify({ __typename: 'PantryItem', id: 'item-1' }),
-      fragment: PantryItemConflict_PantryItemFragmentDoc,
+      id: cache.identify({ __typename: 'StorageLocation', id: 'location-1' }),
+      fragment: StorageLocationConflict_StorageLocationFragmentDoc,
       data: {
-        __typename: 'PantryItem',
-        id: 'item-1',
+        __typename: 'StorageLocation',
+        id: 'location-1',
         version: 3,
-        storageNotes: 'as loaded',
+        name: 'as loaded',
       },
     });
     return cache;
   };
 
   const baselineOf = (inputs: Readonly<Record<string, unknown>>) =>
-    inputs.baseline as PantryItemConflict_PantryItemFragment;
+    inputs.baseline as StorageLocationConflict_StorageLocationFragment;
 
   it('is the row as the person saw it, before the write', () => {
-    const write = edit('item-1', 'mine');
+    const write = edit('location-1', 'mine');
 
     const { inputs } = pendingWritesOf(cacheHolding()).begin(
       write.document,
@@ -172,13 +169,13 @@ describe('a write’s baseline', () => {
       write.given,
     );
 
-    expect(baselineOf(inputs).storageNotes).toBe('as loaded');
+    expect(baselineOf(inputs).name).toBe('as loaded');
   });
 
   it('shows an earlier pending write, which is what the person saw', () => {
     const writes = pendingWritesOf(cacheHolding());
-    const first = edit('item-1', 'first edit');
-    const second = edit('item-1', 'second edit');
+    const first = edit('location-1', 'first edit');
+    const second = edit('location-1', 'second edit');
     writes.begin(first.document, first.variables, first.given);
 
     const { inputs } = writes.begin(
@@ -187,11 +184,11 @@ describe('a write’s baseline', () => {
       second.given,
     );
 
-    expect(baselineOf(inputs).storageNotes).toBe('first edit');
+    expect(baselineOf(inputs).name).toBe('first edit');
   });
 
   it('survives the queue’s JSON', () => {
-    const write = edit('item-1', 'mine');
+    const write = edit('location-1', 'mine');
 
     const { inputs } = pendingWritesOf(cacheHolding()).begin(
       write.document,
@@ -199,13 +196,13 @@ describe('a write’s baseline', () => {
       write.given,
     );
 
-    expect(baselineOf(JSON.parse(JSON.stringify(inputs))).storageNotes).toBe(
+    expect(baselineOf(JSON.parse(JSON.stringify(inputs))).name).toBe(
       'as loaded',
     );
   });
 
   it('is absent for a row the device does not hold', () => {
-    const write = edit('item-unknown', 'mine');
+    const write = edit('location-unknown', 'mine');
 
     const { inputs } = pendingWritesOf(makeCache()).begin(
       write.document,

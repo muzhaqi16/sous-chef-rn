@@ -17,6 +17,8 @@ import {
   ErrorCode,
   ErrorDisposition,
   MembershipRole,
+  MembershipStatus,
+  SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
 import {
   DeleteHomeDocument,
@@ -27,7 +29,11 @@ import {
   UpdateHomeJoinCodeDocument,
   UpdateMembershipDocument,
 } from '#operations/home/home.generated';
-import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { HomeInviteSurfaceDocument } from '#features/home/components/useHomeInviteSurface.generated';
+import { heldReplicaWrites } from '#replica/heldReplica';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { holdScopes } from '#/test-utils/listRowSeed';
 import { EditableField } from '#features/home/components/EditableField';
 import { HomeMembersSection } from '#features/home/components/HomeMembersSection';
 import { DetailTemplate } from '#components/templates/DetailTemplate';
@@ -43,112 +49,109 @@ const mockNav = jest
 
 let log = operationLog();
 
+holdListsInReplica();
+
 const HOME_ID = 'home-1';
 const LINK = 'https://souschef.example/join/ABC123';
 
-type HomeRead = NonNullable<MockDataFor<typeof GetHomeDocument>['home']>;
-type MemberEdge = NonNullable<
-  NonNullable<NonNullable<HomeRead['membersConnection']>['edges']>[number]
->;
-
-const memberEdge = (
-  id: string,
-  userId: string,
-  role: MembershipRole,
-  displayName: string | null = null,
-): MemberEdge => ({
-  __typename: 'MembershipEdge',
-  // Stated: completion would hand every member, the viewer among them, the flag.
-  node: {
-    __typename: 'Membership',
-    id,
-    userId,
-    role,
-    displayName,
-    canManageHome: role !== MembershipRole.Member,
-  },
-});
-
-/** The home as read, the person its owner unless `role` says otherwise. */
-const homeOf = ({
-  role = MembershipRole.Owner,
-  members = 2,
-  allowJoinCode = true,
-}: {
+interface HomeShape {
   role?: MembershipRole;
   members?: 1 | 2;
   allowJoinCode?: boolean;
-} = {}): HomeRead => ({
-  __typename: 'Home',
-  id: HOME_ID,
-  name: 'Kitchen',
-  allowJoinCode,
-  joinCode: 'ABC123',
-  joinLink: { universal: LINK },
-  myMembership: {
+}
+
+/** The home as read, the person its owner unless `role` says otherwise. */
+const homeOf = (shape: HomeShape = {}): HomeShape => shape;
+
+const membershipRow = (
+  id: string,
+  userId: string,
+  role: MembershipRole,
+  displayName: string | null,
+) => ({
+  table: 'home_membership',
+  row: {
     __typename: 'Membership',
-    id: 'member-me',
+    id,
+    version: 1,
+    homeId: HOME_ID,
+    userId,
     role,
+    status: MembershipStatus.Active,
+    displayName,
+    user: { __typename: 'User', id: userId, displayName },
     canManageHome: role !== MembershipRole.Member,
-  },
-  membersConnection: {
-    __typename: 'MembershipConnection',
-    totalCount: members,
-    edges: [
-      memberEdge('member-me', 'user-1', role),
-      ...(members > 1
-        ? [memberEdge('member-2', 'user-2', MembershipRole.Admin, 'Sam')]
-        : []),
-    ],
-  },
-  invitesConnection: {
-    __typename: 'HomeInviteConnection',
-    totalCount: 0,
-    edges: [],
+    canViewPantry: true,
+    canEditPantry: true,
+    canAddItems: true,
+    canRemoveItems: true,
+    canInviteOthers: role === MembershipRole.Owner,
+    sharesDietaryNeeds: false,
   },
 });
 
+/** The feed has read the person's homes: `home`, or none when null. */
+function holdHome(home: HomeShape | null) {
+  if (home) {
+    const { role = MembershipRole.Owner, members = 2 } = home;
+    heldReplicaWrites()?.applyServer({
+      rows: [
+        {
+          table: 'home',
+          row: { __typename: 'Home', id: HOME_ID, version: 1, name: 'Kitchen' },
+        },
+        membershipRow('member-me', 'user-1', role, null),
+        ...(members > 1
+          ? [membershipRow('member-2', 'user-2', MembershipRole.Admin, 'Sam')]
+          : []),
+      ],
+    });
+  }
+  holdScopes(SyncScopeKind.Home, home ? [HOME_ID] : []);
+}
+
+/** The invites and join code, read online. */
+const inviteSurface = ({ allowJoinCode = true }: HomeShape) =>
+  recordMock(HomeInviteSurfaceDocument, {
+    data: {
+      home: {
+        __typename: 'Home',
+        id: HOME_ID,
+        allowJoinCode,
+        joinCode: 'ABC123',
+        joinLink: { universal: LINK },
+        invitesConnection: {
+          __typename: 'HomeInviteConnection',
+          totalCount: 0,
+          edges: [],
+        },
+      },
+    },
+  });
+
 async function openHome({
   home = homeOf(),
-  readFails = false,
-  readAgainFails = false,
+  surfaceFails = false,
   answers = [],
 }: {
-  home?: HomeRead | null;
-  readFails?: boolean;
-  readAgainFails?: boolean;
+  home?: HomeShape | null;
+  surfaceFails?: boolean;
   answers?: ReturnType<typeof recordMock>[];
 } = {}) {
-  const read = recordMock(GetHomeDocument, {
-    data: { home },
-    ...(readAgainFails ? { maxUsageCount: 1 } : {}),
-  });
+  holdHome(home);
+  const surface = surfaceFails
+    ? recordMock(HomeInviteSurfaceDocument, {
+        error: new Error('Network request failed'),
+      })
+    : inviteSurface(home ?? {});
   renderWithApollo(
     <HomeDetailScreen route={{ params: { homeId: HOME_ID } }} />,
     {
       links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        ...(readFails
-          ? [
-              recordMock(GetHomeDocument, {
-                error: new Error('Network request failed'),
-                maxUsageCount: 1,
-              }).mock,
-            ]
-          : []),
-        read.mock,
-        ...(readAgainFails
-          ? [
-              recordMock(GetHomeDocument, {
-                error: new Error('Network request failed'),
-              }).mock,
-            ]
-          : []),
-      ],
+      operationMocks: [...answers.map(answer => answer.mock), surface.mock],
     },
   );
-  await log.landed(GetHomeDocument);
+  await log.landed(HomeInviteSurfaceDocument);
 }
 
 /** Presses a button of the last alert raised. */
@@ -213,40 +216,33 @@ beforeEach(() => {
 });
 
 describe('a home', () => {
-  it('says it could not be read, and is read again', async () => {
-    await openHome({ readFails: true });
-
-    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetHomeDocument, 2);
+  it('shows the home held on the device while its invites cannot be read', async () => {
+    await openHome({ surfaceFails: true });
 
     expect(screen.UNSAFE_getByType(EditableField).props.value).toBe('Kitchen');
+    // Unread is not "joining is off": the switch waits for the answer.
+    expect(
+      screen.queryByText(t('homeDetail.labelAllowJoinCode')),
+    ).not.toBeOnTheScreen();
   });
 
-  it('says so when there is no such home', async () => {
+  it('says so when the person reaches no such home', async () => {
     await openHome({ home: null });
 
     expect(screen.getByText(t('errors.homeNotFound'))).toBeTruthy();
   });
 
-  it('stays on screen when it cannot be read again', async () => {
-    await openHome({ readAgainFails: true });
-
-    act(() => {
-      screen.UNSAFE_getByType(DetailTemplate).props.onRefresh();
-    });
-    await log.landed(GetHomeDocument, 2);
-
-    expect(screen.UNSAFE_getByType(EditableField).props.value).toBe('Kitchen');
-  });
-
-  it('is read again on a pull', async () => {
+  it('asks the feed again on a pull, and stays on screen', async () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
     await openHome();
 
     act(() => {
       screen.UNSAFE_getByType(DetailTemplate).props.onRefresh();
     });
 
-    await log.requested(GetHomeDocument, 2);
+    expect(catchUp).toHaveBeenCalled();
+    expect(screen.UNSAFE_getByType(EditableField).props.value).toBe('Kitchen');
+    catchUp.mockRestore();
   });
 
   it('checks a new name as the API does', async () => {

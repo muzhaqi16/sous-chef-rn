@@ -1,766 +1,407 @@
-import type { MockFor, MockPart } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+import { act } from '@testing-library/react-native';
+import { makeCache } from '#apollo/cache';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
+import { heldReplicaWrites } from '#replica/heldReplica';
+import { useStore } from '#store';
 import {
   recordMock,
   renderHookWithApollo,
-  seedQuery,
+  seedFragment,
 } from '#/test-utils/apolloMockProvider';
-import { makeCache } from '#apollo/cache';
-import { UseDefaultHome_HomeFragmentDoc } from '../useDefaultHome.generated';
-import {
-  GetHomesDocument,
-  type GetHomesQuery,
-} from '#operations/home/home.generated';
-import type { HomeCard_HomeFragment } from '#features/home/components/HomeCard.generated';
-import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
-import type { RootState } from '#store/index';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { holdScopes } from '#/test-utils/listRowSeed';
+import { UseDefaultHomeId_UserFragmentDoc } from '../useDefaultHomeId.generated';
 import { useDefaultHome } from '../useDefaultHome';
 
-// Minimal shapes the connectionUtils mock operates on (home/connection nodes).
-type MockEdge = { node?: { id: string; isDefault?: boolean } | null } | null;
-type MockConnection = { edges?: MockEdge[] | null } | null | undefined;
-type MockHome = {
+holdListsInReplica();
+
+interface Held {
+  id: string;
   pantries?: Array<{ id: string; isDefault?: boolean }>;
-  pantriesConnection?: { edges?: MockEdge[] | null };
-} | null;
+}
 
-// Store mock state — mutable so each test can prep its own scenario
-const mockStoreState = {
-  selectedHomeId: null as string | null,
-  setSelectedHomeId: jest.fn(),
-  selectedPantryId: null as string | null,
-  setSelectedPantryId: jest.fn(),
-  isHomeSelectionReady: false,
-  setIsHomeSelectionReady: jest.fn(),
-  hasInitializedHomeData: false,
-  setHasInitializedHomeData: jest.fn(),
-  accessToken: 'mock-token' as string | null,
-  refreshToken: 'mock-refresh' as string | null,
-};
+/** The homes the feed has read, each with its pantries. */
+function holdAll(homes: readonly Held[]) {
+  holdHomes(homes.map(({ id }) => ({ id, name: `Home ${id}` })));
+  for (const { id: homeId, pantries = [] } of homes) {
+    for (const pantry of pantries) landPantry({ ...pantry, homeId });
+  }
+}
 
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: <T>(selector: (state: RootState) => T): T =>
-    selector(mockStoreState as Partial<RootState> as RootState),
-  useUserId: () => 'user-1',
-  usePantryState: jest.fn(() => ({
-    selectedPantryId: mockStoreState.selectedPantryId,
-    setSelectedPantryId: mockStoreState.setSelectedPantryId,
-    selectedHomeId: mockStoreState.selectedHomeId,
-    setSelectedHomeId: mockStoreState.setSelectedHomeId,
-  })),
-  useIsHomeSelectionReady: jest.fn(() => mockStoreState.isHomeSelectionReady),
-  useSetIsHomeSelectionReady: jest.fn(
-    () => mockStoreState.setIsHomeSelectionReady,
-  ),
-}));
-
-jest.mock('#store', () => ({
-  useStore: {
-    getState: jest.fn(() => ({
-      hasInitializedHomeData: mockStoreState.hasInitializedHomeData,
-      setHasInitializedHomeData: mockStoreState.setHasInitializedHomeData,
-    })),
-  },
-}));
-
-jest.mock('#hooks/apollo/usePreservedQueryData', () => ({
-  // usePreservedNodes composes usePreservedQueryData internally — passthrough.
-  usePreservedQueryData: jest.fn(
-    <T>(data: T | undefined, initial: T): T => data ?? initial,
-  ),
-}));
-
-jest.mock('#utils/connectionUtils', () => {
-  // normalizeHomes flattens each home's `pantriesConnection.edges[].node`
-  // into a `pantries` array so the hook (which reads `home.pantries`
-  // directly) doesn't need to know about the underlying connection shape.
-  const flattenPantries = (home: MockHome) => {
-    if (!home) return home;
-    if (home.pantries) return home;
-    const edges = home.pantriesConnection?.edges;
-    if (!Array.isArray(edges)) return home;
-    return {
-      ...home,
-      pantries: edges.map(e => e?.node).filter(Boolean),
-    };
-  };
-  return {
-    normalizeHomes: jest.fn((homes: MockHome[] | null | undefined) =>
-      Array.isArray(homes) ? homes.map(flattenPantries) : homes ?? [],
-    ),
-    normalizeHome: jest.fn((home: MockHome) => flattenPantries(home)),
-    extractNodes: jest.fn((connection: MockConnection) => {
-      if (!connection?.edges) return [];
-      return connection.edges.map(e => e?.node).filter(Boolean);
-    }),
-  };
+/** A home with one pantry, its default, named after it. */
+const home = (id: string): Held => ({
+  id,
+  pantries: [{ id: `${id}-pantry`, isDefault: true }],
 });
 
-// We have to mock safeEvictMany since the hook calls it; it tries to access
-// real Apollo internals otherwise.
-jest.mock('#apollo/utils/cacheUpdaters', () => ({
-  ...jest.requireActual('#apollo/utils/cacheUpdaters'),
-  safeEvictMany: jest.fn(),
-}));
-
-// Helper builders ----------------------------------------------------------
-
-/** The node on the wire: the query's own selection plus the card's fragment. */
-type HomeNode = NonNullable<
-  GetHomesQuery['me']
->['homesConnection']['edges'][number]['node'] &
-  HomeCard_HomeFragment;
-
-function buildHomeNode(args: {
-  id: string;
-  isDefault?: boolean;
-  pantries?: Array<{ id: string; isDefault?: boolean }>;
-  /** Set above `pantries.length` to express a truncated page. */
-  totalCount?: number;
-}): MockPart<HomeNode> {
-  return {
-    __typename: 'Home',
-    id: args.id,
-    name: `Home ${args.id}`,
-    isDefault: args.isDefault ?? false,
-    version: 1,
-    membersConnection: {
-      __typename: 'MembershipConnection',
-      totalCount: 0,
-      edges: [],
-    },
-    invitesConnection: {
-      __typename: 'HomeInviteConnection',
-      totalCount: 0,
-      edges: [],
-    },
-    // The query selects pantriesConnection (not a flat `pantries` field).
-    // The mock `normalizeHomes` (above) flattens this into `pantries` for
-    // the hook to read.
-    pantriesConnection: {
-      __typename: 'PantryConnection',
-      // Overridable so a test can express a TRUNCATED page: `GetHomes` selects
-      // `pantriesConnection(first: 10)`, so totalCount can exceed the edges.
-      totalCount: args.totalCount ?? args.pantries?.length ?? 0,
-      edges: (args.pantries ?? []).map(p => ({
-        __typename: 'PantryEdge',
-        node: {
-          __typename: 'Pantry',
-          id: p.id,
-          name: `Pantry ${p.id}`,
-          isDefault: p.isDefault ?? false,
-        },
-      })),
-    },
-    myMembership: {
-      __typename: 'Membership',
-      id: `mem-${args.id}`,
-      role: MembershipRole.Member,
-      canManageHome: true,
-      canViewPantry: true,
-      canEditPantry: true,
-      canAddItems: true,
-      canRemoveItems: true,
-      canInviteOthers: true,
-    },
-  };
+/** The account's default home, as sign-in and the settings read state it. */
+function defaultIs(cache: ReturnType<typeof makeCache>, homeId: string | null) {
+  seedFragment(cache, {
+    fragment: UseDefaultHomeId_UserFragmentDoc,
+    fragmentName: 'useDefaultHomeId_user',
+    data: { __typename: 'User', id: 'user-1', defaultHomeId: homeId },
+  });
 }
 
-function buildGetHomesMock(
-  homes: Array<ReturnType<typeof buildHomeNode>>,
-): MockFor<typeof GetHomesDocument> {
-  return {
-    request: {
-      query: GetHomesDocument,
-      variables: () => true,
-    },
-    result: {
-      data: {
-        me: {
-          __typename: 'User',
-          id: 'user-1',
-          homesConnection: {
-            __typename: 'HomeConnection',
-            totalCount: homes.length,
-            edges: homes.map(node => ({
-              __typename: 'HomeEdge',
-              cursor: node.id,
-              node,
-            })),
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-          },
-        },
-      },
-    },
-    // The hook fires the lazy query at most once per "init" cycle; mark
-    // unlimited usage so both initial fetches and refetches consume the same
-    // mock (the test scenarios don't need to differentiate).
-    maxUsageCount: 10,
-  };
+const selected = (homeId: string | null, pantryId: string | null = null) =>
+  useStore.setState({ selectedHomeId: homeId, selectedPantryId: pantryId });
+
+const selection = () => {
+  const { selectedHomeId, selectedPantryId, isHomeSelectionReady } =
+    useStore.getState();
+  return { selectedHomeId, selectedPantryId, isHomeSelectionReady };
+};
+
+async function renderDefaultHome(defaultHomeId: string | null) {
+  const cache = makeCache();
+  defaultIs(cache, defaultHomeId);
+  const rendered = renderHookWithApollo(() => useDefaultHome(), { cache });
+  await drainTimers();
+  return { ...rendered, cache };
 }
+
+let catchUp: jest.SpyInstance;
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockStoreState.selectedHomeId = null;
-  mockStoreState.selectedPantryId = null;
-  mockStoreState.isHomeSelectionReady = false;
-  mockStoreState.hasInitializedHomeData = false;
+  jest.useFakeTimers();
+  catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'member@example.com',
+      emailVerified: true,
+      onBoarded: true,
+    },
+    accessToken: 'access',
+    refreshToken: 'refresh',
+    isOnline: true,
+    apiReachable: true,
+    selectedHomeId: null,
+    selectedPantryId: null,
+    isHomeSelectionReady: false,
+  });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  catchUp.mockRestore();
 });
 
 describe('useDefaultHome', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
-
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
   it('selects the account default when nothing is selected', async () => {
-    renderHookWithApollo(() => useDefaultHome(), {
-      operationMocks: [
-        buildGetHomesMock([buildHomeNode({ id: 'home-1', isDefault: true })]),
-      ],
-    });
+    holdAll([home('home-1')]);
 
-    await drainTimers();
-    expect(mockStoreState.setSelectedHomeId).toHaveBeenCalledWith('home-1');
+    await renderDefaultHome('home-1');
+
+    expect(selection()).toEqual({
+      selectedHomeId: 'home-1',
+      selectedPantryId: 'home-1-pantry',
+      isHomeSelectionReady: true,
+    });
   });
 
-  it('refetches once when a home is selected but the list came back empty', async () => {
-    // Onboarding creates the home AFTER the hook's single fetch has already
-    // run, so the cached connection is an empty list while a home is selected.
-    // Left alone, the home never resolves and every consumer reading it from
-    // that list shows its "no home" fallback for the rest of the session.
-    mockStoreState.selectedHomeId = 'home-1';
+  it('asks the feed once when a home is selected but none is held, and follows what lands', async () => {
+    // Onboarding creates the home after the homes were read: the selection
+    // names a home the device does not hold yet.
+    holdAll([]);
+    selected('home-1');
 
-    renderHookWithApollo(() => useDefaultHome(), {
-      operationMocks: [
-        { ...buildGetHomesMock([]), maxUsageCount: 1 },
-        buildGetHomesMock([
-          buildHomeNode({
-            id: 'home-1',
-            isDefault: true,
-            pantries: [{ id: 'pantry-1', isDefault: true }],
-          }),
-        ]),
-      ],
-    });
+    await renderDefaultHome('home-1');
+    expect(catchUp).toHaveBeenCalledTimes(1);
 
-    // Only the refetched list names the home's pantry.
+    act(() => holdAll([{ id: 'home-1', pantries: [{ id: 'pantry-1' }] }]));
     await drainTimers();
-    expect(mockStoreState.setSelectedPantryId).toHaveBeenCalledWith('pantry-1');
+
+    expect(useStore.getState().selectedPantryId).toBe('pantry-1');
   });
 
-  it('does not keep refetching when the account genuinely has no homes', async () => {
-    mockStoreState.selectedHomeId = 'home-1';
+  it('does not keep asking when the account genuinely has no homes', async () => {
+    holdAll([]);
+    selected('home-1');
 
-    const { fired, mock } = recordMock(GetHomesDocument, {
-      data: {
-        me: {
-          __typename: 'User',
-          id: 'user-1',
-          homesConnection: {
-            __typename: 'HomeConnection',
-            totalCount: 0,
-            edges: [],
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-          },
-        },
-      },
-    });
-
-    renderHookWithApollo(() => useDefaultHome(), {
-      operationMocks: [mock],
-    });
-
-    // Initial fetch plus exactly one self-heal attempt — the empty result
-    // must not feed back into another refetch.
+    await renderDefaultHome(null);
     await drainTimers();
-    expect(fired).toHaveLength(2);
-    expect(mockStoreState.setIsHomeSelectionReady).toHaveBeenCalledWith(true);
-    expect(fired).toHaveLength(2);
+
+    expect(catchUp).toHaveBeenCalledTimes(1);
+    expect(useStore.getState().isHomeSelectionReady).toBe(true);
   });
 
-  it('sets early ready when persisted home/pantry IDs exist', async () => {
-    mockStoreState.selectedHomeId = 'home-1';
-    mockStoreState.selectedPantryId = 'pantry-1';
-    mockStoreState.isHomeSelectionReady = false;
-
-    renderHookWithApollo(() => useDefaultHome(), {
-      operationMocks: [buildGetHomesMock([])],
-    });
-
-    await drainTimers();
-    expect(mockStoreState.setIsHomeSelectionReady).toHaveBeenCalledWith(true);
-  });
-
-  // The quick check reads the one list every reader of a home's pantries
-  // shares, so a home the homes query holds answers it, default or not.
-  it('checks a persisted pantry against the list the homes query holds', () => {
-    const cache = makeCache();
-    const home = buildHomeNode({
-      id: 'home-2',
-      pantries: [{ id: 'pantry-2', isDefault: true }],
-    });
-    const homes = buildGetHomesMock([home]).result;
-    if (!homes || !('data' in homes) || !homes.data) throw new Error('No data');
-    seedQuery(cache, { query: GetHomesDocument, data: homes.data });
-
-    const held = cache.readFragment({
-      id: 'Home:home-2',
-      fragment: UseDefaultHome_HomeFragmentDoc,
-    });
-
-    expect(held?.pantriesConnection.edges.map(edge => edge.node.id)).toEqual([
-      'pantry-2',
+  it('is ready at once when the persisted pair checks out', async () => {
+    holdAll([
+      { id: 'home-1', pantries: [{ id: 'pantry-1', isDefault: true }] },
     ]);
+    selected('home-1', 'pantry-1');
+
+    await renderDefaultHome('home-1');
+
+    expect(selection()).toEqual({
+      selectedHomeId: 'home-1',
+      selectedPantryId: 'pantry-1',
+      isHomeSelectionReady: true,
+    });
   });
 
-  it('does not set early ready when already ready', () => {
-    mockStoreState.selectedHomeId = 'home-1';
-    mockStoreState.selectedPantryId = 'pantry-1';
-    mockStoreState.isHomeSelectionReady = true;
+  it('is not ready while no home is held to check a selection against', () => {
+    selected('home-1');
 
-    renderHookWithApollo(() => useDefaultHome(), {
-      operationMocks: [buildGetHomesMock([])],
-    });
+    renderHookWithApollo(() => useDefaultHome());
 
-    // Should not call setIsHomeSelectionReady since already ready
-    expect(mockStoreState.setIsHomeSelectionReady).not.toHaveBeenCalled();
-  });
-
-  it('does not set early ready when no selectedPantryId', () => {
-    mockStoreState.selectedHomeId = 'home-1';
-    mockStoreState.selectedPantryId = null;
-    mockStoreState.isHomeSelectionReady = false;
-
-    renderHookWithApollo(() => useDefaultHome(), {
-      operationMocks: [buildGetHomesMock([])],
-    });
-
-    expect(mockStoreState.setIsHomeSelectionReady).not.toHaveBeenCalledWith(
-      true,
-    );
+    expect(useStore.getState().isHomeSelectionReady).toBe(false);
   });
 
   describe('home selection ready state', () => {
-    it('sets ready when no homes exist and query was called', async () => {
-      renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [buildGetHomesMock([])],
-      });
+    it('is ready when the account has no homes', async () => {
+      holdAll([]);
 
-      await drainTimers();
-      expect(mockStoreState.setIsHomeSelectionReady).toHaveBeenCalledWith(true);
+      await renderDefaultHome(null);
+
+      expect(useStore.getState().isHomeSelectionReady).toBe(true);
     });
 
-    it('sets ready when valid home is selected', async () => {
-      mockStoreState.selectedHomeId = 'home-1';
-      renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([buildHomeNode({ id: 'home-1', isDefault: true })]),
+    it("does not repoint a pantry while the home's pantries are not held", async () => {
+      // Only the home is read: its pantries could still name this one.
+      heldReplicaWrites()?.applyServer({
+        rows: [
+          {
+            table: 'home',
+            row: { __typename: 'Home', id: 'home-1', version: 1, name: 'Home' },
+          },
         ],
       });
+      holdScopes(SyncScopeKind.Home, ['home-1']);
+      selected('home-1', 'pantry-11');
 
-      await drainTimers();
-      expect(mockStoreState.setIsHomeSelectionReady).toHaveBeenCalledWith(true);
-    });
+      await renderDefaultHome('home-1');
 
-    it('does not repoint a pantry merely missing from a TRUNCATED page', async () => {
-      // A page answers "is it on this page", not "does it exist". Judged
-      // against the page, a home's eleventh pantry was stale on every launch.
-      mockStoreState.selectedHomeId = 'home-1';
-      mockStoreState.selectedPantryId = 'pantry-11';
-
-      renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([
-            buildHomeNode({
-              id: 'home-1',
-              isDefault: true,
-              pantries: [
-                { id: 'pantry-1', isDefault: true },
-                { id: 'pantry-2', isDefault: false },
-              ],
-              totalCount: 12,
-            }),
-          ]),
-        ],
+      expect(selection()).toEqual({
+        selectedHomeId: 'home-1',
+        selectedPantryId: 'pantry-11',
+        isHomeSelectionReady: true,
       });
-
-      await drainTimers();
-      expect(mockStoreState.setIsHomeSelectionReady).toHaveBeenCalledWith(true);
-
-      expect(mockStoreState.setSelectedPantryId).not.toHaveBeenCalledWith(
-        'pantry-1',
-      );
     });
 
     it('repoints a persisted pantry that belongs to another home, and holds ready until it does', async () => {
-      // `selectedPantryId` is persisted next to `selectedHomeId`, so a cold
-      // start can restore a pantry from a home the user has since left. Ready
-      // opens `usePantryQuery`'s gate, so flipping it on a valid HOME alone
-      // sent `GetPantry` for a pantry the user cannot read.
-      mockStoreState.selectedHomeId = 'home-1';
-      mockStoreState.selectedPantryId = 'pantry-from-a-home-i-left';
-
-      renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([
-            buildHomeNode({
-              id: 'home-1',
-              isDefault: true,
-              pantries: [
-                { id: 'pantry-1', isDefault: false },
-                { id: 'pantry-2', isDefault: true },
-              ],
-            }),
-          ]),
-        ],
-      });
-
-      // Repointed at the selected home's OWN default, not merely nulled.
-      await drainTimers();
-      expect(mockStoreState.setSelectedPantryId).toHaveBeenCalledWith(
-        'pantry-2',
-      );
-
-      // Repointed, never evicted: that pantry is usually a live pantry of
-      // another home, and evicting it empties THAT home's connection.
-      const { safeEvictMany } = jest.requireMock('#apollo/utils/cacheUpdaters');
-      expect(safeEvictMany).not.toHaveBeenCalledWith(
-        expect.anything(),
-        expect.arrayContaining([
-          expect.objectContaining({ id: 'pantry-from-a-home-i-left' }),
-        ]),
-      );
-
-      // And ready was never flipped while the stale id was still in place.
-      const readyCallIndex =
-        mockStoreState.setIsHomeSelectionReady.mock.calls.findIndex(
-          ([value]) => value === true,
-        );
-      const repointCallOrder =
-        mockStoreState.setSelectedPantryId.mock.invocationCallOrder[0];
-      if (readyCallIndex !== -1) {
-        expect(
-          mockStoreState.setIsHomeSelectionReady.mock.invocationCallOrder[
-            readyCallIndex
+      // A cold start can restore a pantry from a home the person has since
+      // left; ready opens the pantry read, so it waits for the repoint.
+      holdAll([
+        {
+          id: 'home-1',
+          pantries: [
+            { id: 'pantry-1', isDefault: false },
+            { id: 'pantry-2', isDefault: true },
           ],
-        ).toBeGreaterThan(repointCallOrder!);
-      }
+        },
+      ]);
+      selected('home-1', 'pantry-from-a-home-i-left');
+      const seen: Array<{ pantry: string | null; ready: boolean }> = [];
+      const unsubscribe = useStore.subscribe(state => {
+        seen.push({
+          pantry: state.selectedPantryId,
+          ready: state.isHomeSelectionReady,
+        });
+      });
+
+      await renderDefaultHome('home-1');
+      unsubscribe();
+
+      expect(useStore.getState().selectedPantryId).toBe('pantry-2');
+      expect(
+        seen.filter(
+          ({ pantry, ready }) =>
+            ready && pantry === 'pantry-from-a-home-i-left',
+        ),
+      ).toEqual([]);
     });
   });
 
-  describe('default pantry extraction', () => {
-    it('extracts default pantry from homes data', async () => {
-      renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([
-            buildHomeNode({
-              id: 'home-1',
-              isDefault: true,
-              pantries: [
-                { id: 'pantry-1' },
-                { id: 'pantry-2', isDefault: true },
-              ],
-            }),
-          ]),
-        ],
-      });
+  describe('default pantry', () => {
+    it("selects the default home's default pantry", async () => {
+      holdAll([
+        {
+          id: 'home-1',
+          pantries: [{ id: 'pantry-1' }, { id: 'pantry-2', isDefault: true }],
+        },
+      ]);
 
-      await drainTimers();
-      expect(mockStoreState.setSelectedPantryId).toHaveBeenCalledWith(
-        'pantry-2',
-      );
+      await renderDefaultHome('home-1');
+
+      expect(useStore.getState().selectedPantryId).toBe('pantry-2');
     });
 
-    it('falls back to first pantry when no default marked', async () => {
-      renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([
-            buildHomeNode({
-              id: 'home-1',
-              isDefault: true,
-              pantries: [{ id: 'pantry-1' }],
-            }),
-          ]),
-        ],
-      });
+    it('falls back to the first pantry when none is marked default', async () => {
+      holdAll([{ id: 'home-1', pantries: [{ id: 'pantry-1' }] }]);
 
-      await drainTimers();
-      expect(mockStoreState.setSelectedPantryId).toHaveBeenCalledWith(
-        'pantry-1',
-      );
+      await renderDefaultHome('home-1');
+
+      expect(useStore.getState().selectedPantryId).toBe('pantry-1');
     });
   });
 
-  describe('sync remote defaults on mismatch (invitation acceptance restart)', () => {
-    it('restores selectedHomeId to remoteDefaultHomeId when they differ', async () => {
-      mockStoreState.selectedHomeId = 'accepted-home';
-      mockStoreState.selectedPantryId = 'accepted-pantry';
+  describe('the account default on a restart', () => {
+    it('restores the default over a home selected last session', async () => {
+      // An accepted invitation selects its home, but not as the default.
+      holdAll([home('default-home'), home('accepted-home')]);
+      selected('accepted-home', 'accepted-home-pantry');
 
-      renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([
-            buildHomeNode({
-              id: 'default-home',
-              isDefault: true,
-              pantries: [{ id: 'default-pantry', isDefault: true }],
-            }),
-            buildHomeNode({
-              id: 'accepted-home',
-              isDefault: false,
-              pantries: [{ id: 'accepted-pantry', isDefault: true }],
-            }),
-          ]),
-        ],
+      await renderDefaultHome('default-home');
+
+      expect(selection()).toEqual({
+        selectedHomeId: 'default-home',
+        selectedPantryId: 'default-home-pantry',
+        isHomeSelectionReady: true,
       });
-
-      await drainTimers();
-      expect(mockStoreState.setSelectedHomeId).toHaveBeenCalledWith(
-        'default-home',
-      );
-      // Pantry sync happens in the same effect tick as the home sync
-      await drainTimers();
-      expect(mockStoreState.setSelectedPantryId).toHaveBeenCalledWith(
-        'default-pantry',
-      );
     });
 
-    it('does not restore when selectedHomeId matches remoteDefaultHomeId (explicit default)', async () => {
-      mockStoreState.selectedHomeId = 'home-1';
-      mockStoreState.selectedPantryId = 'pantry-1';
+    it('keeps a selection that is the default', async () => {
+      holdAll([home('home-1')]);
+      selected('home-1', 'home-1-pantry');
 
-      renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([
-            buildHomeNode({
-              id: 'home-1',
-              isDefault: true,
-              pantries: [{ id: 'pantry-1', isDefault: true }],
-            }),
-          ]),
-        ],
+      await renderDefaultHome('home-1');
+
+      expect(selection()).toEqual({
+        selectedHomeId: 'home-1',
+        selectedPantryId: 'home-1-pantry',
+        isHomeSelectionReady: true,
       });
-
-      // Allow effects to settle
-      await drainTimers();
-      expect(mockStoreState.setIsHomeSelectionReady).toHaveBeenCalled();
-
-      expect(mockStoreState.setSelectedHomeId).not.toHaveBeenCalled();
-      expect(mockStoreState.setSelectedPantryId).not.toHaveBeenCalled();
     });
 
-    it('skips restore when remoteDefaultHomeId is null', async () => {
-      mockStoreState.selectedHomeId = 'some-home';
+    it('keeps the selection with no account default', async () => {
+      holdAll([{ id: 'some-home' }]);
+      selected('some-home');
 
-      renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([
-            buildHomeNode({
-              id: 'some-home',
-              isDefault: false,
-              pantries: [],
-            }),
-          ]),
-        ],
-      });
+      await renderDefaultHome(null);
 
-      // Allow effects to settle by waiting for ready state
-      await drainTimers();
-      expect(mockStoreState.setIsHomeSelectionReady).toHaveBeenCalled();
-
-      // No remote default → no restore via the first sync effect
-      expect(mockStoreState.setSelectedHomeId).not.toHaveBeenCalled();
+      expect(useStore.getState().selectedHomeId).toBe('some-home');
     });
   });
 
-  describe('a first home with no server default', () => {
+  describe('a first home with no account default', () => {
     // The server makes a first created or joined home the default itself; a
     // sync sent from here raced the create and was refused.
     const recordMarkDefault = () =>
-      recordMock(MarkHomeAsDefaultDocument, {
-        data: {
-          markHomeAsDefault: {
-            __typename: 'MarkHomeAsDefaultPayload',
-            settings: { __typename: 'UserSettings', id: 'settings-1' },
-            defaultPantry: null,
-          },
-        },
-      });
+      recordMock(MarkHomeAsDefaultDocument, { data: {} });
 
     it('is selected locally and never sent to MarkHomeAsDefault', async () => {
       const markDefault = recordMarkDefault();
+      holdAll([home('new-home')]);
+      const cache = makeCache();
+      defaultIs(cache, null);
 
       renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([
-            buildHomeNode({
-              id: 'new-home',
-              isDefault: false,
-              pantries: [{ id: 'new-pantry', isDefault: true }],
-            }),
-          ]),
-          markDefault.mock,
-        ],
+        cache,
+        operationMocks: [markDefault.mock],
       });
-
       await drainTimers();
-      expect(mockStoreState.setSelectedHomeId).toHaveBeenCalledWith('new-home');
-      expect(mockStoreState.setSelectedPantryId).toHaveBeenCalledWith(
-        'new-pantry',
-      );
+
+      expect(selection()).toEqual({
+        selectedHomeId: 'new-home',
+        selectedPantryId: 'new-home-pantry',
+        isHomeSelectionReady: true,
+      });
       expect(markDefault.fired).toEqual([]);
     });
 
     it('stays unsent once that home is already selected', async () => {
-      mockStoreState.selectedHomeId = 'invited-home';
       const markDefault = recordMarkDefault();
+      holdAll([home('invited-home')]);
+      selected('invited-home');
+      const cache = makeCache();
+      defaultIs(cache, null);
 
       renderHookWithApollo(() => useDefaultHome(), {
-        operationMocks: [
-          buildGetHomesMock([
-            buildHomeNode({
-              id: 'invited-home',
-              isDefault: false,
-              pantries: [{ id: 'invited-pantry', isDefault: true }],
-            }),
-          ]),
-          markDefault.mock,
-        ],
+        cache,
+        operationMocks: [markDefault.mock],
       });
-
       await drainTimers();
-      expect(mockStoreState.setIsHomeSelectionReady).toHaveBeenCalledWith(true);
+
+      expect(useStore.getState().isHomeSelectionReady).toBe(true);
       expect(markDefault.fired).toEqual([]);
     });
   });
 
   describe('when the account default changes after a selection was made', () => {
-    // The store as the app holds it: what is selected is what the next render reads.
-    beforeEach(() => {
-      mockStoreState.setSelectedHomeId.mockImplementation(
-        (id: string | null) => {
-          mockStoreState.selectedHomeId = id;
-        },
-      );
-      mockStoreState.setSelectedPantryId.mockImplementation(
-        (id: string | null) => {
-          mockStoreState.selectedPantryId = id;
-        },
-      );
-    });
-
-    const homesOf = (homes: Array<ReturnType<typeof buildHomeNode>>) => {
-      const { result } = buildGetHomesMock(homes);
-      if (!result || !('data' in result) || !result.data) {
-        throw new Error('No data');
-      }
-      return result.data;
-    };
-    const home = (id: string, isDefault = false) =>
-      buildHomeNode({
-        id,
-        isDefault,
-        pantries: [{ id: `${id}-pantry`, isDefault: true }],
-      });
-
     /**
-     * Renders on a cache holding `held`, runs `meanwhile` (what the user does
-     * before the answer), then lands `answered` as a resync would.
+     * Renders over `held` with `before` the default, runs `meanwhile` (what
+     * the person does before the answer), then lands `answered` with `after`
+     * the default, as a resync would.
      */
     const startThenAnswer = async (
-      held: Array<ReturnType<typeof buildHomeNode>>,
-      answered: Array<ReturnType<typeof buildHomeNode>>,
+      [held, before]: [Held[], string],
+      [answered, after]: [Held[], string],
       meanwhile: () => void = () => undefined,
     ) => {
-      const cache = makeCache();
-      seedQuery(cache, { query: GetHomesDocument, data: homesOf(held) });
-      const { rerender } = renderHookWithApollo(() => useDefaultHome(), {
-        cache,
-        operationMocks: [],
+      holdAll(held);
+      const { cache } = await renderDefaultHome(before);
+      act(() => {
+        meanwhile();
       });
-      const settle = async () => {
-        for (let pass = 0; pass < 4; pass += 1) {
-          rerender({});
-          await drainTimers();
-        }
-      };
-      await settle();
-      meanwhile();
-      await settle();
-      seedQuery(cache, { query: GetHomesDocument, data: homesOf(answered) });
-      await settle();
+      await drainTimers();
+      const kept = new Set(answered.map(({ id }) => id));
+      act(() => {
+        heldReplicaWrites()?.applyServer({
+          removed: held
+            .filter(({ id }) => !kept.has(id))
+            .map(({ id }) => ({ table: 'home', id })),
+        });
+        holdAll(answered);
+        defaultIs(cache, after);
+      });
+      await drainTimers();
     };
 
     it('follows the new default once the server answers for a deleted selection', async () => {
-      mockStoreState.selectedHomeId = 'deleted';
-      mockStoreState.selectedPantryId = 'deleted-pantry';
+      selected('deleted', 'deleted-pantry');
 
       await startThenAnswer(
-        [home('deleted', true), home('kept')],
-        [home('kept'), home('fresh', true)],
+        [[home('deleted'), home('kept')], 'deleted'],
+        [[home('kept'), home('fresh')], 'fresh'],
       );
 
-      expect(mockStoreState.selectedHomeId).toBe('fresh');
-      expect(mockStoreState.selectedPantryId).toBe('fresh-pantry');
+      expect(useStore.getState().selectedHomeId).toBe('fresh');
+      expect(useStore.getState().selectedPantryId).toBe('fresh-pantry');
     });
 
     it('follows a default changed on another device', async () => {
-      mockStoreState.selectedHomeId = 'old';
-      mockStoreState.selectedPantryId = 'old-pantry';
+      selected('old', 'old-pantry');
 
       await startThenAnswer(
-        [home('old', true), home('other')],
-        [home('old'), home('other', true)],
+        [[home('old'), home('other')], 'old'],
+        [[home('old'), home('other')], 'other'],
       );
 
-      expect(mockStoreState.selectedHomeId).toBe('other');
-      expect(mockStoreState.selectedPantryId).toBe('other-pantry');
+      expect(useStore.getState().selectedHomeId).toBe('other');
+      expect(useStore.getState().selectedPantryId).toBe('other-pantry');
     });
 
     it('follows the server past a default deleted here, from the stand-in picked meanwhile', async () => {
-      mockStoreState.selectedHomeId = 'deleted';
-      mockStoreState.selectedPantryId = 'deleted-pantry';
+      selected('deleted', 'deleted-pantry');
 
       await startThenAnswer(
-        [home('deleted', true), home('stand-in'), home('picked')],
-        [home('stand-in'), home('picked', true)],
-        () => {
-          mockStoreState.selectedHomeId = 'stand-in';
-          mockStoreState.selectedPantryId = 'stand-in-pantry';
-        },
+        [[home('deleted'), home('stand-in'), home('picked')], 'deleted'],
+        [[home('stand-in'), home('picked')], 'picked'],
+        () => selected('stand-in', 'stand-in-pantry'),
       );
 
-      expect(mockStoreState.selectedHomeId).toBe('picked');
-      expect(mockStoreState.selectedPantryId).toBe('picked-pantry');
+      expect(useStore.getState().selectedHomeId).toBe('picked');
+      expect(useStore.getState().selectedPantryId).toBe('picked-pantry');
     });
 
     it('leaves a home picked this session, as a join or a deep link picks one', async () => {
-      mockStoreState.selectedHomeId = 'old';
-      mockStoreState.selectedPantryId = 'old-pantry';
+      selected('old', 'old-pantry');
 
       await startThenAnswer(
-        [home('old', true), home('joined'), home('other')],
-        [home('old'), home('joined'), home('other', true)],
-        () => {
-          mockStoreState.selectedHomeId = 'joined';
-          mockStoreState.selectedPantryId = 'joined-pantry';
-        },
+        [[home('old'), home('joined'), home('other')], 'old'],
+        [[home('old'), home('joined'), home('other')], 'other'],
+        () => selected('joined', 'joined-pantry'),
       );
 
-      expect(mockStoreState.selectedHomeId).toBe('joined');
-      expect(mockStoreState.selectedPantryId).toBe('joined-pantry');
+      expect(useStore.getState().selectedHomeId).toBe('joined');
+      expect(useStore.getState().selectedPantryId).toBe('joined-pantry');
     });
   });
 });

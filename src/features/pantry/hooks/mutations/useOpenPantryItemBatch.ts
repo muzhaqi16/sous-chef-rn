@@ -23,7 +23,6 @@ export function useOpenPantryItemBatch({
   const openBatch = async (batchId: string): Promise<boolean> => {
     const settled = await markOpened.send(
       {
-        today: todayKey(),
         input: {
           id: batchId,
           today: todayKey(),

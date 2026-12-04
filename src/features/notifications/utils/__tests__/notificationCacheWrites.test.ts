@@ -18,17 +18,15 @@ import {
   Priority,
 } from '#graphql/generated/schemaTypes';
 import type { QueryDataFor } from '#/test-utils/apolloMockProvider';
-import { UseNotificationsOnLaunch_NotificationFragmentDoc } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
 import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
 import {
   applyAllNotificationsRead,
-  addNotificationToFeed,
   applyNotificationRead,
   applyNotificationRemoved,
   cachedUnreadNotificationIds,
   readNotificationStatus,
 } from '../notificationCacheWrites';
-import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
+import { seedQuery } from '#/test-utils/apolloMockProvider';
 
 const USER = 'me';
 
@@ -99,14 +97,6 @@ const seed = (
   });
 };
 
-const feed = (cache: InMemoryCache) =>
-  cache
-    .readQuery({
-      query: GetNotificationsDocument,
-      variables: { filter: undefined, first: 30 },
-    })
-    ?.me?.notificationsConnection.edges.map(edge => edge.node.id);
-
 const badge = (cache: InMemoryCache): number =>
   cache.readQuery({ query: NotificationSummaryDocument })?.me
     ?.notificationSummary?.unreadCount ?? -1;
@@ -149,25 +139,6 @@ describe('notification cache writes', () => {
 
     applyNotificationRemoved(cache, '1');
     expect(badge(cache)).toBe(0);
-  });
-
-  it('a live arrival joins the feed without touching the badge', () => {
-    seed(cache, [['1', NotificationStatus.Sent]], 1);
-    // The subscription normalizes the entity; only the edge and badge are ours.
-    seedFragment(cache, {
-      id: 'Notification:2',
-      fragment: UseNotificationsOnLaunch_NotificationFragmentDoc,
-      fragmentName: 'useNotificationsOnLaunch_notification',
-      data: node('2', NotificationStatus.Sent),
-    });
-
-    addNotificationToFeed(cache, USER, '2', NotificationCategory.Pantry);
-
-    expect(feed(cache)).toEqual(['2', '1']);
-    // The count is re-seeded from the server on this path — see
-    // `useNotificationListener`. Applying a delta here as well would
-    // double-count it.
-    expect(badge(cache)).toBe(1);
   });
 
   it('marks every cached unread row read and zeroes the badge', () => {

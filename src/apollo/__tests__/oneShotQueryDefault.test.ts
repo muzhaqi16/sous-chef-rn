@@ -33,36 +33,24 @@ const NETWORK_ONLY_CALLERS: Record<string, string> = {
     'a stale write is judged by the row as the server holds it now',
   'hooks/utils/fetchPage.ts':
     'a page is never answered from the list the cache already merged',
-  'features/notifications/hooks/useNotifications.ts':
-    'reseeds the unread count from the server, which owns it',
   'features/mealPlan/hooks/useGenerateShoppingList.ts':
     'picks up ingredient links a server job wrote after the plan was cached',
   'features/auth/hooks/useVerifyEmail.ts':
     "confirms the signed-in account's verification, which the cache holds stale",
   'features/home/hooks/useJoinHomeByCode.ts':
     'loads the joined home into a list no screen may be watching',
-  'features/pantry/hooks/useHybridSearch.ts':
-    'the server leg of a hybrid search; the local leg already answered',
   'services/biometric/deviceCredential.ts':
     'device credentials must not be read stale',
   'apollo/offlineQueue/queueManager.ts':
     "a unit's current id, asked after a refusal named the cached one retired",
-  'services/subscriptions/fetchEventEntity.ts':
-    'reads back the entity an event just named',
   'hooks/data/useDataPreloading.ts':
     'a time-to-live refresh; a cached answer must not be stamped fresh',
   'features/catalog/hooks/useUnitAutocomplete.ts':
     'a time-to-live refresh; a cached answer must not be stamped fresh',
   'apollo/utils/unitSystemAnswers.ts':
     'what SYSTEM means after a locale change; the cached answer is the old one',
-  'features/shoppingList/offline/listFeed.ts':
-    "a feed pull or full read is the server's answer; a cached one replays the last page",
-  'features/pantry/offline/pantryFeed.ts':
-    'a feed pull or full read, and the summary re-read for counts a pull never carries',
   'features/recipes/hooks/useRecipeIngredientMatching.ts':
     "a cook's rows past its answer's page, while it is still the recipe's newest log",
-  'features/home/offline/homeFeed.ts':
-    'a feed pull or full read, and the summary that lists new rows with the values and people a pull never carries',
 };
 
 describe('the one-shot query default', () => {

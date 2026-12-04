@@ -18,6 +18,7 @@ import { useShoppingListScreen } from '../useShoppingListScreen';
 
 jest.mock('#store/useAppStore', () => ({
   useUser: () => ({ id: 'user-1' }),
+  useUserId: () => 'user-1',
 }));
 
 jest.mock('#components/atoms/CachedImage', () => ({

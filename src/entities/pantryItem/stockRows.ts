@@ -14,9 +14,8 @@ import {
   shownStock,
 } from './stockDisplay';
 
-// The replica's counterpart of `stock.ts`: the same figures by the same
-// `stockDisplay` rules, read from and written to a stack's row. It goes with
-// Apollo's path, once only the replica holds stacks.
+// A stack's figures as a write moves them on its row, by the server's
+// `stockDisplay` rules, until the server's own row replaces them.
 
 type StackRow = PantryItemFields;
 type ShownAmount = StackRow['displayAmount'];
@@ -98,10 +97,10 @@ const heldInside = (
 
 /**
  * A stack's `heldQuantity` moved to `heldQuantity`, with `displayAmount`,
- * `stockBreakdown` and `amountLeft` by the server's rules, as `writeHeldStock`
- * writes them. `shown` states the display itself, for an amount given in a
- * unit the stack shows in. `row` is the stack as it is before the move, its
- * contents (net weight, portions) as they are after it.
+ * `stockBreakdown` and `amountLeft` by the server's rules. `shown` states the
+ * display itself, for an amount given in a unit the stack shows in. `row` is
+ * the stack as it is before the move, its contents (net weight, portions) as
+ * they are after it.
  */
 export function heldStockFields(
   row: StackRow,
@@ -173,7 +172,7 @@ function movedContents(
   };
 }
 
-/** A stack's figures moved by `delta` tracking units, as `bumpStock` moves them. */
+/** A stack's figures moved by `delta` tracking units. */
 export function bumpStockFields(
   row: StackRow,
   delta: number,
@@ -217,9 +216,9 @@ export function heldStockAt(
 }
 
 /**
- * A use stated in what a package holds, as `drawInside` moves it: by
- * subtraction in the same unit. Null for any other unit, which waits for the
- * server; and for a stack counted by weight, which has no package to open.
+ * A use stated in what a package holds, by subtraction in the same unit. Null
+ * for any other unit, which waits for the server; and for a stack counted by
+ * weight, which has no package to open.
  */
 export function drawInsideFields(
   row: StackRow,

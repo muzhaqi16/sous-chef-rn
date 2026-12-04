@@ -22,7 +22,6 @@ import { UnitType } from '#graphql/generated/schemaTypes';
 import { generateEntityId } from '#utils/generateEntityId';
 import { errorService } from '#services/errorService';
 import { useTranslation } from '#i18n';
-import { todayKey } from '#utils/dateUtils';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import {
   correctPantryItemPackageSizeWrite,
@@ -80,7 +79,6 @@ export function useCorrectPackageSize() {
     if (unitType === UnitType.Count && item.portionUnitId !== unitId) {
       const settled = await update.send(
         {
-          today: todayKey(),
           input: {
             id: pantryItemId,
             version: item.version,
@@ -123,7 +121,6 @@ export function useCorrectPackageSize() {
 
     const settled = await correct.send(
       {
-        today: todayKey(),
         input: {
           batchId,
           correction:

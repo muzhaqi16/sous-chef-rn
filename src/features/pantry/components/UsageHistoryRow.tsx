@@ -19,7 +19,6 @@ const SYSTEM_REASON_KEY: Record<AdjustmentKind, TranslationKey | null> = {
   [AdjustmentKind.User]: null,
   [AdjustmentKind.StackMerge]: 'adjustQuantity.systemReason.stackMerged',
   [AdjustmentKind.StackPurged]: 'adjustQuantity.systemReason.stackPurged',
-  [AdjustmentKind.StackRemoved]: 'adjustQuantity.systemReason.stackRemoved',
 };
 
 /**

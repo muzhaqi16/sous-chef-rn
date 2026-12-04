@@ -27,11 +27,9 @@ import {
   TopLevelErrorCode,
   type CreateMealPlanItemInput,
 } from '#graphql/generated/schemaTypes';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { getVersionConflictMessage } from '#utils/errors/versionConflict';
 import { t } from '#i18n';
 import { readPlanSource } from '#features/mealPlan/cache/derivationSources';
-import { MEAL_PLAN_ITEMS_FIELD } from '#features/mealPlan/cache/mealPlanItem';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import {
@@ -678,42 +676,6 @@ describe('useMealPlanItemActions', () => {
         },
         held,
       });
-
-    it('claims the row against subscription echoes while the delete is in flight', async () => {
-      // The subscription handler's isPendingDelete guard is only reachable
-      // because this registers; without it a stale ITEM_ADDED for the same id
-      // re-adds the meal after the optimistic removal.
-      const claim = jest.spyOn(subscriptionService, 'registerPendingDelete');
-      const del = deleted(true);
-
-      const { result } = renderActions([del.mock]);
-
-      let pending: Promise<unknown> | undefined;
-      act(() => {
-        pending = result.current.deleteItem('mpi-1');
-      });
-
-      // Stops here: a drain runs the claim past its expiry.
-      await act(() => jest.advanceTimersByTimeAsync(0));
-      expect(subscriptionService.isPendingDelete('mpi-1')).toBe(true);
-      // Named by the plan field the meal's edge hangs off.
-      expect(claim).toHaveBeenCalledWith(
-        'mpi-1',
-        PLAN_ID,
-        'MealPlanItem',
-        'MealPlan',
-        MEAL_PLAN_ITEMS_FIELD,
-      );
-      expect(MEAL_PLAN_ITEMS_FIELD).toBe('mealPlanItemsConnection');
-
-      await settledInAct(async () => {
-        del.release();
-        await pending;
-      });
-
-      // Released once the server has answered — the row is gone for good.
-      expect(subscriptionService.isPendingDelete('mpi-1')).toBe(false);
-    });
 
     it('takes the meal off the plan before the server answers, and returns true on success', async () => {
       const del = deleted(true);

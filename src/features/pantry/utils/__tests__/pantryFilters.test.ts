@@ -1,17 +1,5 @@
-import {
-  filterByLocation,
-  locationFilterToQueryFilter,
-  sortOptionToOrderBy,
-} from '../pantryFilters';
-import {
-  PantryItemOrderField,
-  StorageState,
-  SortOrder,
-} from '#graphql/generated/schemaTypes';
-import {
-  PantrySortOption,
-  PantrySortDirection,
-} from '#store/slices/preferenceTypes';
+import { filterByLocation } from '../pantryFilters';
+import { StorageState } from '#graphql/generated/schemaTypes';
 
 describe('filterByLocation', () => {
   const items = [
@@ -79,45 +67,5 @@ describe('filterByLocation', () => {
 
   it('handles empty items array', () => {
     expect(filterByLocation([], 'fridge')).toEqual([]);
-  });
-});
-
-describe('locationFilterToQueryFilter', () => {
-  it('asks the server for exactly what each built-in tab shows', () => {
-    expect(locationFilterToQueryFilter('all')).toBeNull();
-    expect(locationFilterToQueryFilter('fridge')).toEqual({
-      storageState: StorageState.Refrigerated,
-    });
-    expect(locationFilterToQueryFilter('freezer')).toEqual({
-      storageState: StorageState.Frozen,
-    });
-    expect(locationFilterToQueryFilter('pantry')).toEqual({
-      storageState: StorageState.Ambient,
-    });
-    expect(locationFilterToQueryFilter('unassigned')).toEqual({
-      storageState: StorageState.None,
-    });
-  });
-
-  it('treats anything else as a custom storage location', () => {
-    expect(locationFilterToQueryFilter('loc-1')).toEqual({
-      storageLocationId: 'loc-1',
-    });
-  });
-});
-
-describe('sortOptionToOrderBy', () => {
-  it.each([
-    [PantrySortOption.NAME, PantryItemOrderField.ItemName],
-    [PantrySortOption.EXPIRY, PantryItemOrderField.ExpiresOn],
-    [PantrySortOption.QUANTITY, PantryItemOrderField.CurrentQuantity],
-    [PantrySortOption.RECENT, PantryItemOrderField.AddedAt],
-  ])('maps "%s" to the one key %s, in either direction', (option, field) => {
-    expect(sortOptionToOrderBy(option, PantrySortDirection.ASC)).toEqual([
-      { field, direction: SortOrder.Asc },
-    ]);
-    expect(sortOptionToOrderBy(option, PantrySortDirection.DESC)).toEqual([
-      { field, direction: SortOrder.Desc },
-    ]);
   });
 });

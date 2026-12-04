@@ -22,46 +22,28 @@ describe('homeLinkedPermissions', () => {
 
   describe('getPermissionLevel', () => {
     it('returns owner for personal resources (no homeId)', () => {
-      expect(getPermissionLevel({}, false)).toBe('owner');
-      expect(getPermissionLevel({ homeId: null }, false)).toBe('owner');
+      expect(getPermissionLevel({}, false, null)).toBe('owner');
+      expect(getPermissionLevel({ homeId: null }, false, null)).toBe('owner');
     });
 
     it('returns owner when user is the creator of a home resource', () => {
-      const resource = { homeId: 'h1' };
-      expect(getPermissionLevel(resource, true)).toBe('owner');
+      expect(getPermissionLevel({ homeId: 'h1' }, true, null)).toBe('owner');
     });
 
-    it('maps membership role for non-creator home members', () => {
-      const resource = (role: MembershipRole) => ({
-        homeId: 'h1',
-        home: { myMembership: { role } },
-      });
-
-      expect(getPermissionLevel(resource(MembershipRole.Owner), false)).toBe(
-        'owner',
-      );
-      expect(getPermissionLevel(resource(MembershipRole.Admin), false)).toBe(
-        'admin',
-      );
-      expect(getPermissionLevel(resource(MembershipRole.Member), false)).toBe(
-        'editor',
-      );
-      expect(getPermissionLevel(resource(MembershipRole.Guest), false)).toBe(
-        'viewer',
-      );
+    it.each<[MembershipRole, PermissionLevel]>([
+      [MembershipRole.Owner, 'owner'],
+      [MembershipRole.Admin, 'admin'],
+      [MembershipRole.Member, 'editor'],
+      [MembershipRole.Guest, 'viewer'],
+    ])('gives a %s of the home %s', (role, expected) => {
+      expect(getPermissionLevel({ homeId: 'h1' }, false, role)).toBe(expected);
     });
 
     it('returns none when no membership exists', () => {
-      expect(getPermissionLevel({ homeId: 'h1' }, false)).toBe('none');
-      expect(getPermissionLevel({ homeId: 'h1', home: null }, false)).toBe(
+      expect(getPermissionLevel({ homeId: 'h1' }, false, null)).toBe('none');
+      expect(getPermissionLevel({ homeId: 'h1' }, false, undefined)).toBe(
         'none',
       );
-      expect(
-        getPermissionLevel(
-          { homeId: 'h1', home: { myMembership: null } },
-          false,
-        ),
-      ).toBe('none');
     });
   });
 

@@ -4,28 +4,29 @@ import React from 'react';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
-import type { ApolloCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
-import { pantryQueryVariables } from '#features/pantry/hooks/usePantryQuery';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import {
-  type MockDataFor,
+  landListSeed,
+  type MockPart,
   recordMock,
   renderWithApollo,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { homesData } from '#/test-utils/fixtures/homeFixtures';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
 import { t } from '#i18n';
-import { toDateKey, todayKey } from '#utils/dateUtils';
+import { toDateKey } from '#utils/dateUtils';
 import { EXPIRING_SOON_DAYS } from '#domain/expiry';
-import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  MembershipRole,
+  SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { GetHomesDocument } from '#operations/home/home.generated';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
+import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
+import { holdScopes } from '#/test-utils/listRowSeed';
 import {
   homeShoppingList,
   holdListsInReplica,
@@ -57,12 +58,7 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-type PantryAnswer = MockDataFor<typeof GetPantryDocument>;
-type Row = NonNullable<
-  NonNullable<
-    NonNullable<NonNullable<PantryAnswer['pantry']>['itemsConnection']>['edges']
-  >[number]['node']
->;
+type Row = MockPart<PantryItemRow> & { __typename?: 'PantryItem' };
 
 const day = (offset: number) => {
   const date = new Date();
@@ -93,24 +89,11 @@ const emptyJam = row('jam', 'Jam', { quantity: 0, expiresOn: day(1) });
 
 const EVERY_ROW = [eggs, rice, soup, milk, yogurt, salmon, emptyJam];
 
-/** The pantry the feed has read in full, holding `rows`. */
-function holdPantry(cache: ApolloCache, rows: readonly Row[]) {
-  holdHomes([{ id: 'h1', name: 'Home', pantries: ['p1'] }]);
-  seedQuery(cache, {
-    query: GetPantryDocument,
-    variables: pantryQueryVariables('p1', todayKey()),
-    data: {
-      pantry: {
-        id: 'p1',
-        homeId: 'h1',
-        home: { __typename: 'Home', id: 'h1' },
-        itemsConnection: {
-          edges: rows.map(node => ({ node })),
-          pageInfo: { hasNextPage: false, endCursor: null },
-        },
-      },
-    },
-  });
+/** The pantry the feed has read in full, holding `rows`, in a home where the viewer holds `role`. */
+function holdPantry(rows: readonly Row[], role: MembershipRole) {
+  holdHomes([{ id: 'h1', name: 'Home', role, pantries: ['p1'] }]);
+  landListSeed(rows);
+  holdScopes(SyncScopeKind.Pantry, ['p1']);
 }
 
 const addLands = () =>
@@ -145,15 +128,11 @@ function renderScreen({
   held = EVERY_ROW,
 }: Render = {}) {
   landLists([
-    homeShoppingList('list-1', 'Groceries', { role }),
-    homeShoppingList('list-2', 'Weekend', { role }),
+    homeShoppingList('list-1', 'Groceries'),
+    homeShoppingList('list-2', 'Weekend'),
   ]);
   const cache = makeCache();
-  seedQuery(cache, {
-    query: GetHomesDocument,
-    data: homesData([{ id: 'h1', pantries: [{ id: 'p1' }] }]),
-  });
-  holdPantry(cache, held);
+  holdPantry(held, role);
   renderWithApollo(
     <FilteredPantryItems route={{ params: mode ? { mode } : undefined }} />,
     {

@@ -1,5 +1,4 @@
 import { toastService } from '#services/toastService';
-import { GraphQLError } from 'graphql';
 ('use no memo');
 
 // Polyfill requestIdleCallback / cancelIdleCallback for test env
@@ -21,17 +20,18 @@ globalThis.cancelIdleCallback = (handle: number): void => {
   }
 };
 
-import { makeCache } from '#apollo/cache';
 import { act } from '@testing-library/react-native';
 import type { MockFor } from '#/test-utils/apolloMockProvider';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import type { GetStorageLocationsQuery } from '#features/catalog/graphql/storageLocation.generated';
 import {
-  GetStorageLocationsDocument,
   UpdateStorageLocationDocument,
   DeleteStorageLocationDocument,
   MarkStorageLocationAsDefaultDocument,
@@ -87,7 +87,6 @@ function buildLocationNode(
     capacityUnit: null,
     sortOrder: 1,
     isDefault: true,
-    currentItemCount: 0,
     parentLocation: null,
     ...overrides,
   };
@@ -103,54 +102,37 @@ function buildLocationNode(
 function buildUpdatedLocationNode(overrides: Record<string, unknown> = {}) {
   return {
     ...buildLocationNode(overrides),
+    homeId: 'home-1',
     parentLocationId: null,
     ...overrides,
   };
 }
 
-function buildGetLocationsMock(
-  homeId: string = 'home-1',
-): MockFor<typeof GetStorageLocationsDocument> {
-  return {
-    request: {
-      query: GetStorageLocationsDocument,
-      variables: { homeId },
+/** The home's two locations, as the feed lands them. */
+function holdLocations() {
+  holdHomes([{ id: 'home-1', name: 'Home' }]);
+  landListSeed([
+    {
+      ...buildLocationNode({ id: 'loc-1', name: 'Fridge', sortOrder: 1 }),
+      homeId: 'home-1',
     },
-    result: {
-      data: {
-        home: {
-          id: homeId,
-          storageLocationsConnection: {
-            totalCount: 2,
-            edges: [
-              {
-                cursor: 'c1',
-                node: buildLocationNode({
-                  id: 'loc-1',
-                  name: 'Fridge',
-                  sortOrder: 1,
-                  isDefault: true,
-                }),
-              },
-              {
-                cursor: 'c2',
-                node: buildLocationNode({
-                  id: 'loc-2',
-                  name: 'Pantry',
-                  sortOrder: 2,
-                  isDefault: false,
-                }),
-              },
-            ],
-            pageInfo: {
-              hasNextPage: false,
-              endCursor: null,
-            },
-          },
-        },
-      },
+    {
+      ...buildLocationNode({
+        id: 'loc-2',
+        name: 'Pantry',
+        sortOrder: 2,
+        isDefault: false,
+      }),
+      homeId: 'home-1',
     },
-  };
+  ]);
+}
+
+/** Another write renames a location, as the feed lands it. */
+function renameHeld(id: string, name: string) {
+  act(() => {
+    landListSeed([{ __typename: 'StorageLocation', id, version: 2, name }]);
+  });
 }
 
 function buildUpdateLocationMock(
@@ -216,6 +198,7 @@ function buildSetDefaultMock(): MockFor<
           __typename: 'MarkStorageLocationAsDefaultPayload',
           storageLocation: {
             id: 'loc-2',
+            homeId: 'home-1',
             name: 'Pantry',
             isDefault: true,
           },
@@ -225,8 +208,11 @@ function buildSetDefaultMock(): MockFor<
   };
 }
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.useFakeTimers();
+  holdLocations();
 });
 
 afterEach(() => {
@@ -238,10 +224,10 @@ describe('useStorageLocationManagement', () => {
     jest.clearAllMocks();
   });
 
-  it('returns locations from query', async () => {
+  it("returns the home's held locations", async () => {
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
-      { operationMocks: [buildGetLocationsMock()] },
+      {},
     );
 
     await drainTimers();
@@ -250,47 +236,7 @@ describe('useStorageLocationManagement', () => {
     expect(result.current.locations[1]!.name).toBe('Pantry');
   });
 
-  // `errorPolicy: 'ignore'` never populates `error`, for a GraphQL error or a
-  // transport failure alike, so the banner the screen renders could not show.
-  it('reports a failed load in its error state', async () => {
-    const { result } = renderHookWithApollo(
-      () => useStorageLocationManagement('home-1'),
-      {
-        operationMocks: [
-          {
-            request: {
-              query: GetStorageLocationsDocument,
-              variables: { homeId: 'home-1' },
-            },
-            result: {
-              errors: [
-                new GraphQLError('boom', {
-                  extensions: { code: 'INTERNAL_SERVER_ERROR' },
-                }),
-              ],
-            },
-          },
-        ],
-      },
-    );
-
-    await drainTimers();
-    expect(result.current.state).toBe('error');
-  });
-
-  it('returns loading state', async () => {
-    const { result } = renderHookWithApollo(
-      () => useStorageLocationManagement('home-1'),
-      { operationMocks: [buildGetLocationsMock()] },
-    );
-
-    expect(result.current.state).toBe('loading');
-    await drainTimers();
-    expect(result.current.locations).toHaveLength(2);
-    expect(result.current.state).toBe('ready');
-  });
-
-  it('skips query when homeId is undefined', () => {
+  it('reads nothing with no home', () => {
     // No mock — if the query fired, MockedProvider would error
     const { result } = renderHookWithApollo(() =>
       useStorageLocationManagement(undefined),
@@ -300,10 +246,10 @@ describe('useStorageLocationManagement', () => {
     expect(result.current.locations).toEqual([]);
   });
 
-  it('builds tree from flat list when tree query is empty', async () => {
+  it('builds the tree from the flat list', async () => {
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
-      { operationMocks: [buildGetLocationsMock()] },
+      {},
     );
 
     await drainTimers();
@@ -315,7 +261,7 @@ describe('useStorageLocationManagement', () => {
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
       {
-        operationMocks: [buildGetLocationsMock(), buildUpdateLocationMock()],
+        operationMocks: [buildUpdateLocationMock()],
       },
     );
 
@@ -352,7 +298,7 @@ describe('useStorageLocationManagement', () => {
     };
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
-      { operationMocks: [buildGetLocationsMock(), update] },
+      { operationMocks: [update] },
     );
     await drainTimers();
 
@@ -369,10 +315,7 @@ describe('useStorageLocationManagement', () => {
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
       {
-        operationMocks: [
-          buildGetLocationsMock(),
-          buildDeleteLocationMock(true),
-        ],
+        operationMocks: [buildDeleteLocationMock(true)],
       },
     );
 
@@ -389,7 +332,7 @@ describe('useStorageLocationManagement', () => {
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
       {
-        operationMocks: [buildGetLocationsMock(), buildSetDefaultMock()],
+        operationMocks: [buildSetDefaultMock()],
       },
     );
 
@@ -408,10 +351,7 @@ describe('useStorageLocationManagement', () => {
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
       {
-        operationMocks: [
-          buildGetLocationsMock(),
-          buildDeleteLocationMock(true),
-        ],
+        operationMocks: [buildDeleteLocationMock(true)],
       },
     );
 
@@ -429,10 +369,7 @@ describe('useStorageLocationManagement', () => {
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
       {
-        operationMocks: [
-          buildGetLocationsMock(),
-          buildDeleteLocationMock(false, 'Location has items'),
-        ],
+        operationMocks: [buildDeleteLocationMock(false, 'Location has items')],
       },
     );
 
@@ -454,7 +391,6 @@ describe('useStorageLocationManagement', () => {
       () => useStorageLocationManagement('home-1'),
       {
         operationMocks: [
-          buildGetLocationsMock(),
           buildDeleteLocationMock(false, 'Location has items', {
             field: 'storageLocation',
           }),
@@ -500,7 +436,7 @@ describe('useStorageLocationManagement', () => {
       const { result } = renderHookWithApollo(
         () => useStorageLocationManagement('home-1'),
         {
-          operationMocks: [buildGetLocationsMock(), buildUpdateLocationMock()],
+          operationMocks: [buildUpdateLocationMock()],
         },
       );
       await drainTimers();
@@ -523,10 +459,7 @@ describe('useStorageLocationManagement', () => {
       const { result } = renderHookWithApollo(
         () => useStorageLocationManagement('home-1'),
         {
-          operationMocks: [
-            buildGetLocationsMock(),
-            buildDeleteLocationMock(true),
-          ],
+          operationMocks: [buildDeleteLocationMock(true)],
         },
       );
       await drainTimers();
@@ -547,7 +480,7 @@ describe('useStorageLocationManagement', () => {
       const held = recordMock(DeleteStorageLocationDocument, { held: true });
       const { result } = renderHookWithApollo(
         () => useStorageLocationManagement('home-1'),
-        { operationMocks: [buildGetLocationsMock(), held.mock] },
+        { operationMocks: [held.mock] },
       );
       await drainTimers();
       offline();
@@ -566,7 +499,7 @@ describe('useStorageLocationManagement', () => {
     it('setDefaultLocation moves the flag while offline', async () => {
       const { result } = renderHookWithApollo(
         () => useStorageLocationManagement('home-1'),
-        { operationMocks: [buildGetLocationsMock(), buildSetDefaultMock()] },
+        { operationMocks: [buildSetDefaultMock()] },
       );
       await drainTimers();
       expect(result.current.locations).toHaveLength(2);
@@ -583,7 +516,7 @@ describe('useStorageLocationManagement', () => {
   it('returns refetch function', async () => {
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
-      { operationMocks: [buildGetLocationsMock()] },
+      {},
     );
 
     await drainTimers();
@@ -618,7 +551,7 @@ describe('updateLocation writes what consumers read', () => {
   it('re-parents the node, not just the flat id', async () => {
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
-      { operationMocks: [buildGetLocationsMock(), reparented()] },
+      { operationMocks: [reparented()] },
     );
 
     await drainTimers();
@@ -644,14 +577,10 @@ describe('updateLocation writes what consumers read', () => {
   });
 
   it('keeps the parent link live when the parent is later renamed', async () => {
-    // Own the cache so the test can rename the parent the way any other write
-    // would.
-    const cache = makeCache();
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
       {
-        cache,
-        operationMocks: [buildGetLocationsMock(), reparented()],
+        operationMocks: [reparented()],
       },
     );
 
@@ -667,19 +596,8 @@ describe('updateLocation writes what consumers read', () => {
       result.current.locations.find(l => l.id === 'loc-2')?.parentLocation?.id,
     ).toBe('loc-1');
 
-    // The parent is an entity in its own right. Writing a COPY of its fields
-    // onto the child forks it: renaming the parent updates one row and leaves
-    // the child's sub-label reading the old name, with no fetch to correct it
-    // because nothing about the child changed.
-    act(() => {
-      cache.modify({
-        id: cache.identify({
-          __typename: 'StorageLocation',
-          id: 'loc-1',
-        }),
-        fields: { name: () => 'Cellar' },
-      });
-    });
+    // The child names its parent by id: the parent's own row gives its name.
+    renameHeld('loc-1', 'Cellar');
 
     await drainTimers();
     expect(
@@ -711,7 +629,7 @@ describe('updateLocation writes what consumers read', () => {
 
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
-      { operationMocks: [buildGetLocationsMock(), updatedLoc2] },
+      { operationMocks: [updatedLoc2] },
     );
 
     await drainTimers();
@@ -749,7 +667,7 @@ describe('updateLocation writes what consumers read', () => {
 
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
-      { operationMocks: [buildGetLocationsMock(), refusal] },
+      { operationMocks: [refusal] },
     );
 
     await drainTimers();
@@ -779,12 +697,10 @@ describe('updateLocation writes what consumers read', () => {
       maxUsageCount: Number.POSITIVE_INFINITY,
     };
 
-    const cache = makeCache();
     const { result } = renderHookWithApollo(
       () => useStorageLocationManagement('home-1'),
       {
-        cache,
-        operationMocks: [buildGetLocationsMock(), reparented(), refusal],
+        operationMocks: [reparented(), refusal],
       },
     );
 
@@ -801,10 +717,7 @@ describe('updateLocation writes what consumers read', () => {
       result.current.locations.find(l => l.id === 'loc-2')?.parentLocation?.id,
     ).toBe('loc-1');
 
-    // Now detach it and have the server say no. The snapshot the revert restores
-    // is taken from a query READ, whose `parentLocation` is denormalized — so
-    // restoring it verbatim re-introduces the copy the write path exists to
-    // avoid, and only on the refusal path, where nothing looks at it again.
+    // Now detach it and have the server say no: the link it had comes back.
     await drained(() =>
       result.current.updateLocation('loc-2', {
         parentLocationId: null,
@@ -814,12 +727,7 @@ describe('updateLocation writes what consumers read', () => {
       result.current.locations.find(l => l.id === 'loc-2')?.parentLocation?.id,
     ).toBe('loc-1');
 
-    act(() => {
-      cache.modify({
-        id: cache.identify({ __typename: 'StorageLocation', id: 'loc-1' }),
-        fields: { name: () => 'Cellar' },
-      });
-    });
+    renameHeld('loc-1', 'Cellar');
 
     await drainTimers();
     expect(

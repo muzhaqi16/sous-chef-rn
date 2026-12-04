@@ -166,7 +166,6 @@ describe('UsageHistoryRow', () => {
   it.each([
     [AdjustmentKind.StackMerge, 'Adjustment after merging items'],
     [AdjustmentKind.StackPurged, 'Administrative removal'],
-    [AdjustmentKind.StackRemoved, 'Removed from the pantry'],
   ])(
     'renders %s as local copy, never the server reason beside it',
     (kind, copy) => {

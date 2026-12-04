@@ -1,7 +1,9 @@
 /**
  * What each recipe write changes on the device, as a pending layer. The server's
- * answer writes its own rows; `commit` adds what it cannot state.
+ * answer writes its own rows; `commit` adds what it cannot state. A cook's draws
+ * are the replica's rows.
  */
+import type { ApolloCache } from '@apollo/client';
 import type { LocalWrite } from '#apollo/pendingWrites/types';
 import { writeEntityFields } from '#apollo/utils/localFirstFields';
 import { isHeld } from '#apollo/utils/writeLocalEntity';
@@ -16,7 +18,13 @@ import {
   type SaveToFavoritesOptions,
 } from '#features/recipes/cache/favorites';
 import { moveSavedFolder } from '#features/recipes/cache/folders';
-import { bumpStock, drawInside } from '#entities/pantryItem/stock';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import {
+  bumpStockFields,
+  drawInsideFields,
+} from '#entities/pantryItem/stockRows';
+import type { RowMutator, RowMutatorTable } from '#replica/rowWrites';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   removeMyRecipesEdge,
   upsertMyRecipesEdge,
@@ -170,30 +178,52 @@ export type CookRecipeInputs = {
   meal?: { id: string; cookingLogId: string };
 };
 
+/** A planned meal a cook completes shows done and linked to the cook. */
+function completeMeal(
+  cache: ApolloCache,
+  { meal, now }: CookRecipeInputs,
+): void {
+  if (!meal) return;
+  const row = { __typename: 'MealPlanItem', id: meal.id };
+  if (!isHeld(cache, row)) return;
+  writeEntityFields(cache, row, {
+    isCompleted: true,
+    completedAt: now,
+    cookingLogId: meal.cookingLogId,
+  });
+}
+
+/**
+ * A cook's planned meal, which stays in Apollo's cache. Held in the replica,
+ * its answer reaches only the rows, so the meal is marked again as it lands.
+ */
+export const cookRecipe: LocalWrite<CookRecipeInputs> = {
+  apply: (cache, { inputs }) => completeMeal(cache, inputs),
+  online: { commit: (cache, { inputs }) => completeMeal(cache, inputs) },
+};
+
 /**
  * A reviewed cook draws what it states on the stacks it names, at once, as a
  * use does: an exact count or what a package holds in its own unit. Anything
- * else waits for the server, which answers with every stack it drew. A planned
- * meal it completes shows done and linked to the cook.
+ * else waits for the server, whose stacks the feed brings.
  */
-export const cookRecipe: LocalWrite<CookRecipeInputs> = {
-  apply(cache, { inputs: { draws, now, meal } }) {
+const cookRows: RowMutator<CookRecipeInputs> = {
+  apply: (edit, { inputs: { draws, now } }) => {
     for (const { pantryItemId, delta, stated } of draws) {
-      if (delta !== null) {
-        bumpStock(cache, pantryItemId, delta, now);
-      } else {
-        drawInside(cache, pantryItemId, stated.amount, stated.unitId, now);
-      }
+      const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
+      if (!stack) continue;
+      const drawn =
+        delta !== null
+          ? bumpStockFields(stack, delta, now)
+          : drawInsideFields(stack, stated.amount, stated.unitId, now);
+      if (drawn) edit.patch(PANTRY_ITEM_TABLE, pantryItemId, drawn);
     }
-    if (!meal) return;
-    const row = { __typename: 'MealPlanItem', id: meal.id };
-    if (!isHeld(cache, row)) return;
-    writeEntityFields(cache, row, {
-      isCompleted: true,
-      completedAt: now,
-      cookingLogId: meal.cookingLogId,
-    });
   },
+};
+
+/** What a recipe write changes in the replica's rows. */
+export const RECIPE_ROW_MUTATORS: RowMutatorTable = {
+  [operationNameOf(MarkRecipeAsCookedDocument)]: cookRows,
 };
 
 // Each document this feature sends as a local write, bound to its write.

@@ -6,6 +6,7 @@ import { getMealTemplatePermissions } from '#features/mealPlan/utils/mealTemplat
 import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useUser } from '#store/useAppStore';
+import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 
 interface TemplateSheetsProps {
   browserVisible: boolean;
@@ -34,8 +35,9 @@ export const TemplateSheets: React.FC<TemplateSheetsProps> = ({
     duplicating,
   } = useMealTemplateActions();
 
+  const membership = useViewerMembership(selectedTemplate?.homeId);
   const permissions = selectedTemplate
-    ? getMealTemplatePermissions(selectedTemplate, user?.id)
+    ? getMealTemplatePermissions(selectedTemplate, user?.id, membership?.role)
     : null;
 
   const closePreview = () => setSelectedTemplate(null);

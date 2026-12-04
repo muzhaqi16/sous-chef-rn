@@ -18,8 +18,6 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { useOfflineTabPreloading } from '#bootstrap/useOfflineTabPreloading';
 import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
-import { PAGE_SIZE } from '#features/pantry/constants/pagination';
 import { makeCache } from '#apollo/cache';
 import { addDaysToKey, todayKey } from '#utils/dateUtils';
 import { MOBILE_WARM_TARGETS } from '#app/mobileWarmTargets';
@@ -28,7 +26,6 @@ import { GetMealPlanDocument } from '#features/mealPlan/screens/useMealPlan.gene
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
-import { useStore } from '#store';
 import { connectionOf } from '#/test-utils/fixtures/connectionOf';
 
 let mockIsOnline = true;
@@ -63,7 +60,6 @@ describe('useOfflineTabPreloading', () => {
   });
   afterEach(() => {
     jest.useRealTimers();
-    useStore.setState({ selectedPantryId: null });
   });
 
   it("warms the plans with the consuming hook's variables", async () => {
@@ -163,39 +159,13 @@ describe('useOfflineTabPreloading', () => {
     expect(plans.fired).toHaveLength(1);
   });
 
-  // Today is the tab a launch mounts, so nothing else loads Pantry's list.
-  it("warms the selected pantry with the Pantry screen's client-mode variables", async () => {
-    useStore.setState({ selectedPantryId: 'p1' });
-    const pantry = recordMock(GetPantryDocument, {});
-
-    renderHookWithApollo(() => useOfflineTabPreloading(), {
-      operationMocks: [pantry.mock, recordMock(GetMealPlansDocument, {}).mock],
-    });
-    await flushWarm();
-
-    // `usePantryScreen` reads unfiltered, in API order, one page of the max.
-    expect(pantry.fired).toEqual([
-      {
-        id: 'p1',
-        itemsFirst: PAGE_SIZE.MAX,
-        storageLocationsFirst: PAGE_SIZE.COMPACT,
-        today: todayKey(),
-      },
-    ]);
-  });
-
   // Each warm awaits the last, so the responses land over several timer turns.
   it('sends nothing for a launch whose cache already holds every tab', async () => {
-    useStore.setState({ selectedPantryId: 'p1' });
     const cache = makeCache();
-    // Answered under the id it was asked for, as the server does.
-    const pantry = recordMock(GetPantryDocument, {
-      dataFor: vars => ({ pantry: { id: String(vars.id) } }),
-    });
     const plans = recordMock(GetMealPlansDocument, {
       data: { mealPlans: connectionOf([]) },
     });
-    const mocks = [pantry.mock, plans.mock];
+    const mocks = [plans.mock];
 
     const first = renderHookWithApollo(() => useOfflineTabPreloading(), {
       operationMocks: mocks,
@@ -203,7 +173,7 @@ describe('useOfflineTabPreloading', () => {
     });
     await jest.runAllTimersAsync();
     first.unmount();
-    expect(pantry.fired).toHaveLength(1);
+    expect(plans.fired).toHaveLength(1);
 
     renderHookWithApollo(() => useOfflineTabPreloading(), {
       operationMocks: mocks,
@@ -211,7 +181,6 @@ describe('useOfflineTabPreloading', () => {
     });
     await jest.runAllTimersAsync();
 
-    expect(pantry.fired).toHaveLength(1);
     expect(plans.fired).toHaveLength(1);
   });
 

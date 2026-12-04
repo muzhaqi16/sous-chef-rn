@@ -7,7 +7,6 @@ import {
   CollaboratorRole,
   CollaboratorStatus,
   ListStatus,
-  MembershipRole,
   SyncScopeKind,
   type StoreDepartment,
 } from '#graphql/generated/schemaTypes';
@@ -57,15 +56,17 @@ export function holdListsInReplica(): void {
   });
 }
 
-/** A list in a home, on which the viewer holds `role`. */
+/**
+ * A list in a home. The viewer's role there is their membership row, which a
+ * suite holds with `holdHomes`.
+ */
 export const homeShoppingList = (
   id: string,
   name: string,
   {
-    role = MembershipRole.Owner,
     homeId = 'h1',
     homeName = 'Family',
-  }: { role?: MembershipRole; homeId?: string; homeName?: string } = {},
+  }: { homeId?: string; homeName?: string } = {},
 ): ShoppingListNode => ({
   __typename: 'ShoppingList',
   id,
@@ -76,7 +77,6 @@ export const homeShoppingList = (
     __typename: 'Home',
     id: homeId,
     name: homeName,
-    myMembership: { __typename: 'Membership', id: `m-${homeId}`, role },
   },
   ownerships: [],
 });

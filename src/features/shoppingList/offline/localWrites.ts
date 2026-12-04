@@ -423,11 +423,17 @@ type CompletedMove = { stackRow?: PantryItemFields };
  */
 const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
   captures: ['stackRow'],
-  capture: (_read, variables, { given: { row, now }, reference }) => {
+  capture: (read, variables, { given: { row, now }, reference }) => {
     const moved = movedLineOf(variables);
     return moved && row && now
       ? {
-          stackRow: completeLocalStack(reference, moved.pantryItemId, row, now),
+          stackRow: completeLocalStack(
+            read,
+            reference,
+            moved.pantryItemId,
+            row,
+            now,
+          ),
         }
       : {};
   },

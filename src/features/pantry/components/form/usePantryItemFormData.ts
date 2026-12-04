@@ -2,14 +2,11 @@ import { heldReplica } from '#replica/heldReplica';
 import { useStackFragment } from '../useStackFragment';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useHomeDefaultPantryId } from '#features/home/screens/useHomeDefaultPantryId';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import { PantryItemForm_PantryItemFragmentDoc } from './PantryItemForm.generated';
 import { PantryItemForEditDocument } from './usePantryItemFormData.generated';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
-import { extractNodes } from '#utils/connectionUtils';
 import { useDataState } from '#hooks/data/useDataState';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { isResourceNotFoundError } from '#features/pantry/utils/notFound';
 
 interface UsePantryItemFormDataArgs {
@@ -69,15 +66,8 @@ export function usePantryItemFormData({
   const currentPantryId =
     selectedPantryId ?? defaultPantryId ?? existingPantryItem?.pantryId;
 
-  const { data: pantryData, error: pantryError } = usePantryRead(
-    currentPantryId,
-    { fetchPolicy: 'cache-first' },
-  );
-  useApolloErrorLogger(GetPantryDocument, pantryError);
-
-  const storageLocations = extractNodes(
-    pantryData?.pantry?.home.storageLocationsConnection,
-  );
+  const { data: pantryData } = usePantryRead(currentPantryId);
+  const storageLocations = pantryData?.storageLocations ?? [];
 
   return {
     existingPantryItem,

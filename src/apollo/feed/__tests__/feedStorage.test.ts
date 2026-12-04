@@ -4,7 +4,7 @@ import { apolloCachePersistence } from '#apollo/offline/ApolloCachePersistence';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { storage } from '#store/deviceStorage';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
-import { clearPositions, holdPosition, positionOf } from '../feedPositions';
+import { clearPositions, holdPosition } from '../feedPositions';
 import { feedStorage } from '../feedStorage';
 
 const PANTRY = 'pantry-1';
@@ -52,21 +52,5 @@ describe('positions on disk', () => {
     expect(keys.indexOf('apollo-shard-positions')).toBeGreaterThan(
       keys.indexOf('apollo-cache-v1'),
     );
-  });
-
-  it('bring a pantry back only with its row', () => {
-    holdPosition(PANTRY, {
-      kind: SyncScopeKind.Pantry,
-      cursor: 'kept',
-      snapshotAt: 0,
-    });
-    feedStorage.saved?.();
-
-    clearPositions();
-    feedStorage.restore(makeCache());
-    expect(positionOf(PANTRY)).toBeUndefined();
-
-    feedStorage.restore(holdingPantry());
-    expect(positionOf(PANTRY)?.cursor).toBe('kept');
   });
 });

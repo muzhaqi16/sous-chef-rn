@@ -1,4 +1,0 @@
-# Existence only: a home cached without `isDefault` still satisfies it.
-fragment defaultHomeCacheWrites_identity on Home {
-  id
-}
