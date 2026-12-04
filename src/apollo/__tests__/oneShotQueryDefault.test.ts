@@ -29,16 +29,12 @@ const walk = (dir: string, out: string[] = []): string[] => {
 
 /** Sites that deliberately go to the network, with why. */
 const NETWORK_ONLY_CALLERS: Record<string, string> = {
-  'apollo/pendingWrites/conflictRead.ts':
-    'a stale write is judged by the row as the server holds it now',
   'hooks/utils/fetchPage.ts':
     'a page is never answered from the list the cache already merged',
   'features/mealPlan/hooks/useGenerateShoppingList.ts':
     'picks up ingredient links a server job wrote after the plan was cached',
   'features/auth/hooks/useVerifyEmail.ts':
     "confirms the signed-in account's verification, which the cache holds stale",
-  'features/home/hooks/useJoinHomeByCode.ts':
-    'loads the joined home into a list no screen may be watching',
   'services/biometric/deviceCredential.ts':
     'device credentials must not be read stale',
   'apollo/offlineQueue/queueManager.ts':
