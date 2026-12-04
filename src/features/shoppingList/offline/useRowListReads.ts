@@ -5,12 +5,10 @@ import { useSyncExternalStore } from 'react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { positionOf, subscribeToPositions } from '#apollo/feed/feedPositions';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import type { GetShoppingListsLiteQuery } from '#features/shoppingList/graphql/shoppingList.generated';
 import type {
   ShoppingListCollaboratorFragment,
   ShoppingListOwnershipFragment,
 } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import type { ShoppingListDetail } from '#features/shoppingList/hooks/useShoppingListItemsQuery';
 import {
   SHOPPING_LIST_COLLABORATOR_TABLE,
   SHOPPING_LIST_TABLE,
@@ -22,9 +20,24 @@ import { heldReplica } from '#replica/heldReplica';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { ListStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 
-export type ListedShoppingList = NonNullable<
-  GetShoppingListsLiteQuery['me']
->['shoppingListsConnection']['edges'][number]['node'];
+/** A list as the account's lists show it: no lines, no collaborators. */
+export type ListedShoppingList = { __typename: 'ShoppingList' } & Pick<
+  ShoppingListRow,
+  | 'version'
+  | 'id'
+  | 'name'
+  | 'isDefault'
+  | 'totalItems'
+  | 'completedItems'
+  | 'homeId'
+  | 'home'
+  | 'ownerships'
+>;
+
+/** A list as its screens show it: its row, without its lines. */
+export type ShoppingListDetail = {
+  __typename: 'ShoppingList';
+} & ShoppingListRow;
 
 const NO_LISTS: ListedShoppingList[] = [];
 const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
@@ -42,56 +55,9 @@ const listedOf = (list: ShoppingListRow): ListedShoppingList => ({
   ownerships: list.ownerships,
 });
 
-/** A list as its detail read selects it, its collaborators the first page. */
-const detailOf = (
-  list: ShoppingListRow,
-  collaborators: readonly ShoppingListCollaboratorRow[],
-): ShoppingListDetail => ({
+const detailOf = (list: ShoppingListRow): ShoppingListDetail => ({
+  ...list,
   __typename: 'ShoppingList',
-  id: list.id,
-  name: list.name,
-  version: list.version,
-  updatedAt: list.updatedAt,
-  isDefault: list.isDefault,
-  status: list.status,
-  completedShopDate: list.completedShopDate,
-  isRecurring: list.isRecurring,
-  recurringPattern: list.recurringPattern,
-  recurringInterval: list.recurringInterval,
-  nextRecurringDate: list.nextRecurringDate,
-  templateName: list.templateName,
-  description: list.description,
-  tags: list.tags,
-  basedOnTemplate: list.basedOnTemplate,
-  reminderEnabled: list.reminderEnabled,
-  reminderDate: list.reminderDate,
-  budgetAmount: list.budgetAmount,
-  totalCost: list.totalCost,
-  currency: list.currency,
-  priceTracking: list.priceTracking,
-  targetStore: list.targetStore,
-  totalItems: list.totalItems,
-  completedItems: list.completedItems,
-  homeId: list.homeId,
-  canMoveToPantry: list.canMoveToPantry,
-  shareCode: list.shareCode,
-  isPublic: list.isPublic,
-  shareLink: list.shareLink,
-  home: list.home,
-  ownerships: list.ownerships.map(({ id }) => ({
-    __typename: 'ShoppingListOwnership',
-    id,
-  })),
-  collaboratorsConnection: {
-    __typename: 'ShoppingListCollaboratorConnection',
-    edges: collaborators.map(({ id }) => ({
-      __typename: 'ShoppingListCollaboratorEdge',
-      cursor: id,
-      node: { __typename: 'ShoppingListCollaborator', id },
-    })),
-    pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-    totalCount: collaborators.length,
-  },
 });
 
 /** A collaborator as the list's own fragment reads it. */
@@ -217,7 +183,7 @@ export function useRowListDetail(listId: string | null) {
     !reach.has(listId) &&
     !queueStore.holdsCreateFor(listId);
   return {
-    shoppingList: list ? detailOf(list, collaborators) : null,
+    shoppingList: list ? detailOf(list) : null,
     collaborators: collaborators.map(collaboratorOf),
     ownerships: list ? ownershipsOf(list) : [],
     notFound,
@@ -278,11 +244,10 @@ export function useRowListPeople(listId: string | null) {
 }
 
 /**
- * A list's row and its collaborators' rows, for a reader that shapes them
- * itself; loading, as a detail is, while the server can be reached and the
- * list is not held yet.
+ * A list's row, for a reader that shapes it itself; loading, as a detail is,
+ * while the server can be reached and the list is not held yet.
  */
-export function useRowListWithCollaborators(listId: string | null) {
+export function useRowList(listId: string | null) {
   const store = heldReplica();
   const offline = useIsApiUnavailable();
   const list = useTableRead(
@@ -292,16 +257,8 @@ export function useRowListWithCollaborators(listId: string | null) {
     held => (listId ? readList(held, listId) : null),
     null,
   );
-  const collaborators = useTableRead(
-    store,
-    SHOPPING_LIST_COLLABORATOR_TABLE.name,
-    `collaborators:${listId ?? ''}`,
-    held => (listId ? readCollaborators(held, listId) : NO_COLLABORATORS),
-    NO_COLLABORATORS,
-  );
   return {
     list,
-    collaborators,
     loading: !!listId && !list && (!store || !offline),
     refetch: catchUp,
   };

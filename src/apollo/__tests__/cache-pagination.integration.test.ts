@@ -4,14 +4,9 @@ jest.mock('#graphql/generated/fragmentMatcher.json', () => ({
   possibleTypes: {},
 }));
 
-import { ApolloClient, gql, type DocumentNode } from '@apollo/client';
+import { gql, type DocumentNode } from '@apollo/client';
 import { makeCache } from '../cache';
-import { APOLLO_DEFAULT_OPTIONS } from '../defaultOptions';
-import { seedQuery, testMockLink } from '#/test-utils/apolloMockProvider';
-import {
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListTemplatesDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+import { seedQuery } from '#/test-utils/apolloMockProvider';
 
 type Cache = ReturnType<typeof makeCache>;
 type Vars = Record<string, unknown>;
@@ -38,7 +33,6 @@ interface Page {
 
 const HOME: Entity = { __typename: 'Home', id: 'home-1' };
 const ME: Entity = { __typename: 'User', id: 'user-1' };
-const LIST: Entity = { __typename: 'ShoppingList', id: 'list-1' };
 
 /**
  * A `<type>Connection` page whose end cursor is `after-<its last id>`, or null
@@ -173,26 +167,6 @@ const HOME_LOCATIONS = gql`
   }
 `;
 
-const LIST_ITEMS = gql`
-  query ListItems($id: ID!, $after: String, $filters: ShoppingListItemFilters) {
-    shoppingList(id: $id) {
-      id
-      itemsConnection(after: $after, filters: $filters) {
-        edges {
-          node {
-            id
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-        totalCount
-      }
-    }
-  }
-`;
-
 const PANTRY_ITEMS = gql`
   query PantryItems($id: ID!, $after: String, $orderBy: [PantryItemOrder!]) {
     pantry(id: $id) {
@@ -300,30 +274,6 @@ const BATCH_HISTORY = gql`
   }
 `;
 
-const LIST_ROWS_SELECTING_LIST = gql`
-  query ListRows($after: String) {
-    shoppingList(id: "list-1") {
-      id
-      itemsConnection(first: 2, after: $after) {
-        totalCount
-        edges {
-          cursor
-          node {
-            id
-            shoppingList {
-              id
-            }
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
-    }
-  }
-`;
-
 // No connection the API pages by cursor has rows that select their owner, so
 // this one pages `membersConnection` as the cache would, which never checks
 // arguments.
@@ -365,13 +315,6 @@ const homeLocations = connectionOn({
   field: 'storageLocationsConnection',
   type: 'StorageLocation',
 });
-const listItems = connectionOn({
-  query: LIST_ITEMS,
-  variables: { id: LIST.id },
-  parent: ['shoppingList', LIST],
-  field: 'itemsConnection',
-  type: 'ShoppingListItem',
-});
 const pantryItems = connectionOn({
   query: PANTRY_ITEMS,
   variables: { id: 'p-1' },
@@ -407,13 +350,6 @@ const batchHistory = connectionOn({
   field: 'batchesConnection',
   type: 'PantryItemBatch',
 });
-const listRows = connectionOn({
-  query: LIST_ROWS_SELECTING_LIST,
-  variables: {},
-  parent: ['shoppingList', LIST],
-  field: 'itemsConnection',
-  type: 'ShoppingListItem',
-});
 const homeRows = connectionOn({
   query: HOME_ROWS_SELECTING_HOME,
   variables: {},
@@ -441,7 +377,6 @@ describe('cache pagination integration', () => {
       'PantryItem.usageRecordsConnection (mergeConnectionByNodeId)',
       usageRecords,
     ],
-    ['ShoppingList.itemsConnection (itemsConnectionFieldPolicy)', listItems],
     ['Pantry.itemsConnection (itemsConnectionFieldPolicy)', pantryItems],
   ])('%s', (_name, open) => {
     it('appends a fetchMore page and keeps it, and its cursor, through a cursorless refetch of page one', () => {
@@ -550,12 +485,6 @@ describe('cache pagination integration', () => {
 
   it.each([
     [
-      'ShoppingList.itemsConnection',
-      listItems,
-      {},
-      { filters: { purchased: true } },
-    ],
-    [
       'Pantry.itemsConnection',
       pantryItems,
       { orderBy: 'NAME_ASC' },
@@ -574,41 +503,41 @@ describe('cache pagination integration', () => {
   );
 
   // Forward-only paging can never bring a dropped row back.
-  describe.each([
-    ['ShoppingList.itemsConnection', listItems, 130, 25],
-    ['Pantry.itemsConnection', pantryItems, 250, 100],
-  ])('%s past one page', (_name, open, total, pageSize) => {
-    const all = Array.from({ length: total }, (_, i) => `r${i}`);
-    const loadAll = () => {
-      const conn = open();
-      for (let start = 0; start < total; start += pageSize) {
-        conn.write(all.slice(start, start + pageSize), {
-          after: start === 0 ? undefined : `after-r${start - 1}`,
-          hasNextPage: start + pageSize < total,
+  describe.each([['Pantry.itemsConnection', pantryItems, 250, 100]])(
+    '%s past one page',
+    (_name, open, total, pageSize) => {
+      const all = Array.from({ length: total }, (_, i) => `r${i}`);
+      const loadAll = () => {
+        const conn = open();
+        for (let start = 0; start < total; start += pageSize) {
+          conn.write(all.slice(start, start + pageSize), {
+            after: start === 0 ? undefined : `after-r${start - 1}`,
+            hasNextPage: start + pageSize < total,
+            totalCount: total,
+          });
+        }
+        return conn;
+      };
+
+      it('keeps every row in order, through a refetch of its first page', () => {
+        const conn = loadAll();
+        expect(conn.ids()).toEqual(all);
+
+        conn.write(all.slice(0, pageSize), {
+          hasNextPage: true,
           totalCount: total,
         });
-      }
-      return conn;
-    };
-
-    it('keeps every row in order, through a refetch of its first page', () => {
-      const conn = loadAll();
-      expect(conn.ids()).toEqual(all);
-
-      conn.write(all.slice(0, pageSize), {
-        hasNextPage: true,
-        totalCount: total,
+        expect(conn.ids()).toEqual(all);
       });
-      expect(conn.ids()).toEqual(all);
-    });
 
-    it('holds every row through a persist and a restore', () => {
-      const reopened = open();
-      reopened.cache.restore(loadAll().cache.extract());
+      it('holds every row through a persist and a restore', () => {
+        const reopened = open();
+        reopened.cache.restore(loadAll().cache.extract());
 
-      expect(reopened.ids()).toEqual(all);
-    });
-  });
+        expect(reopened.ids()).toEqual(all);
+      });
+    },
+  );
 
   describe('User.homesConnection', () => {
     it("takes a refetched row's new fields and keeps the page after it", () => {
@@ -650,121 +579,6 @@ describe('cache pagination integration', () => {
       lists.write(['a'], { hasNextPage: true, totalCount: 5 });
       expect(lists.read()).not.toBe(before);
       expect(lists.read()).toEqual({ ...before, totalCount: 5 });
-    });
-  });
-
-  describe('ShoppingList.itemsConnection', () => {
-    it('keeps its cursor when a repeated fetchMore answers only rows it holds', () => {
-      const items = listItems();
-      items.write(['a', 'b'], { hasNextPage: true });
-      items.write(['c'], { after: 'after-b' });
-      // A race resends `after-b`; answered from there, more pages do follow.
-      items.write(['c'], { after: 'after-b', hasNextPage: true });
-
-      expect(items.state()).toEqual(ABC_LOADED);
-    });
-
-    it('accumulates a fetchMore page through a client', async () => {
-      const items = listItems();
-      const client = new ApolloClient({
-        cache: items.cache,
-        defaultOptions: APOLLO_DEFAULT_OPTIONS,
-        link: testMockLink([
-          {
-            request: { query: LIST_ITEMS, variables: { id: LIST.id } },
-            result: { data: items.answer(['a'], { hasNextPage: true }) },
-          },
-          {
-            request: {
-              query: LIST_ITEMS,
-              variables: { id: LIST.id, after: 'after-a' },
-            },
-            result: { data: items.answer(['b']) },
-          },
-        ]),
-      });
-
-      await client.query({ query: LIST_ITEMS, variables: { id: LIST.id } });
-      expect(items.ids()).toEqual(['a']);
-
-      await client
-        .watchQuery({ query: LIST_ITEMS, variables: { id: LIST.id } })
-        .fetchMore({ variables: { after: 'after-a' } });
-      expect(items.ids()).toEqual(['a', 'b']);
-    });
-  });
-
-  // A template is an ordinary list the items screen shows. The picker's answer
-  // carries no lines: in that shared entry they lacked what the screen reads.
-  describe('a template list read by the items screen and the template picker', () => {
-    const ID = 'list-1';
-    const LINES = Array.from({ length: 130 }, (_, i) => `line-${i}`);
-    const SCREEN = { id: ID, first: 25, isPurchased: false };
-
-    const screenPage = (cache: Cache, from: number, to: number) =>
-      seedQuery(cache, {
-        query: GetShoppingListItemsFilteredDocument,
-        variables: from === 0 ? SCREEN : { ...SCREEN, after: `c-${from - 1}` },
-        data: {
-          shoppingList: {
-            __typename: 'ShoppingList',
-            id: ID,
-            itemsConnection: {
-              edges: LINES.slice(from, to).map((id, offset) => ({
-                cursor: `c-${from + offset}`,
-                node: { id, sortOrder: id, shoppingList: { id: ID } },
-              })),
-              pageInfo: { hasNextPage: to < 130, endCursor: `c-${to - 1}` },
-              totalCount: 130,
-            },
-          },
-        },
-      });
-
-    const screenRead = (cache: Cache) => {
-      const conn = cache.readQuery({
-        query: GetShoppingListItemsFilteredDocument,
-        variables: SCREEN,
-      })?.shoppingList?.itemsConnection;
-      return (
-        conn && {
-          ids: conn.edges.map(edge => edge.node.id),
-          endCursor: conn.pageInfo.endCursor,
-        }
-      );
-    };
-
-    it('reads whole after the picker, and pages on from its own cursor', () => {
-      const cache = makeCache();
-      screenPage(cache, 0, 25);
-
-      seedQuery(cache, {
-        query: GetShoppingListTemplatesDocument,
-        variables: { first: 50 },
-        data: {
-          me: {
-            __typename: 'User',
-            id: 'user-1',
-            shoppingListsConnection: {
-              edges: [
-                {
-                  node: { __typename: 'ShoppingList', id: ID, name: 'Weekly' },
-                },
-              ],
-              pageInfo: { hasNextPage: false, endCursor: null },
-            },
-          },
-        },
-      });
-      expect(screenRead(cache)).toEqual({
-        ids: LINES.slice(0, 25),
-        endCursor: 'c-24',
-      });
-
-      for (let from = 25; from < 130; from += 25) {
-        screenPage(cache, from, Math.min(from + 25, 130));
-      }
-      expect(screenRead(cache)?.ids).toEqual(LINES);
     });
   });
 
@@ -825,20 +639,20 @@ describe('cache pagination integration', () => {
   });
 
   describe('a page of rows the device has never held, each selecting its parent', () => {
-    it.each([
-      ['a list (itemsConnectionFieldPolicy)', listRows, { shoppingList: LIST }],
-      ['a home (mergeConnectionByNodeId)', homeRows, { home: HOME }],
-    ])('appends them on %s', (_name, open, parent) => {
-      const conn = open();
-      const rows = (ids: string[]) => ids.map(id => ({ id, ...parent }));
-      conn.write(rows(['a', 'b']), { hasNextPage: true, totalCount: 4 });
-      conn.write(rows(['c', 'd']), { after: 'after-b', totalCount: 4 });
+    it.each([['a home (mergeConnectionByNodeId)', homeRows, { home: HOME }]])(
+      'appends them on %s',
+      (_name, open, parent) => {
+        const conn = open();
+        const rows = (ids: string[]) => ids.map(id => ({ id, ...parent }));
+        conn.write(rows(['a', 'b']), { hasNextPage: true, totalCount: 4 });
+        conn.write(rows(['c', 'd']), { after: 'after-b', totalCount: 4 });
 
-      expect(conn.state()).toEqual({
-        ids: ['a', 'b', 'c', 'd'],
-        hasNextPage: false,
-        endCursor: 'after-d',
-      });
-    });
+        expect(conn.state()).toEqual({
+          ids: ['a', 'b', 'c', 'd'],
+          hasNextPage: false,
+          endCursor: 'after-d',
+        });
+      },
+    );
   });
 });

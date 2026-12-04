@@ -28,7 +28,7 @@ export function useListMembershipSection({
 }: ListMembershipOptions) {
   const { t } = useTranslation();
   const user = useUser();
-  const { leaveList, leaving } = useRemoveCollaborator(listId ?? '');
+  const { leaveList, leaving } = useRemoveCollaborator();
 
   // ownerships + collaborators are materialized in the hook so the helpers
   // (typed against structural shapes) accept them via a synthesized arg.

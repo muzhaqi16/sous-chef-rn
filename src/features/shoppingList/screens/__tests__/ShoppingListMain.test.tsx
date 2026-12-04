@@ -15,15 +15,17 @@ import { screenShows, withDeadline } from '#/test-utils/cacheWaits';
 import { controlNear } from '#/test-utils/controlNear';
 import {
   homeShoppingList,
-  listDetailsRead,
+  holdListsInReplica,
+  landLines,
+  landLists,
   listLine,
-  listLinesRead,
-  listsRead,
   ownShoppingList,
   type ListLine,
   type ShoppingListNode,
 } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { isRecord } from '#utils/isRecord';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
@@ -45,10 +47,7 @@ import {
 } from '#context/TabBarActionsContext';
 import {
   AddItemToShoppingListDocument,
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
   GetShoppingListSuggestionsDocument,
-  GetShoppingListsLiteDocument,
   RemoveItemFromShoppingListDocument,
   BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListItemDocument,
@@ -200,17 +199,11 @@ interface Visit {
   lists?: ShoppingListNode[];
   lines?: ListLine[];
   /**
-   * The list's detail read; `null` fails it (as `errorPolicy: 'ignore'` hides
-   * a failure) once the lines are in, and `'held'` keeps it coming.
+   * The lists the device has read in full; it holds nothing yet of the rest
+   * of `lists`, which are in the person's reach. Every list by default.
    */
-  details?: ShoppingListNode | null | 'held';
-  /** The lines cannot be read. */
-  linesFail?: boolean;
-  /** The lines come only once the test releases them. */
-  holdLines?: boolean;
-  /** At most this many lines to a page. */
-  pageSize?: number;
-  /** The lists come only once the test releases them. */
+  held?: string[];
+  /** The reach of the person's lists has not been read yet. */
   holdLists?: boolean;
   /** Answers ahead of the ones every visit gets. */
   answers?: ReturnType<typeof recordMock>[];
@@ -218,40 +211,23 @@ interface Visit {
   selected?: string | null;
 }
 
-/** The list tab as HomeTabs mounts it, its reads answered. */
+/** The list tab as HomeTabs mounts it, over the lists the device holds. */
 async function openListTab({
   lists = [GROCERIES, WEEKEND],
   lines = [],
-  details = lists[0] ?? null,
-  linesFail = false,
-  holdLines = false,
-  pageSize,
+  held = lists.map(({ id }) => id),
   holdLists = false,
   selected = lists[0]?.id ?? null,
   answers = [],
 }: Visit = {}) {
   useStore.setState({ selectedShoppingListId: selected });
-  // A failed read holding nothing is asked again when another read writes the
-  // list, so each failure is held until the other reads are in.
-  const detailRead =
-    details === null
-      ? recordMock(GetShoppingListDetailsDocument, {
-          error: new Error('Network request failed'),
-          held: true,
-        })
-      : listDetailsRead(details === 'held' ? GROCERIES : details, {
-          held: details === 'held',
-        });
-  const linesRead = linesFail
-    ? recordMock(GetShoppingListItemsFilteredDocument, {
-        error: new Error('Network request failed'),
-        held: true,
-      })
-    : listLinesRead(lists[0]?.id ?? 'list-1', lines, {
-        pageSize,
-        held: holdLines,
-      });
-  const listsAnswer = listsRead(lists, { held: holdLists });
+  holdHomes([{ id: 'h1', name: 'Family', pantries: ['p1'] }]);
+  landLists(
+    lists.filter(({ id }) => held.includes(id)),
+    { reached: holdLists ? null : lists.map(({ id }) => id) },
+  );
+  const [first] = lists;
+  if (first && held.includes(first.id)) landLines(first.id, lines);
   const cache = makeCache();
   const view = renderWithApollo(
     <TabBarActionsProvider>
@@ -263,30 +239,14 @@ async function openListTab({
       links: [log.link],
       operationMocks: [
         ...answers.map(answer => answer.mock),
-        listsAnswer.mock,
-        detailRead.mock,
-        linesRead.mock,
         // An open add sheet asks for suggestions; a test that needs them
         // answers them ahead of this.
         recordMock(GetShoppingListSuggestionsDocument, { held: true }).mock,
       ],
     },
   );
-  if (!holdLists) await log.landed(GetShoppingListsLiteDocument);
-  if (lists.length > 0 && linesFail) {
-    await log.landed(GetShoppingListDetailsDocument);
-    linesRead.release();
-    // Both pages fail, in either order; the screen reads the two together.
-    await log.landed(GetShoppingListItemsFilteredDocument, 2);
-  } else if (lists.length > 0 && holdLines) {
-    await log.requested(GetShoppingListItemsFilteredDocument);
-  } else if (lists.length > 0) {
-    // To buy, then bought: the second page waits for the first.
-    await log.landed(GetShoppingListItemsFilteredDocument, 2);
-    if (details === null) detailRead.release();
-    if (details !== 'held') await log.landed(GetShoppingListDetailsDocument);
-  }
-  return { ...view, cache, linesRead, releaseLists: listsAnswer.release };
+  await act(() => Promise.resolve());
+  return { ...view, cache };
 }
 
 const MILK = listLine('line-1', 'Milk');
@@ -294,7 +254,8 @@ const EGGS = listLine('line-2', 'Eggs');
 const BREAD = listLine('line-3', 'Bread');
 const BOUGHT_OATS = listLine('line-9', 'Oats', { bought: true });
 const BOUGHT_RICE = listLine('line-10', 'Rice', { bought: true });
-const BOUGHT_TEA = listLine('line-11', 'Tea', { bought: true });
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -498,17 +459,6 @@ describe('the bought lines', () => {
         null,
     ).toBe(offered);
   });
-
-  it('stay listed when the bought ones cannot be read', async () => {
-    const boughtFail = recordMock(GetShoppingListItemsFilteredDocument, {
-      error: new Error('Network request failed'),
-      match: variables => variables.isPurchased === true,
-    });
-    await openListTab({ lines: [MILK], answers: [boughtFail] });
-
-    expect(screen.getByLabelText('Milk')).toBeTruthy();
-    expect(screen.queryByTestId('state-error')).not.toBeOnTheScreen();
-  });
 });
 
 describe('the tabs', () => {
@@ -533,10 +483,9 @@ describe('the tabs', () => {
     return list;
   };
 
-  it('count each tab’s lines by the list’s totals, not the page loaded', async () => {
+  it('count each tab’s lines', async () => {
     await openListTab({
       lines: [MILK, EGGS, BREAD, BOUGHT_OATS, BOUGHT_RICE],
-      pageSize: 1,
     });
 
     expect(within(tab('shopping')).getByText('3')).toBeTruthy();
@@ -638,21 +587,6 @@ describe('the tabs', () => {
     ).toBeDisabled();
   });
 
-  it('read the next bought lines at the end of the bought tab', async () => {
-    const { linesRead } = await openListTab({
-      lines: [MILK, BOUGHT_OATS, BOUGHT_RICE, BOUGHT_TEA],
-      pageSize: 2,
-    });
-
-    fireEvent.press(purchasedTab());
-    fireEvent(listShowing('line-9'), 'endReached');
-    await log.requested(GetShoppingListItemsFilteredDocument, 3);
-
-    expect(linesRead.fired).toContainEqual(
-      expect.objectContaining({ isPurchased: true, after: 'line-10' }),
-    );
-  });
-
   // Reanimated's reaction is a stand-in, so the bar's hiding is not seen here:
   // what the list on screen is handed to report its scrolling is.
   it('let the list on screen report its scrolling, whichever tab it is', async () => {
@@ -669,17 +603,17 @@ describe('an empty list', () => {
   const listCalledEmpty = () =>
     screen.queryByText(t('shoppingListScreen.emptyTitle'));
 
-  it('says so, and is read again on a pull', async () => {
+  it('says so, and asks the feed again on a pull', async () => {
     await openListTab({ lines: [] });
     expect(listCalledEmpty()).toBeTruthy();
+    const catchUp = jest.spyOn(feedEngine, 'catchUp');
 
-    act(() => {
-      screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+    await act(async () => {
+      await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
     });
 
-    await expect(
-      log.requested(GetShoppingListItemsFilteredDocument, 3),
-    ).resolves.toBeUndefined();
+    expect(catchUp).toHaveBeenCalled();
+    catchUp.mockRestore();
   });
 
   it('is not one holding only bought lines', async () => {
@@ -704,30 +638,7 @@ describe('an empty list', () => {
   });
 
   it('is not one whose lines are still coming', async () => {
-    await openListTab({ lines: [MILK], holdLines: true });
-
-    expect(listCalledEmpty()).not.toBeOnTheScreen();
-  });
-
-  it('is not one switched to while its lines are still coming', async () => {
-    const weekendReads = [
-      recordMock(GetShoppingListItemsFilteredDocument, {
-        match: variables => variables.id === 'list-2',
-        held: true,
-      }),
-      recordMock(GetShoppingListDetailsDocument, {
-        match: variables => variables.id === 'list-2',
-        held: true,
-      }),
-    ];
-    await openListTab({ lines: [MILK], answers: weekendReads });
-    const user = userEvent.setup();
-
-    await user.press(
-      screen.getByTestId(shoppingListTestIDs.listSelectorButton),
-    );
-    await user.press(screen.getByText('Weekend'));
-    await log.requested(GetShoppingListItemsFilteredDocument, 3);
+    await openListTab({ lines: [MILK], held: ['list-2'] });
 
     expect(listCalledEmpty()).not.toBeOnTheScreen();
   });
@@ -896,18 +807,12 @@ describe('with no lists', () => {
     expect(mockNav.toListSettings).toHaveBeenCalled();
   });
 
-  // After a failure the app does not know whether lists exist.
-  it('offers a retry when the lists cannot be read, never a new list', async () => {
-    await openListTab({
-      lists: [],
-      answers: [
-        recordMock(GetShoppingListsLiteDocument, {
-          error: new Error('Network request failed'),
-        }),
-      ],
-    });
+  // Before the lists are read the app does not know whether any exist.
+  it('offers a retry offline while the lists are not read, never a new list', async () => {
+    useStore.setState({ apiReachable: false });
+    await openListTab({ lists: [], holdLists: true });
 
-    expect(screen.getByTestId('state-error')).toBeTruthy();
+    expect(screen.getByTestId('state-offline')).toBeTruthy();
     expect(
       screen.queryByText(t('shoppingListScreen.noListsAction')),
     ).not.toBeOnTheScreen();
@@ -915,54 +820,21 @@ describe('with no lists', () => {
 });
 
 // A list shown read-only would claim a refusal the server never sent.
-describe('when the app cannot say what this person may do', () => {
-  it('offers a retry over the lines, and another list from the switcher', async () => {
-    await openListTab({ details: null, lines: [MILK] });
-    expect(screen.getByTestId('state-error')).toBeTruthy();
-    expect(screen.queryByLabelText('Milk')).not.toBeOnTheScreen();
-    const user = userEvent.setup();
-
-    await user.press(
-      screen.getByTestId(shoppingListTestIDs.listSelectorButton),
-    );
-    await user.press(screen.getByText('Weekend'));
+describe('while the list shown is not read yet', () => {
+  it('shows a list it holds offline, never one it cannot read', async () => {
+    useStore.setState({ apiReachable: false });
+    await openListTab({ lines: [MILK], held: ['list-2'] });
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
-  });
-
-  it('calls an unreachable server offline', async () => {
-    useStore.setState({ apiReachable: false });
-
-    await openListTab({ details: null, lines: [MILK] });
-
-    expect(screen.getByTestId('state-offline')).toBeTruthy();
-  });
-
-  it('marks the adds as waiting on the answer, refusing none', async () => {
-    await openListTab({ details: null });
-
-    expect(shell.addMenu?.map(action => action.pending)).toEqual([
-      true,
-      true,
-      true,
-    ]);
-    expect(menuEntry('search')?.disabledReason).not.toBe(
-      t('shoppingListScreen.noAddPermission'),
-    );
-  });
-
-  it('waits, offering no retry, while the answer is coming', async () => {
-    await openListTab({ details: 'held' });
-
+    expect(screen.queryByLabelText('Milk')).not.toBeOnTheScreen();
     expect(screen.queryByTestId('state-error')).not.toBeOnTheScreen();
   });
-});
 
-describe('when the lines cannot be read', () => {
-  it('offers a retry rather than calling the list empty', async () => {
-    await openListTab({ linesFail: true });
+  it('waits online, offering no retry', async () => {
+    await openListTab({ held: ['list-2'] });
 
-    expect(screen.getByTestId('state-error')).toBeTruthy();
+    expect(screen.queryByTestId('state-error')).not.toBeOnTheScreen();
+    expect(screen.queryByTestId('state-offline')).not.toBeOnTheScreen();
   });
 });
 

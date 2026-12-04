@@ -4,7 +4,10 @@ import {
   type PantryItemFields,
 } from '#entities/pantryItem/pantryRows.generated';
 import type { OperationVariables } from '@apollo/client';
-import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
+import {
+  bindLocalWrite,
+  replicaOnly,
+} from '#apollo/pendingWrites/bindLocalWrite';
 import type {
   RowEdit,
   RowMutator,
@@ -22,7 +25,7 @@ import type {
   RemoveRowsInputs,
   UpdateRowInputs,
 } from '#entities/shoppingList/localWrites';
-import { entityFields } from '#apollo/pendingWrites/entityFields';
+import type { EntityFieldsInputs } from '#apollo/pendingWrites/entityFields';
 import {
   addRows,
   createList,
@@ -74,6 +77,8 @@ import {
 import type { ReferenceReader } from '#apollo/pendingWrites/localEffects';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 
+const listFields = replicaOnly<EntityFieldsInputs>();
+
 // Each document this feature sends as a local write, bound to its write.
 export const addItemToShoppingListWrite = bindLocalWrite(
   AddItemToShoppingListDocument,
@@ -101,47 +106,47 @@ export const bulkRemoveItemsFromShoppingListWrite = bindLocalWrite(
 );
 export const updateShoppingListWrite = bindLocalWrite(
   UpdateShoppingListDocument,
-  entityFields,
+  listFields,
 );
 export const completeShoppingListWrite = bindLocalWrite(
   CompleteShoppingListDocument,
-  entityFields,
+  listFields,
 );
 export const markShoppingListAsActiveWrite = bindLocalWrite(
   MarkShoppingListAsActiveDocument,
-  entityFields,
+  listFields,
 );
 export const markShoppingListAsDefaultWrite = bindLocalWrite(
   MarkShoppingListAsDefaultDocument,
-  entityFields,
+  listFields,
 );
 export const markShoppingListAsTemplateWrite = bindLocalWrite(
   MarkShoppingListAsTemplateDocument,
-  entityFields,
+  listFields,
 );
 export const createRecurringShoppingListWrite = bindLocalWrite(
   CreateRecurringShoppingListDocument,
-  entityFields,
+  listFields,
 );
 export const cancelRecurringWrite = bindLocalWrite(
   CancelRecurringDocument,
-  entityFields,
+  listFields,
 );
 export const updateShoppingListReminderWrite = bindLocalWrite(
   UpdateShoppingListReminderDocument,
-  entityFields,
+  listFields,
 );
 export const deleteShoppingListReminderWrite = bindLocalWrite(
   DeleteShoppingListReminderDocument,
-  entityFields,
+  listFields,
 );
 export const moveShoppingItemToPantryWrite = bindLocalWrite(
   MoveShoppingItemToPantryDocument,
   { ...moveToPantry, subject: { key: 'pantryItemId', mints: true } },
 );
 
-// What the same writes change in the row store, while it is open.
-// Answers land as rows, so none has a `commit`.
+// What the same writes change in the replica's rows. Answers land as rows,
+// so none has a `commit`.
 
 /** New lines and lists, complete in the row's shape, taken as the write is made. */
 type CompletedLines = { lines?: readonly ShoppingListItemFields[] };

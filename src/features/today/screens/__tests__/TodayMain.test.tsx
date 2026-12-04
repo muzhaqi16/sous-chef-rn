@@ -25,25 +25,27 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { connectionOf } from '#/test-utils/fixtures/connectionOf';
+import type { HomeFixture } from '#/test-utils/fixtures/homeFixtures';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdStacks, type HeldStock } from '#/test-utils/fixtures/pantryRows';
 import {
-  homesData,
-  type HomeFixture,
-} from '#/test-utils/fixtures/homeFixtures';
+  holdListsInReplica,
+  homeShoppingList,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { makeCache } from '#apollo/cache';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import {
   CurrentMealPlanDocument,
   GetMealPlanDocument,
 } from '#features/mealPlan/screens/useMealPlan.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
-import { GetShoppingListsLiteDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { NotificationSummaryDocument } from '#features/notifications/graphql/notifications.generated';
 import { todayTestIDs } from '#features/today/testIDs';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { ItemCardSkeleton } from '#components/molecules/ItemCardSkeleton';
 import { useMealIsOver } from '#features/today/hooks/useMealIsOver';
-import { TodayCountsDocument } from '../useTodayOverview.generated';
 import { TodayMain } from '../TodayMain';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -100,6 +102,8 @@ const mockNav = jest
 
 const TODAY = '2026-03-10';
 
+holdListsInReplica();
+
 let log = operationLog();
 
 const KITCHEN_HOME: HomeFixture = {
@@ -118,22 +122,6 @@ const COOK = {
   onBoarded: true,
   createdAt: '2026-01-05T09:00:00Z',
 };
-
-const counts = (totalItems = 9, expired = 6, expiring = 3, held = false) =>
-  recordMock(TodayCountsDocument, {
-    held,
-    dataFor: vars => ({
-      pantry: {
-        id: String(vars.id),
-        stats: {
-          totalItems,
-          expiredCount: expired,
-          expiringCount: expiring,
-          lowStockCount: 0,
-        },
-      },
-    }),
-  });
 
 const plans = (withPlan = true, held = false) =>
   recordMock(GetMealPlansDocument, {
@@ -244,11 +232,9 @@ const plan = (fails = false, meals = MEALS) =>
 /** Today as `fullDay` plans it, every other section as by default. */
 const answersFor = (meals: typeof MEALS) => [
   currentPlan({ meals }),
-  counts(),
   plans(),
   plan(false, meals),
   suggestions(),
-  lists(),
 ];
 
 const suggestions = (count = 5, coverage = 80, held = false) =>
@@ -263,28 +249,28 @@ const suggestions = (count = 5, coverage = 80, held = false) =>
     },
   });
 
-const lists = (withList = true) =>
-  recordMock(GetShoppingListsLiteDocument, {
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        shoppingListsConnection: connectionOf(
-          withList
-            ? [
-                {
-                  id: 'l1',
-                  name: 'Weekly',
-                  isDefault: true,
-                  totalItems: 12,
-                  completedItems: 7,
-                },
-              ]
-            : [],
-        ),
-      },
-    },
-  });
+const WEEKLY = {
+  ...homeShoppingList('l1', 'Weekly', { homeName: 'Test Home' }),
+  isDefault: true,
+  totalItems: 12,
+  completedItems: 7,
+};
+
+/** The homes the device holds, and the selected pantry's stacks. */
+function holdHousehold(homes: readonly HomeFixture[], stock: HeldStock) {
+  holdHomes(
+    homes.map(({ id, name = 'Home', pantries = [] }) => ({
+      id,
+      name,
+      pantries: pantries.map(pantry => pantry.id),
+    })),
+  );
+  if (homes.some(home => home.pantries?.some(({ id }) => id === 'p1'))) {
+    holdStacks('p1', TODAY, stock);
+  }
+}
+
+const STOCKED: HeldStock = { total: 9, expired: 6, expiring: 3 };
 
 /** What the tab bar's menus report: one open covers Today. */
 let coverToday: (isOpen: boolean) => void = () => undefined;
@@ -299,28 +285,28 @@ function OverlayReporter() {
 interface Visit {
   answers?: ReturnType<typeof recordMock>[];
   unread?: number;
-  /** The homes the device holds: the homes read is cache-only. */
-  held?: HomeFixture[];
+  /** The homes the device holds, or none read yet. */
+  held?: HomeFixture[] | 'unread';
   selectedHomeId?: string | null;
+  /** The selected pantry's stacks. */
+  stock?: HeldStock;
+  /** The lists the device holds: the weekly list, or none. */
+  lists?: 'weekly' | 'none';
 }
 
-const DEFAULT_ANSWERS = () => [
-  currentPlan(),
-  counts(),
-  plans(),
-  plan(),
-  suggestions(),
-  lists(),
-];
+const DEFAULT_ANSWERS = () => [currentPlan(), plans(), plan(), suggestions()];
 
 async function openToday({
   answers = DEFAULT_ANSWERS(),
   unread = 0,
   held = [KITCHEN_HOME],
   selectedHomeId = 'h1',
+  stock = STOCKED,
+  lists = 'weekly',
 }: Visit = {}) {
   const cache = makeCache();
-  seedQuery(cache, { query: GetHomesDocument, data: homesData(held) });
+  if (held !== 'unread') holdHousehold(held, stock);
+  landLists(lists === 'weekly' ? [WEEKLY] : []);
   seedQuery(cache, {
     query: NotificationSummaryDocument,
     data: {
@@ -364,12 +350,7 @@ const landed = async (...documents: Parameters<typeof log.landed>[0][]) => {
 };
 
 const everything = () =>
-  landed(
-    TodayCountsDocument,
-    CurrentMealPlanDocument,
-    RecipeSuggestionsDocument,
-    GetShoppingListsLiteDocument,
-  );
+  landed(CurrentMealPlanDocument, RecipeSuggestionsDocument);
 
 /** The actions Today hands the tab bar's +, as the hook is last given them. */
 const watchAddMenu = () => {
@@ -452,10 +433,7 @@ describe('header', () => {
 
 describe('status counts', () => {
   it("shows the pantry's three counts for today in order, a muted zero included", async () => {
-    const asked = counts();
-    await openToday({
-      answers: [currentPlan(), asked, plans(), plan(), suggestions(), lists()],
-    });
+    await openToday();
     await everything();
 
     const values = [
@@ -464,7 +442,6 @@ describe('status counts', () => {
       todayTestIDs.statCard('lowStock'),
     ].map(id => within(screen.getByTestId(id)).getAllByText(/^\d+$/)[0]);
     expect(values.map(node => node?.props.children)).toEqual(['6', '3', '0']);
-    expect(asked.fired[0]).toMatchObject({ id: 'p1', today: TODAY });
   });
 
   it('opens the expired items from their card, and nothing from one at zero', async () => {
@@ -528,15 +505,9 @@ describe("today's meals", () => {
 
   it('holds a meal row’s place until the plans answer, never "nothing planned"', async () => {
     await openToday({
-      answers: [
-        currentPlan({ held: true }),
-        counts(),
-        plans(true, true),
-        suggestions(),
-        lists(),
-      ],
+      answers: [currentPlan({ held: true }), plans(true, true), suggestions()],
     });
-    await landed(TodayCountsDocument);
+    await landed(RecipeSuggestionsDocument);
 
     expect(screen.UNSAFE_getByType(MealPlanItemCardSkeleton)).toBeTruthy();
     expect(
@@ -549,18 +520,12 @@ describe("today's meals", () => {
     await openToday({
       answers: [
         currentPlan({ fails: true }),
-        counts(),
         plans(),
         plan(true),
         suggestions(),
-        lists(),
       ],
     });
-    await landed(
-      TodayCountsDocument,
-      GetMealPlansDocument,
-      GetMealPlanDocument,
-    );
+    await landed(GetMealPlansDocument, GetMealPlanDocument);
 
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
     expect(
@@ -636,16 +601,9 @@ describe("today's meals", () => {
 
   it('says nothing is planned, and opens Meal Plan from there', async () => {
     await openToday({
-      answers: [
-        currentPlan({ none: true }),
-        counts(),
-        plans(false),
-        suggestions(),
-        lists(),
-      ],
+      answers: [currentPlan({ none: true }), plans(false), suggestions()],
     });
-    await landed(TodayCountsDocument, CurrentMealPlanDocument);
-    await landed(GetMealPlansDocument);
+    await landed(CurrentMealPlanDocument, GetMealPlansDocument);
 
     fireEvent.press(screen.getByTestId(todayTestIDs.nothingPlanned));
 
@@ -672,14 +630,7 @@ describe('based on your pantry', () => {
 
   it('is not shown with nothing to suggest', async () => {
     await openToday({
-      answers: [
-        currentPlan(),
-        counts(),
-        plans(),
-        plan(),
-        suggestions(0),
-        lists(),
-      ],
+      answers: [currentPlan(), plans(), plan(), suggestions(0)],
     });
     await everything();
 
@@ -690,16 +641,9 @@ describe('based on your pantry', () => {
 
   it('holds the rows’ place while they load', async () => {
     await openToday({
-      answers: [
-        currentPlan(),
-        counts(),
-        plans(),
-        plan(),
-        suggestions(5, 80, true),
-        lists(),
-      ],
+      answers: [currentPlan(), plans(), plan(), suggestions(5, 80, true)],
     });
-    await landed(TodayCountsDocument);
+    await landed(CurrentMealPlanDocument);
 
     expect(screen.getByText(t('recipes.basedOnPantry'))).toBeTruthy();
     expect(screen.UNSAFE_getAllByType(ItemCardSkeleton)).toHaveLength(3);
@@ -707,14 +651,7 @@ describe('based on your pantry', () => {
 
   it('calls them recipes to try when they use nothing the pantry holds', async () => {
     await openToday({
-      answers: [
-        currentPlan(),
-        counts(),
-        plans(),
-        plan(),
-        suggestions(5, 0),
-        lists(),
-      ],
+      answers: [currentPlan(), plans(), plan(), suggestions(5, 0)],
     });
     await everything();
 
@@ -729,13 +666,14 @@ describe('pull to refresh', () => {
   it('asks every section again', async () => {
     await openToday();
     await everything();
+    const catchUp = jest.spyOn(feedEngine, 'catchUp');
 
     act(() => {
       screen.UNSAFE_getByType(Screen).props.refresh.onRefresh();
     });
-    await log.requested(TodayCountsDocument, 2);
-    await log.requested(GetShoppingListsLiteDocument, 2);
     await log.requested(RecipeSuggestionsDocument, 2);
+    // The counts and the lists are the feed's.
+    expect(catchUp).toHaveBeenCalled();
   });
 });
 
@@ -754,14 +692,8 @@ describe('shopping', () => {
 
   it('is not shown with no list', async () => {
     await openToday({
-      answers: [
-        currentPlan(),
-        counts(),
-        plans(),
-        plan(),
-        suggestions(),
-        lists(false),
-      ],
+      answers: [currentPlan(), plans(), plan(), suggestions()],
+      lists: 'none',
     });
     await everything();
 
@@ -774,16 +706,11 @@ describe('shopping', () => {
 describe('first run', () => {
   it('explains how to start for an empty pantry with no plan or list', async () => {
     await openToday({
-      answers: [
-        currentPlan({ none: true }),
-        counts(0, 0, 0),
-        plans(false),
-        suggestions(0),
-        lists(false),
-      ],
+      answers: [currentPlan({ none: true }), plans(false), suggestions(0)],
+      stock: { total: 0 },
+      lists: 'none',
     });
-    await landed(TodayCountsDocument, CurrentMealPlanDocument);
-    await landed(GetMealPlansDocument, GetShoppingListsLiteDocument);
+    await landed(CurrentMealPlanDocument, GetMealPlansDocument);
 
     expect(screen.getByTestId(todayTestIDs.firstRun)).toBeTruthy();
     expect(screen.getByText(t('today.firstRunTitle'))).toBeTruthy();
@@ -793,7 +720,7 @@ describe('first run', () => {
   });
 
   it('starts by setting up a household when there is none', async () => {
-    await openToday({ held: [], selectedHomeId: null });
+    await openToday({ held: [], selectedHomeId: null, lists: 'none' });
 
     fireEvent.press(screen.getByText(t('labels.getStarted')));
 
@@ -879,16 +806,7 @@ describe('tutorial', () => {
 
   it('waits for the overview before starting', async () => {
     const options = watchTutorial();
-    await openToday({
-      answers: [
-        currentPlan(),
-        counts(9, 6, 3, true),
-        plans(),
-        plan(),
-        suggestions(),
-        lists(),
-      ],
-    });
+    await openToday({ held: 'unread' });
 
     expect(options()?.canStart).toBe(false);
   });
@@ -900,14 +818,12 @@ describe('the launch metric', () => {
       NativePerformanceService,
       'markFullyDrawn',
     );
-    const answer = counts(9, 6, 3, true);
-    await openToday({
-      answers: [currentPlan(), answer, plans(), plan(), suggestions(), lists()],
-    });
+    await openToday({ held: 'unread' });
     expect(markFullyDrawn).not.toHaveBeenCalled();
 
-    answer.release();
-    await landed(TodayCountsDocument);
+    await act(async () => {
+      holdHousehold([KITCHEN_HOME], STOCKED);
+    });
 
     expect(markFullyDrawn).toHaveBeenCalledTimes(1);
   });
@@ -917,7 +833,7 @@ describe('the launch metric', () => {
       NativePerformanceService,
       'markFullyDrawn',
     );
-    await openToday({ held: [], selectedHomeId: null });
+    await openToday({ held: [], selectedHomeId: null, lists: 'none' });
 
     expect(markFullyDrawn).toHaveBeenCalledTimes(1);
   });

@@ -1,4 +1,3 @@
-import { gql } from '@apollo/client';
 import {
   recordMock,
   renderHookWithApollo,
@@ -15,15 +14,19 @@ import {
   UpdateShoppingListItemDocument,
   type AddItemToShoppingListMutationVariables,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { ShoppingListItemForEditDocument } from '../useShoppingListItemWrites.generated';
 import { toastService } from '#services/toastService';
 import { money } from '#/test-utils/fixtures/money';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
 import { useShoppingListItemWrites } from '../useShoppingListItemWrites';
 import {
+  attachReplicaForSeeds,
   dropReplicaForSeeds,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
+import {
+  heldLine,
+  heldLineIds,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
@@ -31,23 +34,6 @@ jest.mock('#utils/deviceLocale', () => ({
 }));
 
 jest.mock('#services/errorService');
-
-const ITEM = gql`
-  fragment ItemWritesProbe on ShoppingListItem {
-    id
-    itemName
-    quantity
-    quantityInput
-    notes
-  }
-`;
-
-type Item = {
-  itemName: string | null;
-  quantity: number | null;
-  quantityInput: string | null;
-  notes: string | null;
-};
 
 const EDIT = { itemName: 'Oat milk', notes: 'organic' };
 const updateInputOf = (
@@ -67,11 +53,8 @@ function setup(outcome: 'applied' | 'refused') {
       version: 3,
     },
   ]);
-  const itemQuery = recordMock(ShoppingListItemForEditDocument, {
-    data: {
-      shoppingListItem: { id: 'item-1' },
-    },
-  });
+  // The write shows in the line's row, as on the device.
+  attachReplicaForSeeds(cache);
   const update = recordMock(UpdateShoppingListItemDocument, {
     data: {
       updateShoppingListItem:
@@ -92,15 +75,10 @@ function setup(outcome: 'applied' | 'refused') {
   });
   const rendered = renderHookWithApollo(
     () => useShoppingListItemWrites('list-1', 'item-1'),
-    { cache, operationMocks: [itemQuery.mock, update.mock] },
+    { cache, operationMocks: [update.mock] },
   );
-  const readItem = () =>
-    cache.readFragment<Item>({
-      id: cache.identify({ __typename: 'ShoppingListItem', id: 'item-1' }),
-      fragment: ITEM,
-      optimistic: true,
-    });
-  return { ...rendered, cache, itemQuery, readItem };
+  const readItem = () => heldLine('item-1');
+  return { ...rendered, cache, readItem };
 }
 
 // The spike build reads list rows from the row store a seed lands them in.
@@ -127,7 +105,7 @@ describe('useShoppingListItemWrites.updateItem', () => {
     await drainTimers();
     expect(result.current.itemData).not.toBeNull();
 
-    let written: Item | null = null;
+    let written: ReturnType<typeof readItem> = null;
     await drained(async () => {
       const pending = result.current.updateItem(
         { id: 'item-1', version: 3, quantity: '1 1/2', ...EDIT },
@@ -152,7 +130,7 @@ describe('useShoppingListItemWrites.updateItem', () => {
     await drainTimers();
     expect(result.current.itemData).not.toBeNull();
 
-    let written: Item | null = null;
+    let written: ReturnType<typeof readItem> = null;
     await drained(async () => {
       const pending = result.current.updateItem(
         { id: 'item-1', version: 3, quantity: '1.250' },
@@ -187,45 +165,12 @@ describe('useShoppingListItemWrites.updateItem', () => {
 });
 
 describe('useShoppingListItemWrites.updateItem, nested fields', () => {
-  const NESTED = gql`
-    fragment NestedProbe on ShoppingListItem {
-      id
-      unitName
-      unit {
-        id
-        symbol
-      }
-      netWeight
-      netWeightUnit {
-        id
-        symbol
-      }
-      priceEstimate {
-        estimated {
-          amount
-          currencyCode
-        }
-      }
-      storeInfo {
-        preferredStore {
-          id
-          name
-        }
-      }
-      brand {
-        version
-        id
-        name
-      }
-    }
-  `;
-
   /** What the row shows while the write is pending. */
   async function shownWhilePending(
     input: Omit<Parameters<typeof updateInputOf>[0], 'id' | 'version'>,
     labels = NO_LABELS,
   ) {
-    const { result, cache } = setup('applied');
+    const { result, readItem } = setup('applied');
     await drainTimers();
     let shown: unknown = null;
     await drained(async () => {
@@ -234,12 +179,7 @@ describe('useShoppingListItemWrites.updateItem, nested fields', () => {
         labels,
         jest.fn(),
       );
-      shown = cache.readFragment({
-        id: cache.identify({ __typename: 'ShoppingListItem', id: 'item-1' }),
-        fragment: NESTED,
-        optimistic: true,
-        returnPartialData: true,
-      });
+      shown = readItem();
       await pending;
     });
     return shown;
@@ -384,6 +324,7 @@ describe('useShoppingListItemWrites.createItem, for a typed name', () => {
   /** An add answered with its line naming `servedItemId`. */
   function answeredWith(servedItemId: string) {
     const cache = seedCache([]);
+    attachReplicaForSeeds(cache);
     const add = recordMock(AddItemToShoppingListDocument, {
       dataFor: (vars): MockDataFor<typeof AddItemToShoppingListDocument> => {
         const [row] = (vars as AddItemToShoppingListMutationVariables).input
@@ -399,6 +340,7 @@ describe('useShoppingListItemWrites.createItem, for a typed name', () => {
                   id: row?.id ?? '',
                   shoppingList: { id: 'list-1' },
                   item: { id: servedItemId },
+                  purchaseInfo: { isPurchased: false },
                 },
               },
             ],
@@ -413,16 +355,14 @@ describe('useShoppingListItemWrites.createItem, for a typed name', () => {
     return { cache, add, ...rendered };
   }
 
-  const lineOf = (cache: ReturnType<typeof seedCache>, optimistic = false) => {
-    const stored = cache.extract(optimistic);
-    const [key] = Object.keys(stored).filter(id =>
-      id.startsWith('ShoppingListItem:'),
-    );
-    return key ? stored[key] : undefined;
+  /** The item the list's one line names. */
+  const lineItemId = () => {
+    const [id] = heldLineIds('list-1', false);
+    return id ? heldLine(id)?.item?.id : undefined;
   };
 
   it('re-points a typed item the API matched to one it holds', async () => {
-    const { cache, add, result } = answeredWith('item-held');
+    const { add, result } = answeredWith('item-held');
 
     let namedBefore: unknown;
     await drained(async () => {
@@ -430,7 +370,7 @@ describe('useShoppingListItemWrites.createItem, for a typed name', () => {
         { itemName: 'Cubanelle pepper', quantity: 1 },
         { item: typed, quantity: '1' },
       );
-      namedBefore = lineOf(cache, true)?.item;
+      namedBefore = lineItemId();
       await adding;
     });
 
@@ -441,13 +381,12 @@ describe('useShoppingListItemWrites.createItem, for a typed name', () => {
         }),
       }),
     ]);
-    expect(namedBefore).toEqual({ __ref: 'Item:item-minted' });
-    expect(lineOf(cache)?.item).toEqual({ __ref: 'Item:item-held' });
-    expect(cache.extract()['Item:item-minted']).toBeUndefined();
+    expect(namedBefore).toBe('item-minted');
+    expect(lineItemId()).toBe('item-held');
   });
 
   it('keeps the item the API created under the minted id', async () => {
-    const { cache, result } = answeredWith('item-minted');
+    const { result } = answeredWith('item-minted');
 
     await drained(() =>
       result.current.createItem(
@@ -456,7 +395,6 @@ describe('useShoppingListItemWrites.createItem, for a typed name', () => {
       ),
     );
 
-    expect(lineOf(cache)?.item).toEqual({ __ref: 'Item:item-minted' });
-    expect(cache.extract()['Item:item-minted']).toBeDefined();
+    expect(lineItemId()).toBe('item-minted');
   });
 });

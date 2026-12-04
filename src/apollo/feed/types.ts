@@ -1,5 +1,4 @@
 import type { ApolloCache, ApolloClient } from '@apollo/client';
-import type { CacheShards } from '#apollo/offline/ApolloCachePersistence';
 import type { ReplicaScope } from '#replica/localReplica';
 import type {
   SyncPageStatus,
@@ -65,16 +64,8 @@ export interface FeedAdapter {
   isOnScreen(scopeId: string): boolean;
   /** Whether a restart brought back the rows a stored position claims. */
   holdsStoredRows(cache: ApolloCache, scopeId: string): boolean;
-  /** The kind's rows kept apart from what loads at launch, if any. */
-  readonly storage?: CacheShards;
   /** The kind's tables and mutators where the local replica holds it. */
   readonly replica?: ReplicaScope;
   /** Each read of the whole reach: the scopes of this kind the person reaches. */
   reached?(scopeIds: readonly string[]): void;
-  /**
-   * The stored scopes holding the rows these ids name, which a queued write's
-   * layer needs in memory; null when one of them cannot be placed. A kind that
-   * stores nothing apart from what loads at launch leaves it out.
-   */
-  scopesNamedBy?(cache: ApolloCache, ids: readonly string[]): string[] | null;
 }

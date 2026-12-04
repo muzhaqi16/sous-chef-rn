@@ -23,7 +23,7 @@ import { GetMealPlanDocument } from '#features/mealPlan/screens/useMealPlan.gene
 import { GetNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
 import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
-import { GetShoppingListsLiteDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { DocumentNode } from 'graphql';
 
@@ -489,7 +489,7 @@ describe('authLink', () => {
       const batch = await Promise.all(
         [
           GetPantryDocument,
-          GetShoppingListsLiteDocument,
+          MyFeatureFlagsDocument,
           GetRecipeDocument,
           GetNotificationsDocument,
           GetHomeDocument,

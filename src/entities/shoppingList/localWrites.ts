@@ -1,15 +1,11 @@
 /**
- * What each shopping-list write changes on the device, as a pending layer. The
- * server's answer writes its own rows; `commit` adds what it cannot state.
+ * What the queue reads of each shopping-list write: its inputs, its subject
+ * and how a stale one settles. The replica's mutators show the change.
  */
-import type { ApolloCache, OperationVariables } from '@apollo/client';
-import {
-  rowBaseline,
-  type RowFields,
-} from '#apollo/pendingWrites/conflictRead';
+import type { OperationVariables } from '@apollo/client';
+import type { RowFields } from '#apollo/pendingWrites/conflictRead';
+import { replicaOnly } from '#apollo/pendingWrites/bindLocalWrite';
 import type { ConflictRead, LocalWrite } from '#apollo/pendingWrites/types';
-import { writeEntityFields } from '#apollo/utils/localFirstFields';
-import { isHeld } from '#apollo/utils/writeLocalEntity';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
@@ -21,30 +17,7 @@ import {
   showLocalPantryItem,
 } from '#entities/pantryItem/items';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
-import {
-  addNewItemToShoppingListCache,
-  dropShoppingListRows,
-  hideShoppingListRows,
-  moveAnsweredShoppingListItem,
-  moveShoppingListItemToPurchased,
-  moveShoppingListItemToUnpurchased,
-} from './connections';
-import {
-  addLocalShoppingListItem,
-  carriesListTotals,
-  type LocalShoppingListItem,
-} from './items';
-import {
-  hideShoppingList,
-  linkCreatedShoppingList,
-  removeShoppingListFromCache,
-  writeLocalShoppingList,
-} from './list';
-import {
-  removeItemFromShoppingListForMoveToPantry,
-  stampItemKeptOnListAfterMoveToPantry,
-} from './moveToPantry';
-import { readIsPurchased, writePurchaseInfo } from './purchase';
+import type { LocalShoppingListItem } from './items';
 
 export type AddRowsInputs = {
   listId: string;
@@ -52,36 +25,7 @@ export type AddRowsInputs = {
   now: string;
 };
 
-/**
- * The rows an answer kept, a folded line's being the row it folded into. A
- * refused line reached only the layer, so it has nothing to take back.
- */
-function keptRows(data: unknown): { id: string }[] {
-  const payload: unknown = appliedPayload(data);
-  const results: unknown = isRecord(payload)
-    ? payload.results ?? payload.itemResults
-    : undefined;
-  if (!Array.isArray(results)) return [];
-  return results.flatMap((result: unknown) => {
-    if (!isRecord(result) || result.success === false) return [];
-    const { item } = result;
-    return isRecord(item) && typeof item.id === 'string'
-      ? [{ id: item.id }]
-      : [];
-  });
-}
-
-export const addRows: LocalWrite<AddRowsInputs> = {
-  apply(cache, { inputs: { listId, rows, now } }) {
-    rows.forEach(row => addLocalShoppingListItem(cache, listId, row, now));
-  },
-  // The answer states the list's totals, so an edge is all it leaves to write.
-  commit(cache, { inputs: { listId } }, data) {
-    keptRows(data).forEach(row =>
-      addNewItemToShoppingListCache(cache, listId, row, false),
-    );
-  },
-};
+export const addRows = replicaOnly<AddRowsInputs>();
 
 export type UpdateRowInputs = {
   /** What the row shows meanwhile, in its own field names. */
@@ -93,27 +37,6 @@ export type UpdateRowInputs = {
 
 export type RemoveRowsInputs = { listId: string };
 
-/**
- * The row a write names. Read from its variables, which the queue moves onto
- * the surviving row when the server merges one.
- */
-function rowOf(variables: OperationVariables) {
-  const input: unknown = variables.input;
-  return isRecord(input) && typeof input.id === 'string'
-    ? { __typename: 'ShoppingListItem', id: input.id }
-    : null;
-}
-
-function rowIdsOf(variables: OperationVariables): string[] {
-  const row = rowOf(variables);
-  if (row) return [row.id];
-  const input: unknown = variables.input;
-  const ids: unknown = isRecord(input) ? input.ids : undefined;
-  return Array.isArray(ids)
-    ? ids.filter((id: unknown) => typeof id === 'string')
-    : [];
-}
-
 const rowConflict: ConflictRead<UpdateRowInputs> = {
   typename: 'ShoppingListItem',
   query: ShoppingListItemForConflictDocument,
@@ -124,75 +47,14 @@ const rowConflict: ConflictRead<UpdateRowInputs> = {
   }),
 };
 
-/** Whether an answer leaves its row ticked, when it says. */
-function answeredIsPurchased(data: unknown): boolean | undefined {
-  const payload: unknown = appliedPayload(data);
-  const row: unknown = isRecord(payload) ? payload.shoppingListItem : undefined;
-  const info: unknown = isRecord(row) ? row.purchaseInfo : undefined;
-  const isPurchased: unknown = isRecord(info) ? info.isPurchased : undefined;
-  return typeof isPurchased === 'boolean' ? isPurchased : undefined;
-}
-
-export const updateRow: LocalWrite<UpdateRowInputs> = {
+export const updateRow = replicaOnly<UpdateRowInputs>({
   keyed: true,
-  // Its `commit` only places the row, which a page has done by then.
+  // A pull confirming the row has put it where the server has it.
   settlesFromFeed: true,
   conflict: rowConflict,
-  capture: (cache, variables) => ({
-    baseline: rowBaseline(cache, rowConflict, variables),
-  }),
-  apply(cache, { variables, inputs: { fields, purchase } }) {
-    const row = rowOf(variables);
-    if (!row || !isHeld(cache, row)) return;
-    if (fields) writeEntityFields(cache, row, fields);
-    if (purchase && readIsPurchased(cache, row.id) !== purchase.isPurchased) {
-      const { listId, isPurchased, now } = purchase;
-      writePurchaseInfo(cache, row.id, { isPurchased }, { updatedAt: now });
-      const move = isPurchased
-        ? moveShoppingListItemToPurchased
-        : moveShoppingListItemToUnpurchased;
-      move(cache, listId, row);
-    }
-  },
-  // A converged answer is the row as it stands, which another tick may have moved.
-  commit(cache, { variables, inputs: { purchase } }, data) {
-    const row = rowOf(variables);
-    if (!row || !purchase) return;
-    moveAnsweredShoppingListItem(
-      cache,
-      purchase.listId,
-      row.id,
-      answeredIsPurchased(data) ?? purchase.isPurchased,
-    );
-  },
-};
+});
 
-/**
- * Answered rows leave the server's data. An answer that found a row already
- * gone states no totals, so they move here.
- */
-function settleRemovedRows(
-  cache: ApolloCache,
-  listId: string,
-  ids: readonly string[],
-  payload: unknown,
-): void {
-  const list = isRecord(payload) ? payload.shoppingList : undefined;
-  if (!carriesListTotals(list, listId)) {
-    hideShoppingListRows(cache, listId, ids);
-  }
-  dropShoppingListRows(cache, listId, ids);
-}
-
-export const removeRows: LocalWrite<RemoveRowsInputs> = {
-  apply(cache, { variables, inputs: { listId } }) {
-    hideShoppingListRows(cache, listId, rowIdsOf(variables));
-  },
-  // The answer names each row, which puts it back in the server's data.
-  commit(cache, { variables, inputs: { listId } }, data) {
-    settleRemovedRows(cache, listId, rowIdsOf(variables), appliedPayload(data));
-  },
-};
+export const removeRows = replicaOnly<RemoveRowsInputs>();
 
 export type CreateListInputs = {
   list: {
@@ -212,19 +74,7 @@ export type CreateListInputs = {
   now: string;
 };
 
-export const createList: LocalWrite<CreateListInputs> = {
-  apply(cache, { inputs: { list, owner, rows, now } }) {
-    if (!owner) return;
-    writeLocalShoppingList(cache, list.id, list, owner, now);
-    rows.forEach(row => addLocalShoppingListItem(cache, list.id, row, now));
-  },
-  commit(cache, { inputs: { list } }, data) {
-    linkCreatedShoppingList(cache, { __typename: 'ShoppingList', id: list.id });
-    keptRows(data).forEach(row =>
-      addNewItemToShoppingListCache(cache, list.id, row, false),
-    );
-  },
-};
+export const createList = replicaOnly<CreateListInputs>();
 
 export type MoveToPantryInputs = {
   row: LocalPantryItem;
@@ -243,60 +93,27 @@ export function movedLineOf(variables: OperationVariables) {
     : null;
 }
 
+/**
+ * A move to the pantry. The replica shows both scopes; where it did not open,
+ * only the stack it makes shows, in Apollo's pantry.
+ */
 export const moveToPantry: LocalWrite<MoveToPantryInputs> = {
-  apply(cache, { variables, inputs: { row, listId, now } }) {
+  apply(cache, { variables, inputs: { row, now } }) {
     const moved = movedLineOf(variables);
     if (!moved) return;
-    const { pantryItemId, lineId, removeFromList } = moved;
     showLocalPantryItem(
       cache,
-      { __typename: 'PantryItem', id: pantryItemId },
+      { __typename: 'PantryItem', id: moved.pantryItemId },
       row,
       now,
     );
-    if (!listId) return;
-    // The removal and the stamp take the variant the line is in.
-    const wasPurchased = readIsPurchased(cache, lineId);
-    if (removeFromList) {
-      removeItemFromShoppingListForMoveToPantry(
-        cache,
-        listId,
-        lineId,
-        wasPurchased,
-        { evictEntity: false },
-      );
-    } else {
-      stampItemKeptOnListAfterMoveToPantry(
-        cache,
-        listId,
-        lineId,
-        wasPurchased,
-        now,
-      );
-    }
   },
-  commit(cache, { variables, inputs: { row, listId } }, data) {
+  commit(cache, { variables, inputs: { row } }, data) {
     const moved = movedLineOf(variables);
     if (!moved) return;
-    const { pantryItemId, lineId, removeFromList } = moved;
     const payload: unknown = appliedPayload(data);
-    listAnsweredPantryItem(cache, row.pantryId, pantryItemId, payload);
-    if (!listId) return;
-    if (removeFromList) {
-      settleRemovedRows(cache, listId, [lineId], payload);
-    } else {
-      moveAnsweredShoppingListItem(cache, listId, lineId, true);
-    }
+    listAnsweredPantryItem(cache, row.pantryId, moved.pantryItemId, payload);
   },
 };
 
-export const removeList: LocalWrite = {
-  apply(cache, { variables }) {
-    const list = rowOf(variables);
-    if (list) hideShoppingList(cache, list.id);
-  },
-  commit(cache, { variables }) {
-    const list = rowOf(variables);
-    if (list) removeShoppingListFromCache(cache, list.id);
-  },
-};
+export const removeList = replicaOnly();

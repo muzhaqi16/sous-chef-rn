@@ -10,10 +10,10 @@ import { operationLog } from '#/test-utils/operationLog';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import {
   homeShoppingList,
-  listDetailsRead,
-  listLinesRead,
   listOwner,
-  listsRead,
+  holdListsInReplica,
+  landLines,
+  landLists,
   ownShoppingList,
   type ShoppingListNode,
 } from '#/test-utils/fixtures/shoppingListFixtures';
@@ -30,12 +30,7 @@ import {
   TabBarActionsProvider,
   useTabBarState,
 } from '#context/TabBarActionsContext';
-import {
-  DeleteShoppingListDocument,
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListsLiteDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -139,6 +134,8 @@ async function openSwitcher(
   lists: ShoppingListNode[] = [GROCERIES, PARTY, CAMPING],
   invites: Invite[] = [],
 ) {
+  landLists(lists);
+  landLines('list-1', []);
   renderWithApollo(
     <TabBarActionsProvider>
       <OverlayProbe />
@@ -149,9 +146,6 @@ async function openSwitcher(
       links: [log.link],
       operationMocks: [
         ...answers.map(answer => answer.mock),
-        listsRead(lists).mock,
-        listDetailsRead(GROCERIES).mock,
-        listLinesRead('list-1', []).mock,
         recordMock(GetPendingListInvitesDocument, {
           data: {
             me: {
@@ -172,9 +166,6 @@ async function openSwitcher(
       ],
     },
   );
-  await log.landed(GetShoppingListsLiteDocument);
-  await log.landed(GetShoppingListDetailsDocument);
-  await log.landed(GetShoppingListItemsFilteredDocument, 2);
   fireEvent.press(screen.getByTestId(shoppingListTestIDs.listSelectorButton));
   // Asked for as the switcher opens.
   await log.landed(GetPendingListInvitesDocument);
@@ -197,6 +188,8 @@ function row(name: string) {
 
 const deleted = (count: number) =>
   t('shoppingListSelector.deletedToast', { count });
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();

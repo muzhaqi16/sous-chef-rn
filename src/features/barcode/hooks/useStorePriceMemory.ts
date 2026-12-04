@@ -14,8 +14,8 @@ import {
   HouseholdUsualUnitPriceDocument,
   StorePriceMemoryDocument,
   UseStorePriceMemory_ItemFragmentDoc,
-  UseStorePriceMemory_ListFragmentDoc,
 } from './useStorePriceMemory.generated';
+import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { unitLabel } from '#utils/formatQuantity';
 
 /** The newest price the household paid, worded for the card. */
@@ -59,7 +59,10 @@ export function useStorePriceMemory(
   const { error: memoryError } = useQuery(
     StorePriceMemoryDocument,
     shown
-      ? { variables: { itemId, ...shown }, fetchPolicy: 'cache-first' }
+      ? {
+          variables: { itemId, homeId: shown.homeId },
+          fetchPolicy: 'cache-first',
+        }
       : skipToken,
   );
   useApolloErrorLogger(StorePriceMemoryDocument, memoryError);
@@ -69,11 +72,7 @@ export function useStorePriceMemory(
     from: shown ? { __typename: 'Item', id: itemId } : null,
     variables: { homeId: shown?.homeId ?? '' },
   });
-  const shopped = useFragment({
-    fragment: UseStorePriceMemory_ListFragmentDoc,
-    fragmentName: 'useStorePriceMemory_list',
-    from: shown ? { __typename: 'ShoppingList', id: shown.listId } : null,
-  });
+  const { shoppingList: shopped } = useShoppingListDetails(shown?.listId);
   const summary = paid.complete ? paid.data.householdPriceSummary : undefined;
   // A list line counting in a unit of its own: the usual per one of that.
   const ownUnit =
@@ -116,7 +115,7 @@ export function useStorePriceMemory(
   }
 
   const comparison = paid.complete ? paid.data.priceComparison : undefined;
-  const store = shopped.complete ? shopped.data.targetStore : undefined;
+  const store = shopped ? shopped.targetStore : undefined;
   const rows = (comparison?.rows ?? []).filter(
     row => row.meetsMinimumSample && (basis === null || row.basis === basis),
   );

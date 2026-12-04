@@ -1,4 +1,3 @@
-import { makeCache } from '#apollo/cache';
 import { ListStatus } from '#graphql/generated/schemaTypes';
 import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
@@ -143,14 +142,14 @@ it('lists the templates from the rows', () => {
 });
 
 it('copies a list the feed read in full, and not one it read in part', () => {
-  const whole = readCopyableList(makeCache(), LIST);
+  const whole = readCopyableList(LIST);
   expect(whole.coverage).toBe('complete');
   expect(
     whole.coverage === 'complete' && whole.list.lines.map(({ id }) => id),
   ).toEqual(['line-milk', 'line-eggs']);
 
-  expect(readCopyableList(makeCache(), 'template-1').coverage).toBe('partial');
-  expect(readCopyableList(makeCache(), 'list-9').coverage).toBe('none');
+  expect(readCopyableList('template-1').coverage).toBe('partial');
+  expect(readCopyableList('list-9').coverage).toBe('none');
 });
 
 it("shows a line's detail from its row and asks the network nothing", () => {

@@ -11,7 +11,6 @@ import { Telemetry } from '#services/telemetry';
 import {
   clientOver,
   fault,
-  itemsOf,
   KIND,
   line,
   LIST,
@@ -29,9 +28,13 @@ import {
   queuedMutationFor,
 } from '#/test-utils/queuedMutation';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { listFeedAdapter } from '#features/shoppingList/offline/listFeed';
 import { listFeedOnStore } from '#features/shoppingList/offline/listRowFeed';
 import { useStore } from '#store';
+import { heldLineIds } from '#/test-utils/fixtures/shoppingListFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import type { FeedPokesSubscription } from '../feed.generated';
 import { FeedEngine } from '../feedEngine';
 import {
@@ -55,6 +58,9 @@ const hold = (id: string, cursor: string) =>
   holdPosition(id, { kind: KIND, cursor, snapshotAt: 0 });
 
 let engine: FeedEngine;
+
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 /** Starts the engine and waits for every pass it leads to. */
 async function run(start: () => void = () => engine.start()): Promise<void> {
@@ -243,8 +249,8 @@ describe('a list with no position', () => {
       'kept',
     ]);
     expect(positionOf(LIST)?.cursor).toBe('c-1');
-    expect(itemsOf(mockClient, false)).toEqual(['row-1']);
-    expect(itemsOf(mockClient, true)).toEqual(['row-2']);
+    expect(heldLineIds(LIST, false)).toEqual(['row-1']);
+    expect(heldLineIds(LIST, true)).toEqual(['row-2']);
   });
 
   it('leaves no feed answer in the cache', async () => {
@@ -287,22 +293,6 @@ describe('a server that keeps asking for a full read', () => {
 });
 
 describe('a list the person no longer reaches', () => {
-  const seeded = async (extra: Partial<Server> = {}) => {
-    mockClient = clientOver({
-      scopes: () => listed([{ id: LIST, cursor: 'c-1' }]),
-      pull: () =>
-        pulled([
-          page(LIST, { status: SyncPageStatus.ResyncRequired, cursor: null }),
-        ]),
-      snapshot: () => wholeList([line('row-1')], { cursor: 'c-1' }),
-    });
-    await run();
-    engine.stop();
-    const { cache } = mockClient;
-    mockClient = Object.assign(clientOver(extra), {});
-    (mockClient as { cache: unknown }).cache = cache;
-  };
-
   it('leaves when a pull says it is unavailable', async () => {
     mockClient = clientOver({
       scopes: () => listed([{ id: LIST, cursor: 'moved' }]),
@@ -368,15 +358,6 @@ describe('a list the person no longer reaches', () => {
     await run();
 
     expect(positionOf(LIST)?.cursor).toBe('old');
-  });
-
-  it('takes nothing that is only cached, not held', async () => {
-    await seeded({ scopes: () => listed([]) });
-    clearPositions();
-
-    await run();
-
-    expect(itemsOf(mockClient as ApolloClient, false)).toEqual(['row-1']);
   });
 });
 
@@ -808,7 +789,7 @@ describe('a page that cannot be applied', () => {
     mockClient = clientOver({
       scopes: () => listed([{ id: LIST, cursor: 'moved' }]),
     });
-    jest.spyOn(listFeedAdapter, 'pull').mockResolvedValue({
+    jest.spyOn(listFeedOnStore, 'pull').mockResolvedValue({
       data: [
         {
           scopeId: LIST,

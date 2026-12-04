@@ -1,26 +1,24 @@
 import { act } from '@testing-library/react-native';
-import type { Unmasked } from '@apollo/client/masking';
 import {
-  completeMockedResponse,
   recordMock,
   renderHookWithApollo,
   seedCache,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   CollaboratorRole,
   CollaboratorStatus,
+  ListStatus,
   MembershipRole,
 } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { useListBudget } from '../useListBudget';
 import { money } from '#/test-utils/fixtures/money';
 import {
-  ListBudgetDocument,
-  type ListBudgetQuery,
-} from '../useListBudget.generated';
+  landLists,
+  type ShoppingListNode,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   attachReplicaForSeeds,
   dropReplicaForSeeds,
@@ -40,12 +38,12 @@ const OWNER = {
 };
 
 // Every field the screen and its writes read, so the read is answered here.
-const LIST = {
+const LIST: ShoppingListNode = {
   __typename: 'ShoppingList',
   id: 'list-1',
   name: 'Groceries',
   isDefault: false,
-  status: 'ACTIVE',
+  status: ListStatus.Active,
   completedShopDate: null,
   budgetAmount: money(60),
   currency: 'USD',
@@ -59,29 +57,12 @@ const LIST = {
   ],
   homeId: null,
   home: null,
-  collaboratorsConnection: { edges: [] },
 };
 
-type ListSeed = Partial<
-  Omit<typeof LIST, 'homeId' | 'home' | 'collaboratorsConnection'>
-> &
-  Record<string, unknown>;
-
-/** The list as the screen's read left it on the device. */
-function cacheWith(list: ListSeed = {}) {
+/** The list as the feed left it on the device. */
+function cacheWith(list: Partial<ShoppingListNode> = {}) {
   const cache = seedCache([]);
-  const variables = { id: 'list-1' };
-  const completed = completeMockedResponse({
-    request: { query: ListBudgetDocument, variables },
-    result: { data: { shoppingList: { ...LIST, ...list } } },
-  }).result as (vars: typeof variables) => {
-    data: Unmasked<ListBudgetQuery>;
-  };
-  seedQuery(cache, {
-    query: ListBudgetDocument,
-    variables,
-    data: completed(variables).data,
-  });
+  landLists([{ ...LIST, ...list }]);
   // The screen's writes show in the rows it reads, as on the device.
   attachReplicaForSeeds(cache);
   return cache;
@@ -89,29 +70,25 @@ function cacheWith(list: ListSeed = {}) {
 
 const render = (
   operationMocks: Parameters<typeof renderHookWithApollo>[1],
-  list?: ListSeed,
+  list?: Partial<ShoppingListNode>,
 ) =>
   renderHookWithApollo(() => useListBudget('list-1'), {
     cache: cacheWith(list),
     ...operationMocks,
   });
 
-const collaborator = (canEdit: boolean) => ({
-  collaboratorsConnection: {
-    edges: [
-      {
-        node: {
-          __typename: 'ShoppingListCollaborator',
-          id: 'collab-1',
-          collaboratorId: 'user-2',
-          collaborator: { __typename: 'User', id: 'user-2' },
-          status: CollaboratorStatus.Active,
-          role: canEdit ? CollaboratorRole.Editor : CollaboratorRole.Viewer,
-          canEdit,
-        },
-      },
-    ],
-  },
+const collaborator = (canEdit: boolean): Partial<ShoppingListNode> => ({
+  collaborators: [
+    {
+      __typename: 'ShoppingListCollaborator',
+      id: 'collab-1',
+      collaboratorId: 'user-2',
+      collaborator: { __typename: 'User', id: 'user-2' },
+      collaboratorStatus: CollaboratorStatus.Active,
+      role: canEdit ? CollaboratorRole.Editor : CollaboratorRole.Viewer,
+      canEdit,
+    },
+  ],
 });
 
 beforeEach(() => {
@@ -141,7 +118,7 @@ describe('useListBudget', () => {
     expect(result.current.state).toBe('ready');
   });
 
-  // The server's sum over the unbought lines, as store mode reads it.
+  // The sum over the unbought lines, as store mode reads it.
   it("reads the list's cost to go, offline", () => {
     // What the device sums it from where it holds the lines.
     landUnboughtLines('list-1', [
@@ -149,17 +126,7 @@ describe('useListBudget', () => {
       { id: 'priced-2', suggested: 2.5, quantity: 2 },
       { id: 'unpriced' },
     ]);
-    const { result } = render(
-      { operationMocks: [] },
-      {
-        costToGo: {
-          __typename: 'ShoppingListCostToGo',
-          total: money(7.5),
-          pricedLines: 2,
-          lines: 3,
-        },
-      },
-    );
+    const { result } = render({ operationMocks: [] });
 
     expect(result.current.costToGo).toMatchObject({
       total: money(7.5),

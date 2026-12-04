@@ -719,8 +719,7 @@ never casts.
   `useGenerateShoppingList`). No gate catches this.
 - **Every reader of a shared connection asks for one order**, or the order is a
   key argument. The merge keeps one cursor per entry, so a second order leaves
-  the next page resuming from the wrong place (`listLinesReadInOneOrder.test.ts`
-  holds `ShoppingList.itemsConnection`).
+  the next page resuming from the wrong place. No gate holds this.
 - **Where a list stands follows the latest cursor.** An answer to the cached
   `endCursor` sets `pageInfo` and `totalCount`, even with no new rows; a late
   answer for an earlier page moves neither (`pagingAfterPage`).

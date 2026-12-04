@@ -6,12 +6,12 @@ import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { controlNear } from '#/test-utils/controlNear';
 import {
-  collaboratorsOf,
   homeShoppingList,
   listCollaborator,
-  listDetailsRead,
+  holdListsInReplica,
+  landLines,
+  landLists,
   listLine,
-  listLinesRead,
   ownShoppingList,
   type ListLine,
   type ShoppingListNode,
@@ -24,17 +24,15 @@ import {
   StoreRouteSource,
 } from '#graphql/generated/schemaTypes';
 import {
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { ListCostToGoDocument } from '#features/shoppingList/hooks/useListCostToGo.generated';
+import { landUnboughtLines } from '#/test-utils/listRowSeed';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { AisleViewRouteDocument } from '../useAisleView.generated';
 import { StoreMode } from '../StoreMode';
-import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Keeping the screen awake is the device's.
@@ -94,22 +92,16 @@ async function openTrip({
   answers = [],
   cache = makeCache(),
 }: Trip = {}) {
+  landLists([list]);
+  landLines(ID, lines);
   const view = renderWithApollo(
     <StoreMode route={{ params: { listId: ID } }} />,
     {
       cache,
       links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        listDetailsRead(list).mock,
-        listLinesRead(ID, lines).mock,
-        routeRead().mock,
-        recordMock(ListCostToGoDocument, { held: true }).mock,
-      ],
+      operationMocks: [...answers.map(answer => answer.mock), routeRead().mock],
     },
   );
-  await log.landed(GetShoppingListDetailsDocument);
-  await log.landed(GetShoppingListItemsFilteredDocument, 2);
   await log.landed(AisleViewRouteDocument);
   return view;
 }
@@ -131,6 +123,8 @@ const tickTaken = () =>
       },
     },
   });
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -215,26 +209,12 @@ describe('the trip', () => {
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('prices what is left, as the list’s cost to go reads it', async () => {
-    await openTrip({
-      answers: [
-        recordMock(ListCostToGoDocument, {
-          data: {
-            shoppingList: {
-              __typename: 'ShoppingList',
-              id: ID,
-              costToGo: {
-                __typename: 'ShoppingListCostToGo',
-                total: money(12.5),
-                pricedLines: 2,
-                lines: 2,
-              },
-            },
-          },
-        }),
-      ],
-    });
-    await log.landed(ListCostToGoDocument);
+  it('prices what is left from the lines still to buy', async () => {
+    landUnboughtLines(ID, [
+      { id: 'priced-1', estimated: 5 },
+      { id: 'priced-2', estimated: 7.5 },
+    ]);
+    await openTrip({ lines: [] });
 
     expect(screen.getByText(/12\.50/)).toBeTruthy();
   });
@@ -357,7 +337,7 @@ describe('the scan', () => {
       list: {
         ...ownShoppingList(ID, 'Groceries'),
         ownerships: [],
-        collaboratorsConnection: collaboratorsOf(listCollaborator('u1')),
+        collaborators: [listCollaborator('u1')],
       },
     });
 
@@ -431,12 +411,12 @@ describe('the store', () => {
       list: {
         ...ownShoppingList(ID, 'Groceries'),
         ownerships: [],
-        collaboratorsConnection: collaboratorsOf(
+        collaborators: [
           listCollaborator('u1', {
             canEditItems: true,
             canMarkPurchased: true,
           }),
-        ),
+        ],
       },
     });
 
@@ -446,99 +426,50 @@ describe('the store', () => {
   });
 });
 
-describe('when the lines cannot be read', () => {
-  it('says so, and reads again on a retry', async () => {
-    const linesFail = recordMock(GetShoppingListItemsFilteredDocument, {
-      error: new Error('Network request failed'),
-      held: true,
-    });
+describe('when the lines are not held', () => {
+  afterEach(() => {
+    useStore.setState({ isOnline: true, apiReachable: true });
+    jest.restoreAllMocks();
+  });
+
+  it('says so offline, and asks the feed again on a retry', () => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+    const catchUp = jest.spyOn(feedEngine, 'catchUp');
     renderWithApollo(<StoreMode route={{ params: { listId: ID } }} />, {
       cache: makeCache(),
       links: [log.link],
-      operationMocks: [
-        linesFail.mock,
-        listDetailsRead(GROCERIES).mock,
-        routeRead().mock,
-        recordMock(ListCostToGoDocument, { held: true }).mock,
-      ],
+      operationMocks: [routeRead().mock],
     });
-    await log.landed(GetShoppingListDetailsDocument);
-    await log.landed(AisleViewRouteDocument);
-    linesFail.release();
-    // To buy, then the cart: both fail.
-    await log.landed(GetShoppingListItemsFilteredDocument, 2);
+    catchUp.mockClear();
 
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    await expect(
-      log.requested(GetShoppingListItemsFilteredDocument, 3),
-    ).resolves.toBeUndefined();
+    expect(catchUp).toHaveBeenCalled();
   });
 
-  // Held until the rest is in: a failed read holding nothing is asked again
-  // whenever another read writes the list.
-  it('keeps the lines it holds when the cart cannot be read', async () => {
-    const cartFails = recordMock(GetShoppingListItemsFilteredDocument, {
-      error: new Error('Network request failed'),
-      match: variables => variables.isPurchased === true,
-      held: true,
-    });
-    renderWithApollo(<StoreMode route={{ params: { listId: ID } }} />, {
-      cache: makeCache(),
-      links: [log.link],
-      operationMocks: [
-        cartFails.mock,
-        listDetailsRead(GROCERIES).mock,
-        listLinesRead(ID, [APPLES]).mock,
-        routeRead().mock,
-        recordMock(ListCostToGoDocument, { held: true }).mock,
-      ],
-    });
-    await log.landed(GetShoppingListDetailsDocument);
-    await log.landed(GetShoppingListItemsFilteredDocument);
-    await log.landed(AisleViewRouteDocument);
-
-    cartFails.release();
-    await log.landed(GetShoppingListItemsFilteredDocument, 2);
-
-    expect(screen.getByLabelText('Apples')).toBeTruthy();
-    expect(screen.queryByTestId('state-error')).not.toBeOnTheScreen();
-  });
-
-  it('opens again on the lines it holds while it reads them again', async () => {
-    const cache = makeCache();
-    const earlier = await openTrip({ cache });
+  it('opens again on the lines it holds', async () => {
+    const earlier = await openTrip();
     earlier.unmount();
     log = operationLog();
 
     renderWithApollo(<StoreMode route={{ params: { listId: ID } }} />, {
-      cache,
+      cache: makeCache(),
       links: [log.link],
-      operationMocks: [
-        recordMock(GetShoppingListItemsFilteredDocument, { held: true }).mock,
-        listDetailsRead(GROCERIES).mock,
-        routeRead().mock,
-        recordMock(ListCostToGoDocument, { held: true }).mock,
-      ],
+      operationMocks: [routeRead().mock],
     });
-    await log.requested(GetShoppingListItemsFilteredDocument);
 
     expect(screen.getByLabelText('Apples')).toBeTruthy();
   });
 
-  it('keeps its lines on screen while a pull reads them again', async () => {
-    await openTrip({
-      answers: [
-        listLinesRead(ID, [APPLES, MILK, OATS], { maxUsageCount: 2 }),
-        recordMock(GetShoppingListItemsFilteredDocument, { held: true }),
-      ],
+  it('keeps its lines on screen while a pull asks the feed again', async () => {
+    await openTrip();
+    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+
+    await act(async () => {
+      await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
     });
 
-    act(() => {
-      screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
-    });
-    await log.requested(GetShoppingListItemsFilteredDocument, 3);
-
+    expect(catchUp).toHaveBeenCalled();
     expect(screen.getByLabelText('Apples')).toBeTruthy();
   });
 });

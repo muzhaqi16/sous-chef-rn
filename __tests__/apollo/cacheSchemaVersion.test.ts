@@ -29,11 +29,10 @@ import { createHash } from 'crypto';
  *
  * Re-record by running this test: the failure message prints the new hash.
  */
-// The caller's homes, recipes, lists and review submissions moved from `Query`
-// to `User.*Connection` on `me`, and `Home.shoppingListsConnection` keys on
-// `filters`: an old blob holds the old keys, which nothing reads, so it
-// restores safely and the moved reads miss and refetch.
-const REVIEWED_CACHE_POLICY_HASH = 'c75a809d52f180e3';
+// Lists and their lines are rows: their policies are gone but a line's
+// purchase. `shape-10` purges every blob written before the cutover, and no
+// build has shipped since.
+const REVIEWED_CACHE_POLICY_HASH = 'fda70f55b13bfe8b';
 
 const FEATURES = join('src', 'features');
 

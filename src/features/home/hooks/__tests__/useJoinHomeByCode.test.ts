@@ -12,10 +12,11 @@ import {
 } from '#operations/home/home.generated';
 import { useJoinHomeByCode } from '../useJoinHomeByCode';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
-import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
-import { endReplicaProcess, openReplica } from '#replica/localReplica';
-import { resetSessionScopedStores } from '#store/sessionScopedStores';
+import {
+  attachReplicaForSeeds,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 
@@ -265,20 +266,21 @@ it('tells a removed member to ask for an invite back', async () => {
 
 describe('with the replica open', () => {
   afterEach(() => {
-    resetSessionScopedStores();
-    endReplicaProcess();
+    dropReplicaForSeeds();
     jest.restoreAllMocks();
   });
 
   // The feed brings the joined home's rows; a read of the list would land
   // only in Apollo's cache, which the replica's screens do not read.
   it('asks the feed for a joined home the answer did not carry, not the network', async () => {
-    openReplica(REPLICA_SCOPES, ROW_MUTATORS);
+    openReplicaForSeeds();
+    const cache = seedCache([]);
+    attachReplicaForSeeds(cache);
     const catchUp = jest.spyOn(feedEngine, 'catchUp');
     const join = joinMock();
     const { result } = renderHookWithApollo(
       () => useJoinHomeByCode({ code: '', skip: true }),
-      { cache: seedCache([]), operationMocks: [join.mock] },
+      { cache, operationMocks: [join.mock] },
     );
 
     const outcome = await drained(() => result.current.joinHome('ABCD'));

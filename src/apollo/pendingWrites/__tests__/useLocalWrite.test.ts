@@ -1,19 +1,27 @@
 import { act } from '@testing-library/react-native';
+import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
+import {
+  heldList,
+  holdListsInReplica,
+  landLists,
+  type ShoppingListNode,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { operationLog } from '#/test-utils/operationLog';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { updateShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 import { useLocalWrite } from '../useLocalWrite';
 
-const LIST = {
+const LIST: ShoppingListNode = {
   __typename: 'ShoppingList',
   id: 'list-1',
   name: 'Weekly',
+  version: 1,
 };
 const variables = { input: { id: 'list-1', version: 1, name: 'Party' } };
 const fields = {
@@ -24,7 +32,9 @@ const fields = {
 let log = operationLog();
 
 const render = (answer: ReturnType<typeof recordMock>) => {
-  const cache = seedCache([LIST]);
+  const cache = makeCache();
+  attachReplicaForSeeds(cache);
+  landLists([LIST]);
   const hook = renderHookWithApollo(
     () =>
       useLocalWrite(updateShoppingListWrite, {
@@ -36,9 +46,7 @@ const render = (answer: ReturnType<typeof recordMock>) => {
   return { ...hook, cache };
 };
 
-const nameOf = (cache: ReturnType<typeof seedCache>) =>
-  (cache.extract(true)['ShoppingList:list-1'] as { name?: string } | undefined)
-    ?.name;
+const nameOf = () => heldList('list-1')?.name;
 
 /** Sends, and hands back how the write settled once it has. */
 async function settledBy<T>(send: () => Promise<T>): Promise<T | undefined> {
@@ -48,6 +56,8 @@ async function settledBy<T>(send: () => Promise<T>): Promise<T | undefined> {
   });
   return settled;
 }
+
+holdListsInReplica();
 
 beforeEach(() => {
   log = operationLog();
@@ -101,7 +111,7 @@ describe('useLocalWrite', () => {
         },
       },
     });
-    const { result, cache } = render(answer);
+    const { result } = render(answer);
 
     const settled = await settledBy(() =>
       result.current.send(variables, fields),
@@ -110,18 +120,18 @@ describe('useLocalWrite', () => {
     expect(settled?.status).toBe('failed');
     expect(settled?.failure?.body).toBe('Could not rename the list');
     // A refusal drops the pending layer: the row reads as the server holds it.
-    expect(nameOf(cache)).toBe('Weekly');
+    expect(nameOf()).toBe('Weekly');
   });
 
   it('shows the fields at once, before the server answers', async () => {
     const answer = recordMock(UpdateShoppingListDocument, { held: true });
-    const { result, cache } = render(answer);
+    const { result } = render(answer);
 
     await act(async () => {
       void result.current.send(variables, fields);
     });
 
-    expect(nameOf(cache)).toBe('Party');
+    expect(nameOf()).toBe('Party');
   });
 
   it("takes a send's own settle options over the hook's", async () => {
@@ -178,7 +188,7 @@ describe('useLocalWrite', () => {
     const answer = recordMock(UpdateShoppingListDocument, {
       data: { updateShoppingList: null },
     });
-    const { result, cache } = render(answer);
+    const { result } = render(answer);
 
     const settled = await settledBy(() =>
       result.current.send(variables, fields, { ready: async () => null }),
@@ -186,6 +196,6 @@ describe('useLocalWrite', () => {
 
     expect(settled).toEqual({ status: 'failed', data: undefined });
     expect(answer.fired).toEqual([]);
-    expect(nameOf(cache)).toBe('Weekly');
+    expect(nameOf()).toBe('Weekly');
   });
 });

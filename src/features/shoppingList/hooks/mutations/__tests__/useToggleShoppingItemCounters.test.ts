@@ -1,131 +1,66 @@
 /**
- * The list counters around a refused toggle, against the REAL connection movers —
- * the sibling suite stubs them, so it cannot see a counter at all.
+ * The list's counters around a toggle, as its row holds them: a refused write
+ * drops its layer, so the row shows what the server last said.
  */
 import { act } from '@testing-library/react-native';
-import { gql } from '@apollo/client';
+import { makeCache } from '#apollo/cache';
 import type { MockFor } from '#/test-utils/apolloMockProvider';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import {
-  renderHookWithApollo,
-  seedCache,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+  heldLineIds,
+  heldList,
+  holdListsInReplica,
+  landLines,
+  landLists,
+  listLine,
+  type ShoppingListNode,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useToggleShoppingItem } from '../useToggleShoppingItem';
 
 jest.mock('#services/errorService');
 
+holdListsInReplica();
+
 const TOTAL = 3;
 
-const LIST = gql`
-  query ToggleCountersProbe($id: ID!, $isPurchased: Boolean) {
-    shoppingList(id: $id) {
-      __typename
-      id
-      totalItems
-      completedItems
-      remainingItems
-      completionRate
-      itemsConnection(filters: { isPurchased: $isPurchased }) {
-        __typename
-        totalCount
-        edges {
-          __typename
-          cursor
-          node {
-            __typename
-            id
-          }
-        }
-      }
-    }
-  }
-`;
+/** The list, its counters saying `completedItems`. */
+const list = (completedItems: number): ShoppingListNode => ({
+  __typename: 'ShoppingList',
+  id: 'list-1',
+  version: 1,
+  totalItems: TOTAL,
+  completedItems,
+  remainingItems: TOTAL - completedItems,
+  completionRate: (completedItems / TOTAL) * 100,
+});
 
-const COUNTS = gql`
-  fragment ToggleCountersProbeCounts on ShoppingList {
-    id
-    totalItems
-    completedItems
-    remainingItems
-    completionRate
-  }
-`;
-
-type Counts = {
-  totalItems: number;
-  completedItems: number;
-  remainingItems: number;
-  completionRate: number;
-};
-
-/** A purchased row, under a list whose counters say `completedItems`. */
-function seed(completedItems: number) {
-  const cache = seedCache([
-    {
-      __typename: 'ShoppingListItem',
-      id: 'item-1',
-      itemName: 'Milk',
-      quantity: 1,
-      quantityInput: '1',
-      purchaseInfo: {
-        __typename: 'ShoppingListItemPurchaseInfo',
-        isPurchased: true,
-        movedToPantryAt: null,
-        purchaseDate: null,
-        purchasedPrice: null,
-        purchasedQuantity: null,
-        purchasedBy: null,
-      },
-      version: 3,
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      category: null,
-      notes: null,
-      unitName: null,
-      unit: null,
-      sortOrder: '1',
-      item: null,
-    },
+/** A bought line, under a list whose counters say `completedItems`. */
+function holding(completedItems: number) {
+  const cache = makeCache();
+  landLists([list(completedItems)]);
+  landLines('list-1', [
+    { ...listLine('item-1', 'Milk', { bought: true }), version: 3 },
   ]);
-  for (const isPurchased of [true, false]) {
-    const edges = isPurchased
-      ? [
-          {
-            __typename: 'ShoppingListItemEdge',
-            cursor: 'item-1',
-            node: { __typename: 'ShoppingListItem', id: 'item-1' },
-          },
-        ]
-      : [];
-    seedQuery(cache, {
-      query: LIST,
-      variables: { id: 'list-1', isPurchased },
-      data: {
-        shoppingList: {
-          __typename: 'ShoppingList',
-          id: 'list-1',
-          totalItems: TOTAL,
-          completedItems,
-          remainingItems: TOTAL - completedItems,
-          completionRate: (completedItems / TOTAL) * 100,
-          itemsConnection: {
-            __typename: 'ShoppingListItemConnection',
-            totalCount: edges.length,
-            edges,
-          },
-        },
-      },
-    });
-  }
+  // The writes show in the rows, as on the device.
+  attachReplicaForSeeds(cache);
   return cache;
 }
 
-const counts = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<Counts>({
-    id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-    fragment: COUNTS,
-  });
+const counts = () => {
+  const held = heldList('list-1');
+  return (
+    held && {
+      totalItems: held.totalItems,
+      completedItems: held.completedItems,
+      remainingItems: held.remainingItems,
+      completionRate: held.completionRate,
+    }
+  );
+};
 
 const refusal: MockFor<typeof UpdateShoppingListItemDocument> = {
   request: {
@@ -145,19 +80,17 @@ const refusal: MockFor<typeof UpdateShoppingListItemDocument> = {
 };
 
 describe('useToggleShoppingItem counters on a refused toggle', () => {
-  const refetch = jest.fn().mockResolvedValue(undefined);
-
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   it('puts back the exact counters an un-mark could not lower', async () => {
-    // `completedItems: 0` beside a purchased row: the un-mark clamps at 0, so
-    // reverting it with `+1` would leave the header counting a phantom row.
-    const cache = seed(0);
-    const before = counts(cache);
+    // `completedItems: 0` beside a bought line: the un-mark clamps at 0, so
+    // reverting it with `+1` would leave the header counting a phantom line.
+    const cache = holding(0);
+    const before = counts();
     const { result } = renderHookWithApollo(
-      () => useToggleShoppingItem({ listId: 'list-1', refetch }),
+      () => useToggleShoppingItem({ listId: 'list-1' }),
       { cache, operationMocks: [refusal] },
     );
 
@@ -165,41 +98,36 @@ describe('useToggleShoppingItem counters on a refused toggle', () => {
       await result.current.toggleItem('item-1');
     });
 
-    expect(counts(cache)).toEqual(before);
+    expect(counts()).toEqual(before);
   });
 
   it('keeps a counter another write moved while the toggle was in flight', async () => {
-    const cache = seed(2);
+    const cache = holding(2);
     const { result } = renderHookWithApollo(
-      () => useToggleShoppingItem({ listId: 'list-1', refetch }),
+      () => useToggleShoppingItem({ listId: 'list-1' }),
       { cache, operationMocks: [refusal] },
     );
 
     await act(async () => {
       const pending = result.current.toggleItem('item-1');
       // A collaborator's purchase lands between the local write and the refusal.
-      cache.modify({
-        id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-        fields: { completedItems: (existing: number) => existing + 1 },
+      heldReplicaWrites()?.applyServer({
+        rows: [{ table: 'shopping_list', row: { ...list(3), version: 2 } }],
       });
       await pending;
     });
 
     // Dropped, the toggle leaves what the server's side wrote.
-    expect(counts(cache)?.completedItems).toBe(3);
+    expect(counts()?.completedItems).toBe(3);
   });
 });
 
 describe('useToggleShoppingItem recording a purchase', () => {
-  it('leaves the counters alone on a row already purchased', async () => {
-    const cache = seed(1);
-    const before = counts(cache);
+  it('leaves the counters alone on a line already bought', async () => {
+    const cache = holding(1);
+    const before = counts();
     const { result } = renderHookWithApollo(
-      () =>
-        useToggleShoppingItem({
-          listId: 'list-1',
-          refetch: jest.fn().mockResolvedValue(undefined),
-        }),
+      () => useToggleShoppingItem({ listId: 'list-1' }),
       { cache, operationMocks: [] },
     );
 
@@ -211,11 +139,8 @@ describe('useToggleShoppingItem recording a purchase', () => {
       });
     });
 
-    expect(counts(cache)).toEqual(before);
-    const purchased = cache.readQuery<{
-      shoppingList: { itemsConnection: { totalCount: number } };
-    }>({ query: LIST, variables: { id: 'list-1', isPurchased: true } });
-    expect(purchased?.shoppingList.itemsConnection.totalCount).toBe(1);
+    expect(counts()).toEqual(before);
+    expect(heldLineIds('list-1', true)).toEqual(['item-1']);
     await act(async () => {
       await pending;
     });

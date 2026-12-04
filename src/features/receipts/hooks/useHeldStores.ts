@@ -1,10 +1,8 @@
 import { useFragment } from '@apollo/client/react';
 import { useAppStore } from '#store/useAppStore';
 import type { HeldStore } from '../utils/unlocatedStoreNamed';
-import {
-  UseHeldStores_ListFragmentDoc,
-  UseHeldStores_StoreFragmentDoc,
-} from './useHeldStores.generated';
+import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
+import { UseHeldStores_StoreFragmentDoc } from './useHeldStores.generated';
 
 /**
  * The stores the device holds without asking the API: the store list warmed
@@ -13,12 +11,8 @@ import {
  */
 export function useHeldStores(listId: string | undefined): HeldStore[] {
   const cachedStores = useAppStore(state => state.cachedStores);
-  const list = useFragment({
-    fragment: UseHeldStores_ListFragmentDoc,
-    fragmentName: 'useHeldStores_list',
-    from: listId ? { __typename: 'ShoppingList', id: listId } : null,
-  });
-  const targetStoreId = list.complete ? list.data.targetStore?.id : undefined;
+  const { shoppingList } = useShoppingListDetails(listId);
+  const targetStoreId = shoppingList?.targetStore?.id;
   const target = useFragment({
     fragment: UseHeldStores_StoreFragmentDoc,
     fragmentName: 'useHeldStores_store',

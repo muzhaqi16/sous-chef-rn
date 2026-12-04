@@ -8,7 +8,10 @@ import {
   seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
-import { displayedLine } from '#/test-utils/fixtures/shoppingListFixtures';
+import {
+  displayedLine,
+  heldLine,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   asAbbreviation,
   readingAsAbbreviation,
@@ -82,13 +85,8 @@ function cachedLine(
   });
 }
 
-const quantityOf = (cache: InMemoryCache) =>
-  cache.readFragment({
-    id: cache.identify({ __typename: 'ShoppingListItem', id: 'line-1' }),
-    fragment: UseQuantityEditModal_ItemFragmentDoc,
-    fragmentName: 'useQuantityEditModal_item',
-    optimistic: true,
-  })?.quantity;
+/** The line's quantity as the device shows it, a pending write included. */
+const quantityOf = () => heldLine('line-1')?.quantity;
 
 const applied: Answer = {
   __typename: 'UpdateShoppingListItemPayload',
@@ -301,7 +299,7 @@ describe('saving a quantity', () => {
       saving = sheet.current.save('1,125', 'unit-1');
     });
 
-    expect(quantityOf(cache)).toBeCloseTo(1.125, 3);
+    expect(quantityOf()).toBeCloseTo(1.125, 3);
     expect(sheet.current.isLoading).toBe(true);
     await act(async () => {
       sent.release();
@@ -333,7 +331,7 @@ describe('saving a quantity', () => {
       t('labels.error'),
       t('errors.field.quantity'),
     );
-    expect(quantityOf(cache)).toBe(2);
+    expect(quantityOf()).toBe(2);
   });
 
   it('stays open when it cannot be sent, saying so once', async () => {
@@ -429,14 +427,14 @@ describe('a line the reader sees in another unit', () => {
     ],
     ['in its own unit at once', UnitSystem.Imperial, 'unit-lb', 3],
   ])('writes a figure %s', async (_, system, unitId, shown) => {
-    const { sheet, sent, cache } = twoPounds(system);
+    const { sheet, sent } = twoPounds(system);
 
     let saving: Promise<void> = Promise.resolve();
     await act(async () => {
       saving = sheet.current.save(unitId === 'unit-kg' ? '1' : '3', unitId);
     });
 
-    expect(quantityOf(cache)).toBe(shown);
+    expect(quantityOf()).toBe(shown);
     await act(async () => {
       sent.release();
       await saving;

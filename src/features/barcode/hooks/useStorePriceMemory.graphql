@@ -72,29 +72,12 @@ fragment useStorePriceMemory_item on Item {
 
 # The store the list is shopped at and its chain, whose typical price shows.
 # The scan's lookup carries it in store mode beside the item.
-fragment useStorePriceMemory_list on ShoppingList {
-  version
-  id
-  targetStore {
-    id
-    chain {
-      id
-      name
-    }
-  }
-}
-
 # The same for an item that came another way than the scan's lookup.
-query StorePriceMemory($itemId: ID!, $homeId: ID!, $listId: ID!) {
+query StorePriceMemory($itemId: ID!, $homeId: ID!) {
   item(id: $itemId) {
     version
     id
     ...useStorePriceMemory_item
-  }
-  shoppingList(id: $listId) {
-    version
-    id
-    ...useStorePriceMemory_list
   }
 }
 

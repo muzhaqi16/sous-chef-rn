@@ -5,19 +5,12 @@
 // — so a default of all-allowed hands a viewer the add bar, swipe-to-delete and
 // reorder, and offline those writes are queued and refused later.
 
-import {
-  renderHookWithApollo,
-  seedCache,
-} from '#/test-utils/apolloMockProvider';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import { drained } from '#/test-utils/drainTimers';
 import {
   CollaboratorRole,
   CollaboratorStatus,
 } from '#graphql/generated/schemaTypes';
-import {
-  ShoppingListCollaboratorFragmentDoc,
-  type ShoppingListCollaboratorFragment,
-} from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import {
   dropReplicaForSeeds,
@@ -70,45 +63,15 @@ describe('useShoppingListPermissions', () => {
 
   it('resolves once the list details are there', () => {
     const { result } = renderPermissions(
-      {
-        id: 'list-1',
-        homeId: null,
-        collaboratorsConnection: { edges: [] },
-        ownerships: [],
-        home: null,
-      },
+      { id: 'list-1', homeId: null, home: null },
       'user-1',
     );
 
     expect(result.current.resolved).toBe(true);
   });
 
-  // A role change edits only the collaborator, so the list details the screen
-  // holds stay the same object.
+  // A role change edits only the collaborator's row: the list's stays the same.
   it("follows a change to the viewer's collaborator permissions", async () => {
-    const collaborator: ShoppingListCollaboratorFragment = {
-      __typename: 'ShoppingListCollaborator',
-      id: 'c1',
-      email: null,
-      role: CollaboratorRole.Viewer,
-      status: CollaboratorStatus.Active,
-      collaboratorId: 'user-1',
-      canEdit: false,
-      canAddItems: false,
-      canRemoveItems: false,
-      canEditItems: false,
-      canMarkPurchased: true,
-      canInviteOthers: false,
-      invitedAt: '2025-01-01T00:00:00Z',
-      collaborator: null,
-    };
-    const cache = seedCache([
-      {
-        data: collaborator,
-        fragment: ShoppingListCollaboratorFragmentDoc,
-        fragmentName: 'ShoppingListCollaboratorFragment',
-      },
-    ]);
     // In the replica the collaborator is the list's by its reference, and a
     // change to it lands as its row.
     const collaboratorRow = (canAddItems: boolean) => ({
@@ -125,16 +88,10 @@ describe('useShoppingListPermissions', () => {
       },
     });
     landListRows([collaboratorRow(false)]);
-    const listDetails = {
-      id: 'list-1',
-      homeId: null,
-      collaboratorsConnection: { edges: [{ node: { id: 'c1' } }] },
-      ownerships: [],
-      home: null,
-    };
+    const listDetails = { id: 'list-1', homeId: null, home: null };
     const { result } = renderHookWithApollo(
       () => useShoppingListPermissions(listDetails, 'user-1'),
-      { cache },
+      { operationMocks: [] },
     );
     expect(result.current.canAddItems).toBe(false);
 

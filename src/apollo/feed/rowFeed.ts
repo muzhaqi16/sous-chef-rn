@@ -219,14 +219,43 @@ function rowFeedAdapter(
 }
 
 /**
+ * A scope's feed that only the replica holds. Where it did not open, its
+ * screens say the store is unavailable, and a read fails until it opens.
+ */
+export function feedOnReplicaOnly(spec: RowFeedSpec): FeedAdapter {
+  let built: { rows: RowWrites; feed: FeedAdapter } | null = null;
+  const current = (): FeedAdapter | null => {
+    const rows = heldReplicaWrites();
+    const store = heldReplica();
+    if (!rows || !store) return null;
+    if (built?.rows !== rows) {
+      built = { rows, feed: rowFeedAdapter(spec, rows, store) };
+    }
+    return built.feed;
+  };
+  const unopened = { error: new Error('The local replica is not open') };
+  return {
+    kind: spec.kind,
+    pull: async (client, scopes) =>
+      (await current()?.pull(client, scopes)) ?? unopened,
+    snapshot: async (client, id) =>
+      (await current()?.snapshot(client, id)) ?? unopened,
+    evict: (cache, id) => current()?.evict(cache, id),
+    isOnScreen: id => spec.isOnScreen(id),
+    holdsStoredRows: (cache, id) =>
+      current()?.holdsStoredRows(cache, id) ?? false,
+    reached: ids => current()?.reached?.(ids),
+    replica: { kind: spec.kind, tables: spec.tables },
+  };
+}
+
+/**
  * A scope's feed: the replica's while it is open, `apollo`'s otherwise, with
- * the scope's tables declared for the replica. `extra` keeps what only
- * Apollo's path reads (its shards, the scopes a layer names) until it goes.
+ * the scope's tables declared for the replica.
  */
 export function feedOnReplica(
   spec: RowFeedSpec,
   apollo: FeedAdapter,
-  extra: Pick<FeedAdapter, 'storage' | 'scopesNamedBy'> = {},
 ): FeedAdapter {
   let built: { rows: RowWrites; feed: FeedAdapter } | null = null;
   const current = (): FeedAdapter => {
@@ -251,6 +280,5 @@ export function feedOnReplica(
     holdsStoredRows: (cache, id) => current().holdsStoredRows(cache, id),
     reached: ids => current().reached?.(ids),
     replica,
-    ...extra,
   };
 }

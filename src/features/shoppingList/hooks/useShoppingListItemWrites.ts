@@ -1,8 +1,7 @@
 import type { ApolloCache } from '@apollo/client';
-import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
+import { useApolloClient } from '@apollo/client/react';
 import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
-import { heldReplica } from '#replica/heldReplica';
-import { ShoppingListItemForEditDocument } from './useShoppingListItemWrites.generated';
+import { retryRowRead } from '#features/shoppingList/offline/useRowListReads';
 import type {
   ShoppingListItem,
   UpdateShoppingListItemInput,
@@ -150,14 +149,8 @@ export function useShoppingListItemWrites(
   const client = useApolloClient();
   const { t } = useTranslation();
 
-  // With the replica open the line's row is whole: there is nothing to fetch.
-  const { loading, error, refetch } = useQuery(
-    ShoppingListItemForEditDocument,
-    itemId && !heldReplica() ? { variables: { id: itemId } } : skipToken,
-  );
-
-  // Watched by ENTITY key, not read off the query result: a line the list holds
-  // opens offline with no read, and an edit made elsewhere flows back in.
+  // The line's row is whole: it opens offline with no read, and an edit made
+  // elsewhere flows back in.
   const itemFragmentResult = useLineFragment({
     fragment: UseShoppingListItemForm_ItemFragmentDoc,
     fragmentName: 'useShoppingListItemForm_item',
@@ -165,8 +158,7 @@ export function useShoppingListItemWrites(
   });
   const itemData = itemFragmentResult.complete ? itemFragmentResult.data : null;
   const itemState = useDataState({
-    loading,
-    error,
+    loading: false,
     hasResult: itemData !== null,
     isEmpty: false,
   });
@@ -215,5 +207,11 @@ export function useShoppingListItemWrites(
     return settled.status !== 'failed';
   };
 
-  return { itemData, itemState, retryItem: refetch, createItem, updateItem };
+  return {
+    itemData,
+    itemState,
+    retryItem: retryRowRead,
+    createItem,
+    updateItem,
+  };
 }

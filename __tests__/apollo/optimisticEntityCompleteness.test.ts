@@ -110,19 +110,6 @@ import {
   GetStorageLocationsDocument,
 } from '#features/catalog/graphql/storageLocation.generated';
 import {
-  ShoppingListItemsForEventsDocument,
-  UseShoppingListSubscriptions_ItemFragmentDoc,
-} from '#features/shoppingList/hooks/useShoppingListSubscriptions.generated';
-import {
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListDetailsDocument,
-  GetShoppingListsLiteDocument,
-  CreateShoppingListDocument,
-  AddCollaboratorDocument,
-  type GetShoppingListItemsFilteredQuery,
-  type GetShoppingListsLiteQuery,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import {
   AddRecipeToFavoritesDocument,
   GetRecipeDocument,
   type GetRecipeQuery,
@@ -145,13 +132,6 @@ import {
   type PantryItemRef,
 } from '#entities/pantryItem/items';
 import { writeLocalPantry } from '#features/pantry/cache/pantry';
-import { AddedShoppingListItemFieldsFragmentDoc } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import { addNewItemToShoppingListCache } from '#entities/shoppingList/connections';
-import {
-  addLocalShoppingListItem,
-  createLocalShoppingListItem,
-} from '#entities/shoppingList/items';
-import { writeLocalShoppingList } from '#entities/shoppingList/list';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { todayKey } from '#utils/dateUtils';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
@@ -255,7 +235,6 @@ const TestUnitFragment = gql`
 `;
 
 const PANTRY_VARS = { id: 'pantry-1', itemsFirst: 50, today: '2026-09-22' };
-const LIST_VARS = { id: 'list-1', first: 20, isPurchased: false };
 
 /** A local create, as production makes one: write the row, then link it. */
 function addLocalRow(
@@ -1020,202 +999,6 @@ describe('optimistic entity completeness', () => {
     });
   });
 
-  describe('shopping list', () => {
-    const seedListCache = async () => {
-      const cache = makeCache();
-      const data = await runAgainstSchema<
-        Unmasked<GetShoppingListItemsFilteredQuery>
-      >(GetShoppingListItemsFilteredDocument, LIST_VARS);
-      // The mocked schema resolves every field, so the list is always present.
-      data.shoppingList!.id = 'list-1';
-      seedQuery(cache, {
-        query: GetShoppingListItemsFilteredDocument,
-        variables: LIST_VARS,
-        data,
-      });
-      // Stats the optimistic updater recomputes; not part of this query.
-      cache.modify({
-        id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' })!,
-        fields: {
-          totalItems: () => 1,
-          completedItems: () => 0,
-          remainingItems: () => 1,
-          completionRate: () => 0,
-        },
-      });
-      return cache;
-    };
-
-    /**
-     * The optimistic builder is not the only writer that CREATES a
-     * `ShoppingListItem`. The recipe→list mutation creates them from its own
-     * selection, and the purchase record's merge policy backfills omitted
-     * fields only when a previous value exists — so a field that selection
-     * misses is genuinely absent, the list read goes incomplete, and the whole
-     * screen blanks rather than showing a missing value.
-     *
-     * Written through that mutation's OWN fragment, so a field added to the
-     * list query has to reach it too.
-     */
-    it('keeps GetShoppingListItemsFiltered complete after a recipe-created add', async () => {
-      const cache = await seedListCache();
-
-      // Written through the fragment `AddItemsToShoppingListFromRecipe` spreads
-      // on each added line, so this test tracks that selection: narrow it and
-      // the list read goes incomplete here.
-      const created = await runAgainstSchema<
-        Unmasked<GetShoppingListItemsFilteredQuery>
-      >(GetShoppingListItemsFilteredDocument, LIST_VARS);
-      const sample = created.shoppingList!.itemsConnection.edges[0]!.node;
-
-      seedFragment(cache, {
-        id: 'ShoppingListItem:from-recipe',
-        fragment: AddedShoppingListItemFieldsFragmentDoc,
-        fragmentName: 'AddedShoppingListItemFields',
-        data: {
-          ...sample,
-          id: 'from-recipe',
-          shoppingList: {
-            __typename: 'ShoppingList',
-            version: 1,
-            id: 'list-1',
-            totalItems: 1,
-            completedItems: 0,
-            remainingItems: 1,
-            completionRate: 0,
-          },
-        } as never,
-      });
-      addNewItemToShoppingListCache(cache, 'list-1', { id: 'from-recipe' });
-
-      const diff = cache.diff({
-        query: GetShoppingListItemsFilteredDocument,
-        variables: LIST_VARS,
-        optimistic: true,
-        returnPartialData: true,
-      });
-      expect(describeMissing(diff.missing)).toBe('none');
-      expect(diff.complete).toBe(true);
-    });
-
-    it('keeps GetShoppingListItemsFiltered complete after a list event read-back lands', async () => {
-      // The pantry's sibling writer. A collaborator's change arrives as an
-      // envelope plus an id, is read back over HTTP and written to the entity;
-      // the list query selects `shoppingList { id }` on every node, so a
-      // fragment that omits the parent back-reference blanks the list.
-      const cache = await seedListCache();
-      const event = await runAgainstSchema<{
-        shoppingListItemsByIds: Array<{ id: string }>;
-      }>(ShoppingListItemsForEventsDocument, { ids: ['item-from-event'] });
-      const [item] = event.shoppingListItemsByIds;
-      if (!item) throw new Error('the schema answered no row');
-      item.id = 'item-from-event';
-
-      seedFragment(cache, {
-        id: 'ShoppingListItem:item-from-event',
-        fragment: UseShoppingListSubscriptions_ItemFragmentDoc,
-        fragmentName: 'useShoppingListSubscriptions_item',
-        data: item,
-      });
-      addNewItemToShoppingListCache(cache, 'list-1', { id: 'item-from-event' });
-
-      const diff = cache.diff({
-        query: GetShoppingListItemsFilteredDocument,
-        variables: LIST_VARS,
-        optimistic: true,
-        returnPartialData: true,
-      });
-      expect(describeMissing(diff.missing)).toBe('none');
-      expect(diff.complete).toBe(true);
-    });
-
-    it('keeps GetShoppingListItemsFiltered complete after an optimistic add', async () => {
-      const cache = await seedListCache();
-
-      addLocalShoppingListItem(
-        cache,
-        'list-1',
-        createLocalShoppingListItem('client-cuid-4', {
-          shoppingListId: 'list-1',
-          itemName: 'Offline Bread',
-          quantity: 1,
-          category: 'Bakery',
-          itemId: 'catalog-1',
-          unitId: 'unit-2',
-        }),
-        '2026-10-30T10:00:00.000Z',
-      );
-
-      const diff = cache.diff({
-        query: GetShoppingListItemsFilteredDocument,
-        variables: LIST_VARS,
-        optimistic: true,
-        returnPartialData: true,
-      });
-      expect(describeMissing(diff.missing)).toBe('none');
-      expect(diff.complete).toBe(true);
-    });
-
-    it('keeps GetShoppingListsLite complete after an optimistic list create', async () => {
-      const cache = makeCache();
-      const vars = { homeId: 'home-1', first: 20 };
-      const data = await runAgainstSchema<Unmasked<GetShoppingListsLiteQuery>>(
-        GetShoppingListsLiteDocument,
-        vars,
-      );
-      seedQuery(cache, {
-        query: GetShoppingListsLiteDocument,
-        variables: vars,
-        data,
-      });
-
-      writeLocalShoppingList(
-        cache,
-        'client-list-1',
-        { name: 'Offline list', homeId: 'home-1' },
-        { id: 'user-1', email: 'user@example.com' },
-        '2026-10-30T10:00:00.000Z',
-      );
-
-      const diff = cache.diff({
-        query: GetShoppingListsLiteDocument,
-        variables: vars,
-        optimistic: true,
-        returnPartialData: true,
-      });
-      expect(describeMissing(diff.missing)).toBe('none');
-      expect(diff.complete).toBe(true);
-    });
-
-    // The overview fragment and the DETAIL query select different things, so an
-    // optimistic row satisfying only the first makes the list appear and then
-    // dead-end when opened: Apollo serves no partial data and goes to the
-    // network for an id the server does not have yet.
-    it('keeps GetShoppingListDetails complete after an optimistic list create', async () => {
-      const cache = makeCache();
-      writeLocalShoppingList(
-        cache,
-        'client-list-detail',
-        { name: 'Offline list', homeId: 'home-1' },
-        { id: 'user-1', email: 'user@example.com' },
-        '2026-10-30T10:00:00.000Z',
-      );
-
-      const diff = cache.diff({
-        query: GetShoppingListDetailsDocument,
-        variables: { id: 'client-list-detail' },
-        optimistic: true,
-        returnPartialData: true,
-      });
-      expect(describeMissing(diff.missing)).toBe('none');
-      expect(diff.complete).toBe(true);
-    });
-  });
-
-  /**
-   * A readers fragment is the union of what every query reads on its type, so
-   * a row that reads it complete leaves no query reading that row incomplete.
-   */
   describe('meal plans, templates and saved recipes', () => {
     const readsComplete = (
       cache: ApolloCache,
@@ -1748,14 +1531,10 @@ describe('optimistic entity completeness', () => {
         'covered: the GetStorageLocations reader is compared below',
       'src/features/home/hooks/useHomeInvitations.ts':
         'covered: InviteToHome is compared below',
-      'src/features/shoppingList/hooks/useInviteCollaborator.ts':
-        'covered: AddCollaborator is compared below',
       'src/features/home/hooks/homeCacheUpdaters.ts':
         'covered: the optimistic home create case above, and CreateHome is compared below',
       'src/features/notifications/hooks/useInvitationActions.ts':
         'covered: AcceptHomeInvite is compared below',
-      'src/entities/shoppingList/list.ts':
-        'covered: the optimistic list create case above, and CreateShoppingList (and its recipe twin) is compared below against all three lite readers',
       'src/features/mealPlan/cache/mealPlan.ts':
         'covered: CreateMealPlan is compared below against GetMealPlans',
       'src/features/mealPlan/cache/mealTemplate.ts':
@@ -1849,12 +1628,6 @@ describe('optimistic entity completeness', () => {
         'PantryItem',
       );
       expectWriterCoversReader(
-        ShoppingListItemsForEventsDocument,
-        'shoppingListItemsByIds',
-        GetShoppingListItemsFilteredDocument,
-        'ShoppingListItem',
-      );
-      expectWriterCoversReader(
         CreateStorageLocationDocument,
         'storageLocation',
         GetStorageLocationsDocument,
@@ -1884,13 +1657,6 @@ describe('optimistic entity completeness', () => {
         'invitesConnection',
       );
       expectWriterCoversReader(
-        AddCollaboratorDocument,
-        'collaborator',
-        GetShoppingListDetailsDocument,
-        'ShoppingListCollaborator',
-        'collaboratorsConnection',
-      );
-      expectWriterCoversReader(
         CreateHomeDocument,
         'home',
         GetHomesDocument,
@@ -1910,17 +1676,6 @@ describe('optimistic entity completeness', () => {
         MySavedRecipesDocument,
         'SavedRecipe (addRecipeToFavorites)',
         'savedRecipesConnection',
-      );
-      // Every feature's list picker reads `me.shoppingListsConnection` through
-      // `GetShoppingListsLite`, so each creator must cover it. The
-      // templates-only variant is deliberately not here: `list.ts` skips it,
-      // because a created list is never a template.
-      expectWriterCoversReader(
-        CreateShoppingListDocument,
-        'shoppingList',
-        GetShoppingListsLiteDocument,
-        'ShoppingList (createShoppingList)',
-        'shoppingListsConnection',
       );
     });
 

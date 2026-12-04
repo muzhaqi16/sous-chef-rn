@@ -1,4 +1,3 @@
-import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import {
   ErrorCode,
@@ -10,25 +9,25 @@ import { errorService } from '#services/errorService';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { createShoppingListRow } from '#entities/shoppingList/createShoppingListRow';
-import { seedFragment } from '#/test-utils/apolloMockProvider';
+import {
+  heldLine,
+  heldLineIds,
+  heldList,
+  holdListsInReplica,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 
 jest.mock('#services/errorService');
 
-const LIST = gql`
-  fragment CreateShoppingListRowProbe on ShoppingList {
-    id
-    totalItems
-    completedItems
-    remainingItems
-    completionRate
-  }
-`;
+holdListsInReplica();
 
+/** A client whose writes show in the rows, over `list-1` holding two lines. */
 function seededCache() {
   const cache = makeCache();
-  seedFragment(cache, {
-    fragment: LIST,
-    data: {
+  attachReplicaForSeeds(cache);
+  landLists([
+    {
       __typename: 'ShoppingList',
       id: 'list-1',
       totalItems: 2,
@@ -36,21 +35,13 @@ function seededCache() {
       remainingItems: 1,
       completionRate: 50,
     },
-  });
+  ]);
   return cache;
 }
 
-const listCounts = (cache: ReturnType<typeof makeCache>) =>
-  cache.readFragment<{ totalItems: number; remainingItems: number }>({
-    id: 'ShoppingList:list-1',
-    fragment: LIST,
-    optimistic: true,
-  });
+const listCounts = () => heldList('list-1');
 
-const rowIds = (cache: ReturnType<typeof makeCache>) =>
-  Object.keys(cache.extract(true)).filter(key =>
-    key.startsWith('ShoppingListItem:'),
-  );
+const rowIds = () => heldLineIds('list-1', false);
 
 // A typed name, under the item id its door minted.
 const TYPED_MILK = { inline: { id: 'item-minted', name: 'Milk' } };
@@ -84,13 +75,13 @@ describe('createShoppingListRow', () => {
 
     await created;
 
-    const [minted] = rowIds(cache);
+    const [minted] = rowIds();
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
         variables: {
           input: {
             shoppingListId: 'list-1',
-            items: [{ item: TYPED_MILK, id: minted?.split(':')[1] }],
+            items: [{ item: TYPED_MILK, id: minted }],
           },
         },
         context: expect.objectContaining({ localFirst: true }),
@@ -104,11 +95,11 @@ describe('createShoppingListRow', () => {
     const { created } = create(cache, {
       data: {},
     });
-    const [minted] = rowIds(cache);
-    const named = cache.extract(true)[minted ?? '']?.item;
+    const [minted] = rowIds();
+    const named = heldLine(minted ?? '')?.item;
     await created;
 
-    expect(named).toEqual({ __ref: 'Item:item-minted' });
+    expect(named).toMatchObject({ id: 'item-minted' });
   });
 
   it('keeps a queued create and counts it', async () => {
@@ -119,8 +110,8 @@ describe('createShoppingListRow', () => {
     }).created;
 
     expect(outcome).toMatchObject({ outcome: 'kept', failure: null });
-    expect(rowIds(cache)).toHaveLength(1);
-    expect(listCounts(cache)).toMatchObject({
+    expect(rowIds()).toHaveLength(1);
+    expect(listCounts()).toMatchObject({
       totalItems: 3,
       remainingItems: 2,
     });
@@ -133,8 +124,8 @@ describe('createShoppingListRow', () => {
       data: {},
     }).created;
 
-    const [minted] = rowIds(cache);
-    expect(`ShoppingListItem:${outcome.id}`).toBe(minted);
+    const [minted] = rowIds();
+    expect(outcome.id).toBe(minted);
   });
 
   it('names the line the server folded the add into', async () => {
@@ -199,8 +190,8 @@ describe('createShoppingListRow', () => {
 
     expect(outcome.outcome).toBe('reverted');
     expect(outcome.failure?.code).toBe(ErrorCode.Forbidden);
-    expect(rowIds(cache)).toEqual([]);
-    expect(listCounts(cache)).toMatchObject({
+    expect(rowIds()).toEqual([]);
+    expect(listCounts()).toMatchObject({
       totalItems: 2,
       remainingItems: 1,
     });
@@ -223,8 +214,8 @@ describe('createShoppingListRow', () => {
       outcome: 'reverted',
       failure: { body: 'Could not add it' },
     });
-    expect(rowIds(cache)).toEqual([]);
-    expect(listCounts(cache)?.totalItems).toBe(2);
+    expect(rowIds()).toEqual([]);
+    expect(listCounts()?.totalItems).toBe(2);
   });
 
   it('reports a create that throws, and withdraws it', async () => {
@@ -233,7 +224,7 @@ describe('createShoppingListRow', () => {
     const outcome = await create(cache, new Error('boom')).created;
 
     expect(outcome.outcome).toBe('reverted');
-    expect(rowIds(cache)).toEqual([]);
+    expect(rowIds()).toEqual([]);
     expect(errorService.reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({

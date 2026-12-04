@@ -5,21 +5,19 @@
  */
 
 import { useApolloClient } from '@apollo/client/react';
-import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
-import {
-  UseUpdateShoppingList_ListFragmentDoc,
-  type UseUpdateShoppingList_ListFragment,
-} from './useUpdateShoppingList.generated';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { GraphQLNetworkError } from '#utils/errors/graphqlErrors';
 import { appliedPayload } from '#utils/errors/mutationPayload';
-import type {
-  ListStatus,
-  ShoppingListPlanningInput,
+import {
+  SyncScopeKind,
+  type ListStatus,
+  type ShoppingListPlanningInput,
 } from '#graphql/generated/schemaTypes';
 import { updateShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 import { readListRow } from '#features/shoppingList/offline/readListRow';
+import type { ShoppingListRow } from '#entities/shoppingList/listRows.generated';
 
 interface ShoppingListSettingsUpdate {
   name?: string;
@@ -50,20 +48,12 @@ export function useUpdateShoppingList(fallbackErrorMessage: string) {
       targetStore === undefined
         ? fields.planning
         : { ...fields.planning, targetStoreId: targetStore?.id ?? null };
-    const localStore:
-      | UseUpdateShoppingList_ListFragment['targetStore']
-      | undefined =
+    const localStore: ShoppingListRow['targetStore'] | undefined =
       targetStore === undefined
         ? undefined
-        : targetStore && { __typename: 'Store', ...targetStore };
-    const snapshot =
-      readListRow(id) ??
-      client.cache.readFragment<UseUpdateShoppingList_ListFragment>({
-        id: client.cache.identify({ __typename: 'ShoppingList', id }),
-        fragment: UseUpdateShoppingList_ListFragmentDoc,
-        fragmentName: 'useUpdateShoppingList_list',
-        optimistic: true,
-      });
+        : // The chain is the answer's to state.
+          targetStore && { __typename: 'Store', ...targetStore, chain: null };
+    const snapshot = readListRow(id);
 
     // The server requires the version: an update sent without one reports success
     // while overwriting a concurrent edit. The snapshot's is the one to send.
@@ -108,11 +98,10 @@ export function useUpdateShoppingList(fallbackErrorMessage: string) {
     // replays keyed by the list id; there is no server entity to return.
     const updated = appliedPayload(settled.data)?.shoppingList ?? null;
     // The list's store prices every line's suggestion and the savings against
-    // it, which the list the response carries does not restate.
+    // it; the feed reports only the list, so the lines are read again in full.
     if (updated && targetStore !== undefined) {
-      void client.refetchQueries({
-        include: [GetShoppingListItemsFilteredDocument, ListSavingsDocument],
-      });
+      feedEngine.refresh(SyncScopeKind.ShoppingList, id);
+      void client.refetchQueries({ include: [ListSavingsDocument] });
     }
     return updated;
   };

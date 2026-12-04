@@ -1,14 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import type { ApolloClient } from '@apollo/client';
-import {
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListsLiteDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import { SHOPPING_LISTS_PAGE_SIZE } from '#features/shoppingList/hooks/useShoppingListsQuery';
-import { activeShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
-import { SHOPPING_ITEMS_PAGE_SIZE } from '#features/shoppingList/hooks/shoppingItemsPage';
 import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { UNFILTERED_PLANS_VARIABLES } from '#features/mealPlan/hooks/useMealPlans';
 import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
@@ -21,7 +13,6 @@ import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { heldReplica } from '#replica/heldReplica';
 import { errorService } from '#services/errorService';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { positionOf } from '#apollo/feed/feedPositions';
 
 /**
  * Warms sibling tabs' queries into the cache. `HomeTabs` is lazy, so an
@@ -29,8 +20,8 @@ import { positionOf } from '#apollo/feed/feedPositions';
  * purges the persisted cache. The tab stays unmounted; only data is warmed,
  * online-only and `cache-first`. Pantry is warmed too: Today, not Pantry, is the
  * tab a launch mounts. Recipes is excluded: its discovery's variables come from
- * the pantry and the dietary profile as they load. Once the lists land, what
- * they name follows: the active shopping list, and what the host adds, whose
+ * the pantry and the dietary profile as they load. The lists are the device's
+ * rows, so nothing warms them. What the host adds follows the tabs: its
  * screens own the reads the core cannot name.
  */
 
@@ -45,8 +36,6 @@ const WARM_OPTIONS: { fetchPolicy: 'cache-first'; errorPolicy: 'none' } = {
   fetchPolicy: 'cache-first',
   errorPolicy: 'none',
 };
-
-const LISTS_VARIABLES = { first: SHOPPING_LISTS_PAGE_SIZE };
 
 export interface WarmTarget {
   name: string;
@@ -76,18 +65,6 @@ const WARM_TARGETS: WarmTarget[] = [
     },
   },
   {
-    name: operationNameOf(GetShoppingListsLiteDocument),
-    // The replica holds the lists through the feed: there is nothing to warm.
-    warm: client =>
-      heldReplica()
-        ? Promise.resolve()
-        : client.query({
-            query: GetShoppingListsLiteDocument,
-            variables: LISTS_VARIABLES,
-            ...WARM_OPTIONS,
-          }),
-  },
-  {
     name: operationNameOf(GetMealPlansDocument),
     warm: client =>
       client.query({
@@ -97,41 +74,6 @@ const WARM_TARGETS: WarmTarget[] = [
       }),
   },
 ];
-
-/** The list the user works in, with both tabs of its items. */
-async function warmActiveList(client: ApolloClient): Promise<void> {
-  if (heldReplica()) return;
-  const held = client.cache.readQuery({
-    query: GetShoppingListsLiteDocument,
-    variables: LISTS_VARIABLES,
-    optimistic: false,
-  });
-  const id = activeShoppingListId(
-    held?.me?.shoppingListsConnection.edges.map(edge => edge.node) ?? [],
-    useStore.getState().selectedShoppingListId,
-  );
-  // The feed keeps a held list whole, and its rows are read from the device.
-  if (!id || positionOf(id)) return;
-  await Promise.all([
-    client.query({
-      query: GetShoppingListDetailsDocument,
-      variables: { id },
-      ...WARM_OPTIONS,
-    }),
-    ...[false, true].map(isPurchased =>
-      client.query({
-        query: GetShoppingListItemsFilteredDocument,
-        variables: { id, first: SHOPPING_ITEMS_PAGE_SIZE, isPurchased },
-        ...WARM_OPTIONS,
-      }),
-    ),
-  ]);
-}
-
-const ACTIVE_LIST_TARGET: WarmTarget = {
-  name: operationNameOf(GetShoppingListItemsFilteredDocument),
-  warm: warmActiveList,
-};
 
 /** Whether the target landed. A failure never surfaces to the user. */
 async function warmOne(
@@ -151,8 +93,8 @@ async function warmOne(
   }
 }
 
-// Together, so a cold cache costs one round trip rather than three. What the
-// lists name reads what they landed, so it runs after them.
+// Together, so a cold cache costs one round trip rather than several. What
+// the host adds reads what the tabs landed, so it runs after them.
 async function warmTabQueries(
   client: ApolloClient,
   hostTargets: readonly WarmTarget[],
@@ -161,7 +103,7 @@ async function warmTabQueries(
     WARM_TARGETS.map(target => warmOne(client, target)),
   );
   const named = await Promise.all(
-    [ACTIVE_LIST_TARGET, ...hostTargets].map(target => warmOne(client, target)),
+    hostTargets.map(target => warmOne(client, target)),
   );
   return [...tabs, ...named].every(Boolean);
 }

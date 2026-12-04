@@ -49,12 +49,8 @@ fragment ShoppingListItemDisplayFragment on ShoppingListItem {
   }
 }
 
-# Canonical shape for a ShoppingListOwnership in the cache.
-# Spread by: shoppingList.graphql (GetShoppingListDetails, CreateShoppingList,
-#   UpdateShoppingList), useRecipeDetail.graphql (GetShoppingListsLite)
-# Read via useFragment by: useShoppingListDetails.ts,
-#   useShoppingListPermissions.ts
-# Kept shared — all 6 consumers need the identical write-back shape.
+# A list's owner as its row holds it.
+# The type of: useRowListReads.ts (a list's ownerships)
 fragment ShoppingListOwnershipFragment on ShoppingListOwnership {
   id
   userId
@@ -70,12 +66,11 @@ fragment ShoppingListOwnershipFragment on ShoppingListOwnership {
   }
 }
 
-# Canonical shape for a ShoppingListCollaborator in the cache.
-# Spread by: shoppingList.graphql (GetShoppingListDetails, AddCollaborator),
-#   collaboration.graphql (CollaborationChanges subscription)
-# Read via useFragment by: useShoppingListDetails.ts,
-#   useShoppingListPermissions.ts
-# Kept shared — all 6 consumers need the identical write-back shape.
+# A list's collaborator as its screens show it.
+# Spread by: shoppingList.graphql (AddCollaborator), collaboration.graphql
+#   (the invite answers)
+# The type of: useRowListReads.ts (a collaborator row read as this),
+#   ShareList.tsx, the collaborator cards and sheets
 fragment ShoppingListCollaboratorFragment on ShoppingListCollaborator {
   id
   email
@@ -106,20 +101,15 @@ fragment ShoppingListCollaboratorFragment on ShoppingListCollaborator {
 }
 
 # The whole purchase record on a shopping-list item.
-# Spread by: shoppingList.graphql (UpdateShoppingListItem),
-#   useShoppingListSubscriptions.graphql (useShoppingListSubscriptions_item)
-# Read via the cache by: ItemDetail.tsx (which selects these fields inline
+# Spread by: listFeed.graphql (listFeed_line), so each line row holds it whole
+# Read from the row by: ItemDetail.tsx (which selects these fields inline
 #   rather than spreading this, because a named spread would mask them from
 #   its direct field reads under `dataMasking`)
 #
-# Shared because the five fields are ONE FACT, not five. The
-# `ShoppingListItemPurchaseInfo` merge in `apollo/cache.ts` clears whatever a
-# write omits whenever `isPurchased` changes — so a writer that selects the
-# flag alone does not merely fail to update the amounts, it erases them. Every
-# request that can change the purchased state therefore has to carry the whole
-# record, and one definition is what makes that impossible to get wrong.
-# `__tests__/graphql/purchaseInfoCompleteness.test.ts` enforces it for any
-# selection that does not spread this.
+# The five fields are ONE FACT, not five: a selection carrying the flag alone
+# says nothing of the amounts beside it. One definition keeps every record
+# whole; `__tests__/graphql/purchaseInfoCompleteness.test.ts` enforces it for
+# any selection that does not spread this.
 fragment ShoppingListItemPurchaseInfoFragment on ShoppingListItemPurchaseInfo {
   isPurchased
   # When this line's purchase reached the pantry. Part of the purchase record

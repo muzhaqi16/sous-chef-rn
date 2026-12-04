@@ -111,7 +111,12 @@ interface CollapsingHeroDetailProps {
    * Loading, error, offline and empty, drawn in the content card as `Screen`
    * draws them; the back chip stays, and the hero waits for the data.
    */
-  state?: { value: DataState; onRetry: () => void; empty?: EmptyStateProps };
+  state?: {
+    value: DataState;
+    onRetry: () => void;
+    onReset?: () => void;
+    empty?: EmptyStateProps;
+  };
   children: React.ReactNode;
   testID?: string;
 }
@@ -244,6 +249,7 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
               <DataStateView
                 state={state.value}
                 onRetry={state.onRetry}
+                onReset={state.onReset}
                 empty={state.empty}
               />
             </View>

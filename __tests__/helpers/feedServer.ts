@@ -5,7 +5,6 @@ import { makeCache } from '#apollo/cache';
 import { FeedScopesDocument } from '#apollo/feed/feed.generated';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { SyncPageStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
@@ -206,14 +205,3 @@ export function clientOver(server: Partial<Server>): ApolloClient {
   });
 }
 
-export const itemsOf = (
-  client: ApolloClient,
-  isPurchased: boolean,
-  id = LIST,
-) =>
-  client.cache
-    .readQuery({
-      query: GetShoppingListItemsFilteredDocument,
-      variables: { id, first: 50, isPurchased },
-    })
-    ?.shoppingList?.itemsConnection.edges.map(edge => edge.node.id);

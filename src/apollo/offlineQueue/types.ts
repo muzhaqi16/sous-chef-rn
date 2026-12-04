@@ -78,11 +78,6 @@ export interface QueuedMutation {
   pendingWrite?: { id: string; inputs: LocalInputs };
   /** What the person calls what it changes, named when it was made. */
   name?: string;
-  /**
-   * The stored scopes whose rows that write's layer reads, captured when
-   * queued. Absent when unknown, so a launch restores every stored scope.
-   */
-  scopeIds?: string[];
   /** What it stays in order behind, beyond the rows it names (`LocalWrite.orderedBy`). */
   orderedBy?: string;
 

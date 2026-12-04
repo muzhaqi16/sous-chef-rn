@@ -33,7 +33,7 @@ export function useRecipeShoppingList({
     loading: shoppingListsLoading,
     state: shoppingListsState,
     refetch: refetchShoppingLists,
-  } = useShoppingListsLite({ fetchPolicy: 'cache-first' });
+  } = useShoppingListsLite();
 
   const targetListId = useActiveShoppingListId(shoppingLists);
   const setSelectedShoppingListId = useAppStore(

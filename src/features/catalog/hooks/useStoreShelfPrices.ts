@@ -17,10 +17,10 @@ import { formatCurrency } from '#utils/formatters/number';
 import {
   StoreShelfPricesDocument,
   UseStoreShelfPrices_ItemFragmentDoc,
-  UseStoreShelfPrices_ListFragmentDoc,
   type UseStoreShelfPrices_ItemFragment,
 } from './useStoreShelfPrices.generated';
 import { formatPackageSize, unitLabel } from '#utils/formatQuantity';
+import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 
 /** One store's shelf price for an item, worded for its row. */
 export interface StoreShelfPriceRow {
@@ -273,14 +273,10 @@ export function useStoreShelfPrices(
     fragmentName: 'useStoreShelfPrices_item',
     from: subject ? { __typename: 'Item', id: subject.itemId } : null,
   });
-  const list = useFragment({
-    fragment: UseStoreShelfPrices_ListFragmentDoc,
-    fragmentName: 'useStoreShelfPrices_list',
-    from: subject ? { __typename: 'ShoppingList', id: subject.listId } : null,
-  });
+  const { shoppingList: list } = useShoppingListDetails(subject?.listId);
 
   const prices = item.complete ? item.data.storePrices : [];
-  const listStoreId = list.complete ? list.data.targetStore?.id : undefined;
+  const listStoreId = list?.targetStore?.id;
   return {
     similarRows: item.complete
       ? similarRowsOf(prices, item.data.similarStorePrices, t, decimalsOf)

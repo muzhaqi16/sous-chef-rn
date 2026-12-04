@@ -4,6 +4,7 @@ import type { DocumentNode } from 'graphql';
 import { invitationRefusalCopy } from '#domain/invitationRefusal';
 import { trackJoined } from '#domain/growthEvents';
 import { createRemoveFromParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   settleMutation,
   type SettledFailure,
@@ -23,7 +24,6 @@ import {
   type AcceptShoppingListInviteMutation,
   type DeclineShoppingListInviteMutation,
 } from '#features/shoppingList/graphql/collaboration.generated';
-import { addShoppingListToQueryCache } from '#entities/shoppingList/list';
 
 const removePendingInvite = createRemoveFromParentConnectionUpdater(
   'User',
@@ -84,9 +84,6 @@ export function useAnswerListInvite() {
       }
       // Kept in the cache: the invite record is now the active collaborator.
       dropInvite(cache, payload.collaborator.id, false);
-      if (payload.shoppingList) {
-        addShoppingListToQueryCache(cache, payload.shoppingList);
-      }
     },
   });
 
@@ -138,6 +135,8 @@ export function useAnswerListInvite() {
     );
     if (settled.failure) return { status: 'failed', failure: settled.failure };
     trackJoined('list', 'email');
+    // The list joined what the person reaches: the feed reads it in.
+    feedEngine.catchUp();
     const accepted = appliedPayload(settled.data);
     return { status: 'done', listId: accepted?.shoppingList?.id ?? null };
   };

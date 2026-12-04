@@ -26,7 +26,6 @@ import type { Unmasked } from '@apollo/client/masking';
 import {
   MutationType,
   PantrySubtype,
-  ShoppingListSubtype,
 } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
 import {
@@ -34,13 +33,7 @@ import {
   PantryEventsDocument,
   type GetPantryQuery,
 } from '#features/pantry/graphql/pantry.generated';
-import {
-  GetShoppingListItemsFilteredDocument,
-  MyShoppingListsEventsDocument,
-  type GetShoppingListItemsFilteredQuery,
-} from '#features/shoppingList/graphql/shoppingList.generated';
 import { safeEvict } from '#apollo/utils/cacheUpdaters';
-import { removeFromShoppingListItemsConnection } from '#entities/shoppingList/connections';
 import { seedQuery } from '#/test-utils/apolloMockProvider';
 
 const mockedSchema = addMocksToSchema({
@@ -86,7 +79,6 @@ async function runAgainstSchema<T>(
 }
 
 const PANTRY_VARS = { id: 'pantry-1', itemsFirst: 50, today: '2026-09-22' };
-const LIST_VARS = { id: 'list-1', first: 25, isPurchased: false };
 
 async function seedPantry() {
   const cache = makeCache();
@@ -100,33 +92,10 @@ async function seedPantry() {
   return { cache, itemId };
 }
 
-async function seedList() {
-  const cache = makeCache();
-  const data = await runAgainstSchema<
-    Unmasked<GetShoppingListItemsFilteredQuery>
-  >(GetShoppingListItemsFilteredDocument, LIST_VARS);
-  data.shoppingList!.id = 'list-1';
-  seedQuery(cache, {
-    query: GetShoppingListItemsFilteredDocument,
-    variables: LIST_VARS,
-    data,
-  });
-  const itemId = data.shoppingList!.itemsConnection.edges[0]!.node.id;
-  return { cache, itemId };
-}
-
 const diffPantry = (cache: ReturnType<typeof makeCache>) =>
   cache.diff<Unmasked<GetPantryQuery>>({
     query: GetPantryDocument,
     variables: PANTRY_VARS,
-    optimistic: true,
-    returnPartialData: true,
-  });
-
-const diffList = (cache: ReturnType<typeof makeCache>) =>
-  cache.diff<Unmasked<GetShoppingListItemsFilteredQuery>>({
-    query: GetShoppingListItemsFilteredDocument,
-    variables: LIST_VARS,
     optimistic: true,
     returnPartialData: true,
   });
@@ -173,58 +142,4 @@ describe('event envelope written to the cache after a local delete', () => {
     // the cache. This is the state Apollo repairs by refetching.
     expect(diffPantry(cache).complete).toBe(false);
   });
-
-  it('shopping list: the delete leaves the items query complete; a cached MyShoppingListsEvents node makes it incomplete', async () => {
-    const { cache, itemId } = await seedList();
-    expect(diffList(cache).complete).toBe(true);
-
-    safeEvict(cache, 'ShoppingListItem', itemId);
-    expect(cache.extract()[`ShoppingListItem:${itemId}`]).toBeUndefined();
-    expect(diffList(cache).complete).toBe(true);
-
-    writeShoppingEvent(cache, itemId);
-
-    expect(cache.extract()[`ShoppingListItem:${itemId}`]).toEqual({
-      __typename: 'ShoppingListItem',
-      version: 1,
-      id: itemId,
-    });
-    expect(diffList(cache).complete).toBe(false);
-  });
-
-  it('an evicting removal drops the edge too, so the stub leaves the list complete', async () => {
-    const { cache, itemId } = await seedList();
-
-    removeFromShoppingListItemsConnection(cache, 'list-1', itemId, {
-      evictItem: true,
-    });
-    writeShoppingEvent(cache, itemId);
-
-    expect(diffList(cache).complete).toBe(true);
-  });
 });
-
-function writeShoppingEvent(
-  cache: ReturnType<typeof makeCache>,
-  itemId: string,
-): void {
-  cache.write({
-    dataId: 'ROOT_SUBSCRIPTION',
-    query: MyShoppingListsEventsDocument,
-    result: {
-      __typename: 'Subscription',
-      myShoppingListsEvents: {
-        __typename: 'ShoppingListEvent',
-        subtype: ShoppingListSubtype.ItemsChanged,
-        mutation: MutationType.ItemRemoved,
-        listId: 'list-1',
-        originatorClientId: 'device_other',
-        actorUserId: 'user-2',
-        timestamp: '2026-01-01T00:00:00.000Z',
-        updatedFields: [],
-        clearedItemIds: [],
-        node: { __typename: 'ShoppingListItem', version: 1, id: itemId },
-      },
-    },
-  });
-}

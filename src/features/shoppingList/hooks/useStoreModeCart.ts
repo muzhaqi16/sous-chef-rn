@@ -1,12 +1,6 @@
-import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import { heldFetchPolicy } from '#hooks/apollo/standDownOptions';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { heldReplica } from '#replica/heldReplica';
 import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
-import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { SHOPPING_ITEMS_PAGE_SIZE } from '#features/shoppingList/hooks/shoppingItemsPage';
 import {
   matchScannedLine,
   type ScannedProductRef,
@@ -28,54 +22,14 @@ export function useStoreModeCart(
   scanned: ScannedProductRef & { variationId?: string },
 ) {
   const { t } = useTranslation();
-  // Store mode's own entries for the list, read without asking the network:
-  // it loaded every line to buy, and a second watcher's fetch would reset them.
-  // With the replica open both tabs are the list's rows.
-  const onRows = heldReplica() !== null;
-  const rows = useRowListLines(onRows ? listId ?? null : null);
-  const toBuy = useQuery(
-    GetShoppingListItemsFilteredDocument,
-    listId && !onRows
-      ? {
-          variables: {
-            id: listId,
-            first: SHOPPING_ITEMS_PAGE_SIZE,
-            isPurchased: false,
-          },
-          ...heldFetchPolicy('cache-only'),
-        }
-      : skipToken,
-  );
-  const cart = useQuery(
-    GetShoppingListItemsFilteredDocument,
-    listId && !onRows
-      ? {
-          variables: {
-            id: listId,
-            first: SHOPPING_ITEMS_PAGE_SIZE,
-            isPurchased: true,
-          },
-          ...heldFetchPolicy('cache-only'),
-        }
-      : skipToken,
-  );
-  useApolloErrorLogger(GetShoppingListItemsFilteredDocument, toBuy.error);
-  useApolloErrorLogger(GetShoppingListItemsFilteredDocument, cart.error);
+  // The lines the device holds, so a shelf with no signal still matches.
+  const rows = useRowListLines(listId ?? null);
   const recordsIn = useListCurrency(listId);
-  // A refused tick re-reads both tabs from the server, as store mode's does.
-  const { claimPurchased, recordPurchase } = useToggleShoppingItem({
-    listId,
-    refetch: async () => {
-      if (onRows) await rows.actions.refetch();
-      else await Promise.all([toBuy.refetch(), cart.refetch()]);
-    },
-  });
+  const { claimPurchased, recordPurchase } = useToggleShoppingItem({ listId });
 
-  const nodes = (data: typeof toBuy.data) =>
-    data?.shoppingList?.itemsConnection.edges.map(edge => edge.node) ?? [];
   const match = matchScannedLine(
-    onRows ? rows.state.unpurchased.items : nodes(toBuy.data),
-    onRows ? rows.state.purchased.items : nodes(cart.data),
+    rows.state.unpurchased.items,
+    rows.state.purchased.items,
     scanned,
   );
   const open = match && !match.inCart ? match.line : null;

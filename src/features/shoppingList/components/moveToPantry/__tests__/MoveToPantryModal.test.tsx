@@ -259,7 +259,7 @@ function makeCache(overrides: Record<string, unknown> = {}) {
       },
     },
   ]);
-  // Not yet bought: what was bought comes from the purchase read, as on the device.
+  // Not yet bought, until a case lands what was bought on its row.
   landListRows([
     {
       table: 'shopping_list_item',
@@ -423,11 +423,36 @@ describe('MoveToPantryModal', () => {
       unit?: { symbol: string; type: UnitType };
     }
 
-    // A line requested as 2 but BOUGHT as 5 for $2.95 the whole lot. Complete,
-    // because a warm cache writes it as is.
-    const purchaseData = ({
+    // A line requested as 2 but BOUGHT as 5 for $2.95 the whole lot, as its
+    // row holds it.
+    const landBought = ({
       quantity: purchasedQuantity = 5,
       price: purchasedPrice = 0.59,
+    }: Purchase) =>
+      landListRows([
+        {
+          table: 'shopping_list_item',
+          row: {
+            __typename: 'ShoppingListItem',
+            id: ITEM_ID,
+            version: 1,
+            purchaseInfo: {
+              __typename: 'ShoppingListItemPurchaseInfo',
+              isPurchased: true,
+              movedToPantryAt: null,
+              purchasedQuantity,
+              purchasedPrice:
+                purchasedPrice === null ? null : money(purchasedPrice),
+              purchaseDate: '2026-08-30T00:00:00Z',
+              purchasedBy: null,
+            },
+          },
+        },
+      ]);
+
+    // The unit it was bought in, which only the server holds. Complete,
+    // because a warm cache writes it as is.
+    const purchaseData = ({
       unit = { symbol: 'lb', type: UnitType.Weight },
     }: Purchase): QueryDataFor<typeof MoveToPantryPurchaseInfoDocument> => ({
       __typename: 'Query',
@@ -454,16 +479,6 @@ describe('MoveToPantryModal', () => {
               },
             },
           ],
-        },
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: true,
-          movedToPantryAt: null,
-          purchasedQuantity,
-          purchasedPrice:
-            purchasedPrice === null ? null : money(purchasedPrice),
-          purchaseDate: '2026-08-30T00:00:00Z',
-          purchasedBy: null,
         },
       },
     });
@@ -506,6 +521,7 @@ describe('MoveToPantryModal', () => {
       ...purchase
     }: OpenWithPurchase = {}) {
       const cache = makeCache(line);
+      landBought(purchase);
       const variables = { id: ITEM_ID };
       if (warm) {
         seedQuery(cache, {

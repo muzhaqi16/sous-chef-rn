@@ -430,7 +430,6 @@ describe('useSearchResults', () => {
       expect(upc.fired).toContainEqual(
         expect.objectContaining({
           homeId: 'home-1',
-          listId: 'list-1',
           withPrices: true,
         }),
       );

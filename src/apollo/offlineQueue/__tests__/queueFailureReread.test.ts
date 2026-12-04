@@ -11,9 +11,9 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
-  GetShoppingListItemsFilteredDocument,
-  UpdateShoppingListItemDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+  GetMealTemplatesDocument,
+  UpdateMealTemplateDocument,
+} from '#features/mealPlan/graphql/mealTemplate.generated';
 import {
   handleQueueFailure,
   registerQueueFailureHandler,
@@ -30,23 +30,19 @@ jest.mock('#apollo/clientRegistry', () => ({
   requireApolloClient: () => mockClientHolder.client,
 }));
 
-const variables = { id: 'list-1', first: 25, isPurchased: false };
+const variables = { first: 20 };
 
 /** Only what the test reads; the helper completes the rest from the SDL. */
 const serverList = {
-  shoppingList: {
-    id: 'list-1',
-    itemsConnection: {
-      totalCount: 1,
-      edges: [{ cursor: 'c-1', node: { id: 'sli-1', itemName: 'Milk' } }],
-    },
+  mealTemplates: {
+    edges: [{ cursor: 'c-1', node: { id: 'tpl-1', name: 'Weeknights' } }],
   },
 };
 
 const rowNames = (client: ApolloClient) =>
   client.cache
-    .readQuery({ query: GetShoppingListItemsFilteredDocument, variables })
-    ?.shoppingList?.itemsConnection.edges.map(edge => edge.node.itemName);
+    .readQuery({ query: GetMealTemplatesDocument, variables })
+    ?.mealTemplates.edges.map(edge => edge.node.name);
 
 describe('withdrawing a refused queued update', () => {
   let whenIdle: jest.SpyInstance;
@@ -62,13 +58,13 @@ describe('withdrawing a refused queued update', () => {
   });
 
   it('leaves the row readable in its list with the server value', async () => {
-    const list = recordMock(GetShoppingListItemsFilteredDocument, {
+    const list = recordMock(GetMealTemplatesDocument, {
       data: serverList,
     });
     const { result } = renderHookWithApollo(
       () => ({
         client: useApolloClient(),
-        query: useQuery(GetShoppingListItemsFilteredDocument, { variables }),
+        query: useQuery(GetMealTemplatesDocument, { variables }),
       }),
       { operationMocks: [list.mock] },
     );
@@ -80,21 +76,21 @@ describe('withdrawing a refused queued update', () => {
     // The local edit the server went on to refuse.
     client.cache.modify({
       id: client.cache.identify({
-        __typename: 'ShoppingListItem',
-        id: 'sli-1',
+        __typename: 'MealTemplate',
+        id: 'tpl-1',
       }),
-      fields: { itemName: () => 'Oat milk' },
+      fields: { name: () => 'Weekends' },
     });
-    expect(rowNames(client)).toEqual(['Oat milk']);
+    expect(rowNames(client)).toEqual(['Weekends']);
     const readsBefore = list.fired.length;
 
     handleQueueFailure({
       mutationId: 'q-1',
-      operationName: operationNameOf(UpdateShoppingListItemDocument),
-      entityType: 'ShoppingListItem',
-      entityId: 'sli-1',
-      subjectType: 'ShoppingListItem',
-      variables: { input: { id: 'sli-1', itemName: 'Oat milk' } },
+      operationName: operationNameOf(UpdateMealTemplateDocument),
+      entityType: 'MealTemplate',
+      entityId: 'tpl-1',
+      subjectType: 'MealTemplate',
+      variables: { input: { id: 'tpl-1', name: 'Weekends', version: 1 } },
       error: {
         type: 'server',
         message: 'refused',
@@ -106,7 +102,7 @@ describe('withdrawing a refused queued update', () => {
 
     await drainTimers();
     expect(list.fired.length).toBeGreaterThan(readsBefore);
-    expect(rowNames(client)).toEqual(['Milk']);
+    expect(rowNames(client)).toEqual(['Weeknights']);
   });
 
   // The reread is network-only for every active query. Run while another write
@@ -116,11 +112,11 @@ describe('withdrawing a refused queued update', () => {
     const refusal = () =>
       handleQueueFailure({
         mutationId: 'q-1',
-        operationName: operationNameOf(UpdateShoppingListItemDocument),
-        entityType: 'ShoppingListItem',
-        entityId: 'sli-1',
-        subjectType: 'ShoppingListItem',
-        variables: { input: { id: 'sli-1', itemName: 'Oat milk' } },
+        operationName: operationNameOf(UpdateMealTemplateDocument),
+        entityType: 'MealTemplate',
+        entityId: 'tpl-1',
+        subjectType: 'MealTemplate',
+        variables: { input: { id: 'tpl-1', name: 'Weekends', version: 1 } },
         error: {
           type: 'server',
           message: 'refused',
@@ -136,13 +132,13 @@ describe('withdrawing a refused queued update', () => {
     });
 
     it('waits, and rereads once a later pass drains the queue', async () => {
-      const list = recordMock(GetShoppingListItemsFilteredDocument, {
+      const list = recordMock(GetMealTemplatesDocument, {
         data: serverList,
       });
       const { result } = renderHookWithApollo(
         () => ({
           client: useApolloClient(),
-          query: useQuery(GetShoppingListItemsFilteredDocument, { variables }),
+          query: useQuery(GetMealTemplatesDocument, { variables }),
         }),
         { operationMocks: [list.mock, list.mock] },
       );

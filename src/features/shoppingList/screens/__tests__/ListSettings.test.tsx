@@ -5,19 +5,21 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
-  seedFragment,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { memoryIntents } from '#/test-utils/memoryPlatform';
 import {
-  collaboratorsOf,
+  holdListsInReplica,
+  landLines,
+  landLists,
   listCollaborator,
-  listDetailsRead,
   listOwner,
   ownShoppingList,
   type ShoppingListNode,
 } from '#/test-utils/fixtures/shoppingListFixtures';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -38,8 +40,6 @@ import {
   CreateShoppingListDocument,
   DeleteShoppingListDocument,
   DeleteShoppingListReminderDocument,
-  GetShoppingListDetailsDocument,
-  GetShoppingListTemplatesDocument,
   MarkShoppingListAsTemplateDocument,
   MarkShoppingListAsActiveDocument,
   MarkShoppingListAsDefaultDocument,
@@ -47,9 +47,6 @@ import {
   UpdateShoppingListDocument,
   UpdateShoppingListReminderDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CopySource_ShoppingListFragmentDoc } from '#features/shoppingList/cache/copySource.generated';
-import { COPYABLE_ITEM_LIMIT } from '#features/shoppingList/cache/copySource';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import { LIST_NAME_MAX_LENGTH } from '#features/shoppingList/utils/shoppingListConstants';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { ListSettings } from '../ListSettings';
@@ -98,7 +95,7 @@ const settingsList = (
   reminderEnabled: false,
   reminderDate: null,
   ownerships: [ownedBy(USER_ID)],
-  collaboratorsConnection: collaboratorsOf(),
+  collaborators: [],
   ...overrides,
 });
 
@@ -123,18 +120,16 @@ async function openSettings(
   answers: ReturnType<typeof recordMock>[] = [],
   cache = makeCache(),
 ) {
+  landLists([list]);
+  landLines(list.id, []);
   const view = renderWithApollo(
     <ListSettings route={{ params: { listId: 'sl1' } }} />,
     {
       cache,
       links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        listDetailsRead(list).mock,
-      ],
+      operationMocks: answers.map(answer => answer.mock),
     },
   );
-  await log.landed(GetShoppingListDetailsDocument);
   return view;
 }
 
@@ -143,19 +138,15 @@ async function openNewList(
   answers: ReturnType<typeof recordMock>[] = [],
   templates: Template[] = [],
 ) {
+  landLists(templates.map(templateList));
   const view = renderWithApollo(
     <ListSettings route={{ params: undefined }} />,
     {
-      // As the list feed holds them: the picker's own answer carries no lines.
-      cache: cachedForCopy(templates),
+      cache: makeCache(),
       links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        templatesRead(templates).mock,
-      ],
+      operationMocks: answers.map(answer => answer.mock),
     },
   );
-  await log.landed(GetShoppingListTemplatesDocument);
   return view;
 }
 
@@ -163,75 +154,12 @@ interface Template {
   id: string;
   name: string;
 }
-type TemplateEdge = NonNullable<
-  NonNullable<
-    NonNullable<
-      NonNullable<
-        MockDataFor<typeof GetShoppingListTemplatesDocument>['me']
-      >['shoppingListsConnection']
-    >['edges']
-  >[number]
->;
-
-/** A purchase state held whole, with no lines: a copy may start from it. */
-const NO_LINES = {
-  edges: [],
-  pageInfo: { hasNextPage: false, endCursor: null },
-};
-
-/** The saved templates the picker offers: names only, no lines. */
-const templatesRead = (templates: Template[]) =>
-  recordMock(GetShoppingListTemplatesDocument, {
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        shoppingListsConnection: {
-          __typename: 'ShoppingListConnection',
-          edges: templates.map(
-            ({ id, name }): TemplateEdge => ({
-              __typename: 'ShoppingListEdge',
-              cursor: id,
-              node: {
-                __typename: 'ShoppingList',
-                id,
-                name,
-                templateName: name,
-              },
-            }),
-          ),
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-        },
-      },
-    },
-  });
-
-/** Each list's lines cached whole, as a copy of it starts from them. */
-function cachedForCopy(
-  lists: Template[] = [{ id: 'sl1', name: 'Weekly Groceries' }],
-) {
-  const cache = makeCache();
-  for (const { id, name } of lists) {
-    seedFragment(cache, {
-      fragment: CopySource_ShoppingListFragmentDoc,
-      fragmentName: 'copySource_shoppingList',
-      variables: { copyableItemLimit: COPYABLE_ITEM_LIMIT },
-      data: {
-        __typename: 'ShoppingList',
-        id,
-        name,
-        homeId: null,
-        unpurchasedLines: NO_LINES,
-        purchasedLines: NO_LINES,
-      },
-    });
-  }
-  return cache;
-}
+/** A saved template as the feed holds it, its lines held (none). */
+const templateList = ({ id, name }: Template): ShoppingListNode => ({
+  ...ownShoppingList(id, name),
+  status: ListStatus.Template,
+  templateName: name,
+});
 
 /** Creates whatever list it is sent, under the id the device minted. */
 const createAnswer = () =>
@@ -263,6 +191,8 @@ const saveReadsChanged = () =>
     .UNSAFE_getAllByType(AppText)
     .find(node => node.props.children === t('labels.save'))?.props.tone !==
   'primary';
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -586,7 +516,7 @@ describe('its repeats, reminder and template', () => {
     await openSettings(
       settingsList({ status: ListStatus.Template, templateName: 'Weekly' }),
       [create],
-      cachedForCopy(),
+      makeCache(),
     );
 
     fireEvent.press(
@@ -618,7 +548,7 @@ describe('its repeats, reminder and template', () => {
         nextRecurringDate: new Date(2099, 5, 10, 12).toISOString(),
       }),
       [create, advance],
-      cachedForCopy(),
+      makeCache(),
     );
 
     fireEvent.press(
@@ -650,10 +580,7 @@ describe('a list someone else owns', () => {
     await openSettings(
       settingsList({
         ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(
-          listCollaborator(USER_ID),
-          listCollaborator('u3'),
-        ),
+        collaborators: [listCollaborator(USER_ID), listCollaborator('u3')],
       }),
     );
 
@@ -677,12 +604,12 @@ describe('a list someone else owns', () => {
     await openSettings(
       settingsList({
         ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(
+        collaborators: [
           listCollaborator(USER_ID, {
             role: CollaboratorRole.Editor,
             canEdit: true,
           }),
-        ),
+        ],
       }),
     );
 
@@ -706,7 +633,7 @@ describe('a list someone else owns', () => {
     await openSettings(
       settingsList({
         ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(listCollaborator(USER_ID)),
+        collaborators: [listCollaborator(USER_ID)],
       }),
       [leave],
     );
@@ -735,7 +662,7 @@ describe('a list someone else owns', () => {
           myMembership: null,
         },
         ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(listCollaborator(USER_ID)),
+        collaborators: [listCollaborator(USER_ID)],
       }),
     );
 
@@ -781,9 +708,7 @@ describe('a list someone else owns', () => {
     await openSettings(
       settingsList({
         ownerships: [ownedBy(OTHER_ID)],
-        collaboratorsConnection: collaboratorsOf(
-          listCollaborator('u3', { email: null }),
-        ),
+        collaborators: [listCollaborator('u3', { email: null })],
       }),
     );
 
@@ -793,13 +718,16 @@ describe('a list someone else owns', () => {
 });
 
 describe('while the list is unknown', () => {
-  it('waits, rather than show the viewer screen', async () => {
+  afterEach(() => {
+    useStore.setState({ apiReachable: true, isOnline: true });
+  });
+
+  it('waits, rather than show the viewer screen', () => {
     renderWithApollo(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
       cache: makeCache(),
       links: [log.link],
-      operationMocks: [listDetailsRead(settingsList(), { held: true }).mock],
+      operationMocks: [],
     });
-    await log.requested(GetShoppingListDetailsDocument);
 
     expect(
       screen.queryByText(t('shoppingListScreens.listInfo')),
@@ -807,23 +735,20 @@ describe('while the list is unknown', () => {
     expect(screen.queryByText(t('labels.save'))).not.toBeOnTheScreen();
   });
 
-  it('says the list could not be read, and reads it again on a retry', async () => {
+  it('says the list cannot be read offline, and asks the feed again on a retry', () => {
+    useStore.setState({ apiReachable: false, isOnline: false });
+    const catchUp = jest.spyOn(feedEngine, 'catchUp');
     renderWithApollo(<ListSettings route={{ params: { listId: 'sl1' } }} />, {
       cache: makeCache(),
       links: [log.link],
-      operationMocks: [
-        recordMock(GetShoppingListDetailsDocument, {
-          error: new Error('Network request failed'),
-        }).mock,
-      ],
+      operationMocks: [],
     });
-    await log.landed(GetShoppingListDetailsDocument);
+    catchUp.mockClear();
 
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    await expect(
-      log.requested(GetShoppingListDetailsDocument, 2),
-    ).resolves.toBeUndefined();
+    expect(catchUp).toHaveBeenCalled();
+    catchUp.mockRestore();
   });
 });
 
@@ -847,34 +772,11 @@ describe('a new list', () => {
 
   it('is made in the home picked, trimmed and default, and opened', async () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    const homes = recordMock(GetHomesDocument, {
-      data: {
-        me: {
-          __typename: 'User',
-          id: 'user-1',
-          homesConnection: {
-            __typename: 'HomeConnection',
-            edges: [
-              {
-                __typename: 'HomeEdge',
-                cursor: 'h1',
-                node: { __typename: 'Home', id: 'h1', name: 'Family' },
-              },
-            ],
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-          },
-        },
-      },
-    });
+    holdHomes([{ id: 'h1', name: 'Family' }]);
     const create = createAnswer();
-    await openNewList([homes, create]);
+    await openNewList([create]);
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.personalNoHome')));
-    await log.landed(GetHomesDocument);
     fireEvent.press(screen.getByText('Family'));
     fireEvent.changeText(
       screen.getByPlaceholderText(t('shoppingListScreens.listNamePlaceholder')),
@@ -927,34 +829,11 @@ describe('a new list', () => {
   });
 
   it('names the home picked, and goes back to none', async () => {
-    const homes = recordMock(GetHomesDocument, {
-      data: {
-        me: {
-          __typename: 'User',
-          id: 'user-1',
-          homesConnection: {
-            __typename: 'HomeConnection',
-            edges: [
-              {
-                __typename: 'HomeEdge',
-                cursor: 'h1',
-                node: { __typename: 'Home', id: 'h1', name: 'Family' },
-              },
-            ],
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-          },
-        },
-      },
-    });
+    holdHomes([{ id: 'h1', name: 'Family' }]);
     const create = createAnswer();
-    await openNewList([homes, create]);
+    await openNewList([create]);
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.personalNoHome')));
-    await log.landed(GetHomesDocument);
     fireEvent.press(screen.getByText('Family'));
     await act(() => Promise.resolve());
     expect(screen.getAllByText('Family')).toHaveLength(1);
@@ -973,17 +852,13 @@ describe('a new list', () => {
     expect(inputOf(sent).homeId).toBeUndefined();
   });
 
-  it('says so when the homes cannot be read', async () => {
-    await openNewList([
-      recordMock(GetHomesDocument, {
-        error: new Error('Network request failed'),
-      }),
-    ]);
+  it('says the homes cannot be read offline, never that there are none', async () => {
+    useStore.setState({ apiReachable: false, isOnline: false });
+    await openNewList();
 
     fireEvent.press(screen.getByText(t('shoppingListScreens.personalNoHome')));
-    await log.landed(GetHomesDocument);
 
-    expect(screen.getByTestId('state-error')).toBeTruthy();
+    expect(screen.getByTestId('state-offline')).toBeTruthy();
   });
 });
 
@@ -1000,13 +875,12 @@ describe('a new list from a saved template', () => {
   });
 
   it('is never offered on an existing list, which reads no templates', async () => {
-    const templates = templatesRead([STAPLES]);
-    await openSettings(settingsList(), [templates]);
+    landLists([templateList(STAPLES)]);
+    await openSettings(settingsList());
 
     expect(
       screen.queryByText(t('shoppingListScreens.startFromTemplate')),
     ).not.toBeOnTheScreen();
-    expect(templates.fired).toEqual([]);
   });
 
   it('is named after the template picked, unless a name was typed', async () => {
@@ -1030,29 +904,7 @@ describe('a new list from a saved template', () => {
 
   it('is copied into the home picked, made default, and opened', async () => {
     const goBack = jest.spyOn(memoryIntents(), 'goBack');
-    const homes = recordMock(GetHomesDocument, {
-      data: {
-        me: {
-          __typename: 'User',
-          id: 'user-1',
-          homesConnection: {
-            __typename: 'HomeConnection',
-            edges: [
-              {
-                __typename: 'HomeEdge',
-                cursor: 'h1',
-                node: { __typename: 'Home', id: 'h1', name: 'Family' },
-              },
-            ],
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-          },
-        },
-      },
-    });
+    holdHomes([{ id: 'h1', name: 'Family' }]);
     const create = createAnswer();
     const markDefault = recordMock(MarkShoppingListAsDefaultDocument, {
       data: {
@@ -1061,7 +913,7 @@ describe('a new list from a saved template', () => {
         },
       },
     });
-    await openNewList([homes, create, markDefault], [STAPLES]);
+    await openNewList([create, markDefault], [STAPLES]);
 
     fireEvent.press(
       screen.getByText(t('shoppingListScreens.noTemplateBlankList')),
@@ -1069,7 +921,6 @@ describe('a new list from a saved template', () => {
     fireEvent.press(screen.getByText('Weekly Staples'));
     await act(() => Promise.resolve());
     fireEvent.press(screen.getByText(t('shoppingListScreens.personalNoHome')));
-    await log.landed(GetHomesDocument);
     fireEvent.press(screen.getByText('Family'));
     fireEvent(
       screen.getByLabelText(t('shoppingListScreens.defaultList')),

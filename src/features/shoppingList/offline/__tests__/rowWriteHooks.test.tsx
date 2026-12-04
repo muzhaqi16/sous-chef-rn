@@ -85,13 +85,10 @@ it('ticks a line in the row store, and queues it as before', async () => {
       },
     ],
   });
-  const { result } = renderHook(
-    () => useToggleShoppingItem({ listId: LIST, refetch: async () => {} }),
-    {
-      wrapper: ({ children }: { children: ReactNode }) =>
-        createElement(ApolloProvider, { client, children }),
-    },
-  );
+  const { result } = renderHook(() => useToggleShoppingItem({ listId: LIST }), {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(ApolloProvider, { client, children }),
+  });
 
   let sent: unknown;
   await act(async () => {

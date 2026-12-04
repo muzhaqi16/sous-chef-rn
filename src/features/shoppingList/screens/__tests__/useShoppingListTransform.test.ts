@@ -54,11 +54,7 @@ describe('useShoppingListTransformMulti', () => {
         rawUnpurchasedItems: [
           node({
             id: '1',
-            purchaseInfo: {
-              __typename: 'ShoppingListItemPurchaseInfo',
-              movedToPantryAt: null,
-              isPurchased: true,
-            },
+            purchaseInfo: { ...node().purchaseInfo, isPurchased: true },
           }),
         ],
         rawPurchasedItems: [],
@@ -75,11 +71,7 @@ describe('useShoppingListTransformMulti', () => {
         rawPurchasedItems: [
           node({
             id: '1',
-            purchaseInfo: {
-              __typename: 'ShoppingListItemPurchaseInfo',
-              movedToPantryAt: null,
-              isPurchased: false,
-            },
+            purchaseInfo: { ...node().purchaseInfo, isPurchased: false },
           }),
         ],
       }),

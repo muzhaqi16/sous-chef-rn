@@ -1,5 +1,4 @@
 import type React from 'react';
-import { useShoppingListSubscriptions } from '#features/shoppingList/hooks/useShoppingListSubscriptions';
 import { usePantrySubscriptions } from '#features/pantry/hooks/usePantrySubscriptions';
 import { useHomeSubscriptions } from '#features/home/hooks/useHomeSubscriptions';
 import { useMealPlanSubscriptions } from '#features/mealPlan/hooks/useMealPlanSubscriptions';
@@ -26,7 +25,6 @@ export const AuthenticatedSubscriptions: React.FC<
   // Initialize domain-specific subscriptions
   // These hooks register their subscriptions with the SubscriptionService
   // and automatically handle cleanup when unmounted or when dependencies change
-  useShoppingListSubscriptions(userId);
   useChangeFeed(userId);
   usePantrySubscriptions(userId);
   useHomeSubscriptions(userId);

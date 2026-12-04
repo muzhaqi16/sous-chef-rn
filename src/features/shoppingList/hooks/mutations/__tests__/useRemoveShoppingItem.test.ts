@@ -1,9 +1,18 @@
 import { act } from '@testing-library/react-native';
+import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
+import {
+  heldLine,
+  heldList,
+  holdListsInReplica,
+  landLines,
+  landLists,
+  listLine,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { useRemoveShoppingItem } from '../useRemoveShoppingItem';
 import { RemoveItemFromShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { alertService } from '#services/alertService';
@@ -28,17 +37,30 @@ const refusalMock = (member: {
 const goneMock = () =>
   refusalMock({ __typename: 'NotFoundError', code: ErrorCode.NotFound });
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
-const UNPURCHASED_ROW = {
-  __typename: 'ShoppingListItem',
-  id: 'item-1',
-  purchaseInfo: {
-    __typename: 'ShoppingListItemPurchaseInfo',
-    isPurchased: false,
-  },
+/** `list-1` holding `item-1` to buy, with the counts the feed stated. */
+const holdList = (counts: {
+  totalItems: number;
+  completedItems: number;
+  remainingItems: number;
+}) => {
+  landLists([{ __typename: 'ShoppingList', id: 'list-1', ...counts }]);
+  landLines('list-1', [listLine('item-1', 'Milk')]);
+};
+
+/** The hook over a client whose writes show in the rows. */
+const renderRemove = (mocks: ReturnType<typeof recordMock>[]) => {
+  const cache = makeCache();
+  attachReplicaForSeeds(cache);
+  return renderHookWithApollo(
+    () => useRemoveShoppingItem({ listId: 'list-1' }),
+    { operationMocks: mocks.map(mock => mock.mock), cache },
+  );
 };
 
 describe('useRemoveShoppingItem', () => {
@@ -85,27 +107,18 @@ describe('useRemoveShoppingItem', () => {
       expect(alertService.alert).toHaveBeenCalledTimes(1);
     });
 
-    it('puts the counters back as they were', async () => {
-      const cache = seedCache([
-        {
-          __typename: 'ShoppingList',
-          id: 'list-1',
-          totalItems: 3,
-          completedItems: 1,
-        },
-        UNPURCHASED_ROW,
+    it('puts the row and the counters back as they were', async () => {
+      holdList({ totalItems: 3, completedItems: 1, remainingItems: 2 });
+      const { result } = renderRemove([
+        refusalMock({ __typename: 'ForbiddenError' }),
       ]);
-      const refused = refusalMock({ __typename: 'ForbiddenError' });
-      const { result } = renderHookWithApollo(
-        () => useRemoveShoppingItem({ listId: 'list-1' }),
-        { operationMocks: [refused.mock], cache },
-      );
 
       await act(async () => {
         await result.current.removeItem('item-1');
       });
 
-      expect(cache.extract()['ShoppingList:list-1']).toMatchObject({
+      expect(heldLine('item-1')).not.toBeNull();
+      expect(heldList('list-1')).toMatchObject({
         totalItems: 3,
         completedItems: 1,
       });
@@ -169,84 +182,29 @@ describe('useRemoveShoppingItem', () => {
     });
   });
 
-  it('adjusts the counts it holds when some are missing', async () => {
-    // Cached without `remainingItems` / `completionRate`: the held counts still
-    // move rather than all staying stale behind a null strict read.
-    const cache = seedCache([
-      {
-        __typename: 'ShoppingList',
-        id: 'list-1',
-        totalItems: 3,
-        completedItems: 1,
-      },
-      UNPURCHASED_ROW,
-    ]);
-    // NotFound: the response writes no list of its own over the local one.
-    const gone = goneMock();
-    const { result } = renderHookWithApollo(
-      () => useRemoveShoppingItem({ listId: 'list-1' }),
-      { operationMocks: [gone.mock], cache },
-    );
+  // The answer states no count, so the list keeps the server's last one until
+  // the feed reads the removal that got there first.
+  it('keeps the row removed when the server no longer holds it', async () => {
+    holdList({ totalItems: 3, completedItems: 1, remainingItems: 2 });
+    const { result } = renderRemove([goneMock()]);
 
     await act(async () => {
       await result.current.removeItem('item-1');
     });
 
-    expect(cache.extract()['ShoppingList:list-1']).toMatchObject({
-      totalItems: 2,
+    expect(heldLine('item-1')).toBeNull();
+    expect(heldList('list-1')).toMatchObject({
+      totalItems: 3,
       completedItems: 1,
     });
   });
 
-  it('derives no count from an input the cache does not hold', async () => {
-    const cache = seedCache([
-      {
-        __typename: 'ShoppingList',
-        id: 'list-1',
-        totalItems: 3,
-        remainingItems: 2,
-        completionRate: 100 / 3,
-      },
-      UNPURCHASED_ROW,
-    ]);
-    const gone = goneMock();
-    const { result } = renderHookWithApollo(
-      () => useRemoveShoppingItem({ listId: 'list-1' }),
-      { operationMocks: [gone.mock], cache },
-    );
-
-    await act(async () => {
-      await result.current.removeItem('item-1');
-    });
-
-    const list = cache.extract()['ShoppingList:list-1'];
-    expect(list).toMatchObject({
-      totalItems: 2,
-      remainingItems: 2,
-      completionRate: 100 / 3,
-    });
-    expect(list).not.toHaveProperty('completedItems');
-  });
-
   it('keeps the row removed with no alert when the removal is queued', async () => {
-    const cache = seedCache([
-      {
-        __typename: 'ShoppingList',
-        id: 'list-1',
-        totalItems: 3,
-        completedItems: 1,
-        remainingItems: 2,
-        completionRate: 100 / 3,
-      },
-      UNPURCHASED_ROW,
-    ]);
+    holdList({ totalItems: 3, completedItems: 1, remainingItems: 2 });
     const queued = recordMock(RemoveItemFromShoppingListDocument, {
       data: { removeItemFromShoppingList: null },
     });
-    const { result } = renderHookWithApollo(
-      () => useRemoveShoppingItem({ listId: 'list-1' }),
-      { operationMocks: [queued.mock], cache },
-    );
+    const { result } = renderRemove([queued]);
 
     let removed: unknown;
     await act(async () => {
@@ -255,8 +213,8 @@ describe('useRemoveShoppingItem', () => {
 
     expect(removed).toBe(true);
     expect(alertService.alert).not.toHaveBeenCalled();
-    expect(cache.extract(true)['ShoppingListItem:item-1']).toBeUndefined();
-    expect(cache.extract(true)['ShoppingList:list-1']).toMatchObject({
+    expect(heldLine('item-1')).toBeNull();
+    expect(heldList('list-1')).toMatchObject({
       totalItems: 2,
       remainingItems: 1,
     });

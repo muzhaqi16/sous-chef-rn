@@ -11,10 +11,14 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import {
   displayedLine,
+  heldLine,
+  heldLineIds,
+  holdListsInReplica,
+  landLines,
+  landLists,
   listLine,
-  listLineIds,
-  seedListLines,
 } from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { MoveShoppingItemToPantryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
@@ -447,30 +451,59 @@ describe('the pantry, as the move shows it', () => {
 });
 
 describe('the list, as the move shows it', () => {
-  /** The list holding the line, ticked or not, on its two pages. */
+  holdListsInReplica();
+
+  /** The answer to a move that keeps the line: bought, and stamped. */
+  const keptLine = (
+    variables: Record<string, unknown>,
+  ): MockDataFor<typeof MoveShoppingItemToPantryDocument> => ({
+    moveShoppingItemToPantry: {
+      __typename: 'MoveShoppingItemToPantryPayload',
+      pantryItem: {
+        __typename: 'PantryItem',
+        id: String(inputOf(variables).pantryItemId),
+      },
+      shoppingListItem: {
+        __typename: 'ShoppingListItem',
+        id: 'line-1',
+        shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+        purchaseInfo: {
+          __typename: 'ShoppingListItemPurchaseInfo',
+          isPurchased: true,
+          movedToPantryAt: '2026-10-12T10:00:00.000Z',
+        },
+      },
+    },
+  });
+
+  /** The list holding the line, ticked or not, its writes shown in its rows. */
   function listWith(bought: boolean) {
     const cache = makeCache();
-    seedListLines(cache, 'list-1', [listLine('line-1', 'Milk', { bought })]);
+    landLists([{ __typename: 'ShoppingList', id: 'list-1' }]);
+    landLines('list-1', [listLine('line-1', 'Milk', { bought })]);
+    attachReplicaForSeeds(cache);
     return cache;
   }
 
   // Offline neither an answer nor a replay takes the line off; the move does,
   // and keeps the row so a refused replay can put it back.
-  it('takes the line off at once, keeping its row', async () => {
+  it.each([
+    ['takes the line off at once', null, []],
+    ['brings the line back when the move is refused', REFUSED, ['line-1']],
+  ] as const)('%s', async (_, answer, shown) => {
     const cache = listWith(true);
 
-    await moveLine({ cache, answer: null });
+    await moveLine({ cache, answer });
 
-    expect(listLineIds(cache, 'list-1', true)).toEqual([]);
-    expect(isCached(cache, 'ShoppingListItem', 'line-1')).toBe(true);
+    expect(heldLineIds('list-1', true)).toEqual(shown);
   });
 
   // The API marks a kept line bought and stamps it, whatever its state; the
   // stamp stops the row offering the move. A refusal leaves it where it was.
   it.each([
-    ['an open line', false, 'done', echoed(), true],
+    ['an open line', false, 'done', keptLine, true],
     ['an open line', false, 'queued', null, true],
-    ['a bought line', true, 'done', echoed(), true],
+    ['a bought line', true, 'done', keptLine, true],
     ['a bought line', true, 'queued', null, true],
     ['a bought line', true, 'refused', REFUSED, false],
     ['an open line', false, 'refused', REFUSED, false],
@@ -493,23 +526,11 @@ describe('the list, as the move shows it', () => {
         input: { removeFromList: false },
       });
 
-      expect(listLineIds(cache, 'list-1', lands)).toEqual(['line-1']);
-      expect(listLineIds(cache, 'list-1', !lands)).toEqual([]);
-      expect(
-        cache.readFragment<{
-          purchaseInfo: { movedToPantryAt: string | null };
-        }>({
-          id: 'ShoppingListItem:line-1',
-          fragment: gql`
-            fragment MoveStampProbe on ShoppingListItem {
-              purchaseInfo {
-                movedToPantryAt
-              }
-            }
-          `,
-          optimistic: true,
-        })?.purchaseInfo.movedToPantryAt,
-      ).toEqual(stamped ? expect.any(String) : null);
+      expect(heldLineIds('list-1', lands)).toEqual(['line-1']);
+      expect(heldLineIds('list-1', !lands)).toEqual([]);
+      expect(heldLine('line-1')?.purchaseInfo.movedToPantryAt).toEqual(
+        stamped ? expect.any(String) : null,
+      );
     },
   );
 });

@@ -229,7 +229,7 @@ export function useReceiptReview() {
     loading: listsLoading,
     state: listsState,
     refetch: refetchLists,
-  } = useShoppingListsLite({ fetchPolicy: 'cache-first' });
+  } = useShoppingListsLite();
   const listId = useActiveShoppingListId(lists);
   // The receipt's own currency, else the list's, else the account's: every
   // amount the check-in sends states it.
@@ -304,9 +304,8 @@ export function useReceiptReview() {
       skipped: explicit === null,
     };
   });
-  // A list line links by its catalog item, so the review asks only for the
-  // lines naming an item a receipt line is. What a line may be instead rides
-  // along while the lookup has room, so picking one shows its list line at once.
+  // A list line links by its catalog item: the lines naming an item a receipt
+  // line is.
   const {
     lines: openLines,
     loading: openLinesLoading,
@@ -318,14 +317,6 @@ export function useReceiptReview() {
     chosen
       .flatMap(({ choice }) => choice?.itemId ?? [])
       .concat(pickingItemId ?? []),
-    chosen.flatMap(({ match }) => {
-      const ids = [
-        match?.preselect?.itemId,
-        match?.guess?.itemId,
-        ...(match?.candidates ?? []).map(candidate => candidate.itemId),
-      ];
-      return ids.filter((itemId): itemId is string => !!itemId);
-    }),
   );
   const { createStore } = useCreateStore();
   // What the user picked, else the store the receipt's header names.

@@ -9,6 +9,9 @@ type WriteRegistryModule =
   typeof import('#apollo/pendingWrites/localWriteRegistry');
 type ListRowsModule =
   typeof import('#entities/shoppingList/listRows.generated');
+type PantryRowsModule =
+  typeof import('#entities/pantryItem/pantryRows.generated');
+type HomeRowsModule = typeof import('#entities/home/homeRows.generated');
 
 // Loaded at first use, so a suite that seeds no list never loads the replica,
 // and past any mock the suite makes of these modules.
@@ -30,58 +33,141 @@ export function openReplicaForSeeds(): void {
   replica().openReplica(REPLICA_SCOPES, ROW_MUTATORS);
 }
 
+/** The scope a row type belongs to, for the feed document that completes it. */
+export type SeedScope = 'list' | 'pantry' | 'home';
+
+/** Completes one row of `scope` as one row of that scope's feed page. */
+export type CompleteRow = (
+  scope: SeedScope,
+  row: Record<string, unknown>,
+) => Record<string, unknown>;
+
+// The parent a child row names, filled from the row it sits under in a seed.
+const PARENT_OF: Record<string, { field: string; under: string } | undefined> =
+  {
+    PantryItem: { field: 'pantryId', under: 'Pantry' },
+    PantryItemBatch: { field: 'pantryItemId', under: 'PantryItem' },
+    Pantry: { field: 'homeId', under: 'Home' },
+    Membership: { field: 'homeId', under: 'Home' },
+    StorageLocation: { field: 'homeId', under: 'Home' },
+  };
+
 /**
- * The list rows a cache seed holds land in the replica too, as the device
+ * The scope rows a cache seed holds land in the replica too, as the device
  * holds them there, once the suite has opened it. A new row is completed for
- * the feed's selection (`complete`), as the feed answers it; a row already
+ * its feed's selection (`complete`), as the feed answers it; a row already
  * held takes only what the seed's own selection states, as a second write to
  * Apollo's cache changes only its fields.
  */
-export function landSeededListRows(
-  data: unknown,
-  complete: (row: Record<string, unknown>) => Record<string, unknown>,
-): void {
+export function landSeededRows(data: unknown, complete: CompleteRow): void {
+  const store = handle().heldReplica();
+  if (!store) return;
+  const tables = new Map<string, { table: string; scope: SeedScope }>();
+  const add = (
+    scope: SeedScope,
+    list: readonly { typename: string; name: string }[],
+  ) =>
+    list.forEach(({ typename, name }) =>
+      tables.set(typename, { table: name, scope }),
+    );
   const { LIST_ROW_TABLES, SHOPPING_LIST_TABLE } =
     jest.requireActual<ListRowsModule>(
       '#entities/shoppingList/listRows.generated',
     );
-  const tableOf = new Map(
-    LIST_ROW_TABLES.map(table => [table.typename, table.name]),
+  add('list', LIST_ROW_TABLES);
+  add(
+    'pantry',
+    jest.requireActual<PantryRowsModule>(
+      '#entities/pantryItem/pantryRows.generated',
+    ).PANTRY_ROW_TABLES,
+  );
+  add(
+    'home',
+    jest.requireActual<HomeRowsModule>('#entities/home/homeRows.generated')
+      .HOME_ROW_TABLES,
   );
   const rows: ServerRow[] = [];
-  // A line or collaborator under a list is that list's, as the feed states it.
-  const visit = (value: unknown, listId?: string): void => {
+  const visit = (
+    value: unknown,
+    under: Readonly<Record<string, string>>,
+  ): void => {
     if (Array.isArray(value)) {
-      value.forEach(entry => visit(entry, listId));
+      value.forEach(entry => visit(entry, under));
       return;
     }
     if (!isRecord(value)) return;
     const { __typename: typename, id } = value;
-    const table = typeof typename === 'string' ? tableOf.get(typename) : null;
-    const isList = table === SHOPPING_LIST_TABLE.name;
-    const entity =
-      listId && !isList && !('shoppingList' in value)
-        ? { ...value, shoppingList: { __typename: 'ShoppingList', id: listId } }
-        : value;
-    if (table && typeof id === 'string') {
-      const held =
-        (handle()
-          .heldReplica()
-          ?.read(`SELECT 1 AS held FROM ${table} WHERE id = ?`, [id]).length ??
-          0) > 0;
-      rows.push({ table, row: { ...(held ? entity : complete(entity)), id } });
+    const found =
+      typeof typename === 'string' ? tables.get(typename) : undefined;
+    let entity: Record<string, unknown> = value;
+    // A line or collaborator under a list is that list's, as the feed states it.
+    const listId = under.ShoppingList;
+    if (
+      found?.scope === 'list' &&
+      found.table !== SHOPPING_LIST_TABLE.name &&
+      listId &&
+      !('shoppingList' in value)
+    ) {
+      entity = {
+        ...entity,
+        shoppingList: { __typename: 'ShoppingList', id: listId },
+      };
     }
-    const under = isList && typeof id === 'string' ? id : listId;
-    Object.values(value).forEach(entry => visit(entry, under));
+    const parent =
+      typeof typename === 'string' ? PARENT_OF[typename] : undefined;
+    const parentId = parent ? under[parent.under] : undefined;
+    if (parent && parentId && !(parent.field in value)) {
+      entity = { ...entity, [parent.field]: parentId };
+    }
+    if (found && typeof id === 'string') {
+      const held =
+        store.read(`SELECT 1 AS held FROM ${found.table} WHERE id = ?`, [id])
+          .length > 0;
+      rows.push({
+        table: found.table,
+        row: { ...(held ? entity : complete(found.scope, entity)), id },
+      });
+    }
+    const next =
+      typeof typename === 'string' && typeof id === 'string'
+        ? { ...under, [typename]: id }
+        : under;
+    Object.values(value).forEach(entry => visit(entry, next));
   };
-  visit(data);
-  // Only where the suite opened the store: elsewhere the code under test
-  // reads Apollo's cache.
+  visit(data, {});
   if (rows.length > 0) handle().heldReplicaWrites()?.applyServer({ rows });
 }
 
+/**
+ * The feed has read every scope of `kind` the person reaches, `ids`, each in
+ * full: what the replica holds of the kind is the whole of it.
+ */
+export function holdScopes(kind: string, ids: readonly string[]): void {
+  const { writePosition, writeReach } = replica();
+  handle()
+    .heldReplica()
+    ?.transaction(tx => {
+      writeReach(tx, kind, ids);
+      for (const id of ids) writePosition(tx, kind, id, 'c1', 0);
+    });
+}
+
+const pendingWritesModule = () =>
+  jest.requireActual<typeof import('#apollo/pendingWrites/pendingWrites')>(
+    '#apollo/pendingWrites/pendingWrites',
+  );
+
+/** The clients a suite attached the replica to, let go before it closes. */
+const attached = new Set<ApolloCache>();
+
 /** The replica goes after each test, as the process does. */
 export function dropReplicaForSeeds(): void {
+  // A describe's hooks run before the file's, so a write left pending is let
+  // go here, while the replica it is held in is still open.
+  for (const cache of attached) {
+    pendingWritesModule().pendingWritesOf(cache).setReplica(null);
+  }
+  attached.clear();
   jest
     .requireActual<typeof import('#store/sessionScopedStores')>(
       '#store/sessionScopedStores',
@@ -106,12 +192,8 @@ export function landListRows(rows: readonly ServerRow[]): void {
 export function attachReplicaForSeeds(cache: ApolloCache): void {
   const writes = handle().heldReplicaWrites();
   if (!writes) return;
-  jest
-    .requireActual<typeof import('#apollo/pendingWrites/pendingWrites')>(
-      '#apollo/pendingWrites/pendingWrites',
-    )
-    .pendingWritesOf(cache)
-    .setReplica(writes);
+  pendingWritesModule().pendingWritesOf(cache).setReplica(writes);
+  attached.add(cache);
 }
 
 /** A line not yet bought, priced by an estimate, a suggestion, or neither. */

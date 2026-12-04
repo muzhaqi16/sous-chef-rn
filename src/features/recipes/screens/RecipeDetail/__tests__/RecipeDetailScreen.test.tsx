@@ -22,7 +22,8 @@ import {
   recipeRead,
 } from '#/test-utils/fixtures/recipeFixtures';
 import {
-  listsRead,
+  holdListsInReplica,
+  landLists,
   ownShoppingList,
 } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
@@ -135,6 +136,7 @@ async function openRecipe({
         data: { recipe },
         maxUsageCount: rereads.length > 0 ? 1 : 10,
       });
+  landLists([ownShoppingList('list-1', 'Groceries')]);
   const view = renderWithApollo(
     <RecipeDetail route={{ params: mockRoute.params }} />,
     {
@@ -154,13 +156,14 @@ async function openRecipe({
         recordMock(MyFeatureFlagsDocument, {
           data: { me: { id: 'user-1', featureFlags: [] } },
         }).mock,
-        listsRead([ownShoppingList('list-1', 'Groceries')]).mock,
       ],
     },
   );
   if (awaitRead) await log.landed(GetRecipeDocument);
   return { ...view, cache, read };
 }
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();

@@ -17,11 +17,6 @@ import {
   recordMock,
 } from '#/test-utils/apolloMockProvider';
 import { useOfflineTabPreloading } from '#bootstrap/useOfflineTabPreloading';
-import {
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListsLiteDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { PAGE_SIZE } from '#features/pantry/constants/pagination';
@@ -71,17 +66,14 @@ describe('useOfflineTabPreloading', () => {
     useStore.setState({ selectedPantryId: null });
   });
 
-  it('warms both tab queries with the consuming hooks variables', async () => {
-    const lists = recordMock(GetShoppingListsLiteDocument, {});
+  it("warms the plans with the consuming hook's variables", async () => {
     const plans = recordMock(GetMealPlansDocument, {});
 
     renderHookWithApollo(() => useOfflineTabPreloading(), {
-      operationMocks: [lists.mock, plans.mock],
+      operationMocks: [plans.mock],
     });
     await flushWarm();
 
-    // `useShoppingListsQuery` asks for exactly this.
-    expect(lists.fired).toContainEqual(expect.objectContaining({ first: 50 }));
     // `MealPlanMain` calls `useMealPlans()` with no filters.
     expect(plans.fired).toContainEqual(expect.objectContaining({ first: 20 }));
   });
@@ -92,60 +84,57 @@ describe('useOfflineTabPreloading', () => {
   ])('fires no doomed request with %s', async (_cause, isOnline, reachable) => {
     mockIsOnline = isOnline;
     mockApiReachable = reachable;
-    const lists = recordMock(GetShoppingListsLiteDocument, {});
+    const plans = recordMock(GetMealPlansDocument, {});
 
     renderHookWithApollo(() => useOfflineTabPreloading(), {
-      operationMocks: [lists.mock],
+      operationMocks: [plans.mock],
     });
     await flushWarm();
 
-    expect(lists.fired).toHaveLength(0);
+    expect(plans.fired).toHaveLength(0);
   });
 
   it('waits for first-paint data before warming', async () => {
     mockReady = false;
-    const lists = recordMock(GetShoppingListsLiteDocument, {});
+    const plans = recordMock(GetMealPlansDocument, {});
 
     renderHookWithApollo(() => useOfflineTabPreloading(), {
-      operationMocks: [lists.mock],
+      operationMocks: [plans.mock],
     });
     await flushWarm();
 
-    expect(lists.fired).toHaveLength(0);
+    expect(plans.fired).toHaveLength(0);
   });
 
   it('warms once per session, not on every render', async () => {
-    const lists = recordMock(GetShoppingListsLiteDocument, {});
     const plans = recordMock(GetMealPlansDocument, {});
 
     const { rerender } = renderHookWithApollo(() => useOfflineTabPreloading(), {
-      operationMocks: [lists.mock, plans.mock],
+      operationMocks: [plans.mock],
     });
     await flushWarm();
-    const firstCount = lists.fired.length;
+    const firstCount = plans.fired.length;
 
     rerender({});
     await flushWarm();
 
-    expect(lists.fired.length).toBe(firstCount);
+    expect(plans.fired.length).toBe(firstCount);
   });
 
   it('runs again when the API comes back after a warm that failed', async () => {
-    const lists = recordMock(GetShoppingListsLiteDocument, {
+    const plans = recordMock(GetMealPlansDocument, {
       error: new Error('the API blinked'),
       maxUsageCount: 1,
     });
-    const retried = recordMock(GetShoppingListsLiteDocument, {
-      data: {
-        me: { id: 'user-1', shoppingListsConnection: connectionOf([]) },
-      },
+    const retried = recordMock(GetMealPlansDocument, {
+      data: { mealPlans: connectionOf([]) },
     });
 
     const { rerender } = renderHookWithApollo(() => useOfflineTabPreloading(), {
-      operationMocks: [lists.mock, retried.mock],
+      operationMocks: [plans.mock, retried.mock],
     });
     await jest.runAllTimersAsync();
-    expect(lists.fired).toHaveLength(1);
+    expect(plans.fired).toHaveLength(1);
 
     mockApiReachable = false;
     rerender({});
@@ -157,21 +146,21 @@ describe('useOfflineTabPreloading', () => {
   });
 
   it('still warms when an outage cancelled it before it ran', async () => {
-    const lists = recordMock(GetShoppingListsLiteDocument, {});
+    const plans = recordMock(GetMealPlansDocument, {});
 
     const { rerender } = renderHookWithApollo(() => useOfflineTabPreloading(), {
-      operationMocks: [lists.mock],
+      operationMocks: [plans.mock],
     });
     mockApiReachable = false;
     rerender({});
     await jest.runAllTimersAsync();
-    expect(lists.fired).toHaveLength(0);
+    expect(plans.fired).toHaveLength(0);
 
     mockApiReachable = true;
     rerender({});
     await jest.runAllTimersAsync();
 
-    expect(lists.fired).toHaveLength(1);
+    expect(plans.fired).toHaveLength(1);
   });
 
   // Today is the tab a launch mounts, so nothing else loads Pantry's list.
@@ -180,11 +169,7 @@ describe('useOfflineTabPreloading', () => {
     const pantry = recordMock(GetPantryDocument, {});
 
     renderHookWithApollo(() => useOfflineTabPreloading(), {
-      operationMocks: [
-        pantry.mock,
-        recordMock(GetShoppingListsLiteDocument, {}).mock,
-        recordMock(GetMealPlansDocument, {}).mock,
-      ],
+      operationMocks: [pantry.mock, recordMock(GetMealPlansDocument, {}).mock],
     });
     await flushWarm();
 
@@ -207,15 +192,10 @@ describe('useOfflineTabPreloading', () => {
     const pantry = recordMock(GetPantryDocument, {
       dataFor: vars => ({ pantry: { id: String(vars.id) } }),
     });
-    const lists = recordMock(GetShoppingListsLiteDocument, {
-      data: {
-        me: { id: 'user-1', shoppingListsConnection: connectionOf([]) },
-      },
-    });
     const plans = recordMock(GetMealPlansDocument, {
       data: { mealPlans: connectionOf([]) },
     });
-    const mocks = [pantry.mock, lists.mock, plans.mock];
+    const mocks = [pantry.mock, plans.mock];
 
     const first = renderHookWithApollo(() => useOfflineTabPreloading(), {
       operationMocks: mocks,
@@ -232,11 +212,10 @@ describe('useOfflineTabPreloading', () => {
     await jest.runAllTimersAsync();
 
     expect(pantry.fired).toHaveLength(1);
-    expect(lists.fired).toHaveLength(1);
     expect(plans.fired).toHaveLength(1);
   });
 
-  describe('what the lists name', () => {
+  describe('what the plans name', () => {
     const HOST = MOBILE_WARM_TARGETS;
     const today = todayKey();
     const planOf = (id: string, fromDay: number, toDay: number) => ({
@@ -265,51 +244,6 @@ describe('useOfflineTabPreloading', () => {
       recordMock(GetRecipeDocument, {
         dataFor: vars => ({ recipe: { id: String(vars.id) } }),
       });
-    const noList = () => recordMock(GetShoppingListsLiteDocument, {});
-
-    it('holds the active list and both tabs of its items', async () => {
-      const cache = makeCache();
-      const lists = recordMock(GetShoppingListsLiteDocument, {
-        data: {
-          me: {
-            __typename: 'User',
-            id: 'user-1',
-            shoppingListsConnection: connectionOf([
-              { id: 'sl-1', isDefault: true },
-            ]),
-          },
-        },
-      });
-      const details = recordMock(GetShoppingListDetailsDocument, {
-        dataFor: vars => ({ shoppingList: { id: String(vars.id) } }),
-      });
-      const items = recordMock(GetShoppingListItemsFilteredDocument, {
-        dataFor: vars => ({
-          shoppingList: {
-            id: String(vars.id),
-            itemsConnection: connectionOf([]),
-          },
-        }),
-      });
-
-      renderHookWithApollo(() => useOfflineTabPreloading(), {
-        cache,
-        operationMocks: [lists.mock, details.mock, items.mock],
-      });
-      await drainTimers();
-
-      expect(details.fired).toEqual([{ id: 'sl-1' }]);
-      expect(items.fired).toEqual([
-        { id: 'sl-1', first: 25, isPurchased: false },
-        { id: 'sl-1', first: 25, isPurchased: true },
-      ]);
-      expect(
-        cache.readQuery({
-          query: GetShoppingListDetailsDocument,
-          variables: { id: 'sl-1' },
-        }),
-      ).not.toBeNull();
-    });
 
     it('holds the plan covering today and the next to start, and no other', async () => {
       const cache = makeCache();
@@ -326,7 +260,7 @@ describe('useOfflineTabPreloading', () => {
 
       renderHookWithApollo(() => useOfflineTabPreloading(HOST), {
         cache,
-        operationMocks: [noList().mock, plans.mock, plan.mock],
+        operationMocks: [plans.mock, plan.mock],
       });
       await drainTimers();
 
@@ -361,7 +295,7 @@ describe('useOfflineTabPreloading', () => {
 
       renderHookWithApollo(() => useOfflineTabPreloading(HOST), {
         cache,
-        operationMocks: [noList().mock, plans.mock, plan.mock, recipe.mock],
+        operationMocks: [plans.mock, plan.mock, recipe.mock],
       });
       await drainTimers();
 
@@ -388,11 +322,10 @@ describe('useOfflineTabPreloading', () => {
       });
       const plan = planAnswers({ now: [mealOn(0, 'r-1')] });
       const recipe = recipeAnswers();
-      const lists = noList();
       const warm = () =>
         renderHookWithApollo(() => useOfflineTabPreloading(HOST), {
           cache,
-          operationMocks: [lists.mock, plans.mock, plan.mock, recipe.mock],
+          operationMocks: [plans.mock, plan.mock, recipe.mock],
         });
       warm();
       await drainTimers();
@@ -405,14 +338,14 @@ describe('useOfflineTabPreloading', () => {
       expect(recipe.fired.length + plan.fired.length).toBe(sent);
     });
 
-    it('stops quietly when the lists it reads did not land', async () => {
+    it('stops quietly when the plans it reads did not land', async () => {
       const plans = recordMock(GetMealPlansDocument, {
         error: new Error('Network request failed'),
       });
       const plan = planAnswers({});
 
       renderHookWithApollo(() => useOfflineTabPreloading(HOST), {
-        operationMocks: [noList().mock, plans.mock, plan.mock],
+        operationMocks: [plans.mock, plan.mock],
       });
       await drainTimers();
 

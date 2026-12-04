@@ -100,10 +100,13 @@ const pageOf = (
   loadMoreError: false,
 });
 
+/** Not an answer: a list the device does not hold, while the server is out of reach. */
+const NOT_HELD_OFFLINE = new Error('The device does not hold this list');
+
 /**
  * The list's lines from the row store, in the shape `usePaginatedShoppingItems`
  * returns. A list the store does not hold yet is loading while the server can
- * be reached, and reads as nothing held while it cannot.
+ * be reached; while it cannot, it fails as offline, never as an empty list.
  */
 export function useRowListLines(listId: string | null) {
   const store = heldReplica();
@@ -137,7 +140,8 @@ export function useRowListLines(listId: string | null) {
       unpurchased: pageOf(toBuy, loaded),
       purchased: pageOf(bought, loaded),
       loading: !!listId && !held && (!store || !offline),
-      error: undefined,
+      error:
+        !!listId && !!store && !held && offline ? NOT_HELD_OFFLINE : undefined,
       isTransitioning: false,
     },
     actions: {

@@ -23,6 +23,7 @@ import {
 import { useStoreMode } from '#features/shoppingList/screens/useStoreMode';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 type StoreModeProps = StaticScreenProps<{ listId: string }>;
 
@@ -140,7 +141,7 @@ const StoreModeBody: React.FC<{
  * Store mode: one list walked aisle by aisle in the store's order, the screen
  * kept awake. Opt-in from Settings while it is measured against the list.
  */
-export const StoreMode: React.FC<StoreModeProps> = ({ route }) => {
+const StoreModeContent: React.FC<StoreModeProps> = ({ route }) => {
   const { listId } = route.params;
   const { t } = useTranslation();
   const { goBack, toBarcode } = useAppNavigation();
@@ -199,5 +200,18 @@ export const StoreMode: React.FC<StoreModeProps> = ({ route }) => {
         </ShoppingListModalsProvider>
       </ShoppingListPermissionsProvider>
     </SubScreen>
+  );
+};
+
+export const StoreMode: typeof StoreModeContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('labels.shoppingList'), back: goBack }}
+      testID={shoppingListTestIDs.storeModeScreen}
+    >
+      <StoreModeContent {...props} />
+    </HeldDataGate>
   );
 };

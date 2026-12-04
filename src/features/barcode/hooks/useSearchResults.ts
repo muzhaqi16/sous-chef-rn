@@ -173,7 +173,6 @@ export const useSearchResults = (
         homeId,
         withHome: true,
         withPrices: !!pricesListId,
-        listId: pricesListId,
       }
     : {};
   // A store's shelf price is no household's, so it rides with or without one.

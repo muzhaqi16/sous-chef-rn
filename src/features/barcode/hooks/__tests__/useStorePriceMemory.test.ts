@@ -16,11 +16,15 @@ import {
   HouseholdUsualUnitPriceDocument,
   StorePriceMemoryDocument,
   UseStorePriceMemory_ItemFragmentDoc,
-  UseStorePriceMemory_ListFragmentDoc,
 } from '../useStorePriceMemory.generated';
 import { useStorePriceMemory } from '../useStorePriceMemory';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { money } from '#/test-utils/fixtures/money';
+import {
+  holdListsInReplica,
+  landLists,
+  type ShoppingListNode,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#store/useAppStore', () => ({
   ...jest.requireActual<typeof import('#store/useAppStore')>(
@@ -47,11 +51,13 @@ const row = (
 });
 
 // The list is shopped at store-1, of the chain chain-1.
-const LIST = {
+const LIST: ShoppingListNode = {
+  __typename: 'ShoppingList',
   id: 'list-1',
   targetStore: {
+    __typename: 'Store',
     id: 'store-1',
-    chain: { id: 'chain-1', name: 'Giant Eagle' },
+    chain: { __typename: 'StoreChain', id: 'chain-1', name: 'Giant Eagle' },
   },
 };
 
@@ -104,7 +110,6 @@ const memoryMock = (
         },
         priceComparison: { rows },
       },
-      shoppingList: LIST,
     },
     ...(maxUsageCount ? { maxUsageCount } : {}),
   });
@@ -121,8 +126,11 @@ const render = (mocks: ReturnType<typeof recordMock>[]) =>
     },
   );
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.useFakeTimers();
+  landLists([LIST]);
 });
 
 afterEach(() => {
@@ -228,21 +236,6 @@ describe('useStorePriceMemory', () => {
           __typename: 'ItemPriceComparison',
           rows: [],
         },
-      },
-    });
-    seedFragment(cache, {
-      id: cache.identify({
-        __typename: 'ShoppingList',
-        version: 1,
-        id: 'list-1',
-      }),
-      fragment: UseStorePriceMemory_ListFragmentDoc,
-      fragmentName: 'useStorePriceMemory_list',
-      data: {
-        __typename: 'ShoppingList',
-        version: 1,
-        id: 'list-1',
-        targetStore: null,
       },
     });
 
@@ -353,9 +346,7 @@ describe('useStorePriceMemory', () => {
     await drainTimers();
     expect(result.current.usual).not.toBeNull();
     // The jar is the unit the usual comes in: nothing more is asked.
-    expect(memory.fired).toEqual([
-      { itemId: 'pb', homeId: 'home-1', listId: 'list-1' },
-    ]);
+    expect(memory.fired).toEqual([{ itemId: 'pb', homeId: 'home-1' }]);
 
     const usual = t('labels.pricePer.unit', { price: usd(3.49), unit: 'jar' });
     expect(result.current.compareToUsual(4.29)).toBe(

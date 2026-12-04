@@ -31,8 +31,9 @@ import {
   EMPTY_LIST_SETTINGS,
   listSettingsSchema,
 } from './listSettingsFormConfig';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
-export const ListSettings: React.FC<
+const ListSettingsContent: React.FC<
   StaticScreenProps<
     | {
         listId?: string;
@@ -579,5 +580,18 @@ export const ListSettings: React.FC<
         onCancel={() => setShowPatternPicker(false)}
       />
     </SubScreen>
+  );
+};
+
+export const ListSettings: typeof ListSettingsContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const title = props.route.params?.listId
+    ? t('shoppingListScreens.listSettings')
+    : t('shoppingListScreens.createNewList');
+  return (
+    <HeldDataGate header={{ title, back: goBack }}>
+      <ListSettingsContent {...props} />
+    </HeldDataGate>
   );
 };

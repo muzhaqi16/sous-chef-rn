@@ -15,11 +15,6 @@ import {
   type PantryItemRef,
 } from '#entities/pantryItem/items';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
-import {
-  stampItemBoughtOnList,
-  stampItemKeptOnListAfterMoveToPantry,
-} from '#entities/shoppingList/moveToPantry';
-import { readIsPurchased } from '#entities/shoppingList/purchase';
 import { refuseReceiptCheckIn, resultsOf } from './receiptCheckIn';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
@@ -62,25 +57,13 @@ export const checkIn: LocalWrite<CheckInInputs> = {
       ? input.storeId
       : undefined;
   },
-  apply(cache, { inputs: { listId, lines, now, newStore } }) {
+  // Where the replica did not open, only the stacks show, in Apollo's pantry.
+  apply(cache, { inputs: { lines, now, newStore } }) {
     if (newStore) listNewUsualStore(cache, newStore, now);
-    for (const { stack, listLineId } of lines) {
+    for (const { stack } of lines) {
       if (stack && !stack.joined) {
         const ref: PantryItemRef = { __typename: 'PantryItem', id: stack.id };
         showLocalPantryItem(cache, ref, stack.row, now);
-      }
-      if (!listId || !listLineId) continue;
-      const wasPurchased = readIsPurchased(cache, listLineId);
-      if (stack) {
-        stampItemKeptOnListAfterMoveToPantry(
-          cache,
-          listId,
-          listLineId,
-          wasPurchased,
-          now,
-        );
-      } else {
-        stampItemBoughtOnList(cache, listId, listLineId, wasPurchased);
       }
     }
   },

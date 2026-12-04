@@ -10,6 +10,12 @@ import {
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
+import {
+  heldLine,
+  holdListsInReplica,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { seedPantry } from '#/test-utils/fixtures/pantryFixtures';
 import { pantryItemData } from '#/test-utils/fixtures/pantryItemFixtures';
 import { t } from '#i18n';
@@ -437,28 +443,26 @@ describe('adding it to the shopping list', () => {
     expect(result.current.addToListStatus).toBe('success');
   });
 
-  it("names the new row's unit", async () => {
-    const add = recordMock(AddItemToShoppingListDocument, {
-      data: added,
-      held: true,
-    });
-    const { result, cache } = renderActions({}, { answers: [add] });
+  describe('on the device', () => {
+    holdListsInReplica();
 
-    act(() => {
-      void result.current.handleAddToShoppingList();
-    });
-    await log.requested(AddItemToShoppingListDocument);
+    it("names the new row's unit", async () => {
+      landLists([{ __typename: 'ShoppingList', id: 'list-1' }]);
+      const add = recordMock(AddItemToShoppingListDocument, {
+        data: added,
+        held: true,
+      });
+      const cache = stocked();
+      attachReplicaForSeeds(cache);
+      const { result } = renderActions({}, { cache, answers: [add] });
 
-    const row = cache.readFragment<{ unitName: string | null }>({
-      id: `ShoppingListItem:${String(sentLine(add).id)}`,
-      fragment: gql`
-        fragment DetailActionsTestRow on ShoppingListItem {
-          unitName
-        }
-      `,
-      optimistic: true,
+      act(() => {
+        void result.current.handleAddToShoppingList();
+      });
+      await log.requested(AddItemToShoppingListDocument);
+
+      expect(heldLine(String(sentLine(add).id))?.unitName).toBe('c');
     });
-    expect(row?.unitName).toBe('c');
   });
 });
 

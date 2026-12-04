@@ -2,9 +2,9 @@ import { decodeRow } from '#replica/rowTables';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { PendingWrite } from '#apollo/pendingWrites/types';
 import { registerApolloClient } from '#apollo/clientRegistry';
-import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
+import { clearPositions } from '#apollo/feed/feedPositions';
 import { scopeStorage } from '#apollo/offline/ApolloCachePersistence';
-import { SyncPageStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { SyncPageStatus } from '#graphql/generated/schemaTypes';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
@@ -162,20 +162,6 @@ describe('the list feed over the row store', () => {
     expect(shownLine('line-1')).toBeNull();
     expect(cursorOf(LIST)).toBeUndefined();
     expect(heldReplicaWrites()?.holds(write.id)).toBe(true);
-  });
-
-  it("keeps no Apollo copy of a held list to vouch for the store's position", async () => {
-    const client = openWith({});
-    scopeStorage.write(LIST, '{}');
-    holdPosition(LIST, {
-      kind: SyncScopeKind.ShoppingList,
-      cursor: 'c1',
-      snapshotAt: 0,
-    });
-
-    listFeedOnStore.storage?.save(client.cache, {}, null);
-
-    expect(scopeStorage.has(LIST)).toBe(false);
   });
 
   it('lands nothing of a page whose transaction fails', async () => {

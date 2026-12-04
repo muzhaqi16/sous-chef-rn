@@ -45,6 +45,7 @@ import { firstNonBlank } from '#utils/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
 import { AddedContext } from '#graphql/generated/schemaTypes';
 import type { TranslationKey } from '#i18n';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 /**
  * The flow that put a line on the list. Null for a line someone typed, for a
@@ -94,7 +95,7 @@ const DetailRow: React.FC<{ label: string; children: React.ReactNode }> = ({
   </InfoRow>
 );
 
-export const ShoppingListItemDetail: React.FC<
+const ShoppingListItemDetailContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
   const { t } = useTranslation();
@@ -473,6 +474,23 @@ export const ShoppingListItemDetail: React.FC<
     </>
   );
 };
+
+export const ShoppingListItemDetail: typeof ShoppingListItemDetailContent =
+  props => {
+    const { t } = useTranslation();
+    const { goBack } = useAppNavigation();
+    return (
+      <HeldDataGate
+        hero={{
+          title: t('shoppingListScreens.itemDetailsTitle'),
+          onBack: goBack,
+        }}
+        testID={shoppingListTestIDs.itemDetail}
+      >
+        <ShoppingListItemDetailContent {...props} />
+      </HeldDataGate>
+    );
+  };
 
 const styles = StyleSheet.create(theme => ({
   heroFull: {

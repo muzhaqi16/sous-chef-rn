@@ -15,10 +15,6 @@ jest.mock('#apollo/clientRegistry', () => ({
   registerApolloClient: jest.fn(),
   clearApolloClient: jest.fn(),
 }));
-jest.mock('#entities/shoppingList/connections', () => ({
-  ...jest.requireActual('#entities/shoppingList/connections'),
-  addNewItemToShoppingListCache: jest.fn(),
-}));
 
 /**
  * `moveShoppingItemToPantry`'s `pantryItemId` is a HINT, honoured only when the

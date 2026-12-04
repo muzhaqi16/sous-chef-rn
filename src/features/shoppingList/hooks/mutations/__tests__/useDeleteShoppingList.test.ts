@@ -1,79 +1,44 @@
-import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import type { MockFor } from '#/test-utils/apolloMockProvider';
-import {
-  renderHookWithApollo,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import { drained } from '#/test-utils/drainTimers';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
+import {
+  heldLineIds,
+  heldList,
+  holdListsInReplica,
+  landLines,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { List_EmptyItemsVariantFragmentDoc } from '#entities/shoppingList/list.generated';
 import { useDeleteShoppingList } from '../useDeleteShoppingList';
 import { toastService } from '#services/toastService';
 
+holdListsInReplica();
+
 const LIST_ID = 'list-1';
 
-const LIST = gql`
-  fragment _DeletedListProbe on ShoppingList {
-    id
-    homeId
-    totalItems
-  }
-`;
-
-const UNPURCHASED = gql`
-  fragment _DeletedListItemsProbe on ShoppingList {
-    id
-    itemsConnection(filters: { isPurchased: false }) {
-      totalCount
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      edges {
-        cursor
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-
-const edge = (id: string) => ({
-  __typename: 'ShoppingListItemEdge',
-  cursor: id,
-  node: { __typename: 'ShoppingListItem', id },
-});
-
-function cacheWithList() {
+/** The list the device holds, two lines on it, its writes shown in its rows. */
+function holdingList() {
   const cache = makeCache();
-  const id = cache.identify({ __typename: 'ShoppingList', id: LIST_ID });
-  seedFragment(cache, {
-    id,
-    fragment: LIST,
-    data: {
+  landLists([
+    {
       __typename: 'ShoppingList',
       id: LIST_ID,
       homeId: 'home-1',
       totalItems: 12,
     },
-  });
-  seedFragment(cache, {
-    id,
-    fragment: UNPURCHASED,
-    data: {
-      __typename: 'ShoppingList',
-      id: LIST_ID,
-      itemsConnection: {
-        __typename: 'ShoppingListItemConnection',
-        totalCount: 2,
-        pageInfo: { __typename: 'PageInfo', hasNextPage: true, endCursor: 'b' },
-        edges: [edge('a'), edge('b')],
-      },
-    },
-  });
+  ]);
+  landLines(
+    LIST_ID,
+    ['a', 'b'].map(id => ({
+      __typename: 'ShoppingListItem',
+      id,
+      purchaseInfo: { isPurchased: false },
+    })),
+  );
+  attachReplicaForSeeds(cache);
   return cache;
 }
 
@@ -110,7 +75,7 @@ describe('useDeleteShoppingList', () => {
   });
 
   it('brings a refused delete back with its items', async () => {
-    const cache = cacheWithList();
+    const cache = holdingList();
     const refusal: MockFor<typeof DeleteShoppingListDocument> = {
       request: { query: DeleteShoppingListDocument, variables: () => true },
       result: {
@@ -130,22 +95,8 @@ describe('useDeleteShoppingList', () => {
     let kept: boolean | undefined;
     kept = await drained(() => result.current.deleteShoppingList(LIST_ID));
 
-    const id = cache.identify({ __typename: 'ShoppingList', id: LIST_ID });
     expect(kept).toBe(false);
-    expect(
-      cache.readFragment<{ totalItems: number }>({
-        id,
-        fragment: LIST,
-        optimistic: true,
-      })?.totalItems,
-    ).toBe(12);
-    expect(
-      cache.readFragment({
-        id,
-        fragment: List_EmptyItemsVariantFragmentDoc,
-        variables: { isPurchased: false },
-        optimistic: true,
-      }),
-    ).not.toBeNull();
+    expect(heldList(LIST_ID)?.totalItems).toBe(12);
+    expect(heldLineIds(LIST_ID, false)).toEqual(['a', 'b']);
   });
 });

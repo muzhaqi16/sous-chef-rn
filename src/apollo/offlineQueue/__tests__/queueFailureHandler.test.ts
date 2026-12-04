@@ -53,9 +53,6 @@ jest.mock('#apollo/utils/cacheUpdaters', () => ({
   createAddToMeConnectionUpdater: jest.fn(() => jest.fn()),
   createRemoveFromMeConnectionUpdater: jest.fn(() => jest.fn()),
 }));
-jest.mock('#entities/shoppingList/purchase', () => ({
-  writePurchaseInfo: jest.fn(),
-}));
 const mockRefuse = jest.fn();
 jest.mock('#apollo/pendingWrites/pendingWrites', () => ({
   pendingWritesOf: () => ({

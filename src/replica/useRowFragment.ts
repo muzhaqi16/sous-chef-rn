@@ -7,17 +7,59 @@ import type {
 import { useFragment } from '@apollo/client/react';
 import {
   Kind,
+  type FieldNode,
   type FragmentDefinitionNode,
+  type NamedTypeNode,
+  type SelectionNode,
   type SelectionSetNode,
 } from 'graphql';
+import fragmentMatcherData from '#graphql/generated/fragmentMatcher.json';
 import { isRecord } from '#utils/isRecord';
 import { heldReplica } from './heldReplica';
 import type { RowStore } from './rowStore';
 import { absentFieldsOf, decodeRow, type RowTable } from './rowTables';
 import { useRowRead, useTableRead } from './useLiveRows';
 
+const POSSIBLE_TYPES: Readonly<Partial<Record<string, readonly string[]>>> =
+  fragmentMatcherData.possibleTypes;
+
+/** Whether a fragment on `condition` applies to a value of `typename`. */
+function applies(
+  condition: NamedTypeNode | undefined,
+  typename: unknown,
+): boolean {
+  if (!condition || typeof typename !== 'string') return true;
+  const name = condition.name.value;
+  return name === typename || !!POSSIBLE_TYPES[name]?.includes(typename);
+}
+
 /**
- * The fields `selection` asks for, out of a stored value. A field the value
+ * The fields a selection asks of a value of `typename`, by response key: one
+ * selected in several places (a spread among them) merges its sub-selections,
+ * as GraphQL collects them.
+ */
+function collectFields(
+  selection: SelectionSetNode,
+  typename: unknown,
+  into: Map<string, FieldNode[]> = new Map(),
+): Map<string, FieldNode[]> {
+  for (const node of selection.selections) {
+    if (node.kind === Kind.FIELD) {
+      const key = node.alias?.value ?? node.name.value;
+      into.set(key, [...(into.get(key) ?? []), node]);
+    } else if (
+      node.kind === Kind.INLINE_FRAGMENT &&
+      applies(node.typeCondition, typename)
+    ) {
+      collectFields(node.selectionSet, typename, into);
+    }
+  }
+  return into;
+}
+
+/**
+ * The fields `selection` asks for, out of a stored value, the fields of the
+ * fragments it spreads included: the row is their only copy. A field the value
  * lacks reads as null, or is left out where the read is partial.
  */
 export function picked(
@@ -31,27 +73,77 @@ export function picked(
   if (!isRecord(value)) return value;
   const out: Record<string, unknown> = {};
   if (typeof value.__typename === 'string') out.__typename = value.__typename;
-  for (const node of selection.selections) {
-    if (node.kind !== Kind.FIELD) continue;
-    const key = node.alias?.value ?? node.name.value;
+  for (const [key, nodes] of collectFields(selection, value.__typename)) {
     const held = value[key];
     if (held === undefined && lacking === 'omit') continue;
-    out[key] = node.selectionSet
-      ? picked(node.selectionSet, held, lacking)
-      : held ?? null;
+    const inner = nodes.flatMap(node => node.selectionSet?.selections ?? []);
+    out[key] =
+      inner.length > 0
+        ? picked({ kind: Kind.SELECTION_SET, selections: inner }, held, lacking)
+        : held ?? null;
   }
   return out;
 }
 
+type Fragments = ReadonlyMap<string, FragmentDefinitionNode>;
+
+/** `selection` with each spread in place as an inline fragment on its type. */
+function inlined(
+  selection: SelectionSetNode,
+  fragments: Fragments,
+): SelectionSetNode {
+  return {
+    ...selection,
+    selections: selection.selections.flatMap((node): SelectionNode[] => {
+      if (node.kind === Kind.FRAGMENT_SPREAD) {
+        const spread = fragments.get(node.name.value);
+        return spread
+          ? [
+              {
+                kind: Kind.INLINE_FRAGMENT,
+                typeCondition: spread.typeCondition,
+                selectionSet: inlined(spread.selectionSet, fragments),
+              },
+            ]
+          : [];
+      }
+      return node.selectionSet
+        ? [{ ...node, selectionSet: inlined(node.selectionSet, fragments) }]
+        : [node];
+    }),
+  };
+}
+
+const DEFINITIONS = new WeakMap<
+  object,
+  Map<string, FragmentDefinitionNode | undefined>
+>();
+
+/** The fragment `name` in `document`, its spreads in place. */
 export function definitionOf(
   document: TypedDocumentNode<unknown>,
   name: string,
 ): FragmentDefinitionNode | undefined {
-  return document.definitions.find(
-    (definition): definition is FragmentDefinitionNode =>
-      definition.kind === Kind.FRAGMENT_DEFINITION &&
-      definition.name.value === name,
+  const byName =
+    DEFINITIONS.get(document) ??
+    new Map<string, FragmentDefinitionNode | undefined>();
+  DEFINITIONS.set(document, byName);
+  if (byName.has(name)) return byName.get(name);
+  const fragments: Fragments = new Map(
+    document.definitions
+      .filter(
+        (definition): definition is FragmentDefinitionNode =>
+          definition.kind === Kind.FRAGMENT_DEFINITION,
+      )
+      .map(definition => [definition.name.value, definition]),
   );
+  const found = fragments.get(name);
+  const definition = found && {
+    ...found,
+    selectionSet: inlined(found.selectionSet, fragments),
+  };
+  byName.set(name, definition);
+  return definition;
 }
 
 /** Whether `row` holds every field `definition` selects: none never filled. */
@@ -72,27 +164,21 @@ export interface RowFragmentOptions<TData> {
 }
 
 /**
- * A row read by its own fragment: from the replica while it is open, else
- * from Apollo's cache. The replica holds every field the row's readers select
- * (`listedFragmentsCoverCells.test.ts` holds each read to its table), so a
- * fragment's selection picked out of it is the fragment's whole answer, unless
- * a field it selects was never filled; then the read is partial, as Apollo's
- * is.
+ * A row read by its own fragment from the replica. It holds every field the
+ * row's readers select (`listedFragmentsCoverCells.test.ts` holds each read to
+ * its table), so a fragment's selection picked out of it is the fragment's
+ * whole answer, unless a field it selects was never filled; then the read is
+ * partial, as Apollo's is. With no such row held, it is Apollo's empty read.
  */
-export function useRowFragment<TData, TRow>(
+export function useHeldRowFragment<TData, TRow>(
   table: RowTable<TRow, unknown>,
   { fragment, fragmentName, id }: RowFragmentOptions<TData>,
 ): useFragment.Result<TData> {
-  const onRows = heldReplica() !== null;
-  const apollo = useFragment({
-    fragment,
-    fragmentName,
-    from: !onRows && id ? { __typename: table.typename, id } : null,
-  });
+  const empty = useFragment({ fragment, fragmentName, from: null });
   const row = useRowRead(
     heldReplica(),
     table.name,
-    onRows ? id : null,
+    id,
     (store: RowStore, rowId: string) => {
       const [held] = store.read(`SELECT * FROM ${table.name} WHERE id = ?`, [
         rowId,
@@ -102,8 +188,7 @@ export function useRowFragment<TData, TRow>(
     null,
   );
   const definition = definitionOf(fragment, fragmentName);
-  // With no `from`, Apollo's read is the empty, incomplete one.
-  if (!onRows || !isRecord(row) || !definition) return apollo;
+  if (!isRecord(row) || !definition) return empty;
   const data = picked(definition.selectionSet, {
     ...row,
     __typename: table.typename,
@@ -127,6 +212,28 @@ export function useRowFragment<TData, TRow>(
         dataState: 'complete',
         complete: true,
       };
+}
+
+/**
+ * {@link useHeldRowFragment} while the replica is open, else from Apollo's
+ * cache, for a scope Apollo still holds where the replica did not open.
+ */
+export function useRowFragment<TData, TRow>(
+  table: RowTable<TRow, unknown>,
+  options: RowFragmentOptions<TData>,
+): useFragment.Result<TData> {
+  const onRows = heldReplica() !== null;
+  const { fragment, fragmentName, id } = options;
+  const apollo = useFragment({
+    fragment,
+    fragmentName,
+    from: !onRows && id ? { __typename: table.typename, id } : null,
+  });
+  const held = useHeldRowFragment(table, {
+    ...options,
+    id: onRows ? id : null,
+  });
+  return onRows ? held : apollo;
 }
 
 /**

@@ -50,7 +50,7 @@ export function useShoppingListTemplate() {
     name?: string,
     homeId?: string | null,
   ): Promise<string | null> => {
-    const source = await loadSource(templateId);
+    const source = loadSource(templateId);
     if (!source) return null;
 
     const derived = listFromTemplate(source, {

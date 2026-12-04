@@ -30,6 +30,7 @@ import {
 import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 /** Sharing is the owner's; a collaborator invites only as far as their own row allows. */
 function invitableRoles(
@@ -41,7 +42,7 @@ function invitableRoles(
   return getInvitableCollaboratorRoles(self, INVITE_ROLES);
 }
 
-export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
+const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   route,
 }) => {
   const { t } = useTranslation();
@@ -68,8 +69,7 @@ export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
 
   const isHomeLinked = !!shoppingList?.homeId;
 
-  const { removeCollaborator, leaveList, leaving } =
-    useRemoveCollaborator(listId);
+  const { removeCollaborator, leaveList, leaving } = useRemoveCollaborator();
 
   // `collaborators` from useShoppingListDetails are already materialized
   // ShoppingListCollaboratorFragments (with invitedAt) and null-filtered.
@@ -252,6 +252,18 @@ export const ShareList: React.FC<StaticScreenProps<{ listId: string }>> = ({
     </SubScreen>
   );
 };
+export const ShareList: typeof ShareListContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('shoppingListScreens.shareTitle'), back: goBack }}
+    >
+      <ShareListContent {...props} />
+    </HeldDataGate>
+  );
+};
+
 const styles = StyleSheet.create(theme => ({
   content: {
     flexGrow: 1,

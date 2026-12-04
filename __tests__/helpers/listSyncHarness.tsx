@@ -23,7 +23,6 @@ import { createOfflineReadLink } from '#apollo/links/offlineReadLink';
 import { createLocalWritePrecedenceLink } from '#apollo/links/localWritePrecedenceLink';
 import { createAnswerOrderingLink } from '#apollo/links/answerOrderingLink';
 import { ListFeedSnapshotDocument } from '#features/shoppingList/offline/listFeed.generated';
-import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { createHeldFieldLink } from '#apollo/links/heldFieldLink';
 import { createAnswerNotesLink } from '#apollo/links/answerNotesLink';
 import { FEATURE_ANSWER_NOTES } from '#features/registry.cache';
@@ -438,43 +437,6 @@ export class ListServer {
   }
 
   private readonly handlers: Record<string, Handler> = {
-    GetShoppingListItemsFiltered: ({
-      id,
-      first,
-      after,
-      isPurchased,
-      itemIds,
-    }) => {
-      const list = typeof id === 'string' ? this.lists.get(id) : undefined;
-      if (!list) return { shoppingList: null };
-      const ids = Array.isArray(itemIds) ? itemIds : null;
-      const rows = this.linesOf(list.id).filter(
-        line =>
-          line.isPurchased === isPurchased && (!ids || ids.includes(line.id)),
-      );
-      const start = after ? rows.findIndex(line => line.id === after) + 1 : 0;
-      const size = typeof first === 'number' ? first : rows.length;
-      const page = rows.slice(start, start + size);
-      return {
-        shoppingList: {
-          __typename: 'ShoppingList',
-          id: list.id,
-          version: list.version,
-          itemsConnection: {
-            totalCount: rows.length,
-            edges: page.map(line => ({
-              cursor: line.id,
-              node: this.lineRow(line),
-            })),
-            pageInfo: {
-              hasNextPage: start + size < rows.length,
-              endCursor: page.at(-1)?.id ?? null,
-            },
-          },
-        },
-      };
-    },
-
     ShoppingListItemForConflict: ({ id }) => {
       const line = typeof id === 'string' ? this.lines.get(id) : undefined;
       return { shoppingListItem: line ? this.lineRow(line) : null };
@@ -806,11 +768,8 @@ const NO_LABELS = { brand: '', store: '', netWeightUnit: '' };
 
 /** The list as its screens use it: the lines, and what can be done to them. */
 export function useListUnderTest(listId: string) {
-  const { state: items, actions } = usePaginatedShoppingItems({ listId });
-  const { toggleItem } = useToggleShoppingItem({
-    listId,
-    refetch: actions.refetch,
-  });
+  const { state: items } = usePaginatedShoppingItems({ listId });
+  const { toggleItem } = useToggleShoppingItem({ listId });
   const { addItem } = useAddShoppingItem({ listId });
   const { removeItem } = useRemoveShoppingItem({ listId });
   const { updateItem } = useShoppingListItemWrites(listId, undefined);
@@ -1133,10 +1092,6 @@ export class ListSyncHarness {
     clearPositions();
     resetSessionScopedStores();
     endReplicaProcess();
-    // A pass here is real only if the list never read Apollo's cache.
-    if (this.server.received(GetShoppingListItemsFilteredDocument) > 0) {
-      throw new Error('The list read Apollo, not the row store');
-    }
     // A drain the test scheduled would otherwise run in the next one.
     queueManager.cancelPendingDrain();
     await queueManager.whenIdle();

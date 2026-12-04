@@ -93,8 +93,15 @@ import {
 import type { IResolvers } from '@graphql-tools/utils';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { landSeededListRows } from './listRowSeed';
+import {
+  attachReplicaForSeeds,
+  landSeededRows,
+  type CompleteRow,
+  type SeedScope,
+} from './listRowSeed';
 import { ListFeedChangesDocument } from '#features/shoppingList/offline/listFeed.generated';
+import { PantryReplicaChangesDocument } from '#features/pantry/offline/pantryReplica.generated';
+import { HomeReplicaChangesDocument } from '#features/home/offline/homeReplica.generated';
 
 /**
  * Centralized Apollo testing helper. Every test mounts under Apollo's
@@ -685,6 +692,8 @@ export function createApolloTestWrapper(options: ApolloTestOptions = {}) {
   // Guarded by `__tests__/apollo/testCacheIsTheProductionCache.test.ts`.
   const cache = providedCache ?? makeCache();
   rebuildOverServerWrites(cache);
+  // A suite holding lists in the replica shows its writes there, as launch does.
+  attachReplicaForSeeds(cache);
 
   // An EMPTY array is still a choice of strategy: it says "no per-operation
   // mocks", not "answer everything from the schema". Falling through hands 14
@@ -1701,15 +1710,20 @@ export const completeSeed = (
   data: unknown,
 ): unknown => completeFromSchema(document, variables ?? {}, data, false, false);
 
+const FEED_OF: Record<SeedScope, DocumentNode> = {
+  list: ListFeedChangesDocument,
+  pantry: PantryReplicaChangesDocument,
+  home: HomeReplicaChangesDocument,
+};
+
 /**
- * A list row a seed lands in the row store, completed as one row of a feed
- * page, so it holds every field the feed's selection, and so its table, has.
+ * A scope row a seed lands in the row store, completed as one row of its
+ * feed's page, so it holds every field the feed's selection, and so its
+ * table, has.
  */
-function completeListRow(
-  row: Record<string, unknown>,
-): Record<string, unknown> {
+const completeRow: CompleteRow = (scope, row) => {
   const answer = completeSeed(
-    ListFeedChangesDocument,
+    FEED_OF[scope],
     { input: { scopes: [] } },
     { syncChanges: [{ changed: [row] }] },
   );
@@ -1722,13 +1736,13 @@ function completeListRow(
   // A failed completion hands the seed back as it was: say so, never land it.
   if (!isRecord(completed) || completed === row) {
     throw new Error(
-      `completeListRow: the feed does not complete a ${String(
+      `completeRow: the ${scope} feed does not complete a ${String(
         row.__typename,
       )} row`,
     );
   }
   return completed;
-}
+};
 
 /** A query whose only selection is the fragment, on its type's seed root. */
 function fragmentAsQuery(
@@ -1771,7 +1785,7 @@ export function seedQuery<
     ...options,
     data,
   } as Cache.WriteQueryOptions<TData, TVariables>);
-  landSeededListRows(data, completeListRow);
+  landSeededRows(data, completeRow);
 }
 
 /** {@link seedQuery} for `cache.writeFragment`. */
@@ -1796,7 +1810,15 @@ export function seedFragment<
     ...options,
     data: row ?? options.data,
   } as Cache.WriteFragmentOptions<TData, TVariables>);
-  landSeededListRows(row ?? options.data, completeListRow);
+  landSeededRows(row ?? options.data, completeRow);
+}
+
+/**
+ * Scope rows land in the open replica as the feed lands them: a new row is
+ * completed for its feed's selection, a held one takes what `data` states.
+ */
+export function landListSeed(data: unknown): void {
+  landSeededRows(data, completeRow);
 }
 
 /**

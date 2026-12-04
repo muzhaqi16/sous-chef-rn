@@ -303,10 +303,10 @@ describe('cells read by id', () => {
 
   it('reads a list read through useFragmentList, typed by its fragment', () => {
     expect(reads).toContainEqual({
-      file: 'src/features/shoppingList/hooks/useShoppingListPermissions.ts',
+      file: 'src/features/recipes/hooks/useRecipeReviews.ts',
       hook: 'useFragmentList',
-      fragment: 'ShoppingListCollaboratorFragment',
-      typename: 'ShoppingListCollaborator',
+      fragment: 'RecipeReviewFragment',
+      typename: 'RecipeReview',
     });
     const fixture = byIdReads(
       'fixture.ts',

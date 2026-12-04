@@ -7,11 +7,9 @@ mutation MovePurchasedItemsToPantry($input: MovePurchasedItemsToPantryInput!) {
         ...ShoppingListReaders
       }
       # One per purchased line this call attempted. A successful line is in the
-      # pantry, whether this call moved it or found it there; `alreadyInPantry`
-      # is not selected because the cached stamp decides whether a line needs
-      # one (`markMovedLinesStocked`). Of a failure only `itemName` reaches the
-      # user: `code` and `errorId` go to telemetry, and `reason` is a server
-      # string never shown.
+      # pantry, whether this call moved it or found it there; the feed brings
+      # its stamp. Of a failure only `itemName` reaches the user: `code` and
+      # `errorId` go to telemetry, and `reason` is a server string never shown.
       results {
         shoppingListItemId
         success

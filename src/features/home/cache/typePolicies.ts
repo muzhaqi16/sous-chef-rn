@@ -14,7 +14,6 @@ export const homeTypePolicies: TypePolicies = {
       membersConnection: mergeConnectionByNodeId([]),
       invitesConnection: mergeConnectionByNodeId(),
       pantriesConnection: mergeConnectionByNodeId([]),
-      shoppingListsConnection: mergeConnectionByNodeId(['filters']),
       purchasesConnection: mergeConnectionByNodeId(),
       storageLocationsConnection: mergeConnectionByNodeId([]),
     },

@@ -85,15 +85,6 @@ fragment useStoreShelfPrices_item on Item {
   }
 }
 
-# The store the list is shopped at, read from what the list screen stored:
-# asking for it could cost a scan a request of its own.
-fragment useStoreShelfPrices_list on ShoppingList {
-  id
-  targetStore {
-    id
-  }
-}
-
 # The same for an item no scan lookup brought.
 query StoreShelfPrices($itemId: ID!) {
   item(id: $itemId) {

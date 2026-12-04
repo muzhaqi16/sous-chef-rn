@@ -67,7 +67,7 @@ Add a unit test when:
 ## Naming convention
 
 `<scenario>.integration.test.ts(x)` — for example
-`logout.integration.test.ts`, `optimisticMutation.integration.test.ts`.
+`logout.integration.test.ts`.
 The `.integration.` suffix lets us run the layer in isolation:
 
 ```bash
@@ -85,7 +85,6 @@ the existing helper.
 __tests__/integration/
   README.md                                       (this file)
   logout.integration.test.ts                      (Apollo cache <-> Zustand auth)
-  optimisticMutation.integration.test.ts          (Apollo mutation <-> Apollo cache)
   preferencePersistence.integration.test.ts       (Zustand persist <-> MMKV)
 ```
 

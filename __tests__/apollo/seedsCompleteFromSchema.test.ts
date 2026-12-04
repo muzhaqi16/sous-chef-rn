@@ -1,7 +1,7 @@
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
-import { GetShoppingListsLiteDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { GetMealTemplatesDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
 
 describe('a cache seed', () => {
@@ -9,33 +9,28 @@ describe('a cache seed', () => {
     const cache = makeCache();
 
     seedQuery(cache, {
-      query: GetShoppingListsLiteDocument,
+      query: GetMealTemplatesDocument,
       variables: { first: 20 },
       data: {
-        me: {
-          id: 'user-1',
-          shoppingListsConnection: {
-            edges: [
-              {
-                node: {
-                  __typename: 'ShoppingList',
-                  id: 'list-1',
-                  name: 'Weekly',
-                },
+        mealTemplates: {
+          edges: [
+            {
+              node: {
+                __typename: 'MealTemplate',
+                id: 'template-1',
+                name: 'Weekly',
               },
-            ],
-          },
+            },
+          ],
         },
       },
     });
 
     const data = cache.readQuery({
-      query: GetShoppingListsLiteDocument,
+      query: GetMealTemplatesDocument,
       variables: { first: 20 },
     });
-    expect(data?.me?.shoppingListsConnection.edges[0]?.node.name).toBe(
-      'Weekly',
-    );
+    expect(data?.mealTemplates.edges[0]?.node.name).toBe('Weekly');
   });
 
   it('completes a fragment on a type only an input reaches', () => {

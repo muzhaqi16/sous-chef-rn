@@ -14,13 +14,16 @@ import { formatCurrency } from '#utils/formatters/number';
 import {
   StoreShelfPricesDocument,
   UseStoreShelfPrices_ItemFragmentDoc,
-  UseStoreShelfPrices_ListFragmentDoc,
   type UseStoreShelfPrices_ItemFragment,
 } from '../useStoreShelfPrices.generated';
 import { useStoreShelfPrices } from '../useStoreShelfPrices';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { money } from '#/test-utils/fixtures/money';
 import { useStore } from '#store';
+import {
+  holdListsInReplica,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#hooks/settings/useFeatureFlag', () => ({
   useFeatureFlag: jest.fn(),
@@ -116,6 +119,8 @@ const pricesMock = (nodes: StorePrice[]) =>
     },
   });
 
+holdListsInReplica();
+
 /** A cache holding the item's prices, as a store-mode scan's lookup leaves it. */
 const cacheWith = (
   nodes: StorePrice[],
@@ -136,20 +141,13 @@ const cacheWith = (
     },
   });
   if (targetStoreId) {
-    seedFragment(cache, {
-      id: cache.identify({
-        __typename: 'ShoppingList',
-        version: 1,
-        id: 'list-1',
-      }),
-      fragment: UseStoreShelfPrices_ListFragmentDoc,
-      fragmentName: 'useStoreShelfPrices_list',
-      data: {
+    landLists([
+      {
         __typename: 'ShoppingList',
         id: 'list-1',
         targetStore: { __typename: 'Store', id: targetStoreId },
       },
-    });
+    ]);
   }
   return cache;
 };
@@ -382,7 +380,7 @@ describe('useStoreShelfPrices', () => {
   });
 
   describe("the list's store", () => {
-    it('is tagged when the cached list names it', async () => {
+    it('is tagged when the held list names it', async () => {
       const rows = await rowsFrom(
         [priceAt(ALDI, { price: money(1.99) }), priceAt(GIANT_EAGLE)],
         GIANT_EAGLE.id,
@@ -391,7 +389,7 @@ describe('useStoreShelfPrices', () => {
       expect(rows.map(row => row.isCheapest)).toEqual([true, false]);
     });
 
-    it('is no row when the list is not cached', async () => {
+    it('is no row when the list is not held', async () => {
       const rows = await rowsFrom([priceAt(GIANT_EAGLE)]);
       expect(rows[0]?.isListStore).toBe(false);
     });

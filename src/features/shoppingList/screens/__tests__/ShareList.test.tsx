@@ -10,9 +10,10 @@ import { makeCache } from '#apollo/cache';
 import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import {
-  collaboratorsOf,
   listCollaborator,
-  listDetailsRead,
+  holdListsInReplica,
+  landLines,
+  landLists,
   listOwner,
   ownShoppingList,
   type ShoppingListNode,
@@ -26,8 +27,8 @@ import {
   ErrorCode,
   MembershipRole,
 } from '#graphql/generated/schemaTypes';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import {
-  GetShoppingListDetailsDocument,
   RemoveCollaboratorDocument,
   UpdateCollaboratorRoleDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -57,17 +58,17 @@ const sharedList = (
   shareCode: 'ABC123',
   shareLink: { __typename: 'ShareLink', universal: 'https://example.com/s/1' },
   ownerships: [listOwner(ME, 'Sam')],
-  collaboratorsConnection: collaboratorsOf(
+  collaborators: [
     listCollaborator('u3', { email: 'alex@example.com' }),
     listCollaborator('u4', {
       email: 'kim@example.com',
-      status: CollaboratorStatus.Pending,
+      collaboratorStatus: CollaboratorStatus.Pending,
     }),
     listCollaborator('u5', {
       email: 'gone@example.com',
-      status: CollaboratorStatus.Removed,
+      collaboratorStatus: CollaboratorStatus.Removed,
     }),
-  ),
+  ],
   ...overrides,
 });
 
@@ -75,10 +76,10 @@ const sharedList = (
 const sharedWithMe = (me: Parameters<typeof listCollaborator>[1] = {}) =>
   sharedList({
     ownerships: [listOwner(OWNER, 'Alex')],
-    collaboratorsConnection: collaboratorsOf(
+    collaborators: [
       listCollaborator(OWNER, { email: 'owner@example.com' }),
       listCollaborator(ME, { email: person.email, ...me }),
-    ),
+    ],
   });
 
 let log = operationLog();
@@ -87,15 +88,14 @@ async function openShare(
   list: ShoppingListNode,
   answers: ReturnType<typeof recordMock>[] = [],
 ) {
+  landLists([list]);
+  landLines(list.id, []);
   renderWithApollo(<ShareList route={{ params: { listId: 'sl1' } }} />, {
     cache: makeCache(),
     links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      listDetailsRead(list).mock,
-    ],
+    operationMocks: answers.map(answer => answer.mock),
   });
-  await log.landed(GetShoppingListDetailsDocument);
+  await act(() => Promise.resolve());
 }
 
 /** Presses `label` on the last alert raised, as the person answers it. */
@@ -109,6 +109,8 @@ function answerAlert(label: string) {
 
 const roleChip = (role: TranslationKey) => screen.queryByText(t(role));
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
   log = operationLog();
@@ -116,35 +118,35 @@ beforeEach(() => {
 });
 
 describe('reading the list', () => {
-  it('says a cold read failed, and reads again on a retry', async () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('says the list cannot be read offline, and asks the feed again on a retry', () => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+    const catchUp = jest.spyOn(feedEngine, 'catchUp');
     renderWithApollo(<ShareList route={{ params: { listId: 'sl1' } }} />, {
       cache: makeCache(),
       links: [log.link],
-      operationMocks: [
-        recordMock(GetShoppingListDetailsDocument, {
-          error: new Error('Network request failed'),
-        }).mock,
-      ],
+      operationMocks: [],
     });
-    await log.landed(GetShoppingListDetailsDocument);
+    catchUp.mockClear();
 
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    await expect(
-      log.requested(GetShoppingListDetailsDocument, 2),
-    ).resolves.toBeUndefined();
+    expect(catchUp).toHaveBeenCalled();
   });
 
-  it('reads again on a pull, spinning only while it does', async () => {
+  it('asks the feed again on a pull, spinning only while it does', async () => {
     await openShare(sharedList());
+    const catchUp = jest.spyOn(feedEngine, 'catchUp');
     const control = () => screen.UNSAFE_getByType(RefreshControl).props;
 
-    act(() => {
-      control().onRefresh();
+    await act(async () => {
+      await control().onRefresh();
     });
-    expect(control().refreshing).toBe(true);
-    await log.landed(GetShoppingListDetailsDocument, 2);
 
+    expect(catchUp).toHaveBeenCalled();
     expect(control().refreshing).toBe(false);
   });
 });
@@ -182,7 +184,7 @@ describe('the owner', () => {
     expect(removal.fired[0]).toMatchObject({ input: { id: 'c-u3' } });
   });
 
-  it('changes a member’s role, and reads the list again', async () => {
+  it('changes a member’s role', async () => {
     const change = recordMock(UpdateCollaboratorRoleDocument, {
       data: {
         updateCollaboratorRole: {
@@ -204,17 +206,12 @@ describe('the owner', () => {
     expect(change.fired[0]).toMatchObject({
       input: { role: CollaboratorRole.Editor },
     });
-    await expect(
-      log.requested(GetShoppingListDetailsDocument, 2),
-    ).resolves.toBeUndefined();
   });
 
   it('is tagged owner, and never offered a way to leave', async () => {
     await openShare(
       sharedList({
-        collaboratorsConnection: collaboratorsOf(
-          listCollaborator(ME, { email: person.email }),
-        ),
+        collaborators: [listCollaborator(ME, { email: person.email })],
       }),
     );
 
@@ -253,7 +250,7 @@ describe('a collaborator', () => {
   it('invites no one while their own invitation is pending', async () => {
     await openShare(
       sharedWithMe({
-        status: CollaboratorStatus.Pending,
+        collaboratorStatus: CollaboratorStatus.Pending,
         canInviteOthers: true,
       }),
     );
@@ -326,9 +323,7 @@ describe('a collaborator', () => {
     await openShare(
       sharedList({
         ownerships: [listOwner(OWNER, 'Alex')],
-        collaboratorsConnection: collaboratorsOf(
-          listCollaborator('u3', { email: null }),
-        ),
+        collaborators: [listCollaborator('u3', { email: null })],
       }),
     );
 

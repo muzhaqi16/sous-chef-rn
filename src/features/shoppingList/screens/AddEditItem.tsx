@@ -40,6 +40,7 @@ import { unitLabel } from '#utils/formatQuantity';
 import { MAX_SHOPPING_NOTE_LENGTH } from '#utils/validation/entryLimits';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
 import { usePreferredCurrency } from '#domain/money';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 type RouteParams = {
   listId: string;
@@ -47,7 +48,7 @@ type RouteParams = {
   initialItemName?: string;
 };
 
-export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
+const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
   route,
 }) => {
   const { t } = useTranslation();
@@ -446,5 +447,26 @@ export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
         error={errors.notes?.message}
       />
     </FormScreen>
+  );
+};
+
+export const AddEditItem: typeof AddEditItemContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const isEdit = !!props.route.params.itemId;
+  return (
+    <HeldDataGate
+      header={{
+        title: isEdit ? t('labels.editItem') : t('labels.addItem'),
+        back: goBack,
+      }}
+      testID={
+        isEdit
+          ? shoppingListTestIDs.editItemForm.screen
+          : shoppingListTestIDs.addItemForm.screen
+      }
+    >
+      <AddEditItemContent {...props} />
+    </HeldDataGate>
   );
 };

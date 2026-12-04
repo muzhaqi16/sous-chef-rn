@@ -20,7 +20,7 @@ import {
   recordMock,
   renderWithApollo,
   seedCache,
-  seedQuery,
+  landListSeed,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -28,7 +28,6 @@ import { useStore } from '#store';
 import { kitTestIDs } from '#components/testIDs';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { ShoppingListItemDetail } from '../ItemDetail';
-import { GetShoppingListItemDocument } from '../useShoppingListItemDetail.generated';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { t } from '#i18n';
@@ -110,17 +109,6 @@ function buildShoppingListItem(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function buildItemMock(
-  itemId: string,
-  item: Record<string, unknown> | null,
-): MockLink.MockedResponse {
-  return {
-    request: { query: GetShoppingListItemDocument, variables: { id: itemId } },
-    result: { data: { shoppingListItem: item } },
-    maxUsageCount: 10,
-  };
-}
-
 let log = operationLog();
 
 beforeEach(() => {
@@ -141,10 +129,10 @@ describe('ShoppingListItemDetail', () => {
     // Lands as the feed's row, completed for every field the feed reads.
     const cache = seedCache([]);
     if (line) {
-      seedQuery(cache, {
-        query: GetShoppingListItemDocument,
-        variables: { id: 'si1' },
-        data: { shoppingListItem: { ...line, id: 'si1' } },
+      landListSeed({
+        ...line,
+        id: 'si1',
+        shoppingList: { __typename: 'ShoppingList', id: 'sl1' },
       });
       // A line known by its unit's name only, as the feed sends it: completion
       // would give the row a catalog unit over that name.
@@ -277,7 +265,7 @@ describe('ShoppingListItemDetail', () => {
   it('renders the detail template title while the item loads', () => {
     renderWithApollo(<ShoppingListItemDetail route={route} />, {
       links: [log.link],
-      operationMocks: [buildItemMock('si1', buildShoppingListItem())],
+      operationMocks: [],
     });
     // The bar's title is hidden from screen readers: it copies the body title.
     expect(

@@ -11,7 +11,7 @@ import {
   holdPosition,
   type FeedPosition,
 } from './feedPositions';
-import { adapterOfKind, FEED_ADAPTERS } from './feedRegistry';
+import { adapterOfKind } from './feedRegistry';
 
 function restorePositions(cache: ApolloCache): void {
   const text = scopeStorage.readPositions();
@@ -35,13 +35,7 @@ function restorePositions(cache: ApolloCache): void {
 
 /** Every kind's rows kept apart from the launch blob, and the positions claiming them. */
 export const feedStorage: CacheShards = {
-  save(cache, stored, previous) {
-    let eager = stored;
-    for (const { storage } of FEED_ADAPTERS) {
-      if (storage) eager = storage.save(cache, eager, previous);
-    }
-    return eager;
-  },
+  save: (_cache, stored) => stored,
 
   // After the blob, as a pantry's rows are in it: a position never outruns its rows.
   saved() {
@@ -50,11 +44,9 @@ export const feedStorage: CacheShards = {
 
   restore(cache) {
     restorePositions(cache);
-    for (const { storage } of FEED_ADAPTERS) storage?.restore(cache);
   },
 
   clear() {
-    for (const { storage } of FEED_ADAPTERS) storage?.clear();
     scopeStorage.clear();
     clearPositions();
   },

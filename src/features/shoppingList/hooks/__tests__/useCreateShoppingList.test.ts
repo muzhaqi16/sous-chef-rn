@@ -8,6 +8,13 @@ import {
 import { createLocalShoppingListItem } from '#entities/shoppingList/items';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useUser } from '#store/useAppStore';
+import {
+  SHOPPING_LIST_ITEM_TABLE,
+  SHOPPING_LIST_TABLE,
+} from '#entities/shoppingList/listRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { useCreateShoppingList } from '../useCreateShoppingList';
 import type { CreateShoppingListOutcome } from '../useCreateShoppingList';
 
@@ -78,6 +85,7 @@ const create = async (
   { name = 'Weekly', lineCount = 0 } = {},
 ) => {
   const cache = makeCache();
+  attachReplicaForSeeds(cache);
   const { result } = renderHookWithApollo(
     () => useCreateShoppingList(FALLBACK),
     { cache, operationMocks },
@@ -97,13 +105,25 @@ const create = async (
       },
     );
   });
-  return { cache, outcome };
+  return { outcome };
 };
 
-const shownKeys = (cache: ReturnType<typeof makeCache>, prefix: string) =>
-  Object.entries(cache.extract(true)).flatMap(([key, row]) =>
-    key.startsWith(prefix) && row ? [key] : [],
+/** The ids the device shows in `table`. */
+const shownIds = (table: string) =>
+  (heldReplica()?.read(`SELECT id FROM ${table}`, []) ?? []).map(row =>
+    String(row.id),
   );
+
+/** Whether the server's copy under the device's rows holds `id`. */
+const serverHolds = (table: string, id: string) =>
+  (
+    heldReplica()?.read(
+      'SELECT row FROM row_shadow WHERE table_name = ? AND id = ?',
+      [table, id],
+    ) ?? []
+  ).every(row => row.row !== null);
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -128,35 +148,34 @@ describe('useCreateShoppingList', () => {
   });
 
   it('holds a queued list under its minted id, outside the server’s data', async () => {
-    const { cache, outcome } = await create([createMock({ result: queued })]);
+    const { outcome } = await create([createMock({ result: queued })]);
 
     expect(outcome?.status).toBe('created');
     expect(outcome?.status === 'created' && outcome.shoppingList.id).toMatch(
       CUID,
     );
     expect(outcome).toMatchObject({ shoppingList: { name: 'Weekly' } });
-    expect(shownKeys(cache, 'ShoppingList:')).toHaveLength(1);
-    expect(Object.keys(cache.extract())).not.toEqual(
-      expect.arrayContaining(shownKeys(cache, 'ShoppingList:')),
-    );
+    const [shown] = shownIds(SHOPPING_LIST_TABLE.name);
+    expect(shownIds(SHOPPING_LIST_TABLE.name)).toHaveLength(1);
+    expect(serverHolds(SHOPPING_LIST_TABLE.name, shown ?? '')).toBe(false);
   });
 
   it('leaves nothing of a refused list, and reports it in the caller’s copy', async () => {
-    const { cache, outcome } = await create([createMock({ result: refused })]);
+    const { outcome } = await create([createMock({ result: refused })]);
 
     expect(outcome).toEqual({ status: 'failed', body: FALLBACK });
-    expect(shownKeys(cache, 'ShoppingList:')).toEqual([]);
+    expect(shownIds(SHOPPING_LIST_TABLE.name)).toEqual([]);
   });
 
   it('leaves nothing when the request never reaches the server', async () => {
     // Under `errorPolicy: 'all'` a transport failure RESOLVES with `error` set
     // and no payload — that is what the app actually sees.
-    const { cache, outcome } = await create([
+    const { outcome } = await create([
       createMock({ error: new Error('network down') }),
     ]);
 
     expect(outcome).toEqual({ status: 'failed', body: FALLBACK });
-    expect(shownKeys(cache, 'ShoppingList:')).toEqual([]);
+    expect(shownIds(SHOPPING_LIST_TABLE.name)).toEqual([]);
   });
 
   it('reports a coded resolved error in its code’s copy, not the generic failure', async () => {
@@ -180,9 +199,9 @@ describe('useCreateShoppingList', () => {
   it('shows nothing ahead of the answer with no auth identity', async () => {
     jest.mocked(useUser).mockReturnValue(null);
 
-    const { cache, outcome } = await create([createMock({ result: queued })]);
+    const { outcome } = await create([createMock({ result: queued })]);
 
-    expect(shownKeys(cache, 'ShoppingList:')).toEqual([]);
+    expect(shownIds(SHOPPING_LIST_TABLE.name)).toEqual([]);
     expect(outcome).toEqual({ status: 'failed', body: FALLBACK });
   });
 
@@ -190,24 +209,22 @@ describe('useCreateShoppingList', () => {
     it('holds the lines one create carries, and leaves the rest to send', async () => {
       const sent: { input?: { items?: unknown[] } }[] = [];
 
-      const { cache, outcome } = await create(
-        [createMock({ result: queued }, sent)],
-        { lineCount: 60 },
-      );
+      const { outcome } = await create([createMock({ result: queued }, sent)], {
+        lineCount: 60,
+      });
 
-      expect(shownKeys(cache, 'ShoppingListItem:')).toHaveLength(50);
+      expect(shownIds(SHOPPING_LIST_ITEM_TABLE.name)).toHaveLength(50);
       expect(sent[0]?.input?.items).toHaveLength(50);
       expect(outcome?.status === 'created' && outcome.unsent).toHaveLength(10);
     });
 
     it('takes its lines back with a refused create', async () => {
-      const { cache, outcome } = await create(
-        [createMock({ result: refused })],
-        { lineCount: 60 },
-      );
+      const { outcome } = await create([createMock({ result: refused })], {
+        lineCount: 60,
+      });
 
       expect(outcome?.status).toBe('failed');
-      expect(shownKeys(cache, 'ShoppingListItem:')).toEqual([]);
+      expect(shownIds(SHOPPING_LIST_ITEM_TABLE.name)).toEqual([]);
     });
   });
 });

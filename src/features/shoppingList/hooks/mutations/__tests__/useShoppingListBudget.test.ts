@@ -4,26 +4,32 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { UseShoppingListBudget_ListFragmentDoc } from '../useShoppingListBudget.generated';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
+import {
+  heldList,
+  holdListsInReplica,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import { useShoppingListBudget } from '../useShoppingListBudget';
 
-const LIST = {
-  __typename: 'ShoppingList',
-  id: 'list-1',
-  budgetAmount: null,
-  currency: 'USD',
-  priceTracking: false,
-  version: 1,
-  updatedAt: '2026-01-01T00:00:00Z',
-};
+holdListsInReplica();
 
-const readBudget = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ priceTracking: boolean }>({
-    id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-    fragment: UseShoppingListBudget_ListFragmentDoc,
-    fragmentName: 'useShoppingListBudget_list',
-    optimistic: true,
-  });
+/** The list the device holds, its writes shown in its row. */
+function holdingList() {
+  const cache = seedCache([]);
+  landLists([
+    {
+      __typename: 'ShoppingList',
+      id: 'list-1',
+      budgetAmount: null,
+      currency: 'USD',
+      priceTracking: false,
+      version: 1,
+    },
+  ]);
+  attachReplicaForSeeds(cache);
+  return cache;
+}
 
 const okMock = () => ({
   request: { query: UpdateShoppingListDocument, variables: () => true },
@@ -40,7 +46,7 @@ afterEach(() => {
 
 describe('useShoppingListBudget', () => {
   it('setPriceTracking flips the flag optimistically and returns true', async () => {
-    const cache = seedCache([LIST]);
+    const cache = holdingList();
     const { result } = renderHookWithApollo(() => useShoppingListBudget(), {
       cache,
       operationMocks: [okMock()],
@@ -49,7 +55,7 @@ describe('useShoppingListBudget', () => {
     let resolved: boolean | undefined;
     await drained(async () => {
       const promise = result.current.setPriceTracking('list-1', true);
-      expect(readBudget(cache)?.priceTracking).toBe(true);
+      expect(heldList('list-1')?.priceTracking).toBe(true);
       resolved = await promise;
     });
 
@@ -57,7 +63,7 @@ describe('useShoppingListBudget', () => {
   });
 
   it('reverts price tracking and returns false on a rejection', async () => {
-    const cache = seedCache([LIST]);
+    const cache = holdingList();
     const { result } = renderHookWithApollo(() => useShoppingListBudget(), {
       cache,
       operationMocks: [
@@ -87,6 +93,6 @@ describe('useShoppingListBudget', () => {
 
     expect(resolved).toBe(false);
     await drainTimers();
-    expect(readBudget(cache)?.priceTracking).toBe(false);
+    expect(heldList('list-1')?.priceTracking).toBe(false);
   });
 });

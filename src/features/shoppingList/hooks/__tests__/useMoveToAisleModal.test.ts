@@ -12,6 +12,7 @@ import {
   type UseMoveToAisleModal_ItemFragment,
 } from '../useMoveToAisleModal.generated';
 import { useMoveToAisleModal } from '../useMoveToAisleModal';
+import { heldLine } from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   dropReplicaForSeeds,
   openReplicaForSeeds,
@@ -50,17 +51,7 @@ function setup(
   act(() => result.current.openForItem('line-1'));
   const moveTo = (department: StoreDepartment | null) =>
     act(() => result.current.moveTo(department));
-  const readLine = () =>
-    cache.readFragment({
-      id: cache.identify({
-        __typename: 'ShoppingListItem',
-        version: 1,
-        id: 'line-1',
-      }),
-      fragment: UseMoveToAisleModal_ItemFragmentDoc,
-      fragmentName: 'useMoveToAisleModal_item',
-      optimistic: true,
-    });
+  const readLine = () => heldLine('line-1');
   return { result, update, moveTo, readLine };
 }
 

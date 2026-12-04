@@ -1,21 +1,16 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
-import type { Unmasked } from '@apollo/client/masking';
-import {
-  completeMockedResponse,
-  renderWithApollo,
-  seedCache,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+import { renderWithApollo, seedCache } from '#/test-utils/apolloMockProvider';
 import { formatCurrency } from '#utils/formatters/number';
 import { money } from '#/test-utils/fixtures/money';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useStore } from '#store';
 import { ListBudget } from '../ListBudget';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import {
-  ListBudgetDocument,
-  type ListBudgetQuery,
-} from '../useListBudget.generated';
+  landLists,
+  type ShoppingListNode,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   dropReplicaForSeeds,
   landUnboughtLines,
@@ -39,22 +34,16 @@ const OWNER = {
   onBoarded: true,
 };
 
-const LIST = {
+const LIST: ShoppingListNode = {
   __typename: 'ShoppingList',
   id: 'list-1',
   name: 'Groceries',
   isDefault: false,
-  status: 'ACTIVE',
+  status: ListStatus.Active,
   completedShopDate: null,
   budgetAmount: money(60),
   currency: 'USD',
   totalCost: money(18.4),
-  costToGo: {
-    __typename: 'ShoppingListCostToGo',
-    total: money(4),
-    pricedLines: 1,
-    lines: 2,
-  },
   priceTracking: true,
   targetStore: { __typename: 'Store', id: 'store-1', name: 'Giant Eagle' },
   version: 1,
@@ -64,24 +53,12 @@ const LIST = {
   ],
   homeId: null,
   home: null,
-  collaboratorsConnection: { edges: [] },
 };
 
-/** The list as the screen's read left it on the device. */
+/** The list as the feed left it on the device. */
 function cachedList() {
   const cache = seedCache([]);
-  const variables = { id: 'list-1' };
-  const completed = completeMockedResponse({
-    request: { query: ListBudgetDocument, variables },
-    result: { data: { shoppingList: LIST } },
-  }).result as (vars: typeof variables) => {
-    data: Unmasked<ListBudgetQuery>;
-  };
-  seedQuery(cache, {
-    query: ListBudgetDocument,
-    variables,
-    data: completed(variables).data,
-  });
+  landLists([LIST]);
   return cache;
 }
 

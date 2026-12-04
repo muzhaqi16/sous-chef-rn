@@ -1,14 +1,26 @@
 import React from 'react';
-import { gql, type InMemoryCache } from '@apollo/client';
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import {
   inputOf,
   recordMock,
   renderWithApollo,
-  seedQuery,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
+import {
+  heldLine,
+  holdListsInReplica,
+  landLines,
+  landLists,
+  type ListLine,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { operationLog } from '#/test-utils/operationLog';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import {
@@ -26,7 +38,6 @@ import {
   AddItemToShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { ShoppingListItemForEditDocument } from '#features/shoppingList/hooks/useShoppingListItemWrites.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
   AutocompleteItemsDocument,
@@ -50,11 +61,9 @@ const mockNav = jest
 const ADD = shoppingListTestIDs.addItemForm;
 const EDIT = shoppingListTestIDs.editItemForm;
 
-type Line = NonNullable<
-  MockDataFor<typeof ShoppingListItemForEditDocument>['shoppingListItem']
->;
+type Line = ListLine;
 
-/** One litre of milk, as the edit form reads it. */
+/** One litre of milk, as its row holds it. */
 const MILK: Line = {
   __typename: 'ShoppingListItem',
   id: 'item1',
@@ -86,19 +95,32 @@ const catalogRead = (suggestions: Suggestion = []) =>
     },
   });
 
+holdListsInReplica();
+
 let log = operationLog();
 
 interface Open {
   /** The line an edit opens; none opens the add form. */
   line?: Line;
+  /** Whether the device holds the line; it does unless a case says. */
+  held?: boolean;
   answers?: ReturnType<typeof recordMock>[];
   initialItemName?: string;
 }
 
 /** The form as the list opens it, its user's settings held. */
-function renderForm({ line, answers = [], initialItemName }: Open = {}) {
+function renderForm({
+  line,
+  held = true,
+  answers = [],
+  initialItemName,
+}: Open = {}) {
   const cache = makeCache();
   writeUnitSystemSettings(cache, UnitSystem.Metric, UnitSystem.Metric);
+  landLists([{ __typename: 'ShoppingList', id: 'sl1' }]);
+  if (line && held) landLines('sl1', [line]);
+  // The form's writes show in the rows, as on the device.
+  attachReplicaForSeeds(cache);
   renderWithApollo(
     <AddEditItem
       route={{
@@ -112,13 +134,6 @@ function renderForm({ line, answers = [], initialItemName }: Open = {}) {
       links: [log.link],
       operationMocks: [
         ...answers.map(answer => answer.mock),
-        ...(line
-          ? [
-              recordMock(ShoppingListItemForEditDocument, {
-                data: { shoppingListItem: line },
-              }).mock,
-            ]
-          : []),
         catalogRead().mock,
         ...catalogSearches().map(answer => answer.mock),
       ],
@@ -129,7 +144,7 @@ function renderForm({ line, answers = [], initialItemName }: Open = {}) {
 
 async function openEdit(line: Line = MILK, answers: Open['answers'] = []) {
   const cache = renderForm({ line, answers });
-  await log.landed(ShoppingListItemForEditDocument);
+  await act(() => Promise.resolve());
   return cache;
 }
 
@@ -167,25 +182,9 @@ function sentLine(add: ReturnType<typeof recordMock>) {
   return line;
 }
 
-const ROW = gql`
-  fragment AddEditItemTestRow on ShoppingListItem {
-    itemName
-    unit {
-      id
-    }
-  }
-`;
-
-/** The row an add put in the cache, under the id it sent. */
-function addedRow(cache: InMemoryCache, add: ReturnType<typeof recordMock>) {
-  const line = sentLine(add);
-  const id = String(line.id);
-  return cache.readFragment<{ itemName: string; unit: { id: string } | null }>({
-    id: cache.identify({ __typename: 'ShoppingListItem', id }),
-    fragment: ROW,
-    optimistic: true,
-  });
-}
+/** The row an add put on the device, under the id it sent. */
+const addedRow = (add: ReturnType<typeof recordMock>) =>
+  heldLine(String(sentLine(add).id));
 
 /** Presses `label` on the last alert raised, as the person answers it. */
 function answerAlert(label: string) {
@@ -311,33 +310,23 @@ describe('an edit', () => {
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('offers no Save for a line it cannot read, and reads it again on a retry', async () => {
-    renderForm({
-      line: MILK,
-      answers: [
-        recordMock(ShoppingListItemForEditDocument, {
-          error: new Error('Network request failed'),
-        }),
-      ],
-    });
-    await log.landed(ShoppingListItemForEditDocument);
+  it('offers no Save for a line it does not hold offline, and reads again on a retry', async () => {
+    useStore.setState({ apiReachable: false });
+    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+    renderForm({ line: MILK, held: false });
+    await act(() => Promise.resolve());
 
     expect(screen.queryByTestId(EDIT.submitButton)).not.toBeOnTheScreen();
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    await expect(
-      log.requested(ShoppingListItemForEditDocument, 2),
-    ).resolves.toBeUndefined();
+    expect(catchUp).toHaveBeenCalled();
   });
 
   // Held from the list, the line seeds the form before the handed name could.
   it('never takes a name handed to an add', async () => {
     const cache = makeCache();
-    seedQuery(cache, {
-      query: ShoppingListItemForEditDocument,
-      variables: { id: 'item1' },
-      data: { __typename: 'Query', shoppingListItem: MILK },
-    });
+    landLists([{ __typename: 'ShoppingList', id: 'sl1' }]);
+    landLines('sl1', [MILK]);
     renderWithApollo(
       <AddEditItem
         route={{
@@ -347,15 +336,10 @@ describe('an edit', () => {
       {
         cache,
         links: [log.link],
-        operationMocks: [
-          recordMock(ShoppingListItemForEditDocument, {
-            data: { shoppingListItem: MILK },
-          }).mock,
-          ...catalogSearches().map(answer => answer.mock),
-        ],
+        operationMocks: catalogSearches().map(answer => answer.mock),
       },
     );
-    await log.landed(ShoppingListItemForEditDocument);
+    await act(() => Promise.resolve());
 
     expect(screen.getByTestId(EDIT.nameInput)).toHaveDisplayValue('Milk');
   });
@@ -370,7 +354,7 @@ describe('an add', () => {
 
   it('sends a typed line with all it was given, puts it in the list, and leaves', async () => {
     const add = addTaken();
-    const cache = renderForm({ answers: [add] });
+    renderForm({ answers: [add] });
 
     fireEvent.changeText(screen.getByTestId(ADD.nameInput), 'Oat milk');
     fireEvent.changeText(screen.getByTestId(ADD.quantityInput), '2');
@@ -404,7 +388,7 @@ describe('an add', () => {
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',
     });
-    expect(addedRow(cache, add)).toMatchObject({
+    expect(addedRow(add)).toMatchObject({
       itemName: 'Oat milk',
       unit: { id: 'unit-l' },
     });

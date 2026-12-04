@@ -348,7 +348,7 @@ export const FilteredPantryItems: React.FC<
     lists: pickerLists,
     state: pickerListsState,
     refetch: refetchPickerLists,
-  } = useShoppingListsLite({ fetchPolicy: 'cache-first' });
+  } = useShoppingListsLite();
   const picker = useLowStockListPicker({
     addToList,
     // The rows on screen: the button adds what the person is looking at, not a

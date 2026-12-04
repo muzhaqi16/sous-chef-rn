@@ -1,3 +1,4 @@
+import { gql } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
 import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
@@ -31,7 +32,6 @@ import {
 } from '#entities/shoppingList/listRows.generated';
 import { LIST_ROW_MUTATORS } from '../localWrites';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
-import { Items_ItemDepartmentFragmentDoc } from '#entities/shoppingList/items.generated';
 import {
   ListStatus,
   RecurringPattern,
@@ -115,6 +115,19 @@ const serverLine = (
   ...over,
 });
 
+/** The online tier holds the catalog's eggs, shelved in dairy. */
+const shelveEggs = (reference: ReturnType<typeof makeCache>) =>
+  seedFragment(reference, {
+    fragment: gql`
+      fragment RowMutatorsItemAisle on Item {
+        id
+        storeDepartment
+      }
+    `,
+    id: reference.identify({ __typename: 'Item', id: 'item-eggs' }),
+    data: { id: 'item-eggs', storeDepartment: StoreDepartment.DairyEggs },
+  });
+
 beforeEach(() => {
   opened += 1;
   name = `row-mutators-test-${opened}`;
@@ -163,12 +176,7 @@ describe('AddItemToShoppingList', () => {
 
   it("shelves the line in its catalog item's aisle", () => {
     const reference = makeCache();
-    seedFragment(reference, {
-      fragment: Items_ItemDepartmentFragmentDoc,
-      fragmentName: 'items_itemDepartment',
-      id: reference.identify({ __typename: 'Item', id: 'item-eggs' }),
-      data: { id: 'item-eggs', storeDepartment: StoreDepartment.DairyEggs },
-    });
+    shelveEggs(reference);
     const variables = {
       input: { shoppingListId: 'list-1', items: [{ id: 'new-1' }] },
     };
@@ -196,12 +204,7 @@ describe('AddItemToShoppingList', () => {
 
   it('holds its catalog item whole: what the client holds, else neutral', () => {
     const reference = makeCache();
-    seedFragment(reference, {
-      fragment: Items_ItemDepartmentFragmentDoc,
-      fragmentName: 'items_itemDepartment',
-      id: reference.identify({ __typename: 'Item', id: 'item-eggs' }),
-      data: { id: 'item-eggs', storeDepartment: StoreDepartment.DairyEggs },
-    });
+    shelveEggs(reference);
 
     rows.begin(
       writeOf(
