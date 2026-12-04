@@ -64,7 +64,7 @@ export function useCorrectPackageSize() {
     unitType,
     reason,
   }: PackageSizeCorrection): Promise<string | null> => {
-    const item = readRowFragment(client.cache, PANTRY_ITEM_TABLE, {
+    const item = readRowFragment(PANTRY_ITEM_TABLE, {
       fragment: UseCorrectPackageSize_StackFragmentDoc,
       fragmentName: 'useCorrectPackageSize_stack',
       id: pantryItemId,
@@ -101,7 +101,7 @@ export function useCorrectPackageSize() {
         : null;
     }
 
-    const batch = readRowFragment(client.cache, PANTRY_ITEM_BATCH_TABLE, {
+    const batch = readRowFragment(PANTRY_ITEM_BATCH_TABLE, {
       fragment: UseCorrectPackageSize_BatchFragmentDoc,
       fragmentName: 'useCorrectPackageSize_batch',
       id: batchId,

@@ -20,7 +20,7 @@ export function inTrackingUnit(
   unitId: string | null | undefined,
 ): number | null {
   // The stack's own row where the replica holds it; the unit is reference data.
-  const trackingUnitId = readRowFragment(cache, PANTRY_ITEM_TABLE, {
+  const trackingUnitId = readRowFragment(PANTRY_ITEM_TABLE, {
     fragment: InTrackingUnit_PantryItemFragmentDoc,
     fragmentName: 'inTrackingUnit_pantryItem',
     id: pantryItemId,

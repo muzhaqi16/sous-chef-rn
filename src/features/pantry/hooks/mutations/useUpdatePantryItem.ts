@@ -51,7 +51,7 @@ export function useUpdatePantryItem() {
 
   /** The stack as the device holds it; null, with an alert, when it holds none. */
   const readRow = (itemId: string) => {
-    const row = readRowFragment(client.cache, PANTRY_ITEM_TABLE, {
+    const row = readRowFragment(PANTRY_ITEM_TABLE, {
       fragment: UseUpdatePantryItem_RowFragmentDoc,
       fragmentName: 'useUpdatePantryItem_row',
       id: itemId,

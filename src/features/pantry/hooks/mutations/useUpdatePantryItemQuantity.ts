@@ -5,7 +5,6 @@
 
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import { readRowFragment } from '#replica/useRowFragment';
-import { useApolloClient } from '@apollo/client/react';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { UseUpdatePantryItemQuantity_RowFragmentDoc } from './useUpdatePantryItemQuantity.generated';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
@@ -37,7 +36,6 @@ interface UpdateQuantityParams {
 
 export function useUpdatePantryItemQuantity() {
   const { t } = useTranslation();
-  const client = useApolloClient();
 
   const setQuantity = useLocalWrite(updatePantryItemQuantityWrite, {
     fallback: t('errors.updateItemFailed'),
@@ -57,7 +55,7 @@ export function useUpdatePantryItemQuantity() {
     quantityValue,
     statedIn,
   }: UpdateQuantityParams): Promise<boolean> => {
-    const currentItem = readRowFragment(client.cache, PANTRY_ITEM_TABLE, {
+    const currentItem = readRowFragment(PANTRY_ITEM_TABLE, {
       fragment: UseUpdatePantryItemQuantity_RowFragmentDoc,
       fragmentName: 'useUpdatePantryItemQuantity_row',
       id: itemId,

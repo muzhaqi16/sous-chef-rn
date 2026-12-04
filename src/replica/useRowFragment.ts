@@ -1,9 +1,4 @@
-import type {
-  ApolloCache,
-  MaybeMasked,
-  TypedDocumentNode,
-  Unmasked,
-} from '@apollo/client';
+import type { MaybeMasked, TypedDocumentNode, Unmasked } from '@apollo/client';
 import { useFragment } from '@apollo/client/react';
 import {
   Kind,
@@ -216,10 +211,9 @@ export function useRowFragment<TData, TRow>(
 
 /**
  * A row by its own fragment outside a render, as a write reads what it builds
- * on: the replica's row while it holds one, else Apollo's cache (optimistic).
+ * on; null where the replica does not hold all of it.
  */
 export function readRowFragment<TData>(
-  cache: ApolloCache,
   table: RowTable<unknown, unknown>,
   { fragment, fragmentName, id }: RowFragmentOptions<TData> & { id: string },
 ): Unmasked<TData> | null {
@@ -229,19 +223,14 @@ export function readRowFragment<TData>(
     ? store.read(`SELECT * FROM ${table.name} WHERE id = ?`, [id])
     : [];
   const row = held ? decodeRow(table, held) : null;
-  if (definition && isRecord(row) && holdsWhole(row, definition)) {
-    // Picked by the fragment's own selection, so it is the fragment's shape.
-    return picked(definition.selectionSet, {
-      ...row,
-      __typename: table.typename,
-    }) as Unmasked<TData>;
+  if (!definition || !isRecord(row) || !holdsWhole(row, definition)) {
+    return null;
   }
-  return cache.readFragment<TData>({
-    id: cache.identify({ __typename: table.typename, id }),
-    fragment,
-    fragmentName,
-    optimistic: true,
-  });
+  // Picked by the fragment's own selection, so it is the fragment's shape.
+  return picked(definition.selectionSet, {
+    ...row,
+    __typename: table.typename,
+  }) as Unmasked<TData>;
 }
 
 /**

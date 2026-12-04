@@ -157,8 +157,8 @@ export function usePantryItemActions({
   };
 
   // Opens the modal only when the device holds the item.
-  const hasItemInCache = (itemId: string): boolean => {
-    const data = readRowFragment(client.cache, PANTRY_ITEM_TABLE, {
+  const holdsItem = (itemId: string): boolean => {
+    const data = readRowFragment(PANTRY_ITEM_TABLE, {
       fragment: UsePantryItemActions_IdFragmentDoc,
       fragmentName: 'usePantryItemActions_id',
       id: itemId,
@@ -166,14 +166,14 @@ export function usePantryItemActions({
     return !!data?.id;
   };
 
-  // Swipe actions: each opens its modal only when the cache holds the item.
+  // Swipe actions: each opens its modal only when the device holds the item.
   const opensModal = (type: ModalType) => (itemId: string) => {
-    if (hasItemInCache(itemId)) setActiveModal({ type, itemId });
+    if (holdsItem(itemId)) setActiveModal({ type, itemId });
   };
 
   /** The restock form, asking for the amount for `reason`; false when it cannot open. */
   const openRestockAsking = (itemId: string, reason: string): boolean => {
-    if (!hasItemInCache(itemId)) return false;
+    if (!holdsItem(itemId)) return false;
     setActiveModal({ type: 'restock', itemId, reason });
     return true;
   };

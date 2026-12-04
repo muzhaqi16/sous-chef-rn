@@ -7,6 +7,8 @@ import {
   seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { t } from '#i18n';
@@ -616,114 +618,116 @@ describe('a unit change', () => {
   });
 });
 
-// The server bumps the version on every write and refuses a stale one, so
-// the field write must read the version the amount's write returned.
-it('stores an amount and a notes edit made together, with no version conflict', async () => {
-  let serverVersion = 1;
-  const sentVersion = (variables: Record<string, unknown>) => {
-    const { input } = variables;
-    return typeof input === 'object' && input !== null && 'version' in input
-      ? input.version
-      : null;
-  };
-  const quantity = recordMock(UpdatePantryItemQuantityDocument, {
-    dataFor: (vars): MockDataFor<typeof UpdatePantryItemQuantityDocument> => {
-      if (sentVersion(vars) !== serverVersion) {
+describe('a stack the device holds', () => {
+  holdListsInReplica();
+
+  // The server bumps the version on every write and refuses a stale one, so
+  // the field write must read the version the amount's write returned.
+  it('stores an amount and a notes edit made together, with no version conflict', async () => {
+    let serverVersion = 1;
+    const sentVersion = (variables: Record<string, unknown>) => {
+      const { input } = variables;
+      return typeof input === 'object' && input !== null && 'version' in input
+        ? input.version
+        : null;
+    };
+    const quantity = recordMock(UpdatePantryItemQuantityDocument, {
+      dataFor: (vars): MockDataFor<typeof UpdatePantryItemQuantityDocument> => {
+        if (sentVersion(vars) !== serverVersion) {
+          return {
+            updatePantryItemQuantity: {
+              __typename: 'ConflictError',
+              code: ErrorCode.VersionConflict,
+            },
+          };
+        }
+        serverVersion += 1;
         return {
           updatePantryItemQuantity: {
-            __typename: 'ConflictError',
-            code: ErrorCode.VersionConflict,
+            __typename: 'UpdatePantryItemQuantityPayload',
+            pantryItem: { id: STACK, quantity: 3, version: serverVersion },
           },
         };
-      }
-      serverVersion += 1;
-      return {
-        updatePantryItemQuantity: {
-          __typename: 'UpdatePantryItemQuantityPayload',
-          pantryItem: { id: STACK, quantity: 3, version: serverVersion },
-        },
-      };
-    },
-  });
-  const fields = recordMock(UpdatePantryItemDocument, {
-    dataFor: (vars): MockDataFor<typeof UpdatePantryItemDocument> => {
-      if (sentVersion(vars) !== serverVersion) {
+      },
+    });
+    const fields = recordMock(UpdatePantryItemDocument, {
+      dataFor: (vars): MockDataFor<typeof UpdatePantryItemDocument> => {
+        if (sentVersion(vars) !== serverVersion) {
+          return {
+            updatePantryItem: {
+              __typename: 'ConflictError',
+              code: ErrorCode.VersionConflict,
+            },
+          };
+        }
+        serverVersion += 1;
         return {
           updatePantryItem: {
-            __typename: 'ConflictError',
-            code: ErrorCode.VersionConflict,
+            __typename: 'UpdatePantryItemPayload',
+            pantryItem: {
+              id: STACK,
+              quantity: 3,
+              storageNotes: 'Top shelf',
+              version: serverVersion,
+            },
           },
         };
-      }
-      serverVersion += 1;
-      return {
-        updatePantryItem: {
-          __typename: 'UpdatePantryItemPayload',
-          pantryItem: {
-            id: STACK,
-            quantity: 3,
-            storageNotes: 'Top shelf',
-            version: serverVersion,
-          },
-        },
-      };
-    },
-  });
-  const cache = makeCache();
-  seedFragment(cache, {
-    fragment: UseUpdatePantryItem_PantryItemFragmentDoc,
-    fragmentName: 'useUpdatePantryItem_pantryItem',
-    id: `PantryItem:${STACK}`,
-    data: {
-      __typename: 'PantryItem',
-      id: STACK,
-      version: 1,
-      quantity: 2,
-      unit: LITRE,
-      storageNotes: null,
-    },
-  });
-  const onSuccess = jest.fn();
-  const { result } = renderHookWithApollo(
-    () =>
-      usePantryItemFormSubmit({
-        itemId: STACK,
-        currentPantryId: 'pantry-1',
-        existingPantryItem: stackHolding({ quantity: 2 }),
-        dirtyFields: { quantityInput: true, notes: true },
-        trackingUnit: selection(LITRE),
-        netWeightUnitId: null,
-        selectedLocationId: null,
-        selectedBrandId: null,
-        selectedStorageLocation: null,
-        updatePantryItemFields: useUpdatePantryItem().updatePantryItemFields,
-        updateQuantity: useUpdatePantryItemQuantity().updateQuantity,
-        resolveUnitId: async () => null,
-        unitChange: {
-          preview: async () => ({ status: 'failed' }),
-          change: async () => ({ status: 'changed' }),
-        },
-        reportFieldError: jest.fn(),
-        onSuccess,
-      }),
-    { cache, operationMocks: [quantity.mock, fields.mock] },
-  );
-
-  await act(async () => {
-    await result.current.handleSave({
-      ...FORM,
-      quantityInput: '3',
-      notes: 'Top shelf',
+      },
     });
-  });
-
-  expect(
-    cache.readFragment({
+    const cache = makeCache();
+    seedFragment(cache, {
       fragment: UseUpdatePantryItem_PantryItemFragmentDoc,
       fragmentName: 'useUpdatePantryItem_pantryItem',
       id: `PantryItem:${STACK}`,
-    }),
-  ).toMatchObject({ quantity: 3, storageNotes: 'Top shelf', version: 3 });
-  expect(alertService.alert).not.toHaveBeenCalled();
-  expect(onSuccess).toHaveBeenCalledTimes(1);
+      data: {
+        __typename: 'PantryItem',
+        id: STACK,
+        version: 1,
+        quantity: 2,
+        unit: LITRE,
+        storageNotes: null,
+      },
+    });
+    const onSuccess = jest.fn();
+    const { result } = renderHookWithApollo(
+      () =>
+        usePantryItemFormSubmit({
+          itemId: STACK,
+          currentPantryId: 'pantry-1',
+          existingPantryItem: stackHolding({ quantity: 2 }),
+          dirtyFields: { quantityInput: true, notes: true },
+          trackingUnit: selection(LITRE),
+          netWeightUnitId: null,
+          selectedLocationId: null,
+          selectedBrandId: null,
+          selectedStorageLocation: null,
+          updatePantryItemFields: useUpdatePantryItem().updatePantryItemFields,
+          updateQuantity: useUpdatePantryItemQuantity().updateQuantity,
+          resolveUnitId: async () => null,
+          unitChange: {
+            preview: async () => ({ status: 'failed' }),
+            change: async () => ({ status: 'changed' }),
+          },
+          reportFieldError: jest.fn(),
+          onSuccess,
+        }),
+      { cache, operationMocks: [quantity.mock, fields.mock] },
+    );
+
+    await act(async () => {
+      await result.current.handleSave({
+        ...FORM,
+        quantityInput: '3',
+        notes: 'Top shelf',
+      });
+    });
+
+    expect(heldStack(STACK)).toMatchObject({
+      quantity: 3,
+      storageNotes: 'Top shelf',
+      version: 3,
+    });
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
 });
