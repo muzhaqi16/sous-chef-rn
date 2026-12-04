@@ -76,7 +76,7 @@ describe('summarizeBatchPricing', () => {
         id: 'b2',
         quantity: 3,
         costPerUnit: money(1),
-        status: BatchStatus.Merged,
+        status: BatchStatus.Wasted,
       }),
       batch({
         id: 'b3',
