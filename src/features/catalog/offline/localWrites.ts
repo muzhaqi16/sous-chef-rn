@@ -273,7 +273,6 @@ function completeLocation(
         capacityUnit: location.capacityUnit ?? null,
         sortOrder: location.sortOrder ?? 0,
         isDefault: location.isDefault ?? false,
-        currentItemCount: 0,
         parentLocation: location.parentLocationId
           ? { __typename: 'StorageLocation', id: location.parentLocationId }
           : null,

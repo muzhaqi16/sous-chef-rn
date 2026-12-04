@@ -13,7 +13,7 @@ import {
   type StorageLocationInitialData,
 } from '#features/catalog/ui/StorageLocationSheet/StorageLocationSheet';
 import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLocationForm';
-import type { HeldLocation } from '#features/catalog/offline/useRowStorageLocations';
+import type { HeldLocation } from '#entities/storageLocation/heldLocations';
 import { StyleSheet } from 'react-native-unistyles';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
@@ -31,7 +31,7 @@ type FlatStorageLocationNode = HeldLocation;
 
 /**
  * What the render/edit/delete handlers take: flat rows and the derived tree
- * share one `GetStorageLocations` node, so `childLocations` is optional, and
+ * share one location shape, so `childLocations` is optional, and
  * inherited field types keep enums intact into `StorageLocationInitialData`.
  */
 type StorageNode = Partial<FlatStorageLocationNode> &
@@ -134,7 +134,7 @@ export const StorageLocationsScreen: React.FC<
     const childCount = locations.filter(
       loc => loc.parentLocation?.id === location.id,
     ).length;
-    const itemCount = location.currentItemCount ?? 0;
+    const itemCount = location.itemCount ?? 0;
 
     if (itemCount > 0 || childCount > 0) {
       const parts: string[] = [];

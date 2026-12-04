@@ -11,7 +11,6 @@ fragment StorageLocationReaders on StorageLocation {
   name
   parentLocation {
     id
-    name
     version
   }
   sortOrder

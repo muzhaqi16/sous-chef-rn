@@ -1,13 +1,12 @@
 import { toastService } from '#services/toastService';
 import { useDataState } from '#hooks/data/useDataState';
-import type { HeldLocation } from '#features/catalog/offline/useRowStorageLocations';
+import type { HeldLocation } from '#entities/storageLocation/heldLocations';
 import { useStorageLocationsRead } from './useStorageLocationsRead';
 import type {
   LocationFieldsInputs,
   RemoveLocationInputs,
 } from '#features/catalog/offline/localWrites';
 import type { UpdateStorageLocationInput } from '#graphql/generated/schemaTypes';
-import { usePreservedNodes } from '#hooks/apollo/usePreservedConnection';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
 import { useTranslation } from '#i18n';
@@ -78,7 +77,7 @@ function buildTreeFromFlatList(
  */
 export function useStorageLocationManagement(homeId: string | undefined) {
   const { t } = useTranslation();
-  const { data, loading, refetch } = useStorageLocationsRead(homeId);
+  const { locations: held, loading, refetch } = useStorageLocationsRead(homeId);
 
   // The home's one list is what the pantry tabs read too, so they sync at once.
   const { createLocation, creating } = useCreateStorageLocation(homeId);
@@ -185,21 +184,15 @@ export function useStorageLocationManagement(homeId: string | undefined) {
     return !settled.failure;
   };
 
-  // Preserve data even when query fails to prevent cascade failures
-  const locations = usePreservedNodes(
-    data?.home?.storageLocationsConnection,
-    homeId ?? '',
-  );
+  const locations = held ?? [];
 
-  // The tree derives from the flat list, which the create/update/delete cache
-  // updaters keep fresh; no mutation touches `storageLocationTree`. Keyed on
-  // ids, so same-name locations under different parents stay distinct.
+  // Keyed on ids, so same-name locations under different parents stay distinct.
   const tree = buildTreeFromFlatList(locations);
   // A failed or offline read is never "no locations": the screen would offer
   // to add one the household may already have.
   const state = useDataState({
     loading,
-    hasResult: !!data,
+    hasResult: held !== undefined,
     isEmpty: locations.length === 0,
     skipped: !homeId,
   });

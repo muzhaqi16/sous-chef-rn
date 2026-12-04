@@ -31,9 +31,10 @@ interface StorageLocationCardLocation {
   temperature?: StorageState | null;
   capacity?: number | null;
   capacityUnit?: string | null;
-  currentItemCount?: number | null;
+  itemCount?: number;
   description?: string | null;
-  parentLocation?: { name?: string | null } | null;
+  parentLocation?: { id: string } | null;
+  parentName?: string | null;
 }
 
 interface StorageLocationCardProps {
@@ -130,7 +131,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
                   {t('labels.itemCount', {
                     // i18next selects the plural form from `count`, and a
                     // non-number silently lands on the wrong one.
-                    count: location.currentItemCount ?? 0,
+                    count: location.itemCount ?? 0,
                   })}
                   {capacityText ? (
                     <Text role="caption" tone="secondary">
@@ -138,7 +139,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
                       {capacityText}
                     </Text>
                   ) : null}
-                  {!!location.parentLocation?.name && (
+                  {!!location.parentName && (
                     <Text
                       role="caption"
                       tone="secondary"
@@ -146,7 +147,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
                     >
                       {' • '}
                       {t('storageLocationCard.insideParent', {
-                        parent: location.parentLocation.name,
+                        parent: location.parentName,
                       })}
                     </Text>
                   )}

@@ -29,7 +29,8 @@ const location = (
 const nested = location({
   id: 'loc-nested',
   name: 'Freezer',
-  parentLocation: location({ id: 'loc-parent', name: 'Kitchen Fridge' }),
+  parentLocation: { id: 'loc-parent' },
+  parentName: 'Kitchen Fridge',
 });
 
 function renderField(

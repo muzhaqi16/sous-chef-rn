@@ -6,7 +6,6 @@ import {
   landListSeed,
   recordMock,
   renderWithApollo,
-  type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { stackRow } from '#/test-utils/fixtures/pantryFixtures';
@@ -25,7 +24,6 @@ import {
 import {
   CreateStorageLocationDocument,
   DeleteStorageLocationDocument,
-  type GetStorageLocationsDocument,
   MarkStorageLocationAsDefaultDocument,
   UpdateStorageLocationDocument,
 } from '#features/catalog/graphql/storageLocation.generated';
@@ -34,6 +32,7 @@ import { StorageLocationSheet } from '#features/catalog/ui/StorageLocationSheet/
 import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLocationForm';
 import { DetailTemplate } from '#components/templates/DetailTemplate';
 import { StorageLocationsScreen } from '../StorageLocationsScreen';
+import type { StorageLocationFields } from '#entities/home/homeRows.generated';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -41,14 +40,14 @@ let log = operationLog();
 
 const HOME_ID = 'home-1';
 
-type Connection = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetStorageLocationsDocument>['home']
-  >['storageLocationsConnection']
->;
-type LocationNode = NonNullable<
-  NonNullable<NonNullable<Connection['edges']>[number]>['node']
->;
+/** A location as the feed lands it; the rest is completed from the SDL. */
+type LocationNode = Pick<
+  StorageLocationFields,
+  'id' | 'name' | 'type' | 'isDefault' | 'sortOrder'
+> & {
+  __typename: 'StorageLocation';
+  parentLocation: { __typename: 'StorageLocation'; id: string } | null;
+};
 
 const location = (
   id: string,
@@ -69,11 +68,7 @@ const PANTRY = location('loc-pantry', 'Pantry', { isDefault: true });
 const KITCHEN = location('loc-kitchen', 'Kitchen', { sortOrder: 1 });
 const FRIDGE = location('loc-fridge', 'Fridge', {
   sortOrder: 2,
-  parentLocation: {
-    __typename: 'StorageLocation',
-    id: KITCHEN.id ?? '',
-    name: KITCHEN.name ?? '',
-  },
+  parentLocation: { __typename: 'StorageLocation', id: KITCHEN.id },
 });
 
 /** Stacks of the home's pantry, each held in `locationId`. */

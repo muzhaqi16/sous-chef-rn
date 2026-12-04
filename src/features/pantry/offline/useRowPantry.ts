@@ -1,8 +1,9 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
 import {
-  STORAGE_LOCATION_TABLE,
-  type StorageLocationRow,
-} from '#entities/home/homeRows.generated';
+  readHeldLocations,
+  type HeldLocation,
+} from '#entities/storageLocation/heldLocations';
 import {
   isDueBy,
   pantryCountsOf,
@@ -47,21 +48,6 @@ export type PantryListItemNode = { __typename: 'PantryItem' } & Pick<
   | 'unit'
 >;
 
-/** A location of the pantry's home, counting the stacks held in it. */
-export type PantryLocationNode = Pick<
-  StorageLocationRow,
-  'version' | 'id' | 'name' | 'type' | 'color' | 'temperature' | 'isDefault'
-> & {
-  __typename: 'StorageLocation';
-  currentItemCount: number;
-  parentLocation: {
-    __typename: 'StorageLocation';
-    version: number;
-    id: string;
-    name: string;
-  } | null;
-};
-
 /** One pantry as the device holds it. */
 export interface PantryRead {
   id: string;
@@ -72,7 +58,7 @@ export interface PantryRead {
   version: number;
   stats: ReturnType<typeof pantryCountsOf>;
   items: PantryListItemNode[];
-  storageLocations: PantryLocationNode[];
+  storageLocations: HeldLocation[];
 }
 
 /** A horizon past any stock's date, as `SoonestDatedItem` asks with. */
@@ -202,43 +188,6 @@ const itemNodeOf = (row: PantryItemRow): PantryListItemNode => ({
   unit: row.unit,
 });
 
-/** A home's locations, each counting the stacks held in it across the home. */
-function readLocations(store: RowStore, homeId: string): PantryLocationNode[] {
-  const locations = store
-    .read(
-      `SELECT * FROM ${STORAGE_LOCATION_TABLE.name} WHERE homeId = ? ORDER BY sortOrder, name, id`,
-      [homeId],
-    )
-    .map(row => decodeRow(STORAGE_LOCATION_TABLE, row));
-  const names = new Map(locations.map(({ id, name }) => [id, name]));
-  const homeWide = new Map(
-    store
-      .read(
-        `SELECT storageLocationId AS id, COUNT(*) AS n FROM ${PANTRY_ITEM_TABLE.name} WHERE storageLocationId IS NOT NULL GROUP BY storageLocationId`,
-      )
-      .map(({ id, n }) => [String(id), Number(n)]),
-  );
-  return locations.map(location => ({
-    __typename: 'StorageLocation',
-    version: location.version,
-    id: location.id,
-    name: location.name,
-    type: location.type,
-    color: location.color,
-    temperature: location.temperature,
-    isDefault: location.isDefault,
-    currentItemCount: homeWide.get(location.id) ?? 0,
-    parentLocation: location.parentLocation
-      ? {
-          __typename: 'StorageLocation',
-          version: location.parentLocation.version,
-          id: location.parentLocation.id,
-          name: names.get(location.parentLocation.id) ?? '',
-        }
-      : null,
-  }));
-}
-
 /**
  * One pantry from the replica: its stacks as the filters and order ask, its
  * counts derived by the API's rules over every stack held, and its home's
@@ -261,7 +210,7 @@ function readPantry(
       pantryId,
     ])
     .map(row => decodeRow(PANTRY_ITEM_TABLE, row));
-  const storageLocations = readLocations(store, pantry.homeId);
+  const storageLocations = readHeldLocations(store, pantry.homeId);
   return {
     id: pantry.id,
     homeId: pantry.homeId,
@@ -365,12 +314,12 @@ export function useRowPantryCounts(
 export function rowPantryLocations(
   store: RowStore,
   pantryId: string,
-): PantryLocationNode[] {
+): HeldLocation[] {
   const [held] = store.read(
     `SELECT homeId FROM ${PANTRY_TABLE.name} WHERE id = ?`,
     [pantryId],
   );
-  return held ? readLocations(store, String(held.homeId)) : [];
+  return held ? readHeldLocations(store, String(held.homeId)) : [];
 }
 
 /**

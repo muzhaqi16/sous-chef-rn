@@ -282,16 +282,14 @@ it("lists a home's locations, counting the stacks held in each", () => {
   );
 
   expect(
-    result.current.locations.map(
-      ({ id, currentItemCount, parentLocation }) => ({
-        id,
-        currentItemCount,
-        parent: parentLocation?.name ?? null,
-      }),
-    ),
+    result.current.locations.map(({ id, itemCount, parentName }) => ({
+      id,
+      itemCount,
+      parentName,
+    })),
   ).toEqual([
-    { id: 'loc-2', currentItemCount: 0, parent: 'Fridge' },
-    { id: 'loc-1', currentItemCount: 2, parent: null },
+    { id: 'loc-2', itemCount: 0, parentName: 'Fridge' },
+    { id: 'loc-1', itemCount: 2, parentName: null },
   ]);
   expect(result.current.state).toBe('ready');
 });

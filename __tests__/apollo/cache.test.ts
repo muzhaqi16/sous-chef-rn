@@ -386,7 +386,7 @@ describe('cache.ts', () => {
     it('drops an edge whose node was evicted', () => {
       // Apollo's default broken-reference filtering only handles plain arrays
       // of refs — so an optimistic delete's evict left `edge.node` dangling,
-      // `GetStorageLocations` went incomplete, and offline `usePreservedNodes`
+      // the locations list went incomplete, and offline a preserving hook
       // handed back the PRE-delete connection: the deleted row reappeared and
       // the list froze at that snapshot for the rest of the session.
       seedQuery(cache, {

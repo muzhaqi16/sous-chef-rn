@@ -89,7 +89,7 @@ export function usePantryScreen() {
   );
   const customTabs: ChipOption<LocationFilter>[] = pantryStorageLocations.map(
     location => {
-      const parent = location.parentLocation?.name;
+      const parent = location.parentName;
       const shared = sharedNames.has(location.name.trim().toLowerCase());
       return {
         key: location.id,

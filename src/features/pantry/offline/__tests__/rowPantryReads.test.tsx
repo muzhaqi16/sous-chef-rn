@@ -189,7 +189,7 @@ it('lists the stacks newest added first, with the counts derived by the API’s 
     ],
   });
   expect(result.current.state.pantryStorageLocations).toEqual([
-    expect.objectContaining({ id: 'loc-1', currentItemCount: 2 }),
+    expect.objectContaining({ id: 'loc-1', itemCount: 2 }),
   ]);
 });
 

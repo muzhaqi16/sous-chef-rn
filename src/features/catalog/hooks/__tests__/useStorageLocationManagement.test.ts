@@ -30,7 +30,7 @@ import {
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import type { GetStorageLocationsQuery } from '#features/catalog/graphql/storageLocation.generated';
+import type { StorageLocationFields } from '#entities/home/homeRows.generated';
 import {
   UpdateStorageLocationDocument,
   DeleteStorageLocationDocument,
@@ -41,13 +41,6 @@ import { useStorageLocationManagement } from '#features/catalog/hooks/useStorage
 import { storeApi } from '#store';
 
 type ManagementApi = ReturnType<typeof useStorageLocationManagement>;
-
-jest.mock('#hooks/apollo/usePreservedQueryData', () => ({
-  // usePreservedNodes composes usePreservedQueryData internally — passthrough.
-  usePreservedQueryData: jest.fn(
-    <T>(data: T | undefined, initial: T): T => data ?? initial,
-  ),
-}));
 
 // Spread the real module. Stubbing every factory to `jest.fn()` meant the
 // optimistic remove and its revert — the whole local-first half of this hook —
@@ -65,10 +58,11 @@ const mockToastError = jest.mocked(toastService.error);
 // Mock builders
 // ----------------------------------------------------------------------
 
-/** The node the storage-location query itself selects, so its `__typename` is that literal. */
-type StorageLocationNode = NonNullable<
-  GetStorageLocationsQuery['home']
->['storageLocationsConnection']['edges'][number]['node'];
+/** A location as the home feed lands it, in a home the seed names. */
+type StorageLocationNode = { __typename: 'StorageLocation' } & Omit<
+  StorageLocationFields,
+  'homeId'
+>;
 
 function buildLocationNode(
   overrides: Partial<StorageLocationNode> = {},
@@ -95,9 +89,9 @@ function buildLocationNode(
 /**
  * The same location as `UpdateStorageLocation` returns it.
  *
- * That mutation selects the FLAT `parentLocationId`; only `GetStorageLocations`
- * selects the nested `parentLocation { id name }`. A node stating both
- * describes a response neither operation can return.
+ * That mutation selects the FLAT `parentLocationId`; only the row holds the
+ * nested `parentLocation`. A node stating both describes a response the
+ * mutation cannot return.
  */
 function buildUpdatedLocationNode(overrides: Record<string, unknown> = {}) {
   return {
@@ -533,17 +527,13 @@ describe('updateLocation writes what consumers read', () => {
       name: 'Pantry',
       sortOrder: 2,
       parentLocationId: 'loc-1',
-      parentLocation: {
-        __typename: 'StorageLocation',
-        id: 'loc-1',
-        name: 'Fridge',
-      },
+      parentLocation: { __typename: 'StorageLocation', id: 'loc-1' },
     });
 
   /**
    * The edit sheet is seeded with the FLAT `parentLocationId` (read off
-   * `location.parentLocation?.id`), but `GetStorageLocations` selects only the
-   * NESTED `parentLocation { id name }` — and that nested field is what
+   * `location.parentLocation?.id`), but the row holds only the NESTED
+   * `parentLocation` — and that nested field is what
    * `buildTreeFromFlatList` and the delete guard read. Writing the input bag
    * straight onto the entity therefore set a field nothing reads and left the
    * one everything reads pointing at the old parent.
@@ -601,8 +591,7 @@ describe('updateLocation writes what consumers read', () => {
 
     await drainTimers();
     expect(
-      result.current.locations.find(l => l.id === 'loc-2')?.parentLocation
-        ?.name,
+      result.current.locations.find(l => l.id === 'loc-2')?.parentName,
     ).toBe('Cellar');
   });
 
@@ -731,8 +720,7 @@ describe('updateLocation writes what consumers read', () => {
 
     await drainTimers();
     expect(
-      result.current.locations.find(l => l.id === 'loc-2')?.parentLocation
-        ?.name,
+      result.current.locations.find(l => l.id === 'loc-2')?.parentName,
     ).toBe('Cellar');
   });
 });
