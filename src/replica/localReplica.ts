@@ -54,7 +54,7 @@ export function openReplica(
     engine = new RowWrites(store, tables, mutators);
     holdKeptPositions(store, scopes);
   } catch (error) {
-    // The scopes stay in Apollo's cache: a store that cannot open never stops a launch.
+    // A store that cannot open never stops a launch: its scopes' screens say so.
     store?.close();
     errorService.reportError(error, { operation: 'replicaOpen' });
     reportOpen('failed', performance.now() - started);

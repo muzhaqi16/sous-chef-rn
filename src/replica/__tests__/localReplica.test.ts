@@ -104,7 +104,7 @@ describe('the replica at the restore step', () => {
     expect(heldReplica()?.opening).toBe('memory');
   });
 
-  it('leaves the scopes in Apollo’s cache, reported, where the host fails to open', () => {
+  it('holds nothing, reported, where the host fails to open', () => {
     jest
       .spyOn(requirePlatform('rowDatabase'), 'open')
       .mockImplementation(() => {

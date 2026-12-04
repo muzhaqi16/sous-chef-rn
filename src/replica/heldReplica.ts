@@ -8,7 +8,7 @@ let held: { store: RowStore; writes: RowWrites } | null = null;
 
 /**
  * The replica, opened at launch; null where it did not open, and the scopes
- * live in Apollo's cache. It holds for the whole process.
+ * read as unavailable. It holds for the whole process.
  */
 export const heldReplica = (): RowStore | null => held?.store ?? null;
 
