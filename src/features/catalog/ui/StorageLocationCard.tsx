@@ -129,9 +129,7 @@ export const StorageLocationCard: React.FC<StorageLocationCardProps> = ({
                   )}
                   {t('labels.itemCount', {
                     // i18next selects the plural form from `count`, and a
-                    // non-number silently lands on the wrong one. The prop is
-                    // declared `number | null | undefined` even though the
-                    // schema has `currentItemCount: Int!`.
+                    // non-number silently lands on the wrong one.
                     count: location.currentItemCount ?? 0,
                   })}
                   {capacityText ? (
