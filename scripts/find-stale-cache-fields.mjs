@@ -47,9 +47,6 @@ const DERIVED =
  * the collection too — through its payload or through these fields.
  */
 const PARENT_FIELDS = {
-  ShoppingListItem: ['shoppingList'],
-  ShoppingListCollaborator: ['shoppingList'],
-  PantryItem: ['pantry', 'storageLocation'],
   SavedRecipe: ['recipe'],
 };
 
@@ -259,7 +256,7 @@ for (const op of operations) {
       : [],
   );
   for (const { type, selectionSet } of entities) {
-    if (!removed.has(type)) continue;
+    if (!removed.has(type) || REPLICA_TYPES.has(type)) continue;
     const extra = fieldNames(selectionSet).filter(f => !KEY_FIELDS.has(f));
     if (extra.length) {
       findings.push({

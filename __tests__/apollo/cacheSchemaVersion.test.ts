@@ -32,7 +32,7 @@ import { createHash } from 'crypto';
 // Lists, pantries and homes are rows: their policies are gone but a line's
 // purchase. `shape-10` purges every blob written before the cutover, and no
 // build has shipped since.
-const REVIEWED_CACHE_POLICY_HASH = 'cf0d55c97f30cab6';
+const REVIEWED_CACHE_POLICY_HASH = 'b945262f5d5d31be';
 
 const FEATURES = join('src', 'features');
 
