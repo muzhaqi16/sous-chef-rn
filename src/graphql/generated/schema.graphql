@@ -4788,7 +4788,11 @@ account's feed; written by updateSuggestionDismissal.
 type DismissedSuggestion {
   """When it was dismissed"""
   createdAt: DateTime!
-  """The dismissal's unique identifier"""
+  """
+  The dismissal's key, which a client computes: `user:` + the person's id + `:` + the
+  item's id + `:` + the surface. Example:
+  `user:tz4a98xxat96iws9zmbrgj3a:pfh0haxfpzowht3oi213cqos:SHOPPING`
+  """
   id: ID!
   """The item no longer suggested"""
   item: Item!
@@ -21508,7 +21512,10 @@ type UsualStore {
   addedVia: UsualStoreSource!
   """The chain: the store's, or the one added; null for a store in none"""
   chain: StoreChain
-  """Stable for the household and the store or chain"""
+  """
+  The row's key, which a client computes: the household's id, or `user:` + the person's
+  id, then `:` + the store's id, or the chain's for a whole chain
+  """
   id: ID!
   """
   The newest purchase, receipt, pick, or list naming it; null for a chain never
