@@ -395,15 +395,13 @@ mutation AddCollaborator($input: InviteToShoppingListInput!) {
   inviteToShoppingList(input: $input) {
     __typename
     ... on InviteToShoppingListPayload {
+      # The invited collaborator and the list reach their rows through the feed.
       collaborator {
         id
-        ...ShoppingListCollaboratorReaders
-        ...ShoppingListCollaboratorFragment
-        canEdit
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -433,8 +431,8 @@ mutation RemoveCollaborator($input: RemoveShoppingListCollaboratorInput!) {
         id
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -568,13 +566,13 @@ mutation UpdateCollaboratorRole($input: UpdateCollaboratorRoleInput!) {
   updateCollaboratorRole(input: $input) {
     __typename
     ... on UpdateCollaboratorRolePayload {
+      # The collaborator and the list reach their rows through the feed.
       collaborator {
         id
-        ...ShoppingListCollaboratorReaders
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -600,13 +598,13 @@ mutation UpdateCollaboratorPermissions(
   updateCollaboratorPermissions(input: $input) {
     __typename
     ... on UpdateCollaboratorPermissionsPayload {
+      # The collaborator and the list reach their rows through the feed.
       collaborator {
         id
-        ...ShoppingListCollaboratorReaders
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -716,9 +714,10 @@ mutation ShareShoppingList($input: ShareShoppingListInput!) {
   shareShoppingList(input: $input) {
     __typename
     ... on ShareShoppingListPayload {
+      # The list's new sharing reaches its row through the feed.
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -744,10 +743,10 @@ mutation JoinShoppingListByShareCode(
   joinShoppingListByShareCode(input: $input) {
     __typename
     ... on JoinShoppingListByShareCodePayload {
+      # The joined list reaches its row through the feed.
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
-        name
       }
     }
     ... on Error {

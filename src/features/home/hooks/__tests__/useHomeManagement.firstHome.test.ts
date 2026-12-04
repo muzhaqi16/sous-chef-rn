@@ -130,7 +130,7 @@ const markDefaultMock = () =>
     error: new Error('MarkHomeAsDefault must not be sent'),
   });
 
-/** Joining returns Membership only; the joined home is fetched afterwards. */
+/** Joining names the membership and its home; the feed reads the home in. */
 const joinedHomeMock = () =>
   recordMock(JoinHomeByCodeDocument, {
     data: {
@@ -139,7 +139,7 @@ const joinedHomeMock = () =>
         membership: {
           __typename: 'Membership',
           id: 'membership-1',
-          homeId: 'home-joined',
+          home: { __typename: 'Home', id: 'home-joined' },
         },
       },
     },

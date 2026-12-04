@@ -55,20 +55,11 @@ import {
 
 // --- Store bootstrap (pre-populate Zustand from auth response) ---
 
+// The home's default pantry is picked from its rows once the feed reads them
+// in (`useDefaultHome`).
 function bootstrapUserStore(user: LoginUserFragment): void {
-  const storeState = useStore.getState();
   if (user.defaultHomeId) {
-    const pantries = user.defaultHome?.pantriesConnection.edges;
-    const defaultPantry =
-      pantries?.find(e => e.node.isDefault)?.node ?? pantries?.[0]?.node;
-    const pantryId = defaultPantry?.id ?? null;
-
-    storeState.setHomeAndPantry(user.defaultHomeId, pantryId);
-    // Raised without a cache check because this pair IS the server's answer,
-    // from the login response — not a restored selection.
-    if (pantryId) {
-      storeState.setIsHomeSelectionReady(true);
-    }
+    useStore.getState().setHomeAndPantry(user.defaultHomeId, null);
   }
 }
 

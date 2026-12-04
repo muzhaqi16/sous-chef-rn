@@ -60,7 +60,6 @@ const template = (
     usageCount: 0,
     lastUsedAt: null,
     homeId: 'home-1',
-    home: null,
     user: { __typename: 'User', id: 'user-1' },
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',

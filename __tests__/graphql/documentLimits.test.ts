@@ -460,7 +460,7 @@ describe('HTTP document limits', () => {
     expect({
       depth: countDepth(plan!.def),
       cost: countObjects(plan!.def, variable => MEAL_PLAN_PAGES.get(variable)),
-    }).toEqual({ depth: 10, cost: 43512 });
+    }).toEqual({ depth: 10, cost: 43510 });
   });
 
   // GetMealPlan pages each recipe's ingredients inside the page of meals: two

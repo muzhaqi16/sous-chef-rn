@@ -25,6 +25,8 @@ import { Divider } from '#components/atoms/Divider';
 import { Sheet } from '#components/templates/Sheet';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { personName } from '#utils/formatters/memberFormatters';
+import { useHeldHome } from '#features/home/hooks/useHeldHome';
+import { useGeneratedListNames } from './useGeneratedListNames';
 
 interface MealPlanSettingsSheetProps {
   visible: boolean;
@@ -109,6 +111,12 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   // full fragment it has none of the fields the render reads, so an incomplete
   // read — the plan just deleted — is absent, not a partial plan.
   const mealPlan = fragmentResult.complete ? fragmentResult.data : null;
+  const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
+  const generatedLists = useGeneratedListNames(
+    mealPlan?.generatedShoppingListsConnection.edges.map(
+      ({ node }) => node.id,
+    ) ?? [],
+  );
 
   const [showNutrition, setShowNutrition] = useState(false);
 
@@ -154,9 +162,6 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         )
       : null;
 
-  const generatedLists = mealPlan.generatedShoppingListsConnection.edges.map(
-    edge => edge.node,
-  );
   const creatorName = personName(mealPlan.createdBy);
 
   // No recorded spend is unknown, not a spend of zero.
@@ -204,9 +209,9 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
             {dateRange}
           </Text>
         )}
-        {!!mealPlan.home?.name && (
+        {!!homeName && (
           <Text role="caption" tone="tertiary" style={styles.planDate}>
-            {t('mealPlanSettings.sharedWith', { name: mealPlan.home.name })}
+            {t('mealPlanSettings.sharedWith', { name: homeName })}
           </Text>
         )}
         {!!creatorName && (

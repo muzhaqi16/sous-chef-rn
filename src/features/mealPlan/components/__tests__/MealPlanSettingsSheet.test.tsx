@@ -2,10 +2,13 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
+  landListSeed,
   renderWithApollo,
   seedCache,
   toFragmentRef,
 } from '#/test-utils/apolloMockProvider';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { MealPlanSettingsSheet } from '../MealPlanSettingsSheet';
 import {
   MealPlanSettingsSheet_MealPlanFragmentDoc,
@@ -63,17 +66,17 @@ type GeneratedLists =
   MealPlanSettingsSheet_MealPlanFragment['generatedShoppingListsConnection'];
 
 /** The lists a plan generated, as the edges of its connection. */
-const generatedLists = (
-  lists: Array<{ id: string; name: string }>,
-): GeneratedLists => ({
+const generatedLists = (ids: string[]): GeneratedLists => ({
   __typename: 'ShoppingListConnection',
-  edges: lists.map(list => ({
+  edges: ids.map(id => ({
     __typename: 'ShoppingListEdge',
-    node: { __typename: 'ShoppingList', version: 1, ...list },
+    node: { __typename: 'ShoppingList', version: 1, id },
   })),
   pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-  totalCount: lists.length,
+  totalCount: ids.length,
 });
+
+holdListsInReplica();
 
 const makeMealPlan = (
   overrides?: Partial<MealPlanSettingsSheet_MealPlanFragment>,
@@ -88,7 +91,7 @@ const makeMealPlan = (
   budgetAmount: null,
   actualCost: null,
   dietaryProfile: null,
-  home: { __typename: 'Home', version: 1, id: 'home-1', name: 'My Home' },
+  homeId: 'home-1',
   // A private profile reads null to housemates; the shared name still shows.
   createdBy: {
     __typename: 'User',
@@ -182,7 +185,8 @@ describe('MealPlanSettingsSheet', () => {
     expect(screen.getByText('Mar 1 - Mar 7, 2024')).toBeTruthy();
   });
 
-  it('renders the home name', () => {
+  it('renders the home name from its row', () => {
+    holdHomes([{ id: 'home-1', name: 'My Home' }]);
     render(<MealPlanSettingsSheet {...defaultProps} />);
     expect(screen.getByText('Shared with My Home')).toBeTruthy();
   });
@@ -328,12 +332,13 @@ describe('MealPlanSettingsSheet', () => {
     expect(screen.queryByText('My meal plan description')).toBeNull();
   });
 
-  it('renders the lists the plan generated, from the edges of its connection', () => {
+  it('renders the lists the plan generated, named from their rows', () => {
+    landListSeed([
+      { __typename: 'ShoppingList', id: 'sl-1', name: 'Grocery Run 1' },
+      { __typename: 'ShoppingList', id: 'sl-2', name: 'Grocery Run 2' },
+    ]);
     const mealPlan = makeMealPlan({
-      generatedShoppingListsConnection: generatedLists([
-        { id: 'sl-1', name: 'Grocery Run 1' },
-        { id: 'sl-2', name: 'Grocery Run 2' },
-      ]),
+      generatedShoppingListsConnection: generatedLists(['sl-1', 'sl-2']),
     });
     render(<MealPlanSettingsSheet {...defaultProps} mealPlanRef={mealPlan} />);
     expect(screen.getByText('Generated Lists')).toBeTruthy();

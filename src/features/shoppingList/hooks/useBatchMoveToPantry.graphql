@@ -3,8 +3,8 @@ mutation MovePurchasedItemsToPantry($input: MovePurchasedItemsToPantryInput!) {
     __typename
     ... on MovePurchasedItemsToPantryPayload {
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
       # One per purchased line this call attempted. A successful line is in the
       # pantry, whether this call moved it or found it there; the feed brings

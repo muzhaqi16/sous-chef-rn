@@ -100,11 +100,7 @@ describe('ShareCodeSection', () => {
       data: {
         shareShoppingList: {
           __typename: 'ShareShoppingListPayload',
-          shoppingList: {
-            id: 'list-1',
-            isPublic: true,
-            shareCode: 'ABC123',
-          },
+          shoppingList: { id: 'list-1' },
         },
       },
     });

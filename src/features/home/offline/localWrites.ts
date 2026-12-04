@@ -133,15 +133,8 @@ function completeHome(
       updatedAt: now,
     },
   });
-  // Its connections are other rows: the membership is its own row.
-  const {
-    membersConnection: _members,
-    invitesConnection: _invites,
-    pantriesConnection: _pantries,
-    ...homeRow
-  } = completed;
   // A new home has no member sharing dietary needs yet.
-  return { homeRow: { ...homeRow, dietaryNeeds: [] }, memberRow: membership };
+  return { homeRow: { ...completed, dietaryNeeds: [] }, memberRow: membership };
 }
 
 const createHomeRows: RowMutator<CreateHomeInputs & CompletedHome> = {

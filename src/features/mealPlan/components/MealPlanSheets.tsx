@@ -19,6 +19,7 @@ import type { ActiveMealPlan } from '#features/mealPlan/screens/useActiveMealPla
 import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useAppStore } from '#store/useAppStore';
+import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 export type MealPlanSheet =
   | { type: 'addMeal'; mealType?: MealType }
@@ -49,6 +50,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   const { t } = useTranslation();
   const setSelectedMealPlanId = useAppStore(s => s.setSelectedMealPlanId);
   const { activePlanId, mealPlan } = plan;
+  const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
   const { createTemplateFromPlan, creatingTemplate } = useMealTemplateActions();
   const { generateShoppingList, loading: generating } =
     useGenerateShoppingList(activePlanId);
@@ -82,7 +84,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         // `useActiveMealPlan` falls back from when it is deleted or unshared,
         // so naming from it labels one plan's template with another's name.
         mealPlanName={mealPlan?.name}
-        homeName={mealPlan?.home?.name}
+        homeName={homeName}
         onClose={() => close('saveTemplate')}
         onSave={async input => {
           if (await createTemplateFromPlan(input)) close('saveTemplate');
@@ -102,7 +104,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
           if (await generateShoppingList(options)) close('shoppingList');
         }}
         loading={generating}
-        homeName={mealPlan?.home?.name}
+        homeName={homeName}
       />
 
       <MealPlanSettingsSheet

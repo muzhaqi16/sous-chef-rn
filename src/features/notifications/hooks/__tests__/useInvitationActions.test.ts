@@ -176,7 +176,7 @@ describe('useInvitationActions: a home invite answered by link alone', () => {
       data: {
         acceptHomeInvite: {
           __typename: 'AcceptHomeInvitePayload',
-          membership: { homeId: 'home-9', home: { id: 'home-9' } },
+          membership: { home: { id: 'home-9' } },
         },
       },
     });

@@ -94,7 +94,8 @@ const acceptShoppingListOk = ({ success = true } = {}) =>
       acceptShoppingListInvite: success
         ? {
             __typename: 'AcceptShoppingListInvitePayload',
-            collaborator: { id: 'c1', shoppingList: { id: 'sl-1' } },
+            collaborator: { id: 'c1' },
+            shoppingList: { id: 'sl-1' },
           }
         : { __typename: 'ConflictError', code: ErrorCode.Conflict },
     },

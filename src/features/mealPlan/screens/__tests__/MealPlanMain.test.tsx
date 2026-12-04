@@ -118,15 +118,14 @@ const WEEK = {
 
 /** Who holds the plan: the person's own, or a household's they only view. */
 type Holder = 'own' | 'viewer';
-type HolderFields = Pick<ListedPlan, 'user' | 'homeId' | 'home'> &
-  Pick<HeldPlan, 'user' | 'homeId' | 'home'>;
+type HolderFields = Pick<ListedPlan, 'user' | 'homeId'> &
+  Pick<HeldPlan, 'user' | 'homeId'>;
 const holderOf = (holder: Holder): HolderFields =>
   holder === 'own'
-    ? { user: { __typename: 'User', id: ME }, homeId: null, home: null }
+    ? { user: { __typename: 'User', id: ME }, homeId: null }
     : {
         user: { __typename: 'User', id: 'user-2' },
         homeId: 'h1',
-        home: { __typename: 'Home', version: 1, id: 'h1', name: 'Home' },
       };
 
 const listed = (holder: Holder): ListedPlan => ({

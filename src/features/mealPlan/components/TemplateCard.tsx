@@ -14,6 +14,7 @@ import {
 } from '#features/mealPlan/graphql/mealPlanFragments.generated';
 import { Text } from '#components/atoms/Text';
 import { rowType } from '#theme/foundations/type';
+import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 interface TemplateCardProps {
   template: FragmentType<typeof MealTemplateDisplayFragmentDoc>;
@@ -30,6 +31,9 @@ const TemplateCardComponent: React.FC<TemplateCardProps> = ({
     fragmentName: 'MealTemplateDisplay',
     from: templateSource,
   });
+  const homeName = useHeldHome(
+    fragmentResult.complete ? fragmentResult.data.homeId ?? null : null,
+  )?.name;
   if (!fragmentResult.complete) return null;
   const template = fragmentResult.data;
 
@@ -78,7 +82,7 @@ const TemplateCardComponent: React.FC<TemplateCardProps> = ({
                   {servings}
                 </Text>
               </View>
-              {!!template.home?.name && (
+              {!!homeName && (
                 <View style={styles.metaItem}>
                   <Icon
                     name="home-outline"
@@ -86,7 +90,7 @@ const TemplateCardComponent: React.FC<TemplateCardProps> = ({
                     tone="textTertiary"
                   />
                   <Text role={rowType.subtitle} tone="secondary">
-                    {template.home.name}
+                    {homeName}
                   </Text>
                 </View>
               )}

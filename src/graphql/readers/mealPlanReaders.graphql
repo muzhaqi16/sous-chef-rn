@@ -24,11 +24,6 @@ fragment MealPlanReaders on MealPlan {
     id
   }
   endDate
-  home {
-    id
-    name
-    version
-  }
   homeId
   name
   nutritionGoalProgress {

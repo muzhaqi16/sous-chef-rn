@@ -6,11 +6,6 @@ fragment MealTemplateReaders on MealTemplate {
   defaultServings
   description
   durationDays
-  home {
-    id
-    name
-    version
-  }
   homeId
   lastUsedAt
   name

@@ -76,9 +76,15 @@ mutation EnableHomeJoinLink($input: EnableHomeJoinLinkInput!) {
   enableHomeJoinLink(input: $input) {
     __typename
     ... on UpdateHomePayload {
+      # The join code and link are read online; the home's row is the feed's.
       home {
+        version
         id
-        ...HomeReaders
+        allowJoinCode
+        joinCode
+        joinLink {
+          universal
+        }
       }
     }
     ... on Error {
@@ -102,9 +108,15 @@ mutation UpdateHomeJoinCode($input: UpdateHomeJoinCodeInput!) {
   updateHomeJoinCode(input: $input) {
     __typename
     ... on UpdateHomePayload {
+      # The join code and link are read online; the home's row is the feed's.
       home {
+        version
         id
-        ...HomeReaders
+        allowJoinCode
+        joinCode
+        joinLink {
+          universal
+        }
       }
     }
     ... on Error {
@@ -124,38 +136,15 @@ mutation UpdateHomeJoinCode($input: UpdateHomeJoinCodeInput!) {
   }
 }
 
-# The response exists to normalize the role flip, not to repaint the screen —
-# the caller reads nothing off it, and the detail screen reads the home from its
-# rows. Spreading the home's connections here cost 4885 against the HTTP
-# budget of 3000: three `first: 20` connections multiply their subtrees, and
-# a mutation payload adds two more levels on top, each worth another 1.5×. So
-# the server refused every transfer. Select the memberships whose role actually
-# moved and let the rest stay as the query left it.
-# `members` is the page size, sent as a variable: the server's cost rule
-# multiplies a literal `first` into everything beneath it.
-mutation TransferHomeOwnership(
-  $input: TransferHomeOwnershipInput!
-  $members: Int!
-) {
+# The role flip reaches the memberships' rows through the feed; the answer
+# names the home only.
+mutation TransferHomeOwnership($input: TransferHomeOwnershipInput!) {
   transferHomeOwnership(input: $input) {
     __typename
     ... on TransferHomeOwnershipPayload {
       home {
+        version
         id
-        ...HomeReaders
-        membersConnection(first: $members) {
-          edges {
-            node {
-              id
-              ...MembershipReaders
-            }
-          }
-          totalCount
-          pageInfo {
-            hasNextPage
-            endCursor
-          }
-        }
       }
     }
     ... on Error {
@@ -206,10 +195,32 @@ mutation InviteToHome($input: InviteToHomeInput!) {
   inviteToHome(input: $input) {
     __typename
     ... on InviteToHomePayload {
+      # What the invite reads select, but the home's name: the inviter holds
+      # the home's row, and only an invitee, who does not, reads it from here.
       homeInvite {
         version
         id
-        ...HomeInviteReaders
+        email
+        expiresAt
+        home {
+          version
+          id
+        }
+        inviter {
+          id
+          displayName
+          email
+          profile {
+            id
+            avatar
+            displayName
+          }
+        }
+        inviterName
+        message
+        recipientName
+        role
+        status
       }
     }
     ... on Error {
@@ -233,20 +244,19 @@ mutation AcceptHomeInvite($input: AcceptHomeInviteInput!) {
   acceptHomeInvite(input: $input) {
     __typename
     ... on AcceptHomeInvitePayload {
+      # The joined home, its membership and the list the invite names reach
+      # their rows through the feed; the answer names them only.
       membership {
+        version
         id
-        ...MembershipReaders
-        homeId
         home {
+          version
           id
-          ...HomeReaders
         }
       }
-      # The list the invite names, joined with the home: written like any read
-      # of it, so the lists tab shows it before its own query runs.
       landingShoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -295,9 +305,10 @@ mutation UpdateMembership($input: UpdateMembershipInput!) {
   updateMembership(input: $input) {
     __typename
     ... on UpdateMembershipPayload {
+      # The membership reaches its row through the feed.
       membership {
+        version
         id
-        ...MembershipReaders
       }
     }
     ... on Error {
@@ -375,19 +386,19 @@ mutation JoinHomeByCode($input: JoinHomeByCodeInput!) {
   joinHomeByCode(input: $input) {
     __typename
     ... on JoinHomeByCodePayload {
+      # The joined home, its membership and the list the code names reach
+      # their rows through the feed; the answer names them only.
       membership {
+        version
         id
-        ...MembershipReaders
-        homeId
+        home {
+          version
+          id
+        }
       }
-      home {
-        id
-        ...HomeReaders
-      }
-      # The list the join code names, joined with the home.
       landingShoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {

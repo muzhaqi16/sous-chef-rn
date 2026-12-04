@@ -149,7 +149,7 @@ export function useInvitationActions(
     if (settled.failure) return { status: 'failed', failure: settled.failure };
     trackJoined('home', 'email');
     const accepted = appliedPayload(settled.data);
-    return { status: 'done', acceptedHomeId: accepted?.membership.homeId };
+    return { status: 'done', acceptedHomeId: accepted?.membership.home.id };
   };
 
   const acceptList = async (

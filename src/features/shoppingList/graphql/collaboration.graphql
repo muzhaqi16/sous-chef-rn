@@ -13,16 +13,14 @@ mutation AcceptShoppingListInvite($input: AcceptShoppingListInviteInput!) {
   acceptShoppingListInvite(input: $input) {
     __typename
     ... on AcceptShoppingListInvitePayload {
+      # The joined list and the reader's collaborator row reach their rows
+      # through the feed; the answer names them only.
       collaborator {
         id
-        ...ShoppingListCollaboratorReaders
-        ...ShoppingListCollaboratorFragment
-        canEdit
-        canInviteOthers
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -50,8 +48,8 @@ mutation DeclineShoppingListInvite($input: DeclineShoppingListInviteInput!) {
         id
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {

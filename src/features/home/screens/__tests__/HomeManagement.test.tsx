@@ -434,7 +434,7 @@ describe('joining by code', () => {
           membership: {
             __typename: 'Membership',
             id: 'member-9',
-            homeId: 'home-9',
+            home: { __typename: 'Home', id: 'home-9' },
           },
         },
       },

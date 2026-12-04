@@ -9,11 +9,7 @@ import {
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  CollaboratorRole,
-  CollaboratorStatus,
-  ErrorCode,
-} from '#graphql/generated/schemaTypes';
+import { CollaboratorRole, ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   AcceptShoppingListInviteDocument,
   DeclineShoppingListInviteDocument,
@@ -165,18 +161,11 @@ describe('usePendingListInvites', () => {
       data: {
         acceptShoppingListInvite: {
           __typename: 'AcceptShoppingListInvitePayload',
-          collaborator: {
-            __typename: 'ShoppingListCollaborator',
-            id: 'inv-1',
-            status: CollaboratorStatus.Active,
-          },
+          collaborator: { __typename: 'ShoppingListCollaborator', id: 'inv-1' },
           shoppingList: {
             __typename: 'ShoppingList',
             version: 1,
             id: 'list-1',
-            name: 'Weekly groceries',
-            homeId: null,
-            home: null,
           },
         },
       },

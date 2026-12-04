@@ -143,7 +143,7 @@ export function useHomeInvitations({
     // read would race the un-awaited `refetch()`). No `MarkHomeAsDefault`: the
     // server makes a first joined home the default, and `useDefaultHome`
     // adopts its pantry once the homes list holds it.
-    const { homeId } = payload.membership;
+    const homeId = payload.membership.home.id;
     if (homes.length === 0) {
       setSelectedHomeId(homeId);
     }

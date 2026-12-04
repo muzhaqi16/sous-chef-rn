@@ -9,10 +9,8 @@ import { useDataState } from '#hooks/data/useDataState';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { useTranslation } from '#i18n';
-import { feedEngine } from '#apollo/feed/feedEngine';
+import { readInRow } from '#apollo/feed/readInRow';
 import { HOME_TABLE } from '#entities/home/homeRows.generated';
-import { heldReplica } from '#replica/heldReplica';
-import type { RowStore } from '#replica/rowStore';
 
 interface UseJoinHomeByCodeArgs {
   code: string;
@@ -33,33 +31,6 @@ export type JoinHomeOutcome =
       landingListId: string | null;
     }
   | { joined: false; body: string };
-
-const holdsHome = (store: RowStore, homeId: string) =>
-  store.read(`SELECT 1 AS held FROM ${HOME_TABLE.name} WHERE id = ?`, [homeId])
-    .length > 0;
-
-/**
- * The joined home is in what the person reaches: the feed reads it in. True
- * once its row is held, false when the pass ends without it (offline, or a
- * read that failed).
- */
-function readIn(homeId: string): Promise<boolean> {
-  const store = heldReplica();
-  if (!store) return Promise.resolve(false);
-  feedEngine.catchUp();
-  if (holdsHome(store, homeId)) return Promise.resolve(true);
-  return new Promise(resolve => {
-    const stop = store.watch([HOME_TABLE.name], () => {
-      if (!holdsHome(store, homeId)) return;
-      stop();
-      resolve(true);
-    });
-    void feedEngine.whenSettled().then(() => {
-      stop();
-      resolve(holdsHome(store, homeId));
-    });
-  });
-}
 
 /** Preview the home a join code points at, then join it. */
 export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
@@ -105,11 +76,11 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
     );
     const payload = appliedPayload(settled.data);
     if (payload) {
-      const { homeId } = payload.membership;
+      const homeId = payload.membership.home.id;
       return {
         joined: true,
         homeId,
-        homeKnown: await readIn(homeId),
+        homeKnown: (await readInRow(HOME_TABLE, homeId)) !== null,
         landingListId: payload.landingShoppingList?.id ?? null,
       };
     }

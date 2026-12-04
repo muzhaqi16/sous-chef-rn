@@ -1,6 +1,11 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  landListSeed,
+  recordMock,
+  renderWithApollo,
+} from '#/test-utils/apolloMockProvider';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { JoinShoppingListByShareCodeDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
@@ -61,6 +66,8 @@ afterEach(() => {
 
 beforeEach(() => jest.clearAllMocks());
 
+holdListsInReplica();
+
 describe('JoinByShareCodeScreen', () => {
   it('tells a throttled join how long to wait, not that the code is bad', async () => {
     const { mock, fired } = recordMock(JoinShoppingListByShareCodeDocument, {
@@ -120,15 +127,13 @@ describe('JoinByShareCodeScreen', () => {
     expect(fired).toEqual([]);
   });
 
-  it('opens the joined list', async () => {
+  it('opens the joined list and names it from its row', async () => {
+    landListSeed([{ __typename: 'ShoppingList', id: 'list-9', name: 'Party' }]);
     const { mock } = recordMock(JoinShoppingListByShareCodeDocument, {
       data: {
         joinShoppingListByShareCode: {
           __typename: 'JoinShoppingListByShareCodePayload',
-          shoppingList: {
-            id: 'list-9',
-            name: 'Party',
-          },
+          shoppingList: { id: 'list-9' },
         },
       },
     });

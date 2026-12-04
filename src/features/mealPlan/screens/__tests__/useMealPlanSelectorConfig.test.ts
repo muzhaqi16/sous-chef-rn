@@ -46,7 +46,6 @@ const displayPlan = (
   actualCost: money(0),
   budgetAmount: null,
   homeId: null,
-  home: null,
   user: { __typename: 'User', id: 'u1' },
   createdBy: null,
   version: 1,

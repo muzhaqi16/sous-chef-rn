@@ -259,19 +259,20 @@ export function computeReaders(schema, documents) {
 }
 
 /** The entity types some document spreads `...<Type>Readers` on. */
+/** Each type a document spreads readers of, with the suffixes it spreads. */
 export function readersDemand(schema, { fragments, operations }) {
-  const demanded = new Set();
+  const demanded = new Map();
   const scan = node => {
     if (!node || typeof node !== 'object') return;
-    if (
+    const suffix =
       node.kind === Kind.FRAGMENT_SPREAD &&
-      node.name.value.endsWith(SUFFIX)
-    ) {
-      const type = node.name.value.slice(0, -SUFFIX.length);
+      [SUFFIX, FEED_ROW_SUFFIX].find(end => node.name.value.endsWith(end));
+    if (suffix) {
+      const type = node.name.value.slice(0, -suffix.length);
       if (!isEntity(schema.getType(type))) {
         throw new Error(`...${node.name.value} names no entity type '${type}'`);
       }
-      demanded.add(type);
+      demanded.set(type, new Set([...(demanded.get(type) ?? []), suffix]));
       return;
     }
     for (const [key, value] of Object.entries(node)) {
@@ -444,7 +445,8 @@ export function expectedReadersFiles(schema, documents, dir = READERS_DIR) {
   const readers = computeReaders(schema, documents);
   const files = new Map();
   const shared = new Map();
-  for (const type of [...readersDemand(schema, documents)].sort()) {
+  const demand = readersDemand(schema, documents);
+  for (const type of [...demand.keys()].sort()) {
     const tree = readers.get(type);
     if (!tree) {
       throw new Error(
@@ -453,9 +455,12 @@ export function expectedReadersFiles(schema, documents, dir = READERS_DIR) {
       );
     }
     collectShared(schema, tree, shared);
-    files.set(readersFile(type, dir), renderReaders(schema, type, tree));
+    const suffixes = demand.get(type);
+    if (suffixes.has(SUFFIX)) {
+      files.set(readersFile(type, dir), renderReaders(schema, type, tree));
+    }
     const aliases = FEED_ROW_ALIASES.get(type);
-    if (aliases) {
+    if (aliases && suffixes.has(FEED_ROW_SUFFIX)) {
       files.set(
         readersFile(type, dir, FEED_ROW_SUFFIX),
         renderReaders(schema, type, tree, FEED_ROW_SUFFIX, aliases),

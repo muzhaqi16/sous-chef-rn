@@ -115,7 +115,6 @@ function buildVerifyMock(
             onBoarded: true,
             createdAt: '2025-01-01T00:00:00.000Z',
             defaultHomeId: null,
-            defaultHome: null,
             profile: {
               __typename: 'UserProfile',
               id: 'p1',

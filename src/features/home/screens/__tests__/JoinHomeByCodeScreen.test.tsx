@@ -3,11 +3,7 @@
 import { memoryIntents } from '#/test-utils/memoryPlatform';
 import React from 'react';
 import { fireEvent, userEvent } from '@testing-library/react-native';
-import {
-  MembershipRole,
-  MembershipStatus,
-  ShareLinkTargetType,
-} from '#graphql/generated/schemaTypes';
+import { ShareLinkTargetType } from '#graphql/generated/schemaTypes';
 import type { MockFor } from '#/test-utils/apolloMockProvider';
 import { renderWithApollo, seedQuery } from '#/test-utils/apolloMockProvider';
 import { makeCache } from '#apollo/cache';
@@ -135,20 +131,7 @@ function buildJoinMock(
           membership: {
             __typename: 'Membership',
             id: 'membership-1',
-            homeId: 'home-1',
-            userId: 'user-1',
-            role: MembershipRole.Member,
-            status: MembershipStatus.Active,
-            canManageHome: false,
-            canViewPantry: true,
-            canEditPantry: true,
-            canAddItems: true,
-            canRemoveItems: true,
-            canInviteOthers: false,
-            user: {
-              __typename: 'User',
-              id: 'user-1',
-            },
+            home: { __typename: 'Home', id: 'home-1' },
           },
           landingShoppingList: landing
             ? { __typename: 'ShoppingList', id: landing }

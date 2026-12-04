@@ -11,9 +11,7 @@ import {
 export const homeTypePolicies: TypePolicies = {
   Home: {
     fields: {
-      membersConnection: mergeConnectionByNodeId([]),
       invitesConnection: mergeConnectionByNodeId(),
-      pantriesConnection: mergeConnectionByNodeId([]),
       purchasesConnection: mergeConnectionByNodeId(),
     },
   },

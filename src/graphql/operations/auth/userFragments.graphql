@@ -15,24 +15,6 @@ fragment LoginUser on User {
   onBoarded
   createdAt
   defaultHomeId
-  defaultHome {
-    version
-    id
-    name
-    pantriesConnection(first: 20) {
-      edges {
-        node {
-          version
-          id
-          isDefault
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
   # The CURRENT user's profile is written here with the SAME shape
   # `GetUserProfile` reads. `returnPartialData` is false, so one missing field
   # makes that whole read incomplete and the Profile screen falls back to its

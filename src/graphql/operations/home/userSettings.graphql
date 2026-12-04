@@ -11,9 +11,10 @@ mutation MarkHomeAsDefault($input: MarkHomeAsDefaultInput!) {
           defaultHomeId
         }
       }
+      # The home's default pantry; its row is the feed's.
       defaultPantry {
+        version
         id
-        ...PantryReaders
       }
     }
     ... on Error {

@@ -31,11 +31,6 @@ import { useCrudOperations } from '#features/home/hooks/useCrudOperations';
 import { forgetHome } from '#domain/forgetHome';
 import { useMarkHomeAsDefault } from './useMarkHomeAsDefault';
 
-const removeFromMembers = createRemoveFromParentConnectionUpdater(
-  'Home',
-  'membersConnection',
-  'Membership',
-);
 const removeFromInvites = createRemoveFromParentConnectionUpdater(
   'Home',
   'invitesConnection',
@@ -70,9 +65,6 @@ const removalLanded = <TData>(data: TData | null | undefined) =>
  * refusal; each resolves whether it landed or queued. `onConflictRefresh`
  * re-reads the home when a member removal meets a newer version.
  */
-// Every member: a home seats 50 by default, and 100 is the API's largest page.
-const HOME_MEMBERS_PAGE = 100;
-
 export function useHomeMembership(
   homeId: string,
   { onConflictRefresh }: { onConflictRefresh?: () => void } = {},
@@ -96,14 +88,7 @@ export function useHomeMembership(
   // DELETES the field and blanks the card.
   const [updateMembershipMutation] = useMutation(UpdateMembershipDocument);
 
-  const [removeMemberMutation] = useMutation(RemoveMemberDocument, {
-    update(cache, { data }, { variables }) {
-      if (!variables || !removalLanded(data)) return;
-      removeFromMembers(cache, homeId, variables.input.id, {
-        evictItem: true,
-      });
-    },
-  });
+  const [removeMemberMutation] = useMutation(RemoveMemberDocument);
 
   const [revokeInviteMutation] = useMutation(DeleteHomeInviteDocument, {
     update(cache, { data }, { variables }) {
@@ -275,17 +260,13 @@ export function useHomeMembership(
       rotateJoinCodeMutation({ variables: { input: { id: homeId } } }),
     );
 
-  // Hand the home off to another member. The server flips the OWNER role; the
-  // response carries the refreshed membersConnection so roles update in-place.
+  // Hand the home off to another member. The server flips the OWNER role.
   const transferOwnership = async (newOwnerId: string) => {
     if (transferInFlight.current) return false;
     transferInFlight.current = true;
     const transferred = await settleWrite(TransferHomeOwnershipDocument, () =>
       transferOwnershipMutation({
-        variables: {
-          input: { id: homeId, newOwnerId },
-          members: HOME_MEMBERS_PAGE,
-        },
+        variables: { input: { id: homeId, newOwnerId } },
       }),
     );
     transferInFlight.current = false;

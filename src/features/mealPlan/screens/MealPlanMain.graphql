@@ -24,11 +24,6 @@ fragment MealPlanMain_mealPlan on MealPlan {
   endDate
   homeId
   version
-  home {
-    version
-    id
-    name
-  }
   # Direct owner — drives OWNER permission gating (see mealPlanPermissions).
   user {
     id

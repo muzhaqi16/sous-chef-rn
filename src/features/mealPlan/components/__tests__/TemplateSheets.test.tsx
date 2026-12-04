@@ -74,7 +74,6 @@ const template = (
   usageCount: 0,
   lastUsedAt: null,
   homeId: null,
-  home: null,
   user: { __typename: 'User', id: 'user-1' },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -120,7 +119,6 @@ describe('TemplateSheets', () => {
       template({
         homeId: 'home-1',
         user: { __typename: 'User', id: 'someone-else' },
-        home: { __typename: 'Home', version: 1, id: 'home-1', name: 'Family' },
       }),
     );
 

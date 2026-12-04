@@ -18,11 +18,7 @@ fragment MealPlanSettingsSheet_mealPlan on MealPlan {
   dietaryProfile {
     id
   }
-  home {
-    version
-    id
-    name
-  }
+  homeId
   createdBy {
     id
     displayName
@@ -37,7 +33,6 @@ fragment MealPlanSettingsSheet_mealPlan on MealPlan {
       node {
         version
         id
-        name
       }
     }
     pageInfo {

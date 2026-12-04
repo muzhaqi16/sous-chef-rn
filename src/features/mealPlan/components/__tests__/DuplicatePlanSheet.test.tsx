@@ -43,12 +43,6 @@ describe('DuplicatePlanSheet', () => {
     version: 1,
     createdAt: '2025-03-01T00:00:00.000Z',
     updatedAt: '2025-03-01T00:00:00.000Z',
-    home: {
-      __typename: 'Home',
-      version: 1,
-      id: 'home-1',
-      name: 'Test Home',
-    },
     user: {
       __typename: 'User',
       id: 'user-1',

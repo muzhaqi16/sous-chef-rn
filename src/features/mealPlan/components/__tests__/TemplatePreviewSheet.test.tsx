@@ -7,6 +7,8 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { t } from '#i18n';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
 import { TemplateCategory } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
@@ -77,6 +79,8 @@ jest.mock('#components/atoms/Icon', () => ({
   },
 }));
 
+holdListsInReplica();
+
 describe('TemplatePreviewSheet', () => {
   const mockTemplate: MealTemplateDisplayFragment = {
     __typename: 'MealTemplate',
@@ -93,12 +97,6 @@ describe('TemplatePreviewSheet', () => {
     homeId: 'home-1',
     createdAt: '2025-01-01T00:00:00.000Z',
     updatedAt: '2025-01-01T00:00:00.000Z',
-    home: {
-      __typename: 'Home',
-      version: 1,
-      id: 'home-1',
-      name: 'My Home',
-    },
     user: { __typename: 'User', id: 'user-1' },
   };
 
@@ -127,7 +125,8 @@ describe('TemplatePreviewSheet', () => {
     expect(screen.getByText('A healthy weekly plan')).toBeTruthy();
   });
 
-  it('renders the meta row with duration, servings, and home name', () => {
+  it("renders the meta row with duration, servings, and the home's name", () => {
+    holdHomes([{ id: 'home-1', name: 'My Home' }]);
     render(<TemplatePreviewSheet {...defaultProps} />);
     expect(screen.getByText('7 days · 4 servings · My Home')).toBeTruthy();
   });
@@ -246,8 +245,8 @@ describe('TemplatePreviewSheet', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('renders meta text without home name when home is null', () => {
-    const templateNoHome = { ...mockTemplate, home: null };
+  it('renders meta text without a home name for a personal template', () => {
+    const templateNoHome = { ...mockTemplate, homeId: null };
     render(
       <TemplatePreviewSheet {...defaultProps} template={templateNoHome} />,
     );

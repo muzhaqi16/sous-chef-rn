@@ -17,6 +17,7 @@ import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelecto
 import type { MealPlanDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
 import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
 import { useMealPlanList } from '#features/mealPlan/hooks/useMealPlans';
+import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import {
   filterMealPlans,
   hasMealPlanFilter,
@@ -69,6 +70,8 @@ export function useMealPlanSelectorConfig(
     listHeader,
   } = options;
   const personalLabel = t('mealPlanSelector.personalSubtitle');
+  const { homes } = useHomesRead();
+  const homeNames = new Map((homes ?? []).map(home => [home.id, home.name]));
 
   // A filter runs on the server so it reaches every plan, not the loaded pages.
   const debouncedSearch = useDebouncedValue(filters.search, SEARCH_DEBOUNCE_MS);
@@ -106,7 +109,10 @@ export function useMealPlanSelectorConfig(
           <Text role="caption" tone="secondary" style={styles.itemSubtext}>
             {formatPlanDateRange(item.startDate, item.endDate)} ·{' '}
             {t(MEAL_PLAN_TYPE_LABEL_KEYS[item.planType])}
-            {` · ${item.home?.name ?? personalLabel}`}
+            {` · ${
+              (item.homeId ? homeNames.get(item.homeId) : undefined) ??
+              personalLabel
+            }`}
           </Text>
         </View>
         {!!isSelected && <Icon name="checkmark" size="sm" tone="primary" />}

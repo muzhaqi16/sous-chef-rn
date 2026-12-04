@@ -15,13 +15,7 @@ import {
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 
-/** The rest of the node is completed from the SDL. */
-type JoinedHome = { __typename: 'Home'; id: string; name: string } | null;
-
-const joinMock = (
-  home: JoinedHome = null,
-  landingListId: string | null = null,
-) =>
+const joinMock = (landingListId: string | null = null) =>
   recordMock(JoinHomeByCodeDocument, {
     data: {
       joinHomeByCode: {
@@ -29,9 +23,8 @@ const joinMock = (
         membership: {
           __typename: 'Membership',
           id: 'member-2',
-          homeId: 'home-2',
+          home: { __typename: 'Home', id: 'home-2' },
         },
-        home,
         landingShoppingList: landingListId
           ? { __typename: 'ShoppingList', id: landingListId }
           : null,
@@ -50,10 +43,7 @@ afterEach(() => {
 // A code never undoes a removal: the person is told why, in the app's words,
 // and where to turn.
 it('sends the list a join link names, and answers the one the server opens', async () => {
-  const join = joinMock(
-    { __typename: 'Home', id: 'home-2', name: 'Home 2' },
-    'list-7',
-  );
+  const join = joinMock('list-7');
   const { result } = renderHookWithApollo(
     () => useJoinHomeByCode({ code: '', skip: true }),
     { cache: seedCache([]), operationMocks: [join.mock] },

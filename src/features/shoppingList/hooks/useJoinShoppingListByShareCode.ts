@@ -2,11 +2,16 @@ import { useMutation } from '@apollo/client/react';
 import { JoinShoppingListByShareCodeDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#utils/errors/mutationPayload';
+import { readInRow } from '#apollo/feed/readInRow';
+import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 
 interface JoinOutcome {
-  /** The list joined, or null when the code did not open one. */
+  /**
+   * The list joined, or null when the code did not open one; its name is empty
+   * when the feed has not read it in.
+   */
   shoppingList: { id: string; name: string } | null;
   /** What to tell the user; absent when the join worked. */
   body?: string;
@@ -44,9 +49,9 @@ export function useJoinShoppingListByShareCode() {
     }
     const joined = appliedPayload(settled.data)?.shoppingList;
     // A queued join reaches no server, so there is no list to open yet.
-    return joined
-      ? { shoppingList: joined }
-      : { shoppingList: null, body: failureMessage };
+    if (!joined) return { shoppingList: null, body: failureMessage };
+    const row = await readInRow(SHOPPING_LIST_TABLE, joined.id);
+    return { shoppingList: { id: joined.id, name: row?.name ?? '' } };
   };
 
   return { joinByShareCode };

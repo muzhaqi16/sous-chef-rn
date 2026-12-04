@@ -235,13 +235,13 @@ const BATCH_HISTORY = gql`
 `;
 
 // No connection the API pages by cursor has rows that select their owner, so
-// this one pages `membersConnection` as the cache would, which never checks
+// this one pages `invitesConnection` as the cache would, which never checks
 // arguments.
 const HOME_ROWS_SELECTING_HOME = gql`
   query HomeRows($after: String) {
     home(id: "home-1") {
       id
-      membersConnection(first: 2, after: $after) {
+      invitesConnection(first: 2, after: $after) {
         totalCount
         edges {
           cursor
@@ -300,8 +300,8 @@ const homeRows = connectionOn({
   query: HOME_ROWS_SELECTING_HOME,
   variables: {},
   parent: ['home', HOME],
-  field: 'membersConnection',
-  type: 'Membership',
+  field: 'invitesConnection',
+  type: 'HomeInvite',
 });
 
 /** Page `[a, b]`, then the last page `[c]`: every row held. */

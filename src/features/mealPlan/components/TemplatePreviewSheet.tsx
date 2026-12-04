@@ -36,6 +36,7 @@ import {
 } from './templatePreviewFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 import { templateSpan } from '#features/mealPlan/utils/templateSpan';
+import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 interface TemplatePreviewSheetProps {
   visible: boolean;
@@ -137,6 +138,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
   duplicating,
 }) => {
   const { t } = useTranslation();
+  const homeName = useHeldHome(template.homeId ?? null)?.name;
 
   const { groupedByDay, loading, error, hasResult, refetch } = useMealTemplate(
     template.id,
@@ -231,7 +233,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
               days: templateSpan(template.durationDays, groupedByDay),
               servings: template.defaultServings,
             })}
-            {template.home?.name ? ` · ${template.home.name}` : ''}
+            {homeName ? ` · ${homeName}` : ''}
           </Text>
           <Text role="label" tone="primary">
             {t(TEMPLATE_CATEGORY_LABEL_KEYS[template.category])}

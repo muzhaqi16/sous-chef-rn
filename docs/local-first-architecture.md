@@ -90,6 +90,12 @@ kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnam
   write replays and converges, so a miss costs a send. `applied` speaks for a row, not a write.
 - **No event stream runs beside the feed**: its pokes are the one subscription, and what it does not
   hold yet (meal plans, the account) is read again on a resync.
+- **A held row has one copy.** A document answered into Apollo's cache selects a replica type's key
+  (`id`, `version`) and what the server computes beside it, never a column the rows hold
+  (`cacheTierSelectsNoRowFields.test.ts`). An online write of held rows names them, and the server's
+  poke for it names this device, so `onlineWriteCatchUpLink` catches the feed up after it; a joined
+  home or list is awaited with `readInRow`. What an invite names is exempt: the invitee holds no row
+  of it.
 - **A signal is taken up before its request is sent**, so one landing during a pull or a scopes read
   costs another, and a failed request puts it back. Cleared after the answer, a poke landing while a
   pull was out was lost until the next trigger.
