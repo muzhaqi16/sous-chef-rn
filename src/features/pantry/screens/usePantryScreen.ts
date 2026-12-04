@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from '#i18n';
 
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
@@ -12,6 +12,7 @@ import {
   filterByLocation,
 } from '#features/pantry/utils/pantryFilters';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
+import { endSpansAtPaint, startSpan } from '#utils/measureMarks';
 import { useDataState } from '#hooks/data/useDataState';
 import type { ChipOption } from '#components/molecules/ChipScrollRow';
 import { getDefaultPantryTabs } from '#features/pantry/components/pantryDisplay/constants';
@@ -169,8 +170,13 @@ export function usePantryScreen() {
 
   // Handle location filter change
   const handleLocationFilterChange = (filter: LocationFilter) => {
+    startSpan(`pantryFilter:${filter}`);
     setLocationFilter(filter);
   };
+  // A measuring build's filter span ends once the tab's rows paint.
+  useEffect(() => {
+    endSpansAtPaint('filterToPaint', 'pantryFilter', [{ id: locationFilter }]);
+  }, [locationFilter]);
 
   // Set by this refresh only: a resync refetches the same query unseen.
   const [isRefreshing, setRefreshing] = useState(false);
