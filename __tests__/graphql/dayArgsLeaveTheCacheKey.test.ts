@@ -19,12 +19,6 @@ import {
 import { makeCache } from '#apollo/cache';
 import { OPERATION_ROOT_DIRS } from '#/test-utils/sourceRoots';
 
-/**
- * Names what covers a date rather than a figure that ages: yesterday's answer
- * can be wrong today, and `useMealPlans` finds the plan in the list on a miss.
- */
-const ANSWERS_FOR_ITS_DATE = new Set(['Query.currentMealPlan']);
-
 const REPO_ROOT = path.join(__dirname, '..', '..');
 
 const filesUnder = (dir: string): string[] =>
@@ -86,10 +80,6 @@ describe('a date stays out of the cache key', () => {
   });
 
   it('keeps every other dated field through midnight', () => {
-    expect(
-      fields.filter(
-        field => !ANSWERS_FOR_ITS_DATE.has(field) && dayEntersTheKey(field),
-      ),
-    ).toEqual([]);
+    expect(fields.filter(dayEntersTheKey)).toEqual([]);
   });
 });

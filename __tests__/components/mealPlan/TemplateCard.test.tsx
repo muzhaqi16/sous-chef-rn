@@ -1,102 +1,78 @@
-'use no memo';
-
 import React from 'react';
-import { userEvent } from '@testing-library/react-native';
-import { TemplateCategory } from '../../../src/graphql/generated/schemaTypes';
-import {
-  MealTemplateDisplayFragmentDoc,
-  type MealTemplateDisplayFragment,
-} from '../../../src/features/mealPlan/graphql/mealPlanFragments.generated';
-import {
-  renderWithApollo,
-  seedCache,
-  toFragmentRef,
-} from '#/test-utils/apolloMockProvider';
-import { TemplateCard } from '../../../src/features/mealPlan/components/TemplateCard';
+import { screen, userEvent } from '@testing-library/react-native';
+import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { operationLog } from '#/test-utils/operationLog';
+import { templateRow } from '#/test-utils/fixtures/mealPlanFixtures';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { MealTemplateUsageDocument } from '#features/mealPlan/hooks/useMealTemplateUsage.generated';
+import { TemplateCard } from '#features/mealPlan/components/TemplateCard';
 
-/** A strict cell: the template is read from the cache, the prop is its key. */
-const renderCard = (
-  template: MealTemplateDisplayFragment | null,
-  onPress: (template: MealTemplateDisplayFragment) => void,
-) =>
-  renderWithApollo(
-    <TemplateCard
-      template={toFragmentRef<typeof MealTemplateDisplayFragmentDoc>({
-        __typename: 'MealTemplate',
-        id: 't1',
-      })}
-      onPress={onPress}
-    />,
-    {
-      cache: seedCache(
-        template
-          ? [
-              {
-                data: template,
-                fragment: MealTemplateDisplayFragmentDoc,
-                fragmentName: 'MealTemplateDisplay',
-              },
-            ]
-          : [],
-      ),
-    },
-  );
+holdListsInReplica();
 
-const makeTemplate = (
-  overrides: Partial<MealTemplateDisplayFragment> = {},
-): MealTemplateDisplayFragment => ({
-  __typename: 'MealTemplate',
-  version: 1,
+let log = operationLog();
+beforeEach(() => {
+  log = operationLog();
+});
+
+const template = templateRow({
   id: 't1',
   name: 'Weekly Dinner Plan',
   description: 'A balanced dinner plan',
-  category: TemplateCategory.Weekly,
   durationDays: 7,
   defaultServings: 4,
-  usageCount: 3,
-  tags: ['healthy', 'quick'],
-  lastUsedAt: null,
-  homeId: null,
-  createdAt: '2025-01-01T00:00:00.000Z',
-  updatedAt: '2025-01-01T00:00:00.000Z',
-  user: { __typename: 'User', id: 'u1' },
-  ...overrides,
 });
 
+/** The server's count of plans made from the template, read online. */
+const usage = (usageCount: number) =>
+  recordMock(MealTemplateUsageDocument, {
+    data: {
+      mealTemplate: { __typename: 'MealTemplate', id: 't1', usageCount },
+    },
+  });
+
+const renderCard = (onPress = jest.fn(), shown = template) =>
+  renderWithApollo(<TemplateCard template={shown} onPress={onPress} />, {
+    links: [log.link],
+    operationMocks: [usage(3).mock],
+  });
+
 describe('TemplateCard', () => {
-  const onPress = jest.fn();
+  it('renders the name and description from its row', () => {
+    renderCard();
 
-  it('renders template name', () => {
-    const { getByText } = renderCard(makeTemplate(), onPress);
-    expect(getByText('Weekly Dinner Plan')).toBeTruthy();
-  });
-
-  it('renders description', () => {
-    const { getByText } = renderCard(makeTemplate(), onPress);
-    expect(getByText('A balanced dinner plan')).toBeTruthy();
-  });
-
-  it('shows usage count', () => {
-    const { getByText } = renderCard(makeTemplate(), onPress);
-    expect(getByText('Used 3x')).toBeTruthy();
+    expect(screen.getByText('Weekly Dinner Plan')).toBeTruthy();
+    expect(screen.getByText('A balanced dinner plan')).toBeTruthy();
   });
 
   it('renders duration and servings meta', () => {
-    const { getByText } = renderCard(makeTemplate(), onPress);
-    expect(getByText('7 days')).toBeTruthy();
-    expect(getByText('4 servings')).toBeTruthy();
+    renderCard();
+
+    expect(screen.getByText('7 days')).toBeTruthy();
+    expect(screen.getByText('4 servings')).toBeTruthy();
   });
 
-  it('calls onPress when pressed', async () => {
-    const user = userEvent.setup();
-    const template = makeTemplate();
-    const { getByText } = renderCard(template, onPress);
-    await user.press(getByText('Weekly Dinner Plan'));
+  it('shows the usage count once the server answers', async () => {
+    renderCard();
+    await log.landed(MealTemplateUsageDocument);
+
+    expect(screen.getByText('Used 3x')).toBeTruthy();
+  });
+
+  it('names the home a shared template belongs to', () => {
+    holdHomes([{ id: 'home-1', name: 'Beach House' }]);
+
+    renderCard(jest.fn(), { ...template, homeId: 'home-1' });
+
+    expect(screen.getByText(/Beach House/)).toBeTruthy();
+  });
+
+  it('calls onPress with the template when pressed', async () => {
+    const onPress = jest.fn();
+    renderCard(onPress);
+
+    await userEvent.setup().press(screen.getByText('Weekly Dinner Plan'));
+
     expect(onPress).toHaveBeenCalledWith(template);
-  });
-
-  it('renders nothing while the template is not completely cached', () => {
-    const { queryByText } = renderCard(null, onPress);
-    expect(queryByText('Weekly Dinner Plan')).toBeNull();
   });
 });

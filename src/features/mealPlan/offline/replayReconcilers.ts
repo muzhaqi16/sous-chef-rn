@@ -1,12 +1,23 @@
 /**
- * A meal replay the server answered with a row other than the one it named: the
- * writes queued behind it move onto that row, and a delete of a meal the server
- * does not have is settled. The rest is `commit`.
+ * A meal replay the server answered with a row other than the one it named,
+ * and deletes of rows the server does not have.
  */
-import { extractMutationPayload } from '#utils/errors/mutationPayload';
+import { heldUnder } from '#apollo/feed/rowFeed';
+import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
+import {
+  MEAL_PLAN_ITEM_TABLE,
+  MEAL_PLAN_TABLE,
+} from '#entities/mealPlan/mealPlanRows.generated';
+import {
+  MEAL_TEMPLATE_ITEM_TABLE,
+  MEAL_TEMPLATE_TABLE,
+} from '#entities/mealPlan/mealTemplateRows.generated';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
+import type { RowStore } from '#replica/rowStore';
+import type { RowKey } from '#replica/rowWrites';
+import { extractMutationPayload } from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
-import { safeEvict } from '#apollo/utils/cacheUpdaters';
 
 /**
  * A replayed recipe meal converges on the (plan, date, meal type, recipe) key,
@@ -29,17 +40,36 @@ export const reconcileCreateMealPlanItemReplay: ReplayReconcilerTable[string] =
     });
   };
 
-/** A delete of a row the server does not have: only its record goes. */
+/** A plan's row and its meals', the server's copies a pending write shadows included. */
+export const rowsOfMealPlan = (store: RowStore, id: string): RowKey[] => [
+  { table: MEAL_PLAN_TABLE.name, id },
+  ...heldUnder(store, MEAL_PLAN_ITEM_TABLE.name, 'mealPlanId', [id]),
+];
+
+/** A template's row and its meals', the same way. */
+export const rowsOfMealTemplate = (store: RowStore, id: string): RowKey[] => [
+  { table: MEAL_TEMPLATE_TABLE.name, id },
+  ...heldUnder(store, MEAL_TEMPLATE_ITEM_TABLE.name, 'templateId', [id]),
+];
+
+/** A delete of a row the server does not have: the server's copies go too. */
 const settleGone =
-  (typename: string): ReplayReconcilerTable[string] =>
-  (cache, variables) => {
-    const input: unknown = variables.input;
-    if (isRecord(input) && typeof input.id === 'string') {
-      safeEvict(cache, typename, input.id);
-    }
+  (
+    rowsOf: (store: RowStore, id: string) => RowKey[],
+  ): ReplayReconcilerTable[string] =>
+  (_cache, variables) => {
+    const id = inputIdOf(variables);
+    const store = heldReplica();
+    if (!id || !store) return;
+    heldReplicaWrites()?.applyServer({ removed: rowsOf(store, id) });
   };
 
-export const settleGoneMealPlanItem = settleGone('MealPlanItem');
+export const settleGoneMealPlanItem = settleGone((_store, id) => [
+  { table: MEAL_PLAN_ITEM_TABLE.name, id },
+]);
 /** Also a plan deleted for good before plans were kept, or never reached. */
-export const settleGoneMealPlan = settleGone('MealPlan');
-export const settleGoneMealTemplate = settleGone('MealTemplate');
+export const settleGoneMealPlan = settleGone(rowsOfMealPlan);
+export const settleGoneMealTemplate = settleGone(rowsOfMealTemplate);
+export const settleGoneMealTemplateItem = settleGone((_store, id) => [
+  { table: MEAL_TEMPLATE_ITEM_TABLE.name, id },
+]);

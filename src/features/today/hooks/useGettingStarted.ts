@@ -10,6 +10,7 @@ import { onTutorialEvent } from '#domain/tutorialEvents';
 import { Telemetry } from '#services/telemetry';
 import type { GuideItem } from '#domain/guides';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
+import { useHomeHasPlannedMeal } from '#features/mealPlan/hooks/useHomeHasPlannedMeal';
 import { GettingStartedDocument } from './useGettingStarted.generated';
 
 /** The first things worth doing, in the order the card lists them. */
@@ -66,9 +67,8 @@ export function useGettingStarted({
   // failed read leaves each item as the device holds it, never undone.
   const { data, error } = useQuery(
     GettingStartedDocument,
-    showing && !acknowledging && isFocused && homeId
+    showing && !acknowledging && isFocused
       ? {
-          variables: { homeId },
           fetchPolicy: 'cache-and-network',
           nextFetchPolicy: 'cache-first',
         }
@@ -77,10 +77,7 @@ export function useGettingStarted({
   useApolloErrorLogger(GettingStartedDocument, error);
 
   const seen = new Set(record?.done ?? []);
-  const plannedMeal =
-    data?.mealPlans.edges.some(
-      ({ node }) => (node.mealPlanItemsConnection.totalCount ?? 0) > 0,
-    ) ?? false;
+  const plannedMeal = useHomeHasPlannedMeal(showing ? homeId : null);
   const doneNow: Record<GettingStartedItem, boolean> = {
     stock: (pantryItemCount ?? 0) > 0,
     shop: false,

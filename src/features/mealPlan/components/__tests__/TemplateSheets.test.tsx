@@ -1,17 +1,15 @@
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
-import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
-import {
-  MembershipRole,
-  TemplateCategory,
-} from '#graphql/generated/schemaTypes';
+import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
+import { MembershipRole } from '#graphql/generated/schemaTypes';
+import { templateRow } from '#/test-utils/fixtures/mealPlanFixtures';
 import { TemplateSheets } from '../TemplateSheets';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 interface PreviewProps {
   visible: boolean;
-  template: MealTemplateDisplayFragment | null;
+  template: MealTemplateRow | null;
   onEdit?: (templateId: string) => void;
   onDelete?: (templateId: string) => void;
   onDuplicate?: (templateId: string, newName: string) => Promise<void>;
@@ -19,7 +17,7 @@ interface PreviewProps {
 
 const previewRenders: PreviewProps[] = [];
 const browserRenders: {
-  onSelectTemplate: (template: MealTemplateDisplayFragment) => void;
+  onSelectTemplate: (template: MealTemplateRow) => void;
 }[] = [];
 
 jest.mock('../TemplatePreviewSheet', () => ({
@@ -59,26 +57,13 @@ jest.mock('#store/useAppStore', () => ({
 
 holdListsInReplica();
 
-const template = (
-  overrides: Partial<MealTemplateDisplayFragment> = {},
-): MealTemplateDisplayFragment => ({
-  __typename: 'MealTemplate',
-  version: 1,
-  id: 'tmpl-1',
-  name: 'Weekly Healthy',
-  description: null,
-  category: TemplateCategory.Weekly,
-  durationDays: 7,
-  defaultServings: 2,
-  tags: [],
-  usageCount: 0,
-  lastUsedAt: null,
-  homeId: null,
-  user: { __typename: 'User', id: 'user-1' },
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  ...overrides,
-});
+const template = (overrides: Partial<MealTemplateRow> = {}): MealTemplateRow =>
+  templateRow({
+    id: 'tmpl-1',
+    name: 'Weekly Healthy',
+    user: { __typename: 'User', id: 'user-1' },
+    ...overrides,
+  });
 
 const lastPreview = () => {
   const props = previewRenders[previewRenders.length - 1];
@@ -86,7 +71,7 @@ const lastPreview = () => {
   return props;
 };
 
-const openPreview = (selected: MealTemplateDisplayFragment) => {
+const openPreview = (selected: MealTemplateRow) => {
   const browser = browserRenders[browserRenders.length - 1];
   if (!browser) throw new Error('the browser sheet never rendered');
   act(() => browser.onSelectTemplate(selected));

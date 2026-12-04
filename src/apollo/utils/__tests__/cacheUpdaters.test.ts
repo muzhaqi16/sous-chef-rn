@@ -1,8 +1,6 @@
 import { gql, type ApolloCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import {
-  createAddToQueryConnectionUpdater,
-  createRemoveFromQueryConnectionUpdater,
   createAddToParentConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
   createRemoveFromMeConnectionUpdater,
@@ -100,303 +98,6 @@ function invokeFieldModifier(
   const fields = modifyCall[0].fields;
   return fields[fieldName](existingValue, helpers);
 }
-
-// ---------------------------------------------------------------------------
-// createAddToQueryConnectionUpdater
-// ---------------------------------------------------------------------------
-
-describe('createAddToQueryConnectionUpdater', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('adds a new edge at the start by default', () => {
-    const addToShoppingLists = createAddToQueryConnectionUpdater<Entity>(
-      'shoppingLists',
-      'ShoppingList',
-    );
-    const cache = createMockCache();
-    const newItem = {
-      id: 'sl-1',
-      __typename: 'ShoppingList',
-      name: 'Groceries',
-    };
-
-    addToShoppingLists(cache, newItem);
-
-    const helpers = createFieldHelpers();
-    const existingConnection = {
-      edges: [
-        {
-          __typename: 'ShoppingListEdge',
-          node: { __ref: 'ShoppingList:sl-2' },
-          cursor: 'c1',
-        },
-      ],
-      totalCount: 1,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'shoppingLists',
-      existingConnection,
-      helpers,
-    );
-
-    expect(result.edges).toHaveLength(2);
-    expect(result.edges[0].__typename).toBe('ShoppingListEdge');
-    expect(result.edges[0].cursor).toBe('');
-    expect(result.totalCount).toBe(2);
-  });
-
-  it('adds a new edge at the end when position is end', () => {
-    const addToLists = createAddToQueryConnectionUpdater<Entity>(
-      'lists',
-      'List',
-    );
-    const cache = createMockCache();
-
-    addToLists(
-      cache,
-      { id: 'l-1', __typename: 'List' },
-      {
-        position: 'end',
-      },
-    );
-
-    const helpers = createFieldHelpers();
-    const existingConnection = {
-      edges: [{ node: { __ref: 'List:l-0' } }],
-      totalCount: 1,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'lists',
-      existingConnection,
-      helpers,
-    );
-
-    expect(result.edges).toHaveLength(2);
-    expect(result.edges[1].__typename).toBe('ListEdge');
-  });
-
-  it('prevents duplicates by default', () => {
-    const addToLists = createAddToQueryConnectionUpdater<Entity>(
-      'lists',
-      'List',
-    );
-    const cache = createMockCache();
-
-    addToLists(cache, { id: 'l-1', __typename: 'List' });
-
-    const helpers = createFieldHelpers();
-    helpers.readField.mockImplementation((field: string) => {
-      if (field === 'id') return 'l-1';
-      return undefined;
-    });
-    const existingConnection = {
-      edges: [{ node: { __ref: 'List:l-1' } }],
-      totalCount: 1,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'lists',
-      existingConnection,
-      helpers,
-    );
-
-    expect(result).toBe(existingConnection);
-  });
-
-  it('returns existing connection when toReference returns undefined', () => {
-    const addToLists = createAddToQueryConnectionUpdater<Entity>(
-      'lists',
-      'List',
-    );
-    const cache = createMockCache();
-
-    addToLists(cache, { id: 'l-1', __typename: 'List' });
-
-    const helpers = createFieldHelpers();
-    helpers.toReference.mockReturnValue(undefined);
-    const existingConnection = { edges: [], totalCount: 0 };
-    const result = invokeFieldModifier(
-      cache,
-      'lists',
-      existingConnection,
-      helpers,
-    );
-
-    expect(result).toBe(existingConnection);
-  });
-
-  // A record without `totalCount` never selected it; introducing one would turn
-  // the next query that does select it into a cache hit.
-  it('does not introduce totalCount on a connection that has none', () => {
-    const addToLists = createAddToQueryConnectionUpdater<Entity>(
-      'lists',
-      'List',
-    );
-    const cache = createMockCache();
-
-    addToLists(cache, { id: 'l-1', __typename: 'List' });
-
-    const helpers = createFieldHelpers();
-    const result = invokeFieldModifier(cache, 'lists', {}, helpers);
-
-    expect(result.edges).toHaveLength(1);
-    expect('totalCount' in result).toBe(false);
-  });
-
-  it('bumps a totalCount the record already holds', () => {
-    const addToLists = createAddToQueryConnectionUpdater<Entity>(
-      'lists',
-      'List',
-    );
-    const cache = createMockCache();
-
-    addToLists(cache, { id: 'l-1', __typename: 'List' });
-
-    const helpers = createFieldHelpers();
-    const result = invokeFieldModifier(
-      cache,
-      'lists',
-      { edges: [], totalCount: 5 },
-      helpers,
-    );
-
-    expect(result.totalCount).toBe(6);
-  });
-
-  // A connection the server returned as `null` is stored as `null`, which the
-  // parameter default does not replace. Apollo reads a modifier returning
-  // `undefined` over it as a delete, so "leave alone" must hand back the null.
-  it('treats a null-stored connection as empty and never deletes it', () => {
-    const addToLists = createAddToQueryConnectionUpdater<Entity>(
-      'lists',
-      'List',
-    );
-    const cache = createMockCache();
-
-    addToLists(cache, { id: 'l-1', __typename: 'List' });
-
-    const added = invokeFieldModifier(
-      cache,
-      'lists',
-      null,
-      createFieldHelpers(),
-    );
-    expect(added.edges).toHaveLength(1);
-
-    const skipping = createFieldHelpers();
-    skipping.toReference.mockReturnValue(undefined);
-    expect(invokeFieldModifier(cache, 'lists', null, skipping)).toBeNull();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// createRemoveFromQueryConnectionUpdater
-// ---------------------------------------------------------------------------
-
-describe('createRemoveFromQueryConnectionUpdater', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('removes the edge with the matching id', () => {
-    const removeFromRecipes = createRemoveFromQueryConnectionUpdater(
-      'recipes',
-      'Recipe',
-    );
-    const cache = createMockCache();
-
-    removeFromRecipes(cache, 'r-1');
-
-    const helpers = createFieldHelpers();
-    helpers.readField.mockImplementation((field: string, ref: MockRef) => {
-      if (field === 'id' && ref?.__ref === 'Recipe:r-1') return 'r-1';
-      if (field === 'id' && ref?.__ref === 'Recipe:r-2') return 'r-2';
-      return undefined;
-    });
-
-    const existingConnection = {
-      edges: [
-        { node: { __ref: 'Recipe:r-1' } },
-        { node: { __ref: 'Recipe:r-2' } },
-      ],
-      totalCount: 2,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'recipes',
-      existingConnection,
-      helpers,
-    );
-
-    expect(result.edges).toHaveLength(1);
-    expect(result.totalCount).toBe(1);
-  });
-
-  it('clamps totalCount to 0', () => {
-    const remove = createRemoveFromQueryConnectionUpdater('items', 'Item');
-    const cache = createMockCache();
-
-    remove(cache, 'i-1');
-
-    const helpers = createFieldHelpers();
-    helpers.readField.mockReturnValue('i-1');
-
-    const existingConnection = {
-      edges: [{ node: { __ref: 'Item:i-1' } }],
-      totalCount: 0,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'items',
-      existingConnection,
-      helpers,
-    );
-
-    expect(result.totalCount).toBe(0);
-  });
-
-  it('evicts the item and runs gc when evictItem is true', () => {
-    const remove = createRemoveFromQueryConnectionUpdater('recipes', 'Recipe');
-    const cache = createMockCache();
-
-    remove(cache, 'r-1', { evictItem: true });
-
-    expect(cache.evict).toHaveBeenCalledWith({ id: 'Recipe:r-1' });
-    expect(cache.gc).toHaveBeenCalled();
-  });
-
-  it('does not evict by default', () => {
-    const remove = createRemoveFromQueryConnectionUpdater('recipes', 'Recipe');
-    const cache = createMockCache();
-
-    remove(cache, 'r-1');
-
-    expect(cache.evict).not.toHaveBeenCalled();
-    expect(cache.gc).not.toHaveBeenCalled();
-  });
-
-  it('leaves the connection untouched when no edge matches', () => {
-    const remove = createRemoveFromQueryConnectionUpdater('recipes', 'Recipe');
-    const cache = createMockCache();
-
-    remove(cache, 'r-9');
-
-    const helpers = createFieldHelpers();
-    helpers.readField.mockReturnValue('r-1');
-    const existingConnection = {
-      edges: [{ node: { __ref: 'Recipe:r-1' } }],
-      totalCount: 5,
-    };
-
-    expect(
-      invokeFieldModifier(cache, 'recipes', existingConnection, helpers),
-    ).toBe(existingConnection);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // createAddToParentConnectionUpdater
@@ -866,64 +567,69 @@ describe('skipUnmatchedFilterVariants', () => {
   const skip = skipUnmatchedFilterVariants({ category: 'DINNER' });
 
   it('writes into the unfiltered variant', () => {
-    expect(skip('mealTemplates')).toBe(false);
-    expect(skip('mealTemplates({})')).toBe(false);
+    expect(skip('recipesConnection')).toBe(false);
+    expect(skip('recipesConnection({})')).toBe(false);
   });
 
   it('treats empty filter values as unfiltered', () => {
     expect(
-      skip('mealTemplates({"filters":{"category":null,"search":""}})'),
+      skip('recipesConnection({"filters":{"category":null,"search":""}})'),
     ).toBe(false);
-    expect(skip('mealTemplates({"filters":{"tags":[]}})')).toBe(false);
+    expect(skip('recipesConnection({"filters":{"tags":[]}})')).toBe(false);
   });
 
   it('writes into a filtered variant the entity matches', () => {
-    expect(skip('mealTemplates({"filters":{"category":"DINNER"}})')).toBe(
+    expect(skip('recipesConnection({"filters":{"category":"DINNER"}})')).toBe(
       false,
     );
   });
 
   // The bug this exists for: a cache.modify fans out across every keyArgs
-  // variant, so a DINNER template was landing in the BREAKFAST list.
+  // variant, so a DINNER entity was landing in the BREAKFAST list.
   it('skips a filtered variant the entity does not match', () => {
-    expect(skip('mealTemplates({"filters":{"category":"BREAKFAST"}})')).toBe(
-      true,
-    );
+    expect(
+      skip('recipesConnection({"filters":{"category":"BREAKFAST"}})'),
+    ).toBe(true);
   });
 
   // Replicating the server's search matching client-side is how a cache write
   // starts disagreeing with the next read.
   it('skips any filter it cannot evaluate', () => {
-    expect(skip('mealTemplates({"filters":{"search":"pasta"}})')).toBe(true);
-    expect(skip('mealTemplates({"filters":{"minDuration":3}})')).toBe(true);
+    expect(skip('recipesConnection({"filters":{"search":"pasta"}})')).toBe(
+      true,
+    );
+    expect(skip('recipesConnection({"filters":{"minDuration":3}})')).toBe(true);
     expect(
-      skip('mealTemplates({"filters":{"category":"DINNER","search":"pasta"}})'),
+      skip(
+        'recipesConnection({"filters":{"category":"DINNER","search":"pasta"}})',
+      ),
     ).toBe(true);
   });
 
   it('skips when the args cannot be parsed', () => {
-    expect(skip('mealTemplates({not json)')).toBe(true);
-    expect(skip('mealTemplates:{not json')).toBe(true);
+    expect(skip('recipesConnection({not json)')).toBe(true);
+    expect(skip('recipesConnection:{not json')).toBe(true);
   });
 
-  // Both production consumers (`mealTemplates`, `User.notificationsConnection`)
-  // are array-`keyArgs` fields, which Apollo writes in the COLON form. A guard
-  // that only finds `(` never skips a real variant.
+  // An array-`keyArgs` field is written in the COLON form. A guard that only
+  // finds `(` never skips a real variant.
   it('reads the colon form an array-keyArgs field is stored under', () => {
-    expect(skip('mealTemplates:{"filters":{"category":"DINNER"}}')).toBe(false);
-    expect(skip('mealTemplates:{"filters":{"category":"BREAKFAST"}}')).toBe(
+    expect(skip('recipesConnection:{"filters":{"category":"DINNER"}}')).toBe(
+      false,
+    );
+    expect(skip('recipesConnection:{"filters":{"category":"BREAKFAST"}}')).toBe(
       true,
     );
-    expect(skip('mealTemplates:{"filters":{"search":"pasta"}}')).toBe(true);
-    expect(skip('mealTemplates:{"filters":{}}')).toBe(false);
+    expect(skip('recipesConnection:{"filters":{"search":"pasta"}}')).toBe(true);
+    expect(skip('recipesConnection:{"filters":{}}')).toBe(false);
   });
 
   it('sees the storeFieldName Apollo writes for a real keyArgs field', () => {
     const cache = makeCache();
     seedQuery(cache, {
       query: gql`
-        query FilterVariantProbe($filters: MealTemplateFilters) {
-          mealTemplates(filters: $filters) {
+        query FilterVariantProbe($filters: ItemFilters) {
+          items(filters: $filters) {
             totalCount
             edges {
               node {
@@ -933,10 +639,10 @@ describe('skipUnmatchedFilterVariants', () => {
           }
         }
       `,
-      variables: { filters: { category: 'DINNER' } },
+      variables: { filters: { hasParent: true } },
       data: {
-        mealTemplates: {
-          __typename: 'MealTemplateConnection',
+        items: {
+          __typename: 'ItemConnection',
           totalCount: 0,
           edges: [],
         },
@@ -946,7 +652,7 @@ describe('skipUnmatchedFilterVariants', () => {
     const seen: string[] = [];
     cache.modify({
       fields: {
-        mealTemplates(existing, { storeFieldName }) {
+        items(existing, { storeFieldName }) {
           seen.push(storeFieldName);
           return existing;
         },
@@ -954,10 +660,12 @@ describe('skipUnmatchedFilterVariants', () => {
     });
 
     const [storeFieldName] = seen;
-    expect(storeFieldName).toMatch(/^mealTemplates:\{/);
-    expect(skip(storeFieldName!)).toBe(false);
+    expect(storeFieldName).toMatch(/^items:\{/);
     expect(
-      skipUnmatchedFilterVariants({ category: 'LUNCH' })(storeFieldName!),
+      skipUnmatchedFilterVariants({ hasParent: true })(storeFieldName!),
+    ).toBe(false);
+    expect(
+      skipUnmatchedFilterVariants({ hasParent: false })(storeFieldName!),
     ).toBe(true);
   });
 });

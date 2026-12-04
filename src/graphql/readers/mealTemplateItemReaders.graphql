@@ -7,12 +7,9 @@ fragment MealTemplateItemReaders on MealTemplateItem {
   notes
   recipe {
     id
-    imageUrl
-    name
-    servings
-    totalTimeMinutes
     version
   }
   servings
+  templateId
   version
 }

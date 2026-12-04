@@ -12,12 +12,6 @@ fragment MealPlanReaders on MealPlan {
   createdAt
   createdBy {
     id
-    displayName
-    profile {
-      id
-      avatar
-      displayName
-    }
   }
   description
   dietaryProfile {
@@ -75,12 +69,8 @@ fragment MealPlanReaders on MealPlan {
     totalProtein
   }
   planType
-  servings
+  planServings: servings
   startDate
-  totalCalories
-  totalCarbs
-  totalFat
-  totalProtein
   updatedAt
   user {
     id

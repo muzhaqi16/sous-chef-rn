@@ -3,7 +3,6 @@ import React from 'react';
 import { render, screen, userEvent } from '@testing-library/react-native';
 import { MealType } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
-import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { AddToMealPlanSheet } from '../AddToMealPlanSheet';
 
 const mockAddRecipe = jest.fn(() => Promise.resolve(true));
@@ -24,10 +23,6 @@ const mockPlanState = () => ({
 
 jest.mock('#features/mealPlan/hooks/useAddRecipeToMealPlan', () => ({
   useAddRecipeToMealPlan: jest.fn(() => mockPlanState()),
-}));
-
-jest.mock('#features/mealPlan/hooks/useMealPlans', () => ({
-  useMealPlans: jest.fn(),
 }));
 
 const mockSelectedDate = new Date('2024-01-03');
@@ -123,12 +118,6 @@ describe('AddToMealPlanSheet', () => {
     expect(mockAddRecipe).toHaveBeenCalledWith(
       expect.objectContaining({ mealType: MealType.Snack }),
     );
-  });
-
-  // So an opening finds the plans held rather than saying there are none.
-  it('reads the plans while closed', () => {
-    render(<AddToMealPlanSheet {...defaultProps} visible={false} />);
-    expect(useMealPlans).toHaveBeenCalledWith({ fetchPolicy: 'cache-first' });
   });
 
   it('shows warning when no active plan', () => {

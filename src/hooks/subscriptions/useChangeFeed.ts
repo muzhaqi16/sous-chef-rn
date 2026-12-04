@@ -28,6 +28,8 @@ const FEED_KINDS: SyncScopeKind[] = [
   SyncScopeKind.ShoppingList,
   SyncScopeKind.Pantry,
   SyncScopeKind.Home,
+  SyncScopeKind.MealPlan,
+  SyncScopeKind.MealTemplate,
 ];
 
 /**

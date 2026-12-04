@@ -9,12 +9,10 @@ import { StyleSheet } from 'react-native-unistyles';
 import { parseISO } from 'date-fns';
 import { NutritionSummaryCard } from './NutritionSummaryCard';
 import { Icon } from '#components/atoms/Icon';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
-import {
-  MealPlanSettingsSheet_MealPlanFragmentDoc,
-  type MealPlanSettingsSheet_MealPlanFragment,
-} from './MealPlanSettingsSheet.generated';
+import type { MealPlanRow } from '#entities/mealPlan/mealPlanRows.generated';
+import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
+import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
+import { useUser } from '#store/useAppStore';
 import type { MealPlanPermissions } from '#features/mealPlan/utils/mealPlanPermissions';
 import { useDietaryProfile } from '#features/profile/hooks/useDietaryProfile';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
@@ -30,10 +28,9 @@ import { useGeneratedListNames } from './useGeneratedListNames';
 
 interface MealPlanSettingsSheetProps {
   visible: boolean;
-  mealPlanRef:
-    | FragmentType<typeof MealPlanSettingsSheet_MealPlanFragmentDoc>
-    | MealPlanSettingsSheet_MealPlanFragment
-    | null;
+  mealPlan: MealPlanRow | null;
+  /** What the server computes over the plan, read online. */
+  figures: MealPlanFigures;
   permissions: MealPlanPermissions;
   onClose: () => void;
   onDuplicate: () => void;
@@ -89,7 +86,8 @@ function ActionItem({
 
 export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   visible,
-  mealPlanRef,
+  mealPlan,
+  figures,
   permissions,
   onClose,
   onDuplicate,
@@ -100,23 +98,12 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   const { t } = useTranslation();
   const money = useMoney();
 
-  // Per-entity cache subscription: re-renders only when this MealPlan's
-  // fields change. Falls back to the source prop on cache miss.
-  const fragmentResult = useFragment({
-    fragment: MealPlanSettingsSheet_MealPlanFragmentDoc,
-    fragmentName: 'MealPlanSettingsSheet_mealPlan',
-    from: mealPlanRef,
-  });
-  // The ref production passes is masked to `{ __typename, id }`. Cast to the
-  // full fragment it has none of the fields the render reads, so an incomplete
-  // read — the plan just deleted — is absent, not a partial plan.
-  const mealPlan = fragmentResult.complete ? fragmentResult.data : null;
   const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
-  const generatedLists = useGeneratedListNames(
-    mealPlan?.generatedShoppingListsConnection.edges.map(
-      ({ node }) => node.id,
-    ) ?? [],
-  );
+  const generatedLists = useGeneratedListNames(figures.generatedListIds);
+  // A home's plan names its creator from the home's members; a personal plan's
+  // creator is the viewer.
+  const members = useHomeMembers(mealPlan?.homeId);
+  const viewer = useUser();
 
   const [showNutrition, setShowNutrition] = useState(false);
 
@@ -162,23 +149,29 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         )
       : null;
 
-  const creatorName = personName(mealPlan.createdBy);
+  const creatorId = mealPlan.createdBy?.id;
+  const creator = mealPlan.homeId
+    ? [...members.values()].find(member => member.userId === creatorId)?.user
+    : viewer?.id === creatorId
+    ? viewer
+    : undefined;
+  const creatorName = personName(creator);
 
   // No recorded spend is unknown, not a spend of zero.
   let costLine: string | null = null;
   if (mealPlan.budgetAmount != null) {
     costLine =
-      mealPlan.actualCost != null
+      figures.actualCost != null
         ? t('mealPlanSettings.budgetSpent', {
-            spent: money(mealPlan.actualCost),
+            spent: money(figures.actualCost),
             budget: money(mealPlan.budgetAmount),
           })
         : t('mealPlanSettings.budgetOnly', {
             budget: money(mealPlan.budgetAmount),
           });
-  } else if (mealPlan.actualCost != null && mealPlan.actualCost.amount > 0) {
+  } else if (figures.actualCost != null && figures.actualCost.amount > 0) {
     costLine = t('mealPlanSettings.spentAmount', {
-      spent: money(mealPlan.actualCost),
+      spent: money(figures.actualCost),
     });
   }
 
@@ -289,10 +282,10 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
       </View>
 
       {/* Nutrition details */}
-      {!!showNutrition && (
+      {!!showNutrition && !!figures.nutritionSummary && (
         <NutritionSummaryCard
-          nutritionSummary={mealPlan.nutritionSummary}
-          nutritionGoalProgress={mealPlan.nutritionGoalProgress}
+          nutritionSummary={figures.nutritionSummary}
+          nutritionGoalProgress={figures.nutritionGoalProgress}
         />
       )}
 

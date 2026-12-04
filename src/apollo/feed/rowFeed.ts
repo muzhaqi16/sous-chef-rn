@@ -6,6 +6,8 @@ import {
 import { writePosition, writeReach } from '#replica/localReplica';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
+import { serverStateOf } from '#replica/serverState';
+import { useTableRead } from '#replica/useLiveRows';
 import type { RowTable } from '#replica/rowTables';
 import type { RowKey, RowWrites } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
@@ -34,6 +36,24 @@ export interface RowFeedSpec {
   isOnScreen(scopeId: string): boolean;
   /** After the scope's rows left the device. */
   evicted?(scopeId: string): void;
+}
+
+/**
+ * Moves when the server changes a scope: a feed page or a write's answer lands
+ * one of its rows. A local edit leaves it as it was. Null while the server
+ * holds none of the scope's rows on this device.
+ */
+export function useScopeServerState(
+  spec: RowFeedSpec,
+  scopeId: string | null,
+): string | null {
+  return useTableRead(
+    heldReplica(),
+    spec.tables.map(table => table.name),
+    `${spec.kind}-server:${scopeId ?? ''}`,
+    open => (scopeId ? serverStateOf(open, spec.rowsOf(open, scopeId)) : null),
+    null,
+  );
 }
 
 /**

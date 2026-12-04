@@ -111,4 +111,53 @@ export const REPLICA_SCOPES = [
       },
     ],
   },
+  {
+    name: 'meal plan',
+    // An entity's: the plans' writes and a cook's meal patch write it.
+    out: ['src', 'entities', 'mealPlan', 'mealPlanRows.generated.ts'],
+    operations: ['MealPlanFeedChanges', 'MealPlanFeedSnapshot'],
+    tablesConstant: 'MEAL_PLAN_ROW_TABLES',
+    tables: [
+      {
+        table: 'meal_plan',
+        typename: 'MealPlan',
+        constant: 'MEAL_PLAN_TABLE',
+        rowType: 'MealPlanRow',
+        lifted: [],
+        indexes: [['homeId'], ['startDate']],
+      },
+      {
+        table: 'meal_plan_item',
+        typename: 'MealPlanItem',
+        constant: 'MEAL_PLAN_ITEM_TABLE',
+        rowType: 'MealPlanItemRow',
+        lifted: [],
+        indexes: [['mealPlanId', 'date']],
+      },
+    ],
+  },
+  {
+    name: 'meal template',
+    out: ['src', 'entities', 'mealPlan', 'mealTemplateRows.generated.ts'],
+    operations: ['MealTemplateFeedChanges', 'MealTemplateFeedSnapshot'],
+    tablesConstant: 'MEAL_TEMPLATE_ROW_TABLES',
+    tables: [
+      {
+        table: 'meal_template',
+        typename: 'MealTemplate',
+        constant: 'MEAL_TEMPLATE_TABLE',
+        rowType: 'MealTemplateRow',
+        lifted: [],
+        indexes: [['homeId']],
+      },
+      {
+        table: 'meal_template_item',
+        typename: 'MealTemplateItem',
+        constant: 'MEAL_TEMPLATE_ITEM_TABLE',
+        rowType: 'MealTemplateItemRow',
+        lifted: [],
+        indexes: [['templateId', 'dayOffset']],
+      },
+    ],
+  },
 ];

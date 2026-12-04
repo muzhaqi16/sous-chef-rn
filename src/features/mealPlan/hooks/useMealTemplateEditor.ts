@@ -7,14 +7,17 @@ import { useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { readVersion } from '#apollo/utils/entityWriteChain';
 import { alertService } from '#services/alertService';
 import { generateEntityId } from '#utils/generateEntityId';
-import { readRecipeRef } from '#features/mealPlan/cache/mealTemplateItem';
+import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
+import {
+  heldMealTemplate,
+  heldTemplateMeal,
+} from '#features/mealPlan/offline/useRowMealPlans';
 import { useCreateMealTemplate } from '#features/mealPlan/hooks/useCreateMealTemplate';
-import type {
-  CreateTemplateItemInputs,
-  RemoveTemplateItemInputs,
+import {
+  recipeOf,
+  type CreateTemplateItemInputs,
 } from '#features/mealPlan/offline/localWrites';
 import type {
   CreateMealTemplateInput,
@@ -28,25 +31,20 @@ import {
   updateMealTemplateWrite,
   updateMealTemplateItemWrite,
 } from '#features/mealPlan/offline/localWrites';
-import { GetMealTemplateForEditDocument } from '#features/mealPlan/graphql/mealTemplate.generated';
 
 export function useMealTemplateEditor() {
   const { t } = useTranslation();
   const client = useApolloClient();
   const { createTemplate: create, creating } = useCreateMealTemplate();
 
-  // A stale version means another member changed the row since: show theirs.
-  const showLatest = () =>
-    client.refetchQueries({ include: [GetMealTemplateForEditDocument] });
-  // Counts the details re-read after a conflict, so the form refills from it.
+  // A refused save leaves the row as the server holds it; counting the
+  // refusals refills the form from it.
   const [latestRead, setLatestRead] = useState(0);
 
   const updateMealTemplate = useLocalWrite(updateMealTemplateWrite, {
     fallback: t('mealTemplateBuilder.failedToSave'),
     onVersionConflict: () => {
-      void showLatest().then(() => {
-        setLatestRead(read => read + 1);
-      });
+      setLatestRead(read => read + 1);
     },
   });
   const addTemplateItem = useLocalWrite(createMealTemplateItemWrite, {
@@ -54,9 +52,6 @@ export function useMealTemplateEditor() {
   });
   const updateTemplateItem = useLocalWrite(updateMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToSaveItem'),
-    onVersionConflict: () => {
-      void showLatest();
-    },
   });
   const removeTemplateItem = useLocalWrite(deleteMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToRemoveItem'),
@@ -72,7 +67,7 @@ export function useMealTemplateEditor() {
     input: Omit<UpdateMealTemplateInput, 'id' | 'version'>,
   ): Promise<boolean> => {
     const entity = { __typename: 'MealTemplate', id };
-    const version = readVersion(client.cache, entity);
+    const version = heldMealTemplate(id)?.version;
     if (version === undefined) {
       alertService.alert(
         t('labels.error'),
@@ -114,7 +109,7 @@ export function useMealTemplateEditor() {
   ): Promise<boolean> => {
     const { id, meal, ...flatFields } = input;
     const entity = { __typename: 'MealTemplateItem', id };
-    const version = readVersion(client.cache, entity);
+    const version = heldTemplateMeal(id)?.version;
     if (version === undefined) {
       alertService.alert(
         t('labels.error'),
@@ -130,7 +125,7 @@ export function useMealTemplateEditor() {
       ...(meal
         ? {
             customMealName: meal.customMealName ?? null,
-            recipe: readRecipeRef(client.cache, meal.recipeId),
+            recipe: recipeOf(meal),
           }
         : {}),
     };
@@ -142,22 +137,19 @@ export function useMealTemplateEditor() {
     return settled.status !== 'failed';
   };
 
-  /** `templateId` is the parent, whose `items` list shows the row. */
-  const removeItem = async (
-    itemId: string,
-    templateId: string,
-  ): Promise<boolean> => {
-    const inputs: RemoveTemplateItemInputs = { templateId };
-    const settled = await removeTemplateItem.send(
-      { input: { id: itemId } },
-      inputs,
-    );
+  const removeItem = async (itemId: string): Promise<boolean> => {
+    const settled = await removeTemplateItem.send({ input: { id: itemId } });
     return settled.status !== 'failed';
   };
 
-  /** Empty when the cache has not seen the recipe; the save response fills it. */
+  /** Empty when no card of the recipe is held; the row's card fills it later. */
   const readRecipeName = (recipeId: string): string =>
-    readRecipeRef(client.cache, recipeId)?.name ?? '';
+    client.cache.readFragment({
+      fragment: PlannedRecipe_RecipeFragmentDoc,
+      fragmentName: 'PlannedRecipe_recipe',
+      from: { __typename: 'Recipe', id: recipeId },
+      optimistic: true,
+    })?.name ?? '';
 
   return {
     createTemplate,

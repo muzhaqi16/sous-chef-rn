@@ -1,59 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import type { ApolloClient } from '@apollo/client';
-import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
-import { UNFILTERED_PLANS_VARIABLES } from '#features/mealPlan/hooks/useMealPlans';
 import { scheduleIdle } from '#utils/scheduleIdle';
 import { useAppStore, useIsPantryQueryComplete } from '#store/useAppStore';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { errorService } from '#services/errorService';
-import { operationNameOf } from '#apollo/utils/documentOperation';
 
 /**
- * Warms sibling tabs' queries into the cache. `HomeTabs` is lazy, so an
- * unvisited tab has nothing cached and is unusable offline — and a shape change
- * purges the persisted cache. The tab stays unmounted; only data is warmed,
- * online-only and `cache-first`. Recipes is excluded: its discovery's variables
- * come from the pantry and the dietary profile as they load. Lists, pantries
- * and homes are the device's rows, so nothing warms them. What the host adds
- * follows the tabs: its
- * screens own the reads the core cannot name.
+ * Warms what the host's screens read online into the cache, so it is there
+ * offline. Lists, pantries, homes and meal plans are the device's rows, which
+ * the feed fills, so the core names nothing; each target is the host's.
  */
-
-/**
- * Variables MUST match the consuming hooks exactly, or the warm populates a
- * different cache entry and buys nothing.
- */
-// Stated rather than defaulted: a warm that refetched what is already cached
-// would cost a launch what it exists to save, and only `errorPolicy: 'none'`
-// rejects a failed read, which is how a warm learns to run again.
-const WARM_OPTIONS: { fetchPolicy: 'cache-first'; errorPolicy: 'none' } = {
-  fetchPolicy: 'cache-first',
-  errorPolicy: 'none',
-};
 
 export interface WarmTarget {
   name: string;
   warm: (client: ApolloClient) => Promise<unknown>;
 }
-
-/**
- * Each target owns its own call so the document and its variables stay paired.
- * Iterating a `{ document, variables }` array unions the operations, and under
- * Apollo's modern signatures a union of documents does not match a union of
- * variables — so a mismatched pair is a compile error here, not a wrong warm.
- */
-const WARM_TARGETS: WarmTarget[] = [
-  {
-    name: operationNameOf(GetMealPlansDocument),
-    warm: client =>
-      client.query({
-        query: GetMealPlansDocument,
-        variables: UNFILTERED_PLANS_VARIABLES,
-        ...WARM_OPTIONS,
-      }),
-  },
-];
 
 /** Whether the target landed. A failure never surfaces to the user. */
 async function warmOne(
@@ -73,19 +35,14 @@ async function warmOne(
   }
 }
 
-// Together, so a cold cache costs one round trip rather than several. What
-// the host adds reads what the tabs landed, so it runs after them.
 async function warmTabQueries(
   client: ApolloClient,
   hostTargets: readonly WarmTarget[],
 ): Promise<boolean> {
-  const tabs = await Promise.all(
-    WARM_TARGETS.map(target => warmOne(client, target)),
-  );
-  const named = await Promise.all(
+  const landed = await Promise.all(
     hostTargets.map(target => warmOne(client, target)),
   );
-  return [...tabs, ...named].every(Boolean);
+  return landed.every(Boolean);
 }
 
 const NO_HOST_TARGETS: readonly WarmTarget[] = [];

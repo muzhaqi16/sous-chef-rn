@@ -1,100 +1,4 @@
 # ============================================
-# QUERIES
-# ============================================
-
-query GetMealTemplates(
-  $filters: MealTemplateFilters
-  $first: Int
-  $after: String
-  $orderBy: [MealTemplateOrder!]
-) {
-  mealTemplates(
-    filters: $filters
-    first: $first
-    after: $after
-    orderBy: $orderBy
-  ) {
-    edges {
-      node {
-        id
-        ...MealTemplateDisplay
-      }
-      cursor
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
-  }
-}
-
-query GetMealTemplate($id: ID!, $itemsFirst: Int!, $itemsAfter: String) {
-  mealTemplate(id: $id) {
-    id
-    ...MealTemplateDisplay
-    itemsConnection(first: $itemsFirst, after: $itemsAfter) {
-      edges {
-        node {
-          id
-          ...MealTemplateItemFragment
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-  }
-}
-
-# All-inline detail for the template builder/editor form (no masked fragments,
-# so every field is read directly). Item mutations write these same
-# MealTemplateItem fields and the template's `itemsConnection` edges, so the
-# form stays in sync.
-query GetMealTemplateForEdit($id: ID!, $itemsFirst: Int!, $itemsAfter: String) {
-  mealTemplate(id: $id) {
-    version
-    id
-    name
-    description
-    category
-    defaultServings
-    tags
-    updatedAt
-    itemsConnection(first: $itemsFirst, after: $itemsAfter) {
-      edges {
-        node {
-          version
-          id
-          dayOffset
-          mealType
-          customMealName
-          servings
-          notes
-          # The editor WRITES this field (picking a recipe, or replacing one
-          # with a custom name), so it has to READ it too.
-          recipe {
-            version
-            id
-            name
-            imageUrl
-            servings
-            totalTimeMinutes
-          }
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-  }
-}
-
-# ============================================
 # MUTATIONS
 # ============================================
 
@@ -132,7 +36,6 @@ mutation CreateMealTemplate($input: CreateMealTemplateInput!) {
       mealTemplate {
         id
         ...MealTemplateReaders
-        ...MealTemplateDisplay
       }
     }
     ... on Error {
@@ -159,7 +62,6 @@ mutation UpdateMealTemplate($input: UpdateMealTemplateInput!) {
       mealTemplate {
         id
         ...MealTemplateReaders
-        ...MealTemplateDisplay
       }
     }
     ... on Error {
@@ -216,7 +118,6 @@ mutation UpdateMealTemplateItem($input: UpdateMealTemplateItemInput!) {
       mealTemplateItem {
         id
         ...MealTemplateItemReaders
-        ...MealTemplateItemFragment
       }
       mealTemplate {
         id

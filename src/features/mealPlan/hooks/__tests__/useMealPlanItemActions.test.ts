@@ -1,7 +1,5 @@
 import { toastService } from '#services/toastService';
-import type { InMemoryCache } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import type {
   MockDataFor,
   MockedResponse,
@@ -11,16 +9,18 @@ import {
   inputOf,
   recordMock,
   renderHookWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { settledInAct } from '#/test-utils/settledInAct';
-import { cacheShows } from '#/test-utils/cacheWaits';
 import {
   CreateMealPlanItemDocument,
   UpdateMealPlanItemDocument,
   DeleteMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
-import { GetMealPlanDocument } from '#features/mealPlan/screens/useMealPlan.generated';
+import {
+  heldPlanMeal,
+  heldPlanMeals,
+} from '#features/mealPlan/offline/useRowMealPlans';
+import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
 import {
   ErrorCode,
   MealType,
@@ -28,96 +28,41 @@ import {
   type CreateMealPlanItemInput,
 } from '#graphql/generated/schemaTypes';
 import { getVersionConflictMessage } from '#utils/errors/versionConflict';
-import { t } from '#i18n';
-import { readPlanSource } from '#features/mealPlan/cache/derivationSources';
-import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
-import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import {
-  planSource,
-  seedPlanSource,
+  landPlans,
+  planRow,
+  recipeDinner,
 } from '#/test-utils/fixtures/mealPlanFixtures';
-import { useMealPlan } from '#features/mealPlan/screens/useMealPlan';
 import {
-  MealPlanItem_RowFragmentDoc,
-  type MealPlanItem_RowFragment,
-} from '#features/mealPlan/cache/mealPlanItem.generated';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { useMealPlanItemActions } from '../useMealPlanItemActions';
-import { MealPlanItemActions_ItemFragmentDoc } from '../useMealPlanItemActions.generated';
-import type { Unmasked } from '@apollo/client/masking';
 
 const PLAN_ID = 'plan-1';
 const WEEK = { startDate: '2026-09-21', endDate: '2026-09-27' };
 
-type FullItem = Unmasked<MealPlanItem_RowFragment>;
-
-/** A meal complete for what every query reads on one. */
-const fullItem = (overrides: Partial<FullItem> = {}): FullItem => ({
-  __typename: 'MealPlanItem',
-  id: 'mpi-1',
-  version: 3,
-  isCompleted: false,
-  completedAt: null,
-  cookingLogId: null,
-  servings: 1,
-  notes: null,
-  customMealName: null,
-  calories: null,
-  usedPantryItems: [],
-  mealType: MealType.Dinner,
-  date: '2026-09-22',
-  recipe: {
-    __typename: 'Recipe',
-    version: 1,
-    id: 'r-1',
-    name: 'Pasta',
+/** A meal as its row holds it. */
+const fullItem = (overrides: Partial<MealPlanItemRow> = {}): MealPlanItemRow =>
+  recipeDinner({
+    id: 'mpi-1',
+    version: 3,
+    mealPlanId: PLAN_ID,
     servings: 1,
-    imageUrl: null,
-    totalTimeMinutes: 0,
-  },
-  ...overrides,
-});
-
-const writeItem = (cache: InMemoryCache, item: FullItem) => {
-  seedFragment(cache, {
-    id: cache.identify(item),
-    fragment: MealPlanItem_RowFragmentDoc,
-    fragmentName: 'mealPlanItem_row',
-    data: item,
-  });
-  seedFragment(cache, {
-    id: cache.identify(item),
-    fragment: MealPlanItemActions_ItemFragmentDoc,
-    fragmentName: 'MealPlanItemActions_item',
-    data: item,
-  });
-};
-
-const readItem = (cache: InMemoryCache, id: string = 'mpi-1') =>
-  cache.readFragment({
-    id: cache.identify({ __typename: 'MealPlanItem', version: 1, id }),
-    fragment: MealPlanItem_RowFragmentDoc,
-    fragmentName: 'mealPlanItem_row',
-    optimistic: true,
+    date: '2026-09-22',
+    recipe: { __typename: 'Recipe', version: 1, id: 'r-1' },
+    ...overrides,
   });
 
-/** The plan's days, and its meals as edges of the list a loaded plan holds. */
-const seedPlan = (
-  meals: FullItem[] = [],
+/** The plan's days and its meals, held as the feed holds them. */
+const landPlan = (
+  meals: MealPlanItemRow[] = [],
   bounds: { startDate: string; endDate: string } = WEEK,
-): InMemoryCache => {
-  const cache = seedPlanSource(
-    planSource({ id: PLAN_ID, ...bounds, mealPlanItems: meals }),
-  );
-  for (const meal of meals) writeItem(cache, meal);
-  return cache;
-};
+) => landPlans([planRow({ id: PLAN_ID, ...bounds })], meals);
 
-/** The plan's meals as a derived write reads them: [id, day]. */
-const planMeals = (cache: InMemoryCache) =>
-  readPlanSource(cache, PLAN_ID)?.mealPlanItems.map(meal => [
-    meal.id,
-    meal.date,
-  ]);
+/** The plan's meals as the device holds them: [id, day]. */
+const planMeals = () =>
+  heldPlanMeals(PLAN_ID).map(meal => [meal.id, meal.date]);
 
 /** The server creating the meal under the id the client minted, as it does. */
 const createdAsSent = () =>
@@ -128,9 +73,9 @@ const createdAsSent = () =>
         mealPlanItem: {
           id: String(inputOf(vars).id),
           date: String(inputOf(vars).date),
+          mealPlanId: PLAN_ID,
         },
-        // The plan's own fields come back too, and none of its lists.
-        mealPlan: { id: String(inputOf(vars).mealPlanId), ...WEEK },
+        mealPlan: { id: PLAN_ID, ...WEEK },
       },
     }),
   });
@@ -160,19 +105,9 @@ function updateAnswering(
   return { fired, mock };
 }
 
-/** The actions beside the screen's own watcher of the plan, as on MealPlanMain. */
-function usePlanAndActions() {
-  useMealPlan(PLAN_ID);
-  return useMealPlanItemActions(PLAN_ID);
-}
-
-const renderActions = (
-  mocks: MockedResponse[],
-  cache: InMemoryCache = makeCache(),
-) =>
-  renderHookWithApollo(() => useMealPlanItemActions(PLAN_ID), {
+const renderActions = (mocks: MockedResponse[]) =>
+  renderHookWithApollo(() => useMealPlanItemActions(), {
     operationMocks: mocks,
-    cache,
   });
 
 const mockToastSuccess = jest.mocked(toastService.success);
@@ -180,9 +115,11 @@ const mockToastError = jest.mocked(toastService.error);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.restoreAllMocks();
 });
 
@@ -196,8 +133,8 @@ describe('useMealPlanItemActions', () => {
   describe('createItem', () => {
     it('returns true on success, having sent the day as picked under a minted id', async () => {
       const create = createdAsSent();
-      const cache = seedPlan([fullItem({ id: 'mpi-held' })]);
-      const { result } = renderActions([create.mock], cache);
+      landPlan([fullItem({ id: 'mpi-held' })]);
+      const { result } = renderActions([create.mock]);
 
       let created!: Awaited<ReturnType<typeof result.current.createItem>>;
       created = await settledInAct(() =>
@@ -220,7 +157,7 @@ describe('useMealPlanItemActions', () => {
       const mintedId = String(inputOf(create.fired[0]!).id);
       // The answer restates the plan's own fields, not its meals: the list is
       // the edge writers', so the held meal stays and the new one follows it.
-      expect(planMeals(cache)).toEqual([
+      expect(planMeals()).toEqual([
         ['mpi-held', '2026-09-22'],
         [mintedId, '2026-09-23'],
       ]);
@@ -231,7 +168,8 @@ describe('useMealPlanItemActions', () => {
       'sends a meal on %s, a boundary day of the plan, as that day',
       async day => {
         const create = createdAsSent();
-        const { result } = renderActions([create.mock], seedPlan());
+        landPlan();
+        const { result } = renderActions([create.mock]);
 
         await settledInAct(() =>
           result.current.createItem({ ...DINNER, date: day }),
@@ -249,8 +187,8 @@ describe('useMealPlanItemActions', () => {
       'brings a day %s onto the nearest day of the plan',
       async (_label, picked, sent) => {
         const create = createdAsSent();
-        const cache = seedPlan();
-        const { result } = renderActions([create.mock], cache);
+        landPlan();
+        const { result } = renderActions([create.mock]);
 
         await settledInAct(() =>
           result.current.createItem({ ...DINNER, date: picked }),
@@ -258,11 +196,11 @@ describe('useMealPlanItemActions', () => {
 
         expect(inputOf(create.fired[0]!).date).toBe(sent);
         // The row the user sees is on the day that was sent.
-        expect(planMeals(cache)?.map(([, day]) => day)).toEqual([sent]);
+        expect(planMeals()?.map(([, day]) => day)).toEqual([sent]);
       },
     );
 
-    it('sends the picked day as it is when the plan is not in the cache', async () => {
+    it('sends the picked day as it is when the device does not hold the plan', async () => {
       const create = createdAsSent();
       const { result } = renderActions([create.mock]);
 
@@ -278,8 +216,8 @@ describe('useMealPlanItemActions', () => {
       const create = recordMock(CreateMealPlanItemDocument, {
         data: { createMealPlanItem: null },
       });
-      const cache = seedPlan([fullItem({ id: 'mpi-held' })]);
-      const { result } = renderActions([create.mock], cache);
+      landPlan([fullItem({ id: 'mpi-held' })]);
+      const { result } = renderActions([create.mock]);
 
       let created: boolean | undefined;
       created = await settledInAct(() =>
@@ -295,13 +233,13 @@ describe('useMealPlanItemActions', () => {
       expect(created).toBe(true);
       const mintedId = String(inputOf(create.fired[0]!).id);
       // Appended as an edge: the plan's other meals stay.
-      expect(planMeals(cache)).toEqual([
+      expect(planMeals()).toEqual([
         ['mpi-held', '2026-09-22'],
         [mintedId, '2026-09-24'],
       ]);
       // What the server gives a new row, so an edit queued behind this create
       // has a version to state.
-      expect(readItem(cache, mintedId)).toMatchObject({
+      expect(heldPlanMeal(mintedId)).toMatchObject({
         version: 1,
         date: '2026-09-24',
         mealType: MealType.Lunch,
@@ -324,8 +262,8 @@ describe('useMealPlanItemActions', () => {
         },
       });
 
-      const cache = seedPlan([fullItem({ id: 'mpi-held' })]);
-      const { result } = renderActions([create.mock], cache);
+      landPlan([fullItem({ id: 'mpi-held' })]);
+      const { result } = renderActions([create.mock]);
 
       let created!: Awaited<ReturnType<typeof result.current.createItem>>;
       created = await settledInAct(() =>
@@ -344,8 +282,8 @@ describe('useMealPlanItemActions', () => {
       );
       expect(mockToastError).not.toHaveBeenCalledWith('Conflict');
       const mintedId = String(inputOf(create.fired[0]!).id);
-      expect(planMeals(cache)).toEqual([['mpi-held', '2026-09-22']]);
-      expect(cache.extract()[`MealPlanItem:${mintedId}`]).toBeUndefined();
+      expect(planMeals()).toEqual([['mpi-held', '2026-09-22']]);
+      expect(heldPlanMeal(mintedId)).toBeNull();
     });
   });
 
@@ -360,10 +298,10 @@ describe('useMealPlanItemActions', () => {
         },
       });
 
-    it('marks the meal completed at the version the cache holds, and shows a toast', async () => {
+    it('marks the meal completed at the version the row holds, and shows a toast', async () => {
       const update = completedAs(4);
-      const cache = seedPlan([fullItem({ version: 3 })]);
-      const { result } = renderActions([update.mock], cache);
+      landPlan([fullItem({ version: 3 })]);
+      const { result } = renderActions([update.mock]);
 
       let toggled: boolean | undefined;
       toggled = await settledInAct(() =>
@@ -381,26 +319,18 @@ describe('useMealPlanItemActions', () => {
           },
         },
       ]);
-      // The answer's version is the row's from here on, once the write's
-      // layer gives way.
-      await cacheShows(
-        cache,
-        {
-          fragment: MealPlanItem_RowFragmentDoc,
-          fragmentName: 'mealPlanItem_row',
-          from: 'MealPlanItem:mpi-1',
-        },
-        () => readItem(cache)?.version,
-        version => version === 4,
-      );
-      expect(readItem(cache)).toMatchObject({ isCompleted: true, version: 4 });
+      // The answer's version is the row's from here on.
+      expect(heldPlanMeal('mpi-1')).toMatchObject({
+        isCompleted: true,
+        version: 4,
+      });
       expect(mockToastSuccess).toHaveBeenCalledWith('Meal completed!');
     });
 
     it('states what was cooked beside the version when marking complete', async () => {
       const update = completedAs(4);
-      const cache = seedPlan([fullItem({ version: 3 })]);
-      const { result } = renderActions([update.mock], cache);
+      landPlan([fullItem({ version: 3 })]);
+      const { result } = renderActions([update.mock]);
 
       await settledInAct(() =>
         result.current.toggleCompleted('mpi-1', {
@@ -427,8 +357,8 @@ describe('useMealPlanItemActions', () => {
 
     it('shows deduction toast when deductFromPantry is true', async () => {
       const update = completedAs(4);
-      const cache = seedPlan([fullItem()]);
-      const { result } = renderActions([update.mock], cache);
+      landPlan([fullItem()]);
+      const { result } = renderActions([update.mock]);
 
       await settledInAct(() =>
         result.current.toggleCompleted('mpi-1', {
@@ -446,8 +376,8 @@ describe('useMealPlanItemActions', () => {
       const queued = recordMock(UpdateMealPlanItemDocument, {
         data: { updateMealPlanItem: null },
       });
-      const cache = seedPlan([fullItem()]);
-      const { result } = renderActions([queued.mock], cache);
+      landPlan([fullItem()]);
+      const { result } = renderActions([queued.mock]);
 
       await settledInAct(() =>
         result.current.toggleCompleted('mpi-1', { deductFromPantry: true }),
@@ -461,16 +391,16 @@ describe('useMealPlanItemActions', () => {
       );
     });
 
-    it('un-completes at the cached version, without a toast', async () => {
+    it('un-completes at the held version, without a toast', async () => {
       const update = completedAs(8, false);
-      const cache = seedPlan([
+      landPlan([
         fullItem({
           isCompleted: true,
           completedAt: '2026-09-22T18:00:00.000Z',
           version: 7,
         }),
       ]);
-      const { result } = renderActions([update.mock], cache);
+      const { result } = renderActions([update.mock]);
 
       await settledInAct(() => result.current.toggleCompleted('mpi-1'));
 
@@ -485,33 +415,6 @@ describe('useMealPlanItemActions', () => {
         },
       ]);
       expect(mockToastSuccess).not.toHaveBeenCalled();
-    });
-
-    /** The plan as the server reads it back, holding the one meal. */
-    const planHolding = (meal: {
-      version: number;
-      notes?: string;
-    }): MockDataFor<typeof GetMealPlanDocument> => ({
-      mealPlan: {
-        __typename: 'MealPlan',
-        version: 1,
-        id: PLAN_ID,
-        mealPlanItemsConnection: {
-          edges: [
-            {
-              node: {
-                __typename: 'MealPlanItem',
-                id: 'mpi-1',
-                isCompleted: false,
-                completedAt: null,
-                notes: null,
-                ...meal,
-              },
-            },
-          ],
-          pageInfo: { hasNextPage: false, endCursor: null },
-        },
-      },
     });
 
     const staleVersionRefusals: Array<
@@ -536,45 +439,20 @@ describe('useMealPlanItemActions', () => {
           errors: [
             {
               message: 'raw server English',
-              extensions: {
-                code: TopLevelErrorCode.VersionConflict,
-              },
+              extensions: { code: TopLevelErrorCode.VersionConflict },
             },
           ],
         },
       ],
     ];
 
-    // Another member changed the meal since it was read: theirs is shown.
+    // Another member changed the meal since it was read: the feed brings theirs.
     it.each(staleVersionRefusals)(
-      'puts the meal back and re-reads the plan when refused with %s',
+      'puts the meal back when refused with %s',
       async (_label, refusal) => {
-        // The screen's own read, then the server's row after the other
-        // member's edit.
-        const screenRead = recordMock(GetMealPlanDocument, {
-          data: planHolding({ version: 3 }),
-          maxUsageCount: 1,
-        });
-        const reRead = recordMock(GetMealPlanDocument, {
-          data: planHolding({ version: 4, notes: 'moved to Thursday' }),
-        });
+        landPlan([fullItem({ version: 3 })]);
         const update = updateAnswering(refusal);
-        const cache = makeCache();
-        const { result } = renderHookWithApollo(usePlanAndActions, {
-          operationMocks: [screenRead.mock, reRead.mock, update.mock],
-          cache,
-        });
-        await cacheShows(
-          cache,
-          {
-            fragment: MealPlanItem_RowFragmentDoc,
-            fragmentName: 'mealPlanItem_row',
-            from: 'MealPlanItem:mpi-1',
-          },
-          () => readItem(cache)?.version,
-          version => version === 3,
-        );
-        expect(reRead.fired).toHaveLength(0);
+        const { result } = renderActions([update.mock]);
 
         let toggled: boolean | undefined;
         toggled = await settledInAct(() =>
@@ -594,40 +472,19 @@ describe('useMealPlanItemActions', () => {
         ]);
         expect(mockToastError).toHaveBeenCalledTimes(1);
         expect(mockToastError).toHaveBeenCalledWith(
-          t('errors.changedElsewhereLatestShown'),
+          getVersionConflictMessage(),
         );
         expect(mockToastSuccess).not.toHaveBeenCalled();
-        // The conflict re-reads the plan, whose newer copy then shows.
-        await cacheShows(
-          cache,
-          {
-            fragment: MealPlanItem_RowFragmentDoc,
-            fragmentName: 'mealPlanItem_row',
-            from: 'MealPlanItem:mpi-1',
-          },
-          () => readItem(cache)?.version,
-          version => version === 4,
-        );
-        expect(reRead.fired).toEqual([
-          {
-            id: PLAN_ID,
-            mealsFirst: MEALS_PAGE_SIZE,
-            ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-          },
-        ]);
-        expect(readItem(cache)).toMatchObject({
+        expect(heldPlanMeal('mpi-1')).toMatchObject({
           isCompleted: false,
           completedAt: null,
-          version: 4,
-          notes: 'moved to Thursday',
+          version: 3,
         });
       },
     );
 
-    it('puts the meal back without re-reading the plan on any other refusal', async () => {
-      const get = recordMock(GetMealPlanDocument, {
-        data: planHolding({ version: 3 }),
-      });
+    it('puts the meal back on any other refusal', async () => {
+      landPlan([fullItem({ version: 3 })]);
       const update = updateAnswering({
         data: {
           updateMealPlanItem: {
@@ -637,21 +494,7 @@ describe('useMealPlanItemActions', () => {
           },
         },
       });
-      const cache = makeCache();
-      const { result } = renderHookWithApollo(usePlanAndActions, {
-        operationMocks: [get.mock, update.mock],
-        cache,
-      });
-      await cacheShows(
-        cache,
-        {
-          fragment: MealPlanItem_RowFragmentDoc,
-          fragmentName: 'mealPlanItem_row',
-          from: 'MealPlanItem:mpi-1',
-        },
-        () => readItem(cache)?.version,
-        version => version === 3,
-      );
+      const { result } = renderActions([update.mock]);
 
       let toggled: boolean | undefined;
       toggled = await settledInAct(() =>
@@ -659,9 +502,11 @@ describe('useMealPlanItemActions', () => {
       );
 
       expect(toggled).toBe(false);
-      expect(readItem(cache)).toMatchObject({ isCompleted: false, version: 3 });
+      expect(heldPlanMeal('mpi-1')).toMatchObject({
+        isCompleted: false,
+        version: 3,
+      });
       expect(mockToastError).toHaveBeenCalledTimes(1);
-      expect(get.fired).toHaveLength(1);
     });
   });
 
@@ -679,15 +524,15 @@ describe('useMealPlanItemActions', () => {
 
     it('takes the meal off the plan before the server answers, and returns true on success', async () => {
       const del = deleted(true);
-      const cache = seedPlan([fullItem(), fullItem({ id: 'mpi-2' })]);
-      const { result } = renderActions([del.mock], cache);
+      landPlan([fullItem(), fullItem({ id: 'mpi-2' })]);
+      const { result } = renderActions([del.mock]);
 
       let pending: Promise<boolean> | undefined;
       act(() => {
         pending = result.current.deleteItem('mpi-1');
       });
       // Local-first: gone at once, while the request is still in flight.
-      expect(planMeals(cache)).toEqual([['mpi-2', '2026-09-22']]);
+      expect(planMeals()).toEqual([['mpi-2', '2026-09-22']]);
 
       let removed: boolean | undefined;
       await settledInAct(async () => {
@@ -697,8 +542,8 @@ describe('useMealPlanItemActions', () => {
 
       expect(removed).toBe(true);
       expect(del.fired).toEqual([{ input: { id: 'mpi-1' } }]);
-      expect(planMeals(cache)).toEqual([['mpi-2', '2026-09-22']]);
-      expect(readItem(cache)).toBeNull();
+      expect(planMeals()).toEqual([['mpi-2', '2026-09-22']]);
+      expect(heldPlanMeal('mpi-1')).toBeNull();
     });
 
     it('counts a meal that is already gone as deleted', async () => {
@@ -711,15 +556,15 @@ describe('useMealPlanItemActions', () => {
         },
       });
 
-      const cache = seedPlan([fullItem()]);
-      const { result } = renderActions([del.mock], cache);
+      landPlan([fullItem()]);
+      const { result } = renderActions([del.mock]);
 
       let removed: boolean | undefined;
       removed = await settledInAct(() => result.current.deleteItem('mpi-1'));
 
       expect(removed).toBe(true);
       expect(mockToastError).not.toHaveBeenCalled();
-      expect(planMeals(cache)).toEqual([]);
+      expect(planMeals()).toEqual([]);
     });
 
     it('returns false and puts the meal back on the plan on failure', async () => {
@@ -732,8 +577,8 @@ describe('useMealPlanItemActions', () => {
         },
       });
 
-      const cache = seedPlan([fullItem(), fullItem({ id: 'mpi-2' })]);
-      const { result } = renderActions([del.mock], cache);
+      landPlan([fullItem(), fullItem({ id: 'mpi-2' })]);
+      const { result } = renderActions([del.mock]);
 
       let removed: boolean | undefined;
       removed = await settledInAct(() => result.current.deleteItem('mpi-1'));
@@ -741,14 +586,14 @@ describe('useMealPlanItemActions', () => {
       expect(removed).toBe(false);
       expect(mockToastError).toHaveBeenCalledTimes(1);
       // Restored as an edge, complete for the screen's readers.
-      expect(planMeals(cache)).toEqual(
+      expect(planMeals()).toEqual(
         expect.arrayContaining([
           ['mpi-1', '2026-09-22'],
           ['mpi-2', '2026-09-22'],
         ]),
       );
-      expect(planMeals(cache)).toHaveLength(2);
-      expect(readItem(cache)).toMatchObject({ id: 'mpi-1', version: 3 });
+      expect(planMeals()).toHaveLength(2);
+      expect(heldPlanMeal('mpi-1')).toMatchObject({ id: 'mpi-1', version: 3 });
     });
   });
 });

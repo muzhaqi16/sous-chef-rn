@@ -1,4 +1,3 @@
-import { useApolloClient } from '@apollo/client/react';
 import { planFromTemplate } from '#features/mealPlan/utils/planFromTemplate';
 import { templateFromPlan } from '#features/mealPlan/utils/templateFromPlan';
 import { duplicateTemplate as deriveTemplateCopy } from '#features/mealPlan/utils/duplicateTemplate';
@@ -10,9 +9,9 @@ import {
   type TemplateCategory,
 } from '#graphql/generated/schemaTypes';
 import {
-  readPlanSource,
-  readTemplateSource,
-} from '#features/mealPlan/cache/derivationSources';
+  heldPlanSource,
+  heldTemplateSource,
+} from '#features/mealPlan/offline/useRowMealPlans';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -21,7 +20,7 @@ import { useTranslation } from '#i18n';
 import type { Money } from '#domain/money';
 import { deleteMealTemplateWrite } from '#features/mealPlan/offline/localWrites';
 
-/** What a plan made from a template states; its meals come from the cache. */
+/** What a plan made from a template states; its meals come from the template's rows. */
 export interface PlanFromTemplateInput {
   templateId: string;
   /** The plan's first day, as a `LocalDate` key. */
@@ -32,7 +31,7 @@ export interface PlanFromTemplateInput {
   dietaryProfileId?: string | null;
 }
 
-/** What a template cut from a plan states; its meals come from the cache. */
+/** What a template cut from a plan states; its meals come from the plan's rows. */
 export interface TemplateFromPlanInput {
   mealPlanId: string;
   name: string;
@@ -42,7 +41,6 @@ export interface TemplateFromPlanInput {
 }
 
 export function useMealTemplateActions() {
-  const client = useApolloClient();
   const { t } = useTranslation();
   const { createMealPlan, creating: creatingPlan } = useMealPlanActions();
   const { createTemplate, creating: creatingTemplate } =
@@ -60,7 +58,7 @@ export function useMealTemplateActions() {
   };
 
   const createPlanFromTemplate = async (input: PlanFromTemplateInput) => {
-    const template = readTemplateSource(client.cache, input.templateId);
+    const template = heldTemplateSource(input.templateId);
     if (!template) {
       toastService.error(t('mealPlan.needsTheTemplate'));
       return null;
@@ -100,7 +98,7 @@ export function useMealTemplateActions() {
   };
 
   const createTemplateFromPlan = async (input: TemplateFromPlanInput) => {
-    const plan = readPlanSource(client.cache, input.mealPlanId);
+    const plan = heldPlanSource(input.mealPlanId);
     if (!plan) {
       toastService.error(t('mealPlan.needsThePlan'));
       return null;
@@ -132,7 +130,7 @@ export function useMealTemplateActions() {
   };
 
   const duplicateTemplate = async (id: string, newName: string) => {
-    const template = readTemplateSource(client.cache, id);
+    const template = heldTemplateSource(id);
     if (!template) {
       toastService.error(t('mealPlan.needsTheTemplate'));
       return null;

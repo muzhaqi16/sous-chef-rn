@@ -3,7 +3,7 @@ import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrow
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import { getMealTemplatePermissions } from '#features/mealPlan/utils/mealTemplatePermissions';
-import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
+import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useUser } from '#store/useAppStore';
 import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
@@ -25,7 +25,7 @@ export const TemplateSheets: React.FC<TemplateSheetsProps> = ({
   const { toMealTemplateBuilder } = useAppNavigation();
   const user = useUser();
   const [selectedTemplate, setSelectedTemplate] =
-    useState<MealTemplateDisplayFragment | null>(null);
+    useState<MealTemplateRow | null>(null);
 
   const {
     createPlanFromTemplate,
@@ -42,7 +42,7 @@ export const TemplateSheets: React.FC<TemplateSheetsProps> = ({
 
   const closePreview = () => setSelectedTemplate(null);
 
-  const handleSelectTemplate = (template: MealTemplateDisplayFragment) => {
+  const handleSelectTemplate = (template: MealTemplateRow) => {
     setSelectedTemplate(template);
     onCloseBrowser();
   };

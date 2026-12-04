@@ -21,10 +21,10 @@ import { MealType } from '#graphql/generated/schemaTypes';
 import {
   recordMock,
   renderWithApollo,
+  seedFragment,
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { connectionOf } from '#/test-utils/fixtures/connectionOf';
 import type { HomeFixture } from '#/test-utils/fixtures/homeFixtures';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { holdStacks, type HeldStock } from '#/test-utils/fixtures/pantryRows';
@@ -35,11 +35,13 @@ import {
 } from '#/test-utils/fixtures/shoppingListFixtures';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { makeCache } from '#apollo/cache';
-import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
+import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
 import {
-  CurrentMealPlanDocument,
-  GetMealPlanDocument,
-} from '#features/mealPlan/screens/useMealPlan.generated';
+  landPlans,
+  planRow,
+  recipeDinner,
+} from '#/test-utils/fixtures/mealPlanFixtures';
+import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { NotificationSummaryDocument } from '#features/notifications/graphql/notifications.generated';
 import { todayTestIDs } from '#features/today/testIDs';
@@ -123,45 +125,36 @@ const COOK = {
   createdAt: '2026-01-05T09:00:00Z',
 };
 
-const plans = (withPlan = true, held = false) =>
-  recordMock(GetMealPlansDocument, {
-    held,
-    data: {
-      mealPlans: connectionOf(
-        withPlan
-          ? [{ id: 'mp1', startDate: '2026-03-09', endDate: '2026-03-15' }]
-          : [],
-      ),
-    },
-  });
+const PLAN = planRow({
+  id: 'mp1',
+  startDate: '2026-03-09',
+  endDate: '2026-03-15',
+});
 
-/** A meal as a plan's mock states it; the SDL completes the rest. */
-interface MealFixture {
-  id: string;
-  date: string;
-  mealType: MealType;
-  isCompleted?: boolean;
-  customMealName: string | null;
-  recipe: { id: string; name: string } | null;
-}
+/** A meal of this week's plan, as its row holds it. */
+const meal = (over: Partial<MealPlanItemRow>) =>
+  recipeDinner({ mealPlanId: PLAN.id, ...over });
 
-const MEALS = connectionOf<MealFixture>([
-  {
+const MEALS = [
+  meal({
     id: 'mi1',
     date: TODAY,
     mealType: MealType.Dinner,
-    isCompleted: false,
-    customMealName: null,
-    recipe: { id: 'r1', name: 'Shakshuka' },
-  },
-  {
+    recipe: { __typename: 'Recipe', version: 1, id: 'r1' },
+  }),
+  meal({
     id: 'mi2',
     date: '2026-03-11',
     mealType: MealType.Lunch,
-    customMealName: null,
-    recipe: { id: 'r2', name: 'Soup' },
-  },
-]);
+    recipe: { __typename: 'Recipe', version: 1, id: 'r2' },
+  }),
+];
+
+/** The recipe cards the planned meals show. */
+const RECIPE_CARDS = [
+  { id: 'r1', name: 'Shakshuka' },
+  { id: 'r2', name: 'Soup' },
+];
 
 /** A full day, one meal of each kind but brunch, `done` marked done. */
 const FULL_DAY = [
@@ -172,70 +165,16 @@ const FULL_DAY = [
   { id: 'dessert', mealType: MealType.Dessert, name: 'Affogato' },
 ];
 const fullDay = (done: string[] = []) =>
-  connectionOf<MealFixture>(
-    FULL_DAY.map(({ id, mealType, name }) => ({
+  FULL_DAY.map(({ id, mealType, name }) =>
+    meal({
       id,
       date: TODAY,
       mealType,
       isCompleted: done.includes(id),
       customMealName: name,
       recipe: null,
-    })),
+    }),
   );
-
-/** The plan covering today, or none; a failed read errors. */
-const currentPlan = ({
-  none = false,
-  fails = false,
-  held = false,
-  meals = MEALS,
-}: {
-  none?: boolean;
-  fails?: boolean;
-  held?: boolean;
-  meals?: typeof MEALS;
-} = {}) =>
-  fails
-    ? recordMock(CurrentMealPlanDocument, {
-        error: new Error('Network request failed'),
-      })
-    : recordMock(CurrentMealPlanDocument, {
-        held,
-        data: {
-          currentMealPlan: none
-            ? null
-            : {
-                id: 'mp1',
-                startDate: '2026-03-09',
-                endDate: '2026-03-15',
-                mealPlanItemsConnection: meals,
-              },
-        },
-      });
-
-const plan = (fails = false, meals = MEALS) =>
-  fails
-    ? recordMock(GetMealPlanDocument, {
-        error: new Error('Network request failed'),
-      })
-    : recordMock(GetMealPlanDocument, {
-        data: {
-          mealPlan: {
-            id: 'mp1',
-            startDate: '2026-03-09',
-            endDate: '2026-03-15',
-            mealPlanItemsConnection: meals,
-          },
-        },
-      });
-
-/** Today as `fullDay` plans it, every other section as by default. */
-const answersFor = (meals: typeof MEALS) => [
-  currentPlan({ meals }),
-  plans(),
-  plan(false, meals),
-  suggestions(),
-];
 
 const suggestions = (count = 5, coverage = 80, held = false) =>
   recordMock(RecipeSuggestionsDocument, {
@@ -284,6 +223,10 @@ function OverlayReporter() {
 
 interface Visit {
   answers?: ReturnType<typeof recordMock>[];
+  /** The plans the device holds: this week's, none, or none read yet. */
+  plans?: 'week' | 'none' | 'unread';
+  /** This week's meals. */
+  meals?: MealPlanItemRow[];
   unread?: number;
   /** The homes the device holds, or none read yet. */
   held?: HomeFixture[] | 'unread';
@@ -294,10 +237,10 @@ interface Visit {
   lists?: 'weekly' | 'none';
 }
 
-const DEFAULT_ANSWERS = () => [currentPlan(), plans(), plan(), suggestions()];
-
 async function openToday({
-  answers = DEFAULT_ANSWERS(),
+  answers = [suggestions()],
+  plans = 'week',
+  meals = MEALS,
   unread = 0,
   held = [KITCHEN_HOME],
   selectedHomeId = 'h1',
@@ -307,6 +250,17 @@ async function openToday({
   const cache = makeCache();
   if (held !== 'unread') holdHousehold(held, stock);
   landLists(lists === 'weekly' ? [WEEKLY] : []);
+  if (plans !== 'unread') {
+    landPlans(plans === 'week' ? [PLAN] : [], plans === 'week' ? meals : []);
+  }
+  for (const card of RECIPE_CARDS) {
+    seedFragment(cache, {
+      id: `Recipe:${card.id}`,
+      fragment: PlannedRecipe_RecipeFragmentDoc,
+      fragmentName: 'PlannedRecipe_recipe',
+      data: { __typename: 'Recipe', version: 1, imageUrl: null, ...card },
+    });
+  }
   seedQuery(cache, {
     query: NotificationSummaryDocument,
     data: {
@@ -349,8 +303,7 @@ const landed = async (...documents: Parameters<typeof log.landed>[0][]) => {
   for (const document of documents) await log.landed(document);
 };
 
-const everything = () =>
-  landed(CurrentMealPlanDocument, RecipeSuggestionsDocument);
+const everything = () => landed(RecipeSuggestionsDocument);
 
 /** The actions Today hands the tab bar's +, as the hook is last given them. */
 const watchAddMenu = () => {
@@ -504,9 +457,7 @@ describe("today's meals", () => {
   });
 
   it('holds a meal row’s place until the plans answer, never "nothing planned"', async () => {
-    await openToday({
-      answers: [currentPlan({ held: true }), plans(true, true), suggestions()],
-    });
+    await openToday({ plans: 'unread' });
     await landed(RecipeSuggestionsDocument);
 
     expect(screen.UNSAFE_getByType(MealPlanItemCardSkeleton)).toBeTruthy();
@@ -517,15 +468,8 @@ describe("today's meals", () => {
 
   it('says the meals cannot be read offline, never "nothing planned"', async () => {
     useStore.setState({ apiReachable: false });
-    await openToday({
-      answers: [
-        currentPlan({ fails: true }),
-        plans(),
-        plan(true),
-        suggestions(),
-      ],
-    });
-    await landed(GetMealPlansDocument, GetMealPlanDocument);
+    await openToday({ plans: 'unread' });
+    await landed(RecipeSuggestionsDocument);
 
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
     expect(
@@ -537,7 +481,7 @@ describe("today's meals", () => {
     jest
       .mocked(useMealIsOver)
       .mockReturnValue(mealType => mealType === MealType.Breakfast);
-    await openToday({ answers: answersFor(fullDay()) });
+    await openToday({ meals: fullDay() });
     await everything();
 
     expect(
@@ -556,7 +500,7 @@ describe("today's meals", () => {
   });
 
   it('leaves out a meal marked done', async () => {
-    await openToday({ answers: answersFor(fullDay(['breakfast', 'lunch'])) });
+    await openToday({ meals: fullDay(['breakfast', 'lunch']) });
     await everything();
 
     expect(
@@ -581,11 +525,8 @@ describe("today's meals", () => {
   });
 
   it('says no meals are left once the day’s are done, never "nothing planned"', async () => {
-    await openToday({
-      answers: answersFor(fullDay(FULL_DAY.map(({ id }) => id))),
-    });
+    await openToday({ meals: fullDay(FULL_DAY.map(({ id }) => id)) });
     await everything();
-    await landed(GetMealPlansDocument);
 
     expect(
       screen.queryByTestId(todayTestIDs.nothingPlanned),
@@ -600,10 +541,8 @@ describe("today's meals", () => {
   });
 
   it('says nothing is planned, and opens Meal Plan from there', async () => {
-    await openToday({
-      answers: [currentPlan({ none: true }), plans(false), suggestions()],
-    });
-    await landed(CurrentMealPlanDocument, GetMealPlansDocument);
+    await openToday({ plans: 'none' });
+    await everything();
 
     fireEvent.press(screen.getByTestId(todayTestIDs.nothingPlanned));
 
@@ -629,9 +568,7 @@ describe('based on your pantry', () => {
   });
 
   it('is not shown with nothing to suggest', async () => {
-    await openToday({
-      answers: [currentPlan(), plans(), plan(), suggestions(0)],
-    });
+    await openToday({ answers: [suggestions(0)] });
     await everything();
 
     expect(
@@ -640,19 +577,15 @@ describe('based on your pantry', () => {
   });
 
   it('holds the rows’ place while they load', async () => {
-    await openToday({
-      answers: [currentPlan(), plans(), plan(), suggestions(5, 80, true)],
-    });
-    await landed(CurrentMealPlanDocument);
+    await openToday({ answers: [suggestions(5, 80, true)] });
+    await log.requested(RecipeSuggestionsDocument);
 
     expect(screen.getByText(t('recipes.basedOnPantry'))).toBeTruthy();
     expect(screen.UNSAFE_getAllByType(ItemCardSkeleton)).toHaveLength(3);
   });
 
   it('calls them recipes to try when they use nothing the pantry holds', async () => {
-    await openToday({
-      answers: [currentPlan(), plans(), plan(), suggestions(5, 0)],
-    });
+    await openToday({ answers: [suggestions(5, 0)] });
     await everything();
 
     expect(screen.getByText(t('labels.recipesToTry'))).toBeTruthy();
@@ -691,10 +624,7 @@ describe('shopping', () => {
   });
 
   it('is not shown with no list', async () => {
-    await openToday({
-      answers: [currentPlan(), plans(), plan(), suggestions()],
-      lists: 'none',
-    });
+    await openToday({ lists: 'none' });
     await everything();
 
     expect(
@@ -706,11 +636,12 @@ describe('shopping', () => {
 describe('first run', () => {
   it('explains how to start for an empty pantry with no plan or list', async () => {
     await openToday({
-      answers: [currentPlan({ none: true }), plans(false), suggestions(0)],
+      answers: [suggestions(0)],
+      plans: 'none',
       stock: { total: 0 },
       lists: 'none',
     });
-    await landed(CurrentMealPlanDocument, GetMealPlansDocument);
+    await everything();
 
     expect(screen.getByTestId(todayTestIDs.firstRun)).toBeTruthy();
     expect(screen.getByText(t('today.firstRunTitle'))).toBeTruthy();

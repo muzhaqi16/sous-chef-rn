@@ -7,7 +7,6 @@ fragment MealTemplateReaders on MealTemplate {
   description
   durationDays
   homeId
-  lastUsedAt
   name
   tags
   updatedAt

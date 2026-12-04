@@ -4,6 +4,15 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
+import {
+  landPlans,
+  planRow,
+  recipeDinner,
+} from '#/test-utils/fixtures/mealPlanFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { useStore } from '#store';
 import { Telemetry } from '#services/telemetry';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
@@ -37,29 +46,18 @@ const signIn = (createdAt: string) =>
     });
   });
 
-const accountMock = ({
-  cooked = 0,
-  planned = 0,
-}: { cooked?: number; planned?: number } = {}) =>
+const accountMock = ({ cooked = 0 }: { cooked?: number } = {}) =>
   recordMock(GettingStartedDocument, {
-    data: {
-      me: { id: 'u1', cookingStats: { totalRecipesCooked: cooked } },
-      mealPlans: {
-        edges:
-          planned > 0
-            ? [
-                {
-                  node: {
-                    id: 'plan-1',
-                    mealPlanItemsConnection: { totalCount: planned },
-                  },
-                },
-              ]
-            : [],
-      },
-    },
+    data: { me: { id: 'u1', cookingStats: { totalRecipesCooked: cooked } } },
     maxUsageCount: 5,
   });
+
+/** A plan of the selected home holding a meal, as the feed lands it. */
+const planAMeal = () =>
+  landPlans(
+    [planRow({ id: 'plan-1', homeId: 'h1' })],
+    [recipeDinner({ id: 'mpi-1', mealPlanId: 'plan-1' })],
+  );
 
 const renderCard = (
   pantryItemCount: number | null = 0,
@@ -87,6 +85,7 @@ const doneOf = (card: ReturnType<typeof useGettingStarted>['card']) =>
   Object.fromEntries((card?.items ?? []).map(item => [item.id, item.done]));
 
 beforeEach(() => {
+  openReplicaForSeeds();
   jest.mocked(usePantryPermissions).mockReturnValue({
     canAddItems: true,
     canEditItems: true,
@@ -94,6 +93,10 @@ beforeEach(() => {
     canCreatePantry: true,
     canDeletePantry: true,
   });
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
 });
 
 describe('useGettingStarted', () => {
@@ -147,11 +150,9 @@ describe('useGettingStarted', () => {
 
   it('Done without the guide, or on another phone: planning and cooking tick from the account', async () => {
     signIn(NEW);
+    planAMeal();
 
-    const { result, answered } = renderCard(
-      0,
-      accountMock({ cooked: 1, planned: 2 }),
-    );
+    const { result, answered } = renderCard(0, accountMock({ cooked: 1 }));
 
     await answered();
     expect(doneOf(result.current.card).plan).toBe(true);
@@ -201,14 +202,14 @@ describe('useGettingStarted', () => {
     expect(renderCard().result.current.card).toBeNull();
   });
 
-  it('The last item: the card says so once, then does not appear again', async () => {
+  it('The last item: the card says so once, then does not appear again', () => {
     signIn(NEW);
     act(() =>
       useStore.getState().markGettingStartedDone('u1', ['shop', 'cook']),
     );
-    const first = renderCard(4, accountMock({ planned: 1 }));
+    planAMeal();
+    const first = renderCard(4);
 
-    await first.answered();
     expect(first.result.current.card?.allDone).toBe(true);
     first.unmount();
 

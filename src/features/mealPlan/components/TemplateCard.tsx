@@ -5,37 +5,25 @@ import { TEMPLATE_CATEGORY_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanE
 import { RowCard } from '#components/atoms/RowCard';
 import { ListItem } from '#components/molecules/ListItem';
 import { StyleSheet } from 'react-native-unistyles';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
 import { Icon } from '#components/atoms/Icon';
-import {
-  MealTemplateDisplayFragmentDoc,
-  type MealTemplateDisplayFragment,
-} from '#features/mealPlan/graphql/mealPlanFragments.generated';
+import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
+import { useMealTemplateUsage } from '#features/mealPlan/hooks/useMealTemplateUsage';
 import { Text } from '#components/atoms/Text';
 import { rowType } from '#theme/foundations/type';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 interface TemplateCardProps {
-  template: FragmentType<typeof MealTemplateDisplayFragmentDoc>;
-  onPress: (template: MealTemplateDisplayFragment) => void;
+  template: MealTemplateRow;
+  onPress: (template: MealTemplateRow) => void;
 }
 
 const TemplateCardComponent: React.FC<TemplateCardProps> = ({
-  template: templateSource,
+  template,
   onPress,
 }) => {
   const { t } = useTranslation();
-  const fragmentResult = useFragment({
-    fragment: MealTemplateDisplayFragmentDoc,
-    fragmentName: 'MealTemplateDisplay',
-    from: templateSource,
-  });
-  const homeName = useHeldHome(
-    fragmentResult.complete ? fragmentResult.data.homeId ?? null : null,
-  )?.name;
-  if (!fragmentResult.complete) return null;
-  const template = fragmentResult.data;
+  const homeName = useHeldHome(template.homeId)?.name;
+  const usageCount = useMealTemplateUsage(template.id);
 
   const category = t(TEMPLATE_CATEGORY_LABEL_KEYS[template.category]);
   const days = t('labels.durationDays', { count: template.durationDays });
@@ -94,9 +82,9 @@ const TemplateCardComponent: React.FC<TemplateCardProps> = ({
                   </Text>
                 </View>
               )}
-              {template.usageCount > 0 && (
+              {!!usageCount && (
                 <Text role={rowType.subtitle} tone="tertiary">
-                  {t('templateCard.usedTimes', { count: template.usageCount })}
+                  {t('templateCard.usedTimes', { count: usageCount })}
                 </Text>
               )}
             </View>

@@ -10,10 +10,7 @@ import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
-import {
-  useCurrentMealPlan,
-  useMealPlan,
-} from '#features/mealPlan/screens/useMealPlan';
+import { useMealPlan } from '#features/mealPlan/screens/useMealPlan';
 import { useServerRecipeSuggestions } from '#features/recipes/hooks/useServerRecipeSuggestions';
 import { toDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
@@ -58,61 +55,39 @@ export function useTodayOverview() {
   const held = useHeldPantryCounts(pantry?.id ?? null, today);
   const stats = held.counts ?? null;
 
-  // The plan covering today and its meals come with the list, not after it.
-  const current = useCurrentMealPlan(standDown);
+  // The plan covering today, not the one last opened on the Meal Plan tab:
+  // the plans are the device's, so it is named with no request.
   const {
-    state: {
-      currentPlan,
-      mealPlans,
-      hasResult: plansHaveResult,
-      initialLoading: plansLoading,
-    },
-    actions: { refetch: refetchPlans },
-  } = useMealPlans({ ...standDown, current });
-  // The plan covering today, not the one last opened on the Meal Plan tab.
-  // While the server is naming it, its answer brings the plan: a list that
-  // answers first must not read it again.
-  const {
-    items,
-    itemDetails,
-    mealPlan: activePlan,
-    loading: activePlanLoading,
-    error: activePlanError,
-    refetch: refetchPlan,
-  } = useMealPlan(currentPlan?.id ?? null, {
-    ...standDown,
-    skip: !isFocused || current.waiting,
-  });
+    mealPlans,
+    todaysPlan: currentPlan,
+    hasResult: plansHaveResult,
+    loading: plansLoading,
+  } = useMealPlans();
+  const { meals: planMeals, mealPlan: activePlan } = useMealPlan(
+    currentPlan?.id ?? null,
+  );
   // Meals the device does not hold are not the same as nothing planned.
   const mealsState = useDataState({
-    // Before the first answer only: a refetch keeps the meals it shows.
-    loading:
-      plansLoading || current.waiting || (activePlanLoading && !activePlan),
-    error: activePlanError,
+    loading: plansLoading,
     hasResult: !!activePlan,
     isEmpty: false,
     skipped: plansHaveResult && !currentPlan,
   });
-  const { dailyMeals } = useDailyMeals(items, fromDateKey(today));
+  const { dailyMeals } = useDailyMeals(planMeals, fromDateKey(today));
   const mealIsOver = useMealIsOver();
   const dayMeals = dailyMeals.flatMap(group =>
-    group.items.map(item => ({
-      group,
-      item,
-      detail: itemDetails.find(({ id }) => id === item.id),
-    })),
+    group.items.map(item => ({ group, item })),
   );
   const meals = dayMeals
     .filter(
-      ({ group, detail }) =>
-        !detail?.isCompleted && !mealIsOver(group.mealType),
+      ({ group, item }) => !item.isCompleted && !mealIsOver(group.mealType),
     )
     .slice(0, MEAL_PREVIEW)
-    .map(({ group, item, detail }) => ({
+    .map(({ group, item }) => ({
       id: item.id,
       item,
       mealTypeLabel: group.label,
-      recipeId: detail?.recipe?.id ?? null,
+      recipeId: item.recipe?.id ?? null,
     }));
 
   const suggestionsEnabled = useFeatureFlag('pantrySuggestions');
@@ -177,13 +152,7 @@ export function useTodayOverview() {
     /** Pull to refresh: every section asks again, and the spinner waits for all. */
     refresh: () => {
       void executeRefreshWithFinally(
-        () =>
-          Promise.allSettled([
-            refetchPlans(),
-            activePlan ? refetchPlan() : null,
-            refetchLists(),
-            suggestions.refresh(),
-          ]),
+        () => Promise.allSettled([refetchLists(), suggestions.refresh()]),
         setRefreshing,
       );
     },
@@ -192,9 +161,9 @@ export function useTodayOverview() {
     /** Today holds meals `meals` leaves out: done, passed, or past the preview. */
     moreMeals: dayMeals.length > meals.length,
     mealsState,
+    // The plans are the feed's: it reads them again.
     retryMeals: () => {
-      void refetchPlans();
-      if (currentPlan) void refetchPlan();
+      feedEngine.catchUp();
     },
     suggestions: {
       items: suggestionsEnabled

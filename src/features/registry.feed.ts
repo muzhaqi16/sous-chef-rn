@@ -1,5 +1,9 @@
 import type { FeedAdapter } from '#apollo/feed/types';
 import { homeFeedOnStore } from './home/offline/homeRowFeed';
+import {
+  mealPlanFeedOnStore,
+  mealTemplateFeedOnStore,
+} from './mealPlan/offline/mealPlanRowFeed';
 import { pantryFeedOnStore } from './pantry/offline/pantryRowFeed';
 import { listFeedOnStore } from './shoppingList/offline/listRowFeed';
 
@@ -12,4 +16,6 @@ export const FEATURE_FEED_ADAPTERS: readonly FeedAdapter[] = [
   listFeedOnStore,
   pantryFeedOnStore,
   homeFeedOnStore,
+  mealPlanFeedOnStore,
+  mealTemplateFeedOnStore,
 ];

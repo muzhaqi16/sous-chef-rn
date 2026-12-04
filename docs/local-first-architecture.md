@@ -656,11 +656,11 @@ the reference data offline reads use:
    an asynchronous storage port carry it.
 
 **What is warmed ahead** (`src/bootstrap/useOfflineTabPreloading.ts`, idle and `cache-first`, so a held
-read costs nothing): the meal plans (`WARM_TARGETS`), then what the host adds through `warmTargets`,
-for reads its own screens own. The mobile host adds the plan covering today, the next to start and the
-recipes planned for the coming seven days, 14 at most, one at a time (`warmPlannedMeals`). The replica's
-scopes need no warming: the feed fills them. A warm runs once a session, and what failed runs again
-when the API comes back.
+read costs nothing): only what a host adds through `warmTargets`, for reads its own screens own. The
+replica's scopes, meal plans and templates included, need no warming: the feed fills them. The mobile
+host adds the recipes the plan covering today and the next to start hold for the coming seven days, 14
+at most, one at a time, once the feed has brought the plans (`warmPlannedMeals`). A warm runs once a
+session, and what failed runs again when the API comes back.
 
 Offline reads also rely on persisted Zustand state: the root store's reference caches
 (`cachedUnits`, `cachedCategories`, `cachedBrands`, `cachedStores`, `cachedItemSuggestions` and their

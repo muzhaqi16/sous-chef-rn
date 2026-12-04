@@ -1,0 +1,19 @@
+# A planned meal's recipe card. The meal plan feeds carry a recipe as its id;
+# until recipes are rows (RECIPE scope and the planner reach arm), each card is
+# read once online and answered from the cache after that.
+fragment PlannedRecipe_recipe on Recipe {
+  version
+  id
+  name
+  imageUrl
+  servings
+  totalTimeMinutes
+}
+
+query PlannedRecipe($id: ID!) {
+  recipe(id: $id) {
+    version
+    id
+    ...PlannedRecipe_recipe
+  }
+}

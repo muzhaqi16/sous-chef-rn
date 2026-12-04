@@ -19,7 +19,7 @@ import {
 } from '#operations/auth/auth.generated';
 import { UpdateDeviceDocument } from '#operations/auth/device.generated';
 import { HomeInviteSurfaceDocument } from '#features/home/components/useHomeInviteSurface.generated';
-import { GetMealPlanDocument } from '#features/mealPlan/screens/useMealPlan.generated';
+import { MealPlanFiguresDocument } from '#features/mealPlan/hooks/useMealPlanFigures.generated';
 import { GetNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
 import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
@@ -495,7 +495,7 @@ describe('authLink', () => {
           GetRecipeDocument,
           GetNotificationsDocument,
           HomeInviteSurfaceDocument,
-          GetMealPlanDocument,
+          MealPlanFiguresDocument,
         ].map(document => run(document)),
       );
 

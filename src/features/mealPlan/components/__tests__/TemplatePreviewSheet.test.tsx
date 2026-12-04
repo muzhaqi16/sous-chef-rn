@@ -9,8 +9,12 @@ import {
 import { t } from '#i18n';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
-import { TemplateCategory } from '#graphql/generated/schemaTypes';
+import {
+  templateDinner,
+  templateRow,
+} from '#/test-utils/fixtures/mealPlanFixtures';
+import { MealType } from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
 import { alertService } from '#services/alertService';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { useMealTemplate } from '#features/mealPlan/hooks/useMealTemplate';
@@ -59,7 +63,6 @@ jest.mock('#components/molecules/EditableCounter', () => {
 const mockLoadedEmptyTemplate = () => ({
   groupedByDay: [],
   loading: false,
-  error: undefined,
   hasResult: true,
   refetch: jest.fn(),
 });
@@ -82,23 +85,15 @@ jest.mock('#components/atoms/Icon', () => ({
 holdListsInReplica();
 
 describe('TemplatePreviewSheet', () => {
-  const mockTemplate: MealTemplateDisplayFragment = {
-    __typename: 'MealTemplate',
-    version: 1,
+  const mockTemplate = templateRow({
     id: 'tmpl-1',
     name: 'Weekly Healthy',
     description: 'A healthy weekly plan',
-    category: TemplateCategory.Weekly,
     durationDays: 7,
     defaultServings: 4,
     tags: ['healthy'],
-    usageCount: 3,
-    lastUsedAt: null,
     homeId: 'home-1',
-    createdAt: '2025-01-01T00:00:00.000Z',
-    updatedAt: '2025-01-01T00:00:00.000Z',
-    user: { __typename: 'User', id: 'user-1' },
-  };
+  });
 
   const defaultProps = {
     visible: true,
@@ -194,25 +189,23 @@ describe('TemplatePreviewSheet', () => {
   });
 
   it('renders day-by-day preview when groupedByDay has items', () => {
-    const {
-      useMealTemplate: mockedTemplateRead,
-    } = require('#features/mealPlan/hooks/useMealTemplate');
-    mockedTemplateRead.mockReturnValue({
+    jest.mocked(useMealTemplate).mockReturnValue({
       groupedByDay: [
         {
           dayOffset: 0,
           items: [
             {
-              id: 'item-1',
-              mealType: 'BREAKFAST',
-              recipe: { name: 'Oatmeal' },
-              customMealName: null,
+              ...templateDinner({ id: 'item-1', mealType: MealType.Breakfast }),
+              recipeName: 'Oatmeal',
             },
             {
-              id: 'item-2',
-              mealType: 'LUNCH',
-              recipe: null,
-              customMealName: 'Salad',
+              ...templateDinner({
+                id: 'item-2',
+                mealType: MealType.Lunch,
+                recipe: null,
+                customMealName: 'Salad',
+              }),
+              recipeName: null,
             },
           ],
         },
@@ -229,20 +222,17 @@ describe('TemplatePreviewSheet', () => {
     expect(screen.getByText('Lunch')).toBeTruthy();
   });
 
-  it('offers a retry, not "no meals", when the template fetch failed', async () => {
-    const user = userEvent.setup();
-    const refetch = jest.fn();
+  it('says the template is not on this device offline, not "no meals"', () => {
+    useStore.setState({ apiReachable: false });
     jest.mocked(useMealTemplate).mockReturnValue({
       groupedByDay: [],
       loading: false,
-      error: new Error('500'),
       hasResult: false,
-      refetch,
+      refetch: jest.fn(),
     });
     render(<TemplatePreviewSheet {...defaultProps} />);
     expect(screen.queryByText('No meals in this template')).toBeNull();
-    await user.press(screen.getByRole('button', { name: 'Try again' }));
-    expect(refetch).toHaveBeenCalledTimes(1);
+    useStore.setState({ apiReachable: true });
   });
 
   it('renders meta text without a home name for a personal template', () => {

@@ -94,6 +94,7 @@ export const MealTemplateBuilderScreen: React.FC<
   const {
     template: loaded,
     items: loadedItems,
+    recipeNameOf,
     state: loadState,
     refetch: reloadTemplate,
   } = useMealTemplateForEdit(templateId);
@@ -165,7 +166,7 @@ export const MealTemplateBuilderScreen: React.FC<
         mealType: item.mealType,
         customMealName: item.customMealName ?? '',
         recipeId: item.recipe?.id ?? null,
-        recipeName: item.recipe?.name ?? '',
+        recipeName: item.recipe ? recipeNameOf(item.recipe.id) : '',
         servings: item.servings ?? 2,
       }))
     : draftItems;
@@ -260,7 +261,7 @@ export const MealTemplateBuilderScreen: React.FC<
 
   const handleRemoveItem = (item: DraftItem) => {
     if (isEdit && item.serverId) {
-      void removeItem(item.serverId, templateId);
+      void removeItem(item.serverId);
     } else {
       setDraftItems(prev => prev.filter(it => it.key !== item.key));
     }

@@ -7,10 +7,9 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { t } from '#i18n';
-import type { MealPlanDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
-import { MealPlanType } from '#graphql/generated/schemaTypes';
+import type { MealPlanRow } from '#entities/mealPlan/mealPlanRows.generated';
+import { planRow } from '#/test-utils/fixtures/mealPlanFixtures';
 import { DuplicatePlanSheet } from '../DuplicatePlanSheet';
-import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#components/atoms/Icon', () => ({
   Icon: (props: { name: string }) => {
@@ -24,35 +23,12 @@ jest.mock('#components/atoms/Icon', () => ({
 }));
 
 describe('DuplicatePlanSheet', () => {
-  const mockMealPlan: MealPlanDisplayFragment = {
-    __typename: 'MealPlan',
+  const mockMealPlan = planRow({
     id: 'mp-1',
     name: 'Weekly Plan',
-    description: null,
-    planType: MealPlanType.Weekly,
     startDate: '2025-03-01',
     endDate: '2025-03-07',
-    servings: 4,
-    totalCalories: null,
-    totalProtein: null,
-    totalCarbs: null,
-    totalFat: null,
-    actualCost: money(0),
-    budgetAmount: null,
-    homeId: null,
-    version: 1,
-    createdAt: '2025-03-01T00:00:00.000Z',
-    updatedAt: '2025-03-01T00:00:00.000Z',
-    user: {
-      __typename: 'User',
-      id: 'user-1',
-    },
-    createdBy: {
-      __typename: 'User',
-      id: 'user-1',
-      profile: null,
-    },
-  };
+  });
 
   const defaultProps = {
     visible: true,
@@ -176,7 +152,7 @@ describe('DuplicatePlanSheet', () => {
     expect(sent.newStartDate).toBe('2025-03-08');
   });
 
-  const confirmWith = (mealPlan: MealPlanDisplayFragment) => {
+  const confirmWith = (mealPlan: MealPlanRow) => {
     const user = userEvent.setup();
     render(<DuplicatePlanSheet {...defaultProps} mealPlan={mealPlan} />);
     return user;

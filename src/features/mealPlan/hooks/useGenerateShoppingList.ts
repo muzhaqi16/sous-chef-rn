@@ -1,9 +1,12 @@
-import { useApolloClient, useFragment } from '@apollo/client/react';
+import { useApolloClient } from '@apollo/client/react';
 import {
-  UseGenerateShoppingList_MealPlanFragmentDoc,
-  type UseGenerateShoppingList_MealPlanFragment,
-  GenerateShoppingListPlanDocument,
+  GenerateShoppingListRecipeDocument,
+  UseGenerateShoppingList_RecipeFragmentDoc,
 } from '#features/mealPlan/hooks/useGenerateShoppingList.generated';
+import {
+  heldMealPlan,
+  heldPlanMeals,
+} from '#features/mealPlan/offline/useRowMealPlans';
 import {
   deriveShoppingListFromMealPlan,
   type PlannedMeal,
@@ -27,13 +30,12 @@ import { Telemetry } from '#services/telemetry';
 import { t as tGlobal, useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import type { CollectionCoverage } from '#utils/connectionUtils';
-import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import {
   MAX_RECIPE_INGREDIENTS,
   RECIPE_INGREDIENTS_PAGE_SIZE,
 } from '#domain/recipeIngredientsPaging';
 
-/** What the caller may choose; the plan and its lines come from the cache. */
+/** What the caller may choose; the plan's meals come from its rows. */
 export interface GenerateShoppingListOptions {
   checkPantry?: boolean;
   name?: string;
@@ -43,29 +45,7 @@ export interface GenerateShoppingListOptions {
 }
 
 /**
- * Why a plan cannot be derived from, in the user's words: its later meal pages
- * are unread, or a recipe over the ingredient limit holds only its first page,
- * so the list would come out short. Null for a plan read to the end.
- */
-function unreadSource(
-  plan: UseGenerateShoppingList_MealPlanFragment,
-): string | null {
-  if (plan.mealPlanItemsConnection.pageInfo.hasNextPage) {
-    return tGlobal('generateShoppingList.planNotLoaded');
-  }
-  const overLimit = plan.mealPlanItemsConnection.edges
-    .map(meal => meal.node.recipe)
-    .find(recipe => recipe?.ingredientsConnection.pageInfo.hasNextPage);
-  return overLimit
-    ? tGlobal('generateShoppingList.recipeOverLimit', {
-        name: overLimit.name,
-        count: MAX_RECIPE_INGREDIENTS,
-      })
-    : null;
-}
-
-/**
- * Builds the list from the cached plan instead of asking the server to fan out,
+ * Builds the list from the plan's rows instead of asking the server to fan out,
  * so it works offline: a create carrying the lines and the plan, then batch
  * adds for any past its 50, every one queued and keyed by a client-minted id.
  */
@@ -73,12 +53,6 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
   const { t } = useTranslation();
   const client = useApolloClient();
   const pantryId = useSelectedPantryId();
-
-  const { data: plan, complete } = useFragment({
-    fragment: UseGenerateShoppingList_MealPlanFragmentDoc,
-    fragmentName: 'useGenerateShoppingList_mealPlan',
-    from: mealPlanId ? { __typename: 'MealPlan', id: mealPlanId } : null,
-  });
 
   // A pantry not held reads as "not checked", never an empty pantry.
   const pantry = usePantryQuery(pantryId ?? undefined);
@@ -91,89 +65,97 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
 
   const apiUnavailable = useIsApiUnavailable();
 
+  /** A recipe's lines as the device holds them; null when not held whole. */
+  const heldRecipe = (id: string) =>
+    client.cache.readFragment({
+      fragment: UseGenerateShoppingList_RecipeFragmentDoc,
+      fragmentName: 'useGenerateShoppingList_recipe',
+      from: { __typename: 'Recipe', id },
+      variables: { ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
+      optimistic: true,
+    });
+
   // An imported recipe's ingredients link to catalog items on a server job, so
-  // a plan cached straight after the import holds `item: null` and the derive
-  // would skip them. One network read picks up whatever has linked since.
-  const withLinkedIngredients = async (
-    id: string,
-    cached: UseGenerateShoppingList_MealPlanFragment,
-  ): Promise<UseGenerateShoppingList_MealPlanFragment> => {
-    const unlinked = cached.mealPlanItemsConnection.edges.some(meal =>
-      meal.node.recipe?.ingredientsConnection.edges.some(
-        edge => !edge.node.item,
-      ),
-    );
-    if (!unlinked || apiUnavailable) return cached;
-
-    const fetched = await client
-      .query({
-        query: GenerateShoppingListPlanDocument,
-        variables: {
-          id,
-          mealsFirst: MEALS_PAGE_SIZE,
-          ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-        },
-        fetchPolicy: 'network-only',
-      })
-      .catch(() => null);
-    if (!fetched || fetched.error) return cached;
-
-    const cacheId = client.cache.identify({ __typename: 'MealPlan', id });
-    if (!cacheId) return cached;
-    return (
-      client.cache.readFragment<UseGenerateShoppingList_MealPlanFragment>({
-        id: cacheId,
-        fragment: UseGenerateShoppingList_MealPlanFragmentDoc,
-        fragmentName: 'useGenerateShoppingList_mealPlan',
-        optimistic: true,
-      }) ?? cached
-    );
+  // one read straight after the import holds `item: null` and the derive would
+  // skip them: that recipe, and one the device lacks, is read once more.
+  const readRecipes = async (ids: readonly string[]) => {
+    const stale = ids.filter(id => {
+      const held = heldRecipe(id);
+      return (
+        !held || held.ingredientsConnection.edges.some(edge => !edge.node.item)
+      );
+    });
+    if (stale.length > 0 && !apiUnavailable) {
+      await Promise.all(
+        stale.map(id =>
+          client
+            .query({
+              query: GenerateShoppingListRecipeDocument,
+              variables: {
+                id,
+                ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
+              },
+              fetchPolicy: 'network-only',
+            })
+            .catch(() => null),
+        ),
+      );
+    }
+    return ids.map(heldRecipe);
   };
 
   const generateShoppingList = async (
     options: GenerateShoppingListOptions = {},
   ) => {
-    if (!mealPlanId || !complete) {
-      toastService.error(t('generateShoppingList.planNotLoaded'));
+    const plan = mealPlanId ? heldMealPlan(mealPlanId) : null;
+    if (!mealPlanId || !plan) {
+      toastService.error(t('mealPlan.needsThePlan'));
       return null;
     }
-    const unread = unreadSource(plan);
-    if (unread) {
-      toastService.error(unread);
+    const planMeals = heldPlanMeals(mealPlanId);
+    const recipes = await readRecipes([
+      ...new Set(planMeals.flatMap(meal => meal.recipe?.id ?? [])),
+    ]);
+    if (recipes.some(recipe => !recipe)) {
+      toastService.error(t('generateShoppingList.recipesNotHeld'));
       return null;
     }
+    const overLimit = recipes.find(
+      recipe => recipe?.ingredientsConnection.pageInfo.hasNextPage,
+    );
+    if (overLimit) {
+      toastService.error(
+        t('generateShoppingList.recipeOverLimit', {
+          name: overLimit.name,
+          count: MAX_RECIPE_INGREDIENTS,
+        }),
+      );
+      return null;
+    }
+    const recipeOf = (id: string) =>
+      recipes.find(recipe => recipe?.id === id) ?? null;
 
-    const source = await withLinkedIngredients(mealPlanId, plan);
-    // The re-read restates each first page: a plan that outgrew its own has
-    // unread meals again, and a recipe that did is over the ingredient limit.
-    const unreadSince = unreadSource(source);
-    if (unreadSince) {
-      toastService.error(unreadSince);
-      return null;
-    }
-
-    const meals: PlannedMeal[] = source.mealPlanItemsConnection.edges.map(
-      ({ node: item }) => ({
-        id: item.id,
-        servings: item.servings,
-        recipe: item.recipe
+    const meals: PlannedMeal[] = planMeals.map(meal => {
+      const recipe = meal.recipe ? recipeOf(meal.recipe.id) : null;
+      return {
+        id: meal.id,
+        servings: meal.servings,
+        recipe: recipe
           ? {
-              id: item.recipe.id,
-              servings: item.recipe.servings,
-              ingredients: item.recipe.ingredientsConnection.edges.map(
-                edge => ({
-                  id: edge.node.id,
-                  name: edge.node.name,
-                  quantity: edge.node.quantity,
-                  isOptional: edge.node.isOptional,
-                  unitId: edge.node.unit?.id,
-                  itemId: edge.node.item?.id,
-                }),
-              ),
+              id: recipe.id,
+              servings: recipe.servings,
+              ingredients: recipe.ingredientsConnection.edges.map(edge => ({
+                id: edge.node.id,
+                name: edge.node.name,
+                quantity: edge.node.quantity,
+                isOptional: edge.node.isOptional,
+                unitId: edge.node.unit?.id,
+                itemId: edge.node.item?.id,
+              })),
             }
           : null,
-      }),
-    );
+      };
+    });
 
     const pantryHeld: PantryHolding = {
       coverage: coverageOfPantry(pantry.state),
@@ -197,10 +179,10 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
     }
 
     const listName =
-      firstNonBlank(options.name)?.trim() ?? defaultListName(source.name);
+      firstNonBlank(options.name)?.trim() ?? defaultListName(plan.name);
     const target = await targetList(
       options.shoppingListId,
-      { name: listName, homeId: source.homeId, mealPlanId },
+      { name: listName, homeId: plan.homeId, mealPlanId },
       {
         items: inputs,
         rowOf: (line, listId) => rowOf(line, listId, displayNames),

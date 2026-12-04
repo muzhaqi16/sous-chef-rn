@@ -1,19 +1,16 @@
-'use no memo';
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
   landListSeed,
   renderWithApollo,
-  seedCache,
-  toFragmentRef,
 } from '#/test-utils/apolloMockProvider';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { planRow } from '#/test-utils/fixtures/mealPlanFixtures';
+import type { MealPlanRow } from '#entities/mealPlan/mealPlanRows.generated';
+import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
+import { useStore } from '#store';
 import { MealPlanSettingsSheet } from '../MealPlanSettingsSheet';
-import {
-  MealPlanSettingsSheet_MealPlanFragmentDoc,
-  type MealPlanSettingsSheet_MealPlanFragment,
-} from '../MealPlanSettingsSheet.generated';
 import type { MealPlanPermissions } from '#features/mealPlan/utils/mealPlanPermissions';
 import { money } from '#/test-utils/fixtures/money';
 
@@ -21,31 +18,8 @@ type MealPlanSettingsSheetProps = React.ComponentProps<
   typeof MealPlanSettingsSheet
 >;
 
-/**
- * Production hands the sheet a masked `{ __typename, id }` ref and keeps the
- * fields in the cache. A fixture passing the full object with an empty cache
- * passes only because of a fallback that crashes in production.
- */
-function render(element: React.ReactElement<MealPlanSettingsSheetProps>) {
-  const plan = element.props
-    .mealPlanRef as MealPlanSettingsSheet_MealPlanFragment | null;
-  if (!plan) return renderWithApollo(element);
-  const cache = seedCache([
-    {
-      fragment: MealPlanSettingsSheet_MealPlanFragmentDoc,
-      fragmentName: 'MealPlanSettingsSheet_mealPlan',
-      data: plan,
-    },
-  ]);
-  return renderWithApollo(
-    React.cloneElement(element, {
-      mealPlanRef: toFragmentRef<
-        typeof MealPlanSettingsSheet_MealPlanFragmentDoc
-      >({ __typename: 'MealPlan', version: 1, id: plan.id }),
-    }),
-    { cache },
-  );
-}
+const render = (element: React.ReactElement<MealPlanSettingsSheetProps>) =>
+  renderWithApollo(element);
 
 jest.mock('#components/atoms/Icon', () => ({
   Icon: () => null,
@@ -62,43 +36,26 @@ jest.mock('../NutritionSummaryCard', () => ({
   },
 }));
 
-type GeneratedLists =
-  MealPlanSettingsSheet_MealPlanFragment['generatedShoppingListsConnection'];
-
-/** The lists a plan generated, as the edges of its connection. */
-const generatedLists = (ids: string[]): GeneratedLists => ({
-  __typename: 'ShoppingListConnection',
-  edges: ids.map(id => ({
-    __typename: 'ShoppingListEdge',
-    node: { __typename: 'ShoppingList', version: 1, id },
-  })),
-  pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-  totalCount: ids.length,
-});
-
 holdListsInReplica();
 
-const makeMealPlan = (
-  overrides?: Partial<MealPlanSettingsSheet_MealPlanFragment>,
-): MealPlanSettingsSheet_MealPlanFragment => ({
-  __typename: 'MealPlan',
-  version: 1,
-  id: 'mp-1',
-  name: 'Weekly Plan',
-  description: 'My meal plan description',
-  startDate: '2024-03-01',
-  endDate: '2024-03-07',
-  budgetAmount: null,
-  actualCost: null,
-  dietaryProfile: null,
-  homeId: 'home-1',
-  // A private profile reads null to housemates; the shared name still shows.
-  createdBy: {
-    __typename: 'User',
-    id: 'user-1',
-    displayName: 'John Doe',
-    profile: null,
-  },
+const makeMealPlan = (overrides?: Partial<MealPlanRow>): MealPlanRow =>
+  planRow({
+    id: 'mp-1',
+    name: 'Weekly Plan',
+    description: 'My meal plan description',
+    startDate: '2024-03-01',
+    endDate: '2024-03-07',
+    budgetAmount: null,
+    homeId: null,
+    createdBy: { __typename: 'User', id: 'user-1' },
+    user: { __typename: 'User', id: 'user-1' },
+    ...overrides,
+  });
+
+/** What the server computes over the plan, as the screen hands it down. */
+const makeFigures = (
+  overrides?: Partial<MealPlanFigures>,
+): MealPlanFigures => ({
   nutritionSummary: {
     __typename: 'MealPlanNutritionSummary',
     totalCalories: 0,
@@ -115,7 +72,11 @@ const makeMealPlan = (
     mealTypeBreakdown: [],
   },
   nutritionGoalProgress: null,
-  generatedShoppingListsConnection: generatedLists([]),
+  actualCost: null,
+  generatedListIds: [],
+  usedPantryItemsOf: () => [],
+  state: 'ready',
+  refetch: async () => {},
   ...overrides,
 });
 
@@ -129,7 +90,8 @@ const defaultPermissions: MealPlanPermissions = {
 
 const defaultProps: MealPlanSettingsSheetProps = {
   visible: true,
-  mealPlanRef: makeMealPlan(),
+  mealPlan: makeMealPlan(),
+  figures: makeFigures(),
   permissions: defaultPermissions,
   onClose: jest.fn(),
   onDuplicate: jest.fn(),
@@ -141,6 +103,19 @@ const defaultProps: MealPlanSettingsSheetProps = {
 describe('MealPlanSettingsSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    useStore.setState({
+      user: {
+        id: 'user-1',
+        email: 'a@b.c',
+        displayName: 'John Doe',
+        emailVerified: true,
+        onBoarded: true,
+      },
+    });
+  });
+
+  afterEach(() => {
+    useStore.setState({ user: null });
   });
 
   it('renders Plan Settings header', () => {
@@ -149,24 +124,7 @@ describe('MealPlanSettingsSheet', () => {
   });
 
   it('renders null when mealPlan is null', () => {
-    render(<MealPlanSettingsSheet {...defaultProps} mealPlanRef={null} />);
-    expect(screen.queryByText('Plan Settings')).toBeNull();
-  });
-
-  // Deleting the selected plan evicts it while this sheet is still mounted and
-  // the query still hands it the masked ref. Reading its generated lists off
-  // that ref threw and took the Meal Plan screen down with it.
-  it('renders nothing for a plan evicted from the cache, rather than crashing', () => {
-    expect(() =>
-      renderWithApollo(
-        <MealPlanSettingsSheet
-          {...defaultProps}
-          mealPlanRef={toFragmentRef<
-            typeof MealPlanSettingsSheet_MealPlanFragmentDoc
-          >({ __typename: 'MealPlan', version: 1, id: 'mp-deleted' })}
-        />,
-      ),
-    ).not.toThrow();
+    render(<MealPlanSettingsSheet {...defaultProps} mealPlan={null} />);
     expect(screen.queryByText('Plan Settings')).toBeNull();
   });
 
@@ -187,23 +145,46 @@ describe('MealPlanSettingsSheet', () => {
 
   it('renders the home name from its row', () => {
     holdHomes([{ id: 'home-1', name: 'My Home' }]);
-    render(<MealPlanSettingsSheet {...defaultProps} />);
+    render(
+      <MealPlanSettingsSheet
+        {...defaultProps}
+        mealPlan={makeMealPlan({ homeId: 'home-1' })}
+      />,
+    );
     expect(screen.getByText('Shared with My Home')).toBeTruthy();
   });
 
-  it('renders the creator name', () => {
+  it('names the viewer as the creator of a personal plan', () => {
     render(<MealPlanSettingsSheet {...defaultProps} />);
     expect(screen.getByText('Created by John Doe')).toBeTruthy();
+  });
+
+  it("names a home plan's creator from the home's members", () => {
+    holdHomes([
+      {
+        id: 'home-1',
+        name: 'My Home',
+        members: [{ id: 'm-2', userId: 'user-2', displayName: 'Jane Roe' }],
+      },
+    ]);
+    render(
+      <MealPlanSettingsSheet
+        {...defaultProps}
+        mealPlan={makeMealPlan({
+          homeId: 'home-1',
+          createdBy: { __typename: 'User', id: 'user-2' },
+        })}
+      />,
+    );
+    expect(screen.getByText('Created by Jane Roe')).toBeTruthy();
   });
 
   it('shows spend vs budget when a budget is set', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({
-          budgetAmount: money(50),
-          actualCost: money(30),
-        })}
+        mealPlan={makeMealPlan({ budgetAmount: money(50) })}
+        figures={makeFigures({ actualCost: money(30) })}
       />,
     );
     expect(screen.getByText('Spent $30.00 of $50.00')).toBeTruthy();
@@ -215,10 +196,8 @@ describe('MealPlanSettingsSheet', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({
-          budgetAmount: money(50),
-          actualCost: null,
-        })}
+        mealPlan={makeMealPlan({ budgetAmount: money(50) })}
+        figures={makeFigures({ actualCost: null })}
       />,
     );
     expect(screen.getByText('Budget $50.00')).toBeTruthy();
@@ -229,10 +208,8 @@ describe('MealPlanSettingsSheet', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({
-          budgetAmount: money(50),
-          actualCost: money(0),
-        })}
+        mealPlan={makeMealPlan({ budgetAmount: money(50) })}
+        figures={makeFigures({ actualCost: money(0) })}
       />,
     );
     expect(screen.getByText('Spent $0.00 of $50.00')).toBeTruthy();
@@ -242,10 +219,8 @@ describe('MealPlanSettingsSheet', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({
-          budgetAmount: null,
-          actualCost: money(30),
-        })}
+        mealPlan={makeMealPlan({ budgetAmount: null })}
+        figures={makeFigures({ actualCost: money(30) })}
       />,
     );
     expect(screen.getByText('Spent $30.00')).toBeTruthy();
@@ -259,7 +234,8 @@ describe('MealPlanSettingsSheet', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({ budgetAmount: null, actualCost })}
+        mealPlan={makeMealPlan({ budgetAmount: null })}
+        figures={makeFigures({ actualCost: actualCost })}
       />,
     );
     expect(screen.getByText('Weekly Plan')).toBeTruthy();
@@ -326,7 +302,7 @@ describe('MealPlanSettingsSheet', () => {
     render(
       <MealPlanSettingsSheet
         {...defaultProps}
-        mealPlanRef={makeMealPlan({ description: null })}
+        mealPlan={makeMealPlan({ description: null })}
       />,
     );
     expect(screen.queryByText('My meal plan description')).toBeNull();
@@ -337,10 +313,12 @@ describe('MealPlanSettingsSheet', () => {
       { __typename: 'ShoppingList', id: 'sl-1', name: 'Grocery Run 1' },
       { __typename: 'ShoppingList', id: 'sl-2', name: 'Grocery Run 2' },
     ]);
-    const mealPlan = makeMealPlan({
-      generatedShoppingListsConnection: generatedLists(['sl-1', 'sl-2']),
-    });
-    render(<MealPlanSettingsSheet {...defaultProps} mealPlanRef={mealPlan} />);
+    render(
+      <MealPlanSettingsSheet
+        {...defaultProps}
+        figures={makeFigures({ generatedListIds: ['sl-1', 'sl-2'] })}
+      />,
+    );
     expect(screen.getByText('Generated Lists')).toBeTruthy();
     expect(screen.getByText('Grocery Run 1')).toBeTruthy();
     expect(screen.getByText('Grocery Run 2')).toBeTruthy();

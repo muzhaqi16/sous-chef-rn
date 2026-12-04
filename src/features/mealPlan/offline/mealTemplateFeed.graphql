@@ -1,0 +1,98 @@
+# A template's rows as the local replica holds them: its stored columns and
+# its meals'. `usageCount` and `lastUsedAt` change without a version, so they
+# are read online.
+query MealTemplateFeedChanges($input: SyncChangesInput!) {
+  syncChanges(input: $input) {
+    scope {
+      id
+    }
+    status
+    cursor
+    hasMore
+    changed {
+      __typename
+      ... on MealTemplate {
+        id
+        version
+        name
+        description
+        category
+        tags
+        durationDays
+        defaultServings
+        homeId
+        user {
+          id
+        }
+        createdAt
+        updatedAt
+      }
+      ... on MealTemplateItem {
+        id
+        version
+        templateId
+        dayOffset
+        mealType
+        customMealName
+        notes
+        servings
+        recipe {
+          version
+          id
+        }
+      }
+    }
+    removed {
+      entityType
+      id
+    }
+    applied {
+      operationId
+      entityType
+      entityId
+      version
+    }
+  }
+}
+
+query MealTemplateFeedSnapshot($input: SyncSnapshotInput!) {
+  syncSnapshot(input: $input) {
+    status
+    cursor
+    endCursor
+    hasMore
+    rows {
+      __typename
+      ... on MealTemplate {
+        id
+        version
+        name
+        description
+        category
+        tags
+        durationDays
+        defaultServings
+        homeId
+        user {
+          id
+        }
+        createdAt
+        updatedAt
+      }
+      ... on MealTemplateItem {
+        id
+        version
+        templateId
+        dayOffset
+        mealType
+        customMealName
+        notes
+        servings
+        recipe {
+          version
+          id
+        }
+      }
+    }
+  }
+}

@@ -12,7 +12,7 @@ import { TemplateSheets } from '#features/mealPlan/components/TemplateSheets';
 import { useDuplicateMealPlan } from '#features/mealPlan/hooks/useDuplicateMealPlan';
 import { useGenerateShoppingList } from '#features/mealPlan/hooks/useGenerateShoppingList';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
-import type { useMealPlanDisplay } from '#features/mealPlan/hooks/useMealPlans';
+import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import type { ActiveMealPlan } from '#features/mealPlan/screens/useActiveMealPlan';
@@ -33,8 +33,7 @@ export type MealPlanSheet =
 interface MealPlanSheetsProps {
   sheets: ActiveSheet<MealPlanSheet>;
   plan: ActiveMealPlan;
-  /** The active plan in the list's own shape, as the duplicate sheet reads it. */
-  display: ReturnType<typeof useMealPlanDisplay>;
+  figures: MealPlanFigures;
   permissions: ReturnType<typeof useMealPlanPermissions>;
   items: MealPlanItemHandlers;
 }
@@ -43,7 +42,7 @@ interface MealPlanSheetsProps {
 export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   sheets: { active, open, close },
   plan,
-  display,
+  figures,
   permissions,
   items,
 }) => {
@@ -109,7 +108,8 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
 
       <MealPlanSettingsSheet
         visible={active?.type === 'settings'}
-        mealPlanRef={plan.mealPlanRef}
+        mealPlan={mealPlan}
+        figures={figures}
         permissions={permissions}
         onClose={() => close('settings')}
         onDuplicate={() => open({ type: 'duplicate' })}
@@ -122,7 +122,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         visible={active?.type === 'duplicate'}
         // The ACTIVE plan, whose settings opened this sheet: the SELECTED one
         // is a different plan once the active-plan fallback fires.
-        mealPlan={display}
+        mealPlan={mealPlan}
         onClose={() => close('duplicate')}
         onDuplicate={async input => {
           if (await duplicatePlan(input)) close('duplicate');

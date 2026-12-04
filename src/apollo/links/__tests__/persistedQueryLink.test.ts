@@ -10,7 +10,7 @@ import { persistedQueryLink } from '../persistedQueryLink';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { GetUnreadNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
 import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
-import { GenerateShoppingListPlanDocument } from '#features/mealPlan/hooks/useGenerateShoppingList.generated';
+import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.generated';
 
 interface CapturedRequest {
   name: string;
@@ -69,9 +69,9 @@ describe('persistedQueryLink', () => {
       // Codegen emits this one's fragments in an order that differs from the
       // sorted order, so its body hashes to its hash only once the document
       // reaching HttpLink has been sorted.
-      operationName: operationNameOf(GenerateShoppingListPlanDocument),
-      document: GenerateShoppingListPlanDocument,
-      variables: { id: 'plan-1', mealsFirst: 50 },
+      operationName: operationNameOf(ItemByLookupDocument),
+      document: ItemByLookupDocument,
+      variables: { lookup: { upc: { code: '012345678905' } } },
     },
   ];
 

@@ -5,10 +5,10 @@ import React, {
   useRef,
   type ReactNode,
 } from 'react';
-import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
+import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
 
 interface TemplateBrowserContextValue {
-  onSelectTemplate: (template: MealTemplateDisplayFragment) => void;
+  onSelectTemplate: (template: MealTemplateRow) => void;
 }
 
 const TemplateBrowserContext =
@@ -16,7 +16,7 @@ const TemplateBrowserContext =
 
 export const TemplateBrowserProvider: React.FC<{
   children: ReactNode;
-  onSelectTemplate: (template: MealTemplateDisplayFragment) => void;
+  onSelectTemplate: (template: MealTemplateRow) => void;
 }> = ({ children, onSelectTemplate }) => {
   const ref = useRef(onSelectTemplate);
   useEffect(() => {

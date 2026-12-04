@@ -10,10 +10,8 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import {
-  GetMealTemplatesDocument,
-  UpdateMealTemplateDocument,
-} from '#features/mealPlan/graphql/mealTemplate.generated';
+import { MyRecipesDocument } from '#features/recipes/screens/useRecipeManagement.generated';
+import { UpdateRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   handleQueueFailure,
   registerQueueFailureHandler,
@@ -34,15 +32,18 @@ const variables = { first: 20 };
 
 /** Only what the test reads; the helper completes the rest from the SDL. */
 const serverList = {
-  mealTemplates: {
-    edges: [{ cursor: 'c-1', node: { id: 'tpl-1', name: 'Weeknights' } }],
+  me: {
+    id: 'user-1',
+    recipesConnection: {
+      edges: [{ cursor: 'c-1', node: { id: 'recipe-1', name: 'Weeknights' } }],
+    },
   },
 };
 
 const rowNames = (client: ApolloClient) =>
   client.cache
-    .readQuery({ query: GetMealTemplatesDocument, variables })
-    ?.mealTemplates.edges.map(edge => edge.node.name);
+    .readQuery({ query: MyRecipesDocument, variables })
+    ?.me?.recipesConnection.edges.map(edge => edge.node.name);
 
 describe('withdrawing a refused queued update', () => {
   let whenIdle: jest.SpyInstance;
@@ -58,13 +59,13 @@ describe('withdrawing a refused queued update', () => {
   });
 
   it('leaves the row readable in its list with the server value', async () => {
-    const list = recordMock(GetMealTemplatesDocument, {
+    const list = recordMock(MyRecipesDocument, {
       data: serverList,
     });
     const { result } = renderHookWithApollo(
       () => ({
         client: useApolloClient(),
-        query: useQuery(GetMealTemplatesDocument, { variables }),
+        query: useQuery(MyRecipesDocument, { variables }),
       }),
       { operationMocks: [list.mock] },
     );
@@ -76,8 +77,8 @@ describe('withdrawing a refused queued update', () => {
     // The local edit the server went on to refuse.
     client.cache.modify({
       id: client.cache.identify({
-        __typename: 'MealTemplate',
-        id: 'tpl-1',
+        __typename: 'Recipe',
+        id: 'recipe-1',
       }),
       fields: { name: () => 'Weekends' },
     });
@@ -86,11 +87,11 @@ describe('withdrawing a refused queued update', () => {
 
     handleQueueFailure({
       mutationId: 'q-1',
-      operationName: operationNameOf(UpdateMealTemplateDocument),
-      entityType: 'MealTemplate',
-      entityId: 'tpl-1',
-      subjectType: 'MealTemplate',
-      variables: { input: { id: 'tpl-1', name: 'Weekends', version: 1 } },
+      operationName: operationNameOf(UpdateRecipeDocument),
+      entityType: 'Recipe',
+      entityId: 'recipe-1',
+      subjectType: 'Recipe',
+      variables: { input: { id: 'recipe-1', name: 'Weekends', version: 1 } },
       error: {
         type: 'server',
         message: 'refused',
@@ -112,11 +113,11 @@ describe('withdrawing a refused queued update', () => {
     const refusal = () =>
       handleQueueFailure({
         mutationId: 'q-1',
-        operationName: operationNameOf(UpdateMealTemplateDocument),
-        entityType: 'MealTemplate',
-        entityId: 'tpl-1',
-        subjectType: 'MealTemplate',
-        variables: { input: { id: 'tpl-1', name: 'Weekends', version: 1 } },
+        operationName: operationNameOf(UpdateRecipeDocument),
+        entityType: 'Recipe',
+        entityId: 'recipe-1',
+        subjectType: 'Recipe',
+        variables: { input: { id: 'recipe-1', name: 'Weekends', version: 1 } },
         error: {
           type: 'server',
           message: 'refused',
@@ -132,13 +133,13 @@ describe('withdrawing a refused queued update', () => {
     });
 
     it('waits, and rereads once a later pass drains the queue', async () => {
-      const list = recordMock(GetMealTemplatesDocument, {
+      const list = recordMock(MyRecipesDocument, {
         data: serverList,
       });
       const { result } = renderHookWithApollo(
         () => ({
           client: useApolloClient(),
-          query: useQuery(GetMealTemplatesDocument, { variables }),
+          query: useQuery(MyRecipesDocument, { variables }),
         }),
         { operationMocks: [list.mock, list.mock] },
       );

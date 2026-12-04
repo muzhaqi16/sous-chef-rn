@@ -12,22 +12,10 @@ import {
   RestockUnitsForPantryItemDocument,
 } from './pantry/graphql/pantry.generated';
 import {
-  CreateMealPlanItemDocument,
-  DeleteMealPlanDocument,
-  DeleteMealPlanItemDocument,
-} from './mealPlan/graphql/mealPlan.generated';
-import { DeleteMealTemplateDocument } from './mealPlan/graphql/mealTemplate.generated';
-import {
   DeleteNotificationDocument,
   MarkNotificationAsReadDocument,
 } from './notifications/graphql/notificationMutations.generated';
 import { ChangePantryItemUnitDocument } from './pantry/hooks/usePantryUnitChange.generated';
-import {
-  reconcileCreateMealPlanItemReplay,
-  settleGoneMealPlan,
-  settleGoneMealPlanItem,
-  settleGoneMealTemplate,
-} from './mealPlan/offline/replayReconcilers';
 import { removeGoneNotification } from './notifications/offline/replayReconcilers';
 import type {
   RefusedRowsNarrower,
@@ -46,20 +34,7 @@ import {
   HOME_ROW_WRITES,
   markHomeAsDefaultWrite,
 } from './home/offline/localWrites';
-import {
-  createMealPlanItemWrite,
-  createMealPlanWrite,
-  createMealTemplateItemWrite,
-  createMealTemplateWrite,
-  deleteMealPlanItemWrite,
-  deleteMealPlanWrite,
-  deleteMealTemplateItemWrite,
-  deleteMealTemplateWrite,
-  updateMealPlanItemWrite,
-  updateMealPlanWrite,
-  updateMealTemplateItemWrite,
-  updateMealTemplateWrite,
-} from './mealPlan/offline/localWrites';
+import { MEAL_PLAN_ROW_WRITES } from './mealPlan/offline/localWrites';
 import {
   bulkDeleteNotificationsWrite,
   deleteNotificationWrite,
@@ -105,18 +80,6 @@ export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
   addUsualStoreWrite,
   updateUsualStoreWrite,
   removeUsualStoreWrite,
-  createMealPlanWrite,
-  updateMealPlanWrite,
-  deleteMealPlanWrite,
-  createMealPlanItemWrite,
-  updateMealPlanItemWrite,
-  deleteMealPlanItemWrite,
-  createMealTemplateWrite,
-  updateMealTemplateWrite,
-  deleteMealTemplateWrite,
-  createMealTemplateItemWrite,
-  updateMealTemplateItemWrite,
-  deleteMealTemplateItemWrite,
   createRecipeWrite,
   forkRecipeWrite,
   updateRecipeWrite,
@@ -153,6 +116,7 @@ export const FEATURE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   ...PROFILE_ROW_WRITES,
   ...PANTRY_ROW_WRITES,
   ...LIST_ROW_WRITES,
+  ...MEAL_PLAN_ROW_WRITES,
 ];
 
 /** One replay hook, as every row write declaring it names it. */
@@ -182,7 +146,6 @@ export const FEATURE_REFUSED_ROWS: ByOperation<RefusedRowsNarrower> = [
 /** Replays whose answer may name a stack merged since they were queued. */
 export const FEATURE_MERGE_REPORTERS: ByOperation<ReplayReconciler> = [
   ...declared('mergeReporter'),
-  [CreateMealPlanItemDocument, reconcileCreateMealPlanItemReplay],
 ];
 
 /** Also settles the receipt's lines, which a check-in's own answer does online. */
@@ -207,9 +170,6 @@ export const FEATURE_GONE_REPLAYS: ByOperation<ReplayReconciler> = [
   ...declared('gone'),
   [MarkNotificationAsReadDocument, removeGoneNotification],
   [DeleteNotificationDocument, removeGoneNotification],
-  [DeleteMealPlanItemDocument, settleGoneMealPlanItem],
-  [DeleteMealPlanDocument, settleGoneMealPlan],
-  [DeleteMealTemplateDocument, settleGoneMealTemplate],
 ];
 
 const always = (): boolean => true;

@@ -1,26 +1,22 @@
-'use no memo';
-
-import { gql, type InMemoryCache } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
-  type QueryDataFor,
-  seedQuery,
   inputOf,
+  type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import {
   CreateMealTemplateDocument,
   DeleteMealTemplateDocument,
-  GetMealTemplateDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
 import {
   CreateMealPlanDocument,
   CreateMealPlanItemDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
-import { MealPlanMain_MealPlanFragmentDoc } from '#features/mealPlan/screens/MealPlanMain.generated';
-import { readTemplateSource } from '#features/mealPlan/cache/derivationSources';
-import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
+import {
+  heldMealTemplate,
+  heldPlanMeals,
+  heldTemplateMeals,
+} from '#features/mealPlan/offline/useRowMealPlans';
 import { useMealTemplateActions } from '../useMealTemplateActions';
 import {
   ErrorCode,
@@ -31,145 +27,87 @@ import {
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import {
-  planSource,
-  seedPlanSource,
+  landPlanSource,
+  landTemplates,
+  templateDinner,
+  templateRow,
 } from '#/test-utils/fixtures/mealPlanFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 
 /**
- * Templates are copied from the cache, so these assert on what is SENT and on
- * the cache — the source template never leaves the device.
+ * Templates are copied from the device's rows, so these assert on what is SENT
+ * and on the rows — the source template never leaves the device.
  */
 
 const TEMPLATE_ID = 'template-1';
-
-/** The template as the server answers `GetMealTemplate`, which is what caches it. */
-const template = (
-  hasNextPage: boolean = false,
-): QueryDataFor<typeof GetMealTemplateDocument> => ({
-  __typename: 'Query',
-  mealTemplate: {
-    __typename: 'MealTemplate',
-    version: 1,
-    id: TEMPLATE_ID,
-    name: 'Weeknights',
-    description: 'Quick dinners',
-    category: TemplateCategory.Custom,
-    durationDays: 3,
-    defaultServings: 2,
-    tags: ['quick'],
-    usageCount: 0,
-    lastUsedAt: null,
-    homeId: 'home-1',
-    user: { __typename: 'User', id: 'user-1' },
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    itemsConnection: {
-      __typename: 'MealTemplateItemConnection',
-      totalCount: 2,
-      pageInfo: {
-        __typename: 'PageInfo',
-        hasNextPage,
-        endCursor: hasNextPage ? 'cursor-2' : null,
-      },
-      edges: [
-        {
-          __typename: 'MealTemplateItemEdge',
-          node: {
-            __typename: 'MealTemplateItem',
-            version: 1,
-            id: 'ti-1',
-            dayOffset: 0,
-            mealType: MealType.Dinner,
-            servings: 2,
-            notes: null,
-            customMealName: null,
-            recipe: {
-              __typename: 'Recipe',
-              version: 1,
-              id: 'recipe-1',
-              name: 'Ragu',
-              imageUrl: null,
-              servings: 4,
-              totalTimeMinutes: 90,
-            },
-          },
-        },
-        {
-          __typename: 'MealTemplateItemEdge',
-          node: {
-            __typename: 'MealTemplateItem',
-            version: 1,
-            id: 'ti-2',
-            dayOffset: 2,
-            mealType: MealType.Lunch,
-            servings: null,
-            notes: null,
-            customMealName: 'Leftovers',
-            recipe: null,
-          },
-        },
-      ],
-    },
-  },
-});
-
-/** A cache holding the template the way opening it leaves it. */
-const seeded = (data = template()): InMemoryCache => {
-  const cache = makeCache();
-  seedQuery(cache, {
-    query: GetMealTemplateDocument,
-    variables: { id: TEMPLATE_ID, itemsFirst: MEALS_PAGE_SIZE },
-    data,
-  });
-  return cache;
-};
-
 const PLAN_ID = 'plan-1';
 
-/** The ids of a plan's meals as the detail screen reads them, or null. */
-const mealsOnScreen = (cache: InMemoryCache, planId: string | null) =>
-  cache
-    .readFragment({
-      id: cache.identify({
-        __typename: 'MealPlan',
-        version: 1,
-        id: planId ?? '',
+/** The template and its two meals, held as the feed holds them. */
+const landTemplate = () =>
+  landTemplates(
+    [
+      templateRow({
+        id: TEMPLATE_ID,
+        name: 'Weeknights',
+        description: 'Quick dinners',
+        category: TemplateCategory.Custom,
+        durationDays: 3,
+        defaultServings: 2,
+        tags: ['quick'],
+        homeId: 'home-1',
       }),
-      fragment: MealPlanMain_MealPlanFragmentDoc,
-      fragmentName: 'MealPlanMain_mealPlan',
-      optimistic: true,
-    })
-    ?.mealPlanItemsConnection.edges.map(edge => edge.node.id) ?? null;
+    ],
+    [
+      templateDinner({ id: 'ti-1', templateId: TEMPLATE_ID }),
+      templateDinner({
+        id: 'ti-2',
+        templateId: TEMPLATE_ID,
+        dayOffset: 2,
+        mealType: MealType.Lunch,
+        servings: null,
+        customMealName: 'Leftovers',
+        recipe: null,
+      }),
+    ],
+  );
+
+const inputIdOf = (vars: Record<string, unknown>) => String(inputOf(vars).id);
 
 const createTemplateMock = () =>
   recordMock(CreateMealTemplateDocument, {
-    data: {
+    dataFor: (vars): MockDataFor<typeof CreateMealTemplateDocument> => ({
       createMealTemplate: {
         __typename: 'CreateMealTemplatePayload',
-        mealTemplate: { __typename: 'MealTemplate', id: 'copy-1' },
+        mealTemplate: {
+          __typename: 'MealTemplate',
+          id: inputIdOf(vars),
+        },
       },
-    },
+    }),
     partial: true,
   });
 
-// Queued: the plan create resolves with a null payload and keeps its local row.
+// Queued: a create resolves with a null payload and keeps its local row.
 const queuedPlanMock = () =>
   recordMock(CreateMealPlanDocument, { data: { createMealPlan: null } });
 
-const createItemMock = () =>
+const queuedItemMock = () =>
   recordMock(CreateMealPlanItemDocument, {
-    data: {
-      createMealPlanItem: {
-        __typename: 'CreateMealPlanItemPayload',
-        mealPlanItem: { __typename: 'MealPlanItem', version: 1, id: 'meal-1' },
-      },
-    },
-    partial: true,
+    data: { createMealPlanItem: null },
+  });
+
+const queuedTemplateMock = () =>
+  recordMock(CreateMealTemplateDocument, {
+    data: { createMealTemplate: null },
   });
 
 describe('useMealTemplateActions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    openReplicaForSeeds();
     useStore.setState({
       user: {
         id: 'user-1',
@@ -182,6 +120,7 @@ describe('useMealTemplateActions', () => {
   });
 
   afterEach(() => {
+    dropReplicaForSeeds();
     useStore.setState({ apiReachable: true, isOnline: true, user: null });
   });
 
@@ -197,8 +136,8 @@ describe('useMealTemplateActions', () => {
   });
 
   describe('laying a template onto dates', () => {
-    it('refuses when the template is not cached, without firing anything', async () => {
-      const item = createItemMock();
+    it('refuses when the device does not hold the template, without firing anything', async () => {
+      const item = queuedItemMock();
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
         operationMocks: [item.mock],
       });
@@ -213,33 +152,12 @@ describe('useMealTemplateActions', () => {
       expect(toastService.error).toHaveBeenCalled();
     });
 
-    // A plan laid from a first page alone would silently drop the other meals.
-    it('refuses a template whose later pages of meals are unread, without firing anything', async () => {
-      const plan = queuedPlanMock();
-      const item = createItemMock();
-      const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
-        operationMocks: [plan.mock, item.mock],
-        cache: seeded(template(true)),
-      });
-
-      const response = await result.current.createPlanFromTemplate({
-        templateId: TEMPLATE_ID,
-        startDate: '2026-02-02',
-      });
-
-      expect(response).toBeNull();
-      expect(plan.fired).toHaveLength(0);
-      expect(item.fired).toHaveLength(0);
-      expect(toastService.error).toHaveBeenCalledTimes(1);
-      expect(toastService.success).not.toHaveBeenCalled();
-    });
-
     it('creates a meal per template item, offset from the chosen start', async () => {
       useStore.setState({ apiReachable: false });
-      const item = createItemMock();
+      landTemplate();
+      const item = queuedItemMock();
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
         operationMocks: [queuedPlanMock().mock, item.mock],
-        cache: seeded(),
       });
 
       const response = await result.current.createPlanFromTemplate({
@@ -259,10 +177,10 @@ describe('useMealTemplateActions', () => {
     });
 
     it('creates the plan over the template days, naming the template it came from', async () => {
+      landTemplate();
       const plan = queuedPlanMock();
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
-        operationMocks: [plan.mock, createItemMock().mock],
-        cache: seeded(),
+        operationMocks: [plan.mock, queuedItemMock().mock],
       });
 
       const response = await result.current.createPlanFromTemplate({
@@ -290,18 +208,13 @@ describe('useMealTemplateActions', () => {
         },
       ]);
     });
-  });
 
-  describe('the new plan offline', () => {
-    it('shows every laid-out meal from the cache while queued', async () => {
+    it('holds every laid-out meal on the new plan while queued', async () => {
       useStore.setState({ apiReachable: false });
-      const queuedItem = recordMock(CreateMealPlanItemDocument, {
-        data: { createMealPlanItem: null },
-      });
-      const cache = seeded();
+      landTemplate();
+      const item = queuedItemMock();
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
-        operationMocks: [queuedPlanMock().mock, queuedItem.mock],
-        cache,
+        operationMocks: [queuedPlanMock().mock, item.mock],
       });
 
       const response = await result.current.createPlanFromTemplate({
@@ -309,26 +222,17 @@ describe('useMealTemplateActions', () => {
         startDate: '2026-02-02',
       });
 
-      const sentIds = queuedItem.fired.map(fired => inputOf(fired).id);
-      expect(sentIds).toHaveLength(2);
-      // The detail screen reads the new plan complete, an edge per meal.
-      expect(mealsOnScreen(cache, response?.mealPlanId ?? null)).toEqual(
-        sentIds,
-      );
-      expect(
-        sentIds.map(id => cache.extract(true)[`MealPlanItem:${id}`]?.date),
-      ).toEqual(['2026-02-02', '2026-02-04']);
+      const meals = heldPlanMeals(response?.mealPlanId ?? '');
+      expect(meals.map(meal => meal.id)).toEqual(item.fired.map(inputIdOf));
+      expect(meals.map(meal => meal.date)).toEqual([
+        '2026-02-02',
+        '2026-02-04',
+      ]);
     });
   });
 
   describe('cutting a template from a plan', () => {
-    // Queued: the create resolves with a null payload and keeps its local row.
-    const queuedTemplateMock = () =>
-      recordMock(CreateMealTemplateDocument, {
-        data: { createMealTemplate: null },
-      });
-
-    it('refuses when the plan is not cached, without firing anything', async () => {
+    it('refuses when the device does not hold the plan, without firing anything', async () => {
       const create = queuedTemplateMock();
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
         operationMocks: [create.mock],
@@ -342,33 +246,14 @@ describe('useMealTemplateActions', () => {
       ).toBeNull();
       expect(create.fired).toHaveLength(0);
       expect(toastService.error).toHaveBeenCalledTimes(1);
-    });
-
-    it('refuses a plan whose later pages of meals are unread, without firing anything', async () => {
-      const create = queuedTemplateMock();
-      const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
-        operationMocks: [create.mock],
-        cache: seedPlanSource(planSource(), { hasNextPage: true }),
-      });
-
-      expect(
-        await result.current.createTemplateFromPlan({
-          mealPlanId: PLAN_ID,
-          name: 'Cut',
-        }),
-      ).toBeNull();
-      expect(create.fired).toHaveLength(0);
-      expect(toastService.error).toHaveBeenCalledTimes(1);
-      expect(toastService.success).not.toHaveBeenCalled();
     });
 
     it('sends one create with each meal at its day offset, and holds the template with its meals', async () => {
       useStore.setState({ apiReachable: false });
+      landPlanSource();
       const create = queuedTemplateMock();
-      const cache = seedPlanSource();
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
         operationMocks: [create.mock],
-        cache,
       });
 
       const response = await result.current.createTemplateFromPlan({
@@ -409,13 +294,9 @@ describe('useMealTemplateActions', () => {
       const sentItems = (
         create.fired[0] as { input: { items: Array<{ id: string }> } }
       ).input.items;
-      // Written whole, with no page left to read: it can be copied or laid
-      // onto dates straight away.
+      // Held whole: it can be copied or laid onto dates straight away.
       expect(
-        readTemplateSource(cache, templateId)?.items.map(item => [
-          item.id,
-          item.dayOffset,
-        ]),
+        heldTemplateMeals(templateId).map(item => [item.id, item.dayOffset]),
       ).toEqual([
         [sentItems[0]?.id, 0],
         [sentItems[1]?.id, 2],
@@ -425,7 +306,7 @@ describe('useMealTemplateActions', () => {
   });
 
   describe('duplicating a template', () => {
-    it('refuses when the template is not cached', async () => {
+    it('refuses when the device does not hold the template', async () => {
       const create = createTemplateMock();
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
         operationMocks: [create.mock],
@@ -435,29 +316,14 @@ describe('useMealTemplateActions', () => {
         await result.current.duplicateTemplate(TEMPLATE_ID, 'Copy'),
       ).toBeNull();
       expect(create.fired).toHaveLength(0);
-    });
-
-    it('refuses a template whose later pages of meals are unread', async () => {
-      const create = createTemplateMock();
-      const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
-        operationMocks: [create.mock],
-        cache: seeded(template(true)),
-      });
-
-      expect(
-        await result.current.duplicateTemplate(TEMPLATE_ID, 'Copy'),
-      ).toBeNull();
-      expect(create.fired).toHaveLength(0);
-      expect(toastService.error).toHaveBeenCalledTimes(1);
     });
 
     it('sends one create carrying every copied item, offline', async () => {
       useStore.setState({ apiReachable: false });
-      const create = createTemplateMock();
-      const cache = seeded();
+      landTemplate();
+      const create = queuedTemplateMock();
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
         operationMocks: [create.mock],
-        cache,
       });
 
       const response = await result.current.duplicateTemplate(
@@ -472,18 +338,18 @@ describe('useMealTemplateActions', () => {
       expect(sent.input.name).toBe('Weeknights (Copy)');
       expect(sent.input.items.map(i => i.dayOffset)).toEqual([0, 2]);
 
-      // The copy is in the cache before any server round trip, with its meals.
-      expect(
-        cache.extract(true)[`MealTemplate:${response?.mealTemplateId}`],
-      ).toMatchObject({ name: 'Weeknights (Copy)' });
-      expect(
-        readTemplateSource(cache, response?.mealTemplateId ?? '')?.items.map(
-          copied => copied.dayOffset,
-        ),
-      ).toEqual([0, 2]);
+      // The copy is held before any server round trip, with its meals.
+      const copyId = response?.mealTemplateId ?? '';
+      expect(heldMealTemplate(copyId)).toMatchObject({
+        name: 'Weeknights (Copy)',
+      });
+      expect(heldTemplateMeals(copyId).map(copied => copied.dayOffset)).toEqual(
+        [0, 2],
+      );
     });
 
     it('takes the copy back and claims no success when the create is refused', async () => {
+      landTemplate();
       const refused = recordMock(CreateMealTemplateDocument, {
         data: {
           createMealTemplate: {
@@ -493,10 +359,8 @@ describe('useMealTemplateActions', () => {
           },
         },
       });
-      const cache = seeded();
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
         operationMocks: [refused.mock],
-        cache,
       });
 
       const response = await result.current.duplicateTemplate(
@@ -507,18 +371,14 @@ describe('useMealTemplateActions', () => {
       expect(response).toBeNull();
       expect(refused.fired).toHaveLength(1);
       expect(toastService.success).not.toHaveBeenCalled();
-      const copies = Object.keys(cache.extract()).filter(
-        key =>
-          key.startsWith('MealTemplate:') &&
-          key !== `MealTemplate:${TEMPLATE_ID}`,
-      );
-      expect(copies).toEqual([]);
+      expect(heldMealTemplate(inputIdOf(refused.fired[0] ?? {}))).toBeNull();
+      expect(heldMealTemplate(TEMPLATE_ID)).not.toBeNull();
     });
   });
 
   describe('deleting a template', () => {
-    it('returns true and toasts on success', async () => {
-      const del = recordMock(DeleteMealTemplateDocument, {
+    const deletedMock = () =>
+      recordMock(DeleteMealTemplateDocument, {
         data: {
           deleteMealTemplate: {
             __typename: 'DeleteMealTemplatePayload',
@@ -527,8 +387,9 @@ describe('useMealTemplateActions', () => {
         },
       });
 
+    it('returns true and toasts on success', async () => {
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
-        operationMocks: [del.mock],
+        operationMocks: [deletedMock().mock],
       });
 
       expect(await result.current.deleteTemplate(TEMPLATE_ID)).toBe(true);
@@ -553,60 +414,18 @@ describe('useMealTemplateActions', () => {
       expect(await result.current.deleteTemplate(TEMPLATE_ID)).toBe(false);
     });
 
-    // The response's `mealTemplate { id }` re-creates the evicted template; a
-    // list edge left pointing at it would read a card with no fields.
-    it('leaves the list readable without the template once the response lands', async () => {
-      const TEMPLATES = gql`
-        query TestDeleteTemplatesList {
-          mealTemplates {
-            edges {
-              node {
-                id
-                name
-              }
-            }
-            totalCount
-          }
-        }
-      `;
-      const cache = makeCache();
-      seedQuery(cache, {
-        query: TEMPLATES,
-        data: {
-          mealTemplates: {
-            __typename: 'MealTemplateConnection',
-            totalCount: 2,
-            edges: [TEMPLATE_ID, 'template-2'].map(id => ({
-              __typename: 'MealTemplateEdge',
-              node: { __typename: 'MealTemplate', id, name: id },
-            })),
-          },
-        },
-      });
-      const del = recordMock(DeleteMealTemplateDocument, {
-        data: {
-          deleteMealTemplate: {
-            __typename: 'DeleteMealTemplatePayload',
-            mealTemplate: { __typename: 'MealTemplate', id: TEMPLATE_ID },
-          },
-        },
-      });
+    it('takes the template and its meals off the device', async () => {
+      landTemplate();
+      landTemplates([templateRow({ id: 'template-2' })]);
       const { result } = renderHookWithApollo(() => useMealTemplateActions(), {
-        operationMocks: [del.mock],
-        cache,
+        operationMocks: [deletedMock().mock],
       });
 
       expect(await result.current.deleteTemplate(TEMPLATE_ID)).toBe(true);
 
-      const list = cache.readQuery<{
-        mealTemplates: { edges: Array<{ node: { id: string } }> };
-      }>({ query: TEMPLATES });
-      expect(list?.mealTemplates.edges.map(({ node }) => node.id)).toEqual([
-        'template-2',
-      ]);
-      expect(
-        cache.extract(true)[`MealTemplate:${TEMPLATE_ID}`],
-      ).toBeUndefined();
+      expect(heldMealTemplate(TEMPLATE_ID)).toBeNull();
+      expect(heldMealTemplate('template-2')).not.toBeNull();
+      expect(heldTemplateMeals(TEMPLATE_ID)).toEqual([]);
     });
   });
 });

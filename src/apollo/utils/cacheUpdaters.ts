@@ -231,25 +231,6 @@ function removeEdgeModifier(itemId: string, onRemoved: () => void) {
 }
 
 /**
- * Add an item to a Query root Connection field. `cache.modify` fires for EVERY
- * cached `keyArgs` variant, so an item whose membership depends on filters or
- * orderBy needs `skipStoreField` or a refetch.
- */
-export function createAddToQueryConnectionUpdater<T extends ConnectionItem>(
-  fieldName: string,
-  itemTypename: string,
-) {
-  return (
-    cache: ApolloCache,
-    newItem: T,
-    options: AddToConnectionOptions = {},
-  ): boolean =>
-    tryModify(cache, `adding to ${fieldName}`, {
-      fields: { [fieldName]: addEdgeModifier(newItem, itemTypename, options) },
-    });
-}
-
-/**
  * Add an item to a connection on the signed-in user's record (`Query.me`),
  * where the caller's own collections live. A cache that has not read `me`
  * holds none of them, so it takes nothing.
@@ -273,41 +254,10 @@ export function createAddToMeConnectionUpdater<T extends ConnectionItem>(
 }
 
 /**
- * `evictItem: true` also evicts the entity and gcs; the edge goes either way,
+ * Removes an item from a connection on `Query.me`. `evictItem: true` also evicts the entity and gcs; the edge goes either way,
  * as a delete response's `{ id }` stub re-creates the entity and a dangling
  * edge then resolves to a row missing every field.
  */
-export function createRemoveFromQueryConnectionUpdater(
-  fieldName: string,
-  typename: string,
-) {
-  return (
-    cache: ApolloCache,
-    itemId: string,
-    { evictItem = false }: RemoveOptions = {},
-  ): boolean => {
-    try {
-      let removed = false;
-      cache.modify({
-        fields: {
-          [fieldName]: removeEdgeModifier(itemId, () => {
-            removed = true;
-          }),
-        },
-      });
-      if (evictItem) return evictEntity(cache, typename, itemId) || removed;
-      return removed;
-    } catch (error) {
-      logger.warn(
-        `Cache update failed for removing from ${fieldName}:`,
-        serializeError(error),
-      );
-      return false;
-    }
-  };
-}
-
-/** {@link createRemoveFromQueryConnectionUpdater} for a connection on `Query.me`. */
 export function createRemoveFromMeConnectionUpdater(
   fieldName: string,
   typename: string,
@@ -370,7 +320,7 @@ export function createAddToParentConnectionUpdater<T extends ConnectionItem>(
 }
 
 /**
- * The two modes of {@link createRemoveFromQueryConnectionUpdater}. Reports
+ * The two modes of {@link createRemoveFromMeConnectionUpdater}. Reports
  * whether an edge was removed, so a paired counter moves only on a real
  * change; with `evictItem`, also whether the entity was.
  */

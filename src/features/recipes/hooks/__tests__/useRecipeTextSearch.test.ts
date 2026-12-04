@@ -5,11 +5,8 @@ import {
   Diet,
   ExternalSource,
   Intolerance,
-  MealType,
 } from '#graphql/generated/schemaTypes';
-import { readRecipeRef } from '#features/mealPlan/cache/mealTemplateItem';
-import { showLocalMealPlanItem } from '#features/mealPlan/cache/mealPlanItem';
-import { MealPlanItem_RowFragmentDoc } from '#features/mealPlan/cache/mealPlanItem.generated';
+import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
 import {
   recordMock,
   renderHookWithApollo,
@@ -280,30 +277,18 @@ describe('useRecipeTextSearch: picking', () => {
     expect(recipesKept(cache)).toEqual(['Recipe:recipe-2']);
   });
 
-  it('names a picked recipe the user never saved in a template draft', async () => {
-    const { cache } = await pickSecondOfFive();
-
-    expect(readRecipeRef(cache, 'recipe-2')?.name).toBe('Recipe 2');
-  });
-
+  // A meal or template meal names its recipe from the planner's card, with no
+  // request once the recipe is held.
   it('names a picked recipe on the meal planned with it before the server answers', async () => {
     const { cache } = await pickSecondOfFive();
     expect(isHeld(cache, { __typename: 'Recipe', id: 'recipe-2' })).toBe(true);
 
-    showLocalMealPlanItem(cache, {
-      id: 'meal-1',
-      mealPlanId: 'plan-1',
-      date: '2026-10-20',
-      mealType: MealType.Dinner,
-      meal: { recipeId: 'recipe-2' },
-    });
-
     expect(
       cache.readFragment({
-        id: 'MealPlanItem:meal-1',
-        fragment: MealPlanItem_RowFragmentDoc,
-        fragmentName: 'mealPlanItem_row',
-      })?.recipe,
+        id: 'Recipe:recipe-2',
+        fragment: PlannedRecipe_RecipeFragmentDoc,
+        fragmentName: 'PlannedRecipe_recipe',
+      }),
     ).toMatchObject({
       name: 'Recipe 2',
       imageUrl: 'https://cdn.example.com/forno.jpg',

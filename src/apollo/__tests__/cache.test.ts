@@ -110,50 +110,19 @@ const oneListOf = (
 };
 
 // A screen reads the list with arguments; a derived or local write names none.
-describe.each([
-  [
-    'MealPlan',
-    'mealPlanItemsConnection',
-    'MealPlanItem',
-    '(first: $first, after: $after)',
-  ],
-  ['Recipe', 'ingredientsConnection', 'RecipeIngredient', '(first: $first)'],
-])(
-  '%s.%s is one list whatever arguments read it',
-  (typename, field, nodeType, args) => {
-    const { paged, bare, write, read } = oneListOf(
-      typename,
-      field,
-      nodeType,
-      args,
-    );
-
-    it('reads a list written with no arguments through a selection that carries them', () => {
-      const cache = makeCache();
-      write(cache, bare, ['n-local']);
-
-      expect(idsOf(read(cache, paged))).toEqual(['n-local']);
-    });
-  },
-);
-
-describe('MealPlan.mealPlanItemsConnection', () => {
+describe('Recipe.ingredientsConnection is one list whatever arguments read it', () => {
   const { paged, bare, write, read } = oneListOf(
-    'MealPlan',
-    'mealPlanItemsConnection',
-    'MealPlanItem',
-    '(first: $first, after: $after)',
+    'Recipe',
+    'ingredientsConnection',
+    'RecipeIngredient',
+    '(first: $first)',
   );
 
-  it('merges the pages a screen loads into the list a bare selection reads', () => {
+  it('reads a list written with no arguments through a selection that carries them', () => {
     const cache = makeCache();
-    write(cache, paged, ['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
-    write(cache, paged, ['n3'], { after: 'c2' });
+    write(cache, bare, ['n-local']);
 
-    for (const fragment of [bare, paged]) {
-      expect(idsOf(read(cache, fragment))).toEqual(['n1', 'n2', 'n3']);
-      expect(read(cache, fragment)?.pageInfo.hasNextPage).toBe(false);
-    }
+    expect(idsOf(read(cache, paged))).toEqual(['n-local']);
   });
 });
 

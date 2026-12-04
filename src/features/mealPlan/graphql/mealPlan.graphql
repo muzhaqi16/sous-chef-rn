@@ -1,40 +1,4 @@
 # ============================================
-# QUERIES
-# ============================================
-
-query GetMealPlans(
-  $first: Int
-  $after: String
-  $filters: MealPlanFilters
-  $orderBy: [MealPlanOrder!]
-) {
-  mealPlans(
-    first: $first
-    after: $after
-    filters: $filters
-    orderBy: $orderBy
-  ) {
-    edges {
-      node {
-        id
-        ...MealPlanDisplay
-      }
-      cursor
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
-  }
-}
-
-# `$mealsFirst` is the server's largest page, so a plan of up to 100 meals is
-# one request; `$mealsAfter` follows `endCursor` for a longer one.
-# `$ingredientsFirst` is the same page for each meal's recipe, which is the
-# most a recipe holds.
-
-# ============================================
 # MUTATIONS
 # ============================================
 
@@ -45,7 +9,6 @@ mutation CreateMealPlan($input: CreateMealPlanInput!) {
       mealPlan {
         id
         ...MealPlanReaders
-        ...MealPlanDisplay
       }
     }
     ... on Error {
@@ -72,7 +35,6 @@ mutation UpdateMealPlan($input: UpdateMealPlanInput!) {
       mealPlan {
         id
         ...MealPlanReaders
-        ...MealPlanDisplay
       }
     }
     ... on Error {
@@ -126,8 +88,6 @@ mutation CreateMealPlanItem($input: CreateMealPlanItemInput!) {
       mealPlanItem {
         id
         ...MealPlanItemReaders
-        ...DailyMeals_item
-        ...MealPlanItemActions_item
       }
       mealPlan {
         id
@@ -158,8 +118,6 @@ mutation UpdateMealPlanItem($input: UpdateMealPlanItemInput!) {
       mealPlanItem {
         id
         ...MealPlanItemReaders
-        ...DailyMeals_item
-        ...MealPlanItemActions_item
       }
       mealPlan {
         id

@@ -1,6 +1,6 @@
 /**
  * The meal-plan writes the web planner calls, in node with every React Native
- * package unloadable: a recipe added to a plan lands in the cache and reaches
+ * package unloadable: a recipe added to a plan lands in its rows and reaches
  * the API on the day it was dropped, removing it takes it out again, and each
  * outcome reaches the toast presenter the host registers.
  */
@@ -12,10 +12,8 @@ import { MealType } from '#graphql/generated/schemaTypes';
 import {
   CreateMealPlanItemDocument,
   DeleteMealPlanItemDocument,
-  GetMealPlansDocument,
 } from '#features/mealPlan/graphql/mealPlan.generated';
-import { MealPlanDisplayFragmentDoc } from '#features/mealPlan/graphql/mealPlanFragments.generated';
-import { readPlanSource } from '#features/mealPlan/cache/derivationSources';
+import { heldPlanMeals } from '#features/mealPlan/offline/useRowMealPlans';
 import { useAddRecipeToMealPlan } from '#features/mealPlan/hooks/useAddRecipeToMealPlan';
 import { useMealPlanItemActions } from '#features/mealPlan/hooks/useMealPlanItemActions';
 import { _setToastDispatch } from '#services/toastService';
@@ -26,13 +24,13 @@ import {
   createApolloTestWrapper,
   inputOf,
   recordMock,
-  seedFragment,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
+import { landPlans, planRow } from '#/test-utils/fixtures/mealPlanFixtures';
 import {
-  planSource,
-  seedPlanSource,
-} from '#/test-utils/fixtures/mealPlanFixtures';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 
 // The mock provider's render helpers are React Native's; this suite renders
 // with react-test-renderer and needs only its Apollo wrapper.
@@ -65,7 +63,7 @@ const rendered = jest.fn<void, [Planner]>();
 function PlannerProbe() {
   rendered({
     add: useAddRecipeToMealPlan({ planId: PLAN_ID }),
-    items: useMealPlanItemActions(PLAN_ID),
+    items: useMealPlanItemActions(),
   });
   return null;
 }
@@ -76,15 +74,6 @@ const current = (): Planner => {
   return planner;
 };
 
-const plansMock = (answered: () => void) =>
-  recordMock(GetMealPlansDocument, {
-    dataFor: () => {
-      answered();
-      return { mealPlans: { edges: [{ node: { id: PLAN_ID, ...WEEK } }] } };
-    },
-    maxUsageCount: Number.POSITIVE_INFINITY,
-  });
-
 /** The server creating the meal under the id the client minted. */
 const createMock = () =>
   recordMock(CreateMealPlanItemDocument, {
@@ -94,6 +83,7 @@ const createMock = () =>
         mealPlanItem: {
           id: String(inputOf(vars).id),
           date: String(inputOf(vars).date),
+          mealPlanId: PLAN_ID,
         },
         mealPlan: { id: PLAN_ID, ...WEEK },
       },
@@ -111,15 +101,20 @@ const deleteMock = () =>
   });
 
 /** The plan's meals as [id, day]. */
-const planMeals = (cache: ReturnType<typeof seedPlanSource>) =>
-  readPlanSource(cache, PLAN_ID)?.mealPlanItems.map(meal => [
-    meal.id,
-    meal.date,
-  ]);
+const planMeals = () =>
+  heldPlanMeals(PLAN_ID).map(meal => [meal.id, meal.date]);
 
 beforeAll(() => {
   // react-test-renderer reports updates outside `act` unless told it is a test.
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+});
+
+beforeEach(() => {
+  openReplicaForSeeds();
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
 });
 
 it('adds a recipe to a plan and removes it, with no React Native', async () => {
@@ -137,24 +132,11 @@ it('adds a recipe to a plan and removes it, with no React Native', async () => {
   _setToastDispatch(toast => {
     toasts.push(toast);
   });
-  const cache = seedPlanSource(
-    planSource({ id: PLAN_ID, ...WEEK, mealPlanItems: [] }),
-  );
-  seedFragment(cache, {
-    id: cache.identify({ __typename: 'MealPlan', id: PLAN_ID }),
-    fragment: MealPlanDisplayFragmentDoc,
-    fragmentName: 'MealPlanDisplay',
-    data: { __typename: 'MealPlan', id: PLAN_ID, ...WEEK },
-  });
-  let plansAnswered = () => {};
-  const plansSettled = new Promise<void>(resolve => {
-    plansAnswered = resolve;
-  });
+  landPlans([planRow({ id: PLAN_ID, ...WEEK })]);
   const added = createMock();
   const removed = deleteMock();
   const Wrapper = createApolloTestWrapper({
-    operationMocks: [plansMock(plansAnswered).mock, added.mock, removed.mock],
-    cache,
+    operationMocks: [added.mock, removed.mock],
   });
 
   let renderer: ReturnType<typeof create> | undefined;
@@ -163,7 +145,6 @@ it('adds a recipe to a plan and removes it, with no React Native', async () => {
       createElement(Wrapper, null, createElement(PlannerProbe)),
     );
   });
-  await act(() => plansSettled);
   expect(current().add.hasPlan).toBe(true);
 
   const day = dayFrom(2);
@@ -188,7 +169,7 @@ it('adds a recipe to a plan and removes it, with no React Native', async () => {
     },
   });
   const mealId = String(inputOf(sent ?? {}).id);
-  expect(planMeals(cache)).toEqual([[mealId, toDateKey(day)]]);
+  expect(planMeals()).toEqual([[mealId, toDateKey(day)]]);
   expect(toasts.map(toast => toast.type)).toEqual(['success']);
 
   let removedOk = false;
@@ -198,7 +179,7 @@ it('adds a recipe to a plan and removes it, with no React Native', async () => {
 
   expect(removedOk).toBe(true);
   expect(removed.fired).toEqual([{ input: { id: mealId } }]);
-  expect(planMeals(cache)).toEqual([]);
+  expect(planMeals()).toEqual([]);
 
   // A mounted hook keeps its timers, such as the midnight rollover.
   await act(async () => {

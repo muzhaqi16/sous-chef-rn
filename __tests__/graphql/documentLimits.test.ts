@@ -81,8 +81,6 @@ import {
   type SelectionNode,
 } from 'graphql';
 import { addTypenameToDocument } from '@apollo/client/utilities';
-import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
-import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { OPERATION_ROOT_DIRS } from '#/test-utils/sourceRoots';
 
 const SRC = resolve(__dirname, '..', '..', 'src');
@@ -320,11 +318,10 @@ const PAGE_ARGUMENTS = new Set(['limit', 'take', 'first', 'last']);
 /**
  * Port of the path product in the API's `analyzeQueryStructure`
  * (`utils/graphql/queryAnalysis.ts`): the largest product of page sizes along
- * one nested path, with each variable at the value the app sends.
+ * one nested path, each variable at the largest page.
  */
 function maxPageProduct(
   node: ASTNode,
-  pageSizes: ReadonlyMap<string, number>,
   product = 1,
   open = new Set<string>(),
 ): number {
@@ -336,10 +333,7 @@ function maxPageProduct(
       const fragment = fragments.get(name);
       if (!fragment || open.has(name)) continue;
       open.add(name);
-      largest = Math.max(
-        largest,
-        maxPageProduct(fragment, pageSizes, product, open),
-      );
+      largest = Math.max(largest, maxPageProduct(fragment, product, open));
       open.delete(name);
       continue;
     }
@@ -351,7 +345,7 @@ function maxPageProduct(
           arg.value.kind === Kind.INT
             ? parseInt(arg.value.value)
             : arg.value.kind === Kind.VARIABLE
-            ? pageSizes.get(arg.value.name.value)
+            ? MAX_PAGE_SIZE
             : undefined;
         if (stated === undefined) {
           throw new Error(
@@ -363,7 +357,7 @@ function maxPageProduct(
     }
     largest = Math.max(
       largest,
-      maxPageProduct(child, pageSizes, product * pageSize, open),
+      maxPageProduct(child, product * pageSize, open),
     );
   }
   return largest;
@@ -437,46 +431,13 @@ describe('subscription document limits', () => {
   );
 });
 
-/** GetMealPlan's pages as the app sends them. */
-const MEAL_PLAN_PAGES = new Map([
-  ['mealsFirst', MEALS_PAGE_SIZE],
-  ['ingredientsFirst', RECIPE_INGREDIENTS_PAGE_SIZE],
-]);
-
 describe('HTTP document limits', () => {
   it('finds the query and mutation documents', () => {
     expect(httpOperations.length).toBeGreaterThan(100);
   });
 
-  // GetMealPlan carries a fragment purely so a DERIVE can read it offline:
-  // `useGenerateShoppingList_mealPlan` reaches an ingredient's item through the
-  // plan's meals connection, which puts the document AT the depth limit, with
-  // each recipe's ingredients paged inside the page of meals.
-  // Pinned at the app's own pages so a widening of either is deliberate.
-  it('GetMealPlan stays at the depth and cost the derive fragment was placed for', () => {
-    const plan = httpOperations.find(o => o.name === 'GetMealPlan');
-    expect(plan).toBeDefined();
-
-    expect({
-      depth: countDepth(plan!.def),
-      cost: countObjects(plan!.def, variable => MEAL_PLAN_PAGES.get(variable)),
-    }).toEqual({ depth: 10, cost: 43510 });
-  });
-
-  // GetMealPlan pages each recipe's ingredients inside the page of meals: two
-  // levels at the largest page. Pinned so a third paged level is deliberate.
-  it('GetMealPlan nests its pages within the product the server allows', () => {
-    const plan = httpOperations.find(o => o.name === 'GetMealPlan');
-    expect(plan).toBeDefined();
-
-    const product = maxPageProduct(plan!.def, MEAL_PLAN_PAGES);
-
-    expect(product).toBe(10000);
-    expect(product).toBeLessThanOrEqual(MAX_NESTED_PAGINATION_PRODUCT);
-  });
-
   it.each(httpOperations.map(o => [o.name, o]))(
-    '%s is within the HTTP depth and cost bounds',
+    '%s is within the HTTP depth, cost and nested page bounds',
     (_name, operation) => {
       const { name, file, def } = operation;
       const depth = countDepth(def);
@@ -495,6 +456,13 @@ describe('HTTP document limits', () => {
             `${MAX_PAGE_SIZE}; the HTTP limit is ${MAX_QUERY_COST}. A page ` +
             `multiplies everything under it by its size, so a page nested in ` +
             `a page is the usual cause.`,
+        );
+      }
+      const pages = maxPageProduct(def);
+      if (pages > MAX_NESTED_PAGINATION_PRODUCT) {
+        throw new Error(
+          `${name} (${file}) nests pages to ${pages} with every page at ` +
+            `${MAX_PAGE_SIZE}; the server allows ${MAX_NESTED_PAGINATION_PRODUCT}.`,
         );
       }
     },

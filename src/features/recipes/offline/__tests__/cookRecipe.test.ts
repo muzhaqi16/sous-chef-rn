@@ -1,6 +1,12 @@
-import { gql } from '@apollo/client';
+import { makeCache } from '#apollo/cache';
 import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
-import { landListSeed, seedCache } from '#/test-utils/apolloMockProvider';
+import { landListSeed } from '#/test-utils/apolloMockProvider';
+import {
+  landPlans,
+  planRow,
+  recipeDinner,
+} from '#/test-utils/fixtures/mealPlanFixtures';
+import { heldPlanMeals } from '#features/mealPlan/offline/useRowMealPlans';
 import {
   heldStack,
   landPantry,
@@ -16,14 +22,6 @@ import { markRecipeAsCookedWrite, type CookRecipeInputs } from '../localWrites';
 
 const NOW = '2026-11-15T18:00:00.000Z';
 
-const MEAL = gql`
-  fragment _CookRecipeMealProbe on MealPlanItem {
-    id
-    isCompleted
-    completedAt
-    cookingLogId
-  }
-`;
 const COOK_02 = pantryTrackingExamples['COOK-02'];
 
 holdListsInReplica();
@@ -48,28 +46,28 @@ function stack(id: string, quantity: number, unitId: string, type: UnitType) {
   };
 }
 
-// COOK-01's pantry: 12 eggs counted in pieces, 64 fl oz of milk held by volume.
-// The draws are the replica's rows; the planned meal stays in Apollo's cache.
+// COOK-01's pantry: 12 eggs counted in pieces, 64 fl oz of milk held by volume,
+// and COOK-02's planned meal, all the replica's rows.
 function stocked() {
   landPantry({ id: 'p1' });
   landListSeed([
     stack('pi-eggs', 12, 'pc', UnitType.Count),
     stack('pi-milk', 64, 'floz', UnitType.Volume),
   ]);
-  const rows = heldReplicaWrites();
-  if (!rows) throw new Error('the replica is not open');
-  const cache = seedCache([
-    {
-      fragment: MEAL,
-      data: {
-        __typename: 'MealPlanItem',
+  landPlans(
+    [planRow()],
+    [
+      recipeDinner({
         id: COOK_02.mealPlanItemId,
         isCompleted: COOK_02.before.completed,
         completedAt: null,
         cookingLogId: null,
-      },
-    },
-  ]);
+      }),
+    ],
+  );
+  const rows = heldReplicaWrites();
+  if (!rows) throw new Error('the replica is not open');
+  const cache = makeCache();
   return {
     cache,
     rows,
@@ -82,19 +80,8 @@ type Device = ReturnType<typeof stocked>;
 
 const heldOf = (id: string) => heldStack(id);
 
-const mealOf = ({ cache }: Device) =>
-  cache.readFragment<{
-    isCompleted: boolean;
-    completedAt: string | null;
-    cookingLogId: string | null;
-  }>({
-    id: cache.identify({
-      __typename: 'MealPlanItem',
-      id: COOK_02.mealPlanItemId,
-    }),
-    fragment: MEAL,
-    optimistic: true,
-  });
+const mealOf = () =>
+  heldPlanMeals('plan-1').find(({ id }) => id === COOK_02.mealPlanItemId);
 
 /** One cook, on both halves of the device. */
 function cook({ meals, rows }: Device, inputs: CookRecipeInputs) {
@@ -193,9 +180,7 @@ describe('a reviewed cook', () => {
     });
     device.meals.rebuild();
 
-    expect(mealOf(device)).toEqual({
-      __typename: 'MealPlanItem',
-      id: COOK_02.mealPlanItemId,
+    expect(mealOf()).toMatchObject({
       isCompleted: true,
       completedAt: NOW,
       cookingLogId: 'COOK-02-log',
@@ -216,7 +201,7 @@ describe('a reviewed cook', () => {
     });
     refuse(device, write.id);
 
-    expect(mealOf(device)).toMatchObject({
+    expect(mealOf()).toMatchObject({
       isCompleted: false,
       cookingLogId: null,
     });

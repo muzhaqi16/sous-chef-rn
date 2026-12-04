@@ -48,8 +48,6 @@ jest.mock('#apollo/utils/cacheUpdaters', () => ({
   safeEvict: jest.fn(),
   createAddToParentConnectionUpdater: jest.fn(() => jest.fn()),
   createRemoveFromParentConnectionUpdater: jest.fn(() => jest.fn()),
-  createAddToQueryConnectionUpdater: jest.fn(() => jest.fn()),
-  createRemoveFromQueryConnectionUpdater: jest.fn(() => jest.fn()),
   createAddToMeConnectionUpdater: jest.fn(() => jest.fn()),
   createRemoveFromMeConnectionUpdater: jest.fn(() => jest.fn()),
 }));

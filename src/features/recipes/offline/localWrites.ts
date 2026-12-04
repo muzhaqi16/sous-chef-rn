@@ -18,6 +18,7 @@ import {
   type SaveToFavoritesOptions,
 } from '#features/recipes/cache/favorites';
 import { moveSavedFolder } from '#features/recipes/cache/folders';
+import { MEAL_PLAN_ITEM_TABLE } from '#entities/mealPlan/mealPlanRows.generated';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import {
   bumpStockFields,
@@ -182,21 +183,6 @@ export type CookRecipeInputs = {
   meal?: { id: string; cookingLogId: string };
 };
 
-/** A planned meal a cook completes shows done and linked to the cook. */
-function completeMeal(
-  cache: ApolloCache,
-  { meal, now }: CookRecipeInputs,
-): void {
-  if (!meal) return;
-  const row = { __typename: 'MealPlanItem', id: meal.id };
-  if (!isHeld(cache, row)) return;
-  writeEntityFields(cache, row, {
-    isCompleted: true,
-    completedAt: now,
-    cookingLogId: meal.cookingLogId,
-  });
-}
-
 /**
  * Held in the replica, a cook's answer reaches only the rows: the saved
  * recipe's count and last-cooked date, which stay in Apollo's cache, land here.
@@ -224,7 +210,15 @@ function landSavedCounts(cache: ApolloCache, data: unknown): void {
  * else waits for the server, whose stacks the feed brings.
  */
 const cookRows: RowMutator<CookRecipeInputs> = {
-  apply: (edit, { inputs: { draws, now } }) => {
+  apply: (edit, { inputs: { draws, now, meal } }) => {
+    // The planned meal it cooks shows done and linked to the cook at once.
+    if (meal && edit.read(MEAL_PLAN_ITEM_TABLE, meal.id)) {
+      edit.patch(MEAL_PLAN_ITEM_TABLE, meal.id, {
+        isCompleted: true,
+        completedAt: now,
+        cookingLogId: meal.cookingLogId,
+      });
+    }
     for (const { pantryItemId, delta, stated } of draws) {
       const stack = edit.read(PANTRY_ITEM_TABLE, pantryItemId);
       if (!stack) continue;
@@ -242,15 +236,11 @@ export const markRecipeAsCookedWrite = defineRowWrite(
   {
     rows: cookRows,
     prepare: withCurrentMealVersion,
-    // A cook's planned meal and saved recipe stay in Apollo's cache. Held in
-    // the replica, its answer reaches only the rows, so both land as it does.
+    // A cook's saved recipe stays in Apollo's cache. Held in the replica, its
+    // answer reaches only the rows, so the saved counts land as it does.
     apollo: {
-      apply: (cache, { inputs }) => completeMeal(cache, inputs),
       online: {
-        commit: (cache, { inputs }, data) => {
-          completeMeal(cache, inputs);
-          landSavedCounts(cache, data);
-        },
+        commit: (cache, _write, data) => landSavedCounts(cache, data),
       },
     },
   },
