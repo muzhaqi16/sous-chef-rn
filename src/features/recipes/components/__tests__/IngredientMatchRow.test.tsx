@@ -11,6 +11,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type {
   EditableMatch,
   getAvailabilityStatus,
+  PantryStackOption,
 } from '#features/recipes/hooks/useRecipeIngredientMatching';
 import { IngredientMatchRow } from '../IngredientMatchRow';
 import {
@@ -21,15 +22,21 @@ import {
 jest.mock('#features/recipes/hooks/useRecipeIngredientMatching', () => ({
   getAvailabilityStatus: jest.fn(
     (match: Parameters<typeof getAvailabilityStatus>[0]) => {
-      if (match.matchedPantryItem) return 'available';
+      if (match.matchedStack) return 'available';
       return 'missing';
     },
   ),
 }));
 
-type AmountLeft = NonNullable<
+type AmountLeft = PantryStackOption['amountLeft'];
+
+/** A stack as the answer names it: its key, the row holding the rest. */
+const named = ({
+  id,
+  version,
+}: PantryStackOption): NonNullable<
   EditableMatch['match']['matchedPantryItem']
->['amountLeft'];
+> => ({ __typename: 'PantryItem', version, id });
 
 const left = (
   value: number,
@@ -59,7 +66,15 @@ describe('IngredientMatchRow', () => {
   // RecipeIngredientMatch, typed Unit) that these tests intentionally omit.
   const makeMatch = (
     name: string,
-    overrides: Partial<EditableMatch['match']> & {
+    {
+      matchedPantryItem: matchedStack = null,
+      alternativeMatches: alternatives = [],
+      ...overrides
+    }: Partial<
+      Omit<EditableMatch['match'], 'matchedPantryItem' | 'alternativeMatches'>
+    > & {
+      matchedPantryItem?: PantryStackOption | null;
+      alternativeMatches?: PantryStackOption[];
       ingredient?: Partial<EditableMatch['ingredient']>;
     } = {},
   ): EditableMatch => {
@@ -92,7 +107,12 @@ describe('IngredientMatchRow', () => {
       unit: null,
     };
 
-    const match: EditableMatch['match'] = { ...matchDefaults, ...overrides };
+    const match: EditableMatch['match'] = {
+      ...matchDefaults,
+      ...overrides,
+      matchedPantryItem: matchedStack && named(matchedStack),
+      alternativeMatches: alternatives.map(named),
+    };
     const ingredient: EditableMatch['ingredient'] = {
       ...ingredientDefaults,
       ...(overrides.ingredient ?? {}),
@@ -101,10 +121,9 @@ describe('IngredientMatchRow', () => {
     return {
       match,
       ingredient,
-      stackOptions: match.matchedPantryItem
-        ? [match.matchedPantryItem, ...match.alternativeMatches]
-        : [],
-      selectedStack: match.matchedPantryItem,
+      matchedStack,
+      stackOptions: matchedStack ? [matchedStack, ...alternatives] : [],
+      selectedStack: matchedStack,
       adjustedQuantity: 2,
       adjustedUnitId: null,
       isIncluded: true,
@@ -167,6 +186,7 @@ describe('IngredientMatchRow', () => {
     version: 1,
     id,
     itemName,
+    quantity: amount,
     unit: asAbbreviation({
       __typename: 'Unit',
       id: 'u-ml',
@@ -367,6 +387,7 @@ describe('IngredientMatchRow', () => {
         version: 1,
         id: 'p1',
         itemName: 'White Sugar',
+        quantity: 1,
         unit: asAbbreviation({
           __typename: 'Unit',
           id: 'u1',
@@ -387,6 +408,7 @@ describe('IngredientMatchRow', () => {
         version: 1,
         id: 'p1',
         itemName: 'White Sugar',
+        quantity: 1,
         unit: asAbbreviation({
           __typename: 'Unit',
           id: 'u1',
@@ -407,6 +429,7 @@ describe('IngredientMatchRow', () => {
         version: 1,
         id: 'p1',
         itemName: 'Milk',
+        quantity: 1,
         unit: asAbbreviation({
           __typename: 'Unit',
           id: 'u1',
@@ -427,6 +450,7 @@ describe('IngredientMatchRow', () => {
         version: 1,
         id: 'p1',
         itemName: 'Eggs',
+        quantity: 1,
         unit: asAbbreviation({
           __typename: 'Unit',
           id: 'pc',

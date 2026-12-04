@@ -29,6 +29,7 @@ const suggestion = (
       totalTimeMinutes: null,
     },
   },
+  expiring: [],
 });
 
 const card = (row: RecipeRow) => toDisplayItems([row], t)[0];

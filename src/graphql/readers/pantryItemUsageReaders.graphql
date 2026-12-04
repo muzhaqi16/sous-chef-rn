@@ -5,7 +5,6 @@ fragment PantryItemUsageReaders on PantryItemUsage {
   adjustmentReason
   pantryItem {
     id
-    quantity
     version
   }
   purpose

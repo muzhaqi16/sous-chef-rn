@@ -13,6 +13,8 @@ import {
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { heldStack, landPantry } from '#/test-utils/fixtures/pantryFixtures';
 import {
   MarkRecipeAsCookedDocument,
   MatchRecipeIngredientsToPantryDocument,
@@ -142,6 +144,15 @@ const cook = (
     });
   });
 
+// The stack every review here draws on, held on the device.
+holdListsInReplica();
+beforeEach(() => {
+  landPantry({
+    id: 'pantry-1',
+    items: [{ id: 'pi-1', itemName: 'Eggs', quantity: 12 }],
+  });
+});
+
 describe('useRecipeCookingActions', () => {
   beforeEach(() => jest.mocked(askForReviewAfterSuccess).mockClear());
 
@@ -262,11 +273,9 @@ describe('useRecipeCookingActions', () => {
     expect(mockToastSuccess).not.toHaveBeenCalled();
   });
 
-  it('leaves the cache holding what a cooked stack has left', async () => {
+  it("leaves the stack's row holding what the cook left", async () => {
     // A cook publishes no pantry event: the stacks it returns are the update.
-    const cache = seedCache([
-      { __typename: 'PantryItem', id: 'pi-rice', quantity: 500 },
-    ]);
+    landPantry({ id: 'pantry-1', items: [{ id: 'pi-rice', quantity: 500 }] });
     const cooked = recordMock(MarkRecipeAsCookedDocument, {
       data: {
         markRecipeAsCooked: {
@@ -282,15 +291,13 @@ describe('useRecipeCookingActions', () => {
         },
       },
     });
-    const { result } = renderCooking([cooked.mock], cache);
+    const { result } = renderCooking([cooked.mock]);
 
     await cook(result);
 
     await drainTimers();
     expect(mockToastSuccess).toHaveBeenCalled();
-    expect(cache.extract()['PantryItem:pi-rice']).toMatchObject({
-      quantity: 300,
-    });
+    expect(heldStack('pi-rice')?.quantity).toBe(300);
   });
 
   it('reports a cook that skipped only lines stating no amount as a plain success', async () => {
@@ -691,7 +698,7 @@ describe('useRecipeCookingActions — from a recipe or from its planned meal', (
             availableQuantity: 12,
             suggestedQuantity: 4,
             suggestedUnit: { id: 'pc' },
-            matchedPantryItem: { id: 'pi-1', unit: { id: 'pc' } },
+            matchedPantryItem: { id: 'pi-1' },
             ingredient: { id: 'ing-eggs', isOptional: false },
           },
         ],

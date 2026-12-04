@@ -7,6 +7,8 @@ import {
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   GetRecipeDocument,
   type GetRecipeQuery,
@@ -34,18 +36,8 @@ jest.mock('#features/profile/hooks/useRestrictionsInPlay', () => ({
   useRestrictionsInPlay: () => mockRestrictionsInPlay,
 }));
 
-const TANI = {
-  id: 'm-tani',
-  userId: 'u-tani',
-  role: MembershipRole.Member,
-  displayName: 'Tani',
-};
-const ME = {
-  id: 'm-me',
-  userId: 'u-me',
-  role: MembershipRole.Owner,
-  displayName: 'John',
-};
+const TANI = { id: 'm-tani' };
+const ME = { id: 'm-me' };
 const PEANUT = {
   id: 'r-peanut',
   diet: null,
@@ -133,9 +125,29 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+holdListsInReplica();
+
 beforeEach(() => {
   mockHomeId = 'home-1';
   mockRestrictionsInPlay = true;
+  holdHomes(
+    [
+      {
+        id: 'home-1',
+        name: 'Home',
+        membershipId: ME.id,
+        members: [
+          {
+            id: TANI.id,
+            userId: 'u-tani',
+            displayName: 'Tani',
+            role: MembershipRole.Member,
+          },
+        ],
+      },
+    ],
+    'u-me',
+  );
 });
 
 describe('useRecipeDietaryAlerts', () => {

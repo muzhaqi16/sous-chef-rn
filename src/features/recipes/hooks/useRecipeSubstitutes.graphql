@@ -57,46 +57,14 @@ query RecipeSubstitutes(
               pantryItem {
                 version
                 id
-                itemName
-                unit {
-                  id
-                  name
-                  symbol
-                  localizedSymbolForms {
-                    one
-                    other
-                  }
-                }
-                amountLeft {
-                  value
-                  unitId
-                  metric {
-                    value
-                    unitId
-                    symbol
-                    localizedSymbol
-                    displayAsFraction
-                    type
-                  }
-                  imperial {
-                    value
-                    unitId
-                    symbol
-                    localizedSymbol
-                    displayAsFraction
-                    type
-                  }
-                }
               }
             }
             alerts {
               state
+              # The member is read from the home's rows.
               membership {
                 version
                 id
-                userId
-                role
-                displayName
               }
               restriction {
                 id

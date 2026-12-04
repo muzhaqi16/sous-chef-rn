@@ -3,14 +3,18 @@ import { act } from '@testing-library/react-native';
 import {
   ErrorCode,
   RecipeIngredientMatchKind,
+  UnitType,
 } from '#graphql/generated/schemaTypes';
 import type { MockDataFor } from '#/test-utils/apolloMockProvider';
 import {
   inputOf,
+  landListSeed,
   recordMock,
   renderHookWithApollo,
   seedCache,
 } from '#/test-utils/apolloMockProvider';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { stackRow } from '#/test-utils/fixtures/pantryFixtures';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   MarkRecipeAsCookedDocument,
@@ -22,12 +26,63 @@ import type { RootState } from '#store';
 import {
   useRecipeIngredientMatching,
   getAvailabilityStatus,
+  type EditableMatch,
+  type PantryStackOption,
 } from '../useRecipeIngredientMatching';
 import { RecipeIngredientFragmentDoc } from '#features/recipes/graphql/recipeFragments.generated';
 import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import {
+  asAbbreviation,
+  readingAsAbbreviation,
+} from '#/test-utils/fixtures/unitLabels';
 
-type IngredientMatch = Parameters<typeof getAvailabilityStatus>[0];
+holdListsInReplica();
+
+/** A stack of the selected pantry, as its row holds it. */
+function holdStack(
+  id: string,
+  {
+    itemName = `Stack ${id}`,
+    unitId = 'u-ing-1',
+    left = 5,
+  }: { itemName?: string; unitId?: string; left?: number } = {},
+) {
+  const reading = readingAsAbbreviation({
+    __typename: 'MeasureReading',
+    value: left,
+    unitId,
+    symbol: unitId,
+    displayAsFraction: false,
+    type: UnitType.Count,
+  });
+  landListSeed([
+    {
+      ...stackRow('pantry-1', { id, itemName, quantity: left }),
+      unit: asAbbreviation({
+        __typename: 'Unit',
+        id: unitId,
+        name: unitId,
+        symbol: unitId,
+      }),
+      amountLeft: {
+        __typename: 'Measure',
+        value: left,
+        unitId,
+        metric: reading,
+        imperial: reading,
+      },
+    },
+  ]);
+}
+
+// Every stack these tests draw on, held before each.
+beforeEach(() => {
+  holdStack('pi-1');
+  holdStack('pi-2', { unitId: 'u-ing-2' });
+  holdStack('pi-evoo', { unitId: 'u-ml' });
+  holdStack('stack-milk', { itemName: 'Whole Milk', unitId: 'u-cup' });
+  holdStack('stack-lemon', { itemName: 'Lemon Juice', unitId: 'u-tbsp' });
+});
 
 function seedIngredientCache(ids: string[]) {
   return seedCache(
@@ -126,58 +181,38 @@ describe('getAvailabilityStatus', () => {
   it.each([
     {
       name: 'returns "available" for an available stack of a catalog match',
-      read: {
-        isAvailable: true,
-        matchKind: RecipeIngredientMatchKind.Concept,
-        matchedPantryItem: { id: 'pi-1' },
-        availableQuantity: 2,
-      },
+      isAvailable: true,
+      left: 2,
       status: 'available',
     },
     {
       name: 'returns "partial" when the stack holds some, but not enough',
-      read: {
-        isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.Concept,
-        matchedPantryItem: { id: 'pi-1', amountLeft: { value: 1 } },
-        availableQuantity: 1,
-      },
-      status: 'partial',
-    },
-    {
-      // The server reports null available when the recipe's unit cannot
-      // express the stack (a loaf against a pound): unknown, and it holds some.
-      name: 'returns "partial" for a stocked stack the recipe unit cannot express',
-      read: {
-        isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.Item,
-        matchedPantryItem: { id: 'pi-1', amountLeft: { value: 1 } },
-        availableQuantity: null,
-      },
+      isAvailable: false,
+      left: 1,
       status: 'partial',
     },
     {
       name: 'returns "missing" for a matched stack that holds nothing',
-      read: {
-        isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.Item,
-        matchedPantryItem: { id: 'pi-1', amountLeft: { value: 0 } },
-        availableQuantity: 0,
-      },
+      isAvailable: false,
+      left: 0,
       status: 'missing',
     },
     {
-      name: 'returns "missing" when no pantry item matched',
-      read: {
-        isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.None,
-        matchedPantryItem: null,
-        availableQuantity: 0,
-      },
+      name: 'returns "missing" when no pantry item matched, or none is held',
+      isAvailable: false,
+      left: null,
       status: 'missing',
     },
-  ])('$name', ({ read, status }) => {
-    expect(getAvailabilityStatus(read as IngredientMatch)).toBe(status);
+  ])('$name', ({ isAvailable, left, status }) => {
+    expect(
+      getAvailabilityStatus({
+        match: { isAvailable } as EditableMatch['match'],
+        matchedStack:
+          left === null
+            ? null
+            : ({ amountLeft: { value: left } } as PantryStackOption),
+      }),
+    ).toBe(status);
   });
 });
 
@@ -301,7 +336,11 @@ describe('useRecipeIngredientMatching', () => {
             },
             isAvailable: true,
             matchKind: RecipeIngredientMatchKind.Item,
-            matchedPantryItem: { __typename: 'PantryItem', id: 'pi-1' },
+            matchedPantryItem: {
+              __typename: 'PantryItem',
+              version: 1,
+              id: 'pi-1',
+            },
             availableQuantity: 5,
             suggestedQuantity: 2,
             suggestedUnit: { __typename: 'Unit', id: 'su-1' },
@@ -370,7 +409,7 @@ describe('useRecipeIngredientMatching', () => {
       match('ing-1', { matchKind: RecipeIngredientMatchKind.Concept }),
       match('ing-2', {
         isAvailable: false,
-        matchedPantryItem: { id: 'pi-2', amountLeft: { value: 1 } },
+        matchedPantryItem: { id: 'pi-2' },
         availableQuantity: 1,
         suggestedQuantity: 3,
         suggestedUnit: null,
@@ -386,6 +425,7 @@ describe('useRecipeIngredientMatching', () => {
       }),
     ];
     const m = matchesMock(matches);
+    holdStack('pi-2', { unitId: 'u-ing-2', left: 1 });
 
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
@@ -408,13 +448,11 @@ describe('useRecipeIngredientMatching', () => {
 
 // A single included match (available, with a matched pantry item) so
 // confirmConsumption builds a non-empty `ingredientsUsed` and fires.
-const includedMatch = match('ing-1', {
-  matchedPantryItem: { id: 'pi-1', unit: { id: 'u-ing-1' } },
-});
+const includedMatch = match('ing-1', { matchedPantryItem: { id: 'pi-1' } });
 
 /** A second included match, for a cook that states more than one stack. */
 const secondMatch = match('ing-2', {
-  matchedPantryItem: { id: 'pi-2', unit: { id: 'u-ing-2' } },
+  matchedPantryItem: { id: 'pi-2' },
   suggestedQuantity: 3,
   // No suggestion: the entry falls back to the ingredient's own unit.
   suggestedUnit: null,
@@ -437,7 +475,8 @@ const DRAWN_AS_ASKED: Use[] = [
   { stack: 'stack-lemon', quantity: 2, unit: 'u-tbsp' },
 ];
 
-const usesPage = (uses: Use[], hasNextPage = false) => ({
+/** A page of the cook's rows; a later page names each stack by its key alone. */
+const usesPage = (uses: Use[], hasNextPage = false, laterPage = false) => ({
   edges: uses.map((use, index) => ({
     node: {
       id: `use-${index}`,
@@ -448,7 +487,9 @@ const usesPage = (uses: Use[], hasNextPage = false) => ({
         symbol: use.unit,
         localizedSymbolForms: null,
       },
-      pantryItem: { id: use.stack, quantity: use.left ?? 5 },
+      pantryItem: laterPage
+        ? { id: use.stack }
+        : { id: use.stack, quantity: use.left ?? 5 },
     },
   })),
   pageInfo: { hasNextPage, endCursor: hasNextPage ? 'cursor-1' : null },
@@ -598,6 +639,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
 
   it('states one entry for each included stack and none for the rest', async () => {
     const cook = cookMock({ kind: 'success' });
+    holdStack('pi-3', { left: 0 });
     const { result } = await loadMatchesFor(
       [
         includedMatch,
@@ -605,11 +647,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
         // A stack that holds nothing: no draw to state.
         match('ing-3', {
           isAvailable: false,
-          matchedPantryItem: {
-            id: 'pi-3',
-            unit: { id: 'u-ing-1' },
-            amountLeft: { value: 0 },
-          },
+          matchedPantryItem: { id: 'pi-3' },
           availableQuantity: 0,
         }),
         // No stack to draw on at all.
@@ -696,16 +734,9 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
   // The server can pick a stack that holds nothing (an emptied "milk");
   // deducting from it could only fail.
   it('leaves out a line whose matched stack is empty', async () => {
+    holdStack('pi-1', { left: 0 });
     const matchesM = matchesMock([
-      {
-        ...includedMatch,
-        isAvailable: false,
-        availableQuantity: 0,
-        matchedPantryItem: {
-          ...includedMatch.matchedPantryItem,
-          amountLeft: { value: 0 },
-        },
-      },
+      { ...includedMatch, isAvailable: false, availableQuantity: 0 },
     ]);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
@@ -747,7 +778,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     unit: { id: unitId, symbol: unitId },
     inPantry: true,
     item: { id, name },
-    pantryItem: { id: `stack-${id}`, itemName: name },
+    pantryItem: { id: `stack-${id}` },
   });
 
   const milkAndLemonMock = () =>
@@ -871,7 +902,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
   // under its concept; the one the user picks is the one deducted.
   it('deducts from the stack the user picked instead of the server pick', async () => {
     const cook = cookMock({ kind: 'success' });
-    const evoo = { id: 'pi-evoo', unit: { id: 'u-ml' } };
+    const evoo = { id: 'pi-evoo' };
     const { result } = await loadMatchesFor(
       [{ ...includedMatch, alternativeMatches: [evoo] }],
       cook,
@@ -909,18 +940,9 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     'counts a skipped entry naming %s apart from the ones deducted',
     async (_label, skippedName) => {
       const cook = cookMock({ kind: 'success', skipped: [skippedName] });
+      holdStack('pi-2', { itemName: 'Flour', unitId: 'u-ing-2' });
       const { result } = await loadMatchesFor(
-        [
-          includedMatch,
-          {
-            ...secondMatch,
-            matchedPantryItem: {
-              id: 'pi-2',
-              itemName: 'Flour',
-              unit: { id: 'u-ing-2' },
-            },
-          },
-        ],
+        [includedMatch, secondMatch],
         cook,
       );
 
@@ -947,25 +969,10 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     'counts each skip of a same-named stack against an entry of its own (%j)',
     async (skipped, toast) => {
       const cook = cookMock({ kind: 'success', skipped });
+      holdStack('pi-1', { itemName: 'Butter' });
+      holdStack('pi-2', { itemName: 'Butter', unitId: 'u-ing-2' });
       const { result } = await loadMatchesFor(
-        [
-          {
-            ...includedMatch,
-            matchedPantryItem: {
-              id: 'pi-1',
-              itemName: 'Butter',
-              unit: { id: 'u-ing-1' },
-            },
-          },
-          {
-            ...secondMatch,
-            matchedPantryItem: {
-              id: 'pi-2',
-              itemName: 'Butter',
-              unit: { id: 'u-ing-2' },
-            },
-          },
-        ],
+        [includedMatch, secondMatch],
         cook,
       );
 
@@ -1029,7 +1036,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
 describe('useRecipeIngredientMatching — what a cook recorded', () => {
   // COOK-03: eggs drawn by another member between the review and the cook.
   const eggsMatch = match('ing-1', {
-    matchedPantryItem: { id: 'pi-1', itemName: 'Eggs', unit: { id: 'pc' } },
+    matchedPantryItem: { id: 'pi-1' },
     suggestedQuantity: 4,
     suggestedUnit: { id: 'pc' },
   });
@@ -1038,6 +1045,7 @@ describe('useRecipeIngredientMatching — what a cook recorded', () => {
     answers: ReturnType<typeof recordMock>[],
     context: Parameters<typeof useRecipeIngredientMatching>[1] = {},
   ) {
+    holdStack('pi-1', { itemName: 'Eggs', unitId: 'pc' });
     const rendered = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1', context),
       {
@@ -1083,9 +1091,11 @@ describe('useRecipeIngredientMatching — what a cook recorded', () => {
             {
               node: {
                 id: 'client-cooklog-1',
-                pantryItemsUsedConnection: usesPage([
-                  { stack: 'pi-1', quantity: 4, unit: 'pc', left: 8 },
-                ]),
+                pantryItemsUsedConnection: usesPage(
+                  [{ stack: 'pi-1', quantity: 4, unit: 'pc' }],
+                  false,
+                  true,
+                ),
               },
             },
           ],

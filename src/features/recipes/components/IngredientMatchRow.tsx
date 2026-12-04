@@ -57,7 +57,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
     selectedSubstitute,
     includedBeforeSubstitute,
   } = editableMatch;
-  const status = getAvailabilityStatus(match);
+  const status = getAvailabilityStatus(editableMatch);
   const badge = BADGE_CONFIG[status];
   const isOptional = ingredient.isOptional;
   // The server's availability speaks for its own pick only.

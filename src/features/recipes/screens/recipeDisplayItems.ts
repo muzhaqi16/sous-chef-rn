@@ -119,6 +119,7 @@ function pantryDisplayItem(
  */
 function suggestionDisplayItem(
   suggestion: RecipeSuggestion,
+  expiringNames: readonly string[],
   translate: Translate,
 ): CardContent {
   const { recipe, coverage, missingIngredientCount, usedIngredients } =
@@ -130,8 +131,8 @@ function suggestionDisplayItem(
   });
   // One name per item: two stacks of milk are still "Uses milk".
   const named = new Set<string>();
-  const expiring = suggestion.expiringStacks
-    .map(stack => stack.itemName.trim())
+  const expiring = expiringNames
+    .map(name => name.trim())
     .filter(name => {
       const key = name.toLocaleLowerCase();
       if (name === '' || named.has(key)) return false;
@@ -191,7 +192,7 @@ function cardContent(row: RecipeRow, translate: Translate): CardContent {
     case 'pantry':
       return pantryDisplayItem(row.match, translate);
     case 'suggestion':
-      return suggestionDisplayItem(row.suggestion, translate);
+      return suggestionDisplayItem(row.suggestion, row.expiring, translate);
   }
 }
 

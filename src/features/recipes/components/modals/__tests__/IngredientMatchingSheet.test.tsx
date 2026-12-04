@@ -56,6 +56,7 @@ describe('IngredientMatchingSheet', () => {
       item: null,
       unit: null,
     },
+    matchedStack: null,
     stackOptions: [],
     selectedStack: null,
     adjustedQuantity: 1,

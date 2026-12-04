@@ -36,8 +36,15 @@ export type RecipeRow =
   | { source: 'pantry'; match: IngredientMatch }
   /** A suggestion for an empty pantry. */
   | { source: 'random'; hit: RandomHit }
-  /** The server's suggestion from what the household holds. */
-  | { source: 'suggestion'; suggestion: RecipeSuggestion };
+  /**
+   * The server's suggestion from what the household holds, with the names of
+   * the expiring stacks it uses, as the pantry's rows hold them.
+   */
+  | {
+      source: 'suggestion';
+      suggestion: RecipeSuggestion;
+      expiring: readonly string[];
+    };
 
 /** What a text search lists: a recipe the API holds, or a catalog one. */
 export type FoundRow = Extract<RecipeRow, { source: 'recipe' | 'catalog' }>;

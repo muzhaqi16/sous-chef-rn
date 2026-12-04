@@ -14,6 +14,8 @@ import { getI18n } from '#i18n/config';
 import { toDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
 import type { RecipeRow } from '#features/recipes/utils/recipeRows';
 import { useStore } from '#store';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
 
 jest.mock('#hooks/app/useToday', () => ({
   useToday: () => '2026-10-14',
@@ -28,19 +30,31 @@ type Suggestion = NonNullable<
   >[number]
 >;
 
+const stackId = (recipeId: string, index: number) =>
+  `stack-${recipeId}-${index}`;
+
 // `expiringStacks` is stated even when empty: left out, the SDL fills entries.
+// Each is named by the pantry's row, which the suite holds.
 const suggestion = (
   id: string,
   coverage: number,
   expiring: string[] = [],
-): Suggestion => ({
-  coverage,
-  expiringStacks: expiring.map((itemName, index) => ({
-    id: `stack-${id}-${index}`,
-    itemName,
-  })),
-  recipe: { id },
-});
+): Suggestion => {
+  if (expiring.length > 0) {
+    landPantry({
+      id: 'pantry-1',
+      items: expiring.map((itemName, index) => ({
+        id: stackId(id, index),
+        itemName,
+      })),
+    });
+  }
+  return {
+    coverage,
+    expiringStacks: expiring.map((_, index) => ({ id: stackId(id, index) })),
+    recipe: { id },
+  };
+};
 
 const suggestionsMock = (ranked: Suggestion[]) =>
   recordMock(RecipeSuggestionsDocument, {
@@ -67,6 +81,8 @@ const homeRanking = (
   });
 
 const ids = (rows: RecipeRow[]) => shown(rows).map(item => item.id);
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.useFakeTimers();

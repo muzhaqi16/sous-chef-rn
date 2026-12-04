@@ -43,6 +43,17 @@ const readPantries = (store: RowStore, homeId: string) =>
     )
     .map(row => decodeRow(PANTRY_TABLE, row));
 
+/** A home's memberships as the replica holds them, live. */
+export function useRowHomeMembers(homeId: string | null): HomeMembershipRow[] {
+  return useTableRead(
+    heldReplica(),
+    HOME_MEMBERSHIP_TABLE.name,
+    `members:${homeId ?? ''}`,
+    open => (homeId ? readMembers(open, homeId) : NO_MEMBERS),
+    NO_MEMBERS,
+  );
+}
+
 /**
  * One home as the replica holds it: its row, its members and the pantries
  * held. Not found once the reach is read and leaves it out (and no create of
@@ -51,13 +62,7 @@ const readPantries = (store: RowStore, homeId: string) =>
 export function useRowHome(homeId: string | null) {
   const store = heldReplica();
   const home = useRowRead(store, HOME_TABLE.name, homeId, readHome, null);
-  const members = useTableRead(
-    store,
-    HOME_MEMBERSHIP_TABLE.name,
-    `members:${homeId ?? ''}`,
-    open => (homeId ? readMembers(open, homeId) : NO_MEMBERS),
-    NO_MEMBERS,
-  );
+  const members = useRowHomeMembers(homeId);
   const pantries = useTableRead(
     store,
     PANTRY_TABLE.name,

@@ -7,7 +7,12 @@ import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
 import type { RecipeRow } from '#features/recipes/utils/recipeRows';
 import { useSelectedHomeId } from '#store/useAppStore';
-import { RecipeSuggestionsDocument } from './useServerRecipeSuggestions.generated';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { useRowFragmentList } from '#replica/useRowFragment';
+import {
+  RecipeSuggestionsDocument,
+  UseServerRecipeSuggestions_PantryItemFragmentDoc,
+} from './useServerRecipeSuggestions.generated';
 
 /** The server ranks one page; there is no later one to ask for. */
 const SUGGESTION_COUNT = 20;
@@ -57,10 +62,26 @@ export function useServerRecipeSuggestions(
   );
   // Set by `refresh` only: a resync refetches the same page unseen.
   const [refreshing, setRefreshing] = useState(false);
+  const stacks = useRowFragmentList(PANTRY_ITEM_TABLE, {
+    fragment: UseServerRecipeSuggestions_PantryItemFragmentDoc,
+    fragmentName: 'useServerRecipeSuggestions_pantryItem',
+    ids: (suggestions ?? []).flatMap(suggestion =>
+      suggestion.expiringStacks.map(stack => stack.id),
+    ),
+  });
+  const nameOf = new Map(
+    stacks.flatMap(stack => (stack ? [[stack.id, stack.itemName]] : [])),
+  );
 
   return {
     rows: (suggestions ?? []).map(
-      (suggestion): RecipeRow => ({ source: 'suggestion', suggestion }),
+      (suggestion): RecipeRow => ({
+        source: 'suggestion',
+        suggestion,
+        expiring: suggestion.expiringStacks.flatMap(
+          stack => nameOf.get(stack.id) ?? [],
+        ),
+      }),
     ),
     loading: enabled && loading && !data,
     /** Some suggestion uses what the pantry holds; else they are only ideas. */

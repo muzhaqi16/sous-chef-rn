@@ -8,6 +8,7 @@ import {
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useRestrictionsInPlay } from '#features/profile/hooks/useRestrictionsInPlay';
+import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
 import { useSelectedHomeId, useUser } from '#store/useAppStore';
 import { RecipeDietaryAlertsDocument } from './useRecipeDietaryAlerts.generated';
 
@@ -23,6 +24,7 @@ export function useRecipeDietaryAlerts(recipeId: string | undefined) {
   const currentUserId = useUser()?.id;
   const offline = useIsApiUnavailable();
   const restrictionsInPlay = useRestrictionsInPlay(homeId);
+  const members = useHomeMembers(homeId);
   const { data, loading, error } = useQuery(
     RecipeDietaryAlertsDocument,
     recipeId && homeId
@@ -44,7 +46,7 @@ export function useRecipeDietaryAlerts(recipeId: string | undefined) {
     byIngredient.set(
       node.id,
       node.dietaryAlerts.map(alert =>
-        toHouseholdAlert(alert, t, currentUserId),
+        toHouseholdAlert(alert, members, t, currentUserId),
       ),
     );
   }

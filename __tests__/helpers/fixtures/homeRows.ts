@@ -18,6 +18,10 @@ export interface HeldHome {
   role?: MembershipRole;
   /** The home's pantries, the first its default. */
   pantries?: readonly string[];
+  /** The viewer's membership id; `member-<home id>` by default. */
+  membershipId?: string;
+  /** The home's other members, as their rows hold them. */
+  members?: readonly HeldMember[];
   /** Pantry rights other than the role's, and whether the viewer shares their diet. */
   rights?: Partial<
     Record<
@@ -31,13 +35,53 @@ export interface HeldHome {
   >;
 }
 
+export interface HeldMember {
+  id: string;
+  userId: string;
+  displayName: string | null;
+  role?: MembershipRole;
+}
+
 const VIEWER = 'user-1';
+
+const memberRow = (
+  homeId: string,
+  { id, userId, displayName, role = MembershipRole.Member }: HeldMember,
+) => ({
+  table: 'home_membership',
+  row: {
+    __typename: 'Membership',
+    id,
+    version: 1,
+    homeId,
+    userId,
+    user: { __typename: 'User', id: userId, displayName },
+    displayName,
+    status: MembershipStatus.Active,
+    role,
+    canManageHome: role === MembershipRole.Owner,
+    canViewPantry: true,
+    canEditPantry: true,
+    canAddItems: true,
+    canRemoveItems: true,
+    canInviteOthers: false,
+    sharesDietaryNeeds: true,
+  },
+});
 
 /** The feed has read every home the viewer reaches, `homes`, in full. */
 export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
   heldReplicaWrites()?.applyServer({
     rows: homes.flatMap(
-      ({ id, name, role = MembershipRole.Owner, pantries = [], rights }) => {
+      ({
+        id,
+        name,
+        role = MembershipRole.Owner,
+        pantries = [],
+        rights,
+        membershipId = `member-${id}`,
+        members = [],
+      }) => {
         const owner = role === MembershipRole.Owner;
         // A guest holds only the pantry rights granted to it, none by default.
         const grants = role !== MembershipRole.Guest;
@@ -50,7 +94,7 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
             table: 'home_membership',
             row: {
               __typename: 'Membership',
-              id: `member-${id}`,
+              id: membershipId,
               version: 1,
               homeId: id,
               userId: viewer,
@@ -68,6 +112,7 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
               ...rights,
             },
           },
+          ...members.map(member => memberRow(id, member)),
           ...pantries.map((pantryId, index) => ({
             table: 'pantry',
             row: {

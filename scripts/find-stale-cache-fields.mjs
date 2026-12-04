@@ -6,7 +6,8 @@
  * (via the generated `<Type>Readers`) and on the collection whose totals it
  * moves (`PARENT_FIELDS`), on the payload wherever the payload offers it. A
  * removal returns only the removed key. Connections and views are owed by no
- * mutation (`isOwnedElsewhere`).
+ * mutation (`isOwnedElsewhere`), nor is a type the local replica holds: its
+ * rows are its one copy, filled by its feed.
  *
  * It exits non-zero on any gap and on a stale readers file.
  *
@@ -33,6 +34,8 @@ import {
   loadSchema,
 } from './lib/graphqlDocuments.mjs';
 import { readersDirOf, staleReadersFiles } from './lib/readersFragments.mjs';
+import { REPLICA_SCOPES } from './lib/replicaScopes.mjs';
+import { rowReadFragments } from './lib/rowReads.mjs';
 
 /** Fields whose value is derived from other rows; listed first in the report. */
 const DERIVED =
@@ -64,7 +67,13 @@ const { REMOVAL } = createRequire(import.meta.url)('./lib/removalField.js');
 const roots = documentRoots();
 const [coreRoot] = roots;
 const schema = loadSchema('find-stale-cache-fields');
-const documents = loadDocuments(roots);
+const documents = {
+  ...loadDocuments(roots),
+  rowReads: rowReadFragments(roots),
+};
+const REPLICA_TYPES = new Set(
+  REPLICA_SCOPES.flatMap(scope => scope.tables.map(table => table.typename)),
+);
 const { fragments, operations } = documents;
 
 /** Replaces every fragment spread with its selections, guarding cycles. */
@@ -264,7 +273,7 @@ for (const op of operations) {
   }
 
   for (const { type, field } of unselectedPayloadParents(op.ast, parentTypes)) {
-    if (removed.has(type)) continue;
+    if (removed.has(type) || REPLICA_TYPES.has(type)) continue;
     findings.push({
       mutation: op.name,
       type,
@@ -284,7 +293,7 @@ for (const op of operations) {
   }
   for (const [type, parentOf] of owed) {
     const read = readByType.get(type);
-    if (!read) continue;
+    if (!read || REPLICA_TYPES.has(type)) continue;
     const fields = written.get(type) ?? new Set();
     const missing = [...read].filter(f => !fields.has(f));
     if (!missing.length) continue;

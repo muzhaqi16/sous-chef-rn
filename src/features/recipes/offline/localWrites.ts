@@ -198,6 +198,27 @@ function completeMeal(
 }
 
 /**
+ * Held in the replica, a cook's answer reaches only the rows: the saved
+ * recipe's count and last-cooked date, which stay in Apollo's cache, land here.
+ */
+function landSavedCounts(cache: ApolloCache, data: unknown): void {
+  const payload: unknown = appliedPayload(data);
+  const recipe = isRecord(payload) ? payload.recipe : undefined;
+  const saved = isRecord(recipe) ? recipe.savedDetails : undefined;
+  if (!isRecord(saved) || typeof saved.id !== 'string') return;
+  const row = { __typename: 'SavedRecipe', id: saved.id };
+  if (!isHeld(cache, row)) return;
+  const { cookedCount, lastCookedAt } = saved;
+  writeEntityFields(cache, row, {
+    cookedCount: typeof cookedCount === 'number' ? cookedCount : undefined,
+    lastCookedAt:
+      typeof lastCookedAt === 'string' || lastCookedAt === null
+        ? lastCookedAt
+        : undefined,
+  });
+}
+
+/**
  * A reviewed cook draws what it states on the stacks it names, at once, as a
  * use does: an exact count or what a package holds in its own unit. Anything
  * else waits for the server, whose stacks the feed brings.
@@ -221,11 +242,16 @@ export const markRecipeAsCookedWrite = defineRowWrite(
   {
     rows: cookRows,
     prepare: withCurrentMealVersion,
-    // A cook's planned meal stays in Apollo's cache. Held in the replica, its
-    // answer reaches only the rows, so the meal is marked again as it lands.
+    // A cook's planned meal and saved recipe stay in Apollo's cache. Held in
+    // the replica, its answer reaches only the rows, so both land as it does.
     apollo: {
       apply: (cache, { inputs }) => completeMeal(cache, inputs),
-      online: { commit: (cache, { inputs }) => completeMeal(cache, inputs) },
+      online: {
+        commit: (cache, { inputs }, data) => {
+          completeMeal(cache, inputs);
+          landSavedCounts(cache, data);
+        },
+      },
     },
   },
 );

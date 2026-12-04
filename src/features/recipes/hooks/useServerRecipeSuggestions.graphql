@@ -24,11 +24,11 @@ query RecipeSuggestions(
         name
       }
     }
-    # The stacks expiring within three days of `today` that it would use.
+    # The stacks expiring within three days of `today` that it would use,
+    # named from the pantry's rows.
     expiringStacks {
       version
       id
-      itemName
     }
     recipe {
       version
@@ -39,4 +39,11 @@ query RecipeSuggestions(
       totalTimeMinutes
     }
   }
+}
+
+# An expiring stack's name, as the pantry's row holds it.
+fragment useServerRecipeSuggestions_pantryItem on PantryItem {
+  version
+  id
+  itemName
 }

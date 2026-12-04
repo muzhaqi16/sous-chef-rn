@@ -307,7 +307,7 @@ mutation UpdateFavoriteRecipe($input: UpdateFavoriteRecipeInput!) {
 }
 
 # The pick and up to three `alternativeMatches` come in the order a cook draws
-# them, so an empty stack is last.
+# them, so an empty stack is last. Each stack is read from the pantry's rows.
 query MatchRecipeIngredientsToPantry(
   $pantryId: ID!
   $recipeId: ID!
@@ -339,70 +339,10 @@ query MatchRecipeIngredientsToPantry(
     matchedPantryItem {
       version
       id
-      itemName
-      unit {
-        id
-        name
-        symbol
-        localizedSymbolForms {
-          one
-          other
-        }
-      }
-      amountLeft {
-        value
-        unitId
-        metric {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-        imperial {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-      }
     }
     alternativeMatches {
       version
       id
-      itemName
-      unit {
-        id
-        name
-        symbol
-        localizedSymbolForms {
-          one
-          other
-        }
-      }
-      amountLeft {
-        value
-        unitId
-        metric {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-        imperial {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-      }
     }
   }
 }
@@ -500,7 +440,8 @@ mutation MarkRecipeAsCooked(
 
 # A reviewed cook's rows past the first page of its answer. The newest log is
 # the cook just made unless another landed since, which the caller checks by id.
-# The stacks are the answer's own; this reads only what each row recorded.
+# The stacks are the answer's own; this reads only what each row recorded,
+# each stack's own amount from the pantry's rows.
 query RecipeCookUses($recipeId: ID!, $after: String, $usesFirst: Int = 100) {
   recipeCookingLogs(recipeId: $recipeId, first: 1) {
     edges {
@@ -523,7 +464,6 @@ query RecipeCookUses($recipeId: ID!, $after: String, $usesFirst: Int = 100) {
               pantryItem {
                 id
                 version
-                quantity
               }
             }
           }
