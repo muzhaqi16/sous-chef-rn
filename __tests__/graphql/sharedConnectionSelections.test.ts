@@ -269,7 +269,7 @@ describe('operations sharing a merged connection field', () => {
     expect(canWrite(byName('useBrandLists_row'))).toBe(true);
     // Spread into an operation; an operation itself.
     expect(canWrite(byName('LoginUser'))).toBe(true);
-    expect(canWrite(byName('GetHomes'))).toBe(true);
+    expect(canWrite(byName('ResolveShareLink'))).toBe(true);
   });
 
   it('selects pageInfo everywhere, so no consumer strips it', () => {

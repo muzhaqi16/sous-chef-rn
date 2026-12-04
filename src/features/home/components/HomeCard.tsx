@@ -3,7 +3,6 @@ import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import { useIncompleteCellReport } from '#hooks/apollo/useIncompleteCellReport';
 
 import { MembersList } from './MembersList';
 import { RowCard } from '#components/atoms/RowCard';
@@ -34,17 +33,11 @@ export const HomeCard: React.FC<HomeCardProps> = ({
   onInvite,
 }) => {
   const { t } = useTranslation();
-  // Per-entity subscription: this card re-renders only when this home's
-  // fields change. `GetHomes` fetches them through `home_listed`.
-  const { home, missing } = useHomeCard(homeId);
-  useIncompleteCellReport('HomeCard_home', missing);
+  const home = useHomeCard(homeId);
 
   if (!home) return null;
 
-  const memberCount = home.membersConnection.totalCount;
-  const pantryCount = home.pantriesConnection.totalCount;
-  const members = home.membersConnection.edges.map(e => e.node);
-  const invites = home.invitesConnection.edges.map(e => e.node);
+  const { memberCount, pantryCount, members, invites } = home;
 
   const isDefaultHere = isDefault && isCurrent;
   const counts = `${t('labels.memberCount', { count: memberCount })} • ${t(

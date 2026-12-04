@@ -5,7 +5,7 @@ testTypedRule('no-operation-name-literal', {
     // A label that shares an operation's spelling in a slot that is not one.
     'declare function useScreenTransition(screenName: string): void;\nuseScreenTransition("MyRecipes");',
     // A literal-union slot is checked by tsc.
-    'declare function send(operationName: "GetMealPlan" | "GetHomes"): void;\nsend("GetMealPlan");',
+    'declare function send(operationName: "GetMealPlan" | "ResolveShareLink"): void;\nsend("GetMealPlan");',
     // Not an operation name.
     'const operationName = "NotAnOperation";',
   ],

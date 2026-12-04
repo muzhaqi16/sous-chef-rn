@@ -18,11 +18,6 @@ export const homeTypePolicies: TypePolicies = {
       storageLocationsConnection: mergeConnectionByNodeId([]),
     },
   },
-  User: {
-    fields: {
-      homesConnection: mergeConnectionByNodeId([]),
-    },
-  },
   Query: {
     fields: {
       home: readByIdFromCache('Home'),

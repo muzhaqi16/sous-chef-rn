@@ -99,16 +99,6 @@ const createdHomeMock = () =>
           __typename: 'Home',
           id: (vars.input as { id: string }).id,
           name: 'First Home',
-          // Empty: the selected pantry is the client-minted one, read from its
-          // row before its own request settles.
-          pantriesConnection: {
-            __typename: 'PantryConnection',
-            edges: [],
-            totalCount: 0,
-          },
-          // A new home has no invites, and no member but its creator.
-          invitesConnection: { edges: [], totalCount: 0 },
-          membersConnection: { edges: [], totalCount: 1 },
         },
       },
     }),

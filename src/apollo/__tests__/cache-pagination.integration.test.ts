@@ -126,27 +126,6 @@ const connectionOn =
     };
   };
 
-const HOMES = gql`
-  query Homes($after: String) {
-    me {
-      id
-      homesConnection(after: $after) {
-        edges {
-          node {
-            id
-            name
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-        totalCount
-      }
-    }
-  }
-`;
-
 const HOME_LOCATIONS = gql`
   query HomeLocations($id: ID!, $after: String) {
     home(id: $id) {
@@ -175,6 +154,27 @@ const RECIPES = gql`
         edges {
           node {
             id
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        totalCount
+      }
+    }
+  }
+`;
+
+const NAMED_RECIPES = gql`
+  query NamedRecipes($after: String) {
+    me {
+      id
+      recipesConnection(after: $after) {
+        edges {
+          node {
+            id
+            name
           }
         }
         pageInfo {
@@ -281,13 +281,6 @@ const HOME_ROWS_SELECTING_HOME = gql`
   }
 `;
 
-const homes = connectionOn({
-  query: HOMES,
-  variables: {},
-  parent: ['me', ME],
-  field: 'homesConnection',
-  type: 'Home',
-});
 const homeLocations = connectionOn({
   query: HOME_LOCATIONS,
   variables: { id: HOME.id },
@@ -297,6 +290,13 @@ const homeLocations = connectionOn({
 });
 const recipes = connectionOn({
   query: RECIPES,
+  variables: {},
+  parent: ['me', ME],
+  field: 'recipesConnection',
+  type: 'Recipe',
+});
+const namedRecipes = connectionOn({
+  query: NAMED_RECIPES,
   variables: {},
   parent: ['me', ME],
   field: 'recipesConnection',
@@ -340,7 +340,6 @@ const ABC_LOADED = {
 
 describe('cache pagination integration', () => {
   describe.each([
-    ['User.homesConnection (mergeConnectionByNodeId)', homes],
     [
       'Home.storageLocationsConnection (mergeConnectionByNodeId)',
       homeLocations,
@@ -455,11 +454,11 @@ describe('cache pagination integration', () => {
     });
   });
 
-  describe('User.homesConnection', () => {
+  describe('a connection merged by node id', () => {
     it("takes a refetched row's new fields and keeps the page after it", () => {
-      const lists = homes();
-      lists.write(['a'], { hasNextPage: true });
-      lists.write(['b'], { after: 'after-a' });
+      const lists = namedRecipes();
+      lists.write([{ id: 'a', name: 'Soup' }], { hasNextPage: true });
+      lists.write([{ id: 'b', name: 'Stew' }], { after: 'after-a' });
       lists.write([{ id: 'a', name: 'Renamed' }], { hasNextPage: true });
 
       expect(lists.ids()).toEqual(['a', 'b']);
@@ -467,7 +466,7 @@ describe('cache pagination integration', () => {
     });
 
     it('reads the totalCount of the latest answer', () => {
-      const lists = homes();
+      const lists = recipes();
       lists.write(['a', 'b'], { hasNextPage: true, totalCount: 5 });
       expect(lists.read()?.totalCount).toBe(5);
 
@@ -479,7 +478,7 @@ describe('cache pagination integration', () => {
     });
 
     it('reads the same object after a refetch that changes nothing', () => {
-      const lists = homes();
+      const lists = recipes();
       lists.write(['a', 'b'], { hasNextPage: true, totalCount: 5 });
       const before = lists.read();
 
@@ -488,7 +487,7 @@ describe('cache pagination integration', () => {
     });
 
     it('reads a new object after a refetch that changes only totalCount', () => {
-      const lists = homes();
+      const lists = recipes();
       lists.write(['a'], { hasNextPage: true, totalCount: 3 });
       const before = lists.read();
 

@@ -1,7 +1,7 @@
 # What a listed pantry item shows: every field the list's cells read
 # (`PantryItemCard_pantryItem`, `PantryActionModal_pantryItem`) and its edit form
-# (`PantryItemForm_pantryItem`), so `GetPantry` fetches them and each reads its
-# own fragment by id, offline too (`listedFragmentsCoverCells.test.ts`).
+# (`PantryItemForm_pantryItem`), so the pantry feed pulls them and each reads
+# its own fragment by id, offline too (`listedFragmentsCoverCells.test.ts`).
 fragment pantryItem_listed on PantryItem {
   version
   id

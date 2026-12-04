@@ -371,7 +371,7 @@ describe('listed fragments cover the cells that read through them', () => {
     expect(
       [...listed].filter(([, cells]) => cells.length === 0).map(([n]) => n),
     ).toEqual([]);
-    expect(listed.size).toBeGreaterThanOrEqual(3);
+    expect(listed.size).toBeGreaterThanOrEqual(2);
   });
 
   it.each(
@@ -384,9 +384,11 @@ describe('listed fragments cover the cells that read through them', () => {
 
   it('reports a field a cell selects and its list does not', () => {
     const fewer = new Set(
-      [...pathsOf('home_listed')].filter(p => p !== '.name'),
+      [...pathsOf('pantryItem_listed')].filter(p => p !== '.itemName'),
     );
-    expect(missingFrom(pathsOf('HomeCard_home'), fewer)).toEqual(['.name']);
+    expect(missingFrom(pathsOf('PantryItemCard_pantryItem'), fewer)).toEqual([
+      '.itemName',
+    ]);
   });
 });
 

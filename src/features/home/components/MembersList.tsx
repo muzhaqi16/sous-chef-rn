@@ -17,10 +17,14 @@ import {
 import { Text } from '#components/atoms/Text';
 import { IconButton } from '#components/atoms/IconButton';
 import type { MembershipRole } from '#graphql/generated/schemaTypes';
-import type { HomeCard_HomeFragment } from './HomeCard.generated';
+import type { HomeInviteSurfaceQuery } from './useHomeInviteSurface.generated';
 
-type ListInvite =
-  HomeCard_HomeFragment['invitesConnection']['edges'][number]['node'];
+type ListInvite = Pick<
+  NonNullable<
+    HomeInviteSurfaceQuery['home']
+  >['invitesConnection']['edges'][number]['node'],
+  '__typename' | 'id' | 'email' | 'recipientName' | 'status'
+>;
 
 const InviteChip: React.FC<{ invite: ListInvite }> = ({ invite }) => {
   const { t } = useTranslation();
@@ -60,8 +64,8 @@ const MemberChip: React.FC<{
 };
 
 interface MembersListProps {
-  members: Member[];
-  invites?: ListInvite[];
+  members: readonly Member[];
+  invites?: readonly ListInvite[];
   /** Offered beside the heading when the viewer may invite. */
   onInvite?: () => void;
 }

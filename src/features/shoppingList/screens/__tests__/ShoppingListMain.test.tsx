@@ -54,7 +54,6 @@ import {
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
 import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
-import { GetHomesDocument } from '#operations/home/home.generated';
 import {
   AutocompleteItemsDocument,
   SearchItemsSemanticDocument,
@@ -175,7 +174,6 @@ const moveSheetOpened = () => log.requested(MoveToPantryPurchaseInfoDocument);
 
 /** The reads a move sheet makes on opening, left unanswered. */
 const moveSheetReads = () => [
-  recordMock(GetHomesDocument, { held: true }),
   recordMock(MoveToPantryPurchaseInfoDocument, { held: true }),
 ];
 

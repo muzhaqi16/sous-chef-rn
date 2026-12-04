@@ -218,16 +218,16 @@ it("shows a home's card from its rows, and its invites once read online", async 
     cache: makeCache(),
   });
 
-  expect(result.current.home?.name).toBe('Flat');
-  expect(result.current.home?.membersConnection.totalCount).toBe(2);
-  expect(result.current.home?.pantriesConnection.totalCount).toBe(1);
-  expect(result.current.home?.invitesConnection.edges).toEqual([]);
+  expect(result.current).toMatchObject({
+    name: 'Flat',
+    memberCount: 2,
+    pantryCount: 1,
+    invites: [],
+  });
 
   await drainTimers();
 
-  expect(
-    result.current.home?.invitesConnection.edges.map(edge => edge.node.id),
-  ).toEqual(['inv-1']);
+  expect(result.current?.invites.map(invite => invite.id)).toEqual(['inv-1']);
 });
 
 it("reads a home's detail with the viewer's membership, and its join code once read online", async () => {

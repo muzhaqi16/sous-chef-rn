@@ -51,9 +51,8 @@ on, a cell subscribing to one entity is the documented pattern
 
 A core document includes only core fragments
 (`__tests__/architecture/documentOwnership.test.ts`): a write spreads
-`...<Type>Readers`, and a list a core hook runs (`GetHomes`, `GetPantry`,
-`GetShoppingListItemsFiltered`) spreads a core `<entity>_listed` fragment of
-what its rows show. Each cell of such a list reads its own fragment by id
+`...<Type>Readers`, and a feed that pulls a list's rows (the pantry's and the
+list's) spreads a core `<entity>_listed` fragment of what its rows show. Each cell of such a list reads its own fragment by id
 (`from: { __typename, id }`). `listedFragmentsCoverCells.test.ts` finds every
 read by id in the source and holds it to a query that selects it whole, and
 holds each listed fragment to the cells its header names. At runtime a strict

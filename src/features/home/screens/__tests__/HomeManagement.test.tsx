@@ -145,9 +145,6 @@ const created = () =>
         home: {
           __typename: 'Home',
           id: idOf(vars),
-          // A new home has no invites, and no member but its creator.
-          invitesConnection: { edges: [], totalCount: 0 },
-          membersConnection: { edges: [], totalCount: 1 },
         },
       },
     }),

@@ -1,15 +1,14 @@
 import React from 'react';
-import { makeCache } from '#apollo/cache';
 import { screen, userEvent } from '@testing-library/react-native';
 import {
+  landListSeed,
+  recordMock,
   renderWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { HomeCard } from '../HomeCard';
-import {
-  HomeCard_HomeFragmentDoc,
-  type HomeCard_HomeFragment,
-} from '../HomeCard.generated';
+import { HomeInviteSurfaceDocument } from '../useHomeInviteSurface.generated';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 
@@ -40,83 +39,46 @@ jest.mock('../MembersList', () => {
   };
 });
 
-function buildHome(
-  overrides: { name?: string; memberCount?: number; pantryCount?: number } = {},
-): HomeCard_HomeFragment {
-  const members: HomeCard_HomeFragment['membersConnection']['edges'] = [
-    {
-      __typename: 'MembershipEdge',
-      node: {
-        __typename: 'Membership',
-        id: 'm1',
-        role: MembershipRole.Admin,
-        userId: 'u1',
-        displayName: 'Alice',
-        user: {
-          __typename: 'User',
-          id: 'u1',
-          displayName: 'Alice',
-        },
-      },
-    },
-    {
-      __typename: 'MembershipEdge',
-      node: {
-        __typename: 'Membership',
-        id: 'm2',
-        role: MembershipRole.Member,
-        userId: 'u2',
-        displayName: 'Bob',
-        user: {
-          __typename: 'User',
-          id: 'u2',
-          displayName: 'Bob',
-        },
-      },
-    },
-  ];
+holdListsInReplica();
 
-  return {
-    __typename: 'Home',
-    id: 'home-1',
-    name: overrides.name ?? 'My Kitchen',
-    membersConnection: {
-      __typename: 'MembershipConnection',
-      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-      totalCount: overrides.memberCount ?? 2,
-      edges: members.slice(0, overrides.memberCount ?? members.length),
-    },
-    invitesConnection: {
-      __typename: 'HomeInviteConnection',
-      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-      totalCount: 0,
-      edges: [],
-    },
-    pantriesConnection: {
-      __typename: 'PantryConnection',
-      totalCount: overrides.pantryCount ?? 1,
-    },
-  };
+const member = (
+  id: string,
+  userId: string,
+  name: string,
+  role: MembershipRole,
+) => ({
+  __typename: 'Membership',
+  id,
+  version: 1,
+  homeId: 'home-1',
+  userId,
+  displayName: name,
+  role,
+  user: { __typename: 'User', id: userId, displayName: name },
+});
+
+/** The home as the feed holds it, with one pantry and the first `memberCount` of Alice and Bob. */
+function holdHome(memberCount: number) {
+  holdHomes(
+    [{ id: 'home-1', name: 'My Kitchen', pantries: ['pantry-1'] }],
+    'u1',
+  );
+  landListSeed(
+    [
+      member('member-home-1', 'u1', 'Alice', MembershipRole.Admin),
+      member('m2', 'u2', 'Bob', MembershipRole.Member),
+    ].slice(0, memberCount),
+  );
 }
 
-function buildCache(home: HomeCard_HomeFragment) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    id:
-      cache.identify({ __typename: home.__typename, id: home.id }) ??
-      `Home:${home.id}`,
-    fragment: HomeCard_HomeFragmentDoc,
-    fragmentName: 'HomeCard_home',
-    data: home,
-  });
-  return cache;
-}
-
-function renderCard(props: Partial<React.ComponentProps<typeof HomeCard>>) {
-  const home = buildHome();
+function renderCard(
+  props: Partial<React.ComponentProps<typeof HomeCard>>,
+  memberCount = 2,
+) {
+  holdHome(memberCount);
   return renderWithApollo(
     <HomeCard
-      homeId={home.id}
+      homeId="home-1"
       isDefault={false}
       isCurrent
       canInvite
@@ -125,7 +87,11 @@ function renderCard(props: Partial<React.ComponentProps<typeof HomeCard>>) {
       onInvite={props.onInvite ?? jest.fn()}
       {...props}
     />,
-    { cache: buildCache(home) },
+    {
+      operationMocks: [
+        recordMock(HomeInviteSurfaceDocument, { held: true }).mock,
+      ],
+    },
   );
 }
 
@@ -204,19 +170,7 @@ describe('HomeCard', () => {
   });
 
   it('uses singular "member" for single member', () => {
-    const home = buildHome({ memberCount: 1 });
-    renderWithApollo(
-      <HomeCard
-        homeId={home.id}
-        isDefault={false}
-        isCurrent
-        canInvite
-        onPress={jest.fn()}
-        onSetDefault={jest.fn()}
-        onInvite={jest.fn()}
-      />,
-      { cache: buildCache(home) },
-    );
+    renderCard({}, 1);
     expect(screen.getByText(/1 member/)).toBeTruthy();
   });
 });

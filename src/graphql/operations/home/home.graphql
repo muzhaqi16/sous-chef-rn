@@ -2,50 +2,6 @@
 # QUERIES
 # ============================================
 
-query GetHomes($first: Int, $after: String) {
-  me {
-    id
-    homesConnection(first: $first, after: $after) {
-      edges {
-        cursor
-        node {
-          # Direct selections cover what `HomeManagement` + hooks read off each
-          # node (id, default-pantry lookup).
-          # `home_listed` is what a listed home's card shows; each card reads its
-          # own fragment of it by id.
-          id
-          name
-          version
-          pantriesConnection(first: 10) {
-            edges {
-              node {
-                version
-                id
-                name
-                isDefault
-              }
-            }
-            totalCount
-            pageInfo {
-              hasNextPage
-              endCursor
-            }
-          }
-          membersConnection(first: 5) {
-            totalCount
-          }
-          ...home_listed
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-  }
-}
-
 # Resolve an anyone-with-link code (home join code OR list share code) without
 # knowing its type: the pre-join preview, served logged out too (`@optionalAuth`).
 query ResolveShareLink($code: String!) {
@@ -75,7 +31,6 @@ mutation CreateHome($input: CreateHomeInput!) {
       home {
         id
         ...HomeReaders
-        ...home_gained
       }
     }
     ... on Error {
@@ -285,7 +240,6 @@ mutation AcceptHomeInvite($input: AcceptHomeInviteInput!) {
         home {
           id
           ...HomeReaders
-          ...home_gained
         }
       }
       # The list the invite names, joined with the home: written like any read
@@ -429,7 +383,6 @@ mutation JoinHomeByCode($input: JoinHomeByCodeInput!) {
       home {
         id
         ...HomeReaders
-        ...home_gained
       }
       # The list the join code names, joined with the home.
       landingShoppingList {
