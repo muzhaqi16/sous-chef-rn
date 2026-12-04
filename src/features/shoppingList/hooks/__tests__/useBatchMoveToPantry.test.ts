@@ -1,5 +1,4 @@
 import { act } from '@testing-library/react-native';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   type MockDataFor,
@@ -272,32 +271,6 @@ describe('moving every bought line to the pantry', () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(askForReviewAfterSuccess).toHaveBeenCalledTimes(1);
     expect(alertService.alert).not.toHaveBeenCalled();
-  });
-});
-
-// The answer names the lines but carries no row: the feed brings them back
-// stamped, so their rows stop offering the move.
-describe('the moved lines', () => {
-  it('are read again once one moved', async () => {
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
-
-    await moveAll();
-
-    expect(catchUp).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    ['none moved', answered({ alreadyThere: ['line-1'] })],
-    [
-      'every one failed',
-      answered({ failed: [failedLine('bread', ErrorCode.ValidationFailed)] }),
-    ],
-  ])('are not read again when %s', async (_, answer) => {
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
-
-    await moveAll({ answer });
-
-    expect(catchUp).not.toHaveBeenCalled();
   });
 });
 

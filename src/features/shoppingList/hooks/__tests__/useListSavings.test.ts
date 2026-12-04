@@ -1,3 +1,4 @@
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { makeCache } from '#apollo/cache';
 import { StoreLineMatch, UnitSystem } from '#graphql/generated/schemaTypes';
 import {
@@ -16,6 +17,7 @@ import {
   cell,
   saving,
   savingsAnswer,
+  holdSavingsLines,
   savingsLine,
   type SavingsAnswer,
 } from '#/test-utils/fixtures/listSavingsFixtures';
@@ -107,6 +109,9 @@ const storeAt = (
   result: { current: ReturnType<typeof useListSavings> },
   key: string,
 ) => result.current.savings?.stores.find(s => s.option.key === key);
+
+holdListsInReplica();
+beforeEach(holdSavingsLines);
 
 beforeEach(() => {
   jest.useFakeTimers();

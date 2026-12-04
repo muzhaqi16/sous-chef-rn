@@ -11,26 +11,15 @@ mutation UpdateHomeItemPhoto($input: UpdateHomeItemPhotoInput!) {
         id
         ...ItemReaders
       }
+      # The stacks and lines the photo shows on reach their rows through the
+      # feed; the answer names them only.
       pantryItems {
+        version
         id
-        ...PantryItemReaders
-        pantry {
-          id
-          ...PantryReaders
-        }
-        storageLocation {
-          version
-          id
-          ...StorageLocationReaders
-        }
       }
       shoppingListItems {
+        version
         id
-        ...ShoppingListItemReaders
-        shoppingList {
-          id
-          ...ShoppingListReaders
-        }
       }
     }
     ... on Error {
@@ -55,26 +44,15 @@ mutation DeleteHomeItemPhoto($input: DeleteHomeItemPhotoInput!) {
         id
         ...ItemReaders
       }
+      # The stacks and lines the photo shows on reach their rows through the
+      # feed; the answer names them only.
       pantryItems {
+        version
         id
-        ...PantryItemReaders
-        pantry {
-          id
-          ...PantryReaders
-        }
-        storageLocation {
-          version
-          id
-          ...StorageLocationReaders
-        }
       }
       shoppingListItems {
+        version
         id
-        ...ShoppingListItemReaders
-        shoppingList {
-          id
-          ...ShoppingListReaders
-        }
       }
     }
     ... on Error {

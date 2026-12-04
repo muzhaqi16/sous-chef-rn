@@ -1,3 +1,4 @@
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
@@ -16,6 +17,7 @@ import {
   cell,
   saving,
   savingsAnswer,
+  holdSavingsLines,
   savingsLine,
 } from '#/test-utils/fixtures/listSavingsFixtures';
 import { money } from '#/test-utils/fixtures/money';
@@ -124,6 +126,9 @@ const renderScreen = () => {
   });
   return asked;
 };
+
+holdListsInReplica();
+beforeEach(holdSavingsLines);
 
 beforeEach(() => {
   jest.useFakeTimers();

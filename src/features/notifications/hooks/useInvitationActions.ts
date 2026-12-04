@@ -1,6 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import type { DocumentNode } from 'graphql';
 import { invitationRefusalCopy } from '#domain/invitationRefusal';
 import { trackJoined } from '#domain/growthEvents';
@@ -149,8 +148,6 @@ export function useInvitationActions(
     );
     if (settled.failure) return { status: 'failed', failure: settled.failure };
     trackJoined('home', 'email');
-    // The home joined what the person reaches: the feed reads it in.
-    feedEngine.catchUp();
     const accepted = appliedPayload(settled.data);
     return { status: 'done', acceptedHomeId: accepted?.membership.homeId };
   };

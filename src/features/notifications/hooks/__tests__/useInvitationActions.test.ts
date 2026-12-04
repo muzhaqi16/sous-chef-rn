@@ -12,7 +12,6 @@ import {
   AcceptHomeInviteDocument,
   DeclineHomeInviteDocument,
 } from '#operations/home/home.generated';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
 import type { InvitationData } from '#features/notifications/types';
 import { useInvitationActions } from '../useInvitationActions';
@@ -172,8 +171,7 @@ describe('useInvitationActions: a home invite the server refuses', () => {
 // The accept-invite screen answers a link this way: no notification, only the
 // token, and the home it joins must still reach the homes list.
 describe('useInvitationActions: a home invite answered by link alone', () => {
-  it('reads the joined home in through the feed', async () => {
-    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+  it('answers the home it joined', async () => {
     const accept = recordMock(AcceptHomeInviteDocument, {
       data: {
         acceptHomeInvite: {
@@ -195,7 +193,5 @@ describe('useInvitationActions: a home invite answered by link alone', () => {
     });
 
     expect(outcome).toEqual({ status: 'done', acceptedHomeId: 'home-9' });
-    expect(catchUp).toHaveBeenCalled();
-    catchUp.mockRestore();
   });
 });

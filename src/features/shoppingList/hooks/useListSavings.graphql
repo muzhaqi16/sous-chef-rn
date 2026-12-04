@@ -4,6 +4,18 @@
 # for a store's item view, from the same cache entry. A write that changes it re-reads it: a change of
 # the list's store (useUpdateShoppingList) and a usual-store write
 # (useUsualStoreWrites, by this operation's name).
+# A line's name and photo, read from its row.
+fragment useListSavings_shoppingListItem on ShoppingListItem {
+  version
+  id
+  itemName
+  image {
+    url
+    source
+    catalogImageId
+  }
+}
+
 query ListSavings($listId: ID!) {
   shoppingListStoreSavings(input: { shoppingListId: $listId }) {
     answeredAt
@@ -46,12 +58,6 @@ query ListSavings($listId: ID!) {
         line {
           version
           id
-          itemName
-          image {
-            url
-            source
-            catalogImageId
-          }
         }
         product {
           version

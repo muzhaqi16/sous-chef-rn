@@ -23,14 +23,19 @@ import {
 } from '#utils/formatters/number';
 import { formatPackageSize } from '#utils/formatQuantity';
 import { resolveImageUrl } from '#utils/imageUtils';
+import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
+import { useRowFragmentList } from '#replica/useRowFragment';
 import {
   ListSavingsDocument,
+  UseListSavings_ShoppingListItemFragmentDoc,
   type ListSavingsQuery,
+  type UseListSavings_ShoppingListItemFragment,
 } from './useListSavings.generated';
 
 type Answer = ListSavingsQuery['shoppingListStoreSavings'];
 type Candidate = Answer['candidates'][number];
 type Line = Candidate['lines'][number];
+type LineRow = UseListSavings_ShoppingListItemFragment;
 
 /** How a line is priced at a store, as the server judged it. */
 export type SavingsLineKind = 'same' | 'similar' | 'estimated' | 'none';
@@ -100,6 +105,7 @@ const onShelf = (kind: SavingsLineKind) =>
  */
 function toListSavings(
   answer: Answer,
+  rowOf: ReadonlyMap<string, LineRow>,
   t: Translate,
   readingSystem: UnitSystem,
   decimalsOf: DecimalsOf,
@@ -120,7 +126,7 @@ function toListSavings(
     (target?.lines ?? []).map(line => [line.line.id, line]),
   );
 
-  const lineOf = (line: Line, isTarget: boolean): SavingsLine => {
+  const lineOf = (line: Line, row: LineRow, isTarget: boolean): SavingsLine => {
     const kind = kindOf(line.kind);
     const amount = kind === 'none' ? null : line.amount;
     const there = isTarget ? undefined : atTarget.get(line.line.id);
@@ -140,9 +146,9 @@ function toListSavings(
       ? formatPackageSize(line.packageNetWeight, line.packageNetWeightUnit)
       : null;
     return {
-      lineId: line.line.id,
-      name: line.line.itemName ?? '',
-      photoUrl: resolveImageUrl(line.line),
+      lineId: row.id,
+      name: row.itemName ?? '',
+      photoUrl: resolveImageUrl(row),
       kind,
       price: amount === null ? null : money(amount),
       product:
@@ -200,7 +206,11 @@ function toListSavings(
             ),
           })
         : null,
-      lines: candidate.lines.map(line => lineOf(line, candidate.isTarget)),
+      // A line the held list lacks is gone from it.
+      lines: candidate.lines.flatMap(line => {
+        const row = rowOf.get(line.line.id);
+        return row ? [lineOf(line, row, candidate.isTarget)] : [];
+      }),
     };
   };
 
@@ -246,11 +256,25 @@ export function useListSavings(
     listId ?? '',
   );
   const answer = asked ? preserved : undefined;
+  const rows = useRowFragmentList(SHOPPING_LIST_ITEM_TABLE, {
+    fragment: UseListSavings_ShoppingListItemFragmentDoc,
+    fragmentName: 'useListSavings_shoppingListItem',
+    ids: [
+      ...new Set(
+        (answer?.candidates ?? []).flatMap(candidate =>
+          candidate.lines.map(({ line }) => line.id),
+        ),
+      ),
+    ],
+  });
+  const rowOf = new Map(
+    rows.flatMap((row): [string, LineRow][] => (row ? [[row.id, row]] : [])),
+  );
   return {
     /** Budget & prices is on and there is a list: the comparison is asked for. */
     offered: asked,
     savings: answer
-      ? toListSavings(answer, t, readingSystem, decimalsOf)
+      ? toListSavings(answer, rowOf, t, readingSystem, decimalsOf)
       : null,
     loading: loading && !answer,
     /** The request failed or never could: the last answer, if any, stands. */

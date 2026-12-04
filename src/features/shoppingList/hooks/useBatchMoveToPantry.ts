@@ -1,7 +1,6 @@
 import { useMutation } from '@apollo/client/react';
 import type { MovePurchasedItemsToPantryInput } from '#graphql/generated/schemaTypes';
 import { MovePurchasedItemsToPantryDocument } from './useBatchMoveToPantry.generated';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
@@ -94,8 +93,6 @@ export function useBatchMoveToPantry({
     // succeeded = lines THIS call moved; skipped = lines already stocked; failed
     // = the unsuccessful results. Every successful line is now in the pantry.
     const failed = payload.results.filter(line => !line.success);
-    // The moved lines come back stamped stocked through the feed.
-    if (payload.summary.succeeded > 0) feedEngine.catchUp();
 
     const movedCount = payload.summary.succeeded;
     const alreadyThereCount = payload.summary.skipped;

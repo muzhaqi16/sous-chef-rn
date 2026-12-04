@@ -63,28 +63,15 @@ mutation ConfirmItemImageUpload($input: ConfirmItemImageUploadInput!) {
         id
         ...ItemReaders
       }
-      # The viewer's own rows for the item, so a pending photo shows on them
-      # without a pull to refresh.
+      # The stacks and lines the photo shows on reach their rows through the
+      # feed; the answer names them only.
       pantryItems {
+        version
         id
-        ...PantryItemReaders
-        pantry {
-          id
-          ...PantryReaders
-        }
-        storageLocation {
-          version
-          id
-          ...StorageLocationReaders
-        }
       }
       shoppingListItems {
+        version
         id
-        ...ShoppingListItemReaders
-        shoppingList {
-          id
-          ...ShoppingListReaders
-        }
       }
     }
     ... on Error {

@@ -1,3 +1,4 @@
+import { landListSeed } from '#/test-utils/apolloMockProvider';
 import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import type { ListSavingsQuery } from '#features/shoppingList/hooks/useListSavings.generated';
 import { money } from './money';
@@ -30,16 +31,28 @@ export const GIANT_EAGLE = savingsStore('s-ge', 'Giant Eagle Banksville');
 export const ALDI = savingsStore('s-aldi', 'ALDI Banksville');
 export const KROGER = savingsStore('s-kroger', 'Kroger Mt Lebanon');
 
+const lineNames = new Map<string, string>();
+
+/** A line the answer names; its row, with this name, is held by `holdSavingsLines`. */
 export const savingsLine = (
   id: string,
   itemName: string,
-): SavingsCell['line'] => ({
-  __typename: 'ShoppingListItem',
-  version: 1,
-  id,
-  itemName,
-  image: null,
-});
+): SavingsCell['line'] => {
+  lineNames.set(id, itemName);
+  return { __typename: 'ShoppingListItem', version: 1, id };
+};
+
+/** Holds every line `savingsLine` named as a row of list-1, its name and photo read there. */
+export const holdSavingsLines = () =>
+  landListSeed(
+    [...lineNames].map(([id, itemName]) => ({
+      __typename: 'ShoppingListItem',
+      id,
+      shoppingListId: 'list-1',
+      itemName,
+      image: null,
+    })),
+  );
 
 /** A current Same price; each case states what differs. */
 export const cell = (

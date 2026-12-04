@@ -18,7 +18,6 @@ import {
   AcceptShoppingListInviteDocument,
   DeclineShoppingListInviteDocument,
 } from '#features/shoppingList/graphql/collaboration.generated';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -161,9 +160,7 @@ describe('usePendingListInvites', () => {
     ]);
   });
 
-  // The list joins what the person reaches, so the feed reads it in.
-  it('reads the accepted list in and takes its invite out', async () => {
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+  it('takes the accepted invite out', async () => {
     const accept = recordMock(AcceptShoppingListInviteDocument, {
       data: {
         acceptShoppingListInvite: {
@@ -194,7 +191,6 @@ describe('usePendingListInvites', () => {
 
     expect(accept.fired).toEqual([{ input: { id: 'inv-1' } }]);
     expect(pendingIds(cache)).toEqual(['inv-2']);
-    expect(catchUp).toHaveBeenCalledTimes(1);
     // The invite record is the active collaborator now, so it stays cached.
     expect(holdsInvite(cache, 'inv-1')).toBe(true);
     expect(toastService.success).toHaveBeenCalledWith(
@@ -203,8 +199,7 @@ describe('usePendingListInvites', () => {
     expect(result.current.pending.answering).toBeNull();
   });
 
-  it('removes a declined invite and leaves the lists alone', async () => {
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+  it('removes a declined invite', async () => {
     const decline = recordMock(DeclineShoppingListInviteDocument, {
       data: {
         declineShoppingListInvite: {
@@ -230,7 +225,6 @@ describe('usePendingListInvites', () => {
     );
     expect(pendingIds(cache)).toEqual(['inv-2']);
     expect(holdsInvite(cache, 'inv-1')).toBe(false);
-    expect(catchUp).not.toHaveBeenCalled();
   });
 
   it('drops an invite no longer pending, says so, and re-reads the rest', async () => {
@@ -299,7 +293,6 @@ describe('usePendingListInvites', () => {
   });
 
   it('keeps the invite when the accept never reaches the server', async () => {
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
     const { cache, result } = await withPendingInvites(
       recordMock(AcceptShoppingListInviteDocument, {
         error: new Error('Network request failed'),
@@ -313,7 +306,6 @@ describe('usePendingListInvites', () => {
     expect(toastService.error).toHaveBeenCalled();
 
     expect(pendingIds(cache)).toEqual(['inv-1', 'inv-2']);
-    expect(catchUp).not.toHaveBeenCalled();
   });
 
   it.each<['accept' | 'decline', () => RecordedMock]>([
