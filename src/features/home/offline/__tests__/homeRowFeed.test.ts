@@ -76,7 +76,7 @@ describe('the home feed over the replica', () => {
     const answer = await homeFeedOnStore.pull(client, [
       { id: HOME, cursor: 'c0' },
     ]);
-    answer.data?.forEach(each => each.apply(client.cache));
+    answer.data?.forEach(each => each.apply());
 
     expect(ids('storage_location')).toEqual(['loc-1']);
     expect(cursorOf(HOME)).toBe(`${HOME}-next`);
@@ -99,7 +99,7 @@ describe('the home feed over the replica', () => {
     });
 
     const answer = await homeFeedOnStore.snapshot(client, HOME);
-    answer.data?.replace(client.cache);
+    answer.data?.replace();
 
     expect(answer.data?.status).toBe(SyncPageStatus.Current);
     expect(ids('home_membership')).toEqual(['m-1']);
@@ -114,9 +114,9 @@ describe('the home feed over the replica', () => {
           cursor: 'kept',
         }),
     });
-    (await homeFeedOnStore.snapshot(client, HOME)).data?.replace(client.cache);
+    (await homeFeedOnStore.snapshot(client, HOME)).data?.replace();
 
-    homeFeedOnStore.evict(client.cache, HOME);
+    homeFeedOnStore.evict(HOME);
 
     expect(ids('home_membership')).toEqual([]);
     expect(ids('storage_location')).toEqual([]);

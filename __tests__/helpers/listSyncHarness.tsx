@@ -1050,7 +1050,6 @@ export class ListSyncHarness {
     this.client = createApolloClient();
     const saved = apolloCachePersistence.load();
     if (saved) this.client.cache.restore(saved);
-    apolloCachePersistence.restoreShards();
     pendingWritesOf(this.client.cache).restore(queueStore.getPendingWrites());
     await this.open(listId);
   }

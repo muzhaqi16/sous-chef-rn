@@ -3,7 +3,6 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { PendingWrite } from '#apollo/pendingWrites/types';
 import { registerApolloClient } from '#apollo/clientRegistry';
 import { clearPositions } from '#apollo/feed/feedPositions';
-import { scopeStorage } from '#apollo/offline/ApolloCachePersistence';
 import { SyncPageStatus } from '#graphql/generated/schemaTypes';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -68,7 +67,6 @@ afterEach(() => {
   resetSessionScopedStores();
   endReplicaProcess();
   clearPositions();
-  scopeStorage.clear();
 });
 
 describe('the list feed over the row store', () => {
@@ -80,7 +78,7 @@ describe('the list feed over the row store', () => {
     const answer = await listFeedOnStore.pull(client, [
       { id: LIST, cursor: 'c0' },
     ]);
-    answer.data?.forEach(each => each.apply(client.cache));
+    answer.data?.forEach(each => each.apply());
 
     expect(shownLine('line-1')).toMatchObject({ itemName: 'Milk' });
     expect(cursorOf(LIST)).toBe(`${LIST}-next`);
@@ -108,7 +106,7 @@ describe('the list feed over the row store', () => {
     const answer = await listFeedOnStore.pull(client, [
       { id: LIST, cursor: 'c0' },
     ]);
-    answer.data?.forEach(each => each.apply(client.cache));
+    answer.data?.forEach(each => each.apply());
 
     // No copy of the server's old line is left to bring it back.
     expect(shownLine('line-1')).toBeNull();
@@ -133,7 +131,7 @@ describe('the list feed over the row store', () => {
     heldReplicaWrites()?.begin(rename('line-1', 'Oat milk'));
 
     const answer = await listFeedOnStore.snapshot(client, LIST);
-    answer.data?.replace(client.cache);
+    answer.data?.replace();
 
     expect(answer.data?.status).toBe(SyncPageStatus.Current);
     expect(shownLine('line-1')).toMatchObject({
@@ -145,8 +143,8 @@ describe('the list feed over the row store', () => {
     expect(cursorOf(LIST)).toBe('snapshot-cursor');
   });
 
-  it('evicts the scope and keeps the writes waiting on it', async () => {
-    const client = openWith({});
+  it('evicts the scope and keeps the writes waiting on it', () => {
+    openWith({});
     const write = rename('line-1', 'Oat milk');
     heldReplicaWrites()?.applyServer({
       rows: [{ table: 'shopping_list_item', row: named('line-1', 'Milk') }],
@@ -157,7 +155,7 @@ describe('the list feed over the row store', () => {
     });
     heldReplicaWrites()?.begin(write);
 
-    listFeedOnStore.evict(client.cache, LIST);
+    listFeedOnStore.evict(LIST);
 
     expect(shownLine('line-1')).toBeNull();
     expect(cursorOf(LIST)).toBeUndefined();

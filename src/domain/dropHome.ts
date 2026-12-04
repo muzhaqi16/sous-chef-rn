@@ -1,6 +1,4 @@
-import type { ApolloCache } from '@apollo/client';
 import { HOME_TABLE } from '#entities/home/homeRows.generated';
-import { safeEvict } from '#apollo/utils/cacheUpdaters';
 import { heldReplica } from '#replica/heldReplica';
 import { useStore } from '#store/index';
 
@@ -15,13 +13,10 @@ const nextHeldHome = (homeId: string): string | null => {
 };
 
 /**
- * Takes a home off the device: its cache entry and every pick that may name
- * what it holds. Returns the home selected in its place, or null when the
+ * Clears every pick that may name what a home that left the device held. Returns the home selected in its place, or null when the
  * selection stayed. The change feed calls it, so it announces nothing.
  */
-export function dropHome(cache: ApolloCache, homeId: string): string | null {
-  safeEvict(cache, 'Home', homeId);
-
+export function dropHome(homeId: string): string | null {
   const store = useStore.getState();
   if (store.selectedHomeId !== homeId) return null;
 

@@ -12,7 +12,6 @@ import { registerTokenRefreshBridge } from '#store/tokenRefreshBridge';
 import { registerApolloResetBridge } from '#store/apolloResetBridge';
 import { makeCache } from './cache';
 import { apolloCachePersistence } from './offline/ApolloCachePersistence';
-import { feedStorage } from '#apollo/feed/feedStorage';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { restoreReplica } from '#replica/localReplica';
@@ -66,9 +65,7 @@ export function restorePersistedCache(): void {
     );
     cacheInstance.restore(persistedCache);
   }
-  // Before the shards: a scope the replica holds restores no Apollo copy.
   restoreReplica(cacheInstance, REPLICA_SCOPES, ROW_MUTATORS);
-  apolloCachePersistence.restoreShards();
   // From the queue, not the cache: losing the cache costs a refetch, never a change.
   pendingWritesOf(cacheInstance).restore(queueStore.getPendingWrites());
 
@@ -106,7 +103,6 @@ export function createApolloClient(
   const cache = makeCache();
 
   cacheInstance = cache;
-  apolloCachePersistence.attachShards(feedStorage, cache);
 
   // Fast path only: storage is usually still initializing at this point, so
   // this is normally a no-op and App retries at the hydration boundary.

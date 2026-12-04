@@ -81,7 +81,7 @@ describe('the pantry feed over the replica', () => {
     const answer = await pantryFeedOnStore.pull(client, [
       { id: PANTRY, cursor: 'c0' },
     ]);
-    answer.data?.forEach(each => each.apply(client.cache));
+    answer.data?.forEach(each => each.apply());
 
     expect(ids('pantry_item')).toEqual(['s-1']);
     expect(ids('pantry_item_batch')).toEqual(['b-1']);
@@ -115,7 +115,7 @@ describe('the pantry feed over the replica', () => {
     const answer = await pantryFeedOnStore.pull(client, [
       { id: PANTRY, cursor: 'c0' },
     ]);
-    answer.data?.forEach(each => each.apply(client.cache));
+    answer.data?.forEach(each => each.apply());
 
     expect(
       heldReplica()?.read(
@@ -138,7 +138,7 @@ describe('the pantry feed over the replica', () => {
     });
 
     const answer = await pantryFeedOnStore.snapshot(client, PANTRY);
-    answer.data?.replace(client.cache);
+    answer.data?.replace();
 
     expect(answer.data?.status).toBe(SyncPageStatus.Current);
     expect(ids('pantry_item')).toEqual(['s-1']);
@@ -151,11 +151,9 @@ describe('the pantry feed over the replica', () => {
       pantrySnapshot: () =>
         wholeList([stack('s-1'), batch('b-1', 's-1')], { cursor: 'kept' }),
     });
-    (await pantryFeedOnStore.snapshot(client, PANTRY)).data?.replace(
-      client.cache,
-    );
+    (await pantryFeedOnStore.snapshot(client, PANTRY)).data?.replace();
 
-    pantryFeedOnStore.evict(client.cache, PANTRY);
+    pantryFeedOnStore.evict(PANTRY);
 
     expect(ids('pantry_item')).toEqual([]);
     expect(ids('pantry_item_batch')).toEqual([]);

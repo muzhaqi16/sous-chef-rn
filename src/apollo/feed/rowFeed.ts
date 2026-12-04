@@ -1,4 +1,4 @@
-import type { ApolloCache, DocumentNode } from '@apollo/client';
+import type { DocumentNode } from '@apollo/client';
 import {
   SyncPageStatus,
   type SyncScopeKind,
@@ -7,7 +7,7 @@ import { writePosition, writeReach } from '#replica/localReplica';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import type { RowTable } from '#replica/rowTables';
-import type { RowKey, RowWrites, ServerRow } from '#replica/rowWrites';
+import type { RowKey, RowWrites } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 import { readWholeScope } from './readWholeScope';
 import {
@@ -32,23 +32,8 @@ export interface RowFeedSpec {
   /** Every row the device holds for a scope, the server's shadowed copies included. */
   rowsOf(store: RowStore, scopeId: string): RowKey[];
   isOnScreen(scopeId: string): boolean;
-  /**
-   * Around a page's landing (`land`), for what Apollo's cache still reads of
-   * the scope until its readers move; `land` alone by default.
-   */
-  applyPage?(
-    page: {
-      cache: ApolloCache;
-      store: RowStore;
-      scopeId: string;
-      changed: readonly ServerRow[];
-    },
-    land: () => void,
-  ): void;
-  /** After a full read replaced the scope's rows, for Apollo's cache likewise. */
-  replaced?(cache: ApolloCache, scopeId: string): void;
-  /** After the scope left, for Apollo's cache likewise. */
-  evicted?(cache: ApolloCache, scopeId: string): void;
+  /** After the scope's rows left the device. */
+  evicted?(scopeId: string): void;
 }
 
 /**
@@ -80,7 +65,6 @@ export function heldUnder(
 function pageOf(
   spec: RowFeedSpec,
   rows: RowWrites,
-  store: RowStore,
   entry: Record<string, unknown>,
   readAt: number,
 ): FeedPage {
@@ -89,30 +73,26 @@ function pageOf(
   const status = isStatus(entry.status) ? entry.status : SyncPageStatus.Current;
   const changed = feedRowsOf(spec.tables, entry.changed);
   const removed = feedRemovalsOf(spec.tables, entry.removed);
-  // One transaction: the rows, the removals and the position land together.
-  const land = () =>
-    rows.applyServer({
-      rows: changed,
-      removed,
-      readAt,
-      also: tx => {
-        if (cursor) writePosition(tx, spec.kind, scopeId, cursor);
-      },
-    });
   return {
     scopeId,
     status,
     cursor,
     hasMore: entry.hasMore === true,
     applied: feedAppliedOf(entry.applied),
-    apply: cache =>
-      spec.applyPage
-        ? spec.applyPage({ cache, store, scopeId, changed }, land)
-        : land(),
+    // One transaction: the rows, the removals and the position land together.
+    apply: () =>
+      rows.applyServer({
+        rows: changed,
+        removed,
+        readAt,
+        also: tx => {
+          if (cursor) writePosition(tx, spec.kind, scopeId, cursor);
+        },
+      }),
   };
 }
 
-/** A scope's feed over the replica: Apollo's cache is never written its rows. */
+/** A scope's feed over the replica. */
 function rowFeedAdapter(
   spec: RowFeedSpec,
   rows: RowWrites,
@@ -136,7 +116,7 @@ function rowFeedAdapter(
       if (error || !Array.isArray(pages)) return { error };
       return {
         data: pages.flatMap((page: unknown) =>
-          isRecord(page) ? [pageOf(spec, rows, store, page, readAt)] : [],
+          isRecord(page) ? [pageOf(spec, rows, page, readAt)] : [],
         ),
       };
     },
@@ -174,7 +154,7 @@ function rowFeedAdapter(
           status,
           cursor,
           // The scope's server rows become exactly these; writes run again over them.
-          replace: cache => {
+          replace: () => {
             rows.applyServer({
               rows: landed,
               removed: spec
@@ -188,25 +168,20 @@ function rowFeedAdapter(
                   writePosition(tx, spec.kind, id, cursor, Date.now());
               },
             });
-            spec.replaced?.(cache, id);
           },
         },
       };
     },
 
-    evict(cache, id) {
+    evict(id) {
       rows.applyServer({
         removed: spec.rowsOf(store, id),
         also: tx => tx.read('DELETE FROM sync_cursor WHERE scope_id = ?', [id]),
       });
-      spec.evicted?.(cache, id);
+      spec.evicted?.(id);
     },
 
     isOnScreen: id => spec.isOnScreen(id),
-
-    holdsStoredRows: (_cache, id) =>
-      store.read('SELECT 1 AS held FROM sync_cursor WHERE scope_id = ?', [id])
-        .length > 0,
 
     reached: ids => {
       store.transaction(tx => writeReach(tx, spec.kind, ids));
@@ -236,10 +211,8 @@ export function feedOnReplicaOnly(spec: RowFeedSpec): FeedAdapter {
       (await current()?.pull(client, scopes)) ?? unopened,
     snapshot: async (client, id) =>
       (await current()?.snapshot(client, id)) ?? unopened,
-    evict: (cache, id) => current()?.evict(cache, id),
+    evict: id => current()?.evict(id),
     isOnScreen: id => spec.isOnScreen(id),
-    holdsStoredRows: (cache, id) =>
-      current()?.holdsStoredRows(cache, id) ?? false,
     reached: ids => current()?.reached?.(ids),
     replica: { kind: spec.kind, tables: spec.tables },
   };

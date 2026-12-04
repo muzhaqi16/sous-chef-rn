@@ -1,4 +1,4 @@
-import type { ApolloCache, ApolloClient } from '@apollo/client';
+import type { ApolloClient } from '@apollo/client';
 import type { ReplicaScope } from '#replica/localReplica';
 import type {
   SyncPageStatus,
@@ -19,20 +19,15 @@ export interface FeedApplied {
   version: number | null;
 }
 
-/** A scope's page. Its rows are in the cache when the engine sees it. */
+/** A scope's page, landed by `apply`. */
 export interface FeedPage {
   scopeId: string;
   status: SyncPageStatus;
   cursor: string | null;
   hasMore: boolean;
   applied: readonly FeedApplied[];
-  /** Places the rows in every view of the scope, and takes out the removed. */
-  apply(cache: ApolloCache): void;
-  /**
-   * Reads what the page leaves out, once applied, before the pass moves on.
-   * Unread, the scope's rows are not complete, so it is owed a full read.
-   */
-  afterApply?(): Promise<FeedAnswer<true>>;
+  /** Lands the rows and takes out the removed, the position with them. */
+  apply(): void;
 }
 
 /** A scope read in full. `cursor` is the first page's, taken before any row. */
@@ -40,7 +35,7 @@ export interface FeedSnapshot {
   status: SyncPageStatus;
   cursor: string | null;
   /** Makes the scope's server rows exactly these. */
-  replace(cache: ApolloCache): void;
+  replace(): void;
 }
 
 export type FeedAnswer<T> =
@@ -58,12 +53,10 @@ export interface FeedAdapter {
     client: ApolloClient,
     scopeId: string,
   ): Promise<FeedAnswer<FeedSnapshot>>;
-  /** Removes the scope's rows from the device, a stored copy included. */
-  evict(cache: ApolloCache, scopeId: string): void;
+  /** Removes the scope's rows and position from the device. */
+  evict(scopeId: string): void;
   /** The scope on screen, which reads in full ahead of the rest. */
   isOnScreen(scopeId: string): boolean;
-  /** Whether a restart brought back the rows a stored position claims. */
-  holdsStoredRows(cache: ApolloCache, scopeId: string): boolean;
   /** The kind's tables and mutators where the local replica holds it. */
   readonly replica?: ReplicaScope;
   /** Each read of the whole reach: the scopes of this kind the person reaches. */

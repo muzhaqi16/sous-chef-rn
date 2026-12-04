@@ -1,5 +1,4 @@
 import type { ApolloClient } from '@apollo/client';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import {
   SyncPageStatus,
@@ -830,23 +829,5 @@ describe('a queued write on a list that leaves', () => {
     expect(positionOf(LIST)).toBeUndefined();
     expect(queueStore.getMutation('queued-edit')).toBeTruthy();
     queueStore.removeMutation('queued-edit');
-  });
-});
-
-describe('a pending write', () => {
-  it('rebuilds over what a page wrote', async () => {
-    hold(LIST, 'old');
-    mockClient = clientOver({
-      scopes: () => listed([{ id: LIST, cursor: 'moved' }]),
-      pull: () => pulled([page(LIST, { cursor: 'next' })]),
-    });
-    const rebuild = jest.spyOn(
-      pendingWritesOf(mockClient.cache),
-      'scheduleRebuild',
-    );
-
-    await run();
-
-    expect(rebuild).toHaveBeenCalled();
   });
 });
