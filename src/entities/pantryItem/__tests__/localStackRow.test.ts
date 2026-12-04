@@ -3,6 +3,7 @@ import { makeCache } from '#apollo/cache';
 import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
 import { ExpiryKind, StorageType } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { decodeRow } from '#replica/rowTables';
 import type { RowRead } from '#replica/rowWrites';
 import { landListSeed, seedFragment } from '#/test-utils/apolloMockProvider';
@@ -26,13 +27,10 @@ const held: RowRead = {
       [];
     return row ? decodeRow(table, row) : null;
   },
-  select: (table, where, params = []) =>
-    (
-      heldReplica()?.read(
-        `SELECT * FROM ${table.name} WHERE ${where}`,
-        params,
-      ) ?? []
-    ).map(row => decodeRow(table, row)),
+  select: (rows, where) => {
+    const store = heldReplica();
+    return store ? rowDb(store).select().from(rows).where(where).all() : [];
+  },
 };
 
 /** A stack a write makes, over what the online tier caches in `cache`. */

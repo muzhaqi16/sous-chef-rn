@@ -5,12 +5,13 @@
  * ids on the replay path.
  */
 import { UnitType } from '#graphql/generated/schemaTypes';
+import { eq } from 'drizzle-orm';
 import {
-  PANTRY_ITEM_TABLE,
+  pantryItemRows,
   type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { heldReplica } from '#replica/heldReplica';
-import { decodeRow } from '#replica/rowTables';
+import { rowDb } from '#replica/rowDb';
 
 /** The matched row, plus what an optimistic restock needs to bump it locally. */
 export interface CachedPantryItemDuplicate {
@@ -26,11 +27,11 @@ const normalizeName = (name: string | null | undefined): string =>
 function heldStacks(pantryId: string | null | undefined): PantryItemRow[] {
   const store = heldReplica();
   if (!store || !pantryId) return [];
-  return store
-    .read(`SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`, [
-      pantryId,
-    ])
-    .map(row => decodeRow(PANTRY_ITEM_TABLE, row));
+  return rowDb(store)
+    .select()
+    .from(pantryItemRows)
+    .where(eq(pantryItemRows.pantryId, pantryId))
+    .all();
 }
 
 /** Oldest first; ISO times order as text. */
@@ -87,12 +88,15 @@ const unitOf = (stack: PantryItemRow): StackUnit => ({
 
 /** The unit a held stack is counted in; null when the device holds none. */
 export function readStackUnit(pantryItemId: string): StackUnit | null {
-  const [row] =
-    heldReplica()?.read(
-      `SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE id = ?`,
-      [pantryItemId],
-    ) ?? [];
-  return row ? unitOf(decodeRow(PANTRY_ITEM_TABLE, row)) : null;
+  const store = heldReplica();
+  const row = store
+    ? rowDb(store)
+        .select()
+        .from(pantryItemRows)
+        .where(eq(pantryItemRows.id, pantryItemId))
+        .get()
+    : undefined;
+  return row ? unitOf(row) : null;
 }
 
 /**

@@ -3,8 +3,9 @@
 import { t } from '#i18n';
 import { useCreateHome } from '#features/home/hooks/useCreateHome';
 import { useCreatePantry } from '#features/pantry/hooks/useCreatePantry';
-import { HOME_TABLE } from '#entities/home/homeRows.generated';
+import { homeRows } from '#entities/home/homeRows.generated';
 import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { alertService } from '#services/alertService';
 import { useHomeState, useHasUnverifiedEmail } from '#store/useAppStore';
 import { rowDefaultPantryId } from '../offline/useRowHomes';
@@ -96,7 +97,11 @@ export function useHomeMutations({
   function adoptNewHome(homeId: string) {
     const store = heldReplica();
     if (!store) return;
-    const held = store.read(`SELECT id FROM ${HOME_TABLE.name} LIMIT 2`);
+    const held = rowDb(store)
+      .select({ id: homeRows.id })
+      .from(homeRows)
+      .limit(2)
+      .all();
     const [only] = held;
     if (held.length !== 1 || only?.id !== homeId) return;
 

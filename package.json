@@ -109,6 +109,7 @@
     "@shopify/react-native-skia": "^2.11.2",
     "chroma-js": "^3.2.0",
     "date-fns": "^4.1.0",
+    "drizzle-orm": "^0.45.4",
     "fraction.js": "^5.3.4",
     "graphql": "^16.12.0",
     "graphql-ws": "^6.0.6",

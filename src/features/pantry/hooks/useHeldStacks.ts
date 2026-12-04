@@ -1,6 +1,11 @@
 import { UnitType } from '#graphql/generated/schemaTypes';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { and, eq } from 'drizzle-orm';
+import {
+  PANTRY_ITEM_TABLE,
+  pantryItemRows,
+} from '#entities/pantryItem/pantryRows.generated';
 import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRowFragmentList } from '#replica/useRowFragment';
 import {
@@ -30,12 +35,17 @@ export function useHeldStacks(
     PANTRY_ITEM_TABLE.name,
     `held-stacks:${pantryId ?? ''}:${itemId}`,
     open =>
-      open
-        .read(
-          `SELECT id FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ? AND itemId = ?`,
-          [pantryId ?? '', itemId],
+      rowDb(open)
+        .select({ id: pantryItemRows.id })
+        .from(pantryItemRows)
+        .where(
+          and(
+            eq(pantryItemRows.pantryId, pantryId ?? ''),
+            eq(pantryItemRows.itemId, itemId),
+          ),
         )
-        .map(({ id }) => String(id)),
+        .all()
+        .map(({ id }) => id),
     NO_IDS,
   );
   const stacks = useRowFragmentList(PANTRY_ITEM_TABLE, {

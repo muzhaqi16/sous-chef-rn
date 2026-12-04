@@ -209,6 +209,13 @@ const PRODUCTION_SYNTAX = [
     message:
       'Do not read a refresh from `NetworkStatus.refetch`: every resync (foreground, API reachable, socket reconnect, queue drained) refetches too, so a spinner or busy state shows for a refresh nobody asked for. Let the refresh set its own flag: `executeRefreshWithFinally(refetch, setRefreshing)` from #utils/finallyHelpers.',
   },
+  {
+    id: 'sqlString',
+    selector:
+      'Literal[value=/^\\s*(SELECT|INSERT|UPDATE|DELETE|WITH|PRAGMA|CREATE|DROP|ALTER)\\s/], TemplateLiteral[quasis.0.value.raw=/^\\s*(SELECT|INSERT|UPDATE|DELETE|WITH|PRAGMA|CREATE|DROP|ALTER)\\s/]',
+    message:
+      'Query rows through Drizzle: `rowDb(store)` over the generated query tables (`*Rows` in a `*Rows.generated.ts`), or `edit.select(rows, where)` inside a write. A SQL string names tables and columns nothing checks until a device runs it. Only the replica kernel (`src/replica/`, the feed engine, the database port) writes SQL.',
+  },
 ];
 
 const HOOK_BODY =

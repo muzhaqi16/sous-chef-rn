@@ -227,6 +227,11 @@ export class RowStore {
     return this.connection.run(sql, params);
   }
 
+  /** `read`, each row as its values in column order, for `rowDb`. */
+  readValues(sql: string, params: readonly SqlValue[] = []): SqlValue[][] {
+    return this.connection.runRaw(sql, params);
+  }
+
   /** How many bytes the database takes: its pages, at their size. */
   bytes(): number {
     const [count] = this.read('PRAGMA page_count');

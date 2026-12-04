@@ -1,6 +1,6 @@
 import type { SqlRow, SqlValue } from '#platform/ports';
 import { isRecord } from '#utils/isRecord';
-import type { Row, RowSchema, TableSchema } from './rowStore';
+import type { Row, RowSchema, RowStore, TableSchema } from './rowStore';
 
 /** How a column holds its field: a leaf as itself, anything nested as JSON. */
 export type ColumnKind = 'text' | 'integer' | 'real' | 'boolean' | 'json';
@@ -36,6 +36,16 @@ export interface RowTable<TRow, TFields = TRow> {
   /** Types only, never set: the answer's shape, lifted columns left out. */
   readonly fieldsType?: () => TFields;
 }
+
+/** Whether a generated query table selects exactly its row type. */
+export type RowsMatch<TSelected, TRow> = (<T>() => T extends TSelected
+  ? 1
+  : 2) extends <T>() => T extends TRow ? 1 : 2
+  ? true
+  : false;
+
+/** Compiles only for `true`: a generated file's checks stand on it. */
+export type Holds<T extends true> = T;
 
 const SQL_TYPE: Record<ColumnKind, string> = {
   text: 'TEXT',
@@ -200,6 +210,21 @@ const NONE_ABSENT: ReadonlySet<string> = new Set();
 export const absentFieldsOf = (row: object): ReadonlySet<string> =>
   absentByRow.get(row) ?? NONE_ABSENT;
 
+/** Records what `absentFieldsOf` gives for a row just read. */
+export function markAbsent(row: object, fields: ReadonlySet<string>): void {
+  if (fields.size > 0) absentByRow.set(row, fields);
+}
+
+/** Row `id` of `table` as the store holds it; null when it holds none. */
+export function readRow<TRow>(
+  store: RowStore,
+  table: RowTable<TRow, unknown>,
+  id: string,
+): TRow | null {
+  const [row] = store.read(`SELECT * FROM ${table.name} WHERE id = ?`, [id]);
+  return row ? decodeRow(table, row) : null;
+}
+
 /** A stored row as its table's row type, lifted columns included. */
 export function decodeRow<TRow>(
   table: RowTable<TRow, unknown>,
@@ -214,7 +239,7 @@ export function decodeRow<TRow>(
     }
     decoded[column.name] = readColumn(column, value);
   }
-  if (absent.size > 0) absentByRow.set(decoded, absent);
+  markAbsent(decoded, absent);
   // `TRow` is generated from the selection the columns are, and each column
   // holds only what `encodeColumns` wrote for its kind.
   return decoded as TRow;

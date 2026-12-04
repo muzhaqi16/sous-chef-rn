@@ -1,11 +1,14 @@
 import { heldReplica } from '#replica/heldReplica';
+import { and, eq, isNull, or } from 'drizzle-orm';
+import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
-import { decodeRow } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 import { resolveCurrency, usePreferredCurrency } from '#domain/money';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
+  shoppingListItemRows,
+  shoppingListRows,
   type ShoppingListItemRow,
 } from '#entities/shoppingList/listRows.generated';
 import type { FormatCurrency } from '#domain/money';
@@ -38,21 +41,27 @@ function pricedLinesOf(
   listId: string,
   preferred: string,
 ): PricedLines | null {
-  const [list] = store.read(
-    `SELECT currency FROM ${SHOPPING_LIST_TABLE.name} WHERE id = ?`,
-    [listId],
-  );
+  const db = rowDb(store);
+  const list = db
+    .select({ currency: shoppingListRows.currency })
+    .from(shoppingListRows)
+    .where(eq(shoppingListRows.id, listId))
+    .get();
   if (!list) return null;
-  const currency = resolveCurrency(
-    typeof list.currency === 'string' ? list.currency : null,
-    preferred,
-  );
-  const unbought = store
-    .read(
-      `SELECT * FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE listId = ? AND (isPurchased = 0 OR isPurchased IS NULL)`,
-      [listId],
+  const currency = resolveCurrency(list.currency, preferred);
+  const unbought = db
+    .select()
+    .from(shoppingListItemRows)
+    .where(
+      and(
+        eq(shoppingListItemRows.listId, listId),
+        or(
+          eq(shoppingListItemRows.isPurchased, false),
+          isNull(shoppingListItemRows.isPurchased),
+        ),
+      ),
     )
-    .map(row => decodeRow(SHOPPING_LIST_ITEM_TABLE, row));
+    .all();
   let sum = 0;
   let pricedLines = 0;
   for (const line of unbought) {

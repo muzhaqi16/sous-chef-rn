@@ -23,9 +23,10 @@ import {
   chainEntityWrite,
   UnreadVersionError,
 } from '#apollo/utils/entityWriteChain';
-import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
+import { eq } from 'drizzle-orm';
+import { homeMembershipRows } from '#entities/home/homeRows.generated';
 import { heldReplica } from '#replica/heldReplica';
-import { decodeRow } from '#replica/rowTables';
+import { rowDb } from '#replica/rowDb';
 import { appliedPayload, isAlreadyGone } from '#utils/errors/mutationPayload';
 import { useCrudOperations } from '#features/home/hooks/useCrudOperations';
 import { forgetHome } from '#domain/forgetHome';
@@ -45,12 +46,14 @@ const membershipVersion = (
   answered: number | undefined,
   membershipId: string,
 ): number | undefined => {
-  const [row] =
-    heldReplica()?.read(
-      `SELECT * FROM ${HOME_MEMBERSHIP_TABLE.name} WHERE id = ?`,
-      [membershipId],
-    ) ?? [];
-  const held = row ? decodeRow(HOME_MEMBERSHIP_TABLE, row).version : undefined;
+  const store = heldReplica();
+  const held = store
+    ? rowDb(store)
+        .select({ version: homeMembershipRows.version })
+        .from(homeMembershipRows)
+        .where(eq(homeMembershipRows.id, membershipId))
+        .get()?.version
+    : undefined;
   if (answered === undefined) return held;
   return held === undefined ? answered : Math.max(answered, held);
 };

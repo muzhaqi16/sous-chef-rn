@@ -4,12 +4,14 @@
  */
 
 import type { CopyableList } from '#features/shoppingList/utils/listFromTemplate';
+import { asc, eq } from 'drizzle-orm';
 import {
-  SHOPPING_LIST_ITEM_TABLE,
-  SHOPPING_LIST_TABLE,
+  shoppingListItemRows,
+  shoppingListRows,
 } from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
-import { decodeRow } from '#replica/rowTables';
+import { holdsScope } from '#replica/localReplica';
+import { rowDb } from '#replica/rowDb';
 import type { CollectionCoverage } from '#utils/connectionUtils';
 
 /** A copy's source: the list only when the device holds every line of it. */
@@ -25,22 +27,25 @@ type CopySource =
  */
 export function readCopyableList(id: string): CopySource {
   const store = heldReplica();
-  const [row] =
-    store?.read(`SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE id = ?`, [
-      id,
-    ]) ?? [];
-  if (!store || !row) return { coverage: 'none' };
-  const readInFull =
-    store.read('SELECT 1 AS held FROM sync_cursor WHERE scope_id = ?', [id])
-      .length > 0;
-  if (!readInFull) return { coverage: 'partial' };
-  const list = decodeRow(SHOPPING_LIST_TABLE, row);
-  const lines = store
-    .read(
-      `SELECT * FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE listId = ? ORDER BY isPurchased, sortOrder, id`,
-      [id],
+  if (!store) return { coverage: 'none' };
+  const db = rowDb(store);
+  const list = db
+    .select()
+    .from(shoppingListRows)
+    .where(eq(shoppingListRows.id, id))
+    .get();
+  if (!list) return { coverage: 'none' };
+  if (!holdsScope(store, id)) return { coverage: 'partial' };
+  const lines = db
+    .select()
+    .from(shoppingListItemRows)
+    .where(eq(shoppingListItemRows.listId, id))
+    .orderBy(
+      asc(shoppingListItemRows.isPurchased),
+      asc(shoppingListItemRows.sortOrder),
+      asc(shoppingListItemRows.id),
     )
-    .map(line => decodeRow(SHOPPING_LIST_ITEM_TABLE, line));
+    .all();
   return {
     coverage: 'complete',
     list: {

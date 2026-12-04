@@ -1,4 +1,5 @@
-import { decodeRow } from '#replica/rowTables';
+import { and, asc, eq, inArray } from 'drizzle-orm';
+import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
@@ -8,6 +9,8 @@ import type { ShoppingListItemNode } from '#features/shoppingList/hooks/usePagin
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
+  shoppingListItemRows,
+  shoppingListRows,
   type ShoppingListItemRow,
 } from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
@@ -50,30 +53,51 @@ const NO_TAB: TabRead = { lines: [], kept: new Map() };
 
 // As Apollo keeps an unchanged entity's object: a line's node stays the same
 // object while its row has not changed, and a tab its read while none of its
-// lines did, so a tick renders only what it moved.
+// lines did, so a tick renders only what it moved. Only changed lines are
+// read whole and decoded.
 const readTab = (
   store: RowStore,
   listId: string,
   bought: boolean,
   previous: TabRead | undefined,
 ): TabRead => {
-  const kept = new Map<string, KeptNode>();
-  const lines = store
-    .read(
-      `SELECT * FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE listId = ? AND isPurchased = ? ORDER BY sortOrder, id`,
-      [listId, bought ? 1 : 0],
+  const db = rowDb(store);
+  const order = db
+    .select({ id: shoppingListItemRows.id })
+    .from(shoppingListItemRows)
+    .where(
+      and(
+        eq(shoppingListItemRows.listId, listId),
+        eq(shoppingListItemRows.isPurchased, bought),
+      ),
     )
-    .map(row => {
-      const id = String(row.id);
-      const version = store.rowVersion(SHOPPING_LIST_ITEM_TABLE.name, id);
-      const held = previous?.kept.get(id);
-      const node =
-        held?.version === version
-          ? held.node
-          : listNodeOf(decodeRow(SHOPPING_LIST_ITEM_TABLE, row));
-      kept.set(id, { version, node });
-      return node;
-    });
+    .orderBy(asc(shoppingListItemRows.sortOrder), asc(shoppingListItemRows.id))
+    .all()
+    .map(({ id }) => ({
+      id,
+      version: store.rowVersion(SHOPPING_LIST_ITEM_TABLE.name, id),
+    }));
+  const changed = order
+    .filter(({ id, version }) => previous?.kept.get(id)?.version !== version)
+    .map(({ id }) => id);
+  const read = new Map(
+    (changed.length === 0
+      ? []
+      : db
+          .select()
+          .from(shoppingListItemRows)
+          .where(inArray(shoppingListItemRows.id, changed))
+          .all()
+    ).map(line => [line.id, listNodeOf(line)]),
+  );
+  const kept = new Map<string, KeptNode>();
+  const lines: ShoppingListItemNode[] = [];
+  for (const { id, version } of order) {
+    const node = read.get(id) ?? previous?.kept.get(id)?.node;
+    if (!node) continue;
+    kept.set(id, { version, node });
+    lines.push(node);
+  }
   const unchanged =
     previous?.lines.length === lines.length &&
     previous.lines.every((node, index) => node === lines[index]);
@@ -81,9 +105,11 @@ const readTab = (
 };
 
 const holds = (store: RowStore, listId: string) =>
-  store.read(`SELECT 1 AS held FROM ${SHOPPING_LIST_TABLE.name} WHERE id = ?`, [
-    listId,
-  ]).length > 0;
+  rowDb(store)
+    .select({ id: shoppingListRows.id })
+    .from(shoppingListRows)
+    .where(eq(shoppingListRows.id, listId))
+    .get() !== undefined;
 
 const loadMore = async () => {};
 

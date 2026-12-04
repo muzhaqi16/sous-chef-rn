@@ -1,11 +1,13 @@
+import { and, eq } from 'drizzle-orm';
 import {
   HOME_MEMBERSHIP_TABLE,
+  homeMembershipRows,
   type HomeMembershipRow,
 } from '#entities/home/homeRows.generated';
 import type { MembershipRole } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
-import { decodeRow } from '#replica/rowTables';
+import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 import { useUserId } from '#store/useAppStore';
 
@@ -17,11 +19,18 @@ export function readViewerMembership(
   homeId: string,
   userId: string,
 ): HomeMembershipRow | null {
-  const [row] = store.read(
-    `SELECT * FROM ${HOME_MEMBERSHIP_TABLE.name} WHERE homeId = ? AND userId = ?`,
-    [homeId, userId],
+  return (
+    rowDb(store)
+      .select()
+      .from(homeMembershipRows)
+      .where(
+        and(
+          eq(homeMembershipRows.homeId, homeId),
+          eq(homeMembershipRows.userId, userId),
+        ),
+      )
+      .get() ?? null
   );
-  return row ? decodeRow(HOME_MEMBERSHIP_TABLE, row) : null;
 }
 
 /**
@@ -53,13 +62,17 @@ export function useViewerHomeRoles(): ReadonlyMap<string, MembershipRole> {
     `viewer-roles:${userId ?? ''}`,
     open =>
       new Map(
-        open
-          .read(
-            `SELECT * FROM ${HOME_MEMBERSHIP_TABLE.name} WHERE userId = ?`,
-            [userId],
-          )
-          .map(row => decodeRow(HOME_MEMBERSHIP_TABLE, row))
-          .map(row => [row.homeId, row.role]),
+        userId
+          ? rowDb(open)
+              .select({
+                homeId: homeMembershipRows.homeId,
+                role: homeMembershipRows.role,
+              })
+              .from(homeMembershipRows)
+              .where(eq(homeMembershipRows.userId, userId))
+              .all()
+              .map(row => [row.homeId, row.role])
+          : [],
       ),
     NO_ROLES,
   );

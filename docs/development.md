@@ -582,6 +582,11 @@ A pin names its reason and the test that lifts it; an upgrade PR runs that test.
   names with other types, so a `TabView` passing `renderLazyPlaceholder` stops
   typechecking. The one left (`ShoppingListTabs`) passes only `lazy`, so the pin
   lifts when `npm run typecheck` passes on 10.0.3.
+- **`drizzle-orm` 0.45.x.** `rowDb` is a session built on Drizzle's
+  `sqlite-core` driver classes, which 1.0 reworks (PowerSync's driver pins
+  below 1.0 for the same reason), and keeps its own copy of the row mapper
+  Drizzle marks internal. Lifts when `src/replica/__tests__/rowDb.library.test.ts`
+  passes on the newer version.
 
 ### Git hooks (installed by husky on `npm install`)
 

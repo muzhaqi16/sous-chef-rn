@@ -1,18 +1,22 @@
 import { queueStore } from '#apollo/offlineQueue/queueStore';
+import { asc, eq } from 'drizzle-orm';
 import {
   HOME_MEMBERSHIP_TABLE,
   HOME_TABLE,
+  homeMembershipRows,
+  homeRows,
   type HomeMembershipRow,
 } from '#entities/home/homeRows.generated';
 import {
   PANTRY_TABLE,
+  pantryRows,
   type PantryRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { REACH_TABLE, reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
-import { decodeRow } from '#replica/rowTables';
+import { rowDb } from '#replica/rowDb';
 import { useRowRead, useTableRead } from '#replica/useLiveRows';
 
 // A position's kind is the feed's string.
@@ -20,28 +24,25 @@ const HOME_KIND: string = SyncScopeKind.Home;
 const NO_MEMBERS: HomeMembershipRow[] = [];
 const NO_PANTRIES: PantryRow[] = [];
 
-const readHome = (store: RowStore, homeId: string) => {
-  const [row] = store.read(`SELECT * FROM ${HOME_TABLE.name} WHERE id = ?`, [
-    homeId,
-  ]);
-  return row ? decodeRow(HOME_TABLE, row) : null;
-};
+const readHome = (store: RowStore, homeId: string) =>
+  rowDb(store).select().from(homeRows).where(eq(homeRows.id, homeId)).get() ??
+  null;
 
 const readMembers = (store: RowStore, homeId: string) =>
-  store
-    .read(
-      `SELECT * FROM ${HOME_MEMBERSHIP_TABLE.name} WHERE homeId = ? ORDER BY id`,
-      [homeId],
-    )
-    .map(row => decodeRow(HOME_MEMBERSHIP_TABLE, row));
+  rowDb(store)
+    .select()
+    .from(homeMembershipRows)
+    .where(eq(homeMembershipRows.homeId, homeId))
+    .orderBy(asc(homeMembershipRows.id))
+    .all();
 
 const readPantries = (store: RowStore, homeId: string) =>
-  store
-    .read(
-      `SELECT * FROM ${PANTRY_TABLE.name} WHERE homeId = ? ORDER BY name, id`,
-      [homeId],
-    )
-    .map(row => decodeRow(PANTRY_TABLE, row));
+  rowDb(store)
+    .select()
+    .from(pantryRows)
+    .where(eq(pantryRows.homeId, homeId))
+    .orderBy(asc(pantryRows.name), asc(pantryRows.id))
+    .all();
 
 /** A home's memberships as the replica holds them, live. */
 export function useRowHomeMembers(homeId: string | null): HomeMembershipRow[] {

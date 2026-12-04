@@ -1,15 +1,21 @@
-import { HOME_TABLE } from '#entities/home/homeRows.generated';
+import { asc, ne } from 'drizzle-orm';
+import { homeRows } from '#entities/home/homeRows.generated';
 import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { useStore } from '#store/index';
 
 /** The first held home other than `homeId`, as the homes list orders them. */
 const nextHeldHome = (homeId: string): string | null => {
-  const [next] =
-    heldReplica()?.read(
-      `SELECT id FROM ${HOME_TABLE.name} WHERE id <> ? ORDER BY createdAt, id LIMIT 1`,
-      [homeId],
-    ) ?? [];
-  return next ? String(next.id) : null;
+  const store = heldReplica();
+  return store
+    ? rowDb(store)
+        .select({ id: homeRows.id })
+        .from(homeRows)
+        .where(ne(homeRows.id, homeId))
+        .orderBy(asc(homeRows.createdAt), asc(homeRows.id))
+        .limit(1)
+        .get()?.id ?? null
+    : null;
 };
 
 /**

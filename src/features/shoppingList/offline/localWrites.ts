@@ -4,6 +4,7 @@ import {
   type PantryItemFields,
 } from '#entities/pantryItem/pantryRows.generated';
 import type { OperationVariables } from '@apollo/client';
+import { eq } from 'drizzle-orm';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
@@ -54,6 +55,8 @@ import {
   SHOPPING_LIST_COLLABORATOR_TABLE,
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
+  shoppingListCollaboratorRows,
+  shoppingListItemRows,
   type ShoppingListFields,
   type ShoppingListItemFields,
 } from '#entities/shoppingList/listRows.generated';
@@ -298,10 +301,13 @@ type DeleteListInputs = {
 
 const rowsOfList = (read: RowRead, listId: string) => ({
   lineIds: read
-    .select(SHOPPING_LIST_ITEM_TABLE, 'listId = ?', [listId])
+    .select(shoppingListItemRows, eq(shoppingListItemRows.listId, listId))
     .map(line => line.id),
   collaboratorIds: read
-    .select(SHOPPING_LIST_COLLABORATOR_TABLE, 'listId = ?', [listId])
+    .select(
+      shoppingListCollaboratorRows,
+      eq(shoppingListCollaboratorRows.listId, listId),
+    )
     .map(collaborator => collaborator.id),
 });
 

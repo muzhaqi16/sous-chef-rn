@@ -46,6 +46,8 @@ const connectionOver = (database: Database): SqlConnection => ({
   run: (sql: string, params: readonly SqlValue[] = []): SqlRow[] =>
     // The store binds and reads only text, numbers and null.
     database.executeSync(sql, [...params]).rows as SqlRow[],
+  runRaw: (sql: string, params: readonly SqlValue[] = []): SqlValue[][] =>
+    database.executeRawSync(sql, [...params]).rawRows as SqlValue[][],
   close: () => database.close(),
 });
 

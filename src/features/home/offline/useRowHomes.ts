@@ -1,19 +1,23 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { asc, desc, eq } from 'drizzle-orm';
 import {
   HOME_MEMBERSHIP_TABLE,
   HOME_TABLE,
+  homeMembershipRows,
+  homeRows,
   type HomeMembershipRow,
   type HomeRow,
 } from '#entities/home/homeRows.generated';
 import {
   PANTRY_TABLE,
+  pantryRows,
   type PantryRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { holdsKind, REACH_TABLE } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
-import { decodeRow } from '#replica/rowTables';
+import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 
 /** A held home with what the rows derive about it. */
@@ -54,21 +58,28 @@ function readHomes(
   userId: string | null,
   defaultHomeId: string | null,
 ): HeldHome[] {
+  const db = rowDb(store);
   const members = groupBy(
-    store
-      .read(`SELECT * FROM ${HOME_MEMBERSHIP_TABLE.name} ORDER BY id`)
-      .map(row => decodeRow(HOME_MEMBERSHIP_TABLE, row)),
+    db
+      .select()
+      .from(homeMembershipRows)
+      .orderBy(asc(homeMembershipRows.id))
+      .all(),
   );
   const pantries = groupBy(
-    store
-      .read(`SELECT * FROM ${PANTRY_TABLE.name} ORDER BY name, id`)
-      .map(row => decodeRow(PANTRY_TABLE, row)),
+    db
+      .select()
+      .from(pantryRows)
+      .orderBy(asc(pantryRows.name), asc(pantryRows.id))
+      .all(),
   );
   const pantriesHeld = holdsKind(store, PANTRY_KIND);
-  return store
-    .read(`SELECT * FROM ${HOME_TABLE.name} ORDER BY createdAt, id`)
-    .map(row => {
-      const home = decodeRow(HOME_TABLE, row);
+  return db
+    .select()
+    .from(homeRows)
+    .orderBy(asc(homeRows.createdAt), asc(homeRows.id))
+    .all()
+    .map(home => {
       const homeMembers = members.get(home.id) ?? NO_ROWS;
       const homePantries = pantries.get(home.id) ?? NO_ROWS;
       return {
@@ -139,10 +150,11 @@ export function rowPantryCheck(
   homeId: string,
   pantryId: string,
 ): 'valid' | 'invalid' | 'unknown' {
-  const [pantry] = store.read(
-    `SELECT homeId FROM ${PANTRY_TABLE.name} WHERE id = ?`,
-    [pantryId],
-  );
+  const pantry = rowDb(store)
+    .select({ homeId: pantryRows.homeId })
+    .from(pantryRows)
+    .where(eq(pantryRows.id, pantryId))
+    .get();
   if (pantry) return pantry.homeId === homeId ? 'valid' : 'invalid';
   return holdsKind(store, PANTRY_KIND) ? 'invalid' : 'unknown';
 }
@@ -152,9 +164,16 @@ export function rowDefaultPantryId(
   store: RowStore,
   homeId: string,
 ): string | null {
-  const [pantry] = store.read(
-    `SELECT id FROM ${PANTRY_TABLE.name} WHERE homeId = ? ORDER BY isDefault DESC, name, id LIMIT 1`,
-    [homeId],
-  );
-  return pantry ? String(pantry.id) : null;
+  const pantry = rowDb(store)
+    .select({ id: pantryRows.id })
+    .from(pantryRows)
+    .where(eq(pantryRows.homeId, homeId))
+    .orderBy(
+      desc(pantryRows.isDefault),
+      asc(pantryRows.name),
+      asc(pantryRows.id),
+    )
+    .limit(1)
+    .get();
+  return pantry?.id ?? null;
 }

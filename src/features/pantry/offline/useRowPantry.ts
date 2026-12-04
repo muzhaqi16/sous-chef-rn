@@ -9,9 +9,12 @@ import {
   pantryCountsOf,
   type CountedStack,
 } from '#entities/pantryItem/pantryCounts';
+import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import {
   PANTRY_ITEM_TABLE,
   PANTRY_TABLE,
+  pantryItemRows,
+  pantryRows,
   type PantryItemRow,
   type PantryRow,
 } from '#entities/pantryItem/pantryRows.generated';
@@ -26,7 +29,7 @@ import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { REACH_TABLE, reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
-import { decodeRow } from '#replica/rowTables';
+import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 
 /** One pantry as the device holds it, with its stacks and its home's locations. */
@@ -144,6 +147,13 @@ function ordered(
   });
 }
 
+const stacksOf = (store: RowStore, pantryId: string): PantryItemRow[] =>
+  rowDb(store)
+    .select()
+    .from(pantryItemRows)
+    .where(eq(pantryItemRows.pantryId, pantryId))
+    .all();
+
 /**
  * One pantry from the replica: its stacks as the filters and order ask, its
  * counts derived by the API's rules over every stack held, and its home's
@@ -156,16 +166,13 @@ function readPantry(
   orderBy: PantryItemOrder[] | null | undefined,
   today: string,
 ): PantryRead | undefined {
-  const [held] = store.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE id = ?`, [
-    pantryId,
-  ]);
-  if (!held) return undefined;
-  const pantry = decodeRow(PANTRY_TABLE, held);
-  const stacks = store
-    .read(`SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`, [
-      pantryId,
-    ])
-    .map(row => decodeRow(PANTRY_ITEM_TABLE, row));
+  const pantry = rowDb(store)
+    .select()
+    .from(pantryRows)
+    .where(eq(pantryRows.id, pantryId))
+    .get();
+  if (!pantry) return undefined;
+  const stacks = stacksOf(store, pantryId);
   const storageLocations = readHeldLocations(store, pantry.homeId);
   return {
     ...pantry,
@@ -228,17 +235,13 @@ export function useRowPantry({
 
 /** A pantry's counts alone, from every stack the replica holds of it. */
 function readPantryCounts(store: RowStore, pantryId: string, today: string) {
-  const [held] = store.read(
-    `SELECT id FROM ${PANTRY_TABLE.name} WHERE id = ?`,
-    [pantryId],
-  );
+  const held = rowDb(store)
+    .select({ id: pantryRows.id })
+    .from(pantryRows)
+    .where(eq(pantryRows.id, pantryId))
+    .get();
   if (!held) return undefined;
-  const stacks = store
-    .read(`SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`, [
-      pantryId,
-    ])
-    .map(row => counted(decodeRow(PANTRY_ITEM_TABLE, row)));
-  return pantryCountsOf(stacks, today, []);
+  return pantryCountsOf(stacksOf(store, pantryId).map(counted), today, []);
 }
 
 /**
@@ -266,11 +269,12 @@ export function rowPantryLocations(
   store: RowStore,
   pantryId: string,
 ): HeldLocation[] {
-  const [held] = store.read(
-    `SELECT homeId FROM ${PANTRY_TABLE.name} WHERE id = ?`,
-    [pantryId],
-  );
-  return held ? readHeldLocations(store, String(held.homeId)) : [];
+  const held = rowDb(store)
+    .select({ homeId: pantryRows.homeId })
+    .from(pantryRows)
+    .where(eq(pantryRows.id, pantryId))
+    .get();
+  return held ? readHeldLocations(store, held.homeId) : [];
 }
 
 /**
@@ -288,12 +292,17 @@ export function useRowSoonestDated(
     PANTRY_ITEM_TABLE.name,
     `soonest-dated:${pantryId ?? ''}:${today}`,
     open => {
-      const [soonest] = open
-        .read(
-          `SELECT * FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ? AND expiresOn IS NOT NULL ORDER BY expiresOn, id`,
-          [pantryId ?? ''],
+      const [soonest] = rowDb(open)
+        .select()
+        .from(pantryItemRows)
+        .where(
+          and(
+            eq(pantryItemRows.pantryId, pantryId ?? ''),
+            isNotNull(pantryItemRows.expiresOn),
+          ),
         )
-        .map(row => decodeRow(PANTRY_ITEM_TABLE, row))
+        .orderBy(asc(pantryItemRows.expiresOn), asc(pantryItemRows.id))
+        .all()
         .filter(row => isDueBy(counted(row), today, WHOLE_HORIZON_DAYS));
       return soonest?.item.name ?? null;
     },

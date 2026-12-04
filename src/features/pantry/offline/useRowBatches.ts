@@ -1,10 +1,14 @@
-import { PANTRY_ITEM_BATCH_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { asc, eq } from 'drizzle-orm';
+import {
+  PANTRY_ITEM_BATCH_TABLE,
+  pantryItemBatchRows,
+} from '#entities/pantryItem/pantryRows.generated';
 import {
   PantryItemBatchFragmentDoc,
   type PantryItemBatchFragment,
 } from '#entities/pantryItem/batches.generated';
 import { heldReplica } from '#replica/heldReplica';
-import { decodeRow } from '#replica/rowTables';
+import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
 import { definitionOf, picked } from '#replica/useRowFragment';
 
@@ -23,16 +27,17 @@ export function useRowBatches(pantryItemId: string | null) {
         'PantryItemBatchFragment',
       );
       if (!pantryItemId || !definition) return NO_BATCHES;
-      return open
-        .read(
-          `SELECT * FROM ${PANTRY_ITEM_BATCH_TABLE.name} WHERE pantryItemId = ? ORDER BY id`,
-          [pantryItemId],
-        )
+      return rowDb(open)
+        .select()
+        .from(pantryItemBatchRows)
+        .where(eq(pantryItemBatchRows.pantryItemId, pantryItemId))
+        .orderBy(asc(pantryItemBatchRows.id))
+        .all()
         .map(
           row =>
             // Picked by the fragment's own selection, so it is the fragment's shape.
             picked(definition.selectionSet, {
-              ...decodeRow(PANTRY_ITEM_BATCH_TABLE, row),
+              ...row,
               __typename: 'PantryItemBatch',
             }) as PantryItemBatchFragment,
         );

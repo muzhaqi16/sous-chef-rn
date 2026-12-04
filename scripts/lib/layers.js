@@ -209,6 +209,7 @@ const CORE_EXTERNALS = [
   'js-sha256',
   'chroma-js',
   '@muzhaqi16/receipt-rules',
+  'drizzle-orm',
 ];
 
 /** The dependencies the core may not load: every one outside CORE_EXTERNALS. */

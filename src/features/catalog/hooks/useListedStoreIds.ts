@@ -1,24 +1,37 @@
-import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
+import { eq, isNotNull } from 'drizzle-orm';
+import {
+  SHOPPING_LIST_TABLE,
+  shoppingListRows,
+} from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useUser } from '#store/useAppStore';
 
 const NONE: ReadonlySet<string> = new Set();
 
-const HOUSEHOLD = `SELECT DISTINCT json_extract(targetStore, '$.id') AS id FROM ${SHOPPING_LIST_TABLE.name}
-  WHERE homeId = ? AND json_extract(targetStore, '$.id') IS NOT NULL`;
-
-const OWN = `SELECT DISTINCT json_extract(list.targetStore, '$.id') AS id
-  FROM ${SHOPPING_LIST_TABLE.name} AS list, json_each(list.ownerships) AS ownership
-  WHERE json_extract(ownership.value, '$.user.id') = ?
-    AND json_extract(list.targetStore, '$.id') IS NOT NULL`;
-
-const idsOf = (store: RowStore, sql: string, owner: string) =>
+/** A home's lists' stores, or the stores of the lists `owner` owns. */
+const idsOf = (store: RowStore, homeId: string | null, owner: string) =>
   new Set(
-    store
-      .read(sql, [owner])
-      .flatMap(row => (typeof row.id === 'string' ? [row.id] : [])),
+    rowDb(store)
+      .select({
+        targetStore: shoppingListRows.targetStore,
+        ownerships: shoppingListRows.ownerships,
+      })
+      .from(shoppingListRows)
+      .where(
+        homeId
+          ? eq(shoppingListRows.homeId, homeId)
+          : isNotNull(shoppingListRows.targetStore),
+      )
+      .all()
+      .flatMap(({ targetStore, ownerships }) =>
+        targetStore &&
+        (homeId || ownerships.some(({ user }) => user.id === owner))
+          ? [targetStore.id]
+          : [],
+      ),
   );
 
 /**
@@ -33,7 +46,7 @@ export function useListedStoreIds(homeId: string | null): ReadonlySet<string> {
     owner ? heldReplica() : null,
     SHOPPING_LIST_TABLE.name,
     `listed:${homeId ? 'home' : 'own'}:${owner ?? ''}`,
-    store => (owner ? idsOf(store, homeId ? HOUSEHOLD : OWN, owner) : NONE),
+    store => (owner ? idsOf(store, homeId, owner) : NONE),
     NONE,
   );
 }

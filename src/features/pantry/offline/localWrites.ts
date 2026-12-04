@@ -8,6 +8,7 @@ import type {
   OperationVariables,
   Reference,
 } from '@apollo/client';
+import { and, eq, ne } from 'drizzle-orm';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import type { EntityFieldsInputs } from '#replica/entityFieldsMutator';
 import type { ConflictRead } from '#apollo/pendingWrites/types';
@@ -59,6 +60,9 @@ import {
   PANTRY_ITEM_TABLE,
   PANTRY_ROW_TABLES,
   PANTRY_TABLE,
+  pantryItemBatchRows,
+  pantryItemRows,
+  pantryRows,
   type PantryItemFields,
 } from '#entities/pantryItem/pantryRows.generated';
 import {
@@ -207,9 +211,10 @@ type PantryRowInputs = EntityFieldsInputs & {
 
 /** A stack's batches, removed with it. */
 const removeBatchesOf = (edit: RowEdit, pantryItemId: string) => {
-  for (const batch of edit.select(PANTRY_ITEM_BATCH_TABLE, 'pantryItemId = ?', [
-    pantryItemId,
-  ])) {
+  for (const batch of edit.select(
+    pantryItemBatchRows,
+    eq(pantryItemBatchRows.pantryItemId, pantryItemId),
+  )) {
     edit.remove(PANTRY_ITEM_BATCH_TABLE, batch.id);
   }
 };
@@ -280,9 +285,11 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
     const expiresOn = expiryOf(variables);
     if (expiresOn === undefined) return;
     const active = edit.select(
-      PANTRY_ITEM_BATCH_TABLE,
-      'pantryItemId = ? AND status = ?',
-      [entity.id, BatchStatus.Active],
+      pantryItemBatchRows,
+      and(
+        eq(pantryItemBatchRows.pantryItemId, entity.id),
+        eq(pantryItemBatchRows.status, BatchStatus.Active),
+      ),
     );
     for (const batch of active) {
       edit.patch(PANTRY_ITEM_BATCH_TABLE, batch.id, {
@@ -328,9 +335,11 @@ function stillGoodRows(
 ): void {
   let earliest: { expiresOn: string; expiryKind: ExpiryKind } | null = null;
   for (const batch of edit.select(
-    PANTRY_ITEM_BATCH_TABLE,
-    'pantryItemId = ? AND status = ?',
-    [stack.id, BatchStatus.Active],
+    pantryItemBatchRows,
+    and(
+      eq(pantryItemBatchRows.pantryItemId, stack.id),
+      eq(pantryItemBatchRows.status, BatchStatus.Active),
+    ),
   )) {
     if (!batch.expiresOn) continue;
     const due = batch.expiresOn <= move.today;
@@ -503,7 +512,10 @@ const removePantryRows: RowMutator<RemovePantryInputs> = {
   apply: (edit, { variables }) => {
     const id = inputIdOf(variables);
     if (!id) return;
-    for (const stack of edit.select(PANTRY_ITEM_TABLE, 'pantryId = ?', [id])) {
+    for (const stack of edit.select(
+      pantryItemRows,
+      eq(pantryItemRows.pantryId, id),
+    )) {
       removeBatchesOf(edit, stack.id);
       edit.remove(PANTRY_ITEM_TABLE, stack.id);
     }
@@ -520,10 +532,14 @@ const displacedDefaults = (read: RowRead, pantryId: string) => {
   const pantry = read.read(PANTRY_TABLE, pantryId);
   return pantry
     ? read
-        .select(PANTRY_TABLE, 'homeId = ? AND isDefault = 1 AND id != ?', [
-          pantry.homeId,
-          pantryId,
-        ])
+        .select(
+          pantryRows,
+          and(
+            eq(pantryRows.homeId, pantry.homeId),
+            eq(pantryRows.isDefault, true),
+            ne(pantryRows.id, pantryId),
+          ),
+        )
         .map(({ id }) => id)
     : [];
 };

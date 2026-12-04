@@ -677,6 +677,14 @@ offline scope to it. Each kind's feed lands its pages there (§1a). A write decl
 every feature's `*_ROW_WRITES`. Read hooks answer from rows through `useTableRead`, cached by the
 tables' versions, and return the generated row types.
 
+Every query outside the kernel is Drizzle: `rowDb(store)` over the query tables generated beside each
+`RowTable` (`shoppingListItemRows` in `listRows.generated.ts`), and a write filters with
+`edit.select(rows, where)`. A generated check fails to compile when a query table's select type
+drifts from its row type. Screens read while rendering, so `rowDb` is a synchronous Drizzle session over
+the database port (`src/replica/rowDb.ts`); Drizzle's own op-sqlite driver is async only. Only the kernel
+writes SQL: `src/replica/` (shadows, positions, reach, the by-id `readRow`), the feed engine's
+`rowFeed.ts` and the database port (`sqlString` in `docs/rules/restricted-syntax.md`).
+
 The store opens with the rest of the persisted state, in launch's restore step (`restoreReplica`),
 ahead of the pending writes, so its rows and positions are back before any reader or the feed asks.
 Where it did not open, those screens say the store is unavailable, and a read fails until it opens. The

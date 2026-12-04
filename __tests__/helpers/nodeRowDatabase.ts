@@ -42,6 +42,12 @@ export function createNodeRowDatabase(): RowDatabase & {
         }
         return statement.all(...params) as SqlRow[];
       },
+      runRaw(sql: string, params: readonly SqlValue[] = []): SqlValue[][] {
+        if (!open) throw new Error(`The connection to ${name} is closed`);
+        const statement = file.prepare(sql);
+        statement.setReturnArrays(true);
+        return statement.all(...params) as unknown as SqlValue[][];
+      },
       close() {
         open = false;
       },

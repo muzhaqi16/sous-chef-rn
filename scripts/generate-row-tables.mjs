@@ -109,8 +109,49 @@ function generateScope(scope) {
     return { ...spec, fields, lifted };
   });
 
+  const drizzleKinds = new Set();
+  // A column as Drizzle reads it: a boolean from 0 or 1, JSON parsed, a text
+  // or JSON column typed by its field.
+  const drizzleColumn = (fieldsType, { name, kind, nullable, typed }) => {
+    drizzleKinds.add(
+      kind === 'boolean' ? 'integer' : kind === 'json' ? 'text' : kind,
+    );
+    const base =
+      kind === 'boolean'
+        ? `integer('${name}', { mode: 'boolean' })`
+        : kind === 'json'
+        ? `text('${name}', { mode: 'json' })`
+        : `${kind}('${name}')`;
+    if (name === 'id') return `${base}.primaryKey()`;
+    const type =
+      typed && (kind === 'json' || kind === 'text')
+        ? `.$type<NonNullable<${fieldsType}['${name}']>>()`
+        : '';
+    return `${base}${type}${nullable ? '' : '.notNull()'}`;
+  };
+
   const renderTable = table => {
     const fieldsType = table.rowType.replace(/Row$/, 'Fields');
+    const drizzleName = `${table.rowType[0].toLowerCase()}${table.rowType.slice(
+      1,
+    )}s`;
+    const drizzleColumns = [
+      ...table.fields.map(field =>
+        drizzleColumn(fieldsType, {
+          name: field.key,
+          kind: field.kind,
+          nullable: field.nullable,
+          typed: true,
+        }),
+      ),
+      ...table.lifted.map(entry =>
+        drizzleColumn(fieldsType, { name: entry.name, kind: entry.kind }),
+      ),
+    ];
+    const drizzleKeys = [
+      ...table.fields.map(field => field.key),
+      ...table.lifted.map(entry => entry.name),
+    ];
     const answer = table.fields.map(
       field => `  ${field.key}: ${field.ts.replace(/\n/g, '\n  ')};`,
     );
@@ -165,6 +206,18 @@ ${table.fields
     .map(index => `[${index.map(c => `'${c}'`).join(', ')}]`)
     .join(', ')}],
 };
+
+/** \`${table.constant}\` for typed queries through \`rowDb\`. */
+export const ${drizzleName} = sqliteTable('${table.table}', {
+${drizzleKeys
+  .map((key, index) => `  ${key}: ${drizzleColumns[index]},`)
+  .join('\n')}
+});
+
+// Compiles only while the query table selects exactly the row type.
+type ${table.rowType}Selected = Holds<
+  RowsMatch<typeof ${drizzleName}.$inferSelect, ${table.rowType}>
+>;
 `;
   };
 
@@ -178,7 +231,10 @@ ${
         .map(name => `  ${name},`)
         .join('\n')}\n} from '#graphql/generated/schemaTypes';\n`
     : ''
-}import type { RowTable } from '#replica/rowTables';
+}import { ${[...drizzleKinds]
+    .sort()
+    .join(', ')}, sqliteTable } from 'drizzle-orm/sqlite-core';
+import type { Holds, RowsMatch, RowTable } from '#replica/rowTables';
 
 ${body}
 /** Every table the ${scope.name} store holds, in the order they are made. */

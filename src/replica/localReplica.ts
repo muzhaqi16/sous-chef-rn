@@ -219,6 +219,15 @@ export function reachOf(
   );
 }
 
+/** Whether the feed has read scope `scopeId` in full: it holds its position. */
+export function holdsScope(store: RowStore, scopeId: string): boolean {
+  return (
+    store.read('SELECT 1 AS held FROM sync_cursor WHERE scope_id = ?', [
+      scopeId,
+    ]).length > 0
+  );
+}
+
 /**
  * Whether the replica holds every scope of `kind` the person reaches: the
  * reach read, and each scope in it read in full. Short of that, what it holds

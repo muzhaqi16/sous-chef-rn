@@ -1,4 +1,5 @@
-import { decodeRow } from '#replica/rowTables';
+import { asc, desc, eq, isNull, ne, or } from 'drizzle-orm';
+import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 import { useSyncExternalStore } from 'react';
@@ -12,6 +13,8 @@ import type {
 import {
   SHOPPING_LIST_COLLABORATOR_TABLE,
   SHOPPING_LIST_TABLE,
+  shoppingListCollaboratorRows,
+  shoppingListRows,
   type ShoppingListCollaboratorRow,
   type ShoppingListRow,
 } from '#entities/shoppingList/listRows.generated';
@@ -85,28 +88,37 @@ const ownershipsOf = (list: ShoppingListRow): ShoppingListOwnershipFragment[] =>
 
 // A row landed without its status (an upgrade's import) is not a template.
 const readLists = (store: RowStore) =>
-  store
-    .read(
-      `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE status IS NOT ? ORDER BY isDefault DESC, updatedAt DESC, id`,
-      [ListStatus.Template],
+  rowDb(store)
+    .select()
+    .from(shoppingListRows)
+    .where(
+      or(
+        isNull(shoppingListRows.status),
+        ne(shoppingListRows.status, ListStatus.Template),
+      ),
     )
-    .map(row => listedOf(decodeRow(SHOPPING_LIST_TABLE, row)));
+    .orderBy(
+      desc(shoppingListRows.isDefault),
+      desc(shoppingListRows.updatedAt),
+      asc(shoppingListRows.id),
+    )
+    .all()
+    .map(listedOf);
 
-const readList = (store: RowStore, listId: string) => {
-  const [row] = store.read(
-    `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE id = ?`,
-    [listId],
-  );
-  return row ? decodeRow(SHOPPING_LIST_TABLE, row) : null;
-};
+const readList = (store: RowStore, listId: string) =>
+  rowDb(store)
+    .select()
+    .from(shoppingListRows)
+    .where(eq(shoppingListRows.id, listId))
+    .get() ?? null;
 
 const readCollaborators = (store: RowStore, listId: string) =>
-  store
-    .read(
-      `SELECT * FROM ${SHOPPING_LIST_COLLABORATOR_TABLE.name} WHERE listId = ? ORDER BY id`,
-      [listId],
-    )
-    .map(row => decodeRow(SHOPPING_LIST_COLLABORATOR_TABLE, row));
+  rowDb(store)
+    .select()
+    .from(shoppingListCollaboratorRows)
+    .where(eq(shoppingListCollaboratorRows.listId, listId))
+    .orderBy(asc(shoppingListCollaboratorRows.id))
+    .all();
 
 const catchUp = async () => {
   feedEngine.catchUp();
@@ -274,12 +286,12 @@ export function useRowTemplates(active: boolean) {
     SHOPPING_LIST_TABLE.name,
     'templates',
     open =>
-      open
-        .read(
-          `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE status = ? ORDER BY updatedAt DESC, id`,
-          [ListStatus.Template],
-        )
-        .map(row => decodeRow(SHOPPING_LIST_TABLE, row)),
+      rowDb(open)
+        .select()
+        .from(shoppingListRows)
+        .where(eq(shoppingListRows.status, ListStatus.Template))
+        .orderBy(desc(shoppingListRows.updatedAt), asc(shoppingListRows.id))
+        .all(),
     NO_TEMPLATES,
   );
 }

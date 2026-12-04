@@ -275,6 +275,19 @@ const overrides = [
     rules: { 'sous-chef/cache-read-states-optimism': 'error' },
   },
   {
+    // The replica kernel: the one place SQL is written. Everything else
+    // queries rows through Drizzle (`rowDb`).
+    files: [
+      'src/replica/**',
+      'src/apollo/feed/rowFeed.ts',
+      'src/native/storage/rowDatabase.ts',
+    ],
+    ignores: TEST_FILES,
+    rules: {
+      'no-restricted-syntax': restrictedSyntax({ allow: ['sqlString'] }),
+    },
+  },
+  {
     // This module IS the parseFloat replacement.
     files: ['src/utils/parseDecimalInput.ts'],
     rules: {

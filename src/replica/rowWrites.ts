@@ -1,4 +1,6 @@
 import type { OperationVariables } from '@apollo/client';
+import type { SQL } from 'drizzle-orm';
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { SqlRow, SqlValue } from '#platform/ports';
 import type {
   CaptureContext,
@@ -9,6 +11,7 @@ import type {
 import { errorService } from '#services/errorService';
 import { isRecord } from '#utils/isRecord';
 import { markDuration } from '#utils/measureMarks';
+import { rowDb } from './rowDb';
 import type { RowStore, RowWriter } from './rowStore';
 import {
   decodeRow,
@@ -24,12 +27,11 @@ import {
  */
 export interface RowEdit {
   read<TRow>(table: RowTable<TRow, unknown>, id: string): TRow | null;
-  /** Rows of `table` that `where` selects, with `params` bound. */
-  select<TRow>(
-    table: RowTable<TRow, unknown>,
-    where: string,
-    params?: readonly SqlValue[],
-  ): TRow[];
+  /** Rows of a query table that `where` selects, as the write has left them. */
+  select<TTable extends SQLiteTable>(
+    rows: TTable,
+    where?: SQL,
+  ): TTable['$inferSelect'][];
   /** Writes a whole row in its table's answer shape; lifted columns follow it. */
   put<TRow, TFields extends { id: string }>(
     table: RowTable<TRow, TFields>,
@@ -575,10 +577,8 @@ export class RowWrites implements LocalEffects {
         const held = this.visibleRow(tx, table.name, id);
         return held ? decodeRow(table, held) : null;
       },
-      select: (table, where, params = []) =>
-        tx
-          .read(`SELECT * FROM ${table.name} WHERE ${where}`, params)
-          .map(row => decodeRow(table, row)),
+      select: (rows, where) =>
+        rowDb(this.store).select().from(rows).where(where).all(),
     };
   }
 

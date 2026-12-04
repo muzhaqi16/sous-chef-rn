@@ -1,10 +1,11 @@
+import { asc, count, eq, inArray } from 'drizzle-orm';
 import {
-  STORAGE_LOCATION_TABLE,
+  storageLocationRows,
   type StorageLocationRow,
 } from '#entities/home/homeRows.generated';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { pantryItemRows } from '#entities/pantryItem/pantryRows.generated';
+import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
-import { decodeRow } from '#replica/rowTables';
 
 /** A home's location as the device holds it, with what the rows derive. */
 export type HeldLocation = StorageLocationRow & {
@@ -19,20 +20,35 @@ export function readHeldLocations(
   store: RowStore,
   homeId: string,
 ): HeldLocation[] {
-  const locations = store
-    .read(
-      `SELECT * FROM ${STORAGE_LOCATION_TABLE.name} WHERE homeId = ? ORDER BY sortOrder, name, id`,
-      [homeId],
+  const db = rowDb(store);
+  const ofHome = eq(storageLocationRows.homeId, homeId);
+  const locations = db
+    .select()
+    .from(storageLocationRows)
+    .where(ofHome)
+    .orderBy(
+      asc(storageLocationRows.sortOrder),
+      asc(storageLocationRows.name),
+      asc(storageLocationRows.id),
     )
-    .map(row => decodeRow(STORAGE_LOCATION_TABLE, row));
+    .all();
   const names = new Map(locations.map(({ id, name }) => [id, name]));
   const counts = new Map(
-    store
-      .read(
-        `SELECT storageLocationId AS id, COUNT(*) AS n FROM ${PANTRY_ITEM_TABLE.name} WHERE storageLocationId IN (SELECT id FROM ${STORAGE_LOCATION_TABLE.name} WHERE homeId = ?) GROUP BY storageLocationId`,
-        [homeId],
+    db
+      .select({ id: pantryItemRows.storageLocationId, n: count() })
+      .from(pantryItemRows)
+      .where(
+        inArray(
+          pantryItemRows.storageLocationId,
+          db
+            .select({ id: storageLocationRows.id })
+            .from(storageLocationRows)
+            .where(ofHome),
+        ),
       )
-      .map(({ id, n }) => [String(id), Number(n)]),
+      .groupBy(pantryItemRows.storageLocationId)
+      .all()
+      .map(({ id, n }) => [id, n]),
   );
   return locations.map(location => ({
     ...location,

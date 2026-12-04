@@ -244,6 +244,8 @@ export type SqlRow = Readonly<Record<string, SqlValue>>;
 export interface SqlConnection {
   /** Runs one statement and returns the rows it read. */
   run(sql: string, params?: readonly SqlValue[]): SqlRow[];
+  /** Runs one statement and returns each row's values in column order. */
+  runRaw(sql: string, params?: readonly SqlValue[]): SqlValue[][];
   close(): void;
 }
 
