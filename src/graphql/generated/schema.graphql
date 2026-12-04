@@ -191,6 +191,12 @@ Always include a __typename so the variant can be discriminated.
 """
 union AcceptShoppingListInviteResult = AcceptShoppingListInvitePayload | ConflictError | ForbiddenError | NotFoundError | ValidationError
 
+"""A moderator warned the recipient's account (ACCOUNT_WARNING)."""
+type AccountWarningNotificationData {
+  """The account's warnings when this one was given, this one included."""
+  warningCount: Int!
+}
+
 """
 An install's attribution labels: utm_source, utm_medium and utm_campaign. Each
 is cleaned as a name is (control characters dropped, whitespace collapsed and
@@ -468,8 +474,6 @@ enum AdjustmentKind {
   STACK_MERGE
   """An administrator destroyed the stack."""
   STACK_PURGED
-  """The legacy stack-removal marker. Only historical rows carry it."""
-  STACK_REMOVED
   """A person asked for the correction; adjustmentReason is their text."""
   USER
 }
@@ -3840,19 +3844,6 @@ type DisplayAmount {
 }
 
 """
-What every subscription event carries, whatever its domain. Each event adds
-its own subtype enum and node.
-"""
-interface DomainEvent {
-  """The user who caused the change; null for a background job"""
-  actorUserId: ID
-  """Whether the change created, updated or deleted"""
-  mutation: MutationType!
-  """When the change happened"""
-  timestamp: DateTime!
-}
-
-"""
 The pantry already holds this catalog item. `createPantryItem` without
 `forceAdd` returns it when an active stack holds the item in any unit, naming
 each one. `updatePantryItem` returns it when the write would open a second
@@ -4094,26 +4085,6 @@ input ExpirationNotifConfigInput {
   expirationDaysThreshold: Int
   expirationNotificationFrequency: ExpirationFrequency
   expirationNotifications: Boolean
-}
-
-type ExpirationNotification {
-  id: ID!
-  """The rung of the expiry reminder ladder this reminder is"""
-  notificationType: ExpirationNotificationType!
-}
-
-"""
-The expiry reminder ladder: one rung per reminder the expiry check sends. The
-app offers the rungs that carry a day count as expirationDaysThreshold
-choices, so the type stays in the schema while it does.
-"""
-enum ExpirationNotificationType {
-  EXPIRED_REMINDER
-  EXPIRES_IN_3_DAYS
-  EXPIRES_IN_7_DAYS
-  EXPIRES_TODAY
-  EXPIRES_TOMORROW
-  WEEKLY_DIGEST
 }
 
 """A weekly digest of expiring items (EXPIRY_REMINDER)."""
@@ -4462,11 +4433,6 @@ type Home {
     """Page size: default 20, at most 100"""
     first: Int
   ): HomeInviteConnection!
-  """
-  Whether this home is the current user's default home.
-  Computed per-user from UserSettings.defaultHomeId.
-  """
-  isDefault: Boolean!
   isPublic: Boolean!
   joinCode: String
   """
@@ -4482,21 +4448,6 @@ type Home {
     """Page size: default 20, at most 100"""
     first: Int
   ): MembershipConnection!
-  """
-  What this household spent, saved, wasted and paid per cooked meal over a
-  period. Readable by a member who can view the home; the waste and meal
-  figures are null for a member whose pantry view (`canViewPantry`) is off.
-  """
-  moneyReport(
-    """
-    The period, as pantry analytics read it: a preset range, or a custom
-    range running forward over at most 366 days; the last 30 days when omitted
-    """
-    filters: AnalyticsFilters
-    """The UTC bucket `spendByPeriod` is cut into"""
-    granularity: PeriodGranularity = MONTHLY
-  ): HouseholdMoneyReport!
-  myMembership: Membership
   name: String!
   """
   The home's pantries; the default one has `isDefault`. Empty for a member
@@ -4510,7 +4461,7 @@ type Home {
   ): PantryConnection!
   """
   The household's purchases, every member's: each one recorded for this home
-  (Purchase.homeId), with its buyer as `user`. Readable by any member who
+  (Purchase.homeId), with its buyer as `purchasedBy`. Readable by any member who
   can view the home, guests included, whatever their pantry view. These are
   the purchases `moneyReport` sums, so over the same period its totalCount
   equals moneyReport.purchaseCount. Only a purchase's buyer may update or
@@ -4588,41 +4539,6 @@ type HomeEdge implements Edge {
   """The Home this edge wraps."""
   node: Home!
 }
-
-"""
-Per-home event envelope: subscribe once per home and branch on subtype, then
-on node's __typename (Membership vs HomeInvite).
-"""
-type HomeEvent implements DomainEvent {
-  """
-  The user who caused the change — never the user it happened TO. Null when
-  the change was system-initiated or the acting user is unknown. For
-  suppressing the echo of your own write, prefer originatorClientId: this
-  field cannot tell your two devices apart.
-  """
-  actorUserId: ID
-  homeId: ID!
-  mutation: MutationType!
-  newRole: MembershipRole
-  node: HomeEventNode!
-  """
-  Device/client that triggered the change (for echo suppression). Compare it
-  against your own device id: a match means this event is the echo of your
-  own write. Null when no device caused the change (a background job) or the
-  request sent no device id.
-  """
-  originatorClientId: ID
-  previousRole: MembershipRole
-  subtype: HomeSubtype!
-  timestamp: DateTime!
-  updatedFields: [String!]!
-}
-
-"""
-The changed entity for a homeEvents payload: a Membership for the
-MEMBERSHIP_* subtypes, a HomeInvite for the INVITE_* subtypes.
-"""
-union HomeEventNode = HomeInvite | Membership
 
 """An invitation to join a home (HOME_INVITATION)."""
 type HomeInvitationNotificationData {
@@ -4730,18 +4646,6 @@ type HomeItemPhotoPayload {
   shoppingListItems: [ShoppingListItem!]!
 }
 
-"""Subtype discriminator for the consolidated homeEvents stream."""
-enum HomeSubtype {
-  INVITE_ACCEPTED
-  INVITE_CREATED
-  INVITE_DECLINED
-  INVITE_REVOKED
-  MEMBERSHIP_JOINED
-  MEMBERSHIP_LEFT
-  MEMBERSHIP_ROLE_CHANGED
-  MEMBERSHIP_UPDATED
-}
-
 enum HomeType {
   BOAT
   HOUSEHOLD
@@ -4770,48 +4674,6 @@ type HomeUsageStats {
   shoppingListCount: Int!
 }
 
-"""
-A household's money over a period. Every amount is per currency and rounded
-to its minor unit; currencies are never summed together or converted, and a
-currency with nothing to report is absent.
-"""
-type HouseholdMoneyReport {
-  """
-  The cooking logs that drew stock from the household's pantries. Null for a
-  member who cannot view the pantries.
-  """
-  cookedMealCount: Int
-  """
-  The value cooking drew, divided by the cooked meals that drew stock of
-  known cost in that currency. Null for a member who cannot view the pantries.
-  """
-  costPerCookedMeal: [CurrencyAmount!]
-  periodEnd: DateTime!
-  periodStart: DateTime!
-  """Its purchases in the period, priced or not"""
-  purchaseCount: Int!
-  """
-  The discounts recorded on its purchases, and its receipts' order-level discounts
-  """
-  savings: [CurrencyAmount!]!
-  """What the household paid: the totals of its priced purchases"""
-  spend: [CurrencyAmount!]!
-  """Spend per top-level category; the entries add up to `spend`"""
-  spendByCategory: [HouseholdSpendCategory!]!
-  """Spend per bucket of the requested granularity, oldest first"""
-  spendByPeriod: [HouseholdSpendPeriod!]!
-  """Spend per store; the entries add up to `spend`"""
-  spendByStore: [HouseholdSpendStore!]!
-  """The purchases recorded with no price: they add nothing to `spend`"""
-  unpricedPurchaseCount: Int!
-  """
-  What the stock wasted from the household's pantries was worth, at the cost
-  of the batches it came from; stock of unknown cost adds nothing. Null for a
-  member who cannot view the pantries.
-  """
-  wasteValue: [CurrencyAmount!]
-}
-
 type HouseholdPaidPrice {
   basis: PriceBasis
   """The price per kg, L or each, when the pack's facts allowed it"""
@@ -4832,32 +4694,6 @@ type HouseholdPriceSummary {
   lastPaid: HouseholdPaidPrice
   """Null below minimumObservations days; a sale price never counts"""
   usual: HouseholdUsualPrice
-}
-
-"""A household's spend on one top-level category."""
-type HouseholdSpendCategory {
-  """
-  The top-level category; null for purchases whose item has no category, and for a category the reader may not see, whose spend still counts
-  """
-  category: Category
-  spend: [CurrencyAmount!]!
-}
-
-"""A household's spend in one period bucket."""
-type HouseholdSpendPeriod {
-  """
-  The bucket's UTC key, not display text: YYYY-MM-DD for DAILY, YYYY-MM-DD of
-  the ISO week's Monday for WEEKLY, and YYYY-MM for MONTHLY.
-  """
-  period: String!
-  spend: [CurrencyAmount!]!
-}
-
-"""A household's spend at one store."""
-type HouseholdSpendStore {
-  spend: [CurrencyAmount!]!
-  """The store; null for purchases that name none"""
-  store: Store
 }
 
 """
@@ -6725,46 +6561,6 @@ type MealPlanEdge implements Edge {
   node: MealPlan!
 }
 
-"""
-Real-time notification for shared meal-plan and meal-template mutations within
-a home. Lets collaborating clients stay in sync via push instead of polling;
-discriminate by subtype (and node's __typename) to interpret the payload.
-Only home-shared plans/templates (homeId set) are pushed — personal ones need
-no collaboration channel.
-"""
-type MealPlanEvent implements DomainEvent {
-  """
-  The user who caused the change — never the user it happened TO. Null when
-  the change was system-initiated (a background job) or the acting user is
-  unknown. For suppressing the echo of your own write, prefer
-  originatorClientId: this field cannot tell your two devices apart.
-  """
-  actorUserId: ID
-  homeId: ID!
-  """Set for MEAL_PLAN_CHANGED / MEAL_PLAN_ITEM_CHANGED events."""
-  mealPlanId: ID
-  mutation: MutationType!
-  node: MealPlanEventNode
-  """
-  Device/client that triggered the change (for echo suppression). Compare it
-  against your own device id: a match means this event is the echo of your
-  own write. Null when no device caused the change (a background job) or the
-  request sent no device id.
-  """
-  originatorClientId: ID
-  subtype: MealPlanSubtype!
-  """Set for MEAL_TEMPLATE_CHANGED / MEAL_TEMPLATE_ITEM_CHANGED events."""
-  templateId: ID
-  timestamp: DateTime!
-  updatedFields: [String!]!
-}
-
-"""
-The entity a meal-plan event refers to. Branch on __typename to learn which
-part of the plan or template changed.
-"""
-union MealPlanEventNode = MealPlan | MealPlanItem | MealTemplate | MealTemplateItem
-
 input MealPlanFilters {
   """Only plans that start on or before this day"""
   endDate: LocalDate
@@ -6907,30 +6703,6 @@ type MealPlanReminderNotificationData {
   mealCount: Int!
   """Each planned meal."""
   meals: [NotificationPlannedMeal!]!
-}
-
-"""
-Subtype discriminator for meal-plan / meal-template collaboration events.
-"""
-enum MealPlanSubtype {
-  """
-  A shared meal plan was created, updated, or soft-deleted. node is a MealPlan.
-  """
-  MEAL_PLAN_CHANGED
-  """
-  A meal plan item was created, updated, or deleted. node is a MealPlanItem.
-  """
-  MEAL_PLAN_ITEM_CHANGED
-  """
-  A shared meal template was created, updated, or soft-deleted. node is a
-  MealTemplate.
-  """
-  MEAL_TEMPLATE_CHANGED
-  """
-  A meal template item was added, updated, or removed. node is a
-  MealTemplateItem.
-  """
-  MEAL_TEMPLATE_ITEM_CHANGED
 }
 
 enum MealPlanType {
@@ -7531,21 +7303,6 @@ enum ModerationContentType {
   PROFILE
   RECIPE
   RECIPE_REVIEW
-}
-
-"""
-Who or what put a moderation state in force, for client copy. A value is
-listed only once some path emits it.
-"""
-enum ModerationReasonCode {
-  """
-  The failed-login lockout suspended the account. Temporary: it lifts when the lockout window lapses.
-  """
-  FAILED_LOGIN_ATTEMPTS
-  """
-  A moderator imposed it. The accompanying reason text, when present, is the moderator's own words.
-  """
-  MODERATOR
 }
 
 enum ModerationRestriction {
@@ -8327,7 +8084,7 @@ type Mutation {
   """
   Turn the caller's own dietary sharing with a home on or off; any member, guests included. No ACTIVE
   membership is a ForbiddenError. An unchanged value or a spent idempotencyKey writes nothing and answers
-  the membership as it stands; a change is announced on homeEvents as MEMBERSHIP_UPDATED.
+  the membership as it stands; a change reaches the home's change feed with the home's dietaryNeeds.
   """
   updateDietarySharing(input: UpdateDietarySharingInput!): UpdateDietarySharingResult!
   """Update an external source mapping."""
@@ -8464,40 +8221,6 @@ type Mutation {
   Only the targeted batch is zeroed out; other batches remain active.
   """
   wastePantryItemBatch(input: WastePantryItemBatchInput!): WastePantryItemBatchResult!
-}
-
-"""
-Describes the type of mutation that triggered a real-time subscription event
-"""
-enum MutationType {
-  """A new collaborator was added to a shared resource"""
-  COLLABORATOR_ADDED
-  """A collaborator was removed from a shared resource"""
-  COLLABORATOR_REMOVED
-  """A resource was marked as completed"""
-  COMPLETED
-  """A new resource was created"""
-  CREATED
-  """A resource was deleted or soft-deleted"""
-  DELETED
-  """Multiple items were cleared from a list in a single batch operation"""
-  ITEMS_BATCH_CLEARED
-  """A new item was added to a list or collection"""
-  ITEM_ADDED
-  """An item was marked as completed or purchased"""
-  ITEM_COMPLETED
-  """An item was removed from a list or collection"""
-  ITEM_REMOVED
-  """A previously completed item was reverted to an active state"""
-  ITEM_UNCOMPLETED
-  """An existing item within a list was modified"""
-  ITEM_UPDATED
-  """Resources were folded into one: the event's node is the survivor"""
-  MERGED
-  """The status of a resource changed"""
-  STATUS_CHANGED
-  """An existing resource was modified"""
-  UPDATED
 }
 
 """
@@ -8661,7 +8384,7 @@ plus an authored row's details and a test's request. Every figure is the one
 stored when the notification was sent, never recomputed. A client handles a
 member its build does not know by rendering from `type`.
 """
-union NotificationData = AuthoredNotificationData | CollaborationAcceptedNotificationData | CollaborationDeclinedNotificationData | CollaborationInviteNotificationData | CollaboratorPermissionsUpdatedNotificationData | CollaboratorRemovedNotificationData | CollaboratorRoleChangedNotificationData | CookingReminderNotificationData | ExpiryDigestNotificationData | ExpiryReminderNotificationData | HomeInvitationNotificationData | ListReminderNotificationData | ListUpdatedNotificationData | LowStockNotificationData | MealPlanReminderNotificationData | MonthlyReportNotificationData | PantryChangeNotificationData | PantryWeeklyDigestNotificationData | RecipeRecommendationsNotificationData | RunningLowNotificationData | SharedListChangedNotificationData | TestNotificationData
+union NotificationData = AccountWarningNotificationData | AuthoredNotificationData | CollaborationAcceptedNotificationData | CollaborationDeclinedNotificationData | CollaborationInviteNotificationData | CollaboratorPermissionsUpdatedNotificationData | CollaboratorRemovedNotificationData | CollaboratorRoleChangedNotificationData | CookingReminderNotificationData | ExpiryDigestNotificationData | ExpiryReminderNotificationData | HomeInvitationNotificationData | ListReminderNotificationData | ListUpdatedNotificationData | LowStockNotificationData | MealPlanReminderNotificationData | MonthlyReportNotificationData | PantryChangeNotificationData | PantryWeeklyDigestNotificationData | RecipeRecommendationsNotificationData | RunningLowNotificationData | SharedListChangedNotificationData | TestNotificationData
 
 """
 One Notification in a paginated result, paired with the cursor that identifies its
@@ -8672,35 +8395,6 @@ type NotificationEdge implements Edge {
   cursor: String!
   """The Notification this edge wraps."""
   node: Notification!
-}
-
-"""
-Notification event envelope: subscribe once and branch on
-subtype rather than opening a stream per event kind.
-READ / DISMISSED are derived from the notification's status on update, so
-read-state and dismissal transitions arrive on this stream too. Bulk
-operations arrive as a single BULK_READ / BULK_CLEARED / BULK_EXPIRED event.
-"""
-type NotificationEvent implements DomainEvent {
-  """
-  The user who caused the change — never the user it happened TO. Null when
-  the change was system-initiated or the acting user is unknown.
-  """
-  actorUserId: ID
-  """
-  Number of notifications affected by an aggregate subtype (BULK_READ /
-  BULK_CLEARED / BULK_EXPIRED). Null for per-entity subtypes.
-  """
-  affectedCount: Int
-  mutation: MutationType!
-  """
-  The changed notification for per-entity subtypes. Null for the aggregate
-  subtypes (BULK_READ / BULK_CLEARED / BULK_EXPIRED), which describe a
-  set-based mutation with no single node — read affectedCount instead.
-  """
-  node: Notification
-  subtype: NotificationSubtype!
-  timestamp: DateTime!
 }
 
 input NotificationFilters {
@@ -8923,21 +8617,6 @@ enum NotificationStatus {
 }
 
 """
-Subtype of a notificationEvents event. BULK_READ, BULK_CLEARED and
-BULK_EXPIRED arrive once per set-based operation, with affectedCount and a
-null node. BULK_EXPIRED is the system-expiry counterpart to BULK_CLEARED.
-"""
-enum NotificationSubtype {
-  BULK_CLEARED
-  BULK_EXPIRED
-  BULK_READ
-  CREATED
-  DISMISSED
-  READ
-  UPDATED
-}
-
-"""
 The signed-in caller's notification badge. id is the caller's user id, so a
 client keys one badge per user.
 """
@@ -8951,6 +8630,8 @@ type NotificationSummary {
 
 """Identifies the category of a notification sent to a user"""
 enum NotificationType {
+  """A moderator warned the recipient's account; no preference turns it off"""
+  ACCOUNT_WARNING
   """A collaborator accepted a shopping list invitation"""
   COLLABORATION_ACCEPTED
   """A collaborator declined a shopping list invitation"""
@@ -9381,11 +9062,6 @@ type Pantry {
   location: String
   name: String!
   """
-  Counts for this pantry. today is the viewer's calendar date, which the
-  expiring and expired counts are judged on.
-  """
-  stats(today: LocalDate!): PantryStats!
-  """
   The stacks most worth a "still have it?" check for the caller's date:
   active stacks that hold stock and are LOW or MEDIUM, LOW first, then the
   longest unconfirmed, then by id. Answer them with recordPantryStockCheck.
@@ -9462,43 +9138,6 @@ type PantryEdge implements Edge {
   """The Pantry this edge wraps."""
   node: Pantry!
 }
-
-"""
-Real-time notification for pantry domain mutations.
-Clients subscribe once per pantry; the subtype field routes payload interpretation.
-"""
-type PantryEvent implements DomainEvent {
-  """
-  The user who caused the change — never the user it happened TO. Null when
-  the change was system-initiated (a background job) or the acting user is
-  unknown. For suppressing the echo of your own write, prefer
-  originatorClientId: this field cannot tell your two devices apart.
-  """
-  actorUserId: ID
-  """
-  Set when mutation is MERGED: the stacks folded into node. Each id now reads
-  as node through pantryItem(id:), and a use or restock naming one lands on it.
-  """
-  mergedIds: [ID!]
-  mutation: MutationType!
-  node: PantryEventNode!
-  """
-  Device/client that triggered the change (for echo suppression). Compare it
-  against your own device id: a match means this event is the echo of your
-  own write. Null when no device caused the change (a background job) or the
-  request sent no device id.
-  """
-  originatorClientId: ID
-  pantryId: ID!
-  subtype: PantrySubtype!
-  timestamp: DateTime!
-}
-
-"""
-The entity a pantry event refers to. Branch on __typename to learn which
-part of the pantry changed.
-"""
-union PantryEventNode = ExpirationNotification | Pantry | PantryItem | PantryItemUsage
 
 """One stack in a pantry: one catalog item, in one unit."""
 type PantryItem {
@@ -9936,10 +9575,9 @@ input PantryItemFilters {
   zero is not expiring.
   
   Has NO lower bound, so ALREADY-EXPIRED items are included. This is a
-  deliberate superset of PantryStats.expiringCount, which starts at today;
-  PantryStats.expiredCount covers the difference. Clients that want both an
-  Expiring and an Expired section split this one page by date: expired is
-  an expiry date before today. A stack dated by a LONG_LIFE_ESTIMATE is
+  deliberate superset of PantryStats.expiringCount, which starts at today.
+  Clients that want both an Expiring and an Expired section split this one
+  page by date: expired is an expiry date before today. A stack dated by a LONG_LIFE_ESTIMATE is
   never selected, as the stats never count one.
   """
   expiringSoon: Boolean
@@ -10098,7 +9736,7 @@ type PantryItemUsage {
   """
   purpose: UsagePurpose!
   """
-  How much stock moved, in usageUnit, before any conversion to the stack's tracking unit . Greater than zero (a STACK_REMOVED row may record 0); purpose says which way it moved.
+  How much stock moved, in usageUnit, before any conversion to the stack's tracking unit. Greater than zero; purpose says which way it moved.
   """
   quantityUsed: Float!
   """
@@ -10113,7 +9751,7 @@ type PantryItemUsage {
   """
   The name of the stack's tracking unit when the row was recorded; quantityUsed is in usageUnit, which can differ
   """
-  unitName: String
+  unitName: String!
   """
   What recorded the row: RECIPE_AUTO for a deduction made automatically when a recipe was cooked, WASTE for any waste, MANUAL for everything else. RECIPE_MANUAL and TRANSFER are never written.
   """
@@ -10180,32 +9818,6 @@ input PantryItemUsageOrder {
 enum PantryItemUsageOrderField {
   """Sorts by when the movement happened"""
   USED_AT
-}
-
-type PantryStats {
-  activeItems: Int!
-  """
-  Items you still have whose expiry date is before today. An item is
-  expired from the day after its expiry date. Counts LABEL and
-  PERISHABLE_ESTIMATE dates; a LONG_LIFE_ESTIMATE never counts.
-  """
-  expiredCount: Int!
-  """
-  Items you still have whose expiry date is between today and seven days
-  from today, both included. An item dated today is expiring, not expired.
-  Counts LABEL and PERISHABLE_ESTIMATE dates; a LONG_LIFE_ESTIMATE never counts.
-  """
-  expiringCount: Int!
-  lowStockCount: Int!
-  storageLocationCounts: [StorageLocationCount!]!
-  storageStateCounts: StorageStateCounts
-  totalItems: Int!
-  """
-  Value of the stock whose cost is known, summed over the pantry's items.
-  Null when nothing is costed, and when those values are in more than one
-  currency: a sum across currencies is not a value.
-  """
-  totalValue: CurrencyAmount
 }
 
 """One answer about one stack in recordPantryStockCheck"""
@@ -10282,30 +9894,6 @@ type PantryStockConfidence {
   instants, so it can be a day off at a time-zone edge.
   """
   runOutOn: LocalDate
-}
-
-"""Subtype discriminator for pantry domain events."""
-enum PantrySubtype {
-  """
-  A new expiration notification was created by the background
-  expiration-check job. node is an ExpirationNotification.
-  """
-  EXPIRATION_NOTIFICATION_CREATED
-  """
-  An expiration notification was marked as read by the user.
-  node is an ExpirationNotification.
-  """
-  EXPIRATION_NOTIFICATION_READ
-  """Pantry item created, updated, or soft-deleted"""
-  ITEM_CHANGED
-  """Item quantity fell below minimum threshold"""
-  LOW_STOCK_ALERT
-  """Pantry metadata changed (name, description, settings)"""
-  PANTRY_UPDATED
-  """Pantry item usage recorded (consume, restock, adjust)"""
-  USAGE_CHANGED
-  """Item marked as waste or discarded"""
-  WASTE_ALERT
 }
 
 """Source of a pantry item suggestion"""
@@ -13853,6 +13441,20 @@ type SessionTokens {
   refreshToken: String!
 }
 
+"""A receipt parse or recipe capture that finished."""
+type SettledWork {
+  id: ID!
+  type: SettledWorkType!
+}
+
+"""The kind of work a WORK_SETTLED poke names."""
+enum SettledWorkType {
+  """A receipt parse, read through receiptParse(id:)"""
+  RECEIPT_PARSE
+  """A recipe capture, read through recipeCapture(id:)"""
+  RECIPE_CAPTURE
+}
+
 """
 A shareable deep link expressed in both forms so clients can choose:
 - universal: an https:// Universal Link / App Link (opens the installed app,
@@ -14291,52 +13893,6 @@ type ShoppingListEdge implements Edge {
   node: ShoppingList!
 }
 
-"""
-Real-time notification for shopping list domain mutations.
-Clients subscribe once per list (or once for all their lists via
-myShoppingListsEvents); the subtype field routes payload interpretation.
-"""
-type ShoppingListEvent implements DomainEvent {
-  """
-  The user who caused the change — never the user it happened TO. Null when
-  the change was system-initiated (a background job) or the acting user is
-  unknown. For suppressing the echo of your own write, prefer
-  originatorClientId: this field cannot tell your two devices apart.
-  """
-  actorUserId: ID
-  """IDs of items that were cleared (ITEMS_BATCH_CLEARED only)."""
-  clearedItemIds: [ID!]
-  listId: ID!
-  mutation: MutationType!
-  """
-  The affected resource: ShoppingList for LIST_UPDATED / STATUS_CHANGED,
-  ShoppingListItem for ITEMS_CHANGED. Null for ITEMS_BATCH_CLEARED
-  (use clearedItemIds). For STATUS_CHANGED, read the new status from
-  node.status.
-  """
-  node: ShoppingListEventNode
-  """
-  Device/client that triggered the change (for echo suppression). Compare it
-  against your own device id: a match means this event is the echo of your
-  own write. Null when no device caused the change (a background job) or the
-  request sent no device id.
-  """
-  originatorClientId: ID
-  subtype: ShoppingListSubtype!
-  timestamp: DateTime!
-  """
-  Names of the fields that changed (LIST_UPDATED / STATUS_CHANGED /
-  ITEMS_CHANGED). Empty when not applicable.
-  """
-  updatedFields: [String!]!
-}
-
-"""
-The entity a shopping-list event refers to. Branch on __typename to learn
-which part of the list changed.
-"""
-union ShoppingListEventNode = ShoppingList | ShoppingListCollaborator | ShoppingListItem
-
 input ShoppingListFilters {
   isDefault: Boolean
   isRecurring: Boolean
@@ -14415,7 +13971,7 @@ type ShoppingListItem {
   purchaseInfo: ShoppingListItemPurchaseInfo!
   """
   This line's purchases the caller may see, whoever bought them, each with its
-  buyer as `user`: their own, those recorded for a household they are an
+  buyer as `purchasedBy`: their own, those recorded for a household they are an
   active member of (Purchase.homeId), and, for one naming no household, those
   on a personal list they take part in. A viewer who opened a public list by
   its share code without joining sees none. purchaseHistory counts this same
@@ -14650,26 +14206,6 @@ type ShoppingListStoreSavings {
 
 input ShoppingListStoreSavingsInput {
   shoppingListId: ID!
-}
-
-"""
-Subtype discriminator for shopping list domain events.
-Values match the client-side changeType contract.
-"""
-enum ShoppingListSubtype {
-  """
-  A collaborator on the list was added, updated, or removed.
-  node is a ShoppingListCollaborator; branch on collaborator.status.
-  """
-  COLLABORATION_CHANGED
-  """Multiple items cleared from the list in one operation"""
-  ITEMS_BATCH_CLEARED
-  """Shopping list item created, updated, or deleted"""
-  ITEMS_CHANGED
-  """Shopping list metadata changed (name, settings, etc.)"""
-  LIST_UPDATED
-  """Shopping list status changed (ACTIVE / COMPLETED / etc.)"""
-  STATUS_CHANGED
 }
 
 """
@@ -14930,8 +14466,6 @@ type StorageLocation {
   capacityUnit: String
   """Optional color code (hex) for UI display"""
   color: String
-  """Current count of items stored in this location"""
-  currentItemCount: Int!
   """Optional description or notes about this location"""
   description: String
   """ID of the home this storage location belongs to"""
@@ -14984,14 +14518,6 @@ type StorageLocationConnection implements Connection {
   totalCountCapped: Boolean!
 }
 
-"""Count of pantry items in a specific storage location."""
-type StorageLocationCount {
-  itemCount: Int!
-  name: String!
-  storageLocationId: ID!
-  type: StorageType!
-}
-
 """
 One StorageLocation in a paginated result, paired with the cursor that identifies its
 position. Pass the cursor as "after" to resume from just past this edge.
@@ -15023,27 +14549,6 @@ enum StorageState {
   NONE
   """Refrigerated temperature (typically 1-4°C / 34-39°F)"""
   REFRIGERATED
-}
-
-"""
-Counts of pantry items grouped by storage state.
-Always reflects the full pantry (not affected by itemsConnection filters).
-"""
-type StorageStateCounts {
-  """
-  Count of items with storageState = AMBIENT — shelf-stable, chosen.
-  Does NOT include NONE; see the none field.
-  """
-  ambient: Int!
-  """Count of items with storageState = FROZEN"""
-  frozen: Int!
-  """
-  Count of items with no storage state chosen. Distinct from AMBIENT: nobody
-  said where this lives, rather than somebody saying it needs no cold chain.
-  """
-  none: Int!
-  """Count of items with storageState = REFRIGERATED"""
-  refrigerated: Int!
 }
 
 """Type of storage location"""
@@ -15411,72 +14916,18 @@ input StoreSkuOpsInput {
 
 type Subscription {
   """
-  Per-home event stream (membership changes + home-invite
-  changes). Subscribe once per home and branch on subtype, then on node's
-  __typename (Membership vs HomeInvite).
-  """
-  homeEvents(
-    """The home to watch"""
-    homeId: ID!
-  ): HomeEvent!
-  """
-  Subscribe to all shared meal-plan and meal-template collaboration events for
-  a home. Discriminate by subtype: MEAL_PLAN_CHANGED, MEAL_PLAN_ITEM_CHANGED,
-  MEAL_TEMPLATE_CHANGED, MEAL_TEMPLATE_ITEM_CHANGED. Caller must be a member of
-  the home.
-  """
-  mealPlanEvents(
-    """The home whose meal plans to watch"""
-    homeId: ID!
-  ): MealPlanEvent!
-  """
-  Subscribe to all shopping list domain events across all of the current
-  user's shopping lists. One subscription covers every list the user can
-  access; listId names the list an event is for. Discriminate by subtype:
-  LIST_UPDATED, STATUS_CHANGED, ITEMS_CHANGED, ITEMS_BATCH_CLEARED,
-  COLLABORATION_CHANGED.
-  """
-  myShoppingListsEvents: ShoppingListEvent!
-  """
   One subscription for every scope the caller reaches. SCOPE_CHANGED says to
-  pull unless its cursor is the one you hold, and REACH_CHANGED says to read
-  syncScopes, and arrives even after your access ended. Delivery is
-  best-effort, and pulling on connect covers anything missed.
+  pull unless its cursor is the one you hold, REACH_CHANGED says to read
+  syncScopes, and arrives even after your access ended, and WORK_SETTLED
+  names your work that finished. Delivery is best-effort, and pulling on
+  connect covers anything missed.
   """
   mySyncPokes(
     """
-    The kinds to hear of. A client that sends none stays on shopping lists. REACH_CHANGED names no scope, so it arrives whichever kinds you name
+    The kinds to hear of. A client that sends none stays on shopping lists. REACH_CHANGED and WORK_SETTLED name no scope, so they arrive whichever kinds you name
     """
     kinds: [SyncScopeKind!] = [SHOPPING_LIST]
   ): SyncPoke!
-  """
-  Notification event stream for the current user (created,
-  updated, read, dismissed). Subscribe once and branch on subtype. Always
-  scoped to the authenticated user.
-  """
-  notificationEvents: NotificationEvent!
-  """
-  Subscribe to all pantry domain events for a single pantry.
-  Discriminate by subtype: PANTRY_UPDATED, ITEM_CHANGED, USAGE_CHANGED,
-  LOW_STOCK_ALERT, WASTE_ALERT, EXPIRATION_NOTIFICATION_CREATED,
-  EXPIRATION_NOTIFICATION_READ.
-  An event whose node is an ExpirationNotification reaches only that
-  reminder's owner; every other event reaches everyone who can view the pantry.
-  """
-  pantryEvents(
-    """The pantry to watch"""
-    pantryId: ID!
-  ): PantryEvent!
-  """
-  Per-user event stream (account update, profile change,
-  home/shopping-list membership and moderation lifecycle transitions, and a
-  receipt parse or recipe capture settling). Subscribe once and branch on
-  subtype.
-  """
-  userEvents(
-    """The user to watch: yourself, or anyone for an admin or moderator"""
-    userId: ID!
-  ): UserEvent!
 }
 
 """
@@ -15592,7 +15043,7 @@ input SyncChangesInput {
 }
 
 """A row a sync page can carry."""
-union SyncEntity = BrandList | BrandListEntry | DietaryRestriction | DismissedSuggestion | Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | Recipe | RecipeIngredient | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation | Store | User | UsualStore
+union SyncEntity = BrandList | BrandListEntry | DietaryRestriction | DismissedSuggestion | Home | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | Pantry | PantryItem | PantryItemBatch | Recipe | RecipeIngredient | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation | Store | User | UsualStore
 
 """What changed in one scope since a cursor."""
 type SyncPage {
@@ -15652,9 +15103,11 @@ type SyncPoke {
   originOperationId: ID
   """
   The scope that changed and a cursor at or past the change. Null on
-  REACH_CHANGED, which names no scope: read syncScopes instead.
+  REACH_CHANGED and WORK_SETTLED, which name no scope.
   """
   scope: SyncScope
+  """The work that finished, on WORK_SETTLED; null on every other kind."""
+  work: SettledWork
 }
 
 """What a poke asks of a client."""
@@ -15663,6 +15116,10 @@ enum SyncPokeKind {
   REACH_CHANGED
   """A scope changed: pull it unless the poke's cursor is the one you hold"""
   SCOPE_CHANGED
+  """
+  Work of yours finished, in whatever status: read the work it names once
+  """
+  WORK_SETTLED
 }
 
 """A row that left the scope since the cursor, with no data of its own."""
@@ -17761,72 +17218,6 @@ type User {
   ): ShoppingListConnection!
 }
 
-"""
-Per-user event envelope. Discriminate by subtype; branch on
-node's __typename for ACCOUNT_UPDATED / PROFILE_CHANGED and read
-parents / reason / warningCount for the lifecycle subtypes.
-"""
-type UserEvent implements DomainEvent {
-  """
-  The user who caused the change — never the user it happened TO. For
-  account/profile updates this is usually the user themselves; for moderation
-  it is the moderator, and null for system actions. For suppressing the echo
-  of your own write, prefer originatorClientId: this field cannot tell your
-  two devices apart.
-  """
-  actorUserId: ID
-  """
-  The failed password attempts that triggered a FAILED_LOGIN_ATTEMPTS suspension. Null otherwise.
-  """
-  failedLoginCount: Int
-  """
-  Mutation kind for this event. UPDATED for ACCOUNT_UPDATED / PROFILE_CHANGED,
-  the moderation subtypes (BANNED / UNBANNED / SUSPENDED / UNSUSPENDED /
-  WARNED) and the *_SETTLED subtypes; CREATED for ADDED_TO_*; DELETED for
-  REMOVED_FROM_*.
-  """
-  mutation: MutationType!
-  node: UserEventNode
-  """
-  Device/client that triggered the change (for echo suppression). Compare it
-  against your own device id: a match means this event is the echo of your
-  own write. Null when no device caused the change (a background job) or the
-  request sent no device id.
-  """
-  originatorClientId: ID
-  parents: UserEventParents
-  """
-  What caused a moderation event (BANNED / UNBANNED / SUSPENDED / UNSUSPENDED
-  / WARNED). Null for every other subtype.
-  """
-  reasonCode: ModerationReasonCode
-  subtype: UserSubtype!
-  timestamp: DateTime!
-  updatedFields: [String!]!
-  userId: ID!
-  warningCount: Int
-}
-
-"""
-The changed entity for a userEvents payload. Present for ACCOUNT_UPDATED
-(User) and PROFILE_CHANGED (UserProfile); null for lifecycle subtypes,
-which carry their context on the envelope (parents / reason / warningCount).
-"""
-union UserEventNode = User | UserProfile
-
-"""
-Parent resource IDs for lifecycle subtypes. Null for ACCOUNT_UPDATED /
-PROFILE_CHANGED.
-"""
-type UserEventParents {
-  homeId: ID
-  """The receipt parse that settled, on RECEIPT_PARSE_SETTLED."""
-  receiptParseId: ID
-  """The recipe capture that settled, on RECIPE_CAPTURE_SETTLED."""
-  recipeCaptureId: ID
-  shoppingListId: ID
-}
-
 """Sub-input for notification settings within user settings"""
 input UserNotificationSettingsInput {
   """
@@ -17959,33 +17350,6 @@ type UserSettings {
   updatedAt: DateTime!
   """The account these settings belong to"""
   user: User!
-}
-
-"""
-Subtype discriminator for the userEvents stream: the account and profile
-updates, plus every per-user lifecycle transition (home and shopping-list
-membership, moderation).
-"""
-enum UserSubtype {
-  ACCOUNT_UPDATED
-  ADDED_TO_HOME
-  ADDED_TO_SHOPPING_LIST
-  BANNED
-  PROFILE_CHANGED
-  """
-  A receipt parse of yours finished, in whatever status: read it once (parents.receiptParseId).
-  """
-  RECEIPT_PARSE_SETTLED
-  """
-  A recipe capture of yours finished, in whatever status: read it once (parents.recipeCaptureId).
-  """
-  RECIPE_CAPTURE_SETTLED
-  REMOVED_FROM_HOME
-  REMOVED_FROM_SHOPPING_LIST
-  SUSPENDED
-  UNBANNED
-  UNSUSPENDED
-  WARNED
 }
 
 """
