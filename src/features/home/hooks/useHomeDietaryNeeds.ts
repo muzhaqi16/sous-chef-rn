@@ -70,23 +70,29 @@ export function useHomeDietaryNeeds(homeId: string) {
   const { t } = useTranslation();
   const { needs: shared, loading, refetch } = useHomeDietaryNeedsRead(homeId);
 
-  const members: MemberDietaryNeeds[] = (shared ?? []).map(
-    ({ membership, restrictions }) => ({
-      membershipId: membership.id,
-      userId: membership.userId,
-      role: membership.role,
-      displayName: membership.displayName,
-      groups: GROUP_ORDER.map(group => ({
-        group,
-        needs: restrictions
-          .filter(restriction => groupOf(restriction) === group)
-          .map(restriction => ({
-            id: restriction.id,
-            label: restrictionLabel(restriction, t),
-            severity: restriction.severity,
-          })),
-      })).filter(({ needs }) => needs.length > 0),
-    }),
+  // A member shows once their row lands, with the name it holds now.
+  const members: MemberDietaryNeeds[] = (shared ?? []).flatMap(
+    ({ membership, restrictions }) =>
+      membership
+        ? [
+            {
+              membershipId: membership.id,
+              userId: membership.userId,
+              role: membership.role,
+              displayName: membership.displayName,
+              groups: GROUP_ORDER.map(group => ({
+                group,
+                needs: restrictions
+                  .filter(restriction => groupOf(restriction) === group)
+                  .map(restriction => ({
+                    id: restriction.id,
+                    label: restrictionLabel(restriction, t),
+                    severity: restriction.severity,
+                  })),
+              })).filter(({ needs }) => needs.length > 0),
+            },
+          ]
+        : [],
   );
 
   const state = useDataState({

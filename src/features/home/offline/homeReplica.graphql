@@ -2,7 +2,7 @@
 # (API contract, 2026-12-01): its stored columns and the server's dietary
 # needs, every active membership with its person's public card, and its
 # storage locations. Invites, the join link and the counts the device derives
-# are not here. Apart from the Apollo path's `homeFeed.graphql` until it goes.
+# are not here.
 query HomeReplicaChanges($input: SyncChangesInput!) {
   syncChanges(input: $input) {
     scope {
@@ -25,12 +25,11 @@ query HomeReplicaChanges($input: SyncChangesInput!) {
         createdAt
         updatedAt
         dietaryNeeds {
+          # The card is the scope's membership row: a change to it restates
+          # that row, never this home's.
           membership {
             version
             id
-            userId
-            role
-            displayName
           }
           restrictions {
             id
@@ -124,12 +123,11 @@ query HomeReplicaSnapshot($input: SyncSnapshotInput!) {
         createdAt
         updatedAt
         dietaryNeeds {
+          # The card is the scope's membership row: a change to it restates
+          # that row, never this home's.
           membership {
             version
             id
-            userId
-            role
-            displayName
           }
           restrictions {
             id

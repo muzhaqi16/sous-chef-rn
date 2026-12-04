@@ -120,7 +120,7 @@ export const useDefaultHome = () => {
   })();
 
   // The selected PANTRY must belong to the selected HOME: a cold start can
-  // restore a pantry from a home the user left, and `GetPantry` would read it.
+  // restore a pantry from a home the user left, and the pantry read would take it.
   // Judged only on a complete connection: empty means "not loaded", not "absent".
   const selectedHome = homesList.find(h => h.id === selectedHomeId);
   const selectedHomePantries = selectedHome?.pantries ?? [];

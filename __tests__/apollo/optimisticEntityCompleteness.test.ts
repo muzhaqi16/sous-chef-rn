@@ -63,7 +63,7 @@ import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import * as cacheUpdaters from '#apollo/utils/cacheUpdaters';
 import { InviteToHomeDocument } from '#operations/home/home.generated';
-import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
+import { HomeInviteSurfaceDocument } from '#features/home/components/useHomeInviteSurface.generated';
 import {
   AddRecipeToFavoritesDocument,
   GetRecipeDocument,
@@ -788,7 +788,7 @@ describe('optimistic entity completeness', () => {
       expectWriterCoversReader(
         InviteToHomeDocument,
         'homeInvite',
-        GetHomeDocument,
+        HomeInviteSurfaceDocument,
         'HomeInvite',
         'invitesConnection',
       );

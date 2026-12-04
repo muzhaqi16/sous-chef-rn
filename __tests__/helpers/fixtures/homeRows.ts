@@ -42,7 +42,10 @@ export function holdHomes(homes: readonly HeldHome[], viewer = VIEWER): void {
         // A guest holds only the pantry rights granted to it, none by default.
         const grants = role !== MembershipRole.Guest;
         return [
-          { table: 'home', row: { __typename: 'Home', id, version: 1, name } },
+          {
+            table: 'home',
+            row: { __typename: 'Home', id, version: 1, name, dietaryNeeds: [] },
+          },
           {
             table: 'home_membership',
             row: {

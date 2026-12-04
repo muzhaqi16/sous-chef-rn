@@ -198,11 +198,6 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
     );
   }
 
-  // Edges from masked connections; node refs flow into the section's card
-  // components which call `useFragment` per row for cache-subscribed updates.
-  const memberNodes = home.membersConnection.edges.map(e => e.node);
-  const inviteNodes = home.invitesConnection.edges.map(e => e.node);
-
   const sections = [
     {
       title: t('homeDetail.sectionHomeInformation'),
@@ -275,8 +270,8 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
       title: t('homeDetail.sectionMembersInvites'),
       content: (
         <HomeMembersSection
-          members={memberNodes}
-          invites={inviteNodes}
+          members={home.members}
+          invites={home.invites}
           viewer={currentUserMembership ?? null}
           viewerUserId={currentUser?.id}
           resolveMemberLabel={member => {
@@ -308,7 +303,7 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
       ),
     },
     // Only a home with someone besides the user has dietary needs to share.
-    ...((home.membersConnection.totalCount ?? memberNodes.length) > 1
+    ...(home.members.length > 1
       ? [
           {
             title: t('homeDietaryNeeds.title'),

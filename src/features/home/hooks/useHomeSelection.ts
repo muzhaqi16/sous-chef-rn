@@ -76,7 +76,7 @@ export function useHomeSelection({
       selectedPantryId: previousPantryId,
     } = useStore.getState();
 
-    // Closed for the transition so `GetPantry` cannot fire on the outgoing id.
+    // Closed for the transition so the pantry read cannot take the outgoing id.
     setIsHomeSelectionReady(false);
     setHomeAndPantry(homeId, hintedPantryId);
 

@@ -60,8 +60,8 @@ type FilteredPantryItemsParams = {
   mode?: FilteredPantryItemsMode;
 };
 
-// Structurally compatible with the `GetPantry` node, so `usePantryManagement`
-// items flow through without casts.
+// Structurally compatible with `usePantryManagement`'s stacks, so they flow
+// through without casts.
 interface FilteredItem {
   id: string;
   /** The CATALOG item, which is what a shopping-list add sends. Not `id`. */

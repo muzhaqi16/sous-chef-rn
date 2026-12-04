@@ -43,7 +43,6 @@ import {
   PAGE_LABEL_KEYS,
   type PageName,
 } from '#features/catalog/ui/AddItemForm/fields';
-import { GetHomeDocument } from '#features/home/screens/useHomeDetailManagement.generated';
 import {
   UpdatePantryItemDocument,
   UpdatePantryItemQuantityDocument,
@@ -198,7 +197,6 @@ function renderForm({
       links: [log.link],
       operationMocks: [
         ...answers.map(answer => answer.mock),
-        recordMock(GetHomeDocument, { data: { home: { id: 'h1' } } }).mock,
         recordMock(SearchUnitsDocument, {
           dataFor: ({ query }) => searchable(query),
         }).mock,

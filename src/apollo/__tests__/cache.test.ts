@@ -37,135 +37,18 @@ const idsOf = (connection: ConnectionRead | undefined) =>
   connection?.edges.map(edge => edge.node.id);
 
 /** `<parent>(id).<field>(after:)` as a screen pages it, on a fresh cache. */
-const pagedConnection = (
-  parentType: string,
-  field: string,
-  nodeType: string,
-) => {
-  const root = parentType.charAt(0).toLowerCase() + parentType.slice(1);
-  const query = parse(
-    `query Paged($id: ID!, $after: String) { ${root}(id: $id) { id ${field}(after: $after) { ${CONNECTION} } } }`,
-  );
-  return () => {
-    const cache = makeCache();
-    const read = () =>
-      cache.readQuery<Record<string, Record<string, ConnectionRead>>>({
-        query,
-        variables: { id: 'p1' },
-      })?.[root]?.[field];
-    return {
-      write: (ids: string[], { after, ...page }: Page = {}) =>
-        seedQuery(cache, {
-          query,
-          variables: { id: 'p1', after },
-          data: {
-            [root]: {
-              __typename: parentType,
-              id: 'p1',
-              [field]: pageOf(nodeType, ids, page),
-            },
-          },
-        }),
-      ids: () => idsOf(read()),
-      pageInfo: () => read()?.pageInfo,
-    };
-  };
-};
-
 describe('makeCache', () => {
   it('returns an InMemoryCache', () => {
     expect(makeCache()).toBeInstanceOf(InMemoryCache);
   });
 });
 
-describe.each([['Home', 'storageLocationsConnection', 'StorageLocation']])(
-  '%s.%s',
-  (parentType, field, nodeType) => {
-    const open = pagedConnection(parentType, field, nodeType);
-
-    it('dedupes a row the next page restates', () => {
-      const list = open();
-      list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
-      list.write(['n2', 'n3'], { after: 'c2', endCursor: 'c3' });
-
-      expect(list.ids()).toEqual(['n1', 'n2', 'n3']);
-      expect(list.pageInfo()).toMatchObject({
-        hasNextPage: false,
-        endCursor: 'c3',
-      });
-    });
-
-    it('keeps the later pages when page 1 is refetched with more to come', () => {
-      const list = open();
-      list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
-      list.write(['n3'], { after: 'c2', endCursor: 'c3' });
-      list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
-
-      expect(list.ids()).toEqual(['n1', 'n2', 'n3']);
-      // The loaded window still ends where the last page left it.
-      expect(list.pageInfo()).toMatchObject({
-        hasNextPage: false,
-        endCursor: 'c3',
-      });
-    });
-
-    it('replaces the whole list when a refetch has no next page', () => {
-      const list = open();
-      list.write(['n1'], { hasNextPage: true, endCursor: 'c1' });
-      list.write(['n2'], { after: 'c1', endCursor: 'c2' });
-      list.write(['n1'], { endCursor: 'c1' });
-
-      expect(list.ids()).toEqual(['n1']);
-    });
-
-    // `hasNextPage` on a restated page is what a derived write refuses on.
-    it('takes the hasNextPage of a restated page that now has more', () => {
-      const list = open();
-      list.write(['n1', 'n2']);
-      list.write(['n1', 'n2'], { hasNextPage: true, endCursor: 'c2' });
-
-      expect(list.ids()).toEqual(['n1', 'n2']);
-      expect(list.pageInfo()).toMatchObject({
-        hasNextPage: true,
-        endCursor: 'c2',
-      });
-    });
-
-    it.each([
-      [
-        'keeps the held rows over an empty page with no count',
-        null,
-        ['n1', 'n2'],
-      ],
-      ['clears on an authoritatively empty page', 0, []],
-    ])('%s', (_name, totalCount, expected) => {
-      const list = open();
-      list.write(['n1', 'n2']);
-      list.write([], { totalCount });
-
-      expect(list.ids()).toEqual(expected);
-    });
-  },
-);
-
 describe('a null answer keeps what the cache holds', () => {
   const listWith = (suggestions: object | null) => ({
     shoppingList: { __typename: 'ShoppingList', id: 'list-1', suggestions },
   });
-  const homeWith = (storageLocationsConnection: object | null) => ({
-    home: { __typename: 'Home', id: 'h1', storageLocationsConnection },
-  });
 
   it.each([
-    [
-      'Home.storageLocationsConnection',
-      parse(
-        `query Locations($id: ID!) { home(id: $id) { id storageLocationsConnection(first: 20) { ${CONNECTION} } } }`,
-      ),
-      { id: 'h1' },
-      homeWith(pageOf('StorageLocation', ['s1'])),
-      homeWith(null),
-    ],
     [
       'ShoppingList.suggestions',
       parse(

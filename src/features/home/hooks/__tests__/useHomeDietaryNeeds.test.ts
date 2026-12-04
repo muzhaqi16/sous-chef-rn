@@ -13,7 +13,7 @@ import {
 import { useHomeDietaryNeeds } from '../useHomeDietaryNeeds';
 import { t } from '#i18n';
 
-/** The home held, its row stating these needs. */
+/** The home held, its row stating these needs, and each member's row. */
 const holdNeeds = (
   dietaryNeeds: {
     membership: {
@@ -33,7 +33,17 @@ const holdNeeds = (
   }[],
 ) => {
   holdHomes([{ id: 'home-1', name: 'Home' }]);
-  landListSeed({ __typename: 'Home', id: 'home-1', dietaryNeeds });
+  landListSeed({
+    __typename: 'Home',
+    id: 'home-1',
+    dietaryNeeds: dietaryNeeds.map(({ membership, restrictions }) => ({
+      membership: { id: membership.id },
+      restrictions,
+    })),
+  });
+  dietaryNeeds.forEach(({ membership }) =>
+    landListSeed({ __typename: 'Membership', homeId: 'home-1', ...membership }),
+  );
 };
 
 holdListsInReplica();
@@ -121,6 +131,34 @@ describe('useHomeDietaryNeeds', () => {
         ],
       },
     ]);
+  });
+
+  it('leaves a member out until their row lands', () => {
+    holdHomes([{ id: 'home-1', name: 'Home' }]);
+    landListSeed({
+      __typename: 'Home',
+      id: 'home-1',
+      dietaryNeeds: [
+        {
+          membership: { id: 'm-new' },
+          restrictions: [
+            {
+              id: 'r-1',
+              diet: Diet.Vegan,
+              intolerance: null,
+              healthGoal: null,
+              item: null,
+              severity: RestrictionSeverity.Preference,
+            },
+          ],
+        },
+      ],
+    });
+    const { result } = renderHookWithApollo(() =>
+      useHomeDietaryNeeds('home-1'),
+    );
+
+    expect(result.current.members).toEqual([]);
   });
 
   it('is empty, not failed, when nobody shares', () => {

@@ -39,7 +39,7 @@ export interface NavigationState {
   // Gates pantry queries to prevent race conditions on first login
   isHomeSelectionReady: boolean;
 
-  // Set to true once GetPantry first settles — gates GetCommonUnits preload
+  // Set to true once the pantry read first settles — gates GetCommonUnits preload
   isPantryQueryComplete: boolean;
 
   // User-specific navigation states

@@ -126,26 +126,6 @@ const connectionOn =
     };
   };
 
-const HOME_LOCATIONS = gql`
-  query HomeLocations($id: ID!, $after: String) {
-    home(id: $id) {
-      id
-      storageLocationsConnection(after: $after) {
-        edges {
-          node {
-            id
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-        totalCount
-      }
-    }
-  }
-`;
-
 const RECIPES = gql`
   query Recipes($after: String) {
     me {
@@ -281,13 +261,6 @@ const HOME_ROWS_SELECTING_HOME = gql`
   }
 `;
 
-const homeLocations = connectionOn({
-  query: HOME_LOCATIONS,
-  variables: { id: HOME.id },
-  parent: ['home', HOME],
-  field: 'storageLocationsConnection',
-  type: 'StorageLocation',
-});
 const recipes = connectionOn({
   query: RECIPES,
   variables: {},
@@ -340,10 +313,6 @@ const ABC_LOADED = {
 
 describe('cache pagination integration', () => {
   describe.each([
-    [
-      'Home.storageLocationsConnection (mergeConnectionByNodeId)',
-      homeLocations,
-    ],
     ['User.recipesConnection (mergeConnectionByNodeId)', recipes],
     [
       'PantryItem.usageRecordsConnection (mergeConnectionByNodeId)',

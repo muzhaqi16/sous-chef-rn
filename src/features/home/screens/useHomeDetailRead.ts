@@ -14,11 +14,9 @@ import { homeDetailOfRows } from './homeDetailOfRows';
 export function useHomeDetailRead(homeId: string) {
   const viewerId = useUserId() ?? null;
   const offline = useIsApiUnavailable();
-  const { home: row, members, pantries, notFound } = useRowHome(homeId);
+  const { home: row, members, notFound } = useRowHome(homeId);
   const surface = useHomeInviteSurface(homeId);
-  const home = row
-    ? homeDetailOfRows(row, members, pantries, surface, viewerId)
-    : null;
+  const home = row ? homeDetailOfRows(row, members, surface, viewerId) : null;
   const homeState = useDataState({
     loading: !row && !notFound && !offline,
     hasResult: !!row || notFound,
