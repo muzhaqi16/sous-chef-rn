@@ -32,8 +32,10 @@ import {
   BatchStatus,
   ExpiryKind,
   ItemCondition,
+  StorageType,
   UnitType,
 } from '#graphql/generated/schemaTypes';
+import { localStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
@@ -282,6 +284,45 @@ describe('UpdatePantryItem', () => {
       expect(batch('b-1')).toMatchObject({
         expiresOn: '2026-12-20',
         expiresAtIsManual: true,
+      });
+    });
+  });
+
+  it('shows a picked location as its row holds it', () => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'storage_location',
+          row: {
+            __typename: 'StorageLocation',
+            id: 'loc-2',
+            version: 3,
+            homeId: 'home-1',
+            name: 'Freezer',
+            type: StorageType.Freezer,
+          },
+        },
+      ],
+    });
+    const move = writeOf(
+      UpdatePantryItemDocument,
+      { input: { id: 's-1', storageLocationId: 'loc-2' } },
+      {
+        entity: { __typename: 'PantryItem', id: 's-1' },
+        fields: {
+          storageLocation: localStorageLocation(
+            { id: 'loc-2', name: 'Freezer', type: StorageType.Freezer },
+            '',
+          ),
+        },
+      },
+    );
+
+    showsAndHolds(move, () => {
+      expect(stack('s-1')?.storageLocation).toMatchObject({
+        id: 'loc-2',
+        name: 'Freezer',
+        version: 3,
       });
     });
   });

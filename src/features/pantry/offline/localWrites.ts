@@ -62,6 +62,7 @@ import {
   heldStockFields,
 } from '#entities/pantryItem/stockRows';
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
+import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { isLowOnStock } from '#entities/pantryItem/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import { columnFieldsOf } from '#replica/rowTables';
@@ -360,6 +361,15 @@ const updateItemRows: RowMutator<PantryRowInputs> = {
       entity.id,
       columnFieldsOf(PANTRY_ITEM_TABLE, fields),
     );
+    // A picked location shows as its home row holds it.
+    const picked = fields.storageLocation;
+    const location =
+      isRecord(picked) && typeof picked.id === 'string'
+        ? heldStorageLocation(edit, picked.id)
+        : null;
+    if (location) {
+      edit.patch(PANTRY_ITEM_TABLE, entity.id, { storageLocation: location });
+    }
     const stack = edit.read(PANTRY_ITEM_TABLE, entity.id);
     if (!stack) return;
     // A new minimum moves what reads as low, by the API's one rule.

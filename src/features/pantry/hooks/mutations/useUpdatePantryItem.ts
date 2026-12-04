@@ -132,11 +132,7 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
       const typedLocation = input.location.trim();
       optimisticUpdate.storageLocation =
         selectedStorageLocation || typedLocation
-          ? localStorageLocation(
-              client.cache,
-              selectedStorageLocation,
-              typedLocation,
-            )
+          ? localStorageLocation(selectedStorageLocation, typedLocation)
           : null;
     }
     if (dirtyFields.notes) optimisticUpdate.storageNotes = input.notes;
