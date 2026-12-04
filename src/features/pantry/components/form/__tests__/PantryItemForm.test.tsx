@@ -13,6 +13,7 @@ import { makeCache } from '#apollo/cache';
 import {
   landListSeed,
   type MockDataFor,
+  type MockPart,
   recordMock,
   renderWithApollo,
 } from '#/test-utils/apolloMockProvider';
@@ -54,7 +55,8 @@ import {
   GetUnitBySymbolDocument,
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
-import type { PantryItemForEditDocument } from '../usePantryItemFormData.generated';
+import type { Unmasked } from '@apollo/client';
+import type { PantryItemForm_PantryItemFragment } from '../PantryItemForm.generated';
 import { PantryItemForm } from '../PantryItemForm';
 
 // The day stays fixed: the hook's midnight timer re-arms itself.
@@ -67,9 +69,7 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-type Stack = NonNullable<
-  NonNullable<MockDataFor<typeof PantryItemForEditDocument>['pantryItem']>
->;
+type Stack = MockPart<Unmasked<PantryItemForm_PantryItemFragment>>;
 
 const KILOGRAM = asAbbreviation({
   __typename: 'Unit',

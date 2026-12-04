@@ -11,6 +11,7 @@ import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/
 import { UnitType, WasteReason } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { BatchWasteSheet } from '../BatchWasteSheet';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 const POUNDS = rankedUnit(
   { id: 'u1', symbol: 'lbs', name: 'Pounds', type: UnitType.Weight },
@@ -48,6 +49,8 @@ async function openOn(wastingBatchId: string | null) {
   );
   if (wastingBatchId) await log.landed(ConsumptionUnitsForPantryItemDocument);
 }
+
+holdListsInReplica();
 
 beforeEach(() => jest.clearAllMocks());
 

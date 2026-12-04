@@ -16,6 +16,7 @@ import {
   MembershipStatus,
 } from '#graphql/generated/schemaTypes';
 import type { HomeViewer } from '#features/home/utils/homePermissions';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 const member: HomeMemberCard_MemberFragment = {
   __typename: 'Membership',
@@ -86,6 +87,8 @@ function renderCard(
 }
 
 const memberRow = () => screen.queryByRole('button', { name: /Jane/ });
+
+holdListsInReplica();
 
 describe('HomeMemberCard', () => {
   it('offers "Make Owner" to the owner when no transfer is running', () => {

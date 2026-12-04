@@ -37,10 +37,9 @@ it('writes and sends nothing for a quantity no parser can read', async () => {
       unit: UNIT,
     },
   ]);
-  const { result } = renderHookWithApollo(
-    () => useUpdatePantryItemQuantity({}),
-    { operationMocks: [] },
-  );
+  const { result } = renderHookWithApollo(() => useUpdatePantryItemQuantity(), {
+    operationMocks: [],
+  });
 
   await act(async () => {
     await result.current.updateQuantity({
@@ -89,10 +88,9 @@ it('sets an amount stated in dozens as the pieces it stands for', async () => {
       },
     }),
   });
-  const { result } = renderHookWithApollo(
-    () => useUpdatePantryItemQuantity({}),
-    { operationMocks: [sent.mock] },
-  );
+  const { result } = renderHookWithApollo(() => useUpdatePantryItemQuantity(), {
+    operationMocks: [sent.mock],
+  });
 
   const readStock = () => heldStack('pi-1');
 

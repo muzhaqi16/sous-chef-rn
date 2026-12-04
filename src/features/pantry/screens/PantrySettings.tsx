@@ -28,8 +28,9 @@ import {
   pantrySettingsSchema,
   type PantrySettingsFormValues,
 } from './pantrySettingsFormConfig';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
-export const PantrySettings: React.FC<
+const PantrySettingsContent: React.FC<
   StaticScreenProps<
     | {
         pantryId?: string;
@@ -305,3 +306,16 @@ const styles = StyleSheet.create(theme => ({
     fontStyle: 'italic',
   },
 }));
+
+export const PantrySettings: typeof PantrySettingsContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const title = props.route.params?.pantryId
+    ? t('pantrySettings.title')
+    : t('pantrySettings.createTitle');
+  return (
+    <HeldDataGate header={{ title, back: goBack }}>
+      <PantrySettingsContent {...props} />
+    </HeldDataGate>
+  );
+};

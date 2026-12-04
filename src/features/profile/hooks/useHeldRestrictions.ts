@@ -6,7 +6,6 @@ import type {
   Intolerance,
   ReligiousDiet,
 } from '#graphql/generated/schemaTypes';
-import { HomeDietaryNeedsDocument } from '#features/home/hooks/useHomeDietaryNeeds.generated';
 import { useHomeDietaryNeedsRead } from '#features/home/hooks/useHomeDietaryNeedsRead';
 import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { useUser } from '#store/useAppStore';
@@ -44,9 +43,8 @@ export function useHeldRestrictions(homeId: string | null | undefined): {
     GetDietaryProfileDocument,
     userId ? { fetchPolicy: 'cache-first' } : skipToken,
   );
-  const shared = useHomeDietaryNeedsRead(homeId, 'cache-first');
+  const shared = useHomeDietaryNeedsRead(homeId);
   useApolloErrorLogger(GetDietaryProfileDocument, own.error);
-  useApolloErrorLogger(HomeDietaryNeedsDocument, shared.error);
 
   // `skipToken` keeps the last run's answer: with no home it is another's.
   const ownRead = userId ? own.data : undefined;

@@ -1,6 +1,5 @@
 import React from 'react';
 import { Text } from '#components/atoms/Text';
-import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
@@ -14,12 +13,13 @@ import {
   seedCache,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { UnitSystem, UnitType } from '#graphql/generated/schemaTypes';
 import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { GetPantryActionItemDocument } from '#features/pantry/components/modals/PantryActionModal.generated';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import type { PantryActionSharedState } from '#features/pantry/types';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import {
@@ -103,6 +103,8 @@ function renderModal({
     ],
   });
 }
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -276,20 +278,8 @@ describe('the header', () => {
 });
 
 describe('a stack the device does not hold', () => {
-  it('waits on it with a spinner', () => {
-    renderModal({
-      cache: seedCache([]),
-      answers: [recordMock(GetPantryActionItemDocument, { held: true })],
-    });
-
-    expect(screen.UNSAFE_getByType(ThemedActivityIndicator)).toBeTruthy();
-  });
-
-  it('offers to close while it waits, and nothing to confirm', () => {
-    renderModal({
-      cache: seedCache([]),
-      answers: [recordMock(GetPantryActionItemDocument, { held: true })],
-    });
+  it('offers to close, and nothing to confirm', () => {
+    renderModal({ cache: seedCache([]) });
 
     expect(screen.getByText('Use some')).toBeTruthy();
     expect(screen.getByLabelText(t('labels.close'))).toBeTruthy();
@@ -297,18 +287,15 @@ describe('a stack the device does not hold', () => {
     expect(screen.queryByText('Action Fields')).toBeNull();
   });
 
-  it('offers to read it again rather than opening empty', async () => {
-    const failed = recordMock(GetPantryActionItemDocument, {
-      error: new Error('network down'),
-    });
-    renderModal({ cache: seedCache([]), answers: [failed] });
-    await log.landed(GetPantryActionItemDocument);
+  it('offers to read it in again rather than opening empty', () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    renderModal({ cache: seedCache([]) });
 
     expect(screen.getByText(t('dataState.errorTitle'))).toBeTruthy();
 
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetPantryActionItemDocument, 2);
-    expect(failed.fired).toHaveLength(2);
+    expect(catchUp).toHaveBeenCalledTimes(1);
+    catchUp.mockRestore();
   });
 });
 

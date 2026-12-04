@@ -16,7 +16,6 @@ import {
   CreatePantryItemUsageDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
 import {
   ErrorCode,
   UnitType,
@@ -1087,56 +1086,6 @@ describe('restocking', () => {
     expect(refusal).toBe(t('errors.field.packageSize'));
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(result.current.restockModal.visible).toBe(true);
-  });
-
-  it('keeps the cached batches when the restock is queued offline', async () => {
-    // This mutation runs `localFirst`, so offline `queueLink` resolves it with
-    // a NULL result. Evicting there drops a field only a server response can
-    // refill — and offline there is no response, so the batch section stays
-    // empty for the rest of the session and the emptied field persists.
-    const cache = seedPantryItems();
-    seedQuery(cache, {
-      query: GetPantryItemBatchesDocument,
-      variables: { pantryItemId: 'item-1' },
-      data: {
-        __typename: 'Query',
-        pantryItem: {
-          id: 'item-1',
-          batchesConnection: {
-            __typename: 'PantryItemBatchConnection',
-            totalCount: 1,
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-            edges: [],
-          },
-        },
-      },
-    });
-    const batches = () =>
-      cache.readQuery({
-        optimistic: true,
-        query: GetPantryItemBatchesDocument,
-        variables: { pantryItemId: 'item-1' },
-      });
-    const before = batches();
-    expect(before).not.toBeNull();
-    const data: MockDataFor<typeof RestockPantryItemDocument> = {
-      restockPantryItem: null,
-    };
-    const { result } = renderActions(
-      [recordMock(RestockPantryItemDocument, { data })],
-      cache,
-    );
-
-    await restock(result, { quantity: 3 });
-
-    expect(batches()).toEqual(before);
-    expect(heldItem()).toMatchObject({ quantity: 8, heldQuantity: 8 });
-    expect(result.current.restockModal.visible).toBe(false);
-    expect(alertService.alert).not.toHaveBeenCalled();
   });
 
   it('keeps the modal open and says so when the write fails', async () => {

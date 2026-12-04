@@ -17,10 +17,7 @@ import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated
 import type { SetStockInputs } from '#features/pantry/offline/localWrites';
 import { statedAmount } from '#utils/formatQuantity';
 import { updatePantryItemQuantityWrite } from '#features/pantry/offline/localWrites';
-
-interface UseUpdatePantryItemQuantityOptions {
-  refetch?: () => void;
-}
+import { feedEngine } from '#apollo/feed/feedEngine';
 
 /** A unit as the stack's shown amount holds it, whole from the cache. */
 export type StatedUnit = NonNullable<
@@ -38,15 +35,15 @@ interface UpdateQuantityParams {
   statedIn?: StatedUnit | null;
 }
 
-export function useUpdatePantryItemQuantity({
-  refetch,
-}: UseUpdatePantryItemQuantityOptions) {
+export function useUpdatePantryItemQuantity() {
   const { t } = useTranslation();
   const client = useApolloClient();
 
   const setQuantity = useLocalWrite(updatePantryItemQuantityWrite, {
     fallback: t('errors.updateItemFailed'),
-    onConflictRefresh: refetch,
+    onConflictRefresh: () => {
+      feedEngine.catchUp();
+    },
   });
 
   /**

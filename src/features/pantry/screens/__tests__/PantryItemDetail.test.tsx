@@ -12,12 +12,11 @@ import {
   recordMock,
   renderWithApollo,
   landListSeed,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { screenShows } from '#/test-utils/cacheWaits';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { landPantry, stackRow } from '#/test-utils/fixtures/pantryFixtures';
+import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
 import {
   dropReplicaForSeeds,
   openReplicaForSeeds,
@@ -51,8 +50,6 @@ import { kitTestIDs } from '#components/testIDs';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
-import { PantryItem_ListedFragmentDoc } from '#features/pantry/cache/pantryItemListed.generated';
 import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
@@ -138,7 +135,8 @@ const VIEWER: Membership = {
   canRemoveItems: false,
 };
 
-const batchesAnswer = (
+/** A stack's batches as the feed holds them. */
+const batchRows = (
   batches: Array<{
     id: string;
     quantity: number;
@@ -146,30 +144,18 @@ const batchesAnswer = (
     totalCost?: number | null;
     createdAt?: string;
   }>,
-): MockDataFor<typeof GetPantryItemBatchesDocument> => ({
-  pantryItem: {
-    __typename: 'PantryItem',
-    id: milk.id,
-    batchesConnection: {
-      __typename: 'PantryItemBatchConnection',
-      edges: batches.map((b, index) => ({
-        __typename: 'PantryItemBatchEdge',
-        node: {
-          __typename: 'PantryItemBatch',
-          id: b.id,
-          batchNumber: index + 1,
-          quantity: b.quantity,
-          status: BatchStatus.Active,
-          costPerUnit: b.costPerUnit == null ? null : money(b.costPerUnit),
-          totalCost: b.totalCost == null ? null : money(b.totalCost),
-          createdAt: b.createdAt ?? '2026-08-01T00:00:00Z',
-          expiresOn: null,
-          netWeight: null,
-        },
-      })),
-    },
-  },
-});
+) =>
+  batches.map((b, index) => ({
+    id: b.id,
+    batchNumber: index + 1,
+    quantity: b.quantity,
+    status: BatchStatus.Active,
+    costPerUnit: b.costPerUnit == null ? null : money(b.costPerUnit),
+    totalCost: b.totalCost == null ? null : money(b.totalCost),
+    createdAt: b.createdAt ?? '2026-08-01T00:00:00Z',
+    expiresOn: null,
+    netWeight: null,
+  }));
 
 const noSuggestions: MockDataFor<typeof CatalogRecipesForItemDocument> = {
   catalogRecipesByIngredients: { matches: [] },
@@ -186,6 +172,12 @@ interface Open {
   cache?: InMemoryCache;
   /** Answers that take precedence over the ones every visit gets. */
   answers?: Array<Pick<ReturnType<typeof recordMock>, 'mock'>>;
+  /** Whether the device holds the stack's row; it does once the feed read it. */
+  held?: boolean;
+  /** The stack's row as held, where `item` does not state it. */
+  row?: ReturnType<typeof pantryItemData>['pantryItem'];
+  /** The stack's batches the device holds. */
+  batches?: Array<Record<string, unknown> & { id: string }>;
 }
 
 /** The detail as the pantry opens it, over the homes the app has read. */
@@ -196,22 +188,25 @@ function renderDetail({
   system = UnitSystem.Metric,
   cache = makeCache(),
   answers = [],
+  held = true,
+  row = pantryItemData(item).pantryItem,
+  batches = [],
 }: Open = {}) {
-  // A member's rights are their membership row, which the device holds only
-  // with the replica open: a restricted member's detail reads its rows.
-  if (membership !== OWNER) {
-    const { role, ...rights } = membership;
-    openReplicaForSeeds();
-    rowsOpen = true;
-    holdHomes([{ id: 'home-1', name: 'Home', role, rights }]);
-    landPantry({ id: 'p1', homeId: 'home-1' });
-    landListSeed([
-      {
-        ...stackRow('p1', { id: itemId, itemName: item.itemName ?? 'Milk' }),
-        expiresOn: item.expiresOn ?? null,
-      },
-    ]);
+  const { role, ...rights } = membership;
+  openReplicaForSeeds();
+  rowsOpen = true;
+  holdHomes([{ id: 'home-1', name: 'Home', role, rights }]);
+  landPantry({ id: 'p1', homeId: 'home-1' });
+  if (held) {
+    landListSeed({ ...row, pantryId: 'p1' });
   }
+  landListSeed(
+    batches.map(batch => ({
+      __typename: 'PantryItemBatch',
+      pantryItemId: itemId,
+      ...batch,
+    })),
+  );
   writeUnitSystemSettings(cache, system, system);
   return renderWithApollo(<PantryItemDetail route={{ params: { itemId } }} />, {
     cache,
@@ -219,8 +214,6 @@ function renderDetail({
     operationMocks: [
       ...answers.map(answer => answer.mock),
       recordMock(GetPantryItemDocument, { data: pantryItemData(item) }).mock,
-      recordMock(GetPantryItemBatchesDocument, { data: batchesAnswer([]) })
-        .mock,
       recordMock(CatalogRecipesForItemDocument, { data: noSuggestions }).mock,
       recordMock(MyFeatureFlagsDocument, {
         data: { me: { id: 'user-1', featureFlags: [] } },
@@ -374,6 +367,7 @@ describe('what the stack is', () => {
 describe('the states it can be in', () => {
   it('shows the screen, not the stack, while it is read', () => {
     renderDetail({
+      held: false,
       answers: [
         recordMock(GetPantryItemDocument, {
           data: pantryItemData(milk),
@@ -388,6 +382,7 @@ describe('the states it can be in', () => {
 
   it('says a stack the server holds nothing for is gone, not that it failed', async () => {
     await openDetail({
+      held: false,
       answers: [
         recordMock(GetPantryItemDocument, { data: { pantryItem: null } }),
       ],
@@ -409,7 +404,7 @@ describe('the states it can be in', () => {
         ],
       },
     };
-    await openDetail({ answers: [{ mock: refused }] });
+    await openDetail({ held: false, answers: [{ mock: refused }] });
 
     expect(screen.getByTestId(pantryTestIDs.itemHidden)).toBeTruthy();
     expect(screen.queryByTestId(kitTestIDs.stateError)).toBeNull();
@@ -427,18 +422,18 @@ describe('the states it can be in', () => {
         ],
       },
     };
-    await openDetail({ answers: [{ mock: failed }] });
+    await openDetail({ held: false, answers: [{ mock: failed }] });
 
     expect(screen.getByTestId(kitTestIDs.stateError)).toBeTruthy();
     expect(screen.getByText(t('labels.tryAgain'))).toBeTruthy();
   });
 
-  // Its read is held back until the create lands: the server has no row yet.
-  it('waits on a stack still being created, then opens it', async () => {
+  // The create wrote its row; the server is asked once the create lands.
+  it('opens a stack still being created from its row', async () => {
     unconfirmedCreates.mark('pi1');
     renderDetail();
 
-    expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeTruthy();
+    expect(screen.getAllByText('Milk').length).toBeGreaterThan(0);
 
     act(() => unconfirmedCreates.confirm('pi1'));
     await log.landed(GetPantryItemDocument);
@@ -468,47 +463,25 @@ describe('the states it can be in', () => {
     beforeEach(() => useStore.setState({ apiReachable: false }));
 
     it('says a stack the device does not hold needs a connection, never spinning', async () => {
-      await openDetail({ answers: [noServer()] });
+      await openDetail({ held: false, answers: [noServer()] });
 
       expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
     });
 
-    /** A row the list holds, never opened on this device. */
-    const heldRow = () => {
-      const cache = makeCache();
-      seedFragment(cache, {
-        fragment: PantryItem_ListedFragmentDoc,
-        fragmentName: 'pantryItem_listed',
-        data: {
-          __typename: 'PantryItem',
-          id: 'pi1',
-          itemName: 'Oat milk',
-          expiresOn: null,
-          storageLocation: { id: 'loc-1', name: 'Fridge door' },
-        },
-      });
-      return cache;
-    };
+    it('shows a stack the device holds whole', async () => {
+      await openDetail({ answers: [noServer()] });
 
-    it('shows what the list holds of a row, and says the rest needs a connection', async () => {
-      await openDetail({ cache: heldRow(), answers: [noServer()] });
-
-      expect(screen.getAllByText('Oat milk').length).toBeGreaterThan(0);
-      expect(screen.getByText('Fridge door')).toBeTruthy();
-      expect(screen.getByTestId(pantryTestIDs.itemPartial)).toBeTruthy();
+      expect(screen.getAllByText('Milk').length).toBeGreaterThan(0);
+      expect(screen.queryByTestId(pantryTestIDs.itemPartial)).toBeNull();
     });
 
     it.each([
       { who: 'someone who may edit', membership: OWNER, offered: true },
       { who: 'a viewer', membership: VIEWER, offered: false },
     ])(
-      'offers Edit on a held row to $who: $offered',
+      'offers Edit on a held stack to $who: $offered',
       async ({ membership, offered }) => {
-        await openDetail({
-          cache: heldRow(),
-          membership,
-          answers: [noServer()],
-        });
+        await openDetail({ membership, answers: [noServer()] });
 
         expect(headerAction(pantryTestIDs.itemEditButton) !== null).toBe(
           offered,
@@ -604,27 +577,9 @@ describe('discarding what has expired', () => {
   });
 
   it('is offered when an active batch is past its date', async () => {
-    const batches = recordMock(GetPantryItemBatchesDocument, {
-      data: {
-        pantryItem: {
-          id: milk.id,
-          batchesConnection: {
-            edges: [
-              {
-                node: {
-                  __typename: 'PantryItemBatch',
-                  id: 'b1',
-                  status: BatchStatus.Active,
-                  expiresOn: day(-2),
-                },
-              },
-            ],
-          },
-        },
-      },
+    await openDetail({
+      batches: [{ id: 'b1', status: BatchStatus.Active, expiresOn: day(-2) }],
     });
-    await openDetail({ answers: [batches] });
-    await log.landed(GetPantryItemBatchesDocument);
 
     expect(headerAction(pantryTestIDs.itemDiscardButton)).toBeTruthy();
   });
@@ -923,17 +878,9 @@ describe('photos', () => {
 describe('what the stock cost', () => {
   const costed = async (
     item: PantryItemFixture,
-    batches: Parameters<typeof batchesAnswer>[0],
+    batches: Parameters<typeof batchRows>[0],
   ) => {
-    await openDetail({
-      item,
-      answers: [
-        recordMock(GetPantryItemBatchesDocument, {
-          data: batchesAnswer(batches),
-        }),
-      ],
-    });
-    await log.landed(GetPantryItemBatchesDocument);
+    await openDetail({ item, batches: batchRows(batches) });
   };
 
   it('labels a restocked rate as an average, and names the last purchase', async () => {
@@ -1036,7 +983,10 @@ describe('weights in the user’s unit system', () => {
       symbol: stored.symbol,
     });
     item.packageSize = measure(value, stored, metric, imperial);
-    return recordMock(GetPantryItemDocument, { data });
+    return {
+      row: item,
+      answers: [recordMock(GetPantryItemDocument, { data })],
+    };
   };
 
   it.each([
@@ -1047,7 +997,7 @@ describe('weights in the user’s unit system', () => {
     async ({ value, unit }) => {
       await openDetail({
         system: UnitSystem.Imperial,
-        answers: [weighed(value, unit, [1.36, kg], [3, lb])],
+        ...weighed(value, unit, [1.36, kg], [3, lb]),
       });
 
       expect(screen.getByText('3 lb')).toBeTruthy();
@@ -1057,7 +1007,7 @@ describe('weights in the user’s unit system', () => {
   it('reads it in kilograms for a metric user', async () => {
     await openDetail({
       system: UnitSystem.Metric,
-      answers: [weighed(1360.78, g, [1.36, kg], [3, lb])],
+      ...weighed(1360.78, g, [1.36, kg], [3, lb]),
     });
 
     expect(screen.getByText('1.36 kg')).toBeTruthy();
@@ -1066,7 +1016,7 @@ describe('weights in the user’s unit system', () => {
   it('follows a change of setting at once, with no request for it', async () => {
     const client = await openDetail({
       system: UnitSystem.Imperial,
-      answers: [weighed(1360.78, g, [1.36, kg], [3, lb])],
+      ...weighed(1360.78, g, [1.36, kg], [3, lb]),
     });
     expect(screen.getByText('3 lb')).toBeTruthy();
 
@@ -1092,7 +1042,7 @@ describe('weights in the user’s unit system', () => {
     async ({ system, text }) => {
       await openDetail({
         system,
-        answers: [weighed(180, g, [180, g], [6.35, oz])],
+        ...weighed(180, g, [180, g], [6.35, oz]),
       });
 
       expect(screen.getByText(text)).toBeTruthy();
@@ -1113,6 +1063,7 @@ describe('weights in the user’s unit system', () => {
     item.amountLeft.unitId = item.unit.id;
     await openDetail({
       system: UnitSystem.Imperial,
+      row: item,
       answers: [recordMock(GetPantryItemDocument, { data })],
     });
 

@@ -21,6 +21,7 @@ import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.genera
 import type { UseUpdatePantryItem_PantryItemFragment } from '../useUpdatePantryItem.generated';
 import type { DirtyFieldFlags, FormDataInput } from '../types';
 import { useUpdatePantryItem } from '../useUpdatePantryItem';
+import { feedEngine } from '#apollo/feed/feedEngine';
 
 const STACK = 'stack-1';
 
@@ -80,16 +81,12 @@ interface Edit {
 function renderUpdate(
   cache: ReturnType<typeof makeCache>,
   answers: ReturnType<typeof recordMock>[] = [],
-  refetch?: () => void,
 ) {
-  const { result } = renderHookWithApollo(
-    () => useUpdatePantryItem({ refetch }),
-    {
-      cache,
-      links: [log.link],
-      operationMocks: answers.map(answer => answer.mock),
-    },
-  );
+  const { result } = renderHookWithApollo(() => useUpdatePantryItem(), {
+    cache,
+    links: [log.link],
+    operationMocks: answers.map(answer => answer.mock),
+  });
   const save = ({
     input = {},
     dirty,
@@ -388,20 +385,19 @@ describe('a refusal', () => {
     },
   );
 
-  it('offers to refresh a stack changed elsewhere', async () => {
-    const refetch = jest.fn();
+  it('offers to read a stack changed elsewhere in again', async () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
     const alert = jest.spyOn(alertService, 'alert');
-    const { saved } = renderUpdate(
-      holdStack(),
-      [refused(null, ErrorCode.VersionConflict)],
-      refetch,
-    );
+    const { saved } = renderUpdate(holdStack(), [
+      refused(null, ErrorCode.VersionConflict),
+    ]);
 
     await saved({ input: { itemName: 'Oat milk' }, dirty: { itemName: true } });
 
     const [, , buttons] = alert.mock.calls[0] ?? [];
     buttons?.find(button => button.text === t('labels.refresh'))?.onPress?.();
-    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(catchUp).toHaveBeenCalledTimes(1);
+    catchUp.mockRestore();
   });
 });
 
@@ -428,7 +424,7 @@ it('stops tracking the date: no date and no kind before the server answers', asy
     expiryKind: ExpiryKind.PerishableEstimate,
   });
   const update = queued();
-  const { result } = renderHookWithApollo(() => useUpdatePantryItem({}), {
+  const { result } = renderHookWithApollo(() => useUpdatePantryItem(), {
     cache: makeCache(),
     links: [log.link],
     operationMocks: [update.mock],

@@ -1,13 +1,10 @@
-import { heldReplica } from '#replica/heldReplica';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { useStackFragment } from '../useStackFragment';
-import { skipToken, useQuery } from '@apollo/client/react';
 import { useHomeDefaultPantryId } from '#features/home/screens/useHomeDefaultPantryId';
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import { PantryItemForm_PantryItemFragmentDoc } from './PantryItemForm.generated';
-import { PantryItemForEditDocument } from './usePantryItemFormData.generated';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { useDataState } from '#hooks/data/useDataState';
-import { isResourceNotFoundError } from '#features/pantry/utils/notFound';
 
 interface UsePantryItemFormDataArgs {
   itemId: string | null | undefined;
@@ -22,44 +19,18 @@ export function usePantryItemFormData({
   selectedPantryId,
 }: UsePantryItemFormDataArgs) {
   const defaultPantryId = useHomeDefaultPantryId(selectedHomeId ?? null);
-
   const isUnconfirmed = useIsCreateUnconfirmed(itemId);
-  // A client-minted id is cached (and edit-swipeable) before the server has
-  // the row; querying in that window can only return NOT_FOUND,
-  // which renders as the dead-end "item not found" state.
-  // With the replica open the stack's row is whole: there is nothing to fetch.
-  const fetchedItemId =
-    itemId && !isUnconfirmed && !heldReplica() ? itemId : null;
-  const {
-    data: fetchedItem,
-    loading: itemLoading,
-    error: itemError,
-    refetch,
-  } = useQuery(
-    PantryItemForEditDocument,
-    fetchedItemId ? { variables: { id: fetchedItemId } } : skipToken,
-  );
-  const refetchItem = () => (fetchedItemId ? refetch() : Promise.resolve());
 
-  // Watched by ENTITY key, not read off the query result: a locally created
-  // item is in the cache before any round trip. Never a render-time
-  // `readFragment` — the compiler memoizes it on `itemId`, so a mount-time miss
-  // outlived the fetch that filled the cache.
   const liveItem = useStackFragment({
     fragment: PantryItemForm_PantryItemFragmentDoc,
     fragmentName: 'PantryItemForm_pantryItem',
     id: itemId ?? null,
   });
   const existingPantryItem = liveItem.complete ? liveItem.data : null;
-
-  // The server saying the stack is gone is an answer, not a failed read.
-  const answeredNotFound =
-    (!!fetchedItem && fetchedItem.pantryItem === null) ||
-    isResourceNotFoundError(itemError);
+  // A stack the device does not hold is a miss, never "not found".
   const itemState = useDataState({
-    loading: itemLoading,
-    error: answeredNotFound ? undefined : itemError,
-    hasResult: !!existingPantryItem || answeredNotFound,
+    loading: false,
+    hasResult: !!existingPantryItem,
     isEmpty: false,
   });
 
@@ -74,8 +45,9 @@ export function usePantryItemFormData({
     isUnconfirmed,
     currentPantryId,
     storageLocations,
-    itemLoading,
     itemState,
-    refetchItem,
+    retry: () => {
+      feedEngine.catchUp();
+    },
   };
 }

@@ -170,7 +170,7 @@ export interface RowFragmentOptions<TData> {
  * whole answer, unless a field it selects was never filled; then the read is
  * partial, as Apollo's is. With no such row held, it is Apollo's empty read.
  */
-export function useHeldRowFragment<TData, TRow>(
+export function useRowFragment<TData, TRow>(
   table: RowTable<TRow, unknown>,
   { fragment, fragmentName, id }: RowFragmentOptions<TData>,
 ): useFragment.Result<TData> {
@@ -212,28 +212,6 @@ export function useHeldRowFragment<TData, TRow>(
         dataState: 'complete',
         complete: true,
       };
-}
-
-/**
- * {@link useHeldRowFragment} while the replica is open, else from Apollo's
- * cache, for a scope Apollo still holds where the replica did not open.
- */
-export function useRowFragment<TData, TRow>(
-  table: RowTable<TRow, unknown>,
-  options: RowFragmentOptions<TData>,
-): useFragment.Result<TData> {
-  const onRows = heldReplica() !== null;
-  const { fragment, fragmentName, id } = options;
-  const apollo = useFragment({
-    fragment,
-    fragmentName,
-    from: !onRows && id ? { __typename: table.typename, id } : null,
-  });
-  const held = useHeldRowFragment(table, {
-    ...options,
-    id: onRows ? id : null,
-  });
-  return onRows ? held : apollo;
 }
 
 /**

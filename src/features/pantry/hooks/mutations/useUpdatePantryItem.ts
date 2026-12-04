@@ -23,10 +23,7 @@ import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { logger } from '#utils/environment';
 import { toDateKey } from '#utils/dateUtils';
 import { updatePantryItemWrite } from '#features/pantry/offline/localWrites';
-
-interface UseUpdatePantryItemOptions {
-  refetch?: () => void;
-}
+import { feedEngine } from '#apollo/feed/feedEngine';
 
 interface UpdatePantryItemFieldsParams {
   itemId: string;
@@ -41,13 +38,15 @@ interface UpdatePantryItemFieldsParams {
   } | null;
 }
 
-export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
+export function useUpdatePantryItem() {
   const { t } = useTranslation();
   const client = useApolloClient();
 
   const update = useLocalWrite(updatePantryItemWrite, {
     fallback: t('errors.updateItemFailed'),
-    onConflictRefresh: refetch,
+    onConflictRefresh: () => {
+      feedEngine.catchUp();
+    },
   });
 
   /** The stack as the device holds it; null, with an alert, when it holds none. */

@@ -52,6 +52,7 @@ import { EmptyState } from '#components/molecules/EmptyState';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { useToday } from '#hooks/app/useToday';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 export type FilteredPantryItemsMode = 'lowStock' | 'expiring' | 'expired';
 
@@ -261,7 +262,7 @@ const FilteredEmpty: React.FC<FilteredEmptyProps> = ({
   return <EmptyState icon={icon} title={message} iconColor={undefined} />;
 };
 
-export const FilteredPantryItems: React.FC<
+const FilteredPantryItemsContent: React.FC<
   StaticScreenProps<FilteredPantryItemsParams | undefined>
 > = ({ route }) => {
   const { t } = useTranslation();
@@ -510,3 +511,17 @@ const styles = StyleSheet.create(theme => ({
     paddingHorizontal: theme.layout.pageGutter,
   },
 }));
+
+export const FilteredPantryItems: typeof FilteredPantryItemsContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const today = useToday();
+  const title = buildModeConfig(t, today)[
+    props.route.params?.mode ?? 'lowStock'
+  ].title;
+  return (
+    <HeldDataGate header={{ title, back: goBack }}>
+      <FilteredPantryItemsContent {...props} />
+    </HeldDataGate>
+  );
+};

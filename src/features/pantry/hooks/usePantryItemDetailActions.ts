@@ -168,7 +168,7 @@ export function usePantryItemDetailActions({
   const { adjustQuantity } = useAdjustPantryItemQuantity();
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
-  const { clearExpiryDate } = useUpdatePantryItem({});
+  const { clearExpiryDate } = useUpdatePantryItem();
   const answerStockCheck = useStockCheckAnswer();
   const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
   const today = useToday();

@@ -22,6 +22,7 @@ import {
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
 import { money } from '#/test-utils/fixtures/money';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
   useBudgetAndPricesEnabled: jest.fn(() => true),
@@ -82,6 +83,8 @@ const stackCache = (
   });
   return cache;
 };
+
+holdListsInReplica();
 
 describe('BatchListItem', () => {
   // IN-06: a shelf-life estimate says so; a date stated on a label does not.

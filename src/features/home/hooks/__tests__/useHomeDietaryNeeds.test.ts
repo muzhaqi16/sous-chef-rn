@@ -1,19 +1,20 @@
 import {
-  recordMock,
+  landListSeed,
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   Diet,
   Intolerance,
   MembershipRole,
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
-import { HomeDietaryNeedsDocument } from '../useHomeDietaryNeeds.generated';
 import { useHomeDietaryNeeds } from '../useHomeDietaryNeeds';
 import { t } from '#i18n';
 
-const needsMock = (
+/** The home held, its row stating these needs. */
+const holdNeeds = (
   dietaryNeeds: {
     membership: {
       id: string;
@@ -30,66 +31,55 @@ const needsMock = (
       severity: RestrictionSeverity;
     }[];
   }[],
-) =>
-  recordMock(HomeDietaryNeedsDocument, {
-    data: { home: { id: 'home-1', dietaryNeeds } },
-  });
+) => {
+  holdHomes([{ id: 'home-1', name: 'Home' }]);
+  landListSeed({ __typename: 'Home', id: 'home-1', dietaryNeeds });
+};
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+holdListsInReplica();
 
 describe('useHomeDietaryNeeds', () => {
-  it("groups each sharing member's needs strictest first, an avoided item by its name", async () => {
-    const { result } = renderHookWithApollo(
-      () => useHomeDietaryNeeds('home-1'),
+  it("groups each sharing member's needs strictest first, an avoided item by its name", () => {
+    holdNeeds([
       {
-        operationMocks: [
-          needsMock([
-            {
-              membership: {
-                id: 'm-ana',
-                userId: 'u-ana',
-                role: MembershipRole.Member,
-                displayName: 'Ana',
-              },
-              restrictions: [
-                {
-                  id: 'r-1',
-                  diet: null,
-                  intolerance: Intolerance.Peanut,
-                  healthGoal: null,
-                  item: null,
-                  severity: RestrictionSeverity.Allergy,
-                },
-                {
-                  id: 'r-2',
-                  diet: null,
-                  intolerance: null,
-                  healthGoal: null,
-                  item: { id: 'bacon', name: 'Bacon' },
-                  severity: RestrictionSeverity.Preference,
-                },
-                {
-                  id: 'r-3',
-                  diet: Diet.Vegan,
-                  intolerance: null,
-                  healthGoal: null,
-                  item: null,
-                  severity: RestrictionSeverity.Preference,
-                },
-              ],
-            },
-          ]).mock,
+        membership: {
+          id: 'm-ana',
+          userId: 'u-ana',
+          role: MembershipRole.Member,
+          displayName: 'Ana',
+        },
+        restrictions: [
+          {
+            id: 'r-1',
+            diet: null,
+            intolerance: Intolerance.Peanut,
+            healthGoal: null,
+            item: null,
+            severity: RestrictionSeverity.Allergy,
+          },
+          {
+            id: 'r-2',
+            diet: null,
+            intolerance: null,
+            healthGoal: null,
+            item: { id: 'bacon', name: 'Bacon' },
+            severity: RestrictionSeverity.Preference,
+          },
+          {
+            id: 'r-3',
+            diet: Diet.Vegan,
+            intolerance: null,
+            healthGoal: null,
+            item: null,
+            severity: RestrictionSeverity.Preference,
+          },
         ],
       },
+    ]);
+    const { result } = renderHookWithApollo(() =>
+      useHomeDietaryNeeds('home-1'),
     );
 
-    await drainTimers();
     expect(result.current.state).toBe('ready');
     expect(result.current.members).toEqual([
       {
@@ -133,13 +123,12 @@ describe('useHomeDietaryNeeds', () => {
     ]);
   });
 
-  it('is empty, not failed, when nobody shares', async () => {
-    const { result } = renderHookWithApollo(
-      () => useHomeDietaryNeeds('home-1'),
-      { operationMocks: [needsMock([]).mock] },
+  it('is empty, not failed, when nobody shares', () => {
+    holdNeeds([]);
+    const { result } = renderHookWithApollo(() =>
+      useHomeDietaryNeeds('home-1'),
     );
 
-    await drainTimers();
     expect(result.current.state).toBe('empty');
     expect(result.current.members).toEqual([]);
   });

@@ -1,9 +1,6 @@
-# Canonical shape for a PantryItemBatch in the cache.
-# Spread by: GetPantryItemBatches (below), restatedStack.graphql,
-#   PantryItemDetail.graphql, useOpenPantryItemBatch.graphql
-# Read via useFragment by: BatchListItem.tsx, usePantryItemDetailData.ts,
-#   usePantryBatchHistory.ts
-# Kept shared — all 6 consumers need the identical write-back shape.
+# Canonical shape for a PantryItemBatch.
+# Spread by: restatedStack.graphql, pantry.graphql
+# Read by: BatchListItem.tsx, useRowBatches.ts, usePantryBatchHistory.ts
 fragment PantryItemBatchFragment on PantryItemBatch {
   version
   id
@@ -88,37 +85,4 @@ fragment PantryItemBatchFragment on PantryItemBatch {
   updatedAt
   wasteReason
   pantryItemId
-}
-
-# The detail screen's read: a generous `first` because it derives from the WHOLE
-# active set (cost dilution, expired batches) while showing only the first few.
-# `totalCount` is what its "view all" affordance counts, so a stack past this
-# page still names its real size instead of silently reading 100.
-query GetPantryItemBatches(
-  $pantryItemId: ID!
-  $status: BatchStatus
-  $batchesFirst: Int = 100
-) {
-  pantryItem(id: $pantryItemId) {
-    version
-    id
-    batchesConnection(status: $status, first: $batchesFirst) {
-      totalCount
-      # Shares a cache field with GetPantryItemBatchHistory (keyArgs is
-      # status, and neither passes one). Without `pageInfo` here,
-      # `mergeAuthoritativeFirstPage` reads a missing `hasNextPage` as "covers
-      # the whole list" and this write strips the cursor the history screen's
-      # selection requires — leaving that screen's cache read incomplete.
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      edges {
-        node {
-          id
-          ...PantryItemBatchFragment
-        }
-      }
-    }
-  }
 }

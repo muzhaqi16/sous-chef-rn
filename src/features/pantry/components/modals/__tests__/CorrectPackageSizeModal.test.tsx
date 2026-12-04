@@ -14,6 +14,7 @@ import {
   CorrectPackageSizeModal_BatchFragmentDoc,
   CorrectPackageSizeModal_PantryItemFragmentDoc,
 } from '../CorrectPackageSizeModal.generated';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#hooks/settings/useReadingSystem', () => ({
   useReadingSystem: () => 'IMPERIAL',
@@ -112,6 +113,8 @@ const confirm = async () => {
   fireEvent.press(screen.getByLabelText('Correct'));
   await drainTimers();
 };
+
+holdListsInReplica();
 
 describe('CorrectPackageSizeModal', () => {
   beforeEach(() => {

@@ -38,12 +38,13 @@ import { canManageHome } from '#features/home/utils/homePermissions';
 import { homeTestIDs } from '#features/home/testIDs';
 import { fieldError, homeNameRule } from '#utils/validation/common';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 type RouteParams = {
   homeId: string;
 };
 
-export const HomeDetailScreen: React.FC<StaticScreenProps<RouteParams>> = ({
+const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
   route,
 }) => {
   useScreenTransition('HomeDetailScreen');
@@ -416,3 +417,13 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.layout.stackGap,
   },
 }));
+
+export const HomeDetailScreen: typeof HomeDetailScreenContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate header={{ title: t('homeDetail.title'), back: goBack }}>
+      <HomeDetailScreenContent {...props} />
+    </HeldDataGate>
+  );
+};

@@ -32,8 +32,9 @@ import {
   PantryItemDetailSheets,
   type PantryItemSheet,
 } from '#features/pantry/components/PantryItemDetailSheets';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
-export const PantryItemDetail: React.FC<
+const PantryItemDetailContent: React.FC<
   StaticScreenProps<{
     itemId: string;
   }>
@@ -259,5 +260,18 @@ export const PantryItemDetail: React.FC<
         onConflictRefresh={handleRefresh}
       />
     </>
+  );
+};
+
+export const PantryItemDetail: typeof PantryItemDetailContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      hero={{ title: t('labels.details'), onBack: goBack }}
+      testID={pantryTestIDs.itemDetail}
+    >
+      <PantryItemDetailContent {...props} />
+    </HeldDataGate>
   );
 };

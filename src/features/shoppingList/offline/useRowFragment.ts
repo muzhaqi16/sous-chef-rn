@@ -2,7 +2,7 @@ import type { useFragment } from '@apollo/client/react';
 import {
   definitionOf,
   picked,
-  useHeldRowFragment,
+  useRowFragment,
   type RowFragmentOptions,
 } from '#replica/useRowFragment';
 import {
@@ -11,17 +11,16 @@ import {
 } from '#entities/shoppingList/listRows.generated';
 import { useListLine } from './useListLine';
 
-/** A list line read by its own fragment; see `useHeldRowFragment`. */
+/** A list line read by its own fragment; see `useRowFragment`. */
 export const useLineFragment = <TData>(
   options: RowFragmentOptions<TData>,
 ): useFragment.Result<TData> =>
-  useHeldRowFragment(SHOPPING_LIST_ITEM_TABLE, options);
+  useRowFragment(SHOPPING_LIST_ITEM_TABLE, options);
 
-/** A list read by its own fragment; see `useHeldRowFragment`. */
+/** A list read by its own fragment; see `useRowFragment`. */
 export const useListFragment = <TData>(
   options: RowFragmentOptions<TData>,
-): useFragment.Result<TData> =>
-  useHeldRowFragment(SHOPPING_LIST_TABLE, options);
+): useFragment.Result<TData> => useRowFragment(SHOPPING_LIST_TABLE, options);
 
 /**
  * What the line's row holds of a fragment wider than it (a detail screen's),

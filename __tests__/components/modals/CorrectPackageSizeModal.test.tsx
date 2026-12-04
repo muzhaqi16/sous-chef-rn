@@ -17,6 +17,7 @@ import {
   asAbbreviation,
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock(
   '../../../src/components/atoms/BottomSheetKeyboardAwareScrollView',
@@ -153,6 +154,8 @@ const sauceJar: Batch = {
   packageSize: null,
   remaining: null,
 };
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.useFakeTimers();

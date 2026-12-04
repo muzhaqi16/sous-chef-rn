@@ -1,8 +1,11 @@
 import { act } from '@testing-library/react-native';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   Diet,
   HealthGoal,
@@ -10,7 +13,6 @@ import {
   ReligiousDiet,
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
-import { HomeDietaryNeedsDocument } from '#features/home/hooks/useHomeDietaryNeeds.generated';
 import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import type { RootState } from '#store/index';
 import { operationLog } from '#/test-utils/operationLog';
@@ -52,6 +54,8 @@ const ownRestriction = (
   religiousDiet: fields.religiousDiet ?? null,
 });
 
+holdListsInReplica();
+
 describe('useHeldRestrictions', () => {
   it('names each restriction once, own and shared, and no health goal', async () => {
     const own = recordMock(GetDietaryProfileDocument, {
@@ -70,32 +74,30 @@ describe('useHeldRestrictions', () => {
         },
       },
     });
-    const shared = recordMock(HomeDietaryNeedsDocument, {
-      data: {
-        home: {
-          id: 'home-1',
-          dietaryNeeds: [
-            {
-              membership: { id: 'm-2', userId: 'user-2' },
-              restrictions: [
-                restriction('r-veg-2', { diet: Diet.Vegetarian }),
-                restriction('r-peanut', { intolerance: Intolerance.Peanut }),
-              ],
-            },
+    holdHomes([{ id: 'home-1', name: 'Home' }]);
+    landListSeed({
+      __typename: 'Home',
+      id: 'home-1',
+      dietaryNeeds: [
+        {
+          __typename: 'MemberDietaryNeeds',
+          membership: { __typename: 'Membership', id: 'm-2', userId: 'user-2' },
+          restrictions: [
+            restriction('r-veg-2', { diet: Diet.Vegetarian }),
+            restriction('r-peanut', { intolerance: Intolerance.Peanut }),
           ],
         },
-      },
+      ],
     });
     const log = operationLog();
     const { result } = renderHookWithApollo(
       () => useHeldRestrictions('home-1'),
-      { operationMocks: [own.mock, shared.mock], links: [log.link] },
+      { operationMocks: [own.mock], links: [log.link] },
     );
 
-    // Each read is awaited by its own answer, never a clock.
+    // The read is awaited by its own answer, never a clock.
     await act(async () => {
       await log.answered(GetDietaryProfileDocument);
-      await log.answered(HomeDietaryNeedsDocument);
     });
 
     expect(result.current).toEqual({

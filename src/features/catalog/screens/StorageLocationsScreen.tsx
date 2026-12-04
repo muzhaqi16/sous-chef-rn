@@ -19,6 +19,7 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { ModeTabs } from '#components/molecules/ModeTabs';
 import { destructiveConfirm } from '#services/destructiveConfirm';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 const VIEW_MODES: ('flat' | 'tree')[] = ['flat', 'tree'];
 
@@ -39,7 +40,7 @@ type StorageNode = Partial<FlatStorageLocationNode> &
     childLocations?: StorageNode[] | null;
   };
 
-export const StorageLocationsScreen: React.FC<
+const StorageLocationsScreenContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
   const { t } = useTranslation();
@@ -290,3 +291,16 @@ const styles = StyleSheet.create(theme => ({
     gap: theme.layout.stackGap,
   }),
 }));
+
+export const StorageLocationsScreen: typeof StorageLocationsScreenContent =
+  props => {
+    const { t } = useTranslation();
+    const { goBack } = useAppNavigation();
+    return (
+      <HeldDataGate
+        header={{ title: t('labels.storageLocations'), back: goBack }}
+      >
+        <StorageLocationsScreenContent {...props} />
+      </HeldDataGate>
+    );
+  };

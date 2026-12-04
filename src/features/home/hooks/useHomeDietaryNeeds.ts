@@ -63,18 +63,12 @@ function groupOf(restriction: {
 }
 
 /**
- * What a home's members cannot or will not eat, read live from each sharing
- * member. Cache and network: it opens offline from the last visit and is fresh
- * on every visit, so a member who left or stopped sharing is gone.
+ * What a home's members cannot or will not eat, from the home's row: the feed
+ * restates it when a member leaves or stops sharing.
  */
 export function useHomeDietaryNeeds(homeId: string) {
   const { t } = useTranslation();
-  const {
-    needs: shared,
-    loading,
-    error,
-    refetch,
-  } = useHomeDietaryNeedsRead(homeId);
+  const { needs: shared, loading, refetch } = useHomeDietaryNeedsRead(homeId);
 
   const members: MemberDietaryNeeds[] = (shared ?? []).map(
     ({ membership, restrictions }) => ({
@@ -97,7 +91,6 @@ export function useHomeDietaryNeeds(homeId: string) {
 
   const state = useDataState({
     loading,
-    error,
     hasResult: shared !== undefined,
     isEmpty: members.length === 0,
   });
@@ -105,8 +98,6 @@ export function useHomeDietaryNeeds(homeId: string) {
   return {
     members,
     state,
-    retry: () => {
-      void refetch();
-    },
+    retry: refetch,
   };
 }

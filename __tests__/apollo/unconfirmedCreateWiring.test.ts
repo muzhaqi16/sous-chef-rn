@@ -19,8 +19,8 @@ import {
  * `errorPolicy: 'all'` leaves the query parked in an error state that never
  * retries on its own.
  *
- * That shipped: production logged `GetPantryItem` and `GetPantryItemBatches`
- * failing back-to-back on a freshly created item, and the screen stayed broken
+ * That shipped: production logged `GetPantryItem` failing on a freshly
+ * created item, and the screen stayed broken
  * until the user navigated away and re-entered. `unconfirmedCreates` is the
  * repo's answer to exactly this and was wired for meal plans only.
  *

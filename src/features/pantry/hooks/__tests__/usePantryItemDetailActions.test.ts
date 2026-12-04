@@ -4,6 +4,7 @@ import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/sh
 import type { InMemoryCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   type MockDataFor,
   recordMock,
   renderHookWithApollo,
@@ -35,7 +36,6 @@ import {
   CreatePantryItemUsageDocument,
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
 import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { usePantryItemDetailActions } from '../usePantryItemDetailActions';
 
@@ -624,25 +624,11 @@ describe('correcting a package size', () => {
 
   const withBatch = () => {
     const cache = stocked();
-    seedQuery(cache, {
-      query: GetPantryItemBatchesDocument,
-      variables: { pantryItemId: 'item-1' },
-      data: {
-        pantryItem: {
-          id: 'item-1',
-          batchesConnection: {
-            edges: [
-              {
-                node: {
-                  __typename: 'PantryItemBatch',
-                  id: 'batch-1',
-                  status: BatchStatus.Active,
-                },
-              },
-            ],
-          },
-        },
-      },
+    landListSeed({
+      __typename: 'PantryItemBatch',
+      id: 'batch-1',
+      pantryItemId: 'item-1',
+      status: BatchStatus.Active,
     });
     return cache;
   };

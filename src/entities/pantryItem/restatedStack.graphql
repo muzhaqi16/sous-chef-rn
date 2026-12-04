@@ -1,6 +1,5 @@
-# What a write that restates a stack's batches returns for its detail screen:
-# GetPantryItemBatches' page, at its size, which normalizes onto the stack as
-# the usage summary's first page does.
+# What a write that restates a stack's batches returns: its batches, at the
+# page size the write asks for.
 fragment restatedStack_batches on PantryItem {
   version
   id

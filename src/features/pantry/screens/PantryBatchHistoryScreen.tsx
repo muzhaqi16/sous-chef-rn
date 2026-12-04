@@ -12,6 +12,8 @@ import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpen
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 
 const keyExtractor = (item: PantryItemBatchFragment) => item.id;
 const getItemType = (item: PantryItemBatchFragment) =>
@@ -22,7 +24,7 @@ type RouteParams = {
   itemName: string;
 };
 
-export const PantryBatchHistoryScreen: React.FC<
+const PantryBatchHistoryScreenContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
   const { t } = useTranslation();
@@ -91,3 +93,19 @@ export const PantryBatchHistoryScreen: React.FC<
     </>
   );
 };
+
+export const PantryBatchHistoryScreen: typeof PantryBatchHistoryScreenContent =
+  props => {
+    const { t } = useTranslation();
+    const { goBack } = useAppNavigation();
+    return (
+      <HeldDataGate
+        header={{
+          title: t('pantryItemDetail.batch.historyTitle'),
+          back: goBack,
+        }}
+      >
+        <PantryBatchHistoryScreenContent {...props} />
+      </HeldDataGate>
+    );
+  };
