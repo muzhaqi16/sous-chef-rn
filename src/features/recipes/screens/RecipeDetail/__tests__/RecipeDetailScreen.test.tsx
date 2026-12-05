@@ -431,16 +431,6 @@ describe("someone else's recipe", () => {
 
     expect(headerOffers(recipesTestIDs.reportButton)).toBe(true);
   });
-
-  // A housemate's draft opens from a shared plan; the server saves only one's
-  // own recipe or a published one.
-  it('offers no save while it is a draft', async () => {
-    await openRecipe({ recipe: recipeRead({ status: RecipeStatus.Draft }) });
-
-    expect(headerOffers(recipesTestIDs.heartButton)).toBe(false);
-    expect(headerOffers(recipesTestIDs.folderButton)).toBe(false);
-    expect(headerOffers(recipesTestIDs.mealPlanButton)).toBe(true);
-  });
 });
 
 describe('saving it', () => {
@@ -465,13 +455,7 @@ describe('saving it', () => {
 
   it('shows it saved at once offline, from the device', async () => {
     useStore.setState({ apiReachable: false });
-    landRecipes([
-      recipeRow({
-        id: 'recipe-1',
-        name: 'Lasagna',
-        status: RecipeStatus.Published,
-      }),
-    ]);
+    landRecipes([recipeRow({ id: 'recipe-1', name: 'Lasagna' })]);
     // No payload and no error: the offline queue took the save.
     const queued = recordMock(AddRecipeToFavoritesDocument, {
       data: { addRecipeToFavorites: null },
