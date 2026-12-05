@@ -12,8 +12,6 @@ const ROW_READS = new Map([
   ['useRowFragment', 1],
   ['readRowFragment', 1],
   ['useRowFragmentList', 1],
-  ['useLineFragment', 0],
-  ['useListFragment', 0],
 ]);
 
 const fragmentNameOf = options => {

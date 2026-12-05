@@ -1,6 +1,0 @@
-# The currency a price recorded on the list is in.
-fragment useListCurrency_list on ShoppingList {
-  version
-  id
-  currency
-}

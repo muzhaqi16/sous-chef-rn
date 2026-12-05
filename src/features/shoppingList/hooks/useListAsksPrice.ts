@@ -1,6 +1,6 @@
-import { useListFragment } from '#features/shoppingList/offline/useRowFragment';
+import { useRow } from '#replica/useRow';
+import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { UseListAsksPrice_ListFragmentDoc } from './useListAsksPrice.generated';
 
 /**
  * Whether the list asks what a recorded line cost, whatever the Budget & prices
@@ -9,12 +9,8 @@ import { UseListAsksPrice_ListFragmentDoc } from './useListAsksPrice.generated';
 export function useListTracksPrices(
   listId: string | null | undefined,
 ): boolean {
-  const read = useListFragment({
-    fragment: UseListAsksPrice_ListFragmentDoc,
-    fragmentName: 'useListAsksPrice_list',
-    id: listId ?? null,
-  });
-  return read.complete ? read.data.priceTracking : true;
+  const list = useRow(SHOPPING_LIST_TABLE, listId ?? null);
+  return list ? list.priceTracking : true;
 }
 
 /**

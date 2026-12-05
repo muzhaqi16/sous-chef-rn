@@ -1,6 +1,6 @@
-import { useListFragment } from '#features/shoppingList/offline/useRowFragment';
+import { useRow } from '#replica/useRow';
+import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
 import { resolveCurrency, usePreferredCurrency } from '#domain/money';
-import { UseListCurrency_ListFragmentDoc } from './useListCurrency.generated';
 
 /**
  * The currency a price recorded on the list is in: the list's own, else the
@@ -11,11 +11,7 @@ export function useListCurrency(
   listId: string | null | undefined,
 ): string | null {
   const preferred = usePreferredCurrency();
-  const read = useListFragment({
-    fragment: UseListCurrency_ListFragmentDoc,
-    fragmentName: 'useListCurrency_list',
-    id: listId ?? null,
-  });
-  if (!read.complete) return null;
-  return resolveCurrency(read.data.currency, preferred);
+  const list = useRow(SHOPPING_LIST_TABLE, listId ?? null);
+  if (!list) return null;
+  return resolveCurrency(list.currency, preferred);
 }

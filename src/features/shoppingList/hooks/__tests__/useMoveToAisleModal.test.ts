@@ -1,5 +1,6 @@
 import { act } from '@testing-library/react-native';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
   seedCache,
@@ -7,10 +8,8 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { StoreDepartment } from '#graphql/generated/schemaTypes';
-import {
-  UseMoveToAisleModal_ItemFragmentDoc,
-  type UseMoveToAisleModal_ItemFragment,
-} from '../useMoveToAisleModal.generated';
+import type { ShoppingListItemFields } from '#entities/shoppingList/listRows.generated';
+import type { DeepPartial } from '@apollo/client/utilities';
 import { useMoveToAisleModal } from '../useMoveToAisleModal';
 import { heldLine } from '#/test-utils/fixtures/shoppingListFixtures';
 import {
@@ -18,7 +17,11 @@ import {
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 
-const LINE: UseMoveToAisleModal_ItemFragment = {
+type Line = DeepPartial<
+  ShoppingListItemFields & { __typename: 'ShoppingListItem' }
+>;
+
+const LINE: Line = {
   __typename: 'ShoppingListItem',
   id: 'line-1',
   version: 4,
@@ -35,14 +38,10 @@ const LINE: UseMoveToAisleModal_ItemFragment = {
 /** Seeds the line, mounts the hook and opens the sheet on the line. */
 function setup(
   answer: MockDataFor<typeof UpdateShoppingListItemDocument>,
-  line: Partial<UseMoveToAisleModal_ItemFragment> = {},
+  line: Line = {},
 ) {
-  const cache = seedCache([
-    {
-      fragment: UseMoveToAisleModal_ItemFragmentDoc,
-      data: { ...LINE, ...line },
-    },
-  ]);
+  const cache = seedCache([]);
+  landListSeed({ ...LINE, ...line });
   const update = recordMock(UpdateShoppingListItemDocument, { data: answer });
   const { result } = renderHookWithApollo(() => useMoveToAisleModal(), {
     cache,

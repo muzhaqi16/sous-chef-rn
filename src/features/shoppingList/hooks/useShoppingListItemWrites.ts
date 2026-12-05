@@ -1,6 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
 import { useApolloClient } from '@apollo/client/react';
-import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
+import { useListLine } from '#features/shoppingList/offline/useListLine';
 import { retryRowRead } from '#features/shoppingList/offline/useRowListReads';
 import type {
   ShoppingListItem,
@@ -11,7 +11,6 @@ import { localBrand } from '#entities/brand/localBrand';
 import { localUnit } from '#entities/unit/localUnit';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { parseStoredQuantityText } from '#utils/formatQuantity';
-import { UseShoppingListItemForm_ItemFragmentDoc } from '#features/shoppingList/hooks/useShoppingListItemForm.generated';
 import type {
   ShoppingRowFields,
   ShoppingRowLine,
@@ -151,12 +150,7 @@ export function useShoppingListItemWrites(
 
   // The line's row is whole: it opens offline with no read, and an edit made
   // elsewhere flows back in.
-  const itemFragmentResult = useLineFragment({
-    fragment: UseShoppingListItemForm_ItemFragmentDoc,
-    fragmentName: 'useShoppingListItemForm_item',
-    id: itemId ?? null,
-  });
-  const itemData = itemFragmentResult.complete ? itemFragmentResult.data : null;
+  const itemData = useListLine(itemId ?? null);
   const itemState = useDataState({
     loading: false,
     hasResult: itemData !== null,

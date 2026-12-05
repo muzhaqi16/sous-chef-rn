@@ -50,14 +50,10 @@ on, a cell subscribing to one entity is the documented pattern
 
 A core document includes only core fragments
 (`__tests__/architecture/documentOwnership.test.ts`): a write spreads
-`...<Type>Readers`, and a feed that pulls a list's rows (the pantry's and the
-list's) spreads a core `<entity>_listed` fragment of what its rows show. Each cell of such a list reads its own fragment by id
-(`from: { __typename, id }`). `listedFragmentsCoverCells.test.ts` finds every
-read by id in the source and holds it to a query that selects it whole, and
-holds each listed fragment to the cells its header names. At runtime a strict
-cell calls `useIncompleteCellReport`, which warns once per fragment when its
-entity is cached without a field it reads; a row missing whole, as one deleted
-mid-update is, is not reported.
+`...<Type>Readers`. A cell that reads its own fragment by id
+(`from: { __typename, id }`) is held by `listedFragmentsCoverCells.test.ts`,
+which finds every read by id in the source and holds it to a query that
+selects it whole.
 
 ---
 
@@ -404,14 +400,15 @@ A row is the only thing the device is sure to hold of a subject, so what it open
 on offline is read from the row, by entity id.
 
 - **An edit form** cannot run on part of its data, and a local-first edit needs the
-  row's `version`. Its row (`shoppingListItem_listed`) carries
+  row's `version`. Its row (`listFeed_line`) carries
   every field the form's fragment selects, and so does every writer that links a
   row. The form reads its fragment with `useFragment` by entity, not off the query
   result, so a row a list holds opens with no read. Incomplete, it shows
   `DataStateView` and no Save.
 - **A detail screen** reads its full fragment by entity. When that is incomplete
   offline, it reads a complete smaller fragment by entity
-  (`useRecipeData_heldRecipe`) and shows `PartialDataNote` above it. A smaller
+  (`useRecipeData_heldRecipe`) and says above it that the rest needs a
+  connection. A smaller
   complete fragment keeps the types strict; a partial read of the full one would
   need a guard on every field.
 
@@ -647,10 +644,8 @@ lookup).
 ### Fragment locations
 
 - A component / hook owns its fragment in a sibling `<Name>.graphql` file
-  (e.g. `SortableItem.graphql` next to `SortableItem.tsx`,
-  `useToggleShoppingItem.graphql` next to `useToggleShoppingItem.ts`).
-- Naming: `<Consumer>_<entity>` (e.g. `SortableItem_item`,
-  `useToggleShoppingItem_item`). A fragment describes one consumer's needs;
+  (e.g. `useToggleShoppingItem.graphql` next to `useToggleShoppingItem.ts`).
+- Naming: `<Consumer>_<entity>` (e.g. `useToggleShoppingItem_item`). A fragment describes one consumer's needs;
   it is for colocation, not reuse.
 - Screen-level fragments compose children via spread:
   `fragment ItemDetail_X on X { ...ChildA_X ...ChildB_X /* + screen fields */ }`
@@ -685,11 +680,11 @@ unmasked row:
 
 ```tsx
 const fragmentResult = useFragment({
-  fragment: SortableItem_ItemFragmentDoc,
-  fragmentName: 'SortableItem_item',
-  from: batchSource,
+  fragment: RecipeReview_RowFragmentDoc,
+  fragmentName: 'recipeReview_row',
+  from: reviewSource,
 });
-const batch = fragmentResult.complete ? fragmentResult.data : batchSource;
+const review = fragmentResult.complete ? fragmentResult.data : reviewSource;
 ```
 
 A masked ref falls back to nothing but `{ __typename, id }`, and casting it to
@@ -702,7 +697,7 @@ complete fragment ([A row shown offline opens](#a-row-shown-offline-opens)).
 The masked ref only carries `id` if the operation selects `id` directly. Under
 `dataMasking`, a named fragment spread (`...Frag`) is hidden from its parent —
 the parent sees only the fields it selects itself plus `__typename`. So a
-field written as `shoppingListItem(id: $id) { ...ItemDetail_shoppingListItem }`
+field written as `recipe(id: $id) { ...useRecipeData_recipe }`
 masks to just `{ __typename }`: the `id` is inside the (masked) fragment. The
 moment that object reaches `useFragment` / `cache.readFragment` /
 `cache.identify` — or any code reads `.id` off it — key-field extraction
@@ -710,7 +705,7 @@ throws `Missing field 'id' while extracting keyFields…`.
 
 **Rule: any selection set that spreads a fragment identifying its type also
 selects `id` directly** (e.g.
-`shoppingListItem(id: $id) { id ...ItemDetail_shoppingListItem }`), as Apollo's
+`recipe(id: $id) { id ...useRecipeData_recipe }`), as Apollo's
 docs require of any object passed to `from`. It's free — `id` is already fetched
 inside the fragment. Enforced for every operation and fragment by
 `sous-chef/selects-key-field-directly`; `@graphql-eslint/require-selections`

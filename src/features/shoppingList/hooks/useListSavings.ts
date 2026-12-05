@@ -23,19 +23,20 @@ import {
 } from '#utils/formatters/number';
 import { formatPackageSize } from '#utils/formatQuantity';
 import { resolveImageUrl } from '#utils/imageUtils';
-import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
-import { useRowFragmentList } from '#replica/useRowFragment';
+import {
+  SHOPPING_LIST_ITEM_TABLE,
+  type ShoppingListItemRow,
+} from '#entities/shoppingList/listRows.generated';
+import { useRows } from '#replica/useRow';
 import {
   ListSavingsDocument,
-  UseListSavings_ShoppingListItemFragmentDoc,
   type ListSavingsQuery,
-  type UseListSavings_ShoppingListItemFragment,
 } from './useListSavings.generated';
 
 type Answer = ListSavingsQuery['shoppingListStoreSavings'];
 type Candidate = Answer['candidates'][number];
 type Line = Candidate['lines'][number];
-type LineRow = UseListSavings_ShoppingListItemFragment;
+type LineRow = ShoppingListItemRow;
 
 /** How a line is priced at a store, as the server judged it. */
 export type SavingsLineKind = 'same' | 'similar' | 'estimated' | 'none';
@@ -256,17 +257,13 @@ export function useListSavings(
     listId ?? '',
   );
   const answer = asked ? preserved : undefined;
-  const rows = useRowFragmentList(SHOPPING_LIST_ITEM_TABLE, {
-    fragment: UseListSavings_ShoppingListItemFragmentDoc,
-    fragmentName: 'useListSavings_shoppingListItem',
-    ids: [
-      ...new Set(
-        (answer?.candidates ?? []).flatMap(candidate =>
-          candidate.lines.map(({ line }) => line.id),
-        ),
+  const rows = useRows(SHOPPING_LIST_ITEM_TABLE, [
+    ...new Set(
+      (answer?.candidates ?? []).flatMap(candidate =>
+        candidate.lines.map(({ line }) => line.id),
       ),
-    ],
-  });
+    ),
+  ]);
   const rowOf = new Map(
     rows.flatMap((row): [string, LineRow][] => (row ? [[row.id, row]] : [])),
   );

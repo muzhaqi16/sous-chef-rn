@@ -9,6 +9,7 @@ import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { useListLine } from '../useListLine';
 import { useRowListLines } from '../useRowListLines';
+import { SHOPPING_LIST_ITEM_DEFAULTS } from '#entities/shoppingList/listRows.generated';
 
 /**
  * A line's cell renders again only when its own row changed; the list, which
@@ -20,6 +21,7 @@ const LIST = 'list-1';
 const line = (id: string, itemName: string, sortOrder: string) => ({
   table: 'shopping_list_item',
   row: {
+    ...SHOPPING_LIST_ITEM_DEFAULTS.fields,
     __typename: 'ShoppingListItem',
     id,
     version: 1,

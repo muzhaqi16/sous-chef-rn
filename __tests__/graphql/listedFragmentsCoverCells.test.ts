@@ -25,9 +25,7 @@ import {
  * A component that reads its fragment from the cache by id renders only when
  * the cache holds every field it selects, so a field nothing fetches blanks it
  * rather than failing anywhere else. Every such read is found in the source,
- * and each is held to a query that selects it whole. A list a core hook runs
- * spreads a core `listed` fragment, whose header names the cells it feeds; it
- * covers each of them.
+ * and each is held to a query that selects it whole.
  */
 const ROOT = path.join(__dirname, '..', '..');
 const schema = buildSchema(
@@ -50,8 +48,6 @@ const filesUnder = (dir: string, keep: (name: string) => boolean): string[] =>
 
 const fragments = new Map<string, FragmentDefinitionNode>();
 const queries: OperationDefinitionNode[] = [];
-/** Each listed fragment, with the cells its header names. */
-const listed = new Map<string, string[]>();
 
 const graphqlFiles = OPERATION_ROOT_DIRS.flatMap(dir =>
   filesUnder(dir, name => name.endsWith('.graphql')),
@@ -68,22 +64,6 @@ for (const file of graphqlFiles) {
       queries.push(definition);
     }
   }
-}
-for (const file of graphqlFiles) {
-  const lines = fs.readFileSync(file, 'utf8').split('\n');
-  lines.forEach((line, index) => {
-    const name = /^fragment (\w+_listed) on /.exec(line)?.[1];
-    if (!name) return;
-    const header: string[] = [];
-    for (let i = index - 1; i >= 0 && lines[i]?.startsWith('#'); i--) {
-      header.unshift(lines[i] ?? '');
-    }
-    const named = [...header.join(' ').matchAll(/`(\w+)`/g)].map(m => m[1]);
-    listed.set(
-      name,
-      named.filter((n): n is string => n !== undefined && fragments.has(n)),
-    );
-  });
 }
 
 /** Every field path a selection reaches, its arguments included, spreads followed. */
@@ -191,13 +171,7 @@ const stringProperty = (
   return undefined;
 };
 
-const BY_ID_HOOKS = [
-  'useFragment',
-  'useFragmentList',
-  'useLineFragment',
-  'useListFragment',
-  'useRowFragment',
-];
+const BY_ID_HOOKS = ['useFragment', 'useFragmentList', 'useRowFragment'];
 
 /**
  * `useFragment` / `useFragmentList({ fragmentName, from })`: the type comes from
@@ -274,7 +248,6 @@ const reads = scans.flatMap(scan => scan.reads);
 const FORWARDING_HELPERS = [
   'src/hooks/apollo/useFragmentList.ts',
   'src/replica/useRowFragment.ts',
-  'src/features/shoppingList/offline/useRowFragment.ts',
 ];
 
 describe('cells read by id', () => {
@@ -282,8 +255,8 @@ describe('cells read by id', () => {
     expect(reads.length).toBeGreaterThan(20);
     expect(reads).toContainEqual(
       expect.objectContaining({
-        fragment: 'SortableItem_item',
-        typename: 'ShoppingListItem',
+        fragment: 'recipeReview_row',
+        typename: 'RecipeReview',
       }),
     );
   });
@@ -307,27 +280,27 @@ describe('cells read by id', () => {
     });
     const fixture = byIdReads(
       'fixture.ts',
-      "useFragmentList({ fragment: Doc, fragmentName: 'SortableItem_item', from: refs });",
+      "useFragmentList({ fragment: Doc, fragmentName: 'recipeReview_row', from: refs });",
     );
     expect(fixture).toEqual({
       reads: [
         {
           file: 'fixture.ts',
           hook: 'useFragmentList',
-          fragment: 'SortableItem_item',
-          typename: 'ShoppingListItem',
+          fragment: 'recipeReview_row',
+          typename: 'RecipeReview',
         },
       ],
       unreadable: [],
     });
   });
 
-  it('reads a line read through useLineFragment, typed by its fragment', () => {
+  it('reads a row read through useRowFragment, typed by its fragment', () => {
     expect(reads).toContainEqual({
-      file: 'src/features/shoppingList/components/SortableShoppingList/SortableItem.tsx',
-      hook: 'useLineFragment',
-      fragment: 'SortableItem_item',
-      typename: 'ShoppingListItem',
+      file: 'src/features/home/components/useHomeMemberCard.ts',
+      hook: 'useRowFragment',
+      fragment: 'HomeMemberCard_member',
+      typename: 'Membership',
     });
   });
 
@@ -357,32 +330,6 @@ describe('cells read by id', () => {
     expect(
       selections.some(held => missingFrom(needed, held).length === 0),
     ).toBe(true);
-  });
-});
-
-describe('listed fragments cover the cells that read through them', () => {
-  it('names at least one cell in every listed header', () => {
-    expect(
-      [...listed].filter(([, cells]) => cells.length === 0).map(([n]) => n),
-    ).toEqual([]);
-    expect(listed.size).toBeGreaterThanOrEqual(1);
-  });
-
-  it.each(
-    [...listed].flatMap(([name, cells]) =>
-      cells.map((cell): [string, string] => [name, cell]),
-    ),
-  )('%s covers %s', (name, cell) => {
-    expect(missingFrom(pathsOf(cell), pathsOf(name))).toEqual([]);
-  });
-
-  it('reports a field a cell selects and its list does not', () => {
-    const fewer = new Set(
-      [...pathsOf('shoppingListItem_listed')].filter(p => p !== '.itemName'),
-    );
-    expect(missingFrom(pathsOf('SortableItem_item'), fewer)).toEqual([
-      '.itemName',
-    ]);
   });
 });
 
@@ -442,13 +389,13 @@ for (const scope of replicaScopes()) {
 }
 
 // The hooks that answer a fragment out of a replica row, not Apollo's cache.
-const REPLICA_HOOKS = ['useLineFragment', 'useListFragment', 'useRowFragment'];
+const REPLICA_HOOKS = ['useRowFragment'];
 
 describe('reads the local replica answers are held by its tables', () => {
   const replicaReads = reads.filter(read => REPLICA_HOOKS.includes(read.hook));
 
   it('finds the replica reads and their tables, so the check is not vacuous', () => {
-    expect(replicaReads.length).toBeGreaterThanOrEqual(5);
+    expect(replicaReads.length).toBeGreaterThanOrEqual(1);
     expect(tableHolds.get('ShoppingListItem')?.size).toBeGreaterThan(20);
   });
 
@@ -464,8 +411,11 @@ describe('reads the local replica answers are held by its tables', () => {
   });
 
   it('reports a field no table holds', () => {
-    const needed = new Set([...pathsOf('SortableItem_item'), '.heldNowhere']);
-    const held = tableHolds.get('ShoppingListItem') ?? new Set<string>();
+    const needed = new Set([
+      ...pathsOf('HomeMemberCard_member'),
+      '.heldNowhere',
+    ]);
+    const held = tableHolds.get('Membership') ?? new Set<string>();
     expect(missingFrom(needed, held)).toEqual(['.heldNowhere']);
   });
 });

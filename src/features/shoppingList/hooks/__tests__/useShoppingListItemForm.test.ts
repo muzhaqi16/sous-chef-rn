@@ -1,9 +1,12 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useShoppingListItemForm } from '../useShoppingListItemForm';
-import type { UseShoppingListItemForm_ItemFragment } from '../useShoppingListItemForm.generated';
+import {
+  useShoppingListItemForm,
+  type ShoppingItemFormLine,
+} from '../useShoppingListItemForm';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { money } from '#/test-utils/fixtures/money';
+import { UnitType } from '#graphql/generated/schemaTypes';
 
 // Mock parseFractionalInput
 jest.mock('#utils/fractionUtils', () => ({
@@ -91,19 +94,22 @@ describe('useShoppingListItemForm', () => {
 
   describe('setFromItem', () => {
     function createFragment(
-      overrides: Partial<UseShoppingListItemForm_ItemFragment> = {},
-    ): UseShoppingListItemForm_ItemFragment {
+      overrides: Partial<ShoppingItemFormLine> = {},
+    ): ShoppingItemFormLine {
       return {
-        __typename: 'ShoppingListItem',
-        id: 'sli-1',
-        version: 1,
         itemName: 'Butter',
         quantity: 2,
         quantityInput: '2',
         unitName: 'lb',
         notes: 'Unsalted',
         category: 'Dairy',
-        unit: { __typename: 'Unit', id: 'unit-1' },
+        unit: asAbbreviation({
+          __typename: 'Unit',
+          id: 'unit-1',
+          name: 'pound',
+          symbol: 'lb',
+          type: UnitType.Weight,
+        }),
         priceEstimate: { __typename: 'PriceEstimate', estimated: money(5.99) },
         priority: 0,
         storeInfo: {
@@ -263,9 +269,6 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -365,9 +368,6 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -395,9 +395,6 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -433,9 +430,6 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -468,9 +462,6 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -502,15 +493,10 @@ describe('useShoppingListItemForm', () => {
   });
 
   describe('buildDirtyInput — brand and net weight', () => {
-    const seed = (
-      overrides: Partial<UseShoppingListItemForm_ItemFragment> = {},
-    ) => {
+    const seed = (overrides: Partial<ShoppingItemFormLine> = {}) => {
       const { result } = renderHook(() => useShoppingListItemForm());
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',

@@ -23,7 +23,6 @@ query ListFeedChanges($input: SyncChangesInput!) {
           isPurchased
         }
         ...ShoppingListItemReaders
-        ...shoppingListItem_listed
         ...listFeed_line
       }
       ... on ShoppingListCollaborator {
@@ -67,7 +66,6 @@ query ListFeedSnapshot($input: SyncSnapshotInput!) {
           isPurchased
         }
         ...ShoppingListItemReaders
-        ...shoppingListItem_listed
         ...listFeed_line
       }
       ... on ShoppingListCollaborator {
@@ -165,6 +163,28 @@ fragment listFeed_line on ShoppingListItem {
       id
       avatar
       displayName
+    }
+  }
+  # Quantity read in each unit system: the row shows a weight or volume in the
+  # user's while it is still the figure quantity holds.
+  amount {
+    value
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
     }
   }
   brand {

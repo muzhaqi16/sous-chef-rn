@@ -4,8 +4,10 @@
  */
 import { renderHook, act } from '@testing-library/react-native';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
-import { useShoppingListItemForm } from '../useShoppingListItemForm';
-import type { UseShoppingListItemForm_ItemFragment } from '../useShoppingListItemForm.generated';
+import {
+  useShoppingListItemForm,
+  type ShoppingItemFormLine,
+} from '../useShoppingListItemForm';
 
 jest.mock('#utils/deviceLocale', () => ({
   ...jest.requireActual('#utils/deviceLocale'),
@@ -13,12 +15,9 @@ jest.mock('#utils/deviceLocale', () => ({
 }));
 
 function storedItem(
-  overrides: Partial<UseShoppingListItemForm_ItemFragment> = {},
-): UseShoppingListItemForm_ItemFragment {
+  overrides: Partial<ShoppingItemFormLine> = {},
+): ShoppingItemFormLine {
   return {
-    __typename: 'ShoppingListItem',
-    id: 'sli-1',
-    version: 1,
     itemName: 'Flour',
     quantity: 1,
     quantityInput: '1',

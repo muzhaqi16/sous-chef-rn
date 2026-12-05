@@ -493,9 +493,9 @@ store is emptied by `LOGOUT`.
 TypeScript types into a sibling `*.generated.ts`:
 
 ```
-SortableItem.tsx
-SortableItem.graphql          # fragment SortableItem_item on ShoppingListItem
-SortableItem.generated.ts     # generated — committed
+useToggleShoppingItem.ts
+useToggleShoppingItem.graphql         # fragment useToggleShoppingItem_item on ShoppingListItem
+useToggleShoppingItem.generated.ts    # generated
 ```
 
 Codegen output is gitignored and rebuilt — by CI, and by the `npm run codegen`

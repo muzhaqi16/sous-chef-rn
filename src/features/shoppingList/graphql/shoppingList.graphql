@@ -509,7 +509,6 @@ mutation UpdateShoppingListItem($input: UpdateShoppingListItemInput!) {
         ...UpdateShoppingListItem_item
         ...useToggleShoppingItem_item
         ...useQuantityEditModal_updateQuantityResult
-        ...useMoveToAisleModal_item
       }
       shoppingList {
         id

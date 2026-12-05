@@ -15,6 +15,7 @@ import {
 } from '#replica/localReplica';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { SHOPPING_LIST_ITEM_DEFAULTS } from '#entities/shoppingList/listRows.generated';
 
 /**
  * With the replica open, the list's readers that wrote or matched against
@@ -34,6 +35,7 @@ const line = (
 ) => ({
   table: 'shopping_list_item',
   row: {
+    ...SHOPPING_LIST_ITEM_DEFAULTS.fields,
     __typename: 'ShoppingListItem',
     id,
     version: 1,

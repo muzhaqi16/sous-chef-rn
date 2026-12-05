@@ -2,8 +2,8 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   renderWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { shoppingListRowItem } from '#/test-utils/fixtures/shoppingListRowItem';
@@ -43,12 +43,8 @@ import {
 } from '#features/shoppingList/context/FirstShopTourContext';
 import { SwipeableListItem } from '../SortableItem';
 import { money } from '#/test-utils/fixtures/money';
-import {
-  SortableItem_ItemFragmentDoc,
-  type SortableItem_ItemFragment,
-} from '../SortableItem.generated';
+import type { ShoppingListItemFields } from '#entities/shoppingList/listRows.generated';
 import type { DeepPartial } from '@apollo/client/utilities';
-import type { Unmasked } from '@apollo/client/masking';
 import {
   SortableListActionsProvider,
   type SortableListActions,
@@ -83,7 +79,9 @@ jest.mock('#hooks/ui/useMeasuredRect', () => {
 const USER_ID = 'user-1';
 const ID = 'item-1';
 
-type Line = DeepPartial<Unmasked<SortableItem_ItemFragment>>;
+type Line = DeepPartial<
+  ShoppingListItemFields & { __typename: 'ShoppingListItem' }
+>;
 
 /** The line as its row reads it: a litre of milk, to buy. */
 const milk = (overrides: Line = {}): Line => ({
@@ -187,12 +185,7 @@ function RowUnderTest({
 
 function renderRow({ entry = milk(), ...row }: Row = {}) {
   const cache = makeCache();
-  if (entry) {
-    seedFragment(cache, {
-      fragment: SortableItem_ItemFragmentDoc,
-      data: entry,
-    });
-  }
+  if (entry) landListSeed(entry);
   return renderWithApollo(<RowUnderTest {...row} />, { cache });
 }
 
@@ -540,7 +533,7 @@ function TourRow({
 
 function renderTourRow(entry: Line, tour: Tour & Row) {
   const cache = makeCache();
-  seedFragment(cache, { fragment: SortableItem_ItemFragmentDoc, data: entry });
+  landListSeed(entry);
   return renderWithApollo(<TourRow {...tour} />, { cache });
 }
 

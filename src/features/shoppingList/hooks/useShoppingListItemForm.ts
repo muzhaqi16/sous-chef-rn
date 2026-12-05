@@ -8,7 +8,7 @@ import {
 } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 
-import type { UseShoppingListItemForm_ItemFragment } from './useShoppingListItemForm.generated';
+import type { ShoppingListItemRow } from '#entities/shoppingList/listRows.generated';
 import type {
   BatchAddShoppingListItemInput,
   UpdateShoppingListItemInput,
@@ -32,6 +32,24 @@ import {
   DIRTY_TRACKED_FIELDS,
   type ShoppingItemFormData,
 } from './shoppingItemFormConfig';
+
+/** What an edit opens the form on: the line's row. */
+export type ShoppingItemFormLine = Pick<
+  ShoppingListItemRow,
+  | 'itemName'
+  | 'quantity'
+  | 'quantityInput'
+  | 'unitName'
+  | 'notes'
+  | 'category'
+  | 'priority'
+  | 'unit'
+  | 'priceEstimate'
+  | 'storeInfo'
+  | 'brand'
+  | 'netWeight'
+  | 'netWeightUnit'
+>;
 
 /**
  * The shopping-list item form, on react-hook-form. Shared by the `AddEditItem`
@@ -71,7 +89,7 @@ export function useShoppingListItemForm(
    * `dirtyFields` is computed against the values passed here, so opening an item
    * and saving without touching it sends nothing.
    */
-  const setFromItem = (item: UseShoppingListItemForm_ItemFragment) => {
+  const setFromItem = (item: ShoppingItemFormLine) => {
     // The API echoes `quantityInput` as a float string, so it is re-formatted;
     // text no parser reads ("a pinch") stays as the person wrote it.
     const typed = item.quantityInput?.trim();

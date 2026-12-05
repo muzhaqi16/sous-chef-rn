@@ -4,6 +4,7 @@ import type { ViewProps } from 'react-native';
 import { MoveToPantryModal } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {
+  landListSeed,
   renderWithApollo,
   seedCache,
   type MockFor,
@@ -11,10 +12,7 @@ import {
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  MoveToPantryModal_ShoppingListItemFragmentDoc,
-  MoveToPantryPurchaseInfoDocument,
-} from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
+import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
@@ -236,29 +234,24 @@ const ITEM_ID = 'sli-1';
 const SIZE_UNIT = shoppingListTestIDs.moveToPantryPackageSizeUnit;
 
 function makeCache(overrides: Record<string, unknown> = {}) {
-  const cache = seedCache([
-    {
-      // The production selection the consumer reads, so a thin fixture fails
-      // here instead of defining its own idea of complete.
-      fragment: MoveToPantryModal_ShoppingListItemFragmentDoc,
-      data: {
-        __typename: 'ShoppingListItem',
-        version: 1,
-        id: ITEM_ID,
-        itemName: 'Milk',
-        quantity: 2,
-        unitName: 'gal',
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'u1',
-          symbol: 'gal',
-          name: 'Gallons',
-          type: UnitType.Volume,
-        }),
-        ...overrides,
-      },
-    },
-  ]);
+  const cache = seedCache([]);
+  // The line's row, the rest completed as the feed lands it.
+  landListSeed({
+    __typename: 'ShoppingListItem',
+    version: 1,
+    id: ITEM_ID,
+    itemName: 'Milk',
+    quantity: 2,
+    unitName: 'gal',
+    unit: asAbbreviation({
+      __typename: 'Unit',
+      id: 'u1',
+      symbol: 'gal',
+      name: 'Gallons',
+      type: UnitType.Volume,
+    }),
+    ...overrides,
+  });
   // Not yet bought, until a case lands what was bought on its row.
   landListRows([
     {

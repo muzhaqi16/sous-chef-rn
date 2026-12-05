@@ -1,11 +1,7 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { useLineFragment } from '#features/shoppingList/offline/useRowFragment';
 import { useListLine } from '#features/shoppingList/offline/useListLine';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import {
-  MoveToPantryModal_ShoppingListItemFragmentDoc,
-  MoveToPantryPurchaseInfoDocument,
-} from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
+import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
 
 interface UseMoveToPantryItemArgs {
   shoppingListItemId: string | null | undefined;
@@ -17,12 +13,7 @@ export function useMoveToPantryItem({
   shoppingListItemId,
   skip,
 }: UseMoveToPantryItemArgs) {
-  const { data, complete } = useLineFragment({
-    fragment: MoveToPantryModal_ShoppingListItemFragmentDoc,
-    fragmentName: 'MoveToPantryModal_shoppingListItem',
-    id: shoppingListItemId ?? null,
-  });
-  // What was bought on the line, which shows offline too.
+  // The line's row, which shows offline too.
   const line = useListLine(shoppingListItemId ?? null);
 
   // The unit the purchase was recorded in, which only the server holds.
@@ -40,7 +31,7 @@ export function useMoveToPantryItem({
   const purchaseInfo = line?.purchaseInfo ?? null;
 
   return {
-    shoppingListItem: shoppingListItemId && complete ? data : null,
+    shoppingListItem: line,
     purchasedQuantity: purchaseInfo?.isPurchased
       ? purchaseInfo.purchasedQuantity ?? null
       : null,

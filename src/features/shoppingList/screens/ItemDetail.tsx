@@ -28,7 +28,6 @@ import {
 import { StoreShelfPriceList } from '#features/catalog/ui/StoreShelfPriceList';
 import { Text } from '#components/atoms/Text';
 import { DetailSection } from '#components/molecules/DetailSection';
-import { PartialDataNote } from '#components/molecules/PartialDataNote';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { DetailTitleRow } from '#components/atoms/DetailTitleRow';
 import {
@@ -116,11 +115,10 @@ const ShoppingListItemDetailContent: React.FC<
   const [failedHeroUri, setFailedHeroUri] = useState<string | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
-  // `item` may be only the list's row (offline, or before the fetch answers):
-  // its detail-only reads are guarded, and a section made only of them waits
-  // for `detail`.
-  const { item, detail, heldOnly, notFound, state, retry } =
-    useShoppingListItemDetail(itemId, listId);
+  const { item, notFound, state, retry } = useShoppingListItemDetail(
+    itemId,
+    listId,
+  );
   const shelfPrices = useStoreShelfPrices(item?.item?.id, listId);
 
   const handleEdit = () => {
@@ -140,15 +138,15 @@ const ShoppingListItemDetailContent: React.FC<
     item?.netWeightUnit,
   );
 
-  const gallery = entryGallery(detail?.image, detail?.item?.photos);
+  const gallery = entryGallery(item?.image, item?.item?.photos);
   const reportPhoto = useReportPhotoHeaderAction(
-    detail?.item,
-    detail?.image,
+    item?.item,
+    item?.image,
     gallery,
     shoppingListTestIDs.itemDetailReportPhotoButton,
   );
   const itemPhotos = gallery.photos;
-  const nutrition = toShownNutrition(detail?.item?.shownNutrition);
+  const nutrition = toShownNutrition(item?.item?.shownNutrition);
   const nutritionFacts = nutrition?.facts ?? null;
   // A concept's typical values, titled as such and making no health claim.
   const typicalOf = nutrition?.typicalOf ?? null;
@@ -193,10 +191,8 @@ const ShoppingListItemDetailContent: React.FC<
 
   // Purchase History — the lightweight summary (count / last date); the full
   // list is fetched on demand by the PurchaseHistory screen.
-  const purchaseHistory = detail?.purchaseHistory;
-  const addedFromKey = detail
-    ? addedFromSourceKey(detail.source.addedContext)
-    : null;
+  const purchaseHistory = item.purchaseHistory;
+  const addedFromKey = addedFromSourceKey(item.source.addedContext);
 
   const handleViewHistory = () => {
     toPurchaseHistory({
@@ -205,7 +201,7 @@ const ShoppingListItemDetailContent: React.FC<
     });
   };
 
-  const purchaseHistoryItems = purchaseHistory?.previouslyPurchased
+  const purchaseHistoryItems = purchaseHistory.previouslyPurchased
     ? [
         {
           label: t('shoppingListScreens.timesPurchased'),
@@ -227,20 +223,19 @@ const ShoppingListItemDetailContent: React.FC<
   // Priority is stored as an Int (0 low, 1 medium, 2 high); map it back to the
   // localized label so the detail matches the form's segmented control instead
   // of showing the raw number.
-  const priorityOption =
-    item.priority === undefined ? undefined : priorityOptionOf(item.priority);
+  const priorityOption = priorityOptionOf(item.priority);
   const priorityLabel = priorityOption
     ? t(priorityLabelKey(priorityOption))
     : null;
 
-  const estimatedPrice = showPrices ? item.priceEstimate?.estimated : null;
-  const preferredStoreName = item.storeInfo?.preferredStore?.name;
+  const estimatedPrice = showPrices ? item.priceEstimate.estimated : null;
+  const preferredStoreName = item.storeInfo.preferredStore?.name;
 
   // The API stores the price PER UNIT; the shopper entered the total. Show the
   // total they paid, with the split beneath it when it is not the same number.
   const purchaseInfo = item.purchaseInfo;
-  const purchasedQuantity = purchaseInfo?.purchasedQuantity ?? null;
-  const paid = purchaseInfo?.isPurchased ? purchaseInfo.purchasedPrice : null;
+  const purchasedQuantity = purchaseInfo.purchasedQuantity;
+  const paid = purchaseInfo.isPurchased ? purchaseInfo.purchasedPrice : null;
   const perUnitPaid = paid?.amount ?? null;
   const purchasedTotal =
     showPrices && purchasedQuantity != null
@@ -249,7 +244,7 @@ const ShoppingListItemDetailContent: React.FC<
   // At quantity 1 the per-unit price IS the total; repeating it reads as noise.
   const perUnitSubline =
     purchasedQuantity != null && purchasedQuantity !== 1 ? perUnitPaid : null;
-  const lastEditorName = personName(detail?.lastEditedBy);
+  const lastEditorName = personName(item.lastEditedBy);
 
   return (
     <>
@@ -296,14 +291,7 @@ const ShoppingListItemDetailContent: React.FC<
       >
         <DetailTitleRow title={item.itemName ?? ''} numberOfLines={2} />
 
-        {heldOnly ? (
-          <PartialDataNote
-            onRetry={retry}
-            testID={shoppingListTestIDs.itemPartial}
-          />
-        ) : null}
-
-        {!!purchaseInfo?.isPurchased && (
+        {!!purchaseInfo.isPurchased && (
           <View style={styles.statusBadge}>
             <Icon name="checkmark-circle" size="xsPlus" tone="success" />
             <Text role="label" tone="success" style={styles.statusBadgeText}>
@@ -342,7 +330,7 @@ const ShoppingListItemDetailContent: React.FC<
               </Text>
             </DetailRow>
           )}
-          {!!purchaseInfo?.isPurchased && purchasedQuantity != null && (
+          {!!purchaseInfo.isPurchased && purchasedQuantity != null && (
             <DetailRow label={t('labels.purchased')}>
               <FormattedItemSubtitle
                 quantity={purchasedQuantity}
@@ -365,7 +353,7 @@ const ShoppingListItemDetailContent: React.FC<
               </View>
             </DetailRow>
           )}
-          {!!purchaseInfo?.isPurchased && !!purchaseInfo.purchasedBy && (
+          {!!purchaseInfo.isPurchased && !!purchaseInfo.purchasedBy && (
             <DetailRow label={t('shoppingListScreens.purchasedBy')}>
               <Text role="label">
                 {personName(purchaseInfo.purchasedBy) ?? t('labels.someone')}
@@ -414,53 +402,48 @@ const ShoppingListItemDetailContent: React.FC<
           </DetailSection>
         )}
 
-        {!!purchaseHistory && (
-          <ClickableInfoPanel
-            title={t('labels.purchaseHistory')}
-            items={purchaseHistoryItems}
-            onPress={handleViewHistory}
-            emptyMessage={t('shoppingListScreens.noPurchaseHistory')}
-          />
-        )}
+        <ClickableInfoPanel
+          title={t('labels.purchaseHistory')}
+          items={purchaseHistoryItems}
+          onPress={handleViewHistory}
+          emptyMessage={t('shoppingListScreens.noPurchaseHistory')}
+        />
 
-        {!!detail && (
-          <DetailSection
-            dividedRows
-            title={t('shoppingListScreens.additionalDetails')}
-          >
-            {!!detail.addedBy && (
-              <DetailRow label={t('shoppingListScreens.addedBy')}>
-                <Text role="label">
-                  {personName(detail.addedBy) ?? t('labels.someone')}
-                </Text>
-              </DetailRow>
-            )}
-            {!!lastEditorName &&
-              detail.lastEditedBy?.id !== detail.addedBy?.id && (
-                <DetailRow label={t('shoppingListScreens.lastEditedBy')}>
-                  <Text role="label">{lastEditorName}</Text>
-                </DetailRow>
-              )}
-            <DetailRow label={t('shoppingListScreens.addedOn')}>
-              <Text role="label">{formatDate(detail.createdAt)}</Text>
+        <DetailSection
+          dividedRows
+          title={t('shoppingListScreens.additionalDetails')}
+        >
+          {!!item.addedBy && (
+            <DetailRow label={t('shoppingListScreens.addedBy')}>
+              <Text role="label">
+                {personName(item.addedBy) ?? t('labels.someone')}
+              </Text>
             </DetailRow>
-            {detail.updatedAt !== detail.createdAt && (
-              <DetailRow label={t('shoppingListScreens.lastUpdated')}>
-                <Text role="label">{formatDate(detail.updatedAt)}</Text>
-              </DetailRow>
-            )}
-            {addedFromKey !== null && (
-              <DetailRow label={t('shoppingListScreens.addedFrom')}>
-                <Text role="label">{t(addedFromKey)}</Text>
-              </DetailRow>
-            )}
-            {!!detail.source.isFromMealPlan && (
-              <DetailRow label={t('shoppingListScreens.fromMealPlan')}>
-                <Text role="label">{t('labels.yes')}</Text>
-              </DetailRow>
-            )}
-          </DetailSection>
-        )}
+          )}
+          {!!lastEditorName && item.lastEditedBy?.id !== item.addedBy?.id && (
+            <DetailRow label={t('shoppingListScreens.lastEditedBy')}>
+              <Text role="label">{lastEditorName}</Text>
+            </DetailRow>
+          )}
+          <DetailRow label={t('shoppingListScreens.addedOn')}>
+            <Text role="label">{formatDate(item.createdAt)}</Text>
+          </DetailRow>
+          {item.updatedAt !== item.createdAt && (
+            <DetailRow label={t('shoppingListScreens.lastUpdated')}>
+              <Text role="label">{formatDate(item.updatedAt)}</Text>
+            </DetailRow>
+          )}
+          {addedFromKey !== null && (
+            <DetailRow label={t('shoppingListScreens.addedFrom')}>
+              <Text role="label">{t(addedFromKey)}</Text>
+            </DetailRow>
+          )}
+          {!!item.source.isFromMealPlan && (
+            <DetailRow label={t('shoppingListScreens.fromMealPlan')}>
+              <Text role="label">{t('labels.yes')}</Text>
+            </DetailRow>
+          )}
+        </DetailSection>
       </CollapsingHeroDetail>
       {itemPhotos.length > 0 && (
         <ItemPhotoViewer
@@ -468,7 +451,7 @@ const ShoppingListItemDetailContent: React.FC<
           photos={itemPhotos}
           initialIndex={viewerIndex ?? 0}
           onClose={() => setViewerIndex(null)}
-          item={detail?.item}
+          item={item.item}
         />
       )}
     </>
