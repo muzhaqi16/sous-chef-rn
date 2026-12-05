@@ -8385,7 +8385,7 @@ type MealPlanItem {
   """Free text about the meal; null when none"""
   notes: String
   """
-  The recipe planned; null for a custom meal, and null when the caller may not view the recipe
+  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one or one unpublished that is not theirs
   """
   recipe: Recipe
   """
@@ -8644,7 +8644,7 @@ type MealTemplateItem {
   """Free text about the meal; null when none"""
   notes: String
   """
-  The recipe planned; null for a custom meal, and null when the caller may not view the recipe
+  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one or one unpublished that is not theirs
   """
   recipe: Recipe
   """
