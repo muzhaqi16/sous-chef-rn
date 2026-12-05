@@ -193,6 +193,33 @@ describe('RowStore', () => {
     expect(next.read('SELECT * FROM sync_cursor')).toEqual([]);
   });
 
+  it('makes a table new to a held store, keeping the rows, and reads every scope again', () => {
+    writtenEarlier();
+
+    const next = RowStore.open(`row-store-test-${opened}`, {
+      tables: [
+        ...SCHEMA.tables,
+        {
+          name: 'store',
+          columns: [{ name: 'name', type: 'TEXT' }],
+          indexes: [],
+        },
+      ],
+    });
+
+    expect(names(next)).toEqual(['Milk']);
+    expect(next.read('SELECT * FROM store')).toEqual([]);
+    expect(next.read('SELECT * FROM sync_cursor')).toEqual([]);
+    expect(next.migrated).toBe(true);
+  });
+
+  it('reports a store made new as made, not migrated', () => {
+    const fresh = openStore();
+
+    expect(fresh.created).toBe(true);
+    expect(fresh.migrated).toBe(false);
+  });
+
   it('keeps what the same schema wrote, positions included', () => {
     writtenEarlier();
 

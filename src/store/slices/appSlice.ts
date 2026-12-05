@@ -27,13 +27,6 @@ export interface CachedBrand {
   name: string;
 }
 
-export interface CachedStore {
-  id: string;
-  name: string;
-  address?: string | null;
-  storeNumber?: string | null;
-}
-
 /**
  * Max catalog item suggestions kept in the local-first LRU. The catalog itself
  * is far too large to cache, so we keep only items the user has actually seen
@@ -70,8 +63,6 @@ export interface AppState {
   lastCategoriesFetchedAt: number | null;
   cachedBrands: CachedBrand[];
   lastBrandsFetchedAt: number | null;
-  cachedStores: CachedStore[];
-  lastStoresFetchedAt: number | null;
   // Catalog items the user has seen, kept as a bounded LRU (no TTL — it grows
   // and self-evicts as the user browses).
   cachedItemSuggestions: ItemSuggestion[];
@@ -89,8 +80,6 @@ export interface AppState {
   setLastCategoriesFetchedAt: (timestamp: number) => void;
   setCachedBrands: (brands: CachedBrand[]) => void;
   setLastBrandsFetchedAt: (timestamp: number) => void;
-  setCachedStores: (stores: CachedStore[]) => void;
-  setLastStoresFetchedAt: (timestamp: number) => void;
   /** Merge newly-seen catalog items into the LRU (most-recent first, capped). */
   addCachedItemSuggestions: (items: ItemSuggestion[]) => void;
 }
@@ -109,8 +98,6 @@ export const initialAppState = {
   lastCategoriesFetchedAt: null,
   cachedBrands: [],
   lastBrandsFetchedAt: null,
-  cachedStores: [],
-  lastStoresFetchedAt: null,
   cachedItemSuggestions: [],
 };
 
@@ -149,8 +136,6 @@ export const createAppSlice: StateCreator<
     set({ lastCategoriesFetchedAt: timestamp }),
   setCachedBrands: brands => set({ cachedBrands: brands }),
   setLastBrandsFetchedAt: timestamp => set({ lastBrandsFetchedAt: timestamp }),
-  setCachedStores: stores => set({ cachedStores: stores }),
-  setLastStoresFetchedAt: timestamp => set({ lastStoresFetchedAt: timestamp }),
 
   addCachedItemSuggestions: items =>
     set(state => {

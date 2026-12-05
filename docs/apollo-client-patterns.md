@@ -160,9 +160,8 @@ selected in two shapes with no merge.
 Editing fields of an entity the cache already holds — a toggle, a setting, a
 rename — where the change shows at once and survives being queued.
 
-Bind the operation's document to its `LocalWrite` with `bindLocalWrite`, beside
-the write (a feature's `offline/localWrites.ts`), list the binding in
-`registry.data.ts`, then send it through `useLocalWrite(binding, settle).send`
+Declare the operation's write with `defineRowWrite`, beside its rows (a
+feature's `offline/localWrites.ts`), list it in `registry.data.ts`, then send it through `useLocalWrite(binding, settle).send`
 (`src/apollo/pendingWrites/useLocalWrite.ts`), which owns the mutation, its
 local-first marker, the pending layer and the settle step; `sending` says a send
 is on its way. A send held behind an earlier step passes `ready`, which hands

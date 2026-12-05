@@ -12,6 +12,7 @@ import type { RowTable } from '#replica/rowTables';
 import type { RowKey, RowWrites, ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 import { readWholeScope } from './readWholeScope';
+import { replicaNow } from '#replica/replicaClock';
 import {
   feedAppliedOf,
   feedRemovalsOf,
@@ -169,7 +170,7 @@ function rowFeedAdapter(
     kind: spec.kind,
 
     async pull(client, scopes: readonly FeedScopeCursor[]) {
-      const readAt = Date.now();
+      const readAt = replicaNow();
       const { data, error } = await rawQuery(client, spec.changes, {
         input: {
           scopes: scopes.map(({ id, cursor }) => ({
@@ -194,7 +195,7 @@ function rowFeedAdapter(
     },
 
     async snapshot(client, id) {
-      const readAt = Date.now();
+      const readAt = replicaNow();
       const answer = await readWholeScope<unknown>(async after => {
         const { data, error } = await rawQuery(client, spec.snapshot, {
           input: { kind: spec.kind, id, first: SNAPSHOT_PAGE_SIZE, after },

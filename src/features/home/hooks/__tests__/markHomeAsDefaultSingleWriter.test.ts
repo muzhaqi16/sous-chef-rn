@@ -35,7 +35,7 @@ describe('MarkHomeAsDefault', () => {
     const bindings = sources.flatMap(({ text }) =>
       [
         ...text.matchAll(
-          /const (\w+) = (?:bindLocalWrite|defineRowWrite)\(\s*MarkHomeAsDefaultDocument\b/g,
+          /const (\w+) = defineRowWrite\(\s*MarkHomeAsDefaultDocument\b/g,
         ),
       ].map(([, name = '']) => name),
     );

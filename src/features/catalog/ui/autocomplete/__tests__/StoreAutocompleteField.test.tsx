@@ -9,6 +9,11 @@ import {
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { landStores, storeRow } from '#/test-utils/fixtures/storeFixtures';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { useStore } from '#store';
 import { CreateStoreDocument } from '#features/catalog/hooks/useCreateStore.generated';
@@ -104,18 +109,20 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  dropReplicaForSeeds();
 });
 
 beforeEach(() => {
   created.fired.length = 0;
-  useStore.setState({ isOnline: true, cachedStores: [] });
+  useStore.setState({ isOnline: true });
+  openReplicaForSeeds();
 });
 
 describe('StoreAutocompleteField', () => {
   it('offers a name no store has, adds it as the pick and closes', async () => {
-    // A blank term lists the warmed stores, so a list left open shows this one.
-    useStore.setState({
-      cachedStores: [{ id: 'cached-1', name: 'Corner Grocer', address: null }],
+    // A blank term lists the held stores, so a list left open shows this one.
+    landStores({
+      stores: [storeRow({ id: 'label-1', name: 'Corner Grocer' })],
     });
     const field = renderField('inline', searchFor('East End', found()));
 

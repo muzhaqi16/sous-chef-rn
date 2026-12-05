@@ -1,13 +1,15 @@
 /**
- * What a receipt check-in changes on the device: the stacks it mints and the
- * lines it ticks are the replica's rows; the receipt's record and the
- * household's stores stay online, in Apollo's cache.
+ * What a receipt check-in changes on the device: the stacks it mints, the
+ * lines it ticks and the usual store it adds are the replica's rows; the
+ * receipt's record stays online.
  */
 import { isRecord } from '#utils/isRecord';
+import type { StoreChoice } from '#domain/stores';
+import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import {
-  listNewUsualStore,
-  type NewUsualStore,
-} from '#entities/store/usualStores';
+  USUAL_STORE_TABLE,
+  type UsualStoreFields,
+} from '#entities/store/storeRows.generated';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import {
   reconcileReceiptCheckInReplay,
@@ -26,6 +28,31 @@ import {
 import { markLineBought } from '#entities/shoppingList/listRowEdits';
 import type { RowMutator } from '#replica/rowWrites';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
+
+/** A store new to a household, which a receipt's check-in adds on the server. */
+export interface NewUsualStore {
+  choice: StoreChoice;
+  /**
+   * A `RECEIPT` usual store for each owner the API records the use for, the
+   * household and the shopper, under the ids it computes.
+   */
+  rows: UsualStoreFields[];
+}
+
+const later = (a: string | null, b: string | null) =>
+  a && b ? (a > b ? a : b) : a ?? b;
+
+/**
+ * A use recorded on a usual store held already, as the API records it: the
+ * later use stands, and a picked store stays picked, else it came by receipt.
+ */
+const usedOn = (held: UsualStoreFields, use: UsualStoreFields) => ({
+  lastUsedAt: later(held.lastUsedAt, use.lastUsedAt),
+  addedVia:
+    held.addedVia === UsualStoreSource.Picked
+      ? UsualStoreSource.Picked
+      : UsualStoreSource.Receipt,
+});
 
 /** What one line shows until the server answers. */
 export type LocalCheckInLine = {
@@ -55,9 +82,11 @@ type CompletedCheckIn = {
 };
 
 /**
- * A check-in, one write over two scopes: the stacks its lines mint, and the
- * list lines it ticks, stamped moved where their stock went to the pantry.
- * One write, so a refusal restores both and a replay records once.
+ * A check-in, one write over three scopes: the stacks its lines mint, the list
+ * lines it ticks, stamped moved where their stock went to the pantry, and the
+ * store it adds to the household's. One write, so a refusal restores them all
+ * and a replay records once. The answer states no usual store, so the one it
+ * adds lands as the server's once it is answered.
  */
 const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
   captures: ['stackRows'],
@@ -70,10 +99,18 @@ const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
         )
       : [],
   }),
-  apply: (edit, { inputs: { listId, lines, now, stackRows = [] } }) => {
+  apply: (
+    edit,
+    { inputs: { listId, lines, now, newStore, stackRows = [] } },
+  ) => {
     for (const row of stackRows) {
       if (!edit.read(PANTRY_ITEM_TABLE, row.id))
         edit.put(PANTRY_ITEM_TABLE, row);
+    }
+    for (const row of newStore?.rows ?? []) {
+      const held = edit.read(USUAL_STORE_TABLE, row.id);
+      if (held) edit.patch(USUAL_STORE_TABLE, row.id, usedOn(held, row));
+      else edit.put(USUAL_STORE_TABLE, row);
     }
     if (!listId) return;
     for (const { stack, listLineId } of lines) {
@@ -82,6 +119,14 @@ const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
       }
     }
   },
+  commit: ({ read }, { inputs: { newStore } }) =>
+    (newStore?.rows ?? []).map(row => {
+      const held = read(USUAL_STORE_TABLE, row.id);
+      return {
+        table: USUAL_STORE_TABLE.name,
+        row: held ? { id: row.id, ...usedOn(held, row) } : { ...row },
+      };
+    }),
 };
 
 export const createReceiptCheckInWrite = defineRowWrite(
@@ -99,26 +144,15 @@ export const createReceiptCheckInWrite = defineRowWrite(
     rows: checkInRows,
     settled: reconcileReceiptCheckInReplay,
     converged: settleConvergedReceiptCheckIn,
+    // A refusal hands the receipt's lines back to send, held or not; its rows
+    // settle in the replica, and nothing of it is in Apollo's cache.
     apollo: {
-      // Where the replica did not open, the stacks show nowhere until the feed.
-      apply(cache, { inputs: { now, newStore } }) {
-        if (newStore) listNewUsualStore(cache, newStore, now);
+      refused(_cache, { variables }) {
+        refuseReceiptCheckIn(variables);
       },
-      // The answer states no usual stores, so the new one is listed here.
-      commit(cache, { inputs: { now, newStore } }) {
-        if (newStore) listNewUsualStore(cache, newStore, now);
-      },
-      refused(cache, { variables }) {
-        refuseReceiptCheckIn(cache, variables);
-      },
-      // Held in the replica, its rows settle there; the receipt's record and
-      // the household's stores stay online, in Apollo's cache.
       online: {
-        commit(cache, { inputs: { now, newStore } }) {
-          if (newStore) listNewUsualStore(cache, newStore, now);
-        },
-        refused(cache, { variables }) {
-          refuseReceiptCheckIn(cache, variables);
+        refused(_cache, { variables }) {
+          refuseReceiptCheckIn(variables);
         },
       },
     },

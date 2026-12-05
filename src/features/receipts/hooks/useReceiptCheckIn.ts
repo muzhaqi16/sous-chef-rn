@@ -6,7 +6,6 @@ import {
   type ReceiptCheckInLineInput,
 } from '#graphql/generated/schemaTypes';
 import type { ShoppingListItemNode } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
-import type { NewUsualStore } from '#entities/store/usualStores';
 import { localIntakeRow } from '#entities/pantryItem/localIntake';
 import { localMoveRow } from '#entities/shoppingList/localMove';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -19,7 +18,11 @@ import { Telemetry } from '#services/telemetry';
 import { useTranslation } from '#i18n';
 import { useReceiptDraftActions } from '../store/receiptDraftStore';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
-import type { CheckInInputs, LocalCheckInLine } from '../offline/localWrites';
+import type {
+  CheckInInputs,
+  LocalCheckInLine,
+  NewUsualStore,
+} from '../offline/localWrites';
 import {
   receiptLineOutcomes,
   settleReceiptCheckIn,

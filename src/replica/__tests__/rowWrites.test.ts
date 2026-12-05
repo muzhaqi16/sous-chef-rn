@@ -1,5 +1,6 @@
 import type { PendingWrite } from '#replica/pendingWrite';
 import { errorService } from '#services/errorService';
+import { replicaNow } from '../replicaClock';
 import { RowStore } from '../rowStore';
 import { decodeRow, schemaOf, type RowTable } from '../rowTables';
 import { RowWrites, type RowMutatorTable } from '../rowWrites';
@@ -55,6 +56,24 @@ const MUTATORS: RowMutatorTable = {
   RemoveLine: {
     apply: (edit, { variables }) => edit.remove(LINE, String(variables.id)),
     removes: ({ variables }) => [{ table: 'line', id: String(variables.id) }],
+  },
+  // Answered with a whole list: what it leaves out is gone on the server.
+  Tidy: {
+    apply: () => undefined,
+    leftOut: (_read, { variables }) =>
+      (Array.isArray(variables.drop) ? variables.drop : []).map(id => ({
+        table: 'line',
+        id: String(id),
+      })),
+  },
+  // Answered with no row: the name it gives lands as the server's.
+  Bless: {
+    apply: (edit, { variables }) =>
+      edit.patch(LINE, String(variables.id), { name: 'Blessed' }),
+    commit: ({ read }, { variables }) => {
+      const held = read(LINE, String(variables.id));
+      return held ? [{ table: 'line', row: { ...held, name: 'Blessed' } }] : [];
+    },
   },
   // Touches its row, then fails: a mutator with a bug.
   Broken: {
@@ -200,6 +219,21 @@ describe('a pending write', () => {
 
     expect(shown('a')).toMatchObject({ name: 'Oat milk', done: true });
     expect(shadows()).toEqual([{ id: 'a', absent: false }]);
+  });
+});
+
+describe("a write's commit", () => {
+  it("lands over the server's copy, not a later write's edit", () => {
+    const bless = write('Bless', { id: 'a' });
+    const tick = write('Tick', { id: 'a' });
+    rows.begin(bless);
+    rows.begin(tick);
+
+    rows.confirm(bless.id);
+    rows.drop(tick.id);
+
+    expect(shown('a')).toMatchObject({ name: 'Blessed', done: false });
+    expect(shadows()).toEqual([]);
   });
 });
 
@@ -475,7 +509,7 @@ describe('a confirmed removal', () => {
 
     rows.applyServer({
       rows: [server({ id: 'a', version: 5, name: 'Milk again' })],
-      readAt: Date.now() + 1,
+      readAt: replicaNow(),
     });
 
     expect(shown('a')).toMatchObject({ name: 'Milk again' });
@@ -502,18 +536,34 @@ describe('a write that adds a removed row again', () => {
   const removeA = () => {
     const remove = write('RemoveLine', { id: 'a' });
     rows.begin(remove);
-    rows.confirm(remove.id, undefined, Date.now());
+    rows.confirm(remove.id, undefined, replicaNow());
   };
   const answer = {
     addLine: { __typename: 'Line', id: 'a', version: 5, name: 'Milk' },
   };
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   it('lands when it was sent after the removal', () => {
     removeA();
     const add = write('AddLine', { id: 'a', name: 'Milk' });
     rows.begin(add);
 
-    rows.confirm(add.id, answer, Date.now() + 1);
+    rows.confirm(add.id, answer, replicaNow());
+
+    expect(shown('a')).toMatchObject({ version: 5, name: 'Milk' });
+  });
+
+  // A replay sends the add as soon as the removal is answered.
+  it('lands when it was sent in the millisecond the removal was answered', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now());
+    removeA();
+    const add = write('AddLine', { id: 'a', name: 'Milk' });
+    rows.begin(add);
+
+    rows.confirm(add.id, answer, replicaNow());
 
     expect(shown('a')).toMatchObject({ version: 5, name: 'Milk' });
   });
@@ -527,6 +577,42 @@ describe('a write that adds a removed row again', () => {
     rows.confirm(add.id, answer, sentBefore);
 
     expect(shown('a')).toBeNull();
+  });
+});
+
+describe('an answer that leaves rows out', () => {
+  const tidy = (drop: string[], data?: unknown) => {
+    const answered = write('Tidy', { id: 'list', drop });
+    rows.begin(answered);
+    rows.confirm(answered.id, data);
+  };
+
+  it('takes them away, and an older read does not bring them back', () => {
+    const readBefore = Date.now() - 1000;
+
+    tidy(['a']);
+    rows.applyServer({
+      rows: [server({ id: 'a', version: 3, name: 'Milk' })],
+      readAt: readBefore,
+    });
+
+    expect(shown('a')).toBeNull();
+  });
+
+  it('keeps a row a write still waiting has put there', () => {
+    rows.begin(write('AddLine', { id: 'b', name: 'Bread' }));
+
+    tidy(['b']);
+
+    expect(shown('b')).toMatchObject({ name: 'Bread' });
+  });
+
+  it('keeps a row the answer states', () => {
+    tidy(['a'], {
+      tidy: server({ id: 'a', version: 4, name: 'Milk', done: false }).row,
+    });
+
+    expect(shown('a')).toMatchObject({ version: 4 });
   });
 });
 
@@ -558,7 +644,7 @@ describe('a read sent before a write was answered', () => {
 
     rows.applyServer({
       removed: [{ table: 'line', id: 'b' }],
-      readAt: Date.now() + 1,
+      readAt: replicaNow(),
     });
 
     expect(shown('b')).toBeNull();

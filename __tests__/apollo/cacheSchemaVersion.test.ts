@@ -32,8 +32,9 @@ import { createHash } from 'crypto';
 // Lists, pantries, homes, meal plans, templates, the account and its
 // notifications are rows: their policies are gone but a line's purchase.
 // `shape-10` purges every blob written before the cutover, and no build has
-// shipped since.
-const REVIEWED_CACHE_POLICY_HASH = 'f6fd70932f72b04d';
+// shipped since. Recipes' and usual stores' list policies went with their
+// queries: a stranded key, no purge.
+const REVIEWED_CACHE_POLICY_HASH = '1dad9dd300e3d2b9';
 
 const FEATURES = join('src', 'features');
 

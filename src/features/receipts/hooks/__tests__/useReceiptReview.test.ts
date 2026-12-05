@@ -2,7 +2,6 @@
 
 import { act } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
-import { readUsualStores, writeUsualStores } from '#entities/store/usualStores';
 import {
   inputOf,
   landListSeed,
@@ -13,6 +12,14 @@ import {
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
+import {
+  heldUsualStoreRows,
+  holdStoreScopes,
+  landStores,
+  namedStore,
+  storeRow,
+  usualStoreRow,
+} from '#/test-utils/fixtures/storeFixtures';
 import {
   heldStack,
   heldStacks,
@@ -400,7 +407,6 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
-  useStore.getState().setCachedStores([]);
   useStore.getState().setSelectedShoppingListId(null);
 });
 
@@ -1383,11 +1389,15 @@ describe('useReceiptReview', () => {
       address: null,
       storeNumber: null,
     };
-    const KROGER_BRANCH = {
-      id: 'store-27',
-      name: 'Kroger',
+    const KROGER_BRANCH = namedStore('store-27', 'Kroger', {
       address: '412 Main St',
-    };
+    });
+    // The label is the household's row; the branch, a usual store's copy.
+    const landKroger = () =>
+      landStores({
+        stores: [storeRow(KROGER_LABEL)],
+        usualStores: [usualStoreRow(KROGER_BRANCH)],
+      });
     const OFFER = { id: 'store-label', name: 'Kroger' };
     const PRINTED = { name: 'Kroger', address: '412 Main St' };
 
@@ -1399,7 +1409,7 @@ describe('useReceiptReview', () => {
 
     it('offers the unlocated store the device holds, offline, and checks in there once picked', async () => {
       readByServer();
-      useStore.getState().setCachedStores([KROGER_BRANCH, KROGER_LABEL]);
+      landKroger();
       const { review, run, checkIn, addChosen } = await setup({
         resolve: offline(),
       });
@@ -1498,7 +1508,7 @@ describe('useReceiptReview', () => {
 
     it('offers none for a receipt read on the phone that names no place', async () => {
       readByServer({ parsedBy: 'device' });
-      useStore.getState().setCachedStores([KROGER_LABEL]);
+      landStores({ stores: [storeRow(KROGER_LABEL)] });
       const { review } = await setup({ resolve: unplaced() });
       expect(review().matchState).toBe('done');
 
@@ -1801,54 +1811,41 @@ describe('useReceiptReview', () => {
   describe('a store new to the household', () => {
     // The household's stores, already read; Kroger #412 among them or not.
     const knowing = (storeIds: string[]) => {
-      const cache = makeCache();
-      writeUsualStores(
-        cache,
-        'home-1',
-        storeIds.map(id => ({
-          __typename: 'UsualStore',
-          id: `home-1:${id}`,
-          addedVia: UsualStoreSource.Receipt,
-          pinned: false,
-          lastUsedAt: '2026-10-20T12:00:00.000Z',
-          store: {
-            __typename: 'Store',
-            id,
-            name: id,
-            address: null,
-            chain: null,
-          },
-          chain: null,
-        })),
-      );
-      return cache;
+      landStores({
+        usualStores: storeIds.map(id =>
+          usualStoreRow(namedStore(id, id), {
+            addedVia: UsualStoreSource.Receipt,
+            lastUsedAt: '2026-10-20T12:00:00.000Z',
+          }),
+        ),
+      });
+      holdStoreScopes();
     };
-    const storeIdsOf = (cache: Cache) =>
-      readUsualStores(cache, 'home-1')?.map(entry => entry.store?.id) ?? null;
+    const storeIds = () =>
+      heldUsualStoreRows()
+        .flatMap(row => (row.store ? [row.store.id] : []))
+        .sort();
 
     const confirmed = async (options: Options) => {
-      const { review, cache, addChosen } = await setup({
+      const { review, addChosen } = await setup({
         resolve: resolved(),
         ...options,
       });
       expect(review().matchState).toBe('done');
       const { learned } = await addChosen();
-      return { learned: await drained(() => learned), cache };
+      return { learned: await drained(() => learned) };
     };
 
     it("learns the receipt's store, and shows it among the household's", async () => {
-      const { learned, cache } = await confirmed({
-        cache: knowing(['store-ge']),
-      });
+      knowing(['store-ge']);
+      const { learned } = await confirmed({});
 
       expect(learned).toEqual({
         name: 'Kroger #412',
         undo: expect.any(Function),
       });
       expect(
-        readUsualStores(cache, 'home-1')?.find(
-          entry => entry.store?.id === 'store-27',
-        ),
+        heldUsualStoreRows().find(row => row.store?.id === 'store-27'),
       ).toMatchObject({ addedVia: UsualStoreSource.Receipt });
     });
 
@@ -1861,10 +1858,8 @@ describe('useReceiptReview', () => {
           },
         },
       });
-      const { learned, cache } = await confirmed({
-        cache: knowing(['store-ge']),
-        mocks: [storeRemove],
-      });
+      knowing(['store-ge']);
+      const { learned } = await confirmed({ mocks: [storeRemove] });
       const added = pantryItemNames();
       expect(added).toContain('Whole milk');
 
@@ -1873,7 +1868,7 @@ describe('useReceiptReview', () => {
       expect(storeRemove.fired.map(vars => inputOf(vars))).toEqual([
         { homeId: 'home-1', target: { storeId: 'store-27' } },
       ]);
-      expect(storeIdsOf(cache)).toEqual(['store-ge']);
+      expect(storeIds()).toEqual(['store-ge']);
       expect(pantryItemNames()).toEqual(added);
     });
 
@@ -1896,26 +1891,24 @@ describe('useReceiptReview', () => {
       // An Undo then could remove a store the household already had.
       { when: "while the household's stores were never read" },
     ])('learns nothing $when', async ({ known, checkIn }) => {
-      const { learned, cache } = await confirmed({
-        cache: known && knowing(known),
-        checkIn,
-      });
+      if (known) knowing(known);
+      const { learned } = await confirmed({ checkIn });
 
       expect(learned).toBeNull();
-      expect(storeIdsOf(cache)).toEqual(known ?? null);
+      expect(storeIds()).toEqual(known ?? []);
     });
 
     it('learns a store the confirm adds, under the id it minted', async () => {
       const storeCreate = creating(CO_OP);
-      const { learned, cache } = await confirmed({
+      knowing(['store-ge']);
+      const { learned } = await confirmed({
         resolve: proposing(CO_OP),
         mocks: [storeCreate],
-        cache: knowing(['store-ge']),
       });
 
       const minted = String(inputOf(storeCreate.fired[0] ?? {}).id);
       expect(learned).toMatchObject({ name: CO_OP.name });
-      expect(storeIdsOf(cache)).toContain(minted);
+      expect(storeIds()).toContain(minted);
     });
   });
 });

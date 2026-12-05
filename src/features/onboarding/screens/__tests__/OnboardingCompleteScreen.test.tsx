@@ -24,6 +24,12 @@ import {
 } from '#/test-utils/listRowSeed';
 import { operationLog } from '#/test-utils/operationLog';
 import {
+  holdStoreScopes,
+  landStores,
+  namedStore,
+  usualStoreRow,
+} from '#/test-utils/fixtures/storeFixtures';
+import {
   ErrorCode,
   ErrorDisposition,
   UsualStoreSource,
@@ -31,11 +37,7 @@ import {
 import { CompleteOnboardingDocument } from '#operations/auth/user.generated';
 import { EnableHomeJoinLinkDocument } from '#operations/home/home.generated';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
-import {
-  writeUsualStores,
-  type UsualStoreEntry,
-} from '#entities/store/usualStores';
-import { UsualStoresDocument } from '#entities/store/usualStores.generated';
+import type { UsualStoreRow } from '#entities/store/storeRows.generated';
 import { deviceRegion } from '#domain/regionCurrency';
 import { shareUrl } from '#native/share';
 import {
@@ -80,16 +82,13 @@ const usualStore = (
   id: string,
   name: string,
   addedVia = UsualStoreSource.Picked,
-): UsualStoreEntry => ({
-  __typename: 'UsualStore',
-  id: `${HOME}:${id}`,
-  addedVia,
-  pinned: false,
-  lastUsedAt:
-    addedVia === UsualStoreSource.Receipt ? '2026-11-01T12:00:00.000Z' : null,
-  store: { __typename: 'Store', id, name, address: null, chain: null },
-  chain: null,
-});
+): UsualStoreRow =>
+  usualStoreRow(namedStore(id, name), {
+    ownerHomeId: HOME,
+    addedVia,
+    lastUsedAt:
+      addedVia === UsualStoreSource.Receipt ? '2026-11-01T12:00:00.000Z' : null,
+  });
 
 const completed = (held = false) =>
   recordMock(CompleteOnboardingDocument, {
@@ -170,7 +169,7 @@ interface Visit {
   firstName?: string;
   emailVerified?: boolean;
   signedIn?: boolean;
-  stores?: UsualStoreEntry[];
+  stores?: UsualStoreRow[];
   answers?: ReturnType<typeof recordMock>[];
 }
 
@@ -204,7 +203,8 @@ async function arrive({
     ...done,
   });
   const cache = makeCache();
-  writeUsualStores(cache, HOME, stores);
+  landStores({ usualStores: stores });
+  holdStoreScopes({ homes: [HOME], userId: ME });
   if (signedIn) {
     seedAccount({ id: ME, dietaryProfile: profileOf(done.cooksFor ?? null) });
   }
@@ -566,26 +566,17 @@ describe('the store card', () => {
   });
 
   it('names the stores picked from it, once back, and offers to add more', async () => {
-    const { cache, client } = await arrive();
+    await arrive();
     expect(offer()).toBeTruthy();
-    // The card's watcher hears a write in the same broadcast as this one.
-    const broadcast = new Promise<void>(resolve => {
-      client
-        .watchQuery({
-          query: UsualStoresDocument,
-          variables: { homeId: HOME },
-          fetchPolicy: 'cache-only',
-        })
-        .subscribe(({ data }) => {
-          if (data?.usualStores?.length === 2) resolve();
-        });
-    });
 
-    writeUsualStores(cache, HOME, [
-      usualStore('s-aldi', 'ALDI'),
-      usualStore('s-sal', 'Save-A-Lot'),
-    ]);
-    await act(() => broadcast);
+    act(() => {
+      landStores({
+        usualStores: [
+          usualStore('s-aldi', 'ALDI'),
+          usualStore('s-sal', 'Save-A-Lot'),
+        ],
+      });
+    });
 
     expect(
       screen.getByText(

@@ -9,14 +9,23 @@ import { createQueueLink } from '#apollo/offlineQueue/queueLink';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { useStore } from '#store';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { readUsualStores, writeUsualStores } from '#entities/store/usualStores';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
+  heldUsualStoreNames,
+  holdStoreScopes,
+  namedStore,
+  usualStoreRow,
+} from '#/test-utils/fixtures/storeFixtures';
 import {
   inputOf,
   recordMock,
   renderHookWithApollo,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { ErrorCode, UsualStoreSource } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
@@ -163,34 +172,34 @@ describe('useReceiptCheckIn', () => {
   describe('a store new to the household', () => {
     beforeEach(() => {
       jest.useFakeTimers();
+      openReplicaForSeeds();
+      holdStoreScopes();
     });
 
     afterEach(() => {
       jest.useRealTimers();
+      dropReplicaForSeeds();
     });
 
     const newStore = {
-      homeId: 'home-1',
       choice: { store: { id: 'store-1', name: 'ALDI' } },
+      rows: [
+        usualStoreRow(namedStore('store-1', 'ALDI'), {
+          addedVia: UsualStoreSource.Receipt,
+          lastUsedAt: '2026-10-30T10:00:00.000Z',
+        }),
+      ],
     };
-    const withStoresRead = () => {
-      const cache = makeCache();
-      writeUsualStores(cache, 'home-1', []);
-      return cache;
-    };
-    const listed = (cache: ReturnType<typeof makeCache>) =>
-      readUsualStores(cache, 'home-1')?.map(entry => entry.store?.id);
 
-    // The household's stores stay online: the answer lists the new one.
-    it('lists the store with the answer, and the outcome names it', async () => {
-      const cache = withStoresRead();
+    // The answer names no usual store: the write lists the new one.
+    it('lists the store at once, keeps it with the answer, and the outcome names it', async () => {
       const checkIn = recordMock(CreateReceiptCheckInDocument, {
         dataFor: checkInAnswer(),
         held: true,
       });
       const { result } = renderHookWithApollo(
         () => useReceiptCheckIn(undefined),
-        { cache, operationMocks: [checkIn.mock] },
+        { operationMocks: [checkIn.mock] },
       );
 
       let sending: Promise<unknown> | undefined;
@@ -201,13 +210,14 @@ describe('useReceiptCheckIn', () => {
         );
       });
       await drainTimers();
+      expect(heldUsualStoreNames()).toEqual(['ALDI']);
 
       checkIn.release();
       await expect(drained(() => sending)).resolves.toMatchObject({
         status: 'recorded',
         newStore,
       });
-      expect(listed(cache)).toEqual(['store-1']);
+      expect(heldUsualStoreNames()).toEqual(['ALDI']);
       expect(checkIn.fired[0]?.input).not.toHaveProperty('newStore');
     });
 
@@ -222,7 +232,7 @@ describe('useReceiptCheckIn', () => {
       useStore.setState({ user, isOnline: false, apiReachable: null });
       queueStore.setCurrentUserId(user.id);
       const client = new ApolloClient({
-        cache: withStoresRead(),
+        cache: makeCache(),
         link: ApolloLink.from([createQueueLink(), new MockLink([])]),
         defaultOptions: APOLLO_DEFAULT_OPTIONS,
       });
@@ -255,14 +265,13 @@ describe('useReceiptCheckIn', () => {
     };
 
     it('shows one row at their total until the answer', async () => {
-      const cache = makeCache();
       const checkIn = recordMock(CreateReceiptCheckInDocument, {
         held: true,
         dataFor: checkInAnswer(),
       });
       const { result } = renderHookWithApollo(
         () => useReceiptCheckIn(undefined),
-        { cache, operationMocks: [checkIn.mock] },
+        { operationMocks: [checkIn.mock] },
       );
 
       let shown: string[] = [];
@@ -281,14 +290,13 @@ describe('useReceiptCheckIn', () => {
     });
 
     it('keeps apart two lines of one item in different units', async () => {
-      const cache = makeCache();
       const checkIn = recordMock(CreateReceiptCheckInDocument, {
         held: true,
         dataFor: checkInAnswer(),
       });
       const { result } = renderHookWithApollo(
         () => useReceiptCheckIn(undefined),
-        { cache, operationMocks: [checkIn.mock] },
+        { operationMocks: [checkIn.mock] },
       );
       const inUnit = (index: number, unitId: string) => {
         const sent = ofItem(index, 'cat-milk');
@@ -314,14 +322,13 @@ describe('useReceiptCheckIn', () => {
     });
 
     it('never joins typed names, which only the server can compare', async () => {
-      const cache = makeCache();
       const checkIn = recordMock(CreateReceiptCheckInDocument, {
         held: true,
         dataFor: checkInAnswer(),
       });
       const { result } = renderHookWithApollo(
         () => useReceiptCheckIn(undefined),
-        { cache, operationMocks: [checkIn.mock] },
+        { operationMocks: [checkIn.mock] },
       );
       const typed = (index: number) => {
         const sent = line(index, 'Oat milk');

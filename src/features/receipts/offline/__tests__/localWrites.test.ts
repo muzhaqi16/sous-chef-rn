@@ -1,15 +1,21 @@
 import { makeCache } from '#apollo/cache';
 import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
-import type { PendingWrite } from '#replica/pendingWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { completeSeed, seedQuery } from '#/test-utils/apolloMockProvider';
 import { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import { usualStoreRows } from '#entities/store/storeRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import {
-  readUsualStores,
-  writeUsualStores,
-  type UsualStoreEntry,
-} from '#entities/store/usualStores';
-import { UsualStoresDocument } from '#entities/store/usualStores.generated';
+  attachReplicaForSeeds,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
+  landStores,
+  namedStore,
+  usualStoreRow,
+} from '#/test-utils/fixtures/storeFixtures';
 import { useReceiptDraftStore } from '../../store/receiptDraftStore';
 import { seedDraft } from '../../__tests__/helpers/receiptFixtures';
 import { CreateReceiptCheckInDocument } from '../../hooks/useReceiptCheckIn.generated';
@@ -62,30 +68,6 @@ const recordOf = (
   );
 };
 
-/** The server answers: Apollo writes it to the root, then the write commits. */
-function answered(
-  { cache, writes }: Setup,
-  { id, document, variables }: PendingWrite,
-  results: Record<string, unknown>[],
-): void {
-  const stated = completeSeed(document, variables, {
-    createReceiptCheckIn: {
-      __typename: 'CreateReceiptCheckInPayload',
-      receiptCheckIn: { __typename: 'ReceiptCheckIn', id: 'check-in-1' },
-      pantry: { __typename: 'Pantry', id: PANTRY_ID },
-      results,
-    },
-  });
-  seedQuery(cache, {
-    id: 'ROOT_MUTATION',
-    query: document,
-    variables,
-    data: stated,
-  });
-  writes.confirm(id, stated);
-  writes.rebuild();
-}
-
 const recorded = (index: number, id: string, quantity: number) => ({
   __typename: 'ReceiptCheckInLineOutcome',
   index,
@@ -112,91 +94,113 @@ describe('a check-in', () => {
 });
 
 describe('the store a check-in adds to the household', () => {
-  const HOME_ID = 'home-1';
   const ALDI = { store: { id: 'store-aldi', name: 'ALDI' } };
-  const held = (id: string): UsualStoreEntry => ({
-    __typename: 'UsualStore',
-    id: `${HOME_ID}:${id}`,
-    addedVia: UsualStoreSource.Picked,
-    pinned: false,
-    lastUsedAt: NOW,
-    store: { __typename: 'Store', id, name: id, address: null, chain: null },
-    chain: null,
-  });
-  const withStores = (...ids: string[]) => {
-    const set = setup();
-    writeUsualStores(set.cache, HOME_ID, ids.map(held));
-    return set;
-  };
-  const adding = (set: Setup) =>
-    recordOf(set, [line('new-1')], 'check-in-1', {
-      newStore: { homeId: HOME_ID, choice: ALDI },
+  const receiptRow = (over: Parameters<typeof usualStoreRow>[1] = {}) =>
+    usualStoreRow(namedStore('store-aldi', 'ALDI'), {
+      addedVia: UsualStoreSource.Receipt,
+      lastUsedAt: NOW,
+      ...over,
     });
-  const stores = ({ cache }: Setup) =>
-    readUsualStores(cache, HOME_ID)?.map(entry => entry.store?.id);
-  const serverStores = ({ cache }: Setup) =>
-    cache
-      .readQuery({
-        query: UsualStoresDocument,
-        variables: { homeId: HOME_ID },
-        optimistic: false,
-      })
-      ?.usualStores.map(entry => entry.store?.id);
+  const homeRow = receiptRow();
+  const shopperRow = receiptRow({ ownerHomeId: null, ownerUserId: 'user-1' });
 
-  it('shows from the layer, with the root as the server said it', () => {
-    const set = withStores('store-ge');
+  let writes: ReturnType<typeof pendingWritesOf>;
 
-    adding(set);
-
-    expect(stores(set)).toEqual(['store-ge', 'store-aldi']);
-    expect(serverStores(set)).toEqual(['store-ge']);
+  beforeEach(() => {
+    openReplicaForSeeds();
+    const cache = makeCache();
+    attachReplicaForSeeds(cache);
+    writes = pendingWritesOf(cache);
   });
 
-  it('shows again after a restart, carried by the queued write', () => {
-    const before = withStores('store-ge');
-    const write = adding(before);
+  afterEach(dropReplicaForSeeds);
 
-    // The queue hands the write to a new cache, which holds only the root.
-    const after = withStores('store-ge');
-    after.writes.restore([write]);
+  const adding = () =>
+    writes.begin(
+      CreateReceiptCheckInDocument,
+      {
+        input: {
+          id: 'check-in-1',
+          pantryId: PANTRY_ID,
+          storeId: 'store-aldi',
+          lines: [{ clientId: '0', pantryItemId: 'new-1' }],
+        },
+      },
+      {
+        pantryId: PANTRY_ID,
+        lines: [line('new-1')],
+        now: NOW,
+        newStore: { choice: ALDI, rows: [homeRow, shopperRow] },
+      } satisfies CheckInInputs,
+    );
 
-    expect(stores(after)).toEqual(['store-ge', 'store-aldi']);
+  /** The usual stores the device holds, by id. */
+  const held = () => {
+    const store = heldReplica();
+    return new Map(
+      (store ? rowDb(store).select().from(usualStoreRows).all() : []).map(
+        row => [row.id, row],
+      ),
+    );
+  };
+
+  /** The answer, which states the stacks and no usual store. */
+  const answer = {
+    createReceiptCheckIn: {
+      __typename: 'CreateReceiptCheckInPayload',
+      receiptCheckIn: { __typename: 'ReceiptCheckIn', id: 'check-in-1' },
+      pantry: { __typename: 'Pantry', id: PANTRY_ID },
+      results: [recorded(0, 'new-1', 1)],
+    },
+  };
+
+  it("shows at once, for the household and the shopper, as a receipt's", () => {
+    adding();
+
+    expect(held().get(homeRow.id)).toMatchObject({
+      addedVia: UsualStoreSource.Receipt,
+      ownerHomeId: 'home-1',
+    });
+    expect(held().get(shopperRow.id)).toMatchObject({
+      ownerUserId: 'user-1',
+    });
   });
 
   it('leaves nothing when the check-in is refused', () => {
-    const set = withStores('store-ge');
-    const { id } = adding(set);
+    const { id } = adding();
 
-    set.writes.refuse(id);
+    writes.refuse(id);
 
-    expect(stores(set)).toEqual(['store-ge']);
+    expect([...held().keys()]).toEqual([]);
   });
 
-  it('is listed once the server has answered, as from a receipt', () => {
-    const set = withStores('store-ge');
+  it('stays once the server has answered, though the answer names none', () => {
+    const { id } = adding();
 
-    answered(set, adding(set), [recorded(0, 'new-1', 1)]);
+    writes.confirm(id, answer);
 
-    expect(serverStores(set)).toEqual(['store-ge', 'store-aldi']);
-    expect(readUsualStores(set.cache, HOME_ID)?.[1]).toMatchObject({
-      addedVia: UsualStoreSource.Receipt,
+    expect([...held().keys()].sort()).toEqual(
+      [homeRow.id, shopperRow.id].sort(),
+    );
+  });
+
+  it('records a use on a store held already, a picked one staying picked', () => {
+    landStores({
+      usualStores: [
+        receiptRow({
+          addedVia: UsualStoreSource.Picked,
+          lastUsedAt: '2026-10-01T10:00:00.000Z',
+        }),
+      ],
     });
-  });
+    const { id } = adding();
 
-  it('keeps the entry of a store the list already names', () => {
-    const set = withStores('store-aldi');
+    writes.confirm(id, answer);
 
-    answered(set, adding(set), [recorded(0, 'new-1', 1)]);
-
-    expect(readUsualStores(set.cache, HOME_ID)).toEqual([held('store-aldi')]);
-  });
-
-  it('writes nothing to a list never read, which would claim to be whole', () => {
-    const set = setup();
-
-    answered(set, adding(set), [recorded(0, 'new-1', 1)]);
-
-    expect(readUsualStores(set.cache, HOME_ID)).toBeNull();
+    expect(held().get(homeRow.id)).toMatchObject({
+      addedVia: UsualStoreSource.Picked,
+      lastUsedAt: NOW,
+    });
   });
 });
 

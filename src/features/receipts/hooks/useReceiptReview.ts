@@ -59,7 +59,17 @@ import { useCreateStore } from '#features/catalog/hooks/useCreateStore';
 import { useCreateStoreFromPlace } from '#features/catalog/hooks/useCreateStoreFromPlace';
 import { useUsualStores } from '#features/catalog/hooks/useUsualStores';
 import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites';
-import type { NewUsualStore } from '#entities/store/usualStores';
+import type { NewUsualStore } from '#features/receipts/offline/localWrites';
+import { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import { useUser } from '#store/useAppStore';
+import {
+  heldStore,
+  useHeldStore,
+  usualStoreIdOf,
+  useStoreOwner,
+  type HeldStore,
+  type StoreOwner,
+} from '#entities/store/heldStores';
 import { flexibleQuantityValue } from '#domain/stockAmount';
 import {
   storeChoiceKey,
@@ -242,9 +252,10 @@ export function useReceiptReview() {
   // The household's stores, to tell a receipt's new store from a known one.
   const homeId = currentHome?.id ?? null;
   const { stores: usualStores } = useUsualStores(homeId, {
-    fetchPolicy: 'cache-first',
     skip: !currentHome,
   });
+  const user = useUser();
+  const storeOwner = useStoreOwner(homeId, user?.id ?? null);
   const usualStoreWrites = useUsualStoreWrites(homeId);
   const pantryId = pantry?.id;
   const { heldUnitOf } = usePantryIntake(pantryId);
@@ -339,7 +350,9 @@ export function useReceiptReview() {
   const locates =
     !!receiptParseId ||
     !!firstNonBlank(phoneMerchant?.address, phoneMerchant?.storeNumber);
-  const picked = placed.complete ? placed.data : null;
+  // A store the device holds reads from its row; one a search found, from its answer.
+  const heldPick = useHeldStore(store?.id ?? null);
+  const picked = heldPick ?? (placed.complete ? placed.data : null);
   // A pick with no place of its own is placed where the receipt says on check-in.
   const takesReceiptPlace =
     !!picked && locates && !firstNonBlank(picked.address, picked.storeNumber);
@@ -513,10 +526,42 @@ export function useReceiptReview() {
    */
   const newStoreOf = (id: string): NewUsualStore | null => {
     const name = store?.name ?? proposedStore?.name;
-    if (!usualStores || !name) return null;
+    if (!usualStores || !name || !storeOwner) return null;
     const choice: StoreChoice = { store: { id, name } };
     const key = storeChoiceKey(choice);
-    return usualStores.some(row => row.key === key) ? null : { homeId, choice };
+    if (usualStores.some(row => row.key === key)) return null;
+    const named: HeldStore = heldStore(id) ?? {
+      __typename: 'Store',
+      id,
+      name,
+      address: firstNonBlank(proposedStore?.address) ?? null,
+      storeNumber: proposedStore?.storeNumber ?? null,
+      chain: proposedStore?.chain
+        ? {
+            __typename: 'StoreChain',
+            id: proposedStore.chain.id,
+            name: proposedStore.chain.name,
+          }
+        : null,
+    };
+    const owners: StoreOwner[] = [
+      storeOwner,
+      ...(user && storeOwner.ownerHomeId
+        ? [{ ownerHomeId: null, ownerUserId: user.id }]
+        : []),
+    ];
+    return {
+      choice,
+      rows: owners.map(owner => ({
+        id: usualStoreIdOf(owner, choice),
+        ...owner,
+        addedVia: UsualStoreSource.Receipt,
+        pinned: false,
+        lastUsedAt: new Date().toISOString(),
+        store: named,
+        chain: named.chain,
+      })),
+    };
   };
 
   // Refused whole, the check-in recorded nothing: the store never joined.

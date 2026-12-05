@@ -69,6 +69,7 @@ import { registerSessionTeardown } from '#store/sessionTeardown';
 import { isRecord } from '#utils/isRecord';
 import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import { replicaNow } from '#replica/replicaClock';
 import {
   conflictOutcome,
   readServerRow,
@@ -481,7 +482,7 @@ export class QueueManager {
     // inside fragment spreads, which the reconcilers read.
     let unmaskedData: Record<string, unknown> | null | undefined;
     const writeId = mutation.pendingWrite?.id;
-    const sentAt = Date.now();
+    const sentAt = replicaNow();
     const result = await client.mutate({
       mutation: typedMutation,
       variables,

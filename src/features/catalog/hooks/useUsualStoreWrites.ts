@@ -4,7 +4,17 @@ import { errorService } from '#services/errorService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { Settled } from '#apollo/utils/settleMutation';
 import { storeChoiceTarget, type StoreChoice } from '#domain/stores';
+import { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import {
+  heldStore,
+  usualStoreIdOf,
+  useStoreOwner,
+  type HeldStore,
+} from '#entities/store/heldStores';
+import type { UsualStoreFields } from '#entities/store/storeRows.generated';
+import { useUser } from '#store/useAppStore';
 import type {
+  AddUsualStoreInputs,
   PinUsualStoreInputs,
   UsualStoreInputs,
 } from '#features/catalog/offline/localWrites';
@@ -15,14 +25,17 @@ import {
 } from '#features/catalog/offline/localWrites';
 
 /**
- * A household's usual-store writes (`homeId` null: the caller's own), each
- * shown at once and sent local-first, in the order they were made. Each answers
- * the whole list, which replaces the cached one. Each resolves false only when
- * the write failed, which settle has reported.
+ * A household's usual-store writes (`homeId` null: the caller's only
+ * household, else their own), each shown at once on its owner's rows and sent
+ * for that owner, local-first, in the order they were made. Each answers the owner's list,
+ * which settles the rows. Each resolves false only when the write failed,
+ * which settle has reported.
  */
 export function useUsualStoreWrites(homeId: string | null) {
   const { t } = useTranslation();
   const client = useApolloClient();
+  const user = useUser();
+  const owner = useStoreOwner(homeId, user?.id ?? null);
 
   // A household keeps at most 20 it added or pinned.
   const overTheLimit = {
@@ -61,35 +74,87 @@ export function useUsualStoreWrites(homeId: string | null) {
     return settled.status !== 'failed';
   };
 
-  const inputsOf = (choice: StoreChoice): UsualStoreInputs => ({
-    homeId,
-    choice,
-    now: new Date().toISOString(),
-  });
+  const inputsOf = (choice: StoreChoice): UsualStoreInputs | null =>
+    owner ? { owner, id: usualStoreIdOf(owner, choice) } : null;
+
+  /** A picked store's row, its store as the device holds it, until the answer states it. */
+  const pickedRow = (
+    { owner: held, id }: UsualStoreInputs,
+    choice: StoreChoice,
+  ): UsualStoreFields => {
+    const store: HeldStore | null = choice.store
+      ? heldStore(choice.store.id) ?? {
+          __typename: 'Store',
+          ...choice.store,
+          address: null,
+          storeNumber: null,
+          chain: null,
+        }
+      : null;
+    return {
+      id,
+      ...held,
+      addedVia: UsualStoreSource.Picked,
+      pinned: false,
+      lastUsedAt: new Date().toISOString(),
+      store,
+      chain: choice.chain
+        ? { __typename: 'StoreChain', ...choice.chain }
+        : store?.chain ?? null,
+    };
+  };
 
   return {
-    add: (choice: StoreChoice) =>
-      kept(
+    add: (choice: StoreChoice) => {
+      const inputs = inputsOf(choice);
+      if (!inputs) return Promise.resolve(false);
+      const adding: AddUsualStoreInputs = {
+        ...inputs,
+        row: pickedRow(inputs, choice),
+      };
+      return kept(
         addStore.send(
-          { input: { homeId, target: storeChoiceTarget(choice) } },
-          inputsOf(choice),
+          {
+            input: {
+              homeId: inputs.owner.ownerHomeId,
+              target: storeChoiceTarget(choice),
+            },
+          },
+          adding,
         ),
-      ),
+      );
+    },
     setPinned: (choice: StoreChoice, pinned: boolean) => {
-      const inputs: PinUsualStoreInputs = { ...inputsOf(choice), pinned };
+      const inputs = inputsOf(choice);
+      if (!inputs) return Promise.resolve(false);
+      const pinning: PinUsualStoreInputs = { ...inputs, pinned };
       return kept(
         updateStore.send(
-          { input: { homeId, target: storeChoiceTarget(choice), pinned } },
+          {
+            input: {
+              homeId: inputs.owner.ownerHomeId,
+              target: storeChoiceTarget(choice),
+              pinned,
+            },
+          },
+          pinning,
+        ),
+      );
+    },
+    remove: (choice: StoreChoice) => {
+      const inputs = inputsOf(choice);
+      if (!inputs) return Promise.resolve(false);
+      return kept(
+        removeStore.send(
+          {
+            input: {
+              homeId: inputs.owner.ownerHomeId,
+              target: storeChoiceTarget(choice),
+            },
+          },
           inputs,
         ),
       );
     },
-    remove: (choice: StoreChoice) =>
-      kept(
-        removeStore.send(
-          { input: { homeId, target: storeChoiceTarget(choice) } },
-          inputsOf(choice),
-        ),
-      ),
   };
 }

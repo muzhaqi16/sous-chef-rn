@@ -43,6 +43,7 @@ import {
   SyncPageStatus,
   SyncScopeKind,
   ListStatus,
+  UsualStoreSource,
 } from '#graphql/generated/schemaTypes';
 import { authService } from '#services/authService';
 import { storage } from '#store/deviceStorage';
@@ -58,6 +59,8 @@ import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/us
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { usePendingMutationCount } from '#hooks/offline/usePendingMutationCount';
+import { useUsualStores } from '#features/catalog/hooks/useUsualStores';
+import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites';
 import type { UpdateShoppingListItemInput } from '#graphql/generated/schemaTypes';
 import { completeAnswer } from './apolloMockProvider';
 import { withDeadline } from './cacheWaits';
@@ -132,7 +135,12 @@ const ROOT_FIELD: Record<string, string> = {
   DeleteShoppingList: 'deleteShoppingList',
   RemoveItemFromShoppingList: 'removeItemFromShoppingList',
   UpdateShoppingListItem: 'updateShoppingListItem',
+  AddUsualStore: 'addUsualStore',
+  RemoveUsualStore: 'removeUsualStore',
 };
+
+/** The person's own usual store of `storeId`, under the id the API computes. */
+const usualStoreIdOf = (storeId: string) => `user:${USER.id}:${storeId}`;
 
 const record = (value: unknown): Variables =>
   value && typeof value === 'object' ? (value as Variables) : {};
@@ -184,6 +192,10 @@ export class ListServer {
     return this.withheld > 0;
   }
 
+  /** The person's own usual stores, by id, and the stores the server knows. */
+  private readonly usualStores = new Map<string, string>();
+  private readonly storeNames = new Map<string, string>();
+
   /** A minted line the server folded into one it held, by the minted id. */
   private readonly folded = new Map<string, string>();
   private nextId = 1;
@@ -221,6 +233,50 @@ export class ListServer {
 
   line(id: string): ServerLine | undefined {
     return this.lines.get(id);
+  }
+
+  /** A usual store the person has when a test starts. */
+  holdsUsualStore(storeId: string, name: string): void {
+    this.storeNames.set(storeId, name);
+    this.usualStores.set(usualStoreIdOf(storeId), storeId);
+    this.changed();
+  }
+
+  /** The ids of the usual stores the server holds. */
+  usualStoreIds(): string[] {
+    return [...this.usualStores.keys()].sort();
+  }
+
+  private usualStoreRow(id: string, storeId: string) {
+    return {
+      __typename: 'UsualStore',
+      id,
+      addedVia: UsualStoreSource.Picked,
+      pinned: false,
+      lastUsedAt: null,
+      ownerHomeId: null,
+      ownerUserId: USER.id,
+      store: {
+        __typename: 'Store',
+        id: storeId,
+        name: this.storeNames.get(storeId) ?? storeId,
+        address: null,
+        storeNumber: null,
+        chain: null,
+      },
+      chain: null,
+    };
+  }
+
+  private usualStoreList() {
+    return [...this.usualStores].map(([id, storeId]) =>
+      this.usualStoreRow(id, storeId),
+    );
+  }
+
+  private usualStoreTarget(variables: Variables): string {
+    const { storeId } = record(record(variables.input).target);
+    return typeof storeId === 'string' ? storeId : '';
   }
 
   /** How many requests for `document` have reached the server. */
@@ -570,16 +626,83 @@ export class ListServer {
       };
     },
 
-    FeedScopes: () => ({
-      syncScopes: {
-        edges: [...this.lists.values()].map(list => ({
-          node: {
-            kind: SyncScopeKind.ShoppingList,
-            id: list.id,
-            cursor: this.cursor(),
-          },
-        })),
-        pageInfo: { hasNextPage: false, endCursor: null },
+    AddUsualStore: variables => {
+      const storeId = this.usualStoreTarget(variables);
+      this.usualStores.set(usualStoreIdOf(storeId), storeId);
+      return {
+        addUsualStore: {
+          __typename: 'AddUsualStorePayload',
+          usualStores: this.usualStoreList(),
+        },
+      };
+    },
+
+    RemoveUsualStore: variables => {
+      this.usualStores.delete(usualStoreIdOf(this.usualStoreTarget(variables)));
+      return {
+        removeUsualStore: {
+          __typename: 'RemoveUsualStorePayload',
+          usualStores: this.usualStoreIds().map(id => ({
+            __typename: 'UsualStore',
+            id,
+          })),
+        },
+      };
+    },
+
+    // The account's scope is listed when the device reads that kind.
+    FeedScopes: variables => {
+      const kinds = Array.isArray(variables.kinds) ? variables.kinds : [];
+      const scope = (kind: SyncScopeKind, id: string) => ({
+        node: { kind, id, cursor: this.cursor() },
+      });
+      return {
+        syncScopes: {
+          edges: [
+            ...[...this.lists.values()].map(list =>
+              scope(SyncScopeKind.ShoppingList, list.id),
+            ),
+            ...(kinds.includes(SyncScopeKind.User)
+              ? [scope(SyncScopeKind.User, USER.id)]
+              : []),
+          ],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        },
+      };
+    },
+
+    UserFeedChanges: variables => {
+      const input = record(variables.input);
+      const scopes = Array.isArray(input.scopes) ? input.scopes : [];
+      return {
+        syncChanges: scopes.map(entry => {
+          const { id, cursor } = record(entry);
+          const status =
+            id !== USER.id
+              ? SyncPageStatus.Unavailable
+              : cursor === this.cursor()
+              ? SyncPageStatus.Current
+              : SyncPageStatus.ResyncRequired;
+          return {
+            scope: { id },
+            status,
+            cursor: status === SyncPageStatus.Current ? this.cursor() : null,
+            hasMore: false,
+            changed: [],
+            removed: [],
+            applied: [],
+          };
+        }),
+      };
+    },
+
+    UserFeedSnapshot: () => ({
+      syncSnapshot: {
+        status: SyncPageStatus.Current,
+        cursor: this.cursor(),
+        endCursor: null,
+        hasMore: false,
+        rows: [{ __typename: 'User', id: USER.id }, ...this.usualStoreList()],
       },
     }),
 
@@ -760,6 +883,9 @@ export function useListUnderTest(listId: string) {
   const { deleteShoppingList } = useDeleteShoppingList();
   const notSaved = useChangesNotSaved();
   const pendingCount = usePendingMutationCount();
+  // The person's own usual stores: they hold no household here.
+  const { stores } = useUsualStores(null);
+  const storeWrites = useUsualStoreWrites(null);
   const shown = (purchased: boolean) =>
     (purchased ? items.purchased : items.unpurchased).items.map(
       (node): ShownLine => ({
@@ -798,6 +924,12 @@ export function useListUnderTest(listId: string) {
     /** The names of the lists the overview shows. */
     lists: lists.map(list => list.name),
     deleteList: deleteShoppingList,
+    /** The names of the person's usual stores, once their account is read. */
+    stores: (stores ?? []).map(
+      ({ choice }) => choice.store?.name ?? choice.chain?.name ?? '',
+    ),
+    addStore: storeWrites.add,
+    removeStore: storeWrites.remove,
   };
 }
 
@@ -848,6 +980,8 @@ export function harnessLink(): ApolloLink {
 
 export class ListSyncHarness {
   readonly server = new ListServer();
+  /** The feed kinds the app reads: the lists', and the account's when asked. */
+  private readonly kinds: SyncScopeKind[];
   readonly log = operationLog();
   client!: ApolloClient;
   private rendered: RenderHookResult<ListView, object> | null = null;
@@ -859,7 +993,10 @@ export class ListSyncHarness {
     done: () => void;
   }>();
 
-  constructor() {
+  constructor({ account = false }: { account?: boolean } = {}) {
+    this.kinds = account
+      ? [SyncScopeKind.ShoppingList, SyncScopeKind.User]
+      : [SyncScopeKind.ShoppingList];
     current = { log: this.log, server: this.server };
     storage.clearAll();
     queueStore.invalidateCache();
@@ -899,7 +1036,7 @@ export class ListSyncHarness {
       showReplicaIn(this.client.cache),
     );
     await act(async () => {
-      feedEngine.start([SyncScopeKind.ShoppingList]);
+      feedEngine.start(this.kinds);
       await settleFeed(this.server);
     });
     if (!heldReplicaWrites()) throw new Error('The replica did not open');

@@ -267,6 +267,40 @@ export const REPLICA_SCOPES = [
     ],
   },
   {
+    name: 'account and home',
+    // An entity's: catalog and receipts write them, the account feed lands the
+    // person's and each home's feed its own.
+    out: ['src', 'entities', 'store', 'storeRows.generated.ts'],
+    operations: [
+      'UserFeedChanges',
+      'UserFeedSnapshot',
+      'HomeReplicaChanges',
+      'HomeReplicaSnapshot',
+    ],
+    tablesConstant: 'STORE_ROW_TABLES',
+    tables: [
+      {
+        table: 'store',
+        typename: 'Store',
+        constant: 'STORE_TABLE',
+        rowType: 'StoreRow',
+        lifted: [],
+        indexes: [['ownerHomeId'], ['ownerUserId']],
+        // The labels a home or the person owns; a located store is no one's,
+        // so search, places and a usual store's copy are online reads.
+        reach: { roots: [] },
+      },
+      {
+        table: 'usual_store',
+        typename: 'UsualStore',
+        constant: 'USUAL_STORE_TABLE',
+        rowType: 'UsualStoreRow',
+        lifted: [],
+        indexes: [['ownerHomeId'], ['ownerUserId']],
+      },
+    ],
+  },
+  {
     name: 'recipe',
     // An entity's: recipes writes it, and meal plans read the recipes they plan.
     out: ['src', 'entities', 'recipe', 'recipeRows.generated.ts'],

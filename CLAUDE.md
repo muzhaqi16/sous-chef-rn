@@ -156,10 +156,12 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
 - **Apollo is the transport and the cache for online-only data, not the offline
   database** (`docs/data-tiers-decision.md`): what a person changes offline moves
   to the local replica, scope by scope with its Apollo path deleted. Shopping
-  lists, pantries, homes, meal plans, templates and the account (profile,
-  settings, notifications) are rows; recipes and stores are still Apollo's. Plan no new offline work on Apollo's cache;
-  the cache rules below hold for the scopes still there, and a rule naming the
-  replica holds for its scopes.
+  lists, pantries, homes, meal plans, templates, the account (profile, settings,
+  notifications, saves, dismissals), the recipes it wrote or saved and the stores
+  it or its homes own are rows; a recipe or store outside them is read online,
+  the held row winning by id. Plan no new offline work on Apollo's cache; the
+  cache rules below hold for what is still there, and a rule naming the replica
+  holds for its scopes.
 
 - **What renders gets data from a data hook**, as plain values and callbacks: its
   feature's `hooks/`, or a `use*.ts` beside the UI that owns a display query
@@ -185,19 +187,17 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   writers.
 - **A response that states a count settles it**: no handler adjusts on top. The
   replica's scopes count from their rows.
-- **A write of a row the device holds is one `defineRowWrite`** beside it (a
-  feature's `offline/localWrites.ts`): its queue settings, the rows it changes and
-  its replay hooks, listed in that feature's `*_ROW_WRITES`; the kernel derives
-  its tables from them (`localWriteCoverage.test.ts`).
-- **Any other local-first write is one `LocalWrite`**, bound to its document by
-  `bindLocalWrite` beside it (a feature's `offline/localWrites.ts`; shared documents'
-  `sharedWrites.ts`). Both are sent through `useLocalWrite(binding, settle)` (its core
-  `sendLocalWrite` outside a hook), which checks the inputs against the write; a
-  `LocalWrite` is held as an optimistic layer: the root holds
-  only what the server said, and a refusal just drops the layer. `apply` re-runs, so it
-  is deterministic (`sous-chef/local-write-is-deterministic`). **`commit` writes what
-  the answer does NOT state**, so read the mutation's selection first; no gate catches
-  a `commit` that misses one — `docs/local-first-architecture.md` § 2.
+- **A local-first write is one `defineRowWrite`** beside it (a feature's
+  `offline/localWrites.ts`; the account's in `sharedWrites.ts`): its queue
+  settings, the rows it changes, its replay hooks and what it still changes in
+  Apollo's cache for online-only data (`apollo`), listed in that feature's
+  `*_ROW_WRITES`; the kernel derives its tables from them
+  (`localWriteCoverage.test.ts`). It is sent through `useLocalWrite(binding,
+  settle)` (its core `sendLocalWrite` outside a hook), which checks the inputs
+  against the write. `apply` re-runs, so it is deterministic
+  (`sous-chef/local-write-is-deterministic`). **`commit` writes what the answer
+  does NOT state**, so read the mutation's selection first; no gate catches a
+  `commit` that misses one — `docs/local-first-architecture.md` § 2.
 - **A refusal keeps the change** (`QueueStatus.REFUSED`, the Changes not saved list):
   a `LocalWrite` declaring `conflict` settles a `VERSION_CONFLICT` from the row
   (`conflictOutcome`), and `recoverable: false` is only for a flow with its own

@@ -19,6 +19,8 @@ import {
   type Server,
 } from '#/test-utils/feedServer';
 import { homeFeedOnStore } from '../homeRowFeed';
+import { storeRows, usualStoreRows } from '#entities/store/storeRows.generated';
+import { rowDb } from '#replica/rowDb';
 
 /**
  * The home feed over the replica: a page lands as rows and its position in
@@ -52,6 +54,52 @@ const cursorOf = (scope: string) =>
   heldReplica()?.read('SELECT cursor FROM sync_cursor WHERE scope_id = ?', [
     scope,
   ])[0]?.cursor;
+
+const label = (id: string, owner: { homeId?: string; userId?: string }) => ({
+  __typename: 'Store',
+  id,
+  name: `Store ${id}`,
+  ownerHomeId: owner.homeId ?? null,
+  ownerUserId: owner.userId ?? null,
+});
+
+const usual = (
+  storeId: string,
+  owner: { homeId?: string; userId?: string },
+) => ({
+  __typename: 'UsualStore',
+  id: owner.homeId
+    ? `${owner.homeId}:${storeId}`
+    : `user:${owner.userId ?? ''}:${storeId}`,
+  ownerHomeId: owner.homeId ?? null,
+  ownerUserId: owner.userId ?? null,
+  store: { __typename: 'Store', id: storeId, name: `Store ${storeId}` },
+  chain: null,
+});
+
+const storeIds = () => {
+  const store = heldReplica();
+  return store
+    ? rowDb(store)
+        .select({ id: storeRows.id })
+        .from(storeRows)
+        .all()
+        .map(({ id }) => id)
+        .sort()
+    : [];
+};
+
+const usualStoreIds = () => {
+  const store = heldReplica();
+  return store
+    ? rowDb(store)
+        .select({ id: usualStoreRows.id })
+        .from(usualStoreRows)
+        .all()
+        .map(({ id }) => id)
+        .sort()
+    : [];
+};
 
 /** A launch over `server`, the homes held as rows. */
 function openWith(server: Partial<Server>) {
@@ -131,5 +179,73 @@ describe('the home feed over the replica', () => {
     homeFeedOnStore.reached?.([]);
 
     expect(store && holdsKind(store, 'HOME')).toBe(true);
+  });
+
+  describe("a home's stores", () => {
+    const mine = { homeId: HOME };
+
+    it('land from a full read, and a page drops one the feed removes', async () => {
+      const client = openWith({
+        homeSnapshot: () =>
+          wholeList([
+            member('m-1'),
+            label('s-1', mine),
+            usual('s-1', mine),
+            usual('s-2', mine),
+          ]),
+        homePull: () =>
+          pulled([
+            page(HOME, {
+              removed: [{ entityType: 'UsualStore', id: `${HOME}:s-2` }],
+            }),
+          ]),
+      });
+      (await homeFeedOnStore.snapshot(client, HOME)).data?.replace();
+
+      expect(storeIds()).toEqual(['s-1']);
+      expect(usualStoreIds()).toEqual([`${HOME}:s-1`, `${HOME}:s-2`]);
+
+      const answer = await homeFeedOnStore.pull(client, [
+        { id: HOME, cursor: 'c0' },
+      ]);
+      answer.data?.forEach(each => each.apply());
+
+      expect(usualStoreIds()).toEqual([`${HOME}:s-1`]);
+    });
+
+    it("go with an unavailable home, leaving another home's and the person's own", async () => {
+      const client = openWith({
+        homeSnapshot: () =>
+          wholeList([member('m-1'), label('s-1', mine), usual('s-1', mine)]),
+      });
+      heldReplicaWrites()?.applyServer({
+        rows: [
+          { table: 'store', row: label('s-9', { homeId: 'home-2' }) },
+          { table: 'usual_store', row: usual('s-9', { userId: 'user-1' }) },
+        ],
+      });
+      (await homeFeedOnStore.snapshot(client, HOME)).data?.replace();
+
+      homeFeedOnStore.evict(HOME);
+
+      expect(storeIds()).toEqual(['s-9']);
+      expect(usualStoreIds()).toEqual(['user:user-1:s-9']);
+    });
+
+    it("leave the person's own when the home is read in full", async () => {
+      const client = openWith({
+        homeSnapshot: () => wholeList([member('m-1')]),
+      });
+      heldReplicaWrites()?.applyServer({
+        rows: [
+          { table: 'usual_store', row: usual('s-9', { userId: 'user-1' }) },
+          { table: 'usual_store', row: usual('s-gone', mine) },
+        ],
+      });
+
+      (await homeFeedOnStore.snapshot(client, HOME)).data?.replace();
+
+      expect(usualStoreIds()).toEqual(['user:user-1:s-9']);
+    });
   });
 });

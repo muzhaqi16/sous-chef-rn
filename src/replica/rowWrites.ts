@@ -12,6 +12,7 @@ import { errorService } from '#services/errorService';
 import { isRecord } from '#utils/isRecord';
 import { markDuration } from '#utils/measureMarks';
 import { rowDb } from './rowDb';
+import { replicaNow } from './replicaClock';
 import type { RowStore, RowWriter } from './rowStore';
 import {
   decodeRow,
@@ -65,6 +66,9 @@ export interface RowEdit {
 /** What a mutator reads before its write is made. */
 export type RowRead = Pick<RowEdit, 'read' | 'select'>;
 
+/** A row as the server holds it, whatever pending writes show over it. */
+export type ServerRead = Pick<RowEdit, 'read'>;
+
 /**
  * One operation's change on the device, the row store's counterpart of a
  * `LocalWrite`'s `apply` and `capture`. `apply` runs again over the server's
@@ -85,6 +89,16 @@ export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
    */
   removes?: (write: PendingWrite<TInputs>) => readonly RowKey[];
   /**
+   * The held rows an answer stating a whole list leaves out: the server holds
+   * none of them, as a response that states the list settles it. A row a
+   * pending write still holds is left to that write.
+   */
+  leftOut?: (
+    read: RowRead,
+    write: PendingWrite<TInputs>,
+    data: unknown,
+  ) => readonly RowKey[];
+  /**
    * The inputs `capture` fills. A write restored without one was made before
    * the replica bound its operation, and is captured again as it is restored.
    */
@@ -92,10 +106,11 @@ export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
   /**
    * What the answer does not state, as the server now holds it: rows (whole or
    * some of their columns) landed as the server's once the answer has landed,
-   * as a `LocalWrite`'s `commit` writes what its answer leaves out.
+   * as a `LocalWrite`'s `commit` writes what its answer leaves out. It reads
+   * the server's copy, so a later pending write's edit is not landed with it.
    */
   commit?: (
-    read: RowRead,
+    read: ServerRead,
     write: PendingWrite<TInputs>,
   ) => readonly ServerRow[];
 }
@@ -109,8 +124,13 @@ export interface RegisteredRowMutator {
   ): LocalInputs;
   apply(edit: RowEdit, write: PendingWrite): void;
   removes?(write: PendingWrite): readonly RowKey[];
+  leftOut?(
+    read: RowRead,
+    write: PendingWrite,
+    data: unknown,
+  ): readonly RowKey[];
   captures?: readonly string[];
-  commit?(read: RowRead, write: PendingWrite): readonly ServerRow[];
+  commit?(read: ServerRead, write: PendingWrite): readonly ServerRow[];
 }
 
 /** A row by its table and id. */
@@ -261,9 +281,8 @@ export class RowWrites implements LocalEffects {
    */
   confirm(id: string, data?: unknown, sentAt?: number): void {
     const answered = this.get(id);
-    const named = answered
-      ? this.mutators[answered.operationName]?.removes?.(answered) ?? []
-      : [];
+    const mutator = answered ? this.mutators[answered.operationName] : null;
+    const named = answered ? mutator?.removes?.(answered) ?? [] : [];
     const landed = this.rowsIn(data);
     // A row the answer states is the server's, whatever the write took away.
     const stated = new Set(
@@ -271,22 +290,30 @@ export class RowWrites implements LocalEffects {
         .filter(({ row }) => statesRow(row))
         .map(({ table, row }) => keyOf(table, row.id)),
     );
-    const removed = uniqueKeys([
+    const taken = [
       ...named,
       ...[...(this.removedBy.get(id) ?? [])].map(rowKeyOf),
-    ]).filter(key => !stated.has(keyOf(key.table, key.id)));
+    ];
     const next = this.writes.filter(write => write.id !== id);
     this.store.transaction(tx => {
+      const left = answered
+        ? (mutator?.leftOut?.(this.reader(tx), answered, data) ?? []).filter(
+            key => !this.written(key.table, key.id),
+          )
+        : [];
+      const removed = uniqueKeys([...taken, ...left]).filter(
+        key => !stated.has(keyOf(key.table, key.id)),
+      );
       this.landRows(tx, landed, [], sentAt);
       this.landRows(tx, [], removed);
       const settled = answered
         ? this.mutators[answered.operationName]?.commit?.(
-            this.reader(tx),
+            this.serverReader(tx),
             answered,
           ) ?? []
         : [];
       if (settled.length > 0) this.landRows(tx, settled, [], sentAt);
-      const removedAt = Date.now();
+      const removedAt = replicaNow();
       for (const { table, id: rowId } of removed) {
         tx.read(
           'INSERT OR REPLACE INTO row_tombstone (table_name, id, removed_at) VALUES (?, ?, ?)',
@@ -301,7 +328,7 @@ export class RowWrites implements LocalEffects {
   }
 
   private noteAnswered(rows: readonly ServerRow[]): void {
-    const now = Date.now();
+    const now = replicaNow();
     for (const [key, at] of this.answeredAt) {
       if (at < now - TOMBSTONE_LIFETIME_MS) this.answeredAt.delete(key);
     }
@@ -641,6 +668,17 @@ export class RowWrites implements LocalEffects {
       },
       select: (rows, where) =>
         rowDb(this.store).select().from(rows).where(where).all(),
+    };
+  }
+
+  /** The server's copy: a row's shadow while a pending write shows over it. */
+  private serverReader(tx: RowWriter): ServerRead {
+    return {
+      read: (table, id) => {
+        const shadow = this.shadowOf(tx, table.name, id);
+        const held = shadow ? shadow.row : this.visibleRow(tx, table.name, id);
+        return held ? decodeRow(table, { ...held, id }) : null;
+      },
     };
   }
 

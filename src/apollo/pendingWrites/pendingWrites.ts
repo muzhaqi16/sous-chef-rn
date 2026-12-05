@@ -19,6 +19,7 @@ import { errorService } from '#services/errorService';
 import { LOCAL_WRITES } from './localWriteRegistry';
 import { ApolloLayers } from './apolloLayers';
 import type { LocalEffects, ReferenceReader } from '#replica/pendingWrite';
+import { replicaNow } from '#replica/replicaClock';
 import type {
   RegisteredConflict,
   RegisteredWrite,
@@ -276,7 +277,7 @@ export class PendingWrites {
 
       let data: unknown;
       const { input } = remaining ?? current;
-      const sentAt = Date.now();
+      const sentAt = replicaNow();
       const settled = await settle({
         variables: this.onAnsweredVersion({ ...variables, input }, subjectIds),
         context: { localFirst: true, pendingWriteId: write.id },

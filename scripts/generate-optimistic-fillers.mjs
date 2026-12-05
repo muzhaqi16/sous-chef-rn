@@ -90,8 +90,6 @@ const ENUM_DEFAULTS = {
   'MealPlanItem.mealType': 'DINNER',
   'MealTemplate.category': 'CUSTOM',
   'MealTemplateItem.mealType': 'DINNER',
-  // Every local usual-store write states how the store came; this stands in for none.
-  'UsualStore.addedVia': 'PICKED',
 };
 
 /**
@@ -134,41 +132,6 @@ const TARGETS = [
         'NEUTRAL_LOCAL_STORAGE_LOCATION',
         'StorageLocations_RowFragment',
       ],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'catalog',
-      'hooks',
-      'useCreateStore.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'catalog',
-      'hooks',
-      'useCreateStoreNeutral.generated.ts',
-    ),
-    typesFrom: './useCreateStore.generated',
-    unmasked: true,
-    fragments: {
-      useCreateStore_row: ['NEUTRAL_LOCAL_STORE', 'UseCreateStore_RowFragment'],
-    },
-  },
-  {
-    graphql: fromRoot('src', 'entities', 'store', 'usualStores.graphql'),
-    out: fromRoot(
-      'src',
-      'entities',
-      'store',
-      'usualStoreRowNeutral.generated.ts',
-    ),
-    typesFrom: './usualStores.generated',
-    unmasked: true,
-    fragments: {
-      usualStores_row: ['NEUTRAL_LOCAL_USUAL_STORE', 'UsualStores_RowFragment'],
     },
   },
   {

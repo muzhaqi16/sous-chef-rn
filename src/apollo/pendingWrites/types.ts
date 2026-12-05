@@ -141,9 +141,3 @@ export interface LocalWriteBinding<
   readonly document: TypedDocumentNode<TData, TVariables>;
   readonly write: LocalWrite<TInputs>;
 }
-
-/** A binding as the kernel's table lists it, its types erased. */
-export interface RegisteredBinding {
-  readonly document: DocumentNode;
-  readonly write: RegisteredWrite;
-}

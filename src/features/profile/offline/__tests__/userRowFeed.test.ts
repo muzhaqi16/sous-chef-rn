@@ -15,13 +15,14 @@ import {
   savedRecipeRows,
 } from '#entities/recipe/savedRecipeRows.generated';
 import { dismissedSuggestionRows } from '#entities/dismissedSuggestion/dismissalRows.generated';
+import { storeRows, usualStoreRows } from '#entities/store/storeRows.generated';
 import {
   NotificationStatus,
   RestrictionSeverity,
   SuggestionSurface,
   UnitSystem,
 } from '#graphql/generated/schemaTypes';
-import { heldReplica } from '#replica/heldReplica';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
 import { rowDb } from '#replica/rowDb';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
@@ -98,6 +99,32 @@ const vote = {
   reviewId: 'review-1',
   isHelpful: true,
 };
+
+/** The person's own label, and the usual store naming it. */
+const ownStore = {
+  __typename: 'Store',
+  id: 'store-own',
+  name: 'Corner Grocer',
+  ownerHomeId: null,
+  ownerUserId: ME,
+};
+
+const ownUsual = (storeId: string) => ({
+  __typename: 'UsualStore',
+  id: `user:${ME}:${storeId}`,
+  ownerHomeId: null,
+  ownerUserId: ME,
+  store: { __typename: 'Store', id: storeId, name: 'Corner Grocer' },
+  chain: null,
+});
+
+const usualIds = () =>
+  db()
+    .select({ id: usualStoreRows.id })
+    .from(usualStoreRows)
+    .all()
+    .map(({ id }) => id)
+    .sort();
 
 function db() {
   const store = heldReplica();
@@ -209,14 +236,84 @@ describe('the account feed over the replica', () => {
     expect(db().select().from(savedRecipeRows).all()).toHaveLength(1);
   });
 
+  it("lands the person's own stores, and drops a usual store the feed removes", async () => {
+    const client = openWith({
+      accountSnapshot: () =>
+        wholeList([
+          account(UnitSystem.Metric),
+          ownStore,
+          ownUsual('store-own'),
+          ownUsual('store-public'),
+        ]),
+      accountPull: () =>
+        pulled([
+          page(ME, {
+            removed: [
+              { entityType: 'UsualStore', id: `user:${ME}:store-public` },
+            ],
+          }),
+        ]),
+    });
+    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+
+    expect(db().select().from(storeRows).get()).toMatchObject({
+      id: 'store-own',
+      ownerUserId: ME,
+    });
+    expect(usualIds()).toEqual([
+      `user:${ME}:store-own`,
+      `user:${ME}:store-public`,
+    ]);
+
+    const answer = await userFeedOnStore.pull(client, [
+      { id: ME, cursor: 'c0' },
+    ]);
+    answer.data?.forEach(each => each.apply());
+
+    expect(usualIds()).toEqual([`user:${ME}:store-own`]);
+  });
+
+  it("leaves a household's usual stores when the account is read in full", async () => {
+    const client = openWith({
+      accountSnapshot: () => wholeList([account(UnitSystem.Metric)]),
+    });
+    heldReplicaWrites()?.applyServer({
+      rows: [
+        {
+          table: 'usual_store',
+          row: {
+            ...ownUsual('store-home'),
+            id: 'home-1:store-home',
+            ownerHomeId: 'home-1',
+            ownerUserId: null,
+          },
+        },
+        { table: 'usual_store', row: ownUsual('store-gone') },
+      ],
+    });
+
+    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+
+    expect(usualIds()).toEqual(['home-1:store-home']);
+  });
+
   it('leaves no account row after a sign-out', async () => {
     const client = openWith({
       accountSnapshot: () =>
-        wholeList([account(UnitSystem.Metric), restriction, brandList]),
+        wholeList([
+          account(UnitSystem.Metric),
+          restriction,
+          brandList,
+          ownStore,
+          ownUsual('store-own'),
+        ]),
     });
     (await userFeedOnStore.snapshot(client, ME)).data?.replace();
 
     resetSessionScopedStores();
+
+    expect(db().select().from(storeRows).all()).toEqual([]);
+    expect(usualIds()).toEqual([]);
 
     expect(db().select().from(accountRows).all()).toEqual([]);
     expect(db().select().from(dietaryRestrictionRows).all()).toEqual([]);

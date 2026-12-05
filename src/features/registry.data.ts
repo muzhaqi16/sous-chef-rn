@@ -18,12 +18,9 @@ import type {
 } from '#apollo/offlineQueue/types';
 import type { ReplayPreparer } from '#apollo/offlineQueue/replayPreparation';
 import {
-  addUsualStoreWrite,
-  createStoreWrite,
   DISMISSAL_ROW_WRITES,
   LOCATION_ROW_WRITES,
-  removeUsualStoreWrite,
-  updateUsualStoreWrite,
+  STORE_ROW_WRITES,
 } from './catalog/offline/localWrites';
 import { HOME_ROW_WRITES } from './home/offline/localWrites';
 import { MEAL_PLAN_ROW_WRITES } from './mealPlan/offline/localWrites';
@@ -33,7 +30,6 @@ import { PROFILE_ROW_WRITES } from './profile/offline/localWrites';
 import { RECEIPT_ROW_WRITES } from './receipts/offline/localWrites';
 import { RECIPE_ROW_WRITES } from './recipes/offline/localWrites';
 import { LIST_ROW_WRITES } from './shoppingList/offline/localWrites';
-import type { RegisteredBinding } from '#apollo/pendingWrites/types';
 import type {
   RegisteredRowWrite,
   ReplayHooks,
@@ -41,20 +37,13 @@ import type {
 
 type ByOperation<T> = ReadonlyArray<readonly [DocumentNode, T]>;
 
-/** Each feature's local-first writes, as the bindings its hooks send; the kernel adds its own. */
-export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
-  createStoreWrite,
-  addUsualStoreWrite,
-  updateUsualStoreWrite,
-  removeUsualStoreWrite,
-];
-
 /**
  * Each feature's replica writes, one declaration each (`defineRowWrite`): the
  * queue's settings, the rows it changes and how its replay settles.
  */
 export const FEATURE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   ...LOCATION_ROW_WRITES,
+  ...STORE_ROW_WRITES,
   ...DISMISSAL_ROW_WRITES,
   ...HOME_ROW_WRITES,
   ...RECEIPT_ROW_WRITES,

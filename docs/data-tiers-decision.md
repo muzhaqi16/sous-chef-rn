@@ -75,7 +75,7 @@ Moving one scope alone deletes none of the kernel, and leaves a permanent hybrid
 | Meal plans and templates             | `MEAL_PLAN`, `MEAL_TEMPLATE` | Rows                |
 | Recipes (favourites, custom recipes) | `USER`                       | Apollo; rows unread |
 | Profile and preferences              | `USER`                       | Rows                |
-| Stores, usual stores, suggestions    | `USER`                       | Apollo; rows unread |
+| Stores, usual stores, suggestions    | `USER`, `HOME`               | Rows                |
 | Notifications                        | `USER`                       | Rows                |
 
 **Decided by the user (2026-12-01): a feed kind for each, and none goes online-only.** The 2026-11-03 decision that stopped the feed at `SHOPPING_LIST`, `PANTRY` and `HOME` is withdrawn. The aim is one pattern on every client, so the web host joins on the same contract. The API designs each kind as a plan before any code: its root and who reaches it, its entity types, conflict policy, snapshot and `ReachChanged`, with the history the server keeps left out. Earlier the same day, with no kind coming, a full read on reconnect had been chosen to fill these scopes; it is not built.

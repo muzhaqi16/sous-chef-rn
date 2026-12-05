@@ -1,8 +1,8 @@
 # A home's rows as the local replica holds them, the feed alone filling it
 # (API contract, 2026-12-01): its stored columns and the server's dietary
-# needs, every active membership with its person's public card, and its
-# storage locations. Invites, the join link and the counts the device derives
-# are not here.
+# needs, every active membership with its person's public card, its storage
+# locations, and the stores and usual stores it owns. Invites, the join link
+# and the counts the device derives are not here.
 query HomeReplicaChanges($input: SyncChangesInput!) {
   syncChanges(input: $input) {
     scope {
@@ -88,6 +88,12 @@ query HomeReplicaChanges($input: SyncChangesInput!) {
           id
           version
         }
+      }
+      ... on Store {
+        ...store_row
+      }
+      ... on UsualStore {
+        ...usualStore_row
       }
     }
     removed {
@@ -186,6 +192,12 @@ query HomeReplicaSnapshot($input: SyncSnapshotInput!) {
           id
           version
         }
+      }
+      ... on Store {
+        ...store_row
+      }
+      ... on UsualStore {
+        ...usualStore_row
       }
     }
   }

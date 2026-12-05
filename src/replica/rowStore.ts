@@ -57,10 +57,13 @@ const createStatement = (name: string, columns: readonly ColumnSchema[]) =>
  * in place, and a column removed or retyped rebuilds the table with the
  * columns that kept their type. A rebuilt table's shadows go, so each
  * shadowed row first goes back to the server's copy (or away, where the
- * server held none): the queue's restore applies its writes again. True when
- * the table held rows and had to change.
+ * server held none): the queue's restore applies its writes again. `made`
+ * when it was not there, `changed` when it held rows and had to change.
  */
-function holdTable(connection: SqlConnection, table: TableSchema): boolean {
+function holdTable(
+  connection: SqlConnection,
+  table: TableSchema,
+): 'made' | 'changed' | 'kept' {
   const held = new Map(
     connection
       .run(`PRAGMA table_info(${table.name})`)
@@ -68,7 +71,7 @@ function holdTable(connection: SqlConnection, table: TableSchema): boolean {
   );
   if (held.size === 0) {
     connection.run(createStatement(table.name, table.columns));
-    return false;
+    return 'made';
   }
   const kept = (name: string, type: string) =>
     name === 'id' ||
@@ -80,7 +83,7 @@ function holdTable(connection: SqlConnection, table: TableSchema): boolean {
         `ALTER TABLE ${table.name} ADD COLUMN ${column.name} ${column.type}`,
       );
     }
-    return added.length > 0;
+    return added.length > 0 ? 'changed' : 'kept';
   }
   const shared = [
     'id',
@@ -105,7 +108,7 @@ function holdTable(connection: SqlConnection, table: TableSchema): boolean {
     connection.run('ROLLBACK');
     throw error;
   }
-  return true;
+  return 'changed';
 }
 
 const sqlValueOf = (value: unknown): SqlValue =>
@@ -196,8 +199,9 @@ export class RowStore {
   /**
    * Opens `name` with each table brought to its definition, its rows kept: an
    * app update must not leave an offline person with nothing. A table that
-   * changed reads in full once the server is reachable, as every position is
-   * dropped. A deleted row is overwritten, so emptying the store leaves none
+   * changed, or one new to a store held before, reads in full once the server
+   * is reachable, as every position is dropped: a scope's position never
+   * covered the rows of a table it did not have. A deleted row is overwritten, so emptying the store leaves none
    * of it in the file.
    */
   static open(name: string, schema: RowSchema): RowStore {
@@ -212,7 +216,9 @@ export class RowStore {
       created = existing?.tables === 0;
       for (const statement of KERNEL_SCHEMA) connection.run(statement);
       for (const table of schema.tables) {
-        changed = holdTable(connection, table) || changed;
+        const held = holdTable(connection, table);
+        changed =
+          held === 'changed' || (held === 'made' && !created) || changed;
         for (const statement of table.indexes) connection.run(statement);
       }
       if (changed) connection.run('DELETE FROM sync_cursor');

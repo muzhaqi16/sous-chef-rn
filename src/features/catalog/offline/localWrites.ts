@@ -1,31 +1,24 @@
 /**
- * What each catalog write changes on the device, as a pending layer. The
- * server's answer writes its own rows; `commit` adds what it cannot state.
+ * What each catalog write changes in the replica's rows. The server's answer
+ * writes its own rows; `commit` adds what it cannot state.
  */
-import type { ApolloCache, OperationVariables } from '@apollo/client';
+import type { OperationVariables } from '@apollo/client';
 import type { RowFields } from '#apollo/pendingWrites/conflictRead';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import { deleteRow } from '#apollo/pendingWrites/rowRemovals';
-import type { ConflictRead, LocalWrite } from '#apollo/pendingWrites/types';
-import { isHeld } from '#apollo/utils/writeLocalEntity';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import type { ConflictRead } from '#apollo/pendingWrites/types';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
-import { storeChoiceKey, type StoreChoice } from '#domain/stores';
-import {
-  writeLocalStore,
-  type LocalStore,
-} from '#features/catalog/cache/localStore';
 import type { LocalStorageLocation } from '#entities/storageLocation/storageLocations';
+import { usualStoresOf, type StoreOwner } from '#entities/store/heldStores';
 import {
-  isUsualStoreList,
-  keepUsualStores,
-  localUsualStore,
-  replaceUsualStore,
-  writeUsualStores,
-} from '#entities/store/usualStores';
+  STORE_TABLE,
+  USUAL_STORE_TABLE,
+  usualStoreRows,
+  type StoreFields,
+  type UsualStoreFields,
+} from '#entities/store/storeRows.generated';
 import { StorageLocationForConflictDocument } from './storageLocationConflict.generated';
-import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
@@ -41,7 +34,7 @@ import {
   NEUTRAL_LOCAL_STORAGE_LOCATION_BY_TYPE,
 } from '#entities/storageLocation/storageLocationRowNeutral.generated';
 import { columnFieldsOf } from '#replica/rowTables';
-import type { RowMutator } from '#replica/rowWrites';
+import type { RowKey, RowMutator, RowRead } from '#replica/rowWrites';
 import {
   CreateStorageLocationDocument,
   DeleteStorageLocationDocument,
@@ -85,89 +78,129 @@ const locationConflict: ConflictRead<LocationFieldsInputs> = {
   changed: ({ fields }) => fields,
 };
 
-export type CreateStoreInputs = { store: LocalStore };
+export type CreateStoreInputs = {
+  /** A label's row, made by name alone; a located store is no one's and no row. */
+  label?: StoreFields;
+};
 
-export const createStore: LocalWrite<CreateStoreInputs> = {
-  apply(cache, { inputs: { store } }) {
-    if (!isHeld(cache, { __typename: 'Store', id: store.id })) {
-      writeLocalStore(cache, store);
+/**
+ * A typed store: a label shows at once under its minted id. Its answer lands
+ * it, or names the store on file it merged into, and the minted row goes.
+ */
+const createStoreRows: RowMutator<CreateStoreInputs> = {
+  apply: (edit, { inputs: { label } }) => {
+    if (label && !edit.read(STORE_TABLE, label.id)) {
+      edit.put(STORE_TABLE, label);
     }
   },
 };
 
 export type UsualStoreInputs = {
-  homeId: string | null;
-  choice: StoreChoice;
-  now: string;
+  /** Whose list it is, as the API reads the write's `homeId`. */
+  owner: StoreOwner;
+  /** The usual store's id, which its owner and target make. */
+  id: string;
 };
 
-/** Each write answers the household's whole list, so they reach it in order. */
-const usualStoresOf = {
-  orderedBy: ({ inputs: { homeId } }: { inputs: UsualStoreInputs }) =>
-    `usualStores:${homeId ?? 'own'}`,
-};
-
-function writeAnsweredList(
-  cache: ApolloCache,
-  homeId: string | null,
-  data: unknown,
-): void {
-  const payload: unknown = appliedPayload(data);
-  const answered = isRecord(payload) ? payload.usualStores : undefined;
-  if (isUsualStoreList(answered)) writeUsualStores(cache, homeId, answered);
-}
-
-export const addUsualStore: LocalWrite<UsualStoreInputs> = {
-  ...usualStoresOf,
-  apply(cache, { inputs: { homeId, choice, now } }) {
-    replaceUsualStore(
-      cache,
-      homeId,
-      storeChoiceKey(choice),
-      held =>
-        held ?? localUsualStore(cache, choice, UsualStoreSource.Picked, now),
-    );
-  },
-  commit(cache, { inputs: { homeId } }, data) {
-    writeAnsweredList(cache, homeId, data);
-  },
+export type AddUsualStoreInputs = UsualStoreInputs & {
+  /** The row it adds, where the owner holds none for its target. */
+  row: UsualStoreFields;
 };
 
 export type PinUsualStoreInputs = UsualStoreInputs & { pinned: boolean };
 
-export const pinUsualStore: LocalWrite<PinUsualStoreInputs> = {
-  ...usualStoresOf,
-  apply(cache, { inputs: { homeId, choice, pinned } }) {
-    replaceUsualStore(cache, homeId, storeChoiceKey(choice), held =>
-      held ? { ...held, pinned } : null,
-    );
-  },
-  commit(cache, { inputs: { homeId } }, data) {
-    writeAnsweredList(cache, homeId, data);
+/** An owner's list holds at most this many; a full answer may leave some out. */
+const MAX_USUAL_STORES = 20;
+
+/**
+ * The ids an answer's list names; null where it states none, or where it is
+ * another owner's list, as one the server read for a household the device
+ * did not know the person had.
+ */
+const answeredIds = (
+  data: unknown,
+  owner: StoreOwner,
+): ReadonlySet<string> | null => {
+  const payload: unknown = appliedPayload(data);
+  const list = isRecord(payload) ? payload.usualStores : undefined;
+  if (!Array.isArray(list)) return null;
+  const ids = list.flatMap((entry: unknown) =>
+    isRecord(entry) && typeof entry.id === 'string' ? [entry.id] : [],
+  );
+  const prefix = owner.ownerHomeId
+    ? `${owner.ownerHomeId}:`
+    : `user:${owner.ownerUserId ?? ''}:`;
+  return ids.every(id => id.startsWith(prefix)) ? new Set(ids) : null;
+};
+
+/**
+ * Each write answers the owner's list, so they reach it in order, and a list
+ * short of the cap is the whole of it: the owner's rows it leaves out are gone.
+ */
+const ownersList = {
+  orderedBy: ({ inputs: { owner } }: { inputs: UsualStoreInputs }) =>
+    `usualStores:${owner.ownerHomeId ?? owner.ownerUserId ?? ''}`,
+  leftOut: (
+    read: RowRead,
+    { inputs: { owner } }: { inputs: UsualStoreInputs },
+    data: unknown,
+  ): RowKey[] => {
+    const kept = answeredIds(data, owner);
+    if (!kept || kept.size >= MAX_USUAL_STORES) return [];
+    return read
+      .select(usualStoreRows, usualStoresOf(owner))
+      .flatMap(({ id }) =>
+        kept.has(id) ? [] : [{ table: USUAL_STORE_TABLE.name, id }],
+      );
   },
 };
 
-export const removeUsualStore: LocalWrite<UsualStoreInputs> = {
-  ...usualStoresOf,
-  apply(cache, { inputs: { homeId, choice } }) {
-    replaceUsualStore(cache, homeId, storeChoiceKey(choice), () => null);
-  },
-  // A removal's answer names the list by its keys only, which leaves a store a
-  // check-in listed under a minted id: it goes by its own key.
-  commit(cache, { inputs: { homeId, choice } }, data) {
-    const payload: unknown = appliedPayload(data);
-    const kept = isRecord(payload) ? payload.usualStores : undefined;
-    if (!Array.isArray(kept)) return;
-    replaceUsualStore(cache, homeId, storeChoiceKey(choice), () => null);
-    keepUsualStores(
-      cache,
-      homeId,
-      kept.flatMap((entry: unknown) =>
-        isRecord(entry) && typeof entry.id === 'string' ? [entry.id] : [],
-      ),
-    );
+const addUsualStoreRows: RowMutator<AddUsualStoreInputs> = {
+  leftOut: ownersList.leftOut,
+  apply: (edit, { inputs: { row } }) => {
+    if (!edit.read(USUAL_STORE_TABLE, row.id)) {
+      edit.put(USUAL_STORE_TABLE, row);
+    }
   },
 };
+
+const pinUsualStoreRows: RowMutator<PinUsualStoreInputs> = {
+  leftOut: ownersList.leftOut,
+  apply: (edit, { inputs: { id, pinned } }) => {
+    edit.patch(USUAL_STORE_TABLE, id, { pinned });
+  },
+};
+
+const removeUsualStoreRows: RowMutator<UsualStoreInputs> = {
+  leftOut: ownersList.leftOut,
+  apply: (edit, { inputs: { id } }) => {
+    edit.remove(USUAL_STORE_TABLE, id);
+  },
+};
+
+export const createStoreWrite = defineRowWrite(CreateStoreDocument, {
+  rows: createStoreRows,
+});
+export const addUsualStoreWrite = defineRowWrite(AddUsualStoreDocument, {
+  orderedBy: ownersList.orderedBy,
+  rows: addUsualStoreRows,
+});
+export const updateUsualStoreWrite = defineRowWrite(UpdateUsualStoreDocument, {
+  orderedBy: ownersList.orderedBy,
+  rows: pinUsualStoreRows,
+});
+export const removeUsualStoreWrite = defineRowWrite(RemoveUsualStoreDocument, {
+  orderedBy: ownersList.orderedBy,
+  rows: removeUsualStoreRows,
+});
+
+/** The store writes, for the kernel's list. */
+export const STORE_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  createStoreWrite,
+  addUsualStoreWrite,
+  updateUsualStoreWrite,
+  removeUsualStoreWrite,
+];
 
 export type SuggestionDismissalInputs = {
   /** The dismissal's row, under the id the server computes for it. */
@@ -232,24 +265,6 @@ export const updateSuggestionDismissalWrite = defineRowWrite(
     },
     rows: dismissalRows,
   },
-);
-
-// Each document this feature sends as a local write, bound to its write.
-export const createStoreWrite = bindLocalWrite(
-  CreateStoreDocument,
-  createStore,
-);
-export const addUsualStoreWrite = bindLocalWrite(
-  AddUsualStoreDocument,
-  addUsualStore,
-);
-export const updateUsualStoreWrite = bindLocalWrite(
-  UpdateUsualStoreDocument,
-  pinUsualStore,
-);
-export const removeUsualStoreWrite = bindLocalWrite(
-  RemoveUsualStoreDocument,
-  removeUsualStore,
 );
 
 // What the storage location writes change in the replica's rows, while it is

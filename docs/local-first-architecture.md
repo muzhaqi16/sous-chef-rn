@@ -179,12 +179,12 @@ and eviction there: what it cannot re-derive goes in `inputs`, which are queued 
 are JSON. What is known only after the write is made goes in through `amend`, before the send.
 
 A write shows everything it changes, including what the server does because of it. A check-in adds its
-store to the household's usual stores, so that store is in the check-in's `apply`, and in its `commit`
-since the answer states no list: it shows while the check-in is queued, survives a restart, and goes
-with a refusal, with no layer of its own to end.
+store to the usual stores of the household and the shopper, so those rows are in the check-in's row
+mutator, and in its `commit` since the answer states no list: it shows while the check-in is queued, survives a restart, and
+goes with a refusal, with no change of its own to end.
 
-**A write is sent through its binding.** `bindLocalWrite(Document, write)`
-(`src/apollo/pendingWrites/bindLocalWrite.ts`) pairs a document with the `LocalWrite` it sends as, so a
+**A write is sent through its binding.** `defineRowWrite(Document, declaration)`
+(`src/apollo/pendingWrites/defineRowWrite.ts`) pairs a document with the write it sends as, so a
 send's variables, inputs and answer are checked against that one write; a missing or mistyped input
 fails typecheck (`localWriteCoverage.test.ts`). A binding sits beside its write: a feature's in its
 `offline/localWrites.ts`, which its own hooks import and no other feature may; the shared `#operations`
@@ -668,8 +668,8 @@ at most, one at a time, once the feed has brought the plans (`warmPlannedMeals`)
 session, and what failed runs again when the API comes back.
 
 Offline reads also rely on persisted Zustand state: the root store's reference caches
-(`cachedUnits`, `cachedCategories`, `cachedBrands`, `cachedStores`, `cachedItemSuggestions` and their
-fetch stamps), the catalog freshness stamps
+(`cachedUnits`, `cachedCategories`, `cachedBrands`, `cachedItemSuggestions` and their fetch
+stamps), the catalog freshness stamps
 (`sous-chef-catalog-fetch-times`), the catalog recipes opened here
 (`sous-chef-opened-catalog-recipes`, as opening one needs the API), the receipt draft (`sous-chef-receipt-draft`, so a scan made offline
 survives a restart) and recipe captures (`sous-chef-recipe-captures`).
@@ -857,8 +857,9 @@ were queueable. Areas, with what is worth knowing beyond the pattern:
   `OpenPantryItemBatch`, `WastePantryItemBatch`, `ConvertExpiredToWaste`) are relative, so entity-id
   idempotency can't dedupe them: each carries a client-minted `input.idempotencyKey` the server records
   in the delta's transaction, and a replay answers the row with `converged: true`.
-- **Catalog:** storage locations (create, update, delete, default), stores, usual stores (ordered by
-  `useUsualStoreWrites`, in the order they were made).
+- **Catalog:** storage locations (create, update, delete, default), stores, usual stores. An owner's
+  usual-store writes replay in the order they were made (`orderedBy` names the owner's list), and an
+  answer's list of fewer than 20 replaces that owner's held rows (`leftOut`).
 - **Home:** create (`createHomeRows`: the home and a placeholder owner membership as rows, until the
   server's answer lands), update (`useUpdateHomeFields`), mark default. Delete, leave,
   transfer, invites and membership are online-only.
@@ -921,9 +922,6 @@ replay only after their parent has landed — the drain reads the parent referen
 - **Rejected-create phantom** — a non-success payload resolves under `errorPolicy: 'all'` without
   throwing; `settleMutation` reads it as `failed` and the layer goes, so a server-refused create never
   lingers (§2, §4).
-- **First-page refetch dropping an un-replayed offline create** — the row is in its layer, over the
-  page, so the merge takes the page as it stands and the row still shows
-  (`src/apollo/pendingWrites/__tests__/pendingCreateSurvivesFirstPage.test.ts`).
 - **First-page refetch of a multi-page list** — an entry an insert or reorder pushed past the refreshed
   page stays held until a page that covers it is refreshed (`mergeAuthoritativeFirstPage`,
   `src/apollo/cacheFieldPolicies.ts`), so `fetchMore` resumes without skipping it.
@@ -988,7 +986,7 @@ replay only after their parent has landed — the drain reads the parent referen
 | Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `rowFeed.ts`; `src/features/shoppingList/offline/listRowFeed.ts`, `src/features/pantry/offline/pantryRowFeed.ts`, `src/features/home/offline/homeRowFeed.ts`                                                                                                     |
 | Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                                                                                                                        |
 | Local row writers (`writeLocalEntity`)             | `src/apollo/utils/writeLocalEntity.ts` (Apollo's scopes); `ReferenceReader.complete` (`src/replica/pendingWrite.ts`, the replica's); `completeLocalStack` (`src/entities/pantryItem/localStackRow.ts`), `writeLocalMealPlan`, `writeLocalMealTemplate` and `addTemplateItemToCache` (`src/features/mealPlan/cache/`) |
-| Field-edit write                                   | `src/apollo/pendingWrites/entityFields.ts`, `bindLocalWrite.ts`, `useLocalWrite.ts`; `src/apollo/utils/localFirstFields.ts` (`writeEntityFields`)                                                                                                                                                                    |
+| Field-edit write                                   | `src/apollo/pendingWrites/entityFields.ts`, `defineRowWrite.ts`, `useLocalWrite.ts`; `src/apollo/utils/localFirstFields.ts` (`writeEntityFields`)                                                                                                                                                                    |
 | Write-outcome settling and classification          | `src/apollo/utils/settleMutation.ts` (`settleMutation`, `settledStatus`)                                                                                                                                                                                                                                             |
 | Optimistic-entity completeness guard               | `__tests__/apollo/optimisticEntityCompleteness.test.ts`                                                                                                                                                                                                                                                              |
 | Offline indicator                                  | `src/components/molecules/OfflineStatusPill.tsx` (in each screen header), `src/components/atoms/OfflineTransitionAnnouncer.tsx` (mounted in `App.tsx`), both reading `src/hooks/ui/useOfflineStatus.ts`                                                                                                              |

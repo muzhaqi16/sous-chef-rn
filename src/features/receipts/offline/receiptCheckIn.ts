@@ -169,16 +169,18 @@ export const settleConvergedReceiptCheckIn: ReplayReconcilerTable[string] = (
   settleReceiptCheckIn(cache, input.id, receiptLineOutcomes(input, landed));
 };
 
-/** A queued check-in refused for good: its lines are back to send on the receipt. */
-export function refuseReceiptCheckIn(
-  cache: ApolloCache,
-  variables: OperationVariables,
-): void {
+/**
+ * A queued check-in refused for good: the receipt reads its lines back to
+ * send. Nothing landed, so the receipt stays open and its lookups stay.
+ */
+export function refuseReceiptCheckIn(variables: OperationVariables): void {
   const input = checkInSentOf(variables);
   if (!input) return;
   const refused = input.lines.map((_line, index) => ({
     index,
     success: false,
   }));
-  settleReceiptCheckIn(cache, input.id, receiptLineOutcomes(input, refused));
+  const { draft, settleCheckIn } = useReceiptDraftStore.getState();
+  if (!draft?.checkIn?.ids.includes(input.id)) return;
+  settleCheckIn(input.id, receiptLineOutcomes(input, refused));
 }
