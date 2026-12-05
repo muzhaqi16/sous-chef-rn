@@ -1,9 +1,9 @@
 # Sous Chef RN — project instructions
 
 React Native 0.87 (New Architecture) · React 19.2 + React Compiler · Apollo
-Client 4.2 (`dataMasking` on) + GraphQL codegen · Unistyles 3 · FlashList v2 ·
-React Navigation 8 · Zustand · i18next · MMKV. Offline-first: writes land in
-the cache immediately and replay through an offline queue.
+Client 4.3 (`dataMasking` on) + GraphQL codegen · Unistyles 3 · FlashList v2 ·
+React Navigation 8 · Zustand · i18next · MMKV. Offline-first: writes land on
+the device's rows immediately and replay through an offline queue.
 
 ## How rules are held
 
@@ -249,7 +249,8 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   subject can change while skipped checks `result.variables` first. Probe:
   `useShoppingListItemsQuery.test.ts`.
 - **`returnPartialData: false`: `!data` means the read was INCOMPLETE**, so every
-  writer writes the full shape its reader selects. Probe: `loadingOnMount.library.test.ts`.
+  writer writes the full shape its reader selects. Probes: `loadingOnMount.library.test.ts`,
+  `partialAfterFailedRead.library.test.ts`.
 - **A read in flight never undoes a local-first write**: its copy of a held row
   lands as the server's, under the pending writes, which apply again over it,
   so no hook refetches for this (`src/replica/__tests__/rowWrites.test.ts`).

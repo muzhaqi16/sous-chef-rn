@@ -1,9 +1,8 @@
 # Apollo Client patterns
 
-How this app uses Apollo Client 4.2.12, pinned
-([development.md § Pinned dependencies](development.md#pinned-dependencies)),
-offline-first: writes land in the cache at once and replay through the offline
-queue. CLAUDE.md states the rules; this doc carries the mechanisms behind them.
+How this app uses Apollo Client 4.3, offline-first: writes land on the
+device's rows at once and replay through the offline queue, and Apollo caches
+only online-only answers. CLAUDE.md states the rules; this doc carries the mechanisms behind them.
 Library behaviour a rule rests on is held by a probe test, named where it is
 used, which CI re-runs on every upgrade.
 
@@ -482,13 +481,18 @@ site states a policy only when it differs:
   `skip:` with placeholder variables. `skipToken` keeps the last run's data, so
   a hook whose subject can change while skipped compares `result.variables`
   with the subject first (`useShoppingListItemsQuery.test.ts`, "serves nothing
-  of the old list once no list is selected"). `useSubscription` takes no
-  `skipToken` before 4.3, so subscriptions stay on `skip`.
+  of the old list once no list is selected"). `skip` is deprecated on
+  `useQuery` and `useSubscription` (4.3), so `@typescript-eslint/no-deprecated`
+  flags any `skip:`.
 - **Never a fetch policy that follows store state:** a network-state change
   would re-run every query that reads it.
 
 `loading` is true on every mount, warm cache or not
 (`loadingOnMount.library.test.ts`), so a screen gates on `loading && !data`.
+A read that fails while another answer lands stays empty, never partial
+(`partialAfterFailedRead.library.test.ts`). From 4.3 an optimistic layer
+landing does hand over the partial row (apollographql/apollo-client#13406),
+one more reason no write makes one.
 
 ---
 
@@ -559,14 +563,14 @@ Rules the module holds:
 - The three `cache_persist_*` metrics report from every build
   (`docs/telemetry-setup.md`); only the human-readable breadcrumb is dev-gated.
 
-### The `client.cache as InMemoryCache` cast
+### The client's cache type
 
-`ApolloClient.cache` is typed as the abstract `ApolloCache`, which declares
-`restore()` and a plain `gc()` but neither `gc()`'s options nor
-`retain`/`release`. One production cast reaches them (`src/apollo/logoutCleanup.ts`,
-`gc({ resetResultCache: true })` after `clearStore()`); a helper narrows with
-`instanceof` instead (`releaseEntity` in `cacheUpdaters.ts`). Application code
-never casts.
+`TypeOverrides { cache: InMemoryCache }` (`src/types/apollo-masking.d.ts`, 4.3)
+types `client.cache` and every `update` callback's cache as `InMemoryCache`, so
+`gc({ resetResultCache: true })` after `clearStore()`
+(`src/apollo/logoutCleanup.ts`) reaches `gc()`'s options without a cast. A
+helper taking the abstract `ApolloCache` narrows with `instanceof`
+(`releaseEntity` in `cacheUpdaters.ts`). Nothing casts.
 
 ### Adding a new paginated connection
 
@@ -754,7 +758,7 @@ and its type-level fragment masking conflicts with Apollo's runtime masking.
 | `useFragment` with an array `from`            | 4.1                     | **Adopted** through `useFragmentList` for lists of masked refs.                                                                                                              |
 | `from: null` on `useFragment`                 | 3.12                    | **Adopted** for a fragment whose source may be absent (`from: x ?? null`), in place of a placeholder id.                                                                     |
 | `from` on `readFragment` / `updateFragment`   | 4.1                     | **Adopted** by newer writers; older ones pass `id: cache.identify(...)`.                                                                                                     |
-| `skipToken` on `useQuery`                     | 4.0.4                   | **Adopted** for queries ([Fetch policies](#fetch-policies)). Subscriptions stay on `skip` until 4.3.                                                                         |
+| `skipToken` on `useQuery`                     | 4.0.4                   | **Adopted** for queries ([Fetch policies](#fetch-policies)); the one subscription (the change feed) never skips.                                                             |
 | Modern signatures (`DeclareDefaultOptions`)   | 4.2                     | **Adopted.** `src/types/apollo-default-options.d.ts` declares `errorPolicy: 'all'` and `returnPartialData: false`, so result types carry them; manual generics are rejected. |
 | `RefetchEventManager` + `refetchOn`           | 4.2                     | **Adopted** with app-owned sources. See [Resync](#resync).                                                                                                                   |
 | `extensions` on cache writes, read in `merge` | 4.1                     | Not used: no merge policy tells a local write apart.                                                                                                                         |
@@ -763,21 +767,8 @@ and its type-level fragment masking conflicts with Apollo's runtime masking.
 | `dataState`                                   | 4.0                     | Not used. Screens gate on `loading && !data` and classify a surface with the app's own `useDataState`.                                                                       |
 | Suspense hooks                                | 3.8                     | **Not adopted** (below).                                                                                                                                                     |
 | `@defer` / `@stream`                          | 3.7 / 4.1               | **Not adopted.** The API (Apollo Server 5 on graphql 16) has no incremental delivery.                                                                                        |
-
-### When the pin lifts
-
-4.3 brings what this app would adopt in the same upgrade, once
-`partialAfterFailedRead.library.test.ts` passes:
-
-- `skipToken` on `useSubscription`, and `skip` deprecated on `useQuery` and
-  `useSubscription`: `@typescript-eslint/no-deprecated` flags every `skip:`.
-- `TypeOverrides { cache: InMemoryCache }`, which types `client.cache` and every
-  `update` callback and retires the cast above.
-- `variables` in an `update` callback is always defined, so `!variables` guards
-  become dead branches (`no-unnecessary-condition`).
-- A development warning when two queries keep overwriting each other's data
-  (a cache feud).
-- TypeScript 5.9 or newer.
+| `TypeOverrides { cache }`                     | 4.3                     | **Adopted.** `client.cache` and `update` callbacks are typed `InMemoryCache` ([above](#the-clients-cache-type)).                                                             |
+| Cache feud warning                            | 4.3                     | On in development: two queries overwriting each other's data warn, a missing key field or `merge`.                                                                           |
 
 ### Why suspense hooks are not adopted
 

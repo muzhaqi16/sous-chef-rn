@@ -1,5 +1,4 @@
 import { getApolloClient } from '#apollo/clientRegistry';
-import type { InMemoryCache } from '@apollo/client';
 import { storage } from '#store/deviceStorage';
 import { apolloCachePersistence } from './offline/ApolloCachePersistence';
 import { pendingWritesOf } from './pendingWrites/pendingWrites';
@@ -90,8 +89,7 @@ export class LogoutCleanup {
 
       // Run garbage collection with result cache reset
       // Per Apollo docs: "call gc() after evict() operations"
-      const cache = client.cache as InMemoryCache;
-      const removedIds = cache.gc({ resetResultCache: true });
+      const removedIds = client.cache.gc({ resetResultCache: true });
       logger.info(
         `🗑️ Garbage collected ${removedIds.length} unreachable cache objects`,
       );

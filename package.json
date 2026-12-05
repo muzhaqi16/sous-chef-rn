@@ -80,7 +80,7 @@
     "check:audit": "npm audit --omit=dev --audit-level=high"
   },
   "dependencies": {
-    "@apollo/client": "4.2.12",
+    "@apollo/client": "4.3.9",
     "@apollo/persisted-query-lists": "^1.1.0",
     "@callstack/liquid-glass": "^0.8.1",
     "@gorhom/bottom-sheet": "^5.2.14",

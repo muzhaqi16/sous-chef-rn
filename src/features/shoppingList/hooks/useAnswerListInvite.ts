@@ -69,7 +69,7 @@ export function useAnswerListInvite() {
   const dropIfSpent = (
     cache: ApolloCache,
     result: AnswerResult | undefined,
-    inviteId: string | null | undefined,
+    inviteId: string | undefined,
   ) => {
     if (inviteId && isSpentById(result)) dropInvite(cache, inviteId, true);
   };
@@ -78,7 +78,7 @@ export function useAnswerListInvite() {
     update: (cache, { data }, { variables }) => {
       const payload = appliedPayload(data);
       if (!payload) {
-        dropIfSpent(cache, data?.acceptShoppingListInvite, variables?.input.id);
+        dropIfSpent(cache, data?.acceptShoppingListInvite, variables.input.id);
         return;
       }
       // Kept in the cache: the invite record is now the active collaborator.
@@ -93,7 +93,7 @@ export function useAnswerListInvite() {
         dropInvite(cache, payload.collaborator.id, true);
         return;
       }
-      dropIfSpent(cache, data?.declineShoppingListInvite, variables?.input.id);
+      dropIfSpent(cache, data?.declineShoppingListInvite, variables.input.id);
     },
   });
 

@@ -38,7 +38,7 @@ export function useHomeInvitations({
   const [inviteUserMutation] = useMutation(InviteToHomeDocument, {
     update: (cache, { data }, { variables }) => {
       const payload = appliedPayload(data);
-      if (!payload || !variables) return;
+      if (!payload) return;
 
       try {
         addInviteToHomeCache(

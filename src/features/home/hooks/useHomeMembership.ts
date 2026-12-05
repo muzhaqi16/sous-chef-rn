@@ -95,7 +95,7 @@ export function useHomeMembership(
 
   const [revokeInviteMutation] = useMutation(DeleteHomeInviteDocument, {
     update(cache, { data }, { variables }) {
-      if (!variables || !removalLanded(data)) return;
+      if (!removalLanded(data)) return;
       removeFromInvites(cache, homeId, variables.input.id, { evictItem: true });
     },
   });
