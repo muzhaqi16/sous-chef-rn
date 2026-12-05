@@ -110,7 +110,7 @@ it('starts, opens subscriptions on sign-in and closes them on sign-out', async (
     await jest.advanceTimersByTimeAsync(3000);
   });
 
-  expect(open).toContain('UserEvents');
+  expect(open).toContain('FeedPokes');
 
   await act(async () => {
     await authService.logout();

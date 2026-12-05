@@ -8,7 +8,6 @@ import type { SetStockInputs } from '#features/pantry/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
-import { todayKey } from '#utils/dateUtils';
 import type { RecountUnits } from '#features/pantry/types';
 import { adjustPantryItemQuantityWrite } from '#features/pantry/offline/localWrites';
 
@@ -49,7 +48,6 @@ export function useAdjustPantryItemQuantity({
     // the optimistic-concurrency check the server requires.
     const settled = await adjust.send(
       {
-        today: todayKey(),
         input: {
           id: pantryItemId,
           newQuantity,

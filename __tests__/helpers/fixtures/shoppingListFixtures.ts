@@ -1,85 +1,89 @@
 /**
- * Shopping lists and their lines as the list reads state them, typed by those
- * reads: a fixture fails to build when a read gains a field it omits.
+ * Shopping lists and their lines as the replica holds them, typed by its rows:
+ * a fixture fails to build when a row loses a field it states. A suite using
+ * them holds its lists in the replica (`holdListsInReplica`).
  */
 import {
   CollaboratorRole,
   CollaboratorStatus,
-  MembershipRole,
+  ListStatus,
+  SyncScopeKind,
   type StoreDepartment,
 } from '#graphql/generated/schemaTypes';
 import {
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListsLiteDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import { gql, type ApolloCache, type TypedDocumentNode } from '@apollo/client';
-import { Kind } from 'graphql';
-import { SHOPPING_ITEMS_PAGE_SIZE } from '#features/shoppingList/hooks/shoppingItemsPage';
-import {
-  ShoppingListItemPurchaseInfoFragmentDoc,
-  type ShoppingListItemDisplayFragment,
-  type ShoppingListItemPurchaseInfoFragment,
-} from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import {
-  recordMock,
-  seedFragment,
-  seedQuery,
-  type MockDataFor,
-} from '../apolloMockProvider';
+  SHOPPING_LIST_ITEM_TABLE,
+  SHOPPING_LIST_TABLE,
+  type ShoppingListCollaboratorRow,
+  type ShoppingListItemRow,
+  type ShoppingListRow,
+} from '#entities/shoppingList/listRows.generated';
+import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { decodeRow } from '#replica/rowTables';
+import { writePosition, writeReach } from '#replica/localReplica';
+import { landListSeed, type MockPart } from '../apolloMockProvider';
+import { dropReplicaForSeeds, openReplicaForSeeds } from '../listRowSeed';
 
-export type ShoppingListNode = NonNullable<
-  MockDataFor<typeof GetShoppingListDetailsDocument>['shoppingList']
->;
-type Connection = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetShoppingListItemsFilteredDocument>['shoppingList']
-  >['itemsConnection']
->;
-type ListsEdge = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetShoppingListsLiteDocument>['shoppingLists']
-  >['edges']
->[number];
-export type ListLine = NonNullable<
-  NonNullable<NonNullable<Connection['edges']>[number]>['node']
->;
+/** A collaborator as its row holds it. */
+export type ListCollaborator = MockPart<ShoppingListCollaboratorRow> & {
+  __typename: 'ShoppingListCollaborator';
+  id: string;
+};
+
+/** A list as its row holds it, with the collaborators the feed lands beside it. */
+export type ShoppingListNode = MockPart<ShoppingListRow> & {
+  __typename: 'ShoppingList';
+  id: string;
+  collaborators?: ListCollaborator[];
+};
+
+/** A line as its row holds it. */
+export type ListLine = MockPart<ShoppingListItemRow> & {
+  __typename: 'ShoppingListItem';
+  id: string;
+};
 
 /**
- * A list in a home, stated the same way to every read that selects it: two
- * reads that disagree overwrite each other as completion fills them in.
+ * The suite holds its lists in the replica, as every device does: it opens
+ * before each test, and goes with the process after it.
+ */
+export function holdListsInReplica(): void {
+  beforeEach(() => {
+    openReplicaForSeeds();
+  });
+  afterEach(() => {
+    dropReplicaForSeeds();
+  });
+}
+
+/**
+ * A list in a home. The viewer's role there is their membership row, which a
+ * suite holds with `holdHomes`.
  */
 export const homeShoppingList = (
   id: string,
   name: string,
   {
-    role = MembershipRole.Owner,
     homeId = 'h1',
     homeName = 'Family',
-  }: { role?: MembershipRole; homeId?: string; homeName?: string } = {},
+  }: { homeId?: string; homeName?: string } = {},
 ): ShoppingListNode => ({
   __typename: 'ShoppingList',
   id,
   name,
+  status: ListStatus.Active,
   homeId,
   home: {
     __typename: 'Home',
     id: homeId,
     name: homeName,
-    myMembership: { __typename: 'Membership', id: `m-${homeId}`, role },
   },
   ownerships: [],
 });
 
-type Collaborators = NonNullable<ShoppingListNode['collaboratorsConnection']>;
-export type ListCollaborator = NonNullable<
-  NonNullable<NonNullable<Collaborators['edges']>[number]>['node']
->;
-type Ownership = NonNullable<
-  NonNullable<ShoppingListNode['ownerships']>[number]
->;
+type Ownership = ShoppingListRow['ownerships'][number];
 
-/** Whose list it is, as its reads name its owner. */
+/** Whose list it is, as its row names its owner. */
 export const listOwner = (userId: string, displayName: string): Ownership => ({
   __typename: 'ShoppingListOwnership',
   id: `own-${userId}`,
@@ -96,13 +100,13 @@ export const listOwner = (userId: string, displayName: string): Ownership => ({
 /** Someone the list is shared with: a viewer holding no flags, unless told. */
 export const listCollaborator = (
   userId: string,
-  overrides: ListCollaborator = {},
+  overrides: Partial<ListCollaborator> = {},
 ): ListCollaborator => ({
   __typename: 'ShoppingListCollaborator',
   id: `c-${userId}`,
   email: `${userId}@example.com`,
   role: CollaboratorRole.Viewer,
-  status: CollaboratorStatus.Active,
+  collaboratorStatus: CollaboratorStatus.Active,
   collaboratorId: userId,
   canEdit: false,
   canAddItems: false,
@@ -122,18 +126,6 @@ export const listCollaborator = (
   ...overrides,
 });
 
-/** A list's collaborators, as its detail read pages them. */
-export const collaboratorsOf = (
-  ...members: ListCollaborator[]
-): Collaborators => ({
-  __typename: 'ShoppingListCollaboratorConnection',
-  edges: members.map(node => ({
-    __typename: 'ShoppingListCollaboratorEdge',
-    cursor: node.id ?? '',
-    node,
-  })),
-});
-
 /** A list of the person's own, in no home: nothing on it can go to a pantry. */
 export const ownShoppingList = (
   id: string,
@@ -142,6 +134,7 @@ export const ownShoppingList = (
   __typename: 'ShoppingList',
   id,
   name,
+  status: ListStatus.Active,
   homeId: null,
   home: null,
   ownerships: [],
@@ -177,191 +170,103 @@ export const listLine = (
     __typename: 'ShoppingListItemPurchaseInfo',
     isPurchased: bought,
     movedToPantryAt,
+    purchaseDate: null,
+    purchasedBy: null,
+    purchasedPrice: null,
+    purchasedQuantity: null,
   },
 });
 
-/** Answers the lists read with `lists`, as often as it is asked. */
-export const listsRead = (
-  lists: ShoppingListNode[],
-  { held = false }: { held?: boolean } = {},
-) =>
-  recordMock(GetShoppingListsLiteDocument, {
-    held,
-    data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        edges: lists.map(
-          (node): ListsEdge => ({ __typename: 'ShoppingListEdge', node }),
-        ),
-      },
-    },
-  });
-
-/** Answers a list's detail read; a list with no home cannot move to a pantry. */
-export const listDetailsRead = (
-  list: ShoppingListNode,
-  { held = false }: { held?: boolean } = {},
-) =>
-  recordMock(GetShoppingListDetailsDocument, {
-    data: { shoppingList: { ...list, canMoveToPantry: !!list.homeId } },
-    held,
-  });
+const LIST_KIND: string = SyncScopeKind.ShoppingList;
 
 /**
- * Answers both of a list's line reads, to buy and bought, from `lines`; with
- * `maxUsageCount`, only that many times. With `pageSize`, each answer holds at
- * most that many lines after the cursor asked for, and counts them all.
+ * The feed has read `lists` in full, each with its collaborators, and the
+ * person's reach as `reached`: by default the lists themselves, `null` before
+ * the reach is read. A list reached but not landed is not held yet. A list
+ * with no home cannot move to a pantry.
  */
-export const listLinesRead = (
-  listId: string,
-  lines: ListLine[],
+export function landLists(
+  lists: readonly ShoppingListNode[],
   {
-    maxUsageCount,
-    pageSize,
-    held = false,
-  }: { maxUsageCount?: number; pageSize?: number; held?: boolean } = {},
-) =>
-  recordMock(GetShoppingListItemsFilteredDocument, {
-    maxUsageCount,
-    held,
-    dataFor: ({
-      isPurchased,
-      first,
-      after,
-    }): MockDataFor<typeof GetShoppingListItemsFilteredDocument> => {
-      const matching = lines.filter(
-        line => (line.purchaseInfo?.isPurchased ?? false) === isPurchased,
-      );
-      const start = after
-        ? matching.findIndex(line => line.id === after) + 1
-        : 0;
-      const asked = typeof first === 'number' ? first : matching.length;
-      const page = matching.slice(
-        start,
-        start + Math.min(asked, pageSize ?? asked),
-      );
-      const hasNextPage = start + page.length < matching.length;
-      return linesPage(listId, page, {
-        totalCount: matching.length,
-        hasNextPage,
-        endCursor: page.at(-1)?.id ?? null,
-      });
-    },
-  });
-
-/** A page of a list's line read: its lines, and what the list holds in all. */
-function linesPage(
-  listId: string,
-  page: ListLine[],
-  {
-    totalCount = page.length,
-    hasNextPage = false,
-    endCursor = null,
-  }: { totalCount?: number; hasNextPage?: boolean; endCursor?: string | null },
-): MockDataFor<typeof GetShoppingListItemsFilteredDocument> {
-  return {
-    shoppingList: {
-      __typename: 'ShoppingList',
-      id: listId,
-      itemsConnection: {
-        __typename: 'ShoppingListItemConnection',
-        totalCount,
-        edges: page.map(node => ({
-          __typename: 'ShoppingListItemEdge',
-          cursor: node.id ?? '',
-          node,
-        })),
-        pageInfo: { __typename: 'PageInfo', hasNextPage, endCursor },
-      },
-    },
-  };
-}
-
-/**
- * Seeds a list's two first pages, to buy and bought, as the list screen reads
- * them; `totals` states a tab holding more than its page.
- */
-export function seedListLines(
-  cache: ApolloCache,
-  listId: string,
-  lines: ListLine[],
-  totals: { toBuy?: number; bought?: number } = {},
-) {
-  for (const isPurchased of [false, true]) {
-    const page = lines.filter(
-      line => (line.purchaseInfo?.isPurchased ?? false) === isPurchased,
+    reached = lists.map(({ id }) => id),
+  }: { reached?: readonly string[] | null } = {},
+): void {
+  for (const { collaborators = [], ...list } of lists) {
+    landListSeed({ canMoveToPantry: !!list.homeId, ...list });
+    landListSeed(
+      collaborators.map(collaborator => ({
+        ...collaborator,
+        shoppingList: { __typename: 'ShoppingList', id: list.id },
+      })),
     );
-    seedQuery(cache, {
-      query: GetShoppingListItemsFilteredDocument,
-      variables: { id: listId, first: SHOPPING_ITEMS_PAGE_SIZE, isPurchased },
-      data: linesPage(listId, page, {
-        totalCount: isPurchased ? totals.bought : totals.toBuy,
-      }),
-    });
   }
+  heldReplica()?.transaction(tx => {
+    if (reached) writeReach(tx, LIST_KIND, reached);
+    for (const { id } of lists) writePosition(tx, LIST_KIND, id, 'c1', 0);
+  });
 }
 
-/** A line's whole purchase record, as every write that can change it selects. */
-const PURCHASE_RECORD: TypedDocumentNode<{
-  __typename: 'ShoppingListItem';
-  id: string;
-  purchaseInfo: ShoppingListItemPurchaseInfoFragment | null;
-}> = {
-  kind: Kind.DOCUMENT,
-  definitions: [
-    ...gql`
-      fragment FixturePurchaseRecord on ShoppingListItem {
-        id
-        purchaseInfo {
-          ...ShoppingListItemPurchaseInfoFragment
-        }
-      }
-    `.definitions,
-    ...ShoppingListItemPurchaseInfoFragmentDoc.definitions,
-  ],
-};
+/** A list's lines, as the feed lands them under it. */
+export function landLines(listId: string, lines: readonly ListLine[]): void {
+  landListSeed(
+    lines.map(line => ({
+      ...line,
+      shoppingList: { __typename: 'ShoppingList', id: listId },
+    })),
+  );
+}
 
-/** Seeds a line's purchase record: bought, unmoved and unpriced, unless stated. */
-export function seedPurchaseRecord(
-  cache: ApolloCache,
+type PurchaseRecord = ShoppingListItemRow['purchaseInfo'];
+
+/** A line's purchase record, bought, unmoved and unpriced unless stated. */
+export function landPurchaseRecord(
   id: string,
-  record: Partial<ShoppingListItemPurchaseInfoFragment> = {},
-) {
-  seedFragment(cache, {
-    fragment: PURCHASE_RECORD,
-    fragmentName: 'FixturePurchaseRecord',
-    data: {
-      __typename: 'ShoppingListItem',
-      id,
-      purchaseInfo: {
-        __typename: 'ShoppingListItemPurchaseInfo',
-        isPurchased: true,
-        movedToPantryAt: null,
-        purchaseDate: null,
-        purchasedPrice: null,
-        purchasedQuantity: null,
-        purchasedBy: null,
-        ...record,
-      },
+  record: Partial<PurchaseRecord> = {},
+): void {
+  landListSeed({
+    __typename: 'ShoppingListItem',
+    id,
+    purchaseInfo: {
+      __typename: 'ShoppingListItemPurchaseInfo',
+      isPurchased: true,
+      movedToPantryAt: null,
+      purchaseDate: null,
+      purchasedPrice: null,
+      purchasedQuantity: null,
+      purchasedBy: null,
+      ...record,
     },
   });
 }
 
-/** A line's purchase record as the cache holds it now, pending writes included. */
-export const purchaseRecordOf = (cache: ApolloCache, id: string) =>
-  cache.readFragment({
-    id: cache.identify({ __typename: 'ShoppingListItem', id }),
-    fragment: PURCHASE_RECORD,
-    fragmentName: 'FixturePurchaseRecord',
-    optimistic: true,
-  })?.purchaseInfo;
+/** A line's row as the device shows it now, its pending writes included. */
+export function heldLine(id: string): ShoppingListItemRow | null {
+  const [row] =
+    heldReplica()?.read(
+      `SELECT * FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE id = ?`,
+      [id],
+    ) ?? [];
+  return row ? decodeRow(SHOPPING_LIST_ITEM_TABLE, row) : null;
+}
 
-/** A watch of a line's purchase record, for `cacheShows`. */
-export const purchaseRecordWatch = (id: string) => ({
-  fragment: PURCHASE_RECORD,
-  fragmentName: 'FixturePurchaseRecord',
-  from: `ShoppingListItem:${id}`,
-});
+/** A list's row as the device shows it now, its pending writes included. */
+export function heldList(id: string): ShoppingListRow | null {
+  const [row] =
+    heldReplica()?.read(
+      `SELECT * FROM ${SHOPPING_LIST_TABLE.name} WHERE id = ?`,
+      [id],
+    ) ?? [];
+  return row ? decodeRow(SHOPPING_LIST_TABLE, row) : null;
+}
+
+/** The ids of a list's lines on one tab, in the list's order, as shown now. */
+export const heldLineIds = (listId: string, isPurchased: boolean): string[] =>
+  (
+    heldReplica()?.read(
+      `SELECT id FROM ${SHOPPING_LIST_ITEM_TABLE.name} WHERE listId = ? AND isPurchased = ? ORDER BY sortOrder, id`,
+      [listId, isPurchased ? 1 : 0],
+    ) ?? []
+  ).map(({ id }) => String(id));
 
 /** Two of milk, open on list-1, as the list hands a line to a sheet. */
 export const displayedLine = (
@@ -388,18 +293,3 @@ export const displayedLine = (
   item: null,
   ...overrides,
 });
-
-/** The ids a list's first page of a tab shows, pending writes included. */
-export const listLineIds = (
-  cache: ApolloCache,
-  listId: string,
-  isPurchased: boolean,
-  optimistic = true,
-) =>
-  cache
-    .readQuery({
-      query: GetShoppingListItemsFilteredDocument,
-      variables: { id: listId, first: SHOPPING_ITEMS_PAGE_SIZE, isPurchased },
-      optimistic,
-    })
-    ?.shoppingList?.itemsConnection.edges.map(edge => edge.node.id) ?? [];

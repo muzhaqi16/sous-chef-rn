@@ -82,7 +82,7 @@ describe('createTransportLink', () => {
       client
         .subscribe({
           query: parse(
-            `subscription PantryEvents { pantryEvents { ...Zed ...Alpha } } ${UNSORTED_FRAGMENTS}`,
+            `subscription ShelfEvents { shelfEvents { ...Zed ...Alpha } } ${UNSORTED_FRAGMENTS}`,
           ),
           fetchPolicy: 'no-cache',
         })
@@ -93,11 +93,7 @@ describe('createTransportLink', () => {
     const sent = mockSent[0]!;
     expect(sent.transport).toBe('ws');
     expect(sent.hasPersistedQuery).toBe(false);
-    expect(definitionNames(sent.body)).toEqual([
-      'PantryEvents',
-      'Alpha',
-      'Zed',
-    ]);
+    expect(definitionNames(sent.body)).toEqual(['ShelfEvents', 'Alpha', 'Zed']);
     // What the manifest generator hashes for the same document.
     expect(sent.body).toBe(print(sortTopLevelDefinitions(parse(sent.body))));
   });
@@ -108,7 +104,7 @@ describe('createTransportLink', () => {
     await client
       .query({
         query: parse(
-          `query GetPantry { pantry { ...Zed ...Alpha } } ${UNSORTED_FRAGMENTS}`,
+          `query GetShelf { pantry { ...Zed ...Alpha } } ${UNSORTED_FRAGMENTS}`,
         ),
         fetchPolicy: 'no-cache',
         errorPolicy: 'ignore',
@@ -119,6 +115,6 @@ describe('createTransportLink', () => {
     const sent = mockSent[0]!;
     expect(sent.transport).toBe('http');
     expect(sent.hasPersistedQuery).toBe(true);
-    expect(definitionNames(sent.body)).toEqual(['GetPantry', 'Alpha', 'Zed']);
+    expect(definitionNames(sent.body)).toEqual(['GetShelf', 'Alpha', 'Zed']);
   });
 });

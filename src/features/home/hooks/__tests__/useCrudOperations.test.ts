@@ -224,7 +224,7 @@ describe('useCrudOperations', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'unit is locked',
-            field: 'input.unit',
+            issues: [{ path: 'input.unit' }],
           },
         },
       });
@@ -371,7 +371,7 @@ describe('useCrudOperations', () => {
               errors: [
                 {
                   message: 'gone',
-                  extensions: { code: TopLevelErrorCode.ResourceNotFound },
+                  extensions: { code: TopLevelErrorCode.NotFound },
                 },
               ],
             }),

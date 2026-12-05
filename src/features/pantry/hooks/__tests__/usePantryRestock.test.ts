@@ -1,56 +1,34 @@
 import { act } from '@testing-library/react-native';
 import { pantryTrackingExamples as examples } from '#/test-utils/fixtures/pantryTrackingFixtures';
-import { gql } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
   type MockDataFor,
-  seedFragment,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   CreatePantryItemDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
-import { ErrorCode, TopLevelErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  ErrorCode,
+  TopLevelErrorCode,
+  UnitType,
+} from '#graphql/generated/schemaTypes';
 import { usePantryRestock } from '../usePantryRestock';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
 const ROW_ID = 'pi-oats';
 
-const ROW = gql`
-  fragment _PantryRestockRow on PantryItem {
-    id
-    quantity
-    heldQuantity
-    activeBatchCount
-    unit {
-      id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-    }
-  }
-`;
-
-type Row = {
-  quantity: number;
-  heldQuantity: number;
-  activeBatchCount: number;
-};
-
-function cacheWithRow(held = 3) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    fragment: ROW,
-    data: {
+/** The stack as the feed read it: `held` of its unit, in one batch. */
+function holdRow(held = 3, unitType = UnitType.Count) {
+  landListSeed([
+    {
       __typename: 'PantryItem',
       id: ROW_ID,
+      pantryId: 'p-1',
       quantity: held,
       heldQuantity: held,
       activeBatchCount: 1,
@@ -58,18 +36,13 @@ function cacheWithRow(held = 3) {
         __typename: 'Unit',
         id: 'unit-bag',
         symbol: 'bag',
+        type: unitType,
       }),
     },
-  });
-  return cache;
+  ]);
 }
 
-const readRow = (cache: ReturnType<typeof makeCache>) =>
-  cache.readFragment<Row>({
-    optimistic: true,
-    id: cache.identify({ __typename: 'PantryItem', id: ROW_ID }),
-    fragment: ROW,
-  });
+const readRow = () => heldStack(ROW_ID);
 
 /** A queued local-first write: `queueLink` resolves with a null payload. */
 const queuedRestock = () => {
@@ -88,32 +61,20 @@ const refusedRestock = (
       restockPantryItem: {
         __typename: 'ValidationError',
         code,
-        field,
-      },
-    },
-  });
-
-const appliedRestock = () =>
-  recordMock(RestockPantryItemDocument, {
-    data: {
-      restockPantryItem: {
-        __typename: 'RestockPantryItemPayload',
-        pantryItemUsage: {
-          __typename: 'PantryItemUsage',
-          pantryItem: { __typename: 'PantryItem', id: ROW_ID },
-        },
+        issues: field ? [{ path: field }] : [],
       },
     },
   });
 
 describe('usePantryRestock', () => {
+  holdListsInReplica();
+
   beforeEach(() => jest.clearAllMocks());
 
   it('moves the row at once for a measured amount, offline included', async () => {
-    const cache = cacheWithRow(3);
+    holdRow(3);
     const restock = queuedRestock();
     const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      cache,
       operationMocks: [restock.mock],
     });
 
@@ -126,7 +87,7 @@ describe('usePantryRestock', () => {
     });
 
     expect(outcome).toEqual({ status: 'restocked' });
-    expect(readRow(cache)).toMatchObject({
+    expect(readRow()).toMatchObject({
       quantity: 5,
       heldQuantity: 5,
       activeBatchCount: 2,
@@ -135,13 +96,13 @@ describe('usePantryRestock', () => {
     expect(fired?.input).toMatchObject({
       id: ROW_ID,
       amount: { measured: { quantity: 2 } },
-      today: fired?.today,
+      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       idempotencyKey: expect.any(String),
     });
   });
 
   it("lands the server's count, default expiry and version on the row once it answers", async () => {
-    const cache = cacheWithRow(3);
+    holdRow(3);
     const restock = recordMock(RestockPantryItemDocument, {
       data: {
         restockPantryItem: {
@@ -158,7 +119,6 @@ describe('usePantryRestock', () => {
       },
     });
     const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      cache,
       operationMocks: [restock.mock],
     });
 
@@ -168,28 +128,18 @@ describe('usePantryRestock', () => {
         present: 'none',
       });
     });
-    pendingWritesOf(cache).rebuild();
 
-    expect(
-      cache.readFragment({
-        optimistic: true,
-        id: cache.identify({ __typename: 'PantryItem', id: ROW_ID }),
-        fragment: gql`
-          fragment _PantryRestockAnswer on PantryItem {
-            id
-            quantity
-            expiresOn
-            version
-          }
-        `,
-      }),
-    ).toMatchObject({ quantity: 6, expiresOn: '2026-10-15', version: 5 });
+    expect(readRow()).toMatchObject({
+      quantity: 6,
+      expiresOn: '2026-10-15',
+      version: 5,
+    });
   });
 
   it('leaves the amount to the server for packages', async () => {
-    const cache = cacheWithRow(3);
+    // Only a stack counted in its own unit is moved by a package count.
+    holdRow(3, UnitType.Weight);
     const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      cache,
       operationMocks: [queuedRestock().mock],
     });
 
@@ -200,13 +150,12 @@ describe('usePantryRestock', () => {
       });
     });
 
-    expect(readRow(cache)).toMatchObject({ quantity: 3, heldQuantity: 3 });
+    expect(readRow()).toMatchObject({ quantity: 3, heldQuantity: 3 });
   });
 
   it('puts the amount and the batch count back when the restock is refused', async () => {
-    const cache = cacheWithRow(3);
+    holdRow(3);
     const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      cache,
       operationMocks: [refusedRestock().mock],
     });
 
@@ -219,7 +168,7 @@ describe('usePantryRestock', () => {
     });
 
     expect(outcome).toEqual({ status: 'rejected', sizeRefusal: null });
-    expect(readRow(cache)).toMatchObject({
+    expect(readRow()).toMatchObject({
       quantity: 3,
       heldQuantity: 3,
       activeBatchCount: 1,
@@ -229,7 +178,6 @@ describe('usePantryRestock', () => {
   it('runs the handler the caller gave for a refusal code', async () => {
     const onUnitInvalid = jest.fn();
     const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-      cache: cacheWithRow(),
       operationMocks: [refusedRestock(ErrorCode.UnitInvalid).mock],
     });
 
@@ -249,20 +197,9 @@ describe('usePantryRestock', () => {
 
     it('restocks a counted stack by the count, in its unit', async () => {
       // The row's unit (bag) is counted.
-      const cache = cacheWithRow(3);
-      seedFragment(cache, {
-        id: cache.identify({ __typename: 'Unit', id: 'unit-bag' }),
-        fragment: gql`
-          fragment _CountedBag on Unit {
-            id
-            type
-          }
-        `,
-        data: { __typename: 'Unit', id: 'unit-bag', type: 'COUNT' },
-      });
+      holdRow(3);
       const restock = queuedRestock();
       const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        cache,
         operationMocks: [restock.mock],
       });
 
@@ -285,7 +222,6 @@ describe('usePantryRestock', () => {
       });
       const restock = queuedRestock();
       const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        cache: makeCache(),
         operationMocks: [create.mock, restock.mock],
       });
 
@@ -307,7 +243,6 @@ describe('usePantryRestock', () => {
 
     it('says when the server could not size the packages', async () => {
       const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        cache: makeCache(),
         operationMocks: [
           refusedRestock(ErrorCode.ValidationFailed, 'amount.packages.size')
             .mock,
@@ -330,23 +265,12 @@ describe('usePantryRestock', () => {
 
     it('adds a count in a unit the stack is not counted in', async () => {
       // The row's unit (bag) is counted; the buyer counted boxes.
-      const cache = cacheWithRow(3);
-      seedFragment(cache, {
-        id: cache.identify({ __typename: 'Unit', id: 'unit-bag' }),
-        fragment: gql`
-          fragment _CountedBagOther on Unit {
-            id
-            type
-          }
-        `,
-        data: { __typename: 'Unit', id: 'unit-bag', type: 'COUNT' },
-      });
+      holdRow(3);
       const create = recordMock(CreatePantryItemDocument, {
         data: {},
       });
       const restock = queuedRestock();
       const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        cache,
         operationMocks: [create.mock, restock.mock],
       });
 
@@ -368,7 +292,6 @@ describe('usePantryRestock', () => {
       const size = { netWeight: 500, netWeightUnitId: 'unit-ml' };
       const restock = queuedRestock();
       const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        cache: makeCache(),
         operationMocks: [restock.mock],
       });
 
@@ -387,7 +310,6 @@ describe('usePantryRestock', () => {
       const { packageSize } = examples['IN-02'];
       const restock = queuedRestock();
       const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        cache: makeCache(),
         operationMocks: [restock.mock],
       });
 
@@ -406,67 +328,6 @@ describe('usePantryRestock', () => {
           },
         },
       });
-    });
-  });
-
-  describe('the batches the server builds', () => {
-    const cacheWithBatches = () => {
-      const cache = cacheWithRow();
-      seedQuery(cache, {
-        query: GetPantryItemBatchesDocument,
-        variables: { pantryItemId: ROW_ID },
-        data: {
-          __typename: 'Query',
-          pantryItemBatchesConnection: {
-            __typename: 'PantryItemBatchConnection',
-            pageInfo: {
-              __typename: 'PageInfo',
-            },
-            edges: [],
-          },
-        },
-      });
-      return cache;
-    };
-    const readBatches = (cache: ReturnType<typeof makeCache>) =>
-      cache.readQuery({
-        optimistic: true,
-        query: GetPantryItemBatchesDocument,
-        variables: { pantryItemId: ROW_ID },
-      });
-
-    it('are dropped for a refetch once the server answered', async () => {
-      const cache = cacheWithBatches();
-      const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        cache,
-        operationMocks: [appliedRestock().mock],
-      });
-
-      await act(async () => {
-        await result.current.restock(ROW_ID, {
-          amount: { measured: { quantity: 1 } },
-          present: 'none',
-        });
-      });
-
-      expect(readBatches(cache)).toBeNull();
-    });
-
-    it('are kept while the restock waits in the queue', async () => {
-      const cache = cacheWithBatches();
-      const { result } = renderHookWithApollo(() => usePantryRestock('p-1'), {
-        cache,
-        operationMocks: [queuedRestock().mock],
-      });
-
-      await act(async () => {
-        await result.current.restock(ROW_ID, {
-          amount: { measured: { quantity: 1 } },
-          present: 'none',
-        });
-      });
-
-      expect(readBatches(cache)).not.toBeNull();
     });
   });
 });

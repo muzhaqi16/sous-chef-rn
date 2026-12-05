@@ -1,6 +1,7 @@
 /**
  * The one hook that fires `MarkHomeAsDefault`, so every route that moves the
- * account default is local-first and writes `Home.isDefault`. Replay is safe:
+ * account default is local-first and writes it: the account's `defaultHomeId`,
+ * and `Home.isDefault` where Apollo's cache holds the homes. Replay is safe:
  * marking the same home twice is idempotent.
  */
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
@@ -12,7 +13,7 @@ import { useTranslation } from '#i18n';
 import type { MarkDefaultHomeInputs } from '#features/home/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useDefaultHomeSyncStore } from '#features/home/store/useDefaultHomeSyncStore';
-import { todayKey } from '#utils/dateUtils';
+import { useUserId } from '#store/useAppStore';
 import { markHomeAsDefaultWrite } from '#features/home/offline/localWrites';
 
 interface MarkHomeAsDefaultResult {
@@ -25,6 +26,7 @@ interface MarkHomeAsDefaultResult {
 
 export const useMarkHomeAsDefault = () => {
   const { t } = useTranslation();
+  const userId = useUserId();
   const markPending = useDefaultHomeSyncStore(state => state.markPending);
   const markConfirmed = useDefaultHomeSyncStore(state => state.markConfirmed);
   const clearPending = useDefaultHomeSyncStore(state => state.clearPending);
@@ -41,11 +43,10 @@ export const useMarkHomeAsDefault = () => {
     // as already done.
     markPending(homeId);
 
-    const inputs: MarkDefaultHomeInputs = { homeId };
-    const settled = await markDefault.send(
-      { input: { homeId }, today: todayKey() },
-      inputs,
-    );
+    const inputs: MarkDefaultHomeInputs = userId
+      ? { homeId, userId }
+      : { homeId };
+    const settled = await markDefault.send({ input: { id: homeId } }, inputs);
 
     if (settled.failure) {
       // Here, not `onFailed`: refused with a home's create, this never settles.

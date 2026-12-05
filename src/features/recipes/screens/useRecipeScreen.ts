@@ -17,6 +17,7 @@ import type { IconName } from '#components/atoms/Icon';
 import type { Intolerance } from '#graphql/generated/schemaTypes';
 import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions';
 import { oneDietPerGroup } from '#domain/dietary';
+import { useSavedRecipeIds } from '#entities/recipe/heldRecipes';
 import {
   MAX_CATALOG_INGREDIENTS,
   acceptedIngredientNames,
@@ -59,9 +60,7 @@ export function useRecipeScreen() {
 
   // ── Dietary profile (for filter defaults + discovery tags) ──
   const { profile: dietaryProfile, loading: profileLoading } =
-    useDietaryProfile({
-      fetchPolicy: 'cache-first',
-    });
+    useDietaryProfile();
 
   // The profile's diets, one of each group. Discovery and the search filters'
   // seed share them, so the two agree.
@@ -87,8 +86,10 @@ export function useRecipeScreen() {
     loading: searchLoading,
     loadingMore: searchLoadingMore,
   } = recipeSearch;
-  // Written here, not when a page arrives, so the list follows a language change.
-  const searchResults = toDisplayItems(recipeSearch.rows, t);
+  const savedIds = useSavedRecipeIds();
+  // Written here, not when a page arrives, so the list follows a language
+  // change and a save.
+  const searchResults = toDisplayItems(recipeSearch.rows, t, savedIds);
   const [selectedIngredients, setSelectedIngredients] = useState<Set<string>>(
     new Set(),
   );
@@ -145,7 +146,7 @@ export function useRecipeScreen() {
   const shownItems: DisplayItem[] = showSearchResults
     ? searchItems
     : showDiscovery
-    ? toDisplayItems(discovery.rows, t)
+    ? toDisplayItems(discovery.rows, t, savedIds)
     : [];
   // A search that could not reach the API narrows what is on screen.
   const items: DisplayItem[] = waitingForApi
@@ -269,9 +270,6 @@ export function useRecipeScreen() {
     discovery,
     pantryItems: discovery.pantryItems,
     hasPantryItems: discovery.hasPantryItems,
-    pantryHasMore: discovery.pantryHasMore,
-    pantryLoadingMore: discovery.pantryLoadingMore,
-    loadMorePantryItems: discovery.loadMorePantryItems,
     discoveryHasMore: discovery.discoveryHasMore,
     loadMoreDiscovery: discovery.loadMoreDiscovery,
     items,

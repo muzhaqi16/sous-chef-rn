@@ -4,11 +4,9 @@ import { noteCatalogAnswer } from './recipes/cache/catalogAnswerNote';
 import { pantryTypePolicies } from './pantry/cache/typePolicies';
 import { shoppingListTypePolicies } from './shoppingList/cache/typePolicies';
 import { recipesTypePolicies } from './recipes/cache/typePolicies';
-import { mealPlanTypePolicies } from './mealPlan/cache/typePolicies';
 import { catalogTypePolicies } from './catalog/cache/typePolicies';
 import { profileTypePolicies } from './profile/cache/typePolicies';
 import { homeTypePolicies } from './home/cache/typePolicies';
-import { notificationsTypePolicies } from './notifications/cache/typePolicies';
 
 /**
  * Every feature's cache shape. Its own list, not a manifest field: i18n
@@ -23,9 +21,7 @@ export const FEATURE_TYPE_POLICIES: TypePolicies[] = [
   pantryTypePolicies,
   shoppingListTypePolicies,
   recipesTypePolicies,
-  mealPlanTypePolicies,
   catalogTypePolicies,
   profileTypePolicies,
   homeTypePolicies,
-  notificationsTypePolicies,
 ];

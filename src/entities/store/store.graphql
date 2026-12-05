@@ -1,0 +1,40 @@
+# A store a household or the person owns, as the home and account feeds land
+# it: a label typed by name, never a located store, which no one owns.
+fragment store_row on Store {
+  id
+  name
+  address
+  storeNumber
+  chain {
+    id
+    name
+  }
+  ownerHomeId
+  ownerUserId
+}
+
+# A usual store as the home and account feeds land it, under the id its owner
+# and target make. It carries the store it names, which may be a located store
+# no held scope owns.
+fragment usualStore_row on UsualStore {
+  id
+  addedVia
+  pinned
+  lastUsedAt
+  ownerHomeId
+  ownerUserId
+  store {
+    id
+    name
+    address
+    storeNumber
+    chain {
+      id
+      name
+    }
+  }
+  chain {
+    id
+    name
+  }
+}

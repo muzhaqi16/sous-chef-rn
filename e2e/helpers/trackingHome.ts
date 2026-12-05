@@ -49,12 +49,16 @@ async function deleteHome(homeId: string): Promise<void> {
  * never a spec home (a left-over one would be restored by every spec after it).
  */
 async function deleteLeftOverHomes(): Promise<string | null> {
-  const { homes } = await asTestUser<{
-    homes: {
-      edges: { node: { id: string; name: string; isDefault: boolean } }[];
-    };
-  }>('{ homes(first: 50) { edges { node { id name isDefault } } } }');
-  const all = homes.edges.map(edge => edge.node);
+  const { me } = await asTestUser<{
+    me: {
+      homesConnection: {
+        edges: { node: { id: string; name: string; isDefault: boolean } }[];
+      };
+    } | null;
+  }>(
+    '{ me { id homesConnection(first: 50) { edges { node { id name isDefault } } } } }',
+  );
+  const all = me?.homesConnection.edges.map(edge => edge.node) ?? [];
   const now = Date.now();
   const leftOver = all.filter(home => {
     const opened = SPEC_HOME.exec(home.name)?.[1];
@@ -108,7 +112,7 @@ async function markDefault(homeId: string): Promise<void> {
     markHomeAsDefault: { __typename: string };
   }>(
     `mutation ($input: MarkHomeAsDefaultInput!) { markHomeAsDefault(input: $input) { __typename ${ERROR} } }`,
-    { input: { homeId } },
+    { input: { id: homeId } },
   );
   payloadOf(markHomeAsDefault, 'MarkHomeAsDefaultPayload');
 }
@@ -229,7 +233,7 @@ export async function seedRecipe(recipe: {
     {
       input: {
         name: recipe.name,
-        instructions: [{ step: 1, text: 'Cook it.' }],
+        instructions: [{ text: 'Cook it.' }],
         metadata: { servings: recipe.servings },
         ingredients,
       },
@@ -274,7 +278,7 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
     heldQuantity: number;
     stockBreakdown: { fullPackages: number };
     activeBatchCount: number;
-    purchase: { totalPrice: number | null } | null;
+    purchase: { totalPrice: { amount: number } | null } | null;
   };
   const { pantry } = await asTestUser<{
     pantry: { itemsConnection: { edges: { node: Node }[] } } | null;
@@ -283,7 +287,7 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
       id itemName quantity unit { symbol } netWeight netWeightUnit { symbol }
       remainingNetWeight amountLeft { value unit { symbol } }
       heldQuantity stockBreakdown { fullPackages } activeBatchCount
-      purchase { id totalPrice }
+      purchase { id totalPrice { amount currencyCode } }
     } } } } }`,
     { id: pantryId },
   );
@@ -303,7 +307,7 @@ export async function pantryStacks(pantryId: string): Promise<StackOnServer[]> {
     heldQuantity: node.heldQuantity,
     fullPackages: node.stockBreakdown.fullPackages,
     activeBatchCount: node.activeBatchCount,
-    totalPaid: node.purchase?.totalPrice ?? null,
+    totalPaid: node.purchase?.totalPrice?.amount ?? null,
   }));
 }
 

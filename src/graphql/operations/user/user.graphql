@@ -1,72 +1,4 @@
 # ============================================
-# QUERIES
-# ============================================
-
-query GetNotificationPreferences {
-  me {
-    id
-    notificationPreferences {
-      id
-      userId
-      emailEnabled
-      pushEnabled
-      expirationNotifications
-      expirationNotificationFrequency
-      expirationDaysThreshold
-      lowStockAlerts
-      shoppingListUpdates
-      pantryChanges
-      recipeRecommendations
-      mealPlanReminders
-      cookingReminders
-      collaborationInvites
-      homeInvites
-      sharedListUpdates
-      weeklyDigest
-      monthlyReport
-      quietHoursEnabled
-      quietHoursStart
-      quietHoursEnd
-      quietHoursTimezone
-    }
-  }
-}
-
-query GetDietaryProfile {
-  me {
-    id
-    dietaryProfile {
-      id
-      userId
-      calorieTarget
-      proteinTarget
-      carbsTarget
-      fatTarget
-      cooksFor
-      religiousDiet
-      maxCookTimeMinutes
-      createdAt
-      updatedAt
-      restrictions {
-        id
-        diet
-        intolerance
-        healthGoal
-        religiousDiet
-        item {
-          version
-          id
-          name
-        }
-        severity
-        notes
-        createdAt
-      }
-    }
-  }
-}
-
-# ============================================
 # MUTATIONS
 # ============================================
 
@@ -99,6 +31,11 @@ mutation UpdateNotificationPreferences(
         quietHoursStart
         quietHoursEnd
         quietHoursTimezone
+        # The account's row, which the preferences write lands on.
+        user {
+          id
+          ...account_row
+        }
       }
     }
     ... on Error {
@@ -111,7 +48,9 @@ mutation UpdateNotificationPreferences(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -123,6 +62,11 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
       dietaryProfile {
         id
         userId
+        # The account's row, which the profile write lands on.
+        user {
+          id
+          ...account_row
+        }
         calorieTarget
         proteinTarget
         carbsTarget
@@ -147,14 +91,6 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
           notes
           createdAt
         }
-        # The update upserts: this links a just-created row to `me`, which
-        # otherwise stays cached as `dietaryProfile: null`.
-        user {
-          id
-          dietaryProfile {
-            id
-          }
-        }
       }
     }
     ... on Error {
@@ -167,7 +103,9 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -202,7 +140,9 @@ mutation AddDietaryRestriction($input: AddRestrictionInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -227,7 +167,9 @@ mutation RemoveDietaryRestriction($input: RemoveRestrictionInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

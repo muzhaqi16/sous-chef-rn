@@ -1,32 +1,20 @@
 'use no memo';
 
 import { act } from '@testing-library/react-native';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
 import {
   renderHookWithApollo,
   recordMock,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import {
   ConfirmItemImageUploadDocument,
   CreateImageUploadUrlDocument,
 } from '#operations/image/imageUpload.generated';
 import { alertService } from '#services/alertService';
-import { Telemetry } from '#services/telemetry';
-import {
-  EntryImageSource,
-  ErrorCode,
-  ImageUploadPurpose,
-} from '#graphql/generated/schemaTypes';
-import { makeCache } from '#apollo/cache';
-import { operationNameOf } from '#apollo/utils/documentOperation';
+import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { useImageUpload } from '../useImageUpload';
 
 type ImageUploadApi = ReturnType<typeof useImageUpload>;
-type ProfileResult = Awaited<
-  ReturnType<ImageUploadApi['updateProfileAvatarUrl']>
->;
 type ProfileUploadResult = Awaited<
   ReturnType<ImageUploadApi['uploadProfileImage']>
 >;
@@ -66,39 +54,6 @@ const mockXhr = {
   timeout: 0,
 };
 (global as { XMLHttpRequest: unknown }).XMLHttpRequest = jest.fn(() => mockXhr);
-
-// Helper builders for MockedResponse — these avoid spelling out the full
-// generated payload shape inline at every test.
-function buildUpdateProfileMock(
-  input: { avatar: string },
-  payload: {
-    success?: boolean;
-    userProfile: {
-      id: string;
-      avatar?: string | null;
-    };
-  },
-  error?: Error,
-): MockFor<typeof UpdateUserProfileDocument> {
-  if (error) {
-    return {
-      request: { query: UpdateUserProfileDocument, variables: { input } },
-      error,
-    };
-  }
-  const { id, avatar } = payload.userProfile;
-  return {
-    request: { query: UpdateUserProfileDocument, variables: { input } },
-    result: {
-      data: {
-        updateProfile: {
-          __typename: 'UpdateProfilePayload',
-          userProfile: { id, avatar: avatar ?? null },
-        },
-      },
-    },
-  };
-}
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -371,50 +326,6 @@ describe('useImageUpload', () => {
       );
     });
 
-    // A pending photo shows only on the uploader's rows, and no event reaches
-    // them, so the confirm's answer is what puts it there.
-    it("puts the photo on the viewer's pantry and list rows", async () => {
-      const pending = {
-        url: 'https://cdn.test/a.jpg',
-        source: EntryImageSource.Pending,
-      };
-      const cache = makeCache();
-      const { result } = renderHookWithApollo(() => useImageUpload(), {
-        cache,
-        operationMocks: [
-          recordPresign().mock,
-          recordMock(ConfirmItemImageUploadDocument, {
-            data: {
-              confirmItemImageUpload: {
-                __typename: 'ConfirmItemImageUploadPayload',
-                url: 'https://cdn.test/a.jpg',
-                pantryItems: [
-                  {
-                    __typename: 'PantryItem',
-                    id: 'p1',
-                    image: { __typename: 'EntryImage', ...pending },
-                  },
-                ],
-                shoppingListItems: [
-                  {
-                    __typename: 'ShoppingListItem',
-                    id: 's1',
-                    image: { __typename: 'EntryImage', ...pending },
-                  },
-                ],
-              },
-            },
-          }).mock,
-        ],
-      });
-
-      await drained(() => result.current.uploadItemImages([file], 'item-1'));
-
-      const rows = cache.extract();
-      expect(rows['PantryItem:p1']?.image).toMatchObject(pending);
-      expect(rows['ShoppingListItem:s1']?.image).toMatchObject(pending);
-    });
-
     it("normalizes a picker-reported 'image/jpg' to 'image/jpeg' in the presign mime", async () => {
       // Some Android providers report the non-standard 'image/jpg'; the API
       // accepts only image/jpeg | image/png | image/webp and rejects the raw
@@ -486,87 +397,6 @@ describe('useImageUpload', () => {
     const { result } = renderHookWithApollo(() => useImageUpload());
     expect(typeof result.current.uploadProfileImage).toBe('function');
     expect(typeof result.current.uploadItemImages).toBe('function');
-    expect(typeof result.current.updateProfileAvatarUrl).toBe('function');
-  });
-
-  it('updateProfileAvatarUrl calls updateProfile mutation', async () => {
-    const { result } = renderHookWithApollo(() => useImageUpload(), {
-      operationMocks: [
-        buildUpdateProfileMock(
-          { avatar: 'http://img.jpg' },
-          { userProfile: { id: 'u1', avatar: 'http://img.jpg' } },
-        ),
-      ],
-    });
-
-    let profile: ProfileResult | undefined;
-    profile = await drained(() =>
-      result.current.updateProfileAvatarUrl('http://img.jpg'),
-    );
-
-    expect(profile?.id).toBe('u1');
-    expect(profile?.avatar).toBe('http://img.jpg');
-  });
-
-  // `errorPolicy: 'all'` means a failed mutation RESOLVES with `error` set
-  // rather than rejecting, so this drives the path the app actually takes
-  // instead of stubbing a wrapper to catch a throw.
-  it('updateProfileAvatarUrl reports and returns null when the mutation fails', async () => {
-    const { result } = renderHookWithApollo(() => useImageUpload(), {
-      operationMocks: [
-        buildUpdateProfileMock(
-          { avatar: 'http://img.jpg' },
-          { userProfile: { id: 'u1' } },
-          new Error('network down'),
-        ),
-      ],
-    });
-
-    let profile: ProfileResult | undefined;
-    profile = await drained(() =>
-      result.current.updateProfileAvatarUrl('http://img.jpg'),
-    );
-
-    expect(profile).toBeNull();
-    expect(alertService.alert).toHaveBeenCalledWith(
-      'Update Failed',
-      'Failed to update profile avatar',
-    );
-  });
-
-  it('updateProfileAvatarUrl counts a refusal by its code and says so once', async () => {
-    const { result } = renderHookWithApollo(() => useImageUpload(), {
-      operationMocks: [
-        recordMock(UpdateUserProfileDocument, {
-          data: {
-            updateProfile: {
-              __typename: 'ForbiddenError',
-              code: ErrorCode.Forbidden,
-            },
-          },
-        }).mock,
-      ],
-    });
-
-    let profile: ProfileResult | undefined;
-    profile = await drained(() =>
-      result.current.updateProfileAvatarUrl('http://img.jpg'),
-    );
-
-    expect(profile).toBeNull();
-    expect(Telemetry.increment).toHaveBeenCalledWith(
-      'mutation_refused_total',
-      1,
-      {
-        operation: operationNameOf(UpdateUserProfileDocument),
-        code: ErrorCode.Forbidden,
-      },
-    );
-    expect(alertService.alert).toHaveBeenCalledTimes(1);
-    expect(alertService.alert).toHaveBeenCalledWith(
-      'Update Failed',
-      expect.any(String),
-    );
   });
 
   it.each([

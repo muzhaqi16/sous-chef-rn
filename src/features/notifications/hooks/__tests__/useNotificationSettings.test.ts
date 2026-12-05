@@ -4,12 +4,15 @@ import type { MockDataFor } from '#/test-utils/apolloMockProvider';
 import {
   recordMock,
   renderHookWithApollo,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
-  GetNotificationPreferencesDocument,
-  UpdateNotificationPreferencesDocument,
-} from '#operations/user/user.generated';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import type { AccountFields } from '#entities/user/accountRows.generated';
+import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { ErrorCode, ExpirationFrequency } from '#graphql/generated/schemaTypes';
 import { useNotificationSettings } from '../useNotificationSettings';
 
@@ -25,11 +28,7 @@ jest.mock('#store/useAppStore', () => {
   };
 });
 
-type StoredPreferences = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetNotificationPreferencesDocument>['me']
-  >['notificationPreferences']
->;
+type StoredPreferences = NonNullable<AccountFields['notificationPreferences']>;
 
 const mockPreferencesData: StoredPreferences = {
   __typename: 'NotificationPreferences',
@@ -64,9 +63,11 @@ jest.mock('#hooks/apollo/useApolloErrorLogger', () => ({
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 
@@ -74,73 +75,23 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-/**
- * The preferences query, as a PER-OPERATION mock — the form that composes.
- *
- * A schema-driven `mocks` map spread alongside `operationMocks` does NOT
- * compose: the wrapper discards it, the query goes unanswered, the hook runs on
- * its defaults, and every test here still passes — `showWarnings={false}` hides
- * the unanswered operation and `errorPolicy: 'all'` routes the failure into an
- * `error` field nothing reads. The two strategies are mutually exclusive by
- * type, so the mistake cannot be made here.
- */
-function withPrefs(prefs: typeof mockPreferencesData | null) {
-  return {
-    operationMocks: [
-      prefs === null
-        ? recordMock(GetNotificationPreferencesDocument, {
-            data: {
-              me: {
-                __typename: 'User',
-                id: 'user-1',
-                notificationPreferences: null,
-              },
-            },
-            maxUsageCount: Number.POSITIVE_INFINITY,
-          }).mock
-        : prefsQueryMock(prefs),
-    ],
-  };
-}
-
-/**
- * The success member of UpdateNotificationPreferencesResult, echoing back the
- * full entity the way the server does. Apollo normalizes it by id, which is
- * what makes the toggle stick — a placeholder payload would never exercise
- * that write.
- */
-/**
- * `operationMocks` replaces the schema-driven link entirely, so tests that read
- * `settings` back out of the cache have to mock the query explicitly too.
- */
-function prefsQueryMock(patch: Partial<typeof mockPreferencesData> = {}) {
-  const data: MockDataFor<typeof GetNotificationPreferencesDocument> = {
-    me: {
-      __typename: 'User',
-      id: 'user-1',
-      notificationPreferences: {
-        ...mockPreferencesData,
-        userId: 'user-1',
-        ...patch,
-      },
-    },
-  };
-  return recordMock(GetNotificationPreferencesDocument, {
-    data,
-    maxUsageCount: Number.POSITIVE_INFINITY,
-  }).mock;
+/** The account's row as its feed lands it, holding `prefs`; no answer is mocked. */
+function withPrefs(prefs: StoredPreferences | null) {
+  seedAccount({ id: 'user-1', notificationPreferences: prefs });
+  return { operationMocks: [] as ReturnType<typeof recordMock>['mock'][] };
 }
 
 function updatedPrefs(
   patch: Partial<typeof mockPreferencesData>,
 ): MockDataFor<typeof UpdateNotificationPreferencesDocument> {
+  const notificationPreferences = { ...mockPreferencesData, ...patch };
   return {
     updateNotificationPreferences: {
       __typename: 'UpdateNotificationPreferencesPayload',
       notificationPreferences: {
-        ...mockPreferencesData,
+        ...notificationPreferences,
         userId: 'user-1',
-        ...patch,
+        user: { id: 'user-1', notificationPreferences },
       },
     },
   };
@@ -240,7 +191,10 @@ describe('useNotificationSettings', () => {
     });
 
     const { result } = renderHookWithApollo(() => useNotificationSettings(), {
-      operationMocks: [prefsQueryMock(), update.mock],
+      operationMocks: [
+        ...withPrefs(mockPreferencesData).operationMocks,
+        update.mock,
+      ],
     });
 
     await drainTimers();
@@ -260,7 +214,10 @@ describe('useNotificationSettings', () => {
     });
 
     const { result } = renderHookWithApollo(() => useNotificationSettings(), {
-      operationMocks: [prefsQueryMock(), update.mock],
+      operationMocks: [
+        ...withPrefs(mockPreferencesData).operationMocks,
+        update.mock,
+      ],
     });
 
     await drainTimers();
@@ -295,7 +252,11 @@ describe('useNotificationSettings', () => {
     });
 
     const { result } = renderHookWithApollo(() => useNotificationSettings(), {
-      operationMocks: [prefsQueryMock({ pushEnabled: false }), update.mock],
+      operationMocks: [
+        ...withPrefs({ ...mockPreferencesData, pushEnabled: false })
+          .operationMocks,
+        update.mock,
+      ],
     });
 
     await drainTimers();

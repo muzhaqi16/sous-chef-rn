@@ -93,6 +93,18 @@ import {
 import type { IResolvers } from '@graphql-tools/utils';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import {
+  attachReplicaForSeeds,
+  holdScopes,
+  landSeededRows,
+  type CompleteRow,
+  type SeedScope,
+} from './listRowSeed';
+import { ListFeedChangesDocument } from '#features/shoppingList/offline/listFeed.generated';
+import { PantryReplicaChangesDocument } from '#features/pantry/offline/pantryReplica.generated';
+import { HomeReplicaChangesDocument } from '#features/home/offline/homeReplica.generated';
+import { UserFeedChangesDocument } from '#features/profile/offline/userFeed.generated';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 
 /**
  * Centralized Apollo testing helper. Every test mounts under Apollo's
@@ -576,7 +588,9 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
   // answered — while a memo changes only what it costs. Sound now that
   // completion is deterministic: the same inputs could not produce a different
   // result anyway. `recordMock` records variables in `request.variables`, not
-  // here, so nothing observable is skipped on a hit.
+  // here, so nothing observable is skipped on a hit. A result function can
+  // answer the same variables differently over a test, so its data is part of
+  // the key.
   const memo = new Map<string, unknown>();
   return {
     ...mock,
@@ -585,7 +599,7 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
       if (!resolved || !('data' in resolved) || resolved.data === undefined) {
         return resolved;
       }
-      const key = variablesKey(vars);
+      const key = `${variablesKey(vars)}|${JSON.stringify(resolved.data)}`;
       if (!memo.has(key)) {
         memo.set(
           key,
@@ -683,6 +697,8 @@ export function createApolloTestWrapper(options: ApolloTestOptions = {}) {
   // Guarded by `__tests__/apollo/testCacheIsTheProductionCache.test.ts`.
   const cache = providedCache ?? makeCache();
   rebuildOverServerWrites(cache);
+  // A suite holding lists in the replica shows its writes there, as launch does.
+  attachReplicaForSeeds(cache);
 
   // An EMPTY array is still a choice of strategy: it says "no per-operation
   // mocks", not "answer everything from the schema". Falling through hands 14
@@ -1571,6 +1587,21 @@ function completeFromSchema(
 }
 
 /**
+ * One answer to `query`, completed from the SDL on every call, for a server
+ * whose state moves between two requests with the same variables, which
+ * `completeMockedResponse`'s memo would answer with the first. Such a server
+ * states whole rows, so a field the document does not select is not an error:
+ * the client writes only what its document selects.
+ */
+export function completeAnswer(
+  query: DocumentNode,
+  variables: Record<string, unknown>,
+  data: unknown,
+): unknown {
+  return completeFromSchema(query, variables, data, true, false);
+}
+
+/**
  * Build a `MockedResponse` that records every invocation's variables. Use to
  * replace the legacy `mockMutation.toHaveBeenCalledWith({ variables: ... })`
  * pattern: pass `mock` to `operationMocks`, then assert on `fired`.
@@ -1684,6 +1715,41 @@ export const completeSeed = (
   data: unknown,
 ): unknown => completeFromSchema(document, variables ?? {}, data, false, false);
 
+const FEED_OF: Record<SeedScope, DocumentNode> = {
+  list: ListFeedChangesDocument,
+  pantry: PantryReplicaChangesDocument,
+  home: HomeReplicaChangesDocument,
+  account: UserFeedChangesDocument,
+};
+
+/**
+ * A scope row a seed lands in the row store, completed as one row of its
+ * feed's page, so it holds every field the feed's selection, and so its
+ * table, has.
+ */
+const completeRow: CompleteRow = (scope, row) => {
+  const answer = completeSeed(
+    FEED_OF[scope],
+    { input: { scopes: [] } },
+    { syncChanges: [{ changed: [row] }] },
+  );
+  const [page]: unknown[] =
+    isRecord(answer) && Array.isArray(answer.syncChanges)
+      ? answer.syncChanges
+      : [];
+  const [completed]: unknown[] =
+    isRecord(page) && Array.isArray(page.changed) ? page.changed : [];
+  // A failed completion hands the seed back as it was: say so, never land it.
+  if (!isRecord(completed) || completed === row) {
+    throw new Error(
+      `completeRow: the ${scope} feed does not complete a ${String(
+        row.__typename,
+      )} row`,
+    );
+  }
+  return completed;
+};
+
 /** A query whose only selection is the fragment, on its type's seed root. */
 function fragmentAsQuery(
   fragment: DocumentNode,
@@ -1720,10 +1786,12 @@ export function seedQuery<
     data: DeepPartial<Unmasked<TData>>;
   },
 ): void {
+  const data = completeSeed(options.query, options.variables, options.data);
   cache.writeQuery({
     ...options,
-    data: completeSeed(options.query, options.variables, options.data),
+    data,
   } as Cache.WriteQueryOptions<TData, TVariables>);
+  landSeededRows(data, completeRow);
 }
 
 /** {@link seedQuery} for `cache.writeFragment`. */
@@ -1748,6 +1816,29 @@ export function seedFragment<
     ...options,
     data: row ?? options.data,
   } as Cache.WriteFragmentOptions<TData, TVariables>);
+  landSeededRows(row ?? options.data, completeRow);
+}
+
+/**
+ * Scope rows land in the open replica as the feed lands them: a new row is
+ * completed for its feed's selection, a held one takes what `data` states.
+ */
+export function landListSeed(data: unknown): void {
+  landSeededRows(data, completeRow);
+}
+
+/**
+ * The signed-in account's row as its feed lands it, completed from the SDL, so
+ * a seed states only what its test reads; `held` also marks the account read
+ * whole, as its feed's first snapshot does. Its restrictions and brand lists
+ * land the same way through {@link landListSeed}.
+ */
+export function seedAccount(
+  user: Record<string, unknown> & { id: string },
+  { held = true }: { held?: boolean } = {},
+): void {
+  landSeededRows({ __typename: 'User', ...user }, completeRow);
+  if (held) holdScopes(SyncScopeKind.User, [user.id]);
 }
 
 /**

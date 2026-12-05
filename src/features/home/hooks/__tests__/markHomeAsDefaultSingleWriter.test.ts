@@ -5,8 +5,7 @@ import * as path from 'node:path';
  * `MarkHomeAsDefault` has exactly one writer.
  *
  * A second hook sending it is how the routes drift: only the local-first
- * one queues offline, and only the one that calls `applyDefaultHome` moves the
- * flag the UI reads (the payload never returns it).
+ * one queues offline and moves the account default the homes read.
  */
 const SRC = path.join(__dirname, '..', '..', '..', '..');
 
@@ -36,7 +35,7 @@ describe('MarkHomeAsDefault', () => {
     const bindings = sources.flatMap(({ text }) =>
       [
         ...text.matchAll(
-          /const (\w+) = bindLocalWrite\(\s*MarkHomeAsDefaultDocument\b/g,
+          /const (\w+) = defineRowWrite\(\s*MarkHomeAsDefaultDocument\b/g,
         ),
       ].map(([, name = '']) => name),
     );

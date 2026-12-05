@@ -1,4 +1,5 @@
 import { firstNonBlank } from '#utils/firstNonBlank';
+import { isRecord } from '#utils/isRecord';
 import {
   TopLevelErrorCode,
   type Mutation,
@@ -68,7 +69,7 @@ export function isAlreadyGone(data: unknown): boolean {
   const payload = extractMutationPayload(data);
   return (
     payload?.__typename === 'NotFoundError' ||
-    payload?.code === TopLevelErrorCode.ResourceNotFound
+    payload?.code === TopLevelErrorCode.NotFound
   );
 }
 
@@ -82,15 +83,27 @@ export function appliedPayload<TData>(
 }
 
 /**
- * Which input a refusal was about, as a BARE field name (`field` can be a dotted
- * path). `message` is deliberately NOT returned — it is server-authored English
- * — so `field` routes to localized copy. The cost: one field can carry several
+ * The path of the first field a `ValidationError` or batch failure names, from
+ * its `issues` in the order the server checked them; null for a whole-input rule.
+ */
+export function firstIssuePath(issues: unknown): string | null {
+  if (!Array.isArray(issues)) return null;
+  const first: unknown = issues[0];
+  return isRecord(first) && typeof first.path === 'string'
+    ? firstNonBlank(first.path) ?? null
+    : null;
+}
+
+/**
+ * Which input a refusal was about, as a BARE field name (an issue's path can be
+ * dotted). `message` is deliberately NOT returned — it is server-authored English
+ * — so the field routes to localized copy. The cost: one field can carry several
  * rules, and one string has to cover them all.
  */
 export function validationFieldName(data: unknown): string | null {
   const payload = extractMutationPayload(data);
   if (!payload || payload.__typename !== 'ValidationError') return null;
-  const { field } = payload as { field?: string | null };
+  const field = firstIssuePath('issues' in payload ? payload.issues : null);
   if (!field) return null;
   const segments = field.split('.');
   return firstNonBlank(segments[segments.length - 1]) ?? null;

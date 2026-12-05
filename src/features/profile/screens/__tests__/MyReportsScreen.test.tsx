@@ -11,7 +11,14 @@ import {
   ModerationContentType,
   ReportType,
   ReviewSubmissionStatus,
+  SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
+import {
+  dropReplicaForSeeds,
+  holdScopes,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import { formatShortDate } from '#utils/formatters/date';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { MyReviewSubmissionsDocument } from '../useMyReports.generated';
@@ -33,7 +40,9 @@ jest.mock('#hooks/navigation/useAppNavigation');
 
 type Page = MockDataFor<typeof MyReviewSubmissionsDocument>;
 type Submission = NonNullable<
-  NonNullable<NonNullable<Page['myReviewSubmissions']>['edges']>[number]
+  NonNullable<
+    NonNullable<NonNullable<Page['me']>['reviewSubmissionsConnection']>['edges']
+  >[number]
 >['node'];
 
 const SENT_AT = '2026-10-03T09:00:00.000Z';
@@ -42,11 +51,14 @@ const page = (
   submissions: Submission[],
   endCursor: string | null = null,
 ): Page => ({
-  myReviewSubmissions: {
-    edges: submissions.map(node => ({
-      node: { sentAt: SENT_AT, senderNote: null, reviewNote: null, ...node },
-    })),
-    pageInfo: { hasNextPage: endCursor !== null, endCursor },
+  me: {
+    id: 'user-1',
+    reviewSubmissionsConnection: {
+      edges: submissions.map(node => ({
+        node: { sentAt: SENT_AT, senderNote: null, reviewNote: null, ...node },
+      })),
+      pageInfo: { hasNextPage: endCursor !== null, endCursor },
+    },
   },
 });
 
@@ -186,5 +198,42 @@ describe('MyReportsScreen', () => {
       screen.getByTestId(profileTestIDs.reportRow('item-report')),
     ).toBeTruthy();
     expect(mock.fired).toContainEqual({ first: 20, after: 'cursor-1' });
+  });
+});
+
+describe('MyReportsScreen over a recipe the device holds', () => {
+  beforeEach(() => openReplicaForSeeds());
+  afterEach(() => dropReplicaForSeeds());
+
+  const [recipeReport] = SUBMISSIONS;
+  const reportOf = (recipeId: string) =>
+    recordMock(MyReviewSubmissionsDocument, {
+      data: page([
+        { ...recipeReport, recipe: { id: recipeId, name: 'Easy Fruit Pie' } },
+      ]),
+    }).mock;
+
+  it('names a reported recipe by its held row', async () => {
+    landRecipes([recipeRow({ id: 'r-1', name: 'Easy Fruit Pie, less sugar' })]);
+    renderWithApollo(<MyReportsScreen />, {
+      operationMocks: [reportOf('r-1')],
+    });
+
+    await drainTimers();
+    expect(
+      row('recipe-report').getByText('Easy Fruit Pie, less sugar'),
+    ).toBeTruthy();
+  });
+
+  it('names no recipe whose delete is waiting to be sent', async () => {
+    // Its scope is held and its row gone: the delete is the device's own.
+    holdScopes(SyncScopeKind.Recipe, ['r-1']);
+    renderWithApollo(<MyReportsScreen />, {
+      operationMocks: [reportOf('r-1')],
+    });
+
+    await drainTimers();
+    expect(row('recipe-report').queryByText('Easy Fruit Pie')).toBeNull();
+    expect(row('recipe-report').getByText('Sam')).toBeTruthy();
   });
 });

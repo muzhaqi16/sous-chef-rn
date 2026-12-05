@@ -43,8 +43,8 @@ fragment RecipeCaptureReaders on RecipeCapture {
     servings
     sourceName
     steps {
+      number
       section
-      step
       text
     }
   }
@@ -55,7 +55,6 @@ fragment RecipeCaptureReaders on RecipeCapture {
   }
   recipe {
     id
-    name
     version
   }
   source

@@ -12,8 +12,10 @@ import { kitTestIDs } from '#components/testIDs';
 interface DataStateViewProps {
   /** From `useDataState`. Renders nothing at `'ready'`. */
   state: DataState;
-  /** Re-runs the query; offered on both the error and offline states. */
+  /** Re-runs the query; offered on the error, offline and unavailable states. */
   onRetry: () => void;
+  /** Offered beside the retry on `'unavailable'`: clears the device's store. */
+  onReset?: () => void;
   /**
    * The empty state is the screen's own — omit it and `'empty'` renders nothing
    * here, leaving the caller to draw it. The FAILURE states are never the
@@ -31,6 +33,7 @@ interface DataStateViewProps {
 export const DataStateView: React.FC<DataStateViewProps> = ({
   state,
   onRetry,
+  onReset,
   empty,
   testID,
 }) => {
@@ -50,6 +53,25 @@ export const DataStateView: React.FC<DataStateViewProps> = ({
   if (state === 'empty') {
     if (!empty) return null;
     return <EmptyState {...empty} testID={empty.testID ?? testID} />;
+  }
+
+  if (state === 'unavailable') {
+    return (
+      <ErrorState
+        icon="alert-circle-outline"
+        title={t('dataState.unavailableTitle')}
+        message={t('dataState.unavailableBody')}
+        onRetry={onRetry}
+        retryLabel={t('labels.tryAgain')}
+        secondaryAction={
+          onReset
+            ? { label: t('labels.resetDeviceData'), onPress: onReset }
+            : undefined
+        }
+        alignment="center"
+        testID={testID ?? kitTestIDs.stateUnavailable}
+      />
+    );
   }
 
   const offline = state === 'offline';

@@ -16,10 +16,10 @@
     "startDateRequiredTitle": "Start Date Required",
     "startDateRequiredMessage": "Please select a start date.",
     "failedToCreate": "Failed to create meal plan.",
-    "needsThePlan": "Open the plan first so its meals are available.",
+    "needsThePlan": "This plan isn't on this device yet. Connect to the internet to load it.",
     "addNeedsPlan": "Create a meal plan first, then add meals to it.",
     "noAddPermission": "You can view this plan but not add meals to it.",
-    "needsTheTemplate": "Open the template first so its meals are available.",
+    "needsTheTemplate": "This template isn't on this device yet. Connect to the internet to load it.",
     "daily": "Daily",
     "guideCreateTitle": "Start a plan",
     "guideCreateSubtitle": "A plan holds a week of meals. Start one, then put meals on its days.",
@@ -50,6 +50,7 @@
   },
   "mealPlanItem": {
     "recipeUnavailable": "Recipe unavailable",
+    "recipeNotHeld": "Recipe shows once online",
     "pantryUpdated": "Pantry updated",
     "calories": "{{count}} cal"
   },
@@ -76,8 +77,7 @@
   },
   "addToMealPlan": {
     "title": "Add to Meal Plan",
-    "dateLabel": "Date",
-    "morePlans": "More plans"
+    "dateLabel": "Date"
   },
   "duplicatePlan": {
     "duplicating": "Duplicating...",
@@ -110,7 +110,7 @@
     "createdSuccess_other": "Shopping list \"{{name}}\" created with {{count}} items{{shared}}",
     "sharedSuffix": " (shared with {{homeName}})",
     "generateFailed": "Failed to generate shopping list",
-    "planNotLoaded": "Open the meal plan first so its recipes are available.",
+    "recipesNotHeld": "Some of this plan's recipes aren't on this device yet. Connect to the internet to add them to a list.",
     "recipeOverLimit": "\"{{name}}\" has more than {{count}} ingredients, so it can't be added to a shopping list in full.",
     "nothingToAdd": "Nothing to add — this plan has no recipe ingredients yet.",
     "defaultName": "Shopping list for {{name}}",
@@ -156,8 +156,7 @@
     "planSettingsLabel": "Plan settings",
     "deleteMealPlanFailed": "Failed to delete meal plan",
     "mealPlanDeleted": "Meal plan deleted",
-    "mealsIncompleteTitle": "Some meals couldn't be loaded",
-    "mealsIncompleteBody": "This plan is showing only part of its meals. Tap to try again."
+    "nutritionNotHeld": "Shows once online"
   },
   "mealTemplateBuilder": {
     "namePlaceholder": "e.g. Weeknight Dinners",
@@ -189,8 +188,7 @@
     "createFromTemplate": "Template",
     "searchPlaceholder": "Search plans",
     "filterActive": "Active",
-    "personalSubtitle": "Personal",
-    "loadMore": "Show more plans"
+    "personalSubtitle": "Personal"
   },
   "macroTargets": {
     "caloriesRange": "Calories must be between {{min}} and {{max}}",

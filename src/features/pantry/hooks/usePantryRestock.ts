@@ -4,6 +4,7 @@ import type { AddStockInputs } from '#features/pantry/offline/localWrites';
 import { readStackUnit } from '#features/pantry/utils/pantryCacheReaders';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { resolveIntakeDraft } from '#domain/intakeDraft';
+import { flexibleQuantityValue } from '#domain/stockAmount';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleOptions } from '#apollo/utils/settleMutation';
 import { generateEntityId } from '#utils/generateEntityId';
@@ -25,10 +26,8 @@ import { restockPantryItemWrite } from '#features/pantry/offline/localWrites';
 function restockVariables(
   input: Omit<RestockPantryItemInput, 'today' | 'idempotencyKey'>,
 ) {
-  const today = todayKey();
   return {
-    today,
-    input: { ...input, today, idempotencyKey: generateEntityId() },
+    input: { ...input, today: todayKey(), idempotencyKey: generateEntityId() },
   };
 }
 
@@ -99,7 +98,7 @@ export function usePantryRestock(pantryId: string | undefined) {
       ...details
     }: PantryRestockOptions,
   ): Promise<PantryRestockOutcome> => {
-    const heldUnit = readStackUnit(client.cache, pantryItemId);
+    const heldUnit = readStackUnit(pantryItemId);
     const amount =
       stated ??
       resolveIntakeDraft({
@@ -117,7 +116,7 @@ export function usePantryRestock(pantryId: string | undefined) {
     // A restock refuses a count in a unit the stack is not counted in. An add
     // with `forceAdd` takes it, but names no stack: the server joins it to one
     // its unit restates into, else makes a stack of its own.
-    const { packages } = amount;
+    const { measured, packages } = amount;
     const inOtherUnit =
       packages?.unitId != null && packages.unitId !== heldUnit?.id;
     if (bought && packages && inOtherUnit) {
@@ -135,15 +134,19 @@ export function usePantryRestock(pantryId: string | undefined) {
         ? { status: 'restocked' }
         : { status: 'rejected', sizeRefusal: null };
     }
-    const added = amount.measured
-      ? inTrackingUnit(
-          client.cache,
-          pantryItemId,
-          amount.measured.quantity,
-          amount.measured.unitId,
-        )
-      : packages &&
-        heldUnit?.type === UnitType.Count &&
+    const measuredQuantity = measured
+      ? flexibleQuantityValue(measured.quantity)
+      : null;
+    const added = measured
+      ? measuredQuantity === null
+        ? null
+        : inTrackingUnit(
+            client.cache,
+            pantryItemId,
+            measuredQuantity,
+            measured.unitId,
+          )
+      : heldUnit?.type === UnitType.Count &&
         (!packages.unitId || packages.unitId === heldUnit.id)
       ? packages.count
       : null;

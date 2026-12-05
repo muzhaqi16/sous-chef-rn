@@ -12,7 +12,10 @@ import { registerTokenRefreshBridge } from '#store/tokenRefreshBridge';
 import { registerApolloResetBridge } from '#store/apolloResetBridge';
 import { makeCache } from './cache';
 import { apolloCachePersistence } from './offline/ApolloCachePersistence';
-import { feedStorage } from '#apollo/feed/feedStorage';
+import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
+import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
+import { restoreReplica } from '#replica/localReplica';
+import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { queueStore } from './offlineQueue/queueStore';
 import { pendingWritesOf } from './pendingWrites/pendingWrites';
 import { onCacheWrite } from './utils/onCacheWrite';
@@ -20,21 +23,8 @@ import { storage } from '#store/deviceStorage';
 import { CLIENT_NAME, clientVersion } from './clientIdentity';
 import { APOLLO_DEFAULT_OPTIONS } from './defaultOptions';
 import { createRefetchEventManager } from './refetchEvents';
-
-// Loaded at the first emit, not with this module, so the telemetry service and
-// its transports stay off the client's import graph, which tests and the cold
-// start load. Fire-and-forget.
-const emitHistogram = (
-  name: string,
-  value: number,
-  labels?: Record<string, string>,
-): void => {
-  import('#services/telemetry')
-    .then(({ Telemetry }) => Telemetry.histogram(name, value, labels))
-    .catch(() => {
-      // Telemetry is best-effort; never block startup on failures.
-    });
-};
+import { emitHistogram } from '#utils/emitHistogram';
+import { launchStage } from '#utils/launchStage';
 
 // Load Apollo dev messages in development for better error reporting
 if (__DEV__) {
@@ -64,6 +54,7 @@ export function restorePersistedCache(): void {
   }
   cacheRestored = true;
 
+  launchStage('restore_start');
   const restoreT0 = performance.now();
   const persistedCache = apolloCachePersistence.load();
 
@@ -75,7 +66,7 @@ export function restorePersistedCache(): void {
     );
     cacheInstance.restore(persistedCache);
   }
-  apolloCachePersistence.restoreShards();
+  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(cacheInstance));
   // From the queue, not the cache: losing the cache costs a refetch, never a change.
   pendingWritesOf(cacheInstance).restore(queueStore.getPendingWrites());
 
@@ -86,6 +77,10 @@ export function restorePersistedCache(): void {
   emitHistogram('app_apollo_restore_ms', performance.now() - restoreT0, {
     outcome: persistedCache ? 'restored' : 'empty',
   });
+  launchStage('restore_end');
+  // On Apollo's path held data is ready with the restore; the local store
+  // reports it earlier, from inside the restore, and this repeat is a no-op.
+  launchStage('held_data_ready');
 }
 
 /** What differs between hosts when building the client. */
@@ -109,7 +104,6 @@ export function createApolloClient(
   const cache = makeCache();
 
   cacheInstance = cache;
-  apolloCachePersistence.attachShards(feedStorage, cache);
 
   // Fast path only: storage is usually still initializing at this point, so
   // this is normally a no-op and App retries at the hydration boundary.

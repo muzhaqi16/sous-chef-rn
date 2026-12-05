@@ -51,9 +51,8 @@ on, a cell subscribing to one entity is the documented pattern
 
 A core document includes only core fragments
 (`__tests__/architecture/documentOwnership.test.ts`): a write spreads
-`...<Type>Readers`, and a list a core hook runs (`GetHomes`, `GetPantry`,
-`GetShoppingListItemsFiltered`) spreads a core `<entity>_listed` fragment of
-what its rows show. Each cell of such a list reads its own fragment by id
+`...<Type>Readers`, and a feed that pulls a list's rows (the pantry's and the
+list's) spreads a core `<entity>_listed` fragment of what its rows show. Each cell of such a list reads its own fragment by id
 (`from: { __typename, id }`). `listedFragmentsCoverCells.test.ts` finds every
 read by id in the source and holds it to a query that selects it whole, and
 holds each listed fragment to the cells its header names. At runtime a strict
@@ -112,15 +111,14 @@ global `WebSocket`.
 Apollo's order holds: the response updates the cache; a cache write covers only
 what the response cannot state; `refetchQueries` comes last.
 
-| Pattern                                  | Use when                                                                    | Example                                                                    |
-| ---------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| The response normalizes (no `update`)    | The mutation returns its entity                                             | `useAdjustPantryItemQuantity`                                              |
-| A pending write                          | The change shows before the answer and survives being queued               | `useToggleShoppingItem`, `usePublishRecipe`                                |
-| A binding to `entityFields`              | A plain edit of one row's fields                                            | `useUpdateSettings`, `useUpdateHomeFields`                                 |
-| A cache updater on edges and counts      | A row joins, leaves or moves between filtered connections                   | `moveShoppingListItemTo*`                                                  |
-| `cache.modify` on parent aggregates      | Parent stat fields the response does not carry                              | `useRecipeReviews` (`Pantry.stats` merges by its policy instead)           |
-| A read-back by query                     | A server event, whose envelope carries only an id                           | `usePantrySubscriptions` (`PantrySummaryForEvent`)                         |
-| `refetchQueries` (last resort)           | Reproducing the result would duplicate server logic                         | `useMealPlanActions`, `useUpdateShoppingList`                              |
+| Pattern                               | Use when                                                     | Example                                                          |
+| ------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| The response normalizes (no `update`) | The mutation returns its entity                              | `useAdjustPantryItemQuantity`                                    |
+| A pending write                       | The change shows before the answer and survives being queued | `useToggleShoppingItem`, `usePublishRecipe`                      |
+| A binding to `entityFields`           | A plain edit of one row's fields                             | `useUpdateSettings`, `useUpdateHomeFields`                       |
+| A cache updater on edges and counts   | A row joins, leaves or moves between filtered connections    | `moveShoppingListItemTo*`                                        |
+| `cache.modify` on parent aggregates   | Parent stat fields the response does not carry               | `useRecipeReviews` (`Pantry.stats` merges by its policy instead) |
+| `refetchQueries` (last resort)        | Reproducing the result would duplicate server logic          | `useMealPlanActions`, `useUpdateShoppingList`                    |
 
 - No write passes an `optimisticResponse`: what shows before the answer is a
   pending layer ([A pending write](#a-pending-write)).
@@ -140,12 +138,9 @@ a cache updater's job. Apollo adds `__typename` to every document (4.0 removed
 
 `cache.modify` does not run type-policy merges and cannot introduce a field the
 cached record lacks (`cacheModifyFieldAddition.library.test.ts`), so a record
-whose rules live in a merge policy (`ShoppingListItem.purchaseInfo`) is written
-through `cache.writeFragment`. `writePurchaseInfo` is the worked example: it
-writes with `extensions: { local: true }`, which Apollo hands to the merge
-function (4.1+; `writeFragment`'s options type omits `extensions`, but `write`
-forwards them), and the policy merges a local write field-wise instead of
-clearing on a flip.
+whose rules live in a merge policy is written through `cache.writeFragment`.
+A merge that must tell a local write apart reads `extensions` (4.1+;
+`writeFragment`'s options type omits `extensions`, but `write` forwards them).
 
 ### A nested value is selected whole, or its policy says how it merges
 
@@ -165,9 +160,8 @@ selected in two shapes with no merge.
 Editing fields of an entity the cache already holds — a toggle, a setting, a
 rename — where the change shows at once and survives being queued.
 
-Bind the operation's document to its `LocalWrite` with `bindLocalWrite`, beside
-the write (a feature's `offline/localWrites.ts`), list the binding in
-`registry.data.ts`, then send it through `useLocalWrite(binding, settle).send`
+Declare the operation's write with `defineRowWrite`, beside its rows (a
+feature's `offline/localWrites.ts`), list it in `registry.data.ts`, then send it through `useLocalWrite(binding, settle).send`
 (`src/apollo/pendingWrites/useLocalWrite.ts`), which owns the mutation, its
 local-first marker, the pending layer and the settle step; `sending` says a send
 is on its way. A send held behind an earlier step passes `ready`, which hands
@@ -215,21 +209,22 @@ const settled = await updateHome.send(
 );
 ```
 
-A field with a merge-policy invariant (`useToggleShoppingItem`) has its own
-`LocalWrite`: a tick writes `purchaseInfo` through its one writer and moves the
-row between the filtered `itemsConnection` variants, and the call states what
-`apply` cannot re-derive:
+A write of a row the replica holds is one `defineRowWrite` beside it: its queue
+settings, the rows it changes and its replay hooks, on one input type
+(`docs/local-first-architecture.md` § 2):
 
 ```typescript
-export const updateRow: LocalWrite<UpdateRowInputs> = {
-  apply(cache, { variables, inputs: { purchase } }) {
-    const row = rowOf(variables);
-    if (!row || !purchase || !isHeld(cache, row)) return;
-    const { listId, isPurchased, now } = purchase;
-    writePurchaseInfo(cache, row.id, { isPurchased }, { updatedAt: now });
-    moveShoppingListItemToPurchased(cache, listId, row);
+export const updateShoppingListItemWrite = defineRowWrite(
+  UpdateShoppingListItemDocument,
+  {
+    keyed: true,
+    settlesFromFeed: true,
+    conflict: listLineConflict,
+    rows: updateRowMutator,
+    prepare: withCurrentUnits,
+    overwritesQuantity: 'whenSet',
   },
-};
+);
 ```
 
 A change the server must compute (a total, a merged quantity) is sent and left
@@ -237,75 +232,15 @@ to the response to normalize.
 
 ### A create
 
-A create's `apply` writes its whole entity under a client-minted id, and its
-`commit` lists the answered row (`docs/local-first-architecture.md` § 2).
-`usePantryIntake.addItem` is the worked example: `generateEntityId`, then
-`useLocalWrite(createPantryItemWrite).send`, whose `createItem` write calls
-`writeLocalPantryItem` + `addPantryItemLocally`. `writeLocalPantryItem` states
-only what the create knows; `writeLocalEntity` fills the rest of the row
-fragment (the entity's readers plus its empty connections) from the cache where
-held, else from the SDL-derived neutral base. A nested record completes the same
-way from its type's neutral (`NEUTRAL_*_BY_TYPE`), so a create names a related
-entity (an owner, a home) by `id` only when `isHeld` says the cache has it;
-otherwise it leaves the field to its neutral, since a reference to an absent
-entity reads incomplete.
-
-### List membership: the cache updaters
-
-`src/apollo/utils/cacheUpdaters.ts` holds every edge write; a `LocalWrite`'s
-`apply`/`commit` or an event handler calls them, never inline `cache.modify`.
-Every updater returns whether it changed the cache. An add takes
-`{ position?: 'start' | 'end', skipStoreField? }` and always dedupes by id; a
-remove takes `{ evictItem? }`. `totalCount` moves only where the record already
-holds one, so an add never introduces a count a later query reads as a cache
-hit.
-
-| Utility                                   | Use case                                                             |
-| ----------------------------------------- | -------------------------------------------------------------------- |
-| `createAddToParentConnectionUpdater`      | Add a row to `parent.connectionField` (`Pantry.itemsConnection`)     |
-| `createRemoveFromParentConnectionUpdater` | Remove a row from `parent.connectionField`, optionally evicting it   |
-| `createAddToQueryConnectionUpdater`       | Add a row to a root `Query.connectionField`                          |
-| `createRemoveFromQueryConnectionUpdater`  | Remove a row from a root `Query.connectionField`                     |
-
-```typescript
-const addToPantryItems = createAddToParentConnectionUpdater<PantryItem>(
-  'Pantry',
-  'itemsConnection',
-  'PantryItem',
-);
-addToPantryItems(cache, pantryId, row);
-```
-
-**A cached variant is told apart by its arguments, parsed.** A `cache.modify`
-modifier gets `storeFieldName`, not `args`, and Apollo serializes key arguments
-in two forms (`cacheShapes.library.test.ts`): the colon form of an array-`keyArgs`
-field and the paren form of an unkeyed one. `variantArgument`, `matchesFilter`
-(`src/entities/shoppingList/connections.ts`), `skipUnmatchedFilterVariants`,
-`skipUnmatchedArgVariants`, `skipOtherHomeVariants` and `isUnfilteredVariant`
-parse both; a substring match on the name is never the test.
-`cacheUpdaters.test.ts` captures the real store key off `makeCache()`, so a
-fixture cannot drift from what Apollo writes.
-
-### Removing a row
-
-Apollo's default `read` drops an evicted entity's reference from a plain list
-field, but an edge in a connection is not a reference: the remove updaters
-filter the edge out and move `totalCount`, so a delete response that writes
-back the deleted `{ id }` cannot make the row readable again. `evictItem: true`
-evicts, releases the entity's retains and runs one `gc()`; `safeEvictMany`
-evicts several with one `gc()`, since `gc()` walks the whole cache. A plain
-`gc()` drops what an eviction left; `resetResultCache` only makes every watcher
-re-read cold (`gcResultCache.library.test.ts`). A local-first removal hides the
-row in `apply` and removes it in `commit`.
-
-### `refetchQueries`
-
-A cache update is instant, works offline and costs no request, so
-`refetchQueries` stays off the offline-critical paths (shopping list, pantry)
-and off frequent writes. It is acceptable where reproducing the result would
-duplicate server logic — an aggregate the server computes, a meal plan's
-derived days — on paths that are not offline-critical. `grep -rn
-"refetchQueries" src/` lists the call sites.
+A create writes its whole entity under a client-minted id, and the answer
+replaces it (`docs/local-first-architecture.md` § 4). `usePantryIntake.addItem`
+is the worked example: `generateEntityId`, then
+`useLocalWrite(createPantryItemWrite).send`, whose `rows` part writes the stack
+`completeLocalStack` builds. `knownLocalPantryItem` states only what the create
+knows; `reference.complete` fills the rest of the row fragment (the entity's
+readers) from the online tier where held, else from the SDL-derived neutral
+base. A nested record completes the same way from its type's neutral
+(`NEUTRAL_*_BY_TYPE`).
 
 ---
 
@@ -318,25 +253,26 @@ after a failure, so a hook that must keep showing the last good value wraps it:
 | ------------------------------------------- | ------------------------------------------------- |
 | `usePreservedQueryData(data, initial, key)` | Any value                                         |
 | `usePreservedConnection(connection, key)`   | A connection's nodes, `totalCount` and `pageInfo` |
-| `usePreservedNodes(connection, key)`        | An `edges`-only connection's nodes                |
 
-All three live in `src/hooks/apollo/`. `key` names the SUBJECT the value was
+Both live in `src/hooks/apollo/`. `key` names the SUBJECT the value was
 loaded for (the variables that identify it, or the operation name for a query
 with none): a value is only ever handed back for the key it was loaded under,
 so switching pantry, list or category never re-serves the previous subject's
 data, even when the new subject's fetch fails. Apollo's `previousData` is not
 variable-scoped; a hook that falls back to it compares the data's own id with
-the current subject first (`useShoppingListItemsQuery`).
+the current subject first.
 
 ```typescript
-const { data } = useQuery(GetPantryDocument, {
-  variables: { pantryId, filter },
-  errorPolicy: 'ignore',
+// `useConnectionData` preserves the connection before it extracts the nodes.
+const meals = useConnectionData({
+  data: mealPlan ?? undefined,
+  selector: plan => plan.mealPlanItemsConnection,
+  key: id ?? '',
+  loading,
+  observable,
+  cursorVariableName: 'mealsAfter',
+  refetch,
 });
-const items = usePreservedNodes(
-  data?.pantry?.itemsConnection,
-  JSON.stringify([pantryId, filter]),
-);
 ```
 
 ### Catalog answers
@@ -444,9 +380,9 @@ language) is not one. No screen carries code for it, and none is remounted.
 Evicting the names instead would blank every screen offline, and
 `include: 'all'` does not reach a paused screen's torn-down query.
 
-**A list the change feed holds opts out too**: `useListReadPolicy` reads it from
-the device, and a resync reaches it through `feedEngine.catchUp()` once the queue
-is idle (`docs/local-first-architecture.md` § 1a).
+**The replica's scopes are no Apollo reads**: a resync reaches them through
+`feedEngine.catchUp()` once the queue is idle (`docs/local-first-architecture.md`
+§ 1a).
 
 **A transient query opts out** with `refetchOn: false`: searches,
 autocompletes, analytics, conversion and join-code previews, barcode lookups,
@@ -563,72 +499,15 @@ site states a policy only when it differs:
 
 ## Server events
 
-### Event subscriptions are uncached
+### The one subscription is the feed's pokes
 
-An event subscription is an envelope whose `node` is `__typename` + `id`, so it
-runs `fetchPolicy: 'no-cache'` (`eventSubscriptionFetchPolicy.test.ts`): cached,
-an event would re-create a row it announces gone as a bare `{ id }` and leave
-every query over it incomplete, costing a full-page refetch. Nothing is
-normalized; each handler acts on the event's `subtype` — reads a changed row
-back by query, removes and evicts a deleted one through the remove updaters,
-moves a row between filtered connections — because the payload says what
-happened and the cache cannot. Every `useSubscription` is followed by
-`useSubscriptionTransportRecovery` (`transportRecoveryCoverage.test.ts`).
-
-### Server events, the unread badge, and write scoping
-
-The notification feed, each row's read-state and the unread badge live in the
-Apollo cache and nowhere else ([architecture.md](architecture.md) § State).
-The badge is `Query.notificationSummary { id unreadCount hasUrgent }`, whose
-`id` is the caller's user id, so it normalizes as `NotificationSummary:<userId>`;
-`GetUnreadNotifications` and `GetNotifications` select it at the root, and
-`useUnreadNotificationCount` and the OS badge (`badgeSync.ts`) read it from the
-cache. `src/features/notifications/utils/notificationCacheWrites.ts` is the one
-place the transitions are applied — by the user acting locally AND by the
-subscription handler. The Zustand slice keeps only `openedFromPush`, which the
-cache genuinely cannot hold: a push tapped before the signed-in app is there to
-mark its notification read.
-
-**Every notification write states the badge; a local delta stands in only until
-it answers.** Each notification mutation selects `notificationSummary` on its
-payload, so the response lands on the same `NotificationSummary:<userId>`
-record `Query.notificationSummary` points at and settles the badge by
-normalization — a response that states a count settles it. The local write
-moves the badge by a delta BEFORE the mutation fires
-(`notificationBadgeCacheUpdaters.ts`, which finds the record through
-`ROOT_QUERY.notificationSummary` and no-ops when none is cached), so a queued or
-offline write shows at once; no handler applies a delta after a response. A
-queued write's replay writes its response the same way. A refusal carries no
-summary, so its rollback is the one delta that follows a response.
-
-**A server-delivered event re-reads the badge.** The event carries a row's id
-and new status, not what it was before, so a handler cannot know whether the
-count moved; and the server counts unread notifications this device never paged
-in, which a local ±1 could only approximate. `useNotificationListener` calls
-`reseedUnreadCount()` on every server event instead, which re-reads
-`Query.notificationSummary` through the `NotificationSummary` query
-(`network-only`, coalesced over 300 ms); an aggregate `BULK_*` event, whose rows
-are unknown here, re-reads the unread feed (`GetUnreadNotifications`), which
-states the badge too.
-
-**The pantry's counts follow the same rule.** A local write moves
-`stats.totalItems` by a delta (`adjustPantryItemCount`), the one count a row
-alone can settle, and its answer states the whole `stats` (every pantry-item
-mutation spreads `PantryReaders`). For a pantry the change feed holds, a pull
-re-reads `stats` only when it brings a change this device does not already show
-(`pantryFeed.ts`). Without the feed, every `ITEM_CHANGED` event, another
-device's AND this device's own echo, re-reads the whole `stats`, header and
-location tabs together, through `PantrySummaryForEvent`, coalesced in
-`usePantrySubscriptions`.
-The server pushes no stats event: `PANTRY_UPDATED` is pantry metadata (its
-schema doc), so without the re-read a remote delete removes the row and leaves
-the header and tabs counting it.
-
-**`addNotificationToFeed` must scope its write.** `notificationsConnection` is
-keyed on `filters` and `cache.modify` runs for EVERY cached variant, so the
-`skipStoreField: skipUnmatchedFilterVariants({ category, unreadOnly: true })`
-guard is what keeps a pantry notification out of the recipes feed
-([a cached variant is told apart by its arguments](#list-membership-the-cache-updaters)).
+The app opens one subscription, `mySyncPokes` (`useChangeFeed`): a poke names
+a scope and holds no row, so it runs `fetchPolicy: 'no-cache'` and the feed
+pulls the change. The API caps each person's subscriptions, and no domain
+event subscription is opened. Every `useSubscription` is followed by
+`useSubscriptionTransportRecovery` (`transportRecoveryCoverage.test.ts`); a
+failure that is not transport churn is reported (`reportSubscriptionError`),
+since the device then gets no live updates.
 
 ---
 
@@ -696,12 +575,12 @@ never casts.
 
 ### Adding a new paginated connection
 
-- Use `itemsConnectionFieldPolicy()` or `mergeConnectionByNodeId()`
+- Use `mergeConnectionByNodeId()`
   (`src/apollo/cacheFieldPolicies.ts`) for merge logic, and `extractNodes()`
   (`src/utils/connectionUtils.ts`), which returns `[]` for missing edges.
 - The next page is read with `fetchPage` (`src/hooks/utils/fetchPage.ts`) beside
   the watcher, not `fetchMore`: a `fetchMore` runs on the watcher, which hears no
-  cache change until it ends (`usePaginatedShoppingItems.pageDuringTick.test.ts`),
+  cache change until it ends,
   so a tick made meanwhile would show only once the page landed.
 - Every document that writes a merged connection's `edges` also selects
   `pageInfo { hasNextPage endCursor }`, even for a fixed-size preview: the
@@ -711,14 +590,14 @@ never casts.
   exempt on its own; there is no allowlist (`sharedConnectionSelections.test.ts`).
 - **A complete read is not a whole collection.** A fragment that reads back
   complete holds its fields, not every row: a consumer that needs every row (a
-  copy, a deduction, a total) judges `coverageOf(connection)` (`none`,
-  `partial`, `complete`; `leastCoverage` across several) and acts only on
+  copy, a deduction, a total) judges its `CollectionCoverage` (`none`,
+  `partial`, `complete`; `src/utils/connectionUtils.ts`) and acts only on
   `complete`, or says what it skipped (`copySource.ts`,
-  `useGenerateShoppingList`). No gate catches this.
+  `useGenerateShoppingList`). A replica scope is complete once the feed has
+  read it in full. No gate catches this.
 - **Every reader of a shared connection asks for one order**, or the order is a
   key argument. The merge keeps one cursor per entry, so a second order leaves
-  the next page resuming from the wrong place (`listLinesReadInOneOrder.test.ts`
-  holds `ShoppingList.itemsConnection`).
+  the next page resuming from the wrong place. No gate holds this.
 - **Where a list stands follows the latest cursor.** An answer to the cached
   `endCursor` sets `pageInfo` and `totalCount`, even with no new rows; a late
   answer for an earlier page moves neither (`pagingAfterPage`).
@@ -790,10 +669,10 @@ lookup).
 
 ### The two consumer shapes
 
-| Shape                  | Prop type                                | Cache miss                   | Use for                                                                                                                                                                    |
-| ---------------------- | ---------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Strict**             | `FragmentType<typeof XDoc>`              | `return null` on `!complete` | List cells (`MyRecipeCard`, `SavedRecipeCard`, `PantryItemCard`, `HomeMemberCard`, `MealPlanItemCard`, `TemplateCard`), and `MealPlanSettingsSheet` — brief blanking is OK |
-| **Resilient fallback** | `XFragment`, the parent's full row       | Fall back to the source prop | Cells whose parent already reads the full entry live to sort it (`BatchListItem`, `ReviewCard`) — must render without blanking                                           |
+| Shape                  | Prop type                          | Cache miss                   | Use for                                                                                                                                                                    |
+| ---------------------- | ---------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Strict**             | `FragmentType<typeof XDoc>`        | `return null` on `!complete` | List cells (`MyRecipeCard`, `SavedRecipeCard`, `PantryItemCard`, `HomeMemberCard`, `MealPlanItemCard`, `TemplateCard`), and `MealPlanSettingsSheet` — brief blanking is OK |
+| **Resilient fallback** | `XFragment`, the parent's full row | Fall back to the source prop | Cells whose parent already reads the full entry live to sort it (`BatchListItem`, `ReviewCard`) — must render without blanking                                             |
 
 Pass the masked ref directly as `from`. `useFragment` runs `cache.identify(from)`
 internally (which reads only `__typename` + the type's key fields), so the
@@ -841,7 +720,7 @@ cannot hold this alone.
 
 `Unmasked<>` appears only where Apollo's own signature carries it: the data a
 cache writer round-trips through `cache.readFragment` / `writeFragment` (both
-typed `Unmasked<TData>`, e.g. `writeEntityFields`, `writeLocalEntity`) and the
+typed `Unmasked<TData>`, e.g. `writeEntityFields`) and the
 generated neutral rows. Never a prop, state or a hook's return that reaches what
 renders. `@unmask` is Apollo's escape hatch for adopting masking in an existing
 app and is not used here.
@@ -875,21 +754,21 @@ and its type-level fragment masking conflicts with Apollo's runtime masking.
 
 ## Apollo Client 4.x notes
 
-| Hook / API                                     | Since                   | Status                                                                                                                                                                    |
-| ---------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dataMasking: true` + `useFragment`            | 3.12                    | **Adopted.** See [Fragment composition and data masking](#fragment-composition--data-masking).                                                                            |
-| `useFragment` with an array `from`             | 4.1                     | **Adopted** through `useFragmentList` for lists of masked refs.                                                                                                           |
-| `from: null` on `useFragment`                  | 3.12                    | **Adopted** for a fragment whose source may be absent (`from: x ?? null`), in place of a placeholder id.                                                                 |
-| `from` on `readFragment` / `updateFragment`    | 4.1                     | **Adopted** by newer writers; older ones pass `id: cache.identify(...)`.                                                                                                 |
-| `skipToken` on `useQuery`                      | 4.0.4                   | **Adopted** for queries ([Fetch policies](#fetch-policies)). Subscriptions stay on `skip` until 4.3.                                                                     |
-| Modern signatures (`DeclareDefaultOptions`)    | 4.2                     | **Adopted.** `src/types/apollo-default-options.d.ts` declares `errorPolicy: 'all'` and `returnPartialData: false`, so result types carry them; manual generics are rejected. |
-| `RefetchEventManager` + `refetchOn`            | 4.2                     | **Adopted** with app-owned sources. See [Resync](#resync).                                                                                                                |
-| `extensions` on cache writes, read in `merge`  | 4.1                     | **Adopted** for `writePurchaseInfo` (`extensions: { local: true }`).                                                                                                      |
-| Hook-level `context` on `useMutation`          | 4.0 (callback form 4.1) | **Adopted.** `localFirst` is set on the `useMutation` options; a per-call context object replaces it, so extra keys use the callback form.                               |
-| `cache.updateFragment`                         | 3.5                     | Available. Most local writes need a snapshot for their revert, so `snapshotFields` + `writeEntityFields` is used instead.                                                 |
-| `dataState`                                    | 4.0                     | Not used. Screens gate on `loading && !data` and classify a surface with the app's own `useDataState`.                                                                   |
-| Suspense hooks                                 | 3.8                     | **Not adopted** (below).                                                                                                                                                  |
-| `@defer` / `@stream`                           | 3.7 / 4.1               | **Not adopted.** The API (Apollo Server 5 on graphql 16) has no incremental delivery.                                                                                     |
+| Hook / API                                    | Since                   | Status                                                                                                                                                                       |
+| --------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataMasking: true` + `useFragment`           | 3.12                    | **Adopted.** See [Fragment composition and data masking](#fragment-composition--data-masking).                                                                               |
+| `useFragment` with an array `from`            | 4.1                     | **Adopted** through `useFragmentList` for lists of masked refs.                                                                                                              |
+| `from: null` on `useFragment`                 | 3.12                    | **Adopted** for a fragment whose source may be absent (`from: x ?? null`), in place of a placeholder id.                                                                     |
+| `from` on `readFragment` / `updateFragment`   | 4.1                     | **Adopted** by newer writers; older ones pass `id: cache.identify(...)`.                                                                                                     |
+| `skipToken` on `useQuery`                     | 4.0.4                   | **Adopted** for queries ([Fetch policies](#fetch-policies)). Subscriptions stay on `skip` until 4.3.                                                                         |
+| Modern signatures (`DeclareDefaultOptions`)   | 4.2                     | **Adopted.** `src/types/apollo-default-options.d.ts` declares `errorPolicy: 'all'` and `returnPartialData: false`, so result types carry them; manual generics are rejected. |
+| `RefetchEventManager` + `refetchOn`           | 4.2                     | **Adopted** with app-owned sources. See [Resync](#resync).                                                                                                                   |
+| `extensions` on cache writes, read in `merge` | 4.1                     | Not used: no merge policy tells a local write apart.                                                                                                                         |
+| Hook-level `context` on `useMutation`         | 4.0 (callback form 4.1) | **Adopted.** `localFirst` is set on the `useMutation` options; a per-call context object replaces it, so extra keys use the callback form.                                   |
+| `cache.updateFragment`                        | 3.5                     | Available. Most local writes need a snapshot for their revert, so `snapshotFields` + `writeEntityFields` is used instead.                                                    |
+| `dataState`                                   | 4.0                     | Not used. Screens gate on `loading && !data` and classify a surface with the app's own `useDataState`.                                                                       |
+| Suspense hooks                                | 3.8                     | **Not adopted** (below).                                                                                                                                                     |
+| `@defer` / `@stream`                          | 3.7 / 4.1               | **Not adopted.** The API (Apollo Server 5 on graphql 16) has no incremental delivery.                                                                                        |
 
 ### When the pin lifts
 
@@ -966,5 +845,5 @@ watcher ([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspen
 - **Resync**: `src/apollo/refetchEvents.ts`.
 - **Fragment reads**: `useFragmentList` (`src/hooks/apollo/useFragmentList.ts`); `useRecipeData` for a single masked entity.
 - **Cache updaters**: `src/apollo/utils/cacheUpdaters.ts`; field patches in `src/apollo/utils/localFirstFields.ts`.
-- **Subscriptions**: `src/hooks/subscriptions/` and `src/services/subscriptions/SubscriptionService.ts`.
+- **Subscriptions**: `src/hooks/subscriptions/` (`useChangeFeed`, `useSubscriptionTransportRecovery`).
 - **Error handling**: `src/apollo/utils/settleMutation.ts` (it also reports a failed write, quiet for a network failure during a known outage), `src/services/errorService.ts`, `src/utils/errors/versionConflict.ts`.

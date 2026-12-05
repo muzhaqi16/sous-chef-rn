@@ -1,92 +1,47 @@
-# The ingredient lines a shopping list is derived from, read out of the cache
-# after `GetMealPlan` has run so the derive works with the API unreachable.
-#
-# Spread by GetMealPlan ONLY. `item { id }` under an ingredient is the deepest
-# path in the app: it puts GetMealPlan AT the server's HTTP depth limit, so one
-# more level here is refused. `documentLimits.test.ts` pins depth and cost.
-fragment useGenerateShoppingList_mealPlan on MealPlan {
+# A planned recipe's ingredient lines, as a list derived from a plan reads them.
+# Recipes are read online until they are rows: the recipe screen and the
+# planned-meal warm-up hold this selection, and the derive asks for a recipe the
+# device lacks.
+fragment useGenerateShoppingList_recipe on Recipe {
   version
   id
-  # The derived list takes its default name from the plan and inherits its home,
-  # which is what the server's fan-out does.
+  # Names the recipe that is over the ingredient limit.
   name
-  homeId
-  mealPlanItemsConnection(first: $mealsFirst, after: $mealsAfter) {
-    # A derived write reads every meal: it does not run on a first page alone.
+  servings
+  # One page is the whole list: a recipe holds no more than it, and one that
+  # does is marked `hasNextPage` and refused.
+  ingredientsConnection(first: $ingredientsFirst) {
+    # The same count and cursor every reader of the recipe selects.
     pageInfo {
       hasNextPage
+      endCursor
     }
     totalCount
     edges {
       node {
-        version
         id
-        servings
-        recipe {
+        name
+        quantity
+        isOptional
+        # The id alone: the derive keys its aggregate on it and sends it back
+        # as `unit.unitId`.
+        unit {
+          id
+        }
+        item {
           version
           id
-          # Names the recipe that is over the ingredient limit.
           name
-          servings
-          # One page is the whole list: a recipe holds no more than it, and one
-          # that does is marked `hasNextPage` and refused.
-          ingredientsConnection(first: $ingredientsFirst) {
-            # The same count and cursor every reader of the recipe selects.
-            pageInfo {
-              hasNextPage
-              endCursor
-            }
-            totalCount
-            edges {
-              node {
-                id
-                name
-                quantity
-                isOptional
-                # The id alone: the derive keys its aggregate on it and sends it
-                # back as `unit.unitId`. A name or symbol here would be a fourth
-                # copy of a shape nothing on this path renders.
-                unit {
-                  id
-                }
-                item {
-                  version
-                  id
-                  name
-                }
-              }
-            }
-          }
         }
       }
     }
   }
 }
 
-# The plan read afresh for ingredient links an import job wrote after the plan
-# was cached.
-query GenerateShoppingListPlan(
-  $id: ID!
-  $mealsFirst: Int!
-  $mealsAfter: String
-  $ingredientsFirst: Int!
-) {
-  mealPlan(id: $id) {
+query GenerateShoppingListRecipe($id: ID!, $ingredientsFirst: Int!) {
+  recipe(id: $id) {
     version
     id
-    ...useGenerateShoppingList_mealPlan
-    # It replaces the plan's one cached list of meals, which the plan screen
-    # reads too, so it writes what any reader takes from a meal and the cursor.
-    mealPlanItemsConnection(first: $mealsFirst, after: $mealsAfter) {
-      pageInfo {
-        endCursor
-      }
-      edges {
-        node {
-          id
-          ...MealPlanItemReaders
-        }
-      }
-    }
+    ...useGenerateShoppingList_recipe
   }
 }

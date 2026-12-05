@@ -4,18 +4,7 @@ import type {
   TypedDocumentNode,
 } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
-
-/** What a write read outside its variables when made. Queued with it, so JSON. */
-export type LocalInputs = Readonly<Record<string, unknown>>;
-
-/** A change the server has not taken yet. */
-export interface PendingWrite<TInputs extends LocalInputs = LocalInputs> {
-  id: string;
-  operationName: string;
-  document: DocumentNode;
-  variables: OperationVariables;
-  inputs: TInputs;
-}
+import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 
 /**
  * The row a write's input names, where it is not `input.id` as a
@@ -70,6 +59,20 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
   refused?: (cache: ApolloCache, write: PendingWrite<TInputs>) => void;
   /** False when `refused` hands the write back to a retry of its own. */
   recoverable?: false;
+  /**
+   * What a write whose rows the local replica holds still changes in Apollo's
+   * cache, for data that stays online (a receipt's record, the household's
+   * stores): run on its answer and on a refusal, as `commit` and `refused`
+   * run for a write held as a layer.
+   */
+  online?: {
+    commit?: (
+      cache: ApolloCache,
+      write: PendingWrite<TInputs>,
+      data: unknown,
+    ) => void;
+    refused?: (cache: ApolloCache, write: PendingWrite<TInputs>) => void;
+  };
   /** How a stale write learns what became of it; absent, the person decides. */
   conflict?: ConflictRead<TInputs>;
   /**
@@ -88,16 +91,14 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
 /** The row a stale write is compared with, on the device and on the server. */
 export interface ConflictRead<TInputs extends LocalInputs = LocalInputs> {
   typename: string;
-  /** Asks the server for the row, by `id`. */
+  /** Asks the server for the row, by `id`: its one root field is the row. */
   query: DocumentNode;
-  /** The row's fields a write can change. */
-  fragment: DocumentNode;
   /** What the write changed, in the row's own field names. */
   changed: (inputs: TInputs) => Readonly<Record<string, unknown>>;
 }
 
 /** Where a conflict's row is read from, which is all the kernel asks of it. */
-export type ConflictRow = Pick<ConflictRead, 'typename' | 'query' | 'fragment'>;
+export type ConflictRow = Pick<ConflictRead, 'typename' | 'query'>;
 
 /**
  * A write as the kernel holds it, whatever its inputs. Its members are methods,
@@ -112,6 +113,10 @@ export interface RegisteredWrite {
   commit?(cache: ApolloCache, write: PendingWrite, data: unknown): void;
   refused?(cache: ApolloCache, write: PendingWrite): void;
   recoverable?: false;
+  online?: {
+    commit?(cache: ApolloCache, write: PendingWrite, data: unknown): void;
+    refused?(cache: ApolloCache, write: PendingWrite): void;
+  };
   conflict?: RegisteredConflict;
   settlesFromFeed?: true;
   keyed?: true;
@@ -135,10 +140,4 @@ export interface LocalWriteBinding<
 > {
   readonly document: TypedDocumentNode<TData, TVariables>;
   readonly write: LocalWrite<TInputs>;
-}
-
-/** A binding as the kernel's table lists it, its types erased. */
-export interface RegisteredBinding {
-  readonly document: DocumentNode;
-  readonly write: RegisteredWrite;
 }

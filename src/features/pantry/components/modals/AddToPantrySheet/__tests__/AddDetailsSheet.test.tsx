@@ -422,7 +422,7 @@ describe('units typed, not picked', () => {
 
     expect(create.fired[0]).toMatchObject({
       input: {
-        unit: { id: 'pack' },
+        amount: { measured: { unit: { id: 'pack' } } },
         measurementProfile: {
           portionUnitId: 'can',
           portionsPerTrackingUnit: 8,

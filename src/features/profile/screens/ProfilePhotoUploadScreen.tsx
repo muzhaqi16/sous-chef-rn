@@ -17,6 +17,8 @@ import { Text } from '#components/atoms/Text';
 import { useStore } from '#store';
 import { LocalImage } from '#components/atoms/LocalImage';
 import { Screen } from '#components/templates/Screen';
+import { useProfileData } from '#features/profile/hooks/useProfileData';
+import { useUpdateProfile } from '#features/profile/hooks/useUpdateProfile';
 
 const { width: screenWidth } = Dimensions.get('window');
 const AVATAR_SIZE = Math.min(screenWidth * 0.6, 250);
@@ -24,7 +26,9 @@ const AVATAR_SIZE = Math.min(screenWidth * 0.6, 250);
 export const ProfilePhotoUploadScreen: React.FC = () => {
   const { t } = useTranslation();
   const { goBack, toImageCrop } = useAppNavigation();
-  const { uploadProfileImage, updateProfileAvatarUrl } = useImageUpload();
+  const { uploadProfileImage } = useImageUpload();
+  // A refused avatar reverts on the account's row and is alerted in the hook.
+  const { updateProfile } = useUpdateProfile(useProfileData().profile);
 
   const [selectedImage, setSelectedImage] = useState<ImageFile | null>(null);
   const [croppedImage, setCroppedImage] = useState<ImageFile | null>(null);
@@ -73,8 +77,7 @@ export const ProfilePhotoUploadScreen: React.FC = () => {
         );
 
         if (imageUrl) {
-          // Update the profile avatar URL in the database
-          await updateProfileAvatarUrl(imageUrl);
+          await updateProfile({ avatar: imageUrl });
           goBack();
         }
       },

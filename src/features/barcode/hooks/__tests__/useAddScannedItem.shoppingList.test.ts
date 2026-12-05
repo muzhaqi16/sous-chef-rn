@@ -29,7 +29,7 @@ const STATED = {
   totalItems: 10,
   completedItems: 4,
   remainingItems: 6,
-  completionRate: 0.4,
+  completionRate: 40,
 };
 
 const SCANNED: ScannedItem = {
@@ -89,14 +89,14 @@ describe('adding a scanned item to a shopping list', () => {
               },
               results: [
                 {
-                  __typename: 'BatchAddShoppingListItemResult',
+                  __typename: 'AddShoppingListItemOutcome',
                   index: 0,
                   success: false,
                   item: null,
                   failure: {
                     __typename: 'BatchElementFailure',
                     code: ErrorCode.Forbidden,
-                    reason: 'no',
+                    message: 'no',
                   },
                 },
               ],
@@ -130,7 +130,7 @@ describe('adding a scanned item to a shopping list', () => {
               __typename: 'AddItemsToShoppingListPayload',
               results: [
                 {
-                  __typename: 'BatchAddShoppingListItemResult',
+                  __typename: 'AddShoppingListItemOutcome',
                   index: 0,
                   success: true,
                   item: { __typename: 'ShoppingListItem', id: 'line-held' },

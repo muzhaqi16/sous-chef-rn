@@ -84,6 +84,7 @@ export const MealTemplateBuilderScreen: React.FC<
     updateItem,
     removeItem,
     readRecipeName,
+    latestRead,
     creating,
     updating,
   } = useMealTemplateEditor();
@@ -93,6 +94,7 @@ export const MealTemplateBuilderScreen: React.FC<
   const {
     template: loaded,
     items: loadedItems,
+    recipeNameOf,
     state: loadState,
     refetch: reloadTemplate,
   } = useMealTemplateForEdit(templateId);
@@ -138,12 +140,15 @@ export const MealTemplateBuilderScreen: React.FC<
   });
 
   // An effect, not a render-time adjustment: `reset` notifies every mounted
-  // `Controller` synchronously. Keyed on the id: a cache write emits a new
-  // object for the same template, and rehydrating on it discards unsaved edits.
-  const hydratedTemplateId = useRef<string | null>(null);
+  // `Controller` synchronously. Keyed on the id and the conflicts re-read: a
+  // cache write emits a new object for the same template, and rehydrating on
+  // it discards unsaved edits.
+  const hydratedFrom = useRef<string | null>(null);
   useEffect(() => {
-    if (!loaded || hydratedTemplateId.current === loaded.id) return;
-    hydratedTemplateId.current = loaded.id;
+    if (!loaded) return;
+    const read = `${loaded.id}:${latestRead}`;
+    if (hydratedFrom.current === read) return;
+    hydratedFrom.current = read;
     templateForm.reset({
       name: loaded.name,
       category: loaded.category,
@@ -151,7 +156,7 @@ export const MealTemplateBuilderScreen: React.FC<
       defaultServings: String(loaded.defaultServings),
       tags: loaded.tags.join(', '),
     });
-  }, [loaded, templateForm]);
+  }, [loaded, latestRead, templateForm]);
 
   const items: DraftItem[] = isEdit
     ? loadedItems.map(item => ({
@@ -161,7 +166,7 @@ export const MealTemplateBuilderScreen: React.FC<
         mealType: item.mealType,
         customMealName: item.customMealName ?? '',
         recipeId: item.recipe?.id ?? null,
-        recipeName: item.recipe?.name ?? '',
+        recipeName: item.recipe ? recipeNameOf(item.recipe.id) : '',
         servings: item.servings ?? 2,
       }))
     : draftItems;
@@ -256,7 +261,7 @@ export const MealTemplateBuilderScreen: React.FC<
 
   const handleRemoveItem = (item: DraftItem) => {
     if (isEdit && item.serverId) {
-      void removeItem(item.serverId, templateId);
+      void removeItem(item.serverId);
     } else {
       setDraftItems(prev => prev.filter(it => it.key !== item.key));
     }

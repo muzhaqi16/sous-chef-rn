@@ -37,6 +37,7 @@ export const getNotificationIcon = (type: NotificationType): IconName => {
       return 'stats-chart';
     case NotificationType.MonthlyReport:
       return 'bar-chart';
+    case NotificationType.AccountWarning:
     case NotificationType.CollaborationAccepted:
     case NotificationType.CollaborationDeclined:
     case NotificationType.CollaboratorPermissionsUpdated:

@@ -10,13 +10,21 @@
 // dependency is mocked at its module edge (the pattern in
 // authService.register.test.ts).
 
-import { ApolloClient, ApolloLink } from '@apollo/client';
+import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 
+/** The operations sent past the client's own reads, answered with nothing. */
+const sent: string[] = [];
 const client = new ApolloClient({
   cache: makeCache(),
-  link: ApolloLink.empty(),
+  link: new ApolloLink(
+    operation =>
+      new Observable(observer => {
+        sent.push(operation.operationName ?? '');
+        observer.complete();
+      }),
+  ),
   defaultOptions: APOLLO_DEFAULT_OPTIONS,
 });
 const mockMutate = jest.spyOn(client, 'mutate');
@@ -99,7 +107,6 @@ import {
   recordRegisteredLocale,
 } from '#services/auth/deviceId';
 import { MOCK_DEVICE_ID } from '#services/auth/__mocks__/deviceId';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 import * as backoff from '#utils/backoff';
 
 // A sign-out revokes and drops the slot through the step the app registers.
@@ -256,28 +263,25 @@ describe('registerDeviceInBackground — the unit pickers', () => {
     ]);
   });
 
-  // Over the cached settings, never by evicting a field of them: a settings
-  // read left incomplete falls back to metric until the answer lands.
+  // The account's row, landed over the one the device holds.
   it("re-reads what the new locale means for the device's unit system", async () => {
     jest.mocked(recordRegisteredLocale).mockReturnValueOnce(true);
+    sent.length = 0;
 
     registerDeviceInBackground();
     await flush();
 
-    expect(mockQuery).toHaveBeenCalledWith({
-      query: GetUserSettingsDocument,
-      fetchPolicy: 'network-only',
-    });
-    expect(droppedPickers()).not.toContain('deviceUnitSystem');
+    expect(sent).toContain('AccountRow');
   });
 
   it('keeps them when the locale is the one already registered', async () => {
+    sent.length = 0;
     registerDeviceInBackground();
     await flush();
 
     expect(recordRegisteredLocale).toHaveBeenCalled();
     expect(mockCache.evict).not.toHaveBeenCalled();
-    expect(mockQuery).not.toHaveBeenCalled();
+    expect(sent).not.toContain('AccountRow');
   });
 
   it('records nothing when the registration did not land', async () => {
@@ -484,13 +488,17 @@ describe('revoking this device’s credential', () => {
 
   const listed = {
     data: {
-      deviceCredentials: [
-        {
-          __typename: 'DeviceCredential',
-          id: 'dc-1',
-          deviceId: MOCK_DEVICE_ID,
-        },
-      ],
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        deviceCredentials: [
+          {
+            __typename: 'DeviceCredential',
+            id: 'dc-1',
+            deviceId: MOCK_DEVICE_ID,
+          },
+        ],
+      },
     },
   };
 
@@ -552,7 +560,7 @@ describe('a device update is judged by its result, not by not throwing', () => {
   it('does not report a refused token rotation as delivered', async () => {
     mockAcquireToken.mockResolvedValueOnce('apns-1');
     mockGetToken.mockResolvedValueOnce('apns-2');
-    refuse('NotFoundError', 'RESOURCE_NOT_FOUND');
+    refuse('NotFoundError', 'NOT_FOUND');
 
     registerDeviceInBackground();
     await flush();

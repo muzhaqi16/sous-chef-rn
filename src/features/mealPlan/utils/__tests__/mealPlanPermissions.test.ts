@@ -68,12 +68,13 @@ describe('mealPlanPermissions', () => {
 
   describe('getMealPlanPermissions', () => {
     it('returns full permissions for personal plans', () => {
-      expect(getMealPlanPermissions({}, 'u1')).toEqual(FULL);
+      expect(getMealPlanPermissions({}, 'u1', null)).toEqual(FULL);
+      expect(getMealPlanPermissions({}, undefined, null)).toEqual(FULL);
     });
 
     it('returns full permissions when user is the owner of a home plan', () => {
       const plan = { homeId: 'h1', user: { id: 'u1' } };
-      expect(getMealPlanPermissions(plan, 'u1')).toEqual(FULL);
+      expect(getMealPlanPermissions(plan, 'u1', null)).toEqual(FULL);
     });
 
     it('does not grant owner permissions to the creator when they are not the owner', () => {
@@ -81,51 +82,38 @@ describe('mealPlanPermissions', () => {
         homeId: 'h1',
         user: { id: 'owner' },
         createdBy: { id: 'creator' },
-        home: { myMembership: { role: MembershipRole.Guest } },
       };
       // Creator is only a GUEST member → viewer, not owner.
-      expect(getMealPlanPermissions(plan, 'creator')).toEqual(VIEWER);
+      expect(
+        getMealPlanPermissions(plan, 'creator', MembershipRole.Guest),
+      ).toEqual(VIEWER);
     });
 
-    it('returns no permissions when home plan has no membership', () => {
-      const plan = { homeId: 'h1', home: { myMembership: null } };
-      expect(getMealPlanPermissions(plan, 'u2')).toEqual(NONE);
-    });
-
-    it('returns no permissions when home is null', () => {
-      const plan = { homeId: 'h1', home: null };
-      expect(getMealPlanPermissions(plan, 'u2')).toEqual(NONE);
+    it('returns no permissions when the viewer is not in the plan home', () => {
+      expect(getMealPlanPermissions({ homeId: 'h1' }, 'u2', null)).toEqual(
+        NONE,
+      );
     });
 
     it('returns viewer permissions for GUEST role', () => {
-      const plan = {
-        homeId: 'h1',
-        home: { myMembership: { role: MembershipRole.Guest } },
-      };
-      expect(getMealPlanPermissions(plan, 'u2')).toEqual(VIEWER);
+      expect(
+        getMealPlanPermissions({ homeId: 'h1' }, 'u2', MembershipRole.Guest),
+      ).toEqual(VIEWER);
     });
 
     it.each([MembershipRole.Owner, MembershipRole.Admin])(
       'returns full permissions for %s role',
       role => {
-        const plan = {
-          homeId: 'h1',
-          home: { myMembership: { role } },
-        };
-        expect(getMealPlanPermissions(plan, 'u2')).toEqual(FULL);
+        expect(getMealPlanPermissions({ homeId: 'h1' }, 'u2', role)).toEqual(
+          FULL,
+        );
       },
     );
 
     it('returns editor permissions (no delete) for MEMBER role', () => {
-      const plan = {
-        homeId: 'h1',
-        home: { myMembership: { role: MembershipRole.Member } },
-      };
-      expect(getMealPlanPermissions(plan, 'u2')).toEqual(EDITOR);
-    });
-
-    it('returns full permissions for personal plans even without userId', () => {
-      expect(getMealPlanPermissions({})).toEqual(FULL);
+      expect(
+        getMealPlanPermissions({ homeId: 'h1' }, 'u2', MembershipRole.Member),
+      ).toEqual(EDITOR);
     });
   });
 });

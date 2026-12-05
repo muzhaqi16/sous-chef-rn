@@ -1,0 +1,19 @@
+# A planned meal's recipe card, for a recipe no held scope reaches: the held
+# row wins. The meal plan feeds carry a recipe as its id, so each card is read
+# once online and answered from the cache after that.
+fragment PlannedRecipe_recipe on Recipe {
+  version
+  id
+  name
+  imageUrl
+  servings
+  totalTimeMinutes
+}
+
+query PlannedRecipe($id: ID!) {
+  recipe(id: $id) {
+    version
+    id
+    ...PlannedRecipe_recipe
+  }
+}

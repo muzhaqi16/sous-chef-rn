@@ -1,14 +1,16 @@
-import { gql } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import type { MockDataFor, MockFor } from '#/test-utils/apolloMockProvider';
 import {
   inputOf,
+  landListSeed,
   recordMock,
   renderHookWithApollo,
   type MockedResponse,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import { heldReplica } from '#replica/heldReplica';
+import { decodeRow } from '#replica/rowTables';
+import { PANTRY_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { usePantrySettings } from '#features/pantry/hooks/usePantrySettings';
 import {
@@ -17,7 +19,6 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
-import { todayKey } from '#utils/dateUtils';
 
 // Its midnight timer re-arms itself, so a mounted watch never drains.
 jest.mock('#hooks/app/useToday', () => ({
@@ -33,6 +34,31 @@ afterEach(() => {
 });
 
 beforeEach(() => jest.clearAllMocks());
+
+holdListsInReplica();
+
+/** The pantry as the feed read it. */
+const landPantryRow = (fields: Record<string, unknown> = {}) =>
+  landListSeed([
+    {
+      __typename: 'Pantry',
+      id: 'pantry-1',
+      homeId: 'home-1',
+      name: 'Larder',
+      description: 'Cold room',
+      version: 5,
+      ...fields,
+    },
+  ]);
+
+/** The pantry as the device shows it now, its pending writes included. */
+const heldPantry = () => {
+  const [row] =
+    heldReplica()?.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE id = ?`, [
+      'pantry-1',
+    ]) ?? [];
+  return row ? decodeRow(PANTRY_TABLE, row) : null;
+};
 
 /**
  * `markPantryAsDefault` returns an errors-as-data union: a refusal arrives in
@@ -62,7 +88,7 @@ describe('usePantrySettings.setDefault', () => {
       markDefault({
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'id',
+        issues: [{ path: 'id' }],
       }),
     ]);
 
@@ -130,16 +156,7 @@ describe('usePantrySettings, a toggle and a save inside one round trip', () => {
   // The default toggle moves the pantry's version server-side, and a save
   // sent alongside it at the old one was refused as changed elsewhere.
   it('sends the save at the version the toggle answered with', async () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      fragment: gql`
-        fragment SeedPantryVersion on Pantry {
-          id
-          version
-        }
-      `,
-      data: { __typename: 'Pantry', id: 'pantry-1', version: 5 },
-    });
+    landPantryRow();
     const markDefaultMock = recordMock(MarkPantryAsDefaultDocument, {
       data: {
         markPantryAsDefault: {
@@ -163,7 +180,7 @@ describe('usePantrySettings, a toggle and a save inside one round trip', () => {
     });
     const { result } = renderHookWithApollo(
       () => usePantrySettings({ pantryId: 'pantry-1', homeId: 'home-1' }),
-      { operationMocks: [markDefaultMock.mock, save.mock], cache },
+      { operationMocks: [markDefaultMock.mock, save.mock] },
     );
 
     let both: Promise<unknown> = Promise.resolve();
@@ -194,43 +211,6 @@ describe('usePantrySettings, a toggle and a save inside one round trip', () => {
 });
 
 describe('usePantrySettings.savePantryFields', () => {
-  const PANTRY_ROW = gql`
-    fragment SeedPantryRow on Pantry {
-      id
-      name
-      description
-    }
-  `;
-  const PANTRY_VERSION = gql`
-    fragment SeedPantryRowVersion on Pantry {
-      id
-      version
-    }
-  `;
-  const seedRow = (version?: number) => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      fragment: PANTRY_ROW,
-      data: {
-        __typename: 'Pantry',
-        id: 'pantry-1',
-        name: 'Larder',
-        description: 'Cold room',
-      },
-    });
-    if (version !== undefined) {
-      seedFragment(cache, {
-        fragment: PANTRY_VERSION,
-        data: { __typename: 'Pantry', id: 'pantry-1', version },
-      });
-    }
-    return cache;
-  };
-  const readRow = (cache: ReturnType<typeof makeCache>) =>
-    cache.readFragment<{ name: string; description: string }>({
-      id: 'Pantry:pantry-1',
-      fragment: PANTRY_ROW,
-    });
   const saveMock = () =>
     recordMock(UpdatePantryDocument, {
       dataFor: (vars): MockDataFor<typeof UpdatePantryDocument> => ({
@@ -247,12 +227,12 @@ describe('usePantrySettings.savePantryFields', () => {
       }),
     });
 
-  it('states the version the cache holds on the save', async () => {
-    const cache = seedRow(5);
+  it('states the version the device holds on the save', async () => {
+    landPantryRow();
     const save = saveMock();
     const { result } = renderHookWithApollo(
       () => usePantrySettings({ pantryId: 'pantry-1', homeId: 'home-1' }),
-      { operationMocks: [save.mock], cache },
+      { operationMocks: [save.mock] },
     );
 
     let saved: unknown = 'unset';
@@ -267,32 +247,29 @@ describe('usePantrySettings.savePantryFields', () => {
     expect(save.fired).toEqual([
       {
         input: { id: 'pantry-1', name: 'Kitchen', description: '', version: 5 },
-        today: todayKey(),
       },
     ]);
-    expect(readRow(cache)).toMatchObject({ name: 'Kitchen', description: '' });
+    expect(heldPantry()).toMatchObject({ name: 'Kitchen', description: '' });
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 
-  // A row the home screens cached carries `name` and no `version`
-  // (`HomeDetailScreen_home`), and the settings read has not answered yet.
-  it('leaves the cached row as it was when the save is not sent', async () => {
-    const cache = seedRow();
+  // Without the pantry's row there is no version to save at.
+  it('sends nothing, and says so, for a pantry the device does not hold', async () => {
+    const save = saveMock();
     const { result } = renderHookWithApollo(
       () => usePantrySettings({ pantryId: 'pantry-1', homeId: 'home-1' }),
-      { operationMocks: [saveMock().mock], cache },
+      { operationMocks: [save.mock] },
     );
 
-    await drained(() =>
+    const saved = await drained(() =>
       result.current.savePantryFields('pantry-1', {
         name: 'Kitchen',
         description: '',
       }),
     );
 
-    expect(readRow(cache)).toMatchObject({
-      name: 'Larder',
-      description: 'Cold room',
-    });
+    expect(saved).toBe(false);
+    expect(save.fired).toEqual([]);
+    expect(alertService.alert).toHaveBeenCalled();
   });
 });

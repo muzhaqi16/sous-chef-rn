@@ -6,9 +6,10 @@ import {
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
 import type { HouseholdAlert } from '#domain/dietary';
-import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeData';
+import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeRows';
 import { IngredientTile } from '../IngredientTile';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#components/atoms/CachedImage', () => ({
   CachedImage: ({ uri }: { uri: string }) => {
@@ -22,8 +23,8 @@ const ingredient = (
   symbol: string | null,
   overrides: Partial<DisplayIngredient> = {},
 ): DisplayIngredient => ({
-  __typename: 'RecipeIngredient',
   id: 'ingredient-1',
+  recipeId: 'recipe-1',
   name: 'monk fruit extract',
   quantity,
   originalText: null,
@@ -108,7 +109,7 @@ describe('IngredientTile', () => {
   });
 
   it('shows an estimated price under the name once the recipe has one', () => {
-    renderRow(ingredient(1, 'cup', { estimatedPrice: 1.5 }));
+    renderRow(ingredient(1, 'cup', { estimatedPrice: money(1.5) }));
     expect(screen.getByText(/1\.50/)).toBeTruthy();
     expect(screen.getByTestId('tile').props.accessibilityLabel).toMatch(
       /1\.50/,
@@ -116,7 +117,7 @@ describe('IngredientTile', () => {
   });
 
   it('shows and reads out no price with Budget & prices off', () => {
-    renderRow(ingredient(1, 'cup', { estimatedPrice: 1.5 }), false);
+    renderRow(ingredient(1, 'cup', { estimatedPrice: money(1.5) }), false);
     expect(screen.queryByText(/1\.50/)).toBeNull();
     expect(screen.getByTestId('tile').props.accessibilityLabel).not.toMatch(
       /1\.50/,

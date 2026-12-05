@@ -1,178 +1,71 @@
 import { useEffect, useState } from 'react';
-import {
-  heldFetchPolicy,
-  type StandDownOptions,
-} from '#hooks/apollo/standDownOptions';
-import { skipToken, useQuery } from '@apollo/client/react';
+import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { logger } from '#utils/environment';
-import {
-  GetPantryDocument,
-  type GetPantryQuery,
-} from '#features/pantry/graphql/pantry.generated';
 import type {
   PantryItemFilters,
-  PantryItemOrderBy,
+  PantryItemOrder,
 } from '#graphql/generated/schemaTypes';
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
-import { usePagination } from '#hooks/utils/usePagination';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { usePreservedConnection } from '#hooks/apollo/usePreservedConnection';
 import {
   useIsHomeSelectionReady,
   useSetIsPantryQueryComplete,
 } from '#store/useAppStore';
-import { PAGE_SIZE } from '#features/pantry/constants/pagination';
 import { useToday } from '#hooks/app/useToday';
+import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { useRowPantry } from '#features/pantry/offline/useRowPantry';
 
-/** Direct fields the screen-level hooks need; each cell reads itself by id. */
-export type PantryListItemNode = NonNullable<
-  NonNullable<GetPantryQuery['pantry']>['itemsConnection']['edges'][number]
->['node'];
+export type PantryQueryOptions = Pick<StandDownOptions, 'skip'>;
 
-export type PantryQueryOptions = StandDownOptions;
+/** One stack as the pantry list shows it. */
+export type PantryListItemNode = ReturnType<
+  typeof usePantryQuery
+>['state']['pantryItems'][number];
 
-/**
- * `GetPantry`'s variables. Left at their defaults they are the Pantry screen's
- * client-mode read, which the launch warm-up repeats: a difference in any of
- * them caches a different entry (`useOfflineTabPreloading`).
- */
-export function pantryQueryVariables(
-  id: string,
-  today: string,
-  {
-    itemsFirst = PAGE_SIZE.MAX,
-    itemsFilter,
-    itemsOrderBy,
-  }: {
-    itemsFirst?: number;
-    itemsFilter?: PantryItemFilters | null;
-    itemsOrderBy?: PantryItemOrderBy | null;
-  } = {},
-) {
-  return {
-    id,
-    itemsFirst,
-    itemsFilter: itemsFilter ?? undefined,
-    itemsOrderBy: itemsOrderBy ?? undefined,
-    storageLocationsFirst: PAGE_SIZE.COMPACT,
-    today,
-  };
-}
-
+/** The pantry screen's read, from the stacks the device holds, filtered and ordered as asked. */
 export function usePantryQuery(
   pantryId: string | undefined,
   itemsFilter?: PantryItemFilters | null,
-  itemsOrderBy?: PantryItemOrderBy | null,
-  // Defaults to the API max so a typical pantry arrives in one page, making
-  // client-side sort/filter/search instant.
-  itemsFirst: number = PAGE_SIZE.MAX,
+  itemsOrderBy?: PantryItemOrder[] | null,
   options?: PantryQueryOptions,
 ) {
   const today = useToday();
   const isLoggedOut = useIsLoggedOut();
   const isHomeSelectionReady = useIsHomeSelectionReady();
 
-  // Explicit validation - only execute query when pantryId is genuinely valid
-  // Gate on isHomeSelectionReady to prevent queries with stale IDs after home deletion
+  // Gated on isHomeSelectionReady so a home's deletion leaves no stale id read.
   const hasValidPantryId =
     !!pantryId?.trim() && !isLoggedOut && isHomeSelectionReady;
 
-  // Activation latch: startup churn in isHomeSelectionReady/selectedHomeId makes
-  // hasValidPantryId flicker, and each skip toggle resets Apollo's fetchPolicy to
-  // cache-and-network, firing a duplicate request. Latched per pantryId, released
-  // on logout, via adjusting-state-during-render (no ref.current reads).
+  // Startup churn in isHomeSelectionReady flickers hasValidPantryId; once it
+  // passes for a pantry the read stays on it until sign-out, so the screen
+  // never blanks between frames.
   const [activatedForId, setActivatedForId] = useState<string | null>(null);
-
-  // Latch: once validation passes for this pantryId, keep the query active
   if (hasValidPantryId && pantryId && activatedForId !== pantryId) {
     setActivatedForId(pantryId);
   }
-
-  // Release: on logout, clear the latch so the query skips
   if (activatedForId && isLoggedOut) {
     setActivatedForId(null);
   }
 
-  // Runs when validation passes OR the latch already holds this pantryId. The
-  // latch deliberately does not override `options.skip` — that is the consumer's
-  // own decision to stand down.
   const isLatched = activatedForId === pantryId && !!pantryId;
   const shouldSkip =
     (!hasValidPantryId && !isLatched) || options?.skip === true;
 
-  const {
-    data: result,
-    variables,
-    loading,
-    error,
-    refetch,
-    observable,
-  } = useQuery(
-    GetPantryDocument,
-    shouldSkip || !pantryId
-      ? skipToken
-      : {
-          variables: pantryQueryVariables(pantryId, today, {
-            itemsFirst,
-            itemsFilter,
-            itemsOrderBy,
-          }),
-          ...heldFetchPolicy(options?.fetchPolicy),
-          errorPolicy: 'ignore', // Return cached data on network errors
-        },
-  );
-  // `skipToken` keeps the last run's variables AND data: a switch to a pantry
-  // that is not yet queried must not serve the previous pantry's result.
-  const data = variables.id === pantryId ? result : undefined;
-
-  const pantry = data?.pantry;
-
-  // Preserve the connections BEFORE extracting nodes: under `errorPolicy:
-  // 'ignore'` a transient failure surfaces `data === undefined` even though the
-  // persisted cache holds the items, and extracting first flattens that to `[]`,
-  // wiping list, count and pagination state.
-  const itemsKey = JSON.stringify([
-    pantryId ?? null,
-    itemsFilter ?? null,
-    itemsOrderBy ?? null,
-  ]);
-  const items = usePreservedConnection(pantry?.itemsConnection, itemsKey);
-  const storageLocations = usePreservedConnection(
-    pantry?.storageLocationsConnection,
-    pantryId ?? '',
-  );
-
-  const pantryItems = items.nodes;
-
-  // Pagination using generic utility hook
-  const { hasMore, loadMore, isLoadingMore } = usePagination({
-    pageInfo: items.pageInfo,
-    loading,
-    itemCount: pantryItems.length,
-    observable,
-    fetchMoreVariables: {
-      id: pantryId,
-      itemsOrderBy: itemsOrderBy ?? undefined,
-    },
-    cursorVariableName: 'itemsCursor',
-    // A cursor restored from device storage can outlive the encoding that made
-    // it; re-reading page one is the only way forward when the server refuses.
-    restart: refetch,
+  const offline = useIsApiUnavailable();
+  const { data, loading, refetch } = useRowPantry({
+    pantryId: shouldSkip ? null : pantryId ?? null,
+    filters: itemsFilter,
+    orderBy: itemsOrderBy,
+    today,
+    offline,
   });
 
-  const pantryStorageLocations = storageLocations.nodes;
-
-  const stats = usePreservedQueryData(
-    pantry?.stats ?? undefined,
-    null,
-    pantryId ?? '',
-  );
-  const totalCount = items.totalCount ?? 0;
-
+  const pantryItems = data?.items ?? [];
+  const totalCount = pantryItems.length;
   const setIsPantryQueryComplete = useSetIsPantryQueryComplete();
 
-  // Signals useDataPreloading that GetPantry has settled; resets on logout /
-  // home switch so the gate re-arms when pantry queries restart.
+  // Signals useDataPreloading that the pantry read has settled; resets on
+  // logout / home switch so the gate re-arms.
   useEffect(() => {
     if (!loading && hasValidPantryId) {
       setIsPantryQueryComplete(true);
@@ -182,36 +75,25 @@ export function usePantryQuery(
     }
   }, [loading, hasValidPantryId, setIsPantryQueryComplete]);
 
-  // DEV: log when pagination state changes for diagnosing blank frames / footer reappearance
   useEffect(() => {
     if (__DEV__) {
       logger.debug(
-        `📊 [Pantry] hasMore=${hasMore} totalCount=${totalCount} items=${pantryItems.length}`,
+        `📊 [Pantry] totalCount=${totalCount} items=${pantryItems.length}`,
       );
     }
-  }, [hasMore, totalCount, pantryItems.length]);
+  }, [totalCount, pantryItems.length]);
 
   return {
     state: {
       pantryItems,
-      pantryStorageLocations,
-      stats,
+      pantryStorageLocations: data?.storageLocations ?? [],
+      stats: data?.stats ?? null,
       totalCount,
       loading,
-      error,
-      // `errorPolicy: 'ignore'` leaves `data === undefined` on failure, but a
-      // preserved connection still counts as an answer — hence not `!!data`.
-      hasResult: data !== undefined || items.pageInfo !== undefined,
-      // No pantry to ask about yet — the same predicate that selects `skipToken`,
-      // so a screen classifying this cannot mistake "not asked" for "failed".
+      hasResult: data !== undefined,
+      // No pantry to ask about yet, so a screen cannot mistake "not asked" for "failed".
       skipped: shouldSkip,
-      hasMore,
-      isLoadingMore,
     },
-    actions: {
-      // A query skipped from mount has no variables, so a refetch would send none.
-      refetch: () => (shouldSkip ? Promise.resolve() : refetch()),
-      loadMore,
-    },
+    actions: { refetch },
   };
 }

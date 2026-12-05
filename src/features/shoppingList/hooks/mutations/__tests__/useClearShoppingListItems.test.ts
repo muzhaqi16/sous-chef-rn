@@ -5,7 +5,7 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { RemoveItemsFromShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { BulkRemoveItemsFromShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { alertService } from '#services/alertService';
 import { useClearShoppingListItems } from '../useClearShoppingListItems';
 
@@ -37,11 +37,11 @@ function createItem(overrides: Partial<TestClearItem> = {}): TestClearItem {
 }
 
 const clearing = ({ held = false }: { held?: boolean } = {}) =>
-  recordMock(RemoveItemsFromShoppingListDocument, {
+  recordMock(BulkRemoveItemsFromShoppingListDocument, {
     held,
     data: {
-      removeItemsFromShoppingList: {
-        __typename: 'RemoveItemsFromShoppingListPayload',
+      bulkRemoveItemsFromShoppingList: {
+        __typename: 'BulkRemoveItemsFromShoppingListPayload',
         summary: { total: 1, succeeded: 1, failed: 0, skipped: 0 },
         shoppingListItems: [{ id: 'item-1' }],
       },
@@ -49,13 +49,13 @@ const clearing = ({ held = false }: { held?: boolean } = {}) =>
   });
 
 const refusedClear = () =>
-  recordMock(RemoveItemsFromShoppingListDocument, {
+  recordMock(BulkRemoveItemsFromShoppingListDocument, {
     data: {
-      removeItemsFromShoppingList: {
+      bulkRemoveItemsFromShoppingList: {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'nope',
-        field: 'ids',
+        issues: [{ path: 'ids' }],
       },
     },
   }).mock;

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
-import { useIsScreenFocused } from '#hooks/utils/useIsScreenFocused';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
@@ -41,9 +40,6 @@ export interface CatalogDiscoveryResult {
   refresh: () => Promise<void>;
   pantryItems: PantryListItemNode[];
   hasPantryItems: boolean;
-  pantryHasMore: boolean;
-  pantryLoadingMore: boolean;
-  loadMorePantryItems: () => void;
   discoveryHasMore: boolean;
   loadMoreDiscovery: () => void;
 }
@@ -64,8 +60,8 @@ function shownOf(
       const page = byIngredients?.catalogRecipesByIngredients;
       return {
         page,
-        rows: (page?.edges ?? []).map(
-          (edge): RecipeRow => ({ source: 'pantry', edge }),
+        rows: (page?.matches ?? []).map(
+          (match): RecipeRow => ({ source: 'pantry', match }),
         ),
       };
     }
@@ -73,8 +69,8 @@ function shownOf(
       const page = random?.randomCatalogRecipes;
       return {
         page,
-        rows: (page?.edges ?? []).map(
-          (edge): RecipeRow => ({ source: 'random', hit: edge.node }),
+        rows: (page?.recipes ?? []).map(
+          (hit): RecipeRow => ({ source: 'random', hit }),
         ),
       };
     }
@@ -111,29 +107,18 @@ export function useCatalogDiscovery(
   const { currentHome } = useCurrentHome();
   const defaultPantry = defaultPantryOf(currentHome);
 
-  // The Recipes tab stays mounted hidden, so blurred the pantry watch is
-  // skipped and `usePreservedConnection` holds it.
-  const isFocused = useIsScreenFocused();
-
   const {
     state: {
       items: pantryItems,
       loading: pantryLoading,
       hasResult: pantryHasResult,
-      hasMore: pantryHasMore,
-      isLoadingMore: pantryLoadingMore,
     },
-    actions: { loadMore: loadMorePantryItems },
-  } = usePantryManagement(defaultPantry?.id, {
-    skip: !isFocused,
-    fetchPolicy: 'cache-first',
-  });
+  } = usePantryManagement(defaultPantry?.id);
 
   const ingredients = catalogIngredientNames(
     pantryItems.map(item => item.itemName),
   );
-  // A pantry that has answered keeps its items through a refetch or a next
-  // page, so only one that never has holds discovery back.
+  // Only a pantry not yet held holds discovery back.
   const pantryPending = pantryLoading && !pantryHasResult;
   // Random ideas are screened by the person's diet, so they wait for it: read
   // before the profile answers, they would be recipes the person avoids.
@@ -258,12 +243,6 @@ export function useCatalogDiscovery(
     refresh,
     pantryItems,
     hasPantryItems: pantryItems.length > 0,
-    pantryHasMore,
-    pantryLoadingMore,
-    // `usePagination` catches a failed page itself.
-    loadMorePantryItems: () => {
-      void loadMorePantryItems();
-    },
     discoveryHasMore,
     loadMoreDiscovery,
   };

@@ -49,7 +49,7 @@ import { storage } from '#store/deviceStorage';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { RefreshTokenDocument } from '#operations/auth/auth.generated';
 import { UpdateDeviceDocument } from '#operations/auth/device.generated';
-import { GetShoppingListsLiteDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import {
   noteAnsweredInLanguage,
   startAnswersForSwitch,
@@ -96,7 +96,7 @@ describe('LogoutCleanup', () => {
     });
 
     it('forgets which queries were answered since a language switch', async () => {
-      const asked = operationNameOf(GetShoppingListsLiteDocument);
+      const asked = operationNameOf(MyFeatureFlagsDocument);
       startAnswersForSwitch();
       noteAnsweredInLanguage(asked, { first: 20 });
 
@@ -161,7 +161,7 @@ describe('LogoutCleanup', () => {
       await whileSessionEnds(async () => {
         expect(
           LogoutCleanup.shouldSkipOperation(
-            operationNameOf(GetShoppingListsLiteDocument),
+            operationNameOf(MyFeatureFlagsDocument),
           ),
         ).toBe(true);
       });

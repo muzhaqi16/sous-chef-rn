@@ -1,6 +1,7 @@
 import { BatchStatus } from '#graphql/generated/schemaTypes';
 import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
+import { money } from '#/test-utils/fixtures/money';
 
 const batch = (
   overrides: Partial<PantryItemBatchFragment> & { id: string },
@@ -31,8 +32,8 @@ const batch = (
 describe('summarizeBatchPricing', () => {
   it('calls the rate an average once two priced batches back it', () => {
     const summary = summarizeBatchPricing([
-      batch({ id: 'b1', quantity: 5, costPerUnit: 0.59 }),
-      batch({ id: 'b2', quantity: 3, costPerUnit: 1 }),
+      batch({ id: 'b1', quantity: 5, costPerUnit: money(0.59) }),
+      batch({ id: 'b2', quantity: 3, costPerUnit: money(1) }),
     ]);
 
     expect(summary.isAveraged).toBe(true);
@@ -42,7 +43,7 @@ describe('summarizeBatchPricing', () => {
   it('does not call a single priced batch an average', () => {
     expect(
       summarizeBatchPricing([
-        batch({ id: 'b1', quantity: 5, costPerUnit: 0.59 }),
+        batch({ id: 'b1', quantity: 5, costPerUnit: money(0.59) }),
       ]).isAveraged,
     ).toBe(false);
   });
@@ -51,7 +52,7 @@ describe('summarizeBatchPricing', () => {
     // The server's totalCost covers only the priced batch, but its costPerUnit
     // spreads that over all 8 units — below anything actually paid.
     const summary = summarizeBatchPricing([
-      batch({ id: 'paid', quantity: 5, costPerUnit: 0.59 }),
+      batch({ id: 'paid', quantity: 5, costPerUnit: money(0.59) }),
       batch({ id: 'gifted', quantity: 3, costPerUnit: null }),
     ]);
 
@@ -70,17 +71,17 @@ describe('summarizeBatchPricing', () => {
 
   it('ignores batches that are no longer active', () => {
     const summary = summarizeBatchPricing([
-      batch({ id: 'b1', quantity: 5, costPerUnit: 0.59 }),
+      batch({ id: 'b1', quantity: 5, costPerUnit: money(0.59) }),
       batch({
         id: 'b2',
         quantity: 3,
-        costPerUnit: 1,
-        status: BatchStatus.Merged,
+        costPerUnit: money(1),
+        status: BatchStatus.Wasted,
       }),
       batch({
         id: 'b3',
         quantity: 2,
-        costPerUnit: 9,
+        costPerUnit: money(9),
         status: BatchStatus.Depleted,
       }),
     ]);
@@ -95,21 +96,21 @@ describe('summarizeBatchPricing', () => {
     const summary = summarizeBatchPricing([
       batch({
         id: 'b1',
-        costPerUnit: 0.59,
-        totalCost: 2.95,
+        costPerUnit: money(0.59),
+        totalCost: money(2.95),
         createdAt: '2026-08-01',
       }),
       batch({
         id: 'b2',
-        costPerUnit: 1,
-        totalCost: 3,
+        costPerUnit: money(1),
+        totalCost: money(3),
         createdAt: '2026-08-31',
       }),
     ]);
 
     expect(summary.lastPurchase).toEqual({
       date: '2026-08-31',
-      totalCost: 3,
+      totalCost: money(3),
     });
   });
 
@@ -127,8 +128,8 @@ describe('a batch recorded at zero cost', () => {
   // a sample. Treating it as UNPRICED makes a fully-known set look partial.
   it('counts as priced, not as unknown', () => {
     const summary = summarizeBatchPricing([
-      batch({ id: 'b1', quantity: 5, costPerUnit: 2 }),
-      batch({ id: 'b2', quantity: 1, costPerUnit: 0 }),
+      batch({ id: 'b1', quantity: 5, costPerUnit: money(2) }),
+      batch({ id: 'b2', quantity: 1, costPerUnit: money(0) }),
     ]);
 
     expect(summary.isRateDiluted).toBe(false);
@@ -136,7 +137,7 @@ describe('a batch recorded at zero cost', () => {
 
   it('still dilutes when a batch has no recorded cost at all', () => {
     const summary = summarizeBatchPricing([
-      batch({ id: 'b1', quantity: 5, costPerUnit: 2 }),
+      batch({ id: 'b1', quantity: 5, costPerUnit: money(2) }),
       batch({ id: 'b2', quantity: 1, costPerUnit: null }),
     ]);
 
@@ -151,19 +152,19 @@ describe('which acquisition is the newest', () => {
     const summary = summarizeBatchPricing([
       batch({
         id: 'older',
-        costPerUnit: 1,
-        totalCost: 10,
+        costPerUnit: money(1),
+        totalCost: money(10),
         createdAt: '2026-08-20',
       }),
       batch({
         id: 'newer',
-        costPerUnit: 2,
-        totalCost: 99,
+        costPerUnit: money(2),
+        totalCost: money(99),
         createdAt: '2026-08-20T00:00:00.500Z',
       }),
     ]);
 
-    expect(summary.lastPurchase?.totalCost).toBe(99);
+    expect(summary.lastPurchase?.totalCost?.amount).toBe(99);
   });
 
   it('does not move backwards when the newest batch is consumed', () => {
@@ -171,14 +172,14 @@ describe('which acquisition is the newest', () => {
     // did not happen — an earlier date and a smaller total than a moment ago.
     const older = batch({
       id: 'older',
-      costPerUnit: 1,
-      totalCost: 10,
+      costPerUnit: money(1),
+      totalCost: money(10),
       createdAt: '2026-08-01',
     });
     const newest = batch({
       id: 'newest',
-      costPerUnit: 2,
-      totalCost: 40,
+      costPerUnit: money(2),
+      totalCost: money(40),
       createdAt: '2026-08-28',
     });
 
@@ -189,7 +190,9 @@ describe('which acquisition is the newest', () => {
     ]);
 
     expect(after.lastPurchase?.date).toBe(before.lastPurchase?.date);
-    expect(after.lastPurchase?.totalCost).toBe(before.lastPurchase?.totalCost);
+    expect(after.lastPurchase?.totalCost).toEqual(
+      before.lastPurchase?.totalCost,
+    );
   });
 
   it('goes by the day the stock was bought, not the day it was recorded', () => {
@@ -197,8 +200,8 @@ describe('which acquisition is the newest', () => {
     const summary = summarizeBatchPricing([
       batch({
         id: 'receipt',
-        costPerUnit: 1.85,
-        totalCost: 1.85,
+        costPerUnit: money(1.85),
+        totalCost: money(1.85),
         createdAt: '2026-10-19T09:00:00Z',
         purchase: {
           __typename: 'Purchase',
@@ -209,8 +212,8 @@ describe('which acquisition is the newest', () => {
       }),
       batch({
         id: 'shop',
-        costPerUnit: 2,
-        totalCost: 4,
+        costPerUnit: money(2),
+        totalCost: money(4),
         createdAt: '2026-10-15T18:30:00Z',
         purchase: {
           __typename: 'Purchase',
@@ -223,7 +226,7 @@ describe('which acquisition is the newest', () => {
 
     expect(summary.lastPurchase).toMatchObject({
       date: '2026-10-15T18:30:00Z',
-      totalCost: 4,
+      totalCost: money(4),
     });
   });
 
@@ -231,8 +234,8 @@ describe('which acquisition is the newest', () => {
     const summary = summarizeBatchPricing([
       batch({
         id: 'b1',
-        costPerUnit: 2.99,
-        totalCost: 2.99,
+        costPerUnit: money(2.99),
+        totalCost: money(2.99),
         createdAt: '2026-10-19T09:00:00Z',
         purchase: {
           __typename: 'Purchase',

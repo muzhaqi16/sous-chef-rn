@@ -1,77 +1,54 @@
+import { ExpiryKind } from '#graphql/generated/schemaTypes';
 import {
-  recordMock,
+  landListSeed,
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { SoonestDatedItemDocument } from '../useSoonestDatedItem.generated';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { stackRow } from '#/test-utils/fixtures/pantryFixtures';
 import { useSoonestDatedItem } from '../useSoonestDatedItem';
 
-const soonest = (name: string | null) =>
-  recordMock(SoonestDatedItemDocument, {
-    data: {
-      pantry: {
-        id: 'pantry-1',
-        itemsConnection: {
-          edges: name
-            ? [{ node: { id: 'stack-1', item: { id: 'item-1', name } } }]
-            : [],
-        },
-      },
-    },
-  });
-
-// Its midnight watcher re-arms, which a drained clock would never finish.
 jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-11-10' }));
 
-beforeEach(() => {
-  jest.useFakeTimers();
+/** A stack of `name` held in pantry-1, dated `expiresOn` by the cook. */
+const dated = (id: string, name: string, expiresOn: string | null) => ({
+  ...stackRow('pantry-1', { id }),
+  item: { __typename: 'Item', id: `item-${id}`, version: 1, name },
+  expiresOn,
+  expiryKind: expiresOn ? ExpiryKind.Label : null,
 });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+holdListsInReplica();
 
 describe('useSoonestDatedItem', () => {
-  // The API refuses `expiringSoon` without the viewer's date, and a refused
-  // read names nothing, so the expiry ask would never come.
-  it('asks with the viewer’s date and names the food that expires first', async () => {
-    const lookup = soonest('Milk');
-    const { result } = renderHookWithApollo(
-      () => useSoonestDatedItem('pantry-1'),
-      { operationMocks: [lookup.mock] },
+  it('names the food that expires first', () => {
+    landListSeed([
+      dated('s-rice', 'Rice', '2026-11-20'),
+      dated('s-milk', 'Milk', '2026-11-12'),
+    ]);
+    const { result } = renderHookWithApollo(() =>
+      useSoonestDatedItem('pantry-1'),
     );
-
-    await drainTimers();
 
     expect(result.current).toBe('Milk');
-    expect(lookup.fired).toEqual([
-      expect.objectContaining({ pantryId: 'pantry-1', today: '2026-11-10' }),
-    ]);
   });
 
-  it('names nothing when nothing is dated', async () => {
-    const lookup = soonest(null);
-    const { result } = renderHookWithApollo(
-      () => useSoonestDatedItem('pantry-1'),
-      { operationMocks: [lookup.mock] },
+  it('names nothing when nothing is dated', () => {
+    landListSeed([dated('s-rice', 'Rice', null)]);
+    const { result } = renderHookWithApollo(() =>
+      useSoonestDatedItem('pantry-1'),
     );
 
-    await drainTimers();
-
-    expect(lookup.fired).toHaveLength(1);
     expect(result.current).toBeNull();
   });
 
-  it('asks nothing without a pantry, or while skipped', () => {
-    const lookup = soonest('Milk');
-    renderHookWithApollo(() => useSoonestDatedItem(undefined), {
-      operationMocks: [lookup.mock],
-    });
-    renderHookWithApollo(
-      () => useSoonestDatedItem('pantry-1', { skip: true }),
-      { operationMocks: [lookup.mock] },
+  it('names nothing without a pantry, or while skipped', () => {
+    landListSeed([dated('s-milk', 'Milk', '2026-11-12')]);
+    const none = renderHookWithApollo(() => useSoonestDatedItem(undefined));
+    const skipped = renderHookWithApollo(() =>
+      useSoonestDatedItem('pantry-1', { skip: true }),
     );
 
-    expect(lookup.fired).toEqual([]);
+    expect(none.result.current).toBeNull();
+    expect(skipped.result.current).toBeNull();
   });
 });

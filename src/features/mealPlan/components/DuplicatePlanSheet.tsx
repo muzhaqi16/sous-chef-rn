@@ -11,7 +11,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { addDays, differenceInDays, parseISO } from 'date-fns';
 import { FormInput } from '#components/atoms/FormInput';
 import { Icon } from '#components/atoms/Icon';
-import type { MealPlanDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
+import type { MealPlanRow } from '#entities/mealPlan/mealPlanRows.generated';
 import { Text } from '#components/atoms/Text';
 import {
   formatMonthDay,
@@ -28,7 +28,7 @@ import {
 } from './duplicatePlanFormConfig';
 
 /** The copy's first and last day: as many days as the plan, after it ends. */
-const copyRange = (mealPlan: MealPlanDisplayFragment, offset: number) => {
+const copyRange = (mealPlan: MealPlanRow, offset: number) => {
   const duration =
     !mealPlan.startDate || !mealPlan.endDate
       ? 7
@@ -44,7 +44,7 @@ const copyRange = (mealPlan: MealPlanDisplayFragment, offset: number) => {
 
 interface DuplicatePlanSheetProps {
   visible: boolean;
-  mealPlan: MealPlanDisplayFragment | null;
+  mealPlan: MealPlanRow | null;
   onClose: () => void;
   onDuplicate: (input: {
     mealPlanId: string;
@@ -58,7 +58,7 @@ interface DuplicatePlanSheetProps {
 type DuplicatePlanFormProps = Omit<
   DuplicatePlanSheetProps,
   'visible' | 'mealPlan'
-> & { mealPlan: MealPlanDisplayFragment };
+> & { mealPlan: MealPlanRow };
 
 const DuplicatePlanForm: React.FC<DuplicatePlanFormProps> = ({
   mealPlan,

@@ -87,11 +87,11 @@ export function useStaplesSelection() {
         const [added, removed] = await Promise.all([
           Promise.all(
             toAdd.map(item =>
-              // No unit: the server picks the one the pantry or the food
-              // is usually tracked in, never a recipe measure.
+              // One in no unit: the server picks the one the pantry or the
+              // food is usually tracked in, never a recipe measure.
               pantry.addItem(item.name, {
                 item: { id: item.id },
-                quantity: null,
+                amount: { measured: { quantity: 1 } },
                 storage: {
                   storageState: groupOf(item.storageState),
                   condition: ItemCondition.Good,

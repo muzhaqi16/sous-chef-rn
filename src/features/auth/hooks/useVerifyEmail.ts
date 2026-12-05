@@ -8,7 +8,7 @@ import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useUserId } from '#store/useAppStore';
-import { SignedInEmailVerificationDocument } from '#features/auth/hooks/useVerifyEmail.generated';
+import { rereadAccountRow } from '#entities/user/accountRow';
 
 /**
  * `refused`: the server ruled against this code or link, so the reader can act
@@ -39,19 +39,14 @@ export function useVerifyEmail() {
   const client = useApolloClient();
   const signedInUserId = useUserId();
 
-  // The signed-in account, when the server holds it verified now.
+  // The signed-in account, when the server holds it verified now. A failed
+  // read cannot show the account verified.
   const verifiedSignedInUserId = async (): Promise<string | null> => {
     if (!signedInUserId) return null;
-    // A failed read, resolved or thrown, cannot show the account verified.
-    const read = await client
-      .query({
-        query: SignedInEmailVerificationDocument,
-        fetchPolicy: 'network-only',
-      })
-      .catch((error: unknown) => ({ data: undefined, error }));
-    if (read.error) return null;
-    const me = read.data?.me;
-    return me?.id === signedInUserId && me.emailVerified ? me.id : null;
+    const account = await rereadAccountRow(client);
+    return account?.id === signedInUserId && account.emailVerified
+      ? account.id
+      : null;
   };
 
   return {

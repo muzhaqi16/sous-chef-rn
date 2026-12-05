@@ -5,6 +5,8 @@ import { screen } from '@testing-library/react-native';
 import { GraphQLError } from 'graphql';
 import { t } from '#i18n';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
+import type { CurrencyAmount } from '#graphql/generated/schemaTypes';
+import { money } from '#/test-utils/fixtures/money';
 import type { MockFor } from '#/test-utils/apolloMockProvider';
 import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
@@ -51,10 +53,9 @@ type PurchaseNode = {
   purchaseDate: string;
   quantity: number;
   // Nullable, as the schema has them: a price nobody observed is withheld,
-  // not reported as zero.
-  unitPrice: number | null;
-  totalPrice: number | null;
-  currency: { __typename: 'Currency'; id: string; code: string };
+  // not reported as zero. Each is in its own currency.
+  unitPrice: CurrencyAmount | null;
+  totalPrice: CurrencyAmount | null;
   unitSymbol: string;
   // Null once the buyer's account is gone; the purchase stays the home's.
   purchasedBy: {
@@ -111,14 +112,13 @@ const purchase: PurchaseNode = {
   id: 'p1',
   purchaseDate: '2026-01-15T10:00:00Z',
   quantity: 2,
-  unitPrice: 2.5,
-  totalPrice: 5,
-  currency: { __typename: 'Currency', id: 'c1', code: 'USD' },
+  unitPrice: money(2.5),
+  totalPrice: money(5),
   unitSymbol: 'kg',
   purchasedBy: purchaser('Sam'),
 };
 
-// The shape a failure takes on this query: every hop from `Purchase.currency`
+// The shape a failure takes on this query: every hop from `Purchase.purchaseDate`
 // up through `node!` → `edges!` → `purchasesConnection!` is non-null, so one
 // field error nulls `shoppingListItem` and the screen gets an error alongside
 // a response that contains nothing. Empty and failed must not render alike.
@@ -131,7 +131,7 @@ const failingMock: MockFor<typeof GetItemPurchaseHistoryDocument> = {
     data: { shoppingListItem: null },
     errors: [
       new GraphQLError(
-        'Cannot return null for non-nullable field Purchase.currency.',
+        'Cannot return null for non-nullable field Purchase.purchaseDate.',
       ),
     ],
   },
@@ -243,8 +243,8 @@ describe('PurchaseHistoryScreen', () => {
       ...purchase,
       id: 'p3',
       quantity: 1,
-      unitPrice: 5,
-      totalPrice: 5,
+      unitPrice: money(5),
+      totalPrice: money(5),
     };
     renderWithApollo(<PurchaseHistoryScreen route={route} />, {
       operationMocks: [historyMock([single])],
@@ -264,7 +264,6 @@ describe('PurchaseHistoryScreen', () => {
       quantity: 1,
       unitPrice: null,
       totalPrice: null,
-      currency: { __typename: 'Currency', id: 'c1', code: 'USD' },
       unitSymbol: 'kg',
       purchasedBy: purchaser('Sam'),
     };
@@ -284,9 +283,8 @@ describe('PurchaseHistoryScreen', () => {
       id: 'p3',
       purchaseDate: '2026-02-01T10:00:00Z',
       quantity: 1,
-      unitPrice: 0,
-      totalPrice: 0,
-      currency: { __typename: 'Currency', id: 'c1', code: 'USD' },
+      unitPrice: money(0),
+      totalPrice: money(0),
       unitSymbol: 'kg',
       purchasedBy: purchaser('Sam'),
     };
@@ -347,24 +345,21 @@ describe('PurchaseHistoryScreen', () => {
   });
 
   it('shows the spend in each currency apart, never added together', async () => {
-    // Its own id: a Currency is normalized by id, so sharing one would make
-    // both purchases the same currency.
-    const euro: PurchaseNode['currency'] = {
-      __typename: 'Currency',
-      id: 'c2',
-      code: 'EUR',
-    };
     renderWithApollo(<PurchaseHistoryScreen route={route} />, {
       operationMocks: [
         historyMock([
           purchase,
-          { ...purchase, id: 'p6', unitPrice: 1.5, totalPrice: 3 },
+          {
+            ...purchase,
+            id: 'p6',
+            unitPrice: money(1.5),
+            totalPrice: money(3),
+          },
           {
             ...purchase,
             id: 'p7',
-            unitPrice: 2,
-            totalPrice: 4,
-            currency: euro,
+            unitPrice: money(2, 'EUR'),
+            totalPrice: money(4, 'EUR'),
           },
         ]),
       ],

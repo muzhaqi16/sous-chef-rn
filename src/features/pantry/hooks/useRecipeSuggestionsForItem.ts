@@ -12,7 +12,7 @@ const SUGGESTION_COUNT = 5;
 const SUGGESTIONS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type ItemRecipeSuggestion =
-  CatalogRecipesForItemQuery['catalogRecipesByIngredients']['edges'][number]['node'];
+  CatalogRecipesForItemQuery['catalogRecipesByIngredients']['matches'][number]['recipe'];
 
 export interface UseRecipeSuggestionsForItemResult {
   suggestedRecipes: ItemRecipeSuggestion[];
@@ -51,9 +51,9 @@ export function useRecipeSuggestionsForItem(
     undefined,
     ingredients.join('\n'),
   );
-  const suggestedRecipes = (held?.catalogRecipesByIngredients.edges ?? []).map(
-    edge => edge.node,
-  );
+  const suggestedRecipes = (
+    held?.catalogRecipesByIngredients.matches ?? []
+  ).map(match => match.recipe);
   const recipesState = useDataState({
     loading,
     error,

@@ -1,39 +1,33 @@
-import { gql } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import {
+  landPlans,
+  planRow,
+  recipeDinner,
+} from '#/test-utils/fixtures/mealPlanFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { CreateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
+import { heldPlanMeals } from '#features/mealPlan/offline/useRowMealPlans';
 import { MealType } from '#graphql/generated/schemaTypes';
 import { useMealPlanItemActions } from '../useMealPlanItemActions';
 
 const PLAN_ID = 'plan-1';
 const HELD_ID = 'held-meal-1';
+const DAY = '2026-09-29';
 
-// Selected with its paging arguments, as every reader of a loaded plan does.
-const PLAN_MEALS = gql`
-  fragment TestConvergedPlanMeals on MealPlan {
-    id
-    mealPlanItemsConnection(first: $mealsFirst, after: $mealsAfter) {
-      edges {
-        node {
-          id
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
-`;
+beforeEach(() => {
+  openReplicaForSeeds();
+});
 
-type PlanMeals = {
-  mealPlanItemsConnection: { edges: Array<{ node: { id: string } }> };
-};
+afterEach(() => {
+  dropReplicaForSeeds();
+});
 
 /**
  * A recipe meal is unique on (plan, date, meal type, recipe): adding one the
@@ -41,49 +35,46 @@ type PlanMeals = {
  */
 describe('adding a recipe meal the plan already holds', () => {
   it('withdraws the minted meal and shows only the held one', async () => {
-    const cache = makeCache();
-    const planCacheId = cache.identify({ __typename: 'MealPlan', id: PLAN_ID });
-    seedFragment(cache, {
-      id: planCacheId,
-      fragment: PLAN_MEALS,
-      data: {
-        __typename: 'MealPlan',
-        id: PLAN_ID,
-        mealPlanItemsConnection: {
-          __typename: 'MealPlanItemConnection',
-          edges: [
-            {
-              __typename: 'MealPlanItemEdge',
-              node: { __typename: 'MealPlanItem', id: HELD_ID },
-            },
-          ],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-        },
-      },
-    });
+    landPlans(
+      [
+        planRow({
+          id: PLAN_ID,
+          startDate: '2026-09-28',
+          endDate: '2026-10-04',
+        }),
+      ],
+      [
+        recipeDinner({
+          id: HELD_ID,
+          mealPlanId: PLAN_ID,
+          date: DAY,
+          recipe: { __typename: 'Recipe', version: 1, id: 'recipe-1' },
+        }),
+      ],
+    );
     const create = recordMock(CreateMealPlanItemDocument, {
       data: {
         createMealPlanItem: {
           __typename: 'CreateMealPlanItemPayload',
-          mealPlanItem: { __typename: 'MealPlanItem', id: HELD_ID },
+          mealPlanItem: {
+            __typename: 'MealPlanItem',
+            id: HELD_ID,
+            mealPlanId: PLAN_ID,
+            date: DAY,
+          },
         },
       },
     });
-    const { result } = renderHookWithApollo(
-      () => useMealPlanItemActions(PLAN_ID),
-      { operationMocks: [create.mock], cache },
-    );
+    const { result } = renderHookWithApollo(() => useMealPlanItemActions(), {
+      operationMocks: [create.mock],
+    });
 
     await act(async () => {
       await result.current.createItem({
         mealPlanId: PLAN_ID,
         meal: { recipeId: 'recipe-1' },
         mealType: MealType.Dinner,
-        date: '2026-09-29',
+        date: DAY,
       });
     });
 
@@ -91,14 +82,7 @@ describe('adding a recipe meal the plan already holds', () => {
     const mintedId = (sent?.input as { id: string } | undefined)?.id;
     expect(mintedId).toBeDefined();
     expect(mintedId).not.toBe(HELD_ID);
-    const plan = cache.readFragment<PlanMeals>({
-      id: planCacheId,
-      fragment: PLAN_MEALS,
-    });
-    // One edge for the held meal: not a second one, and none for the minted.
-    expect(
-      plan?.mealPlanItemsConnection.edges.map(({ node }) => node.id),
-    ).toEqual([HELD_ID]);
-    expect(cache.extract()[`MealPlanItem:${mintedId}`]).toBeUndefined();
+    // The held meal once, and none for the minted.
+    expect(heldPlanMeals(PLAN_ID).map(meal => meal.id)).toEqual([HELD_ID]);
   });
 });

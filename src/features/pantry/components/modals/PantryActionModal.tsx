@@ -18,7 +18,6 @@ import { useOpening } from '#hooks/ui/useOpening';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import type { UnitLabelSource } from '#utils/formatQuantity';
-import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 import { DataStateView } from '#components/organisms/DataStateView';
 import type { PantryActionModal_PantryItemFragment } from './PantryActionModal.generated';
 import { usePantryActionItem } from '#features/pantry/components/modals/usePantryActionItem';
@@ -119,7 +118,6 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
     currentQuantityLabel ?? t('pantryAction.availableDefault');
   const {
     pantryItem,
-    loading: itemQueryLoading,
     state: itemState,
     retry: retryItem,
   } = usePantryActionItem(pantryItemId);
@@ -329,12 +327,6 @@ const PantryActionFrame: React.FC<PantryActionFrameProps> = ({
       )}
 
       {renderForm(held, pantryItem)}
-
-      {!pantryItem && itemQueryLoading ? (
-        <View style={commonStyles.bottomSheetLoading}>
-          <ThemedActivityIndicator />
-        </View>
-      ) : null}
 
       {itemState === 'error' || itemState === 'offline' ? (
         <DataStateView state={itemState} onRetry={retryItem} />

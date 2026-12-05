@@ -54,7 +54,7 @@ const mergedAdd = () =>
         __typename: 'AddItemsToShoppingListPayload',
         results: [
           {
-            __typename: 'BatchAddShoppingListItemResult',
+            __typename: 'AddShoppingListItemOutcome',
             index: 0,
             success: true,
             item: {

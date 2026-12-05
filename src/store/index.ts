@@ -243,13 +243,11 @@ const PERSISTED_KEYS = classifyKeys(
   'cachedUnits',
   'cachedCategories',
   'cachedBrands',
-  'cachedStores',
   // Usage LRU, not a fetched catalog slice — hence no freshness stamp.
   'cachedItemSuggestions',
   'lastUnitsFetchedAt',
   'lastCategoriesFetchedAt',
   'lastBrandsFetchedAt',
-  'lastStoresFetchedAt',
 
   // Tutorials, per account: hints seen, login count, the Getting started
   // card, the unasked-tip clock, the push ask, tours met on another device and

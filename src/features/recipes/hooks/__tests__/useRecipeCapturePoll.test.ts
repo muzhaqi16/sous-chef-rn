@@ -75,13 +75,18 @@ describe('useRecipeCapturePoll', () => {
       operationMocks: answerAtOnce([
         answering({
           status: RecipeCaptureStatus.Saved,
-          recipe: { id: 'recipe-1', name: 'Miso salmon' },
+          recipe: { id: 'recipe-1' },
+          draft: { name: 'Miso salmon' },
         }).mock,
       ]),
     });
 
     await settle();
-    expect(mockToastSuccess).toHaveBeenCalled();
+    // Named by the title read: the device does not hold the recipe yet.
+    expect(mockToastSuccess).toHaveBeenCalledWith(
+      expect.stringContaining('Miso salmon'),
+      expect.anything(),
+    );
     expect(useRecipeCaptureStore.getState()).toMatchObject({
       entries: [],
       held: [expect.objectContaining({ recipeId: 'recipe-1' })],
@@ -104,7 +109,8 @@ describe('useRecipeCapturePoll', () => {
     });
     const settled = answering({
       status: RecipeCaptureStatus.Saved,
-      recipe: { id: 'recipe-1', name: 'Miso salmon' },
+      recipe: { id: 'recipe-1' },
+      draft: { name: 'Miso salmon' },
     });
     renderHookWithApollo(() => useRecipeCapturePoll(entry()), {
       operationMocks: answerAtOnce([inFlight.mock, settled.mock]),

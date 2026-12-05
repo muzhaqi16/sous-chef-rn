@@ -1,22 +1,20 @@
 import React from 'react';
-import { useTranslation } from '#i18n';
 import type { MealType } from '#graphql/generated/schemaTypes';
 import { MonthCalendar } from '#components/molecules/MonthCalendar';
-import { AlertBanner } from '#components/molecules/AlertBanner';
 import { CalendarToggleBar } from '#features/mealPlan/components/CalendarToggleBar';
 import { DayMealList } from '#features/mealPlan/components/DayMealList';
 import { NutritionSummaryCard } from '#features/mealPlan/components/NutritionSummaryCard';
 import { WeekStrip } from '#features/mealPlan/components/WeekStrip';
 import type { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
+import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { useMealPlanCalendar } from '#features/mealPlan/hooks/useMealPlanCalendar';
-import type { ActiveMealPlan } from '#features/mealPlan/screens/useActiveMealPlan';
 import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
-import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 interface MealPlanDayViewProps {
-  plan: ActiveMealPlan;
+  /** What the server computes over the plan, read online. */
+  figures: MealPlanFigures;
   calendar: ReturnType<typeof useMealPlanCalendar>;
-  day: ReturnType<typeof useDailyMeals<ActiveMealPlan['items'][number]>>;
+  day: ReturnType<typeof useDailyMeals>;
   items: MealPlanItemHandlers;
   /** Absent where the user may not change the plan. */
   onAddMeal: ((mealType?: MealType) => void) | undefined;
@@ -26,7 +24,7 @@ interface MealPlanDayViewProps {
 
 /** The plan's calendar, week or month, over the selected day's meals. */
 export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
-  plan,
+  figures,
   calendar,
   day,
   items,
@@ -34,7 +32,6 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
   refreshing,
   onRefresh,
 }) => {
-  const { t } = useTranslation();
   const canEdit = !!onAddMeal;
   const isMonth = calendar.viewMode === 'month';
 
@@ -72,6 +69,7 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         selectedDate={calendar.selectedDate}
         dailyMeals={day.dailyMeals}
         isEmpty={day.isEmpty}
+        pantryUpdated={mealId => figures.usedPantryItemsOf(mealId).length > 0}
         onToggleCompleted={canEdit ? items.toggle : undefined}
         onItemPress={items.open}
         onDeleteItem={canEdit ? items.remove : undefined}
@@ -79,26 +77,12 @@ export const MealPlanDayView: React.FC<MealPlanDayViewProps> = ({
         refreshing={refreshing}
         onRefresh={onRefresh}
         listHeader={
-          <>
-            {plan.mealsIncomplete ? (
-              <AlertBanner
-                variant="warning"
-                icon="cloud-offline-outline"
-                iconLibrary="Ionicons"
-                title={t('mealPlanMain.mealsIncompleteTitle')}
-                subtitle={t('mealPlanMain.mealsIncompleteBody')}
-                onPress={plan.retryRemainingMeals}
-                showChevron={false}
-                testID={mealPlanTestIDs.mealsIncomplete}
-              />
-            ) : null}
-            {plan.nutritionSummary ? (
-              <NutritionSummaryCard
-                nutritionSummary={plan.nutritionSummary}
-                nutritionGoalProgress={plan.mealPlan?.nutritionGoalProgress}
-              />
-            ) : null}
-          </>
+          figures.nutritionSummary || figures.state === 'offline' ? (
+            <NutritionSummaryCard
+              nutritionSummary={figures.nutritionSummary}
+              nutritionGoalProgress={figures.nutritionGoalProgress}
+            />
+          ) : null
         }
       />
     </>

@@ -4,10 +4,7 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { useAddShoppingItem } from '../useAddShoppingItem';
-import {
-  addLocalShoppingListItem,
-  createLocalShoppingListItem,
-} from '#entities/shoppingList/items';
+import { createLocalShoppingListItem } from '#entities/shoppingList/items';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
@@ -31,19 +28,10 @@ const addItemMock = () =>
     },
   });
 
-jest.mock('#entities/shoppingList/connections', () => ({
-  ...jest.requireActual('#entities/shoppingList/connections'),
-  // A leaf cache writer, stubbed so the hook runs without a live cache.
-  addNewItemToShoppingListCache: jest.fn(),
-}));
-
 jest.mock('#entities/shoppingList/items', () => {
   const actual = jest.requireActual('#entities/shoppingList/items');
   return {
     ...actual,
-    // Leaf cache writers are stubbed so the hook runs without a live cache;
-    // the keep/withdraw decision stays production's.
-    addLocalShoppingListItem: jest.fn(),
     // Signature: (id, fields) => entity (the cuid is baked straight in).
     createLocalShoppingListItem: jest.fn(
       (id: string, fields: { itemName?: string }) => ({
@@ -74,7 +62,7 @@ describe('useAddShoppingItem', () => {
     expect(typeof result.current.addItem).toBe('function');
   });
 
-  it('writes the new item PERMANENTLY with a client-minted cuid id BEFORE firing the mutation (Pattern B / local-first)', async () => {
+  it('sends the new line under a client-minted cuid id', async () => {
     const created = addItemMock();
     const { result } = renderHookWithApollo(
       () => useAddShoppingItem({ listId: 'list-1' }),
@@ -85,17 +73,11 @@ describe('useAddShoppingItem', () => {
       await result.current.addItem({ itemName: 'Milk', quantity: 2 });
     });
 
-    // The optimistic item was written with a real cuid2 id (the row's PK).
-    expect(addLocalShoppingListItem).toHaveBeenCalledTimes(1);
-    const writtenItem = (addLocalShoppingListItem as jest.Mock).mock
-      .calls[0][2];
-    // Matches the server id validator (cuid2 or legacy cuid v1 / 24-char hex).
-    expect(writtenItem.id).toMatch(
-      /^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/,
-    );
-
-    // The create mutation was then fired.
     expect(created.fired).toHaveLength(1);
+    const [fired] = created.fired;
+    const [line] = (fired?.input as { items: { id: string }[] }).items;
+    // Matches the server id validator (cuid2 or legacy cuid v1 / 24-char hex).
+    expect(line?.id).toMatch(/^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/);
   });
 
   it('sends the typed name inline under a minted item id, which the row names at once', async () => {
@@ -216,7 +198,7 @@ describe('useAddShoppingItem', () => {
       await result.current.addItem({ itemName: 'Milk' });
     });
 
-    expect(addLocalShoppingListItem).not.toHaveBeenCalled();
+    expect(createLocalShoppingListItem).not.toHaveBeenCalled();
     expect(created.fired).toHaveLength(0);
   });
 });

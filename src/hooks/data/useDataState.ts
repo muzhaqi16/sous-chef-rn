@@ -5,8 +5,16 @@ import { useOfflineAwareError } from '#hooks/app/useOfflineAwareError';
  * The states a data-backed screen can be in. NOT interchangeable: collapsing
  * `'error'` into `'empty'` tells someone their recipe book is empty when the
  * request merely failed, then offers to recreate what they already own.
+ * `'unavailable'` is no query's: the device's store did not open
+ * (`useReplicaState`).
  */
-export type DataState = 'loading' | 'error' | 'offline' | 'empty' | 'ready';
+export type DataState =
+  | 'loading'
+  | 'error'
+  | 'offline'
+  | 'empty'
+  | 'ready'
+  | 'unavailable';
 
 interface DataStateInput {
   /** The query is in flight. */

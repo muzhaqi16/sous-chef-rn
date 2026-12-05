@@ -43,7 +43,7 @@ export function useCreatePantry() {
     const inputs: CreatePantryInputs = { pantry: input, today };
 
     let result: CreatePantryOutcome['result'] = {};
-    const settled = await createPantry.send({ input, today }, inputs, {
+    const settled = await createPantry.send({ input }, inputs, {
       run: async (mutate, write) => {
         const answer = await mutate(write);
         result = answer;

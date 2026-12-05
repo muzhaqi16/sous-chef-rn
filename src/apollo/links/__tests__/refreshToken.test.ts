@@ -164,8 +164,10 @@ describe('refreshToken', () => {
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-access-token',
-            refreshToken: 'new-refresh-token',
+            session: {
+              accessToken: 'new-access-token',
+              refreshToken: 'new-refresh-token',
+            },
           },
         },
       });
@@ -201,8 +203,10 @@ describe('refreshToken', () => {
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-token',
-            refreshToken: 'new-refresh',
+            session: {
+              accessToken: 'new-token',
+              refreshToken: 'new-refresh',
+            },
           },
         },
       });
@@ -263,8 +267,10 @@ describe('refreshToken', () => {
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: null,
-            refreshToken: null,
+            session: {
+              accessToken: null,
+              refreshToken: null,
+            },
           },
         },
       });
@@ -291,8 +297,10 @@ describe('refreshToken', () => {
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-access-token',
-            refreshToken: 'new-refresh-token',
+            session: {
+              accessToken: 'new-access-token',
+              refreshToken: 'new-refresh-token',
+            },
           },
         },
       });
@@ -481,8 +489,10 @@ describe('refreshToken', () => {
             data: {
               refresh: {
                 __typename: 'RefreshTokenPayload',
-                accessToken: 'access-from-successor',
-                refreshToken: 'refresh-after-successor',
+                session: {
+                  accessToken: 'access-from-successor',
+                  refreshToken: 'refresh-after-successor',
+                },
               },
             },
           });
@@ -615,8 +625,10 @@ describe('refreshToken', () => {
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-access-token',
-            refreshToken: 'new-refresh-token',
+            session: {
+              accessToken: 'new-access-token',
+              refreshToken: 'new-refresh-token',
+            },
           },
         },
       });
@@ -777,8 +789,10 @@ describe('refreshToken', () => {
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'proactive-new-token',
-            refreshToken: 'proactive-new-refresh',
+            session: {
+              accessToken: 'proactive-new-token',
+              refreshToken: 'proactive-new-refresh',
+            },
           },
         },
       });
@@ -831,8 +845,10 @@ describe('refreshToken', () => {
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'new-token',
-            refreshToken: 'new-refresh',
+            session: {
+              accessToken: 'new-token',
+              refreshToken: 'new-refresh',
+            },
           },
         },
       });
@@ -868,8 +884,10 @@ describe('refreshToken', () => {
         data: {
           refresh: {
             __typename: 'RefreshTokenPayload',
-            accessToken: 'rotated-token',
-            refreshToken: 'rotated-refresh',
+            session: {
+              accessToken: 'rotated-token',
+              refreshToken: 'rotated-refresh',
+            },
           },
         },
       });
@@ -949,8 +967,10 @@ describe('refreshToken', () => {
       data: {
         refresh: {
           __typename: 'RefreshTokenPayload',
-          accessToken: 'rotated-token',
-          refreshToken: 'rotated-refresh',
+          session: {
+            accessToken: 'rotated-token',
+            refreshToken: 'rotated-refresh',
+          },
         },
       },
     };

@@ -1,6 +1,7 @@
 import type { ApolloCache } from '@apollo/client';
 import { localFirstFragment } from '#apollo/utils/localFirstFields';
 import { isRecord } from '#utils/isRecord';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import type { QueuedMutation } from './types';
 
 const stringIn = (source: unknown, field: string): string | undefined => {
@@ -54,9 +55,12 @@ export function nameOfRows(
   type: string | null,
 ): string | undefined {
   if (ids.length === 0) return undefined;
-  const rows = type
+  // Rows the replica holds are read there; Apollo's cache holds the rest.
+  const writes = heldReplicaWrites();
+  const fromCache = type
     ? ids.map(id => storedRow(cache, type, id))
     : scannedRows(cache, ids);
+  const rows = ids.map((id, at) => writes?.heldRow(id, type) ?? fromCache[at]);
   const names = rows.flatMap(row => nameIn(row) ?? []);
   return names.length > 0 ? names.join(', ') : undefined;
 }

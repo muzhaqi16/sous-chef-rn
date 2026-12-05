@@ -53,92 +53,17 @@ query PreviewPantryItemUnitChange($input: PreviewPantryItemUnitChangeInput!) {
   }
 }
 
-# Every stack field the change re-denominates. The batches and the usage
-# summary, each restated in the new unit, come with it.
-fragment usePantryUnitChange_pantryItem on PantryItem {
-  id
-  version
-  updatedAt
-  quantity
-  heldQuantity
-  displayAmount {
-    quantity
-    localizedSymbol
-    fraction
-    unit {
-      id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-    }
-  }
-  unit {
-    id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
-    displayAsFraction
-  }
-  netWeight
-  remainingNetWeight
-  netWeightUnit {
-    id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-  }
-  minQuantity
-  restockQuantity
-  isLowStock
-  activeBatchCount
-  remainingPortions
-  lastUsedAt
-  totalCost
-  purchase {
-    version
-    id
-    purchaseDate
-    totalPrice
-    quantity
-  }
-}
-
-mutation ChangePantryItemUnit(
-  $input: ChangePantryItemUnitInput!
-  $today: LocalDate!
-  $batchesFirst: Int = 100
-) {
+# The stack, its batches and its location reach the pantry's rows through
+# the feed; the answer restates only the usage summary, which is read online.
+mutation ChangePantryItemUnit($input: ChangePantryItemUnitInput!) {
   changePantryItemUnit(input: $input) {
     __typename
     ... on ChangePantryItemUnitPayload {
       converged
-      storageLocation {
+      pantryItem {
         version
         id
-        ...StorageLocationReaders
-      }
-      pantryItem {
-        id
-        ...PantryItemReaders
-        ...usePantryUnitChange_pantryItem
         ...restatedStack_usage
-      }
-      pantry {
-        id
-        ...PantryReaders
-      }
-      # GetPantryItemBatches' page, at its size.
-      batchesConnection(first: $batchesFirst) {
-        ...writeRestatedBatches_page
       }
     }
     ... on Error {
@@ -151,7 +76,9 @@ mutation ChangePantryItemUnit(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

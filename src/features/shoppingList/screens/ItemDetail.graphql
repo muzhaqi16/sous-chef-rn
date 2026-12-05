@@ -16,7 +16,10 @@ fragment ItemDetail_shoppingListItem on ShoppingListItem {
   createdAt
   updatedAt
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   storeInfo {
     preferredStore {
@@ -47,7 +50,10 @@ fragment ItemDetail_shoppingListItem on ShoppingListItem {
     isPurchased
     movedToPantryAt
     purchasedQuantity
-    purchasedPrice
+    purchasedPrice {
+      amount
+      currencyCode
+    }
     purchaseDate
     purchasedBy {
       id

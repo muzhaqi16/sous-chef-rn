@@ -1,5 +1,6 @@
 import type { ApolloCache } from '@apollo/client';
 import { announceHouseholdLeft } from '#apollo/refetchEvents';
+import { safeEvict } from '#apollo/utils/cacheUpdaters';
 import { dropHome } from './dropHome';
 
 /**
@@ -8,7 +9,9 @@ import { dropHome } from './dropHome';
  * selected in its place, or null when the selection stayed.
  */
 export function forgetHome(cache: ApolloCache, homeId: string): string | null {
-  const next = dropHome(cache, homeId);
+  // What Apollo still holds of it online, its purchases and invites.
+  safeEvict(cache, 'Home', homeId);
+  const next = dropHome(homeId);
   announceHouseholdLeft();
   return next;
 }

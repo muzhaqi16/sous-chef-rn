@@ -61,8 +61,9 @@ async function deviceCredentialIsLive(
       fetchPolicy: 'no-cache',
       context: { signInToken, skipRetryLink: true, oneShot: true },
     });
-    if (!listed.data) return null;
-    return listed.data.deviceCredentials.some(
+    const me = listed.data?.me;
+    if (!me) return null;
+    return me.deviceCredentials.some(
       credential => credential.deviceId === deviceId,
     );
   } catch (error) {
@@ -255,8 +256,9 @@ async function revokeDeviceCredentialForThisDevice(): Promise<boolean> {
       context: { allowDuringLogout: true, oneShot: true },
     });
     // A failed listing resolves with no data; it is not "nothing to revoke".
-    if (!listed.data) return false;
-    const mine = listed.data.deviceCredentials.find(
+    const me = listed.data?.me;
+    if (!me) return false;
+    const mine = me.deviceCredentials.find(
       credential => credential.deviceId === deviceId,
     );
     if (!mine) return true;

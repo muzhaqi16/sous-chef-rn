@@ -36,6 +36,11 @@ import {
 } from '#operations/auth/auth.generated';
 import { ensureDeviceId } from '#services/auth/deviceId';
 import {
+  Account_RowFragmentDoc,
+  type Account_RowFragment,
+} from '#entities/user/account.generated';
+import { landAccountAnswer } from '#entities/user/accountRow';
+import {
   deviceRegionCurrency,
   isUnchosenCurrency,
 } from '#domain/regionCurrency';
@@ -55,20 +60,11 @@ import {
 
 // --- Store bootstrap (pre-populate Zustand from auth response) ---
 
+// The home's default pantry is picked from its rows once the feed reads them
+// in (`useDefaultHome`).
 function bootstrapUserStore(user: LoginUserFragment): void {
-  const storeState = useStore.getState();
   if (user.defaultHomeId) {
-    const pantries = user.defaultHome?.pantriesConnection.edges;
-    const defaultPantry =
-      pantries?.find(e => e.node.isDefault)?.node ?? pantries?.[0]?.node;
-    const pantryId = defaultPantry?.id ?? null;
-
-    storeState.setHomeAndPantry(user.defaultHomeId, pantryId);
-    // Raised without a cache check because this pair IS the server's answer,
-    // from the login response — not a restored selection.
-    if (pantryId) {
-      storeState.setIsHomeSelectionReady(true);
-    }
+    useStore.getState().setHomeAndPantry(user.defaultHomeId, null);
   }
 }
 
@@ -115,6 +111,14 @@ async function applyRegionCurrencyDefault(
   }
 
   if (appliedPayload(result.data)) {
+    const account =
+      requireApolloClient().cache.readFragment<Account_RowFragment>({
+        fragment: Account_RowFragmentDoc,
+        fragmentName: 'account_row',
+        from: { __typename: 'User', id: user.id },
+        optimistic: true,
+      });
+    if (account) landAccountAnswer(account);
     store.setUserNavigationState(user.id, { currencyDefaultApplied: true });
     // The persisted record follows, or the next launch restores the old one.
     useStore.getState().updateUser({ preferredCurrency: inferred });
@@ -133,6 +137,7 @@ interface ResolvedAuthPayload {
   accessToken: string;
   refreshToken: string;
   user: LoginUserFragment;
+  account: Account_RowFragment | null;
 }
 
 // Resolve the masked AuthPayload.user ref into a plain LoginUser by reading
@@ -140,8 +145,7 @@ interface ResolvedAuthPayload {
 // the normalized cache, so this read is synchronous.
 function unmaskAuthPayload<
   T extends {
-    accessToken: string;
-    refreshToken: string;
+    session: { accessToken: string; refreshToken: string };
     user: { __typename: 'User'; id: string };
   },
 >(payload: T): ResolvedAuthPayload | null {
@@ -153,9 +157,15 @@ function unmaskAuthPayload<
   });
   if (!user) return null;
   return {
-    accessToken: payload.accessToken,
-    refreshToken: payload.refreshToken,
+    accessToken: payload.session.accessToken,
+    refreshToken: payload.session.refreshToken,
     user,
+    account: requireApolloClient().cache.readFragment<Account_RowFragment>({
+      fragment: Account_RowFragmentDoc,
+      fragmentName: 'account_row',
+      from: payload.user,
+      optimistic: true,
+    }),
   };
 }
 
@@ -206,7 +216,7 @@ async function handleLogin(
   loginCredentials?: { email: string },
   showRememberPrompt = false,
 ): Promise<boolean> {
-  const { user, accessToken, refreshToken } = loginResponse;
+  const { user, account, accessToken, refreshToken } = loginResponse;
   const store = useStore.getState();
   const previousUserId = queueStore.getCurrentUserId();
 
@@ -224,6 +234,7 @@ async function handleLogin(
   }
 
   if (!store.setAuth(user, accessToken, refreshToken)) return false;
+  if (account) landAccountAnswer(account);
   queueManager.onUserChange(user.id, previousUserId);
   bootstrapUserStore(user);
   void applyRegionCurrencyDefault(user);
@@ -312,7 +323,7 @@ async function login(
       if (!unmaskedLogin) {
         // No session was opened: the 12-field LoginUser read came back
         // incomplete, so reporting success leaves the user on the form with
-        // nothing said. `userProfileCompleteness.test.ts` pins the shape.
+        // nothing said.
         logger.error('Login succeeded but the LoginUser read was incomplete');
         if (!quiet) toastService.error(t('errors.codes.genericRetry'));
         store.setAuthIsLoading(false);

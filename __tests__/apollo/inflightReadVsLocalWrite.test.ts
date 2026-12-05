@@ -2,16 +2,15 @@ import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { recordMock, testMockLink } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import {
-  readUsualStores,
-  writeUsualStores,
-  type UsualStoreEntry,
-} from '#entities/store/usualStores';
-import { UsualStoresDocument } from '#entities/store/usualStores.generated';
-import { UpdateUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreWrites.generated';
+  recordMock,
+  seedQuery,
+  testMockLink,
+  type MockDataFor,
+} from '#/test-utils/apolloMockProvider';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { HomeInviteSurfaceDocument } from '#features/home/components/useHomeInviteSurface.generated';
+import { UpdateHomeDocument } from '#operations/home/home.generated';
 
 /**
  * With no link of ours: what a `cache-and-network`
@@ -19,77 +18,103 @@ import { UpdateUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreW
  * does to a newer write. `localWritePrecedenceLink` rests on it.
  */
 
-const entry = (
-  storeId: string,
-  name: string,
-  over: Partial<UsualStoreEntry> = {},
-): UsualStoreEntry => ({
-  __typename: 'UsualStore',
-  id: `home-1:${storeId}`,
-  addedVia: UsualStoreSource.Receipt,
-  pinned: false,
-  compared: true,
-  lastUsedAt: '2026-10-20T12:00:00.000Z',
-  store: { __typename: 'Store', id: storeId, name, address: null, chain: null },
-  chain: null,
-  ...over,
+type Surface = MockDataFor<typeof HomeInviteSurfaceDocument>;
+
+const JOIN = {
+  joinCode: 'JOIN-1',
+  joinLink: { __typename: 'ShareLink', universal: 'https://example.com/j/1' },
+} as const;
+
+/** A home's invite surface as the server reads it, its join link open or not. */
+const surface = (allowJoinCode: boolean): Surface => ({
+  home: {
+    __typename: 'Home',
+    id: 'home-1',
+    version: 1,
+    allowJoinCode,
+    ...JOIN,
+    invitesConnection: {
+      __typename: 'HomeInviteConnection',
+      edges: [],
+      totalCount: 0,
+      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
+    },
+  },
 });
 
-const banksville = entry('s1', 'Giant Eagle Banksville');
-const market = entry('s2', 'Giant Eagle Market District');
 const VARIABLES = { homeId: 'home-1' };
 
-type Stores =
-  | ReadonlyArray<{ id?: string | null; pinned?: boolean | null } | null>
-  | null
-  | undefined;
-const pinnedIn = (stores: Stores) =>
-  stores?.find(store => store?.id === market.id)?.pinned ?? undefined;
+type Read = { home?: { allowJoinCode?: boolean | null } | null } | null;
+const joinOpenIn = (read: Read | undefined) =>
+  read?.home?.allowJoinCode ?? undefined;
 
-/** The list open from the cache, its refresh held, with the list before the pin. */
+/** The surface open from the cache, its refresh held, with the link closed. */
 function openWithRefreshHeld(extraLinks: ApolloLink[] = []) {
-  const refresh = recordMock(UsualStoresDocument, {
-    data: { usualStores: [banksville, market] },
+  const refresh = recordMock(HomeInviteSurfaceDocument, {
+    data: surface(false),
     held: true,
   });
-  const pin = recordMock(UpdateUsualStoreDocument, {
+  const opening = recordMock(UpdateHomeDocument, {
     data: {
-      updateUsualStore: {
-        __typename: 'UpdateUsualStorePayload',
-        usualStores: [{ ...market, pinned: true }, banksville],
+      updateHome: {
+        __typename: 'UpdateHomePayload',
+        home: {
+          __typename: 'Home',
+          id: 'home-1',
+          version: 1,
+          allowJoinCode: true,
+          ...JOIN,
+          name: 'Our place',
+          description: null,
+          isPublic: false,
+          maxMembers: null,
+          currency: 'USD',
+          timezone: 'America/New_York',
+          createdAt: '2026-10-01T10:00:00.000Z',
+          updatedAt: '2026-10-01T10:00:00.000Z',
+        },
       },
     },
   });
   const cache = makeCache();
-  writeUsualStores(cache, 'home-1', [banksville, market]);
+  const seed = (data: Surface) =>
+    seedQuery(cache, {
+      query: HomeInviteSurfaceDocument,
+      variables: VARIABLES,
+      data,
+    });
+  seed(surface(false));
   const client = new ApolloClient({
     cache,
     link: ApolloLink.from([
       ...extraLinks,
-      testMockLink([refresh.mock, pin.mock]),
+      testMockLink([refresh.mock, opening.mock]),
     ]),
     defaultOptions: APOLLO_DEFAULT_OPTIONS,
   });
   const delivered: Array<boolean | undefined> = [];
   const watcher = client.watchQuery({
-    query: UsualStoresDocument,
+    query: HomeInviteSurfaceDocument,
     variables: VARIABLES,
     fetchPolicy: 'cache-and-network',
   });
   const subscription = watcher.subscribe(result => {
-    delivered.push(pinnedIn(result.data?.usualStores));
+    delivered.push(joinOpenIn(result.data));
   });
   return {
     cache,
     client,
     refresh,
     delivered,
-    cached: () => pinnedIn(readUsualStores(cache, 'home-1') ?? undefined),
-    pinLocally: () =>
-      writeUsualStores(cache, 'home-1', [
-        banksville,
-        { ...market, pinned: true },
-      ]),
+    cached: () =>
+      joinOpenIn(
+        cache.readQuery({
+          query: HomeInviteSurfaceDocument,
+          variables: VARIABLES,
+          optimistic: true,
+        }),
+      ),
+    openLocally: () => seed(surface(true)),
     close: () => subscription.unsubscribe(),
   };
 }
@@ -104,41 +129,43 @@ afterEach(() => {
 
 describe('a read in flight against a newer local write (Apollo 4.2.12)', () => {
   it('hides the write and the server’s answer to it, then overwrites both', async () => {
-    const list = openWithRefreshHeld();
+    const screen = openWithRefreshHeld();
     await drainTimers();
-    expect(list.refresh.fired).toHaveLength(1);
-    expect(list.delivered).toEqual([false]);
+    expect(screen.refresh.fired).toHaveLength(1);
+    expect(screen.delivered).toEqual([false]);
 
-    list.pinLocally();
+    screen.openLocally();
     await drainTimers();
     // The cache holds the write; the watcher delivers nothing while its read is out.
-    expect(list.cached()).toBe(true);
-    expect(list.delivered).toEqual([false]);
+    expect(screen.cached()).toBe(true);
+    expect(screen.delivered).toEqual([false]);
 
-    const pinned = list.client.mutate({
-      mutation: UpdateUsualStoreDocument,
+    const opened = screen.client.mutate({
+      mutation: UpdateHomeDocument,
       variables: {
-        input: { homeId: 'home-1', target: { storeId: 's2' }, pinned: true },
+        input: { id: 'home-1', allowJoinCode: true, version: 1 },
       },
     });
     await drainTimers();
-    await pinned;
-    // The server's answer to the pin is not delivered either.
-    expect(list.cached()).toBe(true);
-    expect(list.delivered).toEqual([false]);
+    await opened;
+    // The server's answer to the write is not delivered either.
+    expect(screen.cached()).toBe(true);
+    expect(screen.delivered).toEqual([false]);
 
-    list.refresh.release();
+    screen.refresh.release();
     await drainTimers();
-    // The late answer, from before the pin, is written last.
-    expect(list.cached()).toBe(false);
-    expect(list.delivered).toEqual([false, false]);
-    list.close();
+    // The late answer, from before the write, is written last.
+    expect(screen.cached()).toBe(false);
+    expect(screen.delivered).toEqual([false, false]);
+    screen.close();
   });
 
   it('delivers at once when the read in flight is answered from the cache, and drops its late answer', async () => {
     const answers: Array<() => void> = [];
     const answerFromCache = new ApolloLink((operation, forward) => {
-      if (operation.operationName !== operationNameOf(UsualStoresDocument)) {
+      if (
+        operation.operationName !== operationNameOf(HomeInviteSurfaceDocument)
+      ) {
         return forward(operation);
       }
       return new Observable(observer => {
@@ -155,7 +182,7 @@ describe('a read in flight against a newer local write (Apollo 4.2.12)', () => {
           },
         });
         answers.push(() => {
-          const { result } = list.cache.diff<Record<string, unknown>>({
+          const { result } = screen.cache.diff<Record<string, unknown>>({
             query: operation.query,
             variables: operation.variables,
             returnPartialData: false,
@@ -170,21 +197,21 @@ describe('a read in flight against a newer local write (Apollo 4.2.12)', () => {
         return () => network.unsubscribe();
       });
     });
-    const list = openWithRefreshHeld([answerFromCache]);
+    const screen = openWithRefreshHeld([answerFromCache]);
     await drainTimers();
-    expect(list.refresh.fired).toHaveLength(1);
-    list.pinLocally();
+    expect(screen.refresh.fired).toHaveLength(1);
+    screen.openLocally();
     await drainTimers();
-    expect(list.delivered).toEqual([false]);
+    expect(screen.delivered).toEqual([false]);
 
     answers[0]?.();
     await drainTimers();
-    expect(list.delivered).toEqual([false, true]);
+    expect(screen.delivered).toEqual([false, true]);
 
-    list.refresh.release();
+    screen.refresh.release();
     await drainTimers();
-    expect(list.cached()).toBe(true);
-    expect(list.delivered).toEqual([false, true]);
-    list.close();
+    expect(screen.cached()).toBe(true);
+    expect(screen.delivered).toEqual([false, true]);
+    screen.close();
   });
 });

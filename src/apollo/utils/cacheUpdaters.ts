@@ -1,7 +1,6 @@
 import type { ApolloCache, Cache, Reference } from '@apollo/client';
 import { InMemoryCache } from '@apollo/client';
 import type { ModifierDetails } from '@apollo/client/cache';
-import { isRecord } from '#utils/isRecord';
 import { serializeError } from '#utils/errorSerialization';
 import { logger } from '#utils/environment';
 
@@ -93,128 +92,6 @@ interface RemoveOptions {
 }
 
 /**
- * Apollo serializes a `storeFieldName`'s args two ways, `storageLocations:{…}`
- * (array `keyArgs`) or `things({…})` (none), so the FIRST delimiter decides
- * (`cacheShapes.library.test.ts`).
- */
-function storeFieldArgs(storeFieldName: string): string | null {
-  const paren = storeFieldName.indexOf('(');
-  const colon = storeFieldName.indexOf(':');
-
-  if (paren !== -1 && (colon === -1 || paren < colon)) {
-    const end = storeFieldName.lastIndexOf(')');
-    if (end <= paren) return null;
-    return storeFieldName.slice(paren + 1, end) || null;
-  }
-  if (colon !== -1) return storeFieldName.slice(colon + 1) || null;
-  return null;
-}
-
-type ParsedStoreFieldArgs =
-  | { args: Record<string, unknown> }
-  | { unparseable: true }
-  | null;
-
-/** Null for a variant without arguments; `unparseable` when they are not JSON. */
-function parseStoreFieldArgs(storeFieldName: string): ParsedStoreFieldArgs {
-  const raw = storeFieldArgs(storeFieldName);
-  if (raw === null) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return { unparseable: true };
-  }
-  if (!isRecord(parsed)) return null;
-  return { args: parsed };
-}
-
-/**
- * Skips cached variants whose TOP-LEVEL arguments do not match, for a field
- * keyed on a plain argument (`storageLocations(homeId:)`). A variant carrying
- * NONE of the named args is left alone; unparseable args are skipped.
- */
-export function skipUnmatchedArgVariants(
-  equals: Record<string, unknown>,
-): (storeFieldName: string) => boolean {
-  return storeFieldName => {
-    const parsed = parseStoreFieldArgs(storeFieldName);
-    if (!parsed) return false;
-    if ('unparseable' in parsed) return true;
-    const { args } = parsed;
-    return Object.entries(equals).some(
-      ([key, value]) => key in args && args[key] !== value,
-    );
-  };
-}
-
-/**
- * Skip cached variants scoped to a home other than `homeId`. A variant with no
- * or a null `homeId` reads as every home and takes the write; a null `homeId`
- * (a personal entity) skips every home-scoped variant.
- */
-export function skipOtherHomeVariants(
-  homeId: string | null,
-): (storeFieldName: string) => boolean {
-  return storeFieldName => {
-    const parsed = parseStoreFieldArgs(storeFieldName);
-    if (!parsed) return false;
-    if ('unparseable' in parsed) return true;
-    const variantHome = parsed.args.homeId;
-    return variantHome != null && variantHome !== homeId;
-  };
-}
-
-function isActiveFilter(value: unknown): boolean {
-  return (
-    value !== null &&
-    value !== undefined &&
-    value !== '' &&
-    !(Array.isArray(value) && value.length === 0)
-  );
-}
-
-/**
- * The unfiltered variant always takes the write; a filtered one only when
- * `equals` matches its every active filter. Anything else skips: a missing row
- * heals on the next read, a misplaced one does not.
- */
-export function skipUnmatchedFilterVariants(
-  equals: Record<string, unknown>,
-): (storeFieldName: string) => boolean {
-  return storeFieldName => {
-    const parsed = parseStoreFieldArgs(storeFieldName);
-    if (!parsed) return false;
-    if ('unparseable' in parsed) return true;
-    const { filters } = parsed.args;
-    if (!filters || typeof filters !== 'object') return false;
-    return Object.entries(filters).some(
-      ([key, value]) =>
-        isActiveFilter(value) && (!(key in equals) || equals[key] !== value),
-    );
-  };
-}
-
-/** What a cached variant was read with for `key`: in its `filters`, else top-level. */
-export function variantArgument(storeFieldName: string, key: string): unknown {
-  const parsed = parseStoreFieldArgs(storeFieldName);
-  if (!parsed || 'unparseable' in parsed) return undefined;
-  const { filters } = parsed.args;
-  return isRecord(filters) && key in filters ? filters[key] : parsed.args[key];
-}
-
-/** A variant read with no filter and no order: every row, in the client's order. */
-export function isUnfilteredVariant(storeFieldName: string): boolean {
-  const parsed = parseStoreFieldArgs(storeFieldName);
-  if (!parsed) return true;
-  if ('unparseable' in parsed) return false;
-  const { filters, orderBy } = parsed.args;
-  const filtered =
-    isRecord(filters) && Object.values(filters).some(isActiveFilter);
-  return !filtered && !isActiveFilter(orderBy);
-}
-
-/**
  * The entity as the cache holds it: merging a response object over it stores
  * nested entities inline, cut off from their records. Only an entity the cache
  * lacks is written from the object.
@@ -285,60 +162,6 @@ function removeEdgeModifier(itemId: string, onRemoved: () => void) {
 }
 
 /**
- * Add an item to a Query root Connection field. `cache.modify` fires for EVERY
- * cached `keyArgs` variant, so an item whose membership depends on filters or
- * orderBy needs `skipStoreField` or a refetch.
- */
-export function createAddToQueryConnectionUpdater<T extends ConnectionItem>(
-  fieldName: string,
-  itemTypename: string,
-) {
-  return (
-    cache: ApolloCache,
-    newItem: T,
-    options: AddToConnectionOptions = {},
-  ): boolean =>
-    tryModify(cache, `adding to ${fieldName}`, {
-      fields: { [fieldName]: addEdgeModifier(newItem, itemTypename, options) },
-    });
-}
-
-/**
- * `evictItem: true` also evicts the entity and gcs; the edge goes either way,
- * as a delete response's `{ id }` stub re-creates the entity and a dangling
- * edge then resolves to a row missing every field.
- */
-export function createRemoveFromQueryConnectionUpdater(
-  fieldName: string,
-  typename: string,
-) {
-  return (
-    cache: ApolloCache,
-    itemId: string,
-    { evictItem = false }: RemoveOptions = {},
-  ): boolean => {
-    try {
-      let removed = false;
-      cache.modify({
-        fields: {
-          [fieldName]: removeEdgeModifier(itemId, () => {
-            removed = true;
-          }),
-        },
-      });
-      if (evictItem) return evictEntity(cache, typename, itemId) || removed;
-      return removed;
-    } catch (error) {
-      logger.warn(
-        `Cache update failed for removing from ${fieldName}:`,
-        serializeError(error),
-      );
-      return false;
-    }
-  };
-}
-
-/**
  * With `keyArgs` (`Pantry.itemsConnection` on `['filters','orderBy']`),
  * `cache.modify` runs for EVERY cached variant and `position` ignores each
  * one's `orderBy`: scope it with `skipStoreField`.
@@ -366,9 +189,11 @@ export function createAddToParentConnectionUpdater<T extends ConnectionItem>(
 }
 
 /**
- * The two modes of {@link createRemoveFromQueryConnectionUpdater}. Reports
- * whether an edge was removed, so a paired counter moves only on a real
- * change; with `evictItem`, also whether the entity was.
+ * Removes an item from a connection on its parent. Reports whether an edge was
+ * removed, so a paired counter moves only on a real change. `evictItem: true`
+ * also evicts the entity and gcs, and reports whether it was; the edge goes
+ * either way, as a delete response's `{ id }` stub re-creates the entity and a
+ * dangling edge then resolves to a row missing every field.
  */
 export function createRemoveFromParentConnectionUpdater(
   parentTypename: string,
@@ -419,22 +244,6 @@ export function safeEvict(
       `Cache eviction failed for ${typename}:${itemId}:`,
       serializeError(error),
     );
-  }
-}
-
-/**
- * When a create resolves to an EXISTING row, evicts the client-id entity so its
- * dangling edge drops. `clientId` MUST come off the mutation's own `variables`,
- * never a shared ref, so overlapping creates hold.
- */
-export function adoptServerEntityId(
-  cache: ApolloCache,
-  typename: string,
-  serverId: string | null | undefined,
-  clientId: string | null | undefined,
-): void {
-  if (serverId && clientId && serverId !== clientId) {
-    safeEvict(cache, typename, clientId);
   }
 }
 

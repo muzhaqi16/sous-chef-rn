@@ -20,6 +20,7 @@ import { UnitType, UsagePurpose } from '#graphql/generated/schemaTypes';
 import { operationLog } from '#/test-utils/operationLog';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { t } from '#i18n';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 type Props = React.ComponentProps<typeof ConsumePantryItemModal>;
 
@@ -136,6 +137,8 @@ it('offers use-all with optional details in the compact presentation', async () 
   );
   expect(screen.getByText(t('labels.notes'))).toBeOnTheScreen();
 });
+
+holdListsInReplica();
 
 describe('a known use, confirmed with nothing typed', () => {
   // The stack as the sheet reads it: `count` of a counted unit, last used in it.

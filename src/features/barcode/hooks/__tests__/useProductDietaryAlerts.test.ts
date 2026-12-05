@@ -3,6 +3,8 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { t } from '#i18n';
 import {
   Diet,
@@ -55,12 +57,7 @@ const alertsMock = () =>
         dietaryAlerts: [
           {
             state: DietaryAlertState.Contains,
-            membership: {
-              id: 'm-tani',
-              userId: 'u-tani',
-              role: MembershipRole.Member,
-              displayName: 'Tani',
-            },
+            membership: { id: 'm-tani' },
             restriction: restriction(
               'r-peanut',
               { intolerance: Intolerance.Peanut },
@@ -69,12 +66,7 @@ const alertsMock = () =>
           },
           {
             state: DietaryAlertState.MayContain,
-            membership: {
-              id: 'm-me',
-              userId: 'u-me',
-              role: MembershipRole.Owner,
-              displayName: 'John',
-            },
+            membership: { id: 'm-me' },
             restriction: restriction(
               'r-vegan',
               { diet: Diet.Vegan },
@@ -109,10 +101,30 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+holdListsInReplica();
+
 beforeEach(() => {
   mockHomeId = 'home-1';
   mockOffline = false;
   mockRestrictionsInPlay = true;
+  holdHomes(
+    [
+      {
+        id: 'home-1',
+        name: 'Home',
+        membershipId: 'm-me',
+        members: [
+          {
+            id: 'm-tani',
+            userId: 'u-tani',
+            displayName: 'Tani',
+            role: MembershipRole.Member,
+          },
+        ],
+      },
+    ],
+    'u-me',
+  );
 });
 
 describe('useProductDietaryAlerts', () => {
@@ -161,12 +173,7 @@ describe('useProductDietaryAlerts', () => {
           dietaryAlerts: [
             {
               state: DietaryAlertState.Contains,
-              membership: {
-                id: 'm-me',
-                userId: 'u-me',
-                role: MembershipRole.Owner,
-                displayName: 'John',
-              },
+              membership: { id: 'm-me' },
               restriction: restriction(
                 'r-halal',
                 { religiousDiet: ReligiousDiet.Halal },

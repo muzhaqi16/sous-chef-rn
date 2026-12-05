@@ -3,10 +3,14 @@ import { kitTestIDs } from '#components/testIDs';
 import { act, screen, userEvent, within } from '@testing-library/react-native';
 import {
   inputOf,
+  landListSeed,
   recordMock,
   renderWithApollo,
-  type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { stackRow } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { operationLog } from '#/test-utils/operationLog';
 import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
@@ -20,7 +24,6 @@ import {
 import {
   CreateStorageLocationDocument,
   DeleteStorageLocationDocument,
-  GetStorageLocationsDocument,
   MarkStorageLocationAsDefaultDocument,
   UpdateStorageLocationDocument,
 } from '#features/catalog/graphql/storageLocation.generated';
@@ -29,6 +32,7 @@ import { StorageLocationSheet } from '#features/catalog/ui/StorageLocationSheet/
 import type { StorageLocationFormValues } from '#features/catalog/ui/StorageLocationForm';
 import { DetailTemplate } from '#components/templates/DetailTemplate';
 import { StorageLocationsScreen } from '../StorageLocationsScreen';
+import type { StorageLocationFields } from '#entities/home/homeRows.generated';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -36,12 +40,14 @@ let log = operationLog();
 
 const HOME_ID = 'home-1';
 
-type Connection = NonNullable<
-  MockDataFor<typeof GetStorageLocationsDocument>['storageLocations']
->;
-type LocationNode = NonNullable<
-  NonNullable<NonNullable<Connection['edges']>[number]>['node']
->;
+/** A location as the feed lands it; the rest is completed from the SDL. */
+type LocationNode = Pick<
+  StorageLocationFields,
+  'id' | 'name' | 'type' | 'isDefault' | 'sortOrder'
+> & {
+  __typename: 'StorageLocation';
+  parentLocation: { __typename: 'StorageLocation'; id: string } | null;
+};
 
 const location = (
   id: string,
@@ -53,7 +59,6 @@ const location = (
   name,
   type: StorageType.Cabinet,
   isDefault: false,
-  currentItemCount: 0,
   sortOrder: 0,
   parentLocation: null,
   ...over,
@@ -63,62 +68,65 @@ const PANTRY = location('loc-pantry', 'Pantry', { isDefault: true });
 const KITCHEN = location('loc-kitchen', 'Kitchen', { sortOrder: 1 });
 const FRIDGE = location('loc-fridge', 'Fridge', {
   sortOrder: 2,
-  // Named: the parent is the kitchen's own row, which completion would rename.
-  parentLocation: {
-    __typename: 'StorageLocation',
-    id: KITCHEN.id ?? '',
-    name: KITCHEN.name ?? '',
-  },
+  parentLocation: { __typename: 'StorageLocation', id: KITCHEN.id },
 });
 
-const locationsRead = (
-  nodes: LocationNode[],
-): MockDataFor<typeof GetStorageLocationsDocument> => ({
-  storageLocations: {
-    __typename: 'StorageLocationConnection',
-    edges: nodes.map(node => ({
-      __typename: 'StorageLocationEdge',
-      cursor: node.id ?? '',
-      node,
-    })),
-    pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-    totalCount: nodes.length,
-  },
-});
+/** Stacks of the home's pantry, each held in `locationId`. */
+const stacksIn = (locationId: string, count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    ...stackRow('pantry-1', { id: `stack-${locationId}-${index}` }),
+    storageLocation: { __typename: 'StorageLocation', id: locationId },
+  }));
 
-async function openLocations({
+function openLocations({
   held = [PANTRY, KITCHEN, FRIDGE],
-  readHeld = false,
-  readFails = false,
+  homesHeld = true,
+  stacks = [],
   answers = [],
 }: {
   held?: LocationNode[];
-  readHeld?: boolean;
-  readFails?: boolean;
+  /** Whether the feed has read the homes the person reaches. */
+  homesHeld?: boolean;
+  stacks?: ReturnType<typeof stacksIn>;
   answers?: ReturnType<typeof recordMock>[];
 } = {}) {
+  if (homesHeld) {
+    holdHomes([{ id: HOME_ID, name: 'Home' }]);
+    // A nested row lands whole when it is not yet held, so each row lands
+    // before anything that names it.
+    landListSeed(
+      held.map(node => ({
+        ...node,
+        version: 1,
+        homeId: HOME_ID,
+        parentLocation: null,
+      })),
+    );
+    landListSeed(
+      held.flatMap(({ id, parentLocation }) =>
+        parentLocation?.id
+          ? [
+              {
+                __typename: 'StorageLocation',
+                id,
+                parentLocation: {
+                  __typename: 'StorageLocation',
+                  id: parentLocation.id,
+                },
+              },
+            ]
+          : [],
+      ),
+    );
+    landListSeed(stacks);
+  }
   renderWithApollo(
     <StorageLocationsScreen route={{ params: { homeId: HOME_ID } }} />,
     {
       links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        ...(readFails
-          ? [
-              recordMock(GetStorageLocationsDocument, {
-                error: new Error('Network request failed'),
-                maxUsageCount: 1,
-              }).mock,
-            ]
-          : []),
-        recordMock(GetStorageLocationsDocument, {
-          held: readHeld,
-          data: locationsRead(held),
-        }).mock,
-      ],
+      operationMocks: answers.map(answer => answer.mock),
     },
   );
-  if (!readHeld) await log.landed(GetStorageLocationsDocument);
 }
 
 const cardOf = (name: string) => {
@@ -162,6 +170,8 @@ const pressIn = async (name: string, label: string) => {
   await userEvent.setup().press(within(cardOf(name)).getByText(label));
 };
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
   log = operationLog();
@@ -181,25 +191,15 @@ beforeEach(() => {
 });
 
 describe('the storage locations', () => {
-  it('say they are loading while nothing is held', async () => {
-    await openLocations({ readHeld: true });
+  it('say they are loading while the homes are not held', () => {
+    openLocations({ homesHeld: false });
 
     expect(screen.getByTestId(kitTestIDs.stateLoading)).toBeTruthy();
   });
 
-  it('say why they could not be read, and are read again', async () => {
-    await openLocations({ readFails: true });
-
-    expect(screen.getByTestId(kitTestIDs.stateError)).toBeTruthy();
-    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetStorageLocationsDocument, 2);
-
-    expect(cardNames()).toContain('Kitchen');
-  });
-
-  it('say they are offline rather than that there are none', async () => {
+  it('say they are offline rather than that there are none', () => {
     useStore.setState({ isOnline: false, apiReachable: false });
-    await openLocations({ readFails: true });
+    openLocations({ homesHeld: false });
 
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
     expect(
@@ -207,18 +207,19 @@ describe('the storage locations', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('are read again on a pull', async () => {
-    await openLocations();
+  it('ask the feed for what changed on a pull', () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    openLocations();
 
     act(() => {
       screen.UNSAFE_getByType(DetailTemplate).props.onRefresh();
     });
 
-    await log.requested(GetStorageLocationsDocument, 2);
+    expect(catchUp).toHaveBeenCalled();
   });
 
   it('nest sub-locations in the tree view', async () => {
-    await openLocations({ held: [FRIDGE, KITCHEN] });
+    openLocations({ held: [{ ...FRIDGE, sortOrder: 0 }, KITCHEN] });
     expect(cardNames()).toEqual(['Fridge', 'Kitchen']);
 
     await userEvent
@@ -231,7 +232,7 @@ describe('the storage locations', () => {
 
 describe('a new location', () => {
   it('is offered when there are none', async () => {
-    await openLocations({ held: [] });
+    openLocations({ held: [] });
 
     await userEvent.setup().press(screen.getByText(t('labels.addLocation')));
 
@@ -240,7 +241,7 @@ describe('a new location', () => {
   });
 
   it('is offered from the header', async () => {
-    await openLocations();
+    openLocations();
 
     await userEvent
       .setup()
@@ -251,7 +252,7 @@ describe('a new location', () => {
 
   it('is sent as the sheet fills it', async () => {
     const create = recordMock(CreateStorageLocationDocument, { held: true });
-    await openLocations({ answers: [create] });
+    openLocations({ answers: [create] });
 
     act(() => {
       void sheet().props.onSubmit(VALUES);
@@ -265,7 +266,7 @@ describe('a new location', () => {
   });
 
   it('keeps the sheet open when refused', async () => {
-    await openLocations({
+    openLocations({
       answers: [
         recordMock(CreateStorageLocationDocument, {
           data: {
@@ -274,7 +275,7 @@ describe('a new location', () => {
               code: ErrorCode.ValidationFailed,
               disposition: ErrorDisposition.Fail,
               message: 'No',
-              field: 'input.name',
+              issues: [{ path: 'input.name' }],
             },
           },
         }),
@@ -293,7 +294,7 @@ describe('a new location', () => {
 describe('a location', () => {
   it('is edited in place, keeping its parent', async () => {
     const update = recordMock(UpdateStorageLocationDocument, { held: true });
-    await openLocations({ answers: [update] });
+    openLocations({ answers: [update] });
 
     await pressIn('Fridge', t('labels.edit'));
     expect(sheet().props.initialData).toMatchObject({
@@ -315,7 +316,7 @@ describe('a location', () => {
     const mark = recordMock(MarkStorageLocationAsDefaultDocument, {
       held: true,
     });
-    await openLocations({ answers: [mark] });
+    openLocations({ answers: [mark] });
 
     await pressIn('Kitchen', t('labels.setDefault'));
     await log.requested(MarkStorageLocationAsDefaultDocument);
@@ -325,7 +326,7 @@ describe('a location', () => {
 
   it('is deleted once confirmed when it is empty', async () => {
     const remove = recordMock(DeleteStorageLocationDocument, { held: true });
-    await openLocations({ answers: [remove] });
+    openLocations({ answers: [remove] });
 
     await pressIn('Fridge', t('labels.delete'));
     await answerAlert(t('labels.delete'));
@@ -334,32 +335,41 @@ describe('a location', () => {
     expect(inputOf(remove.fired[0] ?? {})).toEqual({ id: FRIDGE.id });
   });
 
-  const undeletable: Array<[string, string, LocationNode[], TranslationKey]> = [
+  const undeletable: Array<
+    [string, string, LocationNode[], TranslationKey, number]
+  > = [
     [
       'the default',
       'Pantry',
       [PANTRY],
       'storageLocations.cantDeleteDefaultTitle',
+      0,
     ],
     [
       'one holding items',
       'Kitchen',
-      [location('loc-kitchen', 'Kitchen', { currentItemCount: 3 })],
+      [KITCHEN],
       'storageLocations.cantDeleteTitle',
+      3,
     ],
     [
       'one with sub-locations',
       'Kitchen',
       [KITCHEN, FRIDGE],
       'storageLocations.cantDeleteTitle',
+      0,
     ],
   ];
 
   it.each(undeletable)(
     'is not deleted when it is %s',
-    async (_, name, held, title) => {
+    async (_, name, held, title, stacked) => {
       const remove = recordMock(DeleteStorageLocationDocument, { held: true });
-      await openLocations({ held, answers: [remove] });
+      openLocations({
+        held,
+        stacks: stacksIn('loc-kitchen', stacked),
+        answers: [remove],
+      });
 
       await pressIn(name, t('labels.delete'));
 

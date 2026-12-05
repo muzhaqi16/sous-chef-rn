@@ -1,18 +1,21 @@
-import { ApolloClient, gql } from '@apollo/client';
+import { ApolloClient } from '@apollo/client';
 import { MockLink } from '@apollo/client/testing';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
+import { completeMockedResponse } from '#/test-utils/apolloMockProvider';
 import {
-  completeMockedResponse,
-  seedFragment,
-} from '#/test-utils/apolloMockProvider';
+  heldLine,
+  heldList,
+  holdListsInReplica,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import {
   makeQueuedMutation,
   queuedMutationFor,
 } from '#/test-utils/queuedMutation';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
-import { isHeld } from '#apollo/utils/writeLocalEntity';
 import { QueueManager } from '../queueManager';
 import { BatchRowRefusedError } from '../queueErrorPolicy';
 import { queueStore } from '../queueStore';
@@ -31,32 +34,24 @@ jest.mock('#apollo/clientRegistry', () => ({
   clearApolloClient: jest.fn(),
 }));
 
-const LIST_TOTALS = gql`
-  fragment ReplayListTotals on ShoppingList {
-    id
-    totalItems
-    completedItems
-    remainingItems
-    completionRate
-  }
-`;
+holdListsInReplica();
 
 const replayClient = (
   results: Array<Record<string, unknown>>,
 ): ApolloClient => {
   const cache = makeCache();
-  seedFragment(cache, {
-    id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-    fragment: LIST_TOTALS,
-    data: {
+  attachReplicaForSeeds(cache);
+  landLists([
+    {
       __typename: 'ShoppingList',
       id: 'list-1',
+      version: 1,
       totalItems: 5,
       completedItems: 0,
       remainingItems: 5,
       completionRate: 0,
     },
-  });
+  ]);
   return new ApolloClient({
     cache,
     dataMasking: true,
@@ -81,11 +76,7 @@ const replayClient = (
   });
 };
 
-const totalItemsOf = (client: ApolloClient): unknown =>
-  client.cache.readFragment<{ totalItems: number }>({
-    id: client.cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-    fragment: LIST_TOTALS,
-  })?.totalItems;
+const totalItems = () => heldList('list-1')?.totalItems;
 
 describe('a replayed batch add with a refused row', () => {
   it("leaves the list's totals at the server's count", async () => {
@@ -116,13 +107,28 @@ describe('a replayed batch add with a refused row', () => {
           ],
         },
       },
+      pendingWrite: {
+        id: 'held-add',
+        inputs: {
+          listId: 'list-1',
+          rows: [
+            { id: 'row-a', shoppingListId: 'list-1', itemName: 'Milk' },
+            { id: 'row-b', shoppingListId: 'list-1', itemName: 'Eggs' },
+          ],
+          now: '2026-10-30T10:00:00.000Z',
+        },
+      },
     });
+    queueStore.setCurrentUserId(entry.userId);
+    queueStore.addMutation(entry);
+    pendingWritesOf(mockClient.cache).restore(queueStore.getPendingWrites());
 
     await expect(
       new QueueManager()['executeMutation'](entry),
     ).rejects.toBeInstanceOf(BatchRowRefusedError);
+    queueStore.removeMutation(entry.id);
 
-    expect(totalItemsOf(mockClient)).toBe(4);
+    expect(totalItems()).toBe(4);
   });
 });
 
@@ -177,8 +183,7 @@ describe('a replayed batch add the server merged into an existing row', () => {
     const { cache } = mockClient;
     const pending = pendingWritesOf(cache);
     pending.restore(queueStore.getPendingWrites());
-    const shown = () =>
-      isHeld(cache, { __typename: 'ShoppingListItem', id: 'row-minted' });
+    const shown = () => heldLine('row-minted') !== null;
     expect(shown()).toBe(true);
 
     await new QueueManager()['executeMutation'](entry);
@@ -186,6 +191,6 @@ describe('a replayed batch add the server merged into an existing row', () => {
     queueStore.removeMutation(entry.id);
 
     expect(shown()).toBe(false);
-    expect(totalItemsOf(mockClient)).toBe(4);
+    expect(totalItems()).toBe(4);
   });
 });

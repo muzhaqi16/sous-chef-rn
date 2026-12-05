@@ -22,6 +22,7 @@ import {
   MoveShoppingItemToPantryDocument,
   RemoveItemFromShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { todayKey } from '#utils/dateUtils';
 import type { DocumentNode } from 'graphql';
 import type { QueuedMutation } from '#apollo/offlineQueue/types';
@@ -82,16 +83,16 @@ describe('prepareReplay', () => {
 
     await expect(
       prepare(queued(AdjustPantryItemQuantityDocument, variables)),
-    ).resolves.toEqual({ ...variables, today: todayKey() });
+    ).resolves.toEqual(variables);
     expect(
       hasReplayPreparation(operationNameOf(AdjustPantryItemQuantityDocument)),
     ).toBe(false);
   });
 
-  it('counts totals on the day the replay runs, not the day it was queued', async () => {
+  it('reads back on the day the replay runs, not the day it was queued', async () => {
     const replayed = await prepare(
-      queued(UpdatePantryItemDocument, {
-        input: { id: 'row-1', itemName: 'Oat milk', version: 2 },
+      queued(RecordPantryStockCheckDocument, {
+        input: { pantryId: 'pantry-1', idempotencyKey: 'check-1', entries: [] },
         today: '2026-01-01',
       }),
     );
@@ -103,17 +104,15 @@ describe('prepareReplay', () => {
     const replayed = await prepare(
       queued(MoveShoppingItemToPantryDocument, {
         input: {
-          shoppingListItemId: 'line-1',
+          id: 'line-1',
           pantryId: 'pantry-1',
           amount: { measured: { quantity: 1 } },
           idempotencyKey: 'key-1',
           today: '2026-01-01',
         },
-        today: '2026-01-01',
       }),
     );
 
-    expect(replayed.today).toBe(todayKey());
     expect(replayed.input).toMatchObject({ today: '2026-01-01' });
   });
 
@@ -199,7 +198,7 @@ describe('prepareReplay', () => {
 
     it('re-resolves a flat unit id only after a refusal named it retired', async () => {
       const mutation = queued(UpdatePantryItemQuantityDocument, {
-        input: { pantryItemId: 'row-1', quantity: '2', unitId: 'unit-old' },
+        input: { id: 'row-1', quantity: '2', unitId: 'unit-old' },
       });
       const cache = cacheWithUnit('unit-old', 'tbsp');
       const unitIdForSymbol = jest.fn(async (symbol: string) =>

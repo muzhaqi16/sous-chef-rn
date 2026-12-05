@@ -1,10 +1,7 @@
-import type {
-  ApolloCache,
-  OperationVariables,
-  TypedDocumentNode,
-} from '@apollo/client';
+import type { ApolloCache, OperationVariables } from '@apollo/client';
 // The variant the project's HKT registration makes writeFragment take.
 import type { GraphQLCodegenDataMasking } from '@apollo/client/masking';
+import type { CompletedEntity, LocalEntity } from '#replica/localEntity';
 import {
   Kind,
   type DocumentNode,
@@ -17,32 +14,16 @@ import { isRecord } from '#utils/isRecord';
 type Row = Record<string, unknown>;
 type Unmasked<TData> = GraphQLCodegenDataMasking.Unmasked<TData>;
 
-/** The neutral fields of each record type a row reaches (generated). */
-export type NeutralByType = Readonly<Record<string, Readonly<Row>>>;
-
-interface LocalEntityWrite<TFragment> {
-  fragment: TypedDocumentNode<TFragment, unknown>;
-  fragmentName: string;
-  /** The schema's resting value for every field (generated from the SDL). */
-  neutral: Unmasked<TFragment>;
-  /** The same, per type, for a nested record the create names. */
-  neutralByType: NeutralByType;
-  /** What the create knows, by field; a nested entity names its `id`. */
-  known: Row & { __typename: string; id: string };
-  variables?: OperationVariables;
-}
-
 /**
- * Writes an entity a local-first create made, complete for everything
- * `fragment` selects, so every query reading it resolves offline. Each field is
- * what the create knows, else what the cache already holds, else the neutral
- * value: held data is never overwritten, and a nested entity the create names,
- * alone or in a list, is completed the same way, field by field.
+ * An entity a local-first create made, complete for everything `fragment`
+ * selects. Each field is what the create knows, else what the cache already
+ * holds, else the neutral value, and a nested entity the create names, alone or
+ * in a list, is completed the same way, field by field.
  */
-export function writeLocalEntity<TFragment>(
+export function completeLocalEntity<TFragment>(
   cache: ApolloCache,
-  write: LocalEntityWrite<TFragment>,
-): void {
+  write: LocalEntity<TFragment>,
+): CompletedEntity<TFragment> {
   const document: DocumentNode = write.fragment;
   const root = fragmentNamed(document, write.fragmentName);
   // A nested record completes from its field's neutral, else its type's.
@@ -89,21 +70,12 @@ export function writeLocalEntity<TFragment>(
   };
 
   const neutral = isRecord(write.neutral) ? write.neutral : {};
-  const data = complete(root.selectionSet, write.known, neutral);
-  const id = cache.identify({
-    __typename: write.known.__typename,
-    id: write.known.id,
-  });
-  cache.writeFragment({
-    id,
-    fragment: write.fragment,
-    fragmentName: write.fragmentName,
-    // Assembled field by field from the fragment's own selection.
-    data: data as Unmasked<TFragment>,
-    variables: write.variables,
-  });
-  // Retained, as every explicit write is, until a removal releases it: a queued
-  // create must survive a `gc()` even where no list links it yet.
+  // Assembled field by field from the fragment's own selection.
+  return complete(
+    root.selectionSet,
+    write.known,
+    neutral,
+  ) as Unmasked<TFragment>;
 }
 
 /** The entity a value names; a neutral stand-in (`id: ''`) names none. */
@@ -123,7 +95,7 @@ function fragmentNamed(
       definition.kind === Kind.FRAGMENT_DEFINITION &&
       definition.name.value === name,
   );
-  if (!found) throw new Error(`writeLocalEntity: no fragment ${name}`);
+  if (!found) throw new Error(`completeLocalEntity: no fragment ${name}`);
   return found;
 }
 
@@ -158,7 +130,7 @@ function readField(
   singleFieldDocs.set(field, byType);
   const key = field.alias?.value ?? field.name.value;
   // One name per content, so no two documents share a name.
-  const fragmentName = `_writeLocalEntity_${typename}_${key}`;
+  const fragmentName = `_completeLocalEntity_${typename}_${key}`;
   let doc = byType.get(typename);
   if (!doc) {
     doc = {
@@ -186,20 +158,6 @@ function readField(
     optimistic: true,
   });
   return read && key in read ? read[key] : undefined;
-}
-
-/**
- * Takes a row out from a layer, where `evict` leaves what the server holds:
- * deleting its fields hides it.
- */
-export function hideEntity(
-  cache: ApolloCache,
-  ref: { __typename: string; id: string },
-): void {
-  cache.modify({
-    id: cache.identify(ref),
-    fields: (_value, { DELETE }) => DELETE,
-  });
 }
 
 const idOnlyDocs = new Map<string, DocumentNode>();

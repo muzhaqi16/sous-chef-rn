@@ -20,6 +20,7 @@ import {
 import { useShoppingListModalActions } from '#features/shoppingList/context/ShoppingListModalsContext';
 import { useTabBarSetters } from '#context/TabBarActionsContext';
 import { motion } from '#theme/motion';
+import { sampleFrames } from '#utils/measureMarks';
 
 // Module scope so it survives unmount/remount through stack navigation (and
 // resets on app restart): once content has shown, skeletons are skipped.
@@ -136,7 +137,10 @@ const ShoppingTabComponent: React.FC = () => {
           isLoadingMore={isLoadingMore}
           listEmptyComponent={emptyComponent}
           onScroll={onScroll}
-          onScrollBeginDrag={onScrollBeginDrag}
+          onScrollBeginDrag={() => {
+            sampleFrames('scrollFrames', 2000);
+            onScrollBeginDrag?.();
+          }}
           onScrollEndDrag={onScrollEndDrag}
           onMomentumScrollEnd={onMomentumScrollEnd}
           scrollEventThrottle={scrollEventThrottle}

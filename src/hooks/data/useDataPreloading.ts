@@ -4,7 +4,6 @@ import {
   GetBrandsDocument,
   GetCategoriesDocument,
 } from '#operations/item/item.generated';
-import { GetStoresDocument } from '#operations/store/store.generated';
 import { GetCommonUnitsDocument } from '#operations/item/unit.generated';
 import type { CategorySuggestion } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
@@ -56,7 +55,6 @@ export function useDataPreloading() {
     state => state.lastCategoriesFetchedAt,
   );
   const lastBrandsFetchedAt = useAppStore(state => state.lastBrandsFetchedAt);
-  const lastStoresFetchedAt = useAppStore(state => state.lastStoresFetchedAt);
 
   const client = useApolloClient();
 
@@ -142,30 +140,12 @@ export function useDataPreloading() {
         store.setLastBrandsFetchedAt,
       );
     });
-
-    warm('stores', lastStoresFetchedAt, async () => {
-      const data = await fromServer(() =>
-        client.query({ query: GetStoresDocument, fetchPolicy: 'network-only' }),
-      );
-      const store = useStore.getState();
-      commitWarm(
-        data?.stores.edges.map(edge => ({
-          id: edge.node.id,
-          name: edge.node.name,
-          address: edge.node.address,
-          storeNumber: edge.node.storeNumber,
-        })),
-        store.setCachedStores,
-        store.setLastStoresFetchedAt,
-      );
-    });
   }, [
     isReady,
     isOffline,
     lastUnitsFetchedAt,
     lastCategoriesFetchedAt,
     lastBrandsFetchedAt,
-    lastStoresFetchedAt,
     client,
   ]);
 }

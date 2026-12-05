@@ -24,12 +24,9 @@ export interface PantryContentRef {
 }
 
 export interface PantryContentProps {
-  /** Offline with pages the device never loaded, so a narrowed view may miss rows. */
-  mayHoldMore?: boolean;
-
   // Opaque fragment refs, unmasked by the leaf card. Carries `id` so the
   // keyExtractor and sort comparators work without unmasking.
-  items: PantryListNode[];
+  items: readonly PantryListNode[];
 
   locationFilter: LocationFilter;
   onLocationFilterChange: (filter: LocationFilter) => void;
@@ -46,9 +43,6 @@ export interface PantryContentProps {
   initialSortDirection?: SortDirection;
   onSortChange?: (option: SortOption, direction: SortDirection) => void;
 
-  /** True hands sort+search to the server; false sorts the loaded set locally. */
-  useServerSort?: boolean;
-
   onItemPress: (id: string) => void;
   onItemEdit?: (id: string) => void;
   onItemDelete?: (id: string) => void;
@@ -57,7 +51,6 @@ export interface PantryContentProps {
   onItemRestock?: (id: string) => void;
 
   onRefresh?: () => void;
-  onEndReached?: () => void;
 
   totalCount?: number;
   onAddItem?: () => void;
@@ -70,14 +63,9 @@ export interface PantryContentProps {
   onSelectHome?: () => void;
   onCreatePantry?: () => void;
 
-  isLoadingMore?: boolean;
-  hasMore?: boolean;
-
   refreshing?: boolean;
   loading?: boolean;
   itemsFailure?: PantryItemsFailure | null;
-  /** A server search for the typed term is in flight. */
-  searching?: boolean;
 
   /** Scroll handler for tab bar direction tracking */
   scrollHandler?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -90,9 +78,6 @@ export interface PantryContentProps {
 }
 
 export interface PantryEmptyStateProps {
-  /** Offline with pages the device never loaded, so a narrowed view may miss rows. */
-  mayHoldMore?: boolean;
-  onRetryHeld?: () => void;
   showSkeletons: boolean;
   searchQuery: string;
   itemCount: number;

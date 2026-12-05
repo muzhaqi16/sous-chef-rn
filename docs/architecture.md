@@ -6,7 +6,7 @@ it first, then follow the links into the deep dives.
 - [The shape of the app](#the-shape-of-the-app)
 - [Layers](#layers)
 - [Feature modules](#feature-modules)
-- [State: two systems, one rule](#state-two-systems-one-rule)
+- [State: three systems, one rule](#state-three-systems-one-rule)
 - [The data layer](#the-data-layer)
 - [Offline-first](#offline-first)
 - [Data ingestion seams](#data-ingestion-seams)
@@ -64,6 +64,7 @@ react-native-web, is [`web-host-decision.md`](web-host-decision.md).
 | --------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | platform              | core   | `platform/**`                                                                                                                            |
 | apollo                | core   | `apollo/**`                                                                                                                              |
+| replica               | core   | `replica/**`                                                                                                                             |
 | bootstrap             | core   | `bootstrap/**`                                                                                                                           |
 | domain                | core   | `domain/**`                                                                                                                              |
 | entities              | core   | `entities/**`                                                                                                                            |
@@ -154,6 +155,7 @@ way an eager bundler does, and `platformInstallOrder.test.ts` loads what
 | `installReferrer`     | Where the store says this install came from                | `InstallReferrerModule` (Play Install Referrer); none on iOS                 |
 | `fileParts`           | Appends a picked file to a multipart body                  | `{ uri, type, name }`, streamed from disk                                    |
 | `screen`              | Navigation intents and focus, as hooks run in a screen     | `useAppNavigation`, React Navigation's focus hooks                           |
+| `rowDatabase`         | Encrypted SQLite databases, opened synchronously           | op-sqlite with SQLCipher (`native/storage/rowDatabase`)                      |
 
 `src/app/installNativePlatform.ts` assembles the mobile adapters, and `index.js`
 imports it right after the startup clock, the startup profiler and the crypto
@@ -312,7 +314,7 @@ each. The fork's `appConfig.featureFlags` overrides the default, and a build's
 `FEATURE_FLAGS` env value (`pantrySuggestions=off`) overrides both. Code reads a
 flag only through `useFeatureFlag`. A flag the server owns
 (`src/config/serverFeatureFlags.ts` maps each `FeatureFlagName`) is on only where
-the build allows it AND the user's `myFeatureFlags` entry is `enabled`, which is
+the build allows it AND the user's `me.featureFlags` entry is `enabled`, which is
 true exactly when its state is `ON`: a feature that needs a plan the user lacks
 (`UPGRADE_REQUIRED`) reads as off. It is off until the first answer, and the
 cached answer holds offline; a `FEATURE_DISABLED` or `PREMIUM_REQUIRED` refusal
@@ -411,24 +413,22 @@ runtime — so an alias is added in that one place.
 
 ---
 
-## State: two systems, one rule
+## State: three systems, one rule
 
-**The rule: if the server owns it, Apollo owns it. Otherwise Zustand owns it.**
+**The rule: if the server owns it, the local replica holds it for a scope the feed
+carries, and Apollo for the rest. Otherwise Zustand owns it.**
 
-|              | Apollo Client                                                         | Zustand (`useAppStore`)                                                        |
-| ------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Owns         | Pantry items, lists, recipes, meal plans, homes, users, notifications | Selected home/pantry/list, preferences, auth session, network status, UI flags |
-| Persisted to | MMKV via `cache.extract()` / `cache.restore()`                        | MMKV via `zustandStorage` (tokens go to Keychain)                              |
-| Read with    | `useQuery` / `useFragment` / `cache.readFragment`                     | Named hooks from `#store/useAppStore`                                          |
+|              | Local replica (`src/replica/`)                                                      | Apollo Client                                     | Zustand (`useAppStore`)                                                        |
+| ------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Owns         | Lists, pantries, homes, meal plans and templates, the account and its notifications | Recipes, stores, search and other online reads    | Selected home/pantry/list, preferences, auth session, network status, UI flags |
+| Persisted to | Encrypted SQLite, filled by the change feed                                         | MMKV via `cache.extract()` / `cache.restore()`    | MMKV via `zustandStorage` (tokens go to Keychain)                              |
+| Read with    | A feature's row read hooks (`useTableRead`), returning generated row types          | `useQuery` / `useFragment` / `cache.readFragment` | Named hooks from `#store/useAppStore`                                          |
 
 Notifications are the worked example of that rule. The feed, each row's
-read-state and the unread count are server state, so they live only in the
-cache: a copy in a Zustand slice, written from the same server events with no
-rule for which is current, lets a mark-read from this device and a `READ` event
-from another leave the row and the badge disagreeing.
-`features/notifications/utils/notificationCacheWrites.ts` is the single
-place those transitions are applied, by both the user acting locally and the
-subscription handler. What stays in the slice is the one part the cache cannot
+read-state and the unread count are server state, so they are the account's
+rows and nothing else: the count is read from them, so a mark-read from this
+device and one the feed brings from another can never leave the row and the
+badge disagreeing. What stays in the Zustand slice is the one part no row can
 hold: `openedFromPush`, the notification a tapped push opened before the
 signed-in app was there to mark it read.
 
@@ -603,6 +603,11 @@ New paginated connections use `itemsConnectionFieldPolicy()` or
 ---
 
 ## Offline-first
+
+Where offline data lives is decided in [`data-tiers-decision.md`](data-tiers-decision.md):
+every entity a person changes offline moves to the local replica, and Apollo
+ends as the transport and the cache for online-only data. What follows is
+today's mechanism for the scopes still on Apollo.
 
 Three mechanisms, working together:
 

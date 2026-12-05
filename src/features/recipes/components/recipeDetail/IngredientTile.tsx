@@ -17,7 +17,7 @@ import {
   strictestFirst,
   type HouseholdAlert,
 } from '#domain/dietary';
-import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeData';
+import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeRows';
 import { formatQuantityForDisplay, unitLabel } from '#utils/formatQuantity';
 import { radii } from '#theme/foundations/radii';
 import { sizes } from '#theme/foundations/sizes';

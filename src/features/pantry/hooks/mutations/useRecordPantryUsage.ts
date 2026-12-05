@@ -95,7 +95,7 @@ export function useRecordPantryUsage() {
       idempotencyKey: generateEntityId(),
     };
     try {
-      const settled = await createUsage.send({ today, input }, inputs, {
+      const settled = await createUsage.send({ input }, inputs, {
         settle: { fallback },
       });
       return settled.status;

@@ -44,13 +44,7 @@ jest.mock('#utils/connectionUtils', () => ({
   ),
 }));
 
-jest.mock('../homeCacheUpdaters', () => ({
-  ...jest.requireActual('../homeCacheUpdaters'),
-  addToHomesCache: jest.fn(),
-}));
-
 const createOptions = () => ({
-  refetch: jest.fn().mockResolvedValue(undefined),
   setSelectedPantryId: jest.fn(),
 });
 

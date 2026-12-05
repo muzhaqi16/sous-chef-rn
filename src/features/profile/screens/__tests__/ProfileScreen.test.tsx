@@ -4,9 +4,13 @@ import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderWithApollo,
-  seedQuery,
-  type MockDataFor,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import type { AccountFields } from '#entities/user/accountRows.generated';
 import { operationLog } from '#/test-utils/operationLog';
 import {
   makeQueuedMutation,
@@ -19,10 +23,10 @@ import { authService } from '#services/authService';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { QueueStatus } from '#apollo/offlineQueue/types';
 import { storage } from '#store/deviceStorage';
-import { GetUserProfileDocument } from '#operations/auth/user.generated';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { isRecord } from '#utils/isRecord';
+import { ProfileVisibility } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { biometricService } from '#services/biometric/deviceCredential';
 import { authoritativeBiometryName } from '#components/organisms/biometric/biometryLabel';
@@ -44,9 +48,7 @@ const ME = 'user-1';
 
 let log = operationLog();
 
-type Profile = NonNullable<
-  NonNullable<MockDataFor<typeof GetUserProfileDocument>['me']>['profile']
->;
+type Profile = NonNullable<AccountFields['profile']>;
 
 const profileOf = (overrides: Partial<Profile> = {}): Profile => ({
   __typename: 'UserProfile',
@@ -59,40 +61,26 @@ const profileOf = (overrides: Partial<Profile> = {}): Profile => ({
   phone: null,
   dateOfBirth: null,
   gender: null,
+  profileVisibility: ProfileVisibility.Private,
   ...overrides,
-});
-
-const answer = (
-  profile: Profile,
-): MockDataFor<typeof GetUserProfileDocument> => ({
-  me: { __typename: 'User', id: ME, profile },
 });
 
 async function openProfile({
   profile = profileOf(),
-  /** The profile the device already holds, read again while the screen opens. */
-  held = false,
   answers = [],
   currenciesFail = false,
 }: {
   profile?: Profile;
-  held?: boolean;
   answers?: ReturnType<typeof recordMock>[];
   currenciesFail?: boolean;
 } = {}) {
   const cache = makeCache();
-  if (held) {
-    seedQuery(cache, { query: GetUserProfileDocument, data: answer(profile) });
-  }
+  seedAccount({ id: ME, profile });
   renderWithApollo(<ProfileScreen />, {
     cache,
     links: [log.link],
     operationMocks: [
       ...answers.map(each => each.mock),
-      recordMock(GetUserProfileDocument, {
-        held,
-        data: answer(profile),
-      }).mock,
       currenciesFail
         ? recordMock(GetCurrenciesDocument, {
             error: new Error('Network request failed'),
@@ -121,7 +109,6 @@ async function openProfile({
           }).mock,
     ],
   });
-  if (!held) await log.landed(GetUserProfileDocument);
   // The device's biometrics answer a few promise turns after mount.
   await act(async () => undefined);
 }
@@ -176,8 +163,13 @@ const FACE_ID = authoritativeBiometryName('FaceID') ?? '';
 
 const signOut = () => jest.spyOn(authService, 'logout').mockResolvedValue();
 
+afterEach(() => {
+  dropReplicaForSeeds();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
+  openReplicaForSeeds();
   log = operationLog();
   storage.clearAll();
   queueStore.invalidateCache();
@@ -209,12 +201,6 @@ describe('the profile screen', () => {
     await openProfile({ profile: profileOf({ displayName: 'Annie' }) });
 
     expect(screen.getByText('Annie')).toBeTruthy();
-  });
-
-  it('shows the profile it holds while reading it again', async () => {
-    await openProfile({ held: true });
-
-    expect(screen.getByText('Ana Lima')).toBeTruthy();
   });
 
   it('opens the photo upload from the avatar', async () => {

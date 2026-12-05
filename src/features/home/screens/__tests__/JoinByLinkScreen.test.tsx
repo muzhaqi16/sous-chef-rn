@@ -46,7 +46,7 @@ function buildResolveMock(
   result: {
     targetType: ShareLinkTargetType;
     homeId?: string;
-    listId?: string;
+    shoppingListId?: string;
   } | null,
 ): MockFor<typeof ResolveShareLinkDocument> {
   return {
@@ -58,7 +58,7 @@ function buildResolveMock(
               __typename: 'ResolveShareLinkResult',
               targetType: result.targetType,
               homeId: result.homeId ?? null,
-              listId: result.listId ?? null,
+              shoppingListId: result.shoppingListId ?? null,
               name: 'Resolved',
               alreadyMember: false,
             }

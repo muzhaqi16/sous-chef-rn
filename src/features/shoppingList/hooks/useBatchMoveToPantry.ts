@@ -1,11 +1,6 @@
-import { useApolloClient, useMutation } from '@apollo/client/react';
-import type { ApolloCache } from '@apollo/client';
+import { useMutation } from '@apollo/client/react';
 import type { MovePurchasedItemsToPantryInput } from '#graphql/generated/schemaTypes';
 import { MovePurchasedItemsToPantryDocument } from './useBatchMoveToPantry.generated';
-import {
-  readMovedToPantryAt,
-  writePurchaseInfo,
-} from '#entities/shoppingList/purchase';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
@@ -13,22 +8,8 @@ import { settleMutation } from '#apollo/utils/settleMutation';
 import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { useTranslation } from '#i18n';
-import { errorService } from '#services/errorService';
 import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';
-
-/**
- * Mark moved lines as stocked so their rows stop offering a no-op action. The
- * stamp is a local placeholder, so it goes only onto a line with none: the
- * payload lists earlier moves too.
- */
-function markMovedLinesStocked(cache: ApolloCache, ids: string[]): void {
-  const stampedAt = new Date().toISOString();
-  for (const id of ids) {
-    if (readMovedToPantryAt(cache, id)) continue;
-    writePurchaseInfo(cache, id, { movedToPantryAt: stampedAt });
-  }
-}
 
 interface UseBatchMoveToPantryOptions {
   currentListId: string | undefined;
@@ -52,7 +33,6 @@ export function useBatchMoveToPantry({
   onSuccess,
 }: UseBatchMoveToPantryOptions): UseBatchMoveToPantryReturn {
   const { t } = useTranslation();
-  const client = useApolloClient();
   // No `update` callback and nothing written before firing:
   // `movePurchasedItemsToPantry` never removes the lines it moves, and it carries
   // no `pantryId`, so the pantry query picks the rows up on its next fetch.
@@ -112,18 +92,7 @@ export function useBatchMoveToPantry({
 
     // succeeded = lines THIS call moved; skipped = lines already stocked; failed
     // = the unsuccessful results. Every successful line is now in the pantry.
-    const stocked = payload.results.filter(line => line.success);
     const failed = payload.results.filter(line => !line.success);
-    try {
-      markMovedLinesStocked(
-        client.cache,
-        stocked.map(line => line.shoppingListItemId),
-      );
-    } catch (cacheError) {
-      errorService.reportError(cacheError, {
-        operation: 'Mark moved shopping lines as stocked',
-      });
-    }
 
     const movedCount = payload.summary.succeeded;
     const alreadyThereCount = payload.summary.skipped;

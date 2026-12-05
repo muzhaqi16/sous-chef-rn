@@ -1,20 +1,25 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
-import type { Unmasked } from '@apollo/client/masking';
-import {
-  completeMockedResponse,
-  renderWithApollo,
-  seedCache,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+import { renderWithApollo, seedCache } from '#/test-utils/apolloMockProvider';
 import { formatCurrency } from '#utils/formatters/number';
+import { money } from '#/test-utils/fixtures/money';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useStore } from '#store';
 import { ListBudget } from '../ListBudget';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import {
-  ListBudgetDocument,
-  type ListBudgetQuery,
-} from '../useListBudget.generated';
+  landLists,
+  type ShoppingListNode,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import {
+  dropReplicaForSeeds,
+  landUnboughtLines,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+// The seeds land as rows and the readers read them there.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The account has Budget & prices on, so "Could you save?" shows.
@@ -29,24 +34,16 @@ const OWNER = {
   onBoarded: true,
 };
 
-const LIST = {
+const LIST: ShoppingListNode = {
   __typename: 'ShoppingList',
   id: 'list-1',
   name: 'Groceries',
   isDefault: false,
-  status: 'ACTIVE',
-  isCompleted: false,
+  status: ListStatus.Active,
   completedShopDate: null,
-  budgetAmount: 60,
+  budgetAmount: money(60),
   currency: 'USD',
-  totalCost: 18.4,
-  costToGo: {
-    __typename: 'ShoppingListCostToGo',
-    amount: 4,
-    currency: 'USD',
-    pricedLines: 1,
-    lines: 2,
-  },
+  totalCost: money(18.4),
   priceTracking: true,
   targetStore: { __typename: 'Store', id: 'store-1', name: 'Giant Eagle' },
   version: 1,
@@ -56,24 +53,12 @@ const LIST = {
   ],
   homeId: null,
   home: null,
-  collaboratorsConnection: { edges: [] },
 };
 
-/** The list as the screen's read left it on the device. */
+/** The list as the feed left it on the device. */
 function cachedList() {
   const cache = seedCache([]);
-  const variables = { id: 'list-1' };
-  const completed = completeMockedResponse({
-    request: { query: ListBudgetDocument, variables },
-    result: { data: { shoppingList: LIST } },
-  }).result as (vars: typeof variables) => {
-    data: Unmasked<ListBudgetQuery>;
-  };
-  seedQuery(cache, {
-    query: ListBudgetDocument,
-    variables,
-    data: completed(variables).data,
-  });
+  landLists([LIST]);
   return cache;
 }
 
@@ -94,6 +79,11 @@ describe('ListBudget', () => {
 
   // Read from the device: the figures show with no connection.
   it("shows the list's money as text, offline", () => {
+    // What the device sums it from where it holds the lines.
+    landUnboughtLines('list-1', [
+      { id: 'priced', estimated: 4 },
+      { id: 'unpriced' },
+    ]);
     renderScreen();
 
     expect(

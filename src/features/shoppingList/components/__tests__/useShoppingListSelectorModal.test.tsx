@@ -7,12 +7,13 @@ import {
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
+import { withDeadline } from '#/test-utils/cacheWaits';
 import {
   homeShoppingList,
-  listDetailsRead,
-  listLinesRead,
   listOwner,
-  listsRead,
+  holdListsInReplica,
+  landLines,
+  landLists,
   ownShoppingList,
   type ShoppingListNode,
 } from '#/test-utils/fixtures/shoppingListFixtures';
@@ -29,16 +30,12 @@ import {
   TabBarActionsProvider,
   useTabBarState,
 } from '#context/TabBarActionsContext';
-import {
-  DeleteShoppingListDocument,
-  GetShoppingListDetailsDocument,
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListsLiteDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { ShoppingListMain } from '#features/shoppingList/screens/ShoppingListMain';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // No navigator: the screen counts as focused while mounted.
@@ -52,12 +49,6 @@ jest.mock('@react-navigation/native', () => {
     useRoute: () => ({ params: {} }),
   };
 });
-jest.mock('#services/subscriptions/SubscriptionService', () => ({
-  subscriptionService: {
-    registerParentDeletion: jest.fn(),
-    unregisterParentDeletion: jest.fn(),
-  },
-}));
 
 // A skeleton's minimum time on screen is a clock, held by its own test.
 jest.mock('#features/shoppingList/hooks/useMinimumVisible', () => ({
@@ -80,21 +71,14 @@ const GROCERIES: ShoppingListNode = {
 };
 /** Alex's list in our home, which as a member I may not delete. */
 const PARTY: ShoppingListNode = {
-  ...homeShoppingList('list-2', 'Party', {
-    role: MembershipRole.Member,
-    homeName: 'Family Home',
-  }),
+  ...homeShoppingList('list-2', 'Party', { homeName: 'Family Home' }),
   ownerships: [listOwner(ALEX, 'Alex')],
   totalItems: 0,
   completedItems: 0,
 };
 /** Alex's list in a home I run, which I may delete. */
 const CAMPING: ShoppingListNode = {
-  ...homeShoppingList('list-3', 'Camping', {
-    role: MembershipRole.Admin,
-    homeId: 'h2',
-    homeName: 'Cabin',
-  }),
+  ...homeShoppingList('list-3', 'Camping', { homeId: 'h2', homeName: 'Cabin' }),
   ownerships: [listOwner(ALEX, 'Alex')],
   totalItems: 0,
   completedItems: 0,
@@ -138,6 +122,8 @@ async function openSwitcher(
   lists: ShoppingListNode[] = [GROCERIES, PARTY, CAMPING],
   invites: Invite[] = [],
 ) {
+  landLists(lists);
+  landLines('list-1', []);
   renderWithApollo(
     <TabBarActionsProvider>
       <OverlayProbe />
@@ -148,9 +134,6 @@ async function openSwitcher(
       links: [log.link],
       operationMocks: [
         ...answers.map(answer => answer.mock),
-        listsRead(lists).mock,
-        listDetailsRead(GROCERIES).mock,
-        listLinesRead('list-1', []).mock,
         recordMock(GetPendingListInvitesDocument, {
           data: {
             me: {
@@ -171,9 +154,6 @@ async function openSwitcher(
       ],
     },
   );
-  await log.landed(GetShoppingListsLiteDocument);
-  await log.landed(GetShoppingListDetailsDocument);
-  await log.landed(GetShoppingListItemsFilteredDocument, 2);
   fireEvent.press(screen.getByTestId(shoppingListTestIDs.listSelectorButton));
   // Asked for as the switcher opens.
   await log.landed(GetPendingListInvitesDocument);
@@ -197,6 +177,8 @@ function row(name: string) {
 const deleted = (count: number) =>
   t('shoppingListSelector.deletedToast', { count });
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
   log = operationLog();
@@ -212,6 +194,13 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
   });
+  holdHomes(
+    [
+      { id: 'h1', name: 'Family Home', role: MembershipRole.Member },
+      { id: 'h2', name: 'Cabin', role: MembershipRole.Admin },
+    ],
+    ME,
+  );
 });
 
 describe('the switcher', () => {
@@ -370,6 +359,41 @@ describe('deleting from the switcher', () => {
     expect(deleteButton()).toBeDisabled();
   });
 
+  /** Resolves once the delete has toasted what it deleted: its last step. */
+  const deletionToasted = () =>
+    withDeadline(
+      done => {
+        jest.mocked(toastService.success).mockImplementationOnce(() => {
+          done();
+        });
+        return () => undefined;
+      },
+      () => 'the delete never toasted what it deleted',
+    );
+
+  /**
+   * Resolves once the delete has toasted (`success` what went, `error` a
+   * refusal) and the List is on `id`. It moves off a deleted list a render
+   * after the removal shows, which may come after the toast.
+   */
+  const toastedOn = (kind: 'success' | 'error', id: string) =>
+    withDeadline(
+      done => {
+        let toasted = false;
+        const check = () => {
+          if (toasted && useStore.getState().selectedShoppingListId === id) {
+            done();
+          }
+        };
+        jest.mocked(toastService[kind]).mockImplementationOnce(() => {
+          toasted = true;
+          check();
+        });
+        return useStore.subscribe(check);
+      },
+      () => `the delete never toasted ${kind} with the List on ${id}`,
+    );
+
   it('deletes one list once confirmed, naming it, and moves off it', async () => {
     const removal = recordMock(DeleteShoppingListDocument, {
       data: {
@@ -385,8 +409,9 @@ describe('deleting from the switcher', () => {
       expect.any(String),
       expect.any(Array),
     );
+    const toasted = toastedOn('success', 'list-2');
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument);
+    await act(() => toasted);
 
     expect(removal.fired[0]).toMatchObject({ input: { id: 'list-1' } });
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
@@ -415,8 +440,9 @@ describe('deleting from the switcher', () => {
     longPress('Groceries');
     fireEvent.press(row('Camping'));
     fireEvent.press(deleteButton());
+    const toasted = deletionToasted();
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument, 2);
+    await act(() => toasted);
 
     expect(toastService.success).toHaveBeenCalledWith(deleted(1));
   });
@@ -438,8 +464,9 @@ describe('deleting from the switcher', () => {
 
     longPress('Groceries');
     fireEvent.press(deleteButton());
+    const refused = toastedOn('error', 'list-1');
     answerAlert(t('labels.delete'));
-    await log.landed(DeleteShoppingListDocument);
+    await act(() => refused);
 
     expect(toastService.success).not.toHaveBeenCalled();
     expect(useStore.getState().selectedShoppingListId).toBe('list-1');

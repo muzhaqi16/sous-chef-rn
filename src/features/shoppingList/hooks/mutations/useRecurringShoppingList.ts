@@ -5,12 +5,7 @@
  * schedule, carrying the advanced pointer.
  */
 
-import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
-import {
-  UseRecurringShoppingList_ListFragmentDoc,
-  type UseRecurringShoppingList_ListFragment,
-} from './useRecurringShoppingList.generated';
 import { nextRecurringList } from '#features/shoppingList/utils/nextRecurringList';
 import { useCopyShoppingList } from './useCopyShoppingList';
 import type { RecurringPattern } from '#graphql/generated/schemaTypes';
@@ -21,10 +16,13 @@ import {
   cancelRecurringWrite,
   createRecurringShoppingListWrite,
 } from '#features/shoppingList/offline/localWrites';
+import { readListRow } from '#features/shoppingList/offline/readListRow';
+import type { ShoppingListRow } from '#entities/shoppingList/listRows.generated';
+import { usePreferredCurrency } from '#domain/money';
 
 export function useRecurringShoppingList() {
   const { t } = useTranslation();
-  const client = useApolloClient();
+  const currency = usePreferredCurrency();
   const setup = useLocalWrite(createRecurringShoppingListWrite, {
     fallback: t('shoppingListScreens.failedToSetRecurring'),
   });
@@ -69,17 +67,9 @@ export function useRecurringShoppingList() {
     return settled.status !== 'failed';
   };
 
-  const readRecurrence = (id: string) =>
-    client.cache.readFragment<UseRecurringShoppingList_ListFragment>({
-      id: client.cache.identify({ __typename: 'ShoppingList', id }),
-      fragment: UseRecurringShoppingList_ListFragmentDoc,
-      fragmentName: 'useRecurringShoppingList_list',
-      optimistic: true,
-    });
-
   /** The next occurrence's list id, or null when it could not be rolled. */
   const generateNext = async (id: string): Promise<string | null> => {
-    const recurrence = readRecurrence(id);
+    const recurrence = readListRow(id);
     if (!recurrence) {
       toastService.error(t('shoppingListScreens.copySourceNotLoaded'));
       return null;
@@ -90,12 +80,13 @@ export function useRecurringShoppingList() {
       toastService.error(t('shoppingListScreens.notRecurring'));
       return null;
     }
-    const source = await loadSource(id);
+    const source = loadSource(id);
     if (!source) return null;
 
     const derived = nextRecurringList(source, {
       pattern: recurrence.recurringPattern,
       interval: recurrence.recurringInterval,
+      currency,
       name: t('shoppingListScreens.recurringListName', {
         name: source.name,
         date: formatMonthDayYear(new Date()),
@@ -130,7 +121,7 @@ export function useRecurringShoppingList() {
    */
   async function advancePointer(
     id: string,
-    recurrence: UseRecurringShoppingList_ListFragment,
+    recurrence: Pick<ShoppingListRow, 'recurringPattern' | 'recurringInterval'>,
     nextRecurringDate: string,
   ) {
     const { recurringPattern, recurringInterval } = recurrence;

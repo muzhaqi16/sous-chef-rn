@@ -9,14 +9,23 @@ import { createQueueLink } from '#apollo/offlineQueue/queueLink';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { useStore } from '#store';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { readUsualStores, writeUsualStores } from '#entities/store/usualStores';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
+  heldUsualStoreNames,
+  holdStoreScopes,
+  namedStore,
+  usualStoreRow,
+} from '#/test-utils/fixtures/storeFixtures';
 import {
   inputOf,
   recordMock,
   renderHookWithApollo,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { ErrorCode, UsualStoreSource } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
 import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
@@ -36,6 +45,10 @@ import {
   type ReceiptToCheckIn,
 } from '../useReceiptCheckIn';
 import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#domain/reviewPrompt');
 
@@ -53,7 +66,7 @@ const line = (
     pantryItemId: `pi-${index}`,
     item: { id: `item-${index}` },
     amount: { packages: { count: 1 } },
-    totalPaid: 1,
+    totalPaid: { amount: 1, currencyCode: 'USD' },
   },
 });
 
@@ -70,10 +83,15 @@ const answering = (options?: Parameters<typeof checkInAnswer>[0]) =>
     dataFor: checkInAnswer(options),
   });
 
-const pantryRows = (cache: ReturnType<typeof makeCache>) =>
-  Object.keys(cache.extract(true)).filter(key =>
-    key.startsWith('PantryItem:pi-'),
-  );
+/** The stacks the device shows, its pending writes included. */
+const pantryRows = () =>
+  (
+    heldReplica()?.read(
+      `SELECT id FROM ${PANTRY_ITEM_TABLE.name} WHERE id LIKE 'pi-%' ORDER BY id`,
+    ) ?? []
+  ).map(({ id }) => String(id));
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -106,12 +124,12 @@ describe('useReceiptCheckIn', () => {
         line(0),
         line(1),
       ]);
-      shownBefore = pantryRows(cache);
+      shownBefore = pantryRows();
       outcome = await sending;
     });
 
-    expect(shownBefore).toEqual(['PantryItem:pi-0', 'PantryItem:pi-1']);
-    expect(pantryRows(cache)).toEqual(['PantryItem:pi-0', 'PantryItem:pi-1']);
+    expect(shownBefore).toEqual(['pi-0', 'pi-1']);
+    expect(pantryRows()).toEqual(['pi-0', 'pi-1']);
     expect(outcome).toEqual({ status: 'recorded', added: [0, 1], failed: [] });
     expect(askForReviewAfterSuccess).toHaveBeenCalledTimes(1);
     expect(useReceiptDraftStore.getState().draft?.added).toEqual([0, 1]);
@@ -141,7 +159,7 @@ describe('useReceiptCheckIn', () => {
       const sending = result.current.checkIn(receipt(checkInIds()), [
         { ...line(0), input: unpriced },
       ]);
-      costBefore = cache.extract(true)['PantryItem:pi-0']?.totalCost;
+      costBefore = heldStack('pi-0')?.totalCost;
       await sending;
     });
 
@@ -154,33 +172,34 @@ describe('useReceiptCheckIn', () => {
   describe('a store new to the household', () => {
     beforeEach(() => {
       jest.useFakeTimers();
+      openReplicaForSeeds();
+      holdStoreScopes();
     });
 
     afterEach(() => {
       jest.useRealTimers();
+      dropReplicaForSeeds();
     });
 
     const newStore = {
-      homeId: 'home-1',
       choice: { store: { id: 'store-1', name: 'ALDI' } },
+      rows: [
+        usualStoreRow(namedStore('store-1', 'ALDI'), {
+          addedVia: UsualStoreSource.Receipt,
+          lastUsedAt: '2026-10-30T10:00:00.000Z',
+        }),
+      ],
     };
-    const withStoresRead = () => {
-      const cache = makeCache();
-      writeUsualStores(cache, 'home-1', []);
-      return cache;
-    };
-    const listed = (cache: ReturnType<typeof makeCache>) =>
-      readUsualStores(cache, 'home-1')?.map(entry => entry.store?.id);
 
-    it('shows once the store is known, and the outcome names it', async () => {
-      const cache = withStoresRead();
+    // The answer names no usual store: the write lists the new one.
+    it('lists the store at once, keeps it with the answer, and the outcome names it', async () => {
       const checkIn = recordMock(CreateReceiptCheckInDocument, {
         dataFor: checkInAnswer(),
         held: true,
       });
       const { result } = renderHookWithApollo(
         () => useReceiptCheckIn(undefined),
-        { cache, operationMocks: [checkIn.mock] },
+        { operationMocks: [checkIn.mock] },
       );
 
       let sending: Promise<unknown> | undefined;
@@ -191,14 +210,14 @@ describe('useReceiptCheckIn', () => {
         );
       });
       await drainTimers();
-      expect(listed(cache)).toEqual(['store-1']);
+      expect(heldUsualStoreNames()).toEqual(['ALDI']);
 
       checkIn.release();
       await expect(drained(() => sending)).resolves.toMatchObject({
         status: 'recorded',
         newStore,
       });
-      expect(listed(cache)).toEqual(['store-1']);
+      expect(heldUsualStoreNames()).toEqual(['ALDI']);
       expect(checkIn.fired[0]?.input).not.toHaveProperty('newStore');
     });
 
@@ -213,7 +232,7 @@ describe('useReceiptCheckIn', () => {
       useStore.setState({ user, isOnline: false, apiReachable: null });
       queueStore.setCurrentUserId(user.id);
       const client = new ApolloClient({
-        cache: withStoresRead(),
+        cache: makeCache(),
         link: ApolloLink.from([createQueueLink(), new MockLink([])]),
         defaultOptions: APOLLO_DEFAULT_OPTIONS,
       });
@@ -240,24 +259,19 @@ describe('useReceiptCheckIn', () => {
   });
 
   describe('two lines of one known item', () => {
-    const quantityOf = (cache: ReturnType<typeof makeCache>, id: string) => {
-      const row = cache.extract(true)[`PantryItem:${id}`];
-      return row?.quantity;
-    };
     const ofItem = (index: number, itemId: string): CheckInLineToSend => {
       const sent = line(index);
       return { ...sent, input: { ...sent.input, item: { id: itemId } } };
     };
 
     it('shows one row at their total until the answer', async () => {
-      const cache = makeCache();
       const checkIn = recordMock(CreateReceiptCheckInDocument, {
         held: true,
         dataFor: checkInAnswer(),
       });
       const { result } = renderHookWithApollo(
         () => useReceiptCheckIn(undefined),
-        { cache, operationMocks: [checkIn.mock] },
+        { operationMocks: [checkIn.mock] },
       );
 
       let shown: string[] = [];
@@ -267,23 +281,22 @@ describe('useReceiptCheckIn', () => {
           ofItem(0, 'cat-milk'),
           ofItem(1, 'cat-milk'),
         ]);
-        shown = pantryRows(cache);
-        quantity = quantityOf(cache, 'pi-0');
+        shown = pantryRows();
+        quantity = heldStack('pi-0')?.quantity;
       });
 
-      expect(shown).toEqual(['PantryItem:pi-0']);
+      expect(shown).toEqual(['pi-0']);
       expect(quantity).toBe(2);
     });
 
     it('keeps apart two lines of one item in different units', async () => {
-      const cache = makeCache();
       const checkIn = recordMock(CreateReceiptCheckInDocument, {
         held: true,
         dataFor: checkInAnswer(),
       });
       const { result } = renderHookWithApollo(
         () => useReceiptCheckIn(undefined),
-        { cache, operationMocks: [checkIn.mock] },
+        { operationMocks: [checkIn.mock] },
       );
       const inUnit = (index: number, unitId: string) => {
         const sent = ofItem(index, 'cat-milk');
@@ -302,21 +315,20 @@ describe('useReceiptCheckIn', () => {
           inUnit(0, 'unit-a'),
           inUnit(1, 'unit-b'),
         ]);
-        shown = pantryRows(cache);
+        shown = pantryRows();
       });
 
-      expect(shown).toEqual(['PantryItem:pi-0', 'PantryItem:pi-1']);
+      expect(shown).toEqual(['pi-0', 'pi-1']);
     });
 
     it('never joins typed names, which only the server can compare', async () => {
-      const cache = makeCache();
       const checkIn = recordMock(CreateReceiptCheckInDocument, {
         held: true,
         dataFor: checkInAnswer(),
       });
       const { result } = renderHookWithApollo(
         () => useReceiptCheckIn(undefined),
-        { cache, operationMocks: [checkIn.mock] },
+        { operationMocks: [checkIn.mock] },
       );
       const typed = (index: number) => {
         const sent = line(index, 'Oat milk');
@@ -335,10 +347,10 @@ describe('useReceiptCheckIn', () => {
           typed(0),
           typed(1),
         ]);
-        shown = pantryRows(cache);
+        shown = pantryRows();
       });
 
-      expect(shown).toEqual(['PantryItem:pi-0', 'PantryItem:pi-1']);
+      expect(shown).toEqual(['pi-0', 'pi-1']);
     });
   });
 
@@ -361,7 +373,7 @@ describe('useReceiptCheckIn', () => {
     });
 
     pendingWritesOf(cache).rebuild();
-    expect(pantryRows(cache)).toEqual(['PantryItem:pi-0']);
+    expect(pantryRows()).toEqual(['pi-0']);
     expect(useReceiptDraftStore.getState().draft?.failed).toEqual({
       1: ErrorCode.ValidationFailed,
     });
@@ -444,7 +456,7 @@ describe('useReceiptCheckIn', () => {
       ]);
     });
 
-    expect(pantryRows(cache)).toEqual([]);
+    expect(pantryRows()).toEqual([]);
     expect(outcome).toMatchObject({ status: 'refused' });
     // Back to send again: nothing counts as added.
     expect(askForReviewAfterSuccess).not.toHaveBeenCalled();
@@ -492,8 +504,8 @@ describe('useReceiptCheckIn', () => {
         range(100, 200).map(index => [index, ErrorCode.Forbidden]),
       ),
     );
-    expect(pantryRows(cache)).toHaveLength(100);
-    expect(cache.extract(true)['PantryItem:pi-249']).toBeUndefined();
+    expect(pantryRows()).toHaveLength(100);
+    expect(heldStack('pi-249')).toBeNull();
     expect(unconfirmedCreates.has('pi-249')).toBe(false);
     expect(toastService.error).toHaveBeenCalledTimes(1);
   });
@@ -532,15 +544,12 @@ describe('useReceiptCheckIn', () => {
     let namedBefore: unknown;
     await act(async () => {
       const sending = result.current.checkIn(receipt(checkInIds()), [typed]);
-      namedBefore = cache.extract(true)['PantryItem:pi-0']?.item;
+      namedBefore = heldStack('pi-0')?.item.id;
       await sending;
     });
 
-    expect(namedBefore).toEqual({ __ref: 'Item:item-minted' });
-    pendingWritesOf(cache).rebuild();
-    expect(cache.extract(true)['PantryItem:pi-0']?.item).toEqual({
-      __ref: 'Item:item-held',
-    });
+    expect(namedBefore).toBe('item-minted');
+    expect(heldStack('pi-0')?.item.id).toBe('item-held');
     expect(cache.extract(true)['Item:item-minted']).toBeUndefined();
   });
 

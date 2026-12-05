@@ -52,45 +52,41 @@ query SearchItemsSemantic(
     maxDistance: $maxDistance
     filters: $filters
   ) {
-    edges {
-      node {
+    version
+    id
+    name
+    type
+    level
+    imageUrl
+    netWeight
+    # The household's one-tap unit, as autocomplete's defaultUnit.
+    quickAddUnit {
+      id
+      name
+      symbol
+      localizedSymbol
+      localizedSymbolForms {
+        one
+        other
+      }
+      type
+    }
+    brands {
+      id
+      brand {
+        version
+        id
+        name
+      }
+    }
+    categories {
+      id
+      isPrimary
+      category {
         version
         id
         name
         type
-        level
-        imageUrl
-        netWeight
-        # The household's one-tap unit, as autocomplete's defaultUnit.
-        quickAddUnit {
-          id
-          name
-          symbol
-          localizedSymbol
-          localizedSymbolForms {
-            one
-            other
-          }
-          type
-        }
-        brands {
-          id
-          brand {
-            version
-            id
-            name
-          }
-        }
-        categories {
-          id
-          isPrimary
-          category {
-            version
-            id
-            name
-            type
-          }
-        }
       }
     }
   }
@@ -226,19 +222,21 @@ mutation CreateItem($input: CreateItemInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
 # Hide a catalog item from a surface's suggestions (Add Again / Favorites /
-# Popular). Per-user and per-surface; reversible via UndismissSuggestion. Lives
-# here (shared item operations) so both the pantry and shopping sheets can use it
-# without reaching across feature boundaries.
-mutation MarkSuggestionDismissed($input: MarkSuggestionDismissedInput!) {
-  markSuggestionDismissed(input: $input) {
+# Popular), or let it be suggested again: `dismissed` says which. Per-user and
+# per-surface. Lives here (shared item operations) so both the pantry and
+# shopping sheets can use it without reaching across feature boundaries.
+mutation UpdateSuggestionDismissal($input: UpdateSuggestionDismissalInput!) {
+  updateSuggestionDismissal(input: $input) {
     __typename
-    ... on MarkSuggestionDismissedPayload {
+    ... on UpdateSuggestionDismissalPayload {
       itemId
       surface
       dismissed
@@ -249,26 +247,9 @@ mutation MarkSuggestionDismissed($input: MarkSuggestionDismissedInput!) {
       message
     }
     ... on ValidationError {
-      field
-    }
-  }
-}
-
-mutation MarkSuggestionActive($input: MarkSuggestionActiveInput!) {
-  markSuggestionActive(input: $input) {
-    __typename
-    ... on MarkSuggestionActivePayload {
-      itemId
-      surface
-      dismissed
-    }
-    ... on Error {
-      code
-      disposition
-      message
-    }
-    ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -282,10 +263,10 @@ mutation MarkSuggestionActive($input: MarkSuggestionActiveInput!) {
 # Not to be confused with createItemSuggestion (src/hooks/items/useSuggestItemEdit.graphql),
 # which proposes a structured diff and is reachable only from the barcode scan
 # flow, where the user is looking at the item's full details.
-mutation MarkItemForReview($input: MarkItemForReviewInput!) {
-  markItemForReview(input: $input) {
+mutation CreateItemReport($input: CreateItemReportInput!) {
+  createItemReport(input: $input) {
     __typename
-    ... on MarkItemForReviewPayload {
+    ... on CreateItemReportPayload {
       # A repeat of the caller's own open report: nothing new was recorded.
       alreadyReported
       item {
@@ -299,7 +280,9 @@ mutation MarkItemForReview($input: MarkItemForReviewInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

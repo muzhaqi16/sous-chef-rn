@@ -10,10 +10,3 @@ export interface StandDownOptions {
   skip?: boolean;
   fetchPolicy?: WatchQueryFetchPolicy;
 }
-
-/**
- * A caller's policy as query options. It holds for the query's life: the client
- * default `nextFetchPolicy: 'cache-first'` would let a `cache-only` read fetch.
- */
-export const heldFetchPolicy = (fetchPolicy?: WatchQueryFetchPolicy) =>
-  fetchPolicy ? { fetchPolicy, nextFetchPolicy: fetchPolicy } : {};

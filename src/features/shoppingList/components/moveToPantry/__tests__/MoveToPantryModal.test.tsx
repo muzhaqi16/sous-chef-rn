@@ -18,6 +18,16 @@ import {
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
+import {
+  dropReplicaForSeeds,
+  landListRows,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+// The seeds land as rows and the readers read them there.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 jest.mock('#components/atoms/BottomSheetFormScrollView', () => {
   const RN = require('react-native');
@@ -226,7 +236,7 @@ const ITEM_ID = 'sli-1';
 const SIZE_UNIT = shoppingListTestIDs.moveToPantryPackageSizeUnit;
 
 function makeCache(overrides: Record<string, unknown> = {}) {
-  return seedCache([
+  const cache = seedCache([
     {
       // The production selection the consumer reads, so a thin fixture fails
       // here instead of defining its own idea of complete.
@@ -249,6 +259,27 @@ function makeCache(overrides: Record<string, unknown> = {}) {
       },
     },
   ]);
+  // Not yet bought, until a case lands what was bought on its row.
+  landListRows([
+    {
+      table: 'shopping_list_item',
+      row: {
+        __typename: 'ShoppingListItem',
+        id: ITEM_ID,
+        version: 1,
+        purchaseInfo: {
+          __typename: 'ShoppingListItemPurchaseInfo',
+          isPurchased: false,
+          movedToPantryAt: null,
+          purchasedQuantity: null,
+          purchasedPrice: null,
+          purchaseDate: null,
+          purchasedBy: null,
+        },
+      },
+    },
+  ]);
+  return cache;
 }
 
 const defaultProps = {
@@ -392,11 +423,36 @@ describe('MoveToPantryModal', () => {
       unit?: { symbol: string; type: UnitType };
     }
 
-    // A line requested as 2 but BOUGHT as 5 for $2.95 the whole lot. Complete,
-    // because a warm cache writes it as is.
-    const purchaseData = ({
+    // A line requested as 2 but BOUGHT as 5 for $2.95 the whole lot, as its
+    // row holds it.
+    const landBought = ({
       quantity: purchasedQuantity = 5,
       price: purchasedPrice = 0.59,
+    }: Purchase) =>
+      landListRows([
+        {
+          table: 'shopping_list_item',
+          row: {
+            __typename: 'ShoppingListItem',
+            id: ITEM_ID,
+            version: 1,
+            purchaseInfo: {
+              __typename: 'ShoppingListItemPurchaseInfo',
+              isPurchased: true,
+              movedToPantryAt: null,
+              purchasedQuantity,
+              purchasedPrice:
+                purchasedPrice === null ? null : money(purchasedPrice),
+              purchaseDate: '2026-08-30T00:00:00Z',
+              purchasedBy: null,
+            },
+          },
+        },
+      ]);
+
+    // The unit it was bought in, which only the server holds. Complete,
+    // because a warm cache writes it as is.
+    const purchaseData = ({
       unit = { symbol: 'lb', type: UnitType.Weight },
     }: Purchase): QueryDataFor<typeof MoveToPantryPurchaseInfoDocument> => ({
       __typename: 'Query',
@@ -423,15 +479,6 @@ describe('MoveToPantryModal', () => {
               },
             },
           ],
-        },
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: true,
-          movedToPantryAt: null,
-          purchasedQuantity,
-          purchasedPrice,
-          purchaseDate: '2026-08-30T00:00:00Z',
-          purchasedBy: null,
         },
       },
     });
@@ -474,6 +521,7 @@ describe('MoveToPantryModal', () => {
       ...purchase
     }: OpenWithPurchase = {}) {
       const cache = makeCache(line);
+      landBought(purchase);
       const variables = { id: ITEM_ID };
       if (warm) {
         seedQuery(cache, {

@@ -1,15 +1,5 @@
-import { useApolloClient } from '@apollo/client/react';
-import {
-  GetShoppingListSuggestionsDocument,
-  type GetShoppingListSuggestionsQuery,
-} from '#features/shoppingList/graphql/shoppingList.generated';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useTranslation } from '#i18n';
-import {
-  putSuggestionBack,
-  takeSuggestion,
-  type SuggestionRemoval,
-} from '#domain/suggestionRemoval';
 
 /** Whether the row survived. The caller owns the toast and the animation. */
 export type AddItemOutcome = 'kept' | 'reverted';
@@ -22,121 +12,15 @@ interface NewItem {
 
 interface UseAddToShoppingListArgs {
   shoppingListId: string | undefined;
-  suggestionsLimit: number;
 }
 
-type Sections = NonNullable<
-  GetShoppingListSuggestionsQuery['shoppingList']
->['suggestions'];
-
-/** What `removeSuggestion` took from each section, for `restoreSuggestion`. */
-interface ShoppingSuggestionRemoval {
-  readonly shoppingListId: string;
-  readonly recentlyDeleted: SuggestionRemoval<
-    Sections['recentlyDeleted'][number]
-  > | null;
-  readonly frequentlyAdded: SuggestionRemoval<
-    Sections['frequentlyAdded'][number]
-  > | null;
-  readonly popular: SuggestionRemoval<Sections['popular'][number]> | null;
-}
-
-/**
- * Every cache write the add-to-list sheet performs.
- */
+/** The add-to-list sheet's one-tap add of a catalog item. */
 export function useAddToShoppingList({
   shoppingListId,
-  suggestionsLimit,
 }: UseAddToShoppingListArgs) {
-  const client = useApolloClient();
   const { t } = useTranslation();
 
   const { addRow } = useAddShoppingRows();
-
-  const readSuggestions = (forList: string) => {
-    const variables = { id: forList, limit: suggestionsLimit };
-    const data = client.cache.readQuery<GetShoppingListSuggestionsQuery>({
-      query: GetShoppingListSuggestionsDocument,
-      variables,
-      optimistic: true,
-    });
-    return { data, variables };
-  };
-
-  /**
-   * Drops a suggestion from every list it appears in, synchronously, and
-   * returns what it took so `restoreSuggestion` can put it back in place;
-   * `null` when no list held it, as after a second tap.
-   */
-  const removeSuggestion = (
-    itemId: string,
-  ): ShoppingSuggestionRemoval | null => {
-    if (!shoppingListId) return null;
-    const { data, variables } = readSuggestions(shoppingListId);
-    if (!data?.shoppingList) return null;
-    const list = data.shoppingList;
-    const sections = list.suggestions;
-    const recentlyDeleted = takeSuggestion(sections.recentlyDeleted, itemId);
-    const frequentlyAdded = takeSuggestion(sections.frequentlyAdded, itemId);
-    const popular = takeSuggestion(sections.popular, itemId);
-    const took = [recentlyDeleted, frequentlyAdded, popular].some(
-      section => section.removal !== null,
-    );
-    if (!took) return null;
-    client.cache.writeQuery<GetShoppingListSuggestionsQuery>({
-      query: GetShoppingListSuggestionsDocument,
-      variables,
-      data: {
-        ...data,
-        shoppingList: {
-          ...list,
-          suggestions: {
-            ...sections,
-            recentlyDeleted: recentlyDeleted.list,
-            frequentlyAdded: frequentlyAdded.list,
-            popular: popular.list,
-          },
-        },
-      },
-    });
-    return {
-      shoppingListId,
-      recentlyDeleted: recentlyDeleted.removal,
-      frequentlyAdded: frequentlyAdded.removal,
-      popular: popular.removal,
-    };
-  };
-
-  /** Puts back what `removeSuggestion` took, each entry at its old place. */
-  const restoreSuggestion = (removal: ShoppingSuggestionRemoval | null) => {
-    if (!removal) return;
-    const { data, variables } = readSuggestions(removal.shoppingListId);
-    if (!data?.shoppingList) return;
-    const list = data.shoppingList;
-    const sections = list.suggestions;
-    client.cache.writeQuery<GetShoppingListSuggestionsQuery>({
-      query: GetShoppingListSuggestionsDocument,
-      variables,
-      data: {
-        ...data,
-        shoppingList: {
-          ...list,
-          suggestions: {
-            ...sections,
-            recentlyDeleted: putSuggestionBack(
-              sections.recentlyDeleted,
-              removal.recentlyDeleted,
-            ),
-            frequentlyAdded: putSuggestionBack(
-              sections.frequentlyAdded,
-              removal.frequentlyAdded,
-            ),
-            popular: putSuggestionBack(sections.popular, removal.popular),
-          },
-        },
-      },
-    });
-  };
 
   const addItem = async ({
     itemId,
@@ -157,5 +41,5 @@ export function useAddToShoppingList({
     return outcome;
   };
 
-  return { addItem, removeSuggestion, restoreSuggestion };
+  return { addItem };
 }

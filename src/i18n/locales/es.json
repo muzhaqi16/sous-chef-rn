@@ -301,7 +301,6 @@
     "changePassword": "Cambiar contraseña",
     "clear": "Borrar",
     "clearAll": "Borrar todo",
-    "check": "Revisar",
     "clearInput": "Borrar entrada",
     "clearRead": "Borrar leídas",
     "close": "Cerrar",
@@ -451,6 +450,7 @@
     "remainingWeight": "Peso restante",
     "remove": "Quitar",
     "rename": "Renombrar",
+    "resetDeviceData": "Restablecer datos del dispositivo",
     "restockTo": "Reponer hasta",
     "retake": "Repetir",
     "retry": "Reintentar",
@@ -697,8 +697,6 @@
     "failedBody": "Algo salió mal al subir tu imagen. Inténtalo de nuevo.",
     "invalidTypeBody": "Selecciona un archivo de imagen JPEG, PNG o WebP.",
     "profileTooLargeBody": "La imagen es demasiado grande. Las imágenes de perfil deben pesar menos de {{size}} MB.",
-    "updateFailedTitle": "Error al actualizar",
-    "avatarUpdateFailedBody": "No se pudo actualizar el avatar del perfil",
     "itemImageUpdateFailedBody": "No se pudo actualizar la imagen del artículo",
     "itemTooLargeBody": "La imagen es demasiado grande. Las fotos de artículos deben pesar menos de {{size}} MB.",
     "unreadableBody": "No pudimos leer ese archivo de imagen. Prueba con otro.",
@@ -737,7 +735,9 @@
     "errorBody": "Algo salió mal al cargar. Comprueba tu conexión e inténtalo de nuevo.",
     "offlineBody": "Estás sin conexión y esto aún no se ha descargado. Vuelve a conectarte para cargarlo.",
     "partialTitle": "El resto necesita conexión",
-    "partialBody": "Esto es lo que tu dispositivo tiene por ahora."
+    "partialBody": "Esto es lo que tu dispositivo tiene por ahora.",
+    "unavailableTitle": "El almacenamiento del dispositivo no está disponible",
+    "unavailableBody": "Las listas, despensas y hogares no se pueden abrir en este dispositivo. Restablecer solo borra la copia de este dispositivo."
   },
   "tabBar": {
     "actionButtonHint": "Abre la acción de la pestaña actual",

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { useAccountRow } from '#entities/user/accountRow';
 import { skipToken, useQuery } from '@apollo/client/react';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 import { useStore } from '#store';
 import { useSelectedShoppingListId, useUser } from '#store/useAppStore';
 import { alertService } from '#services/alertService';
@@ -22,11 +22,8 @@ export function usePricePrompt(): void {
   const offered = useFeatureFlag('budgetAndPrices');
   const listId = useSelectedShoppingListId();
   // The account's own answer, not the mirror's default before it is read.
-  const { data } = useQuery(
-    GetUserSettingsDocument,
-    user?.id ? { fetchPolicy: 'cache-only' } : skipToken,
-  );
-  const unanswered = data?.me?.settings?.budgetAndPrices === null;
+  const unanswered =
+    useAccountRow(user?.id ?? null)?.settings?.budgetAndPrices === null;
   const readiness = useQuery(
     PricePromptReadinessDocument,
     offered && unanswered && listId ? { variables: { id: listId } } : skipToken,

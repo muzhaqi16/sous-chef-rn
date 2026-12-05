@@ -1,4 +1,3 @@
-import { useApolloClient } from '@apollo/client/react';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import { localIntakeRow } from '#entities/pantryItem/localIntake';
 import type { CreateItemInputs } from '#features/pantry/offline/localWrites';
@@ -51,7 +50,6 @@ interface AddItemOptions {
  */
 export function usePantryIntake(pantryId: string | undefined) {
   const { t } = useTranslation();
-  const client = useApolloClient();
 
   const create = useLocalWrite(createPantryItemWrite, {
     fallback: t('errors.addItemFailedRetry'),
@@ -85,7 +83,7 @@ export function usePantryIntake(pantryId: string | undefined) {
     };
     // A refusal naming a field reads as its localized `errors.field.*` copy.
     const settled = await create.send(
-      { input: { ...sent, id, pantryId, today }, today },
+      { input: { ...sent, id, pantryId, today } },
       inputs,
       { settle: { fallback, present } },
     );
@@ -103,8 +101,7 @@ export function usePantryIntake(pantryId: string | undefined) {
   };
 
   /** The unit this pantry holds `itemId` in, a counted stack first; null if none. */
-  const heldUnitOf = (itemId: string) =>
-    readHeldStackUnit(client.cache, pantryId, itemId);
+  const heldUnitOf = (itemId: string) => readHeldStackUnit(pantryId, itemId);
 
   return { addItem, adding: create.sending, heldUnitOf };
 }

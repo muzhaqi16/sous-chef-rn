@@ -5,7 +5,7 @@ import { render, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import type { DataState } from '#hooks/data/useDataState';
 import { ReviewSection } from '../../../src/features/recipes/components/ReviewSection';
-import type { RecipeReviewFragment } from '../../../src/features/recipes/graphql/recipeFragments.generated';
+import { recipeReviewRow } from '#/test-utils/fixtures/recipeFixtures';
 
 jest.mock('../../../src/features/recipes/components/RatingBreakdown', () => ({
   RatingBreakdown: () => 'RatingBreakdown',
@@ -84,16 +84,7 @@ describe('ReviewSection', () => {
   });
 
   it('shows Your Review label when user has reviewed', () => {
-    const userReview = {
-      id: 'r1',
-      rating: 5,
-      comment: 'Great!',
-      helpful: 0,
-      verified: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      user: { id: 'u1', email: 'test@test.com', profile: null },
-    } as RecipeReviewFragment;
+    const userReview = recipeReviewRow({ id: 'r1', rating: 5 });
     const { getByText } = render(
       <ReviewSection
         {...defaultProps}

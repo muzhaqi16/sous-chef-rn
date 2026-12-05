@@ -198,9 +198,6 @@ const RecipeMainInner: React.FC = () => {
 
   useTabScreenLifecycle({
     screenName: 'RecipeMain',
-    // No recipe entity persists optimistic field markers — favorites survive a
-    // restart through the raw MMKV Apollo cache (savedRecipesConnection edges),
-    // not this per-field restore path.
     telemetryProperties: () => ({
       discovery_count: screen.discovery.rows.length,
       view: 'discovery',
@@ -484,9 +481,7 @@ const RecipeMainInner: React.FC = () => {
             ListFooterComponent={
               <PaginationFooter
                 hasMore={screen.searchHasMore || screen.discoveryHasMore}
-                isFetchingMore={
-                  screen.searchLoadingMore || screen.pantryLoadingMore
-                }
+                isFetchingMore={screen.searchLoadingMore}
                 itemCount={screen.items.length}
                 SkeletonComponent={ItemCardSkeleton}
                 skeletonCount={2}

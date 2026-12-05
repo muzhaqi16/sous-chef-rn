@@ -7,7 +7,7 @@ import { Diet, Intolerance } from '#graphql/generated/schemaTypes';
 import { recipeCardBasics } from '#features/recipes/utils/recipeCardText';
 import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
 import { rowKey, type FoundRow } from '#features/recipes/utils/recipeRows';
-import { fetchTextPage } from './useRecipeSearch';
+import { fetchTextPage, useRowFirstFound } from './useRecipeSearch';
 import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from './useRecipeTextSearch.generated';
 import { catalogHintOf, type RecipeTarget } from './useOpenCatalogRecipe';
 
@@ -93,13 +93,15 @@ export const useRecipeTextSearch = () => {
     });
   };
 
+  const shown = useRowFirstFound(found);
+
   /**
-   * Where a picked result goes. A held recipe is written first, so the meal or
-   * template planning it names it before the server answers; the results not
-   * picked are never kept.
+   * Where a picked result goes. A recipe the API holds is written first, so the
+   * meal or template planning it names it before the server answers; the
+   * results not picked are never kept.
    */
   const pick = (result: PickerRecipe): RecipeTarget => {
-    const row = found.find(candidate => rowKey(candidate) === result.key);
+    const row = shown.find(candidate => rowKey(candidate) === result.key);
     if (row?.source === 'recipe') {
       const { id, version, name, imageUrl, servings, totalTimeMinutes } =
         row.recipe;
@@ -120,7 +122,7 @@ export const useRecipeTextSearch = () => {
     return result.target;
   };
 
-  const results = found.map(row => pickerRecipeOf(row, t));
+  const results = shown.map(row => pickerRecipeOf(row, t));
 
   return { results, searching, search, clear, pick };
 };

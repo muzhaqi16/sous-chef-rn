@@ -16,10 +16,10 @@
     "startDateRequiredTitle": "Data di inizio richiesta",
     "startDateRequiredMessage": "Seleziona una data di inizio.",
     "failedToCreate": "Impossibile creare il piano dei pasti.",
-    "needsThePlan": "Apri prima il piano, così i suoi pasti sono disponibili.",
+    "needsThePlan": "Questo piano non è ancora su questo dispositivo. Connettiti a internet per caricarlo.",
     "addNeedsPlan": "Crea prima un piano pasti, poi aggiungi i pasti.",
     "noAddPermission": "Puoi vedere questo piano, ma non aggiungervi pasti.",
-    "needsTheTemplate": "Apri prima il modello, così i suoi pasti sono disponibili.",
+    "needsTheTemplate": "Questo modello non è ancora su questo dispositivo. Connettiti a internet per caricarlo.",
     "daily": "Giornaliero",
     "guideCreateTitle": "Inizia un piano",
     "guideCreateSubtitle": "Un piano raccoglie una settimana di pasti. Iniziane uno, poi metti i pasti nei suoi giorni.",
@@ -50,6 +50,7 @@
   },
   "mealPlanItem": {
     "recipeUnavailable": "Ricetta non disponibile",
+    "recipeNotHeld": "La ricetta apparirà quando sei online",
     "pantryUpdated": "Dispensa aggiornata",
     "calories": "{{count}} cal"
   },
@@ -76,8 +77,7 @@
   },
   "addToMealPlan": {
     "title": "Aggiungi al piano pasti",
-    "dateLabel": "Data",
-    "morePlans": "Altri piani"
+    "dateLabel": "Data"
   },
   "duplicatePlan": {
     "duplicating": "Duplicazione in corso...",
@@ -110,7 +110,7 @@
     "createdSuccess_other": "Lista della spesa \"{{name}}\" creata con {{count}} articoli{{shared}}",
     "sharedSuffix": " (condivisa con {{homeName}})",
     "generateFailed": "Impossibile generare la lista della spesa",
-    "planNotLoaded": "Apri prima il piano dei pasti, così le sue ricette sono disponibili.",
+    "recipesNotHeld": "Alcune ricette di questo piano non sono ancora su questo dispositivo. Connettiti a internet per aggiungerle a una lista.",
     "recipeOverLimit": "\"{{name}}\" ha più di {{count}} ingredienti, quindi non si può aggiungere per intero a una lista della spesa.",
     "nothingToAdd": "Niente da aggiungere: questo piano non ha ancora ingredienti di ricette.",
     "defaultName": "Lista della spesa per {{name}}",
@@ -156,8 +156,7 @@
     "planSettingsLabel": "Impostazioni piano",
     "deleteMealPlanFailed": "Impossibile eliminare il piano pasti",
     "mealPlanDeleted": "Piano pasti eliminato",
-    "mealsIncompleteTitle": "Impossibile caricare alcuni pasti",
-    "mealsIncompleteBody": "Questo piano mostra solo una parte dei suoi pasti. Tocca per riprovare."
+    "nutritionNotHeld": "Apparirà quando sei online"
   },
   "mealTemplateBuilder": {
     "namePlaceholder": "es. Cene infrasettimanali",
@@ -189,8 +188,7 @@
     "createFromTemplate": "Modello",
     "searchPlaceholder": "Cerca piani",
     "filterActive": "Attivi",
-    "personalSubtitle": "Personale",
-    "loadMore": "Mostra altri piani"
+    "personalSubtitle": "Personale"
   },
   "macroTargets": {
     "caloriesRange": "Le calorie devono essere tra {{min}} e {{max}}",

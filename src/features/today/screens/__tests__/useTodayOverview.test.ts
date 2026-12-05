@@ -8,30 +8,30 @@ import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import {
   recordMock,
   renderHookWithApollo,
-  seedFragment,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { operationLog } from '#/test-utils/operationLog';
-import { connectionOf } from '#/test-utils/fixtures/connectionOf';
+import type { HomeFixture } from '#/test-utils/fixtures/homeFixtures';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdStacks } from '#/test-utils/fixtures/pantryRows';
 import {
-  homesData,
-  type HomeFixture,
-} from '#/test-utils/fixtures/homeFixtures';
+  holdListsInReplica,
+  homeShoppingList,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import { memoryScreen } from '#/test-utils/memoryPlatform';
 import { MealType } from '#graphql/generated/schemaTypes';
-import { GetHomesDocument } from '#operations/home/home.generated';
-import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
+import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
 import {
-  CurrentMealPlanDocument,
-  GetMealPlanDocument,
-} from '#features/mealPlan/screens/useMealPlan.generated';
+  landPlans,
+  planRow,
+  recipeDinner,
+} from '#/test-utils/fixtures/mealPlanFixtures';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
-import { GetShoppingListsLiteDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { PantryReadersFragmentDoc } from '#graphql/readers/pantryReaders.generated';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useMealIsOver } from '#features/today/hooks/useMealIsOver';
-import { TodayCountsDocument } from '../useTodayOverview.generated';
 import { useTodayOverview } from '../useTodayOverview';
 
 const TODAY = '2026-03-10';
@@ -62,6 +62,8 @@ const COOK = {
   onBoarded: true,
 };
 
+holdListsInReplica();
+
 let log = operationLog();
 
 interface Household {
@@ -71,6 +73,14 @@ interface Household {
   selectedPantryId?: string | null;
   /** Whether the start-up has settled which home is selected. */
   ready?: boolean;
+  /** The selected pantry's figures, as the stacks the device holds. */
+  stock?: Stats;
+  /** The lists the device holds: the weekly list, none, or none read yet. */
+  lists?: 'weekly' | 'none' | 'unread';
+  /** The plans the device holds: this week's, none, or none read yet. */
+  plans?: 'week' | 'none' | 'unread';
+  /** This week's meals. */
+  meals?: MealPlanItemRow[];
 }
 
 function holding({
@@ -78,18 +88,42 @@ function holding({
   selectedHomeId = 'h1',
   selectedPantryId = 'p1',
   ready = true,
+  stock = stats(9, 6, 3),
+  lists = 'weekly',
+  plans = 'week',
+  meals = MEALS,
 }: Household = {}) {
-  const cache = makeCache();
   if (homes !== 'unread') {
-    seedQuery(cache, { query: GetHomesDocument, data: homesData(homes) });
+    holdHomes(
+      homes.map(({ id, name = 'Home', pantries = [] }) => ({
+        id,
+        name,
+        pantries: pantries.map(pantry => pantry.id),
+      })),
+    );
+    if (selectedPantryId) {
+      holdStacks(selectedPantryId, TODAY, {
+        total: stock.totalItems,
+        expired: stock.expiredCount,
+        expiring: stock.expiringCount,
+      });
+    }
+  }
+  if (lists !== 'unread') landLists(lists === 'weekly' ? [WEEKLY] : []);
+  if (plans !== 'unread') {
+    landPlans(plans === 'week' ? [PLAN] : [], plans === 'week' ? meals : []);
   }
   useStore.setState({
     selectedHomeId,
     selectedPantryId,
     isHomeSelectionReady: ready,
   });
-  return cache;
+  return makeCache();
 }
+
+/** A household with nothing stocked, listed or planned, unless a case says. */
+const emptyHousehold = (over: Household = {}) =>
+  holding({ stock: stats(0, 0, 0), lists: 'none', plans: 'none', ...over });
 
 const stats = (totalItems: number, expired: number, expiring: number) => ({
   totalItems,
@@ -98,164 +132,76 @@ const stats = (totalItems: number, expired: number, expiring: number) => ({
   lowStockCount: 0,
 });
 
-const countsMock = (pantryStats = stats(9, 6, 3)) =>
-  recordMock(TodayCountsDocument, {
-    dataFor: vars => ({
-      pantry: { id: String(vars.id), stats: pantryStats },
-    }),
-  });
+type Stats = ReturnType<typeof stats>;
 
-const failedCounts = () =>
-  recordMock(TodayCountsDocument, {
-    error: new Error('Network request failed'),
-  });
+const WEEKLY = {
+  ...homeShoppingList('l1', 'Weekly', { homeName: 'Test Home' }),
+  isDefault: true,
+  totalItems: 12,
+  completedItems: 7,
+};
 
-const PLAN = { id: 'mp1', startDate: '2026-03-09', endDate: '2026-03-15' };
+const PLAN = planRow({
+  id: 'mp1',
+  startDate: '2026-03-09',
+  endDate: '2026-03-15',
+});
 
-/** A meal as a plan's mock states it; the SDL completes the rest. */
-interface MealFixture {
-  id: string;
-  date: string;
-  mealType: MealType;
-  isCompleted?: boolean;
-  customMealName: string | null;
-  recipe: { id: string; name: string } | null;
-}
+/** A meal of this week's plan, as its row holds it. */
+const meal = (over: Partial<MealPlanItemRow>) =>
+  recipeDinner({ mealPlanId: PLAN.id, ...over });
 
-const MEALS = connectionOf<MealFixture>([
-  {
+const MEALS = [
+  meal({
     id: 'mi1',
     date: TODAY,
     mealType: MealType.Dinner,
-    isCompleted: false,
-    customMealName: null,
-    recipe: { id: 'r1', name: 'Shakshuka' },
-  },
-  {
+    recipe: { __typename: 'Recipe', version: 1, id: 'r1' },
+  }),
+  meal({
     id: 'mi2',
     date: '2026-03-11',
     mealType: MealType.Lunch,
-    customMealName: null,
-    recipe: { id: 'r2', name: 'Soup' },
-  },
-]);
+    recipe: { __typename: 'Recipe', version: 1, id: 'r2' },
+  }),
+];
 
 /** Every kind of meal today, in the day's order, `done` marked done. */
 const fullDay = (done: MealType[] = []) =>
-  connectionOf<MealFixture>(
-    [
-      MealType.Breakfast,
-      MealType.Brunch,
-      MealType.Lunch,
-      MealType.Snack,
-      MealType.Dinner,
-      MealType.Dessert,
-    ].map(mealType => ({
+  [
+    MealType.Breakfast,
+    MealType.Brunch,
+    MealType.Lunch,
+    MealType.Snack,
+    MealType.Dinner,
+    MealType.Dessert,
+  ].map(mealType =>
+    meal({
       id: mealType,
       date: TODAY,
       mealType,
       isCompleted: done.includes(mealType),
       customMealName: mealType,
       recipe: null,
-    })),
+    }),
   );
-
-/** The server naming the plan covering today; without it, the list decides. */
-const currentPlanMock = ({
-  none = false,
-  fails = false,
-  held = false,
-  meals = MEALS,
-} = {}) =>
-  fails
-    ? recordMock(CurrentMealPlanDocument, {
-        error: new Error('Network request failed'),
-      })
-    : recordMock(CurrentMealPlanDocument, {
-        held,
-        data: {
-          currentMealPlan: none
-            ? null
-            : { ...PLAN, mealPlanItemsConnection: meals },
-        },
-      });
-
-const plansMock = (withPlan = true) =>
-  recordMock(GetMealPlansDocument, {
-    data: { mealPlans: connectionOf(withPlan ? [PLAN] : []) },
-  });
-
-const planMock = (meals = MEALS) =>
-  recordMock(GetMealPlanDocument, {
-    data: { mealPlan: { ...PLAN, mealPlanItemsConnection: meals } },
-  });
-
-/** Today as `meals` plans it, every other section as by default. */
-const mocksFor = (meals: typeof MEALS) => [
-  countsMock(),
-  currentPlanMock({ meals }),
-  plansMock(),
-  planMock(meals),
-  suggestionsMock(),
-  listsMock(),
-];
 
 const suggestionsMock = (count = 5) =>
   recordMock(RecipeSuggestionsDocument, {
     data: {
-      recipeSuggestions: {
-        edges: Array.from({ length: count }, (_, index) => ({
-          coverage: 80,
-          expiringStacks: [],
-          node: { id: `s${index + 1}`, name: `Recipe ${index + 1}` },
-        })),
-      },
+      recipeSuggestions: Array.from({ length: count }, (_, index) => ({
+        coverage: 80,
+        expiringStacks: [],
+        recipe: { id: `s${index + 1}`, name: `Recipe ${index + 1}` },
+      })),
     },
   });
-
-const listsMock = (withList = true) =>
-  recordMock(GetShoppingListsLiteDocument, {
-    data: {
-      shoppingLists: connectionOf(
-        withList
-          ? [
-              {
-                id: 'l1',
-                name: 'Weekly',
-                isDefault: true,
-                totalItems: 12,
-                completedItems: 7,
-              },
-            ]
-          : [],
-      ),
-    },
-  });
-
-/** An empty household: nothing stocked, planned or listed, unless a case says. */
-const nothingHeld = ({
-  counts = countsMock(stats(0, 0, 0)),
-  lists = listsMock(false),
-} = {}) => [
-  counts,
-  currentPlanMock({ none: true }),
-  plansMock(false),
-  suggestionsMock(0),
-  lists,
-];
 
 type Overview = ReturnType<typeof useTodayOverview>;
 const renderListeners = new Set<(overview: Overview) => void>();
 
 function renderOverview(
-  mocks: ReturnType<typeof recordMock>[] = [
-    countsMock(),
-    currentPlanMock(),
-    plansMock(),
-    planMock(),
-    suggestionsMock(),
-    listsMock(),
-  ],
+  mocks: ReturnType<typeof recordMock>[] = [suggestionsMock()],
   cache: InMemoryCache = holding(),
 ) {
   return renderHookWithApollo(
@@ -318,17 +264,10 @@ afterEach(() => {
   act(() => memoryScreen().setFocused(true));
 });
 
-it("reads the current pantry's counts for today", async () => {
-  const counts = countsMock();
-  const { result } = renderOverview([
-    counts,
-    currentPlanMock(),
-    plansMock(),
-    suggestionsMock(),
-    listsMock(),
-  ]);
+it("counts the current pantry's stacks for today", async () => {
+  const { result } = renderOverview();
 
-  await landed(TodayCountsDocument);
+  await shows(result, overview => overview.counts !== null);
 
   expect(result.current.overview.counts).toEqual({
     expired: 6,
@@ -336,7 +275,6 @@ it("reads the current pantry's counts for today", async () => {
     lowStock: 0,
     total: 9,
   });
-  expect(counts.fired).toEqual([{ id: 'p1', today: TODAY }]);
   expect(result.current.overview.householdName).toBe('Test Home');
 });
 
@@ -358,11 +296,14 @@ it("lists the first three of today's meals neither done nor passed", async () =>
   jest
     .mocked(useMealIsOver)
     .mockReturnValue(mealType => mealType === MealType.Brunch);
-  const { result } = renderOverview(mocksFor(fullDay([MealType.Breakfast])));
+  const { result } = renderOverview(
+    undefined,
+    holding({ meals: fullDay([MealType.Breakfast]) }),
+  );
 
   await shows(result, overview => overview.meals.length > 0);
 
-  expect(result.current.overview.meals.map(meal => meal.id)).toEqual([
+  expect(result.current.overview.meals.map(item => item.id)).toEqual([
     MealType.Lunch,
     MealType.Snack,
     MealType.Dinner,
@@ -371,7 +312,10 @@ it("lists the first three of today's meals neither done nor passed", async () =>
 });
 
 it('lists no meal once all of today’s are done, and says the day held some', async () => {
-  const { result } = renderOverview(mocksFor(fullDay(Object.values(MealType))));
+  const { result } = renderOverview(
+    undefined,
+    holding({ meals: fullDay(Object.values(MealType)) }),
+  );
 
   await shows(result, overview => overview.moreMeals);
 
@@ -381,15 +325,9 @@ it('lists no meal once all of today’s are done, and says the day held some', a
 it('previews no suggestions with pantry suggestions switched off', async () => {
   jest.mocked(useFeatureFlag).mockReturnValue(false);
   const suggestions = suggestionsMock();
-  const { result } = renderOverview([
-    countsMock(),
-    currentPlanMock(),
-    plansMock(),
-    suggestions,
-    listsMock(),
-  ]);
+  const { result } = renderOverview([suggestions]);
 
-  await landed(TodayCountsDocument, GetShoppingListsLiteDocument);
+  await shows(result, overview => overview.meals.length > 0);
 
   expect(suggestions.fired).toHaveLength(0);
   expect(result.current.overview.suggestions).toEqual({
@@ -413,112 +351,64 @@ it('drops the suggestions it shows once they are switched off', async () => {
 });
 
 it('asks every section again on a pull to refresh, and spins until all answer', async () => {
-  const counts = countsMock();
-  const plans = plansMock();
   const suggestions = suggestionsMock();
-  const lists = listsMock();
-  const { result } = renderOverview([
-    counts,
-    currentPlanMock(),
-    plans,
-    planMock(),
-    suggestions,
-    lists,
-  ]);
-  await landed(
-    TodayCountsDocument,
-    GetMealPlansDocument,
-    RecipeSuggestionsDocument,
-    GetShoppingListsLiteDocument,
-  );
+  const { result } = renderOverview([suggestions]);
+  await landed(RecipeSuggestionsDocument);
   await shows(result, overview => overview.meals.length > 0);
-  const reads = [counts, plans, suggestions, lists];
-  const before = reads.map(mock => mock.fired.length);
+  const before = suggestions.fired.length;
 
   act(() => result.current.overview.refresh());
 
   expect(result.current.overview.refreshing).toBe(true);
   await shows(result, overview => !overview.refreshing);
-  reads.forEach((mock, index) => {
-    expect(mock.fired.length).toBeGreaterThan(before[index] ?? 0);
-  });
+  expect(suggestions.fired.length).toBeGreaterThan(before);
 });
 
-it("reads the plan once, with the server's answer for today, when the list answers first", async () => {
-  const current = currentPlanMock({ held: true });
-  const plan = planMock();
-  const { result } = renderOverview([
-    countsMock(),
-    current,
-    plansMock(),
-    plan,
-    suggestionsMock(),
-    listsMock(),
-  ]);
-  await landed(GetMealPlansDocument);
-
-  expect(result.current.overview.mealsState).toBe('loading');
-
-  current.release();
-  await landed(CurrentMealPlanDocument);
+// The plans, counts and lists are the feed's: it reads them again.
+it('asks the feed again on a meals retry', async () => {
+  const catchUp = jest.spyOn(feedEngine, 'catchUp');
+  const { result } = renderOverview();
   await shows(result, overview => overview.meals.length > 0);
-
-  expect(plan.fired).toHaveLength(0);
-});
-
-it('reads the plans and the plan again on a meals retry', async () => {
-  const plan = planMock();
-  const { result } = renderOverview([
-    countsMock(),
-    currentPlanMock(),
-    plansMock(),
-    plan,
-    suggestionsMock(),
-    listsMock(),
-  ]);
-  // The plan comes with the server's answer for today, so is not read alone.
-  await landed(CurrentMealPlanDocument, GetMealPlansDocument);
-  await shows(result, overview => overview.meals.length > 0);
-  expect(plan.fired).toHaveLength(0);
 
   act(() => result.current.overview.retryMeals());
 
-  await log.landed(GetMealPlansDocument, 2);
-  await log.landed(GetMealPlanDocument);
+  expect(catchUp).toHaveBeenCalled();
 });
 
-it('is no first run when the lists could not be read', async () => {
+it('is no first run while the lists are not read yet', async () => {
   const { result } = renderOverview(
-    nothingHeld({
-      lists: recordMock(GetShoppingListsLiteDocument, {
-        error: new Error('network down'),
-      }),
-    }),
+    [suggestionsMock(0)],
+    emptyHousehold({ lists: 'unread' }),
   );
 
-  await landed(TodayCountsDocument, GetMealPlansDocument);
-  await landed(GetShoppingListsLiteDocument);
+  await landed(RecipeSuggestionsDocument);
 
   expect(result.current.overview.state).toBe('ready');
 });
 
 it('is no first run while the homes list has no answer', async () => {
   const { result } = renderOverview(
-    [plansMock(false), listsMock(false)],
-    holding({ homes: 'unread', selectedHomeId: null, selectedPantryId: null }),
+    [suggestionsMock(0)],
+    emptyHousehold({
+      homes: 'unread',
+      selectedHomeId: null,
+      selectedPantryId: null,
+    }),
   );
 
-  await landed(GetShoppingListsLiteDocument);
+  await landed(RecipeSuggestionsDocument);
 
   expect(result.current.overview.needsHousehold).toBe(false);
   expect(['error', 'offline']).toContain(result.current.overview.state);
 });
 
 it('is not a first run while a list exists', async () => {
-  const { result } = renderOverview(nothingHeld({ lists: listsMock() }));
+  const { result } = renderOverview(
+    [suggestionsMock(0)],
+    emptyHousehold({ lists: 'weekly' }),
+  );
 
-  await landed(TodayCountsDocument, GetMealPlansDocument);
-  await landed(GetShoppingListsLiteDocument);
+  await landed(RecipeSuggestionsDocument);
 
   expect(result.current.overview.shopping).not.toBeNull();
   expect(result.current.overview.state).toBe('ready');
@@ -526,22 +416,18 @@ it('is not a first run while a list exists', async () => {
 
 it('keeps no read running while another tab is in view', async () => {
   const { result } = renderOverview();
-  await landed(TodayCountsDocument, GetShoppingListsLiteDocument);
+  await landed(RecipeSuggestionsDocument);
 
   act(() => memoryScreen().setFocused(false));
 
-  // A resync refetches every active query. The unread count is `cache-only`,
-  // so it never reaches the network; nothing else of Today's may be active.
+  // A resync refetches every active query; none of Today's may be active.
   const refetched = result.current.client.refetchQueries({ include: 'active' });
-  expect(refetched.queries.map(query => query.queryName)).toEqual([
-    'NotificationSummary',
-  ]);
+  expect(refetched.queries.map(query => query.queryName)).toEqual([]);
 });
 
-it('reads a pantry switched while hidden once Today is back in view, showing none of the last one', async () => {
-  const counts = countsMock();
+it('counts the pantry switched to, none of the last one’s stacks', async () => {
   const { result } = renderOverview(
-    [counts, currentPlanMock(), plansMock(), suggestionsMock(), listsMock()],
+    undefined,
     holding({
       homes: [
         {
@@ -554,108 +440,31 @@ it('reads a pantry switched while hidden once Today is back in view, showing non
       ],
     }),
   );
-  await landed(TodayCountsDocument);
+  await shows(result, overview => overview.counts?.total === 9);
 
-  act(() => memoryScreen().setFocused(false));
   await act(async () => {
     useStore.setState({ selectedPantryId: 'p2' });
   });
 
-  expect(counts.fired).toHaveLength(1);
-  expect(result.current.overview.counts).toBeNull();
-
-  act(() => memoryScreen().setFocused(true));
-  await log.landed(TodayCountsDocument, 2);
-
-  expect(counts.fired).toEqual([
-    { id: 'p1', today: TODAY },
-    { id: 'p2', today: TODAY },
-  ]);
-  expect(result.current.overview.counts).not.toBeNull();
-});
-
-it('keeps its counts when a later read fails, never reading as offline', async () => {
-  const answered = countsMock();
-  const failed = failedCounts();
-  const { result } = renderOverview([
-    { ...answered, mock: { ...answered.mock, maxUsageCount: 1 } },
-    failed,
-    currentPlanMock(),
-    plansMock(),
-    suggestionsMock(),
-    listsMock(),
-  ]);
-  await landed(TodayCountsDocument);
-  expect(result.current.overview.state).toBe('ready');
-
-  act(() => result.current.overview.retry());
-  await log.landed(TodayCountsDocument, 2);
-
-  expect(failed.fired).toHaveLength(1);
-  expect(result.current.overview.state).toBe('ready');
   expect(result.current.overview.counts).toEqual({
-    expired: 6,
-    expiring: 3,
+    expired: 0,
+    expiring: 0,
     lowStock: 0,
-    total: 9,
+    total: 0,
   });
 });
 
-it("follows the pantry's stats when another tab's write moves them", async () => {
-  const counts = countsMock();
-  const { result } = renderOverview([
-    counts,
-    currentPlanMock(),
-    plansMock(),
-    suggestionsMock(),
-    listsMock(),
-  ]);
-  await landed(TodayCountsDocument);
-  expect(result.current.overview.counts?.expired).toBe(6);
+it('follows the stacks the device holds as they change', async () => {
+  const { result } = renderOverview();
+  await shows(result, overview => overview.counts?.expired === 6);
 
-  // What a consume's payload writes: the pantry's readers, stats included.
   act(() => {
-    seedFragment(result.current.client.cache, {
-      fragment: PantryReadersFragmentDoc,
-      fragmentName: 'PantryReaders',
-      variables: { today: TODAY },
-      data: {
-        __typename: 'Pantry',
-        id: 'p1',
-        description: null,
-        homeId: 'h1',
-        isDefault: true,
-        name: 'Kitchen',
-        version: 2,
-        stats: {
-          __typename: 'PantryStats',
-          ...stats(8, 5, 3),
-          storageLocationCounts: [],
-          storageStateCounts: {
-            __typename: 'StorageStateCounts',
-            ambient: 8,
-            frozen: 0,
-            none: 0,
-            refrigerated: 0,
-          },
-        },
-      },
+    heldReplicaWrites()?.applyServer({
+      removed: [{ table: 'pantry_item', id: 'p1-stack-0' }],
     });
   });
 
   await shows(result, overview => overview.counts?.expired === 5);
-  expect(counts.fired).toHaveLength(1);
-});
-
-it('reports a failed count read as a failure, never as an empty household', async () => {
-  const counts = failedCounts();
-  const { result } = renderOverview(nothingHeld({ counts }));
-
-  await landed(TodayCountsDocument, GetMealPlansDocument);
-  await landed(GetShoppingListsLiteDocument);
-
-  expect(counts.fired).toHaveLength(1);
-  expect(['error', 'offline']).toContain(result.current.overview.state);
 });
 
 describe('a home with no pantry', () => {
@@ -663,10 +472,7 @@ describe('a home with no pantry', () => {
     holding({ homes: [BARE_HOME], selectedPantryId: null });
 
   it('settles with its meals and no counts', async () => {
-    const { result } = renderOverview(
-      [currentPlanMock(), plansMock(), suggestionsMock(), listsMock()],
-      pantryless(),
-    );
+    const { result } = renderOverview([suggestionsMock()], pantryless());
 
     await shows(result, overview => overview.meals.length > 0);
 
@@ -674,31 +480,13 @@ describe('a home with no pantry', () => {
     expect(result.current.overview.counts).toBeNull();
   });
 
-  it('asks for no counts on a retry', async () => {
-    const counts = countsMock();
-    const { result } = renderOverview(
-      [counts, currentPlanMock(), plansMock(), suggestionsMock(), listsMock()],
-      pantryless(),
-    );
-    await landed(GetShoppingListsLiteDocument);
-
-    await act(async () => {
-      result.current.overview.retry();
-    });
-
-    expect(counts.fired).toHaveLength(0);
-  });
-
-  // `skipToken` keeps the deleted pantry's last answer; it is not this home's.
   it('shows no counts once the pantry that had them is deleted', async () => {
     const { result } = renderOverview();
-    await landed(TodayCountsDocument);
-    expect(result.current.overview.counts).not.toBeNull();
+    await shows(result, overview => overview.counts !== null);
 
     act(() => {
-      seedQuery(result.current.client.cache, {
-        query: GetHomesDocument,
-        data: homesData([BARE_HOME]),
+      heldReplicaWrites()?.applyServer({
+        removed: [{ table: 'pantry', id: 'p1' }],
       });
     });
 
@@ -707,159 +495,97 @@ describe('a home with no pantry', () => {
   });
 
   it('is a first run with no plans or lists either', async () => {
-    const { result } = renderOverview(nothingHeld(), pantryless());
+    const { result } = renderOverview(
+      [suggestionsMock(0)],
+      emptyHousehold({ homes: [BARE_HOME], selectedPantryId: null }),
+    );
 
-    await landed(GetMealPlansDocument, GetShoppingListsLiteDocument);
+    await landed(RecipeSuggestionsDocument);
 
     expect(result.current.overview.state).toBe('empty');
   });
 
   it('is still loading while the home itself has not arrived', async () => {
     const { result } = renderOverview(
-      nothingHeld(),
-      holding({
+      [suggestionsMock(0)],
+      emptyHousehold({
         homes: [{ id: 'h2', name: 'Cabin', pantries: [] }],
         selectedPantryId: null,
       }),
     );
 
-    await landed(GetMealPlansDocument, GetShoppingListsLiteDocument);
+    await landed(RecipeSuggestionsDocument);
 
     expect(result.current.overview.state).toBe('loading');
   });
 });
 
 it('states how many homes the user is in once the selection settles, and null before', async () => {
-  const ready = renderOverview(nothingHeld());
+  const ready = renderOverview([suggestionsMock(0)], emptyHousehold());
   expect(ready.result.current.overview.homeCount).toBe(1);
   ready.unmount();
 
   const settling = renderOverview(
-    nothingHeld(),
-    holding({ selectedHomeId: null, selectedPantryId: null, ready: false }),
+    [suggestionsMock(0)],
+    emptyHousehold({
+      selectedHomeId: null,
+      selectedPantryId: null,
+      ready: false,
+    }),
   );
   expect(settling.result.current.overview.homeCount).toBeNull();
 });
 
-describe("when the server cannot name today's plan", () => {
-  it('shows the plan covering today, not the one last opened on Meal Plan', async () => {
+describe('the plan covering today', () => {
+  it('is shown, not the one last opened on Meal Plan', async () => {
     useStore.setState({ selectedMealPlanId: 'mp-next' });
-    const plans = recordMock(GetMealPlansDocument, {
-      data: {
-        mealPlans: connectionOf([
-          { id: 'mp-next', startDate: '2026-03-16', endDate: '2026-03-22' },
-          PLAN,
-        ]),
-      },
-    });
-    const { result } = renderOverview([
-      countsMock(),
-      currentPlanMock({ fails: true }),
-      plans,
-      planMock(),
-      suggestionsMock(),
-      listsMock(),
-    ]);
+    const cache = holding();
+    landPlans(
+      [
+        PLAN,
+        planRow({
+          id: 'mp-next',
+          startDate: '2026-03-16',
+          endDate: '2026-03-22',
+        }),
+      ],
+      MEALS,
+    );
+    const { result } = renderOverview(undefined, cache);
 
     await shows(result, overview => overview.meals.length > 0);
 
-    expect(result.current.overview.meals).toHaveLength(1);
-    expect(result.current.overview.meals[0]?.id).toBe('mi1');
+    expect(result.current.overview.meals.map(item => item.id)).toEqual(['mi1']);
   });
 
   it('plans nothing for today when no plan covers it', async () => {
-    const OLD_PLAN = {
-      id: 'mp-old',
-      startDate: '2026-03-01',
-      endDate: '2026-03-07',
-    };
-    const plan = recordMock(GetMealPlanDocument, {
-      data: {
-        mealPlan: {
-          ...OLD_PLAN,
-          mealPlanItemsConnection: connectionOf([
-            {
-              id: 'mi-old',
-              date: '2026-03-05',
-              mealType: MealType.Dinner,
-              customMealName: null,
-              recipe: { id: 'r1', name: 'Shakshuka' },
-            },
-          ]),
-        },
-      },
-    });
-    const { result } = renderOverview([
-      countsMock(),
-      currentPlanMock({ fails: true }),
-      recordMock(GetMealPlansDocument, {
-        data: { mealPlans: connectionOf([OLD_PLAN]) },
-      }),
-      plan,
-      suggestionsMock(),
-      listsMock(),
-    ]);
+    const cache = holding({ plans: 'none' });
+    landPlans(
+      [
+        planRow({
+          id: 'mp-old',
+          startDate: '2026-03-01',
+          endDate: '2026-03-07',
+        }),
+      ],
+      [meal({ id: 'mi-old', mealPlanId: 'mp-old', date: '2026-03-05' })],
+    );
+    const { result } = renderOverview(undefined, cache);
 
-    await landed(GetMealPlanDocument);
+    await landed(RecipeSuggestionsDocument);
 
-    expect(plan.fired).toHaveLength(1);
     expect(result.current.overview.meals).toEqual([]);
+    expect(result.current.overview.moreMeals).toBe(false);
   });
 
-  it('reads the plan once when the day’s list answers after it', async () => {
-    const oldPlan = {
-      id: 'mp-old',
-      startDate: '2026-03-01',
-      endDate: '2026-03-07',
-    };
-    const list = recordMock(GetMealPlansDocument, {
-      data: { mealPlans: connectionOf([oldPlan]) },
-      match: vars => !vars.filters,
-    });
-    const daysList = recordMock(GetMealPlansDocument, {
-      data: { mealPlans: connectionOf([oldPlan]) },
-      match: vars => !!vars.filters,
-      held: true,
-    });
-    const plan = recordMock(GetMealPlanDocument, {
-      data: {
-        mealPlan: { ...oldPlan, mealPlanItemsConnection: connectionOf([]) },
-      },
-    });
-    renderOverview([
-      countsMock(),
-      currentPlanMock({ fails: true }),
-      list,
-      daysList,
-      plan,
-      suggestionsMock(),
-      listsMock(),
-    ]);
-    await landed(GetMealPlanDocument);
-
-    daysList.release();
-    await log.landed(GetMealPlansDocument, 2);
-
-    expect(plan.fired).toHaveLength(1);
-  });
-
-  it('says the meals cannot be read offline when the plan is listed but not held', async () => {
+  // Plans the feed has not brought are not "nothing planned".
+  it('says the meals cannot be read offline before the feed brought the plans', async () => {
     useStore.setState({ apiReachable: false });
-    const { result } = renderOverview([
-      countsMock(),
-      currentPlanMock({ fails: true }),
-      plansMock(),
-      recordMock(GetMealPlanDocument, {
-        error: new Error('Network request failed'),
-      }),
-      suggestionsMock(),
-      listsMock(),
-    ]);
+    const { result } = renderOverview(undefined, holding({ plans: 'unread' }));
 
-    await landed(GetMealPlanDocument);
+    await shows(result, overview => overview.mealsState === 'offline');
 
     expect(result.current.overview.meals).toEqual([]);
-    expect(result.current.overview.mealsState).toBe('offline');
   });
 });
 
@@ -869,58 +595,4 @@ it('reads the meals as ready once the plan covering today is held', async () => 
   await shows(result, overview => overview.meals.length > 0);
 
   expect(result.current.overview.mealsState).toBe('ready');
-});
-
-describe("a new day's counts", () => {
-  /** Yesterday's counts, as a cold start restores them: `stats` has no day in its key. */
-  function holdingYesterdaysCounts() {
-    const cache = holding();
-    seedQuery(cache, {
-      query: TodayCountsDocument,
-      variables: { id: 'p1', today: '2026-03-09' },
-      data: {
-        __typename: 'Query',
-        pantry: {
-          __typename: 'Pantry',
-          version: 1,
-          id: 'p1',
-          stats: { __typename: 'PantryStats', ...stats(9, 1, 3) },
-        },
-      },
-    });
-    return cache;
-  }
-
-  it('are confirmed with the server once, then answered from the cache', async () => {
-    const counts = countsMock(stats(9, 6, 3));
-    const { result } = renderOverview(
-      [counts, currentPlanMock(), plansMock(), suggestionsMock(), listsMock()],
-      holdingYesterdaysCounts(),
-    );
-
-    await landed(TodayCountsDocument);
-    expect(result.current.overview.counts?.expired).toBe(6);
-    expect(counts.fired).toEqual([{ id: 'p1', today: TODAY }]);
-
-    act(() => memoryScreen().setFocused(false));
-    act(() => memoryScreen().setFocused(true));
-    await act(async () => undefined);
-
-    expect(counts.fired).toHaveLength(1);
-    expect(result.current.overview.counts?.expired).toBe(6);
-  });
-
-  it('show the last counts held when the server cannot answer', async () => {
-    const counts = failedCounts();
-    const { result } = renderOverview(
-      [counts, currentPlanMock(), plansMock(), suggestionsMock(), listsMock()],
-      holdingYesterdaysCounts(),
-    );
-
-    await landed(TodayCountsDocument);
-
-    expect(counts.fired).toHaveLength(1);
-    expect(result.current.overview.state).toBe('ready');
-    expect(result.current.overview.counts?.expired).toBe(1);
-  });
 });

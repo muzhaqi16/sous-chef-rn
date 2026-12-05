@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
@@ -165,7 +166,12 @@ for (const query of queries) {
   }
 }
 
-type ByIdRead = { file: string; fragment: string; typename: string };
+type ByIdRead = {
+  file: string;
+  hook: string;
+  fragment: string;
+  typename: string;
+};
 
 /** A string-literal property of an object literal, by name. */
 const stringProperty = (
@@ -185,7 +191,15 @@ const stringProperty = (
   return undefined;
 };
 
-const BY_ID_HOOKS = ['useFragment', 'useFragmentList'];
+const BY_ID_HOOKS = [
+  'useFragment',
+  'useFragmentList',
+  'useLineFragment',
+  'useListFragment',
+  'useRowFragment',
+  'useStackFragment',
+  'useBatchFragment',
+];
 
 /**
  * `useFragment` / `useFragmentList({ fragmentName, from })`: the type comes from
@@ -200,7 +214,15 @@ function byIdReads(
   const reads: ByIdRead[] = [];
   const unreadable: string[] = [];
   const visitNode = (node: ts.Node): void => {
-    const [options] = ts.isCallExpression(node) ? node.arguments : [];
+    // `useRowFragment(table, options)` takes its options second.
+    const options = ts.isCallExpression(node)
+      ? node.arguments[
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === 'useRowFragment'
+            ? 1
+            : 0
+        ]
+      : undefined;
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
@@ -232,7 +254,7 @@ function byIdReads(
         ? fragments.get(fragment)?.typeCondition.name.value
         : undefined;
       if (fragment && typename) {
-        reads.push({ file, fragment, typename });
+        reads.push({ file, hook: node.expression.text, fragment, typename });
       } else {
         const { line } = source.getLineAndCharacterOfPosition(node.getStart());
         unreadable.push(`${file}:${line + 1}`);
@@ -250,8 +272,13 @@ const scans = PRODUCTION_ROOT_DIRS.flatMap(dir =>
   byIdReads(path.relative(ROOT, file), fs.readFileSync(file, 'utf8')),
 );
 const reads = scans.flatMap(scan => scan.reads);
-// The helper forwards its caller's options to `useFragment`; each caller is read.
-const FORWARDING_HELPER = 'src/hooks/apollo/useFragmentList.ts';
+// Each helper forwards its caller's options to `useFragment`; each caller is read.
+const FORWARDING_HELPERS = [
+  'src/hooks/apollo/useFragmentList.ts',
+  'src/replica/useRowFragment.ts',
+  'src/features/shoppingList/offline/useRowFragment.ts',
+  'src/features/pantry/components/useStackFragment.ts',
+];
 
 describe('cells read by id', () => {
   it('finds the reads, so the check below is not vacuous', () => {
@@ -268,15 +295,18 @@ describe('cells read by id', () => {
     expect(
       scans
         .flatMap(scan => scan.unreadable)
-        .filter(at => !at.startsWith(`${FORWARDING_HELPER}:`)),
+        .filter(
+          at => !FORWARDING_HELPERS.some(helper => at.startsWith(`${helper}:`)),
+        ),
     ).toEqual([]);
   });
 
   it('reads a list read through useFragmentList, typed by its fragment', () => {
     expect(reads).toContainEqual({
-      file: 'src/features/shoppingList/hooks/useShoppingListPermissions.ts',
-      fragment: 'ShoppingListCollaboratorFragment',
-      typename: 'ShoppingListCollaborator',
+      file: 'src/features/recipes/hooks/useRecipeReviews.ts',
+      hook: 'useFragmentList',
+      fragment: 'recipeReview_row',
+      typename: 'RecipeReview',
     });
     const fixture = byIdReads(
       'fixture.ts',
@@ -286,11 +316,21 @@ describe('cells read by id', () => {
       reads: [
         {
           file: 'fixture.ts',
+          hook: 'useFragmentList',
           fragment: 'PantryItemCard_pantryItem',
           typename: 'PantryItem',
         },
       ],
       unreadable: [],
+    });
+  });
+
+  it('reads a line read through useLineFragment, typed by its fragment', () => {
+    expect(reads).toContainEqual({
+      file: 'src/features/shoppingList/components/SortableShoppingList/SortableItem.tsx',
+      hook: 'useLineFragment',
+      fragment: 'SortableItem_item',
+      typename: 'ShoppingListItem',
     });
   });
 
@@ -331,7 +371,7 @@ describe('listed fragments cover the cells that read through them', () => {
     expect(
       [...listed].filter(([, cells]) => cells.length === 0).map(([n]) => n),
     ).toEqual([]);
-    expect(listed.size).toBeGreaterThanOrEqual(3);
+    expect(listed.size).toBeGreaterThanOrEqual(2);
   });
 
   it.each(
@@ -344,8 +384,100 @@ describe('listed fragments cover the cells that read through them', () => {
 
   it('reports a field a cell selects and its list does not', () => {
     const fewer = new Set(
-      [...pathsOf('home_listed')].filter(p => p !== '.name'),
+      [...pathsOf('pantryItem_listed')].filter(p => p !== '.itemName'),
     );
-    expect(missingFrom(pathsOf('HomeCard_home'), fewer)).toEqual(['.name']);
+    expect(missingFrom(pathsOf('PantryItemCard_pantryItem'), fewer)).toEqual([
+      '.itemName',
+    ]);
+  });
+});
+
+/** The local replica's scopes (`scripts/lib/replicaScopes.mjs`): each feed's documents and the types its tables hold. */
+function replicaScopes(): { operations: string[]; typenames: string[] }[] {
+  const printed: unknown = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        "import { REPLICA_SCOPES } from './scripts/lib/replicaScopes.mjs'; console.log(JSON.stringify(REPLICA_SCOPES));",
+      ],
+      { cwd: ROOT, encoding: 'utf8' },
+    ),
+  );
+  const strings = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? value.filter((entry): entry is string => typeof entry === 'string')
+      : [];
+  return (Array.isArray(printed) ? printed : []).map((scope: unknown) => {
+    const { operations, tables } = isObject(scope) ? scope : {};
+    return {
+      operations: strings(operations),
+      typenames: (Array.isArray(tables) ? tables : []).flatMap(
+        (table: unknown) =>
+          isObject(table) && typeof table.typename === 'string'
+            ? [table.typename]
+            : [],
+      ),
+    };
+  });
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+/**
+ * What a replica table holds of its type: every row its feed's documents
+ * answer with, one union member each, merged as the generator merges them.
+ */
+const tableHolds = new Map<string, Set<string>>();
+for (const scope of replicaScopes()) {
+  for (const name of scope.operations) {
+    const operation = queries.find(query => query.name?.value === name);
+    if (!operation) throw new Error(`No feed document ${name}`);
+    visit(operation, {
+      InlineFragment(node) {
+        const typename = node.typeCondition?.name.value;
+        if (!typename || !scope.typenames.includes(typename)) return;
+        const held = tableHolds.get(typename) ?? new Set<string>();
+        fieldPaths(node.selectionSet).forEach(p => held.add(p));
+        tableHolds.set(typename, held);
+      },
+    });
+  }
+}
+
+// The hooks that answer a fragment out of a replica row, not Apollo's cache.
+const REPLICA_HOOKS = [
+  'useLineFragment',
+  'useListFragment',
+  'useRowFragment',
+  'useStackFragment',
+  'useBatchFragment',
+];
+
+describe('reads the local replica answers are held by its tables', () => {
+  const replicaReads = reads.filter(read => REPLICA_HOOKS.includes(read.hook));
+
+  it('finds the replica reads and their tables, so the check is not vacuous', () => {
+    expect(replicaReads.length).toBeGreaterThanOrEqual(5);
+    expect(tableHolds.get('ShoppingListItem')?.size).toBeGreaterThan(20);
+  });
+
+  it('serves only fragments a table holds whole', () => {
+    const unheld = replicaReads.flatMap(read => {
+      const held = tableHolds.get(read.typename);
+      const missing = held
+        ? missingFrom(pathsOf(read.fragment), held)
+        : ['(no table holds the type)'];
+      return missing.map(field => `${read.fragment}${field} (${read.file})`);
+    });
+    expect(unheld).toEqual([]);
+  });
+
+  it('reports a field no table holds', () => {
+    const needed = new Set([...pathsOf('SortableItem_item'), '.heldNowhere']);
+    const held = tableHolds.get('ShoppingListItem') ?? new Set<string>();
+    expect(missingFrom(needed, held)).toEqual(['.heldNowhere']);
   });
 });

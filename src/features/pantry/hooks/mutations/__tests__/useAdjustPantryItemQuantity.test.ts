@@ -8,19 +8,20 @@ import { AdjustPantryItemQuantityDocument } from '#features/pantry/graphql/pantr
 import type { AdjustPantryItemQuantityInput } from '#graphql/generated/schemaTypes';
 import {
   createApolloTestWrapper,
+  landListSeed,
   recordMock,
-  seedCache,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { UseAdjustPantryItemQuantity_PantryItemFragmentDoc } from '../useAdjustPantryItemQuantity.generated';
 import { useAdjustPantryItemQuantity } from '../useAdjustPantryItemQuantity';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
 jest.mock('#services/errorService');
 
+// The hook sends a number, which the server echoes as the stack's quantity.
 const successMock = (variables: {
-  input: AdjustPantryItemQuantityInput;
+  input: AdjustPantryItemQuantityInput & { newQuantity: number };
 }): MockFor<typeof AdjustPantryItemQuantityDocument> => ({
   // variables: () => true — the input carries a generated idempotencyKey, so
   // match on the operation, not an exact deep-equal (MockLink can't match the
@@ -60,7 +61,7 @@ const validationErrorMock = (): MockFor<
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'Invalid quantity',
-        field: 'newQuantity',
+        issues: [{ path: 'newQuantity' }],
       },
     },
   },
@@ -267,11 +268,12 @@ describe('useAdjustPantryItemQuantity', () => {
   });
 
   // USM-8: only the server converts a count stated in another unit, so the
-  // cache keeps what it holds until the answer lands.
+  // device keeps what it holds until the answer lands.
   describe('a recount stated in another unit', () => {
     const ITEM = {
       __typename: 'PantryItem',
       id: 'item-1',
+      pantryId: 'pantry-1',
       version: 1,
       quantity: 1360.78,
       displayAmount: {
@@ -293,24 +295,14 @@ describe('useAdjustPantryItemQuantity', () => {
           },
         },
       });
-    const readStack = (cache: ReturnType<typeof seedCache>) =>
-      cache.readFragment({
-        optimistic: true,
-        id: 'PantryItem:item-1',
-        fragment: UseAdjustPantryItemQuantity_PantryItemFragmentDoc,
-        fragmentName: 'useAdjustPantryItemQuantity_pantryItem',
-      });
+    const readStack = () => heldStack('item-1');
     const recount = (
-      cache: ReturnType<typeof seedCache>,
       refused: ReturnType<typeof refusedWhileHeld>,
       quantity: number,
       units: { newQuantityUnitId?: string } = {},
     ) => {
       const { result } = renderHook(() => useAdjustPantryItemQuantity(), {
-        wrapper: createApolloTestWrapper({
-          cache,
-          operationMocks: [refused.mock],
-        }),
+        wrapper: createApolloTestWrapper({ operationMocks: [refused.mock] }),
       });
       let pending: Promise<boolean> | undefined;
       act(() => {
@@ -325,56 +317,43 @@ describe('useAdjustPantryItemQuantity', () => {
       });
       return () => pending;
     };
-    const seeded = () =>
-      seedCache([
-        {
-          fragment: UseAdjustPantryItemQuantity_PantryItemFragmentDoc,
-          fragmentName: 'useAdjustPantryItemQuantity_pantryItem',
-          data: ITEM,
-        },
-      ]);
+    holdListsInReplica();
+
+    beforeEach(() => {
+      landListSeed([ITEM]);
+    });
 
     it('keeps what arrived for the stack while a refused recount was in flight', async () => {
-      const cache = seeded();
       const refused = refusedWhileHeld();
-      const pending = recount(cache, refused, 2.5, {
+      const pending = recount(refused, 2.5, {
         newQuantityUnitId: 'u-lb',
       });
       await drainTimers();
       expect(refused.fired).toHaveLength(1);
 
-      // Another member's use, read back over the socket.
-      seedFragment(cache, {
-        fragment: UseAdjustPantryItemQuantity_PantryItemFragmentDoc,
-        fragmentName: 'useAdjustPantryItemQuantity_pantryItem',
-        data: {
-          ...ITEM,
-          version: 2,
-          quantity: 1000,
-        },
-      });
+      // Another member's use, read back by the feed.
+      landListSeed([{ ...ITEM, version: 2, quantity: 1000 }]);
       await drained(async () => {
         refused.release();
         await pending();
       });
 
-      expect(readStack(cache)).toMatchObject({ quantity: 1000, version: 2 });
+      expect(readStack()).toMatchObject({ quantity: 1000, version: 2 });
     });
 
     it('puts back the amount a refused recount in its own unit wrote', async () => {
-      const cache = seeded();
       const refused = refusedWhileHeld();
-      const pending = recount(cache, refused, 900);
+      const pending = recount(refused, 900);
       await drainTimers();
       expect(refused.fired).toHaveLength(1);
-      expect(readStack(cache)?.quantity).toBe(900);
+      expect(readStack()?.quantity).toBe(900);
 
       await drained(async () => {
         refused.release();
         await pending();
       });
 
-      expect(readStack(cache)).toMatchObject({ quantity: 1360.78, version: 1 });
+      expect(readStack()).toMatchObject({ quantity: 1360.78, version: 1 });
     });
 
     it('sends the pound and writes nothing ahead of the server', async () => {
@@ -387,18 +366,8 @@ describe('useAdjustPantryItemQuantity', () => {
           },
         },
       });
-      const cache = seedCache([
-        {
-          fragment: UseAdjustPantryItemQuantity_PantryItemFragmentDoc,
-          fragmentName: 'useAdjustPantryItemQuantity_pantryItem',
-          data: ITEM,
-        },
-      ]);
       const { result } = renderHook(() => useAdjustPantryItemQuantity(), {
-        wrapper: createApolloTestWrapper({
-          cache,
-          operationMocks: [held.mock],
-        }),
+        wrapper: createApolloTestWrapper({ operationMocks: [held.mock] }),
       });
 
       let pending: Promise<boolean> | undefined;
@@ -423,27 +392,13 @@ describe('useAdjustPantryItemQuantity', () => {
           }),
         }),
       );
-      expect(
-        cache.readFragment({
-          optimistic: true,
-          id: 'PantryItem:item-1',
-          fragment: UseAdjustPantryItemQuantity_PantryItemFragmentDoc,
-          fragmentName: 'useAdjustPantryItemQuantity_pantryItem',
-        })?.quantity,
-      ).toBe(1360.78);
+      expect(readStack()?.quantity).toBe(1360.78);
 
       await drained(async () => {
         held.release();
         await pending;
       });
-      expect(
-        cache.readFragment({
-          optimistic: true,
-          id: 'PantryItem:item-1',
-          fragment: UseAdjustPantryItemQuantity_PantryItemFragmentDoc,
-          fragmentName: 'useAdjustPantryItemQuantity_pantryItem',
-        })?.quantity,
-      ).toBe(1133.98);
+      expect(readStack()?.quantity).toBe(1133.98);
     });
   });
 });

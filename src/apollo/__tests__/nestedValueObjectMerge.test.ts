@@ -8,6 +8,7 @@ jest.mock('#graphql/generated/fragmentMatcher.json', () => ({
 import type { Unmasked } from '@apollo/client/masking';
 import { AddedContext, EntryImageSource } from '#graphql/generated/schemaTypes';
 import { makeCache } from '../cache';
+import { money } from '#/test-utils/fixtures/money';
 import {
   ItemDetail_ShoppingListItemFragmentDoc,
   type ItemDetail_ShoppingListItemFragment,
@@ -55,7 +56,7 @@ const fullItem: Unmasked<ItemDetail_ShoppingListItemFragment> = {
   priority: 0,
   createdAt: '2025-12-19T00:00:00.000Z',
   updatedAt: '2026-08-19T00:00:00.000Z',
-  priceEstimate: { __typename: 'PriceEstimate', estimated: 2.5 },
+  priceEstimate: { __typename: 'PriceEstimate', estimated: money(2.5) },
   storeInfo: {
     __typename: 'ShoppingListItemStoreInfo',
     preferredStore: null,
@@ -65,7 +66,7 @@ const fullItem: Unmasked<ItemDetail_ShoppingListItemFragment> = {
     movedToPantryAt: null,
     isPurchased: true,
     purchasedQuantity: 2,
-    purchasedPrice: 3.5,
+    purchasedPrice: money(3.5),
     purchaseDate: '2026-08-19T00:00:00.000Z',
     purchasedBy: {
       __typename: 'User',
@@ -175,7 +176,7 @@ describe('nested value objects on ShoppingListItem', () => {
     expect(afterNarrowWrite?.purchaseInfo).toMatchObject({
       isPurchased: true,
       purchasedQuantity: 2,
-      purchasedPrice: 3.5,
+      purchasedPrice: money(3.5),
       purchaseDate: '2026-08-19T00:00:00.000Z',
     });
     expect(
@@ -267,7 +268,7 @@ describe('nested value objects on ShoppingListItem', () => {
       expect(readDetail(cache)?.purchaseInfo).toMatchObject({
         isPurchased: true,
         purchasedQuantity: 2,
-        purchasedPrice: 3.5,
+        purchasedPrice: money(3.5),
       });
     });
   });

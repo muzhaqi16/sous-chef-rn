@@ -1,12 +1,9 @@
-import { useApolloClient } from '@apollo/client/react';
-import { GetMealPlansDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import type { CreatePlanInputs } from '#features/mealPlan/offline/localWrites';
 import type {
   CreateMealPlanInput,
   UpdateMealPlanInput,
 } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { readVersion } from '#apollo/utils/entityWriteChain';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useUser } from '#store/useAppStore';
@@ -17,6 +14,7 @@ import {
   deleteMealPlanWrite,
   updateMealPlanWrite,
 } from '#features/mealPlan/offline/localWrites';
+import { heldMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
 
 /** A plan create as its caller acts on it; `failure` is what to show. */
 export type MealPlanCreateOutcome =
@@ -37,13 +35,15 @@ const shownPlanFields = (
   planType: input.planType ?? undefined,
   startDate: input.startDate ?? undefined,
   endDate: input.endDate ?? undefined,
-  servings: input.servings ?? undefined,
-  budgetAmount: input.budgetAmount,
+  planServings: input.servings ?? undefined,
+  budgetAmount: input.budgetAmount && {
+    __typename: 'CurrencyAmount',
+    ...input.budgetAmount,
+  },
   updatedAt: new Date().toISOString(),
 });
 
 export function useMealPlanActions() {
-  const client = useApolloClient();
   const user = useUser();
   const { t } = useTranslation();
 
@@ -54,12 +54,6 @@ export function useMealPlanActions() {
   // A save made elsewhere since is refused, not overwritten.
   const updatePlan = useLocalWrite(updateMealPlanWrite, {
     fallback: t('errors.saveFailed'),
-    // A stale version means another member saved the plan since: show theirs.
-    onVersionConflict: () => {
-      void client.refetchQueries({
-        include: ['GetMealPlan', GetMealPlansDocument],
-      });
-    },
   });
 
   const deletePlan = useLocalWrite(deleteMealPlanWrite, {
@@ -93,7 +87,7 @@ export function useMealPlanActions() {
     input: Omit<UpdateMealPlanInput, 'id' | 'version'>,
   ): Promise<boolean> => {
     const entity = { __typename: 'MealPlan', id };
-    const version = readVersion(client.cache, entity);
+    const version = heldMealPlan(id)?.version;
     if (version === undefined) {
       alertService.alert(t('labels.error'), t('errors.saveFailed'));
       return false;

@@ -81,7 +81,6 @@ export const NotificationSettingsScreen: React.FC = () => {
     loading,
     hasPreferences,
     skipped,
-    error,
     refetch,
     updateNotificationSetting,
     updateMultipleSettings,
@@ -96,7 +95,6 @@ export const NotificationSettingsScreen: React.FC = () => {
   // to come from `hasPreferences`.
   const dataState = useDataState({
     loading,
-    error,
     hasResult: hasPreferences,
     isEmpty: false,
     skipped,

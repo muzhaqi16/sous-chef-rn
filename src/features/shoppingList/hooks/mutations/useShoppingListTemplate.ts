@@ -11,11 +11,14 @@ import { useCopyShoppingList } from './useCopyShoppingList';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { toastService } from '#services/toastService';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import { markAsTemplateWrite } from '#features/shoppingList/offline/localWrites';
+import { markShoppingListAsTemplateWrite } from '#features/shoppingList/offline/localWrites';
+import { usePreferredCurrency } from '#domain/money';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 
 export function useShoppingListTemplate() {
   const { t } = useTranslation();
-  const mark = useLocalWrite(markAsTemplateWrite, {
+  const currency = usePreferredCurrency();
+  const mark = useLocalWrite(markShoppingListAsTemplateWrite, {
     fallback: t('shoppingListScreens.failedToSaveTemplate'),
   });
   const {
@@ -32,7 +35,7 @@ export function useShoppingListTemplate() {
       { input: { id, templateName } },
       {
         entity: { __typename: 'ShoppingList', id },
-        fields: { isTemplate: true, templateName },
+        fields: { status: ListStatus.Template, templateName },
       },
     );
     return settled.status !== 'failed';
@@ -47,13 +50,14 @@ export function useShoppingListTemplate() {
     name?: string,
     homeId?: string | null,
   ): Promise<string | null> => {
-    const source = await loadSource(templateId);
+    const source = loadSource(templateId);
     if (!source) return null;
 
     const derived = listFromTemplate(source, {
       name:
         firstNonBlank(name)?.trim() ??
         t('labels.copyOfName', { name: source.name }),
+      currency,
     });
 
     const listId = await copyList(derived, { homeId });

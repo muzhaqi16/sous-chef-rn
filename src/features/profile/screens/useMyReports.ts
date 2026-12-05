@@ -9,8 +9,9 @@ import {
 const PAGE_SIZE = 20;
 
 /** A submission as the list holds it: the row reads its own fragment off this ref. */
-export type MyReportNode =
-  MyReviewSubmissionsQuery['myReviewSubmissions']['edges'][number]['node'];
+export type MyReportNode = NonNullable<
+  MyReviewSubmissionsQuery['me']
+>['reviewSubmissionsConnection']['edges'][number]['node'];
 
 /**
  * Everything the signed-in person sent for review, newest first, a page at a
@@ -24,7 +25,7 @@ export function useMyReports() {
 
   const connection = useConnectionData({
     data,
-    selector: result => result.myReviewSubmissions,
+    selector: result => result.me?.reviewSubmissionsConnection,
     key: 'MyReviewSubmissions',
     loading,
     observable,

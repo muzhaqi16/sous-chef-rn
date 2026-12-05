@@ -5,8 +5,6 @@ import { StyleSheet } from 'react-native-unistyles';
 import { NotificationItem } from '#features/notifications/components/NotificationItem';
 import { EmptyNotifications } from '#features/notifications/components/EmptyNotifications';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { PartialDataNote } from '#components/molecules/PartialDataNote';
-import { useDataState } from '#hooks/data/useDataState';
 import { NotificationHeader } from '#features/notifications/components/NotificationHeader';
 import { NotificationGroupHeader } from '#features/notifications/components/NotificationGroupHeader';
 import { NotificationFilters } from '#features/notifications/components/NotificationFilters';
@@ -19,7 +17,6 @@ import { notificationDestination } from '#services/push/notificationDestination'
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { ListWithControls } from '#components/templates/ListWithControls';
-import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { NotificationActionHandler } from '#features/notifications/components/NotificationActionHandler';
 import {
   groupNotificationsByDate,
@@ -59,29 +56,13 @@ const NotificationFeed: React.FC<{
     handleClearRead,
   } = useNotifications();
 
-  // The feed. The category filter is applied SERVER-side by this query, so
-  // there is no second client-side filter here: one over a local copy of the
-  // same rows could disagree with the query that produced them.
   const {
     notifications,
-    hasMore,
-    loadMore,
-    loadingMore,
-    loading: historyLoading,
-    error: historyError,
-    hasResult: historyHasResult,
-    mayHoldMore,
-    refetch: refetchHistory,
-  } = useNotificationHistory(filterCategory, true);
+    state: historyState,
+    retry,
+  } = useNotificationHistory(filterCategory);
 
   const filteredGroups = groupNotificationsByDate(notifications);
-
-  const historyState = useDataState({
-    loading: historyLoading,
-    error: historyError,
-    hasResult: historyHasResult,
-    isEmpty: notifications.length === 0,
-  });
 
   // Where it leads is `notificationDestination`'s, which a tapped push asks too.
   const handleNotificationPress = (notification: NotificationType) => {
@@ -157,33 +138,14 @@ const NotificationFeed: React.FC<{
           renderItem={renderRow}
           getItemType={row => row.kind}
           renderScrollComponent={SwipeAwareScrollComponent}
-          ListHeaderComponentStyle={styles.listHeader}
-          ListHeaderComponent={
-            mayHoldMore && hasNotifications ? (
-              <PartialDataNote onRetry={refetchHistory} />
-            ) : null
-          }
           ListEmptyComponent={
-            // An empty feed looks like a failed fetch unless the query is
-            // asked, and "all caught up" is wrong for a feed that never
-            // loaded.
-            mayHoldMore ? (
-              <DataStateView state="offline" onRetry={refetchHistory} />
-            ) : historyState === 'error' || historyState === 'offline' ? (
-              <DataStateView state={historyState} onRetry={refetchHistory} />
-            ) : (
+            // "All caught up" is wrong for a feed the device does not hold yet.
+            historyState === 'empty' ? (
               <EmptyNotifications />
+            ) : (
+              <DataStateView state={historyState} onRetry={retry} />
             )
           }
-          ListFooterComponent={
-            <PaginationFooter
-              hasMore={hasMore}
-              isFetchingMore={loadingMore}
-              itemCount={notifications.length}
-            />
-          }
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.4}
           contentContainerStyle={[
             styles.gutter,
             !hasNotifications && styles.emptyInset,
@@ -202,9 +164,5 @@ const styles = StyleSheet.create(theme => ({
   },
   emptyInset: {
     flex: 1,
-  },
-  // The note heads the rows, which the list lays out, so no gap reaches them.
-  listHeader: {
-    paddingBottom: theme.layout.stackGap,
   },
 }));

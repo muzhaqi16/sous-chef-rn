@@ -1,8 +1,10 @@
-import { act } from '@testing-library/react-native';
 import {
-  recordMock,
+  landListSeed,
   renderHookWithApollo,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   Diet,
   HealthGoal,
@@ -10,10 +12,7 @@ import {
   ReligiousDiet,
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
-import { HomeDietaryNeedsDocument } from '#features/home/hooks/useHomeDietaryNeeds.generated';
-import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import type { RootState } from '#store/index';
-import { operationLog } from '#/test-utils/operationLog';
 import { useHeldRestrictions } from '../useHeldRestrictions';
 
 jest.mock('#store/useAppStore', () => {
@@ -52,51 +51,45 @@ const ownRestriction = (
   religiousDiet: fields.religiousDiet ?? null,
 });
 
+holdListsInReplica();
+
 describe('useHeldRestrictions', () => {
-  it('names each restriction once, own and shared, and no health goal', async () => {
-    const own = recordMock(GetDietaryProfileDocument, {
-      data: {
-        me: {
-          id: 'user-1',
-          dietaryProfile: {
-            id: 'profile-1',
-            userId: 'user-1',
-            restrictions: [
-              ownRestriction('r-veg', { diet: Diet.Vegetarian }),
-              ownRestriction('r-goal', { healthGoal: HealthGoal.LowCarb }),
-              ownRestriction('r-halal', { religiousDiet: ReligiousDiet.Halal }),
-            ],
-          },
-        },
-      },
+  it('names each restriction once, own and shared, and no health goal', () => {
+    // The account's feed lands them in the order they were added.
+    landListSeed(
+      [
+        ownRestriction('r-veg', { diet: Diet.Vegetarian }),
+        ownRestriction('r-goal', { healthGoal: HealthGoal.LowCarb }),
+        ownRestriction('r-halal', { religiousDiet: ReligiousDiet.Halal }),
+      ].map((own, index) => ({
+        __typename: 'DietaryRestriction',
+        ...own,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
+      })),
+    );
+    seedAccount({
+      id: 'user-1',
+      dietaryProfile: { __typename: 'DietaryProfile', id: 'profile-1' },
     });
-    const shared = recordMock(HomeDietaryNeedsDocument, {
-      data: {
-        home: {
-          id: 'home-1',
-          dietaryNeeds: [
-            {
-              membership: { id: 'm-2', userId: 'user-2' },
-              restrictions: [
-                restriction('r-veg-2', { diet: Diet.Vegetarian }),
-                restriction('r-peanut', { intolerance: Intolerance.Peanut }),
-              ],
-            },
+    holdHomes([{ id: 'home-1', name: 'Home' }]);
+    landListSeed({
+      __typename: 'Home',
+      id: 'home-1',
+      dietaryNeeds: [
+        {
+          __typename: 'MemberDietaryNeeds',
+          membership: { __typename: 'Membership', id: 'm-2', userId: 'user-2' },
+          restrictions: [
+            restriction('r-veg-2', { diet: Diet.Vegetarian }),
+            restriction('r-peanut', { intolerance: Intolerance.Peanut }),
           ],
         },
-      },
+      ],
     });
-    const log = operationLog();
     const { result } = renderHookWithApollo(
       () => useHeldRestrictions('home-1'),
-      { operationMocks: [own.mock, shared.mock], links: [log.link] },
+      { operationMocks: [] },
     );
-
-    // Each read is awaited by its own answer, never a clock.
-    await act(async () => {
-      await log.answered(GetDietaryProfileDocument);
-      await log.answered(HomeDietaryNeedsDocument);
-    });
 
     expect(result.current).toEqual({
       restrictions: [

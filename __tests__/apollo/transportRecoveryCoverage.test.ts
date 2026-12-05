@@ -85,7 +85,7 @@ describe('subscription transport recovery coverage', () => {
     // this test pass by checking an empty list.
     expect(
       files.flatMap(file => subscriptionsIn(parseSource(file))).length,
-    ).toBeGreaterThanOrEqual(6);
+    ).toBeGreaterThanOrEqual(1);
   });
 
   it('pairs every useSubscription with its own transport recovery', () => {

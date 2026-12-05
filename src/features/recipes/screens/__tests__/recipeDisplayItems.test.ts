@@ -8,20 +8,17 @@ const suggestion = (
   used: string[],
 ): RecipeRow => ({
   source: 'suggestion',
-  edge: {
-    __typename: 'RecipeSuggestionEdge',
+  suggestion: {
+    __typename: 'RecipeSuggestion',
     coverage,
     missingIngredientCount,
     usedIngredients: used.map(name => ({
       __typename: 'RecipeIngredient',
       id: `ing-${name}`,
-      name,
-      item: null,
+      item: { __typename: 'Item', version: 1, id: `item-${name}`, name },
     })),
     expiringStacks: [],
-    node: {
-      __typename: 'Recipe',
-      version: 1,
+    recipe: {
       id: 'r1',
       name: 'Frittata',
       imageUrl: null,
@@ -29,9 +26,11 @@ const suggestion = (
       totalTimeMinutes: null,
     },
   },
+  expiring: [],
 });
 
-const card = (row: RecipeRow) => toDisplayItems([row], t)[0];
+const card = (row: RecipeRow, saved: ReadonlySet<string> = new Set()) =>
+  toDisplayItems([row], t, saved)[0];
 
 describe('a suggestion card for a new pantry', () => {
   it('says what it uses and how much is left to buy, with no percentage', () => {
@@ -64,5 +63,31 @@ describe('a suggestion card for a new pantry', () => {
 
     expect(item?.subtitle).not.toContain(t('recipes.readyToCook'));
     expect(item?.badge).toBeUndefined();
+  });
+});
+
+describe('a recipe search lists', () => {
+  const found: RecipeRow = {
+    source: 'recipe',
+    recipe: {
+      version: 1,
+      id: 'r1',
+      name: 'Frittata',
+      imageUrl: null,
+      servings: 2,
+      totalTimeMinutes: null,
+      diets: [],
+      freeOf: [],
+    },
+  };
+
+  it('marks one the person saved', () => {
+    expect(card(found, new Set(['r1']))?.badge?.text).toBe(
+      t('recipes.savedBadge'),
+    );
+  });
+
+  it('marks none the person has not saved', () => {
+    expect(card(found, new Set(['r2']))?.badge).toBeUndefined();
   });
 });

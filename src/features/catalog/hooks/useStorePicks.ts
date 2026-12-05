@@ -41,7 +41,7 @@ export function useStorePicks({
   const writes = useUsualStoreWrites(homeId);
   const { createStore } = useCreateStore();
   const { createStoreFromPlace } = useCreateStoreFromPlace();
-  const held = useUsualStores(homeId, { fetchPolicy: 'cache-first' });
+  const held = useUsualStores(homeId);
   // This visit's picks, by the key of the row tapped: a place row comes back
   // as a store row once the list asks again, under its store's key.
   const [picked, setPicked] = useState<ReadonlyMap<string, Picked>>(new Map());

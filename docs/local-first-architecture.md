@@ -23,13 +23,15 @@ the queue is written: the queue then lives in memory for the session.
 
 ## 1. Read path — local-first
 
-- **Shopping lists and pantries catch up from the server's change feed** (`src/apollo/feed/`), and
-  every other domain by re-reading; §1a. Apart from a held list's lines, which load on demand (§6),
-  Apollo `InMemoryCache` is persisted to MMKV as one blob (`ApolloCachePersistence.ts`):
+- **Shopping lists, pantries and homes, with storage locations, are rows in the local replica**
+  (`src/replica/`, §6), filled only by the server's change feed (§1a). Their screens read rows
+  through their feature's hooks, which return the generated row types (`*Rows.generated.ts`), and
+  none of them reads Apollo's cache. Every other domain reads through Apollo `InMemoryCache`,
+  persisted to MMKV as one blob (`ApolloCachePersistence.ts`):
   `cache.extract()` / `cache.restore()`, so connection wrappers (`edges`, `pageInfo`) survive across
   launches. The only changes on the way are pruning `__META.extraRootIds` whose entity is gone, and
   skipping a save when no entity changed. The blob is stored with its shape (`apollo-cache-version`,
-  `shape-9`; a mismatch wipes it) and the language it was answered in (`apollo-cache-language`, which
+  `shape-10`; a mismatch wipes it) and the language it was answered in (`apollo-cache-language`, which
   the `languageChanged` resync reads). `cache.write/modify/evict/gc` are wrapped in `client.ts` to
   re-persist (debounced 3 s, then saved when idle). Cold start paints from disk. On app **background**,
   `useAppStateLifecycle` calls `flushCachePersistence()` (`ApolloCachePersistence.flushPending`) to write
@@ -43,22 +45,22 @@ the queue is written: the queue then lives in memory for the session.
   5 s); the resync waits for the queue to drain, then refetches the active queries on screen that have
   not opted out with `refetchOn: false` and have not answered since the trigger. A hidden home tab
   catches up when it is shown (`docs/apollo-client-patterns.md` § Resync).
-- A transient API failure does not wipe cached lists: `usePreservedConnection` /
+- A transient API failure does not wipe a cached read: `usePreservedConnection` /
   `usePreservedQueryData` keep the last good value for the subject it was loaded for (each takes the
-  subject's key, so a pantry or list switch never shows the previous one's rows), and the `itemsConnection.merge` guard only honors an
-  **authoritative** `totalCount: 0` (see the cache-connection-resilience note).
+  subject's key, so switching subject never shows the previous one's rows).
 - A first-page background refetch that lands **before** the queue replays an offline create cannot
-  lose that item: the row is in its pending layer (§2), over the page, so the merge takes the page as it
+  lose that item: the row is in its pending write (§2), over the page, so the page lands as it
   stands. A genuinely **server-deleted** item has no pending write holding it and drops.
 
 ## 1a. The change feed
 
 The API answers what changed in a scope since a cursor. One shopping list is one scope, one pantry
-another, and one home a third, and the feed stops there. Account data, meal plans and recipes read
-through the persisted cache and refetch on resync. The contract is `docs/api/offline-sync.md` in
-`sous-chef-api`. `FeedEngine` runs one pass at a
-time, and what arrives during a pass joins it. It asks `syncScopes` and `mySyncPokes` for the kinds its
-flags start it with (`useChangeFeed`), since an unnamed kind is lists alone.
+another and one home a third; a meal plan, a meal template and the person's account (profile,
+settings, dietary profile, brand lists, notifications) are scopes too. Recipes and stores read through
+the persisted cache and refetch on resync until their kinds move (`data-tiers-decision.md`). The contract is
+`docs/api/offline-sync.md` in `sous-chef-api`. `FeedEngine` (`src/apollo/feed/feedEngine.ts`) runs one
+pass at a time, and what arrives during a pass joins it. It asks `syncScopes` and `mySyncPokes` for the
+kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnamed kind is lists alone.
 
 - **Triggers.** A resync, once the queue is idle (`refetchEvents.ts`), a drained queue, and
   `mySyncPokes` (`useChangeFeed`), which holds no row, so a lost poke only delays a pull. A poke for the
@@ -66,93 +68,66 @@ flags start it with (`useChangeFeed`), since an unnamed kind is lists alone.
 - **A pass.** `syncScopes` read to its last page, then a pull of what moved, at most 25 scopes a request
   until `offlineLimits` reaches production. `RESYNC_REQUIRED` reads the scope in full and pulls from the
   first page's cursor, once a pass: a server stuck answering it must not become a snapshot loop.
-- **A page lands through Apollo**, `network-only` as a one-shot read, so the ordering and precedence
-  links hold it like any read and a pending layer stays on top. Masking leaves the engine only what the
-  document selects directly, which is all it needs: it then moves edges, drops removals and keeps the
-  cursor last, in one `cache.batch`. `Query.syncChanges` and `syncSnapshot` are evicted after, or a page
-  would pin its rows and answer a read made offline. Rows spread the Readers, so a row is complete for
-  every reader; a collaborator's `status` is aliased (`ShoppingListCollaboratorFeedRow`), as it collides
-  with `ShoppingList.status` in the `SyncEntity` union.
-- **Totals.** The page's list row states them, so edges move through writers that count nothing.
-- **A full read** writes each `itemsConnection` variant with `overwrite: true`, past the merge that keeps
-  a cached tail, and a row it does not hold leaves.
-- **Eviction takes one of two answers**: `UNAVAILABLE`, or a held list missing from a `syncScopes` read
-  to its end. A fault, a partial answer or an unacknowledged create removes nothing, and only a list
-  with a position counts as held, so a stale cached row is never a candidate. Queued writes stay, and
-  reach the changes not saved when their replay is refused.
-- **A list with an unacknowledged create is not pulled** (`queueStore.holdsCreateFor`): its rows would
+- **A page lands as rows** (`src/apollo/feed/rowFeed.ts`, `feedOnReplicaOnly`). Each kind sends
+  documents of its own through the client's link chain, unmasked and never cached (`rawQuery`), so the
+  links hold it like any request and nothing reaches Apollo's cache. The documents select only stored
+  columns, as the feed alone fills the replica. A page's rows, its removals and the scope's position
+  land in one transaction (`RowWrites.applyServer`), under the pending writes, which run again over
+  them (§2).
+- **A full read** makes the scope's server rows exactly what it lists, including a row a pending write
+  holds, and dates the position.
+- **Eviction takes one of two answers**: `UNAVAILABLE`, or a held scope missing from a `syncScopes`
+  read to its end. A fault, a partial answer or an unacknowledged create removes nothing, and only a
+  scope with a position counts as held. The scope's rows and its position leave in one transaction.
+  Queued writes stay, and reach the changes not saved when their replay is refused.
+- **A scope with an unacknowledged create is not pulled** (`queueStore.holdsCreateFor`): its rows would
   race the pending copy. A drained queue catches it up.
-- **A held list reads from the device**: `useListReadPolicy` answers `cache-first` with `refetchOn: false`,
-  and any other list reads as before. The feed omits what a list shows from outside itself, so a held
-  list last read in full a day ago reads again, without holding the screen.
+- **Not held reads as not held, never as none.** A kind is held once its reach is read and each scope
+  in it read in full (`holdsKind`, `src/replica/localReplica.ts`). Offline, a screen whose data the
+  device does not hold says so (`HeldDataGate`).
 - **`X-Operation-Id` is `pendingWrite.id`**, stable across replays. A pull's `applied` settles a waiting
-  write only when its `LocalWrite` sets `settlesFromFeed` and it names that one row, dropping the layer
-  without `commit`, as the page has placed the row; writes behind it move to the version it reached.
-  Any other write replays and converges, so a miss costs a send. `applied` speaks for a row, not a write.
-- **`myShoppingListsEvents` stays** until a later change moves off it, for what the feed does not
-  hold. For a held list its line and collaborator events do nothing: those writers count, and the pull
-  that follows states the totals, so applying both counts a row twice. `listChangeFeed` switches the
-  feed off, and with it every list reads as before.
+  write only when its write sets `settlesFromFeed` and it names that one row, dropping the pending
+  write, as the page has placed the row; writes behind it move to the version it reached. Any other
+  write replays and converges, so a miss costs a send. `applied` speaks for a row, not a write.
+- **No event stream runs beside the feed**: its pokes are the one subscription, and what it does not
+  hold yet (recipes, stores) is read again on a resync. A poke naming finished work
+  (`WORK_SETTLED`) goes to `announceWorkSettled`, never to the feed.
+- **A change of reach made elsewhere is announced** (`onReachChanged`, `useReachAnnouncements`): a
+  `REACH_CHANGED` poke from another person or device re-reads the reach and says which lists or homes
+  were shared or stopped being shared. One from this device, and what a catch-up finds (sign-in,
+  launch, reconnect), says nothing; a scope with a position or any held row is not news.
+- **A held row has one copy.** A document answered into Apollo's cache selects a replica type's key
+  (`id`, `version`) and what the server computes beside it, never a column the rows hold
+  (`cacheTierSelectsNoRowFields.test.ts`). An online write of held rows names them, and the server's
+  poke for it names this device, so `onlineWriteCatchUpLink` catches the feed up after it; a joined
+  home or list is awaited with `readInRow`. What an invite names is exempt: the invitee holds no row
+  of it.
 - **A signal is taken up before its request is sent**, so one landing during a pull or a scopes read
   costs another, and a failed request puts it back. Cleared after the answer, a poke landing while a
   pull was out was lost until the next trigger.
-- **Positions are written after the launch blob** (`feedStorage.saved`), and each kind says on restore
-  whether its rows came back: a list by its shard, a pantry by its row in the blob.
+- **Positions live with the rows** (`sync_cursor`, `src/replica/feedPositions.ts`), written in the
+  transaction that lands them, so a position never outruns its rows. A scope with none reads in full.
 
-**Pantries** (`src/features/pantry/offline/pantryFeed.ts`, flag `pantryChangeFeed`):
+**Pantries.** A pantry, its stacks and their batches.
 
-- **Rows stay in the launch blob**, not in shards: a shard costs about six times the blob per KB to
-  restore (measured 2026-11-03), and the pantry on screen would hydrate at launch anyway.
-- **Only the unfiltered `itemsConnection` is kept whole.** It is what every offline read uses. The
-  server's filtered and sorted lists are paged, where a stack missing from a page may only be past it,
-  so a page that changes a stack, or removes one the device still holds, drops them and they are read
-  again online.
-- **Counts are the server's.** `stats` is computed on read, so a pull leaves it out and the page's
-  `afterApply` reads the summary again within the pass; a full read selects it. A page reads nothing
-  when every stack it names is one the device already shows: one its own answer returned at that
-  version (`answeredVersionOf`), whose answer stated the counts, or one it already removed. A batch is
-  always written behind its stack, so the stack decides.
-- **A batch page's order is the server's**, so a batch it does not list drops the page, as does a
-  removed batch it lists, whose count it held. A full read drops the pantry's pages. A delete drops
-  its stack's page as it commits, as the API names the delete as the origin of the batches it retires,
-  so no pull follows it. Usage rows are history, which no scope holds: the detail screen reads them
-  online (`usageRecordsConnection`).
-- **`pantryEvents` stands down** for every event on a held pantry, this device's own echo included:
-  its writers count, the answer states the counts, and a change the answer leaves out names no
-  origin, so the feed pulls it. Without the feed, a self-echo re-reads the summary, for the write
-  whose answer leaves the counts out (`movePurchasedItemsToPantry`).
+- **Counts are counted from rows.** `useRowPantry` counts the stacks the device holds
+  (`pantryCountsOf`), and filters and orders them itself, so every filter answers offline and a page
+  needs no summary read.
+- **Usage rows are history**, which no scope holds: the detail screen reads them online
+  (`usageRecordsConnection`).
 
-**Homes** (`src/features/home/offline/homeFeed.ts`, flag `homeChangeFeed`): a home with its ACTIVE
-members, PENDING invites and live storage locations.
+**Homes.** A home with its ACTIVE members and live storage locations.
 
-- **A pull selects the stored columns its readers read**, not the Readers. `HomeReaders` carries
-  computed values (`isDefault`, `joinLink`, `myMembership`), and the member and invite Readers carry
-  people, which the API keeps out of every scope. `Membership.status` is aliased, as it collides with
-  `HomeInvite.status`.
-- **A new row is listed by the summary, never by the pull.** A location without `currentItemCount`, or
-  a member without a person, would leave `GetPantry`, `GetStorageLocations` or `GetHome` incomplete.
-  `HomeFeedSummary` reads the home's Readers, its members and invites with their people,
-  `pantriesConnection(first: 10)` (what `GetHomes` reads besides) and `storageLocations(homeId)`. Its
-  first-page and whole-list reads replace those lists. New locations the summary listed then join
-  each held pantry's location list, which is never dropped: the pantry screen reads it offline. It
-  runs after any page holding a member, an invite or a location, and after a page that moves a held
-  home's `joinCode` or `allowJoinCode`, which the server makes `joinLink` of. A rename reads nothing.
-- **A failed summary leaves the home owed a full read.** `afterApply` answers the error, and the
-  engine owes the scope a full read and paces on the error, as for a failed pull. The position stays
-  held, so a home lost meanwhile still leaves on the next reach read. A full read is its snapshot,
-  then its summary, then the replace, and a failed summary fails the full read.
-- **A full read keeps what the snapshot or the summary names.** A row only the summary names came
-  after the snapshot, and the next pull brings it. A location only a held pantry's list names is
-  judged too. The home then joins `homes`, complete, which is how a home gained elsewhere (an invite
-  accepted on another device) appears, though an invite card already cached the `Home`.
-- **Removals apply from the page**: a member or invite leaves its list, and a location leaves the
-  home's list and every held pantry's; then they leave the cache in one sweep (one `gc()`).
-- **Eviction is `dropHome`** (`src/domain/dropHome.ts`): the Home and the selection, with no
-  announcement. `forgetHome` adds the announcement through `refetchEvents`, which imports the engine,
-  so the adapter can't use it. `userEvents` REMOVED_FROM_HOME still runs `forgetHome`, and a reconnect
-  resyncs anyway.
-- **`homeEvents` stands down** for a held home; `myMembership` follows the person's row by
-  normalization.
+- **Invites, `joinCode` and `joinLink` stay online**, read by the home's invite surface
+  (`useHomeInviteSurface`).
+- **A home's dietary needs name their membership** (`membership { id }`), and the screen joins the
+  scope's membership row, so a member's card follows that row.
+- **The viewer's own membership is the member row with their user id.** The default home is the
+  account row's `defaultHomeId` (`useDefaultHomeId`).
+- **A location's count is counted from the pantry rows** (`useRowStorageLocations`).
+- **Eviction also runs `dropHome`** (`src/domain/dropHome.ts`): the selection moves to a home the
+  device still holds, with no announcement. `forgetHome` adds the announcement through
+  `refetchEvents`, which imports the engine, so the feed can't use it.
 
 ## 2. Write path — the implemented pattern
 
@@ -160,6 +135,12 @@ A local-first write is **held as an Apollo optimistic layer until the server has
 holds only what the server said. Each write it has not taken is one layer over that root, and a screen
 reads the two together. So the change shows at once, a queued write keeps showing across a restart,
 and a refusal drops the layer, with nothing to undo.
+
+**A scope the replica holds keeps its pending writes there instead** (`src/replica/rowWrites.ts`). A
+write's `rows` part changes the rows, and each row it touches keeps the server's copy in `row_shadow`
+until the write is answered. The writes run again, in order, over the newer server rows the feed lands,
+and a refused, superseded or withdrawn write is dropped, so the rows end on the server's copy. The queue
+is the same for both tiers.
 
 `PendingWrites` (`src/apollo/pendingWrites/pendingWrites.ts`, one per cache through `pendingWritesOf`)
 records the layers itself. An `optimisticResponse` cannot do this job: Apollo removes that layer when
@@ -181,7 +162,7 @@ reason for having none (those show on the answer).
 | `subject`   | Read by the queue at send, withdrawal and eviction       | Names the row, where it is not the input's `id`, and whether it is minted or deleted |
 
 An operation's registry entry is its descriptor. One that shares another's behaviour spreads it and
-adds only what differs: `{ ...entityFields, subject: { key: 'batchId' } }`. Unstated, a subject is the
+adds only what differs. Unstated, a subject is the
 input's `id`, minted by a `Create*Input` and deleted by a `Delete*Input` (`queuedSubject.ts`).
 Replay behaviour keeps its own registries, keyed by the same operation (`preparationRegistry.ts`,
 `replayRegistry.ts`): it loads unit lookups and reconcilers, and `LOCAL_WRITES` is on the launch path.
@@ -190,7 +171,7 @@ Replay behaviour keeps its own registries, keyed by the same operation (`prepara
 check-in does, so it stays out of the list of changes not saved. `conflict` declares the row a stale
 write is compared with: its query, a fragment of the fields a write can change, and what the write
 changed. Its `capture` stores that fragment as `baseline`, read `optimistic`, so it is what the person
-saw. `rowBaseline` (`conflictRead.ts`) reads it.
+saw. `conflictOutcome` (`conflictRead.ts`) compares it with the server's row.
 
 `apply` gives the same result from the same variables, inputs and cache, because it re-runs whenever
 the server's data under it changes. `sous-chef/local-write-is-deterministic` bans clocks, id minting
@@ -198,12 +179,12 @@ and eviction there: what it cannot re-derive goes in `inputs`, which are queued 
 are JSON. What is known only after the write is made goes in through `amend`, before the send.
 
 A write shows everything it changes, including what the server does because of it. A check-in adds its
-store to the household's usual stores, so that store is in the check-in's `apply`, and in its `commit`
-since the answer states no list: it shows while the check-in is queued, survives a restart, and goes
-with a refusal, with no layer of its own to end.
+store to the usual stores of the household and the shopper, so those rows are in the check-in's row
+mutator, and in its `commit` since the answer states no list: it shows while the check-in is queued, survives a restart, and
+goes with a refusal, with no change of its own to end.
 
-**A write is sent through its binding.** `bindLocalWrite(Document, write)`
-(`src/apollo/pendingWrites/bindLocalWrite.ts`) pairs a document with the `LocalWrite` it sends as, so a
+**A write is sent through its binding.** `defineRowWrite(Document, declaration)`
+(`src/apollo/pendingWrites/defineRowWrite.ts`) pairs a document with the write it sends as, so a
 send's variables, inputs and answer are checked against that one write; a missing or mistyped input
 fails typecheck (`localWriteCoverage.test.ts`). A binding sits beside its write: a feature's in its
 `offline/localWrites.ts`, which its own hooks import and no other feature may; the shared `#operations`
@@ -211,6 +192,14 @@ documents' in `src/apollo/pendingWrites/sharedWrites.ts`. No hook sends another 
 feature changes another's rows through that feature's public hook (`useAddShoppingRows`).
 `registry.data.ts` lists the bindings, and `LOCAL_WRITES` is derived from them, keyed by operation name,
 because a write restored from the queue carries a deserialized document.
+
+A write of a row the replica holds is declared once, with `defineRowWrite(Document, { rows, … })`
+(`src/apollo/pendingWrites/defineRowWrite.ts`): its queue settings, the rows it changes, and how its
+replay is restated and settled (`prepare`, `mergeReporter`, `settled`, `converged`, `gone`,
+`refusedRows`, `overwritesQuantity`), on one input type. Each feature lists them in its
+`*_ROW_WRITES`, and the kernel derives `LOCAL_WRITES`, `ROW_MUTATORS` and the replay tables from
+that list. A write whose answer carries a held row is declared this way or states why not
+(`localWriteCoverage.test.ts`).
 
 Lifecycle of a local-first mutation:
 
@@ -229,12 +218,11 @@ foreground write and a queued one alike, and the two cannot drift. A write on a 
 refused is refused with it, and only the create's failure is reported.
 
 **What `commit` owes.** The answer normalizes itself, so `commit` writes only what it does not state,
-and writing one starts from the mutation's selection. `AddTemplateItem` answers the template alone, so
+and writing one starts from the mutation's selection. `CreateMealTemplateItem` answers the template alone, so
 its `commit` writes the row; `DeleteRecipeFolder` answers a name and a count, so its `commit` repeats
 `apply`. A removal answered "not found" counts as applied: `commit` runs with the refusal member as its
 data, so `appliedPayload(data)` is null there and the write settles its own counts. An `evict` in a
-layer does not reach the root, so `apply` hides a row with `hideEntity`
-(`src/apollo/utils/writeLocalEntity.ts`), and `commit` is what removes it.
+layer does not reach the root, so `commit` is what removes a row.
 
 **The fence.** A request sent after a mutation's response sees its write, so only a read already in
 flight at the confirm can hold state from before it. `confirm` waits for those reads (`ReadFence`,
@@ -295,38 +283,36 @@ The same cuid rides the create input as `input.id`, and its replay sends the sam
 
 ## 4. Optimistic-offline appearance
 
-A create's `apply` writes the whole row, so a newly-added item is visible immediately and survives a
-fully-offline create. An entity two or more features write keeps its writers in
-`src/entities/<entity>/`, named for one schema type, so every add surface builds the same row:
+A create writes the whole row, so a newly-added item is visible immediately and survives a
+fully-offline create. In a replica scope, its `rows` part completes the row with
+`reference.complete` (`ReferenceReader`, `src/replica/pendingWrite.ts`) over a readers-based row
+fragment: what the create knows, else what the online tier holds (a catalog item's image, a unit's
+name), else the SDL neutral. An entity two or more features write keeps what builds its
+row in `src/entities/<entity>/`, so every add surface builds the same row:
 
-- **`createLocalShoppingListItem(id, fields)` + `addLocalShoppingListItem(cache, listId, item)`**
-  (both `src/entities/shoppingList/items.ts`) — the row a create adds, written through
-  `writeLocalEntity` over the readers-based `items_row` fragment: what the create knows, else what the
-  cache holds, else the SDL neutral. A related `unit` / `item` is named by reference only when the cache
-  holds it, so a create never overwrites a held `Unit`'s name or an `Item`'s images. The writer also adds
-  the connection edge and recomputes list stats. Barcode, pantry detail and filtered pantry add through it.
-- **`writeLocalStorageLocation`** (`src/entities/storageLocation/storageLocations.ts`) — a created
-  location over `storageLocations_row`, listed in the locations query and in its pantry's connection.
+- **`createLocalShoppingListItem(id, fields)`** (`src/entities/shoppingList/items.ts`) — what a line
+  create knows, completed over the `items_row` fragment. Barcode, pantry detail and filtered pantry add
+  through `useAddShoppingRows`.
+- **`completeLocalStack`** (`src/entities/pantryItem/localStackRow.ts`) — a created stack, completed
+  over `writeLocalPantryItem_row` from what `knownLocalPantryItem` says the create knows, so it is
+  complete for every screen reading a stack, list and detail.
 - **`localBrand`, `localUnit`, `localStorageLocation`** (`src/entities/brand`, `unit`, `storageLocation`)
   — the nested record a pending edit names: as held, else complete enough that no row reads a hole.
-- **`writeLocalPantryItem(cache, id, row)`** (`src/entities/pantryItem/writeLocalPantryItem.ts`) —
-  writes the row complete for every query reading a pantry item (list and detail), through
-  `writeLocalEntity`: what the create knows, else what the cache holds per field, else the SDL-derived
-  neutral value. An incomplete row makes a list cell report `complete: false` and blank it.
 
 **A pantry use moves the amount a person reads.** `amountLeft` is the server's, and `amountLeftOf`
 (`src/entities/pantryItem/stockDisplay.ts`) is the client's copy of its rule for the moments before an answer, so
-`writeHeldStock` writes it beside `displayAmount` and a screen never computes one. A use goes in by
+`heldStockFields` (`src/entities/pantryItem/stockRows.ts`) writes it beside `displayAmount` and a screen never
+computes one. A use goes in by
 same-unit subtraction: the tracking unit, a dozen of it, the portion unit, or the net-weight unit on a
 stack with no portions. A use in any other unit keeps the row where it is until the server answers, the
 write queued as usual, because only the server converts. A whole package moves what is inside by the
-stack's own per-package figures. A use remembers its unit in the same layer; waste, a transfer and a
+stack's own per-package figures. A use remembers its unit in the same pending write; waste, a transfer and a
 gift do not. Batches are the server's, so a stack is part-used when it holds more than the unopened
 packages the server last counted (`stockBreakdown.fullPackages`): two half-used bags read 5 lb, not
-1 bag. `writeHeldStock` keeps that count between answers: a use lowers it only once no part-used
+1 bag. `heldStockFields` keeps that count between answers: a use lowers it only once no part-used
 package is left, since the server draws those first, and a restock adds its whole packages. Every
-answer replaces the layer, so a mutation that moves stock returns `amountLeft` and `fullPackages`, or
-the row falls back to the old read when the layer drops.
+answer replaces the pending write's row, so a mutation that moves stock returns `amountLeft` and
+`fullPackages`, or the row falls back to the old read when the write drops.
 
 **Four figures, one stack.**
 
@@ -366,7 +352,7 @@ again at once. One `recordPantryStockCheck` carries the check's `checkedAt`, an
 idempotency key, and each row's `expectedVersion`, so a queued check keeps the time it was made, a
 replay applies nothing twice, and a row whose stack moved since fails alone with `VERSION_CONFLICT`. That
 row stays in the sheet to be counted again; the absolute count is never rebased onto newer stock
-(CHECK-03), and accepted rows stand (REL-02). Its local write (`recordStockCheck`) sets each answered
+(CHECK-03), and accepted rows stand (REL-02). Its local write (`recordPantryStockCheckWrite`) sets each answered
 row's absolute count ahead of the answer:
 
 - **Still have** moves nothing.
@@ -385,11 +371,11 @@ row's absolute count ahead of the answer:
 **Cooking.** A recipe is cooked one way, from its page or a planned meal: `useRecipeCookingActions`
 under `RecipeCookFlow`. The review scales each draw once, by servings / `Recipe.servings`, and the
 confirm sends one `markRecipeAsCooked` with `exactStacks`, the stacks drawn and a cooking-log id minted
-once and queued with it, so a replay converges on that log and draws nothing twice. Its local write
-(`cookRecipe`) draws what the device can prove at once, as a use does; a draw only the server can
+once and queued with it, so a replay converges on that log and draws nothing twice. Its row mutator
+(`cookRows`) draws what the device can prove at once, as a use does; a draw only the server can
 convert waits. COOK-01's 12 eggs and 64 fl oz less 4 eggs and 16 fl oz read 8 and 48 at once and after
-any replay. A planned meal's cook names the meal and its version (C4), and the same layer shows the meal
-done with its `cookingLogId` (COOK-02, `docs/meal-planning.md`). A draw stops at what its stack holds,
+any replay. A planned meal's cook names the meal and its version (C4), and the meal shows done with its
+`cookingLogId` when the answer lands (COOK-02, `docs/meal-planning.md`). A draw stops at what its stack holds,
 so the result is read from the rows the cook recorded (`cookOutcome`), never from what was asked:
 
 - a stack another member emptied records no row, and is reported not deducted;
@@ -673,33 +659,46 @@ the reference data offline reads use:
    brings back, never a write, so this store may be slow, late or lost without harm, which is what lets
    an asynchronous storage port carry it.
 
-3. **List shards** (`apollo-shard:<listId>`, `scopeStorage`; `listShards.ts`). A list the feed holds
-   stores its lines and collaborators apart, answer-shaped, as a live cache takes entities only through
-   a write: `restore` re-creates the stores, layers included. The list's own row stays in the blob, or
-   the list picker reads incomplete after a restart. The open list hydrates at restore, with each list
-   an undelivered write's layer reads (`scopeIds`, recorded when the write is queued from every id it
-   names; an entry without them hydrates every list), and any other when `useListReadPolicy` first sees
-   it. A shard costs about six times the blob per KB to restore (measured 2026-11-03), so one hydrated
-   for nothing is the expensive mistake. Only a hydrated list is
-   written: a read of a cold list holds a first page, which must not replace the whole list on disk, and
-   a full read marks the list hydrated, so opening it cannot put the older copy back. A read that comes
-   back incomplete keeps the last copy and drops the position. Positions sit in one small key, written
-   after the shards and restored only with their shard, so a position never outruns its rows. The budget
-   is 5 MB restored at launch at a 300 ms p95 restore; a miss reopens the SQLite decision.
-
 **What is warmed ahead** (`src/bootstrap/useOfflineTabPreloading.ts`, idle and `cache-first`, so a held
-read costs nothing): the pantry, the shopping lists and the meal plans (`WARM_TARGETS`); then what those
-name: the active list with both tabs of its items, unless the feed holds it, and what the host adds through `warmTargets`, for
-reads its own screens own. The mobile host adds the plan covering today, the next to start and the
-recipes planned for the coming seven days, 14 at most, one at a time (`warmPlannedMeals`).
-A warm runs once a session, and what failed runs again when the API comes back.
+read costs nothing): only what a host adds through `warmTargets`, for reads its own screens own. The
+replica's scopes, meal plans and templates included, need no warming: the feed fills them. The mobile
+host adds the recipes the plan covering today and the next to start hold for the coming seven days, 14
+at most, one at a time, once the feed has brought the plans (`warmPlannedMeals`). A warm runs once a
+session, and what failed runs again when the API comes back.
 
 Offline reads also rely on persisted Zustand state: the root store's reference caches
-(`cachedUnits`, `cachedCategories`, `cachedBrands`, `cachedStores`, `cachedItemSuggestions` and their
-fetch stamps), the catalog freshness stamps
+(`cachedUnits`, `cachedCategories`, `cachedBrands`, `cachedItemSuggestions` and their fetch
+stamps), the catalog freshness stamps
 (`sous-chef-catalog-fetch-times`), the catalog recipes opened here
 (`sous-chef-opened-catalog-recipes`, as opening one needs the API), the receipt draft (`sous-chef-receipt-draft`, so a scan made offline
 survives a restart) and recipe captures (`sous-chef-recipe-captures`).
+
+**Local replica.** Shopping lists, pantries and homes, with storage locations, meal plans and
+templates, and the account with its notifications, are held as rows in one
+encrypted SQLite database (`src/replica/`, opened by `src/replica/localReplica.ts` over every scope a
+feed adapter declares), and only there: [`data-tiers-decision.md`](data-tiers-decision.md) moves every
+offline scope to it. Each kind's feed lands its pages there (§1a). A write declared with
+`defineRowWrite` changes rows through its `rows` part (§2), and the kernel derives `ROW_MUTATORS` from
+every feature's `*_ROW_WRITES`. Read hooks answer from rows through `useTableRead`, cached by the
+tables' versions, and return the generated row types.
+
+Every query outside the kernel is Drizzle: `rowDb(store)` over the query tables generated beside each
+`RowTable` (`shoppingListItemRows` in `listRows.generated.ts`), and a write filters with
+`edit.select(rows, where)`. A generated check fails to compile when a query table's select type
+drifts from its row type. Screens read while rendering, so `rowDb` is a synchronous Drizzle session over
+the database port (`src/replica/rowDb.ts`); Drizzle's own op-sqlite driver is async only. Only the kernel
+writes SQL: `src/replica/` (shadows, positions, reach, the by-id `readRow`), the feed engine's
+`rowFeed.ts` and the database port (`sqlString` in `docs/rules/restricted-syntax.md`).
+
+The store opens with the rest of the persisted state, in launch's restore step (`restoreReplica`),
+ahead of the pending writes, so its rows and positions are back before any reader or the feed asks.
+Where it did not open, those screens say the store is unavailable, and a read fails until it opens. The
+open is synchronous, as op-sqlite is: the key is drawn (HKDF-SHA256) from the device key storage already
+read, and handed to
+SQLCipher raw, since a random key needs none of the PBKDF2 stretching a passphrase gets on every open. A
+file another key wrote is made anew, as MMKV discards one. The store holds for the process; a session end
+empties it in place (`secure_delete` overwrites what goes), and the pending writes clear and come back
+through the client's own.
 
 ## 7. Reconciliation & idempotency
 
@@ -734,23 +733,17 @@ survives a restart) and recipe captures (`sous-chef-recipe-captures`).
   replays with `forceAdd: true` (§ 5): a stack another device added meanwhile absorbs the quantity and
   comes back as `outcome: MERGED` under its own id, and `commit` lists that row in place of the minted
   one.
-  So the add sites ask the CACHE first, via `findCachedPantryItemDuplicate`
-  (`features/pantry/utils/pantryCacheReaders.ts`): the list query already caches `item { id }` and `itemName` on every
-  node, so the server's key is reproducible locally with no round trip. Quick-add matches on the catalog id
+  So the add sites ask the device first, via `findCachedPantryItemDuplicate`
+  (`features/pantry/utils/pantryCacheReaders.ts`): every stack the device holds carries its `itemId` and
+  `itemName`, so the server's key is reproducible locally with no round trip. Quick-add matches on the catalog id
   and the unit the add would create, and restocks through its own pending write; an add whose unit is
   unknown is left to the server.
   The details form has no catalog id, so it matches on the name (and on the unit when one is picked, since a
   blank unit resolves to the held stack's) and only ever PROMPTS on that match. A match means no create is fired at all — nothing to undo on reconnect.
-  **The read must carry the connection's key args.** `itemsConnection` is keyed on `filters`/`orderBy`, and
-  client mode sends neither — which stores it as **`itemsConnection:{}`**, not a bare `itemsConnection`. A
-  fragment that omits the args resolves a store key that does not exist and matches nothing, with no error:
-  that shipped once and was only caught on device, because the server refusal produces the same toast and
-  hides it. A seed query in a test must therefore declare the same args, or it pins a shape the app never
-  writes; `pantryCacheReaders.test.ts` asserts the literal key.
-  The server refusal remains the BACKSTOP for what the cache cannot see: a windowed list (`itemsFirst` is
-  100, and server mode keys the field by its real filters so the read misses), or a collaborator's add. The
+  The server refusal remains the BACKSTOP for what the device cannot see: a collaborator's add the feed
+  has not brought yet. The
   barcode scanner keeps server-only detection — its UPC lookup is `network-only`, so it has no offline path.
-  When the backstop fires, the layer goes and the add sites differ:
+  When the backstop fires, the pending write goes and the add sites differ:
   the details form and the barcode scanner prompt restock / add-anyway, while the sheet's **quick-add
   silently restocks the existing row by 1** and corrects its eager "added" toast.
 
@@ -849,26 +842,25 @@ were queueable. Areas, with what is worth knowing beyond the pattern:
   purchased, update, quantity, aisle, clear, complete/reactivate, budget, reminder, template,
   recurring, copy, set default, move to pantry (single; the batch move writes nothing before it
   lands).
-- **Shopping list create** (`useCreateShoppingList`) seeds both empty `itemsConnection` variants, and
-  the `Query.shoppingList` cache redirect serves by-id reads, so a list created offline takes items at
-  once (the drain holds them behind its create). Known limits: `isDefault: true` doesn't clear the flag
-  on other cached lists until the post-replay refetch, and the list-settings screen for a fresh offline
-  list still needs the network for collaborator/share fields.
+- **Shopping list create** (`useCreateShoppingList`) writes the list's row, so a list created offline
+  takes items at once (the drain holds them behind its create). Known limits: `isDefault: true` doesn't
+  clear the flag on other held lists until the feed brings the server's change, and the list-settings
+  screen for a fresh offline list still needs the network for collaborator/share fields.
 - **Suggestions:** dismiss and undo (`useSuggestionDismissal`). The dismissal's layer hides the
   suggestion in its cached sections; a refusal drops it and Undo's own write puts back exactly that
   entry, never a refetch. Undo is sent only after the dismissal settles, so a queued pair replays in order.
 - **Pantry:** item create (every add surface through `usePantryIntake`), update, quantity, the
   granular deltas, delete, restock and usage; pantry create, update and delete. A pantry created
-  offline materializes zeroed `stats`, the empty `itemsConnection` and `storageLocationsConnection`
-  variants and the home's membership, and `Query.pantry` serves by-id reads.
+  offline writes its row, so it takes stacks at once.
 - **Pantry granular deltas** (`AdjustPantryItemQuantity`, `RestockPantryItem`, `CreatePantryItemUsage`,
   `OpenPantryItemBatch`, `WastePantryItemBatch`, `ConvertExpiredToWaste`) are relative, so entity-id
   idempotency can't dedupe them: each carries a client-minted `input.idempotencyKey` the server records
   in the delta's transaction, and a replay answers the row with `converged: true`.
-- **Catalog:** storage locations (create, update, delete, default), stores, usual stores (ordered by
-  `useUsualStoreWrites`' `writeOrder`).
-- **Home:** create (`writeLocalHome` with a placeholder owner membership, which goes with the layer
-  when the server's answer lands), update (`useUpdateHomeFields`), mark default. Delete, leave,
+- **Catalog:** storage locations (create, update, delete, default), stores, usual stores. An owner's
+  usual-store writes replay in the order they were made (`orderedBy` names the owner's list), and an
+  answer's list of fewer than 20 replaces that owner's held rows (`leftOut`).
+- **Home:** create (`createHomeRows`: the home and a placeholder owner membership as rows, until the
+  server's answer lands), update (`useUpdateHomeFields`), mark default. Delete, leave,
   transfer, invites and membership are online-only.
 - **Meal plans:** plan and item create, update, toggle completed, delete, duplicate; meal templates and
   their items. An item create that collides on (mealPlanId, date, mealType, recipeId) returns the
@@ -884,7 +876,7 @@ were queueable. Areas, with what is worth knowing beyond the pattern:
 
 **Online-only:** auth, sessions and device credentials; account deletion; home and shopping-list
 membership (invites, join codes and share codes, collaborators, roles, transfer, leave, delete home);
-image uploads and item photos; catalog edits (`CreateItem`, item edit suggestions, `MarkItemForReview`,
+image uploads and item photos; catalog edits (`CreateItem`, item edit suggestions, `CreateItemReport`,
 primary image); server-computed captures (`CreateReceiptParse`, `CreateRecipeCapture`); recipe reviews;
 user reports; `OpenCatalogRecipe`; relinking a pantry row to another item or unit
 (`ChangePantryItemItem`, `ChangePantryItemUnit`). Barcode lookup, smart search and recipe discovery are
@@ -929,20 +921,11 @@ replay only after their parent has landed — the drain reads the parent referen
 - **Rejected-create phantom** — a non-success payload resolves under `errorPolicy: 'all'` without
   throwing; `settleMutation` reads it as `failed` and the layer goes, so a server-refused create never
   lingers (§2, §4).
-- **First-page refetch dropping an un-replayed offline create** — the row is in its layer, over the
-  page, so the merge takes the page as it stands and the row still shows
-  (`src/apollo/pendingWrites/__tests__/pendingCreateSurvivesFirstPage.test.ts`).
 - **First-page refetch of a multi-page list** — an entry an insert or reorder pushed past the refreshed
   page stays held until a page that covers it is refreshed (`mergeAuthoritativeFirstPage`,
   `src/apollo/cacheFieldPolicies.ts`), so `fetchMore` resumes without skipping it.
 - **App-kill at any moment** — the queue holds every write it was handed (§6), and the layers rebuild
   from it over whatever cache was restored, so a restart can show no stale local value.
-- **Collaborator-connection staleness window (accepted)** — the shopping-list subscriptions
-  (`useShoppingListSubscriptions.ts`) live-maintain `collaboratorsConnection` membership for the **active
-  list only**. Other lists' collaborator/membership connections are not patched from subscription events;
-  they self-correct via `cache-and-network` on the next visit. With the persisted MMKV cache this means a
-  non-active list can show a briefly stale collaborator set until it is reopened — an expected, accepted
-  window, not a bug (it mirrors the `pantryEvents` active-container-only maintenance).
 - **A watched read already in flight when a local-first write is sent** — it would answer with the state from
   before the write, and Apollo shows its watcher nothing newer until it does. `localWritePrecedenceLink`
   (`src/apollo/links/`) answers each such read whose data the write changed from the cache as the write
@@ -959,7 +942,7 @@ replay only after their parent has landed — the drain reads the parent referen
   `src/hooks/utils/fetchPage.ts`) is never answered from the device, which holds the list already shown
   and none of the page's rows: `offlineReadLink` treats it as a miss. Offline, `usePagination` does not
   send it. The list stays as it is, `PaginationFooter` says why, and the page loads once the server
-  can answer; `useLoadRemainingPages` pauses and resumes the same way, and neither counts it as a failure.
+  can answer, which it does not count as a failure.
 - **An answer older than the row the device holds** — answers can arrive out of order, so a read that
   left before another member's change (or before the person's own confirmed change) can land after it.
   `answerOrderingLink` keeps the device's copy of any row whose answer carries a lower `version` than the
@@ -982,32 +965,31 @@ replay only after their parent has landed — the drain reads the parent referen
 
 ## 14. Key files
 
-| Area                                               | File                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client id generator                                | `src/utils/generateEntityId.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Queue intercept                                    | `src/apollo/offlineQueue/queueLink.ts`; a write's subject and parents: `queuedSubject.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Queue store (MMKV)                                 | `src/apollo/offlineQueue/queueStore.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Replay                                             | `src/apollo/offlineQueue/queueManager.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Replay preparation + registry                      | `src/apollo/offlineQueue/prepareReplay.ts`, `replayPreparation.ts`, `preparationRegistry.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Feature replay preparers                           | `src/features/pantry/offline/replayPreparers.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Replay payload classification + retry error policy | `src/apollo/offlineQueue/queueErrorPolicy.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Pending-changes count (banner)                     | `src/hooks/offline/usePendingMutationCount.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Queue triggers                                     | `src/hooks/app/useOnlineQueueSync.ts`, `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Permanent failure (refuse + toast)                 | `src/apollo/offlineQueue/queueFailureHandler.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Pending layers                                     | `src/apollo/pendingWrites/pendingWrites.ts`, `readFence.ts`, `localWriteRegistry.ts`; each feature's `offline/localWrites.ts`; coverage: `__tests__/apollo/localWriteCoverage.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Cache persistence (debounce + `flushPending`)      | `src/apollo/offline/ApolloCachePersistence.ts`, `src/apollo/client.ts` (`flushCachePersistence`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Background flush trigger                           | `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Shared shopping writers                            | `src/entities/shoppingList/items.ts` (`createLocalShoppingListItem`, `addLocalShoppingListItem`), `createShoppingListRow.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Replay reconcilers                                 | `src/apollo/offlineQueue/replayRegistry.ts` (`REPLAY_RECONCILERS`), `queueReplayReconcilers.ts`, each feature's `offline/replayReconcilers.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `feedStorage.ts`; `src/features/shoppingList/offline/listFeed.ts`, `src/features/pantry/offline/pantryFeed.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| List shards                                        | `src/features/shoppingList/offline/listShards.ts`, `scopeStorage` in `ApolloCachePersistence.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Local row writers (`writeLocalEntity`)             | `src/apollo/utils/writeLocalEntity.ts`; `writeLocalPantryItem`, `writeLocalPantry` (`src/features/pantry/cache/`), `writeLocalHome` (`src/features/home/cache/optimisticHome.ts`), `writeLocalStorageLocation` (`src/features/catalog/hooks/useCreateStorageLocation.ts`), `writeLocalShoppingList` and `addLocalShoppingListItem` (`src/features/shoppingList/cache/`), `writeLocalRecipe` (`src/features/recipes/utils/recipeCacheWriters.ts`), `writeLocalFavorite` (`src/features/recipes/cache/favorites.ts`), `writeLocalMealPlan` (`src/features/mealPlan/cache/`), `writeLocalMealTemplate` and `addTemplateItemToCache` (`src/features/mealPlan/cache/`) |
-| Field-edit write                                   | `src/apollo/pendingWrites/entityFields.ts`, `bindLocalWrite.ts`, `useLocalWrite.ts`; `src/apollo/utils/localFirstFields.ts` (`writeEntityFields`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Write-outcome settling and classification          | `src/apollo/utils/settleMutation.ts` (`settleMutation`, `settledStatus`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Optimistic-entity completeness guard               | `__tests__/apollo/optimisticEntityCompleteness.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Offline indicator                                  | `src/components/molecules/OfflineStatusPill.tsx` (in each screen header), `src/components/atoms/OfflineTransitionAnnouncer.tsx` (mounted in `App.tsx`), both reading `src/hooks/ui/useOfflineStatus.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Query short-circuit when offline                   | `src/apollo/links/offlineReadLink.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| API-reachability circuit breaker                   | `src/apollo/links/apiReachabilityBreaker.ts`, `networkStatusLink.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Unified `isApiUnavailable` predicate               | `src/store/slices/networkSlice.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Primary add hooks                                  | `src/features/shoppingList/hooks/mutations/useAddShoppingItem.ts`, `src/features/pantry/hooks/usePantryIntake.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Area                                               | File                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client id generator                                | `src/utils/generateEntityId.ts`                                                                                                                                                                                                                                           |
+| Queue intercept                                    | `src/apollo/offlineQueue/queueLink.ts`; a write's subject and parents: `queuedSubject.ts`                                                                                                                                                                                 |
+| Queue store (MMKV)                                 | `src/apollo/offlineQueue/queueStore.ts`                                                                                                                                                                                                                                   |
+| Replay                                             | `src/apollo/offlineQueue/queueManager.ts`                                                                                                                                                                                                                                 |
+| Replay preparation + registry                      | `src/apollo/offlineQueue/prepareReplay.ts`, `replayPreparation.ts`, `preparationRegistry.ts`                                                                                                                                                                              |
+| Feature replay preparers                           | `src/features/pantry/offline/replayPreparers.ts`                                                                                                                                                                                                                          |
+| Replay payload classification + retry error policy | `src/apollo/offlineQueue/queueErrorPolicy.ts`                                                                                                                                                                                                                             |
+| Pending-changes count (banner)                     | `src/hooks/offline/usePendingMutationCount.ts`                                                                                                                                                                                                                            |
+| Queue triggers                                     | `src/hooks/app/useOnlineQueueSync.ts`, `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                                                                            |
+| Permanent failure (refuse + toast)                 | `src/apollo/offlineQueue/queueFailureHandler.ts`                                                                                                                                                                                                                          |
+| Pending writes                                     | `src/apollo/pendingWrites/pendingWrites.ts` (Apollo's layers), `src/replica/rowWrites.ts` (the replica's), `readFence.ts`, `defineRowWrite.ts`, `localWriteRegistry.ts`; each feature's `offline/localWrites.ts`; coverage: `__tests__/apollo/localWriteCoverage.test.ts` |
+| Cache persistence (debounce + `flushPending`)      | `src/apollo/offline/ApolloCachePersistence.ts`, `src/apollo/client.ts` (`flushCachePersistence`)                                                                                                                                                                          |
+| Background flush trigger                           | `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                                                                                                                   |
+| Shared shopping writers                            | `src/entities/shoppingList/items.ts` (`createLocalShoppingListItem`), `createShoppingListRow.ts`                                                                                                                                                                          |
+| Replay reconcilers                                 | `src/apollo/offlineQueue/replayRegistry.ts` (`REPLAY_RECONCILERS`), `queueReplayReconcilers.ts`, each feature's `offline/replayReconcilers.ts`                                                                                                                            |
+| Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `rowFeed.ts`; `src/features/shoppingList/offline/listRowFeed.ts`, `src/features/pantry/offline/pantryRowFeed.ts`, `src/features/home/offline/homeRowFeed.ts`                                                          |
+| Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                                                                             |
+| Local row writers (`ReferenceReader.complete`)     | `src/replica/pendingWrite.ts`; `completeLocalStack` (`src/entities/pantryItem/localStackRow.ts`)                                                                                                                                                                          |
+| Field-edit write                                   | `src/apollo/pendingWrites/entityFields.ts`, `defineRowWrite.ts`, `useLocalWrite.ts`; `src/apollo/utils/localFirstFields.ts` (`writeEntityFields`)                                                                                                                         |
+| Write-outcome settling and classification          | `src/apollo/utils/settleMutation.ts` (`settleMutation`, `settledStatus`)                                                                                                                                                                                                  |
+| Optimistic-entity completeness guard               | `__tests__/apollo/optimisticEntityCompleteness.test.ts`                                                                                                                                                                                                                   |
+| Offline indicator                                  | `src/components/molecules/OfflineStatusPill.tsx` (in each screen header), `src/components/atoms/OfflineTransitionAnnouncer.tsx` (mounted in `App.tsx`), both reading `src/hooks/ui/useOfflineStatus.ts`                                                                   |
+| Query short-circuit when offline                   | `src/apollo/links/offlineReadLink.ts`                                                                                                                                                                                                                                     |
+| API-reachability circuit breaker                   | `src/apollo/links/apiReachabilityBreaker.ts`, `networkStatusLink.ts`                                                                                                                                                                                                      |
+| Unified `isApiUnavailable` predicate               | `src/store/slices/networkSlice.ts`                                                                                                                                                                                                                                        |
+| Primary add hooks                                  | `src/features/shoppingList/hooks/mutations/useAddShoppingItem.ts`, `src/features/pantry/hooks/usePantryIntake.ts`                                                                                                                                                         |

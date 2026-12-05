@@ -17,7 +17,9 @@ mutation CreateUserReport($input: CreateUserReportInput!) {
       resource
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

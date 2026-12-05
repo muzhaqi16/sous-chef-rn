@@ -15,10 +15,6 @@ jest.mock('#apollo/clientRegistry', () => ({
   registerApolloClient: jest.fn(),
   clearApolloClient: jest.fn(),
 }));
-jest.mock('#entities/shoppingList/connections', () => ({
-  ...jest.requireActual('#entities/shoppingList/connections'),
-  addNewItemToShoppingListCache: jest.fn(),
-}));
 
 /**
  * `moveShoppingItemToPantry`'s `pantryItemId` is a HINT, honoured only when the
@@ -30,7 +26,7 @@ describe('reconcileReplaySuccess — MoveShoppingItemToPantry', () => {
   const moveOperation = operationNameOf(MoveShoppingItemToPantryDocument);
   const variables = {
     input: {
-      shoppingListItemId: 'sli-1',
+      id: 'sli-1',
       pantryId: 'pantry-1',
       pantryItemId: 'minted-1',
     },
@@ -95,7 +91,7 @@ describe('reconcileReplaySuccess — MoveShoppingItemToPantry', () => {
     const adopt = jest.fn();
     reconcileReplaySuccess(
       moveOperation,
-      { input: { shoppingListItemId: 'sli-1', pantryId: 'pantry-1' } },
+      { input: { id: 'sli-1', pantryId: 'pantry-1' } },
       payloadWith('existing-99'),
       adopt,
     );

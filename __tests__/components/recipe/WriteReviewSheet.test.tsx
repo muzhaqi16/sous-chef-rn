@@ -2,36 +2,20 @@ import React from 'react';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { WriteReviewSheet } from '#features/recipes/components/WriteReviewSheet';
-import { WriteReviewSheet_ReviewFragmentDoc } from '#features/recipes/components/WriteReviewSheet.generated';
-import { renderWithApollo, seedCache } from '#/test-utils/apolloMockProvider';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { recipeReviewRow } from '#/test-utils/fixtures/recipeFixtures';
 
-const REVIEW_ID = 'r1';
-
-function makeCache() {
-  return seedCache([
-    {
-      // The production selection the consumer reads, so a thin fixture fails
-      // here instead of defining its own idea of complete.
-      fragment: WriteReviewSheet_ReviewFragmentDoc,
-      data: {
-        __typename: 'RecipeReview',
-        id: REVIEW_ID,
-        rating: 4,
-        comment: 'Nice',
-      },
-    },
-  ]);
-}
+const MINE = recipeReviewRow({ id: 'r1', rating: 4, comment: 'Nice' });
 
 const onSubmit = jest.fn(() => Promise.resolve());
 const onClose = jest.fn();
 
 const sheet = (
-  props: { visible?: boolean; existingReviewId?: string | null } = {},
+  props: { visible?: boolean; existingReview?: typeof MINE | null } = {},
 ) => (
   <WriteReviewSheet
     visible
-    existingReviewId={null}
+    existingReview={null}
     onSubmit={onSubmit}
     onClose={onClose}
     submitting={false}
@@ -75,9 +59,7 @@ describe('WriteReviewSheet', () => {
   });
 
   it('opens an existing review on what it says', async () => {
-    renderWithApollo(sheet({ existingReviewId: REVIEW_ID }), {
-      cache: makeCache(),
-    });
+    renderWithApollo(sheet({ existingReview: MINE }));
     expect(screen.getByText(t('recipes.editReview'))).toBeTruthy();
     expect(comment()).toHaveDisplayValue('Nice');
     await confirm(t('recipes.updateReview'));

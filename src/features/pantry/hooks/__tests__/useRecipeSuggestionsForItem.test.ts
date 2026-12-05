@@ -18,16 +18,16 @@ import {
   type CatalogRecipesForItemQuery,
 } from '../useRecipeSuggestionsForItem.generated';
 
-type Edge = NonNullable<
+type Match = NonNullable<
   NonNullable<
     MockDataFor<
       typeof CatalogRecipesForItemDocument
     >['catalogRecipesByIngredients']
-  >['edges']
+  >['matches']
 >[number];
 
-const edge = (id: string, name: string): Edge => ({
-  node: { provider: ExternalSource.Spoonacular, providerRecipeId: id, name },
+const match = (id: string, name: string): Match => ({
+  recipe: { provider: ExternalSource.Spoonacular, providerRecipeId: id, name },
 });
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,9 +43,9 @@ const milkFetched = (msAgo: number) => {
   );
 };
 
-const suggestionsMock = (edges: Edge[]) =>
+const suggestionsMock = (matches: Match[]) =>
   recordMock(CatalogRecipesForItemDocument, {
-    data: { catalogRecipesByIngredients: { edges, catalogAvailable: true } },
+    data: { catalogRecipesByIngredients: { matches, catalogAvailable: true } },
   });
 
 const renderSuggestions = (
@@ -67,12 +67,11 @@ const cacheHoldingMilk = (
   const data: CatalogRecipesForItemQuery = {
     __typename: 'Query',
     catalogRecipesByIngredients: {
-      __typename: 'CatalogRecipeMatchConnection',
+      __typename: 'CatalogRecipeMatches',
       catalogAvailable,
-      edges: names.map((name, index) => ({
-        __typename: 'CatalogRecipeMatchEdge',
-        cursor: String(index),
-        node: {
+      matches: names.map((name, index) => ({
+        __typename: 'CatalogRecipeMatch',
+        recipe: {
           __typename: 'CatalogRecipeHit',
           provider: ExternalSource.Spoonacular,
           providerRecipeId: `cached-${index}`,
@@ -103,8 +102,8 @@ afterEach(() => {
 describe('useRecipeSuggestionsForItem', () => {
   it('lists catalog recipes that use the item, five at most', async () => {
     const suggestions = suggestionsMock([
-      edge('1', 'Tomato soup'),
-      edge('2', 'Bruschetta'),
+      match('1', 'Tomato soup'),
+      match('2', 'Bruschetta'),
     ]);
     const { result } = renderSuggestions('tomatoes', [suggestions.mock]);
 
@@ -128,7 +127,7 @@ describe('useRecipeSuggestionsForItem', () => {
     });
     const { result } = renderSuggestions('tomatoes', [
       failed.mock,
-      suggestionsMock([edge('1', 'Tomato soup')]).mock,
+      suggestionsMock([match('1', 'Tomato soup')]).mock,
     ]);
 
     await drainTimers();
@@ -161,7 +160,7 @@ describe('useRecipeSuggestionsForItem', () => {
   });
 
   it('asks for nothing, and suggests nothing, without an item name', () => {
-    const suggestions = suggestionsMock([edge('1', 'Tomato soup')]);
+    const suggestions = suggestionsMock([match('1', 'Tomato soup')]);
     const { result } = renderSuggestions(undefined, [suggestions.mock]);
 
     expect(suggestions.fired).toEqual([]);
@@ -170,7 +169,7 @@ describe('useRecipeSuggestionsForItem', () => {
   });
 
   it('asks about the name as the API reads it', async () => {
-    const suggestions = suggestionsMock([edge('1', 'Bean salad')]);
+    const suggestions = suggestionsMock([match('1', 'Bean salad')]);
     const { result } = renderSuggestions('  Beans, Black ', [suggestions.mock]);
 
     await drainTimers();
@@ -181,7 +180,7 @@ describe('useRecipeSuggestionsForItem', () => {
   });
 
   it('asks for nothing for a name longer than the API takes', () => {
-    const suggestions = suggestionsMock([edge('1', 'Tomato soup')]);
+    const suggestions = suggestionsMock([match('1', 'Tomato soup')]);
     const { result } = renderSuggestions('a'.repeat(150), [suggestions.mock]);
 
     expect(suggestions.fired).toEqual([]);
@@ -190,7 +189,7 @@ describe('useRecipeSuggestionsForItem', () => {
   });
 
   it('asks again for suggestions cached while the catalog was down', async () => {
-    const suggestions = suggestionsMock([edge('1', 'Milkshake')]);
+    const suggestions = suggestionsMock([match('1', 'Milkshake')]);
     const { result } = renderSuggestions(
       'milk',
       [suggestions.mock],
@@ -205,7 +204,7 @@ describe('useRecipeSuggestionsForItem', () => {
   });
 
   it('answers from the cache when it holds a whole answer', async () => {
-    const suggestions = suggestionsMock([edge('1', 'Milkshake')]);
+    const suggestions = suggestionsMock([match('1', 'Milkshake')]);
     const cache = cacheHoldingMilk(['Rice pudding'], true);
     milkFetched(0);
     const { result } = renderSuggestions('milk', [suggestions.mock], cache);
@@ -223,7 +222,7 @@ describe('useRecipeSuggestionsForItem', () => {
     const suggestions = recordMock(CatalogRecipesForItemDocument, {
       data: {
         catalogRecipesByIngredients: {
-          edges: [edge('1', 'Milkshake')],
+          matches: [match('1', 'Milkshake')],
           catalogAvailable: true,
         },
       },
@@ -248,7 +247,7 @@ describe('useRecipeSuggestionsForItem', () => {
   it('answers from the cache for suggestions fetched yesterday', async () => {
     const cache = cacheHoldingMilk(['Rice pudding'], true);
     milkFetched(DAY_MS);
-    const suggestions = suggestionsMock([edge('1', 'Milkshake')]);
+    const suggestions = suggestionsMock([match('1', 'Milkshake')]);
     const { result } = renderSuggestions('milk', [suggestions.mock], cache);
 
     await drainTimers();
@@ -260,7 +259,7 @@ describe('useRecipeSuggestionsForItem', () => {
 
   it('is loading only until the API answers', async () => {
     const suggestions = recordMock(CatalogRecipesForItemDocument, {
-      data: { catalogRecipesByIngredients: { edges: [edge('1', 'Soup')] } },
+      data: { catalogRecipesByIngredients: { matches: [match('1', 'Soup')] } },
       held: true,
     });
     const { result } = renderSuggestions('tomatoes', [suggestions.mock]);

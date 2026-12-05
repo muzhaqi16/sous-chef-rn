@@ -1,4 +1,4 @@
-import { useFragment, useQuery } from '@apollo/client/react';
+import { useRowList } from '#features/shoppingList/offline/useRowListReads';
 import { useTranslation } from '#i18n';
 import { useUser } from '#store/useAppStore';
 import { useDataState } from '#hooks/data/useDataState';
@@ -9,10 +9,7 @@ import { useShoppingListBudget } from '#features/shoppingList/hooks/mutations/us
 import { listOwnershipOf } from '#features/shoppingList/utils/ownershipHelpers';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { useListCostToGo } from '#features/shoppingList/hooks/useListCostToGo';
-import {
-  ListBudgetDocument,
-  UseListBudget_ListFragmentDoc,
-} from './useListBudget.generated';
+import { resolveCurrency, usePreferredCurrency } from '#domain/money';
 
 /** What finishing the budget field did: `invalid` is reported on the field. */
 export type BudgetSaveOutcome = 'saved' | 'unchanged' | 'invalid';
@@ -28,24 +25,16 @@ export const isBudgetInput = (input: string): boolean => {
 };
 
 /**
- * A list's money for Budget & prices, read from the cache so it shows offline,
+ * A list's money for Budget & prices, as the device holds it so it shows offline,
  * and the writes the screen's controls make, each saving itself local-first.
  */
 export function useListBudget(listId: string) {
   const { t } = useTranslation();
   const user = useUser();
-  const { loading, error, refetch } = useQuery(ListBudgetDocument, {
-    variables: { id: listId },
-    fetchPolicy: 'cache-first',
-  });
-  const read = useFragment({
-    fragment: UseListBudget_ListFragmentDoc,
-    fragmentName: 'useListBudget_list',
-    from: { __typename: 'ShoppingList', id: listId },
-  });
-  const list = read.complete ? read.data : null;
+  const { list, loading, refetch } = useRowList(listId);
 
   const costToGo = useListCostToGo(listId);
+  const preferred = usePreferredCurrency();
 
   const isOwner =
     listOwnershipOf(
@@ -56,7 +45,6 @@ export function useListBudget(listId: string) {
   const permissions = useShoppingListPermissions(list, user?.id);
   const state = useDataState({
     loading,
-    error,
     hasResult: !!list,
     isEmpty: false,
   });
@@ -72,10 +60,17 @@ export function useListBudget(listId: string) {
   const saveBudget = (input: string): BudgetSaveOutcome => {
     if (!isBudgetInput(input)) return 'invalid';
     const amount = budgetOf(input);
-    if (!list || amount === list.budgetAmount) return 'unchanged';
+    if (!list || amount === (list.budgetAmount?.amount ?? null)) {
+      return 'unchanged';
+    }
+    // A list's amounts are in its currency, else the account's.
+    const budgetAmount =
+      amount === null
+        ? null
+        : { amount, currencyCode: resolveCurrency(list.currency, preferred) };
     const planning = list.currency
-      ? { budgetAmount: amount, currency: list.currency }
-      : { budgetAmount: amount };
+      ? { budgetAmount, currency: list.currency }
+      : { budgetAmount };
     updateShoppingList(listId, { planning }).catch(reportFailure);
     return 'saved';
   };

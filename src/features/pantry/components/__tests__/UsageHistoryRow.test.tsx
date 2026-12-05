@@ -10,6 +10,7 @@ import {
 import { t } from '#i18n';
 import { UsageHistoryRow } from '#features/pantry/components/UsageHistoryRow';
 import type { UsageRecord } from '#features/pantry/types';
+import { money } from '#/test-utils/fixtures/money';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
@@ -106,12 +107,11 @@ describe('UsageHistoryRow', () => {
         readingSystem={UnitSystem.Imperial}
         usage={makeRecord({
           purpose: UsagePurpose.Restock,
-          totalCost: 1.49,
-          currency: { code: 'USD' },
+          totalCost: money(1.49, 'EUR'),
         })}
       />,
     );
-    expect(screen.getByText('$1.49')).toBeTruthy();
+    expect(screen.getByText('€1.49')).toBeTruthy();
   });
 
   it('shows no price when the purchase recorded none', () => {
@@ -131,8 +131,7 @@ describe('UsageHistoryRow', () => {
         readingSystem={UnitSystem.Imperial}
         usage={makeRecord({
           purpose: UsagePurpose.Restock,
-          totalCost: 1.49,
-          currency: { code: 'USD' },
+          totalCost: money(1.49),
         })}
       />,
     );
@@ -167,7 +166,6 @@ describe('UsageHistoryRow', () => {
   it.each([
     [AdjustmentKind.StackMerge, 'Adjustment after merging items'],
     [AdjustmentKind.StackPurged, 'Administrative removal'],
-    [AdjustmentKind.StackRemoved, 'Removed from the pantry'],
   ])(
     'renders %s as local copy, never the server reason beside it',
     (kind, copy) => {

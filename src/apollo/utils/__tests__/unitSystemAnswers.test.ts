@@ -1,23 +1,8 @@
-import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
-import type { Unmasked } from '@apollo/client/masking';
 import { makeCache } from '#apollo/cache';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import {
-  dropUnitSystemAnswers,
-  settingsFields,
-  refreshDeviceUnitSystem,
-} from '#apollo/utils/unitSystemAnswers';
-import {
-  completeMockedResponse,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import {
-  GetUserSettingsDocument,
-  UpdateUserPreferencesDocument,
-  type GetUserSettingsQuery,
-} from '#operations/auth/user.generated';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
+import { dropUnitSystemAnswers } from '#apollo/utils/unitSystemAnswers';
+import { updateUserPreferencesWrite } from '#apollo/pendingWrites/sharedWrites';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 
 const rootFields = (cache: ReturnType<typeof makeCache>) =>
   Object.keys(cache.extract().ROOT_QUERY ?? {});
@@ -40,7 +25,7 @@ describe('dropUnitSystemAnswers', () => {
   });
 });
 
-describe('settingsFields', () => {
+describe('a settings write', () => {
   const replay = (input: Record<string, unknown>) => {
     const cache = makeCache();
     cache.restore({
@@ -49,7 +34,7 @@ describe('settingsFields', () => {
         'consumptionUnitsForPantryItem({"pantryItemId":"p1"})': [],
       },
     });
-    settingsFields.commit?.(
+    updateUserPreferencesWrite.write.online?.commit?.(
       cache,
       {
         id: 'write-1',
@@ -76,80 +61,5 @@ describe('settingsFields', () => {
     expect(replay({ ui: { theme: 'DARK' } })).toContain(
       'consumptionUnitsForPantryItem({"pantryItemId":"p1"})',
     );
-  });
-});
-
-/** The settings as the server answers them, SYSTEM reading as `device`. */
-function settingsAnswer(device: UnitSystem): Unmasked<GetUserSettingsQuery> {
-  const completed = completeMockedResponse({
-    request: { query: GetUserSettingsDocument, variables: {} },
-    result: {
-      data: {
-        me: {
-          id: 'user-1',
-          settings: {
-            id: 'settings-1',
-            preferredUnitSystem: UnitSystem.System,
-            deviceUnitSystem: device,
-          },
-        },
-      },
-    },
-  }).result as (vars: Record<string, never>) => {
-    data: Unmasked<GetUserSettingsQuery>;
-  };
-  return completed({}).data;
-}
-
-describe('refreshDeviceUnitSystem', () => {
-  let answer: (result: ApolloLink.Result | Error) => void;
-  let client: ApolloClient;
-
-  beforeEach(() => {
-    client = new ApolloClient({
-      cache: makeCache(),
-      defaultOptions: APOLLO_DEFAULT_OPTIONS,
-      link: new ApolloLink(
-        () =>
-          new Observable(observer => {
-            answer = result => {
-              if (result instanceof Error) {
-                observer.error(result);
-                return;
-              }
-              observer.next(result);
-              observer.complete();
-            };
-          }),
-      ),
-    });
-    seedQuery(client.cache, {
-      query: GetUserSettingsDocument,
-      data: settingsAnswer(UnitSystem.Imperial),
-    });
-  });
-
-  const deviceSystem = () =>
-    client.cache.readQuery({ query: GetUserSettingsDocument })?.me?.settings
-      ?.deviceUnitSystem;
-
-  // Evicted instead, every settings read went incomplete and amounts fell
-  // back to metric until the answer landed.
-  it('keeps the settings readable until the new answer lands over them', async () => {
-    const refreshed = refreshDeviceUnitSystem(client);
-    expect(deviceSystem()).toBe(UnitSystem.Imperial);
-
-    answer({ data: settingsAnswer(UnitSystem.Metric) });
-    await refreshed;
-
-    expect(deviceSystem()).toBe(UnitSystem.Metric);
-  });
-
-  it('keeps the last known system when the re-read fails', async () => {
-    const refreshed = refreshDeviceUnitSystem(client);
-    answer(new Error('Network request failed'));
-    await refreshed;
-
-    expect(deviceSystem()).toBe(UnitSystem.Imperial);
   });
 });

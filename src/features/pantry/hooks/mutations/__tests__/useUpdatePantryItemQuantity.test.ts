@@ -1,11 +1,12 @@
 import { act } from '@testing-library/react-native';
-import { gql } from '@apollo/client';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
-  seedCache,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { alertService } from '#services/alertService';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { UpdatePantryItemQuantityDocument } from '#features/pantry/graphql/pantry.generated';
@@ -14,26 +15,7 @@ import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 
 jest.mock('#services/errorService');
 
-const QUANTITY = gql`
-  fragment UpdateQuantityProbe on PantryItem {
-    id
-    quantity
-  }
-`;
-
-const STOCK = gql`
-  fragment UpdateQuantityStockProbe on PantryItem {
-    id
-    heldQuantity
-    displayAmount {
-      quantity
-      unit {
-        id
-        symbol
-      }
-    }
-  }
-`;
+holdListsInReplica();
 
 const UNIT = asAbbreviation({
   __typename: 'Unit',
@@ -45,19 +27,19 @@ const UNIT = asAbbreviation({
 });
 
 it('writes and sends nothing for a quantity no parser can read', async () => {
-  const cache = seedCache([
+  landListSeed([
     {
       __typename: 'PantryItem',
       id: 'pi-1',
+      pantryId: 'pantry-1',
       version: 2,
       quantity: 3,
       unit: UNIT,
     },
   ]);
-  const { result } = renderHookWithApollo(
-    () => useUpdatePantryItemQuantity({}),
-    { cache, operationMocks: [] },
-  );
+  const { result } = renderHookWithApollo(() => useUpdatePantryItemQuantity(), {
+    operationMocks: [],
+  });
 
   await act(async () => {
     await result.current.updateQuantity({
@@ -67,13 +49,7 @@ it('writes and sends nothing for a quantity no parser can read', async () => {
     });
   });
 
-  expect(
-    cache.readFragment<{ quantity: number }>({
-      optimistic: true,
-      id: cache.identify({ __typename: 'PantryItem', id: 'pi-1' }),
-      fragment: QUANTITY,
-    })?.quantity,
-  ).toBe(3);
+  expect(heldStack('pi-1')?.quantity).toBe(3);
   // Nothing was sent, so nothing can come back refused.
   await act(async () => {
     await Promise.resolve();
@@ -82,10 +58,11 @@ it('writes and sends nothing for a quantity no parser can read', async () => {
 });
 
 it('sets an amount stated in dozens as the pieces it stands for', async () => {
-  const cache = seedCache([
+  landListSeed([
     {
       __typename: 'PantryItem',
       id: 'pi-1',
+      pantryId: 'pantry-1',
       version: 2,
       quantity: 12,
       heldQuantity: 12,
@@ -111,17 +88,11 @@ it('sets an amount stated in dozens as the pieces it stands for', async () => {
       },
     }),
   });
-  const { result } = renderHookWithApollo(
-    () => useUpdatePantryItemQuantity({}),
-    { cache, operationMocks: [sent.mock] },
-  );
+  const { result } = renderHookWithApollo(() => useUpdatePantryItemQuantity(), {
+    operationMocks: [sent.mock],
+  });
 
-  const readStock = () =>
-    cache.readFragment({
-      optimistic: true,
-      id: cache.identify({ __typename: 'PantryItem', id: 'pi-1' }),
-      fragment: STOCK,
-    });
+  const readStock = () => heldStack('pi-1');
 
   let settled: Promise<boolean> | undefined;
   act(() => {

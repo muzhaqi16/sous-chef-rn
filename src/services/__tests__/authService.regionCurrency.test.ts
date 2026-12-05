@@ -65,6 +65,11 @@ import { registerApolloClient } from '#apollo/clientRegistry';
 import type { ApolloClient } from '@apollo/client';
 import { authService } from '#services/authService';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
+import { heldAccountRow } from '#entities/user/accountRow';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 
 // The client the code under test reads from the registry.
 registerApolloClient({
@@ -96,8 +101,10 @@ const loginOk = (settings: Settings) => ({
   data: {
     login: {
       __typename: 'AuthPayload',
-      accessToken: 'access',
-      refreshToken: 'refresh',
+      session: {
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      },
       user: user(settings),
     },
   },
@@ -125,7 +132,11 @@ const accepted = {
 };
 const refused = {
   data: {
-    updateSettings: { __typename: 'ValidationError', code: 'BAD', field: 'x' },
+    updateSettings: {
+      __typename: 'ValidationError',
+      code: 'BAD',
+      issues: [{ path: 'x' }],
+    },
   },
 };
 
@@ -164,6 +175,23 @@ describe('the region currency default', () => {
     expect(mockStore.updateUser).toHaveBeenCalledWith({
       preferredCurrency: 'EUR',
     });
+  });
+
+  it("lands the answer's account row, so the settings read it", async () => {
+    openReplicaForSeeds();
+    // The sign-in reads its user and account back, then the default's answer.
+    mockReadFragment
+      .mockReturnValueOnce(user(null))
+      .mockReturnValueOnce(user(null))
+      .mockReturnValue(user(settingsStating('EUR')));
+    mockMutate.mockResolvedValueOnce(loginOk(null));
+    mockMutate.mockResolvedValueOnce(accepted);
+
+    await authService.login({ email: 'ada@example.com', password: 'pw-12345' });
+    await new Promise(resolve => setImmediate(resolve));
+
+    expect(heldAccountRow('u1')?.settings?.preferredCurrency).toBe('EUR');
+    dropReplicaForSeeds();
   });
 
   it.each(['USD', 'GBP'])(

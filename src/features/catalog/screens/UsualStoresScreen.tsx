@@ -55,14 +55,11 @@ export const UsualStoresScreen: React.FC<
   const { t } = useTranslation();
   const { homeId } = route.params;
   const { toStorePicker } = useAppNavigation();
-  const { stores, loading, error, refetch } = useUsualStores(homeId, {
-    fetchPolicy: 'cache-and-network',
-  });
+  const { stores, loading, refetch } = useUsualStores(homeId);
   const writes = useUsualStoreWrites(homeId);
   const readingSystem = useReadingSystem();
   const state = useDataState({
     loading,
-    error,
     hasResult: !!stores,
     isEmpty: stores?.length === 0,
   });

@@ -1,0 +1,8 @@
+# The row a stale edit is compared with: what it held and what the server holds now.
+query RecipeForConflict($id: ID!) {
+  recipe(id: $id) {
+    version
+    id
+    ...recipe_row
+  }
+}

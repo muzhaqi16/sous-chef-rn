@@ -3,7 +3,6 @@ fragment UserSettingsReaders on UserSettings {
   id
   budgetAndPrices
   compactMode
-  createdAt
   deviceUnitSystem
   language
   personalizedAds
@@ -15,5 +14,4 @@ fragment UserSettingsReaders on UserSettings {
   storeMode
   theme
   timezone
-  updatedAt
 }

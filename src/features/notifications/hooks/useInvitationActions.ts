@@ -13,7 +13,6 @@ import {
 } from '#features/shoppingList/hooks/useAnswerListInvite';
 import type { InvitationData } from '#features/notifications/types';
 import {
-  createAddToQueryConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
   safeEvict,
 } from '#apollo/utils/cacheUpdaters';
@@ -31,7 +30,6 @@ import { firstNonBlank } from '#utils/firstNonBlank';
 import { useTranslation } from '#i18n';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 
-const addToHomes = createAddToQueryConnectionUpdater('homes', 'Home');
 const removePendingHomeInvite = createRemoveFromParentConnectionUpdater(
   'User',
   'pendingHomeInvitesConnection',
@@ -107,7 +105,6 @@ export function useInvitationActions(
         dropSpentHomeInvite(cache, data);
         return;
       }
-      addToHomes(cache, payload.membership.home, { position: 'end' });
       if (inviteId && userId) {
         removePendingHomeInvite(cache, userId, inviteId, { evictItem: true });
       }
@@ -152,7 +149,7 @@ export function useInvitationActions(
     if (settled.failure) return { status: 'failed', failure: settled.failure };
     trackJoined('home', 'email');
     const accepted = appliedPayload(settled.data);
-    return { status: 'done', acceptedHomeId: accepted?.membership.homeId };
+    return { status: 'done', acceptedHomeId: accepted?.membership.home.id };
   };
 
   const acceptList = async (

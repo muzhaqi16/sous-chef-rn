@@ -1,4 +1,3 @@
-import type { RemoveFavoriteInputs } from '#features/recipes/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import { removeRecipeFromFavoritesWrite } from '#features/recipes/offline/localWrites';
@@ -20,13 +19,16 @@ export function useUnfavoriteRecipe() {
     recipeId: string,
     { fallback, present }: UnfavoriteOptions = {},
   ): Promise<boolean> => {
-    const inputs: RemoveFavoriteInputs = { recipeId };
-    const settled = await removeFavorite.send({ input: { recipeId } }, inputs, {
-      settle: {
-        fallback: fallback ?? t('recipes.removeRecipeFailed'),
-        present,
+    const settled = await removeFavorite.send(
+      { input: { recipeId } },
+      {},
+      {
+        settle: {
+          fallback: fallback ?? t('recipes.removeRecipeFailed'),
+          present,
+        },
       },
-    });
+    );
     return settled.status !== 'failed';
   };
 

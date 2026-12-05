@@ -1,6 +1,11 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { pricePerBasis } from '#domain/money';
+import {
+  pricePerBasis,
+  useCurrencyDecimals,
+  type DecimalsOf,
+  type Money,
+} from '#domain/money';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
@@ -12,10 +17,10 @@ import { formatCurrency } from '#utils/formatters/number';
 import {
   StoreShelfPricesDocument,
   UseStoreShelfPrices_ItemFragmentDoc,
-  UseStoreShelfPrices_ListFragmentDoc,
   type UseStoreShelfPrices_ItemFragment,
 } from './useStoreShelfPrices.generated';
 import { formatPackageSize, unitLabel } from '#utils/formatQuantity';
+import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 
 /** One store's shelf price for an item, worded for its row. */
 export interface StoreShelfPriceRow {
@@ -50,25 +55,28 @@ export interface SimilarShelfPriceRow {
   mightBeCheaper: boolean;
 }
 
-type StorePrice =
-  UseStoreShelfPrices_ItemFragment['storePricesConnection']['edges'][number]['node'];
+type StorePrice = UseStoreShelfPrices_ItemFragment['storePrices'][number];
 type SimilarPrice =
   UseStoreShelfPrices_ItemFragment['similarStorePrices'][number];
 
 // Compared to the currency's smallest coin, as a shopper reads them.
-const coinsOf = (amount: number, decimalPlaces: number) =>
-  Math.round(amount * 10 ** decimalPlaces);
+const coinsOf = ({ amount, currencyCode }: Money, decimalsOf: DecimalsOf) =>
+  Math.round(amount * 10 ** (decimalsOf(currencyCode) ?? 2));
+
+const moneyIn =
+  (decimalsOf: DecimalsOf) =>
+  ({ amount, currencyCode }: Money) =>
+    formatCurrency(amount, currencyCode, decimalsOf(currencyCode));
 
 // Prices compare only on one basis and in one currency.
 const comparableKey = (basis: PriceBasis, currencyCode: string) =>
   `${basis}:${currencyCode}`;
 
 interface SoldPrice {
-  price: number;
+  price: Money;
   unit: Parameters<typeof unitLabel>[0];
   basis: PriceBasis | null | undefined;
-  normalizedPrice: number | null | undefined;
-  currency: { code: string; decimalPlaces: number };
+  normalizedPrice: Money | null | undefined;
 }
 
 /**
@@ -77,15 +85,13 @@ interface SoldPrice {
  */
 function pricesOf(
   t: Translate,
-  { price, unit, basis, normalizedPrice, currency }: SoldPrice,
+  decimalsOf: DecimalsOf,
+  { price, unit, basis, normalizedPrice }: SoldPrice,
 ): { price: string; perBasis: string | null } {
-  const money = (amount: number) =>
-    formatCurrency(amount, currency.code, currency.decimalPlaces);
-  const coins = coinsOf(price, currency.decimalPlaces);
+  const money = moneyIn(decimalsOf);
+  const coins = coinsOf(price, decimalsOf);
   const normalized =
-    normalizedPrice == null
-      ? null
-      : coinsOf(normalizedPrice, currency.decimalPlaces);
+    normalizedPrice == null ? null : coinsOf(normalizedPrice, decimalsOf);
   return {
     price:
       basis === PriceBasis.Each && normalized === coins
@@ -113,11 +119,10 @@ function rowOf(
   node: StorePrice,
   marks: RowMarks,
   t: Translate,
+  decimalsOf: DecimalsOf,
 ): StoreShelfPriceRow {
-  const { currency } = node;
-  const money = (amount: number) =>
-    formatCurrency(amount, currency.code, currency.decimalPlaces);
-  const coins = (amount: number) => coinsOf(amount, currency.decimalPlaces);
+  const money = moneyIn(decimalsOf);
+  const coins = (amount: Money) => coinsOf(amount, decimalsOf);
   const price = coins(node.price);
   const typical = coins(node.typicalPrice);
   const short = node.coveredDays < SHORT_HISTORY_DAYS;
@@ -136,12 +141,11 @@ function rowOf(
   return {
     storeId: node.store.id,
     storeName: node.store.name,
-    ...pricesOf(t, {
+    ...pricesOf(t, decimalsOf, {
       price: node.price,
       unit: node.unit,
       basis: node.normalizedBasis,
       normalizedPrice: node.normalizedPrice,
-      currency,
     }),
     wasPrice: node.onPromotion
       ? t('storeShelfPrices.was', { price: money(node.regularPrice) })
@@ -167,10 +171,10 @@ function similarRowOf(
   similar: SimilarPrice,
   cheapestSame: ReadonlyMap<string, number>,
   t: Translate,
+  decimalsOf: DecimalsOf,
 ): SimilarShelfPriceRow {
-  const { currency } = similar;
   const cheapest = cheapestSame.get(
-    comparableKey(similar.basis, currency.code),
+    comparableKey(similar.basis, similar.normalizedPrice.currencyCode),
   );
   const size = similar.packageNetWeight
     ? formatPackageSize(similar.packageNetWeight, similar.packageNetWeightUnit)
@@ -179,16 +183,15 @@ function similarRowOf(
     storeId: similar.store.id,
     storeName: similar.store.name,
     product: [similar.product.name, size].filter(Boolean).join(' · '),
-    ...pricesOf(t, {
+    ...pricesOf(t, decimalsOf, {
       price: similar.price,
       unit: similar.unit,
       basis: similar.basis,
       normalizedPrice: similar.normalizedPrice,
-      currency,
     }),
     mightBeCheaper:
       cheapest !== undefined &&
-      coinsOf(similar.normalizedPrice, currency.decimalPlaces) < cheapest,
+      coinsOf(similar.normalizedPrice, decimalsOf) < cheapest,
   };
 }
 
@@ -197,18 +200,22 @@ function similarRowOf(
  * cheaper per kg, L or piece than the item there.
  */
 function similarRowsOf(
-  edges: UseStoreShelfPrices_ItemFragment['storePricesConnection']['edges'],
+  prices: UseStoreShelfPrices_ItemFragment['storePrices'],
   similar: UseStoreShelfPrices_ItemFragment['similarStorePrices'],
   t: Translate,
+  decimalsOf: DecimalsOf,
 ): SimilarShelfPriceRow[] {
-  const current = edges.map(({ node }) => node).filter(node => node.isCurrent);
+  const current = prices.filter(node => node.isCurrent);
   const cheapestSame = new Map<string, number>();
   const sameAt = new Map<string, StorePrice>();
   for (const node of current) {
     sameAt.set(node.store.id, node);
     if (!node.normalizedBasis || node.normalizedPrice == null) continue;
-    const key = comparableKey(node.normalizedBasis, node.currency.code);
-    const coins = coinsOf(node.normalizedPrice, node.currency.decimalPlaces);
+    const key = comparableKey(
+      node.normalizedBasis,
+      node.normalizedPrice.currencyCode,
+    );
+    const coins = coinsOf(node.normalizedPrice, decimalsOf);
     const held = cheapestSame.get(key);
     if (held === undefined || coins < held) cheapestSame.set(key, coins);
   }
@@ -219,12 +226,13 @@ function similarRowsOf(
       return (
         same.normalizedBasis === row.basis &&
         same.normalizedPrice != null &&
-        same.currency.code === row.currency.code &&
-        coinsOf(row.normalizedPrice, row.currency.decimalPlaces) <
-          coinsOf(same.normalizedPrice, same.currency.decimalPlaces)
+        same.normalizedPrice.currencyCode ===
+          row.normalizedPrice.currencyCode &&
+        coinsOf(row.normalizedPrice, decimalsOf) <
+          coinsOf(same.normalizedPrice, decimalsOf)
       );
     })
-    .map(row => similarRowOf(row, cheapestSame, t));
+    .map(row => similarRowOf(row, cheapestSame, t, decimalsOf));
 }
 
 /** Whether a host shows its prices section: any store priced either way. */
@@ -246,6 +254,7 @@ export function useStoreShelfPrices(
   listId: string | null | undefined,
 ) {
   const { t } = useTranslation();
+  const decimalsOf = useCurrencyDecimals();
   const offered = useFeatureFlag('storeShelfPrices');
   const pricesShown = useBudgetAndPricesEnabled();
   const subject =
@@ -264,28 +273,25 @@ export function useStoreShelfPrices(
     fragmentName: 'useStoreShelfPrices_item',
     from: subject ? { __typename: 'Item', id: subject.itemId } : null,
   });
-  const list = useFragment({
-    fragment: UseStoreShelfPrices_ListFragmentDoc,
-    fragmentName: 'useStoreShelfPrices_list',
-    from: subject ? { __typename: 'ShoppingList', id: subject.listId } : null,
-  });
+  const { shoppingList: list } = useShoppingListDetails(subject?.listId);
 
-  const edges = item.complete ? item.data.storePricesConnection.edges : [];
-  const listStoreId = list.complete ? list.data.targetStore?.id : undefined;
+  const prices = item.complete ? item.data.storePrices : [];
+  const listStoreId = list?.targetStore?.id;
   return {
     similarRows: item.complete
-      ? similarRowsOf(edges, item.data.similarStorePrices, t)
+      ? similarRowsOf(prices, item.data.similarStorePrices, t, decimalsOf)
       : [],
-    rows: edges.map(({ node }, index) =>
+    rows: prices.map((node, index) =>
       rowOf(
         node,
         {
           // The server ranks current prices first, so a stale first row means
           // none is current.
-          isCheapest: index === 0 && node.isCurrent && edges.length > 1,
+          isCheapest: index === 0 && node.isCurrent && prices.length > 1,
           isListStore: node.store.id === listStoreId,
         },
         t,
+        decimalsOf,
       ),
     ),
   };

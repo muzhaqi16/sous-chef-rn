@@ -2,41 +2,50 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { pantryData } from '#/test-utils/fixtures/pantryFixtures';
+import { heldStacks, landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import type { PantryListNode } from '#features/pantry/components/pantryDisplay/renderItem';
 import { t } from '#i18n';
 import { IngredientSelectorSheet } from '../IngredientSelectorSheet';
 
-// Nine items, so the sheet offers its search.
-const PANTRY = pantryData({
-  id: 'pantry-1',
-  items: [
-    'Apples',
-    'Basil',
-    'Carrots',
-    'Dates',
-    'Eggs',
-    'Flour',
-    'Garlic',
-    'Honey',
-    'Rice',
-  ].map(itemName => ({ id: itemName, itemName })),
-});
-const SOURCE = {
-  pantryItems: (PANTRY.pantry?.itemsConnection.edges ?? []).map(
-    ({ node }) => node,
-  ),
-  pantryHasMore: false,
-  loadMorePantryItems: jest.fn(),
+holdListsInReplica();
+
+/** Nine held stacks, so the sheet offers its search. */
+function pantryItems(): PantryListNode[] {
+  landPantry({
+    id: 'pantry-1',
+    items: [
+      'Apples',
+      'Basil',
+      'Carrots',
+      'Dates',
+      'Eggs',
+      'Flour',
+      'Garlic',
+      'Honey',
+      'Rice',
+    ].map(itemName => ({ id: itemName, itemName })),
+  });
+  return heldStacks('pantry-1').map(row => ({
+    ...row,
+    __typename: 'PantryItem',
+  }));
+}
+
+const source = () => ({
+  pantryItems: pantryItems(),
   selectedIngredients: new Set<string>(),
   toggleIngredient: jest.fn(),
   clearSelectedIngredients: jest.fn(),
   handleIngredientSearch: jest.fn(() => Promise.resolve()),
-};
+});
+
+let held: ReturnType<typeof source>;
 
 const sheet = (visible: boolean) => (
   <IngredientSelectorSheet
     visible={visible}
-    screen={SOURCE}
+    screen={held}
     onSheetChange={jest.fn()}
   />
 );
@@ -47,6 +56,7 @@ const snapTo = (index: number) =>
   fireEvent(screen.getByText(t('recipes.selectIngredients')), 'change', index);
 
 beforeEach(() => {
+  held = source();
   jest.useFakeTimers();
 });
 afterEach(() => {

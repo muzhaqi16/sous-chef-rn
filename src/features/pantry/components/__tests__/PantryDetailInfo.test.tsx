@@ -10,6 +10,8 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
+import type { Money } from '#domain/money';
 
 jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
   useBudgetAndPricesEnabled: jest.fn(() => true),
@@ -17,15 +19,13 @@ jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
 
 jest.mock('#features/pantry/hooks/usePantryItemTransformation', () => ({
   ...jest.requireActual('#features/pantry/hooks/usePantryItemTransformation'),
-  // Honours the currency it is given: a double that always prints `$` makes
+  // Honours the amount's own currency: a double that always prints `$` makes
   // the denomination invisible to every assertion.
-  formatCostOrNull: jest.fn(
-    (a: number | null | undefined, currency?: string) => {
-      if (a == null || a <= 0) return null;
-      const symbol = currency === 'EUR' ? '€' : '$';
-      return `${symbol}${a.toFixed(2)}`;
-    },
-  ),
+  formatCostOrNull: jest.fn((cost: Money | null | undefined) => {
+    if (cost == null || cost.amount <= 0) return null;
+    const symbol = cost.currencyCode === 'EUR' ? '€' : '$';
+    return `${symbol}${cost.amount.toFixed(2)}`;
+  }),
   formatDate: jest.fn((d: string | null | undefined) => {
     if (!d) return null;
     return 'Jan 1, 2024';
@@ -49,7 +49,6 @@ const baseItem: PantryDetailInfo_PantryItemFragment = {
     fraction: null,
     unit: asAbbreviation({ __typename: 'Unit', id: 'u1', symbol: 'L' }),
   },
-  costCurrency: null,
   unit: asAbbreviation({
     __typename: 'Unit',
     id: 'u1',
@@ -102,16 +101,15 @@ describe('PantryDetailInfo', () => {
         itemRef={{
           ...baseItem,
           quantity: 5,
-          costPerUnit: 0.59,
-          totalCost: 2.95,
+          costPerUnit: money(0.59),
+          totalCost: money(2.95),
           purchase: {
             __typename: 'Purchase',
             version: 1,
             id: 'pu1',
             purchaseDate: '2026-08-30T00:00:00Z',
-            unitPrice: 0.59,
-            totalPrice: 2.95,
-            currency: { __typename: 'Currency', id: 'cur-usd', code: 'USD' },
+            unitPrice: money(0.59),
+            totalPrice: money(2.95),
           },
         }}
       />,
@@ -136,14 +134,17 @@ describe('PantryDetailInfo', () => {
       render(
         <PantryDetailInfo
           {...defaultProps}
-          itemRef={{ ...baseItem, costPerUnit: 0.74, totalCost: 5.95 }}
+          itemRef={{
+            ...baseItem,
+            costPerUnit: money(0.74),
+            totalCost: money(5.95),
+          }}
           pricing={{
             isAveraged: true,
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: 3,
-              currency: { __typename: 'Currency', id: 'usd', code: 'USD' },
+              totalCost: money(3),
             },
           }}
         />,
@@ -164,16 +165,15 @@ describe('PantryDetailInfo', () => {
           {...defaultProps}
           itemRef={{
             ...baseItem,
-            costPerUnit: 0.59,
-            totalCost: 2.95,
+            costPerUnit: money(0.59),
+            totalCost: money(2.95),
             purchase: {
               __typename: 'Purchase',
               version: 1,
               id: 'pu1',
               purchaseDate: '2026-08-30T00:00:00Z',
-              unitPrice: 0.59,
-              totalPrice: 2.95,
-              currency: { __typename: 'Currency', id: 'cur-usd', code: 'USD' },
+              unitPrice: money(0.59),
+              totalPrice: money(2.95),
             },
           }}
         />,
@@ -315,14 +315,14 @@ describe('PantryDetailInfo', () => {
   });
 
   it('renders Cost/Unit row when costPerUnit is positive', () => {
-    const item = { ...baseItem, costPerUnit: 3.5 };
+    const item = { ...baseItem, costPerUnit: money(3.5) };
     render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
     expect(screen.getByText('Cost/Unit')).toBeTruthy();
     expect(screen.getByText('$3.50')).toBeTruthy();
   });
 
   it('renders the stock-value row when totalCost is positive', () => {
-    const item = { ...baseItem, totalCost: 7.0 };
+    const item = { ...baseItem, totalCost: money(7.0) };
     render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
     expect(screen.getByText('Stock value')).toBeTruthy();
     expect(screen.getByText('$7.00')).toBeTruthy();
@@ -332,7 +332,11 @@ describe('PantryDetailInfo', () => {
     it('says the rate is an average, and names the last purchase', () => {
       // The server already values the remaining stock; the batches only decide
       // how to label it.
-      const item = { ...baseItem, costPerUnit: 0.74, totalCost: 5.95 };
+      const item = {
+        ...baseItem,
+        costPerUnit: money(0.74),
+        totalCost: money(5.95),
+      };
       render(
         <PantryDetailInfo
           {...defaultProps}
@@ -342,8 +346,7 @@ describe('PantryDetailInfo', () => {
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: 3,
-              currency: { __typename: 'Currency', id: 'usd', code: 'USD' },
+              totalCost: money(3),
             },
           }}
         />,
@@ -357,9 +360,7 @@ describe('PantryDetailInfo', () => {
       expect(screen.getByText('Aug 31, 2026 · $3.00')).toBeTruthy();
     });
 
-    // The item-level currency is null exactly when the costed batches disagree,
-    // so labelling a batch total with it denominates a foreign purchase in the
-    // account's own currency.
+    // A batch bought abroad keeps its own currency, whatever the stack's.
     it('denominates the last purchase in the currency that batch was bought in', () => {
       const item = { ...baseItem, costPerUnit: null, totalCost: null };
       render(
@@ -371,8 +372,7 @@ describe('PantryDetailInfo', () => {
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: 12,
-              currency: { __typename: 'Currency', id: 'eur', code: 'EUR' },
+              totalCost: money(12, 'EUR'),
             },
           }}
         />,
@@ -382,9 +382,8 @@ describe('PantryDetailInfo', () => {
       expect(screen.queryByText(/\$12\.00/)).toBeNull();
     });
 
-    // An amount whose denomination cannot be established is withheld: shown
-    // under an assumed currency it is a wrong number, not a partial one.
-    it('withholds a batch total whose currency cannot be established', () => {
+    // The server states no amount it cannot denominate; the day still stands.
+    it('shows the last purchase day alone when the batch states no total', () => {
       const item = { ...baseItem, costPerUnit: null, totalCost: null };
       render(
         <PantryDetailInfo
@@ -395,19 +394,22 @@ describe('PantryDetailInfo', () => {
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: 12,
-              currency: null,
+              totalCost: null,
             },
           }}
         />,
       );
 
       expect(screen.getByText('Last purchase')).toBeTruthy();
-      expect(screen.queryByText(/12\.00/)).toBeNull();
+      expect(screen.getByText('Aug 31, 2026')).toBeTruthy();
     });
 
     it('keeps the plain labels for a stack with one purchase behind it', () => {
-      const item = { ...baseItem, costPerUnit: 0.59, totalCost: 2.95 };
+      const item = {
+        ...baseItem,
+        costPerUnit: money(0.59),
+        totalCost: money(2.95),
+      };
       render(
         <PantryDetailInfo
           {...defaultProps}
@@ -428,7 +430,11 @@ describe('PantryDetailInfo', () => {
     it('hides the rate when unpriced stock dilutes it below any price paid', () => {
       // totalCost covers only the priced batches; costPerUnit spreads it over
       // ALL units, so the rate is not a price anyone paid. The value stands.
-      const item = { ...baseItem, costPerUnit: 0.3, totalCost: 2.95 };
+      const item = {
+        ...baseItem,
+        costPerUnit: money(0.3),
+        totalCost: money(2.95),
+      };
       render(
         <PantryDetailInfo
           {...defaultProps}

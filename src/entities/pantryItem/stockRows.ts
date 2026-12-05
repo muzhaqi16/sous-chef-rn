@@ -1,0 +1,255 @@
+import { UnitType } from '#graphql/generated/schemaTypes';
+import {
+  resolveQuantityNotation,
+  statedAmount,
+  unitLabel,
+} from '#utils/formatQuantity';
+import type { PantryItemFields } from './pantryRows.generated';
+import {
+  amountLeftOf,
+  fullPackagesAfter,
+  heldAfterDraw,
+  isLowOnStock,
+  packagesStarted,
+  shownStock,
+} from './stockDisplay';
+
+// A stack's figures as a write moves them on its row, by the server's
+// `stockDisplay` rules, until the server's own row replaces them.
+
+type StackRow = PantryItemFields;
+type ShownAmount = StackRow['displayAmount'];
+type AmountLeft = StackRow['amountLeft'];
+
+/** A unit as a reading states it: what the row holds of it, by its id. */
+interface ReadingUnit {
+  id: string;
+  symbol?: string;
+  localizedSymbolForms?: { one: string; other: string };
+  type?: UnitType;
+  displayAsFraction?: boolean;
+}
+
+/** The units a stack's row holds, by id: any reading it shows is in one. */
+function unitsOf(row: StackRow): Map<string, ReadingUnit> {
+  const units = new Map<string, ReadingUnit>();
+  for (const unit of [
+    row.displayAmount.unit,
+    row.consumeUnit,
+    row.portionUnit,
+    row.netWeightUnit,
+    row.displayUnit,
+    row.unit,
+  ]) {
+    if (unit) units.set(unit.id, { ...units.get(unit.id), ...unit });
+  }
+  return units;
+}
+
+/** `amountLeft` before the server states it, the same in both systems: only it converts. */
+export function readingOf(
+  unit: ReadingUnit | undefined,
+  quantity: number,
+  unitId: string,
+): AmountLeft {
+  const displayAsFraction = unit?.displayAsFraction ?? false;
+  const reading: AmountLeft['metric'] = {
+    __typename: 'MeasureReading',
+    value: quantity,
+    unitId,
+    symbol: unit?.symbol ?? '',
+    localizedSymbol: unitLabel(unit, {
+      quantity,
+      notation: resolveQuantityNotation(displayAsFraction),
+    }),
+    displayAsFraction,
+    type: unit?.type ?? UnitType.Count,
+  };
+  return {
+    __typename: 'Measure',
+    value: quantity,
+    unitId,
+    metric: reading,
+    imperial: reading,
+  };
+}
+
+/** `heldQuantity` as the server will show it, in the stack's display unit where it can. */
+function shownAmount(row: StackRow, heldQuantity: number): ShownAmount {
+  const amount = shownStock(heldQuantity, row.unit, row.displayUnit);
+  const shownIn = [row.unit, row.displayUnit].find(
+    candidate => candidate?.id === amount.unit.id,
+  );
+  return {
+    __typename: 'DisplayAmount',
+    quantity: amount.quantity,
+    // As the server states it, by the same rule, until it answers.
+    ...statedAmount(amount.quantity, amount.unit, shownIn?.displayAsFraction),
+    // The unit whole, as the row holds it: a read picks what it shows.
+    unit: { ...amount.unit, __typename: 'Unit' },
+  };
+}
+
+const heldInside = (
+  left: number | null | undefined,
+  unit: string | null | undefined,
+) => (left != null && unit ? { left, unit } : null);
+
+/**
+ * A stack's `heldQuantity` moved to `heldQuantity`, with `displayAmount`,
+ * `stockBreakdown` and `amountLeft` by the server's rules. `shown` states the
+ * display itself, for an amount given in a unit the stack shows in. `row` is
+ * the stack as it is before the move, its contents (net weight, portions) as
+ * they are after it.
+ */
+export function heldStockFields(
+  row: StackRow,
+  heldQuantity: number,
+  shown?: ShownAmount,
+): Partial<StackRow> {
+  const displayAmount = shown ?? shownAmount(row, heldQuantity);
+  const fullPackages = fullPackagesAfter(
+    row.stockBreakdown.fullPackages,
+    row.heldQuantity,
+    heldQuantity,
+  );
+  const left = amountLeftOf({
+    held: heldQuantity,
+    fullPackages,
+    shown: { quantity: displayAmount.quantity, unit: displayAmount.unit.id },
+    trackingType: row.unit.type,
+    commonFractions: row.unit.commonFractions,
+    portions: heldInside(row.remainingPortions, row.portionUnit?.id),
+    netWeight: heldInside(row.remainingNetWeight, row.netWeightUnit?.id),
+  });
+  return {
+    heldQuantity,
+    isLowStock: isLowOnStock({ heldQuantity, minQuantity: row.minQuantity }),
+    displayAmount,
+    ...(fullPackages != null && {
+      stockBreakdown: { __typename: 'StockBreakdown', fullPackages },
+    }),
+    amountLeft: readingOf(
+      unitsOf(row).get(left.unit),
+      left.quantity,
+      left.unit,
+    ),
+  };
+}
+
+/** What a counted package holds, as a restock states it. */
+export type PackageContents = {
+  size?: { netWeight: number; netWeightUnitId: string } | null;
+  portions?: number | null;
+};
+
+/**
+ * What a counted stack's packages hold, moved by `delta` packages as the API
+ * moves it on a count: by the stack's own figures, or a counted package's.
+ */
+function movedContents(
+  row: StackRow,
+  delta: number,
+  contents?: PackageContents,
+): Pick<StackRow, 'remainingPortions' | 'remainingNetWeight'> {
+  const counted = row.unit.type === UnitType.Count;
+  const moved = (left: number | null, perPackage: number | null | undefined) =>
+    counted && left != null && perPackage != null
+      ? Math.max(0, left + delta * perPackage)
+      : left;
+  return {
+    remainingPortions: moved(
+      row.remainingPortions,
+      contents?.portions ?? row.portionsPerTrackingUnit,
+    ),
+    remainingNetWeight:
+      contents?.size && contents.size.netWeightUnitId !== row.netWeightUnit?.id
+        ? null
+        : moved(
+            row.remainingNetWeight,
+            contents?.size?.netWeight ?? row.netWeight,
+          ),
+  };
+}
+
+/** A stack's figures moved by `delta` tracking units. */
+export function bumpStockFields(
+  row: StackRow,
+  delta: number,
+  now: string,
+  contents?: PackageContents,
+): Partial<StackRow> {
+  const inside = movedContents(row, delta, contents);
+  return {
+    quantity: Math.max(0, row.quantity + delta),
+    ...inside,
+    updatedAt: now,
+    lastUsedAt: now,
+    ...heldStockFields(
+      { ...row, ...inside },
+      Math.max(0, row.heldQuantity + delta),
+    ),
+  };
+}
+
+/**
+ * A stack set to hold `held`, as a count or a stock check sets it: its
+ * packages' contents moved to go with the count first, so its amount left
+ * never reads the old contents, unless the write states what they hold.
+ */
+export function heldStockAt(
+  row: StackRow,
+  held: number,
+  stated: { shown?: ShownAmount; remainingNetWeight?: number } = {},
+): Partial<StackRow> {
+  const inside = {
+    ...movedContents(row, held - row.heldQuantity),
+    ...(stated.remainingNetWeight !== undefined && {
+      remainingNetWeight: stated.remainingNetWeight,
+    }),
+  };
+  return {
+    ...inside,
+    quantity: held,
+    ...heldStockFields({ ...row, ...inside }, held, stated.shown),
+  };
+}
+
+/**
+ * A use stated in what a package holds, by subtraction in the same unit. Null
+ * for any other unit, which waits for the server; and for a stack counted by
+ * weight, which has no package to open.
+ */
+export function drawInsideFields(
+  row: StackRow,
+  amount: number,
+  unitId: string,
+  now: string,
+): Partial<StackRow> | null {
+  const portionUnit = row.portionUnit;
+  const held = portionUnit ? row.remainingPortions : row.remainingNetWeight;
+  const statedInside = unitId === (portionUnit ?? row.netWeightUnit)?.id;
+  if (held == null || !statedInside || row.unit.type !== UnitType.Count) {
+    return null;
+  }
+  const left = Math.max(0, held - amount);
+  const inside = portionUnit
+    ? { remainingPortions: left }
+    : { remainingNetWeight: left };
+  const moved = { ...inside, updatedAt: now, lastUsedAt: now };
+  // One batch (or stock held on the row) moves every figure exactly; with more,
+  // only the total is known until the server says which package it drew.
+  if (row.activeBatchCount <= 1 && held > 0) {
+    const after = heldAfterDraw(row.heldQuantity, held, left);
+    return {
+      ...moved,
+      // Portions keep exact fractions of a pack; a weighed package counts whole.
+      quantity: portionUnit ? after : packagesStarted(after),
+      ...heldStockFields({ ...row, ...inside }, after),
+    };
+  }
+  return {
+    ...moved,
+    amountLeft: readingOf(unitsOf(row).get(unitId), left, unitId),
+  };
+}

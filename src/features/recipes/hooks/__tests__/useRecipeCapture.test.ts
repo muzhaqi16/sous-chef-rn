@@ -45,8 +45,10 @@ const accepted = (status = RecipeCaptureStatus.Pending) =>
           status,
           alreadySaved: false,
           recipe:
+            status === RecipeCaptureStatus.Saved ? { id: 'recipe-1' } : null,
+          draft:
             status === RecipeCaptureStatus.Saved
-              ? { id: 'recipe-1', name: 'Miso salmon' }
+              ? { name: 'Miso salmon' }
               : null,
         },
       },
@@ -141,7 +143,7 @@ describe('useRecipeCapture', () => {
         createRecipeCapture: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'url',
+          issues: [{ path: 'url' }],
         },
       },
     });

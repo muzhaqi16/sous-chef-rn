@@ -114,14 +114,16 @@ const LIST = [
 ];
 
 const login = await gql(
-  'mutation($i:LoginInput!){ login(input:$i){ __typename ... on AuthPayload { accessToken } } }',
+  'mutation($i:LoginInput!){ login(input:$i){ __typename ... on AuthPayload { session { accessToken } } } }',
   { i: { email: EMAIL, password: PASSWORD } },
 );
-token = login.login.accessToken;
+token = login.login.session?.accessToken;
 if (!token) throw new Error(`Login refused: ${login.login.__typename}`);
 
-const { homes } = await gql(
-  '{ homes(first: 10){ edges { node { id name } } } }',
+const {
+  me: { homesConnection: homes },
+} = await gql(
+  '{ me { id homesConnection(first: 10){ edges { node { id name } } } } }',
 );
 if (homes.edges.length && !RESET) {
   throw new Error(

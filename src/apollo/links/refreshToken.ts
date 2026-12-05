@@ -275,7 +275,8 @@ const performTokenRefresh = async (): Promise<string | null> => {
       // an unusable access token.
       throw new RefreshRejectedError(payload.code, payload.message);
     }
-    if (!payload?.accessToken || !payload.refreshToken) {
+    const session = payload?.session;
+    if (!session?.accessToken || !session.refreshToken) {
       // A refresh that returned no tokens cannot continue the session. Coded
       // so a queued write parks rather than being destroyed by a malformed
       // response the server never judged it on.
@@ -285,7 +286,7 @@ const performTokenRefresh = async (): Promise<string | null> => {
       );
     }
 
-    const { accessToken: newToken, refreshToken: newRefreshToken } = payload;
+    const { accessToken: newToken, refreshToken: newRefreshToken } = session;
 
     const write = state.setTokens({
       accessToken: newToken,

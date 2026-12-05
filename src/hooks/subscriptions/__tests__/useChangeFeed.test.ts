@@ -1,25 +1,27 @@
 import { ApolloLink } from '@apollo/client';
 import { Observable } from 'rxjs';
-import { renderHook } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
 import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { errorService } from '#services/errorService';
 import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { clearPositions, holdPosition } from '#apollo/feed/feedPositions';
-import type { FeatureFlag } from '#config/featureFlags';
+import { clearPositions } from '#replica/feedPositions';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useChangeFeed, useFeedKeeps } from '../useChangeFeed';
+import {
+  SettledWorkType,
+  SyncPokeKind,
+  SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
+import {
+  onWorkSettled,
+  type SettledWork,
+} from '#services/subscriptions/settledWork';
+import { useChangeFeed } from '../useChangeFeed';
 
 jest.mock('#apollo/feed/feedEngine', () => ({
   feedEngine: { start: jest.fn(), stop: jest.fn(), receivePoke: jest.fn() },
 }));
-jest.mock('#hooks/settings/useFeatureFlag', () => ({
-  useFeatureFlag: jest.fn(() => true),
-}));
-
-const switchedOff = (...off: FeatureFlag[]) =>
-  jest.mocked(useFeatureFlag).mockImplementation(flag => !off.includes(flag));
 
 /** The `kinds` each poke subscription asked for; it never answers. */
 function recordPokes(): { link: ApolloLink; kinds: unknown[] } {
@@ -36,11 +38,10 @@ function recordPokes(): { link: ApolloLink; kinds: unknown[] } {
 beforeEach(() => {
   clearPositions();
   jest.clearAllMocks();
-  switchedOff();
 });
 
 describe('the kinds the feed asks for', () => {
-  it('asks for lists, pantries and homes with every kind on', () => {
+  it('asks for lists, pantries, homes, plans, templates, the account and recipes', () => {
     const pokes = recordPokes();
 
     renderHookWithApollo(() => useChangeFeed('user-1'), {
@@ -52,56 +53,130 @@ describe('the kinds the feed asks for', () => {
       SyncScopeKind.ShoppingList,
       SyncScopeKind.Pantry,
       SyncScopeKind.Home,
+      SyncScopeKind.MealPlan,
+      SyncScopeKind.MealTemplate,
+      SyncScopeKind.User,
+      SyncScopeKind.Recipe,
     ];
     expect(feedEngine.start).toHaveBeenCalledWith(all);
     expect(pokes.kinds).toContainEqual(all);
   });
+});
 
-  it('asks for no home with the home kind off', () => {
-    switchedOff('homeChangeFeed');
-    const pokes = recordPokes();
+/** A poke subscription that answers once with `poke`; `sent` resolves after. */
+function pokesOnce(poke: Record<string, unknown>): {
+  link: ApolloLink;
+  sent: Promise<void>;
+} {
+  let delivered = () => {};
+  const sent = new Promise<void>(resolve => {
+    delivered = resolve;
+  });
+  const link = new ApolloLink(
+    () =>
+      new Observable(observer => {
+        observer.next({
+          data: {
+            mySyncPokes: {
+              __typename: 'SyncPoke',
+              kind: SyncPokeKind.ScopeChanged,
+              scope: null,
+              originDeviceId: null,
+              originOperationId: null,
+              work: null,
+              ...poke,
+            },
+          },
+        });
+        delivered();
+      }),
+  );
+  return { link, sent };
+}
+
+describe('what a poke reaches', () => {
+  it('announces work the server finished, and asks the feed for nothing', async () => {
+    const settled: SettledWork[] = [];
+    const stop = onWorkSettled(work => settled.push(work));
+    const pokes = pokesOnce({
+      kind: SyncPokeKind.WorkSettled,
+      work: {
+        __typename: 'SettledWork',
+        type: SettledWorkType.ReceiptParse,
+        id: 'parse-1',
+      },
+    });
 
     renderHookWithApollo(() => useChangeFeed('user-1'), {
       operationMocks: [],
       links: [pokes.link],
     });
+    await act(() => pokes.sent);
+    stop();
 
-    const named = [SyncScopeKind.ShoppingList, SyncScopeKind.Pantry];
-    expect(feedEngine.start).toHaveBeenCalledWith(named);
-    expect(pokes.kinds).toContainEqual(named);
+    expect(settled).toEqual([{ kind: 'receiptParse', id: 'parse-1' }]);
+    expect(feedEngine.receivePoke).not.toHaveBeenCalled();
+  });
+
+  it('hands a change to a scope to the feed', async () => {
+    const pokes = pokesOnce({
+      scope: {
+        __typename: 'SyncScope',
+        kind: SyncScopeKind.ShoppingList,
+        id: 'list-1',
+        cursor: 'c2',
+      },
+    });
+
+    renderHookWithApollo(() => useChangeFeed('user-1'), {
+      operationMocks: [],
+      links: [pokes.link],
+    });
+    await act(() => pokes.sent);
+
+    expect(feedEngine.receivePoke).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: SyncPokeKind.ScopeChanged,
+        scope: expect.objectContaining({ id: 'list-1' }),
+      }),
+    );
   });
 });
 
-describe('whether the feed keeps a home', () => {
-  const HOME = 'home-1';
-  const hold = () =>
-    holdPosition(HOME, {
-      kind: SyncScopeKind.Home,
-      cursor: 'c',
-      snapshotAt: Date.now(),
+describe('a failure of the live channel', () => {
+  // The device's only subscription: refused, it gets no live updates at all.
+  it('is reported when the transport did not cause it', async () => {
+    jest.useFakeTimers();
+    const report = jest.spyOn(errorService, 'reportError').mockImplementation();
+    const refusing = new ApolloLink(
+      () =>
+        new Observable(observer => {
+          observer.next({
+            errors: [
+              {
+                message: 'Too many subscriptions',
+                extensions: { code: 'SUBSCRIPTION_LIMIT_EXCEEDED' },
+              },
+            ],
+          });
+          observer.complete();
+        }),
+    );
+
+    renderHookWithApollo(() => useChangeFeed('user-1'), {
+      operationMocks: [],
+      links: [refusing],
     });
+    await drainTimers();
 
-  it('keeps a home it holds a position for', () => {
-    hold();
-
-    const { result } = renderHook(() => useFeedKeeps(SyncScopeKind.Home));
-
-    expect(result.current(HOME)).toBe(true);
-  });
-
-  it('keeps no home it holds no position for', () => {
-    const { result } = renderHook(() => useFeedKeeps(SyncScopeKind.Home));
-
-    expect(result.current(HOME)).toBe(false);
-  });
-
-  // The list flag once stood in for every kind but pantries.
-  it('keeps no home with the home kind off, whatever the list flag says', () => {
-    switchedOff('homeChangeFeed');
-    hold();
-
-    const { result } = renderHook(() => useFeedKeeps(SyncScopeKind.Home));
-
-    expect(result.current(HOME)).toBe(false);
+    expect(report).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        operation: 'subscriptionError',
+        subscription: operationNameOf(FeedPokesDocument),
+      }),
+    );
+    report.mockRestore();
+    jest.useRealTimers();
   });
 });

@@ -14,7 +14,10 @@ fragment useShoppingListItemForm_item on ShoppingListItem {
     id
   }
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   storeInfo {
     preferredStore {

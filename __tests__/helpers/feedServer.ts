@@ -5,21 +5,30 @@ import { makeCache } from '#apollo/cache';
 import { FeedScopesDocument } from '#apollo/feed/feed.generated';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { SyncPageStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
 } from '#features/shoppingList/offline/listFeed.generated';
 import {
-  PantryFeedChangesDocument,
-  PantryFeedSnapshotDocument,
-  PantryFeedSummaryDocument,
-} from '#features/pantry/offline/pantryFeed.generated';
+  PantryReplicaChangesDocument,
+  PantryReplicaSnapshotDocument,
+} from '#features/pantry/offline/pantryReplica.generated';
 import {
-  HomeFeedChangesDocument,
-  HomeFeedSnapshotDocument,
-  HomeFeedSummaryDocument,
-} from '#features/home/offline/homeFeed.generated';
+  HomeReplicaChangesDocument,
+  HomeReplicaSnapshotDocument,
+} from '#features/home/offline/homeReplica.generated';
+import {
+  MealPlanFeedChangesDocument,
+  MealPlanFeedSnapshotDocument,
+} from '#features/mealPlan/offline/mealPlanFeed.generated';
+import {
+  UserFeedChangesDocument,
+  UserFeedSnapshotDocument,
+} from '#features/profile/offline/userFeed.generated';
+import {
+  RecipeFeedChangesDocument,
+  RecipeFeedSnapshotDocument,
+} from '#features/recipes/offline/recipeFeed.generated';
 import { completeMockedResponse } from './apolloMockProvider';
 
 /**
@@ -32,6 +41,8 @@ export const KIND = SyncScopeKind.ShoppingList;
 export interface Scope {
   id: string;
   cursor: string;
+  /** The list's, unless stated. */
+  kind?: SyncScopeKind;
 }
 interface PullInput {
   input: { scopes: { id: string; cursor: string | null }[] };
@@ -75,8 +86,12 @@ export interface Server {
   pantrySnapshot: (input: SnapshotInput['input']) => unknown;
   homePull: (input: PullInput['input']) => unknown;
   homeSnapshot: (input: SnapshotInput['input']) => unknown;
-  /** A home's computed values and people; its default states the home alone. */
-  homeSummary: (id: string) => unknown;
+  planPull: (input: PullInput['input']) => unknown;
+  planSnapshot: (input: SnapshotInput['input']) => unknown;
+  accountPull: (input: PullInput['input']) => unknown;
+  accountSnapshot: (input: SnapshotInput['input']) => unknown;
+  recipePull: (input: PullInput['input']) => unknown;
+  recipeSnapshot: (input: SnapshotInput['input']) => unknown;
 }
 
 export const listed = (scopes: readonly Scope[], hasNextPage = false) => ({
@@ -108,9 +123,7 @@ export const wholeList = (
 
 export const pulls: PullInput['input'][] = [];
 export const pantryPulls: PullInput['input'][] = [];
-export const summaries: string[] = [];
 export const homePulls: PullInput['input'][] = [];
-export const homeSummaries: string[] = [];
 export const scopeReads: { kinds?: string[] | null }[] = [];
 export const snapshots: SnapshotInput['input'][] = [];
 
@@ -129,7 +142,13 @@ export function clientOver(server: Partial<Server>): ApolloClient {
     link: new MockLink([
       mock(
         FeedScopesDocument as never,
-        ({ after, kinds }: { after: string | null; kinds?: string[] | null }) => {
+        ({
+          after,
+          kinds,
+        }: {
+          after: string | null;
+          kinds?: string[] | null;
+        }) => {
           scopeReads.push({ kinds });
           return (server.scopes ?? (() => listed([])))(after ?? null);
         },
@@ -142,45 +161,49 @@ export function clientOver(server: Partial<Server>): ApolloClient {
         snapshots.push(input);
         return (server.snapshot ?? (() => wholeList([])))(input);
       }),
-      mock(PantryFeedChangesDocument as never, ({ input }: PullInput) => {
+      mock(PantryReplicaChangesDocument as never, ({ input }: PullInput) => {
         pantryPulls.push(input);
         return (server.pantryPull ?? (() => pulled([])))(input);
       }),
-      mock(PantryFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
-        snapshots.push(input);
-        return (server.pantrySnapshot ?? (() => wholeList([])))(input);
-      }),
-      mock(PantryFeedSummaryDocument as never, ({ id }: { id: string }) => {
-        summaries.push(id);
-        return { data: { pantry: { __typename: 'Pantry', id } } };
-      }),
-      mock(HomeFeedChangesDocument as never, ({ input }: PullInput) => {
+      mock(
+        PantryReplicaSnapshotDocument as never,
+        ({ input }: SnapshotInput) => {
+          snapshots.push(input);
+          return (server.pantrySnapshot ?? (() => wholeList([])))(input);
+        },
+      ),
+      mock(HomeReplicaChangesDocument as never, ({ input }: PullInput) => {
         homePulls.push(input);
         return (server.homePull ?? (() => pulled([])))(input);
       }),
-      mock(HomeFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
+      mock(HomeReplicaSnapshotDocument as never, ({ input }: SnapshotInput) => {
         snapshots.push(input);
         return (server.homeSnapshot ?? (() => wholeList([])))(input);
       }),
-      mock(HomeFeedSummaryDocument as never, ({ id }: { id: string }) => {
-        homeSummaries.push(id);
-        return (
-          server.homeSummary ??
-          (() => ({ data: { home: { __typename: 'Home', id } } }))
-        )(id);
+      mock(MealPlanFeedChangesDocument as never, ({ input }: PullInput) =>
+        (server.planPull ?? (() => pulled([])))(input),
+      ),
+      mock(
+        MealPlanFeedSnapshotDocument as never,
+        ({ input }: SnapshotInput) => {
+          snapshots.push(input);
+          return (server.planSnapshot ?? (() => wholeList([])))(input);
+        },
+      ),
+      mock(UserFeedChangesDocument as never, ({ input }: PullInput) =>
+        (server.accountPull ?? (() => pulled([])))(input),
+      ),
+      mock(UserFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
+        snapshots.push(input);
+        return (server.accountSnapshot ?? (() => wholeList([])))(input);
+      }),
+      mock(RecipeFeedChangesDocument as never, ({ input }: PullInput) =>
+        (server.recipePull ?? (() => pulled([])))(input),
+      ),
+      mock(RecipeFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
+        snapshots.push(input);
+        return (server.recipeSnapshot ?? (() => wholeList([])))(input);
       }),
     ]),
   });
 }
-
-export const itemsOf = (
-  client: ApolloClient,
-  isPurchased: boolean,
-  id = LIST,
-) =>
-  client.cache
-    .readQuery({
-      query: GetShoppingListItemsFilteredDocument,
-      variables: { id, first: 50, isPurchased },
-    })
-    ?.shoppingList?.itemsConnection.edges.map(edge => edge.node.id);

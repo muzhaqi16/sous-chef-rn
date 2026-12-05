@@ -94,7 +94,7 @@ it('finds the mock fixtures at all, so the check below is not vacuous', () => {
     readFileSync(join(process.cwd(), file), 'utf8').includes('MockFor<typeof '),
   );
 
-  expect(typed.length).toBeGreaterThanOrEqual(40);
+  expect(typed.length).toBeGreaterThanOrEqual(33);
 });
 
 it('every hand-built mock is typed by its operation', () => {

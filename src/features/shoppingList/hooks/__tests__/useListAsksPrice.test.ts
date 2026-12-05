@@ -4,6 +4,14 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useListAsksPrice, useListTracksPrices } from '../useListAsksPrice';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+// The seeds land as rows and the readers read them there.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
   useBudgetAndPricesEnabled: jest.fn(() => true),

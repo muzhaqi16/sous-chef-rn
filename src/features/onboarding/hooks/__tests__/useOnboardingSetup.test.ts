@@ -6,19 +6,20 @@ import {
   recordMock,
   renderHookWithApollo,
   seedCache,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import {
-  CreateHomeDocument,
-  GetHomesDocument,
-} from '#operations/home/home.generated';
+import { CreateHomeDocument } from '#operations/home/home.generated';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { MembershipRole, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
+import { writePosition, writeReach } from '#replica/localReplica';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
-  CreateShoppingListDocument,
-  GetShoppingListsLiteDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import { Home_RowFragmentDoc } from '#features/home/cache/home.generated';
+  holdListsInReplica,
+  landLists,
+  ownShoppingList,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
 import {
   useOnboardingSetup,
@@ -33,39 +34,66 @@ const USER = {
   onBoarded: false,
 };
 
-const homesMock = (
+/** The feed has read every home, its member row and its pantries. */
+const holdHomes = (
   homes: { id: string; name: string; pantries: string[] }[] = [],
-) =>
-  recordMock(GetHomesDocument, {
-    data: {
-      homes: {
-        edges: homes.map(home => ({
-          cursor: home.id,
-          node: {
-            id: home.id,
-            name: home.name,
-            pantriesConnection: {
-              edges: home.pantries.map((id, index) => ({
-                node: { id, isDefault: index === 0 },
-              })),
-            },
-          },
-        })),
+) => {
+  heldReplicaWrites()?.applyServer({
+    rows: homes.flatMap(home => [
+      {
+        table: 'home',
+        row: { __typename: 'Home', id: home.id, version: 1, name: home.name },
       },
-    },
+      {
+        table: 'home_membership',
+        row: {
+          __typename: 'Membership',
+          id: `member-${home.id}`,
+          version: 1,
+          homeId: home.id,
+          userId: USER.id,
+          role: MembershipRole.Owner,
+          canManageHome: true,
+          canViewPantry: true,
+          canEditPantry: true,
+          canAddItems: true,
+          canRemoveItems: true,
+          canInviteOthers: true,
+        },
+      },
+      ...home.pantries.map((id, index) => ({
+        table: 'pantry',
+        row: {
+          __typename: 'Pantry',
+          id,
+          version: 1,
+          homeId: home.id,
+          name: 'Pantry',
+          isDefault: index === 0,
+        },
+      })),
+    ]),
   });
+  heldReplica()?.transaction(tx => {
+    const kinds: [string, string[]][] = [
+      [SyncScopeKind.Home, homes.map(({ id }) => id)],
+      [SyncScopeKind.Pantry, homes.flatMap(({ pantries }) => pantries)],
+    ];
+    for (const [kind, ids] of kinds) {
+      writeReach(tx, kind, ids);
+      for (const id of ids) writePosition(tx, kind, id, 'c1', 0);
+    }
+  });
+};
 
-const listsMock = (lists: { id: string }[] = []) =>
-  recordMock(GetShoppingListsLiteDocument, {
-    data: {
-      shoppingLists: {
-        edges: lists.map(list => ({
-          cursor: list.id,
-          node: { id: list.id, isDefault: true },
-        })),
-      },
-    },
-  });
+/** The feed has read the account's lists: `lists`, each its default. */
+const holdLists = (lists: { id: string }[] = []) =>
+  landLists(
+    lists.map(({ id }) => ({
+      ...ownShoppingList(id, 'List'),
+      isDefault: true,
+    })),
+  );
 
 // Offline, each local-first create is queued and answers with its minted id.
 const queuedHome = () =>
@@ -99,6 +127,8 @@ async function runSetup(
   return outcome;
 }
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.useFakeTimers();
 });
@@ -107,79 +137,56 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('useOnboardingSetup, a read that fails', () => {
-  const failedHomes = () =>
-    recordMock(GetHomesDocument, { error: new Error('network down') });
-  const failedLists = () =>
-    recordMock(GetShoppingListsLiteDocument, {
-      error: new Error('network down'),
-    });
-
+describe('useOnboardingSetup, homes or lists the device does not hold', () => {
   beforeEach(() => {
     useStore.setState({ user: USER });
   });
 
   afterEach(() => {
-    useStore.setState({ user: null });
+    useStore.setState({ user: null, apiReachable: true, isOnline: true });
   });
 
-  it('reports failed homes, which are not "no home"', async () => {
-    const { result } = await renderSetup(failedHomes(), listsMock());
+  it('reads homes it does not hold, offline, as offline, never as "no home"', async () => {
+    useStore.setState({ apiReachable: false, isOnline: false });
+    holdLists();
+    const { result } = await renderSetup();
 
-    expect(result.current.readState).toBe('error');
+    expect(result.current.readState).toBe('offline');
     expect(result.current.hasHome).toBe(false);
   });
 
-  it('reports failed lists, which are not "no list"', async () => {
-    const { result } = await renderSetup(
-      homesMock([{ id: 'home-1', name: 'Home', pantries: ['p1'] }]),
-      failedLists(),
-    );
+  it('reads lists it does not hold yet as loading, not as "no list"', async () => {
+    holdHomes([{ id: 'home-1', name: 'Home', pantries: ['p1'] }]);
+    const rendered = renderHookWithApollo(() => useOnboardingSetup(), {
+      cache: seedCache([]),
+      operationMocks: [],
+    });
+    await drainTimers();
 
-    expect(result.current.readState).toBe('error');
-    expect(result.current.hasHome).toBe(true);
+    expect(rendered.result.current.loading).toBe(true);
   });
 
-  it('asks both again on a retry', async () => {
-    const homes = failedHomes();
-    const lists = listsMock();
-    const { result } = await renderSetup(homes, lists);
-    const asked = homes.fired.length;
+  it('asks the feed again on a retry', async () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+    holdHomes();
+    holdLists();
+    const { result } = await renderSetup();
+    catchUp.mockClear();
 
     result.current.retryRead();
-    await drainTimers();
-    expect(homes.fired.length).toBe(asked + 1);
+
+    expect(catchUp).toHaveBeenCalled();
+    catchUp.mockRestore();
   });
 
-  it('keeps the home it holds when the read fails', async () => {
-    const cache = seedCache([]);
-    seedQuery(cache, {
-      query: GetHomesDocument,
-      data: {
-        homes: {
-          edges: [
-            {
-              cursor: 'home-1',
-              node: {
-                id: 'home-1',
-                name: 'Home',
-                pantriesConnection: { edges: [] },
-              },
-            },
-          ],
-        },
-      },
-    });
-    const homes = failedHomes();
-    const rendered = renderHookWithApollo(() => useOnboardingSetup(), {
-      cache,
-      operationMocks: [homes.mock, listsMock().mock],
-    });
+  it('keeps the home it holds offline', async () => {
+    useStore.setState({ apiReachable: false, isOnline: false });
+    holdHomes([{ id: 'home-1', name: 'Home', pantries: [] }]);
+    holdLists();
+    const { result } = await renderSetup();
 
-    await drainTimers();
-    expect(homes.fired).toHaveLength(1);
-    expect(rendered.result.current.hasHome).toBe(true);
-    expect(rendered.result.current.readState).not.toBe('error');
+    expect(result.current.hasHome).toBe(true);
+    expect(result.current.readState).not.toBe('error');
   });
 });
 
@@ -204,13 +211,9 @@ describe('useOnboardingSetup, offline', () => {
     const home = queuedHome();
     const pantry = queuedPantry();
     const list = queuedList();
-    const rendered = await renderSetup(
-      homesMock(),
-      listsMock(),
-      home,
-      pantry,
-      list,
-    );
+    holdLists();
+    holdHomes();
+    const rendered = await renderSetup(home, pantry, list);
 
     expect(await runSetup(rendered)).toEqual({ status: 'done' });
 
@@ -234,24 +237,15 @@ describe('useOnboardingSetup, offline', () => {
       (list.fired[0]?.input as { id: string }).id,
     );
     expect(
-      rendered.cache.readFragment<{ name: string }>({
-        id: rendered.cache.identify({ __typename: 'Home', id: homeId }),
-        fragment: Home_RowFragmentDoc,
-        fragmentName: 'home_row',
-        optimistic: true,
-      })?.name,
-    ).toBe("Maya's home");
+      heldReplica()?.read('SELECT name FROM home WHERE id = ?', [homeId]),
+    ).toEqual([{ name: "Maya's home" }]);
   });
 
   it('creates one home when the screen and an owed setup start together', async () => {
     const home = queuedHome();
-    const rendered = await renderSetup(
-      homesMock(),
-      listsMock(),
-      home,
-      queuedPantry(),
-      queuedList(),
-    );
+    holdLists();
+    holdHomes();
+    const rendered = await renderSetup(home, queuedPantry(), queuedList());
 
     const [first, second] = await drained(() =>
       Promise.all([
@@ -269,13 +263,9 @@ describe('useOnboardingSetup, offline', () => {
     const home = queuedHome();
     const pantry = queuedPantry();
     const list = queuedList();
-    const rendered = await renderSetup(
-      homesMock([{ id: 'home-1', name: 'Test Home', pantries: ['pantry-1'] }]),
-      listsMock([{ id: 'list-1' }]),
-      home,
-      pantry,
-      list,
-    );
+    holdLists([{ id: 'list-1' }]);
+    holdHomes([{ id: 'home-1', name: 'Test Home', pantries: ['pantry-1'] }]);
+    const rendered = await renderSetup(home, pantry, list);
 
     expect(await runSetup(rendered)).toEqual({ status: 'done' });
 
@@ -291,12 +281,9 @@ describe('useOnboardingSetup, offline', () => {
   it('creates only the pantry for a home without one', async () => {
     const home = queuedHome();
     const pantry = queuedPantry();
-    const rendered = await renderSetup(
-      homesMock([{ id: 'home-1', name: 'Test Home', pantries: [] }]),
-      listsMock([{ id: 'list-1' }]),
-      home,
-      pantry,
-    );
+    holdLists([{ id: 'list-1' }]);
+    holdHomes([{ id: 'home-1', name: 'Test Home', pantries: [] }]);
+    const rendered = await renderSetup(home, pantry);
 
     expect(await runSetup(rendered)).toEqual({ status: 'done' });
 
@@ -307,7 +294,9 @@ describe('useOnboardingSetup, offline', () => {
   it('creates no home when told not to, and keeps the list personal', async () => {
     const home = queuedHome();
     const list = queuedList();
-    const rendered = await renderSetup(homesMock(), listsMock(), home, list);
+    holdLists();
+    holdHomes();
+    const rendered = await renderSetup(home, list);
 
     expect(await runSetup(rendered, false)).toEqual({ status: 'done' });
 
@@ -322,13 +311,9 @@ describe('useOnboardingSetup, offline', () => {
   it('asks for no join code while the email is unverified', async () => {
     useStore.setState({ user: { ...USER, emailVerified: false } });
     const home = queuedHome();
-    const rendered = await renderSetup(
-      homesMock(),
-      listsMock(),
-      home,
-      queuedPantry(),
-      queuedList(),
-    );
+    holdLists();
+    holdHomes();
+    const rendered = await renderSetup(home, queuedPantry(), queuedList());
 
     await runSetup(rendered);
 
@@ -352,13 +337,9 @@ describe('useOnboardingSetup, a refused create', () => {
     });
     const pantry = queuedPantry();
     const list = queuedList();
-    const rendered = await renderSetup(
-      homesMock(),
-      listsMock(),
-      refused,
-      pantry,
-      list,
-    );
+    holdLists();
+    holdHomes();
+    const rendered = await renderSetup(refused, pantry, list);
 
     const outcome = await runSetup(rendered);
 

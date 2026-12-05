@@ -1,34 +1,4 @@
-# The caller's homes and their own dietary sharing switch in each: the dietary
-# profile's "Shared with" section.
-#
-# It shares the cached `homes` connection with GetHomes, which a first page
-# replaces: the edge's `cursor` and the connection's `pageInfo` and `totalCount`
-# are selected as GetHomes selects them, or this read leaves every home
-# reader's list incomplete.
-query DietarySharingHomes {
-  homes(first: 50) {
-    edges {
-      cursor
-      node {
-        version
-        id
-        name
-        myMembership {
-          version
-          id
-          sharesDietaryNeeds
-        }
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
-  }
-}
-
-# The switch the hook flips in the cache before the write is sent.
+# The switch, as the answer states it.
 fragment useDietarySharing_membership on Membership {
   version
   id
@@ -51,7 +21,9 @@ mutation UpdateDietarySharing($input: UpdateDietarySharingInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

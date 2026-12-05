@@ -352,7 +352,7 @@ describe('useSearchResults', () => {
       expect(upc.fired).toContainEqual(
         expect.objectContaining({
           lookup: { upc: { code: '1234567890', format: 'EAN_13' } },
-          pantry: 'pantry-7',
+          pantryId: 'pantry-7',
         }),
       );
     });
@@ -430,7 +430,6 @@ describe('useSearchResults', () => {
       expect(upc.fired).toContainEqual(
         expect.objectContaining({
           homeId: 'home-1',
-          listId: 'list-1',
           withPrices: true,
         }),
       );
@@ -756,7 +755,7 @@ describe('useSearchResults', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'invalid GTIN',
-            field: 'productDetails.primaryUpc',
+            issues: [{ path: 'productDetails.primaryUpc' }],
           },
         },
       });
@@ -788,7 +787,7 @@ describe('useSearchResults', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'bad',
-            field: 'name',
+            issues: [{ path: 'name' }],
           },
         },
       });

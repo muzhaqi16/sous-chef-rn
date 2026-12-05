@@ -749,39 +749,6 @@ describe('createQueueLink', () => {
       );
     });
 
-    it('queues the write with the stored lists its layer reads', () => {
-      offline();
-      const cache = makeCache();
-      seedFragment(cache, {
-        fragment: gql`
-          fragment QueuedList on ShoppingList {
-            id
-          }
-        `,
-        data: { __typename: 'ShoppingList', id: 'list-1' },
-      });
-      const write = pendingWritesOf(cache).begin(MOCK_MUTATION, {
-        input: { name: 'Apple' },
-      });
-
-      link
-        .request(
-          makeOperation({
-            query: MOCK_MUTATION,
-            operationName: 'AddItem',
-            variables: { input: { name: 'Apple', shoppingListId: 'list-1' } },
-            context: { localFirst: true, pendingWriteId: write.id },
-            cache,
-          }),
-          makeForward(),
-        )
-        .subscribe();
-
-      expect(queueStore.addMutation).toHaveBeenCalledWith(
-        expect.objectContaining({ scopeIds: ['list-1'] }),
-      );
-    });
-
     // A check-in learns its store only when it is sent, so the order is read
     // off the variables that leave, never those it began with.
     const sendOrdered = (cache: ReturnType<typeof makeCache>) => {

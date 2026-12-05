@@ -1,35 +1,25 @@
-import type { Unmasked } from '@apollo/client/masking';
-import { useApolloClient } from '@apollo/client/react';
-import { act } from '@testing-library/react-native';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import {
-  completeMockedResponse,
-  renderHookWithApollo,
-  seedCache,
-  seedFragment,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import {
-  GetShoppingListItemsFilteredDocument,
-  type GetShoppingListItemsFilteredQuery,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import { SHOPPING_ITEMS_PAGE_SIZE } from '#features/shoppingList/hooks/shoppingItemsPage';
+  holdListsInReplica,
+  landLines,
+  landLists,
+  listLine,
+  type ListLine,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStoreModeCart } from '../useStoreModeCart';
-import { UseListCurrency_ListFragmentDoc } from '../useListCurrency.generated';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
 
 const mockClaimPurchased = jest.fn();
 const mockRecordPurchase = jest.fn();
-// What a refused tick runs to re-read the list.
-let mockRefetchOnRefusal: () => Promise<unknown> = async () => {};
 jest.mock('../mutations/useToggleShoppingItem', () => ({
-  useToggleShoppingItem: (options: { refetch: () => Promise<unknown> }) => {
-    mockRefetchOnRefusal = options.refetch;
-    return {
-      claimPurchased: (...args: unknown[]) => mockClaimPurchased(...args),
-      recordPurchase: (...args: unknown[]) => mockRecordPurchase(...args),
-    };
-  },
+  useToggleShoppingItem: () => ({
+    claimPurchased: (...args: unknown[]) => mockClaimPurchased(...args),
+    recordPurchase: (...args: unknown[]) => mockRecordPurchase(...args),
+  }),
 }));
+
+holdListsInReplica();
 
 const LIST = 'list-1';
 const JIF = { id: 'jif-creamy', conceptIds: ['peanut-butter'] };
@@ -44,18 +34,19 @@ interface LineSeed {
   unitId?: string;
 }
 
-const node = ({
-  id,
-  itemId,
-  itemName,
-  estimated = null,
-  suggested = null,
-  suggestedIn = 'USD',
-  unitId,
-}: LineSeed) => ({
-  __typename: 'ShoppingListItem',
-  id,
-  itemName,
+const node = (
+  {
+    id,
+    itemId,
+    itemName,
+    estimated = null,
+    suggested = null,
+    suggestedIn = 'USD',
+    unitId,
+  }: LineSeed,
+  bought: boolean,
+): ListLine => ({
+  ...listLine(id, itemName, { bought }),
   quantity: 2,
   unitName: 'jar',
   unit: unitId
@@ -66,86 +57,34 @@ const node = ({
         symbol: 'jar',
       })
     : null,
-  priceEstimate: { __typename: 'ShoppingListItemPriceEstimate', estimated },
+  priceEstimate: {
+    __typename: 'PriceEstimate',
+    estimated: estimated === null ? null : money(estimated),
+  },
   suggestedPrice:
     suggested === null
       ? null
       : {
           __typename: 'PriceSuggestion',
-          amount: suggested,
-          currency: { __typename: 'Currency', code: suggestedIn },
+          price: money(suggested, suggestedIn),
         },
   item: { __typename: 'Item', id: itemId },
 });
 
-const tabVariables = (isPurchased: boolean) => ({
-  id: LIST,
-  first: SHOPPING_ITEMS_PAGE_SIZE,
-  isPurchased,
-});
-
-/** The server's answer for one tab of the list. */
-const tabResponse = (isPurchased: boolean, lines: LineSeed[]) => ({
-  request: {
-    query: GetShoppingListItemsFilteredDocument,
-    variables: tabVariables(isPurchased),
-  },
-  result: {
-    data: {
-      shoppingList: {
-        __typename: 'ShoppingList',
-        id: LIST,
-        itemsConnection: {
-          __typename: 'ShoppingListItemConnection',
-          edges: lines.map((line, index) => ({
-            __typename: 'ShoppingListItemEdge',
-            cursor: `c-${index}`,
-            node: node(line),
-          })),
-        },
-      },
-    },
-  },
-});
-
-/** Writes one tab of the list the way store mode's own read left it. */
-function seedTab(
-  cache: ReturnType<typeof seedCache>,
-  isPurchased: boolean,
-  lines: LineSeed[],
-) {
-  const variables = tabVariables(isPurchased);
-  const completed = completeMockedResponse(tabResponse(isPurchased, lines))
-    .result as (vars: typeof variables) => {
-    data: Unmasked<GetShoppingListItemsFilteredQuery>;
-  };
-  seedQuery(cache, {
-    query: GetShoppingListItemsFilteredDocument,
-    variables,
-    data: completed(variables).data,
-  });
-}
-
-/** The list as the device holds it once store mode has read it. */
-const seedList = (cache: ReturnType<typeof seedCache>, currency = 'USD') =>
-  seedFragment(cache, {
-    fragment: UseListCurrency_ListFragmentDoc,
-    data: { __typename: 'ShoppingList', id: LIST, currency },
-  });
-
+/** The list as store mode holds it: its lines to buy and those in the cart. */
 function renderCart(
   toBuy: LineSeed[],
   inCart: LineSeed[] = [],
   scanned: Parameters<typeof useStoreModeCart>[1] = JIF,
   listCurrency = 'USD',
 ) {
-  const cache = seedCache([]);
-  seedTab(cache, false, toBuy);
-  seedTab(cache, true, inCart);
-  seedList(cache, listCurrency);
-  // No operation mocks: the hook must answer from the cache alone.
+  landLists([{ __typename: 'ShoppingList', id: LIST, currency: listCurrency }]);
+  landLines(LIST, [
+    ...toBuy.map(line => node(line, false)),
+    ...inCart.map(line => node(line, true)),
+  ]);
+  // No operation mocks: the hook answers from the rows alone.
   return renderHookWithApollo(() => useStoreModeCart(LIST, scanned), {
-    cache,
     operationMocks: [],
   });
 }
@@ -254,51 +193,5 @@ describe('useStoreModeCart', () => {
       { itemId: 'jif-creamy' },
     );
     expect(mockClaimPurchased).not.toHaveBeenCalled();
-  });
-
-  // Store mode loaded every line; a fetch through this read would page its
-  // lines back to the first page.
-  it('asks the network for neither tab when the app resyncs', async () => {
-    const cache = seedCache([]);
-    seedTab(cache, false, [
-      { id: 'pb', itemId: 'jif-creamy', itemName: 'Jif' },
-    ]);
-    seedTab(cache, true, []);
-    seedList(cache);
-    const { result } = renderHookWithApollo(
-      () => ({ cart: useStoreModeCart(LIST, JIF), client: useApolloClient() }),
-      { cache, operationMocks: [] },
-    );
-    expect(result.current.cart.line?.id).toBe('pb');
-
-    const resync = result.current.client.refetchQueries({ include: 'active' });
-    await resync;
-
-    expect(resync.queries).toHaveLength(0);
-  });
-
-  it('re-reads both tabs from the server after a refused tick', async () => {
-    const cache = seedCache([]);
-    seedTab(cache, false, [
-      { id: 'pb', itemId: 'jif-creamy', itemName: 'Jif' },
-    ]);
-    seedTab(cache, true, []);
-    seedList(cache);
-    const { result } = renderHookWithApollo(() => useStoreModeCart(LIST, JIF), {
-      cache,
-      operationMocks: [
-        tabResponse(false, []),
-        tabResponse(true, [
-          { id: 'pb', itemId: 'jif-creamy', itemName: 'Jif' },
-        ]),
-      ],
-    });
-    expect(result.current.inCart).toBe(false);
-
-    await act(async () => {
-      await mockRefetchOnRefusal();
-    });
-
-    expect(result.current.inCart).toBe(true);
   });
 });

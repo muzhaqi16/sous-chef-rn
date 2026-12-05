@@ -11,15 +11,16 @@ import { FlashList } from '@shopify/flash-list';
 import { makeCache } from '#apollo/cache';
 import { isRecord } from '#utils/isRecord';
 import {
+  landListSeed,
   recordMock,
   renderWithApollo,
-  seedQuery,
+  seedAccount,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import { homesWithRole } from '#/test-utils/fixtures/homeFixtures';
-import { pantryData } from '#/test-utils/fixtures/pantryFixtures';
+import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { Telemetry } from '#services/telemetry';
@@ -28,12 +29,8 @@ import {
   ExternalSource,
   FeatureFlagName,
   Intolerance,
-  MembershipRole,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
-import { GetHomesDocument } from '#operations/home/home.generated';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
-import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import {
   CatalogRecipesByIngredientsDocument,
@@ -64,6 +61,7 @@ import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStor
 import { RecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
 import { kitTestIDs } from '#components/testIDs';
 import { RecipeMain } from '../RecipeMain';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // Navigation is the boundary: no navigator, so the tab counts as focused.
@@ -146,12 +144,8 @@ const randomAnswer = (
   nodes: CatalogNode[],
 ): MockDataFor<typeof RandomCatalogRecipesDocument> => ({
   randomCatalogRecipes: {
-    __typename: 'CatalogRecipeConnection',
-    edges: nodes.map(node => ({
-      __typename: 'CatalogRecipeEdge',
-      cursor: node.providerRecipeId,
-      node,
-    })),
+    __typename: 'CatalogRecipeDraw',
+    recipes: nodes,
     catalogAvailable: true,
   },
 });
@@ -160,30 +154,24 @@ const pantryAnswer = (
   nodes: CatalogNode[],
 ): MockDataFor<typeof CatalogRecipesByIngredientsDocument> => ({
   catalogRecipesByIngredients: {
-    __typename: 'CatalogRecipeMatchConnection',
-    edges: nodes.map(node => ({
-      __typename: 'CatalogRecipeMatchEdge',
-      cursor: node.providerRecipeId,
+    __typename: 'CatalogRecipeMatches',
+    matches: nodes.map(node => ({
+      __typename: 'CatalogRecipeMatch',
       usedIngredientCount: 2,
       missedIngredientCount: 1,
-      node,
+      recipe: node,
     })),
     catalogAvailable: true,
   },
 });
 
-type Restriction = NonNullable<
-  NonNullable<
-    NonNullable<
-      MockDataFor<typeof GetDietaryProfileDocument>['me']
-    >['dietaryProfile']
-  >['restrictions']
->[number];
 type FlagState = NonNullable<
-  MockDataFor<typeof MyFeatureFlagsDocument>['myFeatureFlags']
+  NonNullable<MockDataFor<typeof MyFeatureFlagsDocument>['me']>['featureFlags']
 >[number];
 
 let log = operationLog();
+
+holdListsInReplica();
 
 interface Visit {
   /** What the pantry holds; none means an empty pantry and random recipes. */
@@ -203,7 +191,7 @@ interface Visit {
   answers?: ReturnType<typeof recordMock>[];
   /** Answers to discovery's later reads; the first read is answered once. */
   then?: ReturnType<typeof recordMock>[];
-  /** The dietary profile's read is held until released. */
+  /** The account's row lands only when released. */
   profileHeld?: boolean;
 }
 
@@ -219,20 +207,7 @@ async function openRecipes({
   profileHeld = false,
 }: Visit = {}) {
   const cache = makeCache();
-  // The app reads the homes before any tab mounts; the tabs read them cache-only.
-  seedQuery(cache, {
-    query: GetHomesDocument,
-    data: homesWithRole(
-      [
-        {
-          id: 'h1',
-          name: 'Home',
-          pantries: [{ id: 'p1', name: 'Kitchen', isDefault: true }],
-        },
-      ],
-      MembershipRole.Owner,
-    ),
-  });
+  holdHomes([{ id: 'h1', name: 'Home', pantries: ['p1'] }], ME);
   const discovery =
     pantry.length > 0
       ? recordMock(CatalogRecipesByIngredientsDocument, {
@@ -245,50 +220,47 @@ async function openRecipes({
           held,
           maxUsageCount: then.length > 0 ? 1 : undefined,
         });
-  const pantryRead = recordMock(GetPantryDocument, {
-    data: pantryData({
-      id: 'p1',
-      name: 'Kitchen',
-      items: pantry.map((itemName, index) => ({
-        id: `item-${index}`,
-        itemName,
+  landPantry({
+    id: 'p1',
+    name: 'Kitchen',
+    isDefault: true,
+    items: pantry.map((itemName, index) => ({
+      id: `item-${index}`,
+      itemName,
+    })),
+  });
+  // The account's feed lands its row and its restrictions' rows, each added
+  // a second after the one before it.
+  const accountLands = () => {
+    landListSeed(
+      [
+        ...(profile.diets ?? []).map(diet => ({
+          id: `diet-${diet}`,
+          diet,
+          intolerance: null,
+        })),
+        ...(profile.intolerances ?? []).map(intolerance => ({
+          id: `intolerance-${intolerance}`,
+          diet: null,
+          intolerance,
+        })),
+      ].map((restriction, index) => ({
+        __typename: 'DietaryRestriction',
+        ...restriction,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
       })),
-    }),
-    maxUsageCount: 10,
-  });
-  const profileRead = recordMock(GetDietaryProfileDocument, {
-    held: profileHeld,
-    data: {
-      me: {
-        __typename: 'User',
-        id: ME,
-        dietaryProfile: {
-          __typename: 'DietaryProfile',
-          id: 'profile-1',
-          userId: ME,
-          maxCookTimeMinutes: profile.maxCookTimeMinutes ?? null,
-          restrictions: [
-            ...(profile.diets ?? []).map(
-              (diet): Restriction => ({
-                __typename: 'DietaryRestriction',
-                id: `diet-${diet}`,
-                diet,
-                intolerance: null,
-              }),
-            ),
-            ...(profile.intolerances ?? []).map(
-              (intolerance): Restriction => ({
-                __typename: 'DietaryRestriction',
-                id: `intolerance-${intolerance}`,
-                diet: null,
-                intolerance,
-              }),
-            ),
-          ],
-        },
+    );
+    seedAccount({
+      id: ME,
+      dietaryProfile: {
+        __typename: 'DietaryProfile',
+        id: 'profile-1',
+        maxCookTimeMinutes: profile.maxCookTimeMinutes ?? null,
       },
-    },
-  });
+    });
+  };
+  if (!profileHeld) accountLands();
+  const profileRead = { release: () => act(() => accountLands()) };
   renderWithApollo(
     <TabBarActionsProvider>
       <TabBar />
@@ -301,25 +273,26 @@ async function openRecipes({
         ...answers.map(answer => answer.mock),
         discovery.mock,
         ...then.map(answer => answer.mock),
-        pantryRead.mock,
-        profileRead.mock,
         recordMock(MyFeatureFlagsDocument, {
           data: {
-            myFeatureFlags: flags.map(
-              (flag): FlagState => ({
-                __typename: 'FeatureFlagState',
-                flag,
-                enabled: true,
-              }),
-            ),
+            me: {
+              __typename: 'User',
+              id: 'user-1',
+              featureFlags: flags.map(
+                (flag): FlagState => ({
+                  __typename: 'FeatureFlagState',
+                  flag,
+                  enabled: true,
+                }),
+              ),
+            },
           },
         }).mock,
       ],
     },
   );
   if (profileHeld) {
-    // Discovery waits for the pantry, so with it in, only the profile holds it.
-    await log.landed(GetPantryDocument);
+    // The pantry is held, so only the profile holds discovery back.
     await act(async () => undefined);
     return { cache, discovery, profileRead };
   }
@@ -328,7 +301,6 @@ async function openRecipes({
       ? CatalogRecipesByIngredientsDocument
       : RandomCatalogRecipesDocument,
   );
-  await log.landed(GetDietaryProfileDocument);
   if (!held) {
     await log.landed(
       pantry.length > 0
@@ -380,10 +352,10 @@ const searchAnswer = (
     catalogAvailable = true,
   }: { hasNextPage?: boolean; catalogAvailable?: boolean } = {},
 ): MockDataFor<typeof SearchRecipesDocument> => ({
-  findRecipes: {
-    __typename: 'RecipeSearchConnection',
+  searchRecipes: {
+    __typename: 'RecipeSearchNodeConnection',
     edges: names.map((name, index) => ({
-      __typename: 'RecipeSearchEdge',
+      __typename: 'RecipeSearchNodeEdge',
       cursor: `c-${index}`,
       node: {
         __typename: 'Recipe',
@@ -395,7 +367,6 @@ const searchAnswer = (
         totalTimeMinutes: 20,
         diets: [],
         freeOf: [],
-        isSaved: false,
       },
     })),
     pageInfo: {
@@ -881,6 +852,9 @@ describe('captures', () => {
       flags: [FeatureFlagName.RecipeCaptureUrl],
       answers: [recordMock(RecipeCaptureDocument, { held: true })],
     });
+
+    // The rows show once the flag's answer lands, which the opener does not wait for.
+    await act(() => log.answered(MyFeatureFlagsDocument));
 
     expect(
       screen.getByText(

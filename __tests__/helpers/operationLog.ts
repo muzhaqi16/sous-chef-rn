@@ -87,5 +87,21 @@ export function operationLog() {
         await until('answered', document, nth);
       });
     },
+    /**
+     * Waits inside `act` until every request of the operation sent so far is
+     * answered and its rendering sends no other. A read whose entity a sibling
+     * read writes while it is in flight is sent again once it answers (Apollo
+     * repairs the partial result), so its first answer is not its last.
+     */
+    settled: async (document: DocumentNode) => {
+      const sent = () =>
+        counts.get(`requested:${operationNameOf(document)}`) ?? 0;
+      for (let seen = sent(); ; seen = sent()) {
+        await act(async () => {
+          await until('answered', document, seen);
+        });
+        if (sent() === seen) return;
+      }
+    },
   };
 }

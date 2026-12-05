@@ -1,4 +1,6 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { recipeDinner } from '#/test-utils/fixtures/mealPlanFixtures';
 import type { ActiveMealPlan } from '../useActiveMealPlan';
 import { useMealPlanItemHandlers } from '../useMealPlanItemHandlers';
 
@@ -11,32 +13,25 @@ jest.mock('#features/mealPlan/hooks/useMealPlanItemActions', () => ({
   }),
 }));
 
-type PlanItem = ActiveMealPlan['itemDetails'][number];
+/** A recipe meal on the plan, at the version its row holds. */
+const recipeMeal = (version: number) =>
+  recipeDinner({ id: 'mpi-1', version, cookingLogId: null });
 
-/** A recipe meal on the plan, at the version the plan last read. */
-const recipeMeal = (version: number): PlanItem =>
-  ({
-    id: 'mpi-1',
-    version,
-    servings: 2,
-    cookingLogId: null,
-    recipe: { id: 'recipe-1', name: 'Chili', servings: 4 },
-  } as Partial<PlanItem> as PlanItem);
-
-const planWith = (item: PlanItem): ActiveMealPlan =>
+const planWith = (meal: ReturnType<typeof recipeMeal>): ActiveMealPlan =>
   ({
     activePlanId: 'plan-1',
-    itemDetails: [item],
+    mealPlan: null,
+    meals: [meal],
   } as Partial<ActiveMealPlan> as ActiveMealPlan);
 
 const sheets = { active: null, open: jest.fn(), close: jest.fn() };
 
-// The cook's version is the meal's as the plan now holds it: a conflict
-// refetches the plan, and the next confirm must send what it brought.
+// The cook's version is the meal's as its row now holds it: after a conflict
+// the feed brings the newer row, and the next confirm must send it.
 describe('useMealPlanItemHandlers', () => {
   it('cooks the meal at the version the plan holds now, not when it opened', () => {
     let plan = planWith(recipeMeal(2));
-    const { result, rerender } = renderHook(() =>
+    const { result, rerender } = renderHookWithApollo(() =>
       useMealPlanItemHandlers({ plan, selectedDate: new Date(), sheets }),
     );
 

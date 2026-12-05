@@ -7,7 +7,7 @@ import { useRef } from 'react';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import type { RemoveRowsInputs } from '#entities/shoppingList/localWrites';
-import { removeItemsFromShoppingListWrite } from '#features/shoppingList/offline/localWrites';
+import { bulkRemoveItemsFromShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 
 // The hook only reads `id` and the array length from the item lists.
 interface ClearableItem {
@@ -28,7 +28,7 @@ export function useClearShoppingListItems({
   const { t } = useTranslation();
   const isClearingRef = useRef(false);
 
-  const clear = useLocalWrite(removeItemsFromShoppingListWrite, {
+  const clear = useLocalWrite(bulkRemoveItemsFromShoppingListWrite, {
     fallback: t('shoppingListScreens.failedToClear'),
   });
 

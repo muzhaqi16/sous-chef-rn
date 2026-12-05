@@ -1,40 +1,29 @@
-/**
- * Local-first: the flip and its connection move are held until the server
- * answers. `purchaseInfo` goes through `writePurchaseInfo`, never `cache.modify`
- * (write-time invariant).
- */
+/** Local-first: the flip is held on the line's row until the server answers. */
 
-import { useApolloClient } from '@apollo/client/react';
-import {
-  GetShoppingListItemsFilteredDocument,
-  type GetShoppingListItemsFilteredQuery,
-  type GetShoppingListItemsFilteredQueryVariables,
-} from '#features/shoppingList/graphql/shoppingList.generated';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
-import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
-import {
-  UseToggleShoppingItem_ItemFragmentDoc,
-  type UseToggleShoppingItem_ItemFragment,
-} from './useToggleShoppingItem.generated';
+import { useLineSnapshot } from '#features/shoppingList/offline/useLineSnapshot';
 import { appliedPayload } from '#utils/errors/mutationPayload';
-import { SHOPPING_ITEMS_PAGE_SIZE } from '#features/shoppingList/hooks/shoppingItemsPage';
 import type { PurchasedItemInput } from '#graphql/generated/schemaTypes';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
+import { startSpan } from '#utils/measureMarks';
+import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { usePreferredCurrency } from '#domain/money';
 
 interface UseToggleShoppingItemOptions {
   listId: string | null | undefined;
-  refetch: () => Promise<unknown>;
 }
 
 export function useToggleShoppingItem({
   listId,
-  refetch,
 }: UseToggleShoppingItemOptions) {
-  const client = useApolloClient();
+  const readLine = useLineSnapshot();
   const { t } = useTranslation();
+  // A price paid off the list is in the list's currency.
+  const listCurrency = useListCurrency(listId);
+  const preferred = usePreferredCurrency();
 
   // An API unreachable while "online" queues for replay rather than raising a
   // blocking error. The server does not hold an update carrying only
@@ -64,48 +53,13 @@ export function useToggleShoppingItem({
   ) => {
     if (!listId) return unsent();
 
-    const cacheId = client.cache.identify({
-      __typename: 'ShoppingListItem',
-      id: itemId,
-    });
-    if (!cacheId) return unsent();
-
-    const snapshot =
-      client.cache.readFragment<UseToggleShoppingItem_ItemFragment>({
-        id: cacheId,
-        fragment: UseToggleShoppingItem_ItemFragmentDoc,
-        fragmentName: 'useToggleShoppingItem_item',
-        optimistic: true,
-      });
+    const snapshot = readLine(itemId);
     if (!snapshot) return unsent();
 
-    const previousIsPurchased = snapshot.purchaseInfo.isPurchased;
+    const previousIsPurchased = snapshot.isPurchased;
     const newStatus = wanted ?? !previousIsPurchased;
+    startSpan(`${newStatus ? 'bought' : 'toBuy'}:${itemId}`);
 
-    // Depletion recovery: an empty source connection with totalCount > 0 means
-    // the server holds unfetched items for the tab we toggled FROM.
-    const recoverDepletedTab = () => {
-      const sourceQuery = client.cache.readQuery<
-        GetShoppingListItemsFilteredQuery,
-        GetShoppingListItemsFilteredQueryVariables
-      >({
-        query: GetShoppingListItemsFilteredDocument,
-        variables: {
-          id: listId,
-          first: SHOPPING_ITEMS_PAGE_SIZE,
-          isPurchased: previousIsPurchased,
-        },
-        optimistic: true,
-      });
-      const conn = sourceQuery?.shoppingList?.itemsConnection;
-      if (conn && conn.edges.length === 0 && (conn.totalCount ?? 0) > 0) {
-        void refetch().catch(error =>
-          errorService.reportError(error, {
-            operation: 'ToggleShoppingItem.refetch',
-          }),
-        );
-      }
-    };
     const inputs: UpdateRowInputs = {
       purchase: {
         listId,
@@ -127,12 +81,6 @@ export function useToggleShoppingItem({
         },
       },
       inputs,
-      {
-        run: (mutate, write) => {
-          const options = { ...write, onCompleted: recoverDepletedTab };
-          return mutate(options);
-        },
-      },
     );
     if (settled.status === 'failed') return false;
     // Queued is not a failure: the flip stands and replays.
@@ -160,19 +108,7 @@ export function useToggleShoppingItem({
   ) => {
     if (!listId) return unsent();
 
-    const cacheId = client.cache.identify({
-      __typename: 'ShoppingListItem',
-      id: itemId,
-    });
-    if (!cacheId) return unsent();
-
-    const snapshot =
-      client.cache.readFragment<UseToggleShoppingItem_ItemFragment>({
-        id: cacheId,
-        fragment: UseToggleShoppingItem_ItemFragmentDoc,
-        fragmentName: 'useToggleShoppingItem_item',
-        optimistic: true,
-      });
+    const snapshot = readLine(itemId);
     if (!snapshot) return unsent();
 
     const inputs: UpdateRowInputs = {
@@ -189,7 +125,10 @@ export function useToggleShoppingItem({
             isPurchased: true,
             purchasedQuantity: amounts.purchasedQuantity,
             ...(amounts.purchasedPrice != null && {
-              purchasedPrice: amounts.purchasedPrice,
+              purchasedPrice: {
+                amount: amounts.purchasedPrice,
+                currencyCode: listCurrency ?? preferred,
+              },
             }),
             ...(bought && { purchasedItem: bought }),
           },

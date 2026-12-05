@@ -2,15 +2,17 @@
 import React from 'react';
 import { GraphQLError } from 'graphql';
 import { act, screen, userEvent } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
 import { t } from '#i18n';
 import {
   renderWithApollo,
   type MockDataFor,
   type MockedResponse,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  landListRows,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { drainTimers } from '#/test-utils/drainTimers';
 import {
   NotificationCategory,
@@ -19,9 +21,9 @@ import {
   Priority,
 } from '#graphql/generated/schemaTypes';
 import {
-  UseNotificationsOnLaunch_NotificationFragmentDoc,
-  type UseNotificationsOnLaunch_NotificationFragment,
-} from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
+  NOTIFICATION_TABLE,
+  type NotificationRow,
+} from '#entities/user/accountRows.generated';
 import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
 import { RecommendedRecipeDocument } from '#features/recipes/ui/useRecommendedRecipes.generated';
 import { NotificationDetailScreen } from '../NotificationDetailScreen';
@@ -67,15 +69,14 @@ type DetailRoute = React.ComponentProps<
 
 type DetailParams = DetailRoute['params'];
 
-type ServerRow = UseNotificationsOnLaunch_NotificationFragment;
+type ServerRow = NotificationRow;
 
 const makeRoute = (params: Partial<DetailParams> = {}): DetailRoute => ({
   params: params as DetailParams,
 });
 
-/** The row as the server sends it; the feed reads it through this fragment. */
+/** The row as the account's feed lands it. */
 const serverRow = (overrides: Partial<ServerRow>): ServerRow => ({
-  __typename: 'Notification',
   id: 'n-1',
   type: NotificationType.ListUpdated,
   isAuthoredContent: false,
@@ -83,8 +84,11 @@ const serverRow = (overrides: Partial<ServerRow>): ServerRow => ({
   priority: Priority.Normal,
   title: null,
   message: null,
-  payload: {},
-  data: null,
+  data: {
+    __typename: 'ListUpdatedNotificationData',
+    listName: 'Groceries',
+    eventType: 'complete',
+  },
   category: NotificationCategory.Pantry,
   sentAt: '2026-01-01T00:00:00Z',
   expiresAt: null,
@@ -96,33 +100,28 @@ const serverRow = (overrides: Partial<ServerRow>): ServerRow => ({
   ...overrides,
 });
 
-// The server's English rides along on the fragment, as it does on the wire.
+// The server's English rides along on the row, as it does on the wire.
 const makeNotification = (
   type: NotificationType,
   data: ServerRow['data'],
   server: { title: string; message: string },
 ): ServerRow => serverRow({ type, data, ...server });
 
+const land = (row: ServerRow) =>
+  landListRows([{ table: NOTIFICATION_TABLE.name, row: { ...row } }]);
+
 /**
- * The feed's row in the cache, and the screen opened on its id alone, as a
+ * The feed's row on the device, and the screen opened on its id alone, as a
  * push and the list both open it.
  */
 const openOn = (
   row: ServerRow,
-  options: {
-    cache?: InMemoryCache;
-    operationMocks?: ReadonlyArray<MockedResponse>;
-  } = {},
+  options: { operationMocks?: ReadonlyArray<MockedResponse> } = {},
 ) => {
-  const cache = options.cache ?? makeCache();
-  seedFragment(cache, {
-    fragment: UseNotificationsOnLaunch_NotificationFragmentDoc,
-    fragmentName: 'useNotificationsOnLaunch_notification',
-    data: row,
-  });
+  land(row);
   return renderWithApollo(
     <NotificationDetailScreen route={makeRoute({ id: row.id })} />,
-    { cache, operationMocks: options.operationMocks },
+    { operationMocks: options.operationMocks },
   );
 };
 
@@ -138,9 +137,11 @@ const milkExpiring: ServerRow['data'] = {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 
@@ -202,19 +203,23 @@ describe('NotificationDetailScreen', () => {
     expect(screen.queryByText(server.message)).toBeNull();
   });
 
-  it('falls back to generic copy, not the server text, for a row with no data', () => {
+  it('falls back to generic copy, not the server text, for data naming no list', () => {
     const server = {
       title: 'Announcement',
       message: 'A message an administrator typed',
     };
     const notification = makeNotification(
       NotificationType.ListUpdated,
-      null,
+      {
+        __typename: 'ListUpdatedNotificationData',
+        listName: '',
+        eventType: 'complete',
+      },
       server,
     );
     openOn(notification);
-    expect(screen.getByText('Shopping list updated')).toBeTruthy();
-    expect(screen.getByText('A shared shopping list has changes')).toBeTruthy();
+    expect(screen.getByText('Shopping list completed')).toBeTruthy();
+    expect(screen.getByText('A shared shopping list is complete')).toBeTruthy();
     expect(screen.queryByText(server.message)).toBeNull();
   });
 
@@ -223,7 +228,10 @@ describe('NotificationDetailScreen', () => {
       isAuthoredContent: true,
       title: 'Scheduled maintenance',
       message: 'The app is read-only on Sunday morning.',
-      payload: { details: 'From 6 to 8 AM.' },
+      data: {
+        __typename: 'AuthoredNotificationData',
+        details: 'From 6 to 8 AM.',
+      },
     });
     openOn(notification);
     expect(
@@ -257,18 +265,11 @@ describe('NotificationDetailScreen', () => {
 
     // The screen reads the row live: what the server says now reaches it.
     it('is withdrawn when the server stops naming the stack while the screen is open', async () => {
-      const cache = makeCache();
-      const write = (row: ServerRow) =>
-        seedFragment(cache, {
-          fragment: UseNotificationsOnLaunch_NotificationFragmentDoc,
-          fragmentName: 'useNotificationsOnLaunch_notification',
-          data: row,
-        });
-      openOn(reminder('s-1'), { cache });
+      openOn(reminder('s-1'));
       expect(screen.getByText(takeAction)).toBeTruthy();
 
       act(() => {
-        write(reminder(null));
+        land(reminder(null));
       });
 
       await drainTimers();

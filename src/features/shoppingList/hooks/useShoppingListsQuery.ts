@@ -1,23 +1,9 @@
-import { useQuery } from '@apollo/client/react';
 import {
-  GetShoppingListsLiteDocument,
-  type GetShoppingListsLiteQuery,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import { extractNodes } from '#utils/connectionUtils';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { errorService } from '#services/errorService';
-import { isAbortError } from '#features/shoppingList/utils/abort';
+  useRowShoppingLists,
+  type ListedShoppingList,
+} from '#features/shoppingList/offline/useRowListReads';
 
-type ShoppingListEdge = NonNullable<
-  GetShoppingListsLiteQuery['shoppingLists']['edges']
->[number];
-export type ShoppingListFromQuery = NonNullable<
-  NonNullable<ShoppingListEdge>['node']
->;
-
-// Every reader of `Query.shoppingLists` asks for this page: `first` is not a
-// key argument, so a smaller page read first answers the overview offline.
-export const SHOPPING_LISTS_PAGE_SIZE = 50;
+export type ShoppingListFromQuery = ListedShoppingList;
 
 /**
  * List METADATA only — no items, collaborators or home membership, which come
@@ -25,40 +11,12 @@ export const SHOPPING_LISTS_PAGE_SIZE = 50;
  * user has, home-based and personal; `useShoppingListSelection` narrows it.
  */
 export function useShoppingListsQuery() {
-  const { data, previousData, loading, error, refetch } = useQuery(
-    GetShoppingListsLiteDocument,
-    {
-      variables: { first: SHOPPING_LISTS_PAGE_SIZE },
-    },
-  );
-
-  useApolloErrorLogger(GetShoppingListsLiteDocument, error);
-
-  const refetchLists = async () => {
-    try {
-      await refetch();
-    } catch (refetchError) {
-      if (isAbortError(refetchError)) return;
-      errorService.reportError(refetchError, {
-        operation: 'ShoppingListsQuery.refetch',
-      });
-    }
-  };
-
-  // Falls back to the previous result so a failed refetch keeps the lists on screen.
-  const currentNodes = extractNodes(data?.shoppingLists);
-  const previousNodes = extractNodes(previousData?.shoppingLists);
-  const lists: ShoppingListFromQuery[] =
-    currentNodes.length > 0 ? currentNodes : previousNodes;
-
+  const { lists, loading, held, refetch } = useRowShoppingLists(true);
   return {
     lists,
     loading,
-    error,
-    // `data !== undefined` — a response arrived, empty or not. `previousData`
-    // counts too: a failed refetch over lists we already have is not "we never
-    // got an answer".
-    hasResult: data !== undefined || previousData !== undefined,
-    refetch: refetchLists,
+    error: undefined,
+    hasResult: held || lists.length > 0,
+    refetch,
   };
 }

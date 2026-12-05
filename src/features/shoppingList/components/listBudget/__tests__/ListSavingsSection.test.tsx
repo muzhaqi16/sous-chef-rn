@@ -18,6 +18,7 @@ import {
   savingsAnswer,
   type SavingsAnswer,
 } from '#/test-utils/fixtures/listSavingsFixtures';
+import { money } from '#/test-utils/fixtures/money';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -36,9 +37,9 @@ jest.mock('#hooks/settings/useReadingSystem', () => ({
 const VARIABLES = { listId: 'list-1' };
 
 const answer = savingsAnswer([
-  candidate(GIANT_EAGLE, { isTarget: true, total: 60 }),
+  candidate(GIANT_EAGLE, { isTarget: true, total: money(60) }),
   candidate(ALDI, {
-    total: 52,
+    total: money(52),
     savingVsTarget: saving(8, 7),
     standIn: {
       __typename: 'PriceStandIn',
@@ -46,7 +47,10 @@ const answer = savingsAnswer([
       store: { __typename: 'Store', id: 's-aldi-w', name: 'ALDI Wilkinsburg' },
     },
   }),
-  candidate(KROGER, { total: 58.8, savingVsTarget: saving(1.2, 9, true) }),
+  candidate(KROGER, {
+    total: money(58.8),
+    savingVsTarget: saving(1.2, 9, true),
+  }),
   candidate(
     { __typename: 'Store', id: 's-iga', name: 'IGA', address: null },
     {

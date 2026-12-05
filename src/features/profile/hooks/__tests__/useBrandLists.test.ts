@@ -1,15 +1,19 @@
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { toastService } from '#services/toastService';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   AddBrandToListDocument,
-  BrandListsDocument,
   CreateBrandListDocument,
   DeleteBrandListDocument,
   RemoveBrandFromListDocument,
@@ -22,29 +26,29 @@ jest.mock('#utils/generateEntityId', () => ({
 }));
 
 const BOYCOTT = {
+  __typename: 'BrandList',
   id: 'list-boycott',
   name: 'Boycott',
   enabled: true,
   version: 2,
   entries: [
     {
+      __typename: 'BrandListEntry',
       id: 'entry-soda',
       reason: 'parent company',
       version: 1,
-      brand: { id: 'brand-soda', name: 'SodaCo' },
+      brand: { __typename: 'Brand', id: 'brand-soda', name: 'SodaCo' },
     },
   ],
 };
 const AVOID = {
+  __typename: 'BrandList',
   id: 'list-avoid',
   name: 'Avoid',
   enabled: false,
   version: 1,
   entries: [],
 };
-
-const listsMock = () =>
-  recordMock(BrandListsDocument, { data: { brandLists: [BOYCOTT, AVOID] } });
 
 const refused = (field: string) => ({
   [field]: {
@@ -54,9 +58,12 @@ const refused = (field: string) => ({
   },
 });
 
+/** The hook over the account's two lists, as its feed lands them. */
 async function renderLists(...writes: ReturnType<typeof recordMock>[]) {
+  landListSeed([BOYCOTT, AVOID]);
+  seedAccount({ id: 'user-1' });
   const rendered = renderHookWithApollo(() => useBrandLists(), {
-    operationMocks: [listsMock().mock, ...writes.map(write => write.mock)],
+    operationMocks: writes.map(write => write.mock),
   });
   await drainTimers();
   expect(rendered.result.current.lists).toHaveLength(2);
@@ -68,9 +75,11 @@ const listOf = (lists: ReturnType<typeof useBrandLists>['lists'], id: string) =>
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 
@@ -85,7 +94,9 @@ describe('useBrandLists', () => {
   it('reads the user’s own lists, each with its brands and notes', async () => {
     const { result } = await renderLists();
 
+    // By name: neither row carries when it was made.
     expect(result.current.lists).toEqual([
+      { id: 'list-avoid', name: 'Avoid', enabled: false, brands: [] },
       {
         id: 'list-boycott',
         name: 'Boycott',
@@ -99,7 +110,6 @@ describe('useBrandLists', () => {
           },
         ],
       },
-      { id: 'list-avoid', name: 'Avoid', enabled: false, brands: [] },
     ]);
   });
 
@@ -114,7 +124,6 @@ describe('useBrandLists', () => {
             name: 'Snacks',
             enabled: true,
             version: 1,
-            entries: [],
           },
         },
       },
@@ -252,28 +261,8 @@ describe('useBrandLists', () => {
 
     await drained(() => result.current.deleteList('list-boycott'));
     expect(result.current.lists.map(list => list.id)).toEqual([
-      'list-boycott',
       'list-avoid',
+      'list-boycott',
     ]);
-  });
-
-  // The scan card mounts per scan: one read of the lists serves the next.
-  it('asks once across scans when read cache-first', async () => {
-    const cache = makeCache();
-    const lists = listsMock();
-    const mount = () =>
-      renderHookWithApollo(
-        () => useBrandLists({ fetchPolicy: 'cache-first' }),
-        { cache, operationMocks: [lists.mock] },
-      );
-
-    const first = mount();
-    await drainTimers();
-    expect(first.result.current.lists).toHaveLength(2);
-    first.unmount();
-    const second = mount();
-
-    expect(second.result.current.lists).toHaveLength(2);
-    expect(lists.fired).toHaveLength(1);
   });
 });

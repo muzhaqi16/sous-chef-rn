@@ -1,3 +1,4 @@
+import { useStackFragment } from './useStackFragment';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import { pantrySwipeActions } from './pantrySwipeActions';
 import React from 'react';
@@ -11,7 +12,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useRecyclingState } from '@shopify/flash-list';
-import { useFragment } from '@apollo/client/react';
 import { useIncompleteCellReport } from '#hooks/apollo/useIncompleteCellReport';
 import { BaseItemCard } from '#features/pantry/components/BaseItemCard/BaseItemCard';
 import { CardLeftSlot } from '#features/pantry/components/BaseItemCard/CardLeftSlot';
@@ -123,10 +123,10 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
     data: pantryItem,
     complete,
     missing,
-  } = useFragment({
+  } = useStackFragment({
     fragment: PantryItemCard_PantryItemFragmentDoc,
     fragmentName: 'PantryItemCard_pantryItem',
-    from: { __typename: 'PantryItem', id: pantryItemId },
+    id: pantryItemId,
   });
   useIncompleteCellReport('PantryItemCard_pantryItem', missing);
 

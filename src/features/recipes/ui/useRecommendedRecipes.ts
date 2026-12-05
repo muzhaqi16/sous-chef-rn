@@ -1,17 +1,21 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
-import type { RecommendedRecipeCard_RecipeFragmentDoc } from './RecommendedRecipeCard.generated';
+import { rowFirst, useRecipeStanding } from '#entities/recipe/heldRecipes';
+import type { RecipeRow } from '#entities/recipe/recipeRows.generated';
 import { RecommendedRecipeDocument } from './useRecommendedRecipes.generated';
 
 /** The API recommends at most three (`RECOMMENDATIONS_SHOWN` in its summaries). */
 export const RECOMMENDED_RECIPES_SHOWN = 3;
 
+/** A recommended recipe as its card shows it. */
+export type RecommendedRecipe = Pick<
+  RecipeRow,
+  'id' | 'name' | 'imageUrl' | 'servings' | 'totalTimeMinutes'
+>;
+
 export interface RecommendedRecipeReading {
-  /** As its card shows it; undefined until read, or when the read failed. */
-  recipe:
-    | FragmentType<typeof RecommendedRecipeCard_RecipeFragmentDoc>
-    | undefined;
-  /** The API answered that it does not exist: deleted or unpublished since. */
+  /** As it is now; undefined until read, or when the read failed. */
+  recipe: RecommendedRecipe | undefined;
+  /** Deleted or unpublished since, or removed on this device. */
   gone: boolean;
 }
 
@@ -19,15 +23,18 @@ export interface RecommendedRecipeReading {
 // offline read would take it for a recipe that is gone. Each recipe is its own
 // read, so its error is its own.
 const useReading = (id: string | undefined): RecommendedRecipeReading => {
+  const standing = useRecipeStanding(id ?? null);
   const { data, error } = useQuery(
     RecommendedRecipeDocument,
-    id
+    id && standing === null
       ? { variables: { id }, errorPolicy: 'none', refetchOn: false }
       : skipToken,
   );
+  const answered = standing === null ? data?.recipe : undefined;
+  const recipe = rowFirst<RecommendedRecipe>(standing, answered);
   return {
-    recipe: data?.recipe ?? undefined,
-    gone: data?.recipe === null && !error,
+    recipe: recipe ?? undefined,
+    gone: standing === 'removed' || (answered === null && !error),
   };
 };
 

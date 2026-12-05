@@ -1,66 +1,27 @@
 import { renderHook } from '@testing-library/react-native';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
-import type { getMealPlanPermissions } from '#features/mealPlan/utils/mealPlanPermissions';
+import { useStore } from '#store';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useMealPlanPermissions } from '../useMealPlanPermissions';
 
-jest.mock('#features/mealPlan/utils/mealPlanPermissions', () => ({
-  getMealPlanPermissions: jest.fn(
-    (
-      mealPlan: Parameters<typeof getMealPlanPermissions>[0],
-      userId: string | undefined,
-    ) => {
-      // Simplified permission logic for testing
-      if (!mealPlan.homeId) {
-        return {
-          canEdit: true,
-          canDelete: true,
-          canDuplicate: true,
-          canGenerateShoppingList: true,
-          canSaveAsTemplate: true,
-        };
-      }
-      if (mealPlan.user?.id === userId) {
-        return {
-          canEdit: true,
-          canDelete: true,
-          canDuplicate: true,
-          canGenerateShoppingList: true,
-          canSaveAsTemplate: true,
-        };
-      }
-      const role = mealPlan.home?.myMembership?.role;
-      if (role === 'GUEST') {
-        return {
-          canEdit: false,
-          canDelete: false,
-          canDuplicate: false,
-          canGenerateShoppingList: true,
-          canSaveAsTemplate: false,
-        };
-      }
-      if (!role) {
-        return {
-          canEdit: false,
-          canDelete: false,
-          canDuplicate: false,
-          canGenerateShoppingList: false,
-          canSaveAsTemplate: false,
-        };
-      }
-      return {
-        canEdit: true,
-        canDelete: true,
-        canDuplicate: true,
-        canGenerateShoppingList: true,
-        canSaveAsTemplate: true,
-      };
-    },
-  ),
-}));
+holdListsInReplica();
 
 beforeEach(() => {
-  jest.clearAllMocks();
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'member@example.com',
+      emailVerified: true,
+      onBoarded: true,
+    },
+  });
 });
+
+/** The viewer's role in `home-1`, as the device holds it. */
+const inHome = (role: MembershipRole) => {
+  holdHomes([{ id: 'home-1', name: 'Home', role }]);
+};
 
 describe('useMealPlanPermissions', () => {
   it('returns all false when mealPlan is null', () => {
@@ -77,10 +38,7 @@ describe('useMealPlanPermissions', () => {
 
   it('returns full permissions for personal plan (no homeId)', () => {
     const { result } = renderHook(() =>
-      useMealPlanPermissions({
-        homeId: null,
-        user: { id: 'user-1' },
-      }),
+      useMealPlanPermissions({ homeId: null, user: { id: 'other-user' } }),
     );
 
     expect(result.current.canEdit).toBe(true);
@@ -89,25 +47,19 @@ describe('useMealPlanPermissions', () => {
   });
 
   it('returns full permissions for plan owner in home', () => {
+    inHome(MembershipRole.Member);
     const { result } = renderHook(() =>
-      useMealPlanPermissions({
-        homeId: 'home-1',
-        user: { id: 'user-1' },
-        home: { myMembership: { role: MembershipRole.Member } },
-      }),
+      useMealPlanPermissions({ homeId: 'home-1', user: { id: 'user-1' } }),
     );
 
     expect(result.current.canEdit).toBe(true);
     expect(result.current.canDelete).toBe(true);
   });
 
-  it('returns guest permissions for GUEST role', () => {
+  it('reads the viewer role in the plan home from its rows', () => {
+    inHome(MembershipRole.Guest);
     const { result } = renderHook(() =>
-      useMealPlanPermissions({
-        homeId: 'home-1',
-        user: { id: 'other-user' },
-        home: { myMembership: { role: MembershipRole.Guest } },
-      }),
+      useMealPlanPermissions({ homeId: 'home-1', user: { id: 'other-user' } }),
     );
 
     expect(result.current.canEdit).toBe(false);
@@ -115,13 +67,9 @@ describe('useMealPlanPermissions', () => {
     expect(result.current.canGenerateShoppingList).toBe(true);
   });
 
-  it('returns no permissions when no membership', () => {
+  it('returns no permissions when the viewer is not in the plan home', () => {
     const { result } = renderHook(() =>
-      useMealPlanPermissions({
-        homeId: 'home-1',
-        user: { id: 'other-user' },
-        home: { myMembership: null },
-      }),
+      useMealPlanPermissions({ homeId: 'home-1', user: { id: 'other-user' } }),
     );
 
     expect(result.current.canEdit).toBe(false);

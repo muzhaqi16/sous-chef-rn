@@ -13,16 +13,14 @@ mutation AcceptShoppingListInvite($input: AcceptShoppingListInviteInput!) {
   acceptShoppingListInvite(input: $input) {
     __typename
     ... on AcceptShoppingListInvitePayload {
+      # The joined list and the reader's collaborator row reach their rows
+      # through the feed; the answer names them only.
       collaborator {
         id
-        ...ShoppingListCollaboratorReaders
-        ...ShoppingListCollaboratorFragment
-        canEdit
-        canInviteOthers
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -35,7 +33,9 @@ mutation AcceptShoppingListInvite($input: AcceptShoppingListInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -48,8 +48,8 @@ mutation DeclineShoppingListInvite($input: DeclineShoppingListInviteInput!) {
         id
       }
       shoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -62,13 +62,9 @@ mutation DeclineShoppingListInvite($input: DeclineShoppingListInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
-
-# NOTE: The former `CollaborationChanges($listId)` subscription has been folded
-# into `myShoppingListsEvents` (see shoppingList.graphql) as the
-# COLLABORATION_CHANGED subtype — one user-scoped stream now carries collaborator
-# lifecycle alongside item/list/status events, keeping the per-user concurrent-
-# subscription count low (the server caps it cluster-wide).

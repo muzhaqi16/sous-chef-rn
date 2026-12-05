@@ -21,6 +21,8 @@ import {
   asAbbreviation,
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
   useBudgetAndPricesEnabled: jest.fn(() => true),
@@ -51,7 +53,6 @@ const batch = (quantity: number): PantryItemBatchFragment => ({
   updatedAt: '2026-08-01',
   wasteReason: null,
   pantryItemId: 'pi1',
-  currency: null,
   store: null,
   purchase: null,
 });
@@ -82,6 +83,8 @@ const stackCache = (
   });
   return cache;
 };
+
+holdListsInReplica();
 
 describe('BatchListItem', () => {
   // IN-06: a shelf-life estimate says so; a date stated on a label does not.
@@ -128,7 +131,11 @@ describe('BatchListItem', () => {
       jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(true);
     });
 
-    const priced = { ...batch(2), costPerUnit: 1.25, totalCost: 2.5 };
+    const priced = {
+      ...batch(2),
+      costPerUnit: money(1.25),
+      totalCost: money(2.5),
+    };
 
     it('shows the cost per unit with budget & prices on', () => {
       renderWithApollo(<BatchListItem batch={priced} />, {
@@ -267,7 +274,7 @@ describe('BatchListItem', () => {
       imperial: reading(6.35, 'unit-oz', 'oz'),
     };
     const cache = stackCache({ netWeightUnit: 'g' });
-    writeUnitSystemSettings(cache, UnitSystem.System, UnitSystem.Imperial);
+    writeUnitSystemSettings(UnitSystem.System, UnitSystem.Imperial);
 
     renderWithApollo(
       <BatchListItem batch={{ ...batch(1), netWeight: 180, packageSize }} />,

@@ -39,6 +39,9 @@ const selectorFor = (id: string) =>
  * the entry points at. Each entry states which file set allows which id.
  */
 const ALLOWED_DROPS: Record<string, string[]> = {
+  'src/replica/**': ['sqlString'],
+  'src/apollo/feed/rowFeed.ts': ['sqlString'],
+  'src/native/storage/rowDatabase.ts': ['sqlString'],
   'src/utils/parseDecimalInput.ts': ['parseFloat'],
   'src/hooks/ui/useStandardBottomSheet.tsx': ['imperativeSheet'],
 };

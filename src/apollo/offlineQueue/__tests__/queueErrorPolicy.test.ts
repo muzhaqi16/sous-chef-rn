@@ -180,20 +180,20 @@ describe('classifyError — a version conflict on either channel', () => {
     expect(queueError).toMatchObject({ type: 'conflict', retryable: true });
   });
 
-  it('classifies a thrown RESOURCE_VERSION_CONFLICT as a conflict', () => {
+  it('classifies a thrown VERSION_CONFLICT as a conflict', () => {
     const queueError = classifyError(
       new CombinedGraphQLErrors({
         errors: [
           {
             message: 'stale version',
-            extensions: { code: TopLevelErrorCode.ResourceVersionConflict },
+            extensions: { code: TopLevelErrorCode.VersionConflict },
           },
         ],
       }),
     );
     expect(queueError).toMatchObject({
       type: 'conflict',
-      code: TopLevelErrorCode.ResourceVersionConflict,
+      code: TopLevelErrorCode.VersionConflict,
     });
   });
 });

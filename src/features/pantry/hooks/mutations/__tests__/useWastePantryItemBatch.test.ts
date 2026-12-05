@@ -1,9 +1,10 @@
 import { act } from '@testing-library/react-native';
-import { gql } from '@apollo/client';
 import {
+  landListSeed,
   renderHookWithApollo,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
+import { heldBatch, heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { WastePantryItemBatchDocument } from '#features/pantry/graphql/pantry.generated';
 import {
   BatchStatus,
@@ -13,39 +14,28 @@ import {
 import { alertService } from '#services/alertService';
 import { useWastePantryItemBatch } from '../useWastePantryItemBatch';
 
-beforeEach(() => jest.clearAllMocks());
-
-const READ_BATCH = gql`
-  fragment _readWasteState on PantryItemBatch {
-    id
-    status
-  }
-`;
-
-const READ_STACK = gql`
-  fragment _readWastedStack on PantryItem {
-    id
-    quantity
-    activeBatchCount
-  }
-`;
+holdListsInReplica();
 
 // A stack of 5 whose batch of 2 is thrown out.
-const seedBatch = () =>
-  seedCache([
-    {
-      __typename: 'PantryItemBatch',
-      id: 'batch-1',
-      status: BatchStatus.Active,
-      quantity: 2,
-    },
+beforeEach(() => {
+  jest.clearAllMocks();
+  landListSeed([
     {
       __typename: 'PantryItem',
       id: 'stack-1',
+      pantryId: 'pantry-1',
       quantity: 5,
       activeBatchCount: 2,
     },
+    {
+      __typename: 'PantryItemBatch',
+      id: 'batch-1',
+      pantryItemId: 'stack-1',
+      status: BatchStatus.Active,
+      quantity: 2,
+    },
   ]);
+});
 
 const batch = { id: 'batch-1', pantryItemId: 'stack-1', quantity: 2 };
 const details = {
@@ -55,25 +45,13 @@ const details = {
   notes: '',
 };
 
-const readStatus = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ status: BatchStatus }>({
-    optimistic: true,
-    id: 'PantryItemBatch:batch-1',
-    fragment: READ_BATCH,
-  })?.status;
+const readStatus = () => heldBatch('batch-1')?.status;
 
-const readStack = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ quantity: number; activeBatchCount: number }>({
-    optimistic: true,
-    id: 'PantryItem:stack-1',
-    fragment: READ_STACK,
-  });
+const readStack = () => heldStack('stack-1');
 
 describe('useWastePantryItemBatch (local-first)', () => {
   it('shows the batch wasted and its stack that much less while the waste is queued', async () => {
-    const cache = seedBatch();
     const { result } = renderHookWithApollo(() => useWastePantryItemBatch(), {
-      cache,
       operationMocks: [
         {
           request: {
@@ -90,22 +68,20 @@ describe('useWastePantryItemBatch (local-first)', () => {
     await act(async () => {
       const promise = result.current.wasteBatch(batch, details);
       // Shown before the mutation settles.
-      expect(readStatus(cache)).toBe(BatchStatus.Wasted);
+      expect(readStatus()).toBe(BatchStatus.Wasted);
       resolved = await promise;
     });
 
     expect(resolved).toBe('queued');
-    expect(readStatus(cache)).toBe(BatchStatus.Wasted);
-    expect(readStack(cache)).toMatchObject({
+    expect(readStatus()).toBe(BatchStatus.Wasted);
+    expect(readStack()).toMatchObject({
       quantity: 3,
       activeBatchCount: 1,
     });
   });
 
   it('puts the batch and its stack back on a rejection', async () => {
-    const cache = seedBatch();
     const { result } = renderHookWithApollo(() => useWastePantryItemBatch(), {
-      cache,
       operationMocks: [
         {
           request: {
@@ -118,7 +94,7 @@ describe('useWastePantryItemBatch (local-first)', () => {
                 __typename: 'ValidationError',
                 code: ErrorCode.ValidationFailed,
                 message: 'bad batch',
-                field: 'batchId',
+                issues: [{ path: 'id' }],
               },
             },
           },
@@ -132,18 +108,18 @@ describe('useWastePantryItemBatch (local-first)', () => {
     });
 
     expect(resolved).toBe('failed');
-    expect(readStatus(cache)).toBe(BatchStatus.Active);
-    expect(readStack(cache)).toMatchObject({
+    expect(readStatus()).toBe(BatchStatus.Active);
+    expect(readStack()).toMatchObject({
       quantity: 5,
       activeBatchCount: 2,
     });
     // A union-error payload carries no transport error, so onError never fires —
     // the hook must surface its own alert rather than reverting silently.
-    // Localized copy for the field the refusal named (`batchId`), not the
+    // Its own localized copy, as none names the field (`id`), not the
     // server's English "bad batch".
     expect(alertService.alert).toHaveBeenCalledWith(
       'Error',
-      'That batch is no longer available. Refresh and try again.',
+      'Could not mark this as wasted.',
     );
   });
 });

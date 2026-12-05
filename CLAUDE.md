@@ -121,18 +121,15 @@ Map and reasoning: `docs/architecture.md`.
 
 ## State ownership
 
-- **Server owns it → Apollo; else Zustand** via `#store/useAppStore`'s named
-  hooks, never a whole-store subscription; a context only for what a subtree
+- **Server owns it → the replica's rows for a scope it holds, Apollo for the
+  rest; else Zustand** via `#store/useAppStore`'s named hooks, never a whole-store subscription; a context only for what a subtree
   passes down.
 - **A feature store calls `registerSessionScopedStore(name, reset)`**
   (`sessionEndLeavesNoData.test.ts`).
-- **Notifications live in the cache** (`notificationCacheWrites.ts`): the badge
-  is `Query.notificationSummary` (`NotificationSummary:<userId>`), stated by
-  every notification write's payload; a local write moves it by a delta only
-  until the response lands, never after one; a server event re-reads
-  `notificationSummary`; `addNotificationToFeed` scopes with
-  `skipUnmatchedFilterVariants` — `docs/apollo-client-patterns.md` § Server
-  events, the unread badge, and write scoping.
+- **Notifications are the account's rows** (`NOTIFICATION_TABLE`): the badge is
+  a count over them (`unreadNotificationCount`), `null` until the account's
+  feed is read whole, so neither the bell nor the OS badge shows a 0 it never
+  read; a write moves the row and the count follows (`badgeSync.test.ts`).
 
 ## TypeScript & comments
 
@@ -156,6 +153,16 @@ Map and reasoning: `docs/architecture.md`.
 Deep dive: `docs/apollo-client-patterns.md`; offline model:
 `docs/local-first-architecture.md`.
 
+- **Apollo is the transport and the cache for online-only data, not the offline
+  database** (`docs/data-tiers-decision.md`): what a person changes offline moves
+  to the local replica, scope by scope with its Apollo path deleted. Shopping
+  lists, pantries, homes, meal plans, templates, the account (profile, settings,
+  notifications, saves, dismissals), the recipes it wrote or saved and the stores
+  it or its homes own are rows; a recipe or store outside them is read online,
+  the held row winning by id. Plan no new offline work on Apollo's cache; the
+  cache rules below hold for what is still there, and a rule naming the replica
+  holds for its scopes.
+
 - **What renders gets data from a data hook**, as plain values and callbacks: its
   feature's `hooks/`, or a `use*.ts` beside the UI that owns a display query
   (`COLOCATED_DATA_HOOKS`). **A write is a core hook's**: no mobile-layer module
@@ -175,27 +182,30 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   Probe: `maskedResultIdentity.library.test.ts`.
 - **A mutation returns what the queries read** (`find-stale-cache-fields`,
   strict): it spreads the generated `...<Type>Readers` (`src/graphql/readers/`,
-  `npm run codegen:readers`) on each entity it returns and on the collection
-  whose totals it moves, plus its hook's own fragment. A removal returns only
-  the key; connections stay with their edge writers.
-- **A response that states a count settles it**: no handler adjusts on top
-  (`carriesListTotals`, `carriesPantryCount`).
-- **A local-first write is one `LocalWrite`**, bound to its document by
-  `bindLocalWrite` beside it (a feature's `offline/localWrites.ts`; shared documents'
-  `sharedWrites.ts`) and sent through `useLocalWrite(binding, settle)` (its core
-  `sendLocalWrite` outside a hook), which checks the inputs against the write; held
-  as an optimistic layer (`localWriteCoverage.test.ts`): the root holds
-  only what the server said, and a refusal just drops the layer. `apply` re-runs, so it
-  is deterministic (`sous-chef/local-write-is-deterministic`). **`commit` writes what
-  the answer does NOT state**, so read the mutation's selection first; no gate catches
-  a `commit` that misses one — `docs/local-first-architecture.md` § 2.
+  `npm run codegen:readers`) on each entity it returns, plus its hook's own
+  fragment. A removal returns only the key; connections stay with their edge
+  writers.
+- **A response that states a count settles it**: no handler adjusts on top. The
+  replica's scopes count from their rows.
+- **A local-first write is one `defineRowWrite`** beside it (a feature's
+  `offline/localWrites.ts`; the account's in `sharedWrites.ts`): its queue
+  settings, the rows it changes, its replay hooks and what it still changes in
+  Apollo's cache for online-only data (`apollo`), listed in that feature's
+  `*_ROW_WRITES`; the kernel derives its tables from them
+  (`localWriteCoverage.test.ts`). It is sent through `useLocalWrite(binding,
+  settle)` (its core `sendLocalWrite` outside a hook), which checks the inputs
+  against the write. `apply` re-runs, so it is deterministic
+  (`sous-chef/local-write-is-deterministic`). **`commit` writes what the answer
+  does NOT state**, so read the mutation's selection first; no gate catches a
+  `commit` that misses one — `docs/local-first-architecture.md` § 2.
 - **A refusal keeps the change** (`QueueStatus.REFUSED`, the Changes not saved list):
   a `LocalWrite` declaring `conflict` settles a `VERSION_CONFLICT` from the row
   (`conflictOutcome`), and `recoverable: false` is only for a flow with its own
   retry — `docs/local-first-architecture.md` § Offline queue.
-- **A local-first create writes its row with `writeLocalEntity`** over a row
-  fragment spreading the entity's readers: known, else held, else the SDL
-  neutral (`generate-optimistic-fillers`). A shared `*Fragments.graphql` has a consumer-list header, 2+ operations
+- **A local-first create writes its row complete** over a row fragment
+  spreading the entity's readers: known, else held, else the SDL neutral
+  (`generate-optimistic-fillers`); `reference.complete` in a `defineRowWrite`'s
+  rows. A shared `*Fragments.graphql` has a consumer-list header, 2+ operations
   and 1+ hook. List cells are **strict** (`null` on `!complete`); detail panels and
   sheets **resilient** with guarded scalar reads. A detail screen offline falls back
   to a complete smaller fragment, read with `useFragment` by entity, never to a
@@ -218,8 +228,9 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
 - **Pick a mutation pattern from `docs/apollo-client-patterns.md` § Choosing a pattern** (no `update` callback by
   default, `refetchQueries` last); build optimistic responses from
   `cache.readFragment` + spread, never hand-rolled shapes.
-- **A field with a write-time invariant goes through its ONE writer** —
-  `cache.writeFragment` (`writePurchaseInfo`), never `cache.modify`.
+- **A field whose rules live in a merge policy is written with
+  `cache.writeFragment`**, never `cache.modify`, which skips the merge.
+  Probe: `cacheModifyFieldAddition.library.test.ts`.
 - **An optimistic entity is COMPLETE for every query reading it**: a new read
   field reaches every connection writer (builder, create and its replay,
   move/restock, subscription read-back) — `optimisticEntityCompleteness.test.ts`.
@@ -233,7 +244,7 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   subject can change while skipped checks `result.variables` first. Probe:
   `useShoppingListItemsQuery.test.ts`.
 - **`returnPartialData: false`: `!data` means the read was INCOMPLETE**, so every
-  writer writes the full shape its reader selects (`userProfileCompleteness.test.ts`). Probe: `loadingOnMount.library.test.ts`.
+  writer writes the full shape its reader selects. Probe: `loadingOnMount.library.test.ts`.
 - **A read in flight never undoes a local-first write** (`localWritePrecedenceLink`):
   the write answers it from the cache and its late answer lands under the write's
   layer, so no hook refetches for this. Probe: `inflightReadVsLocalWrite.test.ts`.
@@ -258,11 +269,9 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   (`transientQueriesDeclineResync.test.ts`), and a lazy query re-issued to refresh
   sets `nextFetchPolicy: 'network-only'`. Probe:
   `lazyReexecuteFetchPolicy.test.tsx`.
-- **Envelope + `node { id }` event subscriptions run `fetchPolicy: 'no-cache'`**
-  (`eventSubscriptionFetchPolicy.test.ts`); **every `useSubscription` is followed
-  by `useSubscriptionTransportRecovery`** (`transportRecoveryCoverage.test.ts`);
-  **a WebSocket close is judged by code** (`src/apollo/links/wsCloseCodes.ts`),
-  never reason.
+- **Every `useSubscription` is followed by `useSubscriptionTransportRecovery`**
+  (`transportRecoveryCoverage.test.ts`); **a WebSocket close is judged by code**
+  (`src/apollo/links/wsCloseCodes.ts`), never reason.
 
 ## Session end & token rotation
 
@@ -491,7 +500,7 @@ back control, gutter or safe area (`screenUsesTheScaffold.test.ts`,
 - **No `useMemo`/`useCallback`/`React.memo`** until a profile shows a re-render
   on unchanged props, noted in a comment. Hook returns and inline `renderItem`s
   are already memoized; a dependency-array reference is a module-scope function
-  (`syncAsAccountDefault`, `useDefaultHome.ts`). Memoization skips re-renders,
+  (`checkPantryBelongsToHome`, `useDefaultHome.ts`). Memoization skips re-renders,
   never a mount: a slow `(mount)` needs fewer elements.
 - **`check-compiler-bailouts` holds production `src` to zero bailouts and zero
   `'use no memo'`.**

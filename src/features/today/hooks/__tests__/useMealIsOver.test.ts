@@ -33,7 +33,10 @@ async function renderAt(
   const view = renderHookWithApollo(() => useMealIsOver(), {
     links: [log.link],
     operationMocks: [
-      recordMock(MealTimesDocument, { data: { mealTimes }, held }).mock,
+      recordMock(MealTimesDocument, {
+        data: { me: { id: 'user-1', mealTimes } },
+        held,
+      }).mock,
     ],
   });
   if (!held) await log.landed(MealTimesDocument);

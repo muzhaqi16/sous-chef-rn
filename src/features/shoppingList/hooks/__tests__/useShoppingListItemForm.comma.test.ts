@@ -78,6 +78,6 @@ describe('useShoppingListItemForm on a comma-decimal device', () => {
       result.current.setFieldValue('quantityInput', '2,2');
     });
 
-    expect(result.current.buildDirtyInput().quantity).toBe('2.2');
+    expect(result.current.buildDirtyInput('USD').quantity).toBe('2.2');
   });
 });

@@ -46,13 +46,11 @@ fragment SortableItem_item on ShoppingListItem {
   # Per one of the line's unit, from recorded prices: the line's store, else
   # the list's, then that store's chain, then any store. Null with none.
   suggestedPrice {
-    amount
-    substitute
-    currency {
-      id
-      code
-      decimalPlaces
+    price {
+      amount
+      currencyCode
     }
+    substitute
   }
   # The photo this entry shows: the household's choice, the catalog's, else the viewer's pending one.
   image {

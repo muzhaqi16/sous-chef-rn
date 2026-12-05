@@ -7,6 +7,8 @@ import { Text } from '#components/atoms/Text';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { StyleSheet } from 'react-native-unistyles';
 import { PrimaryActivityIndicator } from '#components/atoms/themedComponents';
+import { SubScreen } from '#components/templates/SubScreen';
+import { DataStateView } from '#components/organisms/DataStateView';
 
 import { useSelectedPantryId, useSelectedHomeId } from '#store/useAppStore';
 import { usePantryItemFormData } from './usePantryItemFormData';
@@ -27,8 +29,6 @@ import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '#components/molecules/DynamicFormFields';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormScreen } from '#components/templates/FormScreen';
-import { SubScreen } from '#components/templates/SubScreen';
-import { DataStateView } from '#components/organisms/DataStateView';
 import { PageIndicator } from '#components/molecules/PageIndicator/PageIndicator';
 import { CollapsibleSection } from '#components/molecules/CollapsibleSection';
 import { ItemInformationSection } from './ItemInformationSection';
@@ -181,22 +181,13 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     isUnconfirmed,
     currentPantryId,
     storageLocations,
-    itemLoading,
     itemState,
-    refetchItem,
+    retry,
   } = usePantryItemFormData({ itemId, selectedHomeId, selectedPantryId });
 
-  const { updatePantryItemFields } = useUpdatePantryItem({
-    refetch: () => {
-      void refetchItem();
-    },
-  });
+  const { updatePantryItemFields } = useUpdatePantryItem();
 
-  const { updateQuantity } = useUpdatePantryItemQuantity({
-    refetch: () => {
-      void refetchItem();
-    },
-  });
+  const { updateQuantity } = useUpdatePantryItemQuantity();
 
   const { resolveUnitId } = useResolveUnit();
 
@@ -294,10 +285,8 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     updateQuantity,
     resolveUnitId,
     unitChange: {
-      preview: request =>
-        unitChange.preview({ ...request, pantryItemId: itemId }),
-      change: request =>
-        unitChange.change({ ...request, pantryItemId: itemId }),
+      preview: request => unitChange.preview({ ...request, id: itemId }),
+      change: request => unitChange.change({ ...request, id: itemId }),
     },
     reportFieldError: (field, message) => {
       setCurrentPage(PAGES.findIndex(page => TAB_FIELDS[page].includes(field)));
@@ -306,9 +295,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     onSuccess,
   });
 
-  // Cache first: a locally created item is readable before any round trip, so
-  // spin only when there is genuinely nothing to show. `isUnconfirmed` counts
-  // as loading, not missing — the create is in flight.
   const [isSaving, setIsSaving] = useState(false);
   const submit = async () => {
     setIsSaving(true);
@@ -333,10 +319,8 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     </FormScreen>
   );
 
-  // Cache first: a locally created item is readable before any round trip, so
-  // spin only when there is genuinely nothing to show. `isUnconfirmed` counts
-  // as loading, not missing — the create is in flight.
-  if (!existingPantryItem && (itemLoading || isUnconfirmed)) {
+  // `isUnconfirmed` counts as loading, not missing: the create is in flight.
+  if (!existingPantryItem && isUnconfirmed) {
     return shell(
       <View style={styles.state}>
         <PrimaryActivityIndicator size="large" />
@@ -356,12 +340,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
         testID={pantryTestIDs.editItemModal}
         scroll="none"
       >
-        <DataStateView
-          state={itemState}
-          onRetry={() => {
-            void refetchItem();
-          }}
-        />
+        <DataStateView state={itemState} onRetry={retry} />
       </SubScreen>
     );
   }

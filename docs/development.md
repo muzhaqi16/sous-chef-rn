@@ -302,8 +302,8 @@ code relies on.
    `await Promise.resolve()` doesn't flush Apollo's microtask chain.
 
 4. **Schema-driven `mocks` for deep selections.** Queries with 3-4 levels of
-   fragment spreads (`GetPantry`, etc.) are impractical to mock literally —
-   use `{ mocks: { Query: () => ({ pantry: { id: 'p1' } }) } }` and let
+   fragment spreads (`MealPlanFigures`, etc.) are impractical to mock literally —
+   use `{ mocks: { Query: () => ({ mealPlan: { id: 'mp1' } }) } }` and let
    `@graphql-tools/mock` fill the rest.
 
 5. **The mock provider doesn't auto-flatten connections.** If a query selects
@@ -312,13 +312,7 @@ code relies on.
    `normalize*` helper, or (b) update the production hook to read the
    connection edges directly.
 
-6. **Subscription hooks with `customOnData`.** When a hook delegates to
-   `subscriptionService.register({ customOnData })`, keep mocking
-   `subscriptionService.register` to capture and invoke `customOnData`
-   directly. Driving a real subscription event through `MockedProvider` is
-   brittle and not what the cache-update assertion is testing.
-
-7. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
+6. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
    can't normalize/cache the entity. The schema-driven path adds it
    automatically; literal `operationMocks` must include it explicitly. Use the
    generated TypeScript types as a structural reference.
@@ -344,6 +338,13 @@ code relies on.
   joined with `client.query` (`renderWithApollo` returns `client`); a schema
   resolver's call, for what a screen sent. `waitFor` and `findBy*` owe a
   timeout, and a fake clock ties the test to the code's timers.
+- **A read's first answer is not always its last.** Two reads of one entity
+  (`me`, a stack and its batches) race: when one writes the entity while the
+  other is in flight, Apollo sends the other again once it answers, and a
+  failure in between never shows. A state that follows a read awaits
+  `settled(Doc)`, all its requests answered. A test of a failed read answers
+  the sibling after it: MockLink's answers wait 20 to 50 ms at random, so
+  their order is not the order sent.
 - **`act` holds the updates made while it is awaited.** A debounced term's
   update must render before its request goes, so await `requested` outside
   `act`, then `answered` in it; inside, the two wait on each other.
@@ -513,7 +514,7 @@ The whole-tree gates, and where each runs:
 | `check-compiler-bailouts`     | no component silently skips React Compiler compilation                                                                                                                                                                             | pre-push, CI          |
 | `check:dead-modules` (knip)   | every `src/` module and export has a production importer; a test import or `jest.mock()` does not count, an export used only in its own file is fine, and a test seam is tagged `@internal`                                        | pre-push, CI          |
 | `check:import-cycles` (madge) | no load-time import cycle; `import type` and `await import()` edges are skipped                                                                                                                                                    | pre-push, CI          |
-| `find-stale-cache-fields`     | every mutation returns what the queries read on each entity it returns and on the collection it moves (via the generated `<Type>Readers`); the readers files are current; API-blocked pairs expire when the schema gains the field | CI                    |
+| `find-stale-cache-fields`     | every mutation returns what the queries read on each entity it returns (via the generated `<Type>Readers`); the readers files are current; API-blocked pairs expire when the schema gains the field | CI                    |
 | `check-bundled-secrets`       | every credential in a built bundle carries a recorded decision                                                                                                                                                                     | build                 |
 | `check-build-provenance`      | the build identity in `env.generated.ts` is the one CI intended                                                                                                                                                                    | build                 |
 | `release-check`               | a release's operations validate against every schema production serves, and the app compiles against each                                                                                                                          | store build           |
@@ -581,6 +582,11 @@ A pin names its reason and the test that lifts it; an upgrade PR runs that test.
   names with other types, so a `TabView` passing `renderLazyPlaceholder` stops
   typechecking. The one left (`ShoppingListTabs`) passes only `lazy`, so the pin
   lifts when `npm run typecheck` passes on 10.0.3.
+- **`drizzle-orm` 0.45.x.** `rowDb` is a session built on Drizzle's
+  `sqlite-core` driver classes, which 1.0 reworks (PowerSync's driver pins
+  below 1.0 for the same reason), and keeps its own copy of the row mapper
+  Drizzle marks internal. Lifts when `src/replica/__tests__/rowDb.library.test.ts`
+  passes on the newer version.
 
 ### Git hooks (installed by husky on `npm install`)
 

@@ -14,11 +14,9 @@
  * through that one branch. This file is the demonstration the replacement owes.
  */
 import { gql } from '@apollo/client';
-import { writePurchaseInfo } from '#entities/shoppingList/purchase';
 import {
   createApolloTestWrapper,
   recordMock,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
 
 /** A tiny real operation to complete a partial fixture against. */
@@ -203,40 +201,5 @@ describe('the report names the test that produced the write', () => {
     expect(() => guard.reportCollectedCacheWriteErrors('afterAll')).toThrow(
       /landed after the last test in the file finished/,
     );
-  });
-});
-
-describe('the real writer is still silent', () => {
-  it('reports nothing when writePurchaseInfo flips a partially cached record', () => {
-    const cache = seedCache([
-      {
-        __typename: 'ShoppingListItem',
-        id: 'item-1',
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased: false,
-          movedToPantryAt: null,
-        },
-      },
-    ]);
-
-    writePurchaseInfo(cache, 'item-1', { isPurchased: true });
-
-    expect(drain()).toEqual([]);
-    // And the write itself landed, so the silence is not the write failing.
-    const stored = cache.readFragment<{
-      purchaseInfo?: { isPurchased?: boolean };
-    }>({
-      id: 'ShoppingListItem:item-1',
-      fragment: gql`
-        fragment _GuardProbe on ShoppingListItem {
-          purchaseInfo {
-            isPurchased
-          }
-        }
-      `,
-      returnPartialData: true,
-    });
-    expect(stored?.purchaseInfo?.isPurchased).toBe(true);
   });
 });

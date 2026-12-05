@@ -29,6 +29,7 @@ import { alertService } from '#services/alertService';
 import { RestockUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 type Props = React.ComponentProps<typeof RestockPantryItemModal>;
 
@@ -176,6 +177,8 @@ const retypeInto = async (label: string, placeholder: string, text: string) => {
   await user.clear(input);
   await user.type(input, text);
 };
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();

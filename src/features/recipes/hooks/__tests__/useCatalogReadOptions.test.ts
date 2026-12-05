@@ -28,23 +28,19 @@ const KEY = catalogFetchKey('randomCatalogRecipes', VARIABLES);
 const page = (catalogAvailable: boolean): RandomCatalogRecipesQuery => ({
   __typename: 'Query',
   randomCatalogRecipes: {
-    __typename: 'CatalogRecipeConnection',
+    __typename: 'CatalogRecipeDraw',
     catalogAvailable,
-    edges: catalogAvailable
+    recipes: catalogAvailable
       ? [
           {
-            __typename: 'CatalogRecipeEdge',
-            cursor: '1',
-            node: {
-              __typename: 'CatalogRecipeHit',
-              provider: ExternalSource.Spoonacular,
-              providerRecipeId: '1',
-              name: 'Stew',
-              imageUrl: null,
-              servings: 2,
-              totalTimeMinutes: null,
-              likes: null,
-            },
+            __typename: 'CatalogRecipeHit',
+            provider: ExternalSource.Spoonacular,
+            providerRecipeId: '1',
+            name: 'Stew',
+            imageUrl: null,
+            servings: 2,
+            totalTimeMinutes: null,
+            likes: null,
           },
         ]
       : [],

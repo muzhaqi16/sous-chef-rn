@@ -15,9 +15,10 @@ import {
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import {
   DietaryAlertState,
-  MembershipRole,
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
 import { useRecipeSubstitutes } from '../useRecipeSubstitutes';
 
@@ -40,12 +41,7 @@ const part = (
 
 const DAIRY_NOTE = {
   state: DietaryAlertState.Contains,
-  membership: {
-    id: 'm-me',
-    userId: 'u-me',
-    role: MembershipRole.Owner,
-    displayName: 'John',
-  },
+  membership: { id: 'm-me' },
   restriction: {
     id: 'r-dairy',
     diet: null,
@@ -115,8 +111,12 @@ const substitutesMock = () =>
     },
   });
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.useFakeTimers();
+  // The member an alert names is read from the home's rows.
+  holdHomes([{ id: 'home-1', name: 'Home', membershipId: 'm-me' }], 'u-me');
 });
 
 afterEach(() => {

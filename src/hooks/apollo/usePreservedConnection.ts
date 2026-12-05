@@ -36,25 +36,3 @@ export function usePreservedConnection<C extends ConnectionResult>(
     pageInfo: preserved?.pageInfo,
   };
 }
-
-/** Loose connection shape — only the `edges`/`node` that `extractNodes` reads. */
-type EdgesConnection<TNode> = {
-  edges?: Array<{ node?: TNode | null } | null> | null;
-};
-
-/**
- * Node extraction that preserves before flattening (see
- * {@link usePreservedConnection}). Looser `edges`-only constraint, so it covers
- * list queries that don't select `pageInfo` / `totalCount`.
- */
-export function usePreservedNodes<TNode>(
-  connection: EdgesConnection<TNode> | null | undefined,
-  key: string,
-): TNode[] {
-  const preserved = usePreservedQueryData<EdgesConnection<TNode> | undefined>(
-    connection ?? undefined,
-    undefined,
-    key,
-  );
-  return extractNodes<TNode>(preserved);
-}

@@ -4,7 +4,7 @@ import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { Telemetry } from '#services/telemetry';
 import { Environment } from '#utils/environment';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { NotificationEventsDocument } from '#features/notifications/graphql/notifications.generated';
+import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 
 // Telemetry uses the shared mock from `src/services/telemetry/__mocks__/`
 // (applied globally in jest.setup.js), whose `isLevelEnabled` defaults to true
@@ -530,7 +530,7 @@ describe('createTelemetryLink', () => {
       mockedEnvironment.isDevelopment.mockReturnValue(true);
 
       const link = createTelemetryLink();
-      const subscriptionName = operationNameOf(NotificationEventsDocument);
+      const subscriptionName = operationNameOf(FeedPokesDocument);
       const operation = createMockOperation(subscriptionName, 'subscription');
       const socketError = new Error('Socket closed');
 
@@ -570,7 +570,7 @@ describe('createTelemetryLink', () => {
       mockedEnvironment.isDevelopment.mockReturnValue(true);
 
       const link = createTelemetryLink();
-      const subscriptionName = operationNameOf(NotificationEventsDocument);
+      const subscriptionName = operationNameOf(FeedPokesDocument);
       const operation = createMockOperation(subscriptionName, 'subscription');
       const serverError = new CombinedGraphQLErrors({
         errors: [{ message: 'Database connection pool exhausted' }],

@@ -34,7 +34,6 @@ const TEARDOWN_ORDER: readonly string[] = [
   'refresh-token-revoke',
   'session-host',
   'token-refresh',
-  'notification-reseed',
   'offline-queue',
   'apollo',
 ];

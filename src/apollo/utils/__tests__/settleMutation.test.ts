@@ -32,6 +32,7 @@ type Member<T extends { __typename: string }> = {
   __typename: T['__typename'];
   code?: string;
   disposition?: ErrorDisposition;
+  issues?: { path: string }[];
   field?: string | null;
   resource?: string | null;
   validUnits?: string[];
@@ -118,7 +119,7 @@ describe('settleMutation', () => {
 
   it('counts removing a row a thrown not-found says is already gone as applied', async () => {
     const settled = await settleMutation(
-      throwing(graphQLError(TopLevelErrorCode.ResourceNotFound)),
+      throwing(graphQLError(TopLevelErrorCode.NotFound)),
       { document: DeletePantryItemDocument, fallback: FALLBACK, removal: true },
     );
 
@@ -165,7 +166,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'input.quantity',
+          issues: [{ path: 'input.quantity' }],
         }),
         { ...options, onFailed },
       );
@@ -185,7 +186,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'input.quantity',
+          issues: [{ path: 'input.quantity' }],
         }),
         { ...options, present: 'toast' },
       );
@@ -203,7 +204,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'amount.packages.size',
+          issues: [{ path: 'amount.packages.size' }],
         }),
         { ...options, present: 'none' },
       );
@@ -222,7 +223,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.InsufficientQuantity,
-          field: 'input.quantity',
+          issues: [{ path: 'input.quantity' }],
         }),
         options,
       );
@@ -331,7 +332,7 @@ describe('settleMutation', () => {
         { ...options, onVersionConflict },
       );
       await settleMutation(
-        throwing(graphQLError(TopLevelErrorCode.ResourceVersionConflict)),
+        throwing(graphQLError(TopLevelErrorCode.VersionConflict)),
         { ...options, onVersionConflict },
       );
 
@@ -719,7 +720,7 @@ describe('settleMutation', () => {
         create({
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'input.quantity',
+          issues: [{ path: 'input.quantity' }],
         }),
         { ...options, present: 'none' },
       );

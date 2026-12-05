@@ -139,11 +139,6 @@ export const commonStyles = StyleSheet.create(theme => ({
   bottomSheetContent: {
     paddingVertical: theme.spacing.md,
   },
-  bottomSheetLoading: {
-    paddingVertical: theme.spacing.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   // A block in the sheet's stack: the sheet spaces it, so no margin here.
   bottomSheetItemInfo: {
     paddingVertical: theme.spacing.md,

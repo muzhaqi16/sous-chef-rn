@@ -45,6 +45,7 @@ import { firstNonBlank } from '#utils/firstNonBlank';
 import { personName } from '#utils/formatters/memberFormatters';
 import { AddedContext } from '#graphql/generated/schemaTypes';
 import type { TranslationKey } from '#i18n';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 /**
  * The flow that put a line on the list. Null for a line someone typed, for a
@@ -94,7 +95,7 @@ const DetailRow: React.FC<{ label: string; children: React.ReactNode }> = ({
   </InfoRow>
 );
 
-export const ShoppingListItemDetail: React.FC<
+const ShoppingListItemDetailContent: React.FC<
   StaticScreenProps<RouteParams>
 > = ({ route }) => {
   const { t } = useTranslation();
@@ -119,7 +120,7 @@ export const ShoppingListItemDetail: React.FC<
   // its detail-only reads are guarded, and a section made only of them waits
   // for `detail`.
   const { item, detail, heldOnly, notFound, state, retry } =
-    useShoppingListItemDetail(itemId);
+    useShoppingListItemDetail(itemId, listId);
   const shelfPrices = useStoreShelfPrices(item?.item?.id, listId);
 
   const handleEdit = () => {
@@ -239,9 +240,8 @@ export const ShoppingListItemDetail: React.FC<
   // total they paid, with the split beneath it when it is not the same number.
   const purchaseInfo = item.purchaseInfo;
   const purchasedQuantity = purchaseInfo?.purchasedQuantity ?? null;
-  const perUnitPaid = purchaseInfo?.isPurchased
-    ? purchaseInfo.purchasedPrice ?? null
-    : null;
+  const paid = purchaseInfo?.isPurchased ? purchaseInfo.purchasedPrice : null;
+  const perUnitPaid = paid?.amount ?? null;
   const purchasedTotal =
     showPrices && purchasedQuantity != null
       ? totalFromUnitPrice(perUnitPaid, purchasedQuantity)
@@ -335,9 +335,11 @@ export const ShoppingListItemDetail: React.FC<
               <Text role="label">{netWeightDisplay}</Text>
             </DetailRow>
           )}
-          {estimatedPrice != null && (
+          {estimatedPrice?.amount != null && (
             <DetailRow label={t('shoppingListScreens.estimatedPrice')}>
-              <Text role="label">{money(estimatedPrice)}</Text>
+              <Text role="label">
+                {money(estimatedPrice.amount, estimatedPrice.currencyCode)}
+              </Text>
             </DetailRow>
           )}
           {!!purchaseInfo?.isPurchased && purchasedQuantity != null && (
@@ -351,10 +353,12 @@ export const ShoppingListItemDetail: React.FC<
           {purchasedTotal != null && (
             <DetailRow label={t('labels.totalPaid')}>
               <View style={styles.paidCell}>
-                <Text role="label">{money(purchasedTotal)}</Text>
+                <Text role="label">
+                  {money(purchasedTotal, paid?.currencyCode)}
+                </Text>
                 {perUnitSubline != null && (
                   <PerUnitHint
-                    price={money(perUnitSubline)}
+                    price={money(perUnitSubline, paid?.currencyCode)}
                     unit={unitLabel(lineUnit)}
                   />
                 )}
@@ -470,6 +474,23 @@ export const ShoppingListItemDetail: React.FC<
     </>
   );
 };
+
+export const ShoppingListItemDetail: typeof ShoppingListItemDetailContent =
+  props => {
+    const { t } = useTranslation();
+    const { goBack } = useAppNavigation();
+    return (
+      <HeldDataGate
+        hero={{
+          title: t('shoppingListScreens.itemDetailsTitle'),
+          onBack: goBack,
+        }}
+        testID={shoppingListTestIDs.itemDetail}
+      >
+        <ShoppingListItemDetailContent {...props} />
+      </HeldDataGate>
+    );
+  };
 
 const styles = StyleSheet.create(theme => ({
   heroFull: {

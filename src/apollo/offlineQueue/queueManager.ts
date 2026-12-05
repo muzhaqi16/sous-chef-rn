@@ -69,6 +69,7 @@ import { registerSessionTeardown } from '#store/sessionTeardown';
 import { isRecord } from '#utils/isRecord';
 import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import { replicaNow } from '#replica/replicaClock';
 import {
   conflictOutcome,
   readServerRow,
@@ -480,9 +481,12 @@ export class QueueManager {
     // Masking applies only to what `mutate` returns; `update` sees the fields
     // inside fragment spreads, which the reconcilers read.
     let unmaskedData: Record<string, unknown> | null | undefined;
+    const writeId = mutation.pendingWrite?.id;
+    const sentAt = replicaNow();
     const result = await client.mutate({
       mutation: typedMutation,
       variables,
+      ...(writeId && pendingWritesOf(client.cache).sendPolicyOf(writeId)),
       context: {
         ...mutation.context,
         skipQueueLink: true,
@@ -560,7 +564,7 @@ export class QueueManager {
     reconcileReplaySuccess(mutation.operationName, variables, data, adoption =>
       this.adoptSurvivingRow(mutation, adoption),
     );
-    if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data);
+    if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data, sentAt);
 
     const refusedRowCode = refusedBatchRowCode(payload);
     if (refusedRowCode !== null) {
@@ -775,6 +779,8 @@ export class QueueManager {
         error: queueError,
       };
     }
+    // The screen shows the server's row from here, whatever the outcome.
+    pendingWrites.landRead({ ...row, __typename: conflict.typename });
 
     const outcome = mutation.overwrites
       ? 'merge'

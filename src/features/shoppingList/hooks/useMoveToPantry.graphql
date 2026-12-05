@@ -32,14 +32,13 @@ fragment useMoveToPantry_pantryItem on PantryItem {
   }
   # The server's computed costs, so the moved row's detail screen has them
   # without a second fetch. `totalCost` is `costPerUnit x actualQuantity`.
-  costPerUnit
-  totalCost
-  # What totalCost and costPerUnit are denominated in. Null when they are, and
-  # when the costed batches disagree about currency. Read rather than assumed:
-  # a cost recorded in euros stays euros whatever the account prefers now.
-  costCurrency {
-    id
-    code
+  costPerUnit {
+    amount
+    currencyCode
+  }
+  totalCost {
+    amount
+    currencyCode
   }
   version
   createdAt

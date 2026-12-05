@@ -41,7 +41,6 @@ export const AppSettingsScreen: React.FC = () => {
     settings,
     loading,
     hasLoadedSettings,
-    error,
     refetch,
     updateAppSetting,
     resetToDefaults,
@@ -51,7 +50,6 @@ export const AppSettingsScreen: React.FC = () => {
   // to come from `hasLoadedSettings`.
   const dataState = useDataState({
     loading,
-    error,
     hasResult: hasLoadedSettings,
     isEmpty: false,
   });

@@ -13,25 +13,22 @@ import {
   NetWeightKind,
   UnitType,
 } from '#graphql/generated/schemaTypes';
-import { makeCache } from '#apollo/cache';
+import type { makeCache } from '#apollo/cache';
 import {
-  UseHeldStacks_PantryFragmentDoc,
-  UseHeldStacks_PantryItemFragmentDoc,
-} from '#features/pantry/hooks/useHeldStacks.generated';
-import type { HeldStack } from '#features/pantry/hooks/useHeldStacks';
+  heldStacks,
+  landPantry,
+  stackRow,
+} from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   inputOf,
   recordMock,
+  landListSeed,
   renderWithApollo,
-  seedFragment,
-  type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import {
-  AddBrandToListDocument,
-  BrandListsDocument,
-} from '#features/profile/hooks/useBrandLists.generated';
+import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import { isRecord } from '#utils/isRecord';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { AddToBrandListSheet } from '#features/profile/ui/AddToBrandListSheet';
@@ -98,7 +95,7 @@ const refusedOn = (field: string) =>
         code: ErrorCode.ValidationFailed,
         disposition: ErrorDisposition.Fail,
         message: 'refused',
-        field,
+        issues: [{ path: field }],
       },
     },
   });
@@ -144,6 +141,8 @@ const typeInto = (testID: string, text: string) => {
 const openAmount = () => {
   fireEvent.press(screen.getByTestId(barcodeTestIDs.scanAmountSummary));
 };
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -243,9 +242,9 @@ describe('a pantry add', () => {
     await pressAdd();
     await log.requested(CreatePantryItemDocument);
 
-    const [fired] = add.fired;
-    expect(fired?.today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(sentAdd(add)).toMatchObject({ today: fired?.today });
+    expect(sentAdd(add)).toMatchObject({
+      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
   });
 
   it('leaves a date left blank to the server, which estimates it', async () => {
@@ -436,48 +435,16 @@ describe('a pantry add', () => {
   });
 
   it('shows on the pantry at once, before the server answers', async () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      fragment: UseHeldStacks_PantryFragmentDoc,
-      fragmentName: 'useHeldStacks_pantry',
-      variables: {
-        itemsFirst: undefined,
-        itemsCursor: undefined,
-        itemsFilter: undefined,
-        itemsOrderBy: undefined,
-      },
-      data: {
-        __typename: 'Pantry',
-        id: 'pantry-1',
-        itemsConnection: {
-          __typename: 'PantryItemConnection',
-          edges: [],
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-        },
-      },
-    });
+    landPantry({ id: 'pantry-1' });
     openResults(
       {},
-      {
-        cache,
-        answers: [recordMock(CreatePantryItemDocument, { held: true })],
-      },
+      { answers: [recordMock(CreatePantryItemDocument, { held: true })] },
     );
 
     await pressAdd();
     await log.requested(CreatePantryItemDocument);
 
-    const pantry = cache.readFragment({
-      fragment: UseHeldStacks_PantryFragmentDoc,
-      fragmentName: 'useHeldStacks_pantry',
-      from: 'Pantry:pantry-1',
-      optimistic: true,
-    });
-    expect(pantry?.itemsConnection.edges).toHaveLength(1);
+    expect(heldStacks('pantry-1')).toHaveLength(1);
   });
 });
 
@@ -710,23 +677,17 @@ describe('a list add', () => {
 
 describe('the scanned brand', () => {
   it("is put on one of the person's lists", async () => {
-    const lists: MockDataFor<typeof BrandListsDocument> = {
-      brandLists: [
-        {
-          __typename: 'BrandList',
-          id: 'list-avoid',
-          name: 'Avoid',
-          enabled: true,
-          entries: [],
-        },
-      ],
-    };
+    landListSeed({
+      __typename: 'BrandList',
+      id: 'list-avoid',
+      name: 'Avoid',
+      enabled: true,
+    });
     const add = recordMock(AddBrandToListDocument, { held: true });
     openResults(
       { item: { ...MILK, brandId: 'brand-pack', brandName: 'Pack Brand' } },
-      { answers: [recordMock(BrandListsDocument, { data: lists }), add] },
+      { answers: [add] },
     );
-    await log.landed(BrandListsDocument);
     const user = userEvent.setup();
 
     await user.press(screen.getByTestId(barcodeTestIDs.addBrandToList));
@@ -747,87 +708,19 @@ describe('the scanned brand', () => {
 // add joins follows them, and an amount typed meanwhile stays.
 describe('pantry rows that land after it opened', () => {
   it('are followed, keeping the typed amount', async () => {
-    const cache = makeCache();
-    openResults({}, { cache });
+    openResults();
     openAmount();
     typeInto(barcodeTestIDs.scanAmountQuantity, '3');
-    const reading: HeldStack['amountLeft']['metric'] = readingAsAbbreviation({
-      __typename: 'MeasureReading',
-      value: 2,
-      unitId: 'unit-pc',
-      symbol: 'pc',
-      displayAsFraction: false,
-      type: UnitType.Count,
-    });
 
-    await act(async () => {
-      seedFragment(cache, {
-        fragment: UseHeldStacks_PantryItemFragmentDoc,
-        fragmentName: 'useHeldStacks_pantryItem',
-        data: {
-          __typename: 'PantryItem',
-          version: 1,
-          id: 'stack-milk',
-          createdAt: '2026-01-01T00:00:00.000Z',
-          item: { __typename: 'Item', version: 1, id: MILK.id },
-          unit: {
-            __typename: 'Unit',
-            id: 'unit-pc',
-            type: UnitType.Count,
-            displayAsFraction: false,
-          },
-          displayAmount: {
-            __typename: 'DisplayAmount',
-            quantity: 2,
-            localizedSymbol: 'pc',
-            fraction: null,
-            unit: asAbbreviation({
-              __typename: 'Unit',
-              id: 'unit-pc',
-              symbol: 'pc',
-            }),
-          },
-          amountLeft: {
-            __typename: 'Measure',
-            value: 2,
-            unitId: 'unit-pc',
-            metric: reading,
-            imperial: reading,
-          },
+    act(() => {
+      landPantry({ id: 'pantry-1' });
+      landListSeed([
+        {
+          ...stackRow('pantry-1', { id: 'stack-milk', quantity: 2 }),
+          itemId: MILK.id,
+          item: { __typename: 'Item', id: MILK.id, version: 1 },
         },
-      });
-      seedFragment(cache, {
-        fragment: UseHeldStacks_PantryFragmentDoc,
-        fragmentName: 'useHeldStacks_pantry',
-        variables: {
-          itemsFirst: undefined,
-          itemsCursor: undefined,
-          itemsFilter: undefined,
-          itemsOrderBy: undefined,
-        },
-        data: {
-          __typename: 'Pantry',
-          id: 'pantry-1',
-          itemsConnection: {
-            __typename: 'PantryItemConnection',
-            edges: [
-              {
-                __typename: 'PantryItemEdge',
-                node: {
-                  __typename: 'PantryItem',
-                  id: 'stack-milk',
-                  item: { __typename: 'Item', id: MILK.id },
-                },
-              },
-            ],
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-          },
-        },
-      });
+      ]);
     });
     await act(async () => undefined);
 

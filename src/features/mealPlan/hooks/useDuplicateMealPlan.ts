@@ -1,5 +1,4 @@
-import { useApolloClient } from '@apollo/client/react';
-import { readPlanSource } from '#features/mealPlan/cache/derivationSources';
+import { heldPlanSource } from '#features/mealPlan/offline/useRowMealPlans';
 import { duplicatePlan } from '#features/mealPlan/utils/duplicatePlan';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
 import { useCreateMealPlanItem } from '#features/mealPlan/hooks/useCreateMealPlanItem';
@@ -17,17 +16,16 @@ export interface DuplicateMealPlanOptions {
 }
 
 /**
- * Recreates the plan from the cache as a create plus one create per meal, so it
+ * Recreates the plan from its rows as a create plus one create per meal, so it
  * works offline. Every write carries a client-minted id, so a replay converges
  * on the same rows rather than making a second copy.
  */
 export function useDuplicateMealPlan() {
-  const client = useApolloClient();
   const { createMealPlan, creating } = useMealPlanActions();
   const { sendItem, creating: addingItems } = useCreateMealPlanItem();
 
   const duplicate = async (options: DuplicateMealPlanOptions) => {
-    const source = readPlanSource(client.cache, options.mealPlanId);
+    const source = heldPlanSource(options.mealPlanId);
     if (!source) {
       toastService.error(t('mealPlan.needsThePlan'));
       return null;

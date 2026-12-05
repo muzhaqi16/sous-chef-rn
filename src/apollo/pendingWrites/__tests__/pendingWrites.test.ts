@@ -6,9 +6,10 @@ import { createAnswerOrderingLink } from '#apollo/links/answerOrderingLink';
 import type { Settled } from '#apollo/utils/settleMutation';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
-import { RemoveItemsFromShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { BulkRemoveItemsFromShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { PendingWrites, type LocalWriteSend } from '../pendingWrites';
 import type { LocalWriteTable } from '../types';
+import { ApolloLayers } from '../apolloLayers';
 
 const ROW = gql`
   query PendingRow {
@@ -189,7 +190,7 @@ describe('PendingWrites', () => {
     jest.useFakeTimers();
     const { cache, pending } = seeded();
     pending.begin(SET_QUANTITY, { input: { quantity: 5 } });
-    const rebuild = jest.spyOn(pending, 'rebuild');
+    const rebuild = jest.spyOn(ApolloLayers.prototype, 'rebuild');
 
     cache.batch({
       update: () => {
@@ -468,11 +469,11 @@ describe('PendingWrites', () => {
       const cache = makeCache();
       const pending = new PendingWrites(cache, {
         ...TABLE,
-        RemoveItemsFromShoppingList: { apply: () => undefined },
+        BulkRemoveItemsFromShoppingList: { apply: () => undefined },
       });
       const create = held(pending, CREATE_ROW, { id: 'row-9' });
       await Promise.resolve();
-      const clear = held(pending, RemoveItemsFromShoppingListDocument, {
+      const clear = held(pending, BulkRemoveItemsFromShoppingListDocument, {
         shoppingListId: 'list-1',
         ids: ['row-1', 'row-9'],
       });
@@ -490,7 +491,7 @@ describe('PendingWrites', () => {
       expect(clear.sent[0]?.variables.input).toMatchObject({
         ids: ['row-1'],
       });
-      clear.answer(applied({ removeItemsFromShoppingList: {} }));
+      clear.answer(applied({ bulkRemoveItemsFromShoppingList: {} }));
       await clear.result;
     });
 

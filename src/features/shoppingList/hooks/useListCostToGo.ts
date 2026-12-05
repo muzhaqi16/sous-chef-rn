@@ -1,76 +1,108 @@
-import { useEffect, useState } from 'react';
-import { useFragment, useQuery } from '@apollo/client/react';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { logger } from '#utils/environment';
-import type { FormatCurrency } from '#domain/money';
+import { heldReplica } from '#replica/heldReplica';
+import { and, eq, isNull, or } from 'drizzle-orm';
+import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+import { useTableRead } from '#replica/useLiveRows';
+import { resolveCurrency, usePreferredCurrency } from '#domain/money';
 import {
-  ListCostToGoDocument,
-  UseListCostToGo_ListFragmentDoc,
-  type UseListCostToGo_ListFragment,
-} from './useListCostToGo.generated';
-
-/** How long the unbought lines stay unchanged before the cost is asked again. */
-const REPRICE_QUIET_MS = 1500;
+  SHOPPING_LIST_ITEM_TABLE,
+  SHOPPING_LIST_TABLE,
+  shoppingListItemRows,
+  shoppingListRows,
+  type ShoppingListItemRow,
+} from '#entities/shoppingList/listRows.generated';
+import type { FormatCurrency } from '#domain/money';
 
 /**
  * What a list's unbought lines will cost: each one's estimate, else its
- * suggestion. `amount` is null when no unbought line has a price.
+ * suggestion. `total` is null when no unbought line has a price.
  */
-export type ListCostToGo = Omit<
-  UseListCostToGo_ListFragment['costToGo'],
-  '__typename'
->;
+export interface ListCostToGo {
+  total: ShoppingListItemRow['priceEstimate']['estimated'];
+  pricedLines: number;
+  lines: number;
+}
 
-/** The list's cost to go as the device last read it; null until it has. */
-export function useListCostToGo(
-  listId: string | null | undefined,
-): ListCostToGo | null {
-  const read = useFragment({
-    fragment: UseListCostToGo_ListFragmentDoc,
-    fragmentName: 'useListCostToGo_list',
-    from: listId ? { __typename: 'ShoppingList', id: listId } : null,
-  });
-  return read.complete ? read.data.costToGo : null;
+interface PricedLines {
+  /** The list's currency, else the account's: the one the sum is in. */
+  currency: string;
+  sum: number;
+  pricedLines: number;
+  lines: number;
 }
 
 /**
- * Store mode's cost to go, read on its own and asked again once the unbought
- * lines (`linesKey`) stop changing, so a run of check-offs costs one read.
- * Offline it asks nothing: the resync when the API is back catches it up.
+ * The API's rule over the held lines not yet bought: each one's estimated
+ * price, else its suggested price, times its quantity (1 when unset). A price
+ * in another currency than the list's is left out, as an unpriced line is.
  */
-export function useLiveCostToGo(
+function pricedLinesOf(
+  store: RowStore,
   listId: string,
-  linesKey: string,
-): ListCostToGo | null {
-  const offline = useIsApiUnavailable();
-  const { refetch, error } = useQuery(ListCostToGoDocument, {
-    variables: { id: listId },
-  });
-  useApolloErrorLogger(ListCostToGoDocument, error);
-
-  const [seen, setSeen] = useState(linesKey);
-  const [changes, setChanges] = useState(0);
-  const [asked, setAsked] = useState(0);
-  if (linesKey !== seen) {
-    setSeen(linesKey);
-    // The first lines loaded are the ones the read just priced.
-    if (seen !== '') setChanges(changes + 1);
+  preferred: string,
+): PricedLines | null {
+  const db = rowDb(store);
+  const list = db
+    .select({ currency: shoppingListRows.currency })
+    .from(shoppingListRows)
+    .where(eq(shoppingListRows.id, listId))
+    .get();
+  if (!list) return null;
+  const currency = resolveCurrency(list.currency, preferred);
+  const unbought = db
+    .select()
+    .from(shoppingListItemRows)
+    .where(
+      and(
+        eq(shoppingListItemRows.listId, listId),
+        or(
+          eq(shoppingListItemRows.isPurchased, false),
+          isNull(shoppingListItemRows.isPurchased),
+        ),
+      ),
+    )
+    .all();
+  let sum = 0;
+  let pricedLines = 0;
+  for (const line of unbought) {
+    const price = line.priceEstimate.estimated ?? line.suggestedPrice?.price;
+    if (price?.currencyCode !== currency) continue;
+    pricedLines += 1;
+    sum += price.amount * (line.quantity ?? 1);
   }
-  if (offline && asked !== changes) setAsked(changes);
+  return { currency, sum, pricedLines, lines: unbought.length };
+}
 
-  useEffect(() => {
-    if (offline || asked === changes) return;
-    const timer = setTimeout(() => {
-      setAsked(changes);
-      refetch().catch((reason: unknown) =>
-        logger.warn('Re-reading the cost to go failed', reason),
-      );
-    }, REPRICE_QUIET_MS);
-    return () => clearTimeout(timer);
-  }, [offline, asked, changes, refetch]);
-
-  return useListCostToGo(listId);
+/**
+ * The list's cost to go from the held lines, as the server sums it, so it
+ * shows offline and moves with each tick; null until the device holds the
+ * list. The amount shows at its currency's places.
+ */
+export function useListCostToGo(
+  listId: string | null | undefined,
+): ListCostToGo | null {
+  const preferred = usePreferredCurrency();
+  const priced = useTableRead(
+    heldReplica(),
+    [SHOPPING_LIST_ITEM_TABLE.name, SHOPPING_LIST_TABLE.name],
+    `cost-to-go:${listId ?? ''}:${preferred}`,
+    store => (listId ? pricedLinesOf(store, listId, preferred) : null),
+    null,
+  );
+  if (!priced) return null;
+  return {
+    // Null when no line counted is priced, so an unknown cost never reads 0.
+    total:
+      priced.pricedLines === 0
+        ? null
+        : {
+            __typename: 'CurrencyAmount',
+            amount: priced.sum,
+            currencyCode: priced.currency,
+          },
+    pricedLines: priced.pricedLines,
+    lines: priced.lines,
+  };
 }
 
 /** The cost to go as money, or null when nothing is priced. */
@@ -78,4 +110,4 @@ export const formatCostToGo = (
   cost: ListCostToGo,
   format: FormatCurrency,
 ): string | null =>
-  cost.amount == null ? null : format(cost.amount, cost.currency);
+  cost.total ? format(cost.total.amount, cost.total.currencyCode) : null;

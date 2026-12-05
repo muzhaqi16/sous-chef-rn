@@ -4,7 +4,11 @@ import type { MockFor } from '#/test-utils/apolloMockProvider';
 import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { VerifyEmailDocument } from '#operations/auth/auth.generated';
-import { SignedInEmailVerificationDocument } from '#features/auth/hooks/useVerifyEmail.generated';
+import { AccountRowDocument } from '#entities/user/account.generated';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { UserRole, AppTheme, ErrorCode } from '#graphql/generated/schemaTypes';
 import type { RootState } from '#store/index';
 import { EmailVerificationDeepLinkScreen } from '../EmailVerificationDeepLinkScreen';
@@ -115,7 +119,6 @@ function buildVerifyMock(
             onBoarded: true,
             createdAt: '2025-01-01T00:00:00.000Z',
             defaultHomeId: null,
-            defaultHome: null,
             profile: {
               __typename: 'UserProfile',
               id: 'p1',
@@ -136,9 +139,11 @@ function buildVerifyMock(
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 
@@ -245,15 +250,15 @@ describe('EmailVerificationDeepLinkScreen', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Verification code is invalid or expired',
-          field: 'code',
+          issues: [{ path: 'code' }],
         },
       },
     },
   };
   const signedInVerificationMock = (
     emailVerified: boolean,
-  ): MockFor<typeof SignedInEmailVerificationDocument> => ({
-    request: { query: SignedInEmailVerificationDocument },
+  ): MockFor<typeof AccountRowDocument> => ({
+    request: { query: AccountRowDocument },
     result: {
       data: { me: { __typename: 'User', id: '1', emailVerified } },
     },
@@ -403,7 +408,7 @@ describe('EmailVerificationDeepLinkScreen - retry', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'Verification code is invalid or expired',
-            field: 'code',
+            issues: [{ path: 'code' }],
           },
         },
         ...options,
@@ -445,7 +450,7 @@ describe('EmailVerificationDeepLinkScreen - retry', () => {
                 __typename: 'ValidationError',
                 code: ErrorCode.ValidationFailed,
                 message: 'SERVER PROSE',
-                field: 'code',
+                issues: [{ path: 'code' }],
               },
             },
           },

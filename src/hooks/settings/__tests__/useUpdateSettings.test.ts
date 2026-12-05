@@ -6,9 +6,11 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import {
-  GetUserSettingsDocument,
-  UpdateUserPreferencesDocument,
-} from '#operations/auth/user.generated';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { heldAccountRow } from '#entities/user/accountRow';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { ErrorCode, UnitSystem } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import { MIRRORED_SETTINGS } from '#domain/serverSettings';
@@ -28,27 +30,46 @@ const refused = ({ once = false } = {}) =>
       updateSettings: {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'shopping',
+        issues: [{ path: 'shopping' }],
       },
     },
   });
 
+/** The server accepts a unit system, stating the account's row it lands on. */
+const accepted = (system: UnitSystem, { held = false } = {}) => {
+  const settings = { id: 'settings-1', preferredUnitSystem: system };
+  return recordMock(UpdateUserPreferencesDocument, {
+    held,
+    maxUsageCount: 1,
+    data: {
+      updateSettings: {
+        __typename: 'UpdateSettingsPayload',
+        userSettings: { ...settings, user: { id: 'user-1', settings } },
+      },
+    },
+  });
+};
+
 const render = (...writes: ReturnType<typeof recordMock>[]) => {
   const cache = makeCache();
-  writeUnitSystemSettings(cache, UnitSystem.System, UnitSystem.Metric);
+  writeUnitSystemSettings(UnitSystem.System, UnitSystem.Metric);
   const { result } = renderHookWithApollo(() => useUpdateSettings(), {
     cache,
     operationMocks: writes.map(write => write.mock),
   });
-  const cached = () =>
-    cache.readQuery({ query: GetUserSettingsDocument, optimistic: true })?.me
-      ?.settings;
+  // What the account's row shows, the change still waiting included.
+  const cached = () => heldAccountRow('user-1')?.settings;
   return { update: result.current.updateSettings, cached };
 };
 
 describe('useUpdateSettings', () => {
   beforeEach(() => {
+    openReplicaForSeeds();
     useStore.getState().mirrorSettings(MIRRORED_SETTINGS);
+  });
+
+  afterEach(() => {
+    dropReplicaForSeeds();
   });
 
   // Offline: the switch is off at once and the change is sent on reconnect.
@@ -78,6 +99,28 @@ describe('useUpdateSettings', () => {
     expect(landed).toBe(false);
     expect(useStore.getState().budgetAndPrices).toBeNull();
     expect(cached()?.budgetAndPrices).toBeNull();
+  });
+
+  // `profile/account-settings` § The latest change wins.
+  it('ends on the last of two quick changes, never showing the first again', async () => {
+    const first = accepted(UnitSystem.Metric, { held: true });
+    const { update, cached } = render(first, accepted(UnitSystem.Imperial));
+
+    let both: Promise<unknown> = Promise.resolve();
+    act(() => {
+      both = Promise.all([
+        update({ preferredUnitSystem: UnitSystem.Metric }),
+        update({ preferredUnitSystem: UnitSystem.Imperial }),
+      ]);
+    });
+    expect(cached()?.preferredUnitSystem).toBe(UnitSystem.Imperial);
+
+    await act(async () => {
+      first.release();
+      await both;
+    });
+
+    expect(cached()?.preferredUnitSystem).toBe(UnitSystem.Imperial);
   });
 
   it('leaves a later change standing when an earlier one is refused', async () => {

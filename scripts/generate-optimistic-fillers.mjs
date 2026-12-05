@@ -90,8 +90,6 @@ const ENUM_DEFAULTS = {
   'MealPlanItem.mealType': 'DINNER',
   'MealTemplate.category': 'CUSTOM',
   'MealTemplateItem.mealType': 'DINNER',
-  // Every local usual-store write states how the store came; this stands in for none.
-  'UsualStore.addedVia': 'PICKED',
 };
 
 /**
@@ -134,56 +132,6 @@ const TARGETS = [
         'NEUTRAL_LOCAL_STORAGE_LOCATION',
         'StorageLocations_RowFragment',
       ],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'catalog',
-      'hooks',
-      'useCreateStore.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'catalog',
-      'hooks',
-      'useCreateStoreNeutral.generated.ts',
-    ),
-    typesFrom: './useCreateStore.generated',
-    unmasked: true,
-    fragments: {
-      useCreateStore_row: ['NEUTRAL_LOCAL_STORE', 'UseCreateStore_RowFragment'],
-    },
-  },
-  {
-    graphql: fromRoot('src', 'entities', 'store', 'usualStores.graphql'),
-    out: fromRoot(
-      'src',
-      'entities',
-      'store',
-      'usualStoreRowNeutral.generated.ts',
-    ),
-    typesFrom: './usualStores.generated',
-    unmasked: true,
-    fragments: {
-      usualStores_row: ['NEUTRAL_LOCAL_USUAL_STORE', 'UsualStores_RowFragment'],
-    },
-  },
-  {
-    graphql: fromRoot('src', 'features', 'pantry', 'cache', 'pantry.graphql'),
-    out: fromRoot(
-      'src',
-      'features',
-      'pantry',
-      'cache',
-      'pantryRowNeutral.generated.ts',
-    ),
-    typesFrom: './pantry.generated',
-    unmasked: true,
-    fragments: {
-      pantry_row: ['NEUTRAL_LOCAL_PANTRY', 'Pantry_RowFragment'],
     },
   },
   {
@@ -239,192 +187,6 @@ const TARGETS = [
     unmasked: true,
     fragments: {
       list_row: ['NEUTRAL_LOCAL_SHOPPING_LIST', 'List_RowFragment'],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'recipes',
-      'utils',
-      'recipeCacheWriters.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'recipes',
-      'utils',
-      'recipeRowNeutral.generated.ts',
-    ),
-    typesFrom: './recipeCacheWriters.generated',
-    unmasked: true,
-    fragments: {
-      recipeCacheWriters_row: [
-        'NEUTRAL_LOCAL_RECIPE',
-        'RecipeCacheWriters_RowFragment',
-      ],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'mealPlan',
-      'cache',
-      'mealPlan.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'mealPlan',
-      'cache',
-      'mealPlanRowNeutral.generated.ts',
-    ),
-    typesFrom: './mealPlan.generated',
-    unmasked: true,
-    fragments: {
-      mealPlan_row: ['NEUTRAL_LOCAL_MEAL_PLAN', 'MealPlan_RowFragment'],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'mealPlan',
-      'cache',
-      'mealPlanItem.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'mealPlan',
-      'cache',
-      'mealPlanItemRowNeutral.generated.ts',
-    ),
-    typesFrom: './mealPlanItem.generated',
-    unmasked: true,
-    fragments: {
-      mealPlanItem_row: [
-        'NEUTRAL_LOCAL_MEAL_PLAN_ITEM',
-        'MealPlanItem_RowFragment',
-      ],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'mealPlan',
-      'cache',
-      'mealTemplate.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'mealPlan',
-      'cache',
-      'mealTemplateRowNeutral.generated.ts',
-    ),
-    typesFrom: './mealTemplate.generated',
-    unmasked: true,
-    fragments: {
-      mealTemplate_row: [
-        'NEUTRAL_LOCAL_MEAL_TEMPLATE',
-        'MealTemplate_RowFragment',
-      ],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'mealPlan',
-      'cache',
-      'mealTemplateItem.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'mealPlan',
-      'cache',
-      'mealTemplateItemRowNeutral.generated.ts',
-    ),
-    typesFrom: './mealTemplateItem.generated',
-    unmasked: true,
-    fragments: {
-      mealTemplateItem_row: [
-        'NEUTRAL_LOCAL_MEAL_TEMPLATE_ITEM',
-        'MealTemplateItem_RowFragment',
-      ],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'recipes',
-      'cache',
-      'favorites.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'recipes',
-      'cache',
-      'savedRecipeRowNeutral.generated.ts',
-    ),
-    typesFrom: './favorites.generated',
-    unmasked: true,
-    fragments: {
-      favorites_row: ['NEUTRAL_LOCAL_SAVED_RECIPE', 'Favorites_RowFragment'],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'profile',
-      'hooks',
-      'useBrandLists.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'profile',
-      'hooks',
-      'useBrandListsNeutral.generated.ts',
-    ),
-    typesFrom: './useBrandLists.generated',
-    unmasked: true,
-    fragments: {
-      useBrandLists_row: [
-        'NEUTRAL_LOCAL_BRAND_LIST',
-        'UseBrandLists_RowFragment',
-      ],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'profile',
-      'cache',
-      'restrictions.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'profile',
-      'cache',
-      'restrictionRowNeutral.generated.ts',
-    ),
-    typesFrom: './restrictions.generated',
-    unmasked: true,
-    fragments: {
-      restrictions_row: [
-        'NEUTRAL_LOCAL_RESTRICTION',
-        'Restrictions_RowFragment',
-      ],
     },
   },
 ];
@@ -672,7 +434,7 @@ function generate(schema, target) {
       : '') +
     (target.unmasked
       ? "import type { Unmasked } from '@apollo/client/masking';\n" +
-        "import type { NeutralByType } from '#apollo/utils/writeLocalEntity';\n"
+        "import type { NeutralByType } from '#replica/localEntity';\n"
       : '') +
     `import type {\n${typeNames.map(t => `  ${t},`).join('\n')}\n} from '${
       target.typesFrom

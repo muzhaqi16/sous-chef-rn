@@ -1,5 +1,5 @@
 import type { MealType } from '#graphql/generated/schemaTypes';
-import { useMealPlanDisplay, useMealPlans } from './useMealPlans';
+import { useMealPlans } from './useMealPlans';
 import { useMealPlanItemActions } from './useMealPlanItemActions';
 import { toastService } from '#services/toastService';
 import { t } from '#i18n';
@@ -12,23 +12,13 @@ interface UseAddRecipeToMealPlanOptions {
 export function useAddRecipeToMealPlan(
   options?: UseAddRecipeToMealPlanOptions,
 ) {
-  const {
-    state: { currentPlan, mealPlans: loadedPlans, hasMore, loadingMore },
-    actions: { loadMore },
-  } = useMealPlans({ fetchPolicy: 'cache-first' });
-
-  // A picked plan is read by id, so one from a later page resolves too.
-  const pickedPlan = useMealPlanDisplay(options?.planId ?? null);
+  const { currentPlan, mealPlans } = useMealPlans();
+  const pickedPlan =
+    mealPlans.find(plan => plan.id === options?.planId) ?? null;
   const activePlan = options?.planId ? pickedPlan : currentPlan;
 
-  // The current plan may sit past the loaded pages; it leads so it is pickable.
-  const mealPlans =
-    activePlan && !loadedPlans.some(plan => plan.id === activePlan.id)
-      ? [activePlan, ...loadedPlans]
-      : loadedPlans;
-
   const activePlanId = activePlan?.id ?? null;
-  const { createItem, creating } = useMealPlanItemActions(activePlanId);
+  const { createItem, creating } = useMealPlanItemActions();
 
   const addRecipeToMealPlan = async ({
     recipeId,
@@ -63,10 +53,5 @@ export function useAddRecipeToMealPlan(
     mealPlans,
     activePlan,
     activePlanId,
-    hasMorePlans: hasMore,
-    loadingMorePlans: loadingMore,
-    loadMorePlans: () => {
-      void loadMore();
-    },
   };
 }

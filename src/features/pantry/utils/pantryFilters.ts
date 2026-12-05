@@ -1,13 +1,4 @@
-import {
-  StorageState,
-  SortOrder,
-  type PantryItemFilters,
-  type PantryItemOrderBy,
-} from '#graphql/generated/schemaTypes';
-import {
-  PantrySortOption,
-  PantrySortDirection,
-} from '#store/slices/preferenceTypes';
+import { StorageState } from '#graphql/generated/schemaTypes';
 
 export type BuiltInLocationFilter =
   | 'all'
@@ -19,47 +10,7 @@ export type BuiltInLocationFilter =
 /** A built-in filter or a custom storage location ID. */
 export type LocationFilter = BuiltInLocationFilter | string;
 
-/** Server-side filter for a LocationFilter; null for 'all' (no filter). */
-export function locationFilterToQueryFilter(
-  filter: LocationFilter,
-): PantryItemFilters | null {
-  switch (filter) {
-    case 'all':
-      return null;
-    case 'fridge':
-      return { storageState: StorageState.Refrigerated };
-    case 'freezer':
-      return { storageState: StorageState.Frozen };
-    case 'pantry':
-      return { storageState: StorageState.Ambient };
-    case 'unassigned':
-      return { storageState: StorageState.None };
-    default:
-      return { storageLocationId: filter };
-  }
-}
-
-/** Maps a UI sort option + direction to the GraphQL PantryItemOrderBy input. */
-export function sortOptionToOrderBy(
-  option: PantrySortOption,
-  direction: PantrySortDirection,
-): PantryItemOrderBy {
-  const sortOrder =
-    direction === PantrySortDirection.ASC ? SortOrder.Asc : SortOrder.Desc;
-
-  switch (option) {
-    case PantrySortOption.NAME:
-      return { itemName: sortOrder };
-    case PantrySortOption.EXPIRY:
-      return { expiresOn: sortOrder };
-    case PantrySortOption.QUANTITY:
-      return { currentQuantity: sortOrder };
-    case PantrySortOption.RECENT:
-      return { addedAt: sortOrder };
-  }
-}
-
-/** Client-side mirror of {@link locationFilterToQueryFilter}. */
+/** The stacks a location tab shows; the tab's badge counts the same. */
 export function filterByLocation<
   T extends {
     storageState?: string | null;
@@ -75,11 +26,8 @@ export function filterByLocation<
       case 'freezer':
         return item.storageState === StorageState.Frozen;
       case 'pantry':
-        // Strictly AMBIENT, so this stays the mirror its docblock claims: the
-        // badge reads the server's `storageStateCounts.ambient` and server mode
-        // queries `{ storageState: AMBIENT }`. Treating an unset state as
-        // Pantry made the tab disagree with its own count, and show different
-        // rows either side of the client/server-mode threshold.
+        // Strictly AMBIENT: the badge counts `storageStateCounts.ambient`, and
+        // an unset state counted as Pantry made the tab disagree with it.
         return item.storageState === StorageState.Ambient;
       case 'unassigned':
         return item.storageState === StorageState.None;

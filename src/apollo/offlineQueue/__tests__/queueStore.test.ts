@@ -7,7 +7,7 @@ import { queuedMutationFor } from '#/test-utils/queuedMutation';
 import { ForkRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   AddItemToShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   RemoveItemFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
@@ -525,7 +525,7 @@ describe('QueueStore', () => {
         store.addMutation(
           makeMutation({
             id: 'clear',
-            ...queuedMutationFor(RemoveItemsFromShoppingListDocument),
+            ...queuedMutationFor(BulkRemoveItemsFromShoppingListDocument),
             variables: {
               input: { shoppingListId: 'list-1', ids: ['sli-new', 'sli-1'] },
             },
@@ -556,7 +556,7 @@ describe('QueueStore', () => {
         store.addMutation(
           makeMutation({
             id: 'clear',
-            ...queuedMutationFor(RemoveItemsFromShoppingListDocument),
+            ...queuedMutationFor(BulkRemoveItemsFromShoppingListDocument),
             variables: {
               input: { shoppingListId: 'list-1', ids: ['sli-new'] },
             },
@@ -1179,29 +1179,6 @@ describe('QueueStore', () => {
       store.addMutation(carrying('kept'));
 
       expect(store.getQueuedWriteIds()).toEqual(new Set(['kept']));
-    });
-
-    it('names the scopes their layers read, and none a settled write did', () => {
-      store.addMutation(carrying('tick', { scopeIds: ['list-1'] }));
-      store.addMutation(carrying('add', { scopeIds: ['list-1', 'list-2'] }));
-      store.addMutation(
-        carrying('done', {
-          status: QueueStatus.SUCCESS,
-          scopeIds: ['list-3'],
-        }),
-      );
-      store.addMutation(makeMutation({ id: 'plain' }));
-
-      expect(store.getPendingWriteScopes()).toEqual(
-        new Set(['list-1', 'list-2']),
-      );
-    });
-
-    it('cannot name the scopes while a write recorded none', () => {
-      store.addMutation(carrying('tick', { scopeIds: ['list-1'] }));
-      store.addMutation(carrying('older'));
-
-      expect(store.getPendingWriteScopes()).toBeNull();
     });
   });
 

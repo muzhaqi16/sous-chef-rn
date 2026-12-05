@@ -115,6 +115,7 @@ describe.each(HOSTS)('a host whose steps %s', (_, host) => {
       handleLogin(
         {
           user: USER,
+          account: null,
           accessToken: ACCESS_TOKEN,
           refreshToken: 'refresh-token',
         },

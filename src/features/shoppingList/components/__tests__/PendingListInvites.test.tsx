@@ -6,10 +6,7 @@ import {
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import {
-  CollaboratorRole,
-  CollaboratorStatus,
-} from '#graphql/generated/schemaTypes';
+import { CollaboratorRole } from '#graphql/generated/schemaTypes';
 import { AcceptShoppingListInviteDocument } from '#features/shoppingList/graphql/collaboration.generated';
 import { GetPendingListInvitesDocument } from '#features/shoppingList/hooks/usePendingListInvites.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
@@ -130,17 +127,8 @@ describe('PendingListInvites', () => {
       data: {
         acceptShoppingListInvite: {
           __typename: 'AcceptShoppingListInvitePayload',
-          collaborator: {
-            __typename: 'ShoppingListCollaborator',
-            id: 'inv-1',
-            status: CollaboratorStatus.Active,
-          },
-          shoppingList: {
-            __typename: 'ShoppingList',
-            id: 'list-1',
-            homeId: null,
-            home: null,
-          },
+          collaborator: { __typename: 'ShoppingListCollaborator', id: 'inv-1' },
+          shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
         },
       },
     });
@@ -163,7 +151,7 @@ describe('PendingListInvites', () => {
 
     await drainTimers();
     expect(onAccepted).toHaveBeenCalledWith('list-1');
-    expect(accept.fired).toEqual([{ input: { inviteId: 'inv-1' } }]);
+    expect(accept.fired).toEqual([{ input: { id: 'inv-1' } }]);
   });
 
   it('asks before declining', async () => {

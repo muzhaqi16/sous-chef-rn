@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { skipToken, useQuery } from '@apollo/client/react';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
+import { useAccountRow } from '#entities/user/accountRow';
 import { useAppStore, useUser } from '#store/useAppStore';
 import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
 
@@ -11,11 +10,7 @@ import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
  */
 export function useBudgetAndPricesCarryOver(): void {
   const user = useUser();
-  const { data } = useQuery(
-    GetUserSettingsDocument,
-    user?.id ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
-  const answer = data?.me?.settings?.budgetAndPrices;
+  const answer = useAccountRow(user?.id ?? null)?.settings?.budgetAndPrices;
   const deviceOn = useAppStore(state =>
     user ? state.userPreferences[user.id]?.budgetAndPrices === true : false,
   );

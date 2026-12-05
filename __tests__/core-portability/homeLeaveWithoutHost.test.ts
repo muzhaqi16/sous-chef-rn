@@ -1,18 +1,14 @@
 /**
  * Leaving a home, a write that moved out of a screen into the core, in node
  * with every React Native package unloadable: confirmed through the host's
- * alert presenter, it takes the home out of the cache and moves the selection
- * to the home that is left.
+ * alert presenter, it moves the selection to the home that is left.
  */
 import { act, createElement } from 'react';
 // The renderer React Native Testing Library runs every mobile suite on, which
 // this project cannot load: it requires React Native.
 import { create } from 'react-test-renderer';
 import { useApolloClient } from '@apollo/client/react';
-import {
-  GetHomesDocument,
-  LeaveHomeDocument,
-} from '#operations/home/home.generated';
+import { LeaveHomeDocument } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import { useHomeMembership } from '#features/home/hooks/useHomeMembership';
 import { makeCache } from '#apollo/cache';
@@ -22,6 +18,11 @@ import {
   createApolloTestWrapper,
   recordMock,
 } from '#/test-utils/apolloMockProvider';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 
 // The mock provider's render helpers are React Native's; this suite renders
 // with react-test-renderer and needs only its Apollo wrapper.
@@ -58,18 +59,20 @@ beforeAll(() => {
   });
 });
 
+beforeEach(() => {
+  openReplicaForSeeds();
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
+});
+
 it('leaves a home and moves the selection on, with no device', async () => {
   useStore.getState().setSelectedHomeId('home-1');
-  const homes = recordMock(GetHomesDocument, {
-    data: {
-      homes: {
-        edges: [
-          { node: { __typename: 'Home', id: 'home-1', name: 'Beach House' } },
-          { node: { __typename: 'Home', id: 'home-2', name: 'City Flat' } },
-        ],
-      },
-    },
-  });
+  holdHomes([
+    { id: 'home-1', name: 'Beach House' },
+    { id: 'home-2', name: 'City Flat' },
+  ]);
   const leave = recordMock(LeaveHomeDocument, {
     data: {
       leaveHome: {
@@ -91,7 +94,7 @@ it('leaves a home and moves the selection on, with no device', async () => {
   });
   const cache = makeCache();
   const Wrapper = createApolloTestWrapper({
-    operationMocks: [homes.mock, leave.mock, markDefault.mock],
+    operationMocks: [leave.mock, markDefault.mock],
     cache,
   });
 
@@ -101,9 +104,6 @@ it('leaves a home and moves the selection on, with no device', async () => {
       createElement(Wrapper, { children: createElement(MembershipProbe) }),
     );
   });
-  await act(async () => {
-    await current().client.query({ query: GetHomesDocument });
-  });
 
   let left = false;
   await act(async () => {
@@ -111,14 +111,13 @@ it('leaves a home and moves the selection on, with no device', async () => {
   });
 
   expect(left).toBe(true);
-  expect(leave.fired).toEqual([{ input: { homeId: 'home-1' } }]);
-  expect('Home:home-1' in cache.extract()).toBe(false);
+  expect(leave.fired).toEqual([{ input: { id: 'home-1' } }]);
   expect(useStore.getState().selectedHomeId).toBe('home-2');
   // In the background, the home that remains becomes the account's default.
   await act(() => defaultMarked);
   expect(markDefault.fired).toEqual([
     expect.objectContaining({
-      input: expect.objectContaining({ homeId: 'home-2' }),
+      input: expect.objectContaining({ id: 'home-2' }),
     }),
   ]);
 

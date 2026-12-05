@@ -2,26 +2,30 @@
 # QUERIES
 # ============================================
 
-# `$ingredientsFirst` is the server's largest page and the most a recipe holds,
-# so one request is the whole list. No cursor: a recipe over the limit stays
-# marked `hasNextPage`, which every derived write refuses.
+# A recipe online: the rows of one no held scope reaches, and what only the
+# server works out beside a held one. `$ingredientsFirst` is the server's
+# largest page and the most a recipe holds, so one request is the whole list.
+# No cursor: a recipe over the limit stays marked `hasNextPage`, which every
+# derived write refuses.
 query GetRecipe($id: ID!, $ingredientsFirst: Int!) {
   recipe(id: $id) {
     id
     ...useRecipeData_recipe
-    ...useRecipeFormWrites_recipe
   }
 }
 
+# The reviews of a recipe no held scope reaches, as rows, with the counts they
+# move: a held recipe's are its scope's. A vote is the person's own row.
 query GetRecipeReviews($id: ID!) {
   recipe(id: $id) {
     version
     id
+    ...recipe_reviewCounts
     reviewsConnection {
       edges {
         node {
           id
-          ...RecipeReviewFragment
+          ...recipeReview_row
         }
       }
       totalCount
@@ -29,21 +33,34 @@ query GetRecipeReviews($id: ID!) {
   }
 }
 
-query SavedRecipeFolders {
-  savedRecipeFolders
-}
-
 # ============================================
 # MUTATIONS
 # ============================================
 
-mutation CreateRecipe($input: CreateRecipeInput!) {
+# The answer lands as rows: the recipe and its lines, each whole.
+# `$ingredientsFirst` defaults, so a create queued without it still replays.
+mutation CreateRecipe(
+  $input: CreateRecipeInput!
+  $ingredientsFirst: Int = 100
+) {
   createRecipe(input: $input) {
     __typename
     ... on CreateRecipePayload {
       recipe {
         id
-        ...RecipeReaders
+        ...recipe_row
+        ingredientsConnection(first: $ingredientsFirst) {
+          edges {
+            node {
+              id
+              ...recipeIngredient_row
+            }
+          }
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
+        }
       }
     }
     ... on Error {
@@ -56,7 +73,9 @@ mutation CreateRecipe($input: CreateRecipeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -84,31 +103,34 @@ mutation OpenCatalogRecipe(
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
+# The answer lands as rows: the recipe and its whole list of lines, which
+# replaces the one held. A published recipe answers its live lines, the edit
+# held as its pending revision.
 mutation UpdateRecipe($input: UpdateRecipeInput!, $ingredientsFirst: Int!) {
   updateRecipe(input: $input) {
     __typename
     ... on UpdateRecipePayload {
       recipe {
         id
-        ...RecipeReaders
-        ...useRecipeData_recipe
+        ...recipe_row
         ingredientsConnection(first: $ingredientsFirst) {
           edges {
             node {
               id
-              ...RecipeIngredientFragment
+              ...recipeIngredient_row
             }
           }
           pageInfo {
             hasNextPage
             endCursor
           }
-          totalCount
         }
       }
     }
@@ -122,18 +144,33 @@ mutation UpdateRecipe($input: UpdateRecipeInput!, $ingredientsFirst: Int!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation ForkRecipe($input: ForkRecipeInput!) {
+# The answer lands as rows, as a create's does: the copy and its lines.
+mutation ForkRecipe($input: ForkRecipeInput!, $ingredientsFirst: Int = 100) {
   forkRecipe(input: $input) {
     __typename
     ... on ForkRecipePayload {
       recipe {
         id
-        ...RecipeReaders
+        ...recipe_row
+        ingredientsConnection(first: $ingredientsFirst) {
+          edges {
+            node {
+              id
+              ...recipeIngredient_row
+            }
+          }
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
+        }
       }
     }
     ... on Error {
@@ -146,7 +183,9 @@ mutation ForkRecipe($input: ForkRecipeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -171,24 +210,22 @@ mutation DeleteRecipe($input: DeleteRecipeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
+# The answer lands as the save's row, whole: the row the server converged a
+# second save on, when it holds one.
 mutation AddRecipeToFavorites($input: AddRecipeToFavoritesInput!) {
   addRecipeToFavorites(input: $input) {
     __typename
     ... on AddRecipeToFavoritesPayload {
       savedRecipe {
         id
-        ...SavedRecipeReaders
-        recipeId
-        userId
-      }
-      recipe {
-        id
-        ...RecipeReaders
+        ...savedRecipe_row
       }
     }
     ... on Error {
@@ -201,7 +238,9 @@ mutation AddRecipeToFavorites($input: AddRecipeToFavoritesInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -213,10 +252,6 @@ mutation RemoveRecipeFromFavorites($input: RemoveRecipeFromFavoritesInput!) {
       savedRecipe {
         id
       }
-      recipe {
-        id
-        ...RecipeReaders
-      }
     }
     ... on Error {
       code
@@ -228,7 +263,9 @@ mutation RemoveRecipeFromFavorites($input: RemoveRecipeFromFavoritesInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -250,24 +287,21 @@ mutation DeleteRecipeFolder($input: DeleteRecipeFolderInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
+# The answer lands as the save's row, whole.
 mutation UpdateFavoriteRecipe($input: UpdateFavoriteRecipeInput!) {
   updateFavoriteRecipe(input: $input) {
     __typename
     ... on UpdateFavoriteRecipePayload {
       savedRecipe {
         id
-        ...SavedRecipeReaders
-        recipeId
-        userId
-      }
-      recipe {
-        id
-        ...RecipeReaders
+        ...savedRecipe_row
       }
     }
     ... on Error {
@@ -280,13 +314,16 @@ mutation UpdateFavoriteRecipe($input: UpdateFavoriteRecipeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
 # The pick and up to three `alternativeMatches` come in the order a cook draws
-# them, so an empty stack is last.
+# them, so an empty stack is last. Each stack is read from the pantry's rows,
+# and each line from the recipe's, the held row first.
 query MatchRecipeIngredientsToPantry(
   $pantryId: ID!
   $recipeId: ID!
@@ -299,7 +336,6 @@ query MatchRecipeIngredientsToPantry(
   ) {
     ingredient {
       id
-      ...RecipeIngredientFragment
     }
     isAvailable
     matchKind
@@ -318,70 +354,10 @@ query MatchRecipeIngredientsToPantry(
     matchedPantryItem {
       version
       id
-      itemName
-      unit {
-        id
-        name
-        symbol
-        localizedSymbolForms {
-          one
-          other
-        }
-      }
-      amountLeft {
-        value
-        unitId
-        metric {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-        imperial {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-      }
     }
     alternativeMatches {
       version
       id
-      itemName
-      unit {
-        id
-        name
-        symbol
-        localizedSymbolForms {
-          one
-          other
-        }
-      }
-      amountLeft {
-        value
-        unitId
-        metric {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-        imperial {
-          value
-          unitId
-          symbol
-          localizedSymbol
-          displayAsFraction
-          type
-        }
-      }
     }
   }
 }
@@ -395,8 +371,12 @@ mutation MarkRecipeAsCooked(
     __typename
     ... on MarkRecipeAsCookedPayload {
       recipe {
+        version
         id
-        ...RecipeReaders
+        savedDetails {
+          id
+          ...savedRecipe_row
+        }
       }
       # Replay signal: true = the client-minted cooking-log id already existed
       # (idempotent replay), false = a fresh log row was created.
@@ -470,14 +450,17 @@ mutation MarkRecipeAsCooked(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
 # A reviewed cook's rows past the first page of its answer. The newest log is
 # the cook just made unless another landed since, which the caller checks by id.
-# The stacks are the answer's own; this reads only what each row recorded.
+# The stacks are the answer's own; this reads only what each row recorded,
+# each stack's own amount from the pantry's rows.
 query RecipeCookUses($recipeId: ID!, $after: String, $usesFirst: Int = 100) {
   recipeCookingLogs(recipeId: $recipeId, first: 1) {
     edges {
@@ -500,7 +483,6 @@ query RecipeCookUses($recipeId: ID!, $after: String, $usesFirst: Int = 100) {
               pantryItem {
                 id
                 version
-                quantity
               }
             }
           }

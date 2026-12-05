@@ -31,12 +31,13 @@ import { errorService } from '#services/errorService';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { motion } from '#theme/motion';
 import { SubScreen } from '#components/templates/SubScreen';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { homeTestIDs } from '#features/home/testIDs';
 import type { CreateHomeFormValues } from '#features/home/components/createHomeFormConfig';
 import { useSelectedHomeId } from '#store/useAppStore';
 
-export const HomeManagement: React.FC = () => {
+const HomeManagementContent: React.FC = () => {
   useScreenTransition('HomeManagement');
   const { t } = useTranslation();
   const selectedHomeId = useSelectedHomeId();
@@ -337,6 +338,16 @@ export const HomeManagement: React.FC = () => {
       </SubScreen>
       {InviteModalComponent}
     </>
+  );
+};
+
+export const HomeManagement: React.FC = () => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate header={{ title: t('homeManagement.title'), back: goBack }}>
+      <HomeManagementContent />
+    </HeldDataGate>
   );
 };
 

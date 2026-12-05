@@ -21,11 +21,10 @@ fragment PantryItemReaders on PantryItem {
     name
     symbol
   }
-  costCurrency {
-    id
-    code
+  costPerUnit {
+    amount
+    currencyCode
   }
-  costPerUnit
   createdAt
   displayAmount {
     fraction
@@ -161,14 +160,16 @@ fragment PantryItemReaders on PantryItem {
   portionUnitId
   purchase {
     id
-    currency {
-      id
-      code
-    }
     purchaseDate
     quantity
-    totalPrice
-    unitPrice
+    totalPrice {
+      amount
+      currencyCode
+    }
+    unitPrice {
+      amount
+      currencyCode
+    }
     version
   }
   quantity
@@ -196,7 +197,10 @@ fragment PantryItemReaders on PantryItem {
     name
   }
   tags
-  totalCost
+  totalCost {
+    amount
+    currencyCode
+  }
   unit {
     id
     commonFractions

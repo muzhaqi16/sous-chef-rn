@@ -1,0 +1,37 @@
+# A stack the cook review offers, read from the pantry's rows by the id the
+# matching and substitutes answers name.
+fragment useRecipeIngredientMatching_pantryItem on PantryItem {
+  version
+  id
+  itemName
+  quantity
+  unit {
+    id
+    name
+    symbol
+    localizedSymbolForms {
+      one
+      other
+    }
+  }
+  amountLeft {
+    value
+    unitId
+    metric {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+    imperial {
+      value
+      unitId
+      symbol
+      localizedSymbol
+      displayAsFraction
+      type
+    }
+  }
+}

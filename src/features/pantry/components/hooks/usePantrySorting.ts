@@ -24,7 +24,7 @@ let _lastSortDirection: SortDirection | null = null;
 let _lastSortResult: SortableItem[] = [];
 
 function cachedSort<T extends SortableItem>(
-  items: T[],
+  items: readonly T[],
   option: SortOption,
   direction: SortDirection,
 ): T[] {
@@ -88,7 +88,7 @@ interface UsePantrySortingResult<T extends SortableItem> {
   openSortModal: () => void;
   closeSortModal: () => void;
   handleSortSelect: (option: SortOption) => void;
-  sortItems: (items: T[]) => T[];
+  sortItems: (items: readonly T[]) => T[];
 }
 
 export function usePantrySorting<T extends SortableItem>(
@@ -137,7 +137,7 @@ export function usePantrySorting<T extends SortableItem>(
     setSortModalVisible(false);
   };
 
-  const sortItems = (items: T[]): T[] =>
+  const sortItems = (items: readonly T[]): T[] =>
     cachedSort(items, sortOption, sortDirection);
 
   return {

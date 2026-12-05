@@ -9,19 +9,19 @@ import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { DEFAULT_CURRENCY, UNKNOWN_AMOUNT } from '#utils/formatters/number';
-
-const EUR = { code: 'EUR' };
+import { money } from '#/test-utils/fixtures/money';
 
 describe('resolveCurrency', () => {
   it('prefers the currency the API named for the figure', () => {
     // A cost recorded in euros is euros. Re-labelling it with the reader's
     // preference would report money the account never spent.
-    expect(resolveCurrency(EUR, 'USD')).toBe('EUR');
+    expect(resolveCurrency('EUR', 'USD')).toBe('EUR');
   });
 
   it('falls back to the account preference for an undenominated figure', () => {
     expect(resolveCurrency(null, 'GBP')).toBe('GBP');
     expect(resolveCurrency(undefined, 'GBP')).toBe('GBP');
+    expect(resolveCurrency('', 'GBP')).toBe('GBP');
   });
 
   it('falls back to the documented default when the account has none', () => {
@@ -54,13 +54,20 @@ describe('the account currency', () => {
     const { result } = renderHook(() => useMoney());
     // Under the test locale (en-US) that is `€1,234.00` — the point is the
     // EURO symbol rather than the yen the preference would have given.
-    expect(result.current(1234, EUR)).toContain('€');
-    expect(result.current(1234, EUR)).toContain('1,234.00');
+    expect(result.current(1234, 'EUR')).toContain('€');
+    expect(result.current(1234, 'EUR')).toContain('1,234.00');
+  });
+
+  it('formats an amount in its own currency over any code passed beside it', () => {
+    useStore.getState().setPreferredCurrency('JPY');
+    const { result } = renderHook(() => useMoney());
+    expect(result.current(money(1234, 'EUR'))).toBe('€1,234.00');
+    expect(result.current(money(1234, 'EUR'), 'GBP')).toBe('€1,234.00');
   });
 
   it('reads an absent amount as unknown whatever the currency', () => {
     const { result } = renderHook(() => useMoney());
-    expect(result.current(null, EUR)).toBe(UNKNOWN_AMOUNT);
+    expect(result.current(null, 'EUR')).toBe(UNKNOWN_AMOUNT);
     expect(result.current(undefined, null)).toBe(UNKNOWN_AMOUNT);
   });
 });

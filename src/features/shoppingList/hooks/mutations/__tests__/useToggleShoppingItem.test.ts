@@ -1,27 +1,29 @@
 import { act } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { cacheShows } from '#/test-utils/cacheWaits';
 import {
   type MockDataFor,
   recordMock,
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import {
+  heldLine,
+  heldLineIds,
+  holdListsInReplica,
+  landLines,
+  landLists,
   listLine,
-  listLineIds,
-  purchaseRecordOf,
-  purchaseRecordWatch,
-  seedListLines,
-  seedPurchaseRecord,
   type ListLine,
 } from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import type { ShoppingListItemPurchaseInfoFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useToggleShoppingItem } from '../useToggleShoppingItem';
+import { money } from '#/test-utils/fixtures/money';
+
+holdListsInReplica();
 
 type Answer = MockDataFor<
   typeof UpdateShoppingListItemDocument
@@ -40,6 +42,7 @@ const applied = (bought: boolean): Answer => ({
     __typename: 'ShoppingListItem',
     id: 'line-1',
     version: 4,
+    shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
     purchaseInfo: {
       __typename: 'ShoppingListItemPurchaseInfo',
       isPurchased: bought,
@@ -54,7 +57,7 @@ const NAMELESS: Answer = {
   code: ErrorCode.ValidationFailed,
   // Server English; the app shows its own copy for the field.
   message: 'This item has no name to record a purchase against.',
-  field: 'itemName',
+  issues: [{ path: 'itemName' }],
 };
 
 interface Setup {
@@ -62,7 +65,6 @@ interface Setup {
   lines?: ListLine[];
   /** The line's purchase record beyond what the list reads. */
   record?: Partial<ShoppingListItemPurchaseInfoFragment>;
-  totals?: { toBuy?: number; bought?: number };
   answer?: Answer;
   /** The answer comes only once the test releases it. */
   held?: boolean;
@@ -72,35 +74,37 @@ interface Setup {
 function renderToggle({
   lines = [line(false)],
   record,
-  totals,
   answer = applied(true),
   held = false,
   listId = 'list-1',
 }: Setup = {}) {
   const cache = makeCache();
-  seedListLines(cache, 'list-1', lines, totals);
-  const [first] = lines;
-  if (record && first) {
-    seedPurchaseRecord(cache, 'line-1', {
-      isPurchased: first.purchaseInfo?.isPurchased ?? false,
-      movedToPantryAt: first.purchaseInfo?.movedToPantryAt ?? null,
-      ...record,
-    });
-  }
+  landLists([{ __typename: 'ShoppingList', id: 'list-1', currency: 'USD' }]);
+  landLines(
+    'list-1',
+    lines.map(onList =>
+      record && onList.id === 'line-1'
+        ? { ...onList, purchaseInfo: { ...onList.purchaseInfo, ...record } }
+        : onList,
+    ),
+  );
+  // The writes show in the rows, as on the device.
+  attachReplicaForSeeds(cache);
   const sent = recordMock(UpdateShoppingListItemDocument, {
     data: { updateShoppingListItem: answer },
     held,
   });
-  const refetch = jest.fn().mockResolvedValue(undefined);
   const { result } = renderHookWithApollo(
-    () => useToggleShoppingItem({ listId, refetch }),
+    () => useToggleShoppingItem({ listId }),
     { cache, operationMocks: [sent.mock] },
   );
-  return { hook: result, cache, sent, refetch };
+  return { hook: result, sent };
 }
 
-const shownIn = (cache: InMemoryCache, isPurchased: boolean) =>
-  listLineIds(cache, 'list-1', isPurchased);
+const shownIn = (isPurchased: boolean) => heldLineIds('list-1', isPurchased);
+
+/** The line's purchase record as the device shows it now. */
+const recordOf = (id: string) => heldLine(id)?.purchaseInfo;
 
 const purchaseSent = (sent: ReturnType<typeof renderToggle>['sent']) =>
   sent.fired.map(variables => variables.input);
@@ -111,7 +115,7 @@ beforeEach(() => {
 
 describe('a tick', () => {
   it('sends the flag alone at the cached version, and moves the line to the bought', async () => {
-    const { hook, cache, sent } = renderToggle();
+    const { hook, sent } = renderToggle();
 
     let ticked: unknown;
     await act(async () => {
@@ -127,16 +131,16 @@ describe('a tick', () => {
       },
     ]);
     expect(ticked).toMatchObject({ id: 'line-1' });
-    expect(shownIn(cache, false)).toEqual([]);
-    expect(shownIn(cache, true)).toEqual(['line-1']);
+    expect(shownIn(false)).toEqual([]);
+    expect(shownIn(true)).toEqual(['line-1']);
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 
   // The server refuses amounts beside an un-tick.
   it('un-ticks a bought line with nothing beside the flag', async () => {
-    const { hook, cache, sent } = renderToggle({
+    const { hook, sent } = renderToggle({
       lines: [line(true)],
-      record: { purchasedQuantity: 3, purchasedPrice: 4.5 },
+      record: { purchasedQuantity: 3, purchasedPrice: money(4.5) },
       answer: applied(false),
     });
 
@@ -147,7 +151,7 @@ describe('a tick', () => {
     expect(purchaseSent(sent)).toEqual([
       expect.objectContaining({ purchaseTracking: { isPurchased: false } }),
     ]);
-    expect(shownIn(cache, false)).toEqual(['line-1']);
+    expect(shownIn(false)).toEqual(['line-1']);
   });
 
   it.each([
@@ -173,7 +177,7 @@ describe('a tick', () => {
   });
 
   it('keeps a queued tick, and says it went', async () => {
-    const { hook, cache } = renderToggle({ answer: null });
+    const { hook } = renderToggle({ answer: null });
 
     let ticked: unknown;
     await act(async () => {
@@ -181,11 +185,11 @@ describe('a tick', () => {
     });
 
     expect(ticked).toBe(true);
-    expect(shownIn(cache, true)).toEqual(['line-1']);
+    expect(shownIn(true)).toEqual(['line-1']);
   });
 
   it('drops a refused tick, saying why on the field it names', async () => {
-    const { hook, cache } = renderToggle({ answer: NAMELESS });
+    const { hook } = renderToggle({ answer: NAMELESS });
 
     let ticked: unknown;
     await act(async () => {
@@ -193,34 +197,17 @@ describe('a tick', () => {
     });
 
     expect(ticked).toBe(false);
-    expect(shownIn(cache, false)).toEqual(['line-1']);
+    expect(shownIn(false)).toEqual(['line-1']);
     expect(alertService.alert).toHaveBeenCalledWith(
       expect.anything(),
       t('errors.field.itemName'),
     );
   });
-
-  // The page a tick empties may not be all the tab holds.
-  it.each([
-    ['the tab it emptied, which holds more', 1, 5, true],
-    ['not a tab it emptied that holds nothing more', 1, 1, false],
-    ['not a tab with lines left', 2, 5, false],
-  ])('reads again %s', async (_, onPage, total, readAgain) => {
-    const lines: ListLine[] = [line(false)];
-    if (onPage > 1) lines.push(listLine('line-2', 'Eggs'));
-    const { hook, refetch } = renderToggle({ lines, totals: { toBuy: total } });
-
-    await act(async () => {
-      await hook.current.toggleItem('line-1');
-    });
-
-    expect(refetch).toHaveBeenCalledTimes(readAgain ? 1 : 0);
-  });
 });
 
 describe("store mode's claim", () => {
   it('puts an open line in the cart, naming the product bought', async () => {
-    const { hook, cache, sent } = renderToggle();
+    const { hook, sent } = renderToggle();
 
     await act(async () => {
       await hook.current.claimPurchased('line-1', { variation: 'var-1' });
@@ -234,12 +221,12 @@ describe("store mode's claim", () => {
         },
       }),
     ]);
-    expect(shownIn(cache, true)).toEqual(['line-1']);
+    expect(shownIn(true)).toEqual(['line-1']);
   });
 
   // Another member may have ticked it: a claim never takes it back out.
   it('keeps a line already in the cart there, counted once however often it is sent', async () => {
-    const { hook, cache, sent } = renderToggle({ lines: [line(true)] });
+    const { hook, sent } = renderToggle({ lines: [line(true)] });
 
     await act(async () => {
       await hook.current.claimPurchased('line-1');
@@ -252,14 +239,14 @@ describe("store mode's claim", () => {
       expect.objectContaining({ purchaseTracking: { isPurchased: true } }),
       expect.objectContaining({ purchaseTracking: { isPurchased: true } }),
     ]);
-    expect(shownIn(cache, true)).toEqual(['line-1']);
-    expect(shownIn(cache, false)).toEqual([]);
+    expect(shownIn(true)).toEqual(['line-1']);
+    expect(shownIn(false)).toEqual([]);
   });
 });
 
 describe('a recorded purchase', () => {
   it('sends the amounts and the product, and shows the line bought at once', async () => {
-    const { hook, cache, sent } = renderToggle();
+    const { hook, sent } = renderToggle();
 
     let recorded: unknown;
     await act(async () => {
@@ -279,16 +266,16 @@ describe('a recorded purchase', () => {
         purchaseTracking: {
           isPurchased: true,
           purchasedQuantity: 2,
-          purchasedPrice: 4.5,
+          purchasedPrice: { amount: 4.5, currencyCode: 'USD' },
           purchasedItem: { variation: 'var-1' },
         },
       },
     ]);
-    expect(shownIn(cache, true)).toEqual(['line-1']);
+    expect(shownIn(true)).toEqual(['line-1']);
   });
 
   it('shows the line bought while it is sent', async () => {
-    const { hook, cache, sent } = renderToggle({ held: true });
+    const { hook, sent } = renderToggle({ held: true });
 
     let recording: Promise<boolean> = Promise.resolve(false);
     await act(async () => {
@@ -298,7 +285,7 @@ describe('a recorded purchase', () => {
       });
     });
 
-    expect(shownIn(cache, true)).toEqual(['line-1']);
+    expect(shownIn(true)).toEqual(['line-1']);
     await act(async () => {
       sent.release();
       await recording;
@@ -306,7 +293,7 @@ describe('a recorded purchase', () => {
   });
 
   it('keeps the amounts the server recorded', async () => {
-    const { hook, cache } = renderToggle({
+    const { hook } = renderToggle({
       record: {},
       answer: {
         __typename: 'UpdateShoppingListItemPayload',
@@ -314,12 +301,13 @@ describe('a recorded purchase', () => {
           __typename: 'ShoppingListItem',
           id: 'line-1',
           version: 4,
+          shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
           purchaseInfo: {
             __typename: 'ShoppingListItemPurchaseInfo',
             isPurchased: true,
             movedToPantryAt: null,
             purchasedQuantity: 2,
-            purchasedPrice: 4.5,
+            purchasedPrice: money(4.5),
           },
         },
       },
@@ -332,20 +320,15 @@ describe('a recorded purchase', () => {
       });
     });
 
-    // The write's layer gives way to the answer once it is rebuilt.
-    await expect(
-      cacheShows(
-        cache,
-        purchaseRecordWatch('line-1'),
-        () => purchaseRecordOf(cache, 'line-1'),
-        record =>
-          record?.purchasedQuantity === 2 && record.purchasedPrice === 4.5,
-      ),
-    ).resolves.toBeUndefined();
+    // The write's layer gives way to the answer.
+    expect(recordOf('line-1')).toMatchObject({
+      purchasedQuantity: 2,
+      purchasedPrice: { amount: 4.5 },
+    });
   });
 
   it('sends no price when none was paid, and drops a refused record, saying why', async () => {
-    const { hook, cache, sent } = renderToggle({ answer: NAMELESS });
+    const { hook, sent } = renderToggle({ answer: NAMELESS });
 
     let recorded: unknown;
     await act(async () => {
@@ -361,7 +344,7 @@ describe('a recorded purchase', () => {
         purchaseTracking: { isPurchased: true, purchasedQuantity: 2 },
       }),
     ]);
-    expect(shownIn(cache, false)).toEqual(['line-1']);
+    expect(shownIn(false)).toEqual(['line-1']);
     expect(alertService.alert).toHaveBeenCalledWith(
       expect.anything(),
       t('errors.field.itemName'),
@@ -405,7 +388,7 @@ describe('a change it cannot send', () => {
 describe('the stocked stamp', () => {
   // The server clears it on an un-tick, and the bulk move acts on the line.
   it('goes when the line is un-ticked, and stays gone when it is ticked again', async () => {
-    const { hook, cache } = renderToggle({
+    const { hook } = renderToggle({
       lines: [line(true, '2026-08-28T10:00:00.000Z')],
       record: { purchasedQuantity: 3 },
       answer: null,
@@ -418,7 +401,7 @@ describe('the stocked stamp', () => {
       await hook.current.toggleItem('line-1');
     });
 
-    expect(purchaseRecordOf(cache, 'line-1')).toMatchObject({
+    expect(recordOf('line-1')).toMatchObject({
       isPurchased: true,
       movedToPantryAt: null,
       // Not this write's to discard.

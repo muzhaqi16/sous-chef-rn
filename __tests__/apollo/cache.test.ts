@@ -20,7 +20,7 @@ interface HomeMembersResult {
   };
 }
 
-/** Shape read back from the User.profile merge fragment. */
+/** Shape read back from a user's profile fragment. */
 interface UserProfileResult {
   profile: {
     firstName?: string;
@@ -347,12 +347,9 @@ describe('cache.ts', () => {
     });
   });
 
-  // ─── Query-level merge policies ────────────────────────────────
+  // ─── A user's profile ───────────────────────────────────────────
 
-  /** Result shape for the single-list query merge policies below. */
-  type ListResult<K extends string> = Record<K, { id: string }[] | null>;
-
-  describe('Query-level merge policies', () => {
+  describe("a user's profile", () => {
     let cache: InMemoryCache;
 
     beforeEach(() => {
@@ -361,113 +358,9 @@ describe('cache.ts', () => {
 
     const gql = require('graphql-tag').default;
 
-    it('Query.storageLocations drops an edge whose node was evicted', () => {
-      // The field is a CONNECTION keyed on a plain `homeId` argument, and
-      // Apollo's default broken-reference filtering only handles plain arrays
-      // of refs — so an optimistic delete's evict left `edge.node` dangling,
-      // `GetStorageLocations` went incomplete, and offline `usePreservedNodes`
-      // handed back the PRE-delete connection: the deleted row reappeared and
-      // the list froze at that snapshot for the rest of the session.
-      const QUERY = gql`
-        query GetLocations($homeId: ID!) {
-          storageLocations(homeId: $homeId) {
-            edges {
-              node {
-                id
-                name
-              }
-            }
-            totalCount
-          }
-        }
-      `;
-      seedQuery(cache, {
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-        data: {
-          storageLocations: {
-            __typename: 'StorageLocationConnection',
-            totalCount: 2,
-            edges: [
-              {
-                __typename: 'StorageLocationEdge',
-                node: {
-                  __typename: 'StorageLocation',
-                  id: 'loc-1',
-                  name: 'Fridge',
-                },
-              },
-              {
-                __typename: 'StorageLocationEdge',
-                node: {
-                  __typename: 'StorageLocation',
-                  id: 'loc-2',
-                  name: 'Pantry',
-                },
-              },
-            ],
-          },
-        },
-      });
-
-      cache.evict({ id: 'StorageLocation:loc-1' });
-
-      const diff = cache.diff({
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-        optimistic: true,
-        returnPartialData: true,
-      });
-      const read = diff.result as {
-        storageLocations: { edges: unknown[]; totalCount: number };
-      };
-
-      expect(diff.complete).toBe(true);
-      expect(read.storageLocations.edges).toHaveLength(1);
-      expect(read.storageLocations.totalCount).toBe(1);
-    });
-
-    it('Query.storageLocations preserves existing on null incoming', () => {
-      const QUERY = gql`
-        query GetStorageLocations($homeId: ID!) {
-          storageLocations(homeId: $homeId) {
-            id
-          }
-        }
-      `;
-      seedQuery(cache, {
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-        data: {
-          storageLocations: [{ __typename: 'StorageLocation', id: 'sl-1' }],
-        },
-      });
-      seedQuery(cache, {
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-        data: { storageLocations: null },
-      });
-      const result = cache.readQuery<ListResult<'storageLocations'>>({
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-      });
-      expect(result?.storageLocations).toHaveLength(1);
-    });
-  });
-
-  // ─── User.profile merge ────────────────────────────────────────
-
-  describe('User.profile merge', () => {
-    let cache: InMemoryCache;
-
-    beforeEach(() => {
-      cache = makeCache();
-    });
-
-    const gql = require('graphql-tag').default;
-
+    // Every document selects the profile's `id`, so it is one entity two
+    // partial selections fill, and neither blanks the other.
     it('merges partial profile updates without losing fields', () => {
-      // UserProfile has keyFields: ['id'], so it requires an id field
       seedFragment(cache, {
         id: cache.identify({ __typename: 'User', id: 'u-1' }),
         fragment: gql`

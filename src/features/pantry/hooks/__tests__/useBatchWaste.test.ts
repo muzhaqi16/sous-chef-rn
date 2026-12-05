@@ -52,7 +52,7 @@ describe('useBatchWaste', () => {
     expect(part.fired).toEqual([]);
     expect(whole.fired[0]).toMatchObject({
       input: {
-        batchId: 'batch-2',
+        id: 'batch-2',
         wasteReason: WasteReason.Mold,
         isComposted: true,
         isRecycled: false,

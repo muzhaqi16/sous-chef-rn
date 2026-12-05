@@ -1,21 +1,23 @@
-import { useApolloClient, useQuery } from '@apollo/client/react';
+import { asc } from 'drizzle-orm';
+import { useApolloClient } from '@apollo/client/react';
 import { useDataState } from '#hooks/data/useDataState';
+import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { useAccountHeld } from '#entities/user/accountRow';
+import {
+  BRAND_LIST_ENTRY_TABLE,
+  BRAND_LIST_TABLE,
+  brandListEntryRows,
+  brandListRows,
+} from '#entities/user/accountRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+import { useTableRead } from '#replica/useLiveRows';
 import { generateEntityId } from '#utils/generateEntityId';
-import {
-  heldBrandVersion,
-  readBrandList,
-} from '#features/profile/cache/brandLists';
-import type {
-  AddBrandInputs,
-  CreateBrandListInputs,
-  RemoveBrandInputs,
-} from '#features/profile/offline/localWrites';
-import {
-  BrandListsDocument,
-  type BrandListsQuery,
-} from './useBrandLists.generated';
+import { heldBrandVersion } from '#features/profile/cache/brandLists';
 import {
   addBrandToListWrite,
   createBrandListWrite,
@@ -37,40 +39,61 @@ export interface BrandListView {
   }[];
 }
 
-const toView = (
-  list: BrandListsQuery['brandLists'][number],
-): BrandListView => ({
-  id: list.id,
-  name: list.name,
-  enabled: list.enabled,
-  brands: list.entries.map(entry => ({
-    entryId: entry.id,
-    brandId: entry.brand.id,
-    name: entry.brand.name,
-    reason: entry.reason,
-  })),
-});
+const NO_LISTS: BrandListView[] = [];
+
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name.localeCompare(b.name);
+
+/** The lists and their brands, by name: neither row carries when it was made. */
+const readLists = (store: RowStore): BrandListView[] => {
+  const db = rowDb(store);
+  const entries = db.select().from(brandListEntryRows).all();
+  return db
+    .select()
+    .from(brandListRows)
+    .orderBy(asc(brandListRows.name), asc(brandListRows.id))
+    .all()
+    .map(list => ({
+      id: list.id,
+      name: list.name,
+      enabled: list.enabled,
+      brands: entries
+        .filter(entry => entry.brandListId === list.id)
+        .map(entry => ({
+          entryId: entry.id,
+          brandId: entry.brand.id,
+          name: entry.brand.name,
+          reason: entry.reason,
+        }))
+        .sort(byName),
+    }));
+};
+
+const catchUp = async () => {
+  feedEngine.catchUp();
+};
 
 /**
- * The user's own brand lists and their writes. Every write lands in the cache
- * first and queues offline, so a list can be built in a store with no signal.
- * A reader that mounts per scan reads `cache-first`: the lists move only by
- * this user's own writes, and a resync refreshes what is held.
+ * The user's own brand lists and their writes. Every write shows on the
+ * device's rows first and queues offline, so a list can be built in a store
+ * with no signal.
  */
-export function useBrandLists({
-  fetchPolicy,
-}: { fetchPolicy?: 'cache-first' } = {}) {
+export function useBrandLists() {
   const { t } = useTranslation();
   const client = useApolloClient();
-  const { data, loading, error, refetch } = useQuery(
-    BrandListsDocument,
-    fetchPolicy ? { fetchPolicy } : {},
+  const lists = useTableRead(
+    heldReplica(),
+    [BRAND_LIST_TABLE.name, BRAND_LIST_ENTRY_TABLE.name],
+    'brand-lists',
+    readLists,
+    NO_LISTS,
   );
+  const held = useAccountHeld();
+  const offline = useIsApiUnavailable();
   const state = useDataState({
-    loading,
-    error,
-    hasResult: data !== undefined,
-    isEmpty: data?.brandLists.length === 0,
+    loading: !held && !offline,
+    hasResult: held,
+    isEmpty: lists.length === 0,
   });
   const createWrite = useLocalWrite(createBrandListWrite, {
     fallback: t('brandLists.errors.createFailed'),
@@ -87,14 +110,14 @@ export function useBrandLists({
   const removeWrite = useLocalWrite(removeBrandFromListWrite, {
     fallback: t('brandLists.errors.removeFailed'),
   });
+  const listNamed = (id: string) => lists.find(list => list.id === id);
 
   /** Makes a list, switched on; resolves its id, or null when refused. */
   const createList = async (name: string): Promise<string | null> => {
     const id = generateEntityId();
-    const inputs: CreateBrandListInputs = { name };
     const settled = await createWrite.send(
       { input: { id, name, enabled: true } },
-      inputs,
+      { row: { id, name, enabled: true, version: 0 } },
     );
     return settled.status === 'failed' ? null : id;
   };
@@ -108,7 +131,7 @@ export function useBrandLists({
     id: string,
     fields: { name?: string; enabled?: boolean },
   ): Promise<boolean> => {
-    if (!readBrandList(client.cache, id)) return false;
+    if (!listNamed(id)) return false;
     const settled = await updateWrite.send(
       { input: { id, ...fields } },
       { entity: { __typename: 'BrandList', id }, fields: fields },
@@ -131,28 +154,26 @@ export function useBrandLists({
     brand: { id: string; name: string },
     reason: string | null,
   ): Promise<boolean> => {
-    const list = readBrandList(client.cache, listId);
+    const list = listNamed(listId);
     if (!list) return false;
-    if (list.entries.some(entry => entry.brand.id === brand.id)) return true;
+    if (list.brands.some(entry => entry.brandId === brand.id)) return true;
     const id = generateEntityId();
-    const inputs: AddBrandInputs = {
-      listId,
-      entry: {
-        __typename: 'BrandListEntry',
-        id,
-        reason,
-        version: 0,
-        brand: {
-          __typename: 'Brand',
-          id: brand.id,
-          name: brand.name,
-          version: heldBrandVersion(client.cache, brand.id),
-        },
-      },
-    };
     const settled = await addWrite.send(
       { input: { id, brandListId: listId, brandId: brand.id, reason } },
-      inputs,
+      {
+        row: {
+          id,
+          brandListId: listId,
+          reason,
+          version: 0,
+          brand: {
+            __typename: 'Brand',
+            id: brand.id,
+            name: brand.name,
+            version: heldBrandVersion(client.cache, brand.id),
+          },
+        },
+      },
     );
     return settled.status !== 'failed';
   };
@@ -161,18 +182,17 @@ export function useBrandLists({
     listId: string,
     entryId: string,
   ): Promise<boolean> => {
-    if (!readBrandList(client.cache, listId)) return false;
-    const inputs: RemoveBrandInputs = { listId };
-    const settled = await removeWrite.send({ input: { id: entryId } }, inputs);
+    if (!listNamed(listId)) return false;
+    const settled = await removeWrite.send({ input: { id: entryId } });
     return settled.status !== 'failed';
   };
 
   return {
-    lists: data?.brandLists.map(toView) ?? [],
-    /** True once the lists have been read, from the network or the cache. */
-    loaded: !!data,
+    lists,
+    /** True once the account's lists are held. */
+    loaded: held,
     state,
-    refetch,
+    refetch: catchUp,
     createList,
     renameList: (id: string, name: string) => updateList(id, { name }),
     setEnabled: (id: string, enabled: boolean) => updateList(id, { enabled }),

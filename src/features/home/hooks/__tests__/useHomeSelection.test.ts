@@ -9,19 +9,22 @@ import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generat
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
-import type { GetHomesQuery } from '#operations/home/home.generated';
+import {
+  ErrorCode,
+  MembershipRole,
+  MembershipStatus,
+} from '#graphql/generated/schemaTypes';
+import type { HeldHome } from '#features/home/offline/useRowHomes';
 import { useHomeSelection } from '../useHomeSelection';
 import { useDefaultHomeSyncStore } from '#features/home/store/useDefaultHomeSyncStore';
 
 jest.mock('#services/errorService');
 
-// The GetHomes connection-node shape this hook consumes. Derived from the
-// generated query so it stays in sync.
-type MockHomeNode = GetHomesQuery['homes']['edges'][number]['node'];
+// The held home this hook consumes.
+type MockHomeNode = HeldHome;
 
-/** `pantries` is a shorthand: it is written out as a real connection. */
-type MockHomeNodeOverrides = Partial<MockHomeNode> & {
+/** `pantries` is a shorthand: each is written out as a held pantry row. */
+type MockHomeNodeOverrides = Partial<Omit<MockHomeNode, 'pantries'>> & {
   pantries?: Array<{ id: string; name?: string; isDefault?: boolean }>;
 };
 
@@ -31,40 +34,34 @@ const nextMockId = () => `test-id-${++mockIdCounter}`;
 const createMockHomeNode = (
   overrides?: MockHomeNodeOverrides,
 ): MockHomeNode => {
-  const { pantries, ...rest } = overrides ?? {};
-  const pantriesConnection: MockHomeNode['pantriesConnection'] | undefined =
-    pantries
-      ? {
-          __typename: 'PantryConnection',
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage: false,
-            endCursor: null,
-          },
-          totalCount: pantries.length,
-          edges: pantries.map(pantry => ({
-            __typename: 'PantryEdge',
-            node: {
-              __typename: 'Pantry',
-              version: 1,
-              id: pantry.id,
-              name: pantry.name ?? 'Test Pantry',
-              isDefault: pantry.isDefault ?? false,
-            },
-          })),
-        }
-      : undefined;
-
+  const { pantries = [], ...rest } = overrides ?? {};
+  const id = rest.id ?? nextMockId();
   return {
-    __typename: 'Home',
-    id: nextMockId(),
-    name: 'Test Home',
-    isDefault: false,
+    id,
     version: 1,
+    name: 'Test Home',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    currency: null,
+    description: null,
+    dietaryNeeds: [],
+    isPublic: false,
+    maxMembers: null,
+    timezone: null,
+    isDefault: false,
     myMembership: {
-      __typename: 'Membership',
       version: 1,
       id: nextMockId(),
+      homeId: id,
+      userId: 'user-1',
+      user: {
+        __typename: 'User',
+        id: 'user-1',
+        displayName: null,
+        profile: null,
+      },
+      displayName: null,
+      status: MembershipStatus.Active,
       role: MembershipRole.Member,
       canManageHome: true,
       canViewPantry: true,
@@ -72,19 +69,19 @@ const createMockHomeNode = (
       canAddItems: true,
       canRemoveItems: true,
       canInviteOthers: true,
+      sharesDietaryNeeds: false,
     },
-    pantriesConnection: {
-      __typename: 'PantryConnection',
-      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-      totalCount: 0,
-      edges: [],
-    },
-    membersConnection: {
-      __typename: 'MembershipConnection',
-      totalCount: 0,
-    },
+    pantries: pantries.map(pantry => ({
+      version: 1,
+      id: pantry.id,
+      homeId: id,
+      name: pantry.name ?? 'Test Pantry',
+      isDefault: pantry.isDefault ?? false,
+      description: null,
+    })),
+    pantriesComplete: true,
+    memberCount: 0,
     ...rest,
-    ...(pantriesConnection ? { pantriesConnection } : {}),
   };
 };
 
@@ -276,8 +273,7 @@ describe('useHomeSelection', () => {
 
       expect(success!).toBe(true);
       expect(m.fired).toContainEqual({
-        input: { homeId: 'brand-new-home' },
-        today: expect.any(String),
+        input: { id: 'brand-new-home' },
       });
       expect(alertService.alert).not.toHaveBeenCalled();
       // No local record, so no pantry hint — the server's `defaultPantry` is
@@ -289,46 +285,18 @@ describe('useHomeSelection', () => {
       });
     });
 
-    it('pre-selects the default pantry from pantriesConnection', async () => {
-      // `GetHomes` returns `pantriesConnection`, never a flat `pantries` array,
-      // so reading only `pantries` cleared the pantry on every real switch.
+    it("pre-selects the home's default pantry", async () => {
       const m = setDefaultMock(); // server returns no defaultPantry
       const homes: MockHomeNode[] = [
         createMockHomeNode({ id: 'home-1', name: 'Home 1' }),
-        {
-          ...createMockHomeNode({ id: 'home-2', name: 'Home 2' }),
-          pantriesConnection: {
-            __typename: 'PantryConnection',
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-            totalCount: 2,
-            edges: [
-              {
-                __typename: 'PantryEdge',
-                node: {
-                  __typename: 'Pantry',
-                  version: 1,
-                  id: 'pantry-a',
-                  name: 'A',
-                  isDefault: false,
-                },
-              },
-              {
-                __typename: 'PantryEdge',
-                node: {
-                  __typename: 'Pantry',
-                  version: 1,
-                  id: 'pantry-b',
-                  name: 'B',
-                  isDefault: true,
-                },
-              },
-            ],
-          },
-        },
+        createMockHomeNode({
+          id: 'home-2',
+          name: 'Home 2',
+          pantries: [
+            { id: 'pantry-a', name: 'A', isDefault: false },
+            { id: 'pantry-b', name: 'B', isDefault: true },
+          ],
+        }),
       ];
 
       const { result } = renderHookWithApollo(

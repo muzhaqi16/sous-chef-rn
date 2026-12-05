@@ -8,7 +8,7 @@ import {
   type ShoppingRowFields,
   type ShoppingRowLine,
 } from '#entities/shoppingList/createShoppingListRow';
-import { isListedToBuy } from '#entities/shoppingList/connections';
+import { isListedToBuy } from '#features/shoppingList/offline/readListRow';
 import { addItemToShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import type { LocalShoppingListItem } from '#entities/shoppingList/items';
@@ -90,7 +90,7 @@ export function useAddShoppingRows() {
             answer = result.data;
             listed = new Set(
               answeredRowIds(result.data).filter(rowId =>
-                isListedToBuy(cache, listId, rowId),
+                isListedToBuy(listId, rowId),
               ),
             );
             write.update(cache, result);

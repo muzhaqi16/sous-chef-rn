@@ -87,7 +87,7 @@ function createSemanticMock(
     maxUsageCount: Number.POSITIVE_INFINITY,
     result: {
       data: {
-        searchItemsSemantic: { edges: [] },
+        searchItemsSemantic: [],
       },
     },
   };
@@ -312,17 +312,13 @@ describe('useItemAutocomplete', () => {
               ...semanticMock,
               result: {
                 data: {
-                  searchItemsSemantic: {
-                    edges: [
-                      {
-                        node: {
-                          id: 'lava',
-                          name: 'Chocolate Lava Cakes',
-                          quickAddUnit: { id: 'unit-pc', symbol: 'pc' },
-                        },
-                      },
-                    ],
-                  },
+                  searchItemsSemantic: [
+                    {
+                      id: 'lava',
+                      name: 'Chocolate Lava Cakes',
+                      quickAddUnit: { id: 'unit-pc', symbol: 'pc' },
+                    },
+                  ],
                 },
               },
             },

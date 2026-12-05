@@ -1,4 +1,5 @@
 import { useUser } from '#store/useAppStore';
+import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 import {
   getMealPlanPermissions,
   type MealPlanPermissions,
@@ -15,6 +16,7 @@ export function useMealPlanPermissions(
   mealPlan: MealPlanLike | null | undefined,
 ): MealPlanPermissions {
   const user = useUser();
+  const membership = useViewerMembership(mealPlan?.homeId);
 
   return (() => {
     if (!mealPlan) {
@@ -27,6 +29,6 @@ export function useMealPlanPermissions(
       };
     }
 
-    return getMealPlanPermissions(mealPlan, user?.id);
+    return getMealPlanPermissions(mealPlan, user?.id, membership?.role);
   })();
 }

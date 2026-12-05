@@ -11,14 +11,12 @@ import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabel
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import { useAddRecipeToMealPlan } from '#features/mealPlan/hooks/useAddRecipeToMealPlan';
 import { useMealPlanCalendar } from '#features/mealPlan/hooks/useMealPlanCalendar';
-import { useMealPlans } from '#features/mealPlan/hooks/useMealPlans';
 import { WeekStrip } from '#features/mealPlan/components/WeekStrip';
 import { Text } from '#components/atoms/Text';
 import {
   formatDateRange,
   formatFullWeekdayMonthDay,
 } from '#utils/formatters/date';
-import { Chip } from '#components/molecules/Chip';
 import { ChipScrollRow } from '#components/molecules/ChipScrollRow';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { useOpening } from '#hooks/ui/useOpening';
@@ -51,9 +49,6 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
     mealPlans,
     activePlan,
     activePlanId,
-    hasMorePlans,
-    loadingMorePlans,
-    loadMorePlans,
   } = useAddRecipeToMealPlan({ planId: selectedPlanId });
 
   const minDate = activePlan
@@ -100,7 +95,7 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
         </Text>
       )}
 
-      {hasPlan && (mealPlans.length > 1 || hasMorePlans) ? (
+      {hasPlan && mealPlans.length > 1 ? (
         <View style={styles.field}>
           <SectionHeader variant="overline">
             {t('labels.mealPlan')}
@@ -117,15 +112,6 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
             selected={activePlanId}
             onSelect={setSelectedPlanId}
             edgeFadeColor="surface"
-            trailing={
-              hasMorePlans ? (
-                <Chip
-                  label={t('addToMealPlan.morePlans')}
-                  onPress={loadMorePlans}
-                  disabled={loadingMorePlans}
-                />
-              ) : null
-            }
           />
         </View>
       ) : null}
@@ -172,9 +158,6 @@ export const AddToMealPlanSheet: React.FC<AddToMealPlanSheetProps> = ({
   visible,
   ...form
 }) => {
-  // The plans are read while the sheet is closed too, so an opening finds them
-  // held instead of saying there is no plan until they arrive.
-  useMealPlans({ fetchPolicy: 'cache-first' });
   const opening = useOpening(visible);
 
   return (

@@ -33,10 +33,7 @@ jest.mock('#components/atoms/Icon', () => ({
 
 jest.mock('#apollo/utils/cacheUpdaters', () => ({
   ...jest.requireActual('#apollo/utils/cacheUpdaters'),
-  createAddToQueryConnectionUpdater: jest.fn(() => jest.fn()),
   createRemoveFromParentConnectionUpdater: jest.fn(() => jest.fn()),
-  createRemoveFromQueryConnectionUpdater: jest.fn(() => jest.fn()),
-  skipOtherHomeVariants: jest.fn(() => () => false),
   safeEvict: jest.fn(),
 }));
 
@@ -93,7 +90,8 @@ const acceptShoppingListOk = ({ success = true } = {}) =>
       acceptShoppingListInvite: success
         ? {
             __typename: 'AcceptShoppingListInvitePayload',
-            collaborator: { id: 'c1', shoppingList: { id: 'sl-1' } },
+            collaborator: { id: 'c1' },
+            shoppingList: { id: 'sl-1' },
           }
         : { __typename: 'ConflictError', code: ErrorCode.Conflict },
     },

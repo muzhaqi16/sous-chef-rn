@@ -64,8 +64,10 @@ const session = {
   data: {
     exchangeDeviceCredential: {
       __typename: 'DeviceCredentialSessionPayload',
-      accessToken: 'access',
-      refreshToken: 'refresh',
+      session: {
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      },
       user: { __typename: 'User', id: USER.id },
     },
   },

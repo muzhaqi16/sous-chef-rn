@@ -13,7 +13,6 @@ import { useSelectorManagement } from '#hooks/ui/useSelectorManagement';
 import { useVerifiedEmailGate } from '#hooks/auth/useEmailVerification';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
 import type {
   SelectorConfig,
@@ -107,27 +106,17 @@ export function useShoppingListSelectorModal({
   const deleteSelected = async () => {
     const idsToDelete = Array.from(selectedForDeletion);
 
-    // Register parent deletions to prevent subscription race conditions
-    idsToDelete.forEach(id => subscriptionService.registerParentDeletion(id));
-
     let outcomes: boolean[] = [];
     try {
       outcomes = await Promise.all(
         idsToDelete.map(id => deleteShoppingList(id)),
       );
     } catch {
-      // Deletion failed — unregister immediately
-      idsToDelete.forEach(id =>
-        subscriptionService.unregisterParentDeletion(id),
-      );
       toastService.error(t('shoppingListSelector.deleteFailed'));
       return;
     }
 
     const deletedIds = idsToDelete.filter((_, index) => outcomes[index]);
-    idsToDelete
-      .filter((_, index) => !outcomes[index])
-      .forEach(id => subscriptionService.unregisterParentDeletion(id));
 
     if (deletedIds.length === 0) {
       exitDeleteMode();

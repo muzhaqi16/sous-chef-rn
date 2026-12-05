@@ -331,7 +331,6 @@
   "tagPicker": {
     "filterByTags": "Filter by Tags",
     "searchPlaceholder": "Search tags...",
-    "loading": "Loading tags...",
     "noTags": "No tags available",
     "noMatches": "No tags match \"{{query}}\"",
     "noneSelected": "No tags selected",

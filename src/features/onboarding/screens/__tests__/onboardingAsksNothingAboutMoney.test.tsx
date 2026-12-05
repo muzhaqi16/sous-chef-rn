@@ -4,8 +4,18 @@ import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
 import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
+  holdStoreScopes,
+  landStores,
+  namedStore,
+  usualStoreRow,
+} from '#/test-utils/fixtures/storeFixtures';
 import { UsualStoreSource } from '#graphql/generated/schemaTypes';
-import { UsualStoresDocument } from '#entities/store/usualStores.generated';
+import type { UsualStoreRow } from '#entities/store/storeRows.generated';
 import { OnboardingCompleteScreen } from '../OnboardingCompleteScreen';
 import { HouseholdStepScreen } from '../HouseholdStepScreen';
 import { DietaryStepScreen } from '../DietaryStepScreen';
@@ -31,13 +41,8 @@ const NEW_ACCOUNT = {
   onBoarded: false,
 };
 
-const usualStore = (id: string, name: string, addedVia: UsualStoreSource) => ({
-  __typename: 'UsualStore',
-  id: `home-1:${id}`,
-  addedVia,
-  store: { __typename: 'Store', id, name, address: null, chain: null },
-  chain: null,
-});
+const usualStore = (id: string, name: string, addedVia: UsualStoreSource) =>
+  usualStoreRow(namedStore(id, name), { addedVia });
 
 // A receipt's store, and one picked from the store card.
 const STORES = [
@@ -46,16 +51,17 @@ const STORES = [
 ];
 
 /** The settings and completion finishing sends, as the server received them. */
-const renderFinishing = (stores: object[]) => {
+const renderFinishing = (stores: UsualStoreRow[]) => {
+  landStores({ usualStores: stores });
+  holdStoreScopes();
   const sent = { settings: [] as object[], notifications: 0, completed: 0 };
   let completed = () => {};
   // Settings are written before completion is sent, so all is in by then.
   const finished = new Promise<void>(resolve => {
     completed = resolve;
   });
-  const { client } = renderWithApollo(<OnboardingCompleteScreen />, {
+  renderWithApollo(<OnboardingCompleteScreen />, {
     resolvers: () => ({
-      Query: { usualStores: () => stores },
       Mutation: {
         updateSettings: (_root: unknown, args: { input: object }) => {
           sent.settings.push(args.input);
@@ -75,14 +81,6 @@ const renderFinishing = (stores: object[]) => {
   });
   return {
     sent,
-    /** The store card's read, joined: its answer has rendered once this resolves. */
-    storesRead: () =>
-      act(async () => {
-        await client.query({
-          query: UsualStoresDocument,
-          variables: { homeId: 'home-1' },
-        });
-      }),
     finishing: () =>
       act(async () => {
         await finished;
@@ -93,6 +91,7 @@ const renderFinishing = (stores: object[]) => {
 const MONEY = /price|budget|estimat|cost|spend/i;
 
 beforeEach(() => {
+  openReplicaForSeeds();
   useStore.setState({ user: NEW_ACCOUNT, selectedHomeId: 'home-1' });
   jest.spyOn(alertService, 'alert').mockImplementation(() => {});
 });
@@ -100,6 +99,7 @@ beforeEach(() => {
 afterEach(() => {
   jest.restoreAllMocks();
   useStore.setState({ user: null, selectedHomeId: null });
+  dropReplicaForSeeds();
 });
 
 describe('Onboarding asks nothing about money and needs no store', () => {
@@ -129,23 +129,17 @@ describe('Onboarding asks nothing about money and needs no store', () => {
   it.each([
     ['without stores', [], () => t('onBoarding.addStores')],
     ['with stores added', STORES, NAMED],
-  ])(
-    'shows no price, budget or estimate %s',
-    async (_case, stores, settled) => {
-      const { storesRead } = renderFinishing(stores);
+  ])('shows no price, budget or estimate %s', (_case, stores, settled) => {
+    renderFinishing(stores);
 
-      await storesRead();
-
-      expect(screen.getByText(settled())).toBeTruthy();
-      expect(screen.queryAllByText(MONEY)).toEqual([]);
-      expect(screen.queryAllByLabelText(MONEY)).toEqual([]);
-    },
-  );
+    expect(screen.getByText(settled())).toBeTruthy();
+    expect(screen.queryAllByText(MONEY)).toEqual([]);
+    expect(screen.queryAllByLabelText(MONEY)).toEqual([]);
+  });
 
   it('finishes with stores added, sending no shopping or notification settings', async () => {
     const user = userEvent.setup();
-    const { sent, storesRead, finishing } = renderFinishing(STORES);
-    await storesRead();
+    const { sent, finishing } = renderFinishing(STORES);
     expect(screen.getByText(NAMED())).toBeTruthy();
 
     await user.press(screen.getByText(t('labels.getStarted')));

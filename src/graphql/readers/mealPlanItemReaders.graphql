@@ -7,14 +7,11 @@ fragment MealPlanItemReaders on MealPlanItem {
   customMealName
   date
   isCompleted
+  mealPlanId
   mealType
   notes
   recipe {
     id
-    imageUrl
-    name
-    servings
-    totalTimeMinutes
     version
   }
   servings

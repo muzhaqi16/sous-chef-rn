@@ -19,6 +19,7 @@ import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/
 import { UnitType, WasteReason } from '#graphql/generated/schemaTypes';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { t } from '#i18n';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 type Props = React.ComponentProps<typeof RecordWastePantryItemModal>;
 
@@ -95,6 +96,8 @@ const stated = (over: Record<string, unknown> = {}) => ({
   usageUnitId: 'u1',
   ...over,
 });
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();

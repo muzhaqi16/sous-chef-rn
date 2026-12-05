@@ -1,374 +1,112 @@
-'use no memo';
-
 import { act } from '@testing-library/react-native';
-import type { MockFor, MockPart } from '#/test-utils/apolloMockProvider';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type RecordedMock,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import {
-  GetShoppingListItemsFilteredDocument,
-  type GetShoppingListItemsFilteredQuery,
-  type GetShoppingListItemsFilteredQueryVariables,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import type { PaginationConfig } from '#hooks/utils/usePagination';
+  holdListsInReplica,
+  landLines,
+  landLists,
+  listLine,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { useStore } from '#store';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 
-jest.mock('#hooks/auth/useIsLoggedOut', () => ({
-  useIsLoggedOut: () => false,
-}));
-
-jest.mock('#hooks/apollo/useApolloErrorLogger', () => ({
-  useApolloErrorLogger: jest.fn(),
-}));
-
-jest.mock('#utils/finallyHelpers', () => ({
-  executeMutation: jest.fn((fn: () => unknown) => fn()),
-}));
-
-jest.mock('#hooks/utils/usePagination', () => ({
-  usePagination: jest.fn((config: PaginationConfig) => ({
-    hasMore: config.pageInfo?.hasNextPage ?? false,
-    endCursor: config.pageInfo?.endCursor ?? null,
-    loadMore: jest.fn(),
-    isLoadingMore: false,
-    loadMoreError: false,
-  })),
-}));
-
-globalThis.requestIdleCallback = jest.fn((cb: IdleRequestCallback) => {
-  cb({ didTimeout: false, timeRemaining: () => 0 });
-  return 1;
-});
-globalThis.cancelIdleCallback = jest.fn();
-
-function buildConnectionData(
-  edges: Array<{ id: string; itemName: string; sortOrder: string }>,
-  pageInfo = { hasNextPage: false, endCursor: null as string | null },
-  totalCount?: number,
-  isPurchased = false,
-  listId = 'list-1',
-): MockPart<GetShoppingListItemsFilteredQuery> {
-  return {
-    shoppingList: {
-      __typename: 'ShoppingList',
-      id: listId,
-      itemsConnection: {
-        edges: edges.map(node => ({
-          cursor: `cursor-${node.id}`,
-          node: {
-            __typename: 'ShoppingListItem',
-            ...node,
-            purchaseInfo: {
-              isPurchased,
-            },
-          },
-        })),
-        pageInfo: { ...pageInfo },
-        totalCount: totalCount ?? edges.length,
-      },
-    },
-  };
-}
-
-function buildListMock(
-  isPurchased: boolean,
-  data: ReturnType<typeof buildConnectionData>,
-): MockFor<typeof GetShoppingListItemsFilteredDocument> {
-  return {
-    request: {
-      query: GetShoppingListItemsFilteredDocument,
-      variables: vars => vars.isPurchased === isPurchased,
-    },
-    maxUsageCount: Number.POSITIVE_INFINITY,
-    result: { data },
-  };
-}
-
-function emptyMock(
-  isPurchased: boolean,
-): MockFor<typeof GetShoppingListItemsFilteredDocument> {
-  return buildListMock(
-    isPurchased,
-    buildConnectionData([], undefined, undefined, isPurchased),
-  );
-}
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+holdListsInReplica();
 
 afterEach(() => {
-  jest.useRealTimers();
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
+/** `list-1` holding a line to buy and a bought one; `list-2` holding one to buy. */
+function holdTwoLists() {
+  landLists([
+    { __typename: 'ShoppingList', id: 'list-1' },
+    { __typename: 'ShoppingList', id: 'list-2' },
+  ]);
+  landLines('list-1', [
+    listLine('u1', 'Milk'),
+    listLine('p1', 'Bread', { bought: true }),
+  ]);
+  landLines('list-2', [listLine('n1', 'Eggs')]);
+}
+
+const idsOf = (items: readonly { id: string }[]) => items.map(item => item.id);
 
 describe('usePaginatedShoppingItems', () => {
-  it('returns empty items when no data', async () => {
+  it('reads a held list with no lines as empty, not loading', () => {
+    landLists([{ __typename: 'ShoppingList', id: 'list-1' }]);
+
     const { result } = renderHookWithApollo(
       () => usePaginatedShoppingItems({ listId: 'list-1' }),
-      { operationMocks: [emptyMock(false), emptyMock(true)] },
+      { operationMocks: [] },
     );
 
-    await drainTimers();
     expect(result.current.state.loading).toBe(false);
     expect(result.current.state.unpurchased.items).toEqual([]);
     expect(result.current.state.purchased.items).toEqual([]);
   });
 
-  it('returns no error and no items when listId is null', () => {
-    const { result } = renderHookWithApollo(() =>
-      usePaginatedShoppingItems({ listId: null }),
+  it.each([
+    ['no list', null, false],
+    ['a skipped read', 'list-1', true],
+  ])('reads nothing for %s', (_, listId, skip) => {
+    holdTwoLists();
+
+    const { result } = renderHookWithApollo(
+      () => usePaginatedShoppingItems({ listId, skip }),
+      { operationMocks: [] },
     );
 
     expect(result.current.state.unpurchased.items).toEqual([]);
     expect(result.current.state.purchased.items).toEqual([]);
+    expect(result.current.state.error).toBeUndefined();
   });
 
-  it('returns no items when skip option is true', () => {
-    const { result } = renderHookWithApollo(() =>
-      usePaginatedShoppingItems({ listId: 'list-1', skip: true }),
-    );
-
-    expect(result.current.state.unpurchased.items).toEqual([]);
-    expect(result.current.state.purchased.items).toEqual([]);
-  });
-
-  it('separates purchased and unpurchased data into independent buckets', async () => {
-    const { result } = renderHookWithApollo(
-      () => usePaginatedShoppingItems({ listId: 'list-1' }),
-      {
-        operationMocks: [
-          buildListMock(
-            false,
-            buildConnectionData([
-              { id: '2', itemName: 'Bread', sortOrder: 'b' },
-              { id: '1', itemName: 'Milk', sortOrder: 'a' },
-            ]),
-          ),
-          buildListMock(
-            true,
-            buildConnectionData(
-              [
-                { id: '10', itemName: 'Eggs', sortOrder: 'a' },
-                { id: '11', itemName: 'Butter', sortOrder: 'b' },
-              ],
-              undefined,
-              undefined,
-              true,
-            ),
-          ),
-        ],
-      },
-    );
-
-    await drainTimers();
-    expect(result.current.state.unpurchased.items).toHaveLength(2);
-    await drainTimers();
-    expect(result.current.state.purchased.items).toHaveLength(2);
-    expect(result.current.state.unpurchased.items[0]!.id).toBe('2');
-    expect(result.current.state.unpurchased.items[1]!.id).toBe('1');
-  });
-
-  it('exposes hasMore and totalCount for unpurchased', async () => {
-    const { result } = renderHookWithApollo(
-      () => usePaginatedShoppingItems({ listId: 'list-1' }),
-      {
-        operationMocks: [
-          buildListMock(
-            false,
-            buildConnectionData(
-              [{ id: '1', itemName: 'Milk', sortOrder: 'a' }],
-              { hasNextPage: true, endCursor: 'cursor-1' },
-              50,
-            ),
-          ),
-          emptyMock(true),
-        ],
-      },
-    );
-
-    await drainTimers();
-    expect(result.current.state.unpurchased.totalCount).toBe(50);
-    expect(result.current.state.unpurchased.hasMore).toBe(true);
-  });
-
-  it('delegates loadMore to usePagination', async () => {
-    const mockLoadMore = jest.fn();
-    const { usePagination } = require('#hooks/utils/usePagination');
-    usePagination.mockImplementation((config: PaginationConfig) => ({
-      hasMore: config.pageInfo?.hasNextPage ?? false,
-      endCursor: config.pageInfo?.endCursor ?? null,
-      loadMore: mockLoadMore,
-      isLoadingMore: false,
-      loadMoreError: false,
-    }));
+  it('puts each line on its tab, the whole tab counted', () => {
+    holdTwoLists();
 
     const { result } = renderHookWithApollo(
       () => usePaginatedShoppingItems({ listId: 'list-1' }),
-      {
-        operationMocks: [
-          buildListMock(
-            false,
-            buildConnectionData(
-              [{ id: '1', itemName: 'Milk', sortOrder: 'a' }],
-              { hasNextPage: true, endCursor: 'cursor-1' },
-              50,
-            ),
-          ),
-          emptyMock(true),
-        ],
-      },
+      { operationMocks: [] },
     );
 
-    await drainTimers();
-    expect(result.current.state.unpurchased.items).toHaveLength(1);
-    await drained(() => result.current.state.unpurchased.loadMore());
-    expect(mockLoadMore).toHaveBeenCalled();
+    const { unpurchased, purchased } = result.current.state;
+    expect(idsOf(unpurchased.items)).toEqual(['u1']);
+    expect(idsOf(purchased.items)).toEqual(['p1']);
+    expect(unpurchased.totalCount).toBe(1);
+    expect(unpurchased.hasMore).toBe(false);
   });
 
-  it('refetch returns a function', async () => {
-    const { result } = renderHookWithApollo(
-      () => usePaginatedShoppingItems({ listId: 'list-1' }),
-      { operationMocks: [emptyMock(false), emptyMock(true)] },
-    );
-
-    await drainTimers();
-    expect(result.current.state.loading).toBe(false);
-
-    await drained(() => result.current.actions.refetch());
-
-    expect(typeof result.current.actions.refetch).toBe('function');
-  });
-
-  it('is not transitioning once the list it shows is held', async () => {
-    const { result } = renderHookWithApollo(
-      ({ listId }: { listId: string }) => usePaginatedShoppingItems({ listId }),
-      {
-        operationMocks: [emptyMock(false), emptyMock(true)],
-        initialProps: { listId: 'list-1' },
-      },
-    );
-
-    await drainTimers();
-    expect(result.current.state.loading).toBe(false);
-    expect(result.current.state.isTransitioning).toBe(false);
-  });
-
-  describe('switching to a list that is not held', () => {
-    const listOneMock = (isPurchased: boolean) =>
-      recordMock(GetShoppingListItemsFilteredDocument, {
-        match: vars => vars.id === 'list-1' && vars.isPurchased === isPurchased,
-        data: buildConnectionData(
-          [{ id: isPurchased ? 'p1' : 'u1', itemName: 'Old', sortOrder: 'a' }],
-          undefined,
-          undefined,
-          isPurchased,
-        ),
-      }).mock;
-
-    const listTwo = (
-      isPurchased: boolean,
-      { held = false, error }: { held?: boolean; error?: Error } = {},
-    ) =>
-      recordMock(GetShoppingListItemsFilteredDocument, {
-        match: vars => vars.id === 'list-2' && vars.isPurchased === isPurchased,
-        held,
-        ...(error
-          ? { error }
-          : {
-              data: buildConnectionData(
-                [{ id: 'n1', itemName: 'New', sortOrder: 'a' }],
-                undefined,
-                undefined,
-                isPurchased,
-                'list-2',
-              ),
-            }),
-      });
-
-    const renderSwitch = (listTwoMocks: RecordedMock[]) =>
+  describe('switching lists', () => {
+    const renderSwitch = () =>
       renderHookWithApollo(
         ({ listId }: { listId: string }) =>
           usePaginatedShoppingItems({ listId }),
-        {
-          operationMocks: [
-            listOneMock(false),
-            listOneMock(true),
-            ...listTwoMocks.map(page => page.mock),
-          ],
-          initialProps: { listId: 'list-1' },
-        },
+        { operationMocks: [], initialProps: { listId: 'list-1' } },
       );
 
-    it('shows none of the old list while the new one loads', async () => {
-      const unpurchased = listTwo(false, { held: true });
-      const purchased = listTwo(true, { held: true });
-      const { result, rerender } = renderSwitch([unpurchased, purchased]);
-      await drainTimers();
-      expect(result.current.state.purchased.items).toHaveLength(1);
+    it("shows the new list's lines at once, none of the old one's", () => {
+      holdTwoLists();
+      const { result, rerender } = renderSwitch();
+      expect(idsOf(result.current.state.purchased.items)).toEqual(['p1']);
 
       rerender({ listId: 'list-2' });
 
-      expect(result.current.state.unpurchased.items).toEqual([]);
+      expect(idsOf(result.current.state.unpurchased.items)).toEqual(['n1']);
       expect(result.current.state.purchased.items).toEqual([]);
-      expect(result.current.state.isTransitioning).toBe(true);
-
-      await act(async () => {
-        unpurchased.release();
-        purchased.release();
-      });
-      await drainTimers();
-      expect(result.current.state.unpurchased.items.map(i => i.id)).toEqual([
-        'n1',
-      ]);
-      expect(result.current.state.isTransitioning).toBe(false);
     });
 
-    it('offline, serves no old-list row under the new list', async () => {
-      const offline = new Error('Network request failed');
-      const { result, rerender } = renderSwitch([
-        listTwo(false, { error: offline }),
-        listTwo(true, { error: offline }),
-      ]);
-      await drainTimers();
-      expect(result.current.state.purchased.items).toHaveLength(1);
+    // A list it does not hold reads as offline, never as an empty list.
+    it('offline, serves no old-list line under a list it does not hold', () => {
+      holdTwoLists();
+      const { result, rerender } = renderSwitch();
+      act(() => {
+        useStore.setState({ isOnline: false, apiReachable: false });
+      });
 
-      rerender({ listId: 'list-2' });
+      rerender({ listId: 'list-9' });
 
-      await drainTimers();
       expect(result.current.state.error).toBeDefined();
       expect(result.current.state.unpurchased.items).toEqual([]);
       expect(result.current.state.purchased.items).toEqual([]);
     });
-  });
-
-  it('combines errors from both queries', async () => {
-    const { result } = renderHookWithApollo(
-      () => usePaginatedShoppingItems({ listId: 'list-1' }),
-      {
-        operationMocks: [
-          {
-            request: {
-              query: GetShoppingListItemsFilteredDocument,
-              variables: vars =>
-                (vars as GetShoppingListItemsFilteredQueryVariables)
-                  .isPurchased === false,
-            },
-            maxUsageCount: Number.POSITIVE_INFINITY,
-            error: new Error('Network error'),
-          },
-          emptyMock(true),
-        ],
-      },
-    );
-
-    await drainTimers();
-    expect(result.current.state.error?.message).toContain('Network error');
   });
 });

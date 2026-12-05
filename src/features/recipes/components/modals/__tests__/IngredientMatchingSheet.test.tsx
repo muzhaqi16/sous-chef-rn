@@ -7,6 +7,7 @@ import type {
   EditableMatch,
   MatchSummary,
 } from '#features/recipes/hooks/useRecipeIngredientMatching';
+import { recipeLineRow } from '#/test-utils/fixtures/recipeFixtures';
 
 jest.mock('#hooks/settings/useReadingSystem', () => ({
   useReadingSystem: () => 'METRIC',
@@ -41,21 +42,8 @@ describe('IngredientMatchingSheet', () => {
       alternativeMatches: [],
       suggestedUnit: null,
     },
-    ingredient: {
-      __typename: 'RecipeIngredient',
-      id,
-      name,
-      quantity: 1,
-      estimatedPrice: null,
-      image: null,
-      isOptional: false,
-      notes: null,
-      preparation: null,
-      sortOrder: 0,
-      section: null,
-      item: null,
-      unit: null,
-    },
+    ingredient: recipeLineRow({ id, name, quantity: 1 }),
+    matchedStack: null,
     stackOptions: [],
     selectedStack: null,
     adjustedQuantity: 1,
@@ -70,7 +58,6 @@ describe('IngredientMatchingSheet', () => {
     available: 1,
     partial: 0,
     missing: 1,
-    unsure: 0,
     included: 2,
     total: 2,
   };
@@ -101,19 +88,6 @@ describe('IngredientMatchingSheet', () => {
     // One sentence per plural form, not a number glued to a noun label.
     expect(screen.getByText('1 available')).toBeTruthy();
     expect(screen.getByText('1 missing')).toBeTruthy();
-  });
-
-  it('counts the name-only matches waiting for a check, only when there are some', () => {
-    const { rerender } = render(<IngredientMatchingSheet {...defaultProps} />);
-    expect(screen.queryByText(/to check/)).toBeNull();
-
-    rerender(
-      <IngredientMatchingSheet
-        {...defaultProps}
-        matchSummary={{ ...matchSummary, unsure: 2 }}
-      />,
-    );
-    expect(screen.getByText('2 to check')).toBeTruthy();
   });
 
   it('renders included count', () => {

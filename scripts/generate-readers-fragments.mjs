@@ -14,6 +14,7 @@ import {
   loadSchema,
 } from './lib/graphqlDocuments.mjs';
 import { readersDirOf, staleReadersFiles } from './lib/readersFragments.mjs';
+import { rowReadFragments } from './lib/rowReads.mjs';
 
 const CHECK = process.argv.includes('--check');
 const roots = documentRoots();
@@ -21,7 +22,7 @@ const readersDir = readersDirOf(roots[0]);
 const schema = loadSchema('generate-readers-fragments');
 const { expected, stale } = staleReadersFiles(
   schema,
-  loadDocuments(roots),
+  { ...loadDocuments(roots), rowReads: rowReadFragments(roots) },
   readersDir,
 );
 

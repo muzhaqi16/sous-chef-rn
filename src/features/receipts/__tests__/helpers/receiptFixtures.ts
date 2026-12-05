@@ -92,6 +92,7 @@ export const checkInAnswer =
             shoppingListItem: null,
           };
         }
+        const { pantryId } = inputOf(vars);
         const itemId = line.item.id ?? line.item.inline?.id ?? 'cat-new';
         const itemName = line.item.inline?.name ?? ITEM_NAMES[itemId];
         return {
@@ -103,6 +104,7 @@ export const checkInAnswer =
           pantryItem: line.pantryItemId
             ? {
                 id: line.pantryItemId,
+                ...(typeof pantryId === 'string' ? { pantryId } : {}),
                 ...(itemName ? { itemName } : {}),
                 item: { id: itemId },
               }

@@ -1,13 +1,13 @@
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
   type MockFor,
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
 import {
   BatchStatus,
@@ -17,44 +17,32 @@ import {
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import { usePantryItemDetailData } from '../usePantryItemDetailData';
 
+const batch = (id: string, status: BatchStatus) => ({
+  __typename: 'PantryItemBatch',
+  id,
+  pantryItemId: 'pi-1',
+  status,
+});
+
+/** The stack and its two batches held as rows, its verdicts read online. */
 async function loadItem() {
-  const cache = makeCache();
+  landListSeed([
+    { __typename: 'PantryItem', id: 'pi-1', itemName: 'Milk' },
+    batch('b1', BatchStatus.Active),
+    batch('b2', BatchStatus.Active),
+  ]);
   const item = recordMock(GetPantryItemDocument, {
     data: {
-      pantryItem: { __typename: 'PantryItem', id: 'pi-1', itemName: 'Milk' },
-    },
-  });
-  const batches = recordMock(GetPantryItemBatchesDocument, {
-    data: {
-      pantryItemBatchesConnection: {
-        totalCount: 2,
-        edges: [
-          {
-            node: {
-              __typename: 'PantryItemBatch',
-              id: 'b1',
-              status: BatchStatus.Active,
-            },
-          },
-          {
-            node: {
-              __typename: 'PantryItemBatch',
-              id: 'b2',
-              status: BatchStatus.Active,
-            },
-          },
-        ],
-      },
+      pantryItem: { __typename: 'PantryItem', id: 'pi-1' },
     },
   });
   const rendered = renderHookWithApollo(() => usePantryItemDetailData('pi-1'), {
-    operationMocks: [item.mock, batches.mock],
-    cache,
+    operationMocks: [item.mock],
   });
   await drainTimers();
   expect(rendered.result.current.item?.itemName).toBe('Milk');
   expect(rendered.result.current.batches).toHaveLength(2);
-  return { cache, ...rendered };
+  return rendered;
 }
 
 beforeEach(() => {
@@ -66,33 +54,30 @@ afterEach(() => {
 });
 
 describe('usePantryItemDetailData', () => {
-  // Each edit below changes only the entity itself, so neither query's result
-  // is a new object.
-  it("follows a batch's own edit", async () => {
-    const { cache, result } = await loadItem();
+  holdListsInReplica();
 
-    await drained(async () => {
-      cache.modify({
-        id: cache.identify({ __typename: 'PantryItemBatch', id: 'b1' }),
-        fields: { status: () => BatchStatus.Wasted },
-      });
-      await Promise.resolve();
+  it("follows a batch's own change", async () => {
+    const { result } = await loadItem();
+
+    act(() => {
+      landListSeed(batch('b1', BatchStatus.Wasted));
     });
     expect(result.current.batches.map(b => b.status)).toEqual([
       BatchStatus.Wasted,
       BatchStatus.Active,
     ]);
+    expect(result.current.batchTotalCount).toBe(2);
   });
 
-  it("follows the item's own edit", async () => {
-    const { cache, result } = await loadItem();
+  it("follows the item's own change", async () => {
+    const { result } = await loadItem();
 
-    await drained(async () => {
-      cache.modify({
-        id: cache.identify({ __typename: 'PantryItem', id: 'pi-1' }),
-        fields: { itemName: () => 'Oat milk' },
+    act(() => {
+      landListSeed({
+        __typename: 'PantryItem',
+        id: 'pi-1',
+        itemName: 'Oat milk',
       });
-      await Promise.resolve();
     });
     expect(result.current.item?.itemName).toBe('Oat milk');
   });
@@ -115,12 +100,7 @@ describe('usePantryItemDetailData: an item the server holds nothing for', () => 
 
   const renderDetail = (item: MockedResponse) =>
     renderHookWithApollo(() => usePantryItemDetailData('pi-1'), {
-      operationMocks: [
-        item,
-        recordMock(GetPantryItemBatchesDocument, {
-          data: { pantryItemBatchesConnection: { totalCount: 0, edges: [] } },
-        }).mock,
-      ],
+      operationMocks: [item],
     });
 
   afterEach(() => {
@@ -138,10 +118,8 @@ describe('usePantryItemDetailData: an item the server holds nothing for', () => 
     expect(result.current.itemError).toBeUndefined();
   });
 
-  it('reads a RESOURCE_NOT_FOUND refusal as removed', async () => {
-    const { result } = renderDetail(
-      refusedWith(TopLevelErrorCode.ResourceNotFound),
-    );
+  it('reads a NOT_FOUND refusal as removed', async () => {
+    const { result } = renderDetail(refusedWith(TopLevelErrorCode.NotFound));
 
     await drainTimers();
     expect(result.current.deletedOnServer).toBe(true);

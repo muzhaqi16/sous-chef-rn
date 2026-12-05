@@ -1,7 +1,7 @@
 # What a listed shopping-list line shows: every field the list's row cell
 # reads (`SortableItem_item`) and its edit form (`useShoppingListItemForm_item`),
-# so `GetShoppingListItemsFiltered` fetches them and each reads its own fragment
-# by id, offline too (`listedFragmentsCoverCells.test.ts`).
+# so the list feed pulls them and each reads its own fragment by id, offline
+# too (`listedFragmentsCoverCells.test.ts`).
 fragment shoppingListItem_listed on ShoppingListItem {
   version
   id
@@ -43,13 +43,11 @@ fragment shoppingListItem_listed on ShoppingListItem {
     movedToPantryAt
   }
   suggestedPrice {
-    amount
-    substitute
-    currency {
-      id
-      code
-      decimalPlaces
+    price {
+      amount
+      currencyCode
     }
+    substitute
   }
   # The photo this entry shows: the household's choice, the catalog's, else the viewer's pending one.
   image {
@@ -81,7 +79,10 @@ fragment shoppingListItem_listed on ShoppingListItem {
     }
   }
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   storeInfo {
     preferredStore {

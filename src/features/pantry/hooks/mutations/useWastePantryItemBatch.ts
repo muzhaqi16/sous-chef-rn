@@ -10,7 +10,6 @@ import type { WasteReason } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
-import { todayKey } from '#utils/dateUtils';
 import { wastePantryItemBatchWrite } from '#features/pantry/offline/localWrites';
 
 /** A batch thrown out whole. */
@@ -46,9 +45,8 @@ export function useWastePantryItemBatch() {
     };
     const settled = await waste.send(
       {
-        today: todayKey(),
         input: {
-          batchId: batch.id,
+          id: batch.id,
           wasteReason,
           isComposted,
           isRecycled,

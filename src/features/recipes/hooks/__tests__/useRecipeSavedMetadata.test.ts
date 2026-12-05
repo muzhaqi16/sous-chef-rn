@@ -1,16 +1,19 @@
 import { act } from '@testing-library/react-native';
-import { gql } from '@apollo/client';
 import {
   RemoveRecipeFromFavoritesDocument,
   UpdateFavoriteRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
 import {
   recordMock,
   renderHookWithApollo,
-  seedCache,
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
+import { landSaves, savedRow } from '#/test-utils/fixtures/recipeFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { useSaveOf } from '#entities/recipe/heldRecipes';
 import { toastService } from '#services/toastService';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
@@ -18,46 +21,31 @@ import { Telemetry } from '#services/telemetry';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { useRecipeSavedMetadata } from '../useRecipeSavedMetadata';
 
-// Reads just enough off the cached Recipe to assert the optimistic un-save.
-const SAVED_DETAILS_FRAGMENT = gql`
-  fragment _TestSavedDetails on Recipe {
-    id
-    savedDetails {
-      id
-    }
-  }
-`;
+/** A save sitting in a folder, with notes. */
+const SAVE = savedRow({
+  id: 'sr1',
+  recipeId: 'r1',
+  folder: 'Weeknight',
+  notes: 'Add chilli',
+});
 
-function seedRecipeWithSavedDetails() {
-  return seedCache([
-    {
-      __typename: 'Recipe',
-      id: 'r1',
-      savedDetails: { __typename: 'SavedRecipe', id: 'sr1' },
-    },
-  ]);
-}
+/** The hook, and the save as the device holds it. */
+const renderWith = (mock: MockedResponse) =>
+  renderHookWithApollo(
+    () => ({
+      ...useRecipeSavedMetadata({ recipeId: 'r1' }),
+      save: useSaveOf('r1'),
+    }),
+    { operationMocks: [mock] },
+  );
 
-const readSavedDetails = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ savedDetails: { id: string } | null }>({
-    id: 'Recipe:r1',
-    fragment: SAVED_DETAILS_FRAGMENT,
-  })?.savedDetails;
-
-/** Mock the unfavorite resolving as the success payload or a rejected member. */
 const unfavoriteMock = (
-  member:
-    | { __typename: 'RemoveRecipeFromFavoritesPayload' }
-    | { __typename: 'ForbiddenError' },
-): MockFor<typeof RemoveRecipeFromFavoritesDocument> => ({
-  request: {
-    query: RemoveRecipeFromFavoritesDocument,
-    variables: () => true,
-  },
-  result: {
+  answer: 'removed' | 'forbidden',
+): ReturnType<typeof recordMock<typeof RemoveRecipeFromFavoritesDocument>> =>
+  recordMock(RemoveRecipeFromFavoritesDocument, {
     data: {
       removeRecipeFromFavorites:
-        member.__typename === 'RemoveRecipeFromFavoritesPayload'
+        answer === 'removed'
           ? {
               __typename: 'RemoveRecipeFromFavoritesPayload',
               savedRecipe: { __typename: 'SavedRecipe', id: 'sr1' },
@@ -68,111 +56,65 @@ const unfavoriteMock = (
               message: 'no',
             },
     },
-  },
-});
+  });
+
+const updateMock = () =>
+  recordMock(UpdateFavoriteRecipeDocument, {
+    data: {
+      updateFavoriteRecipe: {
+        __typename: 'UpdateFavoriteRecipePayload',
+        savedRecipe: { __typename: 'SavedRecipe', ...SAVE },
+      },
+    },
+  });
 
 // Spies on the shared toast service and the global Telemetry auto-mock
 // outlive a test otherwise, so an assertion could be satisfied by a call an
 // earlier test made.
 beforeEach(() => {
   jest.clearAllMocks();
+  openReplicaForSeeds();
+  landSaves([SAVE]);
 });
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.restoreAllMocks();
 });
 
-describe('useRecipeSavedMetadata — offline unfavorite', () => {
-  it('optimistically clears Recipe.savedDetails', async () => {
-    const cache = seedRecipeWithSavedDetails();
-    const { result } = renderHookWithApollo(
-      () => useRecipeSavedMetadata({ recipeId: 'r1' }),
-      {
-        cache,
-        operationMocks: [
-          unfavoriteMock({ __typename: 'RemoveRecipeFromFavoritesPayload' }),
-        ],
-      },
-    );
+describe('useRecipeSavedMetadata — unfavorite', () => {
+  it('takes the save off the device', async () => {
+    const { result } = renderWith(unfavoriteMock('removed').mock);
 
     await act(async () => {
       await result.current.handleUnfavoriteRecipe();
     });
 
-    expect(readSavedDetails(cache)).toBeNull();
+    expect(result.current.save).toBeNull();
   });
 
-  it('reverts savedDetails when the server rejects', async () => {
-    const cache = seedRecipeWithSavedDetails();
-    const { result } = renderHookWithApollo(
-      () => useRecipeSavedMetadata({ recipeId: 'r1' }),
-      {
-        cache,
-        operationMocks: [unfavoriteMock({ __typename: 'ForbiddenError' })],
-      },
-    );
+  it('puts the save back when the server refuses', async () => {
+    const { result } = renderWith(unfavoriteMock('forbidden').mock);
 
     await act(async () => {
       await result.current.handleUnfavoriteRecipe();
     });
 
-    // The optimistic clear is reverted from the snapshot.
-    expect(readSavedDetails(cache)).toEqual(
-      expect.objectContaining({ id: 'sr1' }),
-    );
+    expect(result.current.save).toMatchObject({ id: 'sr1' });
   });
 });
 
-describe('useRecipeSavedMetadata — clearing an optional field', () => {
-  /** A saved recipe sitting in a folder, with notes. */
-  function seedSavedRecipe() {
-    return seedCache([
-      {
-        __typename: 'Recipe',
-        id: 'r1',
-        savedDetails: {
-          __typename: 'SavedRecipe',
-          id: 'sr1',
-          folder: 'Weeknight',
-          notes: 'Add chilli',
-          tags: [],
-          personalRating: null,
-        },
-      },
-    ]);
-  }
-
-  function updateMock() {
-    return recordMock(UpdateFavoriteRecipeDocument, {
-      data: {
-        updateFavoriteRecipe: {
-          __typename: 'UpdateFavoriteRecipePayload',
-          savedRecipe: { __typename: 'SavedRecipe', id: 'sr1' },
-        },
-      },
-    });
-  }
-
-  function renderWith(mock: MockedResponse) {
-    return renderHookWithApollo(
-      () =>
-        useRecipeSavedMetadata({
-          recipeId: 'r1',
-        }),
-      { cache: seedSavedRecipe(), operationMocks: [mock] },
-    );
-  }
-
-  it('sends an explicit null when the folder is removed', async () => {
-    // `folder ?? undefined` was dropped from the serialized variables, and an
-    // absent key means "leave unchanged" — so the server never cleared it and
-    // the mutation's own `update` wrote the old folder back over the row.
-    const update = updateMock();
+describe('useRecipeSavedMetadata — editing the save', () => {
+  it('sends an explicit null when the folder is removed, and shows it removed', async () => {
+    // An undefined value is dropped from the serialized variables, and an
+    // absent key means "leave unchanged".
+    const update = recordMock(UpdateFavoriteRecipeDocument, { held: true });
     const { result } = renderWith(update.mock);
 
     await act(async () => {
-      await result.current.handleUpdateFolder(null);
+      void result.current.handleUpdateFolder(null);
     });
 
+    expect(result.current.save?.folder).toBeNull();
     expect(update.fired[0]).toEqual({
       input: expect.objectContaining({ recipeId: 'r1', folder: null }),
     });
@@ -205,8 +147,6 @@ describe('useRecipeSavedMetadata — clearing an optional field', () => {
   });
 
   it('does not report success when the write was refused', async () => {
-    // The helper reverts the cache on a refusal. A success toast fired anyway
-    // told the user the opposite of what had just happened.
     const successToast = jest.spyOn(toastService, 'success');
     const errorToast = jest.spyOn(toastService, 'error');
     const refused = recordMock(UpdateFavoriteRecipeDocument, {
@@ -234,23 +174,14 @@ describe('useRecipeSavedMetadata — clearing an optional field', () => {
         },
       },
     });
-    const cache = seedSavedRecipe();
-    const { result } = renderHookWithApollo(
-      () =>
-        useRecipeSavedMetadata({
-          recipeId: 'r1',
-        }),
-      { cache, operationMocks: [refused.mock] },
-    );
+    const { result } = renderWith(refused.mock);
 
     await act(async () => {
       await result.current.handleUpdateFolder('Sunday');
     });
 
     expect(errorToast).toHaveBeenCalledWith(getNotFoundMessage(null));
-    expect(cache.extract()['SavedRecipe:sr1']).toMatchObject({
-      folder: 'Weeknight',
-    });
+    expect(result.current.save?.folder).toBe('Weeknight');
     expect(Telemetry.increment).toHaveBeenCalledWith(
       'mutation_refused_total',
       1,

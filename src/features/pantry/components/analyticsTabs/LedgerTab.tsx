@@ -207,7 +207,10 @@ export const LedgerTab: React.FC<
           {!!onlyUnitCost && (
             <AnalyticsSummaryCard
               title={t('labels.avgCostPerUnit')}
-              value={money(onlyUnitCost.amount, onlyUnitCost.currencyCode)}
+              value={money(
+                onlyUnitCost.cost.amount,
+                onlyUnitCost.cost.currencyCode,
+              )}
               icon="calculator-outline"
               uniProps={theme => ({ color: theme.colors.warning })}
               subtitle={
@@ -232,11 +235,11 @@ export const LedgerTab: React.FC<
           <View style={styles.unitBreakdownList}>
             {unitCosts.map(cost => (
               <View
-                key={`${cost.currencyCode}:${cost.unitSymbol ?? ''}`}
+                key={`${cost.cost.currencyCode}:${cost.unitSymbol ?? ''}`}
                 style={styles.unitBreakdownItem}
               >
                 <Text role="bodyStrong">
-                  {money(cost.amount, cost.currencyCode)}
+                  {money(cost.cost.amount, cost.cost.currencyCode)}
                 </Text>
                 {!!costUnitOf(cost) && (
                   <Text role="caption" tone="secondary">

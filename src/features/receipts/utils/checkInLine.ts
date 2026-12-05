@@ -36,6 +36,8 @@ interface CheckInLineSource {
   proposed?: Pick<ReceiptCandidate, 'itemId' | 'method'> & {
     preselected: boolean;
   };
+  /** The receipt's currency, which every amount of its check-in states. */
+  currencyCode: string;
 }
 
 // A typed name is created, or matched, under the line's minted item id.
@@ -62,6 +64,7 @@ export function checkInLineOf({
   listLine,
   heldUnit,
   proposed,
+  currencyCode,
 }: CheckInLineSource): CheckInLine {
   const item = itemOf(choice, ids);
   if (!item) return { needs: 'item' };
@@ -86,8 +89,10 @@ export function checkInLineOf({
         : { pantryItemId: ids.pantryItemId }),
       item,
       amount,
-      ...(price === null ? {} : { totalPaid: price }),
-      ...(discount === undefined ? {} : { discount }),
+      ...(price === null ? {} : { totalPaid: { amount: price, currencyCode } }),
+      ...(discount === undefined
+        ? {}
+        : { discount: { amount: discount, currencyCode } }),
       // The receipt for a purchase already stocked fills it in, and ticks no
       // list line: that purchase already did.
       ...(choice.existingPurchase

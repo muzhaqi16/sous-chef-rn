@@ -1,10 +1,10 @@
+import { useBatchFragment, useStackFragment } from '../useStackFragment';
 import React, { useState } from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { useFragment } from '@apollo/client/react';
 import { FormInput } from '#components/atoms/FormInput';
 import { PackageContentsFields } from '#features/pantry/ui/PackageContentsFields';
 import {
@@ -52,15 +52,15 @@ interface CorrectPackageSizeModalProps {
 export const CorrectPackageSizeModal: React.FC<
   CorrectPackageSizeModalProps
 > = ({ visible, pantryItemId, batchId, onClose, onConfirm }) => {
-  const itemRead = useFragment({
+  const itemRead = useStackFragment({
     fragment: CorrectPackageSizeModal_PantryItemFragmentDoc,
     fragmentName: 'CorrectPackageSizeModal_pantryItem',
-    from: { __typename: 'PantryItem', id: pantryItemId },
+    id: pantryItemId,
   });
-  const batchRead = useFragment({
+  const batchRead = useBatchFragment({
     fragment: CorrectPackageSizeModal_BatchFragmentDoc,
     fragmentName: 'CorrectPackageSizeModal_batch',
-    from: batchId ? { __typename: 'PantryItemBatch', id: batchId } : null,
+    id: batchId ?? null,
   });
   // Shown once the stack and batch are read, so each opening seeds its form
   // once: a cache update to the batch while it is open keeps what was typed.
@@ -96,15 +96,15 @@ const CorrectPackageSizeForm: React.FC<
   }
 > = ({ pantryItemId, batchId, onClose, onConfirm }) => {
   const { t } = useTranslation();
-  const itemFragment = useFragment({
+  const itemFragment = useStackFragment({
     fragment: CorrectPackageSizeModal_PantryItemFragmentDoc,
     fragmentName: 'CorrectPackageSizeModal_pantryItem',
-    from: { __typename: 'PantryItem', id: pantryItemId },
+    id: pantryItemId,
   });
-  const batchFragment = useFragment({
+  const batchFragment = useBatchFragment({
     fragment: CorrectPackageSizeModal_BatchFragmentDoc,
     fragmentName: 'CorrectPackageSizeModal_batch',
-    from: { __typename: 'PantryItemBatch', id: batchId },
+    id: batchId,
   });
   const pantryItem = itemFragment.complete ? itemFragment.data : null;
   const batch = batchFragment.complete ? batchFragment.data : null;

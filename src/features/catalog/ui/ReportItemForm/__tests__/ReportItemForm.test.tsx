@@ -7,7 +7,7 @@ import {
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { MarkItemForReviewDocument } from '#operations/item/item.generated';
+import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { ReportItemForm } from '../ReportItemForm';
 
 const REASON = 'The photo shows a completely different product.';
@@ -65,10 +65,10 @@ describe('ReportItemForm', () => {
   });
 
   it('sends the report and returns to the search step on success', async () => {
-    const { mock, fired } = recordMock(MarkItemForReviewDocument, {
+    const { mock, fired } = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
-          __typename: 'MarkItemForReviewPayload',
+        createItemReport: {
+          __typename: 'CreateItemReportPayload',
           item: { id: 'item-1' },
         },
       },
@@ -90,13 +90,13 @@ describe('ReportItemForm', () => {
 
   // The reason has to survive a retry, so a refusal must leave the step in place.
   it('stays on the step when the report is refused', async () => {
-    const { mock } = recordMock(MarkItemForReviewDocument, {
+    const { mock } = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
+        createItemReport: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Reason too short',
-          field: 'reason',
+          issues: [{ path: 'reason' }],
         },
       },
     });

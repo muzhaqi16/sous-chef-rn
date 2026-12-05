@@ -1,4 +1,5 @@
-import { skipToken, useQuery } from '@apollo/client/react';
+import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
+import { heldReplica } from '#replica/heldReplica';
 import {
   StockCheckAnswer,
   type StockConfidence,
@@ -18,14 +19,22 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { formatReading, readingOf, type ReadingSystem } from '#domain/measure';
 import { stillGoodMove, type StillGoodMove } from '#domain/expiry';
 import { useTranslation } from '#i18n';
+import { dedupeById } from '#utils/dedupeById';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import type { StockCheckInputs } from '#features/pantry/offline/localWrites';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { useRowFragmentList } from '#replica/useRowFragment';
 import {
   StockCheckOfStacksDocument,
   StockToConfirmDocument,
+  UseStockCheck_PantryItemFragmentDoc,
   type StockToConfirmQuery,
+  type UseStockCheck_PantryItemFragment,
 } from './useStockCheck.generated';
-import { recordPantryStockCheckWrite } from '#features/pantry/offline/localWrites';
+import {
+  leaveStockCheck,
+  recordPantryStockCheckWrite,
+} from '#features/pantry/offline/localWrites';
 
 /** A stack to check, as the sheet shows it. */
 export interface StockCheckRow {
@@ -107,20 +116,21 @@ const refusalOf = (
   );
 };
 
-type StackRead = NonNullable<
+/** A stack the server names for a check, and how sure it is of it. */
+type NamedStack = NonNullable<
   StockToConfirmQuery['pantry']
 >['stockToConfirm'][number];
 
 /** A stack as the check shows it; how sure the server is only once it is today's. */
 const toStockCheckRow = (
-  stack: StackRead,
-  pantryId: string,
+  stack: UseStockCheck_PantryItemFragment,
+  { stockConfidence }: Pick<NamedStack, 'stockConfidence'>,
   system: ReadingSystem,
   confirmed: boolean,
   today: string,
 ): StockCheckRow => ({
   id: stack.id,
-  pantryId,
+  pantryId: stack.pantryId,
   stillGood: stillGoodMove(stack, today),
   version: stack.version,
   name: stack.itemName,
@@ -135,12 +145,32 @@ const toStockCheckRow = (
       : null,
   ...(confirmed
     ? {
-        level: stack.stockConfidence?.level ?? null,
-        reasons: stack.stockConfidence?.reasons ?? [],
-        lastConfirmedAt: stack.stockConfidence?.lastConfirmedAt ?? null,
+        level: stockConfidence?.level ?? null,
+        reasons: stockConfidence?.reasons ?? [],
+        lastConfirmedAt: stockConfidence?.lastConfirmedAt ?? null,
       }
     : { level: null, reasons: [], lastConfirmedAt: null }),
 });
+
+/** The stacks an answer names, as the pantry's rows hold them; one not held is left out. */
+function useNamedStacks(
+  named: readonly NamedStack[],
+  system: ReadingSystem,
+  confirmed: boolean,
+  today: string,
+): StockCheckRow[] {
+  const stacks = useRowFragmentList(PANTRY_ITEM_TABLE, {
+    fragment: UseStockCheck_PantryItemFragmentDoc,
+    fragmentName: 'useStockCheck_pantryItem',
+    ids: named.map(({ id }) => id),
+  });
+  return named.flatMap((entry, at) => {
+    const stack = stacks[at];
+    return stack
+      ? [toStockCheckRow(stack, entry, system, confirmed, today)]
+      : [];
+  });
+}
 
 /** What an answer reads off its row: a detail screen answers one stack too. */
 export type AnsweredRow = Pick<
@@ -155,6 +185,7 @@ export type AnsweredRow = Pick<
 export function useStockCheckAnswer() {
   const { t } = useTranslation();
   const today = useToday();
+  const client = useApolloClient();
   const record = useLocalWrite(recordPantryStockCheckWrite, {
     fallback: t('pantryScreen.stockCheckFailed'),
   });
@@ -211,6 +242,20 @@ export function useStockCheckAnswer() {
       inputs,
     );
     const results = appliedPayload(settled.data)?.results ?? [];
+    const refusedIds = new Set(
+      results.flatMap(result => (result.success ? [] : [result.pantryItemId])),
+    );
+    // With the replica open the write changes rows, not this online list:
+    // an emptied stack leaves it here, as the server leaves it out. A refused
+    // row stays, to be answered again.
+    const emptied = new Set(
+      inputs.rows.flatMap(({ pantryItemId, held }) =>
+        held === 0 && !refusedIds.has(pantryItemId) ? [pantryItemId] : [],
+      ),
+    );
+    if (heldReplica() && settled.status !== 'failed' && emptied.size > 0) {
+      leaveStockCheck(client.cache, pantryId, emptied);
+    }
     return {
       unsent:
         settled.status === 'failed' ? answers.map(({ row }) => row.id) : [],
@@ -219,7 +264,7 @@ export function useStockCheckAnswer() {
         .map(result => ({
           pantryItemId: result.pantryItemId,
           why: refusalOf(result.failure?.code, t),
-          field: result.failure?.field ?? null,
+          field: result.failure?.issues[0]?.path ?? null,
         })),
     };
   };
@@ -290,11 +335,12 @@ export function useStockCheck(enabled = true): StockCheckSource {
 
   // The subject guard: an answer for another pantry or day is not this one's.
   const held = data?.pantry?.id === pantryId ? data?.pantry : null;
-  const rows: StockCheckRow[] = held
-    ? held.stockToConfirm.map(stack =>
-        toStockCheckRow(stack, held.id, system, dayRead.isConfirmed, today),
-      )
-    : [];
+  const rows = useNamedStacks(
+    held?.stockToConfirm ?? [],
+    system,
+    dayRead.isConfirmed,
+    today,
+  );
   const state: DataState = useDataState({
     loading,
     error,
@@ -341,9 +387,12 @@ export function useStockCheckOf(
   // skipToken keeps the last run's answer, which is another reminder's.
   const held =
     ids && sameIds(variables.ids, ids) ? data?.pantryItemsByIds : undefined;
-  const rows: StockCheckRow[] = (held ?? []).map(stack =>
-    toStockCheckRow(stack, stack.pantryId, system, true, today),
+  // One entry per id: a gone stack reads null, and two ids merged into one
+  // stack read it twice.
+  const stacks = dedupeById(
+    (held ?? []).flatMap(stack => (stack ? [stack] : [])),
   );
+  const rows = useNamedStacks(stacks, system, true, today);
   const state: DataState = useDataState({
     loading,
     error,

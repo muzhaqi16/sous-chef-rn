@@ -11,6 +11,7 @@ import {
   planSource,
   recipeDinner,
 } from '#/test-utils/fixtures/mealPlanFixtures';
+import { money } from '#/test-utils/fixtures/money';
 
 /**
  * A plan's meals carry absolute days (`LocalDate` keys) and a template's carry
@@ -77,9 +78,12 @@ describe('laying a template onto dates', () => {
     expect(plan.endDate).toBe('2026-02-04');
   });
 
+  /** The first meal alone, so nothing falls past a one-day length. */
+  const oneDay = { ...source, items: templateItems.slice(0, 1) };
+
   it('starts and ends a one-day template on the same date', () => {
     const { plan } = planFromTemplate(
-      { ...source, durationDays: 1 },
+      { ...oneDay, durationDays: 1 },
       {
         startDate: '2026-02-02',
         planType: MealPlanType.Weekly,
@@ -93,11 +97,20 @@ describe('laying a template onto dates', () => {
 
   it('treats a template with no stated duration as one day', () => {
     const { plan } = planFromTemplate(
-      { ...source, durationDays: null },
+      { ...oneDay, durationDays: null },
       { startDate: '2026-02-02', planType: MealPlanType.Weekly, mintId },
     );
 
     expect(plan.endDate).toBe('2026-02-02');
+  });
+
+  it('covers a meal that falls past the declared length', () => {
+    const { plan } = planFromTemplate(
+      { ...source, durationDays: 1 },
+      { startDate: '2026-02-02', planType: MealPlanType.Weekly, mintId },
+    );
+
+    expect(plan.endDate).toBe('2026-02-04');
   });
 
   it('lays the days out across a month boundary', () => {
@@ -148,7 +161,7 @@ describe('laying a template onto dates', () => {
     const { plan } = planFromTemplate(source, {
       startDate: '2026-02-02',
       planType: MealPlanType.Monthly,
-      budgetAmount: 80,
+      budgetAmount: money(80, 'EUR'),
       dietaryProfileId: 'profile-1',
       servings: 6,
       mintId,
@@ -162,7 +175,7 @@ describe('laying a template onto dates', () => {
       planType: MealPlanType.Monthly,
       templateId: 'template-1',
       description: 'Quick dinners',
-      budgetAmount: 80,
+      budgetAmount: { amount: 80, currencyCode: 'EUR' },
       dietaryProfileId: 'profile-1',
       servings: 6,
       homeId: 'home-1',

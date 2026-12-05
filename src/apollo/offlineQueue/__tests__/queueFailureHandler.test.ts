@@ -48,11 +48,6 @@ jest.mock('#apollo/utils/cacheUpdaters', () => ({
   safeEvict: jest.fn(),
   createAddToParentConnectionUpdater: jest.fn(() => jest.fn()),
   createRemoveFromParentConnectionUpdater: jest.fn(() => jest.fn()),
-  createAddToQueryConnectionUpdater: jest.fn(() => jest.fn()),
-  createRemoveFromQueryConnectionUpdater: jest.fn(() => jest.fn()),
-}));
-jest.mock('#entities/shoppingList/purchase', () => ({
-  writePurchaseInfo: jest.fn(),
 }));
 const mockRefuse = jest.fn();
 jest.mock('#apollo/pendingWrites/pendingWrites', () => ({
@@ -333,13 +328,13 @@ describe('queue failure handler', () => {
     expect(message).toBe(t('errors.queuedClashKept'));
   });
 
-  it('gives a RESOURCE_VERSION_CONFLICT refusal the overwrite copy', () => {
+  it('gives a VERSION_CONFLICT refusal the overwrite copy', () => {
     const error = classifyError(
       new CombinedGraphQLErrors({
         errors: [
           {
             message: 'Resource was modified by another request',
-            extensions: { code: TopLevelErrorCode.ResourceVersionConflict },
+            extensions: { code: TopLevelErrorCode.VersionConflict },
           },
         ],
       }),

@@ -58,7 +58,8 @@ describe('duplicating a meal plan from the cache', () => {
       planType: MealPlanType.Weekly,
       description: 'A week of food',
       servings: 4,
-      budgetAmount: 90,
+      // Stated as an input: an answer's `__typename` is no input field.
+      budgetAmount: { amount: 90, currencyCode: 'USD' },
       homeId: 'home-1',
     });
   });

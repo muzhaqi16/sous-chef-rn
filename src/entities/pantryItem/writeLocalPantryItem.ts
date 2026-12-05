@@ -1,4 +1,3 @@
-import type { ApolloCache } from '@apollo/client';
 import {
   StorageType,
   type AcquisitionMethod,
@@ -6,12 +5,9 @@ import {
   type StorageState,
   type PackageSizeInput,
 } from '#graphql/generated/schemaTypes';
-import { writeLocalEntity } from '#apollo/utils/writeLocalEntity';
+import type { Money } from '#domain/money';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import { GetPantryItemBatchesDocument } from './batches.generated';
-import { localAmountLeft } from './stock';
 import { typedExpiryKind } from './restatedStack';
-import { WriteLocalPantryItem_RowFragmentDoc } from './writeLocalPantryItem.generated';
 import {
   NEUTRAL_LOCAL_PANTRY_ITEM,
   NEUTRAL_LOCAL_PANTRY_ITEM_BY_TYPE,
@@ -38,7 +34,8 @@ export interface LocalPantryItem {
   acquisitionMethod?: AcquisitionMethod | null;
   tags?: string[] | null;
   storageNotes?: string | null;
-  costPerUnit?: number | null;
+  /** A typed cost, in the currency it was typed in. */
+  costPerUnit?: Money | null;
   /** What one package holds as a count: 10 cans to the case. */
   portions?: { unitId: string; perPackage: number } | null;
   packageSize?: PackageSizeInput | null;
@@ -53,32 +50,30 @@ const localItemIdFor = (pantryItemId: string): string =>
   `local-item-${pantryItemId}`;
 
 /**
- * Writes a local-first create's row complete for every screen that reads a
- * pantry item, so it renders from the cache before the server has it. What the
- * create does not know is held data or the schema's neutral value, until the
- * server's row replaces it.
+ * What a local-first create knows of its row: the rest is held data or the
+ * schema's neutral (`neutral`),
+ * until the server's row replaces it. `amountLeft` is the writer's, as it
+ * reads its unit where the row is written.
  */
-export function writeLocalPantryItem(
-  cache: ApolloCache,
+export function knownLocalPantryItem(
   id: string,
   row: LocalPantryItem,
   now: string,
-): void {
+) {
   const quantity = row.quantity ?? 1;
   const unit = row.unitId
     ? { __typename: 'Unit', id: row.unitId }
     : NEUTRAL_LOCAL_PANTRY_ITEM.unit;
   const costPerUnit = row.costPerUnit ?? null;
-
-  writeLocalEntity(cache, {
-    fragment: WriteLocalPantryItem_RowFragmentDoc,
-    fragmentName: 'writeLocalPantryItem_row',
-    // The typed name stands in only where the device holds no catalog name.
+  return {
     neutral: {
       ...NEUTRAL_LOCAL_PANTRY_ITEM,
+      // The typed name stands in only where the device holds no catalog name.
       item: { ...NEUTRAL_LOCAL_PANTRY_ITEM.item, name: row.itemName },
     },
     neutralByType: NEUTRAL_LOCAL_PANTRY_ITEM_BY_TYPE,
+    quantity,
+    unitId: unit.id,
     known: {
       __typename: 'PantryItem',
       id,
@@ -101,7 +96,6 @@ export function writeLocalPantryItem(
       },
       unit,
       displayAmount: { __typename: 'DisplayAmount', quantity, unit },
-      amountLeft: localAmountLeft(cache, quantity, unit.id),
       ...(row.packageSize && {
         netWeight: row.packageSize.netWeight,
         netWeightUnitId: row.packageSize.netWeightUnitId,
@@ -140,30 +134,17 @@ export function writeLocalPantryItem(
       acquisitionMethod: row.acquisitionMethod ?? undefined,
       tags: row.tags ?? [],
       storageNotes: row.storageNotes ?? null,
-      costPerUnit,
-      totalCost: costPerUnit === null ? null : costPerUnit * quantity,
+      costPerUnit: costPerUnit && {
+        __typename: 'CurrencyAmount',
+        ...costPerUnit,
+      },
+      totalCost: costPerUnit && {
+        __typename: 'CurrencyAmount',
+        amount: costPerUnit.amount * quantity,
+        currencyCode: costPerUnit.currencyCode,
+      },
       brand: row.brand ? { __typename: 'Brand', ...row.brand } : null,
       store: row.store ? { __typename: 'Store', ...row.store } : null,
     },
-  });
-
-  // Batches are their own query, keyed on `pantryItemId`; empty is what a new
-  // row has, and what lets its detail screen render offline.
-  cache.writeQuery({
-    query: GetPantryItemBatchesDocument,
-    variables: { pantryItemId: id },
-    data: {
-      __typename: 'Query',
-      pantryItemBatchesConnection: {
-        __typename: 'PantryItemBatchConnection',
-        totalCount: 0,
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
-        },
-        edges: [],
-      },
-    },
-  });
+  };
 }

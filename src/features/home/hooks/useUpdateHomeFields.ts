@@ -1,7 +1,7 @@
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { useTranslation } from '#i18n';
-import { updateHomeWrite } from '#apollo/pendingWrites/sharedWrites';
+import { updateHomeWrite } from '#features/home/offline/localWrites';
 
 /** What a settings screen can change about a home through `updateHome`. */
 export type HomeFieldUpdates = {

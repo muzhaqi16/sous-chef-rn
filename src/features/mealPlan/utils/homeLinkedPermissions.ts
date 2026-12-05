@@ -6,9 +6,6 @@ export type PermissionLevel = 'owner' | 'admin' | 'editor' | 'viewer' | 'none';
 /** Minimal shape for any home-linked resource (MealPlan, MealTemplate, etc.) */
 export interface HomeLinkedResource {
   homeId?: string | null;
-  home?: {
-    myMembership?: { role: MembershipRole } | null;
-  } | null;
 }
 
 /** MEMBER maps to `editor` and GUEST to `viewer`; the rest map by name. */
@@ -29,18 +26,21 @@ export function mapRoleToPermissionLevel(
   }
 }
 
-/** A personal resource and a home resource's creator are both `owner`. */
+/**
+ * A personal resource and a home resource's creator are both `owner`; anyone
+ * else holds what `homeRole`, their role in the resource's home, allows.
+ */
 export function getPermissionLevel(
   resource: HomeLinkedResource,
   isCreator: boolean,
+  homeRole: MembershipRole | null | undefined,
 ): PermissionLevel {
   if (!resource.homeId) return 'owner';
   if (isCreator) return 'owner';
 
-  const role = resource.home?.myMembership?.role;
-  if (!role) return 'none';
+  if (!homeRole) return 'none';
 
-  return mapRoleToPermissionLevel(role);
+  return mapRoleToPermissionLevel(homeRole);
 }
 
 /** Can this level edit? (editor and above) */

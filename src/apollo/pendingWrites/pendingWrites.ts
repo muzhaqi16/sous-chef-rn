@@ -1,6 +1,5 @@
 import type { ApolloCache, OperationVariables } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
-import { orderAnswer } from '#apollo/links/answerOrderingLink';
 import {
   dependencyIdsOf,
   inputOnSurvivingRow,
@@ -11,21 +10,22 @@ import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import type { RowAdoption } from '#apollo/offlineQueue/types';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
+import { completeLocalEntity } from '#apollo/utils/writeLocalEntity';
 import type { Settled } from '#apollo/utils/settleMutation';
-import { errorService } from '#services/errorService';
 import { generateEntityId } from '#utils/generateEntityId';
 import { generateId } from '#utils/generateId';
 import { isRecord } from '#utils/isRecord';
+import { errorService } from '#services/errorService';
 import { LOCAL_WRITES } from './localWriteRegistry';
-import { readFenceOf } from './readFence';
+import { ApolloLayers } from './apolloLayers';
+import type { LocalEffects, ReferenceReader } from '#replica/pendingWrite';
+import { replicaNow } from '#replica/replicaClock';
 import type {
   RegisteredConflict,
-  LocalInputs,
+  RegisteredWrite,
   LocalWriteTable,
-  PendingWrite,
 } from './types';
-
-const REBUILD_WINDOW_MS = 50;
+import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 
 /** What `send` hands the mutation: a replay reads the same context off its entry. */
 export interface LocalWriteSend<
@@ -35,7 +35,11 @@ export interface LocalWriteSend<
   context: { localFirst: true; pendingWriteId: string };
   /** Masking applies only to what `mutate` returns; a commit reads the whole answer. */
   update: (cache: ApolloCache, result: { data?: unknown }) => void;
+  /** Set for a write the replica holds, whose answer settles in its rows only. */
+  fetchPolicy?: 'no-cache';
 }
+
+const REPLICA_SEND: { fetchPolicy: 'no-cache' } = { fetchPolicy: 'no-cache' };
 
 /** A write on its way, which a later write to its row or a child of it waits for. */
 interface Sending {
@@ -49,38 +53,91 @@ interface Answered {
   data: unknown;
 }
 
+/** The replica, while it shows some operations' writes. */
+type Replica = LocalEffects & {
+  uncaptured(write: PendingWrite): boolean;
+  landRead(data: unknown): void;
+};
+
 /**
- * The changes the server has not taken, held as optimistic layers over its
- * data: the root stays what the server said, so a refused write is just
- * dropped. Layers under one id form a generation, and a rebuild swaps it for
- * one layer of every write in order, since a layer's copy of a row hides the
- * root's later changes to it (`pendingLayerProbe.test.ts`).
+ * The changes the server has not taken, from the queue's side: every write
+ * reaches its local effects through here, shown by the replica when it binds
+ * the operation and by Apollo's optimistic layers otherwise. The order of
+ * sends, the queue's hold on each write and the versions answers returned are
+ * kept here, whichever store shows the write.
  */
 export class PendingWrites {
-  private writes: PendingWrite[] = [];
+  private readonly layers: ApolloLayers;
+  private replica: Replica | null = null;
   private queued = new Set<string>();
-  /** Answered writes waiting on the reads in flight, with their answers. */
-  private awaitingReads = new Map<string, unknown>();
-  private generation = 0;
-  private applying = false;
-  private rebuildOwed = false;
-  private layered = false;
   private sending = new Map<string, Sending>();
   /** The newest version answers returned: a layer's copy of a row can lag it. */
   private answeredVersions = new Map<string, number>();
 
+  /** The online tier's entities, read from this cache with its pending layers. */
+  private readonly reference: ReferenceReader;
+
   constructor(
     private readonly cache: ApolloCache,
     private readonly table: LocalWriteTable,
-  ) {}
+  ) {
+    this.layers = new ApolloLayers(cache, table);
+    this.reference = referenceReaderOf(cache);
+  }
 
   /** A layer's own write is running, not a write to the server's data. */
   get isApplying(): boolean {
-    return this.applying;
+    return this.layers.isApplying;
   }
 
   get(id: string): PendingWrite | undefined {
-    return this.writes.find(write => write.id === id);
+    return this.holderOf(id)?.get(id);
+  }
+
+  /**
+   * The replica takes the writes of the operations it binds, and shows them in
+   * its rows instead of a layer. Null hands them back to the layers. At launch
+   * the layers hold nothing yet, so the replica is left for the queue's own
+   * restore: reconciling it with no writes would undo its held rows' changes
+   * only for that restore to make them again.
+   */
+  setReplica(replica: Replica | null): void {
+    if (replica === this.replica) return;
+    const handedBack = this.replica?.pending() ?? [];
+    this.replica?.clear();
+    this.replica = replica;
+    const all = [...this.layers.pending(), ...handedBack];
+    const bound = replica
+      ? all.filter(write => replica.binds(write.operationName))
+      : [];
+    this.layers.restore(all.filter(write => !bound.includes(write)));
+    if (replica && bound.length > 0) {
+      replica.restore(this.captured(replica, bound));
+    }
+  }
+
+  /**
+   * A write made before the replica bound its operation lacks what the
+   * replica's capture reads, so it is read now; what the write holds stays.
+   */
+  private captured(
+    replica: Replica,
+    writes: readonly PendingWrite[],
+  ): PendingWrite[] {
+    return writes.map(write =>
+      replica.uncaptured(write)
+        ? {
+            ...write,
+            inputs: {
+              ...replica.capture(write.operationName, write.variables, {
+                given: write.inputs,
+                reference: this.reference,
+              }),
+              ...write.inputs,
+            },
+          }
+        : write,
+    );
   }
 
   /** The newest version of a row this device's own answers returned. */
@@ -99,19 +156,21 @@ export class PendingWrites {
     if (!local) {
       throw new Error(`No local write is registered for ${operationName}`);
     }
+    const effects = this.effectsFor(operationName);
     const write: PendingWrite = {
       id: generateId(),
       operationName,
       document,
       variables: local.keyed ? withIdempotencyKey(variables) : variables,
-      inputs: { ...given, ...local.capture?.(this.cache, variables) },
+      inputs: {
+        ...given,
+        ...effects.capture(operationName, variables, {
+          given,
+          reference: this.reference,
+        }),
+      },
     };
-    this.writes.push(write);
-    this.layered = true;
-    this.cache.recordOptimisticTransaction(
-      layer => this.applyAll(layer, [write]),
-      this.layerId(),
-    );
+    effects.begin(write);
     return write;
   }
 
@@ -218,16 +277,18 @@ export class PendingWrites {
 
       let data: unknown;
       const { input } = remaining ?? current;
+      const sentAt = replicaNow();
       const settled = await settle({
         variables: this.onAnsweredVersion({ ...variables, input }, subjectIds),
         context: { localFirst: true, pendingWriteId: write.id },
         update: (_cache, result) => {
           data = result.data;
         },
+        ...this.sendPolicyOf(write.id),
       });
       if (settled.status === 'applied') {
         this.noteAnsweredVersion(subjectIds, data ?? settled.data);
-        this.confirm(write.id, data ?? settled.data);
+        this.confirm(write.id, data ?? settled.data, sentAt);
       } else if (settled.status === 'failed') {
         this.drop(write.id);
       }
@@ -249,12 +310,7 @@ export class PendingWrites {
    * before the send.
    */
   amend(id: string, inputs: LocalInputs): void {
-    this.writes = this.writes.map(write =>
-      write.id === id
-        ? { ...write, inputs: { ...write.inputs, ...inputs } }
-        : write,
-    );
-    this.rebuild();
+    this.holderOf(id)?.amend(id, inputs);
   }
 
   /** What `write` stays in order behind, beyond the rows it names. */
@@ -269,8 +325,9 @@ export class PendingWrites {
 
   /** Refused, or superseded: the screen ends on what is under it. */
   drop(id: string): void {
-    if (!this.remove(id)) return;
-    this.rebuild();
+    const holder = this.holderOf(id);
+    this.queued.delete(id);
+    holder?.drop(id);
   }
 
   /** A pull confirming its row settles the write (`LocalWrite.settlesFromFeed`). */
@@ -287,47 +344,61 @@ export class PendingWrites {
     return this.table[operationName]?.conflict;
   }
 
+  /** A row read from the server, as the replica holds it where it holds the row. */
+  landRead(data: unknown): void {
+    this.replica?.landRead(data);
+  }
+
   /** Writes the person sent back: they show again, and the queue carries them. */
   reopen(writes: readonly PendingWrite[]): void {
-    this.writes = [...this.writes, ...writes];
     writes.forEach(write => this.queued.add(write.id));
-    this.rebuild();
+    const replica = this.replica;
+    const bound = replica
+      ? writes.filter(write => replica.binds(write.operationName))
+      : [];
+    if (replica && bound.length > 0) replica.reopen(bound);
+    this.layers.reopen(writes.filter(write => !bound.includes(write)));
   }
 
   /** The server refused a queued write for good. */
   refuse(id: string): void {
-    const write = this.get(id);
-    if (!write) return;
-    try {
-      this.table[write.operationName]?.refused?.(this.cache, write);
-    } catch (error) {
-      errorService.reportError(error, {
-        operation: `Refuse ${write.operationName}`,
-      });
+    const holder = this.holderOf(id);
+    this.queued.delete(id);
+    const write = holder === this.replica ? holder.get(id) : undefined;
+    holder?.refuse(id);
+    if (write) {
+      this.onOnline(write, online => online.refused?.(this.cache, write));
     }
-    this.drop(id);
   }
 
   /**
    * The server has it. `data` is its answer, or undefined for a removal it
-   * answered gone, so the write's own change is all the root can take. It commits once
-   * the reads in flight now have landed: one may hold state from before it. Its
-   * layer shows the answer meanwhile, as `apply` expects a root without it.
+   * answered gone; `sentAt` is when the request carrying it was sent.
    */
-  confirm(id: string, data?: unknown): void {
-    const write = this.get(id);
-    if (!write) return;
+  confirm(id: string, data?: unknown, sentAt?: number): void {
+    const holder = this.holderOf(id);
     this.queued.delete(id);
-    const fence = readFenceOf(this.cache);
-    if (fence.isClear) {
-      this.commit(write, data, false);
-      return;
+    const write = holder === this.replica ? holder.get(id) : undefined;
+    holder?.confirm(id, data, sentAt);
+    if (write) {
+      this.onOnline(write, online => online.commit?.(this.cache, write, data));
     }
-    this.awaitingReads.set(id, data);
-    this.scheduleRebuild();
-    void fence.passed().then(() => {
-      if (this.get(id)) this.commit(write, data, true);
-    });
+  }
+
+  /** A replica-held write's change to what stays online, reported if it throws. */
+  private onOnline(
+    write: PendingWrite,
+    run: (online: NonNullable<RegisteredWrite['online']>) => void,
+  ): void {
+    const online = this.table[write.operationName]?.online;
+    if (!online) return;
+    try {
+      run(online);
+    } catch (error) {
+      errorService.reportError(error, {
+        operation: `Settle ${write.operationName} online`,
+      });
+    }
   }
 
   /** A create the server merged: the writes held behind it go to the surviving row. */
@@ -336,7 +407,7 @@ export class PendingWrites {
     moves: (write: PendingWrite) => boolean,
   ): void {
     const { mintedId } = adoption;
-    this.writes = this.writes.map(write => {
+    const moved = (write: PendingWrite): OperationVariables => {
       const sending = this.sending.get(write.id);
       const { input } = write.variables;
       return sending &&
@@ -344,15 +415,13 @@ export class PendingWrites {
         isRecord(input) &&
         moves(write)
         ? {
-            ...write,
-            variables: {
-              ...write.variables,
-              input: inputOnSurvivingRow(input, adoption),
-            },
+            ...write.variables,
+            input: inputOnSurvivingRow(input, adoption),
           }
-        : write;
-    });
-    this.rebuild();
+        : write.variables;
+    };
+    this.replica?.mapVariables(moved);
+    this.layers.mapVariables(moved);
   }
 
   /** Drops the queued writes a later write superseded, which the queue has let go. */
@@ -361,81 +430,73 @@ export class PendingWrites {
     const holding = held();
     const gone = [...this.queued].filter(id => !holding.has(id));
     if (gone.length === 0) return;
-    gone.forEach(id => this.remove(id));
-    this.rebuild();
+    this.followGone(new Map(), gone);
   }
 
   /**
-   * The queue moved its writes onto a merged row, or let some go: the layers
+   * The queue moved its writes onto a merged row, or let some go: the stores
    * show what it will send, and a queued write it dropped goes with it.
    */
   followQueue(stored: readonly PendingWrite[]): void {
     const carried = new Map(stored.map(({ id, variables }) => [id, variables]));
-    const gone = [...this.queued].filter(id => !carried.has(id));
-    gone.forEach(id => this.remove(id));
-    this.writes = this.writes.map(write => ({
-      ...write,
-      variables: carried.get(write.id) ?? write.variables,
-    }));
-    this.rebuild();
+    this.followGone(
+      carried,
+      [...this.queued].filter(id => !carried.has(id)),
+    );
   }
 
   /** The writes a stored queue carries, over a cache that holds none. */
   restore(writes: readonly PendingWrite[]): void {
-    this.writes = [...writes];
     this.queued = new Set(writes.map(write => write.id));
-    this.rebuild();
+    const replica = this.replica;
+    const bound = replica
+      ? writes.filter(write => replica.binds(write.operationName))
+      : [];
+    if (replica) replica.restore(this.captured(replica, bound));
+    this.layers.restore(writes.filter(write => !bound.includes(write)));
   }
 
   clear(): void {
-    this.writes = [];
+    this.replica?.clear();
+    this.layers.clear();
     this.queued.clear();
-    this.awaitingReads.clear();
     this.answeredVersions.clear();
-    this.rebuild();
   }
 
-  /**
-   * After the batch the server's answer is written in, which undoes a layer
-   * change, and shared by every answer that lands in the window, as a rebuild
-   * costs each pending write. Pending values hold meanwhile; only what the
-   * server changed around them lags.
-   */
+  /** After the batch an answer is written in: see `ApolloLayers.scheduleRebuild`. */
   scheduleRebuild(): void {
-    if (!this.layered || this.rebuildOwed) return;
-    this.rebuildOwed = true;
-    setTimeout(() => {
-      if (this.rebuildOwed) this.rebuild();
-    }, REBUILD_WINDOW_MS);
+    this.layers.scheduleRebuild();
   }
 
   rebuild(): void {
-    this.rebuildOwed = false;
-    const hadLayers = this.layered;
-    if (this.writes.length === 0 && !hadLayers) return;
-    const previous = this.layerId();
-    this.generation += 1;
-    this.layered = this.writes.length > 0;
-    if (!this.layered) {
-      this.cache.removeOptimistic(previous);
-      return;
-    }
-    // Apollo runs `update` over the old layers, and again over the root as they
-    // are removed. Only the second is kept, so the first is skipped.
-    let runs = 0;
-    this.cache.batch({
-      optimistic: this.layerId(),
-      removeOptimistic: previous,
-      update: layer => {
-        runs += 1;
-        if (runs > 1 || !hadLayers) this.applyAll(layer, this.writes);
-      },
-    });
-    // A cache reset took the old layers, so nothing ran it a second time.
-    if (hadLayers && runs === 1) {
-      this.cache.recordOptimisticTransaction(
-        layer => this.applyAll(layer, this.writes),
-        this.layerId(),
+    this.layers.rebuild();
+  }
+
+  /** The store that shows `operationName`'s writes. */
+  private effectsFor(operationName: string): LocalEffects {
+    return this.replica?.binds(operationName) ? this.replica : this.layers;
+  }
+
+  /** A write the replica holds settles its answer in the rows, never in Apollo's cache. */
+  sendPolicyOf(id: string): { fetchPolicy?: 'no-cache' } {
+    return this.replica?.holds(id) ? REPLICA_SEND : {};
+  }
+
+  /** The store that holds the write `id`, if any does. */
+  private holderOf(id: string): LocalEffects | undefined {
+    if (this.replica?.holds(id)) return this.replica;
+    return this.layers.holds(id) ? this.layers : undefined;
+  }
+
+  private followGone(
+    carried: ReadonlyMap<string, OperationVariables>,
+    gone: readonly string[],
+  ): void {
+    gone.forEach(id => this.queued.delete(id));
+    for (const effects of [this.replica, this.layers]) {
+      effects?.follow(
+        carried,
+        gone.filter(id => effects.holds(id)),
       );
     }
   }
@@ -465,79 +526,11 @@ export class PendingWrites {
       ? variables
       : { ...variables, input: { ...input, version: answered } };
   }
+}
 
-  private layerId(): string {
-    return `pending:${this.generation}`;
-  }
-
-  private remove(id: string): boolean {
-    this.queued.delete(id);
-    this.awaitingReads.delete(id);
-    const kept = this.writes.filter(write => write.id !== id);
-    const removed = kept.length < this.writes.length;
-    this.writes = kept;
-    return removed;
-  }
-
-  private applyAll(layer: ApolloCache, writes: readonly PendingWrite[]): void {
-    this.applying = true;
-    for (const write of writes) {
-      try {
-        if (this.awaitingReads.has(write.id)) {
-          this.writeAnswered(
-            layer,
-            write,
-            this.awaitingReads.get(write.id),
-            true,
-          );
-        } else {
-          this.table[write.operationName]?.apply(layer, write);
-        }
-      } catch (error) {
-        errorService.reportError(error, {
-          operation: `Apply ${write.operationName}`,
-        });
-      }
-    }
-    this.applying = false;
-  }
-
-  /** What an answered write leaves, in the root or in a layer over it. */
-  private writeAnswered(
-    cache: ApolloCache,
-    write: PendingWrite,
-    data: unknown,
-    readsLanded: boolean,
-  ): void {
-    const local = this.table[write.operationName];
-    if (data === undefined) {
-      local?.apply(cache, write);
-      return;
-    }
-    if (readsLanded) writeAnswerAgain(cache, write, data);
-    local?.commit?.(cache, write, data);
-  }
-
-  private commit(
-    write: PendingWrite,
-    data: unknown,
-    readsLanded: boolean,
-  ): void {
-    this.cache.batch({
-      optimistic: false,
-      update: root => {
-        try {
-          this.writeAnswered(root, write, data, readsLanded);
-        } catch (error) {
-          errorService.reportError(error, {
-            operation: `Commit ${write.operationName}`,
-          });
-        }
-      },
-    });
-    this.remove(write.id);
-    this.scheduleRebuild();
-  }
+/** The online tier's entities as `cache` holds them, its pending layers included. */
+export function referenceReaderOf(cache: ApolloCache): ReferenceReader {
+  return { complete: entity => completeLocalEntity(cache, entity) };
 }
 
 function withIdempotencyKey(variables: OperationVariables): OperationVariables {
@@ -545,31 +538,6 @@ function withIdempotencyKey(variables: OperationVariables): OperationVariables {
   return isRecord(input)
     ? { ...variables, input: { ...input, idempotencyKey: generateEntityId() } }
     : variables;
-}
-
-/**
- * A read that landed while the write waited may have put a row back as it was
- * before the write. Written again, the answer restores it; ordered, it leaves a
- * row a later change has moved past.
- */
-function writeAnswerAgain(
-  cache: ApolloCache,
-  write: PendingWrite,
-  data: unknown,
-): void {
-  const answer: unknown = JSON.parse(JSON.stringify(data));
-  if (!isRecord(answer)) return;
-  orderAnswer(cache, write.document, write.variables, answer);
-  cache.writeQuery({
-    id: 'ROOT_MUTATION',
-    query: write.document,
-    variables: write.variables,
-    data: answer,
-  });
-  cache.modify({
-    id: 'ROOT_MUTATION',
-    fields: (_value, { DELETE }) => DELETE,
-  });
 }
 
 const instances = new WeakMap<ApolloCache, PendingWrites>();
@@ -582,3 +550,10 @@ export function pendingWritesOf(cache: ApolloCache): PendingWrites {
   instances.set(cache, created);
   return created;
 }
+
+/** Shows the open replica's writes through `cache`'s pending writes (`restoreReplica`). */
+export const showReplicaIn =
+  (cache: ApolloCache) =>
+  (replica: Replica | null): void => {
+    pendingWritesOf(cache).setReplica(replica);
+  };

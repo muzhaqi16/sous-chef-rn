@@ -8,6 +8,8 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
 import {
   initialOnboardingProgress,
@@ -35,11 +37,11 @@ jest.mock('#features/pantry/hooks/usePantryItemSelection', () => ({
 
 const own = (state: DietaryAlertState) => ({
   state,
-  membership: { id: 'm-me', userId: 'user-1' },
+  membership: { id: 'm-me' },
 });
 const anothers = {
   state: DietaryAlertState.Contains,
-  membership: { id: 'm-sam', userId: 'user-2' },
+  membership: { id: 'm-sam' },
 };
 
 const staple = (
@@ -91,8 +93,18 @@ const namesIn = (
   groups.find(group => group.state === state)?.items.map(item => item.name) ??
   [];
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
+  holdHomes([
+    {
+      id: 'home-1',
+      name: 'Home',
+      membershipId: 'm-me',
+      members: [{ id: 'm-sam', userId: 'user-2', displayName: 'Sam' }],
+    },
+  ]);
   mockHeld = new Map();
   mockAddItem.mockResolvedValue({ status: 'added' });
   mockRemoveItem.mockResolvedValue(true);
@@ -163,8 +175,8 @@ describe('useStaplesSelection', () => {
 
     expect(mockAddItem).toHaveBeenCalledTimes(2);
     for (const [, input] of mockAddItem.mock.calls) {
-      // The server picks the unit the food is tracked in.
-      expect(input).not.toHaveProperty('unit');
+      // One, in no unit: the server picks the unit the food is tracked in.
+      expect(input.amount).toEqual({ measured: { quantity: 1 } });
     }
     expect(
       mockAddItem.mock.calls.map(([, input]) => input.storage.storageState),

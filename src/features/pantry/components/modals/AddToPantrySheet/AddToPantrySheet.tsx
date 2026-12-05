@@ -61,14 +61,8 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
 
   // Every cache write and mutation this sheet performs. What stays here is the
   // toast and the in-flight set.
-  const {
-    addItem,
-    restockItem,
-    removeSuggestion,
-    restoreSuggestion,
-    readStorageLocations,
-    findCachedDuplicate,
-  } = useAddToPantry({ pantryId, suggestionsLimit: PANTRY_SUGGESTIONS_LIMIT });
+  const { addItem, restockItem, readStorageLocations, findCachedDuplicate } =
+    useAddToPantry({ pantryId });
 
   // Fetch pantry item suggestions
   const suggestionsResult = usePantryItemSuggestions({
@@ -80,7 +74,6 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
   // Dismiss a junk/unwanted suggestion from the PANTRY surface.
   const { dismissSuggestion } = useSuggestionDismissal(
     SuggestionSurface.Pantry,
-    pantryId ? { __typename: 'Pantry', id: pantryId } : undefined,
   );
 
   // Storage locations read on-demand from cache (no active watcher)
@@ -104,7 +97,6 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
   const runRestock = async (
     pantryItemId: string,
     item: { id: string; name: string },
-    removal: ReturnType<typeof removeSuggestion>,
   ) => {
     const outcome = await restockItem(pantryItemId, item);
     if (outcome.status === 'rejected') {
@@ -112,10 +104,11 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
       if (sizeRefusal && onRestockNeedsAmount?.(pantryItemId, sizeRefusal)) {
         return;
       }
-      restoreSuggestion(removal);
+      suggestionsResult.putBack(item.id);
       toastService.error(sizeRefusal ?? t('addToPantry.restockFailed'));
       return;
     }
+    suggestionsResult.settle(item.id);
     toastService.success(t('addToPantry.restocked', { name: item.name }));
     onItemAdded?.();
   };
@@ -126,14 +119,14 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
     if (!pantryId || pendingItemIds.current.has(item.id)) return;
     pendingItemIds.current.add(item.id);
     // Off the suggestion lists at once; a refusal puts back exactly this.
-    const removal = removeSuggestion(item.id);
+    suggestionsResult.takeOut(item.id);
 
     // Offline-first: the pantry answers "do I already stock this?" itself. The
     // server would refuse the create anyway, and offline it never gets asked —
     // so route to the restock now rather than queueing a doomed create.
     const cachedDuplicate = findCachedDuplicate(item.id, item.defaultUnit?.id);
     if (cachedDuplicate) {
-      await runRestock(cachedDuplicate.existingPantryItemId, item, removal);
+      await runRestock(cachedDuplicate.existingPantryItemId, item);
       pendingItemIds.current.delete(item.id);
       return;
     }
@@ -148,10 +141,11 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
     pendingItemIds.current.delete(item.id);
     if (outcome.status === 'rejected') {
       // The success toast has already fired; correct it.
-      restoreSuggestion(removal);
+      suggestionsResult.putBack(item.id);
       toastService.error(t('errors.addItemFailedRetry'));
       return;
     }
+    suggestionsResult.settle(item.id);
     onItemAdded?.();
   };
 
@@ -160,7 +154,7 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
   const handleQuickAddSuggestion = async (pantryItem: PantryItemSuggestion) => {
     if (!pantryId || pendingItemIds.current.has(pantryItem.itemId)) return;
     pendingItemIds.current.add(pantryItem.itemId);
-    const removal = removeSuggestion(pantryItem.itemId);
+    suggestionsResult.takeOut(pantryItem.itemId);
     const catalogItem = { id: pantryItem.itemId, name: pantryItem.name };
 
     // Same local-first check as the search handler above.
@@ -169,11 +163,7 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
       pantryItem.defaultUnitId,
     );
     if (cachedDuplicate) {
-      await runRestock(
-        cachedDuplicate.existingPantryItemId,
-        catalogItem,
-        removal,
-      );
+      await runRestock(cachedDuplicate.existingPantryItemId, catalogItem);
       pendingItemIds.current.delete(pantryItem.itemId);
       return;
     }
@@ -183,7 +173,7 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
     // forced add would show a second row until the server joined them.
     const heldStackId = heldStackOf(pantryItem);
     if (heldStackId) {
-      await runRestock(heldStackId, catalogItem, removal);
+      await runRestock(heldStackId, catalogItem);
       pendingItemIds.current.delete(pantryItem.itemId);
       return;
     }
@@ -196,10 +186,11 @@ export const AddToPantrySheet: React.FC<AddToPantrySheetProps> = ({
     pendingItemIds.current.delete(pantryItem.itemId);
     if (outcome.status === 'rejected') {
       // Put the tile back and correct the toast that already fired.
-      restoreSuggestion(removal);
+      suggestionsResult.putBack(pantryItem.itemId);
       toastService.error(t('errors.addItemFailed'));
       return;
     }
+    suggestionsResult.settle(pantryItem.itemId);
     onItemAdded?.();
   };
 

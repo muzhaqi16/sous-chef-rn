@@ -91,7 +91,7 @@ const ready = (p: UnitChangePreview): PreviewOutcome => ({
   preview: p,
 });
 
-type Request = Omit<UnitChangeRequest, 'pantryItemId'>;
+type Request = Omit<UnitChangeRequest, 'id'>;
 
 /**
  * Answers a recount preview with `set`, and each other preview with the next

@@ -12,33 +12,39 @@ query RecipeSuggestions(
     homeId: $homeId
     excludeDietaryConflicts: $excludeDietaryConflicts
   ) {
-    edges {
-      coverage
-      # Pantry basics left out of both: what is held, and what is left to buy.
-      missingIngredientCount
-      usedIngredients {
-        id
-        name
-        item {
-          version
-          id
-          name
-        }
-      }
-      # The stacks expiring within three days of `today` that it would use.
-      expiringStacks {
-        version
-        id
-        itemName
-      }
-      node {
+    coverage
+    # Pantry basics left out of both: what is held, and what is left to buy.
+    missingIngredientCount
+    # Named by their items: the pantry holds an item, not a recipe's line.
+    usedIngredients {
+      id
+      item {
         version
         id
         name
-        imageUrl
-        servings
-        totalTimeMinutes
       }
     }
+    # The stacks expiring within three days of `today` that it would use,
+    # named from the pantry's rows.
+    expiringStacks {
+      version
+      id
+    }
+    # The held row wins: an online read of a recipe the device does not hold.
+    recipe {
+      version
+      id
+      name
+      imageUrl
+      servings
+      totalTimeMinutes
+    }
   }
+}
+
+# An expiring stack's name, as the pantry's row holds it.
+fragment useServerRecipeSuggestions_pantryItem on PantryItem {
+  version
+  id
+  itemName
 }

@@ -1,6 +1,4 @@
 import { act } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   type MockDataFor,
@@ -14,10 +12,6 @@ import { Telemetry } from '#services/telemetry';
 import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
 import { onTutorialEvent } from '#domain/tutorialEvents';
 import { MovePurchasedItemsToPantryDocument } from '../useBatchMoveToPantry.generated';
-import {
-  purchaseRecordOf,
-  seedPurchaseRecord,
-} from '#/test-utils/fixtures/shoppingListFixtures';
 import { useBatchMoveToPantry } from '../useBatchMoveToPantry';
 
 // The OS review sheet waits out four seconds of quiet toasts, a clock this
@@ -30,7 +24,7 @@ type Payload = NonNullable<
   >['movePurchasedItemsToPantry']
 >;
 type Line = {
-  __typename: 'MovePurchasedLineResult';
+  __typename: 'MovePurchasedLineOutcome';
   shoppingListItemId: string;
   success: boolean;
   itemName: string;
@@ -42,7 +36,7 @@ type Line = {
 };
 
 const stocked = (id: string): Line => ({
-  __typename: 'MovePurchasedLineResult',
+  __typename: 'MovePurchasedLineOutcome',
   shoppingListItemId: id,
   success: true,
   itemName: id,
@@ -53,7 +47,7 @@ const failedLine = (
   code: ErrorCode,
   errorId: string | null = null,
 ): Line => ({
-  __typename: 'MovePurchasedLineResult',
+  __typename: 'MovePurchasedLineOutcome',
   shoppingListItemId: `failed-${itemName}`,
   success: false,
   itemName,
@@ -88,7 +82,6 @@ interface Move {
   /** The bought lines on screen. */
   onScreen?: string[];
   listId?: string;
-  cache?: InMemoryCache;
 }
 
 /** Presses Move all on a list and lets the answer settle. */
@@ -96,9 +89,7 @@ async function moveAll({
   answer = answered({ moved: ['line-1'] }),
   onScreen = ['line-1'],
   listId = 'list-1',
-  cache = makeCache(),
 }: Move = {}) {
-  onScreen.forEach(id => seedPurchaseRecord(cache, id));
   const sent = recordMock(MovePurchasedItemsToPantryDocument, {
     data: { movePurchasedItemsToPantry: answer },
   });
@@ -110,12 +101,12 @@ async function moveAll({
         purchasedItems: onScreen.map(id => ({ id })),
         onSuccess,
       }),
-    { operationMocks: [sent.mock], cache },
+    { operationMocks: [sent.mock] },
   );
   await act(async () => {
     await result.current.batchMoveToPantry();
   });
-  return { sent, onSuccess, cache };
+  return { sent, onSuccess };
 }
 
 beforeEach(() => {
@@ -258,9 +249,7 @@ describe('moving every bought line to the pantry', () => {
   });
 
   it('stays open on a refusal, which it alerts, changing nothing', async () => {
-    const cache = makeCache();
     const { onSuccess } = await moveAll({
-      cache,
       answer: {
         __typename: 'ForbiddenError',
         code: ErrorCode.Forbidden,
@@ -271,7 +260,6 @@ describe('moving every bought line to the pantry', () => {
     expect(alertService.alert).toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
     expect(askForReviewAfterSuccess).not.toHaveBeenCalled();
-    expect(purchaseRecordOf(cache, 'line-1')?.movedToPantryAt).toBeNull();
   });
 
   // The input names only the list, and the lines on screen are one page of it,
@@ -283,66 +271,6 @@ describe('moving every bought line to the pantry', () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(askForReviewAfterSuccess).toHaveBeenCalledTimes(1);
     expect(alertService.alert).not.toHaveBeenCalled();
-  });
-});
-
-describe('the moved lines, in the cache', () => {
-  it('are stamped, so their rows stop offering the move', async () => {
-    const { cache } = await moveAll();
-
-    expect(purchaseRecordOf(cache, 'line-1')?.movedToPantryAt).toEqual(
-      expect.any(String),
-    );
-  });
-
-  // The payload lists lines an earlier move stocked, with their real time.
-  it('keep the stamp of an earlier move', async () => {
-    const cache = makeCache();
-    seedPurchaseRecord(cache, 'line-1', {
-      movedToPantryAt: '2026-08-01T09:00:00.000Z',
-    });
-
-    await moveAll({
-      cache,
-      onScreen: [],
-      answer: answered({ alreadyThere: ['line-1'] }),
-    });
-
-    expect(purchaseRecordOf(cache, 'line-1')?.movedToPantryAt).toBe(
-      '2026-08-01T09:00:00.000Z',
-    );
-  });
-
-  it('are not stamped when they failed', async () => {
-    const { cache } = await moveAll({
-      onScreen: ['failed-bread'],
-      answer: answered({
-        failed: [failedLine('bread', ErrorCode.ValidationFailed)],
-      }),
-    });
-
-    expect(purchaseRecordOf(cache, 'failed-bread')?.movedToPantryAt).toBeNull();
-  });
-
-  // Unticked here (offline, or mid-move) while the server still moved it:
-  // asserting the flag would clear the amounts the server recorded.
-  it.each([
-    ['bought', true],
-    ['unticked here', false],
-  ])('keep what was paid for a line %s', async (_, isPurchased) => {
-    const cache = makeCache();
-    seedPurchaseRecord(cache, 'line-1', {
-      isPurchased,
-      purchasedQuantity: 7,
-      purchasedPrice: 4.5,
-    });
-
-    await moveAll({ cache, onScreen: [] });
-
-    expect(purchaseRecordOf(cache, 'line-1')).toMatchObject({
-      purchasedQuantity: 7,
-      purchasedPrice: 4.5,
-    });
   });
 });
 

@@ -1,0 +1,49 @@
+import {
+  feedOnReplicaOnly,
+  heldUnder,
+  type RowFeedSpec,
+} from '#apollo/feed/rowFeed';
+import {
+  PANTRY_ITEM_BATCH_TABLE,
+  PANTRY_ITEM_TABLE,
+  PANTRY_ROW_TABLES,
+  PANTRY_TABLE,
+} from '#entities/pantryItem/pantryRows.generated';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
+import type { RowStore } from '#replica/rowStore';
+import type { RowKey } from '#replica/rowWrites';
+import {
+  PantryReplicaChangesDocument,
+  PantryReplicaSnapshotDocument,
+} from './pantryReplica.generated';
+
+/** A pantry's own row, its stacks, and the batches under them. */
+function rowsOfPantry(store: RowStore, pantryId: string): RowKey[] {
+  const stacks = heldUnder(store, PANTRY_ITEM_TABLE.name, 'pantryId', [
+    pantryId,
+  ]);
+  return [
+    { table: PANTRY_TABLE.name, id: pantryId },
+    ...stacks,
+    ...heldUnder(
+      store,
+      PANTRY_ITEM_BATCH_TABLE.name,
+      'pantryItemId',
+      stacks.map(({ id }) => id),
+    ),
+  ];
+}
+
+/** The pantries over the replica. */
+const PANTRY_ROWS: RowFeedSpec = {
+  kind: SyncScopeKind.Pantry,
+  tables: PANTRY_ROW_TABLES,
+  changes: PantryReplicaChangesDocument,
+  snapshot: PantryReplicaSnapshotDocument,
+  rowsOf: rowsOfPantry,
+  isOnScreen: id => useStore.getState().selectedPantryId === id,
+};
+
+/** The pantry feed, which only the replica holds. */
+export const pantryFeedOnStore = feedOnReplicaOnly(PANTRY_ROWS);

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
+import { useHomeMemberCard } from './useHomeMemberCard';
+import { useUser } from '#store/useAppStore';
 import { RowCard } from '#components/atoms/RowCard';
 import type { BadgeContent } from '#components/atoms/Badge';
 import { ListItem } from '#components/molecules/ListItem';
@@ -14,12 +14,11 @@ import {
   getAssignableRoles,
   type HomeViewer,
 } from '#features/home/utils/homePermissions';
-import { HomeMemberCard_MemberFragmentDoc } from './HomeMemberCard.generated';
 import { MemberSettingsSheet } from './MemberSettingsSheet';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 
 interface HomeMemberCardProps {
-  memberRef: FragmentType<typeof HomeMemberCard_MemberFragmentDoc>;
+  memberId: string;
   displayName: string;
   isCurrentUser: boolean;
   /** The current user's own membership: decides which actions render. */
@@ -36,11 +35,11 @@ interface HomeMemberCardProps {
 
 /**
  * One row per member; a member the viewer may manage opens its settings sheet.
- * Reads its Membership through `useFragment`, so it re-renders alone when this
- * member changes.
+ * Reads its Membership by id (Apollo's cache, or the replica's row), so it
+ * re-renders alone when this member changes.
  */
 export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
-  memberRef,
+  memberId,
   displayName,
   isCurrentUser,
   viewer,
@@ -52,11 +51,8 @@ export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { data: member, complete } = useFragment({
-    fragment: HomeMemberCard_MemberFragmentDoc,
-    fragmentName: 'HomeMemberCard_member',
-    from: memberRef,
-  });
+  const { data: member, complete } = useHomeMemberCard(memberId);
+  const ownEmail = useUser()?.email ?? null;
 
   if (!complete) return null;
 
@@ -90,7 +86,7 @@ export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
         visible={settingsOpen}
         onDismiss={() => setSettingsOpen(false)}
         name={displayName}
-        email={member.user.email}
+        email={isCurrentUser ? ownEmail : null}
         role={member.role}
         roles={getAssignableRoles(viewer.role)}
         onChangeRole={onChangeRole}

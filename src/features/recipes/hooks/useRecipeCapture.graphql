@@ -7,10 +7,10 @@ query RecipeCapture($id: ID!) {
     source
     alreadySaved
     failure
+    # Named by its row where the device holds it, else by the draft's title.
     recipe {
       version
       id
-      name
     }
     measurementRegion {
       region
@@ -60,7 +60,7 @@ query RecipeCapture($id: ID!) {
         }
       }
       steps {
-        step
+        number
         text
         section
       }
@@ -84,7 +84,9 @@ mutation CreateRecipeCapture($input: CreateRecipeCaptureInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

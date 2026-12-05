@@ -1,4 +1,4 @@
-import { useFragment } from '@apollo/client/react';
+import { useListFragment } from '#features/shoppingList/offline/useRowFragment';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { UseListAsksPrice_ListFragmentDoc } from './useListAsksPrice.generated';
 
@@ -9,10 +9,10 @@ import { UseListAsksPrice_ListFragmentDoc } from './useListAsksPrice.generated';
 export function useListTracksPrices(
   listId: string | null | undefined,
 ): boolean {
-  const read = useFragment({
+  const read = useListFragment({
     fragment: UseListAsksPrice_ListFragmentDoc,
     fragmentName: 'useListAsksPrice_list',
-    from: listId ? { __typename: 'ShoppingList', id: listId } : null,
+    id: listId ?? null,
   });
   return read.complete ? read.data.priceTracking : true;
 }

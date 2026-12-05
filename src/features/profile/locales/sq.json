@@ -229,9 +229,9 @@
     "dateOfBirthPlaceholder": "p.sh. 1990-01-15"
   },
   "accountEvents": {
-    "removedFromHome": "Je hequr nga një shtëpi",
+    "homeNoLongerShared": "Një shtëpi nuk ndahet më me ty",
     "addedToHome": "Je shtuar në një shtëpi të re",
-    "removedFromShoppingList": "Je hequr nga një listë blerjesh",
+    "shoppingListNoLongerShared": "Një listë blerjesh nuk ndahet më me ty",
     "addedToShoppingList": "Je shtuar në një listë blerjesh",
     "accountBanned": "Llogaria jote është bllokuar",
     "accountSuspended": "Llogaria jote është pezulluar",

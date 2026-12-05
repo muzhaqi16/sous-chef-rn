@@ -7,6 +7,7 @@ import { useShoppingListTemplate } from '#features/shoppingList/hooks/mutations/
 import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/useUpdateShoppingList';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { useShoppingListTemplates } from '#features/shoppingList/hooks/useShoppingListTemplates';
+import { ListStatus } from '#graphql/generated/schemaTypes';
 import type { SettingsList } from './types';
 
 /** What the settings form saves; a new list also takes its home and template. */
@@ -114,7 +115,7 @@ export function useListDetailsSection({
     templates,
     showTemplatePicker,
     setShowTemplatePicker,
-    isTemplate: shoppingList?.isTemplate ?? false,
+    isTemplate: shoppingList?.status === ListStatus.Template,
     templateName: shoppingList?.templateName ?? null,
     basedOnTemplate: shoppingList?.basedOnTemplate ?? null,
     marking,

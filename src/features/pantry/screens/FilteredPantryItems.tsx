@@ -3,7 +3,7 @@ import { IconButton } from '#components/atoms/IconButton';
 import { PantryItemCard } from '#features/pantry/components/PantryItemCard';
 import { PantryActionsProvider } from '#features/pantry/components/PantryActionsContext';
 import { PantryItemSkeleton } from '#features/pantry/components/skeletons/PantryItemSkeleton';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useTranslation } from '#i18n';
 import { ThemedRefreshControl } from '#components/atoms/themedComponents';
@@ -18,7 +18,6 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { PartialDataNote } from '#components/molecules/PartialDataNote';
 import { useDataState, type DataState } from '#hooks/data/useDataState';
 import { SpotlightCoachMark } from '#components/organisms/SpotlightCoachMark/SpotlightCoachMark';
 import { usePantryManagement } from '#features/pantry/hooks/usePantryManagement';
@@ -53,7 +52,7 @@ import { EmptyState } from '#components/molecules/EmptyState';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { useToday } from '#hooks/app/useToday';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 export type FilteredPantryItemsMode = 'lowStock' | 'expiring' | 'expired';
 
@@ -61,8 +60,8 @@ type FilteredPantryItemsParams = {
   mode?: FilteredPantryItemsMode;
 };
 
-// Structurally compatible with the `GetPantry` node, so `usePantryManagement`
-// items flow through without casts.
+// Structurally compatible with `usePantryManagement`'s stacks, so they flow
+// through without casts.
 interface FilteredItem {
   id: string;
   /** The CATALOG item, which is what a shopping-list add sends. Not `id`. */
@@ -263,7 +262,7 @@ const FilteredEmpty: React.FC<FilteredEmptyProps> = ({
   return <EmptyState icon={icon} title={message} iconColor={undefined} />;
 };
 
-export const FilteredPantryItems: React.FC<
+const FilteredPantryItemsContent: React.FC<
   StaticScreenProps<FilteredPantryItemsParams | undefined>
 > = ({ route }) => {
   const { t } = useTranslation();
@@ -300,42 +299,20 @@ export const FilteredPantryItems: React.FC<
     user?.id,
   );
   const { addToList } = useAddPantryItemToShoppingList();
-  const isOffline = useIsApiUnavailable();
 
   const {
-    state: {
-      items: allItems,
-      loading,
-      error,
-      hasResult,
-      skipped,
-      hasMore,
-      isLoadingMore,
-    },
-    actions: { refetch, loadMore },
-  } = usePantryManagement(pantry?.id, {
-    // Offline a view never loaded has no entry, so it narrows the rows the
-    // pantry holds: a partial answer, and `mayHoldMore` says so.
-    filters: isOffline ? null : config.serverFilters,
-  });
+    state: { items: allItems, loading, hasResult, skipped },
+    actions: { refetch },
+  } = usePantryManagement(pantry?.id, { filters: config.serverFilters });
 
   // Classified on the FETCHED set: a client filter narrowing to nothing is the
   // genuine empty case, a fetch that never returned is not.
   const dataState = useDataState({
     loading,
-    error,
     hasResult,
     skipped,
     isEmpty: allItems.length === 0,
   });
-
-  // Progressively load all pages so the filter sees every item
-  useEffect(() => {
-    if (hasMore && !isLoadingMore && !loading && !isOffline) {
-      void loadMore();
-    }
-  }, [hasMore, isLoadingMore, loading, isOffline, loadMore]);
-  const mayHoldMore = isOffline && hasMore;
 
   const filteredItems = (() => {
     const filtered = allItems.filter(config.filter);
@@ -348,7 +325,7 @@ export const FilteredPantryItems: React.FC<
     lists: pickerLists,
     state: pickerListsState,
     refetch: refetchPickerLists,
-  } = useShoppingListsLite({ fetchPolicy: 'cache-first' });
+  } = useShoppingListsLite();
   const picker = useLowStockListPicker({
     addToList,
     // The rows on screen: the button adds what the person is looking at, not a
@@ -468,18 +445,9 @@ export const FilteredPantryItems: React.FC<
                 onRefresh={handleRefresh}
               />
             }
-            ListHeaderComponentStyle={styles.listHeader}
-            ListHeaderComponent={
-              mayHoldMore && filteredItems.length > 0 ? (
-                <PartialDataNote
-                  onRetry={handleRefresh}
-                  testID={pantryTestIDs.filteredPartial}
-                />
-              ) : null
-            }
             ListEmptyComponent={
               <FilteredEmpty
-                state={mayHoldMore ? 'offline' : dataState}
+                state={dataState}
                 onRetry={handleRefresh}
                 icon={config.emptyIcon}
                 message={config.emptyMessage}
@@ -542,7 +510,18 @@ const styles = StyleSheet.create(theme => ({
   scrollContent: {
     paddingHorizontal: theme.layout.pageGutter,
   },
-  listHeader: {
-    paddingBottom: theme.layout.stackGap,
-  },
 }));
+
+export const FilteredPantryItems: typeof FilteredPantryItemsContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const today = useToday();
+  const title = buildModeConfig(t, today)[
+    props.route.params?.mode ?? 'lowStock'
+  ].title;
+  return (
+    <HeldDataGate header={{ title, back: goBack }}>
+      <FilteredPantryItemsContent {...props} />
+    </HeldDataGate>
+  );
+};

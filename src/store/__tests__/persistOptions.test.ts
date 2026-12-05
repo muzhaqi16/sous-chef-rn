@@ -43,7 +43,6 @@ describe('store persist options', () => {
     it('persists the offline autocomplete caches, including the seen-items LRU', () => {
       const keys = partializedKeys();
       expect(keys).toContain('cachedUnits');
-      expect(keys).toContain('cachedStores');
       expect(keys).toContain('cachedBrands');
       expect(keys).toContain('cachedCategories');
       // The seen-items LRU must survive cold start so offline item autocomplete

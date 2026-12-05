@@ -4,7 +4,6 @@ import { makeCache } from '#apollo/cache';
 import { t } from '#i18n';
 import {
   renderWithApollo,
-  toFragmentRef,
   seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { HomeMemberCard } from '../HomeMemberCard';
@@ -17,6 +16,7 @@ import {
   MembershipStatus,
 } from '#graphql/generated/schemaTypes';
 import type { HomeViewer } from '#features/home/utils/homePermissions';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 const member: HomeMemberCard_MemberFragment = {
   __typename: 'Membership',
@@ -35,7 +35,6 @@ const member: HomeMemberCard_MemberFragment = {
   user: {
     __typename: 'User',
     id: 'user-2',
-    email: 'jane@test.com',
     displayName: 'Jane',
   },
 };
@@ -71,7 +70,7 @@ function renderCard(
   const onRemove = jest.fn();
   renderWithApollo(
     <HomeMemberCard
-      memberRef={toFragmentRef<typeof HomeMemberCard_MemberFragmentDoc>(member)}
+      memberId={member.id}
       displayName="Jane"
       isCurrentUser={false}
       viewer={viewer}
@@ -88,6 +87,8 @@ function renderCard(
 }
 
 const memberRow = () => screen.queryByRole('button', { name: /Jane/ });
+
+holdListsInReplica();
 
 describe('HomeMemberCard', () => {
   it('offers "Make Owner" to the owner when no transfer is running', () => {

@@ -48,9 +48,7 @@ const mergedConnectionFields = (): string[] => {
         ...declarations.matchAll(
           /^\s*(\w+):\s*(?:\.\.\.)?mergeConnectionByNodeId\(/gm,
         ),
-      ]
-        .map(m => m[1]!)
-        .filter(name => name !== 'homes'),
+      ].map(m => m[1]!),
     ),
   ];
 };
@@ -232,7 +230,7 @@ describe('operations sharing a merged connection field', () => {
       const found: Set<string>[] = [];
       visit(def, {
         Field(node) {
-          if (node.name.value === 'pantryItemBatchesConnection') {
+          if (node.name.value === 'batchesConnection') {
             found.push(fieldNames(node.selectionSet));
           }
         },
@@ -261,17 +259,15 @@ describe('operations sharing a merged connection field', () => {
     const byName = (name: string) =>
       DEFINITIONS.find(def => nameOf(def) === name)!;
 
-    // Read through `readFragment` alone.
-    expect(canWrite(byName('homePantries_home'))).toBe(false);
-    expect(canWrite(byName('useDefaultHome_home'))).toBe(false);
+    // Read through `useFragment` alone.
+    expect(canWrite(byName('useHeldStores_store'))).toBe(false);
+    expect(canWrite(byName('useSearchResults_item'))).toBe(false);
     // Written directly, never spread: only the use scan can catch these.
-    expect(canWrite(byName('favorites_savedDetails'))).toBe(true);
-    expect(canWrite(byName('favorites_row'))).toBe(true);
-    // Read in one place, and written in another through a variable.
-    expect(canWrite(byName('purchase_write'))).toBe(true);
+    expect(canWrite(byName('home_row'))).toBe(true);
+    expect(canWrite(byName('home_membershipRow'))).toBe(true);
     // Spread into an operation; an operation itself.
     expect(canWrite(byName('LoginUser'))).toBe(true);
-    expect(canWrite(byName('GetHomes'))).toBe(true);
+    expect(canWrite(byName('ResolveShareLink'))).toBe(true);
   });
 
   it('selects pageInfo everywhere, so no consumer strips it', () => {

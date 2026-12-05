@@ -97,7 +97,7 @@ describe('updating a home field', () => {
                   __typename: 'ValidationError',
                   code: ErrorCode.ValidationFailed,
                   message: 'bad',
-                  field: 'name',
+                  issues: [{ path: 'name' }],
                 },
               },
             },

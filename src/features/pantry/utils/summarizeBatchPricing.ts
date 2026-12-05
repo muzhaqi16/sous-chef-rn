@@ -12,15 +12,13 @@ export interface BatchPricingSummary {
    */
   isRateDiluted: boolean;
   /**
-   * The newest priced batch: what the last acquisition cost, when, and in
-   * WHICH currency — a batch bought abroad keeps its own, and the item-level
-   * currency is null precisely when the batches disagree.
+   * The newest priced batch: what the last acquisition cost, in its own
+   * currency (a batch bought abroad keeps it), and when.
    */
   lastPurchase: {
     /** Its purchase's day (a receipt's printed one), else when it was recorded. */
     date: string;
-    totalCost: number | null;
-    currency: PantryItemBatchFragment['currency'];
+    totalCost: PantryItemBatchFragment['totalCost'];
   } | null;
 }
 
@@ -64,8 +62,7 @@ export function summarizeBatchPricing(
     lastPurchase: newest
       ? {
           date: acquiredAt(newest),
-          totalCost: newest.totalCost ?? null,
-          currency: newest.currency,
+          totalCost: newest.totalCost,
         }
       : null,
   };

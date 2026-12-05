@@ -3,8 +3,8 @@
  * fields the app's `User` readers select off it.
  *
  * `returnPartialData` is false, so ONE missing field makes the whole read
- * return nothing — not a partial object. A members list cached by `GetHomes`
- * with `user { id email }` therefore blanks `HomeMemberCard`, which reads
+ * return nothing — not a partial object. A members list cached with
+ * `user { id email }` therefore blanks `HomeMemberCard`, which reads
  * `user { id email displayName }` off the same normalized record.
  *
  * Both sides are derived from the document tree, resolved against the real

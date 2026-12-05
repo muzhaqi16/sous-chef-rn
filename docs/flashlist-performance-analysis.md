@@ -101,12 +101,9 @@ three shopping-list deletes produced zero list-query refetches — every
 from 3 to 2; no new long frames were recorded during the deletes; the subscription
 events still arrive (they log, they are just not written to the cache).
 
-**Rule:** an event subscription whose `node` is an envelope + id must run with
-`fetchPolicy: 'no-cache'`. `HomeEvents` and `MealPlanEvents` have the same shape
-and `CacheStrategy.NONE`, and are the obvious next candidates if their domains show
-a refetch per write; `UserEvents` selects real fields on `User` and must be checked
-before changing. `NotificationEvents` carries the node's id and status, runs
-`no-cache`, and reads a new row back through `NotificationForEvent`.
+**Rule:** a subscription result that names a row by id alone is never cached. No
+event subscription runs now: the app's one subscription, `FeedPokes`, is uncached and
+the feed pulls the rows.
 
 ## Hidden Recipes tab re-ran discovery on every pantry write — root cause and fix
 

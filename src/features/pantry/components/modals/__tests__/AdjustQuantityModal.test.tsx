@@ -10,6 +10,7 @@ import {
 } from '#/test-utils/fixtures/unitLabels';
 import { t } from '#i18n';
 import { UnitSystem, UnitType } from '#graphql/generated/schemaTypes';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 type Props = React.ComponentProps<typeof AdjustQuantityModal>;
 
@@ -113,7 +114,7 @@ function honeyCache(overrides: Record<string, unknown> = {}) {
     ),
     ...overrides,
   });
-  writeUnitSystemSettings(cache, UnitSystem.Imperial, UnitSystem.Imperial);
+  writeUnitSystemSettings(UnitSystem.Imperial, UnitSystem.Imperial);
   return cache;
 }
 
@@ -149,6 +150,8 @@ async function retype(current: string, next: string) {
   await user.clear(field);
   await user.type(field, next);
 }
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();

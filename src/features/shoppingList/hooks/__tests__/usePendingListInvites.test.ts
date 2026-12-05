@@ -1,6 +1,5 @@
 import { act } from '@testing-library/react-native';
 import type { InMemoryCache } from '@apollo/client';
-import { useApolloClient } from '@apollo/client/react';
 import { makeCache } from '#apollo/cache';
 import {
   recordMock,
@@ -9,18 +8,12 @@ import {
   type QueryDataFor,
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import {
-  CollaboratorRole,
-  CollaboratorStatus,
-  ErrorCode,
-} from '#graphql/generated/schemaTypes';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { CollaboratorRole, ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   AcceptShoppingListInviteDocument,
   DeclineShoppingListInviteDocument,
 } from '#features/shoppingList/graphql/collaboration.generated';
-import { GetShoppingListsLiteDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { SHOPPING_LISTS_PAGE_SIZE } from '#features/shoppingList/hooks/useShoppingListsQuery';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
@@ -29,7 +22,6 @@ import { usePendingListInvites } from '../usePendingListInvites';
 
 const USER_ID = 'user-1';
 const PAGE = { first: 20 };
-const LISTS = { first: SHOPPING_LISTS_PAGE_SIZE };
 
 type PendingNode = NonNullable<
   QueryDataFor<typeof GetPendingListInvitesDocument>['me']
@@ -65,15 +57,15 @@ const PARTY = invite('inv-2', 'list-2', 'Party');
 const refusedAccept = (refusal: {
   __typename: 'NotFoundError' | 'ValidationError' | 'ForbiddenError';
   code: ErrorCode;
-  field?: string;
+  issues?: { path: string }[];
 }) =>
   recordMock(AcceptShoppingListInviteDocument, {
     data: { acceptShoppingListInvite: refusal },
   });
 
 /**
- * The hook over a cache holding both invites and one list of the reader's
- * own. The first pending read answers both invites; a refetch answers `later`.
+ * The hook over a cache holding both invites. The first pending read answers
+ * both; a refetch answers `later`.
  */
 async function withPendingInvites(
   write: RecordedMock,
@@ -85,41 +77,17 @@ async function withPendingInvites(
     maxUsageCount: 1,
   });
   const refetched = recordMock(GetPendingListInvitesDocument, later);
-  const lists = recordMock(GetShoppingListsLiteDocument, {
-    data: {
-      shoppingLists: {
-        edges: [
-          {
-            node: {
-              __typename: 'ShoppingList',
-              version: 1,
-              id: 'list-own',
-              homeId: null,
-              home: null,
-            },
-          },
-        ],
-        totalCount: 1,
-      },
-    },
-  });
   const onAccepted = jest.fn();
   const { result } = renderHookWithApollo(
     () => ({
-      client: useApolloClient(),
       pending: usePendingListInvites({ onAccepted, requireVerifiedEmail }),
     }),
     {
       cache,
-      operationMocks: [pending.mock, refetched.mock, lists.mock, write.mock],
+      operationMocks: [pending.mock, refetched.mock, write.mock],
     },
   );
-  await drained(() =>
-    result.current.client.query({
-      query: GetShoppingListsLiteDocument,
-      variables: LISTS,
-    }),
-  );
+  await drainTimers();
   expect(result.current.pending.invites).toHaveLength(2);
   return { cache, result, onAccepted, refetched };
 }
@@ -128,11 +96,6 @@ const pendingIds = (cache: InMemoryCache) =>
   cache
     .readQuery({ query: GetPendingListInvitesDocument, variables: PAGE })
     ?.me?.pendingCollaborationInvitesConnection.edges.map(edge => edge.node.id);
-
-const listIds = (cache: InMemoryCache) =>
-  cache
-    .readQuery({ query: GetShoppingListsLiteDocument, variables: LISTS })
-    ?.shoppingLists.edges.map(edge => edge.node.id);
 
 const holdsInvite = (cache: InMemoryCache, id: string) =>
   Object.keys(cache.extract()).includes(
@@ -193,23 +156,16 @@ describe('usePendingListInvites', () => {
     ]);
   });
 
-  it('moves an accepted list into the lists and its invite out', async () => {
+  it('takes the accepted invite out', async () => {
     const accept = recordMock(AcceptShoppingListInviteDocument, {
       data: {
         acceptShoppingListInvite: {
           __typename: 'AcceptShoppingListInvitePayload',
-          collaborator: {
-            __typename: 'ShoppingListCollaborator',
-            id: 'inv-1',
-            status: CollaboratorStatus.Active,
-          },
+          collaborator: { __typename: 'ShoppingListCollaborator', id: 'inv-1' },
           shoppingList: {
             __typename: 'ShoppingList',
             version: 1,
             id: 'list-1',
-            name: 'Weekly groceries',
-            homeId: null,
-            home: null,
           },
         },
       },
@@ -222,11 +178,8 @@ describe('usePendingListInvites', () => {
     await drainTimers();
     expect(onAccepted).toHaveBeenCalledWith('list-1');
 
-    expect(accept.fired).toEqual([{ input: { inviteId: 'inv-1' } }]);
+    expect(accept.fired).toEqual([{ input: { id: 'inv-1' } }]);
     expect(pendingIds(cache)).toEqual(['inv-2']);
-    expect(listIds(cache)).toEqual(
-      expect.arrayContaining(['list-own', 'list-1']),
-    );
     // The invite record is the active collaborator now, so it stays cached.
     expect(holdsInvite(cache, 'inv-1')).toBe(true);
     expect(toastService.success).toHaveBeenCalledWith(
@@ -235,7 +188,7 @@ describe('usePendingListInvites', () => {
     expect(result.current.pending.answering).toBeNull();
   });
 
-  it('removes a declined invite and leaves the lists alone', async () => {
+  it('removes a declined invite', async () => {
     const decline = recordMock(DeclineShoppingListInviteDocument, {
       data: {
         declineShoppingListInvite: {
@@ -255,13 +208,12 @@ describe('usePendingListInvites', () => {
     await drainTimers();
     expect(toastService.success).toHaveBeenCalled();
 
-    expect(decline.fired).toEqual([{ input: { inviteId: 'inv-1' } }]);
+    expect(decline.fired).toEqual([{ input: { id: 'inv-1' } }]);
     expect(toastService.success).toHaveBeenCalledWith(
       'Declined invitation to Weekly groceries',
     );
     expect(pendingIds(cache)).toEqual(['inv-2']);
     expect(holdsInvite(cache, 'inv-1')).toBe(false);
-    expect(listIds(cache)).toEqual(['list-own']);
   });
 
   it('drops an invite no longer pending, says so, and re-reads the rest', async () => {
@@ -288,7 +240,7 @@ describe('usePendingListInvites', () => {
       refusedAccept({
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'inviteId',
+        issues: [{ path: 'id' }],
       }),
     );
     const [groceries] = result.current.pending.invites;
@@ -343,7 +295,6 @@ describe('usePendingListInvites', () => {
     expect(toastService.error).toHaveBeenCalled();
 
     expect(pendingIds(cache)).toEqual(['inv-1', 'inv-2']);
-    expect(listIds(cache)).toEqual(['list-own']);
   });
 
   it.each<['accept' | 'decline', () => RecordedMock]>([

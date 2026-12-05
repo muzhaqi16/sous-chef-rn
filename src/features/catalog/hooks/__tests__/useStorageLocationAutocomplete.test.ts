@@ -33,7 +33,8 @@ const storageLocations: StorageLocationOption[] = [
     name: 'Freezer',
     type: StorageType.Freezer,
     isDefault: false,
-    parentLocation: makeLocation({ id: '1', name: 'Fridge' }),
+    parentLocation: { id: '1' },
+    parentName: 'Fridge',
   }),
   makeLocation({
     id: '4',

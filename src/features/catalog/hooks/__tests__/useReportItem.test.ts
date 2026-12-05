@@ -3,7 +3,7 @@ import {
   renderHookWithApollo,
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
-import { MarkItemForReviewDocument } from '#operations/item/item.generated';
+import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useReportItem } from '#features/catalog/hooks/useReportItem';
 import { alertService } from '#services/alertService';
@@ -21,10 +21,10 @@ beforeEach(() => {
 
 describe('useReportItem', () => {
   it('sends the trimmed reason and reports success', async () => {
-    const { mock, fired } = recordMock(MarkItemForReviewDocument, {
+    const { mock, fired } = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
-          __typename: 'MarkItemForReviewPayload',
+        createItemReport: {
+          __typename: 'CreateItemReportPayload',
           alreadyReported: false,
           item: { id: 'item-1' },
         },
@@ -44,10 +44,10 @@ describe('useReportItem', () => {
   });
 
   it('names the photo the report is about', async () => {
-    const { mock, fired } = recordMock(MarkItemForReviewDocument, {
+    const { mock, fired } = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
-          __typename: 'MarkItemForReviewPayload',
+        createItemReport: {
+          __typename: 'CreateItemReportPayload',
           alreadyReported: false,
           item: { id: 'item-1' },
         },
@@ -66,10 +66,10 @@ describe('useReportItem', () => {
   // Nothing went wrong and a retry can't improve on it, so this counts as sent;
   // reporting a failure would invite re-sending something that already landed.
   it('says a repeat was already reported, and counts it as sent', async () => {
-    const { mock } = recordMock(MarkItemForReviewDocument, {
+    const { mock } = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
-          __typename: 'MarkItemForReviewPayload',
+        createItemReport: {
+          __typename: 'CreateItemReportPayload',
           alreadyReported: true,
           item: { id: 'item-1' },
         },
@@ -88,9 +88,9 @@ describe('useReportItem', () => {
 
   // A server without `alreadyReported` answers a repeat with a Conflict.
   it('treats an already-flagged item as sent rather than failed', async () => {
-    const { mock } = recordMock(MarkItemForReviewDocument, {
+    const { mock } = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
+        createItemReport: {
           __typename: 'ConflictError',
           code: ErrorCode.Conflict,
           message: 'Item already flagged',
@@ -108,13 +108,13 @@ describe('useReportItem', () => {
   });
 
   it("routes a refusal to localized copy, never the server's text", async () => {
-    const { mock } = recordMock(MarkItemForReviewDocument, {
+    const { mock } = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
+        createItemReport: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Reason is too long',
-          field: 'reason',
+          issues: [{ path: 'reason' }],
         },
       },
     });
@@ -140,9 +140,9 @@ describe('useReportItem', () => {
   });
 
   it('distinguishes a missing item from a generic failure', async () => {
-    const { mock } = recordMock(MarkItemForReviewDocument, {
+    const { mock } = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
+        createItemReport: {
           __typename: 'NotFoundError',
           code: ErrorCode.NotFound,
           message: 'No such item',
@@ -166,7 +166,7 @@ describe('useReportItem', () => {
   it('recognises the rate limit even though it is not a union member', async () => {
     const { result } = renderHook([
       {
-        request: { query: MarkItemForReviewDocument, variables: () => true },
+        request: { query: CreateItemReportDocument, variables: () => true },
         error: Object.assign(new Error('rate limited'), {
           errors: [
             {
@@ -188,9 +188,9 @@ describe('useReportItem', () => {
   });
 
   it("shows an unexpected member's code copy, never its text", async () => {
-    const { mock } = recordMock(MarkItemForReviewDocument, {
+    const { mock } = recordMock(CreateItemReportDocument, {
       data: {
-        markItemForReview: {
+        createItemReport: {
           __typename: 'ForbiddenError',
           code: ErrorCode.Forbidden,
           message: 'Not allowed',

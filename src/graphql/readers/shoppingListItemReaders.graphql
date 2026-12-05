@@ -77,7 +77,10 @@ fragment ShoppingListItemReaders on ShoppingListItem {
   }
   notes
   priceEstimate {
-    estimated
+    estimated {
+      amount
+      currencyCode
+    }
   }
   priority
   purchaseHistory {
@@ -98,7 +101,10 @@ fragment ShoppingListItemReaders on ShoppingListItem {
         displayName
       }
     }
-    purchasedPrice
+    purchasedPrice {
+      amount
+      currencyCode
+    }
     purchasedQuantity
   }
   quantity
@@ -121,11 +127,9 @@ fragment ShoppingListItemReaders on ShoppingListItem {
     }
   }
   suggestedPrice {
-    amount
-    currency {
-      id
-      code
-      decimalPlaces
+    price {
+      amount
+      currencyCode
     }
     substitute
   }

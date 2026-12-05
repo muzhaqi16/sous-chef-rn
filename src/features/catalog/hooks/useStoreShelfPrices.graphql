@@ -6,37 +6,43 @@
 fragment useStoreShelfPrices_item on Item {
   version
   id
-  storePricesConnection(first: 10) {
-    edges {
-      node {
-        store {
-          id
-          name
-        }
-        price
-        regularPrice
-        onPromotion
-        typicalPrice
-        lowestPrice
-        coveredDays
-        normalizedPrice
-        normalizedBasis
-        isCurrent
-        confirmedAt
-        aisle
-        unit {
-          id
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
-        }
-        currency {
-          id
-          code
-          decimalPlaces
-        }
+  storePrices(first: 10) {
+    store {
+      id
+      name
+    }
+    price {
+      amount
+      currencyCode
+    }
+    regularPrice {
+      amount
+      currencyCode
+    }
+    onPromotion
+    typicalPrice {
+      amount
+      currencyCode
+    }
+    lowestPrice {
+      amount
+      currencyCode
+    }
+    coveredDays
+    normalizedPrice {
+      amount
+      currencyCode
+    }
+    normalizedBasis
+    isCurrent
+    confirmedAt
+    aisle
+    unit {
+      id
+      symbol
+      localizedSymbolForms {
+        one
+        other
       }
     }
   }
@@ -50,7 +56,10 @@ fragment useStoreShelfPrices_item on Item {
       id
       name
     }
-    price
+    price {
+      amount
+      currencyCode
+    }
     unit {
       id
       symbol
@@ -68,22 +77,11 @@ fragment useStoreShelfPrices_item on Item {
         other
       }
     }
-    normalizedPrice
-    basis
-    currency {
-      id
-      code
-      decimalPlaces
+    normalizedPrice {
+      amount
+      currencyCode
     }
-  }
-}
-
-# The store the list is shopped at, read from what the list screen stored:
-# asking for it could cost a scan a request of its own.
-fragment useStoreShelfPrices_list on ShoppingList {
-  id
-  targetStore {
-    id
+    basis
   }
 }
 

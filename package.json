@@ -33,7 +33,7 @@
     "reset:cache": "npx react-native start --reset-cache",
     "npm:clean": "rm -rf node_modules/ && npm cache clean --force",
     "codegen:schema": "graphql-codegen --config codegen.schema.ts",
-    "codegen": "npm run codegen:schema && npm run codegen:readers && graphql-codegen --config codegen.ts && npm run codegen:fillers && npm run codegen:versioned",
+    "codegen": "npm run codegen:schema && npm run codegen:readers && graphql-codegen --config codegen.ts && npm run codegen:fillers && npm run codegen:versioned && npm run codegen:rows",
     "codegen:readers": "node scripts/generate-readers-fragments.mjs",
     "check:echo": "node scripts/check-subscription-echo.mjs",
     "check:version-sync": "node scripts/check-version-sync.mjs",
@@ -77,6 +77,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx}\" \"./*.{json,js}\"",
     "codegen:fillers": "node scripts/generate-optimistic-fillers.mjs",
     "codegen:versioned": "node scripts/generate-versioned-types.mjs",
+    "codegen:rows": "node scripts/generate-row-tables.mjs",
     "check:fillers": "node scripts/generate-optimistic-fillers.mjs --check",
     "check:audit": "npm audit --omit=dev --audit-level=high"
   },
@@ -87,6 +88,7 @@
     "@gorhom/bottom-sheet": "^5.2.14",
     "@hookform/resolvers": "^5.2.2",
     "@muzhaqi16/receipt-rules": "4.0.0",
+    "@op-engineering/op-sqlite": "^19.0.6",
     "@paralleldrive/cuid2": "^3.3.0",
     "@react-native-clipboard/clipboard": "^1.16.3",
     "@react-native-community/image-editor": "^4.3.0",
@@ -107,6 +109,7 @@
     "@shopify/react-native-skia": "^2.11.2",
     "chroma-js": "^3.2.0",
     "date-fns": "^4.1.0",
+    "drizzle-orm": "^0.45.4",
     "fraction.js": "^5.3.4",
     "graphql": "^16.12.0",
     "graphql-ws": "^6.0.6",
@@ -241,5 +244,8 @@
   },
   "allowScripts": {
     "detox@20.51.4": true
+  },
+  "op-sqlite": {
+    "sqlcipher": true
   }
 }

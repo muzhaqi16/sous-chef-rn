@@ -5,22 +5,23 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import { StyleSheet } from 'react-native-unistyles';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
 import { Icon } from '#components/atoms/Icon';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { Text } from '#components/atoms/Text';
 import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem';
 import { ListItem } from '#components/molecules/ListItem';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
-import { MealPlanItemCard_ItemFragmentDoc } from './MealPlanItemCard.generated';
+import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
+import { usePlannedRecipe } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 interface MealPlanItemCardProps {
-  item: FragmentType<typeof MealPlanItemCard_ItemFragmentDoc>;
+  item: MealPlanItemRow;
   /** The meal it is, such as "Dinner", where no section heading says so. */
   mealTypeLabel?: string;
+  /** Cooking it took stock from the pantry, as the server last said. */
+  pantryUpdated?: boolean;
   onToggleCompleted?: (
     id: string,
     isCompleted: boolean,
@@ -33,8 +34,9 @@ interface MealPlanItemCardProps {
 }
 
 export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
-  item: itemSource,
+  item,
   mealTypeLabel,
+  pantryUpdated = false,
   onToggleCompleted,
   onPress,
   onDelete,
@@ -42,27 +44,23 @@ export const MealPlanItemCard: React.FC<MealPlanItemCardProps> = ({
   onSwipeableClose,
 }) => {
   const { t } = useTranslation();
-  const fragmentResult = useFragment({
-    fragment: MealPlanItemCard_ItemFragmentDoc,
-    fragmentName: 'MealPlanItemCard_item',
-    from: itemSource,
-  });
-  if (!fragmentResult.complete) return null;
-  const item = fragmentResult.data;
+  const {
+    card: recipe,
+    gone,
+    notHeld,
+  } = usePlannedRecipe(item.recipe?.id ?? null);
 
   // A meal names a recipe or itself, so neither means the recipe is gone, or
   // shared by a member who left the household.
-  const recipeName =
-    item.recipe?.name ??
-    item.customMealName ??
-    t('mealPlanItem.recipeUnavailable');
-  const imageUrl = item.recipe?.imageUrl;
-  const totalTime = item.recipe?.totalTimeMinutes;
-  const usedPantryItems = item.usedPantryItems;
-  const hasPantryDeductions =
-    item.isCompleted &&
-    Array.isArray(usedPantryItems) &&
-    usedPantryItems.length > 0;
+  const unnamed = (() => {
+    if (notHeld) return t('mealPlanItem.recipeNotHeld');
+    if (gone || !item.recipe) return t('mealPlanItem.recipeUnavailable');
+    return t('labels.loading');
+  })();
+  const recipeName = recipe?.name ?? item.customMealName ?? unnamed;
+  const imageUrl = recipe?.imageUrl;
+  const totalTime = recipe?.totalTimeMinutes;
+  const hasPantryDeductions = item.isCompleted && pantryUpdated;
 
   // Completion toggle: the row's leading control, beside its press, so the tap
   // toggles completion and never opens the meal.

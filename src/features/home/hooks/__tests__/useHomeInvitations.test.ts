@@ -11,21 +11,12 @@ import { alertService } from '#services/alertService';
 import {
   ErrorCode,
   MembershipRole,
-  MembershipStatus,
   ShareLinkTargetType,
 } from '#graphql/generated/schemaTypes';
 import { useHomeInvitations } from '../useHomeInvitations';
 
 type HomeInvitationsApi = ReturnType<typeof useHomeInvitations>;
 type JoinResult = Awaited<ReturnType<HomeInvitationsApi['joinHomeByCode']>>;
-// On the success path `joinHomeByCode` resolves to the membership, whose `role`
-// is a masked fragment field. Optional fields (plus `__typename`) let the masked
-// value be read for assertions without unmasking.
-type JoinMembershipData = {
-  __typename?: string;
-  homeId?: string;
-  role?: MembershipRole;
-};
 type PreviewResult = Awaited<
   ReturnType<HomeInvitationsApi['previewHomeByCode']>
 >;
@@ -67,7 +58,7 @@ function buildInviteMock(
             __typename: 'HomeInvite',
             id: homeInviteId,
             role: input.role,
-            home: { __typename: 'Home', id: input.homeId, name: 'Home' },
+            home: { __typename: 'Home', id: input.homeId },
             inviter: {
               __typename: 'User',
               id: 'u-inviter',
@@ -87,7 +78,7 @@ function buildInviteMock(
 
 function buildJoinByCodeMock(
   joinCode: string,
-  membershipFields: { homeId: string; role: MembershipRole } | null,
+  membershipFields: { homeId: string } | null,
 ): MockFor<typeof JoinHomeByCodeDocument> {
   return {
     request: {
@@ -98,28 +89,11 @@ function buildJoinByCodeMock(
       data: {
         joinHomeByCode: membershipFields
           ? {
-              // The payload's only selection is `membership`, shaped by
-              // `HomeMemberCard_member` — which carries neither `displayName`
-              // nor the user's `profile`.
               __typename: 'JoinHomeByCodePayload',
               membership: {
                 __typename: 'Membership',
                 id: 'mem-1',
-                homeId: membershipFields.homeId,
-                userId: 'u-1',
-                role: membershipFields.role,
-                status: MembershipStatus.Active,
-                canManageHome: false,
-                canViewPantry: true,
-                canEditPantry: false,
-                canAddItems: true,
-                canRemoveItems: false,
-                canInviteOthers: false,
-                user: {
-                  __typename: 'User',
-                  id: 'u-1',
-                  email: 'me@test.com',
-                },
+                home: { __typename: 'Home', id: membershipFields.homeId },
               },
             }
           : {
@@ -146,7 +120,7 @@ function buildShareLinkMock(
             : target === 'list'
             ? {
                 targetType: ShareLinkTargetType.ListJoin,
-                listId: 'list-1',
+                shoppingListId: 'list-1',
                 name: 'Groceries',
               }
             : {
@@ -375,12 +349,7 @@ describe('useHomeInvitations', () => {
       const { result } = renderHookWithApollo(
         () => useHomeInvitations(createOptions()),
         {
-          operationMocks: [
-            buildJoinByCodeMock('ABC123', {
-              homeId: 'home-1',
-              role: MembershipRole.Member,
-            }),
-          ],
+          operationMocks: [buildJoinByCodeMock('ABC123', { homeId: 'home-1' })],
         },
       );
 
@@ -389,10 +358,8 @@ describe('useHomeInvitations', () => {
         returnValue = await result.current.joinHomeByCode('  ABC123  ');
       });
 
-      // Receiving membership confirms the mutation matched the trimmed code.
-      const membership = returnValue as JoinMembershipData | undefined;
-      expect(membership?.homeId).toBe('home-1');
-      expect(membership?.role).toBe(MembershipRole.Member);
+      // Receiving the membership confirms the mutation matched the trimmed code.
+      expect(returnValue && returnValue.home.id).toBe('home-1');
     });
 
     // A refusal resolves with no error, so the mutation's `onError` never ran

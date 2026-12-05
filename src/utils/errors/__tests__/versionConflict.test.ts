@@ -31,10 +31,10 @@ describe('versionConflict', () => {
       );
     });
 
-    it('detects RESOURCE_VERSION_CONFLICT in extensions', () => {
-      expect(
-        isVersionConflictError(makeSingleError('RESOURCE_VERSION_CONFLICT')),
-      ).toBe(true);
+    it('detects VERSION_CONFLICT in extensions', () => {
+      expect(isVersionConflictError(makeSingleError('VERSION_CONFLICT'))).toBe(
+        true,
+      );
     });
 
     // A state refusal (already completed, already a member) is not a stale row.

@@ -21,6 +21,7 @@ describe('checkInLineOf', () => {
         line: MAYO,
         choice: lineChoice({ itemId: 'item-mayo', price: 6.49 }),
         ids: IDS,
+        currencyCode: 'USD',
         heldUnit: null,
         proposed: {
           itemId: 'item-mayo',
@@ -35,8 +36,8 @@ describe('checkInLineOf', () => {
         pantryItemId: 'pi-1',
         item: { id: 'item-mayo' },
         amount: { packages: { count: 1 } },
-        totalPaid: 6.49,
-        discount: 1,
+        totalPaid: { amount: 6.49, currencyCode: 'USD' },
+        discount: { amount: 1, currencyCode: 'USD' },
         rawText: 'MAYONNAISE AC',
         resolvedBy: ReceiptMatchMethod.Search,
         edited: false,
@@ -49,11 +50,15 @@ describe('checkInLineOf', () => {
       line: { index: 3, printed: 'BOGO CHIPS', discount: 3.99 },
       choice: lineChoice({ itemId: 'item-chips', price: 0 }),
       ids: IDS,
+      currencyCode: 'USD',
       heldUnit: null,
     });
 
     expect(result).toMatchObject({
-      input: { totalPaid: 0, discount: 3.99 },
+      input: {
+        totalPaid: { amount: 0, currencyCode: 'USD' },
+        discount: { amount: 3.99, currencyCode: 'USD' },
+      },
     });
   });
 
@@ -66,6 +71,7 @@ describe('checkInLineOf', () => {
         price: 3.5,
       }),
       ids: IDS,
+      currencyCode: 'USD',
       heldUnit: null,
     });
 
@@ -84,6 +90,7 @@ describe('checkInLineOf', () => {
       line: { index: 0, printed: 'EGGS' },
       choice: lineChoice({ itemId: 'item-eggs', price: 4.2, notStocked: true }),
       ids: IDS,
+      currencyCode: 'USD',
       listLine: EGGS_LINE,
       heldUnit: null,
     });
@@ -105,6 +112,7 @@ describe('checkInLineOf', () => {
         line: { index: 0, printed: 'EGGS' },
         choice: lineChoice({ itemId: 'item-eggs', quantity: 2, price: 8.4 }),
         ids: IDS,
+        currencyCode: 'USD',
         listLine: EGGS_LINE,
         heldUnit: null,
       }),
@@ -116,6 +124,7 @@ describe('checkInLineOf', () => {
       line: { index: 1, printed: 'AL FRESCO RED PEPP' },
       choice: lineChoice({ itemId: 'item-sausage', price: 6.49 }),
       ids: IDS,
+      currencyCode: 'USD',
       heldUnit: null,
       proposed: {
         itemId: 'item-pesto',
@@ -134,6 +143,7 @@ describe('checkInLineOf', () => {
       line: { index: 1, printed: 'A-POTATO RUSSET ORG 3 LB' },
       choice: lineChoice({ itemId: 'item-potatoes', price: 3.99 }),
       ids: IDS,
+      currencyCode: 'USD',
       heldUnit: null,
       proposed: {
         itemId: 'item-potatoes',
@@ -157,6 +167,7 @@ describe('checkInLineOf', () => {
         line: { index: 0, printed: 'X' },
         choice,
         ids: IDS,
+        currencyCode: 'USD',
         heldUnit: null,
       }),
     ).toEqual({ needs });
@@ -169,6 +180,7 @@ describe('checkInLineOf', () => {
       line: { index: 2, printed: 'SPINACH 10OZ' },
       choice: lineChoice({ itemId: 'item-spinach', price: null }),
       ids: IDS,
+      currencyCode: 'USD',
       heldUnit: null,
     });
 
@@ -181,10 +193,13 @@ describe('checkInLineOf', () => {
       line: MAYO,
       choice: lineChoice({ itemId: 'item-mayo', price: null }),
       ids: IDS,
+      currencyCode: 'USD',
       heldUnit: null,
     });
 
-    expect(result).toMatchObject({ input: { discount: 1 } });
+    expect(result).toMatchObject({
+      input: { discount: { amount: 1, currencyCode: 'USD' } },
+    });
     expect(result).not.toHaveProperty('input.totalPaid');
   });
 
@@ -200,6 +215,7 @@ describe('checkInLineOf', () => {
         existingPurchase: { id: 'IN-04-existing-purchase', version: 3 },
       }),
       ids: IDS,
+      currencyCode: 'USD',
       listLine: EGGS_LINE,
       heldUnit: null,
     });
@@ -209,7 +225,7 @@ describe('checkInLineOf', () => {
         purchaseId: 'pur-1',
         stock: false,
         existingPurchase: { id: 'IN-04-existing-purchase', version: 3 },
-        totalPaid: 4,
+        totalPaid: { amount: 4, currencyCode: 'USD' },
       },
     });
     expect(result).not.toHaveProperty('input.pantryItemId');

@@ -6,7 +6,8 @@ import {
   type SettleOptions,
 } from '#apollo/utils/settleMutation';
 import { pendingWritesOf, type LocalWriteSend } from './pendingWrites';
-import type { LocalInputs, LocalWriteBinding } from './types';
+import type { LocalWriteBinding } from './types';
+import type { LocalInputs } from '#replica/pendingWrite';
 
 /** How a write's failure is told, less the document the hook already names. */
 export type WriteSettle = Omit<SettleOptions, 'document'>;

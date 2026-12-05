@@ -1,5 +1,5 @@
-import type { ApolloCache, ApolloClient } from '@apollo/client';
-import type { OperationVariables } from '@apollo/client';
+import type { ApolloClient } from '@apollo/client';
+import { rawQuery } from '#apollo/feed/rowFeedParts';
 import { fromServer } from '#apollo/utils/fromServer';
 import { isRecord } from '#utils/isRecord';
 import type { ConflictRow } from './types';
@@ -32,50 +32,17 @@ function sameValue(mine: unknown, theirs: unknown): boolean {
   return mine === theirs;
 }
 
-function readRow(
-  cache: ApolloCache,
-  { typename, fragment }: ConflictRow,
-  id: string,
-  optimistic: boolean,
-): RowFields | null {
-  return cache.readFragment<Record<string, unknown>>({
-    id: cache.identify({ __typename: typename, id }),
-    fragment,
-    optimistic,
-    returnPartialData: true,
-  });
-}
-
-/** The row as the person saw it, for `capture`, before the write's layer. */
-export function rowBaseline(
-  cache: ApolloCache,
-  conflict: ConflictRow,
-  variables: OperationVariables,
-): RowFields | undefined {
-  const input: unknown = variables.input;
-  if (!isRecord(input) || typeof input.id !== 'string') return undefined;
-  return readRow(cache, conflict, input.id, true) ?? undefined;
-}
-
-/** The row as the server holds it now, or `undefined` if it cannot be asked. */
+/**
+ * The row as the server holds it now, or `undefined` if it cannot be asked:
+ * the answer's one root field, read past Apollo's cache.
+ */
 export async function readServerRow(
   client: ApolloClient,
-  conflict: ConflictRow,
+  { query }: ConflictRow,
   id: string,
 ): Promise<RowFields | undefined> {
-  try {
-    const answered = await fromServer(() =>
-      client.query({
-        query: conflict.query,
-        variables: { id },
-        fetchPolicy: 'network-only',
-      }),
-    );
-    if (!answered) return undefined;
-  } catch {
-    return undefined;
-  }
-  return readRow(client.cache, conflict, id, false) ?? undefined;
+  const answered = await fromServer(() => rawQuery(client, query, { id }));
+  return answered ? Object.values(answered).find(isRecord) : undefined;
 }
 
 /**

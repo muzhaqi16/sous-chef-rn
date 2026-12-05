@@ -123,11 +123,9 @@ const KEPT_ON_PURPOSE: Record<string, string> = {
   cachedUnits: 'shared catalog reference data',
   cachedCategories: 'shared catalog reference data',
   cachedBrands: 'shared catalog reference data',
-  cachedStores: 'shared catalog reference data',
   lastUnitsFetchedAt: 'freshness stamp for shared catalog data',
   lastCategoriesFetchedAt: 'freshness stamp for shared catalog data',
   lastBrandsFetchedAt: 'freshness stamp for shared catalog data',
-  lastStoresFetchedAt: 'freshness stamp for shared catalog data',
 
   // The route-level state machine. Set to 'auth' by the sign-out itself, so it
   // never carries a signed-in route forward.

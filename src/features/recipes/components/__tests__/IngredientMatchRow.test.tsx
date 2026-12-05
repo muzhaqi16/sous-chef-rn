@@ -8,28 +8,36 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { ReadingSystem } from '#domain/measure';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import {
+import type {
+  EditableMatch,
   getAvailabilityStatus,
-  type EditableMatch,
+  PantryStackOption,
 } from '#features/recipes/hooks/useRecipeIngredientMatching';
 import { IngredientMatchRow } from '../IngredientMatchRow';
 import {
   asAbbreviation,
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
+import { recipeLineRow } from '#/test-utils/fixtures/recipeFixtures';
 
 jest.mock('#features/recipes/hooks/useRecipeIngredientMatching', () => ({
   getAvailabilityStatus: jest.fn(
     (match: Parameters<typeof getAvailabilityStatus>[0]) => {
-      if (match.matchedPantryItem) return 'available';
+      if (match.matchedStack) return 'available';
       return 'missing';
     },
   ),
 }));
 
-type AmountLeft = NonNullable<
+type AmountLeft = PantryStackOption['amountLeft'];
+
+/** A stack as the answer names it: its key, the row holding the rest. */
+const named = ({
+  id,
+  version,
+}: PantryStackOption): NonNullable<
   EditableMatch['match']['matchedPantryItem']
->['amountLeft'];
+> => ({ __typename: 'PantryItem', version, id });
 
 const left = (
   value: number,
@@ -54,12 +62,18 @@ const left = (
 };
 
 describe('IngredientMatchRow', () => {
-  // Minimal structural fixtures: the strict `EditableMatch` type requires
-  // fully-materialized masked-fragment shapes (RecipeIngredientFragment, full
-  // RecipeIngredientMatch, typed Unit) that these tests intentionally omit.
+  // The line is the recipe's row; the match is stated whole.
   const makeMatch = (
     name: string,
-    overrides: Partial<EditableMatch['match']> & {
+    {
+      matchedPantryItem: matchedStack = null,
+      alternativeMatches: alternatives = [],
+      ...overrides
+    }: Partial<
+      Omit<EditableMatch['match'], 'matchedPantryItem' | 'alternativeMatches'>
+    > & {
+      matchedPantryItem?: PantryStackOption | null;
+      alternativeMatches?: PantryStackOption[];
       ingredient?: Partial<EditableMatch['ingredient']>;
     } = {},
   ): EditableMatch => {
@@ -76,23 +90,18 @@ describe('IngredientMatchRow', () => {
       alternativeMatches: [],
     };
 
-    const ingredientDefaults: EditableMatch['ingredient'] = {
-      __typename: 'RecipeIngredient',
+    const ingredientDefaults: EditableMatch['ingredient'] = recipeLineRow({
       id: 'i1',
       name,
       quantity: 0,
-      estimatedPrice: null,
-      image: null,
-      isOptional: false,
-      notes: null,
-      preparation: null,
-      sortOrder: 0,
-      section: null,
-      item: null,
-      unit: null,
-    };
+    });
 
-    const match: EditableMatch['match'] = { ...matchDefaults, ...overrides };
+    const match: EditableMatch['match'] = {
+      ...matchDefaults,
+      ...overrides,
+      matchedPantryItem: matchedStack && named(matchedStack),
+      alternativeMatches: alternatives.map(named),
+    };
     const ingredient: EditableMatch['ingredient'] = {
       ...ingredientDefaults,
       ...(overrides.ingredient ?? {}),
@@ -101,10 +110,9 @@ describe('IngredientMatchRow', () => {
     return {
       match,
       ingredient,
-      stackOptions: match.matchedPantryItem
-        ? [match.matchedPantryItem, ...match.alternativeMatches]
-        : [],
-      selectedStack: match.matchedPantryItem,
+      matchedStack,
+      stackOptions: matchedStack ? [matchedStack, ...alternatives] : [],
+      selectedStack: matchedStack,
       adjustedQuantity: 2,
       adjustedUnitId: null,
       isIncluded: true,
@@ -167,6 +175,7 @@ describe('IngredientMatchRow', () => {
     version: 1,
     id,
     itemName,
+    quantity: amount,
     unit: asAbbreviation({
       __typename: 'Unit',
       id: 'u-ml',
@@ -174,27 +183,6 @@ describe('IngredientMatchRow', () => {
       symbol: 'mL',
     }),
     amountLeft: left(amount, 'mL'),
-  });
-
-  // A name-only match ("olives" finding "Kalamata Olives") is offered, not
-  // deducted, until the user turns it on.
-  it('asks before deducting a stack matched by name only', () => {
-    jest.mocked(getAvailabilityStatus).mockReturnValueOnce('unsure');
-    const unsure = {
-      ...makeMatch('Olives', {
-        matchKind: RecipeIngredientMatchKind.Name,
-        matchedPantryItem: stack('p1', 'Kalamata Olives', 250),
-      }),
-      isIncluded: false,
-    };
-    render(<IngredientMatchRow {...defaultProps} editableMatch={unsure} />);
-
-    expect(screen.getByText('Check')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'Matched by name only. Turn it on if this is the right item.',
-      ),
-    ).toBeTruthy();
   });
 
   // "Olive oil" is served by the plain bottle and by the extra virgin one
@@ -388,6 +376,7 @@ describe('IngredientMatchRow', () => {
         version: 1,
         id: 'p1',
         itemName: 'White Sugar',
+        quantity: 1,
         unit: asAbbreviation({
           __typename: 'Unit',
           id: 'u1',
@@ -408,6 +397,7 @@ describe('IngredientMatchRow', () => {
         version: 1,
         id: 'p1',
         itemName: 'White Sugar',
+        quantity: 1,
         unit: asAbbreviation({
           __typename: 'Unit',
           id: 'u1',
@@ -428,6 +418,7 @@ describe('IngredientMatchRow', () => {
         version: 1,
         id: 'p1',
         itemName: 'Milk',
+        quantity: 1,
         unit: asAbbreviation({
           __typename: 'Unit',
           id: 'u1',
@@ -448,6 +439,7 @@ describe('IngredientMatchRow', () => {
         version: 1,
         id: 'p1',
         itemName: 'Eggs',
+        quantity: 1,
         unit: asAbbreviation({
           __typename: 'Unit',
           id: 'pc',

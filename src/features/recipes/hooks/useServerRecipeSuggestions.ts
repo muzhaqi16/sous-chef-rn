@@ -5,9 +5,33 @@ import { useToday } from '#hooks/app/useToday';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
-import type { RecipeRow } from '#features/recipes/utils/recipeRows';
+import type {
+  RecipeRow,
+  SuggestedRecipe,
+} from '#features/recipes/utils/recipeRows';
+import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
+import type { RecipeRow as HeldRecipe } from '#entities/recipe/recipeRows.generated';
 import { useSelectedHomeId } from '#store/useAppStore';
-import { RecipeSuggestionsDocument } from './useServerRecipeSuggestions.generated';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { useRowFragmentList } from '#replica/useRowFragment';
+import {
+  RecipeSuggestionsDocument,
+  UseServerRecipeSuggestions_PantryItemFragmentDoc,
+} from './useServerRecipeSuggestions.generated';
+
+const suggestedRecipeOf = ({
+  id,
+  name,
+  imageUrl,
+  servings,
+  totalTimeMinutes,
+}: HeldRecipe): SuggestedRecipe => ({
+  id,
+  name,
+  imageUrl,
+  servings,
+  totalTimeMinutes,
+});
 
 /** The server ranks one page; there is no later one to ask for. */
 const SUGGESTION_COUNT = 20;
@@ -50,24 +74,52 @@ export function useServerRecipeSuggestions(
   );
   // A failed ask answers `undefined`: the last answer for this day and home
   // stands until a new one, and never stands in for another home's.
-  const edges = usePreservedQueryData(
-    data?.recipeSuggestions.edges,
+  const suggestions = usePreservedQueryData(
+    data?.recipeSuggestions,
     undefined,
     `${today}:${homeId ?? ''}`,
   );
   // Set by `refresh` only: a resync refetches the same page unseen.
   const [refreshing, setRefreshing] = useState(false);
+  const stacks = useRowFragmentList(PANTRY_ITEM_TABLE, {
+    fragment: UseServerRecipeSuggestions_PantryItemFragmentDoc,
+    fragmentName: 'useServerRecipeSuggestions_pantryItem',
+    ids: (suggestions ?? []).flatMap(suggestion =>
+      suggestion.expiringStacks.map(stack => stack.id),
+    ),
+  });
+  const nameOf = new Map(
+    stacks.flatMap(stack => (stack ? [[stack.id, stack.itemName]] : [])),
+  );
+  // A recipe the device holds shows as its row; one it removed, nowhere.
+  const recipes = new Map(
+    useRowFirstRecipes<SuggestedRecipe>(
+      (suggestions ?? []).map(suggestion => suggestion.recipe),
+      suggestedRecipeOf,
+    ).map(recipe => [recipe.id, recipe]),
+  );
 
   return {
-    rows: (edges ?? []).map(
-      (edge): RecipeRow => ({ source: 'suggestion', edge }),
-    ),
+    rows: (suggestions ?? []).flatMap((suggestion): RecipeRow[] => {
+      const recipe = recipes.get(suggestion.recipe.id);
+      if (!recipe) return [];
+      return [
+        {
+          source: 'suggestion',
+          suggestion: { ...suggestion, recipe },
+          expiring: suggestion.expiringStacks.flatMap(
+            stack => nameOf.get(stack.id) ?? [],
+          ),
+        },
+      ];
+    }),
     loading: enabled && loading && !data,
     /** Some suggestion uses what the pantry holds; else they are only ideas. */
-    fromPantry: (edges ?? []).some(edge => edge.coverage > 0),
+    fromPantry: (suggestions ?? []).some(suggestion => suggestion.coverage > 0),
     refreshing: enabled && refreshing,
     /** It answered with nothing, or could not answer: someone else may fill in. */
-    unanswered: enabled && (edges?.length === 0 || (!!error && !edges)),
+    unanswered:
+      enabled && (suggestions?.length === 0 || (!!error && !suggestions)),
     refresh: async () => {
       if (!enabled) return;
       await executeRefreshWithFinally(refetch, setRefreshing);
