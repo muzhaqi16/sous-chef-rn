@@ -121,8 +121,8 @@ Map and reasoning: `docs/architecture.md`.
 
 ## State ownership
 
-- **Server owns it → Apollo; else Zustand** via `#store/useAppStore`'s named
-  hooks, never a whole-store subscription; a context only for what a subtree
+- **Server owns it → the replica's rows for a scope it holds, Apollo for the
+  rest; else Zustand** via `#store/useAppStore`'s named hooks, never a whole-store subscription; a context only for what a subtree
   passes down.
 - **A feature store calls `registerSessionScopedStore(name, reset)`**
   (`sessionEndLeavesNoData.test.ts`).
@@ -156,8 +156,8 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
 - **Apollo is the transport and the cache for online-only data, not the offline
   database** (`docs/data-tiers-decision.md`): what a person changes offline moves
   to the local replica, scope by scope with its Apollo path deleted. Shopping
-  lists, pantries and homes are rows; meal plans, recipes, the account and
-  notifications are still Apollo's. Plan no new offline work on Apollo's cache;
+  lists, pantries, homes, meal plans, templates and the account (profile,
+  settings, notifications) are rows; recipes and stores are still Apollo's. Plan no new offline work on Apollo's cache;
   the cache rules below hold for the scopes still there, and a rule naming the
   replica holds for its scopes.
 

@@ -6,7 +6,7 @@ it first, then follow the links into the deep dives.
 - [The shape of the app](#the-shape-of-the-app)
 - [Layers](#layers)
 - [Feature modules](#feature-modules)
-- [State: two systems, one rule](#state-two-systems-one-rule)
+- [State: three systems, one rule](#state-three-systems-one-rule)
 - [The data layer](#the-data-layer)
 - [Offline-first](#offline-first)
 - [Data ingestion seams](#data-ingestion-seams)
@@ -413,15 +413,16 @@ runtime — so an alias is added in that one place.
 
 ---
 
-## State: two systems, one rule
+## State: three systems, one rule
 
-**The rule: if the server owns it, Apollo owns it. Otherwise Zustand owns it.**
+**The rule: if the server owns it, the local replica holds it for a scope the feed
+carries, and Apollo for the rest. Otherwise Zustand owns it.**
 
-|              | Apollo Client                                                         | Zustand (`useAppStore`)                                                        |
-| ------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Owns         | Pantry items, lists, recipes, meal plans, homes, users, notifications | Selected home/pantry/list, preferences, auth session, network status, UI flags |
-| Persisted to | MMKV via `cache.extract()` / `cache.restore()`                        | MMKV via `zustandStorage` (tokens go to Keychain)                              |
-| Read with    | `useQuery` / `useFragment` / `cache.readFragment`                     | Named hooks from `#store/useAppStore`                                          |
+|              | Local replica (`src/replica/`)                                                      | Apollo Client                                     | Zustand (`useAppStore`)                                                        |
+| ------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Owns         | Lists, pantries, homes, meal plans and templates, the account and its notifications | Recipes, stores, search and other online reads    | Selected home/pantry/list, preferences, auth session, network status, UI flags |
+| Persisted to | Encrypted SQLite, filled by the change feed                                         | MMKV via `cache.extract()` / `cache.restore()`    | MMKV via `zustandStorage` (tokens go to Keychain)                              |
+| Read with    | A feature's row read hooks (`useTableRead`), returning generated row types          | `useQuery` / `useFragment` / `cache.readFragment` | Named hooks from `#store/useAppStore`                                          |
 
 Notifications are the worked example of that rule. The feed, each row's
 read-state and the unread count are server state, so they are the account's

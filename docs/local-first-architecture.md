@@ -55,8 +55,9 @@ the queue is written: the queue then lives in memory for the session.
 ## 1a. The change feed
 
 The API answers what changed in a scope since a cursor. One shopping list is one scope, one pantry
-another, and one home a third. Account data, meal plans and recipes read through the persisted cache
-and refetch on resync until their kinds move (`data-tiers-decision.md`). The contract is
+another and one home a third; a meal plan, a meal template and the person's account (profile,
+settings, dietary profile, brand lists, notifications) are scopes too. Recipes and stores read through
+the persisted cache and refetch on resync until their kinds move (`data-tiers-decision.md`). The contract is
 `docs/api/offline-sync.md` in `sous-chef-api`. `FeedEngine` (`src/apollo/feed/feedEngine.ts`) runs one
 pass at a time, and what arrives during a pass joins it. It asks `syncScopes` and `mySyncPokes` for the
 kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnamed kind is lists alone.
@@ -89,7 +90,12 @@ kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnam
   write, as the page has placed the row; writes behind it move to the version it reached. Any other
   write replays and converges, so a miss costs a send. `applied` speaks for a row, not a write.
 - **No event stream runs beside the feed**: its pokes are the one subscription, and what it does not
-  hold yet (meal plans, the account) is read again on a resync.
+  hold yet (recipes, stores) is read again on a resync. A poke naming finished work
+  (`WORK_SETTLED`) goes to `announceWorkSettled`, never to the feed.
+- **A change of reach made elsewhere is announced** (`onReachChanged`, `useReachAnnouncements`): a
+  `REACH_CHANGED` poke from another person or device re-reads the reach and says which lists or homes
+  were shared or stopped being shared. One from this device, and what a catch-up finds (sign-in,
+  launch, reconnect), says nothing; a scope with a position or any held row is not news.
 - **A held row has one copy.** A document answered into Apollo's cache selects a replica type's key
   (`id`, `version`) and what the server computes beside it, never a column the rows hold
   (`cacheTierSelectsNoRowFields.test.ts`). An online write of held rows names them, and the server's
@@ -116,8 +122,8 @@ kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnam
   (`useHomeInviteSurface`).
 - **A home's dietary needs name their membership** (`membership { id }`), and the screen joins the
   scope's membership row, so a member's card follows that row.
-- **The viewer's own membership is the member row with their user id.** The default home is
-  `User.defaultHomeId`, which stays Apollo's until the account scope moves.
+- **The viewer's own membership is the member row with their user id.** The default home is the
+  account row's `defaultHomeId` (`useDefaultHomeId`).
 - **A location's count is counted from the pantry rows** (`useRowStorageLocations`).
 - **Eviction also runs `dropHome`** (`src/domain/dropHome.ts`): the selection moves to a home the
   device still holds, with no announcement. `forgetHome` adds the announcement through
@@ -668,7 +674,8 @@ fetch stamps), the catalog freshness stamps
 (`sous-chef-opened-catalog-recipes`, as opening one needs the API), the receipt draft (`sous-chef-receipt-draft`, so a scan made offline
 survives a restart) and recipe captures (`sous-chef-recipe-captures`).
 
-**Local replica.** Shopping lists, pantries and homes, with storage locations, are held as rows in one
+**Local replica.** Shopping lists, pantries and homes, with storage locations, meal plans and
+templates, and the account with its notifications, are held as rows in one
 encrypted SQLite database (`src/replica/`, opened by `src/replica/localReplica.ts` over every scope a
 feed adapter declares), and only there: [`data-tiers-decision.md`](data-tiers-decision.md) moves every
 offline scope to it. Each kind's feed lands its pages there (§1a). A write declared with

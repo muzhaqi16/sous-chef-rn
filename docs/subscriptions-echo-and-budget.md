@@ -8,8 +8,8 @@ cheap to state. The document-size rules live with their guard
 
 One stream, mounted for the session: `FeedPokes` (`mySyncPokes`, in
 `useChangeFeed`). A poke names a scope and the feed pulls its change, so no
-domain event stream is opened; what the feed does not hold yet (meal plans, the
-account) is read again on a resync. The API caps a person's concurrent
+domain event stream is opened; what the feed does not hold yet (recipes,
+stores) is read again on a resync. The API caps a person's concurrent
 subscriptions **across every device** (6 since API 8.11), so the number that
 matters is 1 × devices, plus up to one un-reaped generation per device
 mid-reconnect. A second stream would halve how many devices fit, so measure
