@@ -21556,7 +21556,9 @@ type UsualStore {
   chain: StoreChain
   """
   The row's key, which a client computes: the household's id, or `user:` + the person's
-  id, then `:` + the store's id, or the chain's for a whole chain
+  id, then `:` + the store's id, or the chain's for a whole chain. Examples:
+  `user:tz4a98xxat96iws9zmbrgj3a:s9t8o7r6e5i4d3x2y1z0a9b8` for a person's store,
+  `k3x9m2p7q1w8e5r4t6y0u2i8:c7h2a1i9n0s4t3o8r5e6x1y2` for a household's chain
   """
   id: ID!
   """
