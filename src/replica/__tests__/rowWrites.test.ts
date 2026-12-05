@@ -332,6 +332,39 @@ describe('a confirmed removal', () => {
   });
 });
 
+// A computed id is made again after it was removed: dismiss, undo, dismiss.
+describe('a write that adds a removed row again', () => {
+  const removeA = () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+    rows.confirm(remove.id, undefined, Date.now());
+  };
+  const answer = {
+    addLine: { __typename: 'Line', id: 'a', version: 5, name: 'Milk' },
+  };
+
+  it('lands when it was sent after the removal', () => {
+    removeA();
+    const add = write('AddLine', { id: 'a', name: 'Milk' });
+    rows.begin(add);
+
+    rows.confirm(add.id, answer, Date.now() + 1);
+
+    expect(shown('a')).toMatchObject({ version: 5, name: 'Milk' });
+  });
+
+  it('stays gone when it was sent before the removal', () => {
+    const sentBefore = Date.now() - 1000;
+    const add = write('AddLine', { id: 'a', name: 'Milk' });
+    rows.begin(add);
+    removeA();
+
+    rows.confirm(add.id, answer, sentBefore);
+
+    expect(shown('a')).toBeNull();
+  });
+});
+
 describe('a read sent before a write was answered', () => {
   it('does not take away the row the answer landed', () => {
     const readBefore = Date.now() - 1000;

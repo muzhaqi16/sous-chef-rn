@@ -239,8 +239,11 @@ export class RowWrites implements LocalEffects {
     return captures.some(key => !(key in write.inputs));
   }
 
-  /** The server has it: its answer lands, and the write's change goes. */
-  confirm(id: string, data?: unknown): void {
+  /**
+   * The server has it: its answer lands, and the write's change goes. The
+   * answer is checked against a removal as a read sent at `sentAt` would be.
+   */
+  confirm(id: string, data?: unknown, sentAt?: number): void {
     const answered = this.get(id);
     const named = answered
       ? this.mutators[answered.operationName]?.removes?.(answered) ?? []
@@ -252,14 +255,15 @@ export class RowWrites implements LocalEffects {
     const next = this.writes.filter(write => write.id !== id);
     const landed = this.rowsIn(data);
     this.store.transaction(tx => {
-      this.landRows(tx, landed, removed);
+      this.landRows(tx, landed, [], sentAt);
+      this.landRows(tx, [], removed);
       const settled = answered
         ? this.mutators[answered.operationName]?.commit?.(
             this.reader(tx),
             answered,
           ) ?? []
         : [];
-      if (settled.length > 0) this.landRows(tx, settled, []);
+      if (settled.length > 0) this.landRows(tx, settled, [], sentAt);
       const removedAt = Date.now();
       for (const { table, id: rowId } of removed) {
         tx.read(

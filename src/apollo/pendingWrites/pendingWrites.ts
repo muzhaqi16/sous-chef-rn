@@ -276,6 +276,7 @@ export class PendingWrites {
 
       let data: unknown;
       const { input } = remaining ?? current;
+      const sentAt = Date.now();
       const settled = await settle({
         variables: this.onAnsweredVersion({ ...variables, input }, subjectIds),
         context: { localFirst: true, pendingWriteId: write.id },
@@ -286,7 +287,7 @@ export class PendingWrites {
       });
       if (settled.status === 'applied') {
         this.noteAnsweredVersion(subjectIds, data ?? settled.data);
-        this.confirm(write.id, data ?? settled.data);
+        this.confirm(write.id, data ?? settled.data, sentAt);
       } else if (settled.status === 'failed') {
         this.drop(write.id);
       }
@@ -369,12 +370,15 @@ export class PendingWrites {
     }
   }
 
-  /** The server has it. `data` is its answer, or undefined for a removal it answered gone. */
-  confirm(id: string, data?: unknown): void {
+  /**
+   * The server has it. `data` is its answer, or undefined for a removal it
+   * answered gone; `sentAt` is when the request carrying it was sent.
+   */
+  confirm(id: string, data?: unknown, sentAt?: number): void {
     const holder = this.holderOf(id);
     this.queued.delete(id);
     const write = holder === this.replica ? holder.get(id) : undefined;
-    holder?.confirm(id, data);
+    holder?.confirm(id, data, sentAt);
     if (write) {
       this.onOnline(write, online => online.commit?.(this.cache, write, data));
     }

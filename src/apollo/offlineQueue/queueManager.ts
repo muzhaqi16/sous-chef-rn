@@ -481,6 +481,7 @@ export class QueueManager {
     // inside fragment spreads, which the reconcilers read.
     let unmaskedData: Record<string, unknown> | null | undefined;
     const writeId = mutation.pendingWrite?.id;
+    const sentAt = Date.now();
     const result = await client.mutate({
       mutation: typedMutation,
       variables,
@@ -562,7 +563,7 @@ export class QueueManager {
     reconcileReplaySuccess(mutation.operationName, variables, data, adoption =>
       this.adoptSurvivingRow(mutation, adoption),
     );
-    if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data);
+    if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data, sentAt);
 
     const refusedRowCode = refusedBatchRowCode(payload);
     if (refusedRowCode !== null) {

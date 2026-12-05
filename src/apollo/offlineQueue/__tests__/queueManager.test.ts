@@ -1890,6 +1890,7 @@ describe('QueueManager', () => {
           expect(mockPendingWrites.confirm).toHaveBeenCalledWith(
             'write-1',
             data,
+            expect.any(Number),
           );
         });
 

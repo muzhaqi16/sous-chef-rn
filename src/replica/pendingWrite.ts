@@ -52,8 +52,11 @@ export interface LocalEffects {
   begin(write: PendingWrite): void;
   /** Inputs known only after the write was made. */
   amend(id: string, inputs: LocalInputs): void;
-  /** The server has it; `data` is its answer, undefined for a removal. */
-  confirm(id: string, data?: unknown): void;
+  /**
+   * The server has it; `data` is its answer, undefined for a removal. `sentAt`
+   * is when the request carrying it was sent.
+   */
+  confirm(id: string, data?: unknown, sentAt?: number): void;
   /** The server refused it for good. */
   refuse(id: string): void;
   /** Superseded or withdrawn: the screen ends on what is under it. */
