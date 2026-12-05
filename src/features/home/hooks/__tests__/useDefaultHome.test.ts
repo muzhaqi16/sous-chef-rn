@@ -8,14 +8,13 @@ import { useStore } from '#store';
 import {
   recordMock,
   renderHookWithApollo,
-  seedFragment,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { holdScopes } from '#/test-utils/listRowSeed';
-import { UseDefaultHomeId_UserFragmentDoc } from '../useDefaultHomeId.generated';
 import { useDefaultHome } from '../useDefaultHome';
 
 holdListsInReplica();
@@ -39,13 +38,9 @@ const home = (id: string): Held => ({
   pantries: [{ id: `${id}-pantry`, isDefault: true }],
 });
 
-/** The account's default home, as sign-in and the settings read state it. */
-function defaultIs(cache: ReturnType<typeof makeCache>, homeId: string | null) {
-  seedFragment(cache, {
-    fragment: UseDefaultHomeId_UserFragmentDoc,
-    fragmentName: 'useDefaultHomeId_user',
-    data: { __typename: 'User', id: 'user-1', defaultHomeId: homeId },
-  });
+/** The account's default home, as its row holds it. */
+function defaultIs(homeId: string | null) {
+  seedAccount({ id: 'user-1', defaultHomeId: homeId });
 }
 
 const selected = (homeId: string | null, pantryId: string | null = null) =>
@@ -59,7 +54,7 @@ const selection = () => {
 
 async function renderDefaultHome(defaultHomeId: string | null) {
   const cache = makeCache();
-  defaultIs(cache, defaultHomeId);
+  defaultIs(defaultHomeId);
   const rendered = renderHookWithApollo(() => useDefaultHome(), { cache });
   await drainTimers();
   return { ...rendered, cache };
@@ -290,7 +285,7 @@ describe('useDefaultHome', () => {
       const markDefault = recordMarkDefault();
       holdAll([home('new-home')]);
       const cache = makeCache();
-      defaultIs(cache, null);
+      defaultIs(null);
 
       renderHookWithApollo(() => useDefaultHome(), {
         cache,
@@ -311,7 +306,7 @@ describe('useDefaultHome', () => {
       holdAll([home('invited-home')]);
       selected('invited-home');
       const cache = makeCache();
-      defaultIs(cache, null);
+      defaultIs(null);
 
       renderHookWithApollo(() => useDefaultHome(), {
         cache,
@@ -336,7 +331,7 @@ describe('useDefaultHome', () => {
       meanwhile: () => void = () => undefined,
     ) => {
       holdAll(held);
-      const { cache } = await renderDefaultHome(before);
+      await renderDefaultHome(before);
       act(() => {
         meanwhile();
       });
@@ -349,7 +344,7 @@ describe('useDefaultHome', () => {
             .map(({ id }) => ({ table: 'home', id })),
         });
         holdAll(answered);
-        defaultIs(cache, after);
+        defaultIs(after);
       });
       await drainTimers();
     };

@@ -14,10 +14,9 @@ import { useStore } from '#store';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import {
   renderHookWithApollo,
-  seedFragment,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
 import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
-import { UseDefaultHomeId_UserFragmentDoc } from '../../hooks/useDefaultHomeId.generated';
 import { useHomeQuery } from '../../hooks/useHomeQuery';
 import { rowDefaultPantryId, rowPantryCheck } from '../useRowHomes';
 
@@ -72,14 +71,10 @@ const reachRead = (kind: string, ids: readonly string[]) => {
   });
 };
 
-/** A cache whose signed-in account names `defaultHomeId` its default. */
+/** A cache, the signed-in account's row naming `defaultHomeId` its default. */
 const accountCache = (defaultHomeId: string | null) => {
-  const cache = makeCache();
-  seedFragment(cache, {
-    fragment: UseDefaultHomeId_UserFragmentDoc,
-    data: { __typename: 'User', id: 'user-1', defaultHomeId },
-  });
-  return cache;
+  seedAccount({ id: 'user-1', defaultHomeId });
+  return makeCache();
 };
 
 beforeEach(() => {

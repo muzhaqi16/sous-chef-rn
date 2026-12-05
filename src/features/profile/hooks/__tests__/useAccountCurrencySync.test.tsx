@@ -3,10 +3,13 @@ import { useApolloClient } from '@apollo/client/react';
 import {
   recordMock,
   renderHookWithApollo,
-  type MockDataFor,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
 import { useFormatCurrency, usePreferredCurrency } from '#domain/money';
 import { DEFAULT_CURRENCY } from '#utils/formatters/number';
@@ -23,17 +26,12 @@ const ACCOUNT = {
 
 beforeEach(() => {
   jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-beforeEach(() => {
+  openReplicaForSeeds();
   useStore.setState({ user: ACCOUNT, preferredCurrency: 'USD' });
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
   useStore.setState({
     user: null,
@@ -42,25 +40,22 @@ afterEach(() => {
   });
 });
 
-/** The settings as the server holds them; `null` is an account with no row. */
-const settingsRead = (
+/** The account's row as its feed lands it; `null` is an account with no settings. */
+const holdSettings = (
   preferredCurrency: string | null,
-  { once = false }: { once?: boolean } = {},
-) => {
-  const data: MockDataFor<typeof GetUserSettingsDocument> = {
-    me: {
-      __typename: 'User',
-      id: 'user-1',
-      settings: preferredCurrency
-        ? { __typename: 'UserSettings', id: 'settings-1', preferredCurrency }
-        : null,
-    },
-  };
-  return recordMock(GetUserSettingsDocument, {
-    data,
-    ...(once && { maxUsageCount: 1 }),
+  { compactMode = false }: { compactMode?: boolean } = {},
+) =>
+  seedAccount({
+    id: 'user-1',
+    settings: preferredCurrency
+      ? {
+          __typename: 'UserSettings',
+          id: 'settings-1',
+          preferredCurrency,
+          compactMode,
+        }
+      : null,
   });
-};
 
 /** The currency table as the server holds it: rupiah at `places`. */
 const tableRead = (places: number, { once = false } = {}) =>
@@ -88,34 +83,31 @@ function useSyncedCurrency() {
   };
 }
 
-/** What `RefetchEventManager` runs on foreground, reconnect or a drained queue. */
+/** What `RefetchEventManager` runs on foreground, reconnect or a drained queue: the table's re-read. */
 const resync = (client: ReturnType<typeof useApolloClient>) =>
   drained(() => client.refetchQueries({ include: 'active' }));
 
 describe('useAccountCurrencySync', () => {
-  it('shows a currency changed on another device once the resync re-reads it', async () => {
-    const before = settingsRead('GBP', { once: true });
-    const after = settingsRead('EUR');
+  it('shows a currency changed on another device once its feed lands it', async () => {
+    holdSettings('GBP');
     const { result } = renderHookWithApollo(useSyncedCurrency, {
-      operationMocks: [before.mock, after.mock],
+      operationMocks: [],
     });
-    await drainTimers();
     expect(result.current.currency).toBe('GBP');
 
-    await resync(result.current.client);
+    act(() => holdSettings('EUR'));
 
-    await drainTimers();
     expect(result.current.currency).toBe('EUR');
     // The persisted record follows, so the next launch opens in it too.
     expect(useStore.getState().user?.preferredCurrency).toBe('EUR');
   });
 
   it("shows money at the precision the server states, and follows the admin's change", async () => {
-    const settings = settingsRead('IDR');
+    holdSettings('IDR');
     const before = tableRead(2, { once: true });
     const after = tableRead(0);
     const { result } = renderHookWithApollo(useSyncedCurrency, {
-      operationMocks: [settings.mock, before.mock, after.mock],
+      operationMocks: [before.mock, after.mock],
     });
     await drainTimers();
     expect(result.current.money(15000, 'IDR')).toContain('15,000.00');
@@ -127,10 +119,10 @@ describe('useAccountCurrencySync', () => {
   });
 
   it('writes nothing when a resync answers with the same table', async () => {
-    const settings = settingsRead('IDR');
+    holdSettings('IDR');
     const table = tableRead(0);
     const { result } = renderHookWithApollo(useSyncedCurrency, {
-      operationMocks: [settings.mock, table.mock],
+      operationMocks: [table.mock],
     });
     await drainTimers();
     const held = useStore.getState().currencyDecimals;
@@ -142,44 +134,39 @@ describe('useAccountCurrencySync', () => {
     expect(useStore.getState().currencyDecimals).toBe(held);
   });
 
-  it('takes the currency the settings hold when this device last had another', async () => {
-    const read = settingsRead('GBP');
+  it('takes the currency the settings hold when this device last had another', () => {
+    holdSettings('GBP');
     const { result } = renderHookWithApollo(useSyncedCurrency, {
-      operationMocks: [read.mock],
+      operationMocks: [],
     });
 
-    await drainTimers();
     expect(result.current.currency).toBe('GBP');
     expect(useStore.getState().user?.preferredCurrency).toBe('GBP');
   });
 
   // The region default may still apply to it; nothing here states a currency.
-  it('leaves an account with no settings as it is', async () => {
-    const read = settingsRead(null);
+  it('leaves an account with no settings as it is', () => {
+    holdSettings(null);
     const { result } = renderHookWithApollo(useSyncedCurrency, {
-      operationMocks: [read.mock],
+      operationMocks: [],
     });
 
-    await drainTimers();
-
-    expect(read.fired).toHaveLength(1);
     expect(result.current.currency).toBe('USD');
     expect(useStore.getState().user?.preferredCurrency).toBe('USD');
   });
 
-  it('does not undo a pick still on its way to the server', async () => {
-    const read = settingsRead('GBP');
+  it('does not undo a pick still on its way to the server', () => {
+    holdSettings('GBP');
     const { result } = renderHookWithApollo(useSyncedCurrency, {
-      operationMocks: [read.mock],
+      operationMocks: [],
     });
-    await drainTimers();
     expect(result.current.currency).toBe('GBP');
 
-    // `useCurrencyPreference` moves the mirror ahead of its write.
+    // `useCurrencyPreference` moves the mirror ahead of its write; the row
+    // changes again before the pick lands, its currency still the old one.
     act(() => useStore.getState().setPreferredCurrency('EUR'));
-    await resync(result.current.client);
+    act(() => holdSettings('GBP', { compactMode: true }));
 
-    expect(read.fired).toHaveLength(2);
-    expect(result.current.currency).toBe('EUR');
+    expect(useStore.getState().preferredCurrency).toBe('EUR');
   });
 });

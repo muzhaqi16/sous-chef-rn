@@ -1,18 +1,22 @@
 'use no memo';
 
-import type { MockFor, MockPart } from '#/test-utils/apolloMockProvider';
+import type { MockFor, MockDataFor } from '#/test-utils/apolloMockProvider';
 import {
   inputOf,
+  landListSeed,
   recordMock,
   renderHookWithApollo,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
-  GetDietaryProfileDocument,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
   UpdateDietaryProfileDocument,
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,
-  type GetDietaryProfileQuery,
 } from '#operations/user/user.generated';
 import {
   Diet,
@@ -23,6 +27,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import type { RootState } from '#store/index';
 import { alertService } from '#services/alertService';
+import type { AccountFields } from '#entities/user/accountRows.generated';
 import { useDietaryProfile } from '../useDietaryProfile';
 
 jest.mock('#store/useAppStore', () => {
@@ -37,85 +42,82 @@ jest.mock('#store/useAppStore', () => {
   };
 });
 
-/** The profile the query itself selects, so the fixture is checked against it. */
-type DietaryProfile = NonNullable<
-  NonNullable<GetDietaryProfileQuery['me']>['dietaryProfile']
->;
-
-const mockProfileData: MockPart<DietaryProfile> = {
+const PROFILE: NonNullable<AccountFields['dietaryProfile']> = {
   __typename: 'DietaryProfile',
   id: 'dp-1',
-  userId: 'user-1',
   calorieTarget: 2000,
   proteinTarget: 50,
   carbsTarget: 250,
   fatTarget: 65,
   cooksFor: 2,
   maxCookTimeMinutes: 60,
-  createdAt: '2025-01-01T00:00:00.000Z',
-  updatedAt: '2025-01-01T00:00:00.000Z',
-  restrictions: [
-    {
+  religiousDiet: null,
+};
+
+/** The account as its feed lands it: a profile and one vegan restriction. */
+function holdProfile(profile: typeof PROFILE | null = PROFILE) {
+  if (profile) {
+    landListSeed({
       __typename: 'DietaryRestriction',
       id: 'r1',
       diet: Diet.Vegan,
       intolerance: null,
       healthGoal: null,
       religiousDiet: null,
+      item: null,
       severity: RestrictionSeverity.Allergy,
       notes: 'test',
       createdAt: '2025-01-01T00:00:00.000Z',
+    });
+  }
+  seedAccount({ id: 'user-1', dietaryProfile: profile });
+}
+
+/** The profile as the server answers a write of it, stating the account's row. */
+const profileAnswer = (
+  fields: Partial<typeof PROFILE>,
+): MockDataFor<typeof UpdateDietaryProfileDocument> => {
+  const dietaryProfile = { ...PROFILE, ...fields };
+  return {
+    updateDietaryProfile: {
+      __typename: 'UpdateDietaryProfilePayload',
+      dietaryProfile: {
+        ...dietaryProfile,
+        // The profile as written carries no restrictions yet.
+        restrictions: [],
+        user: { __typename: 'User', id: 'user-1', dietaryProfile },
+      },
     },
-  ],
+  };
 };
 
-type ProfileMockOverrides = MockPart<DietaryProfile>;
-
-function buildGetProfileMock(
-  profile: ProfileMockOverrides | null = mockProfileData,
-): MockFor<typeof GetDietaryProfileDocument> {
-  return {
-    request: { query: GetDietaryProfileDocument },
-    result: {
-      data: {
-        me: {
-          __typename: 'User',
-          id: 'user-1',
-          dietaryProfile: profile,
+/** An add the server accepts, its restriction under the id the client sent. */
+const added = (
+  fields: { diet?: Diet | null; intolerance?: Intolerance | null },
+  uses = 1,
+) =>
+  recordMock(AddDietaryRestrictionDocument, {
+    maxUsageCount: uses,
+    dataFor: (
+      variables,
+    ): MockDataFor<typeof AddDietaryRestrictionDocument> => ({
+      addRestriction: {
+        __typename: 'AddRestrictionPayload',
+        dietaryRestriction: {
+          __typename: 'DietaryRestriction',
+          id: String(inputOf(variables).id),
+          diet: fields.diet ?? null,
+          intolerance: fields.intolerance ?? null,
+          healthGoal: null,
+          religiousDiet: null,
+          item: null,
+          severity: RestrictionSeverity.Allergy,
+          notes: null,
+          createdAt: '2025-01-02T00:00:00.000Z',
         },
       },
-    },
-  };
-}
-
-function buildAddRestrictionMock(): MockFor<
-  typeof AddDietaryRestrictionDocument
-> {
-  return {
-    request: {
-      query: AddDietaryRestrictionDocument,
-      variables: () => true,
-    },
-    result: {
-      data: {
-        addRestriction: {
-          __typename: 'AddRestrictionPayload',
-          dietaryRestriction: {
-            __typename: 'DietaryRestriction',
-            id: 'r-new',
-            diet: Diet.Vegan,
-            intolerance: null,
-            healthGoal: null,
-            religiousDiet: null,
-            severity: RestrictionSeverity.Allergy,
-            notes: 'No animal products',
-            createdAt: '2025-01-01T00:00:00.000Z',
-          },
-        },
-      },
-    },
-  };
-}
+    }),
+  });
 
 function buildRemoveRestrictionMock(): MockFor<
   typeof RemoveDietaryRestrictionDocument
@@ -145,9 +147,11 @@ jest.mock('#hooks/app/useIsApiUnavailable', () => ({
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 
@@ -156,47 +160,44 @@ beforeEach(() => {
 });
 
 describe('useDietaryProfile', () => {
-  it('returns profile data correctly', async () => {
+  it('returns profile data correctly', () => {
+    holdProfile();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock()],
+      operationMocks: [],
     });
 
-    // Wait for the query to settle
-    await drainTimers();
     expect(result.current.loading).toBe(false);
-
     expect(result.current.profile).not.toBeNull();
     expect(result.current.profile?.id).toBe('dp-1');
-    expect(result.current.profile?.userId).toBe('user-1');
     expect(result.current.profile?.restrictions).toHaveLength(1);
     expect(result.current.profile?.maxCookTimeMinutes).toBe(60);
   });
 
-  it('returns loading state', () => {
+  it('is loading until the account is held', () => {
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock()],
+      operationMocks: [],
     });
-    // Initial render is loading=true; once data resolves it flips to false
-    expect(typeof result.current.loading).toBe('boolean');
+
+    expect(result.current.loading).toBe(true);
   });
 
-  it('returns null profile when no data', async () => {
+  it('returns null profile when no data', () => {
+    holdProfile(null);
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(null)],
+      operationMocks: [],
     });
 
-    await drainTimers();
     expect(result.current.loading).toBe(false);
 
     expect(result.current.profile).toBeNull();
   });
 
-  it('offers the server defaults to edit when the user has no profile row', async () => {
+  it('offers the server defaults to edit when the user has no profile row', () => {
+    holdProfile(null);
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(null)],
+      operationMocks: [],
     });
 
-    await drainTimers();
     expect(result.current.editableProfile).not.toBeNull();
 
     expect(result.current.profile).toBeNull();
@@ -206,103 +207,26 @@ describe('useDietaryProfile', () => {
     });
   });
 
-  it('reports a read that failed with nothing held, and a retry reads it', async () => {
+  it('has nothing to edit before the account is held', () => {
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [
-        {
-          request: { query: GetDietaryProfileDocument, variables: () => true },
-          error: new Error('network down'),
-        },
-        buildGetProfileMock(),
-      ],
-    });
-
-    await drainTimers();
-    expect(result.current.state).toBe('error');
-    expect(result.current.editableProfile).toBeNull();
-
-    await drained(() => result.current.refetch());
-    expect(result.current.state).toBe('ready');
-    expect(result.current.profile?.id).toBe('dp-1');
-  });
-
-  it('keeps the profile through a re-read that fails', async () => {
-    const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [
-        buildGetProfileMock(),
-        {
-          request: { query: GetDietaryProfileDocument, variables: () => true },
-          error: new Error('network down'),
-        },
-      ],
-    });
-
-    await drainTimers();
-    expect(result.current.profile?.id).toBe('dp-1');
-
-    await drained(() => result.current.refetch());
-    expect(result.current.state).toBe('ready');
-    expect(result.current.profile?.id).toBe('dp-1');
-  });
-
-  it('has nothing to edit before the profile has been read', () => {
-    const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(null)],
+      operationMocks: [],
     });
 
     expect(result.current.editableProfile).toBeNull();
   });
 
-  it('creates the profile once before parallel first restrictions, and links it to the user', async () => {
+  it('creates the profile once before parallel first restrictions', async () => {
+    holdProfile(null);
     const createMock = recordMock(UpdateDietaryProfileDocument, {
-      data: {
-        updateDietaryProfile: {
-          __typename: 'UpdateDietaryProfilePayload',
-          dietaryProfile: {
-            __typename: 'DietaryProfile',
-            id: 'dp-new',
-            userId: 'user-1',
-            restrictions: [],
-            user: {
-              __typename: 'User',
-              id: 'user-1',
-              dietaryProfile: { __typename: 'DietaryProfile', id: 'dp-new' },
-            },
-          },
-        },
-      },
+      data: profileAnswer({ id: 'dp-new' }),
     });
-    const secondAdd = buildAddRestrictionMock();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
       operationMocks: [
-        buildGetProfileMock(null),
         createMock.mock,
-        buildAddRestrictionMock(),
-        {
-          ...secondAdd,
-          result: {
-            data: {
-              addRestriction: {
-                __typename: 'AddRestrictionPayload',
-                dietaryRestriction: {
-                  __typename: 'DietaryRestriction',
-                  id: 'r-second',
-                  diet: null,
-                  intolerance: Intolerance.Gluten,
-                  healthGoal: null,
-                  religiousDiet: null,
-                  severity: RestrictionSeverity.Allergy,
-                  notes: null,
-                  createdAt: '2025-01-01T00:00:00.000Z',
-                },
-              },
-            },
-          },
-        },
+        added({ diet: Diet.Vegan }).mock,
+        added({ intolerance: Intolerance.Gluten }).mock,
       ],
     });
-
-    await drainTimers();
     expect(result.current.editableProfile).not.toBeNull();
 
     let outcomes: boolean[] = [];
@@ -323,19 +247,17 @@ describe('useDietaryProfile', () => {
     expect(createMock.fired).toHaveLength(1);
     await drainTimers();
     expect(result.current.profile?.id).toBe('dp-new');
-    expect(result.current.profile?.restrictions.map(r => r.id).sort()).toEqual([
-      'r-new',
-      'r-second',
-    ]);
+    expect(
+      result.current.profile?.restrictions.map(r => r.diet ?? r.intolerance),
+    ).toEqual(expect.arrayContaining([Diet.Vegan, Intolerance.Gluten]));
+    expect(result.current.profile?.restrictions).toHaveLength(2);
   });
 
-  it('maps restriction fields correctly', async () => {
+  it('maps restriction fields correctly', () => {
+    holdProfile();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock()],
+      operationMocks: [],
     });
-
-    await drainTimers();
-    expect(result.current.loading).toBe(false);
 
     const restriction = result.current.profile?.restrictions[0];
 
@@ -348,15 +270,11 @@ describe('useDietaryProfile', () => {
   // The API reads null as "clear it": a removed limit or target must reach it.
   it('updateDietaryProfile sends null, which clears the field', async () => {
     const updated = recordMock(UpdateDietaryProfileDocument, {
-      data: {
-        updateDietaryProfile: {
-          __typename: 'UpdateDietaryProfilePayload',
-          dietaryProfile: { ...mockProfileData, cooksFor: 4 },
-        },
-      },
+      data: profileAnswer({ cooksFor: 4 }),
     });
+    holdProfile();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(), updated.mock],
+      operationMocks: [updated.mock],
     });
 
     await drainTimers();
@@ -396,8 +314,9 @@ describe('useDietaryProfile', () => {
         },
       },
     };
+    holdProfile();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(), refused],
+      operationMocks: [refused],
     });
 
     await drainTimers();
@@ -435,8 +354,9 @@ describe('useDietaryProfile', () => {
         },
       },
     };
+    holdProfile();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(), refused],
+      operationMocks: [refused],
     });
 
     await drainTimers();
@@ -461,8 +381,9 @@ describe('useDietaryProfile', () => {
       data: { addRestriction: null },
       partial: true,
     });
+    holdProfile();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(), queued.mock],
+      operationMocks: [queued.mock],
     });
 
     await drainTimers();
@@ -487,20 +408,10 @@ describe('useDietaryProfile', () => {
 
   // The API takes what a restriction restricts as a one-key `kind`.
   it('addDietaryRestriction sends the restriction as its kind', async () => {
-    const add = buildAddRestrictionMock();
-    const fired: unknown[] = [];
-    const recording = {
-      ...add,
-      request: {
-        ...add.request,
-        variables: (variables: unknown) => {
-          fired.push(variables);
-          return true;
-        },
-      },
-    };
+    const add = added({ diet: Diet.Vegan });
+    holdProfile();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(), recording],
+      operationMocks: [add.mock],
     });
 
     await drainTimers();
@@ -516,7 +427,7 @@ describe('useDietaryProfile', () => {
     );
 
     expect(success).toBe(true);
-    expect(fired).toContainEqual({
+    expect(add.fired).toContainEqual({
       input: expect.objectContaining({
         id: expect.any(String),
         kind: { diet: Diet.Vegan },
@@ -545,8 +456,9 @@ describe('useDietaryProfile', () => {
         },
       },
     });
+    holdProfile();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(), add.mock],
+      operationMocks: [add.mock],
     });
 
     await drainTimers();
@@ -573,8 +485,9 @@ describe('useDietaryProfile', () => {
   });
 
   it('removeDietaryRestriction calls mutation', async () => {
+    holdProfile();
     const { result } = renderHookWithApollo(() => useDietaryProfile(), {
-      operationMocks: [buildGetProfileMock(), buildRemoveRestrictionMock()],
+      operationMocks: [buildRemoveRestrictionMock()],
     });
 
     await drainTimers();
@@ -626,8 +539,9 @@ describe('useDietaryProfile', () => {
         },
         result,
       };
+      holdProfile();
       const { result: hook } = renderHookWithApollo(() => useDietaryProfile(), {
-        operationMocks: [buildGetProfileMock(), gone],
+        operationMocks: [gone],
       });
       await drainTimers();
       expect(hook.current.profile?.restrictions).toHaveLength(1);

@@ -12,18 +12,20 @@ import { ModalPicker } from '#components/molecules/ModalPicker';
 import {
   recordMock,
   renderWithApollo,
-  type MockDataFor,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import type { AccountFields } from '#entities/user/accountRows.generated';
 import { operationLog } from '#/test-utils/operationLog';
 import {
   ErrorCode,
   ErrorDisposition,
   ExpirationFrequency,
 } from '#graphql/generated/schemaTypes';
-import {
-  GetNotificationPreferencesDocument,
-  UpdateNotificationPreferencesDocument,
-} from '#operations/user/user.generated';
+import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { notificationsTestIDs } from '#features/notifications/testIDs';
 import { NotificationSettingsScreen } from '../NotificationSettingsScreen';
 
@@ -35,16 +37,14 @@ const ME = 'user-1';
 
 let log = operationLog();
 
-type Preferences = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetNotificationPreferencesDocument>['me']
-  >['notificationPreferences']
+/** The preferences a test states; the rest are completed from the SDL. */
+type Preferences = Partial<
+  NonNullable<AccountFields['notificationPreferences']>
 >;
 
 const preferencesOf = (overrides: Partial<Preferences> = {}): Preferences => ({
   __typename: 'NotificationPreferences',
   id: 'prefs-1',
-  userId: ME,
   pushEnabled: false,
   expirationNotifications: true,
   expirationNotificationFrequency: ExpirationFrequency.DailyMorning,
@@ -81,6 +81,7 @@ const refused = () =>
 
 interface Visit {
   preferences?: Partial<Preferences>;
+  /** The account's row lands only when released. */
   readHeld?: boolean;
   answers?: ReturnType<typeof recordMock>[];
 }
@@ -91,23 +92,18 @@ async function openSettings({
   readHeld = false,
   answers = [],
 }: Visit = {}) {
-  const read = recordMock(GetNotificationPreferencesDocument, {
-    held: readHeld,
-    data: {
-      me: {
-        __typename: 'User',
-        id: ME,
-        notificationPreferences: preferencesOf(preferences),
-      },
-    },
-  });
+  const lands = () =>
+    seedAccount({
+      id: ME,
+      notificationPreferences: preferencesOf(preferences),
+    });
+  if (!readHeld) lands();
   renderWithApollo(<NotificationSettingsScreen />, {
     links: [log.link],
-    operationMocks: [read.mock, ...answers.map(answer => answer.mock)],
+    operationMocks: answers.map(answer => answer.mock),
   });
-  if (!readHeld)
-    await act(() => log.landed(GetNotificationPreferencesDocument));
-  return read;
+  await act(async () => undefined);
+  return { release: () => act(() => lands()) };
 }
 
 /** The screen comes into focus, which re-reads the OS permission. */
@@ -154,6 +150,7 @@ function pick(label: string, option: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  openReplicaForSeeds();
   log = operationLog();
   useStore.setState({
     user: {
@@ -170,6 +167,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.restoreAllMocks();
 });
 
@@ -183,7 +181,6 @@ describe('reading the preferences', () => {
     ).toBeNull();
 
     read.release();
-    await act(() => log.landed(GetNotificationPreferencesDocument));
     expect(switchFor('pushEnabled')).toBeTruthy();
   });
 

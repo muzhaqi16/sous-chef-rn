@@ -7,6 +7,7 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
+  seedAccount,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
@@ -15,13 +16,13 @@ import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toDateKey } from '#utils/dateUtils';
 import { ErrorCode, ErrorDisposition } from '#graphql/generated/schemaTypes';
-import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { CreateMealPlanDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
 import { TemplatePreviewSheet } from '#features/mealPlan/components/TemplatePreviewSheet';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { CreateMealPlanScreen } from '../CreateMealPlanScreen';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import type { AccountFields } from '#entities/user/accountRows.generated';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -41,12 +42,6 @@ let log = operationLog();
 
 holdListsInReplica();
 
-type Profile = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetDietaryProfileDocument>['me']
-  >['dietaryProfile']
->;
-
 function openCreate({
   homes = [HOME],
   cooksFor = 4,
@@ -58,6 +53,7 @@ function openCreate({
   cooksFor?: number | null;
   /** Whether the person has a dietary profile. */
   profile?: boolean;
+  /** Whether the account's row lands only when the test says. */
   profileHeld?: boolean;
   answers?: ReturnType<typeof recordMock>[];
 } = {}) {
@@ -66,25 +62,19 @@ function openCreate({
     homes.map(({ id, name }) => ({ id, name: name ?? id })),
     ME,
   );
-  const dietaryProfile: Profile | null = profile
-    ? {
-        __typename: 'DietaryProfile',
-        id: 'profile-1',
-        userId: ME,
-        cooksFor,
-        restrictions: [],
-      }
+  const dietaryProfile: Partial<
+    NonNullable<AccountFields['dietaryProfile']>
+  > | null = profile
+    ? { __typename: 'DietaryProfile', id: 'profile-1', cooksFor }
     : null;
-  const profileRead = recordMock(GetDietaryProfileDocument, {
-    held: profileHeld,
-    data: { me: { __typename: 'User', id: ME, dietaryProfile } },
-  });
+  const accountLands = () => seedAccount({ id: ME, dietaryProfile });
+  if (!profileHeld) accountLands();
   renderWithApollo(<CreateMealPlanScreen />, {
     cache,
     links: [log.link],
-    operationMocks: [...answers.map(answer => answer.mock), profileRead.mock],
+    operationMocks: answers.map(answer => answer.mock),
   });
-  return { profileRead };
+  return { accountLands: () => act(() => accountLands()) };
 }
 
 const created = () =>
@@ -148,7 +138,6 @@ describe('a new meal plan', () => {
   it('sends a week from the picked day, for its home and who the person cooks for, then leaves', async () => {
     const plan = created();
     openCreate({ answers: [plan] });
-    await log.landed(GetDietaryProfileDocument);
     const user = userEvent.setup();
     await fill(user);
 
@@ -205,7 +194,6 @@ describe('a new meal plan', () => {
   it('tracks nutrition only on request, and only with a profile', async () => {
     const plan = created();
     openCreate({ answers: [plan] });
-    await log.landed(GetDietaryProfileDocument);
     const user = userEvent.setup();
     await fill(user);
     await user.press(screen.getByText(t('labels.trackNutritionGoals')));
@@ -218,7 +206,6 @@ describe('a new meal plan', () => {
 
   it('offers no nutrition tracking without a profile', async () => {
     openCreate({ profile: false });
-    await log.landed(GetDietaryProfileDocument);
 
     expect(
       screen.queryByText(t('labels.trackNutritionGoals')),
@@ -240,24 +227,22 @@ describe('a new meal plan', () => {
 
 describe('its servings', () => {
   it('fill from who the person cooks for when that answers late', async () => {
-    const { profileRead } = openCreate({ profileHeld: true, cooksFor: 5 });
+    const { accountLands } = openCreate({ profileHeld: true, cooksFor: 5 });
     expect(screen.getByDisplayValue('2')).toBeTruthy();
 
-    profileRead.release();
-    await log.landed(GetDietaryProfileDocument);
+    accountLands();
 
     expect(screen.getByDisplayValue('5')).toBeTruthy();
   });
 
   it('keep the count the person chose over a late answer', async () => {
-    const { profileRead } = openCreate({ profileHeld: true, cooksFor: 5 });
+    const { accountLands } = openCreate({ profileHeld: true, cooksFor: 5 });
     const user = userEvent.setup();
     const field = screen.getByDisplayValue('2');
     await user.clear(field);
     await user.type(field, '3');
 
-    profileRead.release();
-    await log.landed(GetDietaryProfileDocument);
+    accountLands();
 
     expect(screen.getByDisplayValue('3')).toBeTruthy();
   });

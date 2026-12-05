@@ -30,10 +30,7 @@ import {
   updateSuggestionDismissalWrite,
   updateUsualStoreWrite,
 } from './catalog/offline/localWrites';
-import {
-  HOME_ROW_WRITES,
-  markHomeAsDefaultWrite,
-} from './home/offline/localWrites';
+import { HOME_ROW_WRITES } from './home/offline/localWrites';
 import { MEAL_PLAN_ROW_WRITES } from './mealPlan/offline/localWrites';
 import {
   bulkDeleteNotificationsWrite,
@@ -42,17 +39,7 @@ import {
   markNotificationAsReadWrite,
 } from './notifications/offline/localWrites';
 import { PANTRY_ROW_WRITES } from './pantry/offline/localWrites';
-import {
-  addBrandToListWrite,
-  addDietaryRestrictionWrite,
-  createBrandListWrite,
-  deleteBrandListWrite,
-  removeBrandFromListWrite,
-  removeDietaryRestrictionWrite,
-  updateBrandListWrite,
-  updateDietaryProfileWrite,
-  PROFILE_ROW_WRITES,
-} from './profile/offline/localWrites';
+import { PROFILE_ROW_WRITES } from './profile/offline/localWrites';
 import { RECEIPT_ROW_WRITES } from './receipts/offline/localWrites';
 import {
   addRecipeToFavoritesWrite,
@@ -88,15 +75,6 @@ export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
   removeRecipeFromFavoritesWrite,
   updateFavoriteRecipeWrite,
   deleteRecipeFolderWrite,
-  markHomeAsDefaultWrite,
-  updateDietaryProfileWrite,
-  addDietaryRestrictionWrite,
-  removeDietaryRestrictionWrite,
-  createBrandListWrite,
-  updateBrandListWrite,
-  deleteBrandListWrite,
-  addBrandToListWrite,
-  removeBrandFromListWrite,
   markNotificationAsReadWrite,
   markAllNotificationsAsReadWrite,
   deleteNotificationWrite,

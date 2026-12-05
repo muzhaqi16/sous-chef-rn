@@ -12,6 +12,8 @@ type ListRowsModule =
 type PantryRowsModule =
   typeof import('#entities/pantryItem/pantryRows.generated');
 type HomeRowsModule = typeof import('#entities/home/homeRows.generated');
+type AccountRowsModule =
+  typeof import('#entities/user/accountRows.generated');
 
 // Loaded at first use, so a suite that seeds no list never loads the replica,
 // and past any mock the suite makes of these modules.
@@ -34,7 +36,7 @@ export function openReplicaForSeeds(): void {
 }
 
 /** The scope a row type belongs to, for the feed document that completes it. */
-export type SeedScope = 'list' | 'pantry' | 'home';
+export type SeedScope = 'list' | 'pantry' | 'home' | 'account';
 
 /** Completes one row of `scope` as one row of that scope's feed page. */
 export type CompleteRow = (
@@ -50,6 +52,7 @@ const PARENT_OF: Record<string, { field: string; under: string } | undefined> =
     Pantry: { field: 'homeId', under: 'Home' },
     Membership: { field: 'homeId', under: 'Home' },
     StorageLocation: { field: 'homeId', under: 'Home' },
+    BrandListEntry: { field: 'brandListId', under: 'BrandList' },
   };
 
 /**
@@ -85,6 +88,12 @@ export function landSeededRows(data: unknown, complete: CompleteRow): void {
     'home',
     jest.requireActual<HomeRowsModule>('#entities/home/homeRows.generated')
       .HOME_ROW_TABLES,
+  );
+  add(
+    'account',
+    jest.requireActual<AccountRowsModule>(
+      '#entities/user/accountRows.generated',
+    ).ACCOUNT_ROW_TABLES,
   );
   const rows: ServerRow[] = [];
   const visit = (

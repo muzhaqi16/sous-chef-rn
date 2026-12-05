@@ -699,8 +699,6 @@
     "profileTooLargeBody": "The image is too large. Profile images must be under {{size}}MB.",
     "itemTooLargeBody": "The image is too large. Item photos must be under {{size}}MB.",
     "unreadableBody": "We couldn't read that image file. Please try a different one.",
-    "updateFailedTitle": "Update Failed",
-    "avatarUpdateFailedBody": "Failed to update profile avatar",
     "itemImageUpdateFailedBody": "Failed to update item image",
     "batchThrottledBody": "{{reason}} {{count}} photo(s) were not uploaded — try again shortly.",
     "batchPartialBody": "{{count}} photo(s) could not be uploaded.",

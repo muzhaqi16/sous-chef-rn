@@ -24,10 +24,8 @@ import {
   ensureDeviceId,
   recordRegisteredLocale,
 } from '#services/auth/deviceId';
-import {
-  dropUnitSystemAnswers,
-  refreshDeviceUnitSystem,
-} from '#apollo/utils/unitSystemAnswers';
+import { dropUnitSystemAnswers } from '#apollo/utils/unitSystemAnswers';
+import { rereadAccountRow } from '#entities/user/accountRow';
 import { useStore } from '#store';
 import { holdsSessionTokens } from '#store/slices/authSlice';
 import { backoffDelay, sleep } from '#utils/backoff';
@@ -291,11 +289,12 @@ async function registerDeviceOnce(): Promise<RegistrationOutcome> {
 
     logger.info('Device registered successfully:', { deviceId });
     // Until a session's first registration lands, or after the device's locale
-    // changes, the pickers answered a "Device default" user in the wrong system.
+    // changes, the pickers answered a "Device default" user in the wrong system,
+    // and the account's row holds the old meaning of SYSTEM.
     if (recordRegisteredLocale(deviceInfo.language)) {
       const client = requireApolloClient();
       dropUnitSystemAnswers(client.cache);
-      void refreshDeviceUnitSystem(client);
+      void rereadAccountRow(client);
     }
     return 'ok';
   } catch (error) {

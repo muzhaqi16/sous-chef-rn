@@ -20,7 +20,7 @@ interface HomeMembersResult {
   };
 }
 
-/** Shape read back from the User.profile merge fragment. */
+/** Shape read back from a user's profile fragment. */
 interface UserProfileResult {
   profile: {
     firstName?: string;
@@ -347,9 +347,9 @@ describe('cache.ts', () => {
     });
   });
 
-  // ─── User.profile merge ────────────────────────────────────────
+  // ─── A user's profile ───────────────────────────────────────────
 
-  describe('User.profile merge', () => {
+  describe("a user's profile", () => {
     let cache: InMemoryCache;
 
     beforeEach(() => {
@@ -358,8 +358,9 @@ describe('cache.ts', () => {
 
     const gql = require('graphql-tag').default;
 
+    // Every document selects the profile's `id`, so it is one entity two
+    // partial selections fill, and neither blanks the other.
     it('merges partial profile updates without losing fields', () => {
-      // UserProfile has keyFields: ['id'], so it requires an id field
       seedFragment(cache, {
         id: cache.identify({ __typename: 'User', id: 'u-1' }),
         fragment: gql`

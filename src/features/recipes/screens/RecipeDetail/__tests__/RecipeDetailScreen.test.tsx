@@ -12,6 +12,7 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
+  seedAccount,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
@@ -38,7 +39,6 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { hasTipFact } from '#hooks/settings/useFeatureHint';
 import { formatMonthDayYear } from '#utils/formatters/date';
-import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import {
   AddRecipeToFavoritesDocument,
@@ -137,7 +137,6 @@ async function openRecipe({
         recordMock(SavedRecipeFoldersDocument, { held: true }).mock,
         recordMock(RecipeMissingIngredientsDocument, { held: true }).mock,
         recordMock(MySavedRecipesDocument, { held: true }).mock,
-        recordMock(GetDietaryProfileDocument, { held: true }).mock,
         recordMock(MyFeatureFlagsDocument, {
           data: { me: { id: 'user-1', featureFlags: [] } },
         }).mock,
@@ -337,26 +336,15 @@ describe('cooking it', () => {
     const review = recordMock(MatchRecipeIngredientsToPantryDocument, {
       data: { matchRecipeIngredientsToPantry: [] },
     });
-    await openRecipe({
-      answers: [
-        cooked,
-        review,
-        recordMock(GetDietaryProfileDocument, {
-          data: {
-            me: {
-              __typename: 'User',
-              id: ME,
-              dietaryProfile: {
-                __typename: 'DietaryProfile',
-                id: 'profile-1',
-                cooksFor: 2,
-              },
-            },
-          },
-        }),
-      ],
+    seedAccount({
+      id: ME,
+      dietaryProfile: {
+        __typename: 'DietaryProfile',
+        id: 'profile-1',
+        cooksFor: 2,
+      },
     });
-    await log.landed(GetDietaryProfileDocument);
+    await openRecipe({ answers: [cooked, review] });
     const user = userEvent.setup();
 
     await user.press(screen.getByText(t('recipes.markCooked')));

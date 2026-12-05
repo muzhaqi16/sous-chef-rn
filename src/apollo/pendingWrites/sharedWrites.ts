@@ -1,34 +1,64 @@
-import { settingsFields } from '#apollo/utils/unitSystemAnswers';
+import type { OperationVariables } from '@apollo/client';
+import { dropUnitSystemAnswers } from '#apollo/utils/unitSystemAnswers';
+import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
+import {
+  accountPartMutator,
+  accountRowOrder,
+} from '#entities/user/accountWrites';
 import {
   CompleteOnboardingDocument,
   UpdateUserPreferencesDocument,
   UpdateUserProfileDocument,
 } from '#operations/auth/user.generated';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
-import { bindLocalWrite } from './bindLocalWrite';
-import { entityFields } from './entityFields';
-import type { RegisteredBinding } from './types';
+import { entityFieldsMutator } from '#replica/entityFieldsMutator';
+import { isRecord } from '#utils/isRecord';
+import { defineRowWrite, type RegisteredRowWrite } from './defineRowWrite';
 
-// The shared documents' local writes: sent from several features, the kit and
-// the auth service, so they belong to the kernel.
-export const updateUserPreferencesWrite = bindLocalWrite(
+const setsUnitSystem = ({ input }: OperationVariables): boolean =>
+  isRecord(input) &&
+  isRecord(input.regional) &&
+  input.regional.preferredUnitSystem !== undefined;
+
+// The account's writes: sent from several features, the kit and the auth
+// service, so they belong to the kernel. Each edits the account's row.
+export const updateUserPreferencesWrite = defineRowWrite(
   UpdateUserPreferencesDocument,
-  settingsFields,
+  {
+    ...accountRowOrder,
+    rows: accountPartMutator('settings', { answerStatesRow: true }),
+    // A picker's answers in the old unit system are Apollo's.
+    apollo: {
+      online: {
+        commit: (cache, { variables }) => {
+          if (setsUnitSystem(variables)) dropUnitSystemAnswers(cache);
+        },
+      },
+    },
+  },
 );
-export const updateNotificationPreferencesWrite = bindLocalWrite(
+export const updateNotificationPreferencesWrite = defineRowWrite(
   UpdateNotificationPreferencesDocument,
-  entityFields,
+  {
+    ...accountRowOrder,
+    rows: accountPartMutator('notificationPreferences', {
+      answerStatesRow: false,
+    }),
+  },
 );
-export const completeOnboardingWrite = bindLocalWrite(
+export const completeOnboardingWrite = defineRowWrite(
   CompleteOnboardingDocument,
-  entityFields,
+  { ...accountRowOrder, rows: entityFieldsMutator([ACCOUNT_TABLE]) },
 );
-export const updateUserProfileWrite = bindLocalWrite(
+export const updateUserProfileWrite = defineRowWrite(
   UpdateUserProfileDocument,
-  entityFields,
+  {
+    ...accountRowOrder,
+    rows: accountPartMutator('profile', { answerStatesRow: false }),
+  },
 );
 
-export const SHARED_LOCAL_WRITES: readonly RegisteredBinding[] = [
+export const SHARED_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updateUserPreferencesWrite,
   updateNotificationPreferencesWrite,
   completeOnboardingWrite,

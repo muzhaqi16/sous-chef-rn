@@ -1,0 +1,84 @@
+# The account's row as the local replica holds it: the feed's `User` root and
+# what sign-in lands before the first pull. Restrictions and brand lists are
+# rows of their own.
+fragment account_row on User {
+  id
+  email
+  displayName
+  emailVerified
+  role
+  canAccessDevTools
+  onBoarded
+  createdAt
+  defaultHomeId
+  profile {
+    id
+    firstName
+    lastName
+    displayName
+    bio
+    avatar
+    phone
+    dateOfBirth
+    gender
+    profileVisibility
+  }
+  settings {
+    id
+    theme
+    compactMode
+    showTutorials
+    shareUsageData
+    shareWithPartners
+    personalizedAds
+    preferredUnitSystem
+    deviceUnitSystem
+    language
+    timezone
+    preferredCurrency
+    storeMode
+    budgetAndPrices
+  }
+  notificationPreferences {
+    id
+    emailEnabled
+    pushEnabled
+    expirationNotifications
+    expirationNotificationFrequency
+    expirationDaysThreshold
+    lowStockAlerts
+    shoppingListUpdates
+    pantryChanges
+    recipeRecommendations
+    mealPlanReminders
+    cookingReminders
+    collaborationInvites
+    homeInvites
+    sharedListUpdates
+    weeklyDigest
+    monthlyReport
+    quietHoursEnabled
+    quietHoursStart
+    quietHoursEnd
+    quietHoursTimezone
+  }
+  dietaryProfile {
+    id
+    calorieTarget
+    proteinTarget
+    carbsTarget
+    fatTarget
+    cooksFor
+    religiousDiet
+    maxCookTimeMinutes
+  }
+}
+
+# The account's row, re-read whole for a change the account's feed does not
+# carry: what SYSTEM means follows the device's locale.
+query AccountRow {
+  me {
+    id
+    ...account_row
+  }
+}

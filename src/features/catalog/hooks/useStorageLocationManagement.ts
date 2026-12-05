@@ -2,10 +2,7 @@ import { toastService } from '#services/toastService';
 import { useDataState } from '#hooks/data/useDataState';
 import type { HeldLocation } from '#entities/storageLocation/heldLocations';
 import { useStorageLocationsRead } from './useStorageLocationsRead';
-import type {
-  LocationFieldsInputs,
-  RemoveLocationInputs,
-} from '#features/catalog/offline/localWrites';
+import type { LocationFieldsInputs } from '#features/catalog/offline/localWrites';
 import type { UpdateStorageLocationInput } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useCreateStorageLocation } from '#features/catalog/hooks/useCreateStorageLocation';
@@ -161,8 +158,7 @@ export function useStorageLocationManagement(homeId: string | undefined) {
   };
 
   const deleteLocation = async (id: string) => {
-    const inputs: RemoveLocationInputs = { homeId };
-    const settled = await remove.send({ input: { id } }, inputs);
+    const settled = await remove.send({ input: { id } });
     if (settled.failure) return false;
 
     toastService.success(t('success.storageLocationDeleted'));

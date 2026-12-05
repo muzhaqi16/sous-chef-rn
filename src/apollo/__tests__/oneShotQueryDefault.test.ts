@@ -33,8 +33,6 @@ const NETWORK_ONLY_CALLERS: Record<string, string> = {
     'a page is never answered from the list the cache already merged',
   'features/mealPlan/hooks/useGenerateShoppingList.ts':
     'picks up ingredient links a server job wrote after the plan was cached',
-  'features/auth/hooks/useVerifyEmail.ts':
-    "confirms the signed-in account's verification, which the cache holds stale",
   'services/biometric/deviceCredential.ts':
     'device credentials must not be read stale',
   'apollo/offlineQueue/queueManager.ts':
@@ -43,8 +41,6 @@ const NETWORK_ONLY_CALLERS: Record<string, string> = {
     'a time-to-live refresh; a cached answer must not be stamped fresh',
   'features/catalog/hooks/useUnitAutocomplete.ts':
     'a time-to-live refresh; a cached answer must not be stamped fresh',
-  'apollo/utils/unitSystemAnswers.ts':
-    'what SYSTEM means after a locale change; the cached answer is the old one',
   'features/recipes/hooks/useRecipeIngredientMatching.ts':
     "a cook's rows past its answer's page, while it is still the recipe's newest log",
 };

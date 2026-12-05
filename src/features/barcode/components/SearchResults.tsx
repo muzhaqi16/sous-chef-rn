@@ -150,7 +150,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
   const household = useProductDietaryAlerts(item.id);
   const origin = useProductOrigin(item.id, item.brandParentName);
   // Mounted per scan: a second read of the same lists asks nothing.
-  const brandLists = useBrandLists({ fetchPolicy: 'cache-first' });
+  const brandLists = useBrandLists();
   // The scanned barcode's own brand: the one a list matches on a scan.
   const scannedBrand =
     item.brandId && item.brandName

@@ -1,19 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { requirePlatform } from '#platform/install';
-import {
-  skipToken,
-  useApolloClient,
-  useMutation,
-  useQuery,
-} from '@apollo/client/react';
-import {
-  GetNotificationPreferencesDocument,
-  UpdateNotificationPreferencesDocument,
-} from '#operations/user/user.generated';
-import {
-  GetUserSettingsDocument,
-  UpdateUserPreferencesDocument,
-} from '#operations/auth/user.generated';
+import { useApolloClient, useMutation } from '@apollo/client/react';
+import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
+import { useAccountRow } from '#entities/user/accountRow';
 import { useUser } from '#store/useAppStore';
 import { applyAccountSettings } from '#hooks/settings/useUpdateSettings';
 import { getDeviceTimezone } from '#features/notifications/utils/quietHours';
@@ -54,17 +44,8 @@ export const useDeviceTimezoneSync = (): void => {
   const user = useUser();
   const client = useApolloClient();
 
-  // cache-first: the reconciliation is background work and the persisted cache
-  // already holds both on any launch that could need them, so it must not add
-  // a network leg to startup.
-  const { data } = useQuery(
-    GetNotificationPreferencesDocument,
-    user?.id ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
-  const { data: settingsData } = useQuery(
-    GetUserSettingsDocument,
-    user?.id ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
+  const userId = user?.id;
+  const account = useAccountRow(userId ?? null);
   const [updatePreferences] = useMutation(
     UpdateNotificationPreferencesDocument,
     { context: { localFirst: true } },
@@ -73,10 +54,10 @@ export const useDeviceTimezoneSync = (): void => {
     context: { localFirst: true },
   });
 
-  const preferences = data?.me?.notificationPreferences;
+  const preferences = account?.notificationPreferences;
   const preferencesId = preferences?.id;
   const quietHoursTimezone = preferences?.quietHoursTimezone;
-  const settings = settingsData?.me?.settings;
+  const settings = account?.settings;
   const settingsId = settings?.id;
   const settingsTimezone = settings?.timezone;
 
@@ -108,7 +89,7 @@ export const useDeviceTimezoneSync = (): void => {
       () =>
         applySettingsUpdate({
           cache: client.cache,
-          entity: { __typename: 'NotificationPreferences', id: preferencesId },
+          userId,
           updates,
           mutate: updatePreferences,
         }),
@@ -119,11 +100,12 @@ export const useDeviceTimezoneSync = (): void => {
     preferencesId,
     quietHoursTimezone,
     updatePreferences,
+    userId,
   ]);
 
   useEffect(() => {
-    // No settings row yet: the first settings write creates one, and the
-    // region-currency default reads "no row" as a currency never chosen.
+    // No settings on the account yet: the first settings write makes them, and
+    // the region-currency default reads none as a currency never chosen.
     if (!deviceTimezone || !settingsId) return;
     writeZoneOnce(
       settingsAttemptedFor,

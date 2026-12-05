@@ -29,10 +29,10 @@ import { createHash } from 'crypto';
  *
  * Re-record by running this test: the failure message prints the new hash.
  */
-// Lists, pantries, homes, meal plans and templates are rows: their policies
-// are gone but a line's purchase. `shape-10` purges every blob written before
+// Lists, pantries, homes, meal plans, templates and the account are rows:
+// their policies are gone but a line's purchase. `shape-10` purges every blob written before
 // the cutover, and no build has shipped since.
-const REVIEWED_CACHE_POLICY_HASH = '0608f6a16cc0794d';
+const REVIEWED_CACHE_POLICY_HASH = '0b1a5c8299165f5c';
 
 const FEATURES = join('src', 'features');
 

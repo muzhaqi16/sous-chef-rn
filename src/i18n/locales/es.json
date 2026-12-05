@@ -697,8 +697,6 @@
     "failedBody": "Algo salió mal al subir tu imagen. Inténtalo de nuevo.",
     "invalidTypeBody": "Selecciona un archivo de imagen JPEG, PNG o WebP.",
     "profileTooLargeBody": "La imagen es demasiado grande. Las imágenes de perfil deben pesar menos de {{size}} MB.",
-    "updateFailedTitle": "Error al actualizar",
-    "avatarUpdateFailedBody": "No se pudo actualizar el avatar del perfil",
     "itemImageUpdateFailedBody": "No se pudo actualizar la imagen del artículo",
     "itemTooLargeBody": "La imagen es demasiado grande. Las fotos de artículos deben pesar menos de {{size}} MB.",
     "unreadableBody": "No pudimos leer ese archivo de imagen. Prueba con otro.",

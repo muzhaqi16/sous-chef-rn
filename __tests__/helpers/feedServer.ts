@@ -21,6 +21,10 @@ import {
   MealPlanFeedChangesDocument,
   MealPlanFeedSnapshotDocument,
 } from '#features/mealPlan/offline/mealPlanFeed.generated';
+import {
+  UserFeedChangesDocument,
+  UserFeedSnapshotDocument,
+} from '#features/profile/offline/userFeed.generated';
 import { completeMockedResponse } from './apolloMockProvider';
 
 /**
@@ -78,6 +82,8 @@ export interface Server {
   homeSnapshot: (input: SnapshotInput['input']) => unknown;
   planPull: (input: PullInput['input']) => unknown;
   planSnapshot: (input: SnapshotInput['input']) => unknown;
+  accountPull: (input: PullInput['input']) => unknown;
+  accountSnapshot: (input: SnapshotInput['input']) => unknown;
 }
 
 export const listed = (scopes: readonly Scope[], hasNextPage = false) => ({
@@ -176,6 +182,13 @@ export function clientOver(server: Partial<Server>): ApolloClient {
           return (server.planSnapshot ?? (() => wholeList([])))(input);
         },
       ),
+      mock(UserFeedChangesDocument as never, ({ input }: PullInput) =>
+        (server.accountPull ?? (() => pulled([])))(input),
+      ),
+      mock(UserFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
+        snapshots.push(input);
+        return (server.accountSnapshot ?? (() => wholeList([])))(input);
+      }),
     ]),
   });
 }

@@ -20,6 +20,7 @@ import {
   ROW_MUTATORS,
 } from '#apollo/pendingWrites/localWriteRegistry';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
 
 /**
  * A row the replica holds has one copy. A document whose answer lands in
@@ -29,9 +30,13 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
  *
  * Row-tier documents are exempt: the feed's (the tables are made from them),
  * the replica's writes (sent `no-cache`, landing through their mutators) and
- * the conflict reads (sent raw, landing through `landRead`). So is what an
- * invite names: the invitee does not reach that home or list, so no row of it
- * is held.
+ * what is sent raw (`rawQuery`: the conflict reads, the account's re-read),
+ * landing on the rows. So is what an invite names: the invitee does not reach
+ * that home or list, so no row of it is held.
+ *
+ * The account's table holds one `User`, the viewer's, whom a document reads as
+ * `me`. A `User` anywhere else (an author, a member, a reviewer) is a person
+ * the replica holds no row of.
  */
 const { operationGlobs } = require('../../scripts/lib/sourceRoots.js') as {
   operationGlobs: () => string[];
@@ -73,8 +78,23 @@ const feedOperations = (): string[] => {
   return scopes.flatMap(scope => scope.operations);
 };
 
+/** Documents a production file sends raw by name: never answered into the cache. */
+const rawSends = (): string[] =>
+  globSync('src/**/*.{ts,tsx}')
+    .filter(file => !/__tests__|\.test\.|\.generated\./.test(file))
+    .flatMap(file => [
+      ...readFileSync(file, 'utf8').matchAll(
+        /\brawQuery\(\s*\w+,\s*([A-Z]\w*)Document\b/g,
+      ),
+    ])
+    .map(([, name = '']) => name);
+
+const VIEWER = ACCOUNT_TABLE.typename;
+const VIEWER_READ = 'Query.me';
+
 const ROW_TIER = new Set([
   ...feedOperations(),
+  ...rawSends(),
   ...Object.keys(ROW_MUTATORS),
   ...Object.values(LOCAL_WRITES).flatMap(({ conflict }) =>
     conflict ? [operationNameOf(conflict.query)] : [],
@@ -154,16 +174,26 @@ function rowFieldsSelected(
 ): string | null {
   const found = new Set<string>();
   const typeInfo = new TypeInfo(SCHEMA);
+  // `Parent.field` for each field the walk is inside, the innermost last.
+  const owners: string[] = [];
   visit(
     withFragments(operation),
     visitWithTypeInfo(typeInfo, {
-      Field(node) {
-        return INVITED_SCOPES.has(node.name.value) ? false : undefined;
+      Field: {
+        enter(node) {
+          if (INVITED_SCOPES.has(node.name.value)) return false;
+          owners.push(`${typeInfo.getParentType()?.name}.${node.name.value}`);
+          return undefined;
+        },
+        leave() {
+          owners.pop();
+        },
       },
       SelectionSet(node) {
         const type = getNamedType(typeInfo.getType());
         const columns = type && ROW_FIELDS.get(type.name);
         if (!type || !columns) return;
+        if (type.name === VIEWER && owners.at(-1) !== VIEWER_READ) return;
         for (const field of fieldsOf(node)) {
           if (!KEYS.has(field) && columns.has(field)) {
             found.add(`${type.name}.${field}`);
@@ -190,6 +220,7 @@ describe('a document answered into the cache', () => {
     expect(ROW_FIELDS.get('ShoppingListItem')?.has('itemName')).toBe(true);
     expect(ROW_TIER.has('ListFeedSnapshot')).toBe(true);
     expect(ROW_TIER.has('PantryItemForConflict')).toBe(true);
+    expect(ROW_TIER.has('AccountRow')).toBe(true);
     expect(OPERATIONS.length).toBeGreaterThan(100);
   });
 
@@ -200,6 +231,16 @@ describe('a document answered into the cache', () => {
 
     expect(rowFieldsSelected({ ...probe, file: 'probe.graphql' })).toBe(
       'ProbeInvite (probe.graphql): PantryItem.itemName',
+    );
+  });
+
+  it("checks the viewer's row where a document reads it as `me`, and no other `User`", () => {
+    const probe = parse(
+      'query ProbeViewer($id: ID!) { me { id emailVerified } recipe(id: $id) { id createdBy { id displayName } } }',
+    ).definitions[0] as OperationDefinitionNode;
+
+    expect(rowFieldsSelected({ ...probe, file: 'probe.graphql' })).toBe(
+      'ProbeViewer (probe.graphql): User.emailVerified',
     );
   });
 

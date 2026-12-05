@@ -82,6 +82,25 @@ export function heldUnder(
   return [...new Set([...held, ...shadowed])].map(id => ({ table, id }));
 }
 
+/**
+ * Every row `tables` hold, with the rows a pending write took away whose
+ * server copy the shadow keeps: a scope that is the whole of its tables.
+ */
+export function heldIn(
+  store: RowStore,
+  tables: readonly RowTable<unknown, unknown>[],
+): RowKey[] {
+  return tables.flatMap(({ name: table }) => {
+    const held = store
+      .read(`SELECT id FROM ${table}`)
+      .map(({ id }) => String(id));
+    const shadowed = store
+      .read('SELECT id FROM row_shadow WHERE table_name = ?', [table])
+      .map(({ id }) => String(id));
+    return [...new Set([...held, ...shadowed])].map(id => ({ table, id }));
+  });
+}
+
 function pageOf(
   spec: RowFeedSpec,
   rows: RowWrites,

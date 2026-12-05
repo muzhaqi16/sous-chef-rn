@@ -175,7 +175,7 @@ function renderForm({
   system = UnitSystem.Metric,
   onSuccess,
 }: Render = {}) {
-  writeUnitSystemSettings(cache, system, system);
+  writeUnitSystemSettings(system, system);
   if (stack) landStack(stack);
   landPantry({
     id: 'p1',

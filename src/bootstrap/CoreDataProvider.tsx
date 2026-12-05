@@ -6,9 +6,7 @@ import {
 } from './useOfflineTabPreloading';
 import { useNotificationsOnLaunch } from '#features/notifications/hooks/useNotificationsOnLaunch';
 import { useUpdateUser, useUser } from '#store/useAppStore';
-import { skipToken, useQuery } from '@apollo/client/react';
-import { GetUserProfileDocument } from '#operations/auth/user.generated';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { useAccountRow } from '#entities/user/accountRow';
 import { useBudgetAndPricesCarryOver } from '#features/profile/hooks/useBudgetAndPricesCarryOver';
 import { usePricePrompt } from '#features/shoppingList/hooks/usePricePrompt';
 import { useSettingsMirror } from './useSettingsMirror';
@@ -50,17 +48,10 @@ export const CoreDataProvider: React.FC<CoreDataProviderProps> = ({
   useBudgetAndPricesCarryOver();
   usePricePrompt();
 
-  // Fetch profile on every app load to keep Zustand store in sync
-  // (e.g., profilePicture is only set at login/register and goes stale).
-  // First mount fires the network once; subsequent re-renders read cache only.
-  const { data: profileData, error: profileError } = useQuery(
-    GetUserProfileDocument,
-    !user ? skipToken : { notifyOnNetworkStatusChange: false },
-  );
-  useApolloErrorLogger(GetUserProfileDocument, profileError);
-
+  // The store's copy of the profile follows the account's row, which the feed
+  // keeps current (a picture changed on another device included).
+  const profile = useAccountRow(user?.id ?? null)?.profile;
   useEffect(() => {
-    const profile = profileData?.me?.profile;
     if (profile) {
       updateUser({
         firstName: profile.firstName ?? undefined,
@@ -69,7 +60,7 @@ export const CoreDataProvider: React.FC<CoreDataProviderProps> = ({
         profilePicture: profile.avatar ?? undefined,
       });
     }
-  }, [profileData, updateUser]);
+  }, [profile, updateUser]);
 
   // Return children immediately - preloading happens in background
   return <>{children}</>;

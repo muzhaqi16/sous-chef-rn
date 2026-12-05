@@ -1,7 +1,0 @@
-# The account's default home, which sign-in (`LoginUser`), the settings read
-# and `MarkHomeAsDefault`'s answer state. A home's own default flag is the
-# reader's, so the replica derives it from this.
-fragment useDefaultHomeId_user on User {
-  id
-  defaultHomeId
-}

@@ -95,6 +95,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
   attachReplicaForSeeds,
+  holdScopes,
   landSeededRows,
   type CompleteRow,
   type SeedScope,
@@ -102,6 +103,8 @@ import {
 import { ListFeedChangesDocument } from '#features/shoppingList/offline/listFeed.generated';
 import { PantryReplicaChangesDocument } from '#features/pantry/offline/pantryReplica.generated';
 import { HomeReplicaChangesDocument } from '#features/home/offline/homeReplica.generated';
+import { UserFeedChangesDocument } from '#features/profile/offline/userFeed.generated';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 
 /**
  * Centralized Apollo testing helper. Every test mounts under Apollo's
@@ -1714,6 +1717,7 @@ const FEED_OF: Record<SeedScope, DocumentNode> = {
   list: ListFeedChangesDocument,
   pantry: PantryReplicaChangesDocument,
   home: HomeReplicaChangesDocument,
+  account: UserFeedChangesDocument,
 };
 
 /**
@@ -1819,6 +1823,20 @@ export function seedFragment<
  */
 export function landListSeed(data: unknown): void {
   landSeededRows(data, completeRow);
+}
+
+/**
+ * The signed-in account's row as its feed lands it, completed from the SDL, so
+ * a seed states only what its test reads; `held` also marks the account read
+ * whole, as its feed's first snapshot does. Its restrictions and brand lists
+ * land the same way through {@link landListSeed}.
+ */
+export function seedAccount(
+  user: Record<string, unknown> & { id: string },
+  { held = true }: { held?: boolean } = {},
+): void {
+  landSeededRows({ __typename: 'User', ...user }, completeRow);
+  if (held) holdScopes(SyncScopeKind.User, [user.id]);
 }
 
 /**

@@ -1,9 +1,6 @@
 import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import { makeCache } from '#apollo/cache';
-import {
-  PendingWrites,
-  referenceReaderOf,
-} from '#apollo/pendingWrites/pendingWrites';
+import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
@@ -19,102 +16,85 @@ import { CreateHomeDocument } from '#operations/home/home.generated';
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf } from '#replica/rowTables';
 import { RowWrites } from '#replica/rowWrites';
+import { completeSeed, seedAccount } from '#/test-utils/apolloMockProvider';
 import {
-  completeSeed,
-  seedFragment,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { heldAccountRow } from '#entities/user/accountRow';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
-import { UseDefaultHomeId_UserFragmentDoc } from '../../hooks/useDefaultHomeId.generated';
-import {
-  HOME_ROW_WRITES,
-  markDefaultHome,
-  type MarkDefaultHomeInputs,
-} from '../localWrites';
-
-/** The account's default home, as the user's record holds it. */
-function setup(defaultHomeId: string | null = 'home-A') {
-  const cache = makeCache();
-  seedFragment(cache, {
-    fragment: UseDefaultHomeId_UserFragmentDoc,
-    fragmentName: 'useDefaultHomeId_user',
-    data: { __typename: 'User', id: 'user-1', defaultHomeId },
-  });
-  const table = { MarkHomeAsDefault: markDefaultHome };
-  return { cache, writes: new PendingWrites(cache, table) };
-}
-
-type Setup = ReturnType<typeof setup>;
-
-const accountDefault = ({ cache }: Setup, optimistic = true) =>
-  cache.readFragment({
-    fragment: UseDefaultHomeId_UserFragmentDoc,
-    fragmentName: 'useDefaultHomeId_user',
-    from: { __typename: 'User', id: 'user-1' },
-    optimistic,
-  })?.defaultHomeId;
-
-/** The server answers: Apollo writes it to the root, then the write commits. */
-function answered(
-  { cache, writes }: Setup,
-  { id, document, variables }: PendingWrite,
-  data: Record<string, unknown>,
-): void {
-  const stated = completeSeed(document, variables, data);
-  seedQuery(cache, {
-    id: 'ROOT_MUTATION',
-    query: document,
-    variables,
-    data: stated,
-  });
-  writes.confirm(id, stated);
-  writes.rebuild();
-}
-
-const markDefault = ({ writes }: Setup, homeId: string) => {
-  const inputs: MarkDefaultHomeInputs = { homeId, userId: 'user-1' };
-  return writes.begin(
-    MarkHomeAsDefaultDocument,
-    { input: { id: homeId } },
-    inputs,
-  );
-};
+import { HOME_ROW_WRITES, type MarkDefaultHomeInputs } from '../localWrites';
 
 describe('marking a home as the default', () => {
-  it("moves the account's default at once, leaving the server data as it was", () => {
-    const screen = setup();
+  let sent = 0;
 
-    markDefault(screen, 'home-B');
-    screen.writes.rebuild();
+  beforeEach(() => {
+    openReplicaForSeeds();
+    seedAccount({ id: 'user-1', defaultHomeId: 'home-A' });
+  });
 
-    expect(accountDefault(screen)).toBe('home-B');
-    expect(accountDefault(screen, false)).toBe('home-A');
+  afterEach(() => {
+    dropReplicaForSeeds();
+  });
+
+  const writes = () => {
+    const held = heldReplicaWrites();
+    if (!held) throw new Error('the replica is open');
+    return held;
+  };
+
+  /** The account's default as it shows, and as the server last stated it. */
+  const shown = () => heldAccountRow('user-1')?.defaultHomeId;
+  const stated = () => writes().heldRow('user-1', 'User')?.defaultHomeId;
+
+  const markDefault = (homeId: string): PendingWrite => {
+    sent += 1;
+    const inputs: MarkDefaultHomeInputs = { homeId, userId: 'user-1' };
+    const write: PendingWrite = {
+      id: `mark-${sent}`,
+      operationName: operationNameOf(MarkHomeAsDefaultDocument),
+      document: MarkHomeAsDefaultDocument,
+      variables: { input: { id: homeId } },
+      inputs,
+    };
+    writes().begin(write);
+    return write;
+  };
+
+  it("moves the account's default at once, leaving the server's copy as it was", () => {
+    markDefault('home-B');
+
+    expect(shown()).toBe('home-B');
+    expect(stated()).toBe('home-A');
   });
 
   it('puts the default back when refused', () => {
-    const screen = setup();
+    writes().refuse(markDefault('home-B').id);
 
-    screen.writes.drop(markDefault(screen, 'home-B').id);
-
-    expect(accountDefault(screen)).toBe('home-A');
+    expect(shown()).toBe('home-A');
   });
 
   it('settles on the default its answer states', () => {
-    const screen = setup();
+    const { id, document, variables } = markDefault('home-B');
 
-    answered(screen, markDefault(screen, 'home-B'), {
-      markHomeAsDefault: {
-        __typename: 'MarkHomeAsDefaultPayload',
-        settings: {
-          __typename: 'UserSettings',
-          id: 'settings-1',
-          user: { __typename: 'User', id: 'user-1', defaultHomeId: 'home-B' },
+    writes().confirm(
+      id,
+      completeSeed(document, variables, {
+        markHomeAsDefault: {
+          __typename: 'MarkHomeAsDefaultPayload',
+          settings: {
+            __typename: 'UserSettings',
+            id: 'settings-1',
+            user: { __typename: 'User', id: 'user-1', defaultHomeId: 'home-B' },
+          },
+          defaultPantry: null,
         },
-        defaultPantry: null,
-      },
-    });
+      }),
+    );
 
-    expect(accountDefault(screen, false)).toBe('home-B');
+    expect(shown()).toBe('home-B');
+    expect(stated()).toBe('home-B');
   });
 });
 

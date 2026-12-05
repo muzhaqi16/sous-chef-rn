@@ -77,10 +77,7 @@ function answeredEntities(type: GraphQLNamedType, depth = 0): string[] {
 }
 
 /** Writes answering with a held row they do not change, each with its reason. */
-const ANSWERS_A_ROW_IT_LEAVES: Record<string, string> = {
-  MarkHomeAsDefault:
-    "the default home is the account's setting; the home's default pantry comes back for the caller to select",
-};
+const ANSWERS_A_ROW_IT_LEAVES: Record<string, string> = {};
 
 /** Each write's held row types, by what its result answers with. */
 const heldAnswers = () => {

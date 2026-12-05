@@ -697,8 +697,6 @@
     "failedBody": "Diçka shkoi keq gjatë ngarkimit të imazhit. Provo përsëri.",
     "invalidTypeBody": "Zgjidh një skedar imazhi JPEG, PNG ose WebP.",
     "profileTooLargeBody": "Imazhi është shumë i madh. Imazhet e profilit duhet të jenë nën {{size}}MB.",
-    "updateFailedTitle": "Përditësimi dështoi",
-    "avatarUpdateFailedBody": "Nuk u përditësua dot avatari i profilit",
     "itemImageUpdateFailedBody": "Nuk u përditësua dot imazhi i artikullit",
     "itemTooLargeBody": "Imazhi është shumë i madh. Fotot e artikujve duhet të jenë nën {{size}} MB.",
     "unreadableBody": "Nuk arritëm ta lexojmë atë skedar imazhi. Provo një tjetër.",

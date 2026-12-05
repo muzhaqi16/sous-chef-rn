@@ -28,7 +28,7 @@ const isProfileVisibility = (value: string): value is ProfileVisibility =>
 
 export const PersonalInformationScreen: React.FC = () => {
   const { t } = useTranslation();
-  const { profile, loading, error, refetch } = useProfileData();
+  const { profile, loading, refetch } = useProfileData();
   const user = useUser();
   // A refused write reverts and is alerted inside the hook.
   const { updateProfile } = useUpdateProfile(profile);
@@ -38,7 +38,6 @@ export const PersonalInformationScreen: React.FC = () => {
   // blank fields whose edits go nowhere.
   const dataState = useDataState({
     loading,
-    error,
     hasResult: profile !== null,
     isEmpty: false,
   });

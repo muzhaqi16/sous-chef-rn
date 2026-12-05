@@ -3,7 +3,6 @@
  * answers land as rows, so none has a `commit`.
  */
 import { eq } from 'drizzle-orm';
-import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
@@ -33,8 +32,11 @@ import {
   type MealTemplateItemInput,
 } from '#graphql/generated/schemaTypes';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
-import type { RowTable } from '#replica/rowTables';
-import type { RowKey, RowMutator, RowRead } from '#replica/rowWrites';
+import {
+  deleteRow,
+  deleteWithChildren,
+} from '#apollo/pendingWrites/rowRemovals';
+import type { RowMutator } from '#replica/rowWrites';
 import {
   CreateMealPlanDocument,
   CreateMealPlanItemDocument,
@@ -212,55 +214,6 @@ const createTemplateItemRows: RowMutator<CreateTemplateItemInputs> = {
     edit.put(MEAL_TEMPLATE_ITEM_TABLE, templateItemRow(item.templateId, item));
   },
 };
-
-/** A parent's id and its children's, as the device holds them when the delete is made. */
-type ChildIds = { childIds?: readonly string[] };
-
-/**
- * A delete of a parent row and its children: the children's ids are taken as
- * it is made, so the answer, which names only the parent, takes them all away.
- */
-const deleteWithChildren = (
-  parent: RowTable<unknown, unknown>,
-  child: RowTable<unknown, unknown>,
-  childrenOf: (read: RowRead, parentId: string) => string[],
-): RowMutator<ChildIds> => {
-  return {
-    captures: ['childIds'],
-    capture: (read, variables) => {
-      const id = inputIdOf(variables);
-      return id ? { childIds: childrenOf(read, id) } : {};
-    },
-    apply: (edit, { variables }) => {
-      const id = inputIdOf(variables);
-      if (!id) return;
-      childrenOf(edit, id).forEach(childId => edit.remove(child, childId));
-      edit.remove(parent, id);
-    },
-    removes: ({ variables, inputs: { childIds = [] } }) => {
-      const id = inputIdOf(variables);
-      if (!id) return [];
-      return [
-        { table: parent.name, id },
-        ...childIds.map(
-          (childId): RowKey => ({ table: child.name, id: childId }),
-        ),
-      ];
-    },
-  };
-};
-
-/** A delete of one row, which its answer names by key alone. */
-const deleteRow = (table: RowTable<unknown, unknown>): RowMutator => ({
-  apply: (edit, { variables }) => {
-    const id = inputIdOf(variables);
-    if (id) edit.remove(table, id);
-  },
-  removes: ({ variables }) => {
-    const id = inputIdOf(variables);
-    return id ? [{ table: table.name, id }] : [];
-  },
-});
 
 export const createMealPlanWrite = defineRowWrite(CreateMealPlanDocument, {
   rows: createPlanRows,

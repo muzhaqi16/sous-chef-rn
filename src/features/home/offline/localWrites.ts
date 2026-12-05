@@ -2,10 +2,8 @@
  * What each home write changes on the device: a home's in the replica's rows,
  * the account's default home as a pending layer in Apollo's cache.
  */
-import type { LocalWrite } from '#apollo/pendingWrites/types';
 import type { CreateHomeInput } from '#graphql/generated/schemaTypes';
 import type { HomeCreator } from '#features/home/cache/optimisticHome';
-import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
@@ -38,7 +36,8 @@ import {
 import { placeholderMembershipId } from '../cache/optimisticHome';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
-import { UseDefaultHomeId_UserFragmentDoc } from '../hooks/useDefaultHomeId.generated';
+import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
+import { accountRowOrder } from '#entities/user/accountWrites';
 
 export type CreateHomeInputs = {
   home: CreateHomeInput & { id: string };
@@ -53,20 +52,18 @@ export type MarkDefaultHomeInputs = {
   userId?: string;
 };
 
-export const markDefaultHome: LocalWrite<MarkDefaultHomeInputs> = {
-  apply(cache, { inputs: { homeId, userId } }) {
-    if (!userId) return;
-    cache.writeFragment({
-      fragment: UseDefaultHomeId_UserFragmentDoc,
-      data: { __typename: 'User', id: userId, defaultHomeId: homeId },
-    });
+// The default home is the person's setting, not a home's column.
+const markDefaultHome: RowMutator<MarkDefaultHomeInputs> = {
+  apply: (edit, { inputs: { homeId, userId } }) => {
+    if (userId && edit.read(ACCOUNT_TABLE, userId)) {
+      edit.patch(ACCOUNT_TABLE, userId, { defaultHomeId: homeId });
+    }
   },
 };
 
-// The default home is the person's setting, not a home's column.
-export const markHomeAsDefaultWrite = bindLocalWrite(
+export const markHomeAsDefaultWrite = defineRowWrite(
   MarkHomeAsDefaultDocument,
-  markDefaultHome,
+  { ...accountRowOrder, rows: markDefaultHome },
 );
 
 /** A home a create makes and its creator's membership, whole, taken as it is made. */
@@ -162,4 +159,5 @@ export const updateHomeWrite = defineRowWrite(UpdateHomeDocument, {
 export const HOME_ROW_WRITES: readonly RegisteredRowWrite[] = [
   createHomeWrite,
   updateHomeWrite,
+  markHomeAsDefaultWrite,
 ];

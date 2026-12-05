@@ -245,7 +245,7 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   subject can change while skipped checks `result.variables` first. Probe:
   `useShoppingListItemsQuery.test.ts`.
 - **`returnPartialData: false`: `!data` means the read was INCOMPLETE**, so every
-  writer writes the full shape its reader selects (`userProfileCompleteness.test.ts`). Probe: `loadingOnMount.library.test.ts`.
+  writer writes the full shape its reader selects. Probe: `loadingOnMount.library.test.ts`.
 - **A read in flight never undoes a local-first write** (`localWritePrecedenceLink`):
   the write answers it from the cache and its late answer lands under the write's
   layer, so no hook refetches for this. Probe: `inflightReadVsLocalWrite.test.ts`.

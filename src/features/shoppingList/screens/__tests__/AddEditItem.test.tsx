@@ -116,7 +116,7 @@ function renderForm({
   initialItemName,
 }: Open = {}) {
   const cache = makeCache();
-  writeUnitSystemSettings(cache, UnitSystem.Metric, UnitSystem.Metric);
+  writeUnitSystemSettings(UnitSystem.Metric, UnitSystem.Metric);
   landLists([{ __typename: 'ShoppingList', id: 'sl1' }]);
   if (line && held) landLines('sl1', [line]);
   // The form's writes show in the rows, as on the device.

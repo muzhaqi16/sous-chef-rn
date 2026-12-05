@@ -14,6 +14,18 @@ import { lineChoice } from '../../__tests__/helpers/receiptFixtures';
 import { receiptsTestIDs } from '../../testIDs';
 import { ReceiptReviewScreen } from '../ReceiptReviewScreen';
 import { ReceiptFlowExitsProvider } from '../receiptFlowExits';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+beforeEach(() => {
+  openReplicaForSeeds();
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
+});
 
 // Its midnight timer re-arms itself, so a mounted watch never drains.
 jest.mock('#hooks/app/useToday', () => ({
@@ -199,7 +211,7 @@ describe('ReceiptReviewScreen rows', () => {
   // system the reader keeps (unified-stock-model, quantity-display).
   it('keeps a weighed line as printed for a metric user', () => {
     const cache = makeCache();
-    writeUnitSystemSettings(cache, UnitSystem.Metric, UnitSystem.Imperial);
+    writeUnitSystemSettings(UnitSystem.Metric, UnitSystem.Imperial);
     mockRows = [
       row({
         printed: 'BANANAS',

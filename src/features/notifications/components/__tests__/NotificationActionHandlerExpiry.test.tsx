@@ -46,6 +46,8 @@ jest.mock('#store/useAppStore', () => ({
   useAppStore: <T,>(
     selector: (state: { setHomeAndPantry: jest.Mock }) => T,
   ): T => selector({ setHomeAndPantry: jest.fn() }),
+  // No account is held, so amounts read in the device's own system.
+  useUser: () => null,
 }));
 jest.mock(
   '#features/notifications/components/InvitationAcceptanceModal',

@@ -160,4 +160,45 @@ export const REPLICA_SCOPES = [
       },
     ],
   },
+  {
+    name: 'account',
+    // An entity's: settings, sign-in, profile, notifications and home write it.
+    out: ['src', 'entities', 'user', 'accountRows.generated.ts'],
+    operations: ['UserFeedChanges', 'UserFeedSnapshot'],
+    tablesConstant: 'ACCOUNT_ROW_TABLES',
+    tables: [
+      {
+        table: 'account',
+        typename: 'User',
+        constant: 'ACCOUNT_TABLE',
+        rowType: 'AccountRow',
+        lifted: [],
+        indexes: [],
+      },
+      {
+        table: 'dietary_restriction',
+        typename: 'DietaryRestriction',
+        constant: 'DIETARY_RESTRICTION_TABLE',
+        rowType: 'DietaryRestrictionRow',
+        lifted: [],
+        indexes: [],
+      },
+      {
+        table: 'brand_list',
+        typename: 'BrandList',
+        constant: 'BRAND_LIST_TABLE',
+        rowType: 'BrandListRow',
+        lifted: [],
+        indexes: [],
+      },
+      {
+        table: 'brand_list_entry',
+        typename: 'BrandListEntry',
+        constant: 'BRAND_LIST_ENTRY_TABLE',
+        rowType: 'BrandListEntryRow',
+        lifted: [],
+        indexes: [['brandListId']],
+      },
+    ],
+  },
 ];

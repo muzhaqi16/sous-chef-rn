@@ -178,29 +178,6 @@ describe('entity merges', () => {
       ],
       { notes: 'Oat', version: 2 },
     ],
-    [
-      'User.profile merges a partial profile field-wise',
-      'User',
-      [
-        [
-          'profile { displayName avatar }',
-          {
-            profile: {
-              __typename: 'UserProfile',
-              displayName: 'John',
-              avatar: 'avatar.jpg',
-            },
-          },
-        ],
-        [
-          'profile { displayName }',
-          {
-            profile: { __typename: 'UserProfile', displayName: 'John Updated' },
-          },
-        ],
-      ],
-      { profile: { displayName: 'John Updated', avatar: 'avatar.jpg' } },
-    ],
   ])('%s', (_name, typename, writes, expected) => {
     expect(afterWrites(typename, writes)).toMatchObject(expected);
   });

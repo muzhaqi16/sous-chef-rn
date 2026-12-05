@@ -73,9 +73,7 @@ export const CreateMealPlanScreen: React.FC = () => {
   const { createPlanFromTemplate, creatingFromTemplate } =
     useMealTemplateActions();
   const { homes } = useHomeQuery();
-  const { profile: dietaryProfile } = useDietaryProfile({
-    fetchPolicy: 'cache-first',
-  });
+  const { profile: dietaryProfile } = useDietaryProfile();
   const selectedHomeId = useSelectedHomeId();
   // A new plan's budget is in the account's currency.
   const currency = usePreferredCurrency();

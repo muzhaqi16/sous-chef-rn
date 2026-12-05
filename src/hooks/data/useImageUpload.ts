@@ -14,7 +14,6 @@ import {
   ConfirmProfileImageUploadDocument,
   ConfirmItemImageUploadDocument,
 } from '#operations/image/imageUpload.generated';
-import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { ImageUploadPurpose } from '#graphql/generated/schemaTypes';
 import { toImagePerspective } from '#utils/imageUtils';
 import {
@@ -36,7 +35,6 @@ import type { Translate } from '#i18n/types';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import type { ImageFile } from '#types/media';
 import { requirePlatform } from '#platform/install';
-import { settleMutation } from '#apollo/utils/settleMutation';
 
 /**
  * An upload failure whose message is already localized and safe to show. Used
@@ -160,7 +158,6 @@ export const useImageUpload = () => {
   const [createUploadUrl] = useMutation(CreateImageUploadUrlDocument);
   const [confirmProfileUpload] = useMutation(ConfirmProfileImageUploadDocument);
   const [confirmItemUpload] = useMutation(ConfirmItemImageUploadDocument);
-  const [updateProfile] = useMutation(UpdateUserProfileDocument);
 
   /**
    * `uploadData.fields` MUST precede the file, whose part is named `file` and
@@ -516,29 +513,10 @@ export const useImageUpload = () => {
       homeId,
     });
 
-  const updateProfileAvatarUrl = async (avatarUrl: string) => {
-    const settled = await settleMutation(
-      () => updateProfile({ variables: { input: { avatar: avatarUrl } } }),
-      {
-        document: UpdateUserProfileDocument,
-        title: t('imageUpload.updateFailedTitle'),
-        fallback: t('imageUpload.avatarUpdateFailedBody'),
-      },
-    );
-    const payload = appliedPayload(settled.data);
-    if (!payload) return null;
-
-    // Sync avatar to Zustand store so screens reading from the store
-    // (e.g. Pantry header) reflect the change immediately.
-    useStore.getState().updateUser({ profilePicture: avatarUrl });
-    return payload.userProfile;
-  };
-
   return {
     uploading,
     uploadProfileImage,
     uploadItemImages,
     uploadUnconfirmed,
-    updateProfileAvatarUrl,
   };
 };

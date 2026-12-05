@@ -11,13 +11,17 @@ import { t } from '#i18n';
 import { makeCache } from '#apollo/cache';
 import { requirePlatform } from '#platform/install';
 import { useStore } from '#store';
-import { isApiUnavailable } from '#store/slices/networkSlice';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import {
   recordMock,
   renderWithApollo,
+  seedAccount,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { operationLog } from '#/test-utils/operationLog';
 import {
   ErrorCode,
@@ -26,10 +30,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { CompleteOnboardingDocument } from '#operations/auth/user.generated';
 import { EnableHomeJoinLinkDocument } from '#operations/home/home.generated';
-import {
-  GetDietaryProfileDocument,
-  UpdateDietaryProfileDocument,
-} from '#operations/user/user.generated';
+import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
 import {
   writeUsualStores,
   type UsualStoreEntry,
@@ -46,6 +47,7 @@ import {
   useTutorialSession,
 } from '#hooks/ui/tutorialSession';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
+import type { AccountFields } from '#entities/user/accountRows.generated';
 import { isRecord } from '#utils/isRecord';
 import { OnboardingCompleteScreen } from '../OnboardingCompleteScreen';
 
@@ -65,18 +67,13 @@ const LINK = 'https://app.souschef.dev/join-home/ABC123';
 
 let log = operationLog();
 
-type Profile = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetDietaryProfileDocument>['me']
-  >['dietaryProfile']
->;
-
-const profileOf = (cooksFor: number | null): Profile => ({
+/** The profile a test states; the rest is completed from the SDL. */
+const profileOf = (
+  cooksFor: number | null,
+): Partial<NonNullable<AccountFields['dietaryProfile']>> => ({
   __typename: 'DietaryProfile',
   id: 'profile-1',
-  userId: ME,
   cooksFor,
-  restrictions: [],
 });
 
 const usualStore = (
@@ -208,26 +205,15 @@ async function arrive({
   });
   const cache = makeCache();
   writeUsualStores(cache, HOME, stores);
+  if (signedIn) {
+    seedAccount({ id: ME, dietaryProfile: profileOf(done.cooksFor ?? null) });
+  }
   const { client } = renderWithApollo(<OnboardingCompleteScreen />, {
     cache,
     links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      recordMock(GetDietaryProfileDocument, {
-        data: {
-          me: {
-            __typename: 'User',
-            id: ME,
-            dietaryProfile: profileOf(done.cooksFor ?? null),
-          },
-        },
-      }).mock,
-    ],
+    operationMocks: answers.map(answer => answer.mock),
   });
-  // Offline, the profile is read from the cache alone.
-  if (signedIn && !isApiUnavailable(useStore.getState())) {
-    await log.landed(GetDietaryProfileDocument);
-  }
+  await act(async () => undefined);
   return { cache, client };
 }
 
@@ -254,6 +240,7 @@ const navigatedTo = () => jest.mocked(CommonActions.navigate).mock.calls;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  openReplicaForSeeds();
   log = operationLog();
   startTutorialSession();
   jest.mocked(deviceRegion).mockReturnValue('US');
@@ -262,6 +249,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.restoreAllMocks();
 });
 

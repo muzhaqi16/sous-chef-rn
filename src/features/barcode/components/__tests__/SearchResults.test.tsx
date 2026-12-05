@@ -25,14 +25,10 @@ import {
   recordMock,
   landListSeed,
   renderWithApollo,
-  type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import {
-  AddBrandToListDocument,
-  BrandListsDocument,
-} from '#features/profile/hooks/useBrandLists.generated';
+import { AddBrandToListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import { isRecord } from '#utils/isRecord';
 import { StoreShelfPricesDocument } from '#features/catalog/hooks/useStoreShelfPrices.generated';
 import { AddToBrandListSheet } from '#features/profile/ui/AddToBrandListSheet';
@@ -681,23 +677,17 @@ describe('a list add', () => {
 
 describe('the scanned brand', () => {
   it("is put on one of the person's lists", async () => {
-    const lists: MockDataFor<typeof BrandListsDocument> = {
-      brandLists: [
-        {
-          __typename: 'BrandList',
-          id: 'list-avoid',
-          name: 'Avoid',
-          enabled: true,
-          entries: [],
-        },
-      ],
-    };
+    landListSeed({
+      __typename: 'BrandList',
+      id: 'list-avoid',
+      name: 'Avoid',
+      enabled: true,
+    });
     const add = recordMock(AddBrandToListDocument, { held: true });
     openResults(
       { item: { ...MILK, brandId: 'brand-pack', brandName: 'Pack Brand' } },
-      { answers: [recordMock(BrandListsDocument, { data: lists }), add] },
+      { answers: [add] },
     );
-    await log.landed(BrandListsDocument);
     const user = userEvent.setup();
 
     await user.press(screen.getByTestId(barcodeTestIDs.addBrandToList));

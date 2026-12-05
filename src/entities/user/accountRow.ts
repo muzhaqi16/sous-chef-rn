@@ -1,0 +1,79 @@
+import type { ApolloClient } from '@apollo/client';
+import { eq } from 'drizzle-orm';
+import { rawQuery } from '#apollo/feed/rowFeedParts';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
+import { holdsKind, REACH_TABLE } from '#replica/localReplica';
+import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+import { useRowRead, useTableRead } from '#replica/useLiveRows';
+import { logger } from '#utils/environment';
+import { isRecord } from '#utils/isRecord';
+import {
+  AccountRowDocument,
+  type Account_RowFragment,
+} from './account.generated';
+import {
+  ACCOUNT_TABLE,
+  accountRows,
+  type AccountRow,
+} from './accountRows.generated';
+
+const readAccount = (store: RowStore, id: string): AccountRow | null =>
+  rowDb(store).select().from(accountRows).where(eq(accountRows.id, id)).get() ??
+  null;
+
+/** The signed-in account's row, or null before the device holds it. */
+export const useAccountRow = (userId: string | null): AccountRow | null =>
+  useRowRead(heldReplica(), ACCOUNT_TABLE.name, userId, readAccount, null);
+
+const ACCOUNT_KIND: string = SyncScopeKind.User;
+
+/**
+ * True once the account's feed has read it whole, restrictions and brand lists
+ * included; the row a sign-in lands is not the whole account.
+ */
+export const useAccountHeld = (): boolean =>
+  useTableRead(
+    heldReplica(),
+    [ACCOUNT_TABLE.name, REACH_TABLE],
+    'account-held',
+    open => holdsKind(open, ACCOUNT_KIND),
+    false,
+  );
+
+/** The account's row as the replica holds it now, outside React. */
+export const heldAccountRow = (userId: string): AccountRow | null => {
+  const store = heldReplica();
+  return store ? readAccount(store, userId) : null;
+};
+
+/**
+ * An answer stating the account's row lands as the server's: a sign-in's, so
+ * its settings read from the session's first frame, and a plain send's.
+ */
+export function landAccountAnswer(account: Account_RowFragment): void {
+  heldReplicaWrites()?.applyServer({
+    rows: [{ table: ACCOUNT_TABLE.name, row: account }],
+  });
+}
+
+/**
+ * Asks the server for the account's row and lands it over the held one, which
+ * stays readable until then: for what the feed carries no change to. Null when
+ * the read failed.
+ */
+export async function rereadAccountRow(
+  client: ApolloClient,
+): Promise<AccountRow | null> {
+  const { data, error } = await rawQuery(client, AccountRowDocument, {});
+  const me = data?.me;
+  if (!isRecord(me) || typeof me.id !== 'string') {
+    logger.warn('Account re-read failed:', error);
+    return null;
+  }
+  heldReplicaWrites()?.applyServer({
+    rows: [{ table: ACCOUNT_TABLE.name, row: { ...me, id: me.id } }],
+  });
+  return heldAccountRow(me.id);
+}

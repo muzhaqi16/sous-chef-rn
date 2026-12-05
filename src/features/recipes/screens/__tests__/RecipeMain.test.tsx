@@ -11,8 +11,10 @@ import { FlashList } from '@shopify/flash-list';
 import { makeCache } from '#apollo/cache';
 import { isRecord } from '#utils/isRecord';
 import {
+  landListSeed,
   recordMock,
   renderWithApollo,
+  seedAccount,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
@@ -29,7 +31,6 @@ import {
   Intolerance,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
-import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import {
   CatalogRecipesByIngredientsDocument,
@@ -164,13 +165,6 @@ const pantryAnswer = (
   },
 });
 
-type Restriction = NonNullable<
-  NonNullable<
-    NonNullable<
-      MockDataFor<typeof GetDietaryProfileDocument>['me']
-    >['dietaryProfile']
-  >['restrictions']
->[number];
 type FlagState = NonNullable<
   NonNullable<MockDataFor<typeof MyFeatureFlagsDocument>['me']>['featureFlags']
 >[number];
@@ -197,7 +191,7 @@ interface Visit {
   answers?: ReturnType<typeof recordMock>[];
   /** Answers to discovery's later reads; the first read is answered once. */
   then?: ReturnType<typeof recordMock>[];
-  /** The dietary profile's read is held until released. */
+  /** The account's row lands only when released. */
   profileHeld?: boolean;
 }
 
@@ -235,39 +229,38 @@ async function openRecipes({
       itemName,
     })),
   });
-  const profileRead = recordMock(GetDietaryProfileDocument, {
-    held: profileHeld,
-    data: {
-      me: {
-        __typename: 'User',
-        id: ME,
-        dietaryProfile: {
-          __typename: 'DietaryProfile',
-          id: 'profile-1',
-          userId: ME,
-          maxCookTimeMinutes: profile.maxCookTimeMinutes ?? null,
-          restrictions: [
-            ...(profile.diets ?? []).map(
-              (diet): Restriction => ({
-                __typename: 'DietaryRestriction',
-                id: `diet-${diet}`,
-                diet,
-                intolerance: null,
-              }),
-            ),
-            ...(profile.intolerances ?? []).map(
-              (intolerance): Restriction => ({
-                __typename: 'DietaryRestriction',
-                id: `intolerance-${intolerance}`,
-                diet: null,
-                intolerance,
-              }),
-            ),
-          ],
-        },
+  // The account's feed lands its row and its restrictions' rows, each added
+  // a second after the one before it.
+  const accountLands = () => {
+    landListSeed(
+      [
+        ...(profile.diets ?? []).map(diet => ({
+          id: `diet-${diet}`,
+          diet,
+          intolerance: null,
+        })),
+        ...(profile.intolerances ?? []).map(intolerance => ({
+          id: `intolerance-${intolerance}`,
+          diet: null,
+          intolerance,
+        })),
+      ].map((restriction, index) => ({
+        __typename: 'DietaryRestriction',
+        ...restriction,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
+      })),
+    );
+    seedAccount({
+      id: ME,
+      dietaryProfile: {
+        __typename: 'DietaryProfile',
+        id: 'profile-1',
+        maxCookTimeMinutes: profile.maxCookTimeMinutes ?? null,
       },
-    },
-  });
+    });
+  };
+  if (!profileHeld) accountLands();
+  const profileRead = { release: () => act(() => accountLands()) };
   renderWithApollo(
     <TabBarActionsProvider>
       <TabBar />
@@ -280,7 +273,6 @@ async function openRecipes({
         ...answers.map(answer => answer.mock),
         discovery.mock,
         ...then.map(answer => answer.mock),
-        profileRead.mock,
         recordMock(MyFeatureFlagsDocument, {
           data: {
             me: {
@@ -309,7 +301,6 @@ async function openRecipes({
       ? CatalogRecipesByIngredientsDocument
       : RandomCatalogRecipesDocument,
   );
-  await log.landed(GetDietaryProfileDocument);
   if (!held) {
     await log.landed(
       pantry.length > 0
@@ -862,6 +853,9 @@ describe('captures', () => {
       flags: [FeatureFlagName.RecipeCaptureUrl],
       answers: [recordMock(RecipeCaptureDocument, { held: true })],
     });
+
+    // The rows show once the flag's answer lands, which the opener does not wait for.
+    await act(() => log.answered(MyFeatureFlagsDocument));
 
     expect(
       screen.getByText(

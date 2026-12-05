@@ -5,10 +5,10 @@ mutation MarkHomeAsDefault($input: MarkHomeAsDefaultInput!) {
       settings {
         id
         ...UserSettingsReaders
-        # The default this write moved, which each home's flag is derived from.
+        # The account's row, which the default this write moved lands on.
         user {
           id
-          defaultHomeId
+          ...account_row
         }
       }
       # The home's default pantry; its row is the feed's.

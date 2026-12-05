@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 describe('the kinds the feed asks for', () => {
-  it('asks for lists, pantries, homes, plans and templates', () => {
+  it('asks for lists, pantries, homes, plans, templates and the account', () => {
     const pokes = recordPokes();
 
     renderHookWithApollo(() => useChangeFeed('user-1'), {
@@ -46,6 +46,7 @@ describe('the kinds the feed asks for', () => {
       SyncScopeKind.Home,
       SyncScopeKind.MealPlan,
       SyncScopeKind.MealTemplate,
+      SyncScopeKind.User,
     ];
     expect(feedEngine.start).toHaveBeenCalledWith(all);
     expect(pokes.kinds).toContainEqual(all);

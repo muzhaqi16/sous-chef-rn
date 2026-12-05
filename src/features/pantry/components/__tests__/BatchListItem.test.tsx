@@ -274,7 +274,7 @@ describe('BatchListItem', () => {
       imperial: reading(6.35, 'unit-oz', 'oz'),
     };
     const cache = stackCache({ netWeightUnit: 'g' });
-    writeUnitSystemSettings(cache, UnitSystem.System, UnitSystem.Imperial);
+    writeUnitSystemSettings(UnitSystem.System, UnitSystem.Imperial);
 
     renderWithApollo(
       <BatchListItem batch={{ ...batch(1), netWeight: 180, packageSize }} />,

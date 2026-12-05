@@ -5,6 +5,7 @@
 import type { ApolloCache, OperationVariables } from '@apollo/client';
 import type { RowFields } from '#apollo/pendingWrites/conflictRead';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
+import { deleteRow } from '#apollo/pendingWrites/rowRemovals';
 import type { ConflictRead, LocalWrite } from '#apollo/pendingWrites/types';
 import { isHeld } from '#apollo/utils/writeLocalEntity';
 import { UsualStoreSource } from '#graphql/generated/schemaTypes';
@@ -81,8 +82,6 @@ const locationConflict: ConflictRead<LocationFieldsInputs> = {
   query: StorageLocationForConflictDocument,
   changed: ({ fields }) => fields,
 };
-
-export type RemoveLocationInputs = { homeId?: string };
 
 export type CreateStoreInputs = { store: LocalStore };
 
@@ -328,17 +327,6 @@ const updateLocationRows: RowMutator<LocationFieldsInputs> = {
   },
 };
 
-const removeLocationRows: RowMutator<RemoveLocationInputs> = {
-  apply: (edit, { variables }) => {
-    const id = inputIdOf(variables);
-    if (id) edit.remove(STORAGE_LOCATION_TABLE, id);
-  },
-  removes: ({ variables }) => {
-    const id = inputIdOf(variables);
-    return id ? [{ table: STORAGE_LOCATION_TABLE.name, id }] : [];
-  },
-};
-
 /** An edit sends the version it read, so a stale one settles from the row. */
 export const updateStorageLocationWrite = defineRowWrite(
   UpdateStorageLocationDocument,
@@ -354,7 +342,7 @@ export const markStorageLocationAsDefaultWrite = defineRowWrite(
 );
 export const deleteStorageLocationWrite = defineRowWrite(
   DeleteStorageLocationDocument,
-  { rows: removeLocationRows },
+  { rows: deleteRow(STORAGE_LOCATION_TABLE) },
 );
 
 /** The storage location writes, for the kernel's list. */

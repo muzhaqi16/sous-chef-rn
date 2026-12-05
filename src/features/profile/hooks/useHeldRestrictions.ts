@@ -1,14 +1,12 @@
-import { skipToken, useQuery } from '@apollo/client/react';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { canAlert } from '#domain/dietary';
+import { useAccountHeld } from '#entities/user/accountRow';
 import type {
   Diet,
   Intolerance,
   ReligiousDiet,
 } from '#graphql/generated/schemaTypes';
 import { useHomeDietaryNeedsRead } from '#features/home/hooks/useHomeDietaryNeedsRead';
-import { GetDietaryProfileDocument } from '#operations/user/user.generated';
-import { useUser } from '#store/useAppStore';
+import { useOwnRestrictions } from '#features/profile/offline/useRowRestrictions';
 
 /**
  * A restriction that screens what is suggested: a diet, a religious diet (the
@@ -31,25 +29,19 @@ const keyOf = ({
 
 /**
  * The restrictions a household check honors: the user's own and those a member
- * shares with the home, each once. `complete` is false until both reads have
- * answered, so a caller unsure of the answer can treat restrictions as held.
+ * shares with the home, each once. `complete` is false until the account is
+ * held and the home's read has answered, so a caller unsure of the answer can
+ * treat restrictions as held.
  */
 export function useHeldRestrictions(homeId: string | null | undefined): {
   restrictions: HeldRestriction[];
   complete: boolean;
 } {
-  const userId = useUser()?.id;
-  const own = useQuery(
-    GetDietaryProfileDocument,
-    userId ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
+  const own = useOwnRestrictions();
+  const ownHeld = useAccountHeld();
   const shared = useHomeDietaryNeedsRead(homeId);
-  useApolloErrorLogger(GetDietaryProfileDocument, own.error);
-
-  // `skipToken` keeps the last run's answer: with no home it is another's.
-  const ownRead = userId ? own.data : undefined;
   const all: HeldRestriction[] = [
-    ...(ownRead?.me?.dietaryProfile?.restrictions ?? []),
+    ...own,
     ...(shared.needs ?? []).flatMap(member =>
       // A home never lists a member's religious diet.
       member.restrictions.map(restriction => ({
@@ -73,6 +65,6 @@ export function useHeldRestrictions(homeId: string | null | undefined): {
 
   return {
     restrictions: [...byKey.values()],
-    complete: ownRead !== undefined && (!homeId || shared.needs !== undefined),
+    complete: ownHeld && (!homeId || shared.needs !== undefined),
   };
 }

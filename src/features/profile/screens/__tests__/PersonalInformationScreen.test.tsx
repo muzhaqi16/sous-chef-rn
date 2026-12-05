@@ -1,20 +1,22 @@
 import React from 'react';
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   inputOf,
   recordMock,
   renderWithApollo,
-  type MockDataFor,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import type { AccountFields } from '#entities/user/accountRows.generated';
 import { operationLog } from '#/test-utils/operationLog';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
-import { t } from '#i18n';
 import { ProfileVisibility } from '#graphql/generated/schemaTypes';
-import {
-  GetUserProfileDocument,
-  UpdateUserProfileDocument,
-} from '#operations/auth/user.generated';
+import { UpdateUserProfileDocument } from '#operations/auth/user.generated';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { SubScreen } from '#components/templates/SubScreen';
 import { PersonalInformationScreen } from '../PersonalInformationScreen';
@@ -25,9 +27,7 @@ const ME = 'user-1';
 
 let log = operationLog();
 
-type Profile = NonNullable<
-  NonNullable<MockDataFor<typeof GetUserProfileDocument>['me']>['profile']
->;
+type Profile = NonNullable<AccountFields['profile']>;
 
 const PROFILE: Profile = {
   __typename: 'UserProfile',
@@ -40,35 +40,18 @@ const PROFILE: Profile = {
   phone: null,
   dateOfBirth: '1990-04-02',
   gender: null,
-  profileVisibility: null,
+  profileVisibility: ProfileVisibility.Private,
 };
 
-const answer = (
-  profile: Profile,
-): MockDataFor<typeof GetUserProfileDocument> => ({
-  me: { __typename: 'User', id: ME, profile },
-});
-
 async function openInfo({
-  readFails = false,
   answers = [],
-}: { readFails?: boolean; answers?: ReturnType<typeof recordMock>[] } = {}) {
+}: { answers?: ReturnType<typeof recordMock>[] } = {}) {
+  seedAccount({ id: ME, profile: PROFILE });
   renderWithApollo(<PersonalInformationScreen />, {
     links: [log.link],
-    operationMocks: [
-      ...answers.map(each => each.mock),
-      ...(readFails
-        ? [
-            recordMock(GetUserProfileDocument, {
-              error: new Error('Network request failed'),
-              maxUsageCount: 1,
-            }).mock,
-          ]
-        : []),
-      recordMock(GetUserProfileDocument, { data: answer(PROFILE) }).mock,
-    ],
+    operationMocks: answers.map(each => each.mock),
   });
-  await log.landed(GetUserProfileDocument);
+  await act(async () => undefined);
 }
 
 /** A row the sections render, by its key, as the section is handed it. */
@@ -92,8 +75,13 @@ const saveRow = async (key: string, value: string) => {
 
 const updated = () => recordMock(UpdateUserProfileDocument, { held: true });
 
+afterEach(() => {
+  dropReplicaForSeeds();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
+  openReplicaForSeeds();
   log = operationLog();
   useStore.setState({
     user: {
@@ -108,7 +96,7 @@ beforeEach(() => {
 });
 
 describe('personal information', () => {
-  it('shows the email and the names held, and a private profile when unset', async () => {
+  it('shows the email, the names held and who sees the profile', async () => {
     await openInfo();
 
     expect(row('email').value).toBe('cook@example.com');
@@ -148,22 +136,14 @@ describe('personal information', () => {
     expect(update.fired).toEqual([]);
   });
 
-  it('offers to read it again when it could not be read', async () => {
-    await openInfo({ readFails: true });
-
-    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetUserProfileDocument, 2);
-
-    expect(row('firstName').value).toBe('Ana');
-  });
-
-  it('reads it again on a pull', async () => {
+  it("catches the account's feed up on a pull", async () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
     await openInfo();
 
-    act(() => {
+    await act(async () => {
       screen.UNSAFE_getByType(SubScreen).props.refresh.onRefresh();
     });
 
-    await log.requested(GetUserProfileDocument, 2);
+    expect(catchUp).toHaveBeenCalled();
   });
 });

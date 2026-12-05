@@ -167,7 +167,7 @@ describe('opening on a stack', () => {
         imperial: reading(5, 'lb', 'lb'),
       },
     });
-    writeUnitSystemSettings(cache, UnitSystem.Imperial, UnitSystem.Imperial);
+    writeUnitSystemSettings(UnitSystem.Imperial, UnitSystem.Imperial);
     renderModal({ cache });
 
     expect(screen.getByText('5 lb')).toBeTruthy();

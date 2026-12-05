@@ -6,7 +6,7 @@ import {
 } from '#features/registry.data';
 import type { RowMutatorTable } from '#replica/rowWrites';
 import { rowMutatorsOf } from './defineRowWrite';
-import { SHARED_LOCAL_WRITES } from './sharedWrites';
+import { SHARED_ROW_WRITES } from './sharedWrites';
 import type { LocalWriteTable, RegisteredWrite } from './types';
 
 /**
@@ -15,7 +15,7 @@ import type { LocalWriteTable, RegisteredWrite } from './types';
  * the bindings, so a sender and the table name the same write.
  */
 export const LOCAL_WRITES: LocalWriteTable = byOperation<RegisteredWrite>(
-  [...SHARED_LOCAL_WRITES, ...FEATURE_LOCAL_WRITES, ...FEATURE_ROW_WRITES].map(
+  [...SHARED_ROW_WRITES, ...FEATURE_LOCAL_WRITES, ...FEATURE_ROW_WRITES].map(
     ({ document, write }): readonly [DocumentNode, RegisteredWrite] => [
       document,
       write,
@@ -24,4 +24,7 @@ export const LOCAL_WRITES: LocalWriteTable = byOperation<RegisteredWrite>(
 );
 
 /** Every row mutator, keyed by operation, for the replica's one engine. */
-export const ROW_MUTATORS: RowMutatorTable = rowMutatorsOf(FEATURE_ROW_WRITES);
+export const ROW_MUTATORS: RowMutatorTable = rowMutatorsOf([
+  ...SHARED_ROW_WRITES,
+  ...FEATURE_ROW_WRITES,
+]);

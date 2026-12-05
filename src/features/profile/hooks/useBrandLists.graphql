@@ -1,30 +1,3 @@
-# The caller's own brand lists, oldest first, each with its brands: the Settings
-# screens and the scan card's "add to a list". Private to their owner.
-query BrandLists {
-  brandLists {
-    id
-    name
-    enabled
-    version
-    entries {
-      id
-      reason
-      version
-      brand {
-        version
-        id
-        name
-      }
-    }
-  }
-}
-
-# A list a local-first create writes: everything a query reads on one.
-fragment useBrandLists_row on BrandList {
-  id
-  ...BrandListReaders
-}
-
 # The version the cache holds for a brand an add names, so the entry written
 # locally never states one the server didn't give.
 fragment useBrandLists_heldBrand on Brand {

@@ -1,72 +1,4 @@
 # ============================================
-# QUERIES
-# ============================================
-
-query GetNotificationPreferences {
-  me {
-    id
-    notificationPreferences {
-      id
-      userId
-      emailEnabled
-      pushEnabled
-      expirationNotifications
-      expirationNotificationFrequency
-      expirationDaysThreshold
-      lowStockAlerts
-      shoppingListUpdates
-      pantryChanges
-      recipeRecommendations
-      mealPlanReminders
-      cookingReminders
-      collaborationInvites
-      homeInvites
-      sharedListUpdates
-      weeklyDigest
-      monthlyReport
-      quietHoursEnabled
-      quietHoursStart
-      quietHoursEnd
-      quietHoursTimezone
-    }
-  }
-}
-
-query GetDietaryProfile {
-  me {
-    id
-    dietaryProfile {
-      id
-      userId
-      calorieTarget
-      proteinTarget
-      carbsTarget
-      fatTarget
-      cooksFor
-      religiousDiet
-      maxCookTimeMinutes
-      createdAt
-      updatedAt
-      restrictions {
-        id
-        diet
-        intolerance
-        healthGoal
-        religiousDiet
-        item {
-          version
-          id
-          name
-        }
-        severity
-        notes
-        createdAt
-      }
-    }
-  }
-}
-
-# ============================================
 # MUTATIONS
 # ============================================
 
@@ -125,6 +57,11 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
       dietaryProfile {
         id
         userId
+        # The account's row, which the profile write lands on.
+        user {
+          id
+          ...account_row
+        }
         calorieTarget
         proteinTarget
         carbsTarget
@@ -148,14 +85,6 @@ mutation UpdateDietaryProfile($input: UpdateDietaryProfileInput!) {
           severity
           notes
           createdAt
-        }
-        # The update upserts: this links a just-created row to `me`, which
-        # otherwise stays cached as `dietaryProfile: null`.
-        user {
-          id
-          dietaryProfile {
-            id
-          }
         }
       }
     }

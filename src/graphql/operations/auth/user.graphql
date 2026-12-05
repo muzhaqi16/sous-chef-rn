@@ -1,61 +1,6 @@
 # QUERIES
 # ============================================
 
-query GetUserSettings {
-  me {
-    id
-    # The account default, which a settings read refreshes: a home's own flag
-    # is derived from it (`useDefaultHomeId`).
-    defaultHomeId
-    settings {
-      id
-      theme
-      compactMode
-      showTutorials
-      shareUsageData
-      shareWithPartners
-      personalizedAds
-      preferredUnitSystem
-      # What SYSTEM means on this device, cached so amounts switch offline.
-      deviceUnitSystem
-      language
-      timezone
-      preferredCurrency
-      # Store mode and Budget & prices, mirrored for the first paint.
-      storeMode
-      budgetAndPrices
-      createdAt
-      updatedAt
-    }
-  }
-}
-
-# Every field here must be in the cache or the WHOLE read yields nothing
-# (`returnPartialData: false`), so the selection is kept to exactly what the
-# screens render: ProfileScreen (avatar, displayName, firstName, lastName),
-# PersonalInformationScreen (the rest), CoreDataProvider (the first four). Five
-# fields no screen read — userId, coverImage, website, createdAt, updatedAt —
-# used to sit here, and each one was another way for the read to come back
-# incomplete. Every writer of the current user's profile matches this shape;
-# `__tests__/apollo/userProfileCompleteness.test.ts` fails if one drifts.
-query GetUserProfile {
-  me {
-    id
-    profile {
-      id
-      firstName
-      lastName
-      displayName
-      bio
-      avatar
-      phone
-      dateOfBirth
-      gender
-      profileVisibility
-    }
-  }
-}
-
 query CanDeleteAccount {
   canDeleteAccount {
     canDelete
@@ -121,10 +66,10 @@ mutation UpdateUserPreferences($input: UpdateSettingsInput!) {
       userSettings {
         id
         ...UserSettingsReaders
+        # The account's row, which the settings write lands on.
         user {
           id
-          email
-          displayName
+          ...account_row
         }
       }
     }

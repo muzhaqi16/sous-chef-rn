@@ -30,6 +30,7 @@ const FEED_KINDS: SyncScopeKind[] = [
   SyncScopeKind.Home,
   SyncScopeKind.MealPlan,
   SyncScopeKind.MealTemplate,
+  SyncScopeKind.User,
 ];
 
 /**

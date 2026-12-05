@@ -393,7 +393,7 @@ describe('a line the reader sees in another unit', () => {
         imperial: reading(2, 'unit-lb', 'lb'),
       },
     });
-    writeUnitSystemSettings(cache, system, system);
+    writeUnitSystemSettings(system, system);
     return openSheet({
       cache,
       held: true,

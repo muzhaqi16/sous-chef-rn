@@ -10,6 +10,7 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
+  seedAccount,
   seedFragment,
   seedQuery,
   type MockDataFor,
@@ -32,7 +33,6 @@ import { useStore } from '#store';
 import { t } from '#i18n';
 import { MealType, TemplateCategory } from '#graphql/generated/schemaTypes';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
-import { GetDietaryProfileDocument } from '#operations/user/user.generated';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   CreateMealTemplateItemDocument,
@@ -110,22 +110,16 @@ function openBuilder({
   });
   if (template) landTemplates([template], [LASAGNA_ITEM]);
   const editing = template !== null || unheld;
-  const profileRead = recordMock(GetDietaryProfileDocument, {
-    held: profileHeld,
-    data: {
-      me: {
-        __typename: 'User',
-        id: ME,
-        dietaryProfile: {
-          __typename: 'DietaryProfile',
-          id: 'profile-1',
-          userId: ME,
-          cooksFor,
-          restrictions: [],
-        },
+  const accountLands = () =>
+    seedAccount({
+      id: ME,
+      dietaryProfile: {
+        __typename: 'DietaryProfile',
+        id: 'profile-1',
+        cooksFor,
       },
-    },
-  });
+    });
+  if (!profileHeld) accountLands();
   const view = renderWithApollo(
     <MealTemplateBuilderScreen
       route={{ params: editing ? { templateId: 'tpl-1' } : undefined }}
@@ -133,10 +127,10 @@ function openBuilder({
     {
       cache,
       links: [log.link],
-      operationMocks: [...answers.map(answer => answer.mock), profileRead.mock],
+      operationMocks: answers.map(answer => answer.mock),
     },
   );
-  return { ...view, cache, profileRead };
+  return { ...view, cache, accountLands: () => act(() => accountLands()) };
 }
 
 const counter = (label: string) =>
@@ -176,7 +170,6 @@ afterEach(() => {
 describe('a new template', () => {
   it('starts it and its meals at who the person cooks for', async () => {
     openBuilder({ cooksFor: 5 });
-    await log.landed(GetDietaryProfileDocument);
 
     expect(screen.getByText(t('labels.newTemplate'))).toBeTruthy();
     expect(counter(t('labels.defaultServings')).props.value).toBe('5');
@@ -184,11 +177,10 @@ describe('a new template', () => {
   });
 
   it("keeps a meal's chosen servings over a late answer", async () => {
-    const { profileRead } = openBuilder({ cooksFor: 5, profileHeld: true });
+    const { accountLands } = openBuilder({ cooksFor: 5, profileHeld: true });
     setCounter(t('labels.servings'), '3');
 
-    profileRead.release();
-    await log.landed(GetDietaryProfileDocument);
+    accountLands();
 
     expect(counter(t('labels.servings')).props.value).toBe('3');
   });

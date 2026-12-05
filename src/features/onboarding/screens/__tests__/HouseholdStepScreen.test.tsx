@@ -1,16 +1,17 @@
 'use no memo';
 import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
-import type { ApolloCache } from '@apollo/client';
 import { t } from '#i18n';
 import { makeCache } from '#apollo/cache';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  recordMock,
+  renderWithApollo,
+  seedAccount,
+} from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { memoryScreen } from '#/test-utils/memoryPlatform';
-import {
-  GetDietaryProfileDocument,
-  UpdateDietaryProfileDocument,
-} from '#operations/user/user.generated';
+import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
+import { heldAccountRow } from '#entities/user/accountRow';
 import { useStore } from '#store';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { useOnboardingProgressStore } from '#features/onboarding/store/onboardingProgressStore';
@@ -30,14 +31,10 @@ jest.mock('#features/onboarding/components/OnboardingStepScaffold', () =>
   require('#/test-utils/onboardingStepScaffold'),
 );
 
-const profileMock = (cooksFor: number | null = null) =>
-  recordMock(GetDietaryProfileDocument, {
-    data: {
-      me: {
-        id: 'user-1',
-        dietaryProfile: { id: 'dp-1', cooksFor, restrictions: [] },
-      },
-    },
+const holdProfile = (cooksFor: number | null = null) =>
+  seedAccount({
+    id: 'user-1',
+    dietaryProfile: { __typename: 'DietaryProfile', id: 'dp-1', cooksFor },
   });
 
 // Offline, the local-first write is queued: the queue link answers null.
@@ -47,10 +44,8 @@ const queuedUpdate = () =>
     partial: true,
   });
 
-const cachedCooksFor = (cache: ApolloCache) =>
-  (cache.extract(true) as Record<string, { cooksFor?: number | null }>)[
-    'DietaryProfile:dp-1'
-  ]?.cooksFor;
+/** Who the account's row says the person cooks for. */
+const cachedCooksFor = () => heldAccountRow('user-1')?.dietaryProfile?.cooksFor;
 
 /** The selected home as the device holds it, the user in `role`. */
 const greetingHome = (name: string, role: MembershipRole) => () =>
@@ -63,12 +58,13 @@ async function renderStep(
 ) {
   const cache = makeCache();
   home();
+  holdProfile(savedCooksFor);
   renderWithApollo(<HouseholdStepScreen />, {
     cache,
-    operationMocks: [profileMock(savedCooksFor).mock, update.mock],
+    operationMocks: [update.mock],
   });
   await drainTimers();
-  expect(cachedCooksFor(cache)).toBe(savedCooksFor);
+  expect(cachedCooksFor()).toBe(savedCooksFor);
   return { cache, update };
 }
 
@@ -188,7 +184,7 @@ describe('HouseholdStepScreen — answers already saved', () => {
 describe('HouseholdStepScreen', () => {
   it('answers "just me" in one tap, saves it to the profile and moves on', async () => {
     const user = userEvent.setup();
-    const { cache, update } = await renderStep();
+    const { update } = await renderStep();
 
     await user.press(
       screen.getByTestId(onboardingTestIDs.householdChoice('one')),
@@ -197,7 +193,7 @@ describe('HouseholdStepScreen', () => {
     await drainTimers();
     expect(mockNavigateToNextStep).toHaveBeenCalledWith('Household');
     expect(recordedCooksFor()).toBe(1);
-    expect(cachedCooksFor(cache)).toBe(1);
+    expect(cachedCooksFor()).toBe(1);
     expect(update.fired).toEqual([{ input: { cooksFor: 1 } }]);
   });
 
@@ -217,7 +213,7 @@ describe('HouseholdStepScreen', () => {
 
   it('saves a family of four offline: cached at once, queued for replay', async () => {
     const user = userEvent.setup();
-    const { cache, update } = await renderStep();
+    const { update } = await renderStep();
 
     await user.press(
       screen.getByTestId(onboardingTestIDs.householdChoice('family')),
@@ -231,7 +227,7 @@ describe('HouseholdStepScreen', () => {
 
     await drainTimers();
     expect(mockNavigateToNextStep).toHaveBeenCalledWith('Household');
-    expect(cachedCooksFor(cache)).toBe(4);
+    expect(cachedCooksFor()).toBe(4);
     expect(update.fired).toEqual([{ input: { cooksFor: 4 } }]);
   });
 
@@ -286,13 +282,13 @@ describe('HouseholdStepScreen', () => {
 
   it('records and writes nothing when skipped', async () => {
     const user = userEvent.setup();
-    const { cache, update } = await renderStep();
+    const { update } = await renderStep();
 
     await user.press(screen.getByText('Skip'));
 
     expect(recordedCooksFor()).toBeNull();
     expect(update.fired).toEqual([]);
-    expect(cachedCooksFor(cache)).toBeNull();
+    expect(cachedCooksFor()).toBeNull();
     expect(mockNavigateToNextStep).toHaveBeenCalledWith('Household');
   });
 });

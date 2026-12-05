@@ -4,7 +4,7 @@ import React from 'react';
 import { GraphQLError } from 'graphql';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
-import type { ApolloClient, InMemoryCache } from '@apollo/client';
+import type { InMemoryCache } from '@apollo/client';
 import {
   type MockDataFor,
   type MockFor,
@@ -13,7 +13,6 @@ import {
   landListSeed,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { screenShows } from '#/test-utils/cacheWaits';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
 import {
@@ -48,7 +47,6 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { kitTestIDs } from '#components/testIDs';
 import { catalogTestIDs } from '#features/catalog/testIDs';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
@@ -205,7 +203,7 @@ function renderDetail({
       ...batch,
     })),
   );
-  writeUnitSystemSettings(cache, system, system);
+  writeUnitSystemSettings(system, system);
   return renderWithApollo(<PantryItemDetail route={{ params: { itemId } }} />, {
     cache,
     links: [log.link],
@@ -226,21 +224,6 @@ async function openDetail(options: Open = {}) {
   await log.settled(GetPantryItemDocument);
   return client;
 }
-
-/**
- * Resolves once the cache's watchers read the user's system as `system`. A
- * cache write reaches a watching query a task later (`scheduleNotify`), and the
- * screen's watcher, older than this one, is told first.
- */
-const settingsRead = (client: ApolloClient, system: UnitSystem) =>
-  screenShows(
-    client,
-    { query: GetUserSettingsDocument },
-    () =>
-      client.readQuery({ query: GetUserSettingsDocument })?.me?.settings
-        ?.preferredUnitSystem,
-    seen => seen === system,
-  );
 
 /** A header action, in the bar or in the "more" menu it overflowed into. */
 const headerAction = (testID: string) => {
@@ -1007,20 +990,14 @@ describe('weights in the user’s unit system', () => {
   });
 
   it('follows a change of setting at once, with no request for it', async () => {
-    const client = await openDetail({
+    await openDetail({
       system: UnitSystem.Imperial,
       ...weighed(1360.78, g, [1.36, kg], [3, lb]),
     });
     expect(screen.getByText('3 lb')).toBeTruthy();
 
-    await act(async () => {
-      const changed = settingsRead(client, UnitSystem.Metric);
-      writeUnitSystemSettings(
-        client.cache,
-        UnitSystem.Metric,
-        UnitSystem.Metric,
-      );
-      await changed;
+    act(() => {
+      writeUnitSystemSettings(UnitSystem.Metric, UnitSystem.Metric);
     });
 
     expect(screen.getByText('1.36 kg')).toBeTruthy();

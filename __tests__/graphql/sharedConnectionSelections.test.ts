@@ -265,8 +265,6 @@ describe('operations sharing a merged connection field', () => {
     // Written directly, never spread: only the use scan can catch these.
     expect(canWrite(byName('favorites_savedDetails'))).toBe(true);
     expect(canWrite(byName('favorites_row'))).toBe(true);
-    // Read in one place, and written in others, one through a helper.
-    expect(canWrite(byName('useBrandLists_row'))).toBe(true);
     // Spread into an operation; an operation itself.
     expect(canWrite(byName('LoginUser'))).toBe(true);
     expect(canWrite(byName('ResolveShareLink'))).toBe(true);

@@ -59,9 +59,7 @@ export function useRecipeScreen() {
 
   // ── Dietary profile (for filter defaults + discovery tags) ──
   const { profile: dietaryProfile, loading: profileLoading } =
-    useDietaryProfile({
-      fetchPolicy: 'cache-first',
-    });
+    useDietaryProfile();
 
   // The profile's diets, one of each group. Discovery and the search filters'
   // seed share them, so the two agree.

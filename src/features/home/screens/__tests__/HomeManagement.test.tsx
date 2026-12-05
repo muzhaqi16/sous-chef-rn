@@ -10,7 +10,7 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
-  seedFragment,
+  seedAccount,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
@@ -45,7 +45,6 @@ import { homeTestIDs } from '#features/home/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import { makeCache } from '#apollo/cache';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { UseDefaultHomeId_UserFragmentDoc } from '#features/home/hooks/useDefaultHomeId.generated';
 import { REPLICA_SCOPES } from '#apollo/feed/feedRegistry';
 import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
 import { requirePlatform } from '#platform/install';
@@ -80,15 +79,10 @@ const CABIN: Held = { id: 'home-2', name: 'Cabin' };
 
 let rowsOpen = false;
 
-/** The account default, as sign-in and the settings read state it. */
+/** A cache, the account's row naming `homeId` its default. */
 const accountDefault = (homeId: string | null) => {
-  const cache = makeCache();
-  seedFragment(cache, {
-    fragment: UseDefaultHomeId_UserFragmentDoc,
-    fragmentName: 'useDefaultHomeId_user',
-    data: { __typename: 'User', id: 'user-1', defaultHomeId: homeId },
-  });
-  return cache;
+  seedAccount({ id: 'user-1', defaultHomeId: homeId });
+  return makeCache();
 };
 
 /**

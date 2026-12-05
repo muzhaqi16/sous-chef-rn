@@ -16,15 +16,13 @@ import {
 import { useStore } from '#store';
 import { useSettingsMirror } from '#bootstrap/useSettingsMirror';
 import { useAccountCurrencySync } from '#features/profile/hooks/useAccountCurrencySync';
-import { useAppSettings } from '#features/profile/hooks/useAppSettings';
 import { useBudgetAndPricesCarryOver } from '#features/profile/hooks/useBudgetAndPricesCarryOver';
 import { useCurrencyPreference } from '#features/profile/hooks/useCurrencyPreference';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
 
 /**
- * Settings and currencies are read app-wide: a reader mounting later adds no
- * request, and a resync still refreshes them. On a real client and manager,
+ * Currencies are read app-wide: a reader mounting later adds no request, and a
+ * resync still refreshes them. On a real client and manager,
  * since a resync is what keeps a `cache-first` read fresh.
  */
 
@@ -64,9 +62,6 @@ function setup() {
   const foreground = new Subject<void>();
   const { counting, asked } = requestLog();
   const manager = createRefetchEventManager();
-  const settings = recordMock(GetUserSettingsDocument, {
-    data: { me: { __typename: 'User', id: USER.id } },
-  });
   const currencies = recordMock(GetCurrenciesDocument, {
     data: { currencies: [] },
   });
@@ -77,7 +72,7 @@ function setup() {
     link: ApolloLink.from([
       counting,
       new MockLink(
-        [settings, currencies].map(({ mock }) => completeMockedResponse(mock)),
+        [currencies].map(({ mock }) => completeMockedResponse(mock)),
       ),
     ]),
     refetchEventManager: manager,
@@ -86,7 +81,7 @@ function setup() {
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(ApolloProvider, { client, children });
   const mount = <T,>(hook: () => T) => renderHook(hook, { wrapper });
-  return { client, foreground, settings, currencies, asked, mount };
+  return { client, foreground, currencies, asked, mount };
 }
 
 const useSessionReaders = () => {
@@ -97,19 +92,6 @@ const useSessionReaders = () => {
 
 beforeEach(() => {
   useStore.setState({ user: USER, isOnline: true, apiReachable: true });
-});
-
-it('asks for settings once however many readers mount, and whenever', async () => {
-  const { client, settings, mount } = setup();
-
-  mount(useSessionReaders);
-  await act(() => client.query({ query: GetUserSettingsDocument }));
-  expect(settings.fired).toHaveLength(1);
-
-  const screen = mount(useAppSettings);
-
-  expect(screen.result.current.loading).toBe(false);
-  expect(settings.fired).toHaveLength(1);
 });
 
 it('asks for currencies once across visits to the screen', async () => {
@@ -128,19 +110,9 @@ it('still refreshes on a resync', async () => {
   const { client, foreground, asked, mount } = setup();
   mount(useSessionReaders);
   mount(useCurrencyPreference);
-  await act(() =>
-    Promise.all([
-      client.query({ query: GetUserSettingsDocument }),
-      client.query({ query: GetCurrenciesDocument }),
-    ]),
-  );
+  await act(() => client.query({ query: GetCurrenciesDocument }));
 
   foreground.next();
 
-  await act(() =>
-    Promise.all([
-      asked(GetUserSettingsDocument, 2),
-      asked(GetCurrenciesDocument, 2),
-    ]),
-  );
+  await act(() => asked(GetCurrenciesDocument, 2));
 });

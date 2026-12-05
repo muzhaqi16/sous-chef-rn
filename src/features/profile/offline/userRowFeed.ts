@@ -1,0 +1,25 @@
+import {
+  feedOnReplicaOnly,
+  heldIn,
+  type RowFeedSpec,
+} from '#apollo/feed/rowFeed';
+import { ACCOUNT_ROW_TABLES } from '#entities/user/accountRows.generated';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  UserFeedChangesDocument,
+  UserFeedSnapshotDocument,
+} from './userFeed.generated';
+
+/** The account over the replica: the device holds one, so its tables are its scope. */
+const ACCOUNT_ROWS: RowFeedSpec = {
+  kind: SyncScopeKind.User,
+  tables: ACCOUNT_ROW_TABLES,
+  changes: UserFeedChangesDocument,
+  snapshot: UserFeedSnapshotDocument,
+  rowsOf: store => heldIn(store, ACCOUNT_ROW_TABLES),
+  // Settings shape every screen's amounts, so the account is read first.
+  isOnScreen: () => true,
+};
+
+/** The account feed, which only the replica holds. */
+export const userFeedOnStore = feedOnReplicaOnly(ACCOUNT_ROWS);

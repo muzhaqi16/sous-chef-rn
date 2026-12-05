@@ -7,6 +7,10 @@ import { makeCache } from '#apollo/cache';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { writeUserSettings } from '#/test-utils/fixtures/userSettingsFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { alertService } from '#services/alertService';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useStore } from '#store';
@@ -40,7 +44,7 @@ const given = async ({
   useStore.getState().mirrorSettings({ budgetAndPrices: answer });
   const cache = makeCache();
   if (settingsRead) {
-    writeUserSettings(cache, { budgetAndPrices: answer });
+    writeUserSettings({ budgetAndPrices: answer });
   }
   const write = recordMock(UpdateUserPreferencesDocument, {
     data: { updateSettings: null },
@@ -75,9 +79,11 @@ const press = (label: string) => {
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 

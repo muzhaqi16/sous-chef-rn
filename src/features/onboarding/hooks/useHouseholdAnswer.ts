@@ -8,9 +8,7 @@ import { useRecordOnboardingProgress } from '#features/onboarding/store/onboardi
  * profile, where recipes read it. A count outside 1–20 is never sent.
  */
 export function useHouseholdAnswer() {
-  const { editableProfile, updateDietaryProfile } = useDietaryProfile({
-    fetchPolicy: 'cache-first',
-  });
+  const { editableProfile, updateDietaryProfile } = useDietaryProfile();
   const { recordCooksFor } = useRecordOnboardingProgress();
   const latest = useRef<number | null>(null);
 

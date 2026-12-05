@@ -2,12 +2,14 @@ import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import {
-  GetUserSettingsDocument,
-  UpdateUserPreferencesDocument,
-} from '#operations/auth/user.generated';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useStore } from '#store';
 import { useBudgetAndPricesCarryOver } from '../useBudgetAndPricesCarryOver';
 
@@ -18,19 +20,11 @@ const USER = {
   onBoarded: true,
 };
 
-const settingsRead = (budgetAndPrices: boolean | null) =>
-  recordMock(GetUserSettingsDocument, {
-    data: {
-      me: {
-        __typename: 'User',
-        id: USER.id,
-        settings: {
-          __typename: 'UserSettings',
-          id: 'settings-1',
-          budgetAndPrices,
-        },
-      },
-    },
+/** The account's settings as its feed lands them. */
+const holdSettings = (budgetAndPrices: boolean | null) =>
+  seedAccount({
+    id: USER.id,
+    settings: { __typename: 'UserSettings', id: 'settings-1', budgetAndPrices },
   });
 
 const run = async ({
@@ -46,26 +40,25 @@ const run = async ({
       [USER.id]: { showShoppingListImages: true, budgetAndPrices: device },
     },
   });
-  const read = settingsRead(server);
+  holdSettings(server);
   const write = recordMock(UpdateUserPreferencesDocument, {
     data: { updateSettings: null },
   });
-  const cache = makeCache();
   renderHookWithApollo(() => useBudgetAndPricesCarryOver(), {
-    cache,
-    operationMocks: [read.mock, write.mock],
+    cache: makeCache(),
+    operationMocks: [write.mock],
   });
-  // The answer has landed, so the hook has seen it.
   await drainTimers();
-  expect(cache.readQuery({ query: GetUserSettingsDocument })).not.toBeNull();
   return write;
 };
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 

@@ -1,38 +1,27 @@
+import { renderHook } from '@testing-library/react-native';
+import { seedAccount } from '#/test-utils/apolloMockProvider';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { UnitSystem } from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
 import { useReadingSystem } from '../useReadingSystem';
 
-const settingsMock = (
-  preferredUnitSystem: UnitSystem,
-  deviceUnitSystem: UnitSystem,
-) => {
-  const data: MockDataFor<typeof GetUserSettingsDocument> = {
-    me: {
-      __typename: 'User',
-      id: 'user-1',
-      settings: {
-        __typename: 'UserSettings',
-        id: 'settings-1',
-        preferredUnitSystem,
-        deviceUnitSystem,
-      },
-    },
-  };
-  return recordMock(GetUserSettingsDocument, { data });
+const USER = {
+  id: 'user-1',
+  email: 'cook@example.com',
+  emailVerified: true,
+  onBoarded: true,
 };
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  openReplicaForSeeds();
+  useStore.setState({ user: USER });
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  dropReplicaForSeeds();
 });
 
 describe('useReadingSystem', () => {
@@ -61,11 +50,12 @@ describe('useReadingSystem', () => {
       UnitSystem.Metric,
       UnitSystem.Metric,
     ],
-  ])('reads %s', async (_label, preferred, device, expected) => {
-    const { result } = renderHookWithApollo(() => useReadingSystem(), {
-      operationMocks: [settingsMock(preferred, device).mock],
+  ])('reads %s', (_label, preferred, device, expected) => {
+    seedAccount({
+      id: USER.id,
+      settings: { preferredUnitSystem: preferred, deviceUnitSystem: device },
     });
-    await drainTimers();
+    const { result } = renderHook(() => useReadingSystem());
     expect(result.current).toBe(expected);
   });
 });

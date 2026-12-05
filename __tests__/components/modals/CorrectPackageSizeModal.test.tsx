@@ -181,7 +181,7 @@ describe('CorrectPackageSizeModal', () => {
     system?: UnitSystem,
   ) => {
     const cache = makeCache(pantryItem, batch);
-    if (system) writeUnitSystemSettings(cache, system, system);
+    if (system) writeUnitSystemSettings(system, system);
     return renderWithApollo(<CorrectPackageSizeModal {...defaultProps} />, {
       cache,
     });

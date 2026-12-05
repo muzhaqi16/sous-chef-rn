@@ -5,6 +5,7 @@ import {
   mealTemplateFeedOnStore,
 } from './mealPlan/offline/mealPlanRowFeed';
 import { pantryFeedOnStore } from './pantry/offline/pantryRowFeed';
+import { userFeedOnStore } from './profile/offline/userRowFeed';
 import { listFeedOnStore } from './shoppingList/offline/listRowFeed';
 
 /**
@@ -18,4 +19,5 @@ export const FEATURE_FEED_ADAPTERS: readonly FeedAdapter[] = [
   homeFeedOnStore,
   mealPlanFeedOnStore,
   mealTemplateFeedOnStore,
+  userFeedOnStore,
 ];

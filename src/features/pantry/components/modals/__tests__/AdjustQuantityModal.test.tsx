@@ -114,7 +114,7 @@ function honeyCache(overrides: Record<string, unknown> = {}) {
     ),
     ...overrides,
   });
-  writeUnitSystemSettings(cache, UnitSystem.Imperial, UnitSystem.Imperial);
+  writeUnitSystemSettings(UnitSystem.Imperial, UnitSystem.Imperial);
   return cache;
 }
 

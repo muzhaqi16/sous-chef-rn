@@ -697,8 +697,6 @@
     "failedBody": "Qualcosa è andato storto durante il caricamento dell'immagine. Riprova.",
     "invalidTypeBody": "Seleziona un file immagine JPEG, PNG o WebP.",
     "profileTooLargeBody": "L'immagine è troppo grande. Le immagini del profilo devono essere inferiori a {{size}} MB.",
-    "updateFailedTitle": "Aggiornamento non riuscito",
-    "avatarUpdateFailedBody": "Impossibile aggiornare l'avatar del profilo",
     "itemImageUpdateFailedBody": "Impossibile aggiornare l'immagine dell'articolo",
     "itemTooLargeBody": "Immagine troppo grande. Le foto degli articoli devono essere inferiori a {{size}} MB.",
     "unreadableBody": "Non siamo riusciti a leggere questo file immagine. Provane un altro.",
