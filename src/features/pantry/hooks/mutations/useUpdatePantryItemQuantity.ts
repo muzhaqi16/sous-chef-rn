@@ -4,9 +4,8 @@
  */
 
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { readRowFragment } from '#replica/useRowFragment';
+import { heldRow } from '#replica/useRow';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { UseUpdatePantryItemQuantity_RowFragmentDoc } from './useUpdatePantryItemQuantity.generated';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { logger } from '#utils/environment';
@@ -55,11 +54,7 @@ export function useUpdatePantryItemQuantity() {
     quantityValue,
     statedIn,
   }: UpdateQuantityParams): Promise<boolean> => {
-    const currentItem = readRowFragment(PANTRY_ITEM_TABLE, {
-      fragment: UseUpdatePantryItemQuantity_RowFragmentDoc,
-      fragmentName: 'useUpdatePantryItemQuantity_row',
-      id: itemId,
-    });
+    const currentItem = heldRow(PANTRY_ITEM_TABLE, itemId);
 
     if (!currentItem) {
       logger.warn('Item not found, cannot update quantity:', itemId);

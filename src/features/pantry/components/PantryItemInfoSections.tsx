@@ -100,7 +100,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
 
       <DetailSection dividedRows>
         <PantryDetailInfo
-          itemRef={item}
+          item={item}
           brandName={item.brand?.name ?? null}
           quantityText={quantityText}
           netWeightText={netWeightText}

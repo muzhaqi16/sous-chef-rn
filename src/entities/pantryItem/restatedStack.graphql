@@ -12,13 +12,13 @@ fragment restatedStack_batches on PantryItem {
     edges {
       node {
         id
-        ...PantryItemBatchFragment
+        ...PantryItemBatchReaders
       }
     }
   }
 }
 
-# The detail's selection of the field (`PantryItemDetail.graphql`): a node
+# The detail's selection of the field (`usePantryItemDetailData.graphql`): a node
 # short a field it reads leaves the detail's read incomplete.
 fragment restatedStack_usage on PantryItem {
   version

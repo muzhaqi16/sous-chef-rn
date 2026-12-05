@@ -1,5 +1,5 @@
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { readRowFragment } from '#replica/useRowFragment';
+import { heldRow } from '#replica/useRow';
 import { useRef, useState } from 'react';
 import { useTranslation } from '#i18n';
 import { useApolloClient } from '@apollo/client/react';
@@ -12,7 +12,6 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { Telemetry } from '#services/telemetry';
 import type { StatedUse, StatedWaste } from '#features/pantry/types';
-import { UsePantryItemActions_IdFragmentDoc } from './usePantryItemActions.generated';
 import { toDateKey } from '#utils/dateUtils';
 import { stockAmountOf, type RestockContents } from '#domain/stockAmount';
 import { usePantryRestock } from '#features/pantry/hooks/usePantryRestock';
@@ -30,8 +29,8 @@ interface UsePantryItemActionsOptions {
   };
 }
 
-// One modal at a time, holding only the id: the modal reads the item through
-// `useFragment`, so a write to it shows in the open modal.
+// One modal at a time, holding only the id: the modal reads the item's row,
+// so a write to it shows in the open modal.
 type ModalType = 'consume' | 'waste' | 'restock';
 type ActiveModal =
   | { type: null }
@@ -157,14 +156,8 @@ export function usePantryItemActions({
   };
 
   // Opens the modal only when the device holds the item.
-  const holdsItem = (itemId: string): boolean => {
-    const data = readRowFragment(PANTRY_ITEM_TABLE, {
-      fragment: UsePantryItemActions_IdFragmentDoc,
-      fragmentName: 'usePantryItemActions_id',
-      id: itemId,
-    });
-    return !!data?.id;
-  };
+  const holdsItem = (itemId: string): boolean =>
+    heldRow(PANTRY_ITEM_TABLE, itemId) !== null;
 
   // Swipe actions: each opens its modal only when the device holds the item.
   const opensModal = (type: ModalType) => (itemId: string) => {

@@ -1,10 +1,8 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { useRowFragment } from '#replica/useRowFragment';
+import { useRow } from '#replica/useRow';
 import { useRowBatches } from '#features/pantry/offline/useRowBatches';
 import { GetPantryItemDocument } from './usePantryItemDetailData.generated';
-import { PantryItemDetail_PantryItemFragmentDoc } from './PantryItemDetail.generated';
-import { PantryItem_ListedFragmentDoc } from '#features/pantry/cache/pantryItemListed.generated';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { isResourceNotFoundError } from '#features/pantry/utils/notFound';
@@ -19,8 +17,6 @@ export function usePantryItemDetailData(itemId: string) {
   // trigger; the optimistic entity renders meanwhile.
   const isUnconfirmed = useIsCreateUnconfirmed(itemId);
 
-  // This query exists to FETCH and reconcile into the normalized entity the
-  // render path below reads; its own `data` is read only for a miss.
   const {
     data: itemData,
     refetch,
@@ -31,22 +27,10 @@ export function usePantryItemDetailData(itemId: string) {
     isUnconfirmed ? skipToken : { variables: { id: itemId } },
   );
 
-  // Keyed by ENTITY, not by the query result: that is what lets a locally-created
+  // Keyed by the row, not by the query result: that is what lets a locally-created
   // item render with no API at all, since `data` is undefined while the query is
   // skipped.
-  const livePantryItem = useRowFragment(PANTRY_ITEM_TABLE, {
-    fragment: PantryItemDetail_PantryItemFragmentDoc,
-    fragmentName: 'PantryItemDetail_pantryItem',
-    id: itemId,
-  });
-  const item = livePantryItem.complete ? livePantryItem.data : null;
-  // What a list holds of a stack never opened here, for the screen's fallback.
-  const liveListedRow = useRowFragment(PANTRY_ITEM_TABLE, {
-    fragment: PantryItem_ListedFragmentDoc,
-    fragmentName: 'pantryItem_listed',
-    id: itemId,
-  });
-  const listedRow = liveListedRow.complete ? liveListedRow.data : null;
+  const item = useRow(PANTRY_ITEM_TABLE, itemId);
 
   // A stack removed elsewhere reads as an explicit null (an older API answered
   // NOT_FOUND, still read). Trusted only from a settled read once the
@@ -74,7 +58,6 @@ export function usePantryItemDetailData(itemId: string) {
 
   return {
     item,
-    listedRow,
     batches,
     // Only how to LABEL the item's own money fields — the server derives their
     // values from these same batches.

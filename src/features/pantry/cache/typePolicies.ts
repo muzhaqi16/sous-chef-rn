@@ -61,8 +61,7 @@ export const pantryTypePolicies: TypePolicies = {
       // event read-back (`PantryItemsForEvents`) evicts its own list after.
       pantryItemsByIds: { keyArgs: ['ids'] },
       // `canRead` checks only that the entity exists: a `PantryItem` short one
-      // `PantryItemDetail_pantryItem` field still goes to the network, so this
-      // needs a detail-complete optimistic write.
+      // field `GetPantryItem` selects still goes to the network.
       pantryItem: readByIdFromCache('PantryItem'),
     },
   },

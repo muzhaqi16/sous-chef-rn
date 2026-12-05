@@ -37,9 +37,9 @@ type PantryItemForActions =
   | {
       id: string;
       /**
-       * The item's OWN pantry, from `PantryItemDetail_pantryItem`,
-       * authoritative whatever pantry is selected: `selectedPantryId` starts
-       * null, and a deep link can land here before it resolves.
+       * The item's OWN pantry, from its row, authoritative whatever pantry
+       * is selected: `selectedPantryId` starts null, and a deep link can land
+       * here before it resolves.
        */
       pantryId?: string | null;
       // `PantryItem.version` is `Int!`, and the server now requires it on every

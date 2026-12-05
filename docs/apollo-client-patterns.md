@@ -404,14 +404,14 @@ A row is the only thing the device is sure to hold of a subject, so what it open
 on offline is read from the row, by entity id.
 
 - **An edit form** cannot run on part of its data, and a local-first edit needs the
-  row's `version`. Its row (`shoppingListItem_listed`, `pantryItem_listed`) carries
+  row's `version`. Its row (`shoppingListItem_listed`) carries
   every field the form's fragment selects, and so does every writer that links a
   row. The form reads its fragment with `useFragment` by entity, not off the query
   result, so a row a list holds opens with no read. Incomplete, it shows
   `DataStateView` and no Save.
 - **A detail screen** reads its full fragment by entity. When that is incomplete
-  offline, it reads a complete smaller fragment by entity (`pantryItem_listed`,
-  `useRecipeData_heldRecipe`) and shows `PartialDataNote` above it. A smaller
+  offline, it reads a complete smaller fragment by entity
+  (`useRecipeData_heldRecipe`) and shows `PartialDataNote` above it. A smaller
   complete fragment keeps the types strict; a partial read of the full one would
   need a guard on every field.
 
@@ -647,9 +647,9 @@ lookup).
 ### Fragment locations
 
 - A component / hook owns its fragment in a sibling `<Name>.graphql` file
-  (e.g. `PantryDetailInfo.graphql` next to `PantryDetailInfo.tsx`,
-  `useUpdatePantryItem.graphql` next to `useUpdatePantryItem.ts`).
-- Naming: `<Consumer>_<entity>` (e.g. `PantryItemCard_pantryItem`,
+  (e.g. `SortableItem.graphql` next to `SortableItem.tsx`,
+  `useToggleShoppingItem.graphql` next to `useToggleShoppingItem.ts`).
+- Naming: `<Consumer>_<entity>` (e.g. `SortableItem_item`,
   `useToggleShoppingItem_item`). A fragment describes one consumer's needs;
   it is for colocation, not reuse.
 - Screen-level fragments compose children via spread:
@@ -685,8 +685,8 @@ unmasked row:
 
 ```tsx
 const fragmentResult = useFragment({
-  fragment: PantryItemBatchFragmentDoc,
-  fragmentName: 'PantryItemBatchFragment',
+  fragment: SortableItem_ItemFragmentDoc,
+  fragmentName: 'SortableItem_item',
   from: batchSource,
 });
 const batch = fragmentResult.complete ? fragmentResult.data : batchSource;

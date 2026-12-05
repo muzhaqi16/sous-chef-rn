@@ -228,9 +228,9 @@ ${table.fields
       : `\n${table.lifted
           .map(
             entry =>
-              `    { name: '${entry.name}', kind: '${
-                entry.kind
-              }', path: [${entry.path.map(key => `'${key}'`).join(', ')}] },`,
+              `    { name: '${entry.name}', kind: '${entry.kind}'${
+                entry.nullable ? ', nullable: true' : ''
+              }, path: [${entry.path.map(key => `'${key}'`).join(', ')}] },`,
           )
           .join('\n')}\n  `
   }],

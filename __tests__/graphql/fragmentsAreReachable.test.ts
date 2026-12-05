@@ -9,9 +9,9 @@
  * one of those as unused.
  *
  * Matching by the fragment's own name does not work either: codegen renames
- * `usePantryItemActions_id` to `UsePantryItemActions_IdFragmentDoc`, which is
- * the only spelling a module can import. The generated file is what maps one to
- * the other, so that is what this reads.
+ * `inTrackingUnit_enteredUnit` to `InTrackingUnit_EnteredUnitFragmentDoc`,
+ * which is the only spelling a module can import. The generated file is what
+ * maps one to the other, so that is what this reads.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';

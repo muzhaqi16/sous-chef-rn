@@ -1,13 +1,10 @@
-import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
+import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
 import { BatchStatus } from '#graphql/generated/schemaTypes';
 import { compareExpiry } from '#domain/expiry';
 import { useRowBatches } from '#features/pantry/offline/useRowBatches';
 
 /** Active batches first in FIFO order, then the inactive history. */
-const byActiveThenExpiry = (
-  a: PantryItemBatchFragment,
-  b: PantryItemBatchFragment,
-) => {
+const byActiveThenExpiry = (a: PantryItemBatchRow, b: PantryItemBatchRow) => {
   const aActive = a.status === BatchStatus.Active ? 0 : 1;
   const bActive = b.status === BatchStatus.Active ? 0 : 1;
   if (aActive !== bActive) return aActive - bActive;

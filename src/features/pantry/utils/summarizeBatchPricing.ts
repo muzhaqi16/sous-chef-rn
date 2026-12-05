@@ -1,5 +1,5 @@
 import { BatchStatus } from '#graphql/generated/schemaTypes';
-import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
+import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
 
 /** What the batches say ABOUT the item's own money fields, never a substitute. */
 export interface BatchPricingSummary {
@@ -18,11 +18,11 @@ export interface BatchPricingSummary {
   lastPurchase: {
     /** Its purchase's day (a receipt's printed one), else when it was recorded. */
     date: string;
-    totalCost: PantryItemBatchFragment['totalCost'];
+    totalCost: PantryItemBatchRow['totalCost'];
   } | null;
 }
 
-const acquiredAt = (batch: PantryItemBatchFragment): string =>
+const acquiredAt = (batch: PantryItemBatchRow): string =>
   batch.purchase?.purchaseDate ?? batch.createdAt;
 
 /**
@@ -31,7 +31,7 @@ const acquiredAt = (batch: PantryItemBatchFragment): string =>
  * weight-tracked stack off `remainingNetWeight` rather than quantity.
  */
 export function summarizeBatchPricing(
-  batches: readonly PantryItemBatchFragment[],
+  batches: readonly PantryItemBatchRow[],
 ): BatchPricingSummary {
   const active = batches.filter(b => b.status === BatchStatus.Active);
   // A batch recorded at 0.00 is priced at zero, not unpriced — counting it as

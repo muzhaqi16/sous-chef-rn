@@ -16,7 +16,7 @@ import type {
 } from '#features/pantry/hooks/mutations/types';
 import { isOwnKey } from '#utils/isOwnKey';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
-import type { PantryItemForm_PantryItemFragment } from './PantryItemForm.generated';
+import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
 import type { PantryItemFormData } from './PantryItemForm';
 import { editedAmount } from './editedAmount';
 import type { StatedUnit } from '#features/pantry/hooks/mutations/useUpdatePantryItemQuantity';
@@ -55,7 +55,7 @@ interface UpdateQuantityArgs {
 export interface UsePantryItemFormSubmitParams {
   itemId: string | undefined;
   currentPantryId: string | undefined | null;
-  existingPantryItem: PantryItemForm_PantryItemFragment | null;
+  existingPantryItem: PantryItemRow | null;
   dirtyFields: FormDirtyFields;
   trackingUnit: UnitSelection;
   netWeightUnitId: string | null;

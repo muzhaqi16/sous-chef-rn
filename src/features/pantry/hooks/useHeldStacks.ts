@@ -3,22 +3,16 @@ import { and, eq } from 'drizzle-orm';
 import {
   PANTRY_ITEM_TABLE,
   pantryItemRows,
+  type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import { useTableRead } from '#replica/useLiveRows';
-import { useRowFragmentList } from '#replica/useRowFragment';
-import {
-  UseHeldStacks_PantryItemFragmentDoc,
-  type UseHeldStacks_PantryItemFragment,
-} from './useHeldStacks.generated';
-
-/** A held stack's amount as its row reads it: what `formatAmountLeft` takes. */
-export type HeldStack = UseHeldStacks_PantryItemFragment;
+import { useRows } from '#replica/useRow';
 
 const NO_IDS: string[] = [];
 
-const byAge = (a: HeldStack, b: HeldStack) =>
+const byAge = (a: PantryItemRow, b: PantryItemRow) =>
   a.createdAt.localeCompare(b.createdAt);
 
 /**
@@ -48,11 +42,9 @@ export function useHeldStacks(
         .map(({ id }) => id),
     NO_IDS,
   );
-  const stacks = useRowFragmentList(PANTRY_ITEM_TABLE, {
-    fragment: UseHeldStacks_PantryItemFragmentDoc,
-    fragmentName: 'useHeldStacks_pantryItem',
-    ids,
-  }).filter((stack): stack is HeldStack => !!stack);
+  const stacks = useRows(PANTRY_ITEM_TABLE, ids).filter(
+    (stack): stack is PantryItemRow => !!stack,
+  );
   const oldestFirst = [...stacks].sort(byAge);
   // An item can be held both by the carton and in mL: the count leads.
   const seed =

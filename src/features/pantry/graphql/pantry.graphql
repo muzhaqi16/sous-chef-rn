@@ -805,7 +805,6 @@ mutation CorrectPantryItemPackageSize(
       batch {
         id
         ...PantryItemBatchReaders
-        ...PantryItemBatchFragment
       }
       pantry {
         id

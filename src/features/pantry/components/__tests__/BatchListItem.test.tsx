@@ -1,8 +1,8 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import {
+  landListSeed,
   renderWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import { makeCache } from '#apollo/cache';
@@ -13,9 +13,8 @@ import {
   UnitType,
 } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
-import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
+import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
 import { BatchListItem } from '../BatchListItem';
-import { BatchListItem_PantryItemFragmentDoc } from '../BatchListItem.generated';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import {
   asAbbreviation,
@@ -28,8 +27,7 @@ jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
   useBudgetAndPricesEnabled: jest.fn(() => true),
 }));
 
-const batch = (quantity: number): PantryItemBatchFragment => ({
-  __typename: 'PantryItemBatch',
+const batch = (quantity: number): PantryItemBatchRow => ({
   version: 1,
   id: 'b1',
   batchNumber: 1,
@@ -69,17 +67,13 @@ const stackCache = (
   }: { unit?: string; unitType?: UnitType; netWeightUnit?: string },
   cache = makeCache(),
 ) => {
-  seedFragment(cache, {
-    fragment: BatchListItem_PantryItemFragmentDoc,
-    fragmentName: 'BatchListItem_pantryItem',
-    data: {
-      __typename: 'PantryItem',
-      version: 1,
-      id: 'pi1',
-      unit: { ...unitOf(unit), type: unitType },
-      displayUnit: null,
-      netWeightUnit: netWeightUnit ? unitOf(netWeightUnit) : null,
-    },
+  landListSeed({
+    __typename: 'PantryItem',
+    version: 1,
+    id: 'pi1',
+    unit: { ...unitOf(unit), type: unitType },
+    displayUnit: null,
+    netWeightUnit: netWeightUnit ? unitOf(netWeightUnit) : null,
   });
   return cache;
 };
@@ -210,29 +204,24 @@ describe('BatchListItem', () => {
   describe('on a stack of pieces shown in dozens', () => {
     const DOZEN_FRACTIONS: number[] = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4];
     const eggsCache = () => {
-      const cache = makeCache();
-      seedFragment(cache, {
-        fragment: BatchListItem_PantryItemFragmentDoc,
-        fragmentName: 'BatchListItem_pantryItem',
-        data: {
-          __typename: 'PantryItem',
-          version: 1,
-          id: 'pi1',
-          unit: asAbbreviation({ __typename: 'Unit', id: 'pc', symbol: 'pc' }),
-          displayUnit: asAbbreviation({
-            __typename: 'Unit',
-            id: 'doz',
-            symbol: 'doz',
-            type: UnitType.Count,
-            hasStandardCountFactor: true,
-            baseUnitId: 'pc',
-            conversionFactor: 12,
-            commonFractions: DOZEN_FRACTIONS,
-          }),
-          netWeightUnit: null,
-        },
+      landListSeed({
+        __typename: 'PantryItem',
+        version: 1,
+        id: 'pi1',
+        unit: asAbbreviation({ __typename: 'Unit', id: 'pc', symbol: 'pc' }),
+        displayUnit: asAbbreviation({
+          __typename: 'Unit',
+          id: 'doz',
+          symbol: 'doz',
+          type: UnitType.Count,
+          hasStandardCountFactor: true,
+          baseUnitId: 'pc',
+          conversionFactor: 12,
+          commonFractions: DOZEN_FRACTIONS,
+        }),
+        netWeightUnit: null,
       });
-      return cache;
+      return makeCache();
     };
 
     it('shows a whole dozen or a common fraction of one in dozens', () => {
@@ -252,7 +241,7 @@ describe('BatchListItem', () => {
 
   // A can of Unmeat tuna: 180 g as stored; the API reads its label's "6.35 oz".
   it('shows the package size in the user\u2019s unit system', () => {
-    type BatchSize = NonNullable<PantryItemBatchFragment['packageSize']>;
+    type BatchSize = NonNullable<PantryItemBatchRow['packageSize']>;
     const reading = (
       value: number,
       id: string,

@@ -1,7 +1,6 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import React, { useEffect, useState } from 'react';
 import { alertService } from '#services/alertService';
-import { PantryItemHeldDetail } from '#features/pantry/components/PantryItemHeldDetail';
 import { useDataState } from '#hooks/data/useDataState';
 import { useTranslation } from '#i18n';
 import { usePantryItemDetailData } from './usePantryItemDetailData';
@@ -58,7 +57,6 @@ const PantryItemDetailContent: React.FC<
   const data = usePantryItemDetailData(itemId);
   const {
     item,
-    listedRow,
     deletedOnServer,
     hiddenFromViewer,
     mergedIntoId,
@@ -172,17 +170,6 @@ const PantryItemDetailContent: React.FC<
       >
         {null}
       </CollapsingHeroDetail>
-    );
-  }
-
-  if (!item && itemState === 'offline' && listedRow) {
-    return (
-      <PantryItemHeldDetail
-        item={listedRow}
-        onBack={goBack}
-        onRetry={handleRefresh}
-        onEdit={permissions.canEditItems ? handleEdit : undefined}
-      />
     );
   }
 

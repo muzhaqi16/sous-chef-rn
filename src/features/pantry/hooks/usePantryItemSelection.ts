@@ -1,10 +1,9 @@
 import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { useRowFragmentList } from '#replica/useRowFragment';
 import {
-  UsePantryItemSelection_PantryItemFragmentDoc,
-  type UsePantryItemSelection_PantryItemFragment,
-} from './usePantryItemSelection.generated';
+  PANTRY_ITEM_TABLE,
+  type PantryItemRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import { useRows } from '#replica/useRow';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
 import { useDataState } from '#hooks/data/useDataState';
@@ -15,17 +14,17 @@ interface ExistingPantryIndex {
   existingCatalogIds: Set<string>;
 }
 
-type PantryRow = UsePantryItemSelection_PantryItemFragment | null;
+type StackRow = PantryItemRow | null;
 
 // Keyed by the live rows array, replaced whenever a row changes, so a hit
 // cannot go stale.
-const indexCache = new WeakMap<readonly PantryRow[], ExistingPantryIndex>();
+const indexCache = new WeakMap<readonly StackRow[], ExistingPantryIndex>();
 
 /**
  * The React Compiler leaves this derivation uncached in a component body, so
  * it is cached explicitly against the rows' identity.
  */
-function buildIndex(rows: readonly PantryRow[]): ExistingPantryIndex {
+function buildIndex(rows: readonly StackRow[]): ExistingPantryIndex {
   const cached = indexCache.get(rows);
   if (cached) return cached;
 
@@ -64,11 +63,10 @@ export function usePantryItemSelection(pantryId: string | null | undefined) {
 
   const { addItem } = usePantryIntake(pantryId ?? undefined);
 
-  const rows = useRowFragmentList(PANTRY_ITEM_TABLE, {
-    fragment: UsePantryItemSelection_PantryItemFragmentDoc,
-    fragmentName: 'usePantryItemSelection_pantryItem',
-    ids: (data?.items ?? []).map(({ id }) => id),
-  });
+  const rows = useRows(
+    PANTRY_ITEM_TABLE,
+    (data?.items ?? []).map(({ id }) => id),
+  );
   const { existingItemMap, existingCatalogIds } = buildIndex(rows);
 
   return {

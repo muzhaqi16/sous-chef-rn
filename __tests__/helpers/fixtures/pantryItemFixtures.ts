@@ -1,13 +1,13 @@
 /**
  * Test fixture builders for the pantry item detail: `pantryStackRow` is the
- * stack's row as the detail reads it (`PantryItemDetail_pantryItem`), held with
- * `landListSeed`; `pantryItemData` is `GetPantryItem`'s answer, its usage.
+ * stack's row (`PantryItemFields`), held with `landListSeed`; `pantryItemData`
+ * is `GetPantryItem`'s answer, its usage.
  *
  * Defaults emit nullable fields as null; override the few needed for
  * each test.
  */
 import type { Unmasked } from '@apollo/client/masking';
-import type { PantryItemDetail_PantryItemFragment } from '#features/pantry/screens/PantryItemDetail.generated';
+import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import type { GetPantryItemQuery } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import type { ExpiryKind } from '#graphql/generated/schemaTypes';
 import {
@@ -20,11 +20,7 @@ import {
 import { asAbbreviation, readingAsAbbreviation } from './unitLabels';
 import { money } from './money';
 
-// Test fixtures need the fully unmasked shape so they can specify nested
-// fragment fields directly when holding the row.
-type PantryItemNode = Unmasked<PantryItemDetail_PantryItemFragment> & {
-  __typename: 'PantryItem';
-};
+type PantryItemNode = PantryItemFields & { __typename: 'PantryItem' };
 type UnitData = PantryItemNode['unit'];
 type NutritionFactsData = NonNullable<
   PantryItemNode['item']['shownNutrition']
@@ -83,6 +79,7 @@ function unit(
     symbol,
     type: UnitType.Volume,
     displayAsFraction,
+    commonFractions: null,
   });
 }
 
@@ -190,6 +187,7 @@ export function pantryStackRow(
     remaining: null,
     portionUnitId: null,
     portionUnit: null,
+    portionsPerTrackingUnit: null,
     remainingPortions: null,
     activeBatchCount: 0,
     earliestBatchExpiresOn: fixture.earliestBatchExpiresOn ?? null,
@@ -241,6 +239,7 @@ export function pantryStackRow(
     unit: trackingUnit,
     displayUnit: null,
     netWeightUnit: null,
+    consumeUnit: null,
     storageLocation: fixture.storageLocationName
       ? {
           __typename: 'StorageLocation',

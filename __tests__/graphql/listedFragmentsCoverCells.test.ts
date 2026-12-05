@@ -197,8 +197,6 @@ const BY_ID_HOOKS = [
   'useLineFragment',
   'useListFragment',
   'useRowFragment',
-  'useStackFragment',
-  'useBatchFragment',
 ];
 
 /**
@@ -277,7 +275,6 @@ const FORWARDING_HELPERS = [
   'src/hooks/apollo/useFragmentList.ts',
   'src/replica/useRowFragment.ts',
   'src/features/shoppingList/offline/useRowFragment.ts',
-  'src/features/pantry/components/useStackFragment.ts',
 ];
 
 describe('cells read by id', () => {
@@ -285,8 +282,8 @@ describe('cells read by id', () => {
     expect(reads.length).toBeGreaterThan(20);
     expect(reads).toContainEqual(
       expect.objectContaining({
-        fragment: 'PantryItemCard_pantryItem',
-        typename: 'PantryItem',
+        fragment: 'SortableItem_item',
+        typename: 'ShoppingListItem',
       }),
     );
   });
@@ -310,15 +307,15 @@ describe('cells read by id', () => {
     });
     const fixture = byIdReads(
       'fixture.ts',
-      "useFragmentList({ fragment: Doc, fragmentName: 'PantryItemCard_pantryItem', from: refs });",
+      "useFragmentList({ fragment: Doc, fragmentName: 'SortableItem_item', from: refs });",
     );
     expect(fixture).toEqual({
       reads: [
         {
           file: 'fixture.ts',
           hook: 'useFragmentList',
-          fragment: 'PantryItemCard_pantryItem',
-          typename: 'PantryItem',
+          fragment: 'SortableItem_item',
+          typename: 'ShoppingListItem',
         },
       ],
       unreadable: [],
@@ -346,11 +343,8 @@ describe('cells read by id', () => {
   });
 
   it('reports a field no query selects', () => {
-    const needed = new Set([
-      ...pathsOf('PantryItemCard_pantryItem'),
-      '.fetchedNowhere',
-    ]);
-    const selections = querySelections.get('PantryItem') ?? [];
+    const needed = new Set([...pathsOf('recipeReview_row'), '.fetchedNowhere']);
+    const selections = querySelections.get('RecipeReview') ?? [];
     expect(selections.length).toBeGreaterThan(0);
     expect(
       selections.some(held => missingFrom(needed, held).length === 0),
@@ -371,7 +365,7 @@ describe('listed fragments cover the cells that read through them', () => {
     expect(
       [...listed].filter(([, cells]) => cells.length === 0).map(([n]) => n),
     ).toEqual([]);
-    expect(listed.size).toBeGreaterThanOrEqual(2);
+    expect(listed.size).toBeGreaterThanOrEqual(1);
   });
 
   it.each(
@@ -384,9 +378,9 @@ describe('listed fragments cover the cells that read through them', () => {
 
   it('reports a field a cell selects and its list does not', () => {
     const fewer = new Set(
-      [...pathsOf('pantryItem_listed')].filter(p => p !== '.itemName'),
+      [...pathsOf('shoppingListItem_listed')].filter(p => p !== '.itemName'),
     );
-    expect(missingFrom(pathsOf('PantryItemCard_pantryItem'), fewer)).toEqual([
+    expect(missingFrom(pathsOf('SortableItem_item'), fewer)).toEqual([
       '.itemName',
     ]);
   });
@@ -448,13 +442,7 @@ for (const scope of replicaScopes()) {
 }
 
 // The hooks that answer a fragment out of a replica row, not Apollo's cache.
-const REPLICA_HOOKS = [
-  'useLineFragment',
-  'useListFragment',
-  'useRowFragment',
-  'useStackFragment',
-  'useBatchFragment',
-];
+const REPLICA_HOOKS = ['useLineFragment', 'useListFragment', 'useRowFragment'];
 
 describe('reads the local replica answers are held by its tables', () => {
   const replicaReads = reads.filter(read => REPLICA_HOOKS.includes(read.hook));

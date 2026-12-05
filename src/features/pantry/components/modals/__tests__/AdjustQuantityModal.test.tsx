@@ -1,8 +1,11 @@
 import React from 'react';
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
 import { AdjustQuantityModal } from '#features/pantry/components/modals/AdjustQuantityModal';
-import { AdjustQuantityModal_PantryItemFragmentDoc } from '../AdjustQuantityModal.generated';
-import { renderWithApollo, seedCache } from '#/test-utils/apolloMockProvider';
+import { makeCache } from '#apollo/cache';
+import {
+  landListSeed,
+  renderWithApollo,
+} from '#/test-utils/apolloMockProvider';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import {
   asAbbreviation,
@@ -53,44 +56,38 @@ const grams = asAbbreviation({
   displayAsFraction: false,
 });
 
-/** Three cups of sugar, as the sheet's own selection holds them. */
+/** Three cups of sugar, as the stack's row holds them. */
 function stockedCache(overrides: Record<string, unknown> = {}) {
-  return seedCache([
-    {
-      // The production selection the sheet reads, so a thin fixture fails
-      // here instead of defining its own idea of complete.
-      fragment: AdjustQuantityModal_PantryItemFragmentDoc,
-      data: {
-        __typename: 'PantryItem',
-        id: PANTRY_ITEM_ID,
-        itemName: 'Sugar',
-        quantity: 3,
-        lastUsedAt: null,
-        remainingNetWeight: null,
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'u1',
-          symbol: 'cups',
-          displayAsFraction: false,
-        }),
-        netWeightUnit: null,
-        displayAmount: {
-          __typename: 'DisplayAmount',
-          quantity: 3,
-          localizedSymbol: 'cups',
-          fraction: null,
-          unit: asAbbreviation({
-            __typename: 'Unit',
-            id: 'u1',
-            symbol: 'cups',
-          }),
-        },
-        amountLeft: NO_READING,
-        remaining: null,
-        ...overrides,
-      },
+  landListSeed({
+    __typename: 'PantryItem',
+    id: PANTRY_ITEM_ID,
+    itemName: 'Sugar',
+    quantity: 3,
+    lastUsedAt: null,
+    remainingNetWeight: null,
+    unit: asAbbreviation({
+      __typename: 'Unit',
+      id: 'u1',
+      symbol: 'cups',
+      displayAsFraction: false,
+    }),
+    netWeightUnit: null,
+    displayAmount: {
+      __typename: 'DisplayAmount',
+      quantity: 3,
+      localizedSymbol: 'cups',
+      fraction: null,
+      unit: asAbbreviation({
+        __typename: 'Unit',
+        id: 'u1',
+        symbol: 'cups',
+      }),
     },
-  ]);
+    amountLeft: NO_READING,
+    remaining: null,
+    ...overrides,
+  });
+  return makeCache();
 }
 
 // 1360.78 g of honey, which the row reads as "3 lb" for an imperial user.

@@ -1,11 +1,11 @@
 import { BatchStatus } from '#graphql/generated/schemaTypes';
-import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
+import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
 import { money } from '#/test-utils/fixtures/money';
 
 const batch = (
-  overrides: Partial<PantryItemBatchFragment> & { id: string },
-): PantryItemBatchFragment =>
+  overrides: Partial<PantryItemBatchRow> & { id: string },
+): PantryItemBatchRow =>
   ({
     __typename: 'PantryItemBatch',
     batchNumber: 1,
@@ -27,7 +27,7 @@ const batch = (
     store: null,
     purchase: null,
     ...overrides,
-  } as PantryItemBatchFragment);
+  } as PantryItemBatchRow);
 
 describe('summarizeBatchPricing', () => {
   it('calls the rate an average once two priced batches back it', () => {

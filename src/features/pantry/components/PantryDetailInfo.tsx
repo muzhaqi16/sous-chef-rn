@@ -11,12 +11,7 @@ import {
 } from '#utils/formatQuantity';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { purchaseDay } from '#utils/dateUtils';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
-import {
-  PantryDetailInfo_PantryItemFragmentDoc,
-  type PantryDetailInfo_PantryItemFragment,
-} from './PantryDetailInfo.generated';
+import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
 import { useMoney } from '#domain/money';
 import {
   formatCondition,
@@ -30,9 +25,25 @@ import { ItemCondition } from '#graphql/generated/schemaTypes';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 interface PantryDetailInfoProps {
-  itemRef:
-    | FragmentType<typeof PantryDetailInfo_PantryItemFragmentDoc>
-    | PantryDetailInfo_PantryItemFragment;
+  item: Pick<
+    PantryItemRow,
+    | 'condition'
+    | 'acquisitionMethod'
+    | 'costPerUnit'
+    | 'totalCost'
+    | 'purchase'
+    | 'quantity'
+    | 'heldQuantity'
+    | 'storageLocation'
+    | 'store'
+    | 'minQuantity'
+    | 'restockQuantity'
+    | 'unit'
+    | 'lastUsedAt'
+    | 'storageNotes'
+    | 'tags'
+    | 'createdAt'
+  >;
   brandName: string | null;
   /** What is left, as the header shows it: the user's unit system where read. */
   quantityText: string;
@@ -50,7 +61,7 @@ interface PantryDetailInfoProps {
 }
 
 export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
-  itemRef,
+  item,
   brandName,
   quantityText,
   netWeightText,
@@ -63,18 +74,6 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
   const { t } = useTranslation();
   const money = useMoney();
   const showsCost = useBudgetAndPricesEnabled();
-  // Per-entity cache subscription: re-renders only when this PantryItem's
-  // fields change. Falls back to the source prop on cache miss so the
-  // component renders correctly under test fixtures + tolerates stale state.
-  const fragmentResult = useFragment({
-    fragment: PantryDetailInfo_PantryItemFragmentDoc,
-    fragmentName: 'PantryDetailInfo_pantryItem',
-    from: itemRef,
-  });
-  const item: PantryDetailInfo_PantryItemFragment = fragmentResult.complete
-    ? fragmentResult.data
-    : (itemRef as PantryDetailInfo_PantryItemFragment);
-
   const conditionLabel = formatCondition(item.condition, t);
   const acquisitionLabel = formatAcquisitionMethod(item.acquisitionMethod, t);
   const isCriticalCondition =

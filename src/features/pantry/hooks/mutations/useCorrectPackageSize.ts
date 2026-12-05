@@ -8,14 +8,10 @@
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
+  type PantryItemBatchRow,
 } from '#entities/pantryItem/pantryRows.generated';
-import { readRowFragment } from '#replica/useRowFragment';
+import { heldRow } from '#replica/useRow';
 import { useApolloClient } from '@apollo/client/react';
-import {
-  UseCorrectPackageSize_BatchFragmentDoc,
-  UseCorrectPackageSize_StackFragmentDoc,
-  type UseCorrectPackageSize_BatchFragment,
-} from './useCorrectPackageSize.generated';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { localUnit } from '#entities/unit/localUnit';
 import { UnitType } from '#graphql/generated/schemaTypes';
@@ -34,7 +30,7 @@ export interface PackageSizeCorrection extends PackageSizeCorrectionInput {
 }
 
 function scaledRemaining(
-  batch: UseCorrectPackageSize_BatchFragment,
+  batch: Pick<PantryItemBatchRow, 'netWeight' | 'remainingNetWeight'>,
   netWeight: number,
 ): number | null {
   if (batch.remainingNetWeight == null || !batch.netWeight) return null;
@@ -64,11 +60,7 @@ export function useCorrectPackageSize() {
     unitType,
     reason,
   }: PackageSizeCorrection): Promise<string | null> => {
-    const item = readRowFragment(PANTRY_ITEM_TABLE, {
-      fragment: UseCorrectPackageSize_StackFragmentDoc,
-      fragmentName: 'useCorrectPackageSize_stack',
-      id: pantryItemId,
-    });
+    const item = heldRow(PANTRY_ITEM_TABLE, pantryItemId);
     if (!item) {
       errorService.reportError(new Error('Pantry item not in cache'), {
         operation: 'Correct package size',
@@ -101,11 +93,7 @@ export function useCorrectPackageSize() {
         : null;
     }
 
-    const batch = readRowFragment(PANTRY_ITEM_BATCH_TABLE, {
-      fragment: UseCorrectPackageSize_BatchFragmentDoc,
-      fragmentName: 'useCorrectPackageSize_batch',
-      id: batchId,
-    });
+    const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, batchId);
 
     // A batch's size is recorded in the stack's net-weight unit; a size stated
     // in another unit is converted by the server, so only its answer is shown.

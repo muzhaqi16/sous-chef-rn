@@ -5,12 +5,9 @@
  */
 
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { readRowFragment } from '#replica/useRowFragment';
+import { heldRow } from '#replica/useRow';
 import { useApolloClient } from '@apollo/client/react';
-import {
-  UseUpdatePantryItem_RowFragmentDoc,
-  type UseUpdatePantryItem_PantryItemFragment,
-} from './useUpdatePantryItem.generated';
+import type { UseUpdatePantryItem_PantryItemFragment } from './useUpdatePantryItem.generated';
 import { alertService } from '#services/alertService';
 import type { StorageType } from '#graphql/generated/schemaTypes';
 import { localBrand } from '#entities/brand/localBrand';
@@ -51,11 +48,7 @@ export function useUpdatePantryItem() {
 
   /** The stack as the device holds it; null, with an alert, when it holds none. */
   const readRow = (itemId: string) => {
-    const row = readRowFragment(PANTRY_ITEM_TABLE, {
-      fragment: UseUpdatePantryItem_RowFragmentDoc,
-      fragmentName: 'useUpdatePantryItem_row',
-      id: itemId,
-    });
+    const row = heldRow(PANTRY_ITEM_TABLE, itemId);
     if (!row) {
       logger.warn('Item not found, cannot update:', itemId);
       alertService.alert(t('labels.error'), t('itemForm.updateFailed'));

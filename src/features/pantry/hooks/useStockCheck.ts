@@ -22,14 +22,15 @@ import { useTranslation } from '#i18n';
 import { dedupeById } from '#utils/dedupeById';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 import type { StockCheckInputs } from '#features/pantry/offline/localWrites';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { useRowFragmentList } from '#replica/useRowFragment';
+import {
+  PANTRY_ITEM_TABLE,
+  type PantryItemRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import { useRows } from '#replica/useRow';
 import {
   StockCheckOfStacksDocument,
   StockToConfirmDocument,
-  UseStockCheck_PantryItemFragmentDoc,
   type StockToConfirmQuery,
-  type UseStockCheck_PantryItemFragment,
 } from './useStockCheck.generated';
 import {
   leaveStockCheck,
@@ -123,7 +124,7 @@ type NamedStack = NonNullable<
 
 /** A stack as the check shows it; how sure the server is only once it is today's. */
 const toStockCheckRow = (
-  stack: UseStockCheck_PantryItemFragment,
+  stack: PantryItemRow,
   { stockConfidence }: Pick<NamedStack, 'stockConfidence'>,
   system: ReadingSystem,
   confirmed: boolean,
@@ -159,11 +160,10 @@ function useNamedStacks(
   confirmed: boolean,
   today: string,
 ): StockCheckRow[] {
-  const stacks = useRowFragmentList(PANTRY_ITEM_TABLE, {
-    fragment: UseStockCheck_PantryItemFragmentDoc,
-    fragmentName: 'useStockCheck_pantryItem',
-    ids: named.map(({ id }) => id),
-  });
+  const stacks = useRows(
+    PANTRY_ITEM_TABLE,
+    named.map(({ id }) => id),
+  );
   return named.flatMap((entry, at) => {
     const stack = stacks[at];
     return stack

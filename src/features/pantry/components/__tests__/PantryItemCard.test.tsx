@@ -5,7 +5,6 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   landListSeed,
   renderWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import { PantryItemCard } from '../PantryItemCard';
@@ -23,10 +22,7 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import { useStore } from '#store';
 import { t } from '#i18n';
-import {
-  PantryItemCard_PantryItemFragmentDoc,
-  type PantryItemCard_PantryItemFragment,
-} from '../PantryItemCard.generated';
+import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import {
   PantryActionsProvider,
   type PantryItemActions,
@@ -91,7 +87,7 @@ interface BuildItemOverrides {
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
   imageUrl?: string | null;
-  image?: PantryItemCard_PantryItemFragment['image'];
+  image?: PantryItemFields['image'];
   packageBreakdown?: {
     count: number;
     contentUnit: { id: string; name: string; symbol: string };
@@ -103,7 +99,7 @@ interface BuildItemOverrides {
   remainingPortions?: number | null;
   portionUnit?: { id: string; name: string; symbol: string } | null;
   /** The server's readings; the shown amount in both systems unless stated. */
-  amountLeft?: PantryItemCard_PantryItemFragment['amountLeft'];
+  amountLeft?: PantryItemFields['amountLeft'];
 }
 
 const unitRead = (id: string, symbol: string) =>
@@ -118,7 +114,7 @@ const unitRead = (id: string, symbol: string) =>
 function readsAs(
   value: number,
   symbol: string,
-): PantryItemCard_PantryItemFragment['amountLeft'] {
+): PantryItemFields['amountLeft'] {
   const reading = {
     __typename: 'MeasureReading',
     value,
@@ -134,9 +130,8 @@ function readsAs(
   };
 }
 
-function buildItem(
-  overrides: BuildItemOverrides = {},
-): PantryItemCard_PantryItemFragment {
+/** The stack's row as a seed states it; the feed's landing completes the rest. */
+function buildItem(overrides: BuildItemOverrides = {}) {
   return {
     __typename: 'PantryItem',
     id: overrides.id ?? 'pantry-1',
@@ -186,7 +181,7 @@ function buildItem(
       __typename: 'Item',
       id: `item-${overrides.id ?? 'pantry-1'}`,
       imageUrl: overrides.imageUrl ?? null,
-      images: [] as PantryItemCard_PantryItemFragment['item']['images'],
+      images: [] as PantryItemFields['item']['images'],
     },
     unit: asAbbreviation({
       __typename: 'Unit',
@@ -223,17 +218,9 @@ function buildItem(
   };
 }
 
-function buildCache(item: PantryItemCard_PantryItemFragment) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    id:
-      cache.identify({ __typename: item.__typename, id: item.id }) ??
-      `PantryItem:${item.id}`,
-    fragment: PantryItemCard_PantryItemFragmentDoc,
-    fragmentName: 'PantryItemCard_pantryItem',
-    data: item,
-  });
-  return cache;
+function buildCache(item: ReturnType<typeof buildItem>) {
+  landListSeed(item);
+  return makeCache();
 }
 
 /** Caches the user's settings, as a signed-in session holds them. */

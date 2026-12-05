@@ -1,5 +1,5 @@
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { useRowFragmentList } from '#replica/useRowFragment';
+import { useRows } from '#replica/useRow';
 import { useEffect } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
 import {
@@ -16,7 +16,6 @@ import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
 import { expiryFromDays, expiryLabel } from '#domain/expiry';
 import { formatQuantityDisplay } from '#utils/formatQuantity';
-import { UsePantryItemSuggestions_PantryItemFragmentDoc } from './usePantryItemSuggestions.generated';
 import { useNotSuggested } from '#features/catalog/hooks/useNotSuggested';
 import { useSuggestionVisit } from '#features/catalog/hooks/useSuggestionVisit';
 import type {
@@ -98,11 +97,7 @@ export function usePantryItemSuggestions({
   const expiringIds = (sections?.expiringSoon ?? []).flatMap(
     ({ pantryItemId }) => (pantryItemId ? [pantryItemId] : []),
   );
-  const expiringStacks = useRowFragmentList(PANTRY_ITEM_TABLE, {
-    fragment: UsePantryItemSuggestions_PantryItemFragmentDoc,
-    fragmentName: 'usePantryItemSuggestions_pantryItem',
-    ids: expiringIds,
-  });
+  const expiringStacks = useRows(PANTRY_ITEM_TABLE, expiringIds);
   // A stack the device does not hold reads as stated, as a date with no kind does.
   const expiryKinds = new Map(
     expiringStacks.flatMap(stack =>

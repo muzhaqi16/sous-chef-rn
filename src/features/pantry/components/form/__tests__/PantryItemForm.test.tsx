@@ -54,8 +54,7 @@ import {
   GetUnitBySymbolDocument,
   SearchUnitsDocument,
 } from '#operations/item/unit.generated';
-import type { Unmasked } from '@apollo/client';
-import type { PantryItemForm_PantryItemFragment } from '../PantryItemForm.generated';
+import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import { PantryItemForm } from '../PantryItemForm';
 
 // The day stays fixed: the hook's midnight timer re-arms itself.
@@ -68,7 +67,7 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-type Stack = MockPart<Unmasked<PantryItemForm_PantryItemFragment>>;
+type Stack = MockPart<PantryItemFields>;
 
 const KILOGRAM = asAbbreviation({
   __typename: 'Unit',

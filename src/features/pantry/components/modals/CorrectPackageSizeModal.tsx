@@ -1,4 +1,3 @@
-import { useBatchFragment, useStackFragment } from '../useStackFragment';
 import React, { useState } from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { View } from 'react-native';
@@ -14,10 +13,7 @@ import {
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { UnitType } from '#graphql/generated/schemaTypes';
-import {
-  CorrectPackageSizeModal_BatchFragmentDoc,
-  CorrectPackageSizeModal_PantryItemFragmentDoc,
-} from './CorrectPackageSizeModal.generated';
+import { useBatchRow, useStackRow } from '../useStackRow';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { formatNetWeightDisplay, unitLabel } from '#utils/formatQuantity';
 import { Sheet } from '#components/templates/Sheet';
@@ -52,20 +48,11 @@ interface CorrectPackageSizeModalProps {
 export const CorrectPackageSizeModal: React.FC<
   CorrectPackageSizeModalProps
 > = ({ visible, pantryItemId, batchId, onClose, onConfirm }) => {
-  const itemRead = useStackFragment({
-    fragment: CorrectPackageSizeModal_PantryItemFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_pantryItem',
-    id: pantryItemId,
-  });
-  const batchRead = useBatchFragment({
-    fragment: CorrectPackageSizeModal_BatchFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_batch',
-    id: batchId ?? null,
-  });
+  const heldItem = useStackRow(pantryItemId);
+  const heldBatch = useBatchRow(batchId);
   // Shown once the stack and batch are read, so each opening seeds its form
   // once: a cache update to the batch while it is open keeps what was typed.
-  const presented =
-    visible && !!batchId && itemRead.complete && batchRead.complete;
+  const presented = visible && !!batchId && !!heldItem && !!heldBatch;
   const opening = useOpening(presented, batchId);
 
   return (
@@ -96,18 +83,8 @@ const CorrectPackageSizeForm: React.FC<
   }
 > = ({ pantryItemId, batchId, onClose, onConfirm }) => {
   const { t } = useTranslation();
-  const itemFragment = useStackFragment({
-    fragment: CorrectPackageSizeModal_PantryItemFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_pantryItem',
-    id: pantryItemId,
-  });
-  const batchFragment = useBatchFragment({
-    fragment: CorrectPackageSizeModal_BatchFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_batch',
-    id: batchId,
-  });
-  const pantryItem = itemFragment.complete ? itemFragment.data : null;
-  const batch = batchFragment.complete ? batchFragment.data : null;
+  const pantryItem = useStackRow(pantryItemId);
+  const batch = useBatchRow(batchId);
   const readingSystem = useReadingSystem();
   const netWeightUnitId = pantryItem?.netWeightUnit?.id;
   const sizeReading = currentReading(

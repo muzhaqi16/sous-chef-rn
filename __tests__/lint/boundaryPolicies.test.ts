@@ -43,7 +43,7 @@ const CASES: Case[] = [
     // The allowance that replaced a per-feature `except` list.
     label: "another feature's generated fragment, imported as a TYPE",
     filePath: RECIPES_HOOK,
-    code: "import type { X } from '#entities/pantryItem/batches.generated';\nexport type Y = X;\n",
+    code: "import type { X } from '#entities/pantryItem/stock.generated';\nexport type Y = X;\n",
     blocked: false,
   },
   {

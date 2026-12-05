@@ -39,7 +39,6 @@ export const pantryTestIDs = {
   detailAmount: 'pantry-item-detail-amount',
   itemRemoved: 'pantry-item-removed',
   itemHidden: 'pantry-item-hidden',
-  itemPartial: 'pantry-item-partial',
   itemDiscardButton: 'pantry-item-discard-button',
   itemStopTrackingDateButton: 'pantry-item-stop-tracking-date-button',
   itemStillGoodButton: 'pantry-item-still-good-button',

@@ -32,11 +32,7 @@ import { changeLanguage } from '#i18n/config';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { todayKey } from '#utils/dateUtils';
 import { usePantryItemActions } from '../usePantryItemActions';
-import {
-  InTrackingUnit_EnteredUnitFragmentDoc,
-  InTrackingUnit_PantryItemFragmentDoc,
-} from '#entities/pantryItem/stock.generated';
-import { UsePantryItemActions_IdFragmentDoc } from '../usePantryItemActions.generated';
+import { InTrackingUnit_EnteredUnitFragmentDoc } from '#entities/pantryItem/stock.generated';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { heldStack, landPantry } from '#/test-utils/fixtures/pantryFixtures';
 import { heldReplicaWrites } from '#replica/heldReplica';
@@ -68,12 +64,8 @@ const STOCK = gql`
   }
 `;
 
-/** The fragments the hook reads back, so a fixture is held to each selection. */
-const ITEM_FRAGMENTS = [
-  UsePantryItemActions_IdFragmentDoc,
-  STOCK,
-  InTrackingUnit_PantryItemFragmentDoc,
-];
+/** What the cache holds of each stack, so a fixture is held to its selection. */
+const ITEM_FRAGMENTS = [STOCK];
 
 holdListsInReplica();
 

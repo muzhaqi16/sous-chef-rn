@@ -114,8 +114,7 @@ const RESTRICTED_IMPORT_PATTERNS = [
       'UserProfileFullFragmentDoc',
       'UserSummaryFragment',
       'UserSummaryFragmentDoc',
-      // "God" fragments, decomposed into colocated component fragments
-      // (PantryItemDetail_pantryItem, PantryItemForm_pantryItem, …).
+      // "God" fragments, decomposed into colocated component fragments.
       'PantryItemFragment',
       'PantryItemFragmentDoc',
       'PantryItemDisplay',

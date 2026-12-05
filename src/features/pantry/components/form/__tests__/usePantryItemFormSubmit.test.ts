@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import {
   type MockDataFor,
+  landListSeed,
   recordMock,
   renderHookWithApollo,
   seedFragment,
@@ -33,7 +34,6 @@ import type {
   UnitChangePreview,
 } from '#features/pantry/hooks/usePantryUnitChange';
 import { UseUpdatePantryItem_PantryItemFragmentDoc } from '#features/pantry/hooks/mutations/useUpdatePantryItem.generated';
-import { PantryItemForm_PantryItemFragmentDoc } from '../PantryItemForm.generated';
 import type { PantryItemFormData } from '../PantryItemForm';
 import {
   usePantryItemFormSubmit,
@@ -88,31 +88,23 @@ function stackHolding({
   shown?: { quantity: number; unit: typeof DOZEN };
   showsIn?: typeof DOZEN | null;
 }) {
-  const cache = makeCache();
   const amountUnit = shown?.unit ?? held;
-  seedFragment(cache, {
-    fragment: PantryItemForm_PantryItemFragmentDoc,
-    id: `PantryItem:${STACK}`,
-    data: {
-      __typename: 'PantryItem',
-      id: STACK,
-      version: 1,
-      quantity,
-      unit: held,
-      displayAmount: {
-        __typename: 'DisplayAmount',
-        quantity: shown?.quantity ?? quantity,
-        localizedSymbol: amountUnit.symbol,
-        fraction: null,
-        unit: amountUnit,
-      },
-      displayUnit: showsIn,
+  landListSeed({
+    __typename: 'PantryItem',
+    id: STACK,
+    version: 1,
+    quantity,
+    unit: held,
+    displayAmount: {
+      __typename: 'DisplayAmount',
+      quantity: shown?.quantity ?? quantity,
+      localizedSymbol: amountUnit.symbol,
+      fraction: null,
+      unit: amountUnit,
     },
+    displayUnit: showsIn,
   });
-  const stack = cache.readFragment({
-    fragment: PantryItemForm_PantryItemFragmentDoc,
-    id: `PantryItem:${STACK}`,
-  });
+  const stack = heldStack(STACK);
   if (!stack) throw new Error('the stack was not seeded');
   return stack;
 }
@@ -237,6 +229,8 @@ const pressed = (buttons: AlertButton[], style: 'cancel' | 'confirm') =>
   buttons
     .find(button => (style === 'cancel') === (button.style === 'cancel'))
     ?.onPress?.();
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -619,8 +613,6 @@ describe('a unit change', () => {
 });
 
 describe('a stack the device holds', () => {
-  holdListsInReplica();
-
   // The server bumps the version on every write and refuses a stale one, so
   // the field write must read the version the amount's write returned.
   it('stores an amount and a notes edit made together, with no version conflict', async () => {

@@ -2,18 +2,14 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   renderWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { CorrectPackageSizeModal } from '../CorrectPackageSizeModal';
-import {
-  CorrectPackageSizeModal_BatchFragmentDoc,
-  CorrectPackageSizeModal_PantryItemFragmentDoc,
-} from '../CorrectPackageSizeModal.generated';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#hooks/settings/useReadingSystem', () => ({
@@ -71,11 +67,8 @@ jest.mock('#features/pantry/ui/PackageContentsFields', () => {
 });
 
 const open = (onConfirm: jest.Mock, portionUnitId: string | null = null) => {
-  const cache = makeCache();
-  seedFragment(cache, {
-    fragment: CorrectPackageSizeModal_PantryItemFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_pantryItem',
-    data: {
+  landListSeed([
+    {
       __typename: 'PantryItem',
       id: 'pi-1',
       itemName: 'Diet Coke Mini',
@@ -83,11 +76,7 @@ const open = (onConfirm: jest.Mock, portionUnitId: string | null = null) => {
       netWeightUnit: { __typename: 'Unit', id: 'u-floz', symbol: 'fl oz' },
       unit: { __typename: 'Unit', id: 'u-case' },
     },
-  });
-  seedFragment(cache, {
-    fragment: CorrectPackageSizeModal_BatchFragmentDoc,
-    fragmentName: 'CorrectPackageSizeModal_batch',
-    data: {
+    {
       __typename: 'PantryItemBatch',
       id: 'b-1',
       batchNumber: 1,
@@ -96,7 +85,7 @@ const open = (onConfirm: jest.Mock, portionUnitId: string | null = null) => {
       packageSize: null,
       remaining: null,
     },
-  });
+  ]);
   return renderWithApollo(
     <CorrectPackageSizeModal
       visible
@@ -105,7 +94,7 @@ const open = (onConfirm: jest.Mock, portionUnitId: string | null = null) => {
       onClose={jest.fn()}
       onConfirm={onConfirm}
     />,
-    { cache },
+    { cache: makeCache() },
   );
 };
 

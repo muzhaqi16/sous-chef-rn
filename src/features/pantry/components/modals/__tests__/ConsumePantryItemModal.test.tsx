@@ -35,7 +35,7 @@ it('confirms once, and holds the amount to the stock no more once sent', async (
   });
   const cache = actionItemCache();
   const onConfirm = jest.fn(() => {
-    emptyActionItem(cache);
+    emptyActionItem();
     return pending;
   });
   const units = recordMock(ConsumptionUnitsForPantryItemDocument, {

@@ -142,7 +142,7 @@ describe('RecordWastePantryItemModal', () => {
   it('holds the amount to the stock no more once the waste is sent', async () => {
     const cache = actionItemCache();
     onConfirm.mockImplementationOnce(() => {
-      emptyActionItem(cache);
+      emptyActionItem();
       return Promise.resolve('applied');
     });
     await openWaste({}, cache);

@@ -1,11 +1,8 @@
 import type { ApolloCache } from '@apollo/client';
 import { countFactorOver, inCountedUnit } from './stockDisplay';
-import { readRowFragment } from '#replica/useRowFragment';
+import { heldRow } from '#replica/useRow';
 import { PANTRY_ITEM_TABLE } from './pantryRows.generated';
-import {
-  InTrackingUnit_EnteredUnitFragmentDoc,
-  InTrackingUnit_PantryItemFragmentDoc,
-} from './stock.generated';
+import { InTrackingUnit_EnteredUnitFragmentDoc } from './stock.generated';
 
 /**
  * An amount entered in `unitId`, in the stack's tracking unit when no
@@ -19,11 +16,7 @@ export function inTrackingUnit(
   unitId: string | null | undefined,
 ): number | null {
   // The stack's own row where the replica holds it; the unit is reference data.
-  const trackingUnitId = readRowFragment(PANTRY_ITEM_TABLE, {
-    fragment: InTrackingUnit_PantryItemFragmentDoc,
-    fragmentName: 'inTrackingUnit_pantryItem',
-    id: pantryItemId,
-  })?.unit.id;
+  const trackingUnitId = heldRow(PANTRY_ITEM_TABLE, pantryItemId)?.unit.id;
   if (!unitId || unitId === trackingUnitId) return amount;
   const unitCacheId = cache.identify({ __typename: 'Unit', id: unitId });
   const entered = unitCacheId

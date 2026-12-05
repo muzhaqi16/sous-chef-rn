@@ -53,7 +53,7 @@ import { formatNumberForInput } from '#utils/formatters/number';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import type { PantryItemForm_PantryItemFragment } from './PantryItemForm.generated';
+import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import { fromDateKey } from '#utils/dateUtils';
 
@@ -108,9 +108,7 @@ const EMPTY_FORM_VALUES: PantryItemFormData = {
   notes: '',
 };
 
-const trackingUnitOf = (
-  item: PantryItemForm_PantryItemFragment,
-): UnitSelection => {
+const trackingUnitOf = (item: PantryItemRow): UnitSelection => {
   const { unit } = editedAmount(item);
   return { id: unit.id, name: unit.name, symbol: unit.symbol, type: unit.type };
 };
@@ -118,7 +116,7 @@ const trackingUnitOf = (
 // The size opens as stored, not as a reading rounds it, so a form saved with
 // the size untouched leaves it as it was.
 const packageSizeFields = (
-  item: PantryItemForm_PantryItemFragment,
+  item: PantryItemRow,
 ): Pick<
   PantryItemFormData,
   'netWeight' | 'netWeightUnit' | 'netWeightUnitId'
@@ -128,9 +126,7 @@ const packageSizeFields = (
   netWeightUnitId: item.netWeightUnit?.id ?? '',
 });
 
-const formValuesFromItem = (
-  item: PantryItemForm_PantryItemFragment,
-): PantryItemFormData => ({
+const formValuesFromItem = (item: PantryItemRow): PantryItemFormData => ({
   itemName: item.itemName,
   quantityInput: formatQuantityForInput(editedAmount(item).quantity) || '1',
   unit: unitLabel(editedAmount(item).unit),

@@ -453,7 +453,6 @@ describe('the states it can be in', () => {
       await openDetail({ answers: [noServer()] });
 
       expect(screen.getAllByText('Milk').length).toBeGreaterThan(0);
-      expect(screen.queryByTestId(pantryTestIDs.itemPartial)).toBeNull();
     });
 
     it.each([
@@ -960,6 +959,8 @@ describe('weights in the user’s unit system', () => {
       id: stored.id,
       name: stored.symbol,
       symbol: stored.symbol,
+      type: UnitType.Weight,
+      displayAsFraction: false,
     });
     item.packageSize = measure(value, stored, metric, imperial);
     return { row: item };
