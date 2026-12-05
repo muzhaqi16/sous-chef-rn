@@ -112,6 +112,7 @@ export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
   commit?: (
     read: ServerRead,
     write: PendingWrite<TInputs>,
+    data: unknown,
   ) => readonly ServerRow[];
 }
 
@@ -130,7 +131,11 @@ export interface RegisteredRowMutator {
     data: unknown,
   ): readonly RowKey[];
   captures?: readonly string[];
-  commit?(read: ServerRead, write: PendingWrite): readonly ServerRow[];
+  commit?(
+    read: ServerRead,
+    write: PendingWrite,
+    data: unknown,
+  ): readonly ServerRow[];
 }
 
 /** A row by its table and id. */
@@ -310,6 +315,7 @@ export class RowWrites implements LocalEffects {
         ? this.mutators[answered.operationName]?.commit?.(
             this.serverReader(tx),
             answered,
+            data,
           ) ?? []
         : [];
       if (settled.length > 0) this.landRows(tx, settled, [], sentAt);

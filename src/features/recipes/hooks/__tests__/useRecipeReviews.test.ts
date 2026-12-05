@@ -386,6 +386,7 @@ describe('a held recipe', () => {
       data: {
         toggleReviewHelpful: {
           __typename: 'ToggleReviewHelpfulPayload',
+          converged: false,
           reviewHelpful: {
             id: 'user:user-1:rev-1',
             reviewId: 'rev-1',
@@ -398,7 +399,15 @@ describe('a held recipe', () => {
 
     await write(result, actions => actions.toggleHelpful('rev-1', true));
 
-    expect(voted.fired).toEqual([{ input: { id: 'rev-1', isHelpful: true } }]);
+    expect(voted.fired).toEqual([
+      {
+        input: {
+          id: 'rev-1',
+          isHelpful: true,
+          idempotencyKey: expect.any(String),
+        },
+      },
+    ]);
     expect(result.current.state.reviews[0]?.helpful).toBe(4);
     expect(result.current.actions.hasVotedHelpful(BOS)).toBe(true);
   });

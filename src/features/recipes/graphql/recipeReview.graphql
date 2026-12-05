@@ -114,6 +114,8 @@ mutation ToggleReviewHelpful($input: ToggleReviewHelpfulInput!) {
   toggleReviewHelpful(input: $input) {
     __typename
     ... on ToggleReviewHelpfulPayload {
+      # True when it wrote nothing: a resend, or the vote already held.
+      converged
       reviewHelpful {
         id
         ...reviewHelpful_row

@@ -13,6 +13,7 @@ import {
   CreateRecipeReviewDocument,
   UpdateRecipeReviewDocument,
 } from '#features/recipes/graphql/recipeReview.generated';
+import { RecipeReviewForConflictDocument } from '../recipeConflict.generated';
 import { ErrorCode, RecipeStatus } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { readRow } from '#replica/rowTables';
@@ -147,7 +148,7 @@ afterEach(async () => {
 });
 
 describe('a review edit made offline', () => {
-  it('over a version the server moved past is kept for the person, the review showing the server', async () => {
+  it('over a rating the server moved too is kept for the person', async () => {
     const stale = recordMock(UpdateRecipeReviewDocument, {
       data: {
         updateRecipeReview: {
@@ -158,7 +159,17 @@ describe('a review edit made offline', () => {
       },
       maxUsageCount: 1,
     });
-    const client = serverAnswers(stale);
+    const server = recordMock(RecipeReviewForConflictDocument, {
+      data: {
+        recipeReview: {
+          __typename: 'RecipeReview',
+          id: 'rev-2',
+          version: 3,
+          rating: 4,
+        },
+      },
+    });
+    const client = serverAnswers(stale, server);
     landReviews([MINE]);
     queueWrite(
       client,
@@ -174,8 +185,7 @@ describe('a review edit made offline', () => {
     expect(stale.fired).toHaveLength(1);
     expect(queueStore.getRefused().map(({ id }) => id)).toEqual([ENTRY]);
     expect(toastError).toHaveBeenCalledTimes(1);
-    expect(heldReview('rev-2')?.rating).toBe(3);
-    expect(heldRecipe(SOUP.id)).toMatchObject({ rating3Count: 1 });
+    expect(heldReview('rev-2')?.rating).toBe(4);
   });
 });
 

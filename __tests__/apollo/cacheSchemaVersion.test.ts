@@ -35,7 +35,7 @@ import { createHash } from 'crypto';
 // shipped since. Recipes' and usual stores' list policies went with their
 // queries: a stranded key, no purge. The cache stores every answer it is
 // handed now that no pending write's answer is marked: no purge.
-const REVIEWED_CACHE_POLICY_HASH = '76881272700fd025';
+const REVIEWED_CACHE_POLICY_HASH = '5db52f8b57029359';
 
 const FEATURES = join('src', 'features');
 

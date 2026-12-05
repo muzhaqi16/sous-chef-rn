@@ -6,3 +6,12 @@ query RecipeForConflict($id: ID!) {
     ...recipe_row
   }
 }
+
+# The review a stale edit is compared with.
+query RecipeReviewForConflict($id: ID!) {
+  recipeReview(id: $id) {
+    version
+    id
+    ...recipeReview_row
+  }
+}

@@ -49,7 +49,10 @@ import {
 import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
 import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';
 import { withCurrentMealVersion } from './cookReplay';
-import { RecipeForConflictDocument } from './recipeConflict.generated';
+import {
+  RecipeForConflictDocument,
+  RecipeReviewForConflictDocument,
+} from './recipeConflict.generated';
 import { rowsOfRecipe } from './recipeRowFeed';
 import {
   defineRowWrite,
@@ -873,7 +876,21 @@ export type ReviewInputs = {
   /** The signed-in account; absent, nobody would have written the review, so none is shown. */
   writerId?: string;
   now: string;
+  /** An edit's change in the row's own field names, and the review as the person saw it. */
+  patch?: Partial<RecipeReviewFields>;
+  baseline?: Readonly<Record<string, unknown>>;
 };
+
+/** What an edit changes of a review, in the row's own field names. */
+function reviewPatchOf(
+  variables: OperationVariables,
+): Partial<RecipeReviewFields> {
+  const { rating, comment } = reviewInputOf(variables);
+  const patch: Partial<RecipeReviewFields> = {};
+  if (rating !== undefined) patch.rating = rating;
+  if (comment !== undefined) patch.comment = comment;
+  return patch;
+}
 
 /** A review of a held recipe shows at once among its reviews, its counts moved. */
 const createReviewRows: RowMutator<ReviewInputs> = {
@@ -906,17 +923,33 @@ const createReviewRows: RowMutator<ReviewInputs> = {
 };
 
 const updateReviewRows: RowMutator<ReviewInputs> = {
+  captures: ['patch', 'baseline'],
+  capture: (read, variables) => {
+    const id = inputIdOf(variables);
+    const held = id ? read.read(RECIPE_REVIEW_TABLE, id) : null;
+    if (!held) return {};
+    const patch = reviewPatchOf(variables);
+    const baseline: Record<string, unknown> = {};
+    if ('rating' in patch) baseline.rating = held.rating;
+    if ('comment' in patch) baseline.comment = held.comment;
+    return { patch, baseline };
+  },
   apply: (edit, { variables, inputs: { now } }) => {
     const id = inputIdOf(variables);
     const held = id ? edit.read(RECIPE_REVIEW_TABLE, id) : null;
     if (!held) return;
-    const { rating, comment } = reviewInputOf(variables);
-    const patch: Partial<RecipeReviewFields> = { updatedAt: now };
-    if (rating !== undefined) patch.rating = rating;
-    if (comment !== undefined) patch.comment = comment;
-    edit.patch(RECIPE_REVIEW_TABLE, held.id, patch);
+    edit.patch(RECIPE_REVIEW_TABLE, held.id, {
+      ...reviewPatchOf(variables),
+      updatedAt: now,
+    });
     recount(edit, held.recipeId);
   },
+};
+
+const reviewRowConflict: ConflictRead<ReviewInputs> = {
+  typename: 'RecipeReview',
+  query: RecipeReviewForConflictDocument,
+  changed: ({ patch = {} }) => patch,
 };
 
 const deleteReviewRows: RowMutator = {
@@ -962,6 +995,11 @@ const votedOn = (read: RowRead, voteId: string): boolean =>
  * A vote is the person's vote row, which taking it back removes, and moves its
  * review's helpful count by one; a vote already standing moves nothing.
  */
+const voteConverged = (data: unknown): boolean =>
+  isRecord(data) &&
+  isRecord(data.toggleReviewHelpful) &&
+  data.toggleReviewHelpful.converged === true;
+
 const helpfulVoteRows: RowMutator<HelpfulVoteInputs> = {
   captures: ['shown'],
   capture: (read, variables, { given: { voteId } }) => {
@@ -994,10 +1032,13 @@ const helpfulVoteRows: RowMutator<HelpfulVoteInputs> = {
       });
     }
   },
-  commit: (read, { variables, inputs: { shown } }) => {
+  // A converged vote wrote nothing, so the count it moved here is not the
+  // server's; the next pull brings the server's.
+  commit: (read, { variables, inputs: { shown } }, data) => {
     const reviewId = inputIdOf(variables);
     return reviewId &&
       shown !== undefined &&
+      !voteConverged(data) &&
       read.read(RECIPE_REVIEW_TABLE, reviewId)
       ? [
           {
@@ -1013,12 +1054,9 @@ export const createRecipeReviewWrite = defineRowWrite(
   CreateRecipeReviewDocument,
   { rows: createReviewRows },
 );
-// `version` is the lock: no read of one review by id exists, so a stale edit
-// is the person's to resolve, and the pull after the queue drains shows the
-// server's copy.
 export const updateRecipeReviewWrite = defineRowWrite(
   UpdateRecipeReviewDocument,
-  { keyed: true, rows: updateReviewRows },
+  { keyed: true, conflict: reviewRowConflict, rows: updateReviewRows },
 );
 export const deleteRecipeReviewWrite = defineRowWrite(
   DeleteRecipeReviewDocument,
@@ -1026,7 +1064,7 @@ export const deleteRecipeReviewWrite = defineRowWrite(
 );
 export const toggleReviewHelpfulWrite = defineRowWrite(
   ToggleReviewHelpfulDocument,
-  { rows: helpfulVoteRows },
+  { keyed: true, rows: helpfulVoteRows },
 );
 
 export const markRecipeAsCookedWrite = defineRowWrite(
