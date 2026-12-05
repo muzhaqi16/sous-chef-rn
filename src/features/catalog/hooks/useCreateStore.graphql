@@ -17,6 +17,7 @@ mutation CreateStore($input: CreateStoreInput!) {
         }
         ownerHomeId
         ownerUserId
+        storeNumber
       }
     }
     ... on Error {

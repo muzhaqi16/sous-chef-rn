@@ -31,6 +31,25 @@ mutation CreateHome($input: CreateHomeInput!) {
       home {
         id
         ...HomeReaders
+        # As the home feed states it, so the row lands whole.
+        dietaryNeeds {
+          membership {
+            version
+            id
+          }
+          restrictions {
+            id
+            diet
+            intolerance
+            healthGoal
+            item {
+              version
+              id
+              name
+            }
+            severity
+          }
+        }
       }
     }
     ... on Error {
@@ -53,6 +72,25 @@ mutation UpdateHome($input: UpdateHomeInput!) {
       home {
         id
         ...HomeReaders
+        # As the home feed states it, so the row lands whole.
+        dietaryNeeds {
+          membership {
+            version
+            id
+          }
+          restrictions {
+            id
+            diet
+            intolerance
+            healthGoal
+            item {
+              version
+              id
+              name
+            }
+            severity
+          }
+        }
       }
     }
     ... on Error {

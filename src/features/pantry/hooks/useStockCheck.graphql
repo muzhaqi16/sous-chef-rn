@@ -116,7 +116,7 @@ mutation RecordPantryStockCheck(
         # stack leaves it, a confirmed one past its date may stay.
         stockToConfirm(limit: 5, today: $today) {
           id
-          version
+          ...PantryItemReaders
           itemName
           unit {
             id
