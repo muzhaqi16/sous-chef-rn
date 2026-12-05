@@ -1,3 +1,4 @@
+import { Kind } from 'graphql';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { errorService } from '#services/errorService';
 import { replicaNow } from '../replicaClock';
@@ -94,7 +95,7 @@ const write = (
 ): PendingWrite => ({
   id: `write-${operationName}-${String(variables.id)}-${Math.random()}`,
   operationName,
-  document: { kind: 'Document', definitions: [] } as never,
+  document: { kind: Kind.DOCUMENT, definitions: [] },
   variables,
   inputs: {},
 });

@@ -7,10 +7,6 @@
 // showing a currency the server never recorded, with every cost it takes
 // denominated in the one it did — and no second attempt, ever.
 
-const mockMutate = jest.fn();
-// `unmaskAuthPayload` reads the LoginUser back out of the cache the mutation
-// just wrote, so the double has to answer that read for the login to complete.
-const mockReadFragment = jest.fn();
 jest.mock('#apollo/client', () => ({
   restorePersistedCache: jest.fn(),
   flushCachePersistence: jest.fn(),
@@ -61,8 +57,10 @@ jest.mock('#native/storage/keychain', () => ({
   getBiometricCapability: jest.fn().mockResolvedValue({ isAvailable: false }),
 }));
 
+import { ApolloClient, ApolloLink } from '@apollo/client';
+import { makeCache } from '#apollo/cache';
 import { registerApolloClient } from '#apollo/clientRegistry';
-import type { ApolloClient } from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { authService } from '#services/authService';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { heldAccountRow } from '#entities/user/accountRow';
@@ -72,10 +70,16 @@ import {
 } from '#/test-utils/listRowSeed';
 
 // The client the code under test reads from the registry.
-registerApolloClient({
-  mutate: (...args: unknown[]) => mockMutate(...args),
-  cache: { readFragment: () => mockReadFragment() },
-} as unknown as ApolloClient);
+const client = new ApolloClient({
+  cache: makeCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+const mockMutate = jest.spyOn(client, 'mutate');
+// `unmaskAuthPayload` reads the LoginUser back out of the cache the mutation
+// just wrote; with `mutate` answered here, nothing wrote it, so this answers.
+const mockReadFragment = jest.spyOn(client.cache, 'readFragment');
+registerApolloClient(client);
 
 /** An account's settings row; `null` until its first settings write. */
 type Settings = { preferredCurrency: string } | null;

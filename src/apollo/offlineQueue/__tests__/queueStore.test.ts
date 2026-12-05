@@ -1,9 +1,11 @@
-import type { DocumentNode } from 'graphql';
 import { QueueStore } from '../queueStore';
 import type { QueueError, QueuedMutation } from '../types';
 import { QueueCapacityError, QueueStatus } from '../types';
 import { storage } from '#store/deviceStorage';
-import { queuedMutationFor } from '#/test-utils/queuedMutation';
+import {
+  makeQueuedMutation,
+  queuedMutationFor,
+} from '#/test-utils/queuedMutation';
 import { ForkRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import {
   AddItemToShoppingListDocument,
@@ -14,27 +16,6 @@ import {
 
 // `storage` is the in-memory platform's key-value store, which jest.setup.js
 // installs.
-
-/** Helper to build a QueuedMutation with sensible defaults */
-function makeMutation(overrides: Partial<QueuedMutation> = {}): QueuedMutation {
-  return {
-    id: `mut-${Math.random().toString(36).slice(2, 8)}`,
-    userId: 'user-1',
-    operationName: 'TestMutation',
-    mutation: {
-      kind: 'Document',
-      definitions: [],
-    } as DocumentNode,
-    variables: {},
-    status: QueueStatus.PENDING,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-    retryCount: 0,
-    maxRetries: 3,
-    requiresAuth: true,
-    ...overrides,
-  };
-}
 
 describe('QueueStore', () => {
   let store: QueueStore;
@@ -56,7 +37,7 @@ describe('QueueStore', () => {
       store.setCurrentUserId('user-1');
       listener.mockClear();
 
-      store.addMutation(makeMutation({ id: 'p-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'p-1' }));
       expect(listener).toHaveBeenCalledTimes(1);
       expect(store.getPendingCount()).toBe(1);
 
@@ -66,10 +47,10 @@ describe('QueueStore', () => {
 
     it('counts only PENDING mutations belonging to the current user', () => {
       store.setCurrentUserId('user-1');
-      store.addMutation(makeMutation({ id: 'a', userId: 'user-1' }));
-      store.addMutation(makeMutation({ id: 'b', userId: 'user-2' }));
+      store.addMutation(makeQueuedMutation({ id: 'a', userId: 'user-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'b', userId: 'user-2' }));
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'c',
           userId: 'user-1',
           status: QueueStatus.FAILED,
@@ -80,7 +61,7 @@ describe('QueueStore', () => {
     });
 
     it('returns 0 when no current user is set', () => {
-      store.addMutation(makeMutation());
+      store.addMutation(makeQueuedMutation());
       expect(store.getPendingCount()).toBe(0);
     });
 
@@ -89,7 +70,7 @@ describe('QueueStore', () => {
       const unsubscribe = store.subscribe(listener);
       unsubscribe();
 
-      store.addMutation(makeMutation());
+      store.addMutation(makeQueuedMutation());
       expect(listener).not.toHaveBeenCalled();
     });
 
@@ -112,7 +93,7 @@ describe('QueueStore', () => {
   // -------------------------------------------------------------------------
   describe('a refused change', () => {
     const refused = (overrides: Partial<QueuedMutation> = {}) =>
-      makeMutation({
+      makeQueuedMutation({
         id: 'refused',
         ...queuedMutationFor(UpdateShoppingListItemDocument),
         status: QueueStatus.REFUSED,
@@ -144,11 +125,11 @@ describe('QueueStore', () => {
     it('takes no place in the queue and is never evicted', () => {
       store.addMutation(refused());
       for (let i = 0; i < 500; i++) {
-        store.addMutation(makeMutation({ id: `pending-${i}` }));
+        store.addMutation(makeQueuedMutation({ id: `pending-${i}` }));
       }
 
       expect(() =>
-        store.addMutation(makeMutation({ id: 'one too many' })),
+        store.addMutation(makeQueuedMutation({ id: 'one too many' })),
       ).toThrow(QueueCapacityError);
       expect(() =>
         store.addMutation(refused({ id: 'kept while full' })),
@@ -177,7 +158,7 @@ describe('QueueStore', () => {
 
     it('loads an entry from before the status unchanged', () => {
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'older',
           ...queuedMutationFor(UpdateShoppingListItemDocument),
         }),
@@ -222,7 +203,7 @@ describe('QueueStore', () => {
       store.addMutation(refused());
       const list = store.getRefused();
 
-      store.addMutation(makeMutation());
+      store.addMutation(makeQueuedMutation());
 
       expect(store.getRefused()).toBe(list);
 
@@ -242,7 +223,7 @@ describe('QueueStore', () => {
       );
       store.addMutation(refused({ id: 'follower', heldBy: 'parent' }));
       store.addMutation(
-        makeMutation({ id: 'made since', createdAt: Date.now() - 1000 }),
+        makeQueuedMutation({ id: 'made since', createdAt: Date.now() - 1000 }),
       );
 
       const layers = store.reopen('parent');
@@ -309,14 +290,14 @@ describe('QueueStore', () => {
       store.setCurrentUserId('user-1');
 
       for (let i = 0; i < 150; i++) {
-        store.addMutation(makeMutation({ id: `change-${i}` }));
+        store.addMutation(makeQueuedMutation({ id: `change-${i}` }));
       }
 
       expect(store.getPendingCount()).toBe(150);
     });
 
     it('adds a mutation and persists it', () => {
-      const m = makeMutation({ id: 'add-1' });
+      const m = makeQueuedMutation({ id: 'add-1' });
       store.addMutation(m);
 
       const result = store.getMutationsForUser('user-1');
@@ -327,14 +308,14 @@ describe('QueueStore', () => {
     it('evicts the oldest terminal entry at capacity, preserving PENDING ops', () => {
       // Oldest entry is terminal (SUCCESS); the rest are un-synced PENDING.
       store.addMutation(
-        makeMutation({ id: 'done-0', status: QueueStatus.SUCCESS }),
+        makeQueuedMutation({ id: 'done-0', status: QueueStatus.SUCCESS }),
       );
       for (let i = 0; i < 499; i++) {
-        store.addMutation(makeMutation({ id: `pending-${i}` }));
+        store.addMutation(makeQueuedMutation({ id: `pending-${i}` }));
       }
 
       // The 101st enqueue evicts the terminal entry, never a PENDING op.
-      store.addMutation(makeMutation({ id: 'overflow' }));
+      store.addMutation(makeQueuedMutation({ id: 'overflow' }));
 
       const all = store.getMutationsForUser('user-1');
       expect(all).toHaveLength(500);
@@ -350,12 +331,15 @@ describe('QueueStore', () => {
       // with no way back short of a reinstall.
       for (let i = 0; i < 500; i++) {
         store.addMutation(
-          makeMutation({ id: `auth-${i}`, status: QueueStatus.AUTH_ERROR }),
+          makeQueuedMutation({
+            id: `auth-${i}`,
+            status: QueueStatus.AUTH_ERROR,
+          }),
         );
       }
 
       expect(() =>
-        store.addMutation(makeMutation({ id: 'new-write' })),
+        store.addMutation(makeQueuedMutation({ id: 'new-write' })),
       ).not.toThrow();
 
       const all = store.getMutationsForUser('user-1');
@@ -369,16 +353,16 @@ describe('QueueStore', () => {
       // nothing. An AUTH_ERROR still has its local change on screen waiting for
       // a sign-in to replay it, so it goes last.
       store.addMutation(
-        makeMutation({ id: 'parked-0', status: QueueStatus.AUTH_ERROR }),
+        makeQueuedMutation({ id: 'parked-0', status: QueueStatus.AUTH_ERROR }),
       );
       store.addMutation(
-        makeMutation({ id: 'done-0', status: QueueStatus.SUCCESS }),
+        makeQueuedMutation({ id: 'done-0', status: QueueStatus.SUCCESS }),
       );
       for (let i = 0; i < 498; i++) {
-        store.addMutation(makeMutation({ id: `pending-${i}` }));
+        store.addMutation(makeQueuedMutation({ id: `pending-${i}` }));
       }
 
-      store.addMutation(makeMutation({ id: 'overflow' }));
+      store.addMutation(makeQueuedMutation({ id: 'overflow' }));
 
       const all = store.getMutationsForUser('user-1');
       expect(all.find(m => m.id === 'done-0')).toBeUndefined();
@@ -387,12 +371,12 @@ describe('QueueStore', () => {
 
     it('rejects the enqueue when the queue is full of un-synced PENDING work', () => {
       for (let i = 0; i < 500; i++) {
-        store.addMutation(makeMutation({ id: `fill-${i}` }));
+        store.addMutation(makeQueuedMutation({ id: `fill-${i}` }));
       }
 
-      expect(() => store.addMutation(makeMutation({ id: 'overflow' }))).toThrow(
-        QueueCapacityError,
-      );
+      expect(() =>
+        store.addMutation(makeQueuedMutation({ id: 'overflow' })),
+      ).toThrow(QueueCapacityError);
 
       // No PENDING op was dropped and the rejected op was not added.
       const all = store.getMutationsForUser('user-1');
@@ -403,7 +387,7 @@ describe('QueueStore', () => {
 
     describe('a delete supersedes pending writes to its subject', () => {
       const toggle = (id: string, itemId: string, createdAt: number) =>
-        makeMutation({
+        makeQueuedMutation({
           id,
           ...queuedMutationFor(UpdateShoppingListItemDocument),
           variables: {
@@ -416,7 +400,7 @@ describe('QueueStore', () => {
           createdAt,
         });
       const remove = (id: string, itemId: string) =>
-        makeMutation({
+        makeQueuedMutation({
           id,
           ...queuedMutationFor(RemoveItemFromShoppingListDocument),
           variables: { input: { id: itemId } },
@@ -462,7 +446,7 @@ describe('QueueStore', () => {
 
       it('keeps a create parked for re-auth, so the delete follows it', () => {
         store.addMutation({
-          ...makeMutation({
+          ...makeQueuedMutation({
             id: 'create',
             ...queuedMutationFor(AddItemToShoppingListDocument),
             variables: {
@@ -486,7 +470,7 @@ describe('QueueStore', () => {
 
       it('drops a pending device-minted create together with the delete', () => {
         store.addMutation(
-          makeMutation({
+          makeQueuedMutation({
             id: 'create',
             ...queuedMutationFor(AddItemToShoppingListDocument),
             variables: {
@@ -509,7 +493,7 @@ describe('QueueStore', () => {
       // the clear still removes the rest.
       it('takes a never-sent row out of a clear of several, keeping the rest', () => {
         store.addMutation(
-          makeMutation({
+          makeQueuedMutation({
             id: 'create',
             ...queuedMutationFor(AddItemToShoppingListDocument),
             variables: {
@@ -523,7 +507,7 @@ describe('QueueStore', () => {
         );
 
         store.addMutation(
-          makeMutation({
+          makeQueuedMutation({
             id: 'clear',
             ...queuedMutationFor(BulkRemoveItemsFromShoppingListDocument),
             variables: {
@@ -540,7 +524,7 @@ describe('QueueStore', () => {
 
       it('drops a clear whose every row the server never had', () => {
         store.addMutation(
-          makeMutation({
+          makeQueuedMutation({
             id: 'create',
             ...queuedMutationFor(AddItemToShoppingListDocument),
             variables: {
@@ -554,7 +538,7 @@ describe('QueueStore', () => {
         );
 
         store.addMutation(
-          makeMutation({
+          makeQueuedMutation({
             id: 'clear',
             ...queuedMutationFor(BulkRemoveItemsFromShoppingListDocument),
             variables: {
@@ -569,7 +553,7 @@ describe('QueueStore', () => {
 
       it('keeps a multi-row create that also minted other rows', () => {
         store.addMutation(
-          makeMutation({
+          makeQueuedMutation({
             id: 'batch',
             ...queuedMutationFor(AddItemToShoppingListDocument),
             variables: {
@@ -599,7 +583,7 @@ describe('QueueStore', () => {
   // -------------------------------------------------------------------------
   describe('removeMutation', () => {
     it('removes a mutation by ID and returns true', () => {
-      store.addMutation(makeMutation({ id: 'rm-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'rm-1' }));
       const removed = store.removeMutation('rm-1');
       expect(removed).toBe(true);
       expect(store.getMutationsForUser('user-1')).toHaveLength(0);
@@ -615,7 +599,7 @@ describe('QueueStore', () => {
   // -------------------------------------------------------------------------
   describe('updateMutation', () => {
     it('updates the fields of an existing mutation', () => {
-      store.addMutation(makeMutation({ id: 'upd-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'upd-1' }));
       const updated = store.updateMutation('upd-1', {
         status: QueueStatus.PROCESSING,
       });
@@ -633,7 +617,7 @@ describe('QueueStore', () => {
     });
 
     it('does not overwrite id, userId, or mutation fields', () => {
-      const original = makeMutation({ id: 'upd-2', userId: 'user-1' });
+      const original = makeQueuedMutation({ id: 'upd-2', userId: 'user-1' });
       store.addMutation(original);
 
       // Attempt to update with forbidden fields (type system prevents, but test runtime)
@@ -648,7 +632,9 @@ describe('QueueStore', () => {
   describe('getUndeliveredIds', () => {
     it('holds back the order an undelivered write keeps', () => {
       store.setCurrentUserId('user-1');
-      store.addMutation(makeMutation({ orderedBy: 'usualStores:home-1' }));
+      store.addMutation(
+        makeQueuedMutation({ orderedBy: 'usualStores:home-1' }),
+      );
 
       expect(store.getUndeliveredIds()).toEqual(
         new Set(['usualStores:home-1']),
@@ -657,7 +643,7 @@ describe('QueueStore', () => {
 
     it('lets go of it once the write is delivered', () => {
       store.setCurrentUserId('user-1');
-      const delivered = makeMutation({ orderedBy: 'usualStores:home-1' });
+      const delivered = makeQueuedMutation({ orderedBy: 'usualStores:home-1' });
       store.addMutation(delivered);
 
       store.updateMutation(delivered.id, { status: QueueStatus.SUCCESS });
@@ -671,9 +657,9 @@ describe('QueueStore', () => {
   // -------------------------------------------------------------------------
   describe('getMutationsForUser', () => {
     it('returns only mutations for the given user', () => {
-      store.addMutation(makeMutation({ id: 'm1', userId: 'user-1' }));
-      store.addMutation(makeMutation({ id: 'm2', userId: 'user-2' }));
-      store.addMutation(makeMutation({ id: 'm3', userId: 'user-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'm1', userId: 'user-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'm2', userId: 'user-2' }));
+      store.addMutation(makeQueuedMutation({ id: 'm3', userId: 'user-1' }));
 
       const u1 = store.getMutationsForUser('user-1');
       expect(u1).toHaveLength(2);
@@ -682,11 +668,13 @@ describe('QueueStore', () => {
 
     it('filters by status when provided', () => {
       store.addMutation(
-        makeMutation({ id: 's1', status: QueueStatus.PENDING }),
+        makeQueuedMutation({ id: 's1', status: QueueStatus.PENDING }),
       );
-      store.addMutation(makeMutation({ id: 's2', status: QueueStatus.FAILED }));
       store.addMutation(
-        makeMutation({ id: 's3', status: QueueStatus.PENDING }),
+        makeQueuedMutation({ id: 's2', status: QueueStatus.FAILED }),
+      );
+      store.addMutation(
+        makeQueuedMutation({ id: 's3', status: QueueStatus.PENDING }),
       );
 
       const pending = store.getMutationsForUser('user-1', QueueStatus.PENDING);
@@ -704,21 +692,21 @@ describe('QueueStore', () => {
   describe('getPendingMutationsForUser', () => {
     it('returns pending mutations sorted by createdAt ascending', () => {
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'p1',
           status: QueueStatus.PENDING,
           createdAt: 3000,
         }),
       );
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'p2',
           status: QueueStatus.PENDING,
           createdAt: 1000,
         }),
       );
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'p3',
           status: QueueStatus.PENDING,
           createdAt: 2000,
@@ -726,7 +714,7 @@ describe('QueueStore', () => {
       );
       // Non-pending should be excluded
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'f1',
           status: QueueStatus.FAILED,
           createdAt: 500,
@@ -746,9 +734,9 @@ describe('QueueStore', () => {
   // -------------------------------------------------------------------------
   describe('clearQueueForUser', () => {
     it('removes all mutations for the specified user', () => {
-      store.addMutation(makeMutation({ id: 'c1', userId: 'user-1' }));
-      store.addMutation(makeMutation({ id: 'c2', userId: 'user-1' }));
-      store.addMutation(makeMutation({ id: 'c3', userId: 'user-2' }));
+      store.addMutation(makeQueuedMutation({ id: 'c1', userId: 'user-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'c2', userId: 'user-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'c3', userId: 'user-2' }));
 
       const count = store.clearQueueForUser('user-1');
       expect(count).toBe(2);
@@ -766,12 +754,12 @@ describe('QueueStore', () => {
   // -------------------------------------------------------------------------
   describe('getQueueStats', () => {
     it('returns correct counts by status', () => {
-      store.addMutation(makeMutation({ status: QueueStatus.PENDING }));
-      store.addMutation(makeMutation({ status: QueueStatus.PENDING }));
-      store.addMutation(makeMutation({ status: QueueStatus.PROCESSING }));
-      store.addMutation(makeMutation({ status: QueueStatus.FAILED }));
-      store.addMutation(makeMutation({ status: QueueStatus.AUTH_ERROR }));
-      store.addMutation(makeMutation({ status: QueueStatus.SUCCESS }));
+      store.addMutation(makeQueuedMutation({ status: QueueStatus.PENDING }));
+      store.addMutation(makeQueuedMutation({ status: QueueStatus.PENDING }));
+      store.addMutation(makeQueuedMutation({ status: QueueStatus.PROCESSING }));
+      store.addMutation(makeQueuedMutation({ status: QueueStatus.FAILED }));
+      store.addMutation(makeQueuedMutation({ status: QueueStatus.AUTH_ERROR }));
+      store.addMutation(makeQueuedMutation({ status: QueueStatus.SUCCESS }));
 
       const stats = store.getQueueStats('user-1');
       expect(stats.total).toBe(6);
@@ -784,7 +772,7 @@ describe('QueueStore', () => {
     it('includes oldestMutationAge when pending mutations exist', () => {
       const oldTime = Date.now() - 60000; // 1 minute ago
       store.addMutation(
-        makeMutation({ status: QueueStatus.PENDING, createdAt: oldTime }),
+        makeQueuedMutation({ status: QueueStatus.PENDING, createdAt: oldTime }),
       );
 
       const stats = store.getQueueStats('user-1');
@@ -793,20 +781,20 @@ describe('QueueStore', () => {
     });
 
     it('does not include oldestMutationAge when no pending mutations', () => {
-      store.addMutation(makeMutation({ status: QueueStatus.FAILED }));
+      store.addMutation(makeQueuedMutation({ status: QueueStatus.FAILED }));
       const stats = store.getQueueStats('user-1');
       expect(stats.oldestMutationAge).toBeUndefined();
     });
 
     it('returns global stats when no userId provided', () => {
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           userId: 'user-1',
           status: QueueStatus.PENDING,
         }),
       );
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           userId: 'user-2',
           status: QueueStatus.PENDING,
         }),
@@ -825,7 +813,7 @@ describe('QueueStore', () => {
       ['FAILED', 'non-auth', 'network', QueueStatus.FAILED],
       ['AUTH_ERROR', 'auth', 'auth', QueueStatus.AUTH_ERROR],
     ])('marks mutation as %s for %s errors', (_, __, type, status) => {
-      store.addMutation(makeMutation({ id: 'fail-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'fail-1' }));
       const result = store.markMutationFailed('fail-1', {
         type,
         message: 'refused',
@@ -857,7 +845,7 @@ describe('QueueStore', () => {
   describe('incrementRetry', () => {
     it('increments retryCount and resets status to PENDING', () => {
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'retry-1',
           retryCount: 1,
           status: QueueStatus.FAILED,
@@ -884,7 +872,7 @@ describe('QueueStore', () => {
     it('removes successful mutations older than 24 hours', () => {
       const twoDaysAgo = Date.now() - 48 * 60 * 60 * 1000;
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'old-success',
           status: QueueStatus.SUCCESS,
           processedAt: twoDaysAgo,
@@ -892,7 +880,7 @@ describe('QueueStore', () => {
       );
       // Recent success should be kept
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'recent-success',
           status: QueueStatus.SUCCESS,
           processedAt: Date.now() - 3600000, // 1 hour ago
@@ -900,7 +888,7 @@ describe('QueueStore', () => {
       );
       // Non-success should be kept
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'pending-1',
           status: QueueStatus.PENDING,
         }),
@@ -918,7 +906,7 @@ describe('QueueStore', () => {
 
     it('keeps successful mutations without processedAt', () => {
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'no-processed-at',
           status: QueueStatus.SUCCESS,
           // processedAt intentionally omitted
@@ -931,7 +919,7 @@ describe('QueueStore', () => {
     });
 
     it('returns nothing when there is nothing to clean', () => {
-      store.addMutation(makeMutation({ status: QueueStatus.PENDING }));
+      store.addMutation(makeQueuedMutation({ status: QueueStatus.PENDING }));
       expect(store.cleanupTerminal()).toEqual([]);
     });
 
@@ -940,14 +928,14 @@ describe('QueueStore', () => {
       // failure occupies queue capacity for the life of the install.
       const twoDaysAgo = Date.now() - 48 * 60 * 60 * 1000;
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'old-failed',
           status: QueueStatus.FAILED,
           processedAt: twoDaysAgo,
         }),
       );
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'old-auth-error',
           status: QueueStatus.AUTH_ERROR,
           processedAt: twoDaysAgo,
@@ -971,7 +959,7 @@ describe('QueueStore', () => {
       // sign-in is what makes it replayable again, and retries start fresh
       // because the old count was spent against a token that is now gone.
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'parked',
           status: QueueStatus.AUTH_ERROR,
           retryCount: 3,
@@ -998,7 +986,7 @@ describe('QueueStore', () => {
         { userId: 'user-2', status: QueueStatus.AUTH_ERROR },
       ],
     ])('%s', (_, parked) => {
-      store.addMutation(makeMutation({ id: 'parked', ...parked }));
+      store.addMutation(makeQueuedMutation({ id: 'parked', ...parked }));
 
       expect(store.revivePendingAuthErrors('user-1')).toBe(0);
       expect(store.getMutation('parked')?.status).toBe(parked.status);
@@ -1007,7 +995,7 @@ describe('QueueStore', () => {
     it('stamps processedAt when marking a mutation failed', () => {
       // Without the stamp a terminal failure has no age and can never be
       // cleaned, whatever the retention rule says.
-      store.addMutation(makeMutation({ id: 'to-fail' }));
+      store.addMutation(makeQueuedMutation({ id: 'to-fail' }));
       store.markMutationFailed('to-fail', {
         type: 'server',
         message: 'nope',
@@ -1027,7 +1015,7 @@ describe('QueueStore', () => {
   describe('persistence', () => {
     it('survives cache invalidation (reloads from MMKV)', () => {
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'persist-1',
           ...queuedMutationFor(ForkRecipeDocument),
         }),
@@ -1062,8 +1050,8 @@ describe('QueueStore', () => {
   // -------------------------------------------------------------------------
   describe('clearAllQueues', () => {
     it('removes everything and invalidates cache', () => {
-      store.addMutation(makeMutation({ userId: 'user-1' }));
-      store.addMutation(makeMutation({ userId: 'user-2' }));
+      store.addMutation(makeQueuedMutation({ userId: 'user-1' }));
+      store.addMutation(makeQueuedMutation({ userId: 'user-2' }));
 
       store.clearAllQueues();
 
@@ -1078,10 +1066,16 @@ describe('QueueStore', () => {
   describe('resetProcessingToPending', () => {
     it('flips stranded PROCESSING entries back to PENDING', () => {
       store.addMutation(
-        makeMutation({ id: 'stranded-1', status: QueueStatus.PROCESSING }),
+        makeQueuedMutation({
+          id: 'stranded-1',
+          status: QueueStatus.PROCESSING,
+        }),
       );
       store.addMutation(
-        makeMutation({ id: 'stranded-2', status: QueueStatus.PROCESSING }),
+        makeQueuedMutation({
+          id: 'stranded-2',
+          status: QueueStatus.PROCESSING,
+        }),
       );
 
       const reset = store.resetProcessingToPending('user-1');
@@ -1094,15 +1088,15 @@ describe('QueueStore', () => {
     });
 
     it('leaves other statuses and other users untouched', () => {
-      store.addMutation(makeMutation({ id: 'pending-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'pending-1' }));
       store.addMutation(
-        makeMutation({ id: 'success-1', status: QueueStatus.SUCCESS }),
+        makeQueuedMutation({ id: 'success-1', status: QueueStatus.SUCCESS }),
       );
       store.addMutation(
-        makeMutation({ id: 'failed-1', status: QueueStatus.FAILED }),
+        makeQueuedMutation({ id: 'failed-1', status: QueueStatus.FAILED }),
       );
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'other-user',
           userId: 'user-2',
           status: QueueStatus.PROCESSING,
@@ -1121,7 +1115,7 @@ describe('QueueStore', () => {
 
     it('persists the reset (survives cache invalidation)', () => {
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'stranded-p',
           ...queuedMutationFor(ForkRecipeDocument),
           status: QueueStatus.PROCESSING,
@@ -1139,7 +1133,7 @@ describe('QueueStore', () => {
   // -------------------------------------------------------------------------
   describe('the pending writes it carries', () => {
     const carrying = (id: string, overrides: Partial<QueuedMutation> = {}) =>
-      makeMutation({
+      makeQueuedMutation({
         id: `entry-${id}`,
         variables: { input: { id } },
         pendingWrite: { id, inputs: { name: id } },
@@ -1170,7 +1164,7 @@ describe('QueueStore', () => {
     });
 
     it('leaves out an entry with no local write', () => {
-      store.addMutation(makeMutation({ id: 'plain' }));
+      store.addMutation(makeQueuedMutation({ id: 'plain' }));
 
       expect(store.getPendingWrites()).toEqual([]);
     });
@@ -1186,10 +1180,13 @@ describe('QueueStore', () => {
     it('collects the subject each pending write names, per its input type', () => {
       store.setCurrentUserId('user-1');
       store.addMutation(
-        makeMutation({ id: 'm1', variables: { input: { id: 'cuid-create' } } }),
+        makeQueuedMutation({
+          id: 'm1',
+          variables: { input: { id: 'cuid-create' } },
+        }),
       );
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'm2',
           ...queuedMutationFor(UpdateShoppingListItemDocument),
           variables: { input: { id: 'cuid-update', version: 1 } },
@@ -1203,7 +1200,7 @@ describe('QueueStore', () => {
     it("protects a pending fork's new recipe, not the recipe it forks from", () => {
       store.setCurrentUserId('user-1');
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'm-fork',
           ...queuedMutationFor(ForkRecipeDocument),
           variables: {
@@ -1216,14 +1213,14 @@ describe('QueueStore', () => {
 
     it('returns an empty set when no current user is set', () => {
       store.addMutation(
-        makeMutation({ variables: { input: { id: 'cuid-x' } } }),
+        makeQueuedMutation({ variables: { input: { id: 'cuid-x' } } }),
       );
       expect(store.getPendingClientIds().size).toBe(0);
     });
 
     it('ignores mutations with no resolvable client id', () => {
       store.setCurrentUserId('user-1');
-      store.addMutation(makeMutation({ id: 'no-id', variables: {} }));
+      store.addMutation(makeQueuedMutation({ id: 'no-id', variables: {} }));
       expect(store.getPendingClientIds().size).toBe(0);
     });
 
@@ -1256,7 +1253,7 @@ describe('QueueStore', () => {
     ])('%s', (_, items, expected) => {
       store.setCurrentUserId('user-1');
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           ...queuedMutationFor(AddItemToShoppingListDocument),
           variables: { input: { shoppingListId: 'list-1', items } },
         }),
@@ -1267,7 +1264,7 @@ describe('QueueStore', () => {
     it('recovered PROCESSING entries regain pending-id protection', () => {
       store.setCurrentUserId('user-1');
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'm-stranded',
           status: QueueStatus.PROCESSING,
           variables: { input: { id: 'cuid-stranded' } },
@@ -1288,7 +1285,7 @@ describe('QueueStore', () => {
 
     it('marks PENDING entries older than 90 days as FAILED and never replays them', () => {
       store.addMutation(
-        makeMutation({ id: 'stale-1', createdAt: NINETY_ONE_DAYS_AGO }),
+        makeQueuedMutation({ id: 'stale-1', createdAt: NINETY_ONE_DAYS_AGO }),
       );
 
       const expired = store.expireStalePending('user-1');
@@ -1303,7 +1300,7 @@ describe('QueueStore', () => {
 
     it('stamps the expired entry so routine cleanup removes it', () => {
       store.addMutation(
-        makeMutation({ id: 'stale-2', createdAt: NINETY_ONE_DAYS_AGO }),
+        makeQueuedMutation({ id: 'stale-2', createdAt: NINETY_ONE_DAYS_AGO }),
       );
       const now = Date.now();
       store.expireStalePending('user-1');
@@ -1320,7 +1317,7 @@ describe('QueueStore', () => {
       // The age horizon is the ONLY lifetime bound on a pending write, so its
       // edge is exact: nothing else ages an entry out.
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'edge',
           createdAt: Date.now() - (90 * 24 * 60 * 60 * 1000 - 1000),
         }),
@@ -1331,9 +1328,9 @@ describe('QueueStore', () => {
     });
 
     it('leaves fresh PENDING entries untouched', () => {
-      store.addMutation(makeMutation({ id: 'fresh-1' }));
+      store.addMutation(makeQueuedMutation({ id: 'fresh-1' }));
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'week-old',
           createdAt: Date.now() - 7 * 24 * 60 * 60 * 1000,
         }),
@@ -1347,14 +1344,14 @@ describe('QueueStore', () => {
 
     it('only expires the target user and PENDING status', () => {
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'other-user',
           userId: 'user-2',
           createdAt: NINETY_ONE_DAYS_AGO,
         }),
       );
       store.addMutation(
-        makeMutation({
+        makeQueuedMutation({
           id: 'already-failed',
           status: QueueStatus.FAILED,
           createdAt: NINETY_ONE_DAYS_AGO,

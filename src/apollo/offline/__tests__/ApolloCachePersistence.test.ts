@@ -98,6 +98,18 @@ describe('ApolloCachePersistence', () => {
       expect(apolloCachePersistence.load()).toBeNull();
       expect(storage.getString(CACHE_KEY)).toBeUndefined();
     });
+
+    it.each([
+      ['a value that is not an object', '42'],
+      ['an entity that is not an object', '{"PantryItem:1":"Kitchen"}'],
+      ['pins that are not ids', '{"__META":{"extraRootIds":[1]}}'],
+    ])('returns null and clears on %s', (_, stored) => {
+      storage.set(VERSION_KEY, CURRENT_VERSION);
+      storage.set(CACHE_KEY, stored);
+
+      expect(apolloCachePersistence.load()).toBeNull();
+      expect(storage.getString(CACHE_KEY)).toBeUndefined();
+    });
   });
 
   describe('scheduleExtractAndSave', () => {

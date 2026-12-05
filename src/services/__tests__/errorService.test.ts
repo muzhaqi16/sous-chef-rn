@@ -41,12 +41,10 @@ import {
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 
-const mockCombinedGraphQLErrorsIs =
-  CombinedGraphQLErrors.is as unknown as jest.Mock;
-const mockServerErrorIs = ServerError.is as unknown as jest.Mock;
-const mockServerParseErrorIs = ServerParseError.is as unknown as jest.Mock;
-const mockCombinedProtocolErrorsIs =
-  CombinedProtocolErrors.is as unknown as jest.Mock;
+const mockCombinedGraphQLErrorsIs = jest.mocked(CombinedGraphQLErrors.is);
+const mockServerErrorIs = jest.mocked(ServerError.is);
+const mockServerParseErrorIs = jest.mocked(ServerParseError.is);
+const mockCombinedProtocolErrorsIs = jest.mocked(CombinedProtocolErrors.is);
 
 describe('errorService', () => {
   beforeEach(() => {

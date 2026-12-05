@@ -4,6 +4,7 @@ import { Telemetry } from '#services/telemetry';
 import { getResolvedLanguage } from '#i18n';
 import { logger } from '#utils/environment';
 import { scheduleIdle } from '#utils/scheduleIdle';
+import { isRecord } from '#utils/isRecord';
 
 const CACHE_STORAGE_KEY = 'apollo-cache-v1';
 const CACHE_VERSION_KEY = 'apollo-cache-version';
@@ -49,6 +50,20 @@ function hasCacheChanged(
  */
 const isDurableKey = (key: string): boolean =>
   key !== META_KEY && key !== 'ROOT_MUTATION';
+
+/** What `extract()` writes: entities, each an object, and `__META`'s pins. */
+function isNormalizedCacheObject(
+  value: unknown,
+): value is NormalizedCacheObject {
+  if (!isRecord(value)) return false;
+  const { [META_KEY]: meta, ...entities } = value;
+  const pinsAreIds =
+    meta === undefined ||
+    (isRecord(meta) &&
+      Array.isArray(meta.extraRootIds) &&
+      meta.extraRootIds.every(id => typeof id === 'string'));
+  return pinsAreIds && Object.values(entities).every(isRecord);
+}
 
 function metaPinCount(cache: NormalizedCacheObject): number {
   return cache[META_KEY]?.extraRootIds.length ?? 0;
@@ -105,7 +120,12 @@ class ApolloCachePersistence {
         return null;
       }
 
-      const cache = JSON.parse(cacheString) as NormalizedCacheObject;
+      const cache: unknown = JSON.parse(cacheString);
+      if (!isNormalizedCacheObject(cache)) {
+        logger.error('📦 Cache: The persisted cache is not a cache object');
+        this.clear();
+        return null;
+      }
       if (__DEV__) {
         logger.debug(
           `📦 Cache: Loaded ${Object.keys(cache).length} entities from storage`,

@@ -1,4 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
+import { isRecord } from '#utils/isRecord';
 import { fieldsFragment, type FieldsEntityRef } from './fieldsFragment';
 
 // Per cache, so a client torn down with a write in flight holds up no other.
@@ -10,11 +11,15 @@ const cachedVersion = (
   cache: ApolloCache,
   id: string,
   typename: string,
-): number | undefined =>
-  cache.readFragment<{ version?: number | null }>({
+): number | undefined => {
+  const held: unknown = cache.readFragment({
     id,
     fragment: fieldsFragment(typename, 'version'),
-  })?.version ?? undefined;
+  });
+  return isRecord(held) && typeof held.version === 'number'
+    ? held.version
+    : undefined;
+};
 
 /** The `version` the cache holds for a row. */
 export function readVersion(

@@ -9,7 +9,7 @@
  * - A `returnPartialData` read OMITS a field it cannot satisfy, so a presence
  *   check tests the key, never `!== undefined`.
  */
-import { gql } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
 import * as utilities from '@apollo/client/utilities';
 import { makeCache } from '#apollo/cache';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
@@ -42,7 +42,15 @@ const NARROW = gql`
   }
 `;
 
-const WIDE = gql`
+type WideRow = {
+  id: string;
+  categories: {
+    isPrimary: boolean;
+    category: { id: string; name: string };
+  }[];
+};
+
+const WIDE: TypedDocumentNode<WideRow> = gql`
   fragment ShapeProbeWide on ShapeProbeItem {
     id
     categories {
@@ -54,14 +62,6 @@ const WIDE = gql`
     }
   }
 `;
-
-type WideRow = {
-  id: string;
-  categories: {
-    isPrimary: boolean;
-    category: { id: string; name: string };
-  }[];
-};
 
 describe("a cache.modify modifier's storeFieldName", () => {
   it('is the colon form for an array keyArgs and the paren form for none', () => {
@@ -142,11 +142,11 @@ describe('a returnPartialData read of a row cached by a narrower selection', () 
       },
     });
 
-    const strict = cache.readFragment<WideRow>({
+    const strict = cache.readFragment({
       id: 'ShapeProbeItem:x',
       fragment: WIDE,
     });
-    const partial = cache.readFragment<WideRow>({
+    const partial = cache.readFragment({
       id: 'ShapeProbeItem:x',
       fragment: WIDE,
       returnPartialData: true,

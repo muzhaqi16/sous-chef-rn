@@ -1,4 +1,8 @@
-import { gql, type ApolloCache } from '@apollo/client';
+import {
+  gql,
+  type InMemoryCache,
+  type TypedDocumentNode,
+} from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import {
   createAddToParentConnectionUpdater,
@@ -9,353 +13,278 @@ import {
 import { logger } from '#utils/environment';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
 
-/** Mock Apollo cache exposing the methods the updaters touch as jest mocks. */
-type MockedCache = ApolloCache & {
-  modify: jest.Mock;
-  evict: jest.Mock;
-  gc: jest.Mock;
-  identify: jest.Mock;
+type PantryItemEdge = {
+  __typename: 'PantryItemEdge';
+  cursor: string;
+  node: { __typename: 'PantryItem'; id: string };
 };
 
-/** Field-modifier helpers passed to each `cache.modify` field function. */
-interface FieldHelpers {
-  toReference: jest.Mock;
-  readField: jest.Mock;
-  canRead: jest.Mock;
-  storeFieldName: string;
-}
-
-/** A cache ref or normalized object the field helpers read from. */
-type MockRef = { __ref?: string; [key: string]: unknown };
-
-/**
- * Entity shape the add-updaters operate on. The factories' `T` defaults to
- * its `{ id: string }` constraint (T can't be inferred from the string args),
- * so we pass this explicitly to allow the `__typename` the mock helpers read.
- */
-type Entity = { id: string; __typename: string };
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Create a mock Apollo cache with jest.fn() for all methods we use.
- * `modify` captures the fields object so we can invoke field functions
- * in assertions.
- */
-function createMockCache(): MockedCache {
-  return {
-    modify: jest.fn(),
-    evict: jest.fn(),
-    gc: jest.fn(),
-    identify: jest.fn(
-      (obj: { __typename: string; id: string }) =>
-        `${obj.__typename}:${obj.id}`,
-    ),
-  } as MockedCache;
-}
-
-/** Standard field helpers reused across tests */
-function createFieldHelpers(
-  overrides: Partial<FieldHelpers> = {},
-): FieldHelpers {
-  return {
-    toReference: jest.fn((item?: { __typename: string; id: string }) =>
-      item ? { __ref: `${item.__typename}:${item.id}` } : undefined,
-    ),
-    readField: jest.fn((fieldName: string, ref?: MockRef) => {
-      if (!ref) return undefined;
-      // For refs created by our mock toReference, pull id from __ref
-      if (ref.__ref) {
-        const parts = ref.__ref.split(':');
-        if (fieldName === 'id') return parts[1];
-      }
-      return ref[fieldName];
-    }),
-    canRead: jest.fn(() => false),
-    storeFieldName: overrides.storeFieldName ?? 'fieldName',
-    ...overrides,
+interface PantryItems {
+  __typename: 'Pantry';
+  id: string;
+  itemsConnection: {
+    __typename: 'PantryItemConnection';
+    totalCount: number | null;
+    edges: PantryItemEdge[];
   };
 }
 
-/**
- * Given a mock cache whose `modify` was called, extract and invoke the
- * specified field function with the given existing value and helpers.
- * Returns the value returned by the field function.
- */
-function invokeFieldModifier(
-  mockCache: MockedCache,
-  fieldName: string,
-  existingValue: unknown,
-  helpers: FieldHelpers,
-  callIndex = 0,
-) {
-  const modifyCall = mockCache.modify.mock.calls[callIndex];
-  const fields = modifyCall[0].fields;
-  return fields[fieldName](existingValue, helpers);
+const PANTRY_ITEMS: TypedDocumentNode<PantryItems> = gql`
+  fragment CacheUpdatersProbe_pantryItems on Pantry {
+    id
+    itemsConnection {
+      totalCount
+      edges {
+        cursor
+        node {
+          id
+        }
+      }
+    }
+  }
+`;
+
+/** The same field under a filter, which the cache stores as its own variant. */
+const LOW_STOCK_ITEMS: TypedDocumentNode<PantryItems> = gql`
+  fragment CacheUpdatersProbe_lowStockItems on Pantry {
+    id
+    itemsConnection(filters: { lowStock: true }) {
+      totalCount
+      edges {
+        cursor
+        node {
+          id
+        }
+      }
+    }
+  }
+`;
+
+interface Row {
+  __typename: 'PantryItem';
+  id: string;
+  quantity: number;
+  item: { __typename: 'Item'; id: string; name: string };
 }
 
-// ---------------------------------------------------------------------------
-// createAddToParentConnectionUpdater
-// ---------------------------------------------------------------------------
+const ROW: TypedDocumentNode<Row> = gql`
+  fragment _AddedRowProbe on PantryItem {
+    id
+    quantity
+    item {
+      id
+      name
+    }
+  }
+`;
+
+const edgeTo = (id: string): PantryItemEdge => ({
+  __typename: 'PantryItemEdge',
+  cursor: `cursor-${id}`,
+  node: { __typename: 'PantryItem', id },
+});
+
+const pantryItem = (id: string) => ({ __typename: 'PantryItem', id });
+
+/** `SyncScope` is `keyFields: false`: the cache cannot identify one. */
+const unkeyable = { __typename: 'SyncScope', id: 'scope-1' };
+
+function seedPantry(
+  cache: InMemoryCache,
+  id: string,
+  itemIds: string[],
+  {
+    totalCount = itemIds.length,
+    fragment = PANTRY_ITEMS,
+  }: { totalCount?: number; fragment?: TypedDocumentNode<PantryItems> } = {},
+): void {
+  seedFragment(cache, {
+    id: `Pantry:${id}`,
+    fragment,
+    data: {
+      __typename: 'Pantry',
+      id,
+      itemsConnection: {
+        __typename: 'PantryItemConnection',
+        totalCount,
+        edges: itemIds.map(edgeTo),
+      },
+    },
+  });
+}
+
+const itemsOf = (
+  cache: InMemoryCache,
+  pantryId: string,
+  fragment = PANTRY_ITEMS,
+) =>
+  cache.readFragment({ id: `Pantry:${pantryId}`, fragment })?.itemsConnection;
+
+const idsOf = (
+  cache: InMemoryCache,
+  pantryId: string,
+  fragment = PANTRY_ITEMS,
+) => itemsOf(cache, pantryId, fragment)?.edges.map(edge => edge.node.id);
+
+const addToPantryItems = createAddToParentConnectionUpdater(
+  'Pantry',
+  'itemsConnection',
+  'PantryItem',
+);
+
+const removeFromPantryItems = createRemoveFromParentConnectionUpdater(
+  'Pantry',
+  'itemsConnection',
+  'PantryItem',
+);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
 
 describe('createAddToParentConnectionUpdater', () => {
-  // `cache.modify` runs the modifier once per cached variant of a keyed field
-  // (entityStore.js: `Object.keys(storeObject).forEach`). The Query-level
-  // updater has always honoured `skipStoreField`; this one accepted the option
-  // and ignored it, so any parent connection with keyArgs got the new ref
-  // written into every filtered variant.
+  // `cache.modify` runs the modifier once per cached variant of a keyed field,
+  // so an item lands in every filtered variant unless the caller opts it out.
+  it('adds to every cached variant of the field', () => {
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', []);
+    seedPantry(cache, 'p-1', [], { fragment: LOW_STOCK_ITEMS });
+
+    addToPantryItems(cache, 'p-1', pantryItem('pi-1'));
+
+    expect(idsOf(cache, 'p-1')).toEqual(['pi-1']);
+    expect(idsOf(cache, 'p-1', LOW_STOCK_ITEMS)).toEqual(['pi-1']);
+  });
+
   it('skips variants the caller opts out of', () => {
-    const add = createAddToParentConnectionUpdater(
-      'Home',
-      'invitesConnection',
-      'HomeInvite',
-    );
-    const seen: string[] = [];
-    const modifyMock = jest.fn(({ fields }) => {
-      // Two cached variants: unfiltered, and one filtered to PENDING.
-      for (const storeFieldName of [
-        'invitesConnection',
-        'invitesConnection({"status":"PENDING"})',
-      ]) {
-        const before = { edges: [], totalCount: 0 };
-        const after = fields.invitesConnection(before, {
-          readField: () => undefined,
-          toReference: () => ({ __ref: 'HomeInvite:i1' }),
-          canRead: () => false,
-          storeFieldName,
-        });
-        if (after !== before) seen.push(storeFieldName);
-      }
-      return true;
-    });
-    const cache = {
-      identify: () => 'Home:h1',
-      modify: modifyMock,
-    } as unknown as Parameters<typeof add>[0];
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', []);
+    seedPantry(cache, 'p-1', [], { fragment: LOW_STOCK_ITEMS });
 
-    add(
-      cache,
-      'h1',
-      { __typename: 'HomeInvite', id: 'i1' },
-      {
-        skipStoreField: name => name.includes('PENDING'),
-      },
-    );
-
-    expect(seen).toEqual(['invitesConnection']);
-  });
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
-  it('modifies the correct parent entity by cache id', () => {
-    const addToPantryItems = createAddToParentConnectionUpdater<Entity>(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
-
-    addToPantryItems(cache, 'pantry-1', {
-      id: 'pi-1',
-      __typename: 'PantryItem',
+    addToPantryItems(cache, 'p-1', pantryItem('pi-1'), {
+      skipStoreField: name => name.includes('lowStock'),
     });
 
-    expect(cache.modify).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'Pantry:pantry-1',
-      }),
-    );
+    expect(idsOf(cache, 'p-1')).toEqual(['pi-1']);
+    expect(idsOf(cache, 'p-1', LOW_STOCK_ITEMS)).toEqual([]);
+  });
+
+  it('changes only the parent it names', () => {
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', []);
+    seedPantry(cache, 'p-2', []);
+
+    addToPantryItems(cache, 'p-1', pantryItem('pi-1'));
+
+    expect(idsOf(cache, 'p-1')).toEqual(['pi-1']);
+    expect(idsOf(cache, 'p-2')).toEqual([]);
   });
 
   it('adds a new edge at the start by default', () => {
-    const addToPantryItems = createAddToParentConnectionUpdater<Entity>(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-old']);
 
-    addToPantryItems(cache, 'pantry-1', {
-      id: 'pi-new',
-      __typename: 'PantryItem',
+    expect(addToPantryItems(cache, 'p-1', pantryItem('pi-new'))).toBe(true);
+
+    const items = itemsOf(cache, 'p-1');
+    expect(items?.edges.map(edge => edge.node.id)).toEqual([
+      'pi-new',
+      'pi-old',
+    ]);
+    expect(items?.edges[0]).toMatchObject({
+      __typename: 'PantryItemEdge',
+      cursor: '',
     });
-
-    const helpers = createFieldHelpers();
-    const existing = {
-      edges: [{ node: { __ref: 'PantryItem:pi-old' } }],
-      totalCount: 1,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'itemsConnection',
-      existing,
-      helpers,
-    );
-
-    expect(result.edges).toHaveLength(2);
-    expect(result.edges[0].__typename).toBe('PantryItemEdge');
-    expect(result.edges[0].cursor).toBe('');
-    expect(result.totalCount).toBe(2);
+    expect(items?.totalCount).toBe(2);
   });
 
   it('adds a new edge at the end when position is end', () => {
-    const add = createAddToParentConnectionUpdater<Entity>(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-old']);
 
-    add(
-      cache,
-      'p-1',
-      { id: 'pi-new', __typename: 'PantryItem' },
-      {
-        position: 'end',
-      },
-    );
+    addToPantryItems(cache, 'p-1', pantryItem('pi-new'), { position: 'end' });
 
-    const helpers = createFieldHelpers();
-    const existing = {
-      edges: [{ node: { __ref: 'PantryItem:pi-old' } }],
-      totalCount: 1,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'itemsConnection',
-      existing,
-      helpers,
-    );
-
-    expect(result.edges).toHaveLength(2);
-    expect(result.edges[1].__typename).toBe('PantryItemEdge');
+    const items = itemsOf(cache, 'p-1');
+    expect(items?.edges.map(edge => edge.node.id)).toEqual([
+      'pi-old',
+      'pi-new',
+    ]);
+    expect(items?.edges[1]).toMatchObject({ __typename: 'PantryItemEdge' });
+    expect(items?.totalCount).toBe(2);
   });
 
-  it('prevents duplicates by default', () => {
-    const add = createAddToParentConnectionUpdater<Entity>(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
+  it('prevents duplicates', () => {
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1']);
 
-    add(cache, 'p-1', { id: 'pi-1', __typename: 'PantryItem' });
+    expect(addToPantryItems(cache, 'p-1', pantryItem('pi-1'))).toBe(false);
 
-    const helpers = createFieldHelpers();
-    helpers.readField.mockImplementation((field: string) => {
-      if (field === 'id') return 'pi-1';
-      return undefined;
+    expect(itemsOf(cache, 'p-1')).toEqual({
+      __typename: 'PantryItemConnection',
+      totalCount: 1,
+      edges: [edgeTo('pi-1')],
     });
-    const existing = {
-      edges: [{ node: { __ref: 'PantryItem:pi-1' } }],
-      totalCount: 1,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'itemsConnection',
-      existing,
-      helpers,
-    );
-
-    expect(result).toBe(existing);
   });
 
-  it('warns and returns early when parent not found in cache', () => {
-    const add = createAddToParentConnectionUpdater<Entity>(
-      'Pantry',
+  it('changes nothing for a parent the cache does not hold', () => {
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1']);
+    const before = cache.extract();
+
+    expect(addToPantryItems(cache, 'p-missing', pantryItem('pi-2'))).toBe(
+      false,
+    );
+
+    expect(cache.extract()).toEqual(before);
+  });
+
+  it('warns and changes nothing for a parent the cache cannot identify', () => {
+    const add = createAddToParentConnectionUpdater(
+      unkeyable.__typename,
       'itemsConnection',
       'PantryItem',
     );
-    const cache = createMockCache();
-    cache.identify.mockReturnValue(undefined);
+    const cache = makeCache();
 
-    add(cache, 'p-missing', { id: 'pi-1', __typename: 'PantryItem' });
+    expect(add(cache, unkeyable.id, pantryItem('pi-1'))).toBe(false);
 
-    expect(cache.modify).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('Parent entity not found'),
     );
+    expect(cache.extract()).not.toHaveProperty('PantryItem:pi-1');
   });
 
-  it('returns existing connection when toReference returns undefined', () => {
-    const add = createAddToParentConnectionUpdater<Entity>(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
+  it('leaves the connection as it was for an item the cache cannot identify', () => {
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1']);
 
-    add(cache, 'p-1', { id: 'pi-1', __typename: 'PantryItem' });
+    expect(addToPantryItems(cache, 'p-1', unkeyable)).toBe(false);
 
-    const helpers = createFieldHelpers();
-    helpers.toReference.mockReturnValue(undefined);
-    const existing = { edges: [], totalCount: 0 };
-    const result = invokeFieldModifier(
-      cache,
-      'itemsConnection',
-      existing,
-      helpers,
-    );
-
-    expect(result).toBe(existing);
+    expect(idsOf(cache, 'p-1')).toEqual(['pi-1']);
   });
 });
 
 describe('adding an entity the cache already holds', () => {
-  const ROW = gql`
-    fragment _AddedRowProbe on PantryItem {
-      id
-      quantity
-      item {
-        id
-        name
-      }
-    }
-  `;
-  const LIST = gql`
-    fragment _AddedListProbe on Pantry {
-      id
-      itemsConnection {
-        edges {
-          node {
-            id
-          }
-        }
-      }
-    }
-  `;
-  interface CreatedRow {
-    __typename: 'PantryItem';
-    id: string;
-    quantity: number;
-    item: { __typename: 'Item'; id: string; name: string };
-  }
-  const addToPantryItems = createAddToParentConnectionUpdater<CreatedRow>(
+  const addRow = createAddToParentConnectionUpdater<Row>(
     'Pantry',
     'itemsConnection',
     'PantryItem',
   );
-  const created: CreatedRow = {
+  const created: Row = {
     __typename: 'PantryItem',
     id: 'pi-1',
     quantity: 2,
     item: { __typename: 'Item', id: 'item-milk', name: 'Milk' },
   };
+  const RENAMED_ITEM: TypedDocumentNode<Row['item']> = gql`
+    fragment _RenamedItemProbe on Item {
+      id
+      name
+    }
+  `;
   const cacheWithPantry = () => {
     const cache = makeCache();
-    seedFragment(cache, {
-      id: 'Pantry:p-1',
-      fragment: LIST,
-      data: {
-        __typename: 'Pantry',
-        id: 'p-1',
-        itemsConnection: { __typename: 'PantryItemConnection', edges: [] },
-      },
-    });
+    seedPantry(cache, 'p-1', []);
     return cache;
   };
 
@@ -370,205 +299,133 @@ describe('adding an entity the cache already holds', () => {
       data: created,
     });
 
-    addToPantryItems(cache, 'p-1', created);
+    addRow(cache, 'p-1', created);
 
     const row = cache.extract()['PantryItem:pi-1'];
     expect(row?.item).toEqual({ __ref: 'Item:item-milk' });
     seedFragment(cache, {
       id: 'Item:item-milk',
-      fragment: gql`
-        fragment _RenamedItemProbe on Item {
-          id
-          name
-        }
-      `,
+      fragment: RENAMED_ITEM,
       data: { __typename: 'Item', id: 'item-milk', name: 'Whole milk' },
     });
     expect(
-      cache.readFragment<{ item: { name: string } }>({
-        id: 'PantryItem:pi-1',
-        fragment: ROW,
-      })?.item.name,
+      cache.readFragment({ id: 'PantryItem:pi-1', fragment: ROW })?.item.name,
     ).toBe('Whole milk');
   });
 
   it('writes a row the cache lacks from the object', () => {
     const cache = cacheWithPantry();
 
-    addToPantryItems(cache, 'p-1', created);
+    addRow(cache, 'p-1', created);
 
     expect(cache.extract()['PantryItem:pi-1']).toMatchObject({ quantity: 2 });
-    expect(
-      cache.readFragment<{
-        itemsConnection: { edges: { node: { id: string } }[] };
-      }>({ id: 'Pantry:p-1', fragment: LIST })?.itemsConnection.edges,
-    ).toEqual([
-      expect.objectContaining({
-        node: expect.objectContaining({ id: 'pi-1' }),
-      }),
-    ]);
+    expect(idsOf(cache, 'p-1')).toEqual(['pi-1']);
   });
 });
 
-// ---------------------------------------------------------------------------
-// createRemoveFromParentConnectionUpdater
-// ---------------------------------------------------------------------------
-
 describe('createRemoveFromParentConnectionUpdater', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+  it('removes the edge with the matching item id', () => {
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1', 'pi-2']);
+
+    removeFromPantryItems(cache, 'p-1', 'pi-1');
+
+    const items = itemsOf(cache, 'p-1');
+    expect(items?.edges.map(edge => edge.node.id)).toEqual(['pi-2']);
+    expect(items?.totalCount).toBe(1);
   });
 
-  it('removes the edge with the matching item id', () => {
-    const remove = createRemoveFromParentConnectionUpdater(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
+  it('changes only the parent it names', () => {
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1']);
+    seedPantry(cache, 'p-2', ['pi-1']);
 
-    remove(cache, 'p-1', 'pi-1');
+    removeFromPantryItems(cache, 'p-2', 'pi-1');
 
-    const helpers = createFieldHelpers();
-    helpers.readField.mockImplementation((field: string, ref: MockRef) => {
-      if (field === 'id') {
-        if (ref?.__ref === 'PantryItem:pi-1') return 'pi-1';
-        if (ref?.__ref === 'PantryItem:pi-2') return 'pi-2';
-      }
-      return undefined;
+    expect(idsOf(cache, 'p-1')).toEqual(['pi-1']);
+    expect(idsOf(cache, 'p-2')).toEqual([]);
+  });
+
+  it('evicts the item and collects what only it held when evictItem is true', () => {
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1']);
+    seedFragment(cache, {
+      id: 'PantryItem:pi-1',
+      fragment: ROW,
+      data: {
+        __typename: 'PantryItem',
+        id: 'pi-1',
+        item: { __typename: 'Item', id: 'item-milk' },
+      },
     });
 
-    const existing = {
-      edges: [
-        { node: { __ref: 'PantryItem:pi-1' } },
-        { node: { __ref: 'PantryItem:pi-2' } },
-      ],
-      totalCount: 2,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'itemsConnection',
-      existing,
-      helpers,
-    );
+    expect(
+      removeFromPantryItems(cache, 'p-1', 'pi-1', { evictItem: true }),
+    ).toBe(true);
 
-    expect(result.edges).toHaveLength(1);
-    expect(result.totalCount).toBe(1);
-  });
-
-  it('modifies the correct parent entity', () => {
-    const remove = createRemoveFromParentConnectionUpdater(
-      'ShoppingList',
-      'itemsConnection',
-      'ShoppingListItem',
-    );
-    const cache = createMockCache();
-
-    remove(cache, 'sl-1', 'sli-1');
-
-    expect(cache.modify).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'ShoppingList:sl-1' }),
-    );
-  });
-
-  it('evicts the item and runs gc when evictItem is true', () => {
-    const remove = createRemoveFromParentConnectionUpdater(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
-
-    remove(cache, 'p-1', 'pi-1', { evictItem: true });
-
-    expect(cache.evict).toHaveBeenCalledWith({ id: 'PantryItem:pi-1' });
-    expect(cache.gc).toHaveBeenCalled();
+    const extract = cache.extract();
+    expect(extract).not.toHaveProperty('PantryItem:pi-1');
+    // Only the evicted row referenced the item, so only a gc removes it.
+    expect(extract).not.toHaveProperty('Item:item-milk');
+    expect(idsOf(cache, 'p-1')).toEqual([]);
   });
 
   it('does not evict by default', () => {
-    const remove = createRemoveFromParentConnectionUpdater(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1']);
 
-    remove(cache, 'p-1', 'pi-1');
+    removeFromPantryItems(cache, 'p-1', 'pi-1');
 
-    expect(cache.evict).not.toHaveBeenCalled();
+    expect(cache.extract()).toHaveProperty('PantryItem:pi-1');
+    expect(idsOf(cache, 'p-1')).toEqual([]);
   });
 
   it('clamps totalCount to 0', () => {
-    const remove = createRemoveFromParentConnectionUpdater(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1'], { totalCount: 0 });
 
-    remove(cache, 'p-1', 'pi-1');
+    removeFromPantryItems(cache, 'p-1', 'pi-1');
 
-    const helpers = createFieldHelpers();
-    helpers.readField.mockReturnValue('pi-1');
-    const existing = {
-      edges: [{ node: { __ref: 'PantryItem:pi-1' } }],
-      totalCount: 0,
-    };
-    const result = invokeFieldModifier(
-      cache,
-      'itemsConnection',
-      existing,
-      helpers,
-    );
-
-    expect(result.totalCount).toBe(0);
+    expect(itemsOf(cache, 'p-1')?.totalCount).toBe(0);
   });
 
-  it('warns and returns early when parent not found', () => {
+  it('changes nothing for a parent the cache does not hold', () => {
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1']);
+    const before = cache.extract();
+
+    expect(removeFromPantryItems(cache, 'p-missing', 'pi-1')).toBe(false);
+
+    expect(cache.extract()).toEqual(before);
+  });
+
+  it('warns and changes nothing for a parent the cache cannot identify', () => {
     const remove = createRemoveFromParentConnectionUpdater(
-      'Pantry',
+      unkeyable.__typename,
       'itemsConnection',
       'PantryItem',
     );
-    const cache = createMockCache();
-    cache.identify.mockReturnValue(undefined);
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1']);
+    const before = cache.extract();
 
-    remove(cache, 'p-missing', 'pi-1');
+    expect(remove(cache, unkeyable.id, 'pi-1')).toBe(false);
 
-    expect(cache.modify).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('Parent entity not found'),
     );
+    expect(cache.extract()).toEqual(before);
   });
 
   it('reports whether an edge was removed', () => {
-    const remove = createRemoveFromParentConnectionUpdater(
-      'Pantry',
-      'itemsConnection',
-      'PantryItem',
-    );
-    const cache = createMockCache();
-    cache.modify.mockImplementation(({ fields }) =>
-      fields.itemsConnection(
-        { edges: [{ node: { __ref: 'PantryItem:pi-1' } }], totalCount: 1 },
-        createFieldHelpers(),
-      ),
-    );
+    const cache = makeCache();
+    seedPantry(cache, 'p-1', ['pi-1']);
 
-    expect(remove(cache, 'p-1', 'pi-1')).toBe(true);
-    expect(remove(cache, 'p-1', 'pi-9')).toBe(false);
+    expect(removeFromPantryItems(cache, 'p-1', 'pi-1')).toBe(true);
+    expect(removeFromPantryItems(cache, 'p-1', 'pi-9')).toBe(false);
   });
 });
 
-// ---------------------------------------------------------------------------
-// Direct cache helpers
-// ---------------------------------------------------------------------------
-
-/**
- * These run against a real `makeCache()`, not the mock above: `safeEvict*`
- * narrow on `instanceof InMemoryCache`, so a double would exercise the branch
- * the production path never takes.
- */
 describe('direct cache helpers', () => {
   const STORAGE_LOCATION = gql`
     fragment ProbeStorageLocation on StorageLocation {
@@ -578,7 +435,7 @@ describe('direct cache helpers', () => {
   `;
 
   const seedLocation = (
-    cache: ApolloCache,
+    cache: InMemoryCache,
     id: string,
     name = 'Freezer',
   ): void => {
@@ -605,10 +462,14 @@ describe('direct cache helpers', () => {
       expect(cache.extract()).not.toHaveProperty('StorageLocation:loc-1');
     });
 
-    it('does not throw on a cache that is not an InMemoryCache', () => {
-      expect(() =>
-        safeEvict(createMockCache(), 'StorageLocation', 'loc-1'),
-      ).not.toThrow();
+    it('leaves the cache as it was for an id it does not hold', () => {
+      const cache = makeCache();
+      seedLocation(cache, 'loc-1');
+      const before = cache.extract();
+
+      safeEvict(cache, 'StorageLocation', 'loc-missing');
+
+      expect(cache.extract()).toEqual(before);
     });
   });
 
@@ -646,15 +507,37 @@ describe('direct cache helpers', () => {
       );
     });
 
-    it('does not throw on a cache that is not an InMemoryCache', () => {
-      expect(() =>
-        safeEvictMany(createMockCache(), [
-          { typename: 'StorageLocation', id: 'loc-1' },
-        ]),
-      ).not.toThrow();
+    it('removes the ids it holds and passes over the rest', () => {
+      const cache = makeCache();
+      seedLocation(cache, 'loc-1');
+      seedLocation(cache, 'loc-2');
+
+      safeEvictMany(cache, [
+        { typename: 'StorageLocation', id: 'loc-missing' },
+        { typename: 'StorageLocation', id: 'loc-1' },
+      ]);
+
+      const extract = cache.extract();
+      expect(extract).not.toHaveProperty('StorageLocation:loc-1');
+      expect(extract).toHaveProperty('StorageLocation:loc-2');
     });
   });
 });
+
+interface Homes {
+  me: {
+    __typename: 'User';
+    id: string;
+    homesConnection: {
+      __typename: 'HomeConnection';
+      totalCount: number;
+      edges: Array<{
+        __typename: 'HomeEdge';
+        node: { __typename: 'Home'; id: string; name: string };
+      }>;
+    };
+  };
+}
 
 /**
  * A delete's response writes the deleted row back as an `{ id }` stub. An edge
@@ -662,7 +545,7 @@ describe('direct cache helpers', () => {
  * and the whole list would read incomplete.
  */
 describe('an evicting removal', () => {
-  const HOMES = gql`
+  const HOMES: TypedDocumentNode<Homes> = gql`
     query EvictingRemovalProbe {
       me {
         id
@@ -683,10 +566,11 @@ describe('an evicting removal', () => {
       id
     }
   `;
-  const node = (id: string) => ({
-    __typename: 'Home',
-    id,
-    name: id,
+  const edge = (
+    id: string,
+  ): Homes['me']['homesConnection']['edges'][number] => ({
+    __typename: 'HomeEdge',
+    node: { __typename: 'Home', id, name: id },
   });
 
   it('drops the edge too, so the response stub cannot bring the row back', () => {
@@ -700,10 +584,7 @@ describe('an evicting removal', () => {
           homesConnection: {
             __typename: 'HomeConnection',
             totalCount: 2,
-            edges: [
-              { __typename: 'HomeEdge', node: node('home-1') },
-              { __typename: 'HomeEdge', node: node('home-2') },
-            ],
+            edges: [edge('home-1'), edge('home-2')],
           },
         },
       },
@@ -720,14 +601,11 @@ describe('an evicting removal', () => {
       data: { __typename: 'Home', id: 'home-2' },
     });
 
-    const read = cache.diff<{
-      me: {
-        homesConnection: {
-          totalCount: number;
-          edges: { node: { id: string } }[];
-        };
-      };
-    }>({ query: HOMES, returnPartialData: false, optimistic: false });
+    const read = cache.diff({
+      query: HOMES,
+      returnPartialData: false,
+      optimistic: false,
+    });
     expect(read.complete).toBe(true);
     expect(read.result).toMatchObject({
       me: {

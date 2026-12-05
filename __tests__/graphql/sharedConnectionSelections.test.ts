@@ -6,13 +6,13 @@ import {
   parse,
   visit,
   type DefinitionNode,
-  type DocumentNode,
   type FragmentDefinitionNode,
   type OperationDefinitionNode,
   type SelectionSetNode,
 } from 'graphql';
 import * as ts from 'typescript';
 import { SRC, walk } from '#/test-utils/queueableOperations';
+import { isRecord } from '#utils/isRecord';
 
 /**
  * Two operations selecting one merged connection share a cache field.
@@ -93,16 +93,26 @@ const SPREAD = new Set(
   }),
 );
 
+/** The fragment a generated document defines first, read off the module. */
+function fragmentNameOf(document: unknown): string | undefined {
+  if (!isRecord(document) || !Array.isArray(document.definitions)) return;
+  const [first]: unknown[] = document.definitions;
+  if (!isRecord(first) || first.kind !== Kind.FRAGMENT_DEFINITION) return;
+  const name: unknown = first.name;
+  return isRecord(name) && typeof name.value === 'string'
+    ? name.value
+    : undefined;
+}
+
 /** Fragment name → the generated `…FragmentDoc` export that carries it. */
 const FRAGMENT_DOCS = new Map(
   globSync('src/**/*.generated.ts').flatMap(file => {
     const exported = require(resolve(file)) as Record<string, unknown>;
     return Object.entries(exported).flatMap(([name, value]) => {
-      if (!name.endsWith('FragmentDoc')) return [];
-      const [first] = (value as DocumentNode).definitions;
-      return first?.kind === Kind.FRAGMENT_DEFINITION
-        ? [[first.name.value, name] as const]
-        : [];
+      const fragmentName = name.endsWith('FragmentDoc')
+        ? fragmentNameOf(value)
+        : undefined;
+      return fragmentName ? [[fragmentName, name] as const] : [];
     });
   }),
 );

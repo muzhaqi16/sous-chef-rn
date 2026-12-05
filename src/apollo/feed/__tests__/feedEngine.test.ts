@@ -195,20 +195,6 @@ describe('catching up', () => {
         },
       }),
     });
-    mockClient = {
-      ...mockClient,
-      query: () =>
-        Promise.resolve({
-          data: {
-            syncScopes: {
-              edges: [
-                { node: { kind: 'PANTRY', id: 'pantry-1', cursor: 'c' } },
-              ],
-              pageInfo: { hasNextPage: false, endCursor: null },
-            },
-          },
-        }),
-    } as unknown as ApolloClient;
 
     await run(() => engine.start([SyncScopeKind.ShoppingList]));
 

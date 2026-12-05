@@ -1,5 +1,5 @@
-import { InMemoryCache } from '@apollo/client';
-import { parse, type DocumentNode } from 'graphql';
+import { InMemoryCache, type TypedDocumentNode } from '@apollo/client';
+import { parse } from 'graphql';
 import { makeCache } from '../cache';
 import { typedConnectionOf } from '#/test-utils/fixtures/connectionOf';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
@@ -14,6 +14,13 @@ interface Page {
 interface ConnectionRead {
   edges: { node: { id: string } }[];
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
+}
+
+/** The entity `p1` as a list's fragment selects it: its key, and the list. */
+interface ListHolder {
+  __typename: string;
+  id: string;
+  [field: string]: ConnectionRead | string;
 }
 
 const CONNECTION =
@@ -79,7 +86,7 @@ const oneListOf = (
   nodeType: string,
   args: string,
 ) => {
-  const selecting = (selected: string) =>
+  const selecting = (selected: string): TypedDocumentNode<ListHolder> =>
     parse(
       `fragment List on ${typename} { id ${field}${selected} { ${CONNECTION} } }`,
     );
@@ -87,7 +94,7 @@ const oneListOf = (
   const bare = selecting('');
   const write = (
     cache: InMemoryCache,
-    fragment: DocumentNode,
+    fragment: TypedDocumentNode<ListHolder>,
     ids: string[],
     { after, ...page }: Page = {},
   ) =>
@@ -100,12 +107,17 @@ const oneListOf = (
         [field]: pageOf(nodeType, ids, page),
       },
     });
-  const read = (cache: InMemoryCache, fragment: DocumentNode) =>
-    cache.readFragment<Record<string, ConnectionRead>>({
+  const read = (
+    cache: InMemoryCache,
+    fragment: TypedDocumentNode<ListHolder>,
+  ) => {
+    const list = cache.readFragment({
       id: `${typename}:p1`,
       fragment,
       variables: { first: 2 },
     })?.[field];
+    return typeof list === 'string' ? undefined : list;
+  };
   return { paged, bare, write, read };
 };
 

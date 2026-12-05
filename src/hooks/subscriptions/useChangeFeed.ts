@@ -1,9 +1,6 @@
 import { useEffect } from 'react';
 import { useSubscription } from '@apollo/client/react';
-import {
-  FeedPokesDocument,
-  type FeedPokesSubscription,
-} from '#apollo/feed/feed.generated';
+import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { SettledWorkType, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import {
@@ -45,7 +42,7 @@ export function useChangeFeed(userId: string): void {
     return () => feedEngine.stop();
   }, [userId]);
 
-  const pokes = useSubscription<FeedPokesSubscription>(FeedPokesDocument, {
+  const pokes = useSubscription(FeedPokesDocument, {
     variables: { kinds: FEED_KINDS },
     fetchPolicy: 'no-cache',
     onData: ({ data }) => {

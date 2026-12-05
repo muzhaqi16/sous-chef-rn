@@ -27,7 +27,7 @@
  * who may build a bare cache — is the lint rule, which runs on every staged
  * test rather than only under a full `npm test`.
  */
-import { gql } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
 import {
   seedCache,
@@ -35,7 +35,23 @@ import {
   seedQuery,
 } from '#/test-utils/apolloMockProvider';
 
-const USUAL = gql`
+const USUAL: TypedDocumentNode<{
+  __typename: 'Item';
+  version: number;
+  id: string;
+  householdPriceSummary: {
+    __typename: 'HouseholdPriceSummary';
+    usual: {
+      __typename: 'HouseholdUsualPrice';
+      basis: PriceBasis;
+      medianPrice: {
+        __typename: 'CurrencyAmount';
+        amount: number;
+        currencyCode: string;
+      };
+    } | null;
+  };
+}> = gql`
   fragment UsualProbe on Item {
     __typename
     version
@@ -55,7 +71,9 @@ const USUAL = gql`
   }
 `;
 
-const ERROR_RESULT = gql`
+const ERROR_RESULT: TypedDocumentNode<{
+  probe: { __typename: string; code?: string; message?: string } | null;
+}> = gql`
   query ErrorProbe {
     probe {
       __typename
@@ -124,9 +142,7 @@ describe('the default test cache is the production cache', () => {
       },
     });
 
-    const stored = cache.readFragment<{
-      householdPriceSummary: { usual: Record<string, unknown> | null };
-    }>({ id, fragment: USUAL });
+    const stored = cache.readFragment({ id, fragment: USUAL });
     // Key PRESENCE: a bare cache's replace leaves no `medianPrice` at all,
     // and the read then comes back incomplete rather than null.
     expect(stored?.householdPriceSummary.usual).toMatchObject({
@@ -150,9 +166,7 @@ describe('the default test cache is the production cache', () => {
       },
     });
 
-    const read = cache.readQuery<{
-      probe: { code?: string } | null;
-    }>({ query: ERROR_RESULT });
+    const read = cache.readQuery({ query: ERROR_RESULT });
 
     expect(read?.probe?.code).toBe('FORBIDDEN');
   });

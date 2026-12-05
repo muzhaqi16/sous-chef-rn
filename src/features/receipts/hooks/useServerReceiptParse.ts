@@ -14,10 +14,7 @@ import { backoffDelay } from '#utils/backoff';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { Telemetry } from '#services/telemetry';
-import {
-  ReceiptParseReadersFragmentDoc,
-  type ReceiptParseReadersFragment,
-} from '#graphql/readers/receiptParseReaders.generated';
+import { ReceiptParseReadersFragmentDoc } from '#graphql/readers/receiptParseReaders.generated';
 import {
   useReceiptDraft,
   useReceiptDraftActions,
@@ -175,7 +172,7 @@ export function useServerReceiptParse({ enabled }: { enabled: boolean }) {
       );
       // A finished parse (a resend, or a fast worker) is settled from what
       // the payload wrote to the cache, without a poll.
-      const parse = client.cache.readFragment<ReceiptParseReadersFragment>({
+      const parse = client.cache.readFragment({
         id: client.cache.identify({ __typename: 'ReceiptParse', id }),
         fragment: ReceiptParseReadersFragmentDoc,
       });

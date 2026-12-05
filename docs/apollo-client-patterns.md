@@ -568,9 +568,11 @@ Rules the module holds:
 `TypeOverrides { cache: InMemoryCache }` (`src/types/apollo-masking.d.ts`, 4.3)
 types `client.cache` and every `update` callback's cache as `InMemoryCache`, so
 `gc({ resetResultCache: true })` after `clearStore()`
-(`src/apollo/logoutCleanup.ts`) reaches `gc()`'s options without a cast. A
-helper taking the abstract `ApolloCache` narrows with `instanceof`
-(`releaseEntity` in `cacheUpdaters.ts`). Nothing casts.
+(`src/apollo/logoutCleanup.ts`) reaches `gc()`'s options without a cast, and a
+helper that needs `release` (`releaseEntity` in `cacheUpdaters.ts`) takes an
+`InMemoryCache`. A helper that uses only the abstract API keeps `ApolloCache`.
+A read over a document built at runtime returns `unknown` and is narrowed
+(`isRecord`), never given a type argument.
 
 ### Adding a new paginated connection
 

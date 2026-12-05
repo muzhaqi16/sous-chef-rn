@@ -1,4 +1,4 @@
-import type { ApolloCache } from '@apollo/client';
+import type { InMemoryCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import type { DocumentNode } from 'graphql';
 import { invitationRefusalCopy } from '#domain/invitationRefusal';
@@ -92,7 +92,7 @@ export function useInvitationActions(
    * declined or revoked); any other refusal leaves the invite PENDING, so
    * evicting it would leave nothing to accept later.
    */
-  const dropSpentHomeInvite = (cache: ApolloCache, data: unknown) => {
+  const dropSpentHomeInvite = (cache: InMemoryCache, data: unknown) => {
     if (isSpentInvite(data) && inviteId && userId) {
       removePendingHomeInvite(cache, userId, inviteId, { evictItem: true });
     }

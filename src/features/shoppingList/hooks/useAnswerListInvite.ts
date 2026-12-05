@@ -1,4 +1,4 @@
-import type { ApolloCache } from '@apollo/client';
+import type { InMemoryCache } from '@apollo/client';
 import { useMutation } from '@apollo/client/react';
 import type { DocumentNode } from 'graphql';
 import { invitationRefusalCopy } from '#domain/invitationRefusal';
@@ -59,7 +59,7 @@ export function useAnswerListInvite() {
   const userId = useUserId();
 
   const dropInvite = (
-    cache: ApolloCache,
+    cache: InMemoryCache,
     inviteId: string,
     evictItem: boolean,
   ) => {
@@ -67,7 +67,7 @@ export function useAnswerListInvite() {
   };
 
   const dropIfSpent = (
-    cache: ApolloCache,
+    cache: InMemoryCache,
     result: AnswerResult | undefined,
     inviteId: string | undefined,
   ) => {

@@ -49,6 +49,7 @@ import { authService } from '#services/authService';
 import { storage } from '#store/deviceStorage';
 import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { isRecord } from '#utils/isRecord';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import { useToggleShoppingItem } from '#features/shoppingList/hooks/mutations/useToggleShoppingItem';
 import { useAddShoppingItem } from '#features/shoppingList/hooks/mutations/useAddShoppingItem';
@@ -871,12 +872,13 @@ export class ListServer {
             open = false;
           };
         }
-        const result = {
-          data: completeAnswer(
-            operation.query,
-            operation.variables,
-            data,
-          ) as ApolloLink.Result['data'],
+        const completed = completeAnswer(
+          operation.query,
+          operation.variables,
+          data,
+        );
+        const result: ApolloLink.Result = {
+          data: isRecord(completed) ? completed : null,
         };
         const hold = this.held.find(entry => entry.name === name);
         if (hold) {

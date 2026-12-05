@@ -106,11 +106,10 @@ const heldVersion = (
     fragment = fragmentOn(typename, [VERSION_FIELD]);
     versionFragments.set(typename, fragment);
   }
-  const held = cache.readFragment<{ version?: unknown }>({
-    id: cacheId,
-    fragment,
-  });
-  return typeof held?.version === 'number' ? held.version : undefined;
+  const held: unknown = cache.readFragment({ id: cacheId, fragment });
+  return isRecord(held) && typeof held.version === 'number'
+    ? held.version
+    : undefined;
 };
 
 const keyOf = (field: FieldNode): string => (field.alias ?? field.name).value;
@@ -214,8 +213,8 @@ const order = (
   if (held === undefined || value.version >= held) return;
   for (const [key, selections] of selectionsByKey) {
     if (landsAsAnswered(value[key])) continue;
-    const read = (returnPartialData: boolean) =>
-      cache.readFragment<Record<string, unknown>>({
+    const read = (returnPartialData: boolean): unknown =>
+      cache.readFragment({
         id: cacheId,
         fragment: fragmentOn(typename, selections, fragments),
         fragmentName: FRAGMENT_NAME,
@@ -223,7 +222,7 @@ const order = (
         returnPartialData,
       });
     const device = read(true);
-    if (device) {
+    if (isRecord(device)) {
       value[key] = newest(value[key], device[key], read(false) !== null);
     }
   }

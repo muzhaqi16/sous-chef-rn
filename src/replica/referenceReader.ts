@@ -156,11 +156,11 @@ function readField(
     };
     byType.set(typename, doc);
   }
-  const read = cache.readFragment<Row>({
+  const read: unknown = cache.readFragment({
     id: cacheId,
     fragment: doc,
     fragmentName,
     variables,
   });
-  return read && key in read ? read[key] : undefined;
+  return isRecord(read) && key in read ? read[key] : undefined;
 }

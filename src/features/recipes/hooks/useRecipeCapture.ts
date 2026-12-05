@@ -7,10 +7,7 @@ import { appliedPayload } from '#utils/errors/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { backoffDelay, sleep } from '#utils/backoff';
 import { getDeviceLocale } from '#utils/deviceLocale';
-import {
-  RecipeCaptureReadersFragmentDoc,
-  type RecipeCaptureReadersFragment,
-} from '#graphql/readers/recipeCaptureReaders.generated';
+import { RecipeCaptureReadersFragmentDoc } from '#graphql/readers/recipeCaptureReaders.generated';
 import type { CreateRecipeCaptureInput } from '#graphql/generated/schemaTypes';
 import { CreateRecipeCaptureDocument } from './useRecipeCapture.generated';
 import { useCaptureOutcomeReporter } from './useCaptureOutcomeReporter';
@@ -96,7 +93,7 @@ export function useRecipeCapture() {
       },
     );
     // A replay, or a fast worker, may have answered with the outcome.
-    const capture = client.cache.readFragment<RecipeCaptureReadersFragment>({
+    const capture = client.cache.readFragment({
       id: client.cache.identify({ __typename: 'RecipeCapture', id: input.id }),
       fragment: RecipeCaptureReadersFragmentDoc,
     });

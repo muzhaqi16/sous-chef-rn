@@ -1,5 +1,4 @@
-import type { ApolloCache, Cache, Reference } from '@apollo/client';
-import { InMemoryCache } from '@apollo/client';
+import type { Cache, InMemoryCache, Reference } from '@apollo/client';
 import type { ModifierDetails } from '@apollo/client/cache';
 import { serializeError } from '#utils/errorSerialization';
 import { logger } from '#utils/environment';
@@ -9,8 +8,7 @@ import { logger } from '#utils/environment';
  * kept, the entity is a root `gc()` skips and `extract()` pins under
  * `__META.extraRootIds` for `restore()` to re-retain on the next launch.
  */
-export function releaseEntity(cache: ApolloCache, cacheId: string): void {
-  if (!(cache instanceof InMemoryCache)) return;
+export function releaseEntity(cache: InMemoryCache, cacheId: string): void {
   // Each explicit write retains once, so an entity written across several
   // fragments holds several. `release` returns the remaining count; stopping at
   // the first would leave it a retained root, which is what `gc()` skips.
@@ -22,7 +20,7 @@ export function releaseEntity(cache: ApolloCache, cacheId: string): void {
 
 /** Evict one entity, drop its retains and gc. False when the id is unknown. */
 function evictEntity(
-  cache: ApolloCache,
+  cache: InMemoryCache,
   typename: string,
   id: string,
 ): boolean {
@@ -35,7 +33,7 @@ function evictEntity(
 }
 
 function identifyParent(
-  cache: ApolloCache,
+  cache: InMemoryCache,
   typename: string,
   id: string,
 ): string | undefined {
@@ -47,7 +45,7 @@ function identifyParent(
 }
 
 function tryModify(
-  cache: ApolloCache,
+  cache: InMemoryCache,
   label: string,
   options: Cache.ModifyOptions,
 ): boolean {
@@ -172,7 +170,7 @@ export function createAddToParentConnectionUpdater<T extends ConnectionItem>(
   itemTypename: string,
 ) {
   return (
-    cache: ApolloCache,
+    cache: InMemoryCache,
     parentId: string,
     newItem: T,
     options: AddToConnectionOptions = {},
@@ -201,7 +199,7 @@ export function createRemoveFromParentConnectionUpdater(
   itemTypename: string,
 ) {
   return (
-    cache: ApolloCache,
+    cache: InMemoryCache,
     parentId: string,
     itemId: string,
     { evictItem = false }: RemoveOptions = {},
@@ -233,7 +231,7 @@ export function createRemoveFromParentConnectionUpdater(
 
 /** Evict one entity, release its retains and gc; use instead of evict + gc. */
 export function safeEvict(
-  cache: ApolloCache,
+  cache: InMemoryCache,
   typename: string,
   itemId: string,
 ): void {
@@ -249,7 +247,7 @@ export function safeEvict(
 
 /** Evict several entities, releasing each one's retains, with a single gc pass. */
 export function safeEvictMany(
-  cache: ApolloCache,
+  cache: InMemoryCache,
   items: ReadonlyArray<{ typename: string; id: string }>,
 ): void {
   try {

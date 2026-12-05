@@ -11,6 +11,7 @@ import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { gql } from '@apollo/client';
 import {
+  Kind,
   parse,
   type DocumentNode,
   type FragmentDefinitionNode,
@@ -589,10 +590,7 @@ function loadEveryOperation(): Array<{ name: string; document: DocumentNode }> {
 
   return operations.map((operation, index) => ({
     name: operation.name?.value ?? `anonymous-${index}`,
-    document: {
-      kind: 'Document',
-      definitions: [operation, ...fragments],
-    } as DocumentNode,
+    document: { kind: Kind.DOCUMENT, definitions: [operation, ...fragments] },
   }));
 }
 

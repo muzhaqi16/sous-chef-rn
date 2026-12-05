@@ -111,12 +111,11 @@ async function applyRegionCurrencyDefault(
   }
 
   if (appliedPayload(result.data)) {
-    const account =
-      requireApolloClient().cache.readFragment<Account_RowFragment>({
-        fragment: Account_RowFragmentDoc,
-        fragmentName: 'account_row',
-        from: { __typename: 'User', id: user.id },
-      });
+    const account = requireApolloClient().cache.readFragment({
+      fragment: Account_RowFragmentDoc,
+      fragmentName: 'account_row',
+      from: { __typename: 'User', id: user.id },
+    });
     if (account) landAccountAnswer(account);
     store.setUserNavigationState(user.id, { currencyDefaultApplied: true });
     // The persisted record follows, or the next launch restores the old one.
@@ -148,7 +147,7 @@ function unmaskAuthPayload<
     user: { __typename: 'User'; id: string };
   },
 >(payload: T): ResolvedAuthPayload | null {
-  const user = requireApolloClient().cache.readFragment<LoginUserFragment>({
+  const user = requireApolloClient().cache.readFragment({
     fragment: LoginUserFragmentDoc,
     fragmentName: 'LoginUser',
     from: payload.user,
@@ -158,7 +157,7 @@ function unmaskAuthPayload<
     accessToken: payload.session.accessToken,
     refreshToken: payload.session.refreshToken,
     user,
-    account: requireApolloClient().cache.readFragment<Account_RowFragment>({
+    account: requireApolloClient().cache.readFragment({
       fragment: Account_RowFragmentDoc,
       fragmentName: 'account_row',
       from: payload.user,

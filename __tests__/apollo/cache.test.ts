@@ -1,6 +1,6 @@
 'use no memo';
 
-import { InMemoryCache } from '@apollo/client';
+import { InMemoryCache, type TypedDocumentNode } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
 
@@ -14,8 +14,15 @@ interface ItemImageResult {
 /** Shape read back from the Home.membersConnection query. */
 interface HomeMembersResult {
   home: {
+    __typename: 'Home';
+    id: string;
     membersConnection: {
-      edges: unknown[];
+      __typename: 'MembershipConnection';
+      edges: Array<{
+        __typename: 'MembershipEdge';
+        node: { __typename: 'Membership'; id: string; name: string };
+      }>;
+      pageInfo: { __typename: 'PageInfo'; hasNextPage: boolean };
     };
   };
 }
@@ -61,7 +68,7 @@ describe('cache.ts', () => {
     });
 
     const gql = require('graphql-tag').default;
-    const QUERY = gql`
+    const QUERY: TypedDocumentNode<ShoppingListResult> = gql`
       query GetShoppingList {
         shoppingList(id: "list-1") {
           id
@@ -91,7 +98,7 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readQuery<ShoppingListResult>({ query: QUERY });
+      const result = cache.readQuery({ query: QUERY });
       expect(result?.shoppingList.suggestions).toEqual(['a', 'b']);
     });
 
@@ -116,7 +123,7 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readQuery<ShoppingListResult>({ query: QUERY });
+      const result = cache.readQuery({ query: QUERY });
       expect(result?.shoppingList.suggestions).toEqual(['x', 'y']);
     });
   });
@@ -131,6 +138,12 @@ describe('cache.ts', () => {
     });
 
     const gql = require('graphql-tag').default;
+    const ITEM_IMAGE_READ: TypedDocumentNode<ItemImageResult> = gql`
+      fragment ItemImgRead on Item {
+        id
+        imageUrl
+      }
+    `;
 
     it('preserves existing imageUrl when incoming is undefined', () => {
       seedFragment(cache, {
@@ -153,14 +166,9 @@ describe('cache.ts', () => {
         `,
         data: { __typename: 'Item', id: 'item-1' },
       });
-      const result = cache.readFragment<ItemImageResult>({
+      const result = cache.readFragment({
         id: cache.identify({ __typename: 'Item', id: 'item-1' }),
-        fragment: gql`
-          fragment ItemImgRead on Item {
-            id
-            imageUrl
-          }
-        `,
+        fragment: ITEM_IMAGE_READ,
       });
       expect(result?.imageUrl).toBe('http://img.png');
     });
@@ -186,14 +194,9 @@ describe('cache.ts', () => {
         `,
         data: { __typename: 'Item', id: 'item-1', imageUrl: null },
       });
-      const result = cache.readFragment<ItemImageResult>({
+      const result = cache.readFragment({
         id: cache.identify({ __typename: 'Item', id: 'item-1' }),
-        fragment: gql`
-          fragment ItemImgRead on Item {
-            id
-            imageUrl
-          }
-        `,
+        fragment: ITEM_IMAGE_READ,
       });
       expect(result?.imageUrl).toBeNull();
     });
@@ -209,7 +212,10 @@ describe('cache.ts', () => {
     });
 
     const gql = require('graphql-tag').default;
-    const QUERY = gql`
+    const QUERY: TypedDocumentNode<
+      HomeMembersResult,
+      { membersCursor?: string | null }
+    > = gql`
       query GetHome($membersCursor: String) {
         home(id: "home-1") {
           id
@@ -249,7 +255,7 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readQuery<HomeMembersResult>({
+      const result = cache.readQuery({
         query: QUERY,
         variables: {},
       });
@@ -307,7 +313,7 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readQuery<HomeMembersResult>({
+      const result = cache.readQuery({
         query: QUERY,
         variables: { membersCursor: 'cursor-1' },
       });
@@ -339,7 +345,7 @@ describe('cache.ts', () => {
       // The merge function returns existing if !incoming
       // We can't easily write null via writeQuery since the cache policy kicks in,
       // but the unit behavior is covered by the code logic
-      const result = cache.readQuery<HomeMembersResult>({
+      const result = cache.readQuery({
         query: QUERY,
         variables: {},
       });
@@ -357,6 +363,17 @@ describe('cache.ts', () => {
     });
 
     const gql = require('graphql-tag').default;
+    const USER_FULL: TypedDocumentNode<UserProfileResult> = gql`
+      fragment UserFull on User {
+        id
+        profile {
+          id
+          firstName
+          lastName
+          avatar
+        }
+      }
+    `;
 
     // Every document selects the profile's `id`, so it is one entity two
     // partial selections fill, and neither blanks the other.
@@ -405,19 +422,9 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readFragment<UserProfileResult>({
+      const result = cache.readFragment({
         id: cache.identify({ __typename: 'User', id: 'u-1' }),
-        fragment: gql`
-          fragment UserFull on User {
-            id
-            profile {
-              id
-              firstName
-              lastName
-              avatar
-            }
-          }
-        `,
+        fragment: USER_FULL,
       });
       expect(result?.profile.firstName).toBe('John');
       expect(result?.profile.avatar).toBe('avatar.png');

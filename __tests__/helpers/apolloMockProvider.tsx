@@ -572,6 +572,12 @@ function variablesKey(value: unknown): string {
   return JSON.stringify(value) ?? 'undefined';
 }
 
+/** A mocked answer's `data`: an object, or null where the answer is null. */
+function answeredData(value: unknown): Record<string, unknown> | null {
+  if (value === null || isRecord(value)) return value;
+  throw new Error('A mocked answer states its data as an object or null');
+}
+
 export function completeMockedResponse(mock: MockedResponse): MockedResponse {
   if (isPartial(mock)) return mock;
   if (!('result' in mock) || mock.result === undefined) return mock;
@@ -590,7 +596,7 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
   // here, so nothing observable is skipped on a hit. A result function can
   // answer the same variables differently over a test, so its data is part of
   // the key.
-  const memo = new Map<string, unknown>();
+  const memo = new Map<string, Record<string, unknown> | null>();
   return {
     ...mock,
     result: (vars: Record<string, unknown>) => {
@@ -599,9 +605,9 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
         return resolved;
       }
       const key = `${variablesKey(vars)}|${JSON.stringify(resolved.data)}`;
-      if (!memo.has(key)) {
-        memo.set(
-          key,
+      let data = memo.get(key);
+      if (data === undefined) {
+        data = answeredData(
           completeFromSchema(
             mock.request.query,
             vars,
@@ -609,10 +615,11 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
             !statesFutureValues(mock),
           ),
         );
+        memo.set(key, data);
       }
-      return { ...resolved, data: memo.get(key) };
+      return { ...resolved, data };
     },
-  } as MockedResponse;
+  };
 }
 
 const heldByThisTest = new Set<InMemoryCache>();
@@ -832,27 +839,8 @@ import {
   type GraphQLInputType,
   type OperationDefinitionNode,
 } from 'graphql';
-import type { FragmentType, Unmasked } from '@apollo/client/masking';
+import type { Unmasked } from '@apollo/client/masking';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
-
-/**
- * Brand a plain data fixture as `FragmentType<typeof SomeFragmentDoc>` so it
- * can be passed to component props that expect an opaque fragment ref.
- *
- * At runtime `useFragment` only reads `__typename` + key fields from the ref
- * (via `cache.identify`), so any object with those fields works. This helper
- * exists purely to satisfy the type system without `as never` or
- * `as unknown as X`.
- *
- * @example
- *   const item = buildItem();
- *   <PantryItemCard pantryItemRef={toFragmentRef<typeof PantryItemCard_PantryItemFragmentDoc>(item)} />
- */
-export function toFragmentRef<TDoc extends TypedDocumentNode>(
-  data: Record<string, unknown> & { __typename: string; id: string },
-): FragmentType<TDoc> {
-  return data as FragmentType<TDoc>;
-}
 
 export interface RecordedMock {
   /**
@@ -1622,10 +1610,13 @@ export function recordMock<
   // Completion is NOT applied here — `createApolloTestWrapper` does it for
   // every mock it serves, so there is one place that decides. `partial` only
   // records the caller's intent for that single place to honour.
+  const answer = (value: unknown): ApolloLink.Result => ({
+    data: answeredData(value),
+  });
   const result = dataFor
-    ? (vars: Record<string, unknown>) => ({ data: dataFor(vars) })
+    ? (vars: Record<string, unknown>) => answer(dataFor(vars))
     : data
-    ? { data }
+    ? answer(data)
     : undefined;
 
   const recorded: MockedResponse = {
@@ -1638,7 +1629,7 @@ export function recordMock<
       },
     },
     maxUsageCount: maxUsageCount ?? Number.POSITIVE_INFINITY,
-    ...(error ? { error } : { result: result as MockedResponse['result'] }),
+    ...(error ? { error } : { result }),
   };
 
   const { mock, release } = held
@@ -1771,10 +1762,7 @@ export function seedQuery<
   },
 ): void {
   const data = completeSeed(options.query, options.variables, options.data);
-  cache.writeQuery({
-    ...options,
-    data,
-  } as Cache.WriteQueryOptions<TData, TVariables>);
+  cache.writeQuery({ ...options, data });
   landSeededRows(data, completeRow);
 }
 
@@ -1784,7 +1772,10 @@ export function seedFragment<
   TVariables extends OperationVariables = OperationVariables,
 >(
   cache: ApolloCache,
-  options: Omit<Cache.WriteFragmentOptions<TData, TVariables>, 'data'> & {
+  options: Omit<
+    Cache.WriteFragmentOptions<TData, TVariables>,
+    'data' | 'from'
+  > & {
     data: DeepPartial<Unmasked<TData>>;
   },
 ): void {
@@ -1796,11 +1787,10 @@ export function seedFragment<
     : undefined;
   // A type the SDL does not know has no root, and stays as the seed states it.
   const row = isRecord(completed) ? completed[asQuery?.root ?? ''] : undefined;
-  cache.writeFragment({
-    ...options,
-    data: row ?? options.data,
-  } as Cache.WriteFragmentOptions<TData, TVariables>);
-  landSeededRows(row ?? options.data, completeRow);
+  // The schema's answer, which no document types: written as `unknown` data.
+  const data: unknown = row ?? options.data;
+  cache.writeFragment({ ...options, data });
+  landSeededRows(data, completeRow);
 }
 
 /**
@@ -1844,9 +1834,10 @@ export function seedCache(entries: SeedEntry[]): InMemoryCache {
   const cache = makeCache();
   for (const entry of entries) {
     const { data, fragment, fragmentName } = normalizeSeedEntry(entry);
-    const identified = cache.identify(
-      data as Parameters<InMemoryCache['identify']>[0],
-    );
+    const identified = cache.identify({
+      __typename: data.__typename,
+      id: data.id,
+    });
     seedFragment(cache, {
       id: identified ?? `${data.__typename}:${data.id}`,
       fragment,

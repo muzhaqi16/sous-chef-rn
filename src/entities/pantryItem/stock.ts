@@ -5,7 +5,6 @@ import { PANTRY_ITEM_TABLE } from './pantryRows.generated';
 import {
   InTrackingUnit_EnteredUnitFragmentDoc,
   InTrackingUnit_PantryItemFragmentDoc,
-  type InTrackingUnit_EnteredUnitFragment,
 } from './stock.generated';
 
 /**
@@ -28,7 +27,7 @@ export function inTrackingUnit(
   if (!unitId || unitId === trackingUnitId) return amount;
   const unitCacheId = cache.identify({ __typename: 'Unit', id: unitId });
   const entered = unitCacheId
-    ? cache.readFragment<InTrackingUnit_EnteredUnitFragment>({
+    ? cache.readFragment({
         id: unitCacheId,
         fragment: InTrackingUnit_EnteredUnitFragmentDoc,
       })

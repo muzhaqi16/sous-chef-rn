@@ -1,4 +1,4 @@
-import { ApolloClient, type NormalizedCacheObject } from '@apollo/client';
+import { ApolloClient } from '@apollo/client';
 import { logger } from '#utils/environment';
 import { createLink } from './links/index';
 import { proactiveTokenRefresh } from './links/refreshToken';
@@ -159,9 +159,7 @@ function setupCachePersistence(
   // Uses lazy extraction so cache.extract() only runs once after debounce,
   // not on every cache operation (write, evict, modify, gc)
   const schedulePersistence = () => {
-    apolloCachePersistence.scheduleExtractAndSave(
-      () => client.cache.extract() as NormalizedCacheObject,
-    );
+    apolloCachePersistence.scheduleExtractAndSave(() => client.cache.extract());
   };
 
   // Listen for cache resets (e.g., logout, clearStore)

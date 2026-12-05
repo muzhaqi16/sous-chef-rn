@@ -149,7 +149,7 @@ function seedFullItem() {
 function readDetail(cache: ReturnType<typeof makeCache>) {
   // `readFragment` returns null on an incomplete read, exactly as
   // ItemDetail's `useFragment(...).complete ? data : null` does.
-  return cache.readFragment<ItemDetail_ShoppingListItemFragment>({
+  return cache.readFragment({
     id: ITEM_CACHE_ID,
     fragment: ItemDetail_ShoppingListItemFragmentDoc,
     fragmentName: 'ItemDetail_shoppingListItem',

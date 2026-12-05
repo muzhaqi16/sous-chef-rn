@@ -4,7 +4,7 @@ jest.mock('#graphql/generated/fragmentMatcher.json', () => ({
   possibleTypes: {},
 }));
 
-import { gql, type DocumentNode } from '@apollo/client';
+import { gql, type TypedDocumentNode } from '@apollo/client';
 import { makeCache } from '../cache';
 import { seedQuery } from '#/test-utils/apolloMockProvider';
 
@@ -23,6 +23,14 @@ interface Connection {
   pageInfo: { hasNextPage: boolean; endCursor: string | null };
   totalCount: number;
 }
+/** The entity a connection hangs off, as each document selects it. */
+interface Holder {
+  __typename: string;
+  id: string;
+  [field: string]: Connection | string;
+}
+/** Every document below: one root field answering the connection's holder. */
+type Answer = Record<string, Holder | null>;
 interface Page {
   /** The `fetchMore` cursor; without one the write is a cursorless (re)fetch. */
   after?: string;
@@ -62,10 +70,10 @@ function connection(
 }
 
 interface ConnectionSpec {
-  query: DocumentNode;
+  query: TypedDocumentNode<Answer, Vars>;
   variables: Vars;
   /** The root field the connection hangs off, and the entity it answers. */
-  parent?: [root: string, entity: Entity];
+  parent: [root: string, entity: Entity];
   field: string;
   /** The node typename; edge and connection typenames derive from it. */
   type: string;
@@ -75,25 +83,19 @@ interface ConnectionSpec {
 const connectionOn =
   (spec: ConnectionSpec) =>
   (cache: Cache = makeCache()) => {
-    const answer = (nodes: (string | Node)[], page: Page = {}) => {
-      const conn = connection(spec.type, nodes, page);
-      if (!spec.parent) return { [spec.field]: conn };
-      const [root, entity] = spec.parent;
-      return { [root]: { ...entity, [spec.field]: conn } };
-    };
+    const [root, entity] = spec.parent;
+    const answer = (nodes: (string | Node)[], page: Page = {}) => ({
+      [root]: {
+        ...entity,
+        [spec.field]: connection(spec.type, nodes, page),
+      },
+    });
     const read = (variables?: Vars) => {
-      const options = {
+      const held = cache.readQuery({
         query: spec.query,
         variables: { ...spec.variables, ...variables },
-      };
-      if (!spec.parent) {
-        return cache.readQuery<Record<string, Connection | undefined>>(
-          options,
-        )?.[spec.field];
-      }
-      return cache.readQuery<
-        Record<string, Record<string, Connection | undefined> | undefined>
-      >(options)?.[spec.parent[0]]?.[spec.field];
+      })?.[root]?.[spec.field];
+      return typeof held === 'string' ? undefined : held;
     };
     /** What a reader sees: the rows, and where `fetchMore` resumes. */
     const state = (variables?: Vars) => {
@@ -125,7 +127,7 @@ const connectionOn =
     };
   };
 
-const PURCHASES = gql`
+const PURCHASES: TypedDocumentNode<Answer, Vars> = gql`
   query Purchases($after: String) {
     home(id: "home-1") {
       id
@@ -145,7 +147,7 @@ const PURCHASES = gql`
   }
 `;
 
-const NAMED_PURCHASES = gql`
+const NAMED_PURCHASES: TypedDocumentNode<Answer, Vars> = gql`
   query NamedPurchases($after: String) {
     home(id: "home-1") {
       id
@@ -166,7 +168,7 @@ const NAMED_PURCHASES = gql`
   }
 `;
 
-const USAGE_RECORDS = gql`
+const USAGE_RECORDS: TypedDocumentNode<Answer, Vars> = gql`
   query UsageRecords($id: ID!, $first: Int, $after: String) {
     pantryItem(id: $id) {
       id
@@ -193,7 +195,7 @@ const USAGE_RECORDS = gql`
 // The detail screen reads a 100-edge window with no cursor; the history screen
 // pages. Both key to the stack's batchesConnection({}), so each write has to
 // leave the field able to satisfy the other's read.
-const BATCH_DETAIL = gql`
+const BATCH_DETAIL: TypedDocumentNode<Answer, Vars> = gql`
   query BatchDetail($pantryItemId: ID!) {
     pantryItem(id: $pantryItemId) {
       id
@@ -213,7 +215,7 @@ const BATCH_DETAIL = gql`
   }
 `;
 
-const BATCH_HISTORY = gql`
+const BATCH_HISTORY: TypedDocumentNode<Answer, Vars> = gql`
   query BatchHistory($pantryItemId: ID!, $first: Int, $after: String) {
     pantryItem(id: $pantryItemId) {
       id
@@ -236,7 +238,7 @@ const BATCH_HISTORY = gql`
 // No connection the API pages by cursor has rows that select their owner, so
 // this one pages `invitesConnection` as the cache would, which never checks
 // arguments.
-const HOME_ROWS_SELECTING_HOME = gql`
+const HOME_ROWS_SELECTING_HOME: TypedDocumentNode<Answer, Vars> = gql`
   query HomeRows($after: String) {
     home(id: "home-1") {
       id

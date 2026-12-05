@@ -1,10 +1,13 @@
 import { ServerError } from '@apollo/client/errors';
-import { gql, type InMemoryCache, Observable } from '@apollo/client';
-import type {
+import {
   ApolloClient,
-  OperationVariables,
   ApolloLink,
+  gql,
+  Observable,
+  type InMemoryCache,
+  type OperationVariables,
 } from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { OperationTypeNode } from 'graphql';
 import type { DocumentNode } from 'graphql';
 import { createQueueLink } from '../queueLink';
@@ -126,10 +129,11 @@ function makeOperation(options: {
     getContext: () => contextMap,
     setContext: jest.fn(),
     extensions: {},
-    // The link reads only the cache, where the queued write's row is.
-    client: {
+    client: new ApolloClient({
       cache: options.cache ?? makeCache(),
-    } as Partial<ApolloClient> as ApolloClient,
+      link: ApolloLink.empty(),
+      defaultOptions: APOLLO_DEFAULT_OPTIONS,
+    }),
   };
 }
 

@@ -200,7 +200,10 @@ const normalizedFixture = (
 ): Record<string, unknown> =>
   Object.fromEntries(
     entities.map(entity => {
-      const key = realCache.identify(entity as StoreObject);
+      const key = realCache.identify({
+        __typename: entity.__typename,
+        id: entity.id,
+      });
       if (!key) {
         throw new Error(`Cache does not normalize ${entity.__typename}`);
       }
