@@ -31,7 +31,6 @@ export function inTrackingUnit(
     ? cache.readFragment<InTrackingUnit_EnteredUnitFragment>({
         id: unitCacheId,
         fragment: InTrackingUnit_EnteredUnitFragmentDoc,
-        optimistic: true,
       })
     : null;
   const factor = entered ? countFactorOver(entered, trackingUnitId) : null;

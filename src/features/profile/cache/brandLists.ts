@@ -9,7 +9,6 @@ export function heldBrandVersion(cache: ApolloCache, brandId: string): number {
         id: cacheId,
         fragment: UseBrandLists_HeldBrandFragmentDoc,
         fragmentName: 'useBrandLists_heldBrand',
-        optimistic: true,
       })
     : null;
   return held?.version ?? 0;

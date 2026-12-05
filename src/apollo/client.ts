@@ -138,9 +138,8 @@ export function createApolloClient(
 
 /**
  * Flush any pending (debounced) cache write to disk immediately. Call when the
- * app backgrounds so the last few seconds of cache writes — including
- * optimistic local-first creates — survive a fast app-kill and paint from disk
- * on the next cold start. No-op when nothing is pending.
+ * app backgrounds so the last few seconds of cache writes survive a fast
+ * app-kill and paint from disk on the next cold start. No-op when nothing is pending.
  */
 export function flushCachePersistence() {
   apolloCachePersistence.flushPending();

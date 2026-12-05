@@ -33,8 +33,9 @@ import { createHash } from 'crypto';
 // notifications are rows: their policies are gone but a line's purchase.
 // `shape-10` purges every blob written before the cutover, and no build has
 // shipped since. Recipes' and usual stores' list policies went with their
-// queries: a stranded key, no purge.
-const REVIEWED_CACHE_POLICY_HASH = '1dad9dd300e3d2b9';
+// queries: a stranded key, no purge. The cache stores every answer it is
+// handed now that no pending write's answer is marked: no purge.
+const REVIEWED_CACHE_POLICY_HASH = '76881272700fd025';
 
 const FEATURES = join('src', 'features');
 

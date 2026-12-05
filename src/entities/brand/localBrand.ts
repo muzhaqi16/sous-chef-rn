@@ -20,7 +20,6 @@ export function localBrand(
     id: cache.identify({ __typename: 'Brand', id: brandId }),
     fragment: LocalBrand_BrandFragmentDoc,
     fragmentName: 'localBrand_brand',
-    optimistic: true,
   });
   return {
     __typename: 'Brand',

@@ -9,7 +9,6 @@ import {
 import { logger } from '#utils/environment';
 import { Telemetry } from '#services/telemetry';
 import { t } from '#i18n';
-import { HELD_BY_LAYER } from '../utils/heldByLayer';
 
 /**
  * Answers a query from the device while its network leg is doomed. A cache
@@ -36,19 +35,18 @@ export const createOfflineReadLink = () => {
       return forward(operation);
     }
 
-    const read = (optimistic: boolean) => {
+    const read = () => {
       if (operation.getContext().page === true) return null;
       try {
         return operation.client.cache.readQuery<Record<string, unknown>>({
           query: operation.query,
           variables: operation.variables,
-          optimistic,
         });
       } catch {
         return null;
       }
     };
-    const cached = read(false);
+    const cached = read();
 
     // Cache hit — serve it (idempotent re-write, see matrix above).
     if (cached !== null) {
@@ -62,15 +60,6 @@ export const createOfflineReadLink = () => {
       });
       return new Observable<ApolloLink.Result>(observer => {
         observer.next({ data });
-        observer.complete();
-      });
-    }
-
-    // Only a pending write holds it: shown, and never stored as the server's.
-    const held = read(true);
-    if (held !== null) {
-      return new Observable<ApolloLink.Result>(observer => {
-        observer.next({ data: held, extensions: { [HELD_BY_LAYER]: true } });
         observer.complete();
       });
     }
@@ -92,9 +81,8 @@ export const createOfflineReadLink = () => {
       `Offline link: cache miss for ${operationName} while offline — emitting error result`,
     );
     // The one the user actually feels: "This isn't available offline yet."
-    // A rising rate here is the evidence that an entity's cached shape is
-    // incomplete for the screen reading it — the failure mode the optimistic
-    // completeness invariant exists to prevent.
+    // A rising rate here is the evidence that an online document's cached
+    // shape is incomplete for the screen reading it.
     Telemetry.increment('offline_reads_blocked_total', 1, {
       operation: operationName,
     });

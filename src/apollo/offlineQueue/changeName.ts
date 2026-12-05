@@ -73,7 +73,6 @@ const storedRow = (cache: ApolloCache, type: string, id: string): unknown => {
     id: cacheId,
     fragment: fieldsFragment(type, 'itemName name'),
     returnPartialData: true,
-    optimistic: false,
   });
 };
 

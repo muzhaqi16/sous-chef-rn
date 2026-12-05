@@ -153,7 +153,6 @@ export function useMealTemplateEditor() {
           fragment: PlannedRecipe_RecipeFragmentDoc,
           fragmentName: 'PlannedRecipe_recipe',
           from: { __typename: 'Recipe', id: recipeId },
-          optimistic: true,
         })?.name,
     ) ?? '';
 

@@ -19,7 +19,6 @@ export function localUnit(
     id: cache.identify({ __typename: 'Unit', id }),
     fragment: LocalUnit_UnitFragmentDoc,
     fragmentName: 'localUnit_unit',
-    optimistic: true,
   });
   return (
     held ?? {

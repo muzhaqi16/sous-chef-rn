@@ -278,11 +278,6 @@ const overrides = [
     rules: { 'sous-chef/local-write-is-deterministic': 'error' },
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
-    ignores: TEST_FILES,
-    rules: { 'sous-chef/cache-read-states-optimism': 'error' },
-  },
-  {
     // The replica kernel: the one place SQL is written. Everything else
     // queries rows through Drizzle (`rowDb`).
     files: [
@@ -425,7 +420,6 @@ const overrides = [
     files: [
       '__tests__/helpers/apolloMockProvider.tsx',
       '__tests__/apollo/normalizedRowMergeProbe.test.ts',
-      '__tests__/apollo/pendingLayerProbe.test.ts',
       '__tests__/core-portability/**/*.ts',
       'src/apollo/__tests__/refetchEvents.test.ts',
       'src/apollo/links/__tests__/answerOrderingLink.test.ts',

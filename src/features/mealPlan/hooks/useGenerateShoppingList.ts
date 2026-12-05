@@ -136,7 +136,6 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
         fragmentName: 'useGenerateShoppingList_recipe',
         from: { __typename: 'Recipe', id },
         variables: { ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
-        optimistic: true,
       });
       return read ? plannedFromAnswer(read) : undefined;
     });

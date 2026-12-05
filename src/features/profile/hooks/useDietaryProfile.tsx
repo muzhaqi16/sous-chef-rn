@@ -81,7 +81,6 @@ function restrictionRow(
         id: cacheId,
         fragment: UseDietaryProfile_HeldItemFragmentDoc,
         fragmentName: 'useDietaryProfile_heldItem',
-        optimistic: true,
       })
     : null;
   if (itemId && !item) return undefined;

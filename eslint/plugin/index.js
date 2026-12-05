@@ -25,7 +25,6 @@ module.exports = {
     'no-string-keyed-lookup': require('./rules/no-string-keyed-lookup'),
     'no-number-noun-concat': require('./rules/no-number-noun-concat'),
     'queueable-write-is-local-first': require('./rules/queueable-write-is-local-first'),
-    'cache-read-states-optimism': require('./rules/cache-read-states-optimism'),
     'local-write-is-deterministic': require('./rules/local-write-is-deterministic'),
     'resolved-failure-is-read': require('./rules/resolved-failure-is-read'),
     'recycling-list-host-is-bounded': require('./rules/recycling-list-host-is-bounded'),

@@ -116,7 +116,6 @@ async function applyRegionCurrencyDefault(
         fragment: Account_RowFragmentDoc,
         fragmentName: 'account_row',
         from: { __typename: 'User', id: user.id },
-        optimistic: true,
       });
     if (account) landAccountAnswer(account);
     store.setUserNavigationState(user.id, { currencyDefaultApplied: true });
@@ -153,7 +152,6 @@ function unmaskAuthPayload<
     fragment: LoginUserFragmentDoc,
     fragmentName: 'LoginUser',
     from: payload.user,
-    optimistic: true,
   });
   if (!user) return null;
   return {
@@ -164,7 +162,6 @@ function unmaskAuthPayload<
       fragment: Account_RowFragmentDoc,
       fragmentName: 'account_row',
       from: payload.user,
-      optimistic: true,
     }),
   };
 }

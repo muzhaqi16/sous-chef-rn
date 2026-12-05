@@ -161,7 +161,6 @@ function readField(
     fragment: doc,
     fragmentName,
     variables,
-    optimistic: true,
   });
   return read && key in read ? read[key] : undefined;
 }

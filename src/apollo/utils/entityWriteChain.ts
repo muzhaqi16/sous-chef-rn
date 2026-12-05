@@ -14,7 +14,6 @@ const cachedVersion = (
   cache.readFragment<{ version?: number | null }>({
     id,
     fragment: fieldsFragment(typename, 'version'),
-    optimistic: true,
   })?.version ?? undefined;
 
 /** The `version` the cache holds for a row. */

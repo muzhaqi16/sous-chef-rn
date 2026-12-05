@@ -29,9 +29,9 @@ export const APOLLO_DEFAULT_OPTIONS: ApolloClient.DefaultOptions.Input = {
     nextFetchPolicy: 'cache-first',
     errorPolicy: 'all', // Return both cached data and errors for observability
     // Stated, not defaulted: an incomplete cache read yields NO data (not a
-    // partial object) and goes to the network, which is why every optimistic
-    // entity must be written complete for every query that reads it. Flipping
-    // this to `true` is an architectural change, not a tweak.
+    // partial object) and goes to the network, which is why every writer
+    // writes the full shape its reader selects. Flipping this to `true` is an
+    // architectural change, not a tweak.
     returnPartialData: false,
   },
 };

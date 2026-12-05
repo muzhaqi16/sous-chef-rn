@@ -95,7 +95,7 @@ const VERSION_FIELD: FieldNode = {
 };
 const versionFragments = new Map<string, DocumentNode>();
 
-/** The version the server last gave the device for a row, below any optimistic layer. */
+/** The version the server last gave the device for a row. */
 const heldVersion = (
   cache: ApolloCache,
   cacheId: string,
@@ -109,7 +109,6 @@ const heldVersion = (
   const held = cache.readFragment<{ version?: unknown }>({
     id: cacheId,
     fragment,
-    optimistic: false,
   });
   return typeof held?.version === 'number' ? held.version : undefined;
 };
@@ -221,7 +220,6 @@ const order = (
         fragment: fragmentOn(typename, selections, fragments),
         fragmentName: FRAGMENT_NAME,
         variables,
-        optimistic: false,
         returnPartialData,
       });
     const device = read(true);
