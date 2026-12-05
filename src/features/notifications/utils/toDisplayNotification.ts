@@ -1,34 +1,21 @@
 /**
- * Derives the on-screen fields the server does not send. A projection, NOT a
- * second copy: it runs at read time, since notifications live only in the
- * Apollo cache.
+ * Derives the on-screen fields the server does not send, as a notification's
+ * row is read.
  */
 
 import type {
   NotificationType,
   Priority,
 } from '#graphql/generated/schemaTypes';
-import {
-  NotificationCategory,
-  NotificationStatus,
-} from '#graphql/generated/schemaTypes';
+import { NotificationCategory } from '#graphql/generated/schemaTypes';
 import {
   authoredDetails,
   getNotificationAction,
   reminderStackIds,
   isTestNotification,
 } from '#features/notifications/utils/notificationHelpers';
-import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
-
-/**
- * Mirrors the server's definition behind `notificationSummary.unreadCount` and
- * `unreadOnly`, so the local badge agrees. Listed POSITIVELY: a status added
- * later reads as terminal rather than inflating every badge.
- */
-const UNREAD_STATUSES: readonly NotificationStatus[] = [
-  NotificationStatus.Pending,
-  NotificationStatus.Sent,
-];
+import { UNREAD_STATUSES } from '#features/notifications/utils/unreadStatuses';
+import type { NotificationRow } from '#entities/user/accountRows.generated';
 
 /**
  * The server's fields plus the derived ones; nothing holds it. `title` and
@@ -44,7 +31,7 @@ export interface DisplayNotification {
   category: NotificationCategory;
   priority: Priority;
   /** What the notification carries, typed; an authored row's and a test's included. */
-  data: UseNotificationsOnLaunch_NotificationFragment['data'];
+  data: NotificationRow['data'];
   isTest: boolean;
   /** What an authored row's author attached below the message. */
   details: string | null;
@@ -65,9 +52,7 @@ export interface DisplayNotification {
   actionType?: string | null;
 }
 
-export function toDisplayNotification(
-  n: UseNotificationsOnLaunch_NotificationFragment,
-): DisplayNotification {
+export function toDisplayNotification(n: NotificationRow): DisplayNotification {
   const type = n.type;
   const { requiresAction, actionType } = getNotificationAction(
     type,

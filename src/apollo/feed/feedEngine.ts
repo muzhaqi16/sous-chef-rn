@@ -59,6 +59,8 @@ export class FeedEngine {
   private draining = false;
   private scopesOwed = false;
   private readonly owed = new Map<string, string>();
+  /** Owed scopes a poke named, until a pull answers them. */
+  private readonly poked = new Set<string>();
   /** Full reads asked for what the feed omits, kept until one is answered. */
   private readonly fullReadsOwed = new Map<string, string>();
   private notBefore = 0;
@@ -83,6 +85,7 @@ export class FeedEngine {
     this.session += 1;
     this.scopesOwed = false;
     this.owed.clear();
+    this.poked.clear();
     this.fullReadsOwed.clear();
     this.notBefore = 0;
     clearTimeout(this.wakeTimer);
@@ -106,6 +109,7 @@ export class FeedEngine {
     // The origin is null unless one write of this person's made the whole range.
     if (originDeviceId && originDeviceId === getDeviceId()) return;
     this.owed.set(scope.id, scope.kind);
+    this.poked.add(scope.id);
     this.drain();
   }
 
@@ -267,6 +271,7 @@ export class FeedEngine {
 
   private evict(adapter: FeedAdapter, id: string): void {
     this.owed.delete(id);
+    this.poked.delete(id);
     this.fullReadsOwed.delete(id);
     adapter.evict(id);
     forgetPosition(id);
@@ -324,18 +329,27 @@ export class FeedEngine {
     // Taken up before asking: a poke during the pull can name a change its
     // answer cannot hold, so it has to owe another.
     for (const id of batch) this.owed.delete(id);
+    const poked = new Set(batch.filter(id => this.poked.delete(id)));
     const answer = await adapter.pull(
       client,
-      batch.map(id => ({ id, cursor: positionOf(id)?.cursor ?? null })),
+      batch.map(id => ({
+        id,
+        cursor: positionOf(id)?.cursor ?? null,
+        poked: poked.has(id),
+      })),
     );
     if (!this.isCurrent(session)) return false;
     if (answer.data === undefined) {
       for (const id of batch) this.owed.set(id, adapter.kind);
+      for (const id of poked) this.poked.add(id);
       this.paceAfter(answer.error);
       return false;
     }
     const { data: pages } = answer;
-    for (const page of pages) this.settle(adapter, page, unread);
+    for (const page of pages) {
+      this.settle(adapter, page, unread);
+      if (page.hasMore && poked.has(page.scopeId)) this.poked.add(page.scopeId);
+    }
     Telemetry.histogram('feed_pull_ms', performance.now() - startedAt);
     const applied = pages.flatMap(page => page.applied);
     if (applied.length > 0) queueManager.settleFromFeed(applied);

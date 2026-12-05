@@ -1,24 +1,45 @@
 import {
+  landListSeed,
   recordMock,
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { heldNotification } from '#features/notifications/offline/localWrites';
 import { useStore } from '#store';
 import { NotificationDetailDocument } from '../useNotificationDetail.generated';
 import { useNotificationDetail } from '../useNotificationDetail';
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
   useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 // A push opens the detail with an id alone, often before the feed holds it.
 describe('useNotificationDetail', () => {
-  it('asks the server for a notification the device does not hold', async () => {
+  it('shows a notification the device holds without asking', async () => {
+    landListSeed({ __typename: 'Notification', id: 'n1' });
+    const answer = recordMock(NotificationDetailDocument, {});
+    const { result } = renderHookWithApollo(() => useNotificationDetail('n1'), {
+      operationMocks: [answer.mock],
+    });
+    await drainTimers();
+
+    expect(answer.fired).toEqual([]);
+    expect(result.current.notification?.id).toBe('n1');
+    expect(result.current.state).toBe('ready');
+  });
+
+  it('asks the server for a notification the device does not hold, and holds it', async () => {
     const answer = recordMock(NotificationDetailDocument, {
       data: { notification: { __typename: 'Notification', id: 'n1' } },
     });
@@ -28,6 +49,7 @@ describe('useNotificationDetail', () => {
     await drainTimers();
 
     expect(answer.fired).toHaveLength(1);
+    expect(heldNotification('n1')).not.toBeNull();
     expect(result.current.notification?.id).toBe('n1');
     expect(result.current.state).toBe('ready');
   });

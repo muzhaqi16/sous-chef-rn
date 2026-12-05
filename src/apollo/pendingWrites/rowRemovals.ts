@@ -1,3 +1,6 @@
+import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
+import type { RowStore } from '#replica/rowStore';
 import type { RowTable } from '#replica/rowTables';
 import type { RowKey, RowMutator, RowRead } from '#replica/rowWrites';
 import { inputIdOf } from './inputId';
@@ -48,3 +51,15 @@ export const deleteWithChildren = (
     ];
   },
 });
+
+/** A write on a row the server does not have: the server's copies go too. */
+export const settleGone =
+  (
+    rowsOf: (store: RowStore, id: string) => RowKey[],
+  ): ReplayReconcilerTable[string] =>
+  (_cache, variables) => {
+    const id = inputIdOf(variables);
+    const store = heldReplica();
+    if (!id || !store) return;
+    heldReplicaWrites()?.applyServer({ removed: rowsOf(store, id) });
+  };

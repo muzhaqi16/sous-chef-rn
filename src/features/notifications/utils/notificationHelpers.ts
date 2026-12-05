@@ -16,7 +16,7 @@ import type { TranslationKey } from '#i18n';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import { formatMonthDay, formatTimeOfDay } from '#utils/formatters/date';
 import { cappedNames } from '#utils/cappedNames';
-import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
+import type { NotificationRow } from '#entities/user/accountRows.generated';
 
 export const getNotificationAction = (
   type: NotificationType,
@@ -775,7 +775,7 @@ export const getNotificationCopy = (
   }
 };
 
-type NotificationData = UseNotificationsOnLaunch_NotificationFragment['data'];
+type NotificationData = NotificationRow['data'];
 
 /** A test the user sent themselves. */
 export const isTestNotification = (data: NotificationData): boolean =>

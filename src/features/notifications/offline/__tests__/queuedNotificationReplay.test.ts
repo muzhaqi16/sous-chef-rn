@@ -1,13 +1,19 @@
-import { ApolloClient, gql } from '@apollo/client';
+import { ApolloClient } from '@apollo/client';
 import { MockLink } from '@apollo/client/testing';
 import type { DocumentNode } from 'graphql';
+import type { OperationVariables } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
+import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   completeMockedResponse,
-  seedFragment,
-  seedQuery,
+  landListSeed,
 } from '#/test-utils/apolloMockProvider';
+import {
+  attachReplicaForSeeds,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import {
   makeQueuedMutation,
   queuedMutationFor,
@@ -17,14 +23,15 @@ import {
   MarkNotificationAsReadDocument,
 } from '#features/notifications/graphql/notificationMutations.generated';
 import { BulkDeleteNotificationsDocument } from '#features/notifications/graphql/bulkNotificationMutations.generated';
-import { NotificationSummaryDocument } from '#features/notifications/graphql/notifications.generated';
 import { ErrorCode, NotificationStatus } from '#graphql/generated/schemaTypes';
 import { QueueManager } from '#apollo/offlineQueue/queueManager';
-import { isRecord } from '#utils/isRecord';
+import type { LocalInputs } from '#replica/pendingWrite';
+import { heldReplicaWrites } from '#replica/heldReplica';
+import { heldNotification } from '../localWrites';
 
 /**
  * A notification action queued offline replays its own document through a real
- * client, so what the server answers is what lands in the cache.
+ * client, and what the server answers is what the rows end on.
  */
 
 let mockClient: ApolloClient | null = null;
@@ -35,13 +42,6 @@ jest.mock('#apollo/clientRegistry', () => ({
   clearApolloClient: jest.fn(),
 }));
 
-const NOTIFICATION = gql`
-  fragment _ReplayNotification on Notification {
-    id
-    status
-  }
-`;
-
 // The document's selection is completed from the SDL, as the server answers it.
 const replayClient = (
   query: DocumentNode,
@@ -51,55 +51,79 @@ const replayClient = (
     request: { query, variables: () => true },
     result: { data },
   };
-  return new ApolloClient({
+  const client = new ApolloClient({
     cache: makeCache(),
     dataMasking: true,
     defaultOptions: APOLLO_DEFAULT_OPTIONS,
     link: new MockLink([completeMockedResponse(response)]),
   });
+  attachReplicaForSeeds(client.cache);
+  return client;
 };
 
-const cachedNotifications = (client: ApolloClient): string[] => {
-  const snapshot: unknown = client.cache.extract();
-  return Object.keys(isRecord(snapshot) ? snapshot : {}).filter(key =>
-    key.startsWith('Notification:'),
-  );
+/** A write made offline: shown at once, then queued under its own id. */
+const madeOffline = (
+  document: DocumentNode,
+  variables: OperationVariables,
+  inputs: LocalInputs = {},
+) => {
+  heldReplicaWrites()?.begin({
+    id: 'write-1',
+    operationName: operationNameOf(document),
+    document,
+    variables,
+    inputs,
+  });
+  return makeQueuedMutation({
+    ...queuedMutationFor(document),
+    variables,
+    pendingWrite: { id: 'write-1', inputs },
+  });
 };
+
+beforeEach(() => {
+  openReplicaForSeeds();
+  landListSeed([
+    { __typename: 'Notification', id: 'n1', status: NotificationStatus.Sent },
+    { __typename: 'Notification', id: 'n2', status: NotificationStatus.Read },
+  ]);
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
+  mockClient = null;
+});
 
 describe('a queued notification delete', () => {
-  it('leaves no record of the notification once replayed', async () => {
+  it('keeps the notification gone once replayed', async () => {
     mockClient = replayClient(DeleteNotificationDocument, {
-      deleteNotification: {
-        __typename: 'DeleteNotificationPayload',
-      },
+      deleteNotification: { __typename: 'DeleteNotificationPayload' },
+    });
+    const entry = madeOffline(DeleteNotificationDocument, {
+      input: { id: 'n1' },
     });
 
-    await new QueueManager()['executeMutation'](
-      makeQueuedMutation({
-        ...queuedMutationFor(DeleteNotificationDocument),
-        variables: { input: { id: 'n1' } },
-      }),
-    );
+    await new QueueManager()['executeMutation'](entry);
 
-    expect(cachedNotifications(mockClient)).toEqual([]);
+    expect(heldNotification('n1')).toBeNull();
+    expect(heldNotification('n2')).not.toBeNull();
   });
 
-  it('leaves no record of a cleared batch once replayed', async () => {
+  it('keeps a cleared batch gone once replayed', async () => {
     mockClient = replayClient(BulkDeleteNotificationsDocument, {
       bulkDeleteNotifications: {
         __typename: 'BulkDeleteNotificationsPayload',
         summary: { __typename: 'BulkSummary' },
       },
     });
+    const entry = madeOffline(BulkDeleteNotificationsDocument, {
+      input: { ids: ['n1', 'n2'] },
+    });
 
-    await new QueueManager()['executeMutation'](
-      makeQueuedMutation({
-        ...queuedMutationFor(BulkDeleteNotificationsDocument),
-        variables: { input: { ids: ['n1', 'n2'] } },
-      }),
-    );
+    await new QueueManager()['executeMutation'](entry);
 
-    expect(cachedNotifications(mockClient)).toEqual([]);
+    expect(heldNotification('n1')).toBeNull();
+    expect(heldNotification('n2')).toBeNull();
   });
 });
 
@@ -111,73 +135,48 @@ describe('a queued mark-read of a notification deleted elsewhere', () => {
         code: ErrorCode.NotFound,
       },
     });
-    seedFragment(mockClient.cache, {
-      id: 'Notification:n1',
-      fragment: NOTIFICATION,
-      data: {
-        __typename: 'Notification',
-        id: 'n1',
-        status: NotificationStatus.Read,
-      },
-    });
     const manager = new QueueManager();
     const failureHandler = jest.fn();
     manager.setFailureHandler(failureHandler);
-    const entry = makeQueuedMutation({
-      ...queuedMutationFor(MarkNotificationAsReadDocument),
-      variables: { input: { id: 'n1' } },
-    });
+    const entry = madeOffline(
+      MarkNotificationAsReadDocument,
+      { input: { id: 'n1' } },
+      { now: '2026-12-04T09:00:00Z' },
+    );
 
     const result = await manager['processMutation'](entry);
 
     expect(result.success).toBe(true);
     expect(failureHandler).not.toHaveBeenCalled();
-    expect(cachedNotifications(mockClient)).toEqual([]);
+    expect(heldNotification('n1')).toBeNull();
   });
 });
 
 describe('a queued mark-read replayed later', () => {
-  // The local −1 stood in while the write was queued; the replay's stated
-  // summary replaces it rather than moving it again.
-  it("settles the badge to the replay's stated summary", async () => {
+  it('ends on the row the server answered', async () => {
     mockClient = replayClient(MarkNotificationAsReadDocument, {
       markNotificationAsRead: {
         __typename: 'MarkNotificationAsReadPayload',
-        notificationSummary: {
-          __typename: 'NotificationSummary',
-          id: 'user-1',
-          unreadCount: 7,
-          hasUrgent: false,
+        notification: {
+          __typename: 'Notification',
+          id: 'n1',
+          status: NotificationStatus.Read,
+          readAt: '2026-12-04T10:00:00Z',
         },
       },
     });
-    seedQuery(mockClient.cache, {
-      query: NotificationSummaryDocument,
-      data: {
-        __typename: 'Query',
-        me: {
-          __typename: 'User',
-          id: 'user-1',
-          notificationSummary: {
-            __typename: 'NotificationSummary',
-            id: 'user-1',
-            unreadCount: 4,
-            hasUrgent: true,
-          },
-        },
-      },
-    });
-
-    await new QueueManager()['executeMutation'](
-      makeQueuedMutation({
-        ...queuedMutationFor(MarkNotificationAsReadDocument),
-        variables: { input: { id: 'n1' } },
-      }),
+    const entry = madeOffline(
+      MarkNotificationAsReadDocument,
+      { input: { id: 'n1' } },
+      { now: '2026-12-04T09:00:00Z' },
     );
+    expect(heldNotification('n1')?.readAt).toBe('2026-12-04T09:00:00Z');
 
-    expect(
-      mockClient.cache.readQuery({ query: NotificationSummaryDocument })?.me
-        ?.notificationSummary,
-    ).toMatchObject({ unreadCount: 7, hasUrgent: false });
+    await new QueueManager()['executeMutation'](entry);
+
+    expect(heldNotification('n1')).toMatchObject({
+      status: NotificationStatus.Read,
+      readAt: '2026-12-04T10:00:00Z',
+    });
   });
 });

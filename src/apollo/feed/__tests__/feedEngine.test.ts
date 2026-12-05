@@ -636,6 +636,26 @@ describe('a signal', () => {
     expect(positionOf(LIST)?.cursor).toBe('new');
   });
 
+  // What a poked pull adds arrived while the app was connected.
+  it('tells the pull a poke asked for it, and a catch-up not', async () => {
+    hold(LIST, 'old');
+    const pull = jest.spyOn(listFeedOnStore, 'pull');
+    await started({
+      scopes: () => listed([{ id: LIST, cursor: 'mid' }]),
+      pull: ({ scopes: [scope] }) =>
+        pulled([
+          page(LIST, { cursor: scope?.cursor === 'old' ? 'mid' : 'new' }),
+        ]),
+    });
+
+    await run(() => engine.receivePoke(poke(SyncPokeKind.ScopeChanged, 'new')));
+
+    expect(pull.mock.calls.map(([, [scope]]) => scope?.poked)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
   it('pulls nothing for the position it holds', async () => {
     hold(LIST, 'same');
     await started({ scopes: () => listed([{ id: LIST, cursor: 'same' }]) });

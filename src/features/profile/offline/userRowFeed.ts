@@ -4,6 +4,7 @@ import {
   type RowFeedSpec,
 } from '#apollo/feed/rowFeed';
 import { ACCOUNT_ROW_TABLES } from '#entities/user/accountRows.generated';
+import { notificationsArrived } from '#entities/user/notificationArrivals';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import {
   UserFeedChangesDocument,
@@ -19,6 +20,7 @@ const ACCOUNT_ROWS: RowFeedSpec = {
   rowsOf: store => heldIn(store, ACCOUNT_ROW_TABLES),
   // Settings shape every screen's amounts, so the account is read first.
   isOnScreen: () => true,
+  arrived: notificationsArrived,
 };
 
 /** The account feed, which only the replica holds. */

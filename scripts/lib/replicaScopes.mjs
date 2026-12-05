@@ -199,6 +199,15 @@ export const REPLICA_SCOPES = [
         lifted: [],
         indexes: [['brandListId']],
       },
+      {
+        table: 'notification',
+        typename: 'Notification',
+        constant: 'NOTIFICATION_TABLE',
+        rowType: 'NotificationRow',
+        lifted: [],
+        // The list's order, and the badge's count.
+        indexes: [['sentAt'], ['status']],
+      },
     ],
   },
 ];

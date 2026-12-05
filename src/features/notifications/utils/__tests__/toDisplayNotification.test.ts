@@ -1,5 +1,5 @@
 import { toDisplayNotification } from '../toDisplayNotification';
-import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
+import type { NotificationRow } from '#entities/user/accountRows.generated';
 import {
   NotificationCategory,
   NotificationSourceType,
@@ -8,8 +8,7 @@ import {
   Priority,
 } from '#graphql/generated/schemaTypes';
 
-const base: UseNotificationsOnLaunch_NotificationFragment = {
-  __typename: 'Notification',
+const base: NotificationRow = {
   id: 'n-1',
   type: NotificationType.ExpiryReminder,
   isAuthoredContent: false,

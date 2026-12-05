@@ -17,13 +17,18 @@ import * as tutorialSequence from '#hooks/ui/useTutorialSequence';
 import { tutorialSession } from '#hooks/ui/tutorialSession';
 import { GUIDE_TOURS } from '#domain/guides';
 import type { PendingTabAdd } from '#store/slices/uiSlice';
-import { MealType } from '#graphql/generated/schemaTypes';
 import {
+  MealType,
+  NotificationStatus,
+  SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
+import {
+  landListSeed,
   recordMock,
   renderWithApollo,
   seedFragment,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
+import { holdScopes } from '#/test-utils/listRowSeed';
 import { operationLog } from '#/test-utils/operationLog';
 import type { HomeFixture } from '#/test-utils/fixtures/homeFixtures';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
@@ -43,7 +48,6 @@ import {
 } from '#/test-utils/fixtures/mealPlanFixtures';
 import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
-import { NotificationSummaryDocument } from '#features/notifications/graphql/notifications.generated';
 import { todayTestIDs } from '#features/today/testIDs';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
 import { ItemCardSkeleton } from '#components/molecules/ItemCardSkeleton';
@@ -261,21 +265,14 @@ async function openToday({
       data: { __typename: 'Recipe', version: 1, imageUrl: null, ...card },
     });
   }
-  seedQuery(cache, {
-    query: NotificationSummaryDocument,
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        notificationSummary: {
-          __typename: 'NotificationSummary',
-          id: 'summary',
-          unreadCount: unread,
-          hasUrgent: false,
-        },
-      },
-    },
-  });
+  landListSeed(
+    Array.from({ length: unread }, (_, index) => ({
+      __typename: 'Notification',
+      id: `notification-${index}`,
+      status: NotificationStatus.Sent,
+    })),
+  );
+  holdScopes(SyncScopeKind.User, [COOK.id]);
   act(() => {
     useStore.setState({
       selectedHomeId,

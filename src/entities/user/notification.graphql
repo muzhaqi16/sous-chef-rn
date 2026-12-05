@@ -1,19 +1,18 @@
-fragment useNotificationsOnLaunch_notification on Notification {
+# A notification as the account's feed lands it, and as an online read of one
+# the device does not hold yet selects it: what the list, the detail and the
+# badge read. `title` and `message` reach the screen only for an authored row;
+# everything else renders `getNotificationCopy` from `type` and `data`.
+# `listName` is optional on three `data` members and required on the rest, and
+# one selection cannot merge the two, so those three alias it.
+fragment notification_row on Notification {
   id
   type
   priority
-  # `title`/`message` reach the screen ONLY for an authored row — an admin's
-  # announcement, which is content a person wrote. Everything else renders
-  # `getNotificationCopy` from `type` + `data`, because the server builds
-  # these two from a template, in English, in every locale.
   isAuthoredContent
   title
   message
-  # What the notification carries, typed: the copy's fields, the ids an
-  # invite's answer and a recommendation's cards need, an authored row's
-  # details, and a test's flag. `listName` is optional on three members and
-  # required on the rest, and one selection cannot merge the two, so those
-  # three alias it.
+  # The copy's fields, the ids an invite's answer and a recommendation's cards
+  # need, an authored row's details, and a test's flag.
   data {
     __typename
     ... on AuthoredNotificationData {
@@ -139,8 +138,8 @@ fragment useNotificationsOnLaunch_notification on Notification {
   expiresAt
   sourceId
   sourceType
-  # The stack as the server resolves it NOW (a merge is followed); null when
-  # the notification is about none, or its batch is gone.
+  # The stack as the server resolved it when the row landed; null when the
+  # notification is about none, or its batch is gone.
   pantryItemId
   actionUrl
   readAt

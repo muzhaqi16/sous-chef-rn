@@ -420,12 +420,9 @@ it('keeps no read running while another tab is in view', async () => {
 
   act(() => memoryScreen().setFocused(false));
 
-  // A resync refetches every active query. The unread count is `cache-only`,
-  // so it never reaches the network; nothing else of Today's may be active.
+  // A resync refetches every active query; none of Today's may be active.
   const refetched = result.current.client.refetchQueries({ include: 'active' });
-  expect(refetched.queries.map(query => query.queryName)).toEqual([
-    'NotificationSummary',
-  ]);
+  expect(refetched.queries.map(query => query.queryName)).toEqual([]);
 });
 
 it('counts the pantry switched to, none of the last one’s stacks', async () => {

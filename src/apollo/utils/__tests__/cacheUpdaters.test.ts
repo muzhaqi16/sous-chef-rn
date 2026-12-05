@@ -112,20 +112,20 @@ describe('createAddToParentConnectionUpdater', () => {
   it('skips variants the caller opts out of', () => {
     const add = createAddToParentConnectionUpdater(
       'User',
-      'notificationsConnection',
-      'Notification',
+      'savedRecipesConnection',
+      'SavedRecipe',
     );
     const seen: string[] = [];
     const modifyMock = jest.fn(({ fields }) => {
-      // Two cached variants: unfiltered, and one filtered to RECIPES.
+      // Two cached variants: unfiltered, and one filtered to DINNER.
       for (const storeFieldName of [
-        'notificationsConnection',
-        'notificationsConnection({"filters":{"category":"RECIPES"}})',
+        'savedRecipesConnection',
+        'savedRecipesConnection({"filters":{"mealType":"DINNER"}})',
       ]) {
         const before = { edges: [], totalCount: 0 };
-        const after = fields.notificationsConnection(before, {
+        const after = fields.savedRecipesConnection(before, {
           readField: () => undefined,
-          toReference: () => ({ __ref: 'Notification:n1' }),
+          toReference: () => ({ __ref: 'SavedRecipe:s1' }),
           canRead: () => false,
           storeFieldName,
         });
@@ -141,13 +141,13 @@ describe('createAddToParentConnectionUpdater', () => {
     add(
       cache,
       'me',
-      { __typename: 'Notification', id: 'n1' },
+      { __typename: 'SavedRecipe', id: 's1' },
       {
-        skipStoreField: name => name.includes('RECIPES'),
+        skipStoreField: name => name.includes('DINNER'),
       },
     );
 
-    expect(seen).toEqual(['notificationsConnection']);
+    expect(seen).toEqual(['savedRecipesConnection']);
   });
 
   beforeEach(() => {

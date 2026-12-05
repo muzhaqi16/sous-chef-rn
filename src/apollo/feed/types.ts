@@ -9,6 +9,8 @@ export interface FeedScopeCursor {
   id: string;
   /** Null when no position is held, which a pull answers `RESYNC_REQUIRED`. */
   cursor: string | null;
+  /** Asked for by a poke: what the pull adds arrived while the app was connected. */
+  poked?: boolean;
 }
 
 /** One of this device's writes that reached a row. */

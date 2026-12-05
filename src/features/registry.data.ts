@@ -11,12 +11,7 @@ import {
   ConsumptionUnitsForPantryItemDocument,
   RestockUnitsForPantryItemDocument,
 } from './pantry/graphql/pantry.generated';
-import {
-  DeleteNotificationDocument,
-  MarkNotificationAsReadDocument,
-} from './notifications/graphql/notificationMutations.generated';
 import { ChangePantryItemUnitDocument } from './pantry/hooks/usePantryUnitChange.generated';
-import { removeGoneNotification } from './notifications/offline/replayReconcilers';
 import type {
   RefusedRowsNarrower,
   ReplayReconciler,
@@ -32,12 +27,7 @@ import {
 } from './catalog/offline/localWrites';
 import { HOME_ROW_WRITES } from './home/offline/localWrites';
 import { MEAL_PLAN_ROW_WRITES } from './mealPlan/offline/localWrites';
-import {
-  bulkDeleteNotificationsWrite,
-  deleteNotificationWrite,
-  markAllNotificationsAsReadWrite,
-  markNotificationAsReadWrite,
-} from './notifications/offline/localWrites';
+import { NOTIFICATION_ROW_WRITES } from './notifications/offline/localWrites';
 import { PANTRY_ROW_WRITES } from './pantry/offline/localWrites';
 import { PROFILE_ROW_WRITES } from './profile/offline/localWrites';
 import { RECEIPT_ROW_WRITES } from './receipts/offline/localWrites';
@@ -75,10 +65,6 @@ export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
   removeRecipeFromFavoritesWrite,
   updateFavoriteRecipeWrite,
   deleteRecipeFolderWrite,
-  markNotificationAsReadWrite,
-  markAllNotificationsAsReadWrite,
-  deleteNotificationWrite,
-  bulkDeleteNotificationsWrite,
   updateSuggestionDismissalWrite,
 ];
 
@@ -95,6 +81,7 @@ export const FEATURE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   ...PANTRY_ROW_WRITES,
   ...LIST_ROW_WRITES,
   ...MEAL_PLAN_ROW_WRITES,
+  ...NOTIFICATION_ROW_WRITES,
 ];
 
 /** One replay hook, as every row write declaring it names it. */
@@ -146,8 +133,6 @@ export const FEATURE_CONVERGED_REPLAYS: ByOperation<ReplayReconciler> = [
  */
 export const FEATURE_GONE_REPLAYS: ByOperation<ReplayReconciler> = [
   ...declared('gone'),
-  [MarkNotificationAsReadDocument, removeGoneNotification],
-  [DeleteNotificationDocument, removeGoneNotification],
 ];
 
 const always = (): boolean => true;

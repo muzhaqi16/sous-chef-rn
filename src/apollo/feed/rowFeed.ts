@@ -9,7 +9,7 @@ import type { RowStore } from '#replica/rowStore';
 import { serverStateOf } from '#replica/serverState';
 import { useTableRead } from '#replica/useLiveRows';
 import type { RowTable } from '#replica/rowTables';
-import type { RowKey, RowWrites } from '#replica/rowWrites';
+import type { RowKey, RowWrites, ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
 import { readWholeScope } from './readWholeScope';
 import {
@@ -36,6 +36,11 @@ export interface RowFeedSpec {
   isOnScreen(scopeId: string): boolean;
   /** After the scope's rows left the device. */
   evicted?(scopeId: string): void;
+  /**
+   * After a pull a poke asked for landed rows the device held none of: what
+   * arrived while the app was connected. A full read reports nothing.
+   */
+  arrived?(store: RowStore, rows: readonly RowKey[]): void;
 }
 
 /**
@@ -101,17 +106,33 @@ export function heldIn(
   });
 }
 
+/** The rows of `landing` the device holds no copy of, a pending write's shadow included. */
+function unheld(store: RowStore, landing: readonly ServerRow[]): RowKey[] {
+  return landing.flatMap(({ table, row: { id } }) =>
+    store.read(`SELECT id FROM ${table} WHERE id = ?`, [id]).length > 0 ||
+    store.read('SELECT id FROM row_shadow WHERE table_name = ? AND id = ?', [
+      table,
+      id,
+    ]).length > 0
+      ? []
+      : [{ table, id }],
+  );
+}
+
 function pageOf(
   spec: RowFeedSpec,
   rows: RowWrites,
+  store: RowStore,
   entry: Record<string, unknown>,
   readAt: number,
+  poked: ReadonlySet<string>,
 ): FeedPage {
   const scopeId = textOf(isRecord(entry.scope) ? entry.scope.id : null) ?? '';
   const cursor = textOf(entry.cursor);
   const status = isStatus(entry.status) ? entry.status : SyncPageStatus.Current;
   const changed = feedRowsOf(spec.tables, entry.changed);
   const removed = feedRemovalsOf(spec.tables, entry.removed);
+  const reportsArrivals = poked.has(scopeId) && spec.arrived !== undefined;
   return {
     scopeId,
     status,
@@ -119,7 +140,8 @@ function pageOf(
     hasMore: entry.hasMore === true,
     applied: feedAppliedOf(entry.applied),
     // One transaction: the rows, the removals and the position land together.
-    apply: () =>
+    apply: () => {
+      const fresh = reportsArrivals ? unheld(store, changed) : [];
       rows.applyServer({
         rows: changed,
         removed,
@@ -127,7 +149,9 @@ function pageOf(
         also: tx => {
           if (cursor) writePosition(tx, spec.kind, scopeId, cursor);
         },
-      }),
+      });
+      if (fresh.length > 0) spec.arrived?.(store, fresh);
+    },
   };
 }
 
@@ -153,9 +177,14 @@ function rowFeedAdapter(
       });
       const pages = data?.syncChanges;
       if (error || !Array.isArray(pages)) return { error };
+      const poked = new Set(
+        scopes.flatMap(scope => (scope.poked ? [scope.id] : [])),
+      );
       return {
         data: pages.flatMap((page: unknown) =>
-          isRecord(page) ? [pageOf(spec, rows, page, readAt)] : [],
+          isRecord(page)
+            ? [pageOf(spec, rows, store, page, readAt, poked)]
+            : [],
         ),
       };
     },

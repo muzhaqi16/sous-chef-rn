@@ -4,7 +4,6 @@ import {
   useOfflineTabPreloading,
   type WarmTarget,
 } from './useOfflineTabPreloading';
-import { useNotificationsOnLaunch } from '#features/notifications/hooks/useNotificationsOnLaunch';
 import { useUpdateUser, useUser } from '#store/useAppStore';
 import { useAccountRow } from '#entities/user/accountRow';
 import { useBudgetAndPricesCarryOver } from '#features/profile/hooks/useBudgetAndPricesCarryOver';
@@ -38,10 +37,6 @@ export const CoreDataProvider: React.FC<CoreDataProviderProps> = ({
   // opened is still usable offline. `lazy: true` keeps them unmounted; only
   // their data is fetched, on the idle queue.
   useOfflineTabPreloading(warmTargets);
-
-  // Load all unread notifications on startup via notificationsConnection
-  // Re-queries on foreground to catch missed events (reconnect proxy)
-  useNotificationsOnLaunch(user?.id);
 
   // The account's settings, mirrored for the first paint of the next launch.
   useSettingsMirror();

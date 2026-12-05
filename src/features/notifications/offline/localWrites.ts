@@ -1,20 +1,25 @@
 /**
- * What each notification write changes on the device, as a pending layer. A
- * payload states `notificationSummary`, which settles the badge by
- * normalization, so a local delta lasts only as long as its layer.
+ * What each notification write changes in the account's rows. The badge is a
+ * count over those rows, so it moves with them and needs no write of its own.
  */
 import type { OperationVariables } from '@apollo/client';
-import type { LocalWrite } from '#apollo/pendingWrites/types';
-import { appliedPayload } from '#utils/errors/mutationPayload';
-import { isRecord } from '#utils/isRecord';
+import { eq, inArray } from 'drizzle-orm';
 import {
-  applyAllNotificationsRead,
-  applyNotificationRead,
-  applyNotificationRemoved,
-  dropNotifications,
-  hideNotification,
-} from '#features/notifications/utils/notificationCacheWrites';
-import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
+import { inputIdOf } from '#apollo/pendingWrites/inputId';
+import { deleteRow, settleGone } from '#apollo/pendingWrites/rowRemovals';
+import {
+  NOTIFICATION_TABLE,
+  notificationRows,
+  type NotificationRow,
+} from '#entities/user/accountRows.generated';
+import { NotificationStatus } from '#graphql/generated/schemaTypes';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
+import type { RowMutator, RowRead } from '#replica/rowWrites';
+import { isRecord } from '#utils/isRecord';
 import {
   BulkDeleteNotificationsDocument,
   MarkAllNotificationsAsReadDocument,
@@ -23,60 +28,108 @@ import {
   DeleteNotificationDocument,
   MarkNotificationAsReadDocument,
 } from '#features/notifications/graphql/notificationMutations.generated';
+import { UNREAD_STATUSES } from '#features/notifications/utils/unreadStatuses';
+
+export type MarkReadInputs = { now: string };
+// The ids are taken from the held rows as the write is made.
+export type MarkAllReadInputs = { now: string; ids?: readonly string[] };
+
+const heldUnreadIds = (read: RowRead): string[] =>
+  read
+    .select(notificationRows, inArray(notificationRows.status, UNREAD_STATUSES))
+    .map(row => row.id);
+
+const markReadRows: RowMutator<MarkReadInputs> = {
+  apply: (edit, { variables, inputs: { now } }) => {
+    const id = inputIdOf(variables);
+    const held = id ? edit.read(NOTIFICATION_TABLE, id) : null;
+    if (!id || !held || !UNREAD_STATUSES.includes(held.status)) return;
+    edit.patch(NOTIFICATION_TABLE, id, {
+      status: NotificationStatus.Read,
+      readAt: now,
+    });
+  },
+};
+
+const markAllReadRows: RowMutator<MarkAllReadInputs> = {
+  captures: ['ids'],
+  capture: read => ({ ids: heldUnreadIds(read) }),
+  apply: (edit, { inputs: { ids = [], now } }) => {
+    for (const id of ids) {
+      if (!edit.read(NOTIFICATION_TABLE, id)) continue;
+      edit.patch(NOTIFICATION_TABLE, id, {
+        status: NotificationStatus.Read,
+        readAt: now,
+      });
+    }
+  },
+  // The answer states a total and no rows: the ones it marked are written here.
+  commit: (read, { inputs: { ids = [], now } }) =>
+    ids
+      .filter(id => read.read(NOTIFICATION_TABLE, id))
+      .map(id => ({
+        table: NOTIFICATION_TABLE.name,
+        row: { id, status: NotificationStatus.Read, readAt: now },
+      })),
+};
 
 const idsOf = ({ input }: OperationVariables): string[] => {
   const value: unknown = input;
-  if (!isRecord(value)) return [];
-  if (typeof value.id === 'string') return [value.id];
-  return Array.isArray(value.ids)
-    ? value.ids.filter((id): id is string => typeof id === 'string')
-    : [];
+  if (!isRecord(value) || !Array.isArray(value.ids)) return [];
+  return value.ids.filter((id): id is string => typeof id === 'string');
 };
 
-export const markRead: LocalWrite = {
-  // The answer states the row and the summary.
-  apply(cache, { variables }) {
-    idsOf(variables).forEach(id => applyNotificationRead(cache, id));
+const removeRows: RowMutator = {
+  apply: (edit, { variables }) => {
+    idsOf(variables).forEach(id => edit.remove(NOTIFICATION_TABLE, id));
   },
+  removes: ({ variables }) =>
+    idsOf(variables).map(id => ({ table: NOTIFICATION_TABLE.name, id })),
 };
 
-const readEveryRow: LocalWrite['apply'] = cache => {
-  applyAllNotificationsRead(cache);
+const goneRows = (_store: unknown, id: string) => [
+  { table: NOTIFICATION_TABLE.name, id },
+];
+
+/** A notification the server has deleted: its held row goes too. */
+export const dropGoneNotification = (id: string): void => {
+  heldReplicaWrites()?.applyServer({ removed: goneRows(null, id) });
+};
+const settleGoneNotification = settleGone(goneRows);
+
+/** A notification as the device holds it, or null when it holds none. */
+export const heldNotification = (id: string): NotificationRow | null => {
+  const store = heldReplica();
+  return store
+    ? rowDb(store)
+        .select()
+        .from(notificationRows)
+        .where(eq(notificationRows.id, id))
+        .get() ?? null
+    : null;
 };
 
-export const markAllRead: LocalWrite = {
-  apply: readEveryRow,
-  // The answer states the summary and a total, no rows.
-  commit: readEveryRow,
-};
-
-export const removeNotifications: LocalWrite = {
-  apply(cache, { variables }) {
-    idsOf(variables).forEach(id => hideNotification(cache, id));
-  },
-  // The answer names no row. One that says the row was already gone states no
-  // summary either, so that row's share of the badge is still ours to take.
-  commit(cache, { variables }, data) {
-    const payload: unknown = appliedPayload(data);
-    if (payload) dropNotifications(cache, idsOf(variables));
-    else idsOf(variables).forEach(id => applyNotificationRemoved(cache, id));
-  },
-};
-
-// Each document this feature sends as a local write, bound to its write.
-export const markNotificationAsReadWrite = bindLocalWrite(
+export const markNotificationAsReadWrite = defineRowWrite(
   MarkNotificationAsReadDocument,
-  markRead,
+  { rows: markReadRows, gone: settleGoneNotification },
 );
-export const markAllNotificationsAsReadWrite = bindLocalWrite(
+export const markAllNotificationsAsReadWrite = defineRowWrite(
   MarkAllNotificationsAsReadDocument,
-  markAllRead,
+  { rows: markAllReadRows },
 );
-export const deleteNotificationWrite = bindLocalWrite(
+export const deleteNotificationWrite = defineRowWrite(
   DeleteNotificationDocument,
-  removeNotifications,
+  { rows: deleteRow(NOTIFICATION_TABLE), gone: settleGoneNotification },
 );
-export const bulkDeleteNotificationsWrite = bindLocalWrite(
+export const bulkDeleteNotificationsWrite = defineRowWrite(
   BulkDeleteNotificationsDocument,
-  removeNotifications,
+  { rows: removeRows },
 );
+
+/** The notification writes, for the kernel's list. */
+export const NOTIFICATION_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  markNotificationAsReadWrite,
+  markAllNotificationsAsReadWrite,
+  deleteNotificationWrite,
+  bulkDeleteNotificationsWrite,
+];

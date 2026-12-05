@@ -55,11 +55,6 @@ fragment UserReaders on User {
     shoppingListUpdates
     weeklyDigest
   }
-  notificationSummary {
-    id
-    hasUrgent
-    unreadCount
-  }
   onBoarded
   profile {
     id

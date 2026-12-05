@@ -1,10 +1,15 @@
-import { makeCache } from '#apollo/cache';
+import { act } from '@testing-library/react-native';
 import {
-  recordMock,
+  landListSeed,
   renderHookWithApollo,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { GetNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
+import {
+  dropReplicaForSeeds,
+  landListRows,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { NOTIFICATION_TABLE } from '#entities/user/accountRows.generated';
 import {
   NotificationCategory,
   NotificationStatus,
@@ -12,112 +17,91 @@ import {
 import { useStore } from '#store';
 import { useNotificationHistory } from '../useNotificationHistory';
 
+const notification = (
+  id: string,
+  category: NotificationCategory,
+  sentAt: string,
+) => ({
+  __typename: 'Notification',
+  id,
+  category,
+  sentAt,
+  status: NotificationStatus.Sent,
+  readAt: null,
+});
+
 beforeEach(() => {
-  jest.useFakeTimers();
+  openReplicaForSeeds();
+  landListSeed([
+    notification('n1', NotificationCategory.Pantry, '2026-12-01T09:00:00Z'),
+    notification('n2', NotificationCategory.Shopping, '2026-12-03T09:00:00Z'),
+  ]);
 });
 
 afterEach(() => {
-  jest.useRealTimers();
-});
-
-describe('useNotificationHistory offline', () => {
-  it('shows the held rows of a category never loaded', async () => {
-    useStore.setState({ isOnline: false, apiReachable: null });
-    const feed = recordMock(GetNotificationsDocument, {
-      data: {
-        me: {
-          __typename: 'User',
-          id: 'u1',
-          notificationsConnection: {
-            edges: [
-              { node: { id: 'n1', category: NotificationCategory.Pantry } },
-              { node: { id: 'n2', category: NotificationCategory.Shopping } },
-            ],
-            pageInfo: { hasNextPage: false, endCursor: null },
-          },
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(
-      () => useNotificationHistory(NotificationCategory.Shopping, true),
-      { operationMocks: [feed.mock] },
-    );
-    await drainTimers();
-    useStore.setState({ isOnline: true, apiReachable: null });
-
-    expect(feed.fired[0]).toEqual({ filter: undefined, first: 30 });
-    expect(result.current.notifications.map(n => n.id)).toEqual(['n2']);
-    expect(result.current.mayHoldMore).toBe(false);
-  });
-
-  it('says the feed may hold more of a category while pages remain', async () => {
-    useStore.setState({ isOnline: false, apiReachable: null });
-    const feed = recordMock(GetNotificationsDocument, {
-      data: {
-        me: {
-          __typename: 'User',
-          id: 'u1',
-          notificationsConnection: {
-            edges: [
-              { node: { id: 'n1', category: NotificationCategory.Pantry } },
-            ],
-            pageInfo: { hasNextPage: true, endCursor: 'c1' },
-          },
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(
-      () => useNotificationHistory(NotificationCategory.Shopping, true),
-      { operationMocks: [feed.mock] },
-    );
-    await drainTimers();
-    useStore.setState({ isOnline: true, apiReachable: null });
-
-    expect(result.current.notifications).toEqual([]);
-    expect(result.current.mayHoldMore).toBe(true);
-  });
+  dropReplicaForSeeds();
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
 
 describe('useNotificationHistory', () => {
-  // Marking one read edits only that notification, so the feed query's result
-  // stays the same object.
-  it('shows a notification read once its own status changes', async () => {
-    const cache = makeCache();
-    const get = recordMock(GetNotificationsDocument, {
-      data: {
-        me: {
-          __typename: 'User',
-          id: 'u1',
-          notificationsConnection: {
-            edges: [
-              { node: { id: 'n1', status: NotificationStatus.Sent } },
-              { node: { id: 'n2', status: NotificationStatus.Sent } },
-            ],
-            pageInfo: { hasNextPage: false, endCursor: null },
-          },
-        },
-      },
-    });
-    const { result } = renderHookWithApollo(
-      () => useNotificationHistory(null, true),
-      { operationMocks: [get.mock], cache },
+  it('shows the held notifications, newest first', () => {
+    seedAccount({ id: 'u1' });
+    const { result } = renderHookWithApollo(() => useNotificationHistory(null));
+
+    expect(result.current.notifications.map(n => n.id)).toEqual(['n2', 'n1']);
+    expect(result.current.state).toBe('ready');
+  });
+
+  it('narrows the held notifications to a category, offline too', () => {
+    useStore.setState({ isOnline: false, apiReachable: null });
+    seedAccount({ id: 'u1' });
+    const { result } = renderHookWithApollo(() =>
+      useNotificationHistory(NotificationCategory.Shopping),
     );
-    await drainTimers();
+
+    expect(result.current.notifications.map(n => n.id)).toEqual(['n2']);
+  });
+
+  it('says a feed not read whole yet is loading, never empty', () => {
+    seedAccount({ id: 'u1' }, { held: false });
+    const { result } = renderHookWithApollo(() =>
+      useNotificationHistory(NotificationCategory.System),
+    );
+
+    expect(result.current.state).toBe('loading');
+  });
+
+  it('says a feed not read whole yet is offline when the device is', () => {
+    useStore.setState({ isOnline: false, apiReachable: null });
+    seedAccount({ id: 'u1' }, { held: false });
+    const { result } = renderHookWithApollo(() =>
+      useNotificationHistory(NotificationCategory.System),
+    );
+
+    expect(result.current.state).toBe('offline');
+  });
+
+  it('shows a notification read once its row changes', () => {
+    seedAccount({ id: 'u1' });
+    const { result } = renderHookWithApollo(() => useNotificationHistory(null));
     expect(result.current.notifications.map(n => n.isRead)).toEqual([
       false,
       false,
     ]);
 
-    await drained(async () => {
-      cache.modify({
-        id: cache.identify({ __typename: 'Notification', id: 'n2' }),
-        fields: {
-          status: () => NotificationStatus.Read,
-          readAt: () => '2025-01-02T00:00:00Z',
+    act(() => {
+      landListRows([
+        {
+          table: NOTIFICATION_TABLE.name,
+          row: {
+            id: 'n1',
+            status: NotificationStatus.Read,
+            readAt: '2026-12-04T09:00:00Z',
+          },
         },
-      });
-      await Promise.resolve();
+      ]);
     });
+
     expect(result.current.notifications.map(n => n.isRead)).toEqual([
       false,
       true,

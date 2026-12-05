@@ -140,16 +140,25 @@ module.exports = {
         .map(part => part.value);
     };
 
+    // A replica row carries no `__typename`: its generated `<Type>Fields`
+    // interface names the schema type instead.
+    const rowTypenameOf = property =>
+      (property?.declarations ?? [])
+        .map(declaration => declaration.parent?.name?.text)
+        .find(name => typeof name === 'string' && name.endsWith('Fields'))
+        ?.slice(0, -'Fields'.length);
+
     /** The schema type whose server-written `fieldName` this object carries. */
     const serverCopyTypeName = (type, fieldName) => {
       const typeNames = SERVER_COPY_TYPES_BY_FIELD.get(fieldName);
       if (!typeNames) return null;
       const parts = type.isUnion() ? type.types : [type];
       for (const part of parts) {
-        if (!declaredInServerFile(checker.getPropertyOfType(part, fieldName))) {
-          continue;
-        }
-        const match = typenamesOf(part).find(name => typeNames.has(name));
+        const property = checker.getPropertyOfType(part, fieldName);
+        if (!declaredInServerFile(property)) continue;
+        const match = [...typenamesOf(part), rowTypenameOf(property)].find(
+          name => typeNames.has(name),
+        );
         if (match) return match;
       }
       return null;

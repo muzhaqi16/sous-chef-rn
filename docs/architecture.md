@@ -424,13 +424,10 @@ runtime — so an alias is added in that one place.
 | Read with    | `useQuery` / `useFragment` / `cache.readFragment`                     | Named hooks from `#store/useAppStore`                                          |
 
 Notifications are the worked example of that rule. The feed, each row's
-read-state and the unread count are server state, so they live only in the
-cache: a copy in a Zustand slice, written from the same server events with no
-rule for which is current, lets a mark-read from this device and a `READ` event
-from another leave the row and the badge disagreeing.
-`features/notifications/utils/notificationCacheWrites.ts` is the single
-place those transitions are applied, by both the user acting locally and the
-subscription handler. What stays in the slice is the one part the cache cannot
+read-state and the unread count are server state, so they are the account's
+rows and nothing else: the count is read from them, so a mark-read from this
+device and one the feed brings from another can never leave the row and the
+badge disagreeing. What stays in the Zustand slice is the one part no row can
 hold: `openedFromPush`, the notification a tapped push opened before the
 signed-in app was there to mark it read.
 

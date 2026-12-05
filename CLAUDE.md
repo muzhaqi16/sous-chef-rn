@@ -126,11 +126,10 @@ Map and reasoning: `docs/architecture.md`.
   passes down.
 - **A feature store calls `registerSessionScopedStore(name, reset)`**
   (`sessionEndLeavesNoData.test.ts`).
-- **Notifications live in the cache** (`notificationCacheWrites.ts`): the badge
-  is `me.notificationSummary` (`NotificationSummary:<userId>`), stated by
-  every notification write's payload; a local write moves it by a delta only
-  until the response lands, never after one; a resync re-reads it —
-  `docs/apollo-client-patterns.md` § The unread badge.
+- **Notifications are the account's rows** (`NOTIFICATION_TABLE`): the badge is
+  a count over them (`unreadNotificationCount`), `null` until the account's
+  feed is read whole, so neither the bell nor the OS badge shows a 0 it never
+  read; a write moves the row and the count follows (`badgeSync.test.ts`).
 
 ## TypeScript & comments
 

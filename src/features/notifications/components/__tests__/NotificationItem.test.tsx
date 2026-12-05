@@ -38,7 +38,6 @@ const makeNotification = (
   overrides?: Partial<NotificationItemData>,
 ): NotificationItemData => ({
   ...toDisplayNotification({
-    __typename: 'Notification',
     id: 'notif-1',
     type: NotificationType.HomeInvitation,
     isAuthoredContent: false,

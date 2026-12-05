@@ -2,7 +2,8 @@
 # BULK NOTIFICATION MUTATIONS
 # ============================================
 
-# Each payload states the badge after the write, as in notificationMutations.
+# Neither answer names the rows it changed: each write's `commit` or removal
+# lands them (`offline/localWrites.ts`).
 
 mutation MarkAllNotificationsAsRead {
   markAllNotificationsAsRead {
@@ -10,10 +11,6 @@ mutation MarkAllNotificationsAsRead {
     ... on MarkAllNotificationsAsReadPayload {
       summary {
         total
-      }
-      notificationSummary {
-        id
-        ...NotificationSummaryReaders
       }
     }
     ... on Error {
@@ -29,19 +26,14 @@ mutation MarkAllNotificationsAsRead {
   }
 }
 
-# Bulk delete by id — used by "Clear read" to remove only the already-read
-# notifications (pass their ids), preserving unread ones. No `notifications
-# { id }`: written back, they would restore the evicted rows as stubs.
+# "Clear read": deletes the already-read notifications by id, leaving the
+# unread ones.
 mutation BulkDeleteNotifications($input: BulkDeleteNotificationsInput!) {
   bulkDeleteNotifications(input: $input) {
     __typename
     ... on BulkDeleteNotificationsPayload {
       summary {
         total
-      }
-      notificationSummary {
-        id
-        ...NotificationSummaryReaders
       }
     }
     ... on Error {

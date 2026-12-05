@@ -9,7 +9,9 @@ import {
   brandListRows,
   dietaryRestrictionRows,
 } from '#entities/user/accountRows.generated';
+import { onNotificationsArrived } from '#entities/user/notificationArrivals';
 import {
+  NotificationStatus,
   RestrictionSeverity,
   UnitSystem,
 } from '#graphql/generated/schemaTypes';
@@ -55,6 +57,12 @@ const brandList = {
   name: 'Avoid',
   enabled: true,
 };
+
+const notification = (id: string, status = NotificationStatus.Sent) => ({
+  __typename: 'Notification',
+  id,
+  status,
+});
 
 const entry = (id: string) => ({
   __typename: 'BrandListEntry',
@@ -148,5 +156,70 @@ describe('the account feed over the replica', () => {
     expect(db().select().from(accountRows).all()).toEqual([]);
     expect(db().select().from(dietaryRestrictionRows).all()).toEqual([]);
     expect(db().select().from(brandListRows).all()).toEqual([]);
+  });
+});
+
+describe('a notification the account feed brings', () => {
+  const heard = jest.fn();
+  let stopHearing: () => void = () => undefined;
+
+  beforeEach(() => {
+    heard.mockClear();
+    stopHearing = onNotificationsArrived(arrived =>
+      heard(arrived.map(({ id }) => id)),
+    );
+  });
+
+  afterEach(() => stopHearing());
+
+  async function openHolding(changed: unknown[]) {
+    const client = openWith({
+      accountSnapshot: () =>
+        wholeList([account(UnitSystem.Metric), notification('held')]),
+      accountPull: () => pulled([page(ME, { changed })]),
+    });
+    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+    return client;
+  }
+
+  it('is reported as arrived when a pull a poke asked for adds it', async () => {
+    const client = await openHolding([notification('new')]);
+
+    const answer = await userFeedOnStore.pull(client, [
+      { id: ME, cursor: 'c0', poked: true },
+    ]);
+    answer.data?.forEach(each => each.apply());
+
+    expect(heard).toHaveBeenCalledWith(['new']);
+  });
+
+  it('is not reported when it lands from a catch-up', async () => {
+    const client = await openHolding([notification('new')]);
+
+    const answer = await userFeedOnStore.pull(client, [
+      { id: ME, cursor: 'c0' },
+    ]);
+    answer.data?.forEach(each => each.apply());
+
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('is not reported when a full read lands it', async () => {
+    await openHolding([]);
+
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('is not reported again when a poke brings a change to it', async () => {
+    const client = await openHolding([
+      notification('held', NotificationStatus.Read),
+    ]);
+
+    const answer = await userFeedOnStore.pull(client, [
+      { id: ME, cursor: 'c0', poked: true },
+    ]);
+    answer.data?.forEach(each => each.apply());
+
+    expect(heard).not.toHaveBeenCalled();
   });
 });

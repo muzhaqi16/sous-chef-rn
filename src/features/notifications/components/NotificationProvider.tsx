@@ -1,5 +1,6 @@
 import React from 'react';
 import { useIsSignedIn, useUser } from '#store/useAppStore';
+import { useDrawArrivalsWhileAway } from './useDrawArrivalsWhileAway';
 import { usePushTapHandlers } from './usePushTapHandlers';
 
 interface NotificationProviderProps {
@@ -7,8 +8,9 @@ interface NotificationProviderProps {
 }
 
 /**
- * Holds the push tap handlers as side effects. Returns null, so re-rendering on
- * auth state changes reconciles nothing and cannot cascade into the app tree.
+ * Holds the push tap handlers and the arrival draw as side effects. Returns
+ * null, so re-rendering on auth state changes reconciles nothing and cannot
+ * cascade into the app tree.
  */
 const NotificationListener: React.FC = () => {
   const user = useUser();
@@ -16,6 +18,7 @@ const NotificationListener: React.FC = () => {
 
   const skip = !isAuthenticated || !user;
   usePushTapHandlers(skip ? undefined : user.id);
+  useDrawArrivalsWhileAway(!skip);
 
   return null;
 };

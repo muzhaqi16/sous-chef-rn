@@ -3,7 +3,7 @@
  * and deletes of rows the server does not have.
  */
 import { heldUnder } from '#apollo/feed/rowFeed';
-import { inputIdOf } from '#apollo/pendingWrites/inputId';
+import { settleGone } from '#apollo/pendingWrites/rowRemovals';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
 import {
   MEAL_PLAN_ITEM_TABLE,
@@ -13,7 +13,6 @@ import {
   MEAL_TEMPLATE_ITEM_TABLE,
   MEAL_TEMPLATE_TABLE,
 } from '#entities/mealPlan/mealTemplateRows.generated';
-import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import type { RowStore } from '#replica/rowStore';
 import type { RowKey } from '#replica/rowWrites';
 import { extractMutationPayload } from '#utils/errors/mutationPayload';
@@ -51,18 +50,6 @@ export const rowsOfMealTemplate = (store: RowStore, id: string): RowKey[] => [
   { table: MEAL_TEMPLATE_TABLE.name, id },
   ...heldUnder(store, MEAL_TEMPLATE_ITEM_TABLE.name, 'templateId', [id]),
 ];
-
-/** A delete of a row the server does not have: the server's copies go too. */
-const settleGone =
-  (
-    rowsOf: (store: RowStore, id: string) => RowKey[],
-  ): ReplayReconcilerTable[string] =>
-  (_cache, variables) => {
-    const id = inputIdOf(variables);
-    const store = heldReplica();
-    if (!id || !store) return;
-    heldReplicaWrites()?.applyServer({ removed: rowsOf(store, id) });
-  };
 
 export const settleGoneMealPlanItem = settleGone((_store, id) => [
   { table: MEAL_PLAN_ITEM_TABLE.name, id },

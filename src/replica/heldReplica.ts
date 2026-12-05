@@ -15,9 +15,20 @@ export const heldReplica = (): RowStore | null => held?.store ?? null;
 /** The engine showing the scopes' writes, once the replica has opened. */
 export const heldReplicaWrites = (): RowWrites | null => held?.writes ?? null;
 
+const listeners = new Set<() => void>();
+
 /** The replica `openReplica` opened, or null once its process ends. */
 export function holdReplica(
   next: { store: RowStore; writes: RowWrites } | null,
 ): void {
   held = next;
+  listeners.forEach(listener => listener());
+}
+
+/** Hears each time the held replica changes: opened, reopened or ended. */
+export function subscribeToReplica(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }

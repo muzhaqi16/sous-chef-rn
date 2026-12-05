@@ -8,7 +8,7 @@ import { sha256 } from 'js-sha256';
 import { Observable } from 'rxjs';
 import { persistedQueryLink } from '../persistedQueryLink';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { GetUnreadNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
+import { NotificationDetailDocument } from '#features/notifications/hooks/useNotificationDetail.generated';
 import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { ItemByLookupDocument } from '#features/barcode/hooks/useSearchResults.generated';
 
@@ -54,9 +54,9 @@ describe('persistedQueryLink', () => {
     variables: OperationVariables;
   }> = [
     {
-      operationName: operationNameOf(GetUnreadNotificationsDocument),
-      document: GetUnreadNotificationsDocument,
-      variables: {},
+      operationName: operationNameOf(NotificationDetailDocument),
+      document: NotificationDetailDocument,
+      variables: { id: 'notification-1' },
     },
     {
       // Deep fragment composition — exercises fragment ordering, which

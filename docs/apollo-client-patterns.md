@@ -513,36 +513,6 @@ event subscription is opened. Every `useSubscription` is followed by
 failure that is not transport churn is reported (`reportSubscriptionError`),
 since the device then gets no live updates.
 
-### The unread badge
-
-The notification feed, each row's read-state and the unread badge live in the
-Apollo cache and nowhere else ([architecture.md](architecture.md) § State).
-The badge is `me { notificationSummary { id unreadCount hasUrgent } }`, whose
-`id` is the caller's user id, so it normalizes as `NotificationSummary:<userId>`;
-`GetUnreadNotifications` and `GetNotifications` select it on `me`, and
-`useUnreadNotificationCount` and the OS badge (`badgeSync.ts`) read it from the
-cache. `src/features/notifications/utils/notificationCacheWrites.ts` is the one
-place the transitions are applied. The Zustand slice keeps only `openedFromPush`, which the
-cache genuinely cannot hold: a push tapped before the signed-in app is there to
-mark its notification read.
-
-**Every notification write states the badge; a local delta stands in only until
-it answers.** Each notification mutation selects `notificationSummary` on its
-payload, so the response lands on the same `NotificationSummary:<userId>`
-record `me.notificationSummary` points at and settles the badge by
-normalization — a response that states a count settles it. The local write
-moves the badge by a delta BEFORE the mutation fires
-(`notificationBadgeCacheUpdaters.ts`, which finds the record through
-`ROOT_QUERY.me`'s `notificationSummary` and no-ops when none is cached), so a queued or
-offline write shows at once; no handler applies a delta after a response. A
-queued write's replay writes its response the same way. A refusal carries no
-summary, so its rollback is the one delta that follows a response.
-
-**A resync re-reads the badge.** No event announces a new notification.
-`GetUnreadNotifications`, active app-wide from launch, states the badge on
-`me`, and a resync (`RefetchEventManager`: foreground, reconnect, the queue
-drained) re-asks it; between resyncs only this device's own writes move it.
-
 ---
 
 ## Cache persistence and restoration

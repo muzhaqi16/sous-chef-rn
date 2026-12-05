@@ -6,8 +6,7 @@ const PRELUDE = `import type {
   LedgerPeriodData,
   ShoppingList,
 } from '#graphql/generated/schemaTypes';
-import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
-import type { UserEventsSubscription } from '#operations/auth/user.generated';
+import type { NotificationRow } from '#entities/user/accountRows.generated';
 import type { CanDeleteAccountQuery } from '#operations/auth/user.generated';
 import type { ErrorLike } from '@apollo/client';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
@@ -23,7 +22,7 @@ declare const error: ErrorLike | undefined;
 declare const combined: CombinedGraphQLErrors;
 declare const fieldError: FieldError | undefined;
 declare const local: Error;
-declare const notification: UseNotificationsOnLaunch_NotificationFragment;
+declare const notification: NotificationRow;
 declare const failure: BatchElementFailure;
 declare const blockers: DeletionBlocker[];
 declare const period: LedgerPeriodData;
