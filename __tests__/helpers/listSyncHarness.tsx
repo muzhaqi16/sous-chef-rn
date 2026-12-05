@@ -43,6 +43,7 @@ import {
   SyncPageStatus,
   SyncScopeKind,
   ListStatus,
+  SuggestionSurface,
   UsualStoreSource,
 } from '#graphql/generated/schemaTypes';
 import { authService } from '#services/authService';
@@ -61,6 +62,8 @@ import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { usePendingMutationCount } from '#hooks/offline/usePendingMutationCount';
 import { useUsualStores } from '#features/catalog/hooks/useUsualStores';
 import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites';
+import { useNotSuggested } from '#features/catalog/hooks/useNotSuggested';
+import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
 import type { UpdateShoppingListItemInput } from '#graphql/generated/schemaTypes';
 import { completeAnswer } from './apolloMockProvider';
 import { withDeadline } from './cacheWaits';
@@ -195,6 +198,11 @@ export class ListServer {
   /** The person's own usual stores, by id, and the stores the server knows. */
   private readonly usualStores = new Map<string, string>();
   private readonly storeNames = new Map<string, string>();
+  /** The person's dismissed suggestions, by the id the server computes. */
+  private readonly dismissals = new Map<
+    string,
+    { itemId: string; surface: string; createdAt: string }
+  >();
 
   /** A minted line the server folded into one it held, by the minted id. */
   private readonly folded = new Map<string, string>();
@@ -272,6 +280,19 @@ export class ListServer {
     return [...this.usualStores].map(([id, storeId]) =>
       this.usualStoreRow(id, storeId),
     );
+  }
+
+  /** The ids of the dismissals the server holds. */
+  dismissalIds(): string[] {
+    return [...this.dismissals.keys()].sort();
+  }
+
+  private dismissalList() {
+    return [...this.dismissals].map(([id, dismissal]) => ({
+      __typename: 'DismissedSuggestion',
+      id,
+      ...dismissal,
+    }));
   }
 
   private usualStoreTarget(variables: Variables): string {
@@ -650,6 +671,30 @@ export class ListServer {
       };
     },
 
+    UpdateSuggestionDismissal: variables => {
+      const { itemId, surface, dismissed } = record(variables.input);
+      const id = `user:${USER.id}:${String(itemId)}:${String(surface)}`;
+      if (dismissed === true) {
+        if (!this.dismissals.has(id)) {
+          this.dismissals.set(id, {
+            itemId: String(itemId),
+            surface: String(surface),
+            createdAt: new Date().toISOString(),
+          });
+        }
+      } else {
+        this.dismissals.delete(id);
+      }
+      return {
+        updateSuggestionDismissal: {
+          __typename: 'UpdateSuggestionDismissalPayload',
+          itemId,
+          surface,
+          dismissed,
+        },
+      };
+    },
+
     // The account's scope is listed when the device reads that kind.
     FeedScopes: variables => {
       const kinds = Array.isArray(variables.kinds) ? variables.kinds : [];
@@ -702,7 +747,11 @@ export class ListServer {
         cursor: this.cursor(),
         endCursor: null,
         hasMore: false,
-        rows: [{ __typename: 'User', id: USER.id }, ...this.usualStoreList()],
+        rows: [
+          { __typename: 'User', id: USER.id },
+          ...this.usualStoreList(),
+          ...this.dismissalList(),
+        ],
       },
     }),
 
@@ -886,6 +935,10 @@ export function useListUnderTest(listId: string) {
   // The person's own usual stores: they hold no household here.
   const { stores } = useUsualStores(null);
   const storeWrites = useUsualStoreWrites(null);
+  const notSuggested = useNotSuggested(SuggestionSurface.Shopping, listId);
+  const { dismissSuggestion } = useSuggestionDismissal(
+    SuggestionSurface.Shopping,
+  );
   const shown = (purchased: boolean) =>
     (purchased ? items.purchased : items.unpurchased).items.map(
       (node): ShownLine => ({
@@ -930,6 +983,9 @@ export function useListUnderTest(listId: string) {
     ),
     addStore: storeWrites.add,
     removeStore: storeWrites.remove,
+    /** The items the add sheet leaves out of this list's suggestions. */
+    notSuggested: [...notSuggested].sort(),
+    dismissSuggestion,
   };
 }
 

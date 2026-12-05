@@ -3,12 +3,15 @@ import {
   AddUsualStoreDocument,
   RemoveUsualStoreDocument,
 } from '#features/catalog/hooks/useUsualStoreWrites.generated';
+import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
+import { toastService } from '#services/toastService';
 
 /**
  * `sync/offline-writes`: a row removed and made again under the id it had is
  * held once the server takes both, whether they are sent as they are made or
  * replayed after a restart. A usual store's id is computed from its owner and
- * store, so adding one back makes the id its removal took away.
+ * store, and a dismissal's from its person, item and surface, so adding one
+ * back makes the id its removal took away.
  */
 
 jest.mock('#apollo/links/index', () => ({
@@ -90,5 +93,72 @@ describe('A usual store removed and added again is held', () => {
 
     expect(harness.view.stores).toEqual(['Corner Grocer']);
     expect(harness.server.usualStoreIds()).toEqual(HELD);
+  });
+});
+
+const KALE = { itemId: 'item-kale', name: 'Kale' };
+const DISMISSED = ['user:user-1:item-kale:SHOPPING'];
+
+/** Presses Undo on the toast the last dismissal showed. */
+async function undoLastDismissal(): Promise<void> {
+  const [, options] = jest.mocked(toastService.success).mock.calls.at(-1) ?? [];
+  const action = options?.action;
+  if (!action) throw new Error('No dismissal toast to undo');
+  await harness.act(async () => action.onPress());
+}
+
+describe('A suggestion dismissed, taken back and dismissed again stays dismissed', () => {
+  it('as the three are sent', async () => {
+    await harness.act(async view => view.dismissSuggestion(KALE));
+    await harness.until(
+      view => view.notSuggested.includes(KALE.itemId),
+      'the dismissal',
+    );
+    await undoLastDismissal();
+    await harness.until(
+      view => !view.notSuggested.includes(KALE.itemId),
+      'the dismissal taken back',
+    );
+
+    await harness.act(async view => view.dismissSuggestion(KALE));
+    await harness.until(
+      view =>
+        view.notSuggested.includes(KALE.itemId) && view.pendingCount === 0,
+      'the second dismissal, answered',
+    );
+
+    expect(harness.server.received(UpdateSuggestionDismissalDocument)).toBe(3);
+    await harness.receive();
+    expect(harness.view.notSuggested).toContain(KALE.itemId);
+    expect(harness.server.dismissalIds()).toEqual(DISMISSED);
+  });
+
+  it('when the three are replayed after a restart', async () => {
+    harness.offline();
+    await harness.act(async view => view.dismissSuggestion(KALE));
+    await undoLastDismissal();
+    await harness.until(
+      view => !view.notSuggested.includes(KALE.itemId),
+      'the dismissal taken back',
+    );
+    await harness.act(async view => view.dismissSuggestion(KALE));
+    await harness.until(
+      view => view.notSuggested.includes(KALE.itemId),
+      'the second dismissal',
+    );
+
+    await harness.restart();
+    await harness.until(
+      view => view.notSuggested.includes(KALE.itemId),
+      'the dismissal after the restart',
+    );
+    await harness.online();
+
+    expect(harness.server.received(UpdateSuggestionDismissalDocument)).toBe(3);
+    expect(harness.view.notSuggested).toContain(KALE.itemId);
+    expect(harness.view.pendingCount).toBe(0);
+    await harness.receive();
+    expect(harness.view.notSuggested).toContain(KALE.itemId);
+    expect(harness.server.dismissalIds()).toEqual(DISMISSED);
   });
 });
