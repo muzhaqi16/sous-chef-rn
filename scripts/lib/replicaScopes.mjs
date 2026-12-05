@@ -210,4 +210,27 @@ export const REPLICA_SCOPES = [
       },
     ],
   },
+  {
+    name: 'account',
+    // An entity's: catalog writes dismissals, the account feed lands them and
+    // both add sheets read them.
+    out: [
+      'src',
+      'entities',
+      'dismissedSuggestion',
+      'dismissalRows.generated.ts',
+    ],
+    operations: ['UserFeedChanges', 'UserFeedSnapshot'],
+    tablesConstant: 'DISMISSAL_ROW_TABLES',
+    tables: [
+      {
+        table: 'dismissed_suggestion',
+        typename: 'DismissedSuggestion',
+        constant: 'DISMISSED_SUGGESTION_TABLE',
+        rowType: 'DismissedSuggestionRow',
+        lifted: [],
+        indexes: [['surface', 'itemId']],
+      },
+    ],
+  },
 ];

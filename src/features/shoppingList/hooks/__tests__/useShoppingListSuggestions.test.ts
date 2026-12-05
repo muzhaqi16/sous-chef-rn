@@ -7,7 +7,16 @@ import {
   GetShoppingListSuggestionsDocument,
   type GetShoppingListSuggestionsQuery,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { SuggestionSource } from '#graphql/generated/schemaTypes';
+import {
+  SuggestionSource,
+  SuggestionSurface,
+} from '#graphql/generated/schemaTypes';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { DISMISSED_SUGGESTION_TABLE } from '#entities/dismissedSuggestion/dismissalRows.generated';
+import { heldReplicaWrites } from '#replica/heldReplica';
 import { useShoppingListSuggestions } from '../useShoppingListSuggestions';
 
 jest.mock('#utils/imageUtils', () => ({
@@ -215,5 +224,75 @@ describe('useShoppingListSuggestions', () => {
     );
 
     expect(result.current.state).toBe('empty');
+  });
+});
+
+describe('useShoppingListSuggestions over held dismissals', () => {
+  /** A dismissal the account feed lands, as another device made it. */
+  const dismissedElsewhere = (itemId: string, surface: SuggestionSurface) =>
+    act(() => {
+      heldReplicaWrites()?.applyServer({
+        rows: [
+          {
+            table: DISMISSED_SUGGESTION_TABLE.name,
+            row: {
+              id: `user:user-1:${itemId}:${surface}`,
+              itemId,
+              surface,
+              createdAt: '2026-12-05T09:00:00Z',
+            },
+          },
+        ],
+      });
+    });
+
+  const render = async () => {
+    const view = renderHookWithApollo(
+      () => useShoppingListSuggestions({ shoppingListId: 'list-1' }),
+      {
+        operationMocks: [
+          buildSuggestionsMock('list-1', [
+            { id: 'a', source: SuggestionSource.FrequentlyAdded },
+            { id: 'b', source: SuggestionSource.Popular },
+            { id: 'c', source: SuggestionSource.Popular },
+          ]),
+        ],
+      },
+    );
+    await drainTimers();
+    return view;
+  };
+
+  const shown = (view: Awaited<ReturnType<typeof render>>) => {
+    const { recentlyDeleted, frequentlyAdded, popular } =
+      view.result.current.grouped;
+    return [...recentlyDeleted, ...frequentlyAdded, ...popular].map(
+      ({ itemId }) => itemId,
+    );
+  };
+
+  beforeEach(() => {
+    openReplicaForSeeds();
+  });
+
+  afterEach(() => {
+    dropReplicaForSeeds();
+  });
+
+  it('leaves out a dismissal the feed lands, and moves nothing else', async () => {
+    const view = await render();
+    expect(shown(view)).toEqual(['item-a', 'item-b', 'item-c']);
+
+    dismissedElsewhere('item-b', SuggestionSurface.Shopping);
+
+    expect(shown(view)).toEqual(['item-a', 'item-c']);
+  });
+
+  it('keeps a suggestion dismissed only from the pantry', async () => {
+    const view = await render();
+
+    dismissedElsewhere('item-b', SuggestionSurface.Pantry);
+
+    expect(shown(view)).toEqual(['item-a', 'item-b', 'item-c']);
   });
 });

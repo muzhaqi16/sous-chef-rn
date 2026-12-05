@@ -24,12 +24,6 @@ import {
   replaceUsualStore,
   writeUsualStores,
 } from '#entities/store/usualStores';
-import {
-  hideSuggestion,
-  putSuggestionsBack,
-  type HeldSuggestion,
-  type SuggestionParent,
-} from '#features/catalog/cache/suggestions';
 import { StorageLocationForConflictDocument } from './storageLocationConflict.generated';
 import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
 import {
@@ -61,6 +55,14 @@ import {
   UpdateUsualStoreDocument,
 } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
+import {
+  DISMISSED_SUGGESTION_TABLE,
+  dismissedSuggestionRows,
+  type DismissedSuggestionFields,
+} from '#entities/dismissedSuggestion/dismissalRows.generated';
+import { eq } from 'drizzle-orm';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 
 export type CreateLocationInputs = {
   location: LocalStorageLocation;
@@ -168,16 +170,8 @@ export const removeUsualStore: LocalWrite<UsualStoreInputs> = {
 };
 
 export type SuggestionDismissalInputs = {
-  parent: SuggestionParent;
-  /** The entries a dismissal takes, which an Undo puts back. */
-  held: HeldSuggestion[];
-};
-
-const itemIdOf = ({ input }: OperationVariables): string | undefined => {
-  const value: unknown = input;
-  return isRecord(value) && typeof value.itemId === 'string'
-    ? value.itemId
-    : undefined;
+  /** The dismissal's row, under the id the server computes for it. */
+  dismissal: DismissedSuggestionFields;
 };
 
 const dismissedOf = ({ input }: OperationVariables): boolean | undefined => {
@@ -187,33 +181,58 @@ const dismissedOf = ({ input }: OperationVariables): boolean | undefined => {
     : undefined;
 };
 
-/** An Undo and the dismissal it takes back change one suggestion, which no row names. */
-const suggestionOf = {
-  orderedBy: ({ variables }: { variables: OperationVariables }) => {
-    const itemId = itemIdOf(variables);
-    return itemId ? `suggestion:${itemId}` : undefined;
+/** The dismissal the device holds under `id`, if any. */
+export const heldDismissal = (id: string): DismissedSuggestionFields | null => {
+  const store = heldReplica();
+  return store
+    ? rowDb(store)
+        .select()
+        .from(dismissedSuggestionRows)
+        .where(eq(dismissedSuggestionRows.id, id))
+        .get() ?? null
+    : null;
+};
+
+/**
+ * A dismissal is its row, and an Undo takes the row away. The answer states
+ * neither, so the row it settles is the one the write put or took.
+ */
+const dismissalRows: RowMutator<SuggestionDismissalInputs> = {
+  apply: (edit, { variables, inputs: { dismissal } }) => {
+    if (!dismissedOf(variables)) {
+      edit.remove(DISMISSED_SUGGESTION_TABLE, dismissal.id);
+    } else if (!edit.read(DISMISSED_SUGGESTION_TABLE, dismissal.id)) {
+      edit.put(DISMISSED_SUGGESTION_TABLE, dismissal);
+    }
   },
+  commit: (_read, { variables, inputs: { dismissal } }) =>
+    dismissedOf(variables)
+      ? [{ table: DISMISSED_SUGGESTION_TABLE.name, row: { ...dismissal } }]
+      : [],
+  removes: ({ variables, inputs: { dismissal } }) =>
+    dismissedOf(variables) === false
+      ? [{ table: DISMISSED_SUGGESTION_TABLE.name, id: dismissal.id }]
+      : [],
 };
 
-/** A dismissal takes the item's entries; an Undo puts back the ones it took. */
-const showDismissal: LocalWrite<SuggestionDismissalInputs>['apply'] = (
-  cache,
-  { variables, inputs: { parent, held } },
-) => {
-  const itemId = itemIdOf(variables);
-  const dismissed = dismissedOf(variables);
-  if (!itemId || dismissed === undefined) return;
-  if (dismissed) hideSuggestion(cache, parent, itemId);
-  else putSuggestionsBack(cache, parent, itemId, held);
+const itemIdOf = ({ input }: OperationVariables): string | undefined => {
+  const value: unknown = input;
+  return isRecord(value) && typeof value.itemId === 'string'
+    ? value.itemId
+    : undefined;
 };
 
-export const updateSuggestionDismissal: LocalWrite<SuggestionDismissalInputs> =
+/** An Undo follows the dismissal it takes back. */
+export const updateSuggestionDismissalWrite = defineRowWrite(
+  UpdateSuggestionDismissalDocument,
   {
-    ...suggestionOf,
-    apply: showDismissal,
-    // The answer states no list.
-    commit: showDismissal,
-  };
+    orderedBy: ({ variables }) => {
+      const itemId = itemIdOf(variables);
+      return itemId ? `suggestion:${itemId}` : undefined;
+    },
+    rows: dismissalRows,
+  },
+);
 
 // Each document this feature sends as a local write, bound to its write.
 export const createStoreWrite = bindLocalWrite(
@@ -231,10 +250,6 @@ export const updateUsualStoreWrite = bindLocalWrite(
 export const removeUsualStoreWrite = bindLocalWrite(
   RemoveUsualStoreDocument,
   removeUsualStore,
-);
-export const updateSuggestionDismissalWrite = bindLocalWrite(
-  UpdateSuggestionDismissalDocument,
-  updateSuggestionDismissal,
 );
 
 // What the storage location writes change in the replica's rows, while it is
@@ -351,4 +366,9 @@ export const LOCATION_ROW_WRITES: readonly RegisteredRowWrite[] = [
   updateStorageLocationWrite,
   markStorageLocationAsDefaultWrite,
   deleteStorageLocationWrite,
+];
+
+/** The suggestion dismissal, for the kernel's list. */
+export const DISMISSAL_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  updateSuggestionDismissalWrite,
 ];

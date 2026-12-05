@@ -17,7 +17,14 @@ import type { Translate } from '#i18n/types';
 import { expiryFromDays, expiryLabel } from '#domain/expiry';
 import { formatQuantityDisplay } from '#utils/formatQuantity';
 import { UsePantryItemSuggestions_PantryItemFragmentDoc } from './usePantryItemSuggestions.generated';
-import type { SuggestionsHookResult } from '#features/catalog/types';
+import { useNotSuggested } from '#features/catalog/hooks/useNotSuggested';
+import { useSuggestionVisit } from '#features/catalog/hooks/useSuggestionVisit';
+import type {
+  SuggestionActions,
+  SuggestionsHookResult,
+} from '#features/catalog/types';
+import { visibleInAlert, visibleInCatalog } from '#domain/visibleSuggestions';
+import { SuggestionSurface } from '#graphql/generated/schemaTypes';
 
 /**
  * Per-section limit. The sheet shows a small preview of each section that drills
@@ -55,7 +62,8 @@ export function usePantryItemSuggestions({
   pantryId,
   limit = PANTRY_SUGGESTIONS_LIMIT,
   skip = false,
-}: UsePantryItemSuggestionsOptions): SuggestionsHookResult<PantryItemSuggestion> {
+}: UsePantryItemSuggestionsOptions): SuggestionsHookResult<PantryItemSuggestion> &
+  SuggestionActions {
   const { t } = useTranslation();
   const today = useToday();
   const skipped = skip || !pantryId;
@@ -68,6 +76,12 @@ export function usePantryItemSuggestions({
   );
 
   useApolloErrorLogger(GetPantryItemSuggestionsDocument, error);
+
+  const { actedOn, takeOut, putBack, settle } = useSuggestionVisit(loading);
+  const leftOut = {
+    notSuggested: useNotSuggested(SuggestionSurface.Pantry, pantryId),
+    actedOn,
+  };
 
   // The resolved image URL the rows render, and the context line a section
   // shows in place of the category.
@@ -96,26 +110,35 @@ export function usePantryItemSuggestions({
     ),
   );
   const grouped = {
-    lowStock: (sections?.lowStock ?? []).map(row =>
+    lowStock: visibleInAlert(sections?.lowStock ?? [], leftOut).map(row =>
       toRow(row, amountLeft(row, t)),
     ),
-    expiringSoon: (sections?.expiringSoon ?? []).map(row =>
-      toRow(
-        row,
-        row.daysUntilExpiry === null
-          ? null
-          : expiryLabel(
-              expiryFromDays(
-                row.daysUntilExpiry,
-                row.pantryItemId ? expiryKinds.get(row.pantryItemId) : null,
+    expiringSoon: visibleInAlert(sections?.expiringSoon ?? [], leftOut).map(
+      row =>
+        toRow(
+          row,
+          row.daysUntilExpiry === null
+            ? null
+            : expiryLabel(
+                expiryFromDays(
+                  row.daysUntilExpiry,
+                  row.pantryItemId ? expiryKinds.get(row.pantryItemId) : null,
+                ),
+                t,
               ),
-              t,
-            ),
-      ),
+        ),
     ),
-    recentlyDeleted: (sections?.recentlyDeleted ?? []).map(row => toRow(row)),
-    frequentlyAdded: (sections?.frequentlyAdded ?? []).map(row => toRow(row)),
-    popular: (sections?.popular ?? []).map(row => toRow(row)),
+    recentlyDeleted: visibleInCatalog(
+      sections?.recentlyDeleted ?? [],
+      leftOut,
+    ).map(row => toRow(row)),
+    frequentlyAdded: visibleInCatalog(
+      sections?.frequentlyAdded ?? [],
+      leftOut,
+    ).map(row => toRow(row)),
+    popular: visibleInCatalog(sections?.popular ?? [], leftOut).map(row =>
+      toRow(row),
+    ),
   };
 
   // Preload suggestion images into disk cache for instant display. Keyed on the
@@ -148,6 +171,9 @@ export function usePantryItemSuggestions({
   return {
     grouped,
     state,
+    takeOut,
+    putBack,
+    settle,
     refetch: () => {
       void refetch().catch(refetchError =>
         errorService.reportError(refetchError, {

@@ -10,9 +10,11 @@ import {
   dietaryRestrictionRows,
 } from '#entities/user/accountRows.generated';
 import { onNotificationsArrived } from '#entities/user/notificationArrivals';
+import { dismissedSuggestionRows } from '#entities/dismissedSuggestion/dismissalRows.generated';
 import {
   NotificationStatus,
   RestrictionSeverity,
+  SuggestionSurface,
   UnitSystem,
 } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
@@ -71,6 +73,13 @@ const entry = (id: string) => ({
   brandListId: 'brand-list-1',
   brand: { __typename: 'Brand', id: 'brand-1', version: 1, name: 'Acme' },
 });
+
+const dismissal = {
+  __typename: 'DismissedSuggestion',
+  id: `user:${ME}:item-1:${SuggestionSurface.Shopping}`,
+  itemId: 'item-1',
+  surface: SuggestionSurface.Shopping,
+};
 
 function db() {
   const store = heldReplica();
@@ -142,6 +151,31 @@ describe('the account feed over the replica', () => {
 
     expect(unitSystem()).toBe(UnitSystem.Imperial);
     expect(entryIds()).toEqual([]);
+  });
+
+  it('lands a dismissal, and drops the one the feed removes', async () => {
+    const client = openWith({
+      accountSnapshot: () => wholeList([account(UnitSystem.Metric), dismissal]),
+      accountPull: () =>
+        pulled([
+          page(ME, {
+            removed: [{ entityType: 'DismissedSuggestion', id: dismissal.id }],
+          }),
+        ]),
+    });
+    (await userFeedOnStore.snapshot(client, ME)).data?.replace();
+
+    expect(db().select().from(dismissedSuggestionRows).get()).toMatchObject({
+      surface: SuggestionSurface.Shopping,
+      itemId: 'item-1',
+    });
+
+    const answer = await userFeedOnStore.pull(client, [
+      { id: ME, cursor: 'c0' },
+    ]);
+    answer.data?.forEach(each => each.apply());
+
+    expect(db().select().from(dismissedSuggestionRows).all()).toEqual([]);
   });
 
   it('leaves no account row after a sign-out', async () => {

@@ -11,7 +11,13 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { getNamedType, isObjectType, isUnionType, Kind } from 'graphql';
+import {
+  getNamedType,
+  isNonNullType,
+  isObjectType,
+  isUnionType,
+  Kind,
+} from 'graphql';
 import { fromRoot } from './lib/tooling.mjs';
 import { loadDocuments, loadSchema } from './lib/graphqlDocuments.mjs';
 import { REPLICA_SCOPES } from './lib/replicaScopes.mjs';
@@ -56,14 +62,19 @@ function rowSelections(typeName, operationNames) {
   return found;
 }
 
-/** The leaf a lifted column copies, and how it is stored. */
+/**
+ * The leaf a lifted column copies, and how it is stored: null when any field
+ * on its path may be.
+ */
 function liftedOf(rowType, { name, path }) {
   let type = schema.getType(rowType);
   let field;
+  let nullable = false;
   for (const key of path) {
     field = getNamedType(type).getFields()[key];
     if (!field) throw new Error(`${type} has no field ${key} for ${name}`);
     type = field.type;
+    nullable = nullable || !isNonNullType(type);
   }
   const leaf = getNamedType(type);
   const kind =
@@ -74,9 +85,9 @@ function liftedOf(rowType, { name, path }) {
       : leaf.name === 'Float'
       ? 'real'
       : 'text';
-  const ts =
+  const base =
     leaf.name === 'Boolean' ? 'boolean' : kind === 'text' ? 'string' : 'number';
-  return { name, path, kind, ts };
+  return { name, path, kind, ts: nullable ? `${base} | null` : base, nullable };
 }
 
 /** Writes, or with `--check` compares, one scope's generated module. */
@@ -145,7 +156,11 @@ function generateScope(scope) {
         }),
       ),
       ...table.lifted.map(entry =>
-        drizzleColumn(fieldsType, { name: entry.name, kind: entry.kind }),
+        drizzleColumn(fieldsType, {
+          name: entry.name,
+          kind: entry.kind,
+          nullable: entry.nullable,
+        }),
       ),
     ];
     const drizzleKeys = [

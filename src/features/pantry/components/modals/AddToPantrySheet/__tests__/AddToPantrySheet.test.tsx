@@ -1,6 +1,5 @@
 import React from 'react';
 import type { DocumentNode } from 'graphql';
-import type { ApolloCache, ApolloClient } from '@apollo/client';
 import {
   act,
   fireEvent,
@@ -21,9 +20,8 @@ import {
   stackRow,
 } from '#/test-utils/fixtures/pantryFixtures';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { screenShows } from '#/test-utils/cacheWaits';
 import { t } from '#i18n';
-import { todayKey } from '#utils/dateUtils';
+import { useStore } from '#store';
 import {
   ErrorCode,
   PantrySuggestionSource,
@@ -209,55 +207,10 @@ async function openSheet({
   return { ...view, cache, suggestions };
 }
 
-const SUGGESTIONS_READ = {
-  pantryId: PANTRY_ID,
-  limit: 20,
-  today: todayKey(),
-};
-
-/** The item ids the pantry suggests, every section in order. */
-const listed = (
-  data: MockDataFor<typeof GetPantryItemSuggestionsDocument> | null | undefined,
-) => {
-  const sections = data?.pantry?.suggestions;
-  return [
-    ...(sections?.lowStock ?? []),
-    ...(sections?.expiringSoon ?? []),
-    ...(sections?.recentlyDeleted ?? []),
-    ...(sections?.frequentlyAdded ?? []),
-    ...(sections?.popular ?? []),
-  ].map(row => row?.itemId);
-};
-
-/** What the cache suggests now, as the sheet will show it. */
-const suggested = (cache: ApolloCache) =>
-  listed(
-    cache.readQuery({
-      query: GetPantryItemSuggestionsDocument,
-      variables: SUGGESTIONS_READ,
-      optimistic: true,
-    }),
-  );
-
-/** Resolves once the sheet, as it watches its suggestions, holds `itemId` again. */
-const suggestedAgain = (client: ApolloClient, itemId: string) =>
-  screenShows(
-    client,
-    { query: GetPantryItemSuggestionsDocument, variables: SUGGESTIONS_READ },
-    () => suggested(client.cache),
-    ids => ids.includes(itemId),
-  );
-
-/** Lets a refused write's answer land, and its suggestion come back. */
-const refusedBack = (
-  client: ApolloClient,
-  document: DocumentNode,
-  itemId: string,
-) =>
+/** Lets a refused write's answer land, and the sheet act on it. */
+const refusedBack = (document: DocumentNode) =>
   act(async () => {
-    const back = suggestedAgain(client, itemId);
     await log.answered(document);
-    await back;
   });
 
 /** A suggestion's add control, as a screen reader offers it. */
@@ -265,6 +218,23 @@ const tile = (name: string) =>
   screen.getAllByLabelText(t('labels.addNamed', { name }))[0]!;
 const shown = (name: string) =>
   screen.queryAllByLabelText(t('labels.addNamed', { name })).length > 0;
+/** Which of `names` the sheet shows, in the order it shows them. */
+const shownInOrder = (...names: string[]) => {
+  const labels = new Map(
+    names.map(name => [t('labels.addNamed', { name }), name]),
+  );
+  const escaped = [...labels.keys()].map(label =>
+    label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+  );
+  const tiles = screen
+    .queryAllByLabelText(new RegExp(`^(${escaped.join('|')})$`))
+    .flatMap(({ props }) => {
+      const name = labels.get(String(props.accessibilityLabel));
+      return name ? [name] : [];
+    });
+  // A tile carries its label on more than one node.
+  return [...new Set(tiles)];
+};
 
 let searches = 0;
 
@@ -280,6 +250,10 @@ async function search(text: string) {
 }
 const result = (name: string) =>
   screen.getByLabelText(t('a11y.quickAdd', { name }));
+
+afterEach(() => {
+  useStore.setState({ user: null });
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -319,14 +293,14 @@ describe('opening', () => {
 describe('a suggestion', () => {
   it('leaves the list at once and is added, with a toast', async () => {
     const create = created();
-    const { cache } = await openSheet({
+    await openSheet({
       sections: { popular: [popular('item-b', 'Bread')] },
       answers: [create],
     });
 
     fireEvent.press(tile('Bread'));
 
-    expect(suggested(cache)).toEqual([]);
+    expect(shown('Bread')).toBe(false);
     expect(toastService.success).toHaveBeenCalledWith(
       t('addItemSheet.added', { name: 'Bread' }),
     );
@@ -361,7 +335,7 @@ describe('a suggestion', () => {
       match: names('apples'),
     });
     const accepted = created({ match: names('bread') });
-    const { cache } = await openSheet({
+    await openSheet({
       sections: {
         popular: [popular('apples'), popular('bread'), popular('cheese')],
       },
@@ -372,7 +346,10 @@ describe('a suggestion', () => {
     fireEvent.press(tile('bread'));
     await log.landed(CreatePantryItemDocument, 2);
 
-    expect(suggested(cache)).toEqual(['apples', 'cheese']);
+    expect(shownInOrder('apples', 'bread', 'cheese')).toEqual([
+      'apples',
+      'cheese',
+    ]);
     expect(toastService.error).toHaveBeenCalledWith(t('errors.addItemFailed'));
     expect(onItemAdded).toHaveBeenCalledTimes(1);
   });
@@ -382,9 +359,10 @@ describe('a suggestion', () => {
     const restock = restocked('pi-1');
     await openSheet({
       cache: stockedPantry(),
+      // A held item is suggested only as an alert, never from the catalog.
       sections: {
-        popular: [
-          suggestion(PantrySuggestionSource.Popular, STOCKED_ITEM, 'Milk', {
+        lowStock: [
+          suggestion(PantrySuggestionSource.LowStock, STOCKED_ITEM, 'Milk', {
             defaultUnitId: STOCKED_UNIT,
           }),
         ],
@@ -406,7 +384,15 @@ describe('a suggestion', () => {
   });
 
   it('dismisses with its ✕', async () => {
-    const { cache } = await openSheet({
+    useStore.setState({
+      user: {
+        id: 'user-1',
+        email: 'cook@example.com',
+        emailVerified: true,
+        onBoarded: true,
+      },
+    });
+    await openSheet({
       sections: { popular: [popular('item-b', 'Bread')] },
       answers: [
         recordMock(UpdateSuggestionDismissalDocument, {
@@ -424,10 +410,11 @@ describe('a suggestion', () => {
     fireEvent.press(
       screen.getByLabelText(t('labels.dismissNamed', { name: 'Bread' })),
     );
+    expect(shown('Bread')).toBe(false);
     await log.requested(UpdateSuggestionDismissalDocument);
     await log.landed(UpdateSuggestionDismissalDocument);
 
-    expect(suggested(cache)).toEqual([]);
+    expect(shown('Bread')).toBe(false);
   });
 });
 
@@ -527,7 +514,7 @@ describe('a row that names its stack', () => {
     });
 
     it('says why, and puts the row back, when no form can ask', async () => {
-      const { client } = await openSheet({
+      await openSheet({
         props: { onRestockNeedsAmount: () => false },
         sections: expiring,
         answers: [unsized()],
@@ -535,7 +522,7 @@ describe('a row that names its stack', () => {
 
       fireEvent.press(tile('Milk'));
       await log.requested(RestockPantryItemDocument);
-      await refusedBack(client, RestockPantryItemDocument, 'item-m');
+      await refusedBack(RestockPantryItemDocument);
 
       expect(toastService.error).toHaveBeenCalledWith(
         t('errors.field.amountPackagesSize'),
@@ -546,7 +533,7 @@ describe('a row that names its stack', () => {
 
   it('can be tapped again once its restock is refused', async () => {
     const restock = refusedRestock();
-    const { client } = await openSheet({
+    await openSheet({
       sections: {
         lowStock: [
           suggestion(PantrySuggestionSource.LowStock, 'item-m', 'Milk', {
@@ -558,7 +545,7 @@ describe('a row that names its stack', () => {
     });
     fireEvent.press(tile('Milk'));
     await log.requested(RestockPantryItemDocument);
-    await refusedBack(client, RestockPantryItemDocument, 'item-m');
+    await refusedBack(RestockPantryItemDocument);
     expect(toastService.error).toHaveBeenCalledWith(
       t('addToPantry.restockFailed'),
     );
@@ -689,7 +676,7 @@ describe('a search result', () => {
     const refused = recordMock(CreatePantryItemDocument, {
       data: { createPantryItem: forbidden },
     });
-    const { client } = await openSheet({
+    await openSheet({
       sections: { popular: [popular('item-m', 'Milk')] },
       answers: [refused],
       searchFinds: [found('item-m', 'Milk', null)],
@@ -698,7 +685,7 @@ describe('a search result', () => {
 
     fireEvent.press(result('Milk'));
     await log.requested(CreatePantryItemDocument);
-    await refusedBack(client, CreatePantryItemDocument, 'item-m');
+    await refusedBack(CreatePantryItemDocument);
 
     expect(shown('Milk')).toBe(true);
     expect(toastService.error).toHaveBeenCalledWith(

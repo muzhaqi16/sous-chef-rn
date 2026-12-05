@@ -20,9 +20,9 @@ import type { ReplayPreparer } from '#apollo/offlineQueue/replayPreparation';
 import {
   addUsualStoreWrite,
   createStoreWrite,
+  DISMISSAL_ROW_WRITES,
   LOCATION_ROW_WRITES,
   removeUsualStoreWrite,
-  updateSuggestionDismissalWrite,
   updateUsualStoreWrite,
 } from './catalog/offline/localWrites';
 import { HOME_ROW_WRITES } from './home/offline/localWrites';
@@ -65,7 +65,6 @@ export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
   removeRecipeFromFavoritesWrite,
   updateFavoriteRecipeWrite,
   deleteRecipeFolderWrite,
-  updateSuggestionDismissalWrite,
 ];
 
 /**
@@ -74,6 +73,7 @@ export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
  */
 export const FEATURE_ROW_WRITES: readonly RegisteredRowWrite[] = [
   ...LOCATION_ROW_WRITES,
+  ...DISMISSAL_ROW_WRITES,
   ...HOME_ROW_WRITES,
   ...RECEIPT_ROW_WRITES,
   ...RECIPE_ROW_WRITES,
