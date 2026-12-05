@@ -4796,6 +4796,8 @@ type DismissedSuggestion {
   id: ID!
   """The item no longer suggested"""
   item: Item!
+  """The id of the item no longer suggested"""
+  itemId: ID!
   """Where it is no longer suggested"""
   surface: SuggestionSurface!
 }
@@ -18009,6 +18011,15 @@ type Store {
   """The store's name"""
   name: String!
   """
+  The household whose label this is; null for a store with an address or a number, which
+  no one owns, and for a person's own label
+  """
+  ownerHomeId: ID
+  """
+  The person whose label this is, when no household's is; null for every other store
+  """
+  ownerUserId: ID
+  """
   A moderator's measure of how accurate the prices recorded here are, never negative; 0 unless one is set
   """
   priceAccuracy: Float
@@ -21567,6 +21578,12 @@ type UsualStore {
   live list's store.
   """
   lastUsedAt: DateTime
+  """The household whose usual store it is; null for a person's own"""
+  ownerHomeId: ID
+  """
+  The person whose usual store it is, when no household's is; null for a household's
+  """
+  ownerUserId: ID
   """Whether comparisons always use it"""
   pinned: Boolean!
   """The store; null for a whole chain"""
