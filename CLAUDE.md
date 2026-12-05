@@ -180,9 +180,9 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   Probe: `maskedResultIdentity.library.test.ts`.
 - **A mutation returns what the queries read** (`find-stale-cache-fields`,
   strict): it spreads the generated `...<Type>Readers` (`src/graphql/readers/`,
-  `npm run codegen:readers`) on each entity it returns and on the collection
-  whose totals it moves, plus its hook's own fragment. A removal returns only
-  the key; connections stay with their edge writers.
+  `npm run codegen:readers`) on each entity it returns, plus its hook's own
+  fragment. A removal returns only the key; connections stay with their edge
+  writers.
 - **A response that states a count settles it**: no handler adjusts on top. The
   replica's scopes count from their rows.
 - **A write of a row the device holds is one `defineRowWrite`** beside it (a

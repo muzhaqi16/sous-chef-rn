@@ -13,28 +13,40 @@ import path from 'path';
 const ROOT = path.join(__dirname, '..', '..');
 const CHECK = path.join(ROOT, 'scripts', 'find-stale-cache-fields.mjs');
 
-/** What a screen reads: a recipe's name and save, and the person's notes on it. */
-const RECIPE_SCREEN = `
-  query FixtureRecipe($id: ID!) {
-    recipe(id: $id) {
+/** What a screen reads: an item's name and photo. */
+const ITEM_SCREEN = `
+  query FixtureItem($id: ID!) {
+    item(id: $id) {
       id
       name
-      isSaved
-      savedDetails {
-        id
-        notes
-        folder
+      imageUrl
+    }
+  }
+`;
+
+/** What a screen reads of a home's invitations. */
+const INVITES_SCREEN = `
+  query FixtureInvites($id: ID!) {
+    home(id: $id) {
+      id
+      invitesConnection(first: 20) {
+        edges {
+          node {
+            id
+            email
+            role
+          }
+        }
       }
     }
   }
 `;
 
-// A saved recipe's edit, which also moves its recipe's save.
 const update = (selection: string) => `
-  mutation FixtureUpdate($input: UpdateFavoriteRecipeInput!) {
-    updateFavoriteRecipe(input: $input) {
+  mutation FixtureUpdate($input: UpdateItemInput!) {
+    updateItem(input: $input) {
       __typename
-      ... on UpdateFavoriteRecipePayload {
+      ... on UpdateItemPayload {
         ${selection}
       }
     }
@@ -42,23 +54,20 @@ const update = (selection: string) => `
 `;
 
 const remove = (selection: string) => `
-  mutation FixtureRemove($input: RemoveRecipeFromFavoritesInput!) {
-    removeRecipeFromFavorites(input: $input) {
+  mutation FixtureRemove($input: DeleteHomeInviteInput!) {
+    deleteHomeInvite(input: $input) {
       __typename
-      ... on RemoveRecipeFromFavoritesPayload {
+      ... on DeleteHomeInvitePayload {
         ${selection}
       }
     }
   }
 `;
 
-const SAVED = 'savedRecipe { id notes folder }';
-const RECIPE = 'recipe { id name isSaved savedDetails { id } }';
-
 /** Runs the check over a tree holding the screen and `mutation`. */
 function check(
   mutation: string,
-  screen = RECIPE_SCREEN,
+  screen = ITEM_SCREEN,
 ): { code: number; output: string } {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'stale-cache-fields-'));
   try {
@@ -89,45 +98,27 @@ function check(
 
 describe('find-stale-cache-fields', () => {
   it('passes a write that returns what the screen reads, and says what it examined', () => {
-    const { code, output } = check(update(`${SAVED} ${RECIPE}`));
+    const { code, output } = check(update('item { id name imageUrl }'));
 
     expect(code).toBe(0);
     expect(output).toContain('Examined 2 operations · 0 gap(s)');
   });
 
   it('names the write and the field when a field the screen reads is not returned', () => {
-    const { code, output } = check(
-      update(`savedRecipe { id notes } ${RECIPE}`),
-    );
+    const { code, output } = check(update('item { id name }'));
 
     expect(code).toBe(1);
-    expect(output).toMatch(/FixtureUpdate → SavedRecipe\n\s+folder/);
+    expect(output).toMatch(/FixtureUpdate → Item\n\s+imageUrl/);
   });
 
-  it('fails a member change that leaves its collection out', () => {
-    const { code, output } = check(update(SAVED));
+  it('asks a removal for the key, nothing more', () => {
+    expect(check(remove('homeInvite { id }'), INVITES_SCREEN).code).toBe(0);
 
-    expect(code).toBe(1);
-    expect(output).toContain(
-      'FixtureUpdate → Recipe (on the payload, not selected)',
-    );
-    expect(output).toContain(
-      'FixtureUpdate → Recipe (parent of SavedRecipe, not returned)',
-    );
-  });
-
-  it('asks a removal for the key and the collection it left, nothing more', () => {
-    expect(check(remove(`savedRecipe { id } ${RECIPE}`)).code).toBe(0);
-
-    const returnsMore = check(remove(`savedRecipe { id notes } ${RECIPE}`));
+    const returnsMore = check(remove('homeInvite { id email }'), INVITES_SCREEN);
     expect(returnsMore.code).toBe(1);
     expect(returnsMore.output).toMatch(
-      /FixtureRemove → SavedRecipe \(removal; returns more than the key\)\n\s+notes/,
+      /FixtureRemove → HomeInvite \(removal; returns more than the key\)\n\s+email/,
     );
-
-    const leavesRecipeOut = check(remove('savedRecipe { id }'));
-    expect(leavesRecipeOut.code).toBe(1);
-    expect(leavesRecipeOut.output).toContain('FixtureRemove → Recipe');
   });
 
   // `deleteHomeItemPhoto` clears a value and answers with the payload
