@@ -19,7 +19,6 @@ import { LOCAL_WRITES, REFUSED_WRITES } from './localWriteRegistry';
 import { UnshownWrites } from './unshownWrites';
 import type { LocalEffects } from '#replica/pendingWrite';
 import { replicaNow } from '#replica/replicaClock';
-import { referenceReaderOf } from '#replica/referenceReader';
 import type { RegisteredConflict, LocalWriteTable } from './types';
 import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 
@@ -74,16 +73,13 @@ export class PendingWrites {
   /** The newest version answers returned: a row held can lag them. */
   private answeredVersions = new Map<string, number>();
 
-  /** The online tier's entities, which a create reads as it is made. */
-  private readonly reference: ReturnType<typeof referenceReaderOf>;
-
   constructor(
-    cache: ApolloCache,
+    /** The online tier's entities, which a create reads as it is made. */
+    private readonly cache: ApolloCache,
     private readonly table: LocalWriteTable,
     private readonly refusals: RefusalTable = {},
   ) {
     this.unshown = new UnshownWrites(name => name in table);
-    this.reference = referenceReaderOf(cache);
   }
 
   get(id: string): PendingWrite | undefined {
@@ -127,7 +123,7 @@ export class PendingWrites {
             inputs: {
               ...replica.capture(write.operationName, write.variables, {
                 given: write.inputs,
-                reference: this.reference,
+                cache: this.cache,
               }),
               ...write.inputs,
             },
@@ -162,7 +158,7 @@ export class PendingWrites {
         ...given,
         ...effects.capture(operationName, variables, {
           given,
-          reference: this.reference,
+          cache: this.cache,
         }),
       },
     };

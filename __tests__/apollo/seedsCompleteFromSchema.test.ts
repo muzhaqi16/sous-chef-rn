@@ -2,7 +2,7 @@ import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
 import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
-import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
+import { ShoppingListItemReadersFragmentDoc } from '#graphql/readers/shoppingListItemReaders.generated';
 
 describe('a cache seed', () => {
   it('states only what it asserts on: a query’s other fields come from the SDL', () => {
@@ -28,16 +28,16 @@ describe('a cache seed', () => {
 
     seedFragment(cache, {
       id: 'ShoppingListItem:item-1',
-      fragment: Items_RowFragmentDoc,
-      fragmentName: 'items_row',
+      fragment: ShoppingListItemReadersFragmentDoc,
+      fragmentName: 'ShoppingListItemReaders',
       data: { __typename: 'ShoppingListItem', id: 'item-1', version: 3 },
     });
 
     expect(
       cache.readFragment({
         id: 'ShoppingListItem:item-1',
-        fragment: Items_RowFragmentDoc,
-        fragmentName: 'items_row',
+        fragment: ShoppingListItemReadersFragmentDoc,
+        fragmentName: 'ShoppingListItemReaders',
       }),
     ).toMatchObject({ id: 'item-1' });
   });

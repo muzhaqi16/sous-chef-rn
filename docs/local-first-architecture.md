@@ -267,19 +267,18 @@ The same cuid rides the create input as `input.id`, and its replay sends the sam
 ## 4. Optimistic-offline appearance
 
 A create writes the whole row, so a newly-added item is visible immediately and survives a
-fully-offline create. In a replica scope, its `rows` part completes the row with
-`reference.complete` (`src/replica/referenceReader.ts`) over a row fragment: what the create knows,
-else what an online answer Apollo holds (a catalog item's image, a unit's name), else the table's
-default (`<TABLE>_DEFAULTS`, which `scripts/generate-row-tables.mjs` writes beside the table from the
-feed's selection and the SDL). An entity two or more features write keeps what builds its
+fully-offline create. In a replica scope, its `rows` part builds the row as its table's row type
+(`<Table>Fields`): the table's default (`<TABLE>_DEFAULTS`, which `scripts/generate-row-tables.mjs`
+writes beside the table from the feed's selection and the SDL), under what the create knows, with each
+online-only entity it names (a catalog item, a unit, a user's profile) read from Apollo's cache by
+`cachedRecord` (`src/replica/cachedRecord.ts`) over the neutral record the defaults' `records` give. The
+capture context hands the write the cache. An entity two or more features write keeps what builds its
 row in `src/entities/<entity>/`, so every add surface builds the same row:
 
 - **`createLocalShoppingListItem(id, fields)`** (`src/entities/shoppingList/items.ts`) — what a line
-  create knows, completed over the `items_row` fragment. Barcode, pantry detail and filtered pantry add
-  through `useAddShoppingRows`.
-- **`completeLocalStack`** (`src/entities/pantryItem/localStackRow.ts`) — a created stack, completed
-  over `writeLocalPantryItem_row` from what `knownLocalPantryItem` says the create knows, so it is
-  complete for every screen reading a stack, list and detail.
+  create knows. Barcode, pantry detail and filtered pantry add through `useAddShoppingRows`.
+- **`completeLocalStack`** (`src/entities/pantryItem/localStackRow.ts`) — a created stack, complete for
+  every screen reading a stack, list and detail.
 - **`localBrand`, `localUnit`, `localStorageLocation`** (`src/entities/brand`, `unit`, `storageLocation`)
   — the nested record a pending edit names: as held, else complete enough that no row reads a hole.
 
@@ -377,9 +376,9 @@ offline included. `__tests__/apollo/optimisticEntityCompleteness.test.ts`
 reads every row write's document against the generated tables, so a field added
 to a table reaches every write whose answer lands that row.
 
-A nested entity reference (`unit`, `item`) read from an online answer is
-resolved with `cache.readFragment` selecting **every** field the query needs —
-it returns null on a partially cached entity exactly as on a missing one.
+A nested online-only entity (`unit`, `item`) is read from Apollo's cache by
+`cachedRecord`, through the named fragment the feed spreads for it: a field the
+cache holds whole is taken, one it holds in part keeps its default.
 
 An edit that names a nested record holds to the same rule: `localBrand` and
 `localUnit` (`features/catalog/cache/localRefs.ts`) return it complete, as held
@@ -653,7 +652,8 @@ feed adapter declares), and only there: [`data-tiers-decision.md`](data-tiers-de
 offline scope to it. Each kind's feed lands its pages there (§1a). A write declared with
 `defineRowWrite` changes rows through its `rows` part (§2), and the kernel derives `ROW_MUTATORS` from
 every feature's `*_ROW_WRITES`. Read hooks answer from rows through `useTableRead`, cached by the
-tables' versions, and return the generated row types.
+tables' versions, and return the generated row types, whole or not at all: `useRow`, `useRows` and
+`heldRow` (`src/replica/useRow.ts`) by id, Drizzle for the rest.
 
 Every query outside the kernel is Drizzle: `rowDb(store)` over the query tables generated beside each
 `RowTable` (`shoppingListItemRows` in `listRows.generated.ts`), and a write filters with
@@ -951,7 +951,7 @@ replay only after their parent has landed — the drain reads the parent referen
 | Replay reconcilers                                 | `src/apollo/offlineQueue/replayRegistry.ts` (`REPLAY_RECONCILERS`), `queueReplayReconcilers.ts`, each feature's `offline/replayReconcilers.ts`                                                                   |
 | Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `rowFeed.ts`; `src/features/shoppingList/offline/listRowFeed.ts`, `src/features/pantry/offline/pantryRowFeed.ts`, `src/features/home/offline/homeRowFeed.ts` |
 | Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                    |
-| Local row writers (`ReferenceReader.complete`)     | `src/replica/referenceReader.ts`, each table's `<TABLE>_DEFAULTS`; `completeLocalStack` (`src/entities/pantryItem/localStackRow.ts`)                                                                             |
+| Local row writers (`cachedRecord`)                 | `src/replica/cachedRecord.ts`, each table's `<TABLE>_DEFAULTS`; `completeLocalStack` (`src/entities/pantryItem/localStackRow.ts`)                                                                                |
 | Field-edit write                                   | `src/replica/entityFieldsMutator.ts`, `defineRowWrite.ts`, `useLocalWrite.ts`                                                                                                                                    |
 | Write-outcome settling and classification          | `src/apollo/utils/settleMutation.ts` (`settleMutation`, `settledStatus`)                                                                                                                                         |
 | Row write answers state their rows whole           | `__tests__/apollo/optimisticEntityCompleteness.test.ts`                                                                                                                                                          |

@@ -3,7 +3,7 @@ import {
   PANTRY_ITEM_TABLE,
   type PantryItemFields,
 } from '#entities/pantryItem/pantryRows.generated';
-import type { OperationVariables } from '@apollo/client';
+import type { ApolloCache, OperationVariables } from '@apollo/client';
 import { eq } from 'drizzle-orm';
 import {
   defineRowWrite,
@@ -66,9 +66,12 @@ import {
   markLineBought,
   moveListCounts,
 } from '#entities/shoppingList/listRowEdits';
-import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
-import { List_RowFragmentDoc } from '#entities/shoppingList/list.generated';
-import type { ReferenceReader } from '#replica/pendingWrite';
+import { cachedRecord } from '#replica/cachedRecord';
+import {
+  ListFeed_LineItemFragmentDoc,
+  ListFeed_LineUnitFragmentDoc,
+  ListFeed_OwnerFragmentDoc,
+} from './listFeed.generated';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 
 // What each write changes in the replica's rows. Answers land as rows, so
@@ -80,103 +83,103 @@ type CompletedList = CompletedLines & { listRow?: ShoppingListFields };
 
 /**
  * A line a create adds, complete until the server answers: what the create
- * knows, else what the online tier holds (its catalog item and unit), else the
- * table's default. It is shelved where its item is (the API's rule).
+ * knows, else what the online tier holds of its catalog item and unit, else
+ * the table's default. It is shelved where its item is (the API's rule).
  */
 function completeLine(
-  reference: ReferenceReader,
+  cache: ApolloCache,
   listId: string,
   line: LocalShoppingListItem,
   now: string,
 ): ShoppingListItemFields {
-  const completed = reference.complete({
-    fragment: Items_RowFragmentDoc,
-    fragmentName: 'items_row',
-    defaults: SHOPPING_LIST_ITEM_DEFAULTS,
-    known: {
-      __typename: 'ShoppingListItem',
-      id: line.id,
-      // The server owns the version; its answer carries the real one.
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      shoppingList: { __typename: 'ShoppingList', id: listId },
-      itemName: line.itemName,
-      quantity: line.quantity ?? 1,
-      quantityInput: line.quantityInput ?? null,
-      unitName: line.unitName ?? null,
-      category: line.category ?? null,
-      notes: null,
-      sortOrder: line.sortOrder ?? '',
-      storeDepartmentOverride: null,
-      purchaseInfo: {
-        __typename: 'ShoppingListItemPurchaseInfo',
-        isPurchased: false,
-        movedToPantryAt: null,
-      },
-      item: line.itemId ? { __typename: 'Item', id: line.itemId } : null,
-      unit: line.unitId ? { __typename: 'Unit', id: line.unitId } : null,
-    },
-  });
+  const { fields, records } = SHOPPING_LIST_ITEM_DEFAULTS;
+  const item = line.itemId
+    ? cachedRecord(cache, ListFeed_LineItemFragmentDoc, {
+        ...records.item,
+        id: line.itemId,
+      })
+    : null;
   return {
-    ...completed,
-    storeDepartment: completed.item?.storeDepartment ?? StoreDepartment.Other,
+    ...fields,
+    id: line.id,
+    // The server owns the version; its answer carries the real one.
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    shoppingList: { ...fields.shoppingList, id: listId },
+    itemName: line.itemName,
+    quantity: line.quantity ?? 1,
+    quantityInput: line.quantityInput ?? null,
+    unitName: line.unitName ?? null,
+    category: line.category ?? null,
+    notes: null,
+    sortOrder: line.sortOrder ?? '',
+    storeDepartment: item?.storeDepartment ?? StoreDepartment.Other,
+    storeDepartmentOverride: null,
+    purchaseInfo: {
+      ...fields.purchaseInfo,
+      isPurchased: false,
+      movedToPantryAt: null,
+    },
+    item,
+    unit: line.unitId
+      ? cachedRecord(cache, ListFeed_LineUnitFragmentDoc, {
+          ...records.unit,
+          id: line.unitId,
+        })
+      : null,
   };
 }
 
 const completeLines = (
-  reference: ReferenceReader,
+  cache: ApolloCache,
   listId: string | undefined,
   { rows = [], now }: Partial<Pick<AddRowsInputs, 'rows' | 'now'>>,
 ): ShoppingListItemFields[] =>
-  listId && now
-    ? rows.map(line => completeLine(reference, listId, line, now))
-    : [];
+  listId && now ? rows.map(line => completeLine(cache, listId, line, now)) : [];
 
 /** A list a create makes, complete the same way, its owner's profile included. */
 function completeList(
-  reference: ReferenceReader,
+  cache: ApolloCache,
   { list, owner, now }: Partial<CreateListInputs>,
 ): ShoppingListFields | undefined {
   // With no identity there is no ownership row: the list waits for its answer.
   if (!list || !owner || !now) return undefined;
+  const { fields, records } = SHOPPING_LIST_DEFAULTS;
   const homeId = list.homeId ?? null;
-  return reference.complete({
-    fragment: List_RowFragmentDoc,
-    fragmentName: 'list_row',
-    defaults: SHOPPING_LIST_DEFAULTS,
-    known: {
-      __typename: 'ShoppingList',
-      id: list.id,
-      version: 1,
-      updatedAt: now,
-      name: list.name,
-      isDefault: list.isDefault ?? false,
-      homeId,
-      home: homeId ? { __typename: 'Home', id: homeId } : null,
-      status: ListStatus.Active,
-      isRecurring: false,
-      isPublic: false,
-      canMoveToPantry: true,
-      totalItems: 0,
-      completedItems: 0,
-      remainingItems: 0,
-      completionRate: 0,
-      ownerships: [
-        {
-          __typename: 'ShoppingListOwnership',
-          id: `${list.id}:${owner.id}`,
-          userId: owner.id,
-          user: {
-            __typename: 'User',
+  return {
+    ...fields,
+    id: list.id,
+    version: 1,
+    updatedAt: now,
+    name: list.name,
+    isDefault: list.isDefault ?? false,
+    homeId,
+    home: homeId ? { ...records.home, id: homeId } : null,
+    status: ListStatus.Active,
+    isRecurring: false,
+    isPublic: false,
+    canMoveToPantry: true,
+    totalItems: 0,
+    completedItems: 0,
+    remainingItems: 0,
+    completionRate: 0,
+    ownerships: [
+      {
+        ...records.ownerships,
+        id: `${list.id}:${owner.id}`,
+        userId: owner.id,
+        user: {
+          ...cachedRecord(cache, ListFeed_OwnerFragmentDoc, {
+            ...records.ownerships.user,
             id: owner.id,
-            email: owner.email ?? null,
-            displayName: owner.displayName ?? null,
-          },
+          }),
+          email: owner.email ?? null,
+          displayName: owner.displayName ?? null,
         },
-      ],
-    },
-  });
+      },
+    ],
+  };
 }
 
 function addLines(
@@ -205,8 +208,8 @@ function removedIds(variables: OperationVariables): string[] {
 
 const addRowsMutator: RowMutator<AddRowsInputs & CompletedLines> = {
   captures: ['lines'],
-  capture: (_read, _variables, { given, reference }) => ({
-    lines: completeLines(reference, given.listId, given),
+  capture: (_read, _variables, { given, cache }) => ({
+    lines: completeLines(cache, given.listId, given),
   }),
   apply: (edit, { inputs: { listId, lines = [] } }) =>
     addLines(edit, listId, lines),
@@ -273,9 +276,9 @@ const removeRowsMutator: RowMutator<RemoveRowsInputs> = {
 
 const createListMutator: RowMutator<CreateListInputs & CompletedList> = {
   captures: ['listRow', 'lines'],
-  capture: (_read, _variables, { given, reference }) => ({
-    listRow: completeList(reference, given),
-    lines: completeLines(reference, given.list?.id, given),
+  capture: (_read, _variables, { given, cache }) => ({
+    listRow: completeList(cache, given),
+    lines: completeLines(cache, given.list?.id, given),
   }),
   apply: (edit, { inputs: { list, listRow, lines = [] } }) => {
     if (!listRow) return;
@@ -350,13 +353,13 @@ type CompletedMove = { stackRow?: PantryItemFields };
  */
 const moveToPantryMutator: RowMutator<MoveToPantryInputs & CompletedMove> = {
   captures: ['stackRow'],
-  capture: (read, variables, { given: { row, now }, reference }) => {
+  capture: (read, variables, { given: { row, now }, cache }) => {
     const moved = movedLineOf(variables);
     return moved && row && now
       ? {
           stackRow: completeLocalStack(
             read,
-            reference,
+            cache,
             moved.pantryItemId,
             row,
             now,

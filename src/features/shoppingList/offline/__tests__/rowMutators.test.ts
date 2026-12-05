@@ -38,7 +38,6 @@ import {
   RecurringPattern,
   StoreDepartment,
 } from '#graphql/generated/schemaTypes';
-import { referenceReaderOf } from '#replica/referenceReader';
 import { money } from '#/test-utils/fixtures/money';
 
 /**
@@ -72,7 +71,7 @@ const writeOf = (
       ...given,
       ...rows.capture(operationName, variables, {
         given,
-        reference: referenceReaderOf(reference),
+        cache: reference,
       }),
     },
   };
@@ -336,7 +335,7 @@ describe('UpdateShoppingListItem', () => {
     );
     const captured = rows.capture(write.operationName, write.variables, {
       given: write.inputs,
-      reference: referenceReaderOf(makeCache()),
+      cache: makeCache(),
     });
 
     rows.begin(write);

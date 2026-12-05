@@ -13,11 +13,8 @@ import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
 import type { RecipeRow as HeldRecipe } from '#entities/recipe/recipeRows.generated';
 import { useSelectedHomeId } from '#store/useAppStore';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { useRowFragmentList } from '#replica/useRowFragment';
-import {
-  RecipeSuggestionsDocument,
-  UseServerRecipeSuggestions_PantryItemFragmentDoc,
-} from './useServerRecipeSuggestions.generated';
+import { useRows } from '#replica/useRow';
+import { RecipeSuggestionsDocument } from './useServerRecipeSuggestions.generated';
 
 const suggestedRecipeOf = ({
   id,
@@ -81,13 +78,12 @@ export function useServerRecipeSuggestions(
   );
   // Set by `refresh` only: a resync refetches the same page unseen.
   const [refreshing, setRefreshing] = useState(false);
-  const stacks = useRowFragmentList(PANTRY_ITEM_TABLE, {
-    fragment: UseServerRecipeSuggestions_PantryItemFragmentDoc,
-    fragmentName: 'useServerRecipeSuggestions_pantryItem',
-    ids: (suggestions ?? []).flatMap(suggestion =>
+  const stacks = useRows(
+    PANTRY_ITEM_TABLE,
+    (suggestions ?? []).flatMap(suggestion =>
       suggestion.expiringStacks.map(stack => stack.id),
     ),
-  });
+  );
   const nameOf = new Map(
     stacks.flatMap(stack => (stack ? [[stack.id, stack.itemName]] : [])),
   );

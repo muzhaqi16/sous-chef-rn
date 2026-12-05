@@ -124,9 +124,8 @@ fragment pantryReplica_pantryItem on PantryItem {
     }
   }
   brand {
-    version
     id
-    name
+    ...localStackRow_brand
   }
   condition
   consumeUnit {
@@ -149,11 +148,7 @@ fragment pantryReplica_pantryItem on PantryItem {
     fraction
     unit {
       id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
+      ...localStackRow_amountUnit
     }
   }
   displayUnit {
@@ -186,75 +181,8 @@ fragment pantryReplica_pantryItem on PantryItem {
   }
   isLowStock
   item {
-    version
     id
-    # With canSuggest, gates the photo viewer's "set as main photo" action.
-    canEdit
-    canSuggest
-    categories {
-      id
-      isPrimary
-      category {
-        version
-        id
-        name
-      }
-    }
-    imageUrl
-    images {
-      id
-      url
-      kind
-    }
-    name
-    photos {
-      id
-      url
-      perspective
-      isPrimary
-      status
-      credit {
-        text
-        license
-        licenseUrl
-        sourceUrl
-      }
-      variants {
-        id
-        url
-        kind
-      }
-    }
-    shelfLifeDays
-    shelfLifeOpenedDays
-    # The item's own nutrition, else its concept's, marked as typical.
-    shownNutrition {
-      facts {
-        id
-        calories
-        totalFat
-        saturatedFat
-        transFat
-        cholesterol
-        sodium
-        totalCarbs
-        dietaryFiber
-        totalSugars
-        addedSugars
-        protein
-        vitaminD
-        calcium
-        iron
-        potassium
-        servingSize
-        servingUnit
-      }
-      typicalOf {
-        version
-        id
-        name
-      }
-    }
+    ...localStackRow_item
   }
   itemId
   itemName
@@ -264,14 +192,7 @@ fragment pantryReplica_pantryItem on PantryItem {
   netWeight
   netWeightUnit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
-    displayAsFraction
+    ...localStackRow_sizeUnit
   }
   packageBreakdown {
     count
@@ -361,14 +282,7 @@ fragment pantryReplica_pantryItem on PantryItem {
   portionsPerTrackingUnit
   portionUnit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
-    displayAsFraction
+    ...localStackRow_sizeUnit
   }
   portionUnitId
   purchase {
@@ -435,15 +349,7 @@ fragment pantryReplica_pantryItem on PantryItem {
   }
   unit {
     id
-    name
-    symbol
-    localizedSymbolForms {
-      one
-      other
-    }
-    type
-    displayAsFraction
-    commonFractions
+    ...localStackRow_unit
   }
   updatedAt
 }

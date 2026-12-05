@@ -1,14 +1,10 @@
-import {
-  StorageType,
-  type AcquisitionMethod,
-  type ItemCondition,
-  type StorageState,
-  type PackageSizeInput,
+import type {
+  AcquisitionMethod,
+  ItemCondition,
+  StorageState,
+  PackageSizeInput,
 } from '#graphql/generated/schemaTypes';
 import type { Money } from '#domain/money';
-import { firstNonBlank } from '#utils/firstNonBlank';
-import { typedExpiryKind } from './restatedStack';
-import { PANTRY_ITEM_DEFAULTS } from './pantryRows.generated';
 
 /** What a create site knows about the row it adds. */
 export interface LocalPantryItem {
@@ -40,109 +36,4 @@ export interface LocalPantryItem {
   remainingNetWeight?: number | null;
   brand?: { id: string; name: string } | null;
   store?: { id: string; name: string } | null;
-}
-
-/** The `Item` a free-text row points at until the server answers with one. */
-const localItemIdFor = (pantryItemId: string): string =>
-  `local-item-${pantryItemId}`;
-
-/**
- * What a local-first create knows of its row: the rest is held data or the
- * table's defaults (`defaults`), until the server's row replaces it. `amountLeft` is the writer's, as it
- * reads its unit where the row is written.
- */
-export function knownLocalPantryItem(
-  id: string,
-  row: LocalPantryItem,
-  now: string,
-) {
-  const quantity = row.quantity ?? 1;
-  const unit = row.unitId
-    ? { __typename: 'Unit', id: row.unitId }
-    : PANTRY_ITEM_DEFAULTS.fields.unit;
-  const costPerUnit = row.costPerUnit ?? null;
-  return {
-    defaults: {
-      ...PANTRY_ITEM_DEFAULTS,
-      fields: {
-        ...PANTRY_ITEM_DEFAULTS.fields,
-        // The typed name stands in only where the device holds no catalog name.
-        item: { ...PANTRY_ITEM_DEFAULTS.fields.item, name: row.itemName },
-      },
-    },
-    quantity,
-    unitId: unit.id,
-    known: {
-      __typename: 'PantryItem',
-      id,
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      pantryId: row.pantryId,
-      itemId: row.itemId ?? '',
-      itemName: row.itemName,
-      item: {
-        __typename: 'Item',
-        id: firstNonBlank(row.itemId) ?? localItemIdFor(id),
-      },
-      quantity,
-      // Fresh stock: every package is whole, so what is held is the count.
-      heldQuantity: quantity,
-      stockBreakdown: {
-        __typename: 'StockBreakdown',
-        fullPackages: Math.floor(quantity),
-      },
-      unit,
-      displayAmount: { __typename: 'DisplayAmount', quantity, unit },
-      ...(row.packageSize && {
-        netWeight: row.packageSize.netWeight,
-        netWeightUnitId: row.packageSize.netWeightUnitId,
-        netWeightUnit: {
-          __typename: 'Unit',
-          id: row.packageSize.netWeightUnitId,
-        },
-        remainingNetWeight:
-          row.remainingNetWeight === undefined
-            ? quantity * row.packageSize.netWeight
-            : row.remainingNetWeight,
-      }),
-      ...(row.portions && {
-        portionUnitId: row.portions.unitId,
-        portionUnit: { __typename: 'Unit', id: row.portions.unitId },
-        portionsPerTrackingUnit: row.portions.perPackage,
-        remainingPortions: quantity * row.portions.perPackage,
-      }),
-      storageLocation: row.storageLocationId
-        ? { __typename: 'StorageLocation', id: row.storageLocationId }
-        : row.location
-        ? {
-            __typename: 'StorageLocation',
-            id: `optimistic-loc-${id}`,
-            name: row.location,
-            type: StorageType.Custom,
-          }
-        : null,
-      storageState: row.storageState ?? undefined,
-      expiresOn: row.expiresOn ?? null,
-      // A date on a new row was typed, so stated; none waits for the server's estimate.
-      expiryKind: typedExpiryKind(row.expiresOn ?? null),
-      minQuantity: row.minQuantity ?? null,
-      restockQuantity: row.restockQuantity ?? null,
-      condition: row.condition ?? undefined,
-      acquisitionMethod: row.acquisitionMethod ?? undefined,
-      tags: row.tags ?? [],
-      storageNotes: row.storageNotes ?? null,
-      costPerUnit: costPerUnit && {
-        __typename: 'CurrencyAmount',
-        ...costPerUnit,
-      },
-      totalCost: costPerUnit && {
-        __typename: 'CurrencyAmount',
-        amount: costPerUnit.amount * quantity,
-        currencyCode: costPerUnit.currencyCode,
-      },
-      brand: row.brand ? { __typename: 'Brand', ...row.brand } : null,
-      store: row.store ? { __typename: 'Store', ...row.store } : null,
-    },
-  };
 }

@@ -54,7 +54,6 @@ import {
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
-import type { ReferenceReader } from '#replica/pendingWrite';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
@@ -224,20 +223,20 @@ type CompletedStack = { stackRow?: PantryItemFields };
 /** A created stack's row, complete until the server answers. */
 function completeStack(
   read: RowRead,
-  reference: ReferenceReader,
+  cache: ApolloCache,
   variables: OperationVariables,
   { row, now }: Partial<CreateItemInputs>,
 ): CompletedStack {
   const id = stackIdOf(variables);
   return id && row && now
-    ? { stackRow: completeLocalStack(read, reference, id, row, now) }
+    ? { stackRow: completeLocalStack(read, cache, id, row, now) }
     : {};
 }
 
 const createItemRows: RowMutator<CreateItemInputs & CompletedStack> = {
   captures: ['stackRow'],
-  capture: (read, variables, { given, reference }) =>
-    completeStack(read, reference, variables, given),
+  capture: (read, variables, { given, cache }) =>
+    completeStack(read, cache, variables, given),
   apply: (edit, { inputs: { stackRow } }) => {
     if (stackRow && !edit.read(PANTRY_ITEM_TABLE, stackRow.id)) {
       edit.put(PANTRY_ITEM_TABLE, stackRow);

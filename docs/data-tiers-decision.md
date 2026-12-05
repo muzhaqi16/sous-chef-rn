@@ -86,4 +86,4 @@ Moving one scope alone deletes none of the kernel, and leaves a permanent hybrid
 - **The engine pieces:** the Apollo side of the local-effect interface (its pending layers, the precedence link and the field writers over Apollo's cache), and the optimistic fillers. A write held before the replica opens is held unshown (`UnshownWrites`), and a create's defaults come from the row generator (`<TABLE>_DEFAULTS`).
 - **The gates over them:** `localWriteCoverage` and `inflightReadVsLocalWrite` are gone; `optimisticEntityCompleteness` holds a row write's answer to its table's columns.
 
-`find-stale-cache-fields`, which skips replica types, `listedFragmentsCoverCells` and the readers fragments (`src/graphql/readers/`) stay for the online documents.
+`find-stale-cache-fields`, which skips replica types, `fragmentsReadByIdAreFetched` and the readers fragments (`src/graphql/readers/`) stay for the online documents.

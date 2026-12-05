@@ -121,6 +121,7 @@ function generateScope(scope) {
       : defaultsOf(
           spec.typename,
           new Map(keys.map(key => [key, merged.get(key)])),
+          spec.records,
         );
     const lifted = spec.lifted.map(entry => liftedOf(spec.typename, entry));
     for (const entry of lifted) {
@@ -243,11 +244,16 @@ ${
   table.defaults
     ? `/**
  * What a new \`${table.typename}\` row holds where its create states nothing
- * and the online tier holds nothing: each field's schema resting value.
+ * and the online tier holds nothing: each field's schema resting value, and
+ * the neutral record of each field in \`records\`.
  */
-export const ${defaultsConstant}: RowDefaults<${fieldsType}> = {
+export const ${defaultsConstant}: RowDefaults<${fieldsType}${
+        table.records?.length
+          ? `, ${table.records.map(key => `'${key}'`).join(' | ')}`
+          : ''
+      }> = {
   fields: ${renderValue(table.defaults.row, '  ')},
-  byType: ${renderValue(table.defaults.byType, '  ')},
+  records: ${renderValue(table.defaults.records, '  ')},
 };
 
 `

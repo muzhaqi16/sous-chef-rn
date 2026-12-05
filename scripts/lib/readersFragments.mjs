@@ -1,6 +1,5 @@
 /**
- * `<Type>Readers`: the union of what the app's queries, and the fragments it
- * reads from the replica's rows (`documents.rowReads`), read on an entity, for
+ * `<Type>Readers`: the union of what the app's queries read on an entity, for
  * a mutation that changes one to spread (Relay's rule) and a feed to select. Spreads are flattened so
  * no consumer fragment's connections come along; connections and views are
  * excluded, conflicting arguments aliased (by the alias every document gives
@@ -237,23 +236,6 @@ export function computeReaders(schema, documents) {
   for (const operation of operations) {
     if (operation.kind !== 'query') continue;
     walk(schema.getQueryType(), operation.ast.selectionSet, new Set());
-  }
-  for (const name of documents.rowReads ?? []) {
-    const fragment = fragments.get(name);
-    if (!fragment) throw new Error(`A row is read by ${name}, no fragment`);
-    const type = schema.getType(fragment.typeCondition.name.value);
-    const seen = new Set([name]);
-    const occurrence = newTree();
-    addSelections(
-      schema,
-      occurrence,
-      type,
-      fragment.selectionSet,
-      fragments,
-      seen,
-    );
-    record(type.name, occurrence);
-    walk(type, fragment.selectionSet, seen);
   }
   return readers;
 }

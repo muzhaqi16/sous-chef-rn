@@ -1,6 +1,5 @@
 import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import { makeCache } from '#apollo/cache';
-import { referenceReaderOf } from '#replica/referenceReader';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
@@ -71,7 +70,7 @@ const checkIn = (lines: LocalCheckInLine[] = LINES): PendingWrite => {
       ...given,
       ...rows.capture(operationName, variables, {
         given,
-        reference: referenceReaderOf(makeCache()),
+        cache: makeCache(),
       }),
     },
   };

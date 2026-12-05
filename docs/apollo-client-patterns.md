@@ -50,10 +50,15 @@ on, a cell subscribing to one entity is the documented pattern
 
 A core document includes only core fragments
 (`__tests__/architecture/documentOwnership.test.ts`): a write spreads
-`...<Type>Readers`. A cell that reads its own fragment by id
-(`from: { __typename, id }`) is held by `listedFragmentsCoverCells.test.ts`,
-which finds every read by id in the source and holds it to a query that
-selects it whole.
+`...<Type>Readers`. A cell that reads its own fragment by id from Apollo's
+cache (`from: { __typename, id }`) is held by
+`fragmentsReadByIdAreFetched.test.ts`, which finds every read by id in the
+source and holds it to a query that selects it whole.
+
+Fragments are for what Apollo caches: online-only data. A row the device holds
+is read as its generated row type, whole or not at all: `useRow`, `useRows` or
+`heldRow` (`src/replica/useRow.ts`) by id, or a Drizzle query through `rowDb`
+for a filtered read (`src/features/home/offline/useRowHome.ts`).
 
 ---
 
@@ -228,12 +233,12 @@ A create writes its whole row under a client-minted id, and the answer lands
 over it (`docs/local-first-architecture.md` § 4). `usePantryIntake.addItem` is
 the worked example: `generateEntityId`, then
 `useLocalWrite(createPantryItemWrite).send`, whose `rows` part writes the stack
-`completeLocalStack` builds. `knownLocalPantryItem` states only what the create
-knows; `reference.complete` fills the rest of the row from an online answer
-Apollo holds, else from the table's default (`PANTRY_ITEM_DEFAULTS`, which
+`completeLocalStack` builds as its table's row type (`PantryItemFields`): the
+table's defaults (`PANTRY_ITEM_DEFAULTS`, which
 `scripts/generate-row-tables.mjs` derives from the feed's selection and the
-SDL). A nested record completes the same way from its type's default
-(`byType`).
+SDL), under what the create knows, with each online-only entity it names (an
+item, a unit, a brand) read from Apollo's cache by `cachedRecord` over the
+neutral record its table's `records` gives.
 
 ---
 
@@ -397,20 +402,17 @@ unavailable so a cached answer is never stamped fresh. Probe:
 ## A row shown offline opens
 
 A row is the only thing the device is sure to hold of a subject, so what it opens
-on offline is read from the row, by entity id.
+on offline is read from the row, by entity id, as its generated row type.
 
 - **An edit form** cannot run on part of its data, and a local-first edit needs the
-  row's `version`. Its row (`listFeed_line`) carries
-  every field the form's fragment selects, and so does every writer that links a
-  row. The form reads its fragment with `useFragment` by entity, not off the query
-  result, so a row a list holds opens with no read. Incomplete, it shows
-  `DataStateView` and no Save.
-- **A detail screen** reads its full fragment by entity. When that is incomplete
-  offline, it reads a complete smaller fragment by entity
+  row's `version`. It reads its row (`useRow`), so a row a list holds opens with
+  no read; with no row, it shows `DataStateView` and no Save.
+- **A detail screen of an entity the device does not hold** (a recipe outside
+  every held scope) reads its full fragment by entity from Apollo's cache. When
+  that is incomplete offline, it reads a complete smaller fragment by entity
   (`useRecipeData_heldRecipe`) and says above it that the rest needs a
-  connection. A smaller
-  complete fragment keeps the types strict; a partial read of the full one would
-  need a guard on every field.
+  connection. A smaller complete fragment keeps the types strict; a partial read
+  of the full one would need a guard on every field.
 
 ---
 
@@ -665,10 +667,13 @@ lookup).
 
 ### The two consumer shapes
 
+A cell over Apollo-cached data takes one of two shapes. A cell over a held row
+reads the row (`useRow`) and renders nothing without it.
+
 | Shape                  | Prop type                          | Cache miss                   | Use for                                                                                                                                                                    |
 | ---------------------- | ---------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Strict**             | `FragmentType<typeof XDoc>`        | `return null` on `!complete` | List cells (`MyRecipeCard`, `SavedRecipeCard`, `PantryItemCard`, `HomeMemberCard`, `MealPlanItemCard`, `TemplateCard`), and `MealPlanSettingsSheet` — brief blanking is OK |
-| **Resilient fallback** | `XFragment`, the parent's full row | Fall back to the source prop | Cells whose parent already reads the full entry live to sort it (`BatchListItem`, `ReviewCard`) — must render without blanking                                             |
+| **Strict**             | `FragmentType<typeof XDoc>`        | `return null` on `!complete` | List cells (`HomeInviteCard`, `InviteCard`, `MyReportRow`, `AvoidFoodRow`) — brief blanking is OK                                                                          |
+| **Resilient fallback** | `XFragment`, the parent's full row | Fall back to the source prop | Cells whose parent already reads the full entry live to sort it — must render without blanking                                                                             |
 
 Pass the masked ref directly as `from`. `useFragment` runs `cache.identify(from)`
 internally (which reads only `__typename` + the type's key fields), so the

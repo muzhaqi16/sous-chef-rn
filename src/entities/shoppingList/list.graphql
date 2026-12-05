@@ -1,5 +1,0 @@
-# A local-first create's list: everything a query reads on one.
-fragment list_row on ShoppingList {
-  id
-  ...ShoppingListReaders
-}

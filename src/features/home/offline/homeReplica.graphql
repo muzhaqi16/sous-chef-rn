@@ -62,12 +62,7 @@ query HomeReplicaChanges($input: SyncChangesInput!) {
         sharesDietaryNeeds
         user {
           id
-          displayName
-          profile {
-            id
-            displayName
-            avatar
-          }
+          ...homeReplica_memberUser
         }
       }
       ... on StorageLocation {
@@ -166,12 +161,7 @@ query HomeReplicaSnapshot($input: SyncSnapshotInput!) {
         sharesDietaryNeeds
         user {
           id
-          displayName
-          profile {
-            id
-            displayName
-            avatar
-          }
+          ...homeReplica_memberUser
         }
       }
       ... on StorageLocation {
@@ -200,5 +190,17 @@ query HomeReplicaSnapshot($input: SyncSnapshotInput!) {
         ...usualStore_row
       }
     }
+  }
+}
+
+# A member's card, whose profile a new home's own membership reads from the
+# online tier.
+fragment homeReplica_memberUser on User {
+  id
+  displayName
+  profile {
+    id
+    displayName
+    avatar
   }
 }

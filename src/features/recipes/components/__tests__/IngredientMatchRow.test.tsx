@@ -19,6 +19,7 @@ import {
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
 import { recipeLineRow } from '#/test-utils/fixtures/recipeFixtures';
+import { pantryStackRow } from '#/test-utils/fixtures/pantryItemFixtures';
 
 jest.mock('#features/recipes/hooks/useRecipeIngredientMatching', () => ({
   getAvailabilityStatus: jest.fn(
@@ -171,16 +172,16 @@ describe('IngredientMatchRow', () => {
 
   type Stack = NonNullable<EditableMatch['selectedStack']>;
   const stack = (id: string, itemName: string, amount: number): Stack => ({
-    __typename: 'PantryItem',
-    version: 1,
-    id,
-    itemName,
-    quantity: amount,
+    ...pantryStackRow({ id, itemName, quantity: amount }),
+    storageLocationId: null,
     unit: asAbbreviation({
       __typename: 'Unit',
       id: 'u-ml',
       name: 'milliliter',
       symbol: 'mL',
+      type: UnitType.Volume,
+      displayAsFraction: false,
+      commonFractions: null,
     }),
     amountLeft: left(amount, 'mL'),
   });
@@ -372,17 +373,7 @@ describe('IngredientMatchRow', () => {
   it('renders matched pantry item info', () => {
     const matched = makeMatch('Sugar', {
       matchedPantryItem: {
-        __typename: 'PantryItem',
-        version: 1,
-        id: 'p1',
-        itemName: 'White Sugar',
-        quantity: 1,
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'u1',
-          name: 'cup',
-          symbol: 'cups',
-        }),
+        ...stack('p1', 'White Sugar', 1),
         amountLeft: left(5, 'cups'),
       },
     });
@@ -393,17 +384,7 @@ describe('IngredientMatchRow', () => {
   it('renders the matched pantry quantity as a fraction where the server shows one', () => {
     const matched = makeMatch('Sugar', {
       matchedPantryItem: {
-        __typename: 'PantryItem',
-        version: 1,
-        id: 'p1',
-        itemName: 'White Sugar',
-        quantity: 1,
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'u1',
-          name: 'cup',
-          symbol: 'cups',
-        }),
+        ...stack('p1', 'White Sugar', 1),
         amountLeft: left(1.25, 'cups', true),
       },
     });
@@ -414,17 +395,7 @@ describe('IngredientMatchRow', () => {
   it('rounds a matched pantry quantity no fraction fits to three decimals', () => {
     const matched = makeMatch('Milk', {
       matchedPantryItem: {
-        __typename: 'PantryItem',
-        version: 1,
-        id: 'p1',
-        itemName: 'Milk',
-        quantity: 1,
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'u1',
-          name: 'millilitre',
-          symbol: 'mL',
-        }),
+        ...stack('p1', 'Milk', 1),
         amountLeft: left(177.4412, 'mL'),
       },
     });
@@ -435,17 +406,7 @@ describe('IngredientMatchRow', () => {
   it('names the matched stack as the pantry shows it, in dozens', () => {
     const matched = makeMatch('Eggs', {
       matchedPantryItem: {
-        __typename: 'PantryItem',
-        version: 1,
-        id: 'p1',
-        itemName: 'Eggs',
-        quantity: 1,
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'pc',
-          name: 'piece',
-          symbol: 'pc',
-        }),
+        ...stack('p1', 'Eggs', 1),
         amountLeft: left(3, 'doz'),
       },
     });

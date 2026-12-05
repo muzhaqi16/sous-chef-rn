@@ -11,9 +11,9 @@ import { AddedContext, EntryImageSource } from '#graphql/generated/schemaTypes';
 import { makeCache } from '../cache';
 import { money } from '#/test-utils/fixtures/money';
 import {
-  Items_RowFragmentDoc,
-  type Items_RowFragment,
-} from '#entities/shoppingList/items.generated';
+  ShoppingListItemReadersFragmentDoc,
+  type ShoppingListItemReadersFragment,
+} from '#graphql/readers/shoppingListItemReaders.generated';
 import {
   UseToggleShoppingItem_ItemFragmentDoc,
   type UseToggleShoppingItem_ItemFragment,
@@ -27,7 +27,7 @@ import { seedFragment } from '#/test-utils/apolloMockProvider';
 /**
  * A nested object with no type policy is REPLACED on write, not merged
  * field-by-field. `ShoppingListItem.purchaseInfo` is read in full by a line's
- * whole selection (`items_row`) and in the `{ isPurchased }` shape by others,
+ * whole selection (`ShoppingListItemReaders`) and in the `{ isPurchased }` shape by others,
  * such as the toggle's answer. So without the `ShoppingListItemPurchaseInfo`
  * type policy, any of those narrow writes strips four fields off the entity
  * and the whole read goes incomplete.
@@ -38,7 +38,7 @@ import { seedFragment } from '#/test-utils/apolloMockProvider';
 
 const ITEM_CACHE_ID = 'ShoppingListItem:si1';
 
-const fullItem: DeepPartial<Unmasked<Items_RowFragment>> = {
+const fullItem: DeepPartial<Unmasked<ShoppingListItemReadersFragment>> = {
   __typename: 'ShoppingListItem',
   version: 1,
   brand: null,
@@ -138,8 +138,8 @@ function seedFullItem() {
   const cache = makeCache();
   seedFragment(cache, {
     id: ITEM_CACHE_ID,
-    fragment: Items_RowFragmentDoc,
-    fragmentName: 'items_row',
+    fragment: ShoppingListItemReadersFragmentDoc,
+    fragmentName: 'ShoppingListItemReaders',
     data: fullItem,
   });
   return cache;
@@ -149,8 +149,8 @@ function readDetail(cache: ReturnType<typeof makeCache>) {
   // `readFragment` returns null on an incomplete read.
   return cache.readFragment({
     id: ITEM_CACHE_ID,
-    fragment: Items_RowFragmentDoc,
-    fragmentName: 'items_row',
+    fragment: ShoppingListItemReadersFragmentDoc,
+    fragmentName: 'ShoppingListItemReaders',
   });
 }
 
@@ -292,8 +292,8 @@ describe('the entry photo on ShoppingListItem', () => {
     const cache = makeCache();
     seedFragment(cache, {
       id: ITEM_CACHE_ID,
-      fragment: Items_RowFragmentDoc,
-      fragmentName: 'items_row',
+      fragment: ShoppingListItemReadersFragmentDoc,
+      fragmentName: 'ShoppingListItemReaders',
       data: { ...fullItem, image },
     });
     return cache;

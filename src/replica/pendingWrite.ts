@@ -1,6 +1,5 @@
-import type { OperationVariables } from '@apollo/client';
+import type { ApolloCache, OperationVariables } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
-import type { CompletedEntity, LocalEntity } from './localEntity';
 
 /** What a write read outside its variables when made. Queued with it, so JSON. */
 export type LocalInputs = Readonly<Record<string, unknown>>;
@@ -14,21 +13,14 @@ export interface PendingWrite<TInputs extends LocalInputs = LocalInputs> {
   inputs: TInputs;
 }
 
-/** Reference data a write reads as it is made, from the online tier. */
-export interface ReferenceReader {
-  /**
-   * An entity a create makes, complete for its fragment: each field is what the
-   * create knows, else what the online tier holds (a catalog item's image, a
-   * user's profile), else its schema neutral. A row's snapshot of an online-only
-   * entity is taken this way.
-   */
-  complete<TData>(entity: LocalEntity<TData>): CompletedEntity<TData>;
-}
-
-/** What a write is made with besides the rows: the caller's inputs and reference data. */
+/**
+ * What a write is made with besides the rows: the caller's inputs, and Apollo's
+ * cache, the online tier a create reads the entities it names from (a catalog
+ * item, a unit, a user's profile).
+ */
 export interface CaptureContext<TInputs extends LocalInputs = LocalInputs> {
   given: Partial<TInputs>;
-  reference: ReferenceReader;
+  cache: ApolloCache;
 }
 
 /**

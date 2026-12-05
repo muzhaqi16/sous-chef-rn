@@ -1,8 +1,9 @@
 /**
  * Each table's create defaults, for `scripts/generate-row-tables.mjs`: what a
  * new row holds where its create states a field and the online tier holds
- * none of it. Every value is the schema's own resting value, derived from the
- * row's selection so it cannot fall behind it:
+ * none of it, and the neutral record a create completes where it names one in
+ * a field resting at null or empty. Every value is the schema's own resting
+ * value, derived from the row's selection so it cannot fall behind it:
  *
  *   nullable            -> null
  *   list                -> []            (empty is legal for `[T!]!`)
@@ -84,8 +85,6 @@ const pascalCase = value =>
 export function rowDefaultsRenderer(schema, fieldsOf) {
   const enumValues = new Set();
   const undecided = new Set();
-  let byType = new Map();
-  let shapeOnly = 0;
 
   const merged = (selections, typeName) => {
     const into = new Map();
@@ -97,21 +96,12 @@ export function rowDefaultsRenderer(schema, fieldsOf) {
     const field = parent.getFields()[name];
     if (!field) throw new Error(`${path}: no field ${name} on ${parent.name}`);
     const { type } = field;
-    const named = getNamedType(type);
     const isConnection = parent
       .getInterfaces()
       .some(face => face.name === 'Connection');
     // A new row's connection counts none, which its `edges: []` says too.
     if (name === 'totalCount' && isConnection) return 0;
 
-    // A record behind a nullable field or in a list still gets a shape, for a
-    // create that names one to be completed from.
-    const shapes = !isNonNullType(type) || isListType(type.ofType);
-    if (shapes && isObjectType(named) && selections.length > 0) {
-      shapeOnly += 1;
-      objectNeutral(named, merged(selections, named.name), path);
-      shapeOnly -= 1;
-    }
     if (!isNonNullType(type)) return null;
     const inner = type.ofType;
     if (isListType(inner)) return [];
@@ -122,7 +112,6 @@ export function rowDefaultsRenderer(schema, fieldsOf) {
     }
     if (isEnumType(inner)) {
       const decided = ENUM_DEFAULTS[`${parent.name}.${name}`];
-      if (decided === undefined && shapeOnly > 0) return undefined;
       if (decided === undefined) {
         undecided.add(
           `  "${parent.name}.${name}": one of ${inner
@@ -138,7 +127,6 @@ export function rowDefaultsRenderer(schema, fieldsOf) {
     if (isObjectType(inner)) {
       return objectNeutral(inner, merged(selections, inner.name), path);
     }
-    if (shapeOnly > 0) return undefined;
     throw new Error(`${path}: no neutral for non-null ${inner.toString()}`);
   }
 
@@ -150,22 +138,38 @@ export function rowDefaultsRenderer(schema, fieldsOf) {
       const value = neutralOf(type, key, entry, `${path}.${key}`);
       if (value !== undefined) out[key] = value;
     }
-    byType.set(type.name, { ...out, ...byType.get(type.name) });
     return out;
   }
 
-  /** One table's defaults, from its merged root fields. */
-  function defaultsOf(typeName, fields) {
-    byType = new Map();
+  /**
+   * The record a root field resting at null or empty holds once a create
+   * names one: a nullable object, or a list's entry.
+   */
+  function recordOf(parent, { name, selections }, path) {
+    const { type } = parent.getFields()[name];
+    const named = getNamedType(type);
+    const rests = !isNonNullType(type) || isListType(type.ofType);
+    return rests && isObjectType(named) && selections.length > 0
+      ? objectNeutral(named, merged(selections, named.name), path)
+      : undefined;
+  }
+
+  /** One table's defaults, from its merged root fields, with `recordKeys`' records. */
+  function defaultsOf(typeName, fields, recordKeys = []) {
     const type = schema.getType(typeName);
     const row = {};
     for (const [key, entry] of fields) {
       row[key] = neutralOf(type, key, entry, `${typeName}.${key}`);
     }
-    const types = Object.fromEntries(
-      [...byType].sort(([a], [b]) => a.localeCompare(b)),
-    );
-    return { row, byType: types };
+    const records = {};
+    for (const key of recordKeys) {
+      const path = `${typeName}.${key}`;
+      const entry = fields.get(key);
+      const record = entry && recordOf(type, entry, path);
+      if (!record) throw new Error(`${path} holds no record that rests empty`);
+      records[key] = record;
+    }
+    return { row, records };
   }
 
   /** Fails the run while a non-null enum has no decided default. */

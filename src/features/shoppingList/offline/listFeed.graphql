@@ -111,13 +111,7 @@ fragment listFeed_list on ShoppingList {
     id
     user {
       id
-      displayName
-      email
-      profile {
-        id
-        avatar
-        displayName
-      }
+      ...listFeed_owner
     }
     userId
   }
@@ -201,70 +195,7 @@ fragment listFeed_line on ShoppingListItem {
   }
   item {
     id
-    canEdit
-    canSuggest
-    displayUnit {
-      id
-      localizedSymbolForms {
-        one
-        other
-      }
-      name
-      symbol
-    }
-    images {
-      id
-      kind
-      url
-    }
-    imageUrl
-    photos {
-      id
-      credit {
-        license
-        licenseUrl
-        sourceUrl
-        text
-      }
-      isPrimary
-      perspective
-      status
-      url
-      variants {
-        id
-        kind
-        url
-      }
-    }
-    shownNutrition {
-      facts {
-        id
-        addedSugars
-        calcium
-        calories
-        cholesterol
-        dietaryFiber
-        iron
-        potassium
-        protein
-        saturatedFat
-        servingSize
-        servingUnit
-        sodium
-        totalCarbs
-        totalFat
-        totalSugars
-        transFat
-        vitaminD
-      }
-      typicalOf {
-        id
-        name
-        version
-      }
-    }
-    storeDepartment
-    version
+    ...listFeed_lineItem
   }
   itemName
   lastEditedBy {
@@ -330,17 +261,104 @@ fragment listFeed_line on ShoppingListItem {
   }
   unit {
     id
+    ...listFeed_lineUnit
+  }
+  unitName
+  updatedAt
+  version
+}
+
+# A line's catalog item, which a new line reads from the online tier.
+fragment listFeed_lineItem on Item {
+  id
+  canEdit
+  canSuggest
+  displayUnit {
+    id
     localizedSymbolForms {
       one
       other
     }
     name
     symbol
-    type
   }
-  unitName
-  updatedAt
+  images {
+    id
+    kind
+    url
+  }
+  imageUrl
+  photos {
+    id
+    credit {
+      license
+      licenseUrl
+      sourceUrl
+      text
+    }
+    isPrimary
+    perspective
+    status
+    url
+    variants {
+      id
+      kind
+      url
+    }
+  }
+  shownNutrition {
+    facts {
+      id
+      addedSugars
+      calcium
+      calories
+      cholesterol
+      dietaryFiber
+      iron
+      potassium
+      protein
+      saturatedFat
+      servingSize
+      servingUnit
+      sodium
+      totalCarbs
+      totalFat
+      totalSugars
+      transFat
+      vitaminD
+    }
+    typicalOf {
+      id
+      name
+      version
+    }
+  }
+  storeDepartment
   version
+}
+
+# A line's unit, which a new line reads from the online tier.
+fragment listFeed_lineUnit on Unit {
+  id
+  localizedSymbolForms {
+    one
+    other
+  }
+  name
+  symbol
+  type
+}
+
+# A list owner's card, whose profile a new list reads from the online tier.
+fragment listFeed_owner on User {
+  id
+  displayName
+  email
+  profile {
+    id
+    avatar
+    displayName
+  }
 }
 
 # What the device reads of a collaborator row, its status named apart from a

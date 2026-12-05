@@ -12,7 +12,6 @@ import { CatalogRecipesByIngredientsDocument } from '#features/recipes/hooks/use
 import { AddDietaryRestrictionDocument } from '#operations/user/user.generated';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import type { PendingWrite } from '#replica/pendingWrite';
-import { referenceReaderOf } from '#replica/referenceReader';
 import { useStore } from '#store';
 import {
   completeSeed,
@@ -50,7 +49,7 @@ function begun(
       ...inputs,
       ...writes().capture(operationName, variables, {
         given: {},
-        reference: referenceReaderOf(makeCache()),
+        cache: makeCache(),
       }),
     },
   };

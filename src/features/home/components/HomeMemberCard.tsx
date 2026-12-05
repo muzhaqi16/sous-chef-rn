@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useHomeMemberCard } from './useHomeMemberCard';
+import { useMemberRow } from './useMemberRow';
 import { useUser } from '#store/useAppStore';
 import { RowCard } from '#components/atoms/RowCard';
 import type { BadgeContent } from '#components/atoms/Badge';
@@ -35,8 +35,8 @@ interface HomeMemberCardProps {
 
 /**
  * One row per member; a member the viewer may manage opens its settings sheet.
- * Reads its Membership by id (Apollo's cache, or the replica's row), so it
- * re-renders alone when this member changes.
+ * Reads its membership row by id, so it re-renders alone when this member
+ * changes.
  */
 export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
   memberId,
@@ -51,10 +51,10 @@ export const HomeMemberCard: React.FC<HomeMemberCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { data: member, complete } = useHomeMemberCard(memberId);
+  const member = useMemberRow(memberId);
   const ownEmail = useUser()?.email ?? null;
 
-  if (!complete) return null;
+  if (!member) return null;
 
   const roleLabel = formatRole(member.role, t);
   const badge: BadgeContent = { text: roleLabel, variant: 'primary' };

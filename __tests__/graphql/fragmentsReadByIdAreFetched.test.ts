@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
@@ -171,7 +170,7 @@ const stringProperty = (
   return undefined;
 };
 
-const BY_ID_HOOKS = ['useFragment', 'useFragmentList', 'useRowFragment'];
+const BY_ID_HOOKS = ['useFragment', 'useFragmentList'];
 
 /**
  * `useFragment` / `useFragmentList({ fragmentName, from })`: the type comes from
@@ -186,15 +185,7 @@ function byIdReads(
   const reads: ByIdRead[] = [];
   const unreadable: string[] = [];
   const visitNode = (node: ts.Node): void => {
-    // `useRowFragment(table, options)` takes its options second.
-    const options = ts.isCallExpression(node)
-      ? node.arguments[
-          ts.isIdentifier(node.expression) &&
-          node.expression.text === 'useRowFragment'
-            ? 1
-            : 0
-        ]
-      : undefined;
+    const options = ts.isCallExpression(node) ? node.arguments[0] : undefined;
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
@@ -245,10 +236,7 @@ const scans = PRODUCTION_ROOT_DIRS.flatMap(dir =>
 );
 const reads = scans.flatMap(scan => scan.reads);
 // Each helper forwards its caller's options to `useFragment`; each caller is read.
-const FORWARDING_HELPERS = [
-  'src/hooks/apollo/useFragmentList.ts',
-  'src/replica/useRowFragment.ts',
-];
+const FORWARDING_HELPERS = ['src/hooks/apollo/useFragmentList.ts'];
 
 describe('cells read by id', () => {
   it('finds the reads, so the check below is not vacuous', () => {
@@ -295,15 +283,6 @@ describe('cells read by id', () => {
     });
   });
 
-  it('reads a row read through useRowFragment, typed by its fragment', () => {
-    expect(reads).toContainEqual({
-      file: 'src/features/home/components/useHomeMemberCard.ts',
-      hook: 'useRowFragment',
-      fragment: 'HomeMemberCard_member',
-      typename: 'Membership',
-    });
-  });
-
   it('reads only fragments some query selects whole', () => {
     const unfetched = reads
       .filter(read => {
@@ -330,92 +309,5 @@ describe('cells read by id', () => {
     expect(
       selections.some(held => missingFrom(needed, held).length === 0),
     ).toBe(true);
-  });
-});
-
-/** The local replica's scopes (`scripts/lib/replicaScopes.mjs`): each feed's documents and the types its tables hold. */
-function replicaScopes(): { operations: string[]; typenames: string[] }[] {
-  const printed: unknown = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        "import { REPLICA_SCOPES } from './scripts/lib/replicaScopes.mjs'; console.log(JSON.stringify(REPLICA_SCOPES));",
-      ],
-      { cwd: ROOT, encoding: 'utf8' },
-    ),
-  );
-  const strings = (value: unknown): string[] =>
-    Array.isArray(value)
-      ? value.filter((entry): entry is string => typeof entry === 'string')
-      : [];
-  return (Array.isArray(printed) ? printed : []).map((scope: unknown) => {
-    const { operations, tables } = isObject(scope) ? scope : {};
-    return {
-      operations: strings(operations),
-      typenames: (Array.isArray(tables) ? tables : []).flatMap(
-        (table: unknown) =>
-          isObject(table) && typeof table.typename === 'string'
-            ? [table.typename]
-            : [],
-      ),
-    };
-  });
-}
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
-
-/**
- * What a replica table holds of its type: every row its feed's documents
- * answer with, one union member each, merged as the generator merges them.
- */
-const tableHolds = new Map<string, Set<string>>();
-for (const scope of replicaScopes()) {
-  for (const name of scope.operations) {
-    const operation = queries.find(query => query.name?.value === name);
-    if (!operation) throw new Error(`No feed document ${name}`);
-    visit(operation, {
-      InlineFragment(node) {
-        const typename = node.typeCondition?.name.value;
-        if (!typename || !scope.typenames.includes(typename)) return;
-        const held = tableHolds.get(typename) ?? new Set<string>();
-        fieldPaths(node.selectionSet).forEach(p => held.add(p));
-        tableHolds.set(typename, held);
-      },
-    });
-  }
-}
-
-// The hooks that answer a fragment out of a replica row, not Apollo's cache.
-const REPLICA_HOOKS = ['useRowFragment'];
-
-describe('reads the local replica answers are held by its tables', () => {
-  const replicaReads = reads.filter(read => REPLICA_HOOKS.includes(read.hook));
-
-  it('finds the replica reads and their tables, so the check is not vacuous', () => {
-    expect(replicaReads.length).toBeGreaterThanOrEqual(1);
-    expect(tableHolds.get('ShoppingListItem')?.size).toBeGreaterThan(20);
-  });
-
-  it('serves only fragments a table holds whole', () => {
-    const unheld = replicaReads.flatMap(read => {
-      const held = tableHolds.get(read.typename);
-      const missing = held
-        ? missingFrom(pathsOf(read.fragment), held)
-        : ['(no table holds the type)'];
-      return missing.map(field => `${read.fragment}${field} (${read.file})`);
-    });
-    expect(unheld).toEqual([]);
-  });
-
-  it('reports a field no table holds', () => {
-    const needed = new Set([
-      ...pathsOf('HomeMemberCard_member'),
-      '.heldNowhere',
-    ]);
-    const held = tableHolds.get('Membership') ?? new Set<string>();
-    expect(missingFrom(needed, held)).toEqual(['.heldNowhere']);
   });
 });

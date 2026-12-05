@@ -1,6 +1,5 @@
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
-import { referenceReaderOf } from '#replica/referenceReader';
 import { ExpiryKind, StorageType } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
@@ -37,7 +36,7 @@ const held: RowRead = {
 const stackOf = (row: Omit<LocalPantryItem, 'pantryId'>, cache = makeCache()) =>
   completeLocalStack(
     held,
-    referenceReaderOf(cache),
+    cache,
     'row-1',
     { pantryId: 'pantry-1', ...row },
     NOW,

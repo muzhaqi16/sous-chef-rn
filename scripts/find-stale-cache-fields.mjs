@@ -33,7 +33,6 @@ import {
 } from './lib/graphqlDocuments.mjs';
 import { readersDirOf, staleReadersFiles } from './lib/readersFragments.mjs';
 import { REPLICA_SCOPES } from './lib/replicaScopes.mjs';
-import { rowReadFragments } from './lib/rowReads.mjs';
 
 /** Fields whose value is derived from other rows; listed first in the report. */
 const DERIVED =
@@ -53,10 +52,7 @@ const { REMOVAL } = createRequire(import.meta.url)('./lib/removalField.js');
 const roots = documentRoots();
 const [coreRoot] = roots;
 const schema = loadSchema('find-stale-cache-fields');
-const documents = {
-  ...loadDocuments(roots),
-  rowReads: rowReadFragments(roots),
-};
+const documents = loadDocuments(roots);
 const REPLICA_TYPES = new Set(
   REPLICA_SCOPES.flatMap(scope => scope.tables.map(table => table.typename)),
 );

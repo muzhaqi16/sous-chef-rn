@@ -90,11 +90,11 @@ type CompletedCheckIn = {
  */
 const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
   captures: ['stackRows'],
-  capture: (read, _variables, { given: { lines = [], now }, reference }) => ({
+  capture: (read, _variables, { given: { lines = [], now }, cache }) => ({
     stackRows: now
       ? lines.flatMap(({ stack }) =>
           stack && !stack.joined
-            ? [completeLocalStack(read, reference, stack.id, stack.row, now)]
+            ? [completeLocalStack(read, cache, stack.id, stack.row, now)]
             : [],
         )
       : [],

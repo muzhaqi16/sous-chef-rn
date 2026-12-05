@@ -2,13 +2,14 @@
  * What each home write changes on the device's rows: a home, its creator's
  * membership, and the account's default home.
  */
+import type { ApolloCache } from '@apollo/client';
 import type { CreateHomeInput } from '#graphql/generated/schemaTypes';
 import type { HomeCreator } from '#features/home/cache/optimisticHome';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
 } from '#apollo/pendingWrites/defineRowWrite';
-import type { ReferenceReader } from '#replica/pendingWrite';
+import { cachedRecord } from '#replica/cachedRecord';
 import {
   HOME_DEFAULTS,
   HOME_MEMBERSHIP_DEFAULTS,
@@ -24,10 +25,7 @@ import {
 import { UpdateHomeDocument } from '#operations/home/home.generated';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import type { RowMutator } from '#replica/rowWrites';
-import {
-  Home_MembershipRowFragmentDoc,
-  Home_RowFragmentDoc,
-} from '../cache/home.generated';
+import { HomeReplica_MemberUserFragmentDoc } from './homeReplica.generated';
 import { placeholderMembershipId } from '../cache/optimisticHome';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
@@ -73,23 +71,37 @@ type CompletedHome = {
  * table's default.
  */
 function completeHome(
-  reference: ReferenceReader,
+  cache: ApolloCache,
   { home, creator, now }: Partial<CreateHomeInputs>,
 ): CompletedHome {
   // With no identity there is no owner: the home waits for its answer.
   if (!home || !creator || !now) return {};
-  const membership = reference.complete({
-    fragment: Home_MembershipRowFragmentDoc,
-    fragmentName: 'home_membershipRow',
-    defaults: HOME_MEMBERSHIP_DEFAULTS,
-    known: {
-      __typename: 'Membership',
+  const { fields: memberFields } = HOME_MEMBERSHIP_DEFAULTS;
+  const displayName = creator.displayName ?? null;
+  return {
+    homeRow: {
+      ...HOME_DEFAULTS.fields,
+      id: home.id,
+      name: home.name,
+      description: home.description ?? null,
+      timezone: home.timezone ?? null,
+      currency: home.currency ?? null,
+      isPublic: home.isPublic ?? false,
+      maxMembers: home.maxMembers ?? null,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+      // A new home has no member sharing dietary needs yet.
+      dietaryNeeds: [],
+    },
+    memberRow: {
+      ...memberFields,
       id: placeholderMembershipId(home.id),
       homeId: home.id,
       userId: creator.id,
       role: MembershipRole.Owner,
       status: MembershipStatus.Active,
-      displayName: creator.displayName ?? null,
+      displayName,
       canManageHome: true,
       canViewPantry: true,
       canEditPantry: true,
@@ -97,40 +109,19 @@ function completeHome(
       canRemoveItems: true,
       canInviteOthers: true,
       user: {
-        __typename: 'User',
-        id: creator.id,
-        email: creator.email ?? null,
-        displayName: creator.displayName ?? null,
+        ...cachedRecord(cache, HomeReplica_MemberUserFragmentDoc, {
+          ...memberFields.user,
+          id: creator.id,
+        }),
+        displayName,
       },
     },
-  });
-  const completed = reference.complete({
-    fragment: Home_RowFragmentDoc,
-    fragmentName: 'home_row',
-    defaults: HOME_DEFAULTS,
-    known: {
-      __typename: 'Home',
-      id: home.id,
-      name: home.name,
-      description: home.description ?? null,
-      timezone: home.timezone ?? null,
-      currency: home.currency ?? null,
-      isPublic: home.isPublic ?? false,
-      allowJoinCode: home.allowJoinCode ?? false,
-      maxMembers: home.maxMembers ?? null,
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-    },
-  });
-  // A new home has no member sharing dietary needs yet.
-  return { homeRow: { ...completed, dietaryNeeds: [] }, memberRow: membership };
+  };
 }
 
 const createHomeRows: RowMutator<CreateHomeInputs & CompletedHome> = {
   captures: ['homeRow', 'memberRow'],
-  capture: (_read, _variables, { given, reference }) =>
-    completeHome(reference, given),
+  capture: (_read, _variables, { given, cache }) => completeHome(cache, given),
   apply: (edit, { inputs: { homeRow, memberRow } }) => {
     if (!homeRow || !memberRow) return;
     if (!edit.read(HOME_TABLE, homeRow.id)) edit.put(HOME_TABLE, homeRow);

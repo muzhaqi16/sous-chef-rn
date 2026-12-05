@@ -11,7 +11,8 @@
  * type counting only where that type's row is held. `derived` names the
  * per-viewer fields its rows answer, which no cached document selects.
  * `serverMade` marks a type only the server creates, which gets no create
- * defaults.
+ * defaults. `records` names the fields resting at null or empty where a
+ * create names a record, which its defaults give a neutral one.
  */
 export const REPLICA_SCOPES = [
   {
@@ -28,6 +29,7 @@ export const REPLICA_SCOPES = [
         rowType: 'ShoppingListRow',
         lifted: [],
         indexes: [],
+        records: ['home', 'ownerships'],
       },
       {
         table: 'shopping_list_item',
@@ -39,6 +41,7 @@ export const REPLICA_SCOPES = [
           { name: 'isPurchased', path: ['purchaseInfo', 'isPurchased'] },
         ],
         indexes: [['listId', 'isPurchased', 'sortOrder']],
+        records: ['item', 'unit'],
       },
       {
         table: 'shopping_list_collaborator',
@@ -82,6 +85,7 @@ export const REPLICA_SCOPES = [
         rowType: 'StorageLocationRow',
         lifted: [],
         indexes: [['homeId']],
+        records: ['parentLocation'],
       },
     ],
   },
@@ -109,6 +113,7 @@ export const REPLICA_SCOPES = [
           { name: 'storageLocationId', path: ['storageLocation', 'id'] },
         ],
         indexes: [['pantryId', 'storageLocationId']],
+        records: ['brand', 'netWeightUnit', 'portionUnit', 'storageLocation'],
       },
       {
         table: 'pantry_item_batch',

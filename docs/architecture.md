@@ -422,7 +422,7 @@ carries, and Apollo for the rest. Otherwise Zustand owns it.**
 | ------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------ |
 | Owns         | Lists, pantries, homes, meal plans and templates, the account and its notifications | Recipes, stores, search and other online reads    | Selected home/pantry/list, preferences, auth session, network status, UI flags |
 | Persisted to | Encrypted SQLite, filled by the change feed                                         | MMKV via `cache.extract()` / `cache.restore()`    | MMKV via `zustandStorage` (tokens go to Keychain)                              |
-| Read with    | A feature's row read hooks (`useTableRead`), returning generated row types          | `useQuery` / `useFragment` / `cache.readFragment` | Named hooks from `#store/useAppStore`                                          |
+| Read with    | `useRow` / `useRows` / `heldRow`, or Drizzle via `rowDb`: row types, whole          | `useQuery` / `useFragment` / `cache.readFragment` | Named hooks from `#store/useAppStore`                                          |
 
 Notifications are the worked example of that rule. The feed, each row's
 read-state and the unread count are server state, so they are the account's
@@ -526,8 +526,9 @@ rules report nothing without it.
 
 `dataMasking: true` is on globally. Each component or hook owns its fragment
 (`<Consumer>_<entity>`), screens compose children's fragments by spread, and
-queries spread the screen fragment. Components materialize data through
-`useFragment` rather than receiving deep prop trees.
+queries spread the screen fragment. Components materialize Apollo-cached
+data through `useFragment` rather than receiving deep prop trees; a row the
+device holds is read as its row type, never through a fragment.
 
 One rule worth internalizing: **any selection set on a type that has an `id`
 must select it directly** — spreading a fragment that selects it is not enough.
@@ -627,8 +628,9 @@ completion is the queue's null result, which would visibly revert the change
 while it sits queued.
 
 Because there's no refetch to paper over gaps offline, **a created row is
-complete**: every column from what the create knows, else an online answer,
-else its table's default, and its answer states every column it lands
+complete**, built as its table's row type: every column from what the create
+knows, else an online answer, else its table's default, and its answer states
+every column it lands
 (`__tests__/apollo/optimisticEntityCompleteness.test.ts`).
 
 **3. Subscriptions.** `graphql-ws` pushes changes from other members of a shared

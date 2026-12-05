@@ -23,13 +23,11 @@ import {
   defineRowWrite,
   type RegisteredRowWrite,
 } from '#apollo/pendingWrites/defineRowWrite';
-import type { ReferenceReader } from '#replica/pendingWrite';
 import {
   STORAGE_LOCATION_DEFAULTS,
   STORAGE_LOCATION_TABLE,
   type StorageLocationFields,
 } from '#entities/home/homeRows.generated';
-import { StorageLocations_RowFragmentDoc } from '#entities/storageLocation/storageLocations.generated';
 import { columnFieldsOf } from '#replica/rowTables';
 import type { RowKey, RowMutator, RowRead } from '#replica/rowWrites';
 import {
@@ -272,45 +270,40 @@ type CompletedLocation = { locationRow?: StorageLocationFields };
 
 /**
  * A new location, complete until the server answers: what the create knows,
- * else what the online tier holds, else the table's default, in its home.
+ * else the table's default, in its home.
  */
-function completeLocation(
-  reference: ReferenceReader,
-  { location, homeId }: Partial<CreateLocationInputs>,
-): CompletedLocation {
+function completeLocation({
+  location,
+  homeId,
+}: Partial<CreateLocationInputs>): CompletedLocation {
   if (!location || !homeId) return {};
+  const { fields, records } = STORAGE_LOCATION_DEFAULTS;
   return {
-    locationRow: reference.complete({
-      fragment: StorageLocations_RowFragmentDoc,
-      fragmentName: 'storageLocations_row',
-      defaults: STORAGE_LOCATION_DEFAULTS,
-      known: {
-        __typename: 'StorageLocation',
-        id: location.id,
-        homeId,
-        name: location.name,
-        type: location.type,
-        color: location.color ?? null,
-        temperature: location.temperature ?? null,
-        description: location.description ?? null,
-        isClimateControlled: location.isClimateControlled ?? false,
-        capacity: location.capacity ?? null,
-        capacityUnit: location.capacityUnit ?? null,
-        sortOrder: location.sortOrder ?? 0,
-        isDefault: location.isDefault ?? false,
-        parentLocation: location.parentLocationId
-          ? { __typename: 'StorageLocation', id: location.parentLocationId }
-          : null,
-      },
-    }),
+    locationRow: {
+      ...fields,
+      id: location.id,
+      homeId,
+      name: location.name,
+      type: location.type,
+      color: location.color ?? null,
+      temperature: location.temperature ?? null,
+      description: location.description ?? null,
+      isClimateControlled: location.isClimateControlled ?? false,
+      capacity: location.capacity ?? null,
+      capacityUnit: location.capacityUnit ?? null,
+      sortOrder: location.sortOrder ?? 0,
+      isDefault: location.isDefault ?? false,
+      parentLocation: location.parentLocationId
+        ? { ...records.parentLocation, id: location.parentLocationId }
+        : null,
+    },
   };
 }
 
 const createLocationRows: RowMutator<CreateLocationInputs & CompletedLocation> =
   {
     captures: ['locationRow'],
-    capture: (_read, _variables, { given, reference }) =>
-      completeLocation(reference, given),
+    capture: (_read, _variables, { given }) => completeLocation(given),
     apply: (edit, { inputs: { locationRow } }) => {
       if (locationRow && !edit.read(STORAGE_LOCATION_TABLE, locationRow.id)) {
         edit.put(STORAGE_LOCATION_TABLE, locationRow);

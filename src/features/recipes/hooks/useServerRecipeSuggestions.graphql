@@ -41,10 +41,3 @@ query RecipeSuggestions(
     }
   }
 }
-
-# An expiring stack's name, as the pantry's row holds it.
-fragment useServerRecipeSuggestions_pantryItem on PantryItem {
-  version
-  id
-  itemName
-}

@@ -57,9 +57,8 @@ export function useHomeDetailManagement(homeId: string) {
   const changeRole = (membershipId: string, role: MembershipRole) =>
     updateMembership(membershipId, { role });
 
-  // Toggle a single membership permission override. updateMembership returns the
-  // updated member (HomeMemberCard_member), so Apollo normalizes it and the
-  // toggle reflects the server state.
+  // Toggle a single membership permission override; the membership's row
+  // takes the server's state from the feed.
   const updateMemberPermission = (
     membershipId: string,
     permission: MembershipPermissionKey,

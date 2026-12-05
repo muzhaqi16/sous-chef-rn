@@ -1,6 +1,5 @@
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
-import { referenceReaderOf } from '#replica/referenceReader';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
@@ -61,7 +60,7 @@ function begun(
       ...inputs,
       ...writes().capture(operationName, variables, {
         given: {},
-        reference: referenceReaderOf(makeCache()),
+        cache: makeCache(),
       }),
     },
   };

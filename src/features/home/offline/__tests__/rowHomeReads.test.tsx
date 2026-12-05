@@ -24,7 +24,7 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { useHomeCard } from '../../components/useHomeCard';
-import { useHomeMemberCard } from '../../components/useHomeMemberCard';
+import { useMemberRow } from '../../components/useMemberRow';
 import { useHomeDietaryNeedsRead } from '../../hooks/useHomeDietaryNeedsRead';
 import { HomeInviteSurfaceDocument } from '../../components/useHomeInviteSurface.generated';
 import { useHomeDetailRead } from '../../screens/useHomeDetailRead';
@@ -263,12 +263,11 @@ it('reads a home the reach leaves out as not found', () => {
 });
 
 it("reads a member's card by id from the row, with no email", () => {
-  const { result } = renderHookWithApollo(() => useHomeMemberCard('m-2'), {
+  const { result } = renderHookWithApollo(() => useMemberRow('m-2'), {
     operationMocks: [],
   });
 
-  expect(result.current.complete).toBe(true);
-  expect(result.current.data).toMatchObject({
+  expect(result.current).toMatchObject({
     id: 'm-2',
     role: MembershipRole.Member,
     user: { id: 'user-2', displayName: 'Sam' },

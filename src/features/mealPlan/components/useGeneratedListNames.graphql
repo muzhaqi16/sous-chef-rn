@@ -1,6 +1,0 @@
-# A list a plan generated, named from its row.
-fragment useGeneratedListNames_shoppingList on ShoppingList {
-  version
-  id
-  name
-}

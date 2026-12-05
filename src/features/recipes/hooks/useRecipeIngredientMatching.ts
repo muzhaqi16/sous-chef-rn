@@ -28,12 +28,11 @@ import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { inTrackingUnit } from '#entities/pantryItem/stock';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { readRowFragment } from '#replica/useRowFragment';
 import {
-  UseRecipeIngredientMatching_PantryItemFragmentDoc,
-  type UseRecipeIngredientMatching_PantryItemFragment,
-} from './useRecipeIngredientMatching.generated';
+  PANTRY_ITEM_TABLE,
+  type PantryItemRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import { heldRow } from '#replica/useRow';
 import { flexibleQuantityValue } from '#domain/stockAmount';
 import type {
   CookDrawInputs,
@@ -110,19 +109,13 @@ export const refusalEndsCook = (
   plannedMeal: PlannedMeal | null | undefined,
 ): boolean => !!plannedMeal && failure.code === MEAL_ALREADY_COOKED;
 
-export type PantryStackOption = UseRecipeIngredientMatching_PantryItemFragment;
+export type PantryStackOption = PantryItemRow;
 
 /** A stack an answer names, as the pantry's row holds it; null while not held. */
 const heldStack = (
   stack: { id: string } | null | undefined,
 ): PantryStackOption | null =>
-  stack
-    ? readRowFragment(PANTRY_ITEM_TABLE, {
-        fragment: UseRecipeIngredientMatching_PantryItemFragmentDoc,
-        fragmentName: 'useRecipeIngredientMatching_pantryItem',
-        id: stack.id,
-      })
-    : null;
+  stack ? heldRow(PANTRY_ITEM_TABLE, stack.id) : null;
 
 type SubstituteOptionData = NonNullable<
   RecipeSubstitutesQuery['recipe']
