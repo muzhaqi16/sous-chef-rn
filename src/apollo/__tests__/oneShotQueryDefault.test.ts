@@ -31,8 +31,6 @@ const walk = (dir: string, out: string[] = []): string[] => {
 const NETWORK_ONLY_CALLERS: Record<string, string> = {
   'hooks/utils/fetchPage.ts':
     'a page is never answered from the list the cache already merged',
-  'features/mealPlan/hooks/useGenerateShoppingList.ts':
-    'picks up ingredient links a server job wrote after the plan was cached',
   'services/biometric/deviceCredential.ts':
     'device credentials must not be read stale',
   'apollo/offlineQueue/queueManager.ts':
