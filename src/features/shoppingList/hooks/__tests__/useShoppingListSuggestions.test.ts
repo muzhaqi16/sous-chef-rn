@@ -264,8 +264,11 @@ describe('useShoppingListSuggestions over held dismissals', () => {
   };
 
   const shown = (view: Awaited<ReturnType<typeof render>>) => {
-    const { recentlyDeleted, frequentlyAdded, popular } =
-      view.result.current.grouped;
+    const {
+      recentlyDeleted = [],
+      frequentlyAdded = [],
+      popular = [],
+    } = view.result.current.grouped;
     return [...recentlyDeleted, ...frequentlyAdded, ...popular].map(
       ({ itemId }) => itemId,
     );
