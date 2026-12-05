@@ -216,8 +216,7 @@ and writing one starts from the mutation's selection. `CreateMealTemplateItem` a
 its `commit` writes the row; `DeleteRecipeFolder` answers a name and a count, so its `commit` repeats
 `apply`. A removal answered "not found" counts as applied: `commit` runs with the refusal member as its
 data, so `appliedPayload(data)` is null there and the write settles its own counts. An `evict` in a
-layer does not reach the root, so `apply` hides a row with `hideEntity`
-(`src/apollo/utils/writeLocalEntity.ts`), and `commit` is what removes it.
+layer does not reach the root, so `commit` is what removes a row.
 
 **The fence.** A request sent after a mutation's response sees its write, so only a read already in
 flight at the confirm can hold state from before it. `confirm` waits for those reads (`ReadFence`,
