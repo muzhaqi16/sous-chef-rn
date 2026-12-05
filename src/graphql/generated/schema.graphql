@@ -10316,7 +10316,10 @@ type Mutation {
     """The list and whether it is public"""
     input: ShareShoppingListInput!
   ): ShareShoppingListResult!
-  """Toggle a helpful vote on a recipe review."""
+  """
+  Set the caller's helpful vote on another person's review to the value sent.
+  A replay of a review deleted meanwhile is refused as not found.
+  """
   toggleReviewHelpful(
     """The review and the vote"""
     input: ToggleReviewHelpfulInput!
@@ -10992,6 +10995,8 @@ type NotificationPreferences {
   list being completed. Off by default.
   """
   shoppingListUpdates: Boolean!
+  """The account these preferences belong to"""
+  user: User!
   """ID of the user these preferences belong to"""
   userId: ID!
   """
@@ -15541,16 +15546,24 @@ type RecipeReview {
   id: ID!
   """The rating, 1 to 5 stars"""
   rating: Int!
+  """The recipe reviewed"""
+  recipeId: ID!
   """When the review was last edited"""
   updatedAt: DateTime!
   """
   Null when the author's account was permanently deleted. The rating still counts toward the recipe's totals.
   """
   user: User
+  """The reviewer's id; null once their account was permanently deleted"""
+  userId: ID
   """
   Whether the reviewer has logged cooking the recipe (markRecipeAsCooked), at any time before or after reviewing it
   """
   verified: Boolean!
+  """
+  Revision number of the review, increased by each edit. Send it with updateRecipeReview.
+  """
+  version: Int!
   """
   Whether the requesting user has an active helpful vote on this review.
   False for an anonymous viewer.
@@ -16550,8 +16563,16 @@ enum RestrictionSeverity {
 
 """A user's helpful vote on a recipe review."""
 type ReviewHelpful {
-  """The vote's unique identifier"""
+  """
+  The vote's key, which a client computes: `user:` + the voter's id + `:` + the
+  review's id. Example: `user:tz4a98xxat96iws9zmbrgj3a:r5v1e9w0x2y3z4a8b7c6d1e0`.
+  A vote whose voter's account was permanently deleted has an id that names no account.
+  """
   id: ID!
+  """True when the vote is helpful; false when the voter withdrew it"""
+  isHelpful: Boolean!
+  """The review voted on"""
+  reviewId: ID!
   """
   Null when the voter's account was permanently deleted. The vote still counts toward the review's helpful total.
   """
@@ -18540,7 +18561,7 @@ input SyncChangesInput {
 }
 
 """A row a sync page can carry."""
-union SyncEntity = BrandList | BrandListEntry | DietaryRestriction | DismissedSuggestion | Home | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | Pantry | PantryItem | PantryItemBatch | Recipe | RecipeIngredient | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation | Store | User | UsualStore
+union SyncEntity = BrandList | BrandListEntry | DietaryRestriction | DismissedSuggestion | Home | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | Pantry | PantryItem | PantryItemBatch | Recipe | RecipeIngredient | RecipeReview | ReviewHelpful | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation | Store | User | UsualStore
 
 """What changed in one scope since a cursor."""
 type SyncPage {
@@ -18701,14 +18722,18 @@ enum SyncScopeKind {
   MEAL_TEMPLATE
   """One pantry, with its stacks and their batches"""
   PANTRY
+  """
+  One recipe, with its ingredients and every review of it. Its author reaches
+  it whatever its status; a person who saved it reaches it while it is published.
+  """
+  RECIPE
   """One shopping list, with its collaborators and its items"""
   SHOPPING_LIST
   """
   One account, the caller's own: the user with its profile, settings,
   notification preferences and dietary profile, then its dietary restrictions,
-  brand lists and their entries, notifications, own recipes and their
-  ingredients, saved recipes, the stores and usual stores it owns, and its
-  dismissed suggestions
+  brand lists and their entries, notifications, saved recipes, the stores and
+  usual stores it owns, its dismissed suggestions, and its helpful votes
   """
   USER
 }
@@ -18821,6 +18846,10 @@ scalar TimeZone @specifiedBy(url: "https://www.iana.org/time-zones")
 input ToggleReviewHelpfulInput {
   """The review to vote on; one the caller wrote is refused"""
   id: ID!
+  """
+  A CUID2 minted per write for an offline queue: a resend under a spent key writes nothing, so it never undoes a later write
+  """
+  idempotencyKey: ID
   """
   True casts the caller's helpful vote, false withdraws it; sending the vote as it stands changes nothing
   """
@@ -20517,17 +20546,28 @@ input UpdateRecipeReviewInput {
   comment: String
   """The review to update"""
   id: ID!
+  """
+  A CUID2 minted per edit for an offline queue: a resend under a spent key writes nothing and answers the review as it stands with converged true, whatever version it names
+  """
+  idempotencyKey: ID
   """The rating to set, a whole number from 1 to 5; null is refused"""
   rating: Int
+  """The version read; a newer one refuses the update (VERSION_CONFLICT)."""
+  version: Int!
 }
 
 """What the updateRecipeReview mutation returns when it succeeds"""
 type UpdateRecipeReviewPayload {
   """
+  True when this call was a replay of a write already applied: it wrote nothing,
+  and this payload is read as it stands now.
+  """
+  converged: Boolean!
+  """
   The reviewed recipe, its rating totals counting the edit; null when the caller cannot see it
   """
   recipe: Recipe
-  """The review as updated"""
+  """The review as it stands after the update"""
   recipeReview: RecipeReview!
 }
 
@@ -21394,6 +21434,8 @@ type UserProfile {
   profileVisibility: ProfileVisibility!
   """When the profile was last written"""
   updatedAt: DateTime!
+  """The account the profile belongs to, as it reads with this profile"""
+  user: User!
   """The account the profile belongs to"""
   userId: ID!
   """
