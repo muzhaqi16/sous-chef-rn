@@ -51,15 +51,20 @@ export function useRecipeHeaderActions(
   } = detail;
   const busy = saving || updatingFolderTags;
 
-  const isInFavorites = isSaved && savedFolder === 'Favorites';
-  const isInOtherFolder =
-    isSaved && !!savedFolder && savedFolder !== 'Favorites';
-  const showHeartIcon = !isSaved || isInFavorites || !savedFolder;
-  const showFolderIcon = !isSaved || isInOtherFolder || !savedFolder;
-
   // A catalog recipe has no author, so nobody owns it and it offers a fork,
   // once fetched: a fork of a stub copies only its name and image.
   const isOwner = !!user && backendRecipe?.createdBy?.id === user.id;
+
+  // The server saves only the person's own recipe or a published one, so a
+  // housemate's draft, opened from a shared plan, offers no save.
+  const savable =
+    isSaved || isOwner || displayData?.status === RecipeStatus.Published;
+  const isInFavorites = isSaved && savedFolder === 'Favorites';
+  const isInOtherFolder =
+    isSaved && !!savedFolder && savedFolder !== 'Favorites';
+  const showHeartIcon = savable && (!isSaved || isInFavorites || !savedFolder);
+  const showFolderIcon =
+    savable && (!isSaved || isInOtherFolder || !savedFolder);
   const canFork =
     !!backendRecipe && !isOwner && displayData?.details === 'complete';
   // Another user's recipe only: a catalog recipe has no author to report.
