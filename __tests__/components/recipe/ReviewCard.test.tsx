@@ -14,6 +14,7 @@ const makeReview = (
 ): RecipeReviewFragment => ({
   __typename: 'RecipeReview',
   id: 'r1',
+  version: 1,
   rating: 4,
   comment: 'Great recipe!',
   helpful: 2,

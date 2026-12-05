@@ -40,6 +40,7 @@ fragment RecipeIngredientFragment on RecipeIngredient {
 # with this shape, and useRecipeReviews materializes the canonical shape for
 # sort/filter and helpful-vote checks. Stays shared.
 fragment RecipeReviewFragment on RecipeReview {
+  version
   id
   rating
   comment

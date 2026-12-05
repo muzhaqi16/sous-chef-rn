@@ -7,6 +7,7 @@ mutation CreateRecipeReview($input: CreateRecipeReviewInput!) {
     __typename
     ... on CreateRecipeReviewPayload {
       recipeReview {
+        version
         id
         ...RecipeReviewReaders
         ...RecipeReviewFragment
@@ -38,6 +39,7 @@ mutation UpdateRecipeReview($input: UpdateRecipeReviewInput!) {
     __typename
     ... on UpdateRecipeReviewPayload {
       recipeReview {
+        version
         id
         ...RecipeReviewReaders
         ...RecipeReviewFragment

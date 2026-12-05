@@ -20,6 +20,7 @@ query GetRecipeReviews($id: ID!) {
     reviewsConnection {
       edges {
         node {
+          version
           id
           ...RecipeReviewFragment
         }

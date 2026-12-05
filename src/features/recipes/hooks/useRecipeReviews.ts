@@ -172,8 +172,9 @@ export function useRecipeReviews({
     if (!settled.failure) toastService.success(t('recipes.reviewSubmitted'));
   };
 
+  // The version shown is the lock: an edit made over a newer one is refused.
   const updateReview = async (
-    id: string,
+    { id, version }: Pick<RecipeReviewFragment, 'id' | 'version'>,
     input: { rating?: number; comment?: string },
   ) => {
     const settled = await settleMutation(
@@ -182,6 +183,7 @@ export function useRecipeReviews({
           variables: {
             input: {
               id,
+              version,
               rating: input.rating,
               comment: input.comment,
             },

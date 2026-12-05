@@ -608,6 +608,7 @@ describe('useRecipeReviews', () => {
         },
       };
       const cache = seededCache();
+      const update = recordMock(UpdateRecipeReviewDocument, { data });
       const { result } = renderHookWithApollo(
         () =>
           useRecipeReviews({
@@ -616,19 +617,21 @@ describe('useRecipeReviews', () => {
           }),
         {
           cache,
-          operationMocks: [
-            buildGetRecipeReviewsMock(),
-            recordMock(UpdateRecipeReviewDocument, { data }).mock,
-          ],
+          operationMocks: [buildGetRecipeReviewsMock(), update.mock],
         },
       );
       await drainTimers();
       expect(result.current.state.reviews).toHaveLength(2);
+      const own = result.current.state.userReview!;
 
       await drained(() =>
-        result.current.actions.updateReview('rev-2', { rating: 5 }),
+        result.current.actions.updateReview(own, { rating: 5 }),
       );
 
+      // The version shown is sent as the lock.
+      expect(update.fired[0]).toMatchObject({
+        input: { id: 'rev-2', version: own.version },
+      });
       expect(aggregatesIn(cache)).toMatchObject({
         rating4Count: 0,
         rating5Count: 2,

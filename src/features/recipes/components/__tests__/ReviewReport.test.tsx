@@ -30,6 +30,7 @@ const VIEWER = {
 const review = (id: string, authorId: string | null): RecipeReviewFragment => ({
   __typename: 'RecipeReview',
   id,
+  version: 1,
   rating: 4,
   comment: 'Too salty',
   helpful: 0,

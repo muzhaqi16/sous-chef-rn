@@ -36,7 +36,7 @@ interface ReviewSectionProps {
   isOwnRecipe: boolean;
   createReview: (rating: number, comment?: string) => Promise<void>;
   updateReview: (
-    id: string,
+    review: Pick<RecipeReviewFragment, 'id' | 'version'>,
     input: { rating?: number; comment?: string },
   ) => Promise<void>;
   deleteReview: (id: string) => Promise<void>;
@@ -78,7 +78,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
 
   const handleSubmit = async (rating: number, comment?: string) => {
     if (hasReviewed && userReview) {
-      await updateReview(userReview.id, { rating, comment });
+      await updateReview(userReview, { rating, comment });
     } else {
       await createReview(rating, comment);
     }

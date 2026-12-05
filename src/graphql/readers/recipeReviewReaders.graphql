@@ -17,5 +17,6 @@ fragment RecipeReviewReaders on RecipeReview {
     }
   }
   verified
+  version
   viewerHasVotedHelpful
 }
