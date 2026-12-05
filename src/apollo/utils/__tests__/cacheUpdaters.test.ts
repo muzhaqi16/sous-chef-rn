@@ -3,7 +3,6 @@ import { makeCache } from '#apollo/cache';
 import {
   createAddToParentConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
-  skipUnmatchedFilterVariants,
   safeEvict,
   safeEvictMany,
 } from '../cacheUpdaters';
@@ -558,113 +557,6 @@ describe('createRemoveFromParentConnectionUpdater', () => {
 
     expect(remove(cache, 'p-1', 'pi-1')).toBe(true);
     expect(remove(cache, 'p-1', 'pi-9')).toBe(false);
-  });
-});
-
-describe('skipUnmatchedFilterVariants', () => {
-  const skip = skipUnmatchedFilterVariants({ category: 'DINNER' });
-
-  it('writes into the unfiltered variant', () => {
-    expect(skip('recipesConnection')).toBe(false);
-    expect(skip('recipesConnection({})')).toBe(false);
-  });
-
-  it('treats empty filter values as unfiltered', () => {
-    expect(
-      skip('recipesConnection({"filters":{"category":null,"search":""}})'),
-    ).toBe(false);
-    expect(skip('recipesConnection({"filters":{"tags":[]}})')).toBe(false);
-  });
-
-  it('writes into a filtered variant the entity matches', () => {
-    expect(skip('recipesConnection({"filters":{"category":"DINNER"}})')).toBe(
-      false,
-    );
-  });
-
-  // The bug this exists for: a cache.modify fans out across every keyArgs
-  // variant, so a DINNER entity was landing in the BREAKFAST list.
-  it('skips a filtered variant the entity does not match', () => {
-    expect(
-      skip('recipesConnection({"filters":{"category":"BREAKFAST"}})'),
-    ).toBe(true);
-  });
-
-  // Replicating the server's search matching client-side is how a cache write
-  // starts disagreeing with the next read.
-  it('skips any filter it cannot evaluate', () => {
-    expect(skip('recipesConnection({"filters":{"search":"pasta"}})')).toBe(
-      true,
-    );
-    expect(skip('recipesConnection({"filters":{"minDuration":3}})')).toBe(true);
-    expect(
-      skip(
-        'recipesConnection({"filters":{"category":"DINNER","search":"pasta"}})',
-      ),
-    ).toBe(true);
-  });
-
-  it('skips when the args cannot be parsed', () => {
-    expect(skip('recipesConnection({not json)')).toBe(true);
-    expect(skip('recipesConnection:{not json')).toBe(true);
-  });
-
-  // An array-`keyArgs` field is written in the COLON form. A guard that only
-  // finds `(` never skips a real variant.
-  it('reads the colon form an array-keyArgs field is stored under', () => {
-    expect(skip('recipesConnection:{"filters":{"category":"DINNER"}}')).toBe(
-      false,
-    );
-    expect(skip('recipesConnection:{"filters":{"category":"BREAKFAST"}}')).toBe(
-      true,
-    );
-    expect(skip('recipesConnection:{"filters":{"search":"pasta"}}')).toBe(true);
-    expect(skip('recipesConnection:{"filters":{}}')).toBe(false);
-  });
-
-  it('sees the storeFieldName Apollo writes for a real keyArgs field', () => {
-    const cache = makeCache();
-    seedQuery(cache, {
-      query: gql`
-        query FilterVariantProbe($filters: ItemFilters) {
-          items(filters: $filters) {
-            totalCount
-            edges {
-              node {
-                id
-              }
-            }
-          }
-        }
-      `,
-      variables: { filters: { hasParent: true } },
-      data: {
-        items: {
-          __typename: 'ItemConnection',
-          totalCount: 0,
-          edges: [],
-        },
-      },
-    });
-
-    const seen: string[] = [];
-    cache.modify({
-      fields: {
-        items(existing, { storeFieldName }) {
-          seen.push(storeFieldName);
-          return existing;
-        },
-      },
-    });
-
-    const [storeFieldName] = seen;
-    expect(storeFieldName).toMatch(/^items:\{/);
-    expect(
-      skipUnmatchedFilterVariants({ hasParent: true })(storeFieldName!),
-    ).toBe(false);
-    expect(
-      skipUnmatchedFilterVariants({ hasParent: false })(storeFieldName!),
-    ).toBe(true);
   });
 });
 

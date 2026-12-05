@@ -1,7 +1,6 @@
 import type { ApolloCache, Cache, Reference } from '@apollo/client';
 import { InMemoryCache } from '@apollo/client';
 import type { ModifierDetails } from '@apollo/client/cache';
-import { isRecord } from '#utils/isRecord';
 import { serializeError } from '#utils/errorSerialization';
 import { logger } from '#utils/environment';
 
@@ -90,73 +89,6 @@ export interface AddToConnectionOptions {
 interface RemoveOptions {
   /** Evict the entity itself (and gc) rather than only dropping its edge. */
   evictItem?: boolean;
-}
-
-/**
- * Apollo serializes a `storeFieldName`'s args two ways, `itemsConnection:{…}`
- * (array `keyArgs`) or `things({…})` (none), so the FIRST delimiter decides
- * (`cacheShapes.library.test.ts`).
- */
-function storeFieldArgs(storeFieldName: string): string | null {
-  const paren = storeFieldName.indexOf('(');
-  const colon = storeFieldName.indexOf(':');
-
-  if (paren !== -1 && (colon === -1 || paren < colon)) {
-    const end = storeFieldName.lastIndexOf(')');
-    if (end <= paren) return null;
-    return storeFieldName.slice(paren + 1, end) || null;
-  }
-  if (colon !== -1) return storeFieldName.slice(colon + 1) || null;
-  return null;
-}
-
-type ParsedStoreFieldArgs =
-  | { args: Record<string, unknown> }
-  | { unparseable: true }
-  | null;
-
-/** Null for a variant without arguments; `unparseable` when they are not JSON. */
-function parseStoreFieldArgs(storeFieldName: string): ParsedStoreFieldArgs {
-  const raw = storeFieldArgs(storeFieldName);
-  if (raw === null) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return { unparseable: true };
-  }
-  if (!isRecord(parsed)) return null;
-  return { args: parsed };
-}
-
-function isActiveFilter(value: unknown): boolean {
-  return (
-    value !== null &&
-    value !== undefined &&
-    value !== '' &&
-    !(Array.isArray(value) && value.length === 0)
-  );
-}
-
-/**
- * The unfiltered variant always takes the write; a filtered one only when
- * `equals` matches its every active filter. Anything else skips: a missing row
- * heals on the next read, a misplaced one does not.
- */
-export function skipUnmatchedFilterVariants(
-  equals: Record<string, unknown>,
-): (storeFieldName: string) => boolean {
-  return storeFieldName => {
-    const parsed = parseStoreFieldArgs(storeFieldName);
-    if (!parsed) return false;
-    if ('unparseable' in parsed) return true;
-    const { filters } = parsed.args;
-    if (!filters || typeof filters !== 'object') return false;
-    return Object.entries(filters).some(
-      ([key, value]) =>
-        isActiveFilter(value) && (!(key in equals) || equals[key] !== value),
-    );
-  };
 }
 
 /**
