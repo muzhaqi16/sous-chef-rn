@@ -1,15 +1,11 @@
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
-import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
+import { referenceReaderOf } from '#replica/referenceReader';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
-import {
-  completeSeed,
-  landListSeed,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+import { completeSeed, landListSeed } from '#/test-utils/apolloMockProvider';
 import {
   dropReplicaForSeeds,
   openReplicaForSeeds,
@@ -24,26 +20,14 @@ import {
 import {
   AddDietaryRestrictionDocument,
   RemoveDietaryRestrictionDocument,
-  UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
-import {
-  Diet,
-  ReligiousDiet,
-  RestrictionSeverity,
-} from '#graphql/generated/schemaTypes';
-import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
-import { CatalogRecipesByIngredientsDocument } from '#features/recipes/hooks/useCatalogDiscovery.generated';
+import { Diet, RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import {
   AddBrandToListDocument,
   CreateBrandListDocument,
   DeleteBrandListDocument,
   RemoveBrandFromListDocument,
 } from '#features/profile/hooks/useBrandLists.generated';
-import {
-  addDietaryRestrictionWrite,
-  removeDietaryRestrictionWrite,
-  updateDietaryProfileWrite,
-} from '../localWrites';
 
 let sent = 0;
 
@@ -300,97 +284,5 @@ describe('a dietary restriction', () => {
     });
 
     expect(restrictionIds()).toEqual([]);
-  });
-});
-
-describe('what the server screened by the restrictions before', () => {
-  /** The rankings Today and Recipes show, as the server screened them. */
-  const withScreenedAnswers = () => {
-    const cache = makeCache();
-    seedQuery(cache, {
-      query: RecipeSuggestionsDocument,
-      variables: {
-        first: 20,
-        today: '2026-11-10',
-        homeId: 'home-1',
-        excludeDietaryConflicts: true,
-      },
-      data: { recipeSuggestions: [] },
-    });
-    seedQuery(cache, {
-      query: CatalogRecipesByIngredientsDocument,
-      variables: { ingredients: ['milk'], first: 25 },
-      data: {
-        catalogRecipesByIngredients: { matches: [], catalogAvailable: true },
-      },
-    });
-    return cache;
-  };
-
-  const screened = (cache: ReturnType<typeof makeCache>) =>
-    Object.keys(cache.extract().ROOT_QUERY ?? {})
-      .filter(
-        key =>
-          key.startsWith('recipeSuggestions') ||
-          key.startsWith('catalogRecipesByIngredients'),
-      )
-      .map(key => key.replace(/[(:].*$/, ''));
-
-  /** The write's Apollo side, as it runs once the server accepts it. */
-  const accepted = (
-    write:
-      | typeof addDietaryRestrictionWrite
-      | typeof removeDietaryRestrictionWrite
-      | typeof updateDietaryProfileWrite,
-    document: DocumentNode,
-    input: Record<string, unknown>,
-  ) => {
-    const cache = withScreenedAnswers();
-    write.write.online?.commit?.(
-      cache,
-      {
-        id: 'write-1',
-        operationName: operationNameOf(document),
-        document,
-        variables: { input },
-        inputs: { fields: {} },
-      },
-      null,
-    );
-    return screened(cache);
-  };
-
-  it('drops them once an added restriction is accepted', () => {
-    expect(
-      accepted(addDietaryRestrictionWrite, AddDietaryRestrictionDocument, {
-        id: 'minted',
-        kind: { diet: Diet.Vegan },
-      }),
-    ).toEqual([]);
-  });
-
-  it('drops them once a removal is accepted', () => {
-    expect(
-      accepted(
-        removeDietaryRestrictionWrite,
-        RemoveDietaryRestrictionDocument,
-        {
-          id: 'held',
-        },
-      ),
-    ).toEqual([]);
-  });
-
-  it('drops them once a religious diet is set, and keeps them for any other field', () => {
-    expect(
-      accepted(updateDietaryProfileWrite, UpdateDietaryProfileDocument, {
-        religiousDiet: ReligiousDiet.Halal,
-      }),
-    ).toEqual([]);
-    expect(
-      accepted(updateDietaryProfileWrite, UpdateDietaryProfileDocument, {
-        cooksFor: 4,
-      }),
-    ).toEqual(['recipeSuggestions', 'catalogRecipesByIngredients']);
   });
 });

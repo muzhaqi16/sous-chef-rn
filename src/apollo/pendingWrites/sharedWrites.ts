@@ -1,5 +1,3 @@
-import type { OperationVariables } from '@apollo/client';
-import { dropUnitSystemAnswers } from '#apollo/utils/unitSystemAnswers';
 import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
 import {
   accountPartMutator,
@@ -12,13 +10,7 @@ import {
 } from '#operations/auth/user.generated';
 import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
-import { isRecord } from '#utils/isRecord';
 import { defineRowWrite, type RegisteredRowWrite } from './defineRowWrite';
-
-const setsUnitSystem = ({ input }: OperationVariables): boolean =>
-  isRecord(input) &&
-  isRecord(input.regional) &&
-  input.regional.preferredUnitSystem !== undefined;
 
 // The account's writes: sent from several features, the kit and the auth
 // service, so they belong to the kernel. Each edits the account's row.
@@ -27,14 +19,6 @@ export const updateUserPreferencesWrite = defineRowWrite(
   {
     ...accountRowOrder,
     rows: accountPartMutator('settings'),
-    // A picker's answers in the old unit system are Apollo's.
-    apollo: {
-      online: {
-        commit: (cache, { variables }) => {
-          if (setsUnitSystem(variables)) dropUnitSystemAnswers(cache);
-        },
-      },
-    },
   },
 );
 export const updateNotificationPreferencesWrite = defineRowWrite(

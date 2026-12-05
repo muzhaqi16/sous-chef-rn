@@ -2,7 +2,7 @@ import { columnFieldsOf, type RowTable } from './rowTables';
 import type { RowMutator } from './rowWrites';
 
 export type EntityFieldsInputs = {
-  /** Absent when the cache holds no row: the server still takes the write. */
+  /** Absent when the device holds no row: the server still takes the write. */
   entity?: { __typename: string; id: string };
   /** What the row shows meanwhile, in its own field names. */
   fields: Readonly<Record<string, unknown>>;
@@ -11,7 +11,7 @@ export type EntityFieldsInputs = {
 };
 
 /**
- * The row mutator of an `entityFields` write: the fields it states, on the row
+ * The row mutator of a field edit: the fields it states, on the row
  * it names, in whichever of `tables` holds that type. Its answer states the
  * row, so nothing is left to settle beyond landing it.
  */

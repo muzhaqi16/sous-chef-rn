@@ -187,7 +187,6 @@ describe('a replayed batch add the server merged into an existing row', () => {
     expect(shown()).toBe(true);
 
     await new QueueManager()['executeMutation'](entry);
-    pending.rebuild();
     queueStore.removeMutation(entry.id);
 
     expect(shown()).toBe(false);

@@ -15,7 +15,6 @@ import { useApolloClient } from '@apollo/client/react';
 import { gql, type OperationVariables } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
-import { onCacheWrite } from '#apollo/utils/onCacheWrite';
 import { isRecord } from '#utils/isRecord';
 import { SchemaLink } from '@apollo/client/link/schema';
 import { MockedProvider } from '@apollo/client/testing/react';
@@ -616,27 +615,12 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
   } as MockedResponse;
 }
 
-const rebuilt = new WeakSet<InMemoryCache>();
 const heldByThisTest = new Set<InMemoryCache>();
 
-/**
- * A write a test leaves pending owes a rebuild on a timer, which would run its
- * `apply` inside the next test, over that test's mocks.
- */
+/** A write a test leaves pending goes with that test, so the next starts with none. */
 function releasePendingWrites(): void {
   heldByThisTest.forEach(cache => pendingWritesOf(cache).clear());
   heldByThisTest.clear();
-}
-
-/** The rebuild `createApolloClient` wires, so a pending write lies over what lands under it. */
-function rebuildOverServerWrites(cache: InMemoryCache): void {
-  heldByThisTest.add(cache);
-  if (rebuilt.has(cache)) return;
-  rebuilt.add(cache);
-  const pending = pendingWritesOf(cache);
-  onCacheWrite(cache, () => {
-    if (!pending.isApplying) pending.scheduleRebuild();
-  });
 }
 
 /**
@@ -696,7 +680,7 @@ export function createApolloTestWrapper(options: ApolloTestOptions = {}) {
   // `cache` — the escape hatch is the parameter, not the default.
   // Guarded by `__tests__/apollo/testCacheIsTheProductionCache.test.ts`.
   const cache = providedCache ?? makeCache();
-  rebuildOverServerWrites(cache);
+  heldByThisTest.add(cache);
   // A suite holding lists in the replica shows its writes there, as launch does.
   attachReplicaForSeeds(cache);
 

@@ -1,10 +1,14 @@
 import { act } from '@testing-library/react-native';
-import { gql } from '@apollo/client';
+import { eq } from 'drizzle-orm';
+import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { homeRows } from '#entities/home/homeRows.generated';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { UpdateHomeDocument } from '#operations/home/home.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
@@ -19,39 +23,39 @@ const FALLBACK = 'Failed to update home';
 
 const HOME_ID = 'home-1';
 
-const HOME_FIELDS = gql`
-  fragment _TestHomeFields on Home {
-    name
-    allowJoinCode
-    version
-  }
-`;
+holdListsInReplica();
 
-const seedHome = () =>
-  seedCache([
-    {
-      data: {
-        __typename: 'Home',
-        id: HOME_ID,
-        name: 'Old Name',
-        allowJoinCode: true,
-        version: 3,
+/** The home as its feed lands it on the device's rows. */
+const seedHome = () => {
+  heldReplicaWrites()?.applyServer({
+    rows: [
+      {
+        table: 'home',
+        row: {
+          __typename: 'Home',
+          id: HOME_ID,
+          name: 'Old Name',
+          version: 3,
+        },
       },
-      fragment: HOME_FIELDS,
-      fragmentName: '_TestHomeFields',
-    },
-  ]);
-
-const readHome = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ name: string; allowJoinCode: boolean }>({
-    id: cache.identify({ __typename: 'Home', id: HOME_ID }),
-    fragment: HOME_FIELDS,
-    fragmentName: '_TestHomeFields',
-    optimistic: true,
+    ],
   });
+  return makeCache();
+};
+
+const readHome = () => {
+  const store = heldReplica();
+  if (!store) throw new Error('the replica is not open');
+  const [home] = rowDb(store)
+    .select()
+    .from(homeRows)
+    .where(eq(homeRows.id, HOME_ID))
+    .all();
+  return home;
+};
 
 describe('updating a home field', () => {
-  it('writes the cache before firing and sends the version with it', async () => {
+  it('shows on its row before firing and sends the version with it', async () => {
     // Queued: the offline queue answers with a null payload.
     const update = recordMock(UpdateHomeDocument, {
       data: { updateHome: null },
@@ -65,11 +69,11 @@ describe('updating a home field', () => {
     await act(async () => {
       const pending = result.current.updateHomeFields(
         { name: 'New Name' },
-        { ...readHome(cache), version: 3 },
+        { ...readHome(), version: 3 },
         FALLBACK,
       );
       // Written before the server has answered anything.
-      expect(readHome(cache)?.name).toBe('New Name');
+      expect(readHome()?.name).toBe('New Name');
       await pending;
     });
 
@@ -77,7 +81,7 @@ describe('updating a home field', () => {
       input: { id: HOME_ID, name: 'New Name', version: 3 },
     });
     // Queued is not refused, so the rename stands.
-    expect(readHome(cache)?.name).toBe('New Name');
+    expect(readHome()?.name).toBe('New Name');
   });
 
   // The revert reads its previous values off the CACHED ROW it was handed, so
@@ -110,13 +114,13 @@ describe('updating a home field', () => {
     await act(async () => {
       failure = await result.current.updateHomeFields(
         { name: 'New Name' },
-        { ...readHome(cache), version: 3 },
+        { ...readHome(), version: 3 },
         FALLBACK,
       );
     });
 
     expect(failure).toBeDefined();
-    expect(readHome(cache)?.name).toBe('Old Name');
+    expect(readHome()?.name).toBe('Old Name');
     // Said once, and never in the server's own words.
     expect(alertService.alert).toHaveBeenCalledTimes(1);
     expect(alertService.alert).not.toHaveBeenCalledWith(
@@ -138,12 +142,11 @@ describe('updating a home field', () => {
     await act(async () => {
       await result.current.updateHomeFields(
         { allowJoinCode: false },
-        { ...readHome(cache), version: 3 },
+        { ...readHome(), version: 3 },
         FALLBACK,
       );
     });
 
-    expect(readHome(cache)?.allowJoinCode).toBe(false);
     expect(update.fired[0]).toMatchObject({
       input: { allowJoinCode: false },
     });

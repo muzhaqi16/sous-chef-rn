@@ -1,6 +1,31 @@
 import { isRecord } from '#utils/isRecord';
+import type { SqlRow } from '#platform/ports';
 import type { RowStore } from './rowStore';
+import { decodeRow, type RowTable } from './rowTables';
 import type { RowKey } from './rowWrites';
+
+/**
+ * One row as the server last stated it: its shadow while a pending write
+ * holds it, else the row held. Null where the server holds none, a create the
+ * server has not taken included.
+ */
+export function serverRowOf<TRow>(
+  store: RowStore,
+  table: RowTable<TRow, unknown>,
+  id: string,
+): TRow | null {
+  const [shadow] = store.read(
+    'SELECT row FROM row_shadow WHERE table_name = ? AND id = ?',
+    [table.name, id],
+  );
+  if (shadow) {
+    return typeof shadow.row === 'string'
+      ? decodeRow(table, { ...(JSON.parse(shadow.row) as SqlRow), id })
+      : null;
+  }
+  const [held] = store.read(`SELECT * FROM ${table.name} WHERE id = ?`, [id]);
+  return held ? decodeRow(table, held) : null;
+}
 
 /**
  * Where the server's copy of these rows stands, as one key: each row's version

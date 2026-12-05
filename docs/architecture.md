@@ -605,13 +605,13 @@ New paginated connections use `itemsConnectionFieldPolicy()` or
 ## Offline-first
 
 Where offline data lives is decided in [`data-tiers-decision.md`](data-tiers-decision.md):
-every entity a person changes offline moves to the local replica, and Apollo
-ends as the transport and the cache for online-only data. What follows is
-today's mechanism for the scopes still on Apollo.
+every entity a person changes offline is a row in the local replica
+(`src/replica/`), filled by the server's change feed, and Apollo is the
+transport and the cache for online-only data, with one copy per held instance.
 
 Three mechanisms, working together:
 
-**1. Cache persistence.** The Apollo cache is written to MMKV verbatim via
+**1. Cache persistence.** The Apollo cache, online-only data, is written to MMKV verbatim via
 `cache.extract()` and restored with `cache.restore()` on launch
 (`src/apollo/offline/ApolloCachePersistence.ts`). No transformation — connection
 fields (`edges`, `pageInfo`) are preserved, so queries resolve from cache
@@ -620,17 +620,16 @@ brief stale pagination state is expected and self-corrects.
 
 **2. A mutation queue.** `src/apollo/offlineQueue/` intercepts mutations while
 offline and replays each as the canonical mutation it was queued as, each safe
-to send again, when the device reconnects. Writes apply to the cache **before** firing (local-first) rather than
-via `optimisticResponse`, because Apollo tears optimistic layers down when a
-mutation "completes" — and offline, completion is the queue's null result, which
-would visibly revert the change while it sits queued.
+to send again, when the device reconnects. Writes apply to the device's rows
+**before** firing (local-first) rather than via `optimisticResponse`, because
+Apollo tears optimistic layers down when a mutation "completes" — and offline,
+completion is the queue's null result, which would visibly revert the change
+while it sits queued.
 
-Because there's no refetch to paper over gaps offline, **optimistic entities
-must be complete for every query that reads them**. A single missing field makes
-the whole cache read incomplete and the row disappears.
-`__tests__/apollo/optimisticEntityCompleteness.test.ts` runs the real schema and
-asserts `cache.diff()` reads complete for the optimistic builder, the create
-mutation's selection, and the queue's replay fragment.
+Because there's no refetch to paper over gaps offline, **a created row is
+complete**: every column from what the create knows, else an online answer,
+else its table's default, and its answer states every column it lands
+(`__tests__/apollo/optimisticEntityCompleteness.test.ts`).
 
 **3. Subscriptions.** `graphql-ws` pushes changes from other members of a shared
 home; handlers write entities through with `cache.writeFragment`.

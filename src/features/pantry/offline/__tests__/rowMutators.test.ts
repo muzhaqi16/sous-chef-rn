@@ -1,7 +1,7 @@
 import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
 import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
-import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
+import { referenceReaderOf } from '#replica/referenceReader';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {

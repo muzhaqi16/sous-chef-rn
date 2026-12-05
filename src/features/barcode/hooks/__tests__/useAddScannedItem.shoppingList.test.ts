@@ -1,36 +1,15 @@
 import { act } from '@testing-library/react-native';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { gql } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
 import {
   renderHookWithApollo,
   type MockDataFor,
   type MockFor,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { ScannedItem } from '#features/barcode/types';
 import { useAddScannedItem } from '../useAddScannedItem';
-import { UseToggleShoppingItem_ItemFragmentDoc } from '#features/shoppingList/hooks/mutations/useToggleShoppingItem.generated';
 
 const LIST_ID = 'list-1';
-
-const COUNTS = gql`
-  fragment _ScannedListCountsProbe on ShoppingList {
-    id
-    totalItems
-    completedItems
-    remainingItems
-    completionRate
-  }
-`;
-
-const STATED = {
-  totalItems: 10,
-  completedItems: 4,
-  remainingItems: 6,
-  completionRate: 40,
-};
 
 const SCANNED: ScannedItem = {
   id: 'item-oats',
@@ -40,26 +19,6 @@ const SCANNED: ScannedItem = {
   canEdit: false,
   canSuggest: true,
 };
-
-function cacheWithList() {
-  const cache = makeCache();
-  seedFragment(cache, {
-    fragment: COUNTS,
-    data: { __typename: 'ShoppingList', id: LIST_ID, ...STATED },
-  });
-  return cache;
-}
-
-const readCounts = (cache: ReturnType<typeof makeCache>) =>
-  cache.readFragment<typeof STATED>({
-    id: cache.identify({ __typename: 'ShoppingList', id: LIST_ID }),
-    fragment: COUNTS,
-  });
-
-const rowKeys = (cache: ReturnType<typeof makeCache>) =>
-  Object.keys(cache.extract()).filter(key =>
-    key.startsWith('ShoppingListItem:'),
-  );
 
 const addAnswer = (
   data: MockDataFor<typeof AddItemToShoppingListDocument>,
@@ -72,21 +31,14 @@ const addAnswer = (
 });
 
 describe('adding a scanned item to a shopping list', () => {
-  it('withdraws a refused line and keeps the totals the answer stated', async () => {
-    const cache = cacheWithList();
+  it('names no line when the add is refused', async () => {
     const { result } = renderHookWithApollo(
       () => useAddScannedItem({ pantryId: undefined, shoppingListId: LIST_ID }),
       {
-        cache,
         operationMocks: [
           addAnswer({
             addItemsToShoppingList: {
               __typename: 'AddItemsToShoppingListPayload',
-              shoppingList: {
-                __typename: 'ShoppingList',
-                id: LIST_ID,
-                ...STATED,
-              },
               results: [
                 {
                   __typename: 'AddShoppingListItemOutcome',
@@ -112,18 +64,14 @@ describe('adding a scanned item to a shopping list', () => {
     });
 
     expect(added).toEqual({ outcome: 'reverted', rowId: null });
-    expect(readCounts(cache)).toMatchObject(STATED);
-    expect(rowKeys(cache)).toEqual([]);
   });
 
-  // The API lands an add for an item the list holds on that line, and the
-  // reconcile takes the minted row out: a tick has only the held line to find.
+  // The API lands an add for an item the list holds on that line: store mode
+  // ticks the held line, not the one the device minted.
   it('names the line the server folded the scan into', async () => {
-    const cache = cacheWithList();
     const { result } = renderHookWithApollo(
       () => useAddScannedItem({ pantryId: undefined, shoppingListId: LIST_ID }),
       {
-        cache,
         operationMocks: [
           addAnswer({
             addItemsToShoppingList: {
@@ -148,14 +96,5 @@ describe('adding a scanned item to a shopping list', () => {
     });
 
     expect(added).toEqual({ outcome: 'kept', rowId: 'line-held' });
-    expect(rowKeys(cache)).toEqual(['ShoppingListItem:line-held']);
-    // Store mode ticks it next; the tick reads this snapshot or sends nothing.
-    expect(
-      cache.readFragment({
-        id: 'ShoppingListItem:line-held',
-        fragment: UseToggleShoppingItem_ItemFragmentDoc,
-        fragmentName: 'useToggleShoppingItem_item',
-      }),
-    ).not.toBeNull();
   });
 });

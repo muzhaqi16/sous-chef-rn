@@ -165,20 +165,10 @@ function setupCachePersistence(
     );
   };
 
-  const pendingWrites = pendingWritesOf(cache);
-  // A layer never reaches `extract()`, so only the server's data persists, and
-  // pending writes are re-laid over it whenever it changes.
-  const afterRootWrite = () => {
-    if (pendingWrites.isApplying) return;
-    schedulePersistence();
-    pendingWrites.scheduleRebuild();
-  };
-
   // Listen for cache resets (e.g., logout, clearStore)
   client.onResetStore(() => {
     logger.info('🔄 Apollo: Cache reset, persisting...');
     schedulePersistence();
-    pendingWrites.scheduleRebuild();
     return Promise.resolve();
   });
 
@@ -189,7 +179,7 @@ function setupCachePersistence(
     return Promise.resolve();
   });
 
-  onCacheWrite(cache, afterRootWrite);
+  onCacheWrite(cache, schedulePersistence);
 
   logger.info('✅ Apollo: Cache persistence enabled');
 }

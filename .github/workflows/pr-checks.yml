@@ -245,9 +245,6 @@ jobs:
       - name: Import cycles
         run: npm run check:import-cycles
 
-      - name: Optimistic fillers are up to date
-        run: npm run check:fillers
-
   # Unit tests
   # The app's unit suites, split by Jest across three runners that start
   # together. Each keeps its coverage, and `unit-coverage` merges the parts and

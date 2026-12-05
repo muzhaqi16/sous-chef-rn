@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useScopeServerState } from '#apollo/feed/rowFeed';
+import { useServerChange } from '#replica/useServerChange';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useDataState } from '#hooks/data/useDataState';
 import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
@@ -27,15 +27,10 @@ export function useMealPlanFigures(planId: string | null) {
   useApolloErrorLogger(MealPlanFiguresDocument, result.error);
 
   const { refetch } = result;
-  const askedFor = useRef(serverState);
-  useEffect(() => {
-    const previous = askedFor.current;
-    askedFor.current = serverState;
-    // From none held, the query starts by itself.
-    if (previous !== null && serverState !== null && serverState !== previous) {
-      void refetch();
-    }
-  }, [serverState, refetch]);
+  // From none held, the query starts by itself.
+  useServerChange(serverState, () => {
+    void refetch();
+  });
 
   const figures = result.data?.mealPlan ?? null;
   const state = useDataState({

@@ -17,7 +17,7 @@ import {
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
 import type { LocalWriteSend } from '#apollo/pendingWrites/pendingWrites';
-import { snapshotFields } from '#apollo/utils/localFirstFields';
+import { snapshotFields } from '#utils/snapshotFields';
 import { useTranslation } from '#i18n';
 import { updateUserPreferencesWrite } from '#apollo/pendingWrites/sharedWrites';
 

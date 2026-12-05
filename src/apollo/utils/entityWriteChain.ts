@@ -1,5 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
-import { localFirstFragment, type FieldsEntityRef } from './localFirstFields';
+import { fieldsFragment, type FieldsEntityRef } from './fieldsFragment';
 
 // Per cache, so a client torn down with a write in flight holds up no other.
 const tails = new WeakMap<ApolloCache, Map<string, Promise<void>>>();
@@ -13,11 +13,11 @@ const cachedVersion = (
 ): number | undefined =>
   cache.readFragment<{ version?: number | null }>({
     id,
-    fragment: localFirstFragment(typename, 'version'),
+    fragment: fieldsFragment(typename, 'version'),
     optimistic: true,
   })?.version ?? undefined;
 
-/** The `version` the cache holds for a row, layers included. */
+/** The `version` the cache holds for a row. */
 export function readVersion(
   cache: ApolloCache,
   entity: FieldsEntityRef,

@@ -119,8 +119,8 @@ describe('a reviewed cook', () => {
     const device = stocked();
 
     cook(device, COOK_01);
-    device.meals.rebuild();
-    device.meals.rebuild();
+    device.rows.restore(device.rows.pending());
+    device.rows.restore(device.rows.pending());
 
     // 12 - 4 = 8 eggs; 64 - 16 = 48 fl oz.
     expect(heldOf('pi-eggs')).toMatchObject({
@@ -178,7 +178,7 @@ describe('a reviewed cook', () => {
         cookingLogId: COOK_02.cookingLogId,
       },
     });
-    device.meals.rebuild();
+    device.rows.restore(device.rows.pending());
 
     expect(mealOf()).toMatchObject({
       isCompleted: true,

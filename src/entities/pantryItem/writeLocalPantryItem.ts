@@ -8,10 +8,7 @@ import {
 import type { Money } from '#domain/money';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { typedExpiryKind } from './restatedStack';
-import {
-  NEUTRAL_LOCAL_PANTRY_ITEM,
-  NEUTRAL_LOCAL_PANTRY_ITEM_BY_TYPE,
-} from './writeLocalPantryItemNeutral.generated';
+import { PANTRY_ITEM_DEFAULTS } from './pantryRows.generated';
 
 /** What a create site knows about the row it adds. */
 export interface LocalPantryItem {
@@ -51,8 +48,7 @@ const localItemIdFor = (pantryItemId: string): string =>
 
 /**
  * What a local-first create knows of its row: the rest is held data or the
- * schema's neutral (`neutral`),
- * until the server's row replaces it. `amountLeft` is the writer's, as it
+ * table's defaults (`defaults`), until the server's row replaces it. `amountLeft` is the writer's, as it
  * reads its unit where the row is written.
  */
 export function knownLocalPantryItem(
@@ -63,15 +59,17 @@ export function knownLocalPantryItem(
   const quantity = row.quantity ?? 1;
   const unit = row.unitId
     ? { __typename: 'Unit', id: row.unitId }
-    : NEUTRAL_LOCAL_PANTRY_ITEM.unit;
+    : PANTRY_ITEM_DEFAULTS.fields.unit;
   const costPerUnit = row.costPerUnit ?? null;
   return {
-    neutral: {
-      ...NEUTRAL_LOCAL_PANTRY_ITEM,
-      // The typed name stands in only where the device holds no catalog name.
-      item: { ...NEUTRAL_LOCAL_PANTRY_ITEM.item, name: row.itemName },
+    defaults: {
+      ...PANTRY_ITEM_DEFAULTS,
+      fields: {
+        ...PANTRY_ITEM_DEFAULTS.fields,
+        // The typed name stands in only where the device holds no catalog name.
+        item: { ...PANTRY_ITEM_DEFAULTS.fields.item, name: row.itemName },
+      },
     },
-    neutralByType: NEUTRAL_LOCAL_PANTRY_ITEM_BY_TYPE,
     quantity,
     unitId: unit.id,
     known: {

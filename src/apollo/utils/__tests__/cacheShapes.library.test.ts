@@ -7,7 +7,7 @@
  *   `parseStoreFieldArgs` (`../cacheUpdaters.ts`) splits on whichever comes
  *   first.
  * - A `returnPartialData` read OMITS a field it cannot satisfy, so a presence
- *   check tests the key (`writeLocalEntity.ts`), never `!== undefined`.
+ *   check tests the key, never `!== undefined`.
  */
 import { gql } from '@apollo/client';
 import * as utilities from '@apollo/client/utilities';

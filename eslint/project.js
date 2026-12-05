@@ -265,8 +265,16 @@ const overrides = [
     rules: { 'sous-chef/queueable-write-is-local-first': 'off' },
   },
   {
-    // A feature's local writes re-run on every rebuild and after a restart.
-    files: ['src/features/*/offline/localWrites.ts'],
+    // Row mutators re-run whenever the server copy under them changes, and
+    // after a restart.
+    files: [
+      'src/features/*/offline/localWrites.ts',
+      'src/entities/*/*Writes.ts',
+      'src/apollo/pendingWrites/sharedWrites.ts',
+      'src/apollo/pendingWrites/rowRemovals.ts',
+      'src/replica/entityFieldsMutator.ts',
+    ],
+    ignores: TEST_FILES,
     rules: { 'sous-chef/local-write-is-deterministic': 'error' },
   },
   {
@@ -418,13 +426,9 @@ const overrides = [
       '__tests__/helpers/apolloMockProvider.tsx',
       '__tests__/apollo/normalizedRowMergeProbe.test.ts',
       '__tests__/apollo/pendingLayerProbe.test.ts',
-      '__tests__/apollo/pendingWriteAndReadsInFlight.test.ts',
-      '__tests__/apollo/pendingWriteOverServerAnswer.test.ts',
-      '__tests__/apollo/pendingWritesAcrossSessions.test.ts',
       '__tests__/core-portability/**/*.ts',
       'src/apollo/__tests__/refetchEvents.test.ts',
       'src/apollo/links/__tests__/answerOrderingLink.test.ts',
-      'src/apollo/pendingWrites/__tests__/pendingWrites.test.ts',
     ],
     rules: {
       'no-restricted-syntax': restrictedSyntaxForTests({

@@ -32,9 +32,9 @@ export interface CaptureContext<TInputs extends LocalInputs = LocalInputs> {
 }
 
 /**
- * Where a waiting write shows until the server has it: Apollo's optimistic
- * layers, or the local replica's rows. The queue reaches either through
- * `PendingWrites`, which hands each write to the one that binds it.
+ * What holds a waiting write until the server has it: the local replica's
+ * rows, or, before it opens, nothing that shows it. The queue reaches either
+ * through `PendingWrites`, which hands each write to the one that binds it.
  */
 export interface LocalEffects {
   /** Whether this store shows `operationName`'s writes. */

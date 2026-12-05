@@ -1,10 +1,10 @@
-import { NEUTRAL_LOCAL_SHOPPING_LIST_ITEM } from '#entities/shoppingList/shoppingListItemRowNeutral.generated';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { RowStore } from '#replica/rowStore';
 import { decodeRow, schemaOf, type RowTable } from '#replica/rowTables';
 import { RowWrites, type RowEdit } from '#replica/rowWrites';
 import {
   LIST_ROW_TABLES,
+  SHOPPING_LIST_ITEM_DEFAULTS,
   SHOPPING_LIST_ITEM_TABLE,
 } from '#entities/shoppingList/listRows.generated';
 
@@ -31,9 +31,9 @@ const refusedBy =
 
 describe('row writes are typed by their table', () => {
   it('puts a whole line, which reads back with its lifted columns', () => {
-    // The neutral a create completes from is a whole line in the row's shape.
+    // The defaults a create completes from are a whole line in the row's shape.
     const line: LinePut = {
-      ...NEUTRAL_LOCAL_SHOPPING_LIST_ITEM,
+      ...SHOPPING_LIST_ITEM_DEFAULTS.fields,
       id: 'line-1',
       itemName: 'Milk',
       shoppingList: { __typename: 'ShoppingList', id: 'list-1', version: 1 },

@@ -108,22 +108,21 @@ global `WebSocket`.
 
 ### Choosing a pattern
 
-Apollo's order holds: the response updates the cache; a cache write covers only
-what the response cannot state; `refetchQueries` comes last.
+A change to a row the device holds is a row write. A change to online-only
+data keeps Apollo's order: the response updates the cache; a cache write covers
+only what the response cannot state; `refetchQueries` comes last.
 
-| Pattern                               | Use when                                                     | Example                                                          |
-| ------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------- |
-| The response normalizes (no `update`) | The mutation returns its entity                              | `useAdjustPantryItemQuantity`                                    |
-| A pending write                       | The change shows before the answer and survives being queued | `useToggleShoppingItem`, `usePublishRecipe`                      |
-| A binding to `entityFields`           | A plain edit of one row's fields                             | `useUpdateSettings`, `useUpdateHomeFields`                       |
-| A cache updater on edges and counts   | A row joins, leaves or moves between filtered connections    | `moveShoppingListItemTo*`                                        |
-| `cache.modify` on parent aggregates   | Parent stat fields the response does not carry               | `useRecipeReviews` (`Pantry.stats` merges by its policy instead) |
-| `refetchQueries` (last resort)        | Reproducing the result would duplicate server logic          | `useMealPlanActions`, `useUpdateShoppingList`                    |
+| Pattern                               | Use when                                                        | Example                                        |
+| ------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------- |
+| A row write                           | The row is the device's: it shows at once and survives queueing | `useToggleShoppingItem`, `useUpdateHomeFields` |
+| The response normalizes (no `update`) | An online mutation returns its entity                           | `useHomeMembership` (the join link)            |
+| A cache updater on edges and counts   | An online row joins or leaves a connection                      | `useHomeInvitations`                           |
+| `refetchQueries` (last resort)        | Reproducing the result would duplicate server logic             | `useUpdateShoppingList`                        |
 
-- No write passes an `optimisticResponse`: what shows before the answer is a
-  pending layer ([A pending write](#a-pending-write)).
-- A queueable write takes no `update` (`queueableWritesTakeNoUpdate.test.ts`):
-  what its answer leaves goes in its `commit`.
+- No write passes an `optimisticResponse`: what shows before the answer is the
+  write's rows ([A row write](#a-row-write)).
+- A row write takes no `update`: what its answer leaves out goes in its row
+  mutator's `commit`.
 
 ### The response updates the cache
 
@@ -155,47 +154,46 @@ a new photo's `url` into the old `catalogImageId` would name two photos.
 `__tests__/graphql/nestedValueSelections.test.ts` fails on any entity field
 selected in two shapes with no merge.
 
-### A pending write
+### A row write
 
-Editing fields of an entity the cache already holds — a toggle, a setting, a
-rename — where the change shows at once and survives being queued.
+Changing a row the device holds (a toggle, a setting, a rename, a new line),
+where the change shows at once and survives being queued.
 
 Declare the operation's write with `defineRowWrite`, beside its rows (a
 feature's `offline/localWrites.ts`), list it in `registry.data.ts`, then send it through `useLocalWrite(binding, settle).send`
 (`src/apollo/pendingWrites/useLocalWrite.ts`), which owns the mutation, its
-local-first marker, the pending layer and the settle step; `sending` says a send
-is on its way. A send held behind an earlier step passes `ready`, which hands
-back the write to send or null when there is nothing to send. Code that is not
-a hook, or that is handed its caller's mutate, uses its core, `sendLocalWrite`.
-The change is an optimistic layer over the server's data until the server
-answers; a refusal drops the layer, so there is nothing to revert
+local-first marker, the rows and the settle step; `sending` says a send is on
+its way. A send held behind an earlier step passes `ready`, which hands back the
+write to send or null when there is nothing to send. Code that is not a hook,
+or that is handed its caller's mutate, uses its core, `sendLocalWrite`. The
+change shows on the rows over the server's copy until the server answers. The
+answer, sent `no-cache`, lands on the rows and reaches no Apollo cache; a
+refusal takes the write away, so there is nothing to revert
 (`docs/local-first-architecture.md` § 2).
 
-- **The layer is the write's own, not an `optimisticResponse`.** Apollo removes
-  an `optimisticResponse` layer when the mutation settles, and the offline queue
-  settles a queued write with a null result, which would take the change away
-  while it is still queued. `PendingWrites` rebuilds its layers from the queue
-  after a restart.
-- **`apply` re-runs.** It runs on every rebuild and after a restart, so it reads
-  only the write's variables, its inputs and the cache
-  (`sous-chef/local-write-is-deterministic`). A clock or a minted id goes in
-  `inputs`.
-- **It goes through `writeEntityFields`** (`src/apollo/utils/localFirstFields.ts`),
-  a `cache.writeFragment`: `cache.modify` cannot introduce a field the cached
-  record lacks. A field whose rules live in a merge policy takes its own writer
-  ([one writer](#a-field-with-a-write-time-invariant-has-one-writer)).
-- **`commit` writes what the answer does not state.** Read the mutation's
-  selection: a plain field edit's answer states its row, so `entityFields` has
-  no `commit`.
+- **No `optimisticResponse`.** Apollo removes that layer when the mutation
+  settles, and the offline queue settles a queued write with a null result,
+  which would take the change away while it is still queued. The rows hold the
+  write until it settles, and a restart applies the queue's writes again.
+- **`apply` re-runs.** It runs again over every newer server copy and after a
+  restart, so it reads only the write's variables, its inputs and the rows it
+  edits (`sous-chef/local-write-is-deterministic`). A clock or a minted id is
+  read once in `capture` and taken from `inputs`.
+- **`commit` lands what the answer does not state.** Read the mutation's
+  selection: a plain field edit's answer states its row, so
+  `entityFieldsMutator` has no `commit`.
+- **The answer states each row it lands whole**, every column of its table, or
+  names it by its key (`optimisticEntityCompleteness.test.ts`).
 - **`queued` is not a failure.** `settleMutation` answers
-  `applied | queued | failed`. Queued keeps the layer, and failed drops it.
+  `applied | queued | failed`. Queued keeps the change, and failed takes it
+  away.
 - **The settle shows the failure.** It alerts by default; `present: 'toast'`
   shows the same copy as an error toast, and `present: 'none'` hands it to the
   caller as `failure`, for a caller that combines several writes into one
   message.
 
-A plain field edit (`useUpdateHomeFields`, `useUpdateSettings`) is bound to
-`entityFields`, so the send's inputs are the row and the fields it names,
+A plain field edit (`useUpdateHomeFields`, `useUpdateSettings`) uses
+`entityFieldsMutator`, so the send's inputs are the row and the fields it names,
 checked against that write:
 
 ```typescript
@@ -209,9 +207,8 @@ const settled = await updateHome.send(
 );
 ```
 
-A write of a row the replica holds is one `defineRowWrite` beside it: its queue
-settings, the rows it changes and its replay hooks, on one input type
-(`docs/local-first-architecture.md` § 2):
+Its queue settings, the rows it changes and its replay hooks sit in that one
+declaration, on one input type (`docs/local-first-architecture.md` § 2):
 
 ```typescript
 export const updateShoppingListItemWrite = defineRowWrite(
@@ -232,15 +229,16 @@ to the response to normalize.
 
 ### A create
 
-A create writes its whole entity under a client-minted id, and the answer
-replaces it (`docs/local-first-architecture.md` § 4). `usePantryIntake.addItem`
-is the worked example: `generateEntityId`, then
+A create writes its whole row under a client-minted id, and the answer lands
+over it (`docs/local-first-architecture.md` § 4). `usePantryIntake.addItem` is
+the worked example: `generateEntityId`, then
 `useLocalWrite(createPantryItemWrite).send`, whose `rows` part writes the stack
 `completeLocalStack` builds. `knownLocalPantryItem` states only what the create
-knows; `reference.complete` fills the rest of the row fragment (the entity's
-readers) from the online tier where held, else from the SDL-derived neutral
-base. A nested record completes the same way from its type's neutral
-(`NEUTRAL_*_BY_TYPE`).
+knows; `reference.complete` fills the rest of the row from an online answer
+Apollo holds, else from the table's default (`PANTRY_ITEM_DEFAULTS`, which
+`scripts/generate-row-tables.mjs` derives from the feed's selection and the
+SDL). A nested record completes the same way from its type's default
+(`byType`).
 
 ---
 
@@ -283,8 +281,7 @@ const meals = useConnectionData({
 API answered with `catalogAvailable: false`, so a refresh during an outage keeps
 the list. `createAnswerNotesLink` records when each complete page arrived
 (`noteCatalogAnswer`, `features/recipes/store/catalogFetchTimes.ts`). A link and
-not `merge`, which also runs on a rebuilt layer and on an answer served from the
-device, so a week-old page read offline would count as fresh. A reader takes its
+not `merge`, which also runs on an answer served from the device, so a week-old page read offline would count as fresh. A reader takes its
 options from `useCatalogReadOptions`: `network-only` when the held page is
 degraded, `cache-and-network` when it has no recorded time or is older than the
 reader's window (24 h for discovery, 7 days for a pantry item's suggestions),
@@ -454,16 +451,14 @@ const updated = appliedPayload(settled.data)?.item;
 - **A version is never invented, because a write sends it as the lock.** A
   hand-built row states the version it knows from an answer, else the one
   the cache holds, else 0, and 0 only for a row the server hasn't created.
-- **`answerOrderingLink` keeps a newer row** (`src/apollo/links/`, under
-  `localWritePrecedenceLink`). When an answer's copy of a row has a lower
+- **`answerOrderingLink` keeps a newer row** (`src/apollo/links/`). When an answer's copy of a row has a lower
   `version` than the one the server last gave the device, the link lays the
   device's copy over the answer before Apollo stores it: scalars, embedded
   objects (a tick is `purchaseInfo`) and the rows it points at. The answer's
   other rows still land, and rows in a list or connection land as answered,
-  since nothing numbers membership. It reads the root, never an optimistic
-  layer. A local write keeps its row's version, so the link never keeps a
-  pending write over an answer at that version; that is the precedence link's
-  job.
+  since nothing numbers membership. It reads the root. A held row's copies are
+  ordered by the replica, which keeps a newer copy over an older answer
+  (`src/replica/__tests__/rowWrites.test.ts`).
 - **Why a link, not a type policy:** nothing in the cache sees a normalized
   row's old and new copies together (`__tests__/apollo/normalizedRowMergeProbe.test.ts`).
 
@@ -720,8 +715,7 @@ cannot hold this alone.
 
 `Unmasked<>` appears only where Apollo's own signature carries it: the data a
 cache writer round-trips through `cache.readFragment` / `writeFragment` (both
-typed `Unmasked<TData>`, e.g. `writeEntityFields`) and the
-generated neutral rows. Never a prop, state or a hook's return that reaches what
+typed `Unmasked<TData>`). Never a prop, state or a hook's return that reaches what
 renders. `@unmask` is Apollo's escape hatch for adopting masking in an existing
 app and is not used here.
 
@@ -765,7 +759,7 @@ and its type-level fragment masking conflicts with Apollo's runtime masking.
 | `RefetchEventManager` + `refetchOn`           | 4.2                     | **Adopted** with app-owned sources. See [Resync](#resync).                                                                                                                   |
 | `extensions` on cache writes, read in `merge` | 4.1                     | Not used: no merge policy tells a local write apart.                                                                                                                         |
 | Hook-level `context` on `useMutation`         | 4.0 (callback form 4.1) | **Adopted.** `localFirst` is set on the `useMutation` options; a per-call context object replaces it, so extra keys use the callback form.                                   |
-| `cache.updateFragment`                        | 3.5                     | Available. Most local writes need a snapshot for their revert, so `snapshotFields` + `writeEntityFields` is used instead.                                                    |
+| `cache.updateFragment`                        | 3.5                     | Available; no write needs it: a local write changes rows, not Apollo's cache.                                                                                                |
 | `dataState`                                   | 4.0                     | Not used. Screens gate on `loading && !data` and classify a surface with the app's own `useDataState`.                                                                       |
 | Suspense hooks                                | 3.8                     | **Not adopted** (below).                                                                                                                                                     |
 | `@defer` / `@stream`                          | 3.7 / 4.1               | **Not adopted.** The API (Apollo Server 5 on graphql 16) has no incremental delivery.                                                                                        |
@@ -840,10 +834,10 @@ watcher ([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspen
 
 ## Reference implementations
 
-- **Writes**: `useLocalWrite` (`src/apollo/pendingWrites/useLocalWrite.ts`, every local-first send), `usePantryIntake.ts` (a local-first create), `useAddShoppingRows` over `createShoppingListRow` (`src/entities/shoppingList/createShoppingListRow.ts`, the shopping-row create every add site shares), `useToggleShoppingItem.ts` (a pending write with its own `LocalWrite`), bindings to `entityFields` (plain field edits).
+- **Writes**: `useLocalWrite` (`src/apollo/pendingWrites/useLocalWrite.ts`, every local-first send), `usePantryIntake.ts` (a local-first create), `useAddShoppingRows` over `createShoppingListRow` (`src/entities/shoppingList/createShoppingListRow.ts`, the shopping-row create every add site shares), `useToggleShoppingItem.ts` (a row write), `entityFieldsMutator` (`src/replica/entityFieldsMutator.ts`, plain field edits).
 - **Replay reconciliation**: `REPLAY_RECONCILERS` in `src/apollo/offlineQueue/replayRegistry.ts`.
 - **Resync**: `src/apollo/refetchEvents.ts`.
 - **Fragment reads**: `useFragmentList` (`src/hooks/apollo/useFragmentList.ts`); `useRecipeData` for a single masked entity.
-- **Cache updaters**: `src/apollo/utils/cacheUpdaters.ts`; field patches in `src/apollo/utils/localFirstFields.ts`.
+- **Cache updaters** (online-only data): `src/apollo/utils/cacheUpdaters.ts`.
 - **Subscriptions**: `src/hooks/subscriptions/` (`useChangeFeed`, `useSubscriptionTransportRecovery`).
 - **Error handling**: `src/apollo/utils/settleMutation.ts` (it also reports a failed write, quiet for a network failure during a known outage), `src/services/errorService.ts`, `src/utils/errors/versionConflict.ts`.

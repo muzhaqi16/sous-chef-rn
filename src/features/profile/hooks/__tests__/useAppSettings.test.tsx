@@ -13,6 +13,7 @@ import {
 } from '#/test-utils/listRowSeed';
 import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { UnitSystem } from '#graphql/generated/schemaTypes';
+import { useUnitSystemAnswersFollowServer } from '#bootstrap/useUnitSystemAnswersFollowServer';
 import { useAppSettings } from '../useAppSettings';
 
 jest.mock('#store/useAppStore', () =>
@@ -46,14 +47,24 @@ const holdAccount = (
     },
   });
 
-const applied = () => {
+/** The server's answer, the account in the unit system it now holds. */
+const applied = (unitSystem = UnitSystem.Imperial) => {
   const data: MockDataFor<typeof UpdateUserPreferencesDocument> = {
     updateSettings: {
       __typename: 'UpdateSettingsPayload',
       userSettings: {
         __typename: 'UserSettings',
         id: 'settings-1',
-        preferredUnitSystem: UnitSystem.Imperial,
+        preferredUnitSystem: unitSystem,
+        user: {
+          __typename: 'User',
+          id: 'user-1',
+          settings: {
+            __typename: 'UserSettings',
+            id: 'settings-1',
+            preferredUnitSystem: unitSystem,
+          },
+        },
       },
     },
   };
@@ -72,10 +83,17 @@ const renderSettings = (
   cache: ReturnType<typeof makeCache>,
   mocks: ReturnType<typeof recordMock>[],
 ) =>
-  renderHookWithApollo(() => useAppSettings(), {
-    cache,
-    operationMocks: mocks.map(mock => mock.mock),
-  });
+  renderHookWithApollo(
+    () => {
+      // The session's follower drops what the old unit system answered.
+      useUnitSystemAnswersFollowServer();
+      return useAppSettings();
+    },
+    {
+      cache,
+      operationMocks: mocks.map(mock => mock.mock),
+    },
+  );
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -133,7 +151,7 @@ describe('useAppSettings', () => {
   it('keeps them for any other setting', async () => {
     const cache = cacheWithPicker();
     holdAccount();
-    const { result } = renderSettings(cache, [applied()]);
+    const { result } = renderSettings(cache, [applied(UnitSystem.Metric)]);
     expect(result.current.hasLoadedSettings).toBe(true);
 
     await drained(() => result.current.updateAppSetting('compactMode', true));

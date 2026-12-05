@@ -1,10 +1,9 @@
 /**
  * What each profile write changes on the device's rows. The server's answer
- * lands its own rows; Apollo keeps only the suggestions a restriction screens.
+ * lands its own rows, and the suggestions a restriction screens follow the
+ * server's copy (`useScreenedAnswersFollowServer`).
  */
 import { eq } from 'drizzle-orm';
-import type { ApolloCache } from '@apollo/client';
-import { dropScreenedAnswers } from '#features/profile/cache/screenedAnswers';
 import {
   defineRowWrite,
   type RegisteredRowWrite,
@@ -30,7 +29,6 @@ import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import type { RowMutator } from '#replica/rowWrites';
 import type { RowTable } from '#replica/rowTables';
-import { isRecord } from '#utils/isRecord';
 import {
   AddBrandToListDocument,
   CreateBrandListDocument,
@@ -44,8 +42,6 @@ import {
   RemoveDietaryRestrictionDocument,
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
-
-const dropScreened = (cache: ApolloCache): void => dropScreenedAnswers(cache);
 
 /** A new row, put whole unless the device already holds it. */
 const putsRow = <TRow, TFields extends { id: string }>(
@@ -64,17 +60,6 @@ export const updateDietaryProfileWrite = defineRowWrite(
   {
     ...accountRowOrder,
     rows: accountPartMutator('dietaryProfile'),
-    // A religious diet screens what is suggested.
-    apollo: {
-      online: {
-        commit: (cache, { variables }) => {
-          const input: unknown = variables.input;
-          if (isRecord(input) && input.religiousDiet !== undefined) {
-            dropScreened(cache);
-          }
-        },
-      },
-    },
   },
 );
 export const addDietaryRestrictionWrite = defineRowWrite(
@@ -82,14 +67,12 @@ export const addDietaryRestrictionWrite = defineRowWrite(
   {
     subject: { mints: true },
     rows: putsRow(DIETARY_RESTRICTION_TABLE),
-    apollo: { online: { commit: dropScreened } },
   },
 );
 export const removeDietaryRestrictionWrite = defineRowWrite(
   RemoveDietaryRestrictionDocument,
   {
     rows: deleteRow(DIETARY_RESTRICTION_TABLE),
-    apollo: { online: { commit: dropScreened } },
   },
 );
 

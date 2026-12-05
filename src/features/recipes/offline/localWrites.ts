@@ -26,6 +26,7 @@ import {
   drawInsideFields,
 } from '#entities/pantryItem/stockRows';
 import {
+  RECIPE_DEFAULTS,
   RECIPE_INGREDIENT_TABLE,
   RECIPE_REVIEW_TABLE,
   RECIPE_TABLE,
@@ -90,26 +91,14 @@ type StatedContent = Partial<Omit<Content, '__typename' | 'ingredients'>>;
 // version to state.
 const NEW_ROW_VERSION = 1;
 
-/** What the server gives a recipe it makes: unrated, unreviewed, unpublished. */
-const FRESH_RECIPE = {
+/**
+ * A recipe the server makes, before the create states its own fields:
+ * unrated, unreviewed and unpublished, as the table's default is.
+ */
+const FRESH_RECIPE: RecipeFields = {
+  ...RECIPE_DEFAULTS.fields,
   version: NEW_ROW_VERSION,
-  averageRating: null,
-  totalReviews: 0,
-  rating1Count: 0,
-  rating2Count: 0,
-  rating3Count: 0,
-  rating4Count: 0,
-  rating5Count: 0,
-  healthScore: null,
-  freeOf: [],
-  dataAttributions: [],
-  isExternal: false,
-  publishedAt: null,
-  reviewNote: null,
-  latestRevision: null,
-  pendingRevision: null,
-  sourceMapping: null,
-} satisfies Partial<RecipeFields>;
+};
 
 /** A recipe's lines in their order, as the write has left them. */
 const linesOf = (read: RowRead, recipeId: string): Line[] =>

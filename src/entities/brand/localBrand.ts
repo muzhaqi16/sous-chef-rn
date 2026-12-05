@@ -7,7 +7,7 @@ import {
 
 // What a pending edit shows for a nested record: complete for every row that
 // reads it, or a row with a hole reads as missing. The values live in the
-// write's layer, so the answer replaces them.
+// write's rows, so the answer replaces them.
 
 /** A brand by id, or one the server will find or create from a typed name. */
 export function localBrand(

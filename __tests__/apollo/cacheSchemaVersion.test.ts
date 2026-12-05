@@ -62,13 +62,15 @@ const shapeFiles = (): string[] => {
  * redefinition are different reasons to purge, and only the first moves the
  * hash above. Without this, a bump made for the second reason is invisible.
  */
+// shape-11: local writes hold no layer in Apollo's cache any more, so a blob
+// holding one is not restored.
 // shape-10: the API's group 10 contract (money as CurrencyAmount, typed
 // steps, list orderBy, reads under `me`) redefines what an old blob holds, so
 // the cutover starts every device fresh.
 // shape-9: `StorageLocation` gained a `version` and every read selects it, so a
 // location cached without one reads as incomplete offline. Purges those rows,
 // which no local write may stand in for (a version is never invented).
-const REVIEWED_CACHE_VERSION = 'shape-10';
+const REVIEWED_CACHE_VERSION = 'shape-11';
 
 it('the persisted cache version matches the decision recorded here', () => {
   const source = readFileSync(

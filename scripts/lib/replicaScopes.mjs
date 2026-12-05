@@ -10,6 +10,8 @@
  * the `roots`: the fields whose every answer is held, a root on a partly held
  * type counting only where that type's row is held. `derived` names the
  * per-viewer fields its rows answer, which no cached document selects.
+ * `serverMade` marks a type only the server creates, which gets no create
+ * defaults.
  */
 export const REPLICA_SCOPES = [
   {
@@ -45,6 +47,8 @@ export const REPLICA_SCOPES = [
         rowType: 'ShoppingListCollaboratorRow',
         lifted: [{ name: 'listId', path: ['shoppingList', 'id'] }],
         indexes: [['listId']],
+        // An invite is online-only.
+        serverMade: true,
       },
     ],
   },
@@ -113,6 +117,7 @@ export const REPLICA_SCOPES = [
         rowType: 'PantryItemBatchRow',
         lifted: [],
         indexes: [['pantryItemId']],
+        serverMade: true,
       },
     ],
   },
@@ -214,6 +219,7 @@ export const REPLICA_SCOPES = [
         lifted: [],
         // The list's order, and the badge's count.
         indexes: [['sentAt'], ['status']],
+        serverMade: true,
       },
     ],
   },

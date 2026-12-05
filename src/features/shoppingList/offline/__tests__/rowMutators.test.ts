@@ -38,7 +38,7 @@ import {
   RecurringPattern,
   StoreDepartment,
 } from '#graphql/generated/schemaTypes';
-import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
+import { referenceReaderOf } from '#replica/referenceReader';
 import { money } from '#/test-utils/fixtures/money';
 
 /**

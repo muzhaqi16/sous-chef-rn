@@ -17,8 +17,9 @@ The replica is an encrypted SQLite database (op-sqlite with SQLCipher); its engi
 
 ## The rules
 
-- **One tier per entity.** An entity lives in the replica or in the cache, never in both. A cache-tier document does not select a replica entity; it reads one through the owning feature's hooks.
-- **The feed decides membership.** An entity joins the replica when a feed kind covers it, as nothing else fills or corrects its local copy. Until its kind ships, it stays on today's path: Apollo's persisted cache, written local-first through the offline queue.
+- **One copy per held instance.** A row the device holds has one copy, the replica's. A cache-tier document selects a replica type's key and what the server computes beside it, never a column of a held row (`cacheTierSelectsNoRowFields`). A type held only where the person reaches it, such as a recipe or a store, is read online elsewhere: its reader resolves the held row first by id, and the online answer fills the rest (`recipeReadsAreRowFirst`).
+- **The feed decides membership.** An entity joins the replica when a feed kind covers it, as nothing else fills or corrects its local copy.
+- **No local write touches Apollo's cache.** A row write is sent `no-cache`, and its answer lands on the rows through its mutator.
 - **A scope moves whole, and its Apollo path goes with it.** When a scope moves, its feed adapter, shards, type policies, local-write bindings, entity writers and selector halves are deleted in the same change. Nothing is left dormant behind a flag.
 - **A write that crosses scopes moves with all of them.** Move-to-pantry and receipt check-in change lists and the pantry in one action, so those scopes move together.
 
@@ -68,26 +69,21 @@ Moving one scope alone deletes none of the kernel, and leaves a permanent hybrid
    - held data survives app updates;
    - launch telemetry ships on today's path, as the cutover's control.
 2. **The three feed scopes together** (`move-feed-scopes-to-local-replica`): shopping lists, pantries and homes, with storage locations. Their Apollo paths are deleted. **Moved (2026-12-04):** the three are rows only, and their writes are each one `defineRowWrite`.
-3. **The scopes the API is adding feed kinds for:** meal plans, recipes (favourites, custom recipes), custom catalog entries (stores, usual stores, suggestions), profile and preferences, notifications. Each joins the replica when its kind ships. **Moved (2026-12-04)** (`move-plans-and-account-to-local-replica`): meal plans and templates, and the account (profile, preferences, dietary profile, brand lists, notifications). Recipes and stores follow (`move-recipes-and-stores-to-local-replica`).
+3. **The scopes the API is adding feed kinds for:** meal plans, recipes (favourites, custom recipes), custom catalog entries (stores, usual stores, suggestions), profile and preferences, notifications. Each joins the replica when its kind ships. **Moved (2026-12-04)** (`move-plans-and-account-to-local-replica`): meal plans and templates, and the account (profile, preferences, dietary profile, brand lists, notifications). **Moved (2026-12-05)** (`move-recipes-and-stores-to-local-replica`): the recipes a person wrote or saved, and the stores they or their homes own; Apollo is transport only.
 
-| Scope                                | Feed kind                    | Client (2026-12-04) |
+| Scope                                | Feed kind                    | Client (2026-12-05) |
 | ------------------------------------ | ---------------------------- | ------------------- |
 | Meal plans and templates             | `MEAL_PLAN`, `MEAL_TEMPLATE` | Rows                |
-| Recipes (favourites, custom recipes) | `USER`                       | Apollo; rows unread |
+| Recipes (favourites, custom recipes) | `USER`                       | Rows                |
 | Profile and preferences              | `USER`                       | Rows                |
 | Stores, usual stores, suggestions    | `USER`, `HOME`               | Rows                |
 | Notifications                        | `USER`                       | Rows                |
 
 **Decided by the user (2026-12-01): a feed kind for each, and none goes online-only.** The 2026-11-03 decision that stopped the feed at `SHOPPING_LIST`, `PANTRY` and `HOME` is withdrawn. The aim is one pattern on every client, so the web host joins on the same contract. The API designs each kind as a plan before any code: its root and who reaches it, its entity types, conflict policy, snapshot and `ReachChanged`, with the history the server keeps left out. Earlier the same day, with no kind coming, a full read on reconnect had been chosen to fill these scopes; it is not built.
 
-## What goes when the last scope leaves Apollo
+## What left with the last scope
 
-- **The engine pieces:**
-  - the pending layers and the Apollo side of the local-effect interface;
-  - the per-variant connection writers;
-  - the optimistic fillers (`generate-optimistic-fillers`).
-- **The gates:**
-  - `optimisticEntityCompleteness`;
-  - `find-stale-cache-fields`;
-  - `listedFragmentsCoverCells`.
-- **The readers fragments** (`src/graphql/readers/`), where only replica entities used them.
+- **The engine pieces:** the Apollo side of the local-effect interface (its pending layers, the precedence link and the field writers over Apollo's cache), and the optimistic fillers. A write held before the replica opens is held unshown (`UnshownWrites`), and a create's defaults come from the row generator (`<TABLE>_DEFAULTS`).
+- **The gates over them:** `localWriteCoverage` and `inflightReadVsLocalWrite` are gone; `optimisticEntityCompleteness` holds a row write's answer to its table's columns.
+
+`find-stale-cache-fields`, which skips replica types, `listedFragmentsCoverCells` and the readers fragments (`src/graphql/readers/`) stay for the online documents.

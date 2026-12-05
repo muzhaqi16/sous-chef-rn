@@ -70,10 +70,10 @@ export type RowRead = Pick<RowEdit, 'read' | 'select'>;
 export type ServerRead = Pick<RowEdit, 'read'>;
 
 /**
- * One operation's change on the device, the row store's counterpart of a
- * `LocalWrite`'s `apply` and `capture`. `apply` runs again over the server's
- * newer rows, so it gives the same result from the same variables, inputs and
- * rows; `capture` runs once, as the write is made.
+ * One operation's change on the device's rows. `apply` runs again over the
+ * server's newer rows, so it gives the same result from the same variables,
+ * inputs and rows (`sous-chef/local-write-is-deterministic`); `capture` runs
+ * once, as the write is made.
  */
 export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
   capture?: (
@@ -105,9 +105,9 @@ export interface RowMutator<TInputs extends LocalInputs = LocalInputs> {
   captures?: readonly (keyof TInputs & string)[];
   /**
    * What the answer does not state, as the server now holds it: rows (whole or
-   * some of their columns) landed as the server's once the answer has landed,
-   * as a `LocalWrite`'s `commit` writes what its answer leaves out. It reads
-   * the server's copy, so a later pending write's edit is not landed with it.
+   * some of their columns) landed as the server's once the answer has landed.
+   * It runs once, and reads the server's copy, so a later pending write's edit
+   * is not landed with it.
    */
   commit?: (
     read: ServerRead,
@@ -734,7 +734,7 @@ export class RowWrites implements LocalEffects {
 
 /**
  * A write the rows could not show: it is still sent, and the failure counted
- * in `app_errors_total` under its operation, as a layer's failed apply is.
+ * in `app_errors_total` under its operation.
  */
 function reportApplyFailed(write: PendingWrite, error: unknown): void {
   errorService.reportError(error, {

@@ -121,9 +121,8 @@ export function useStorageLocationManagement(homeId: string | undefined) {
         ? undefined
         : locations.find(location => location.id === parentLocationId) ?? null;
 
-    // Identity only: `writeEntityFields` normalizes `__typename`+`id` into a
-    // reference, so the child points AT the parent (a copy would strand its
-    // sub-label on a rename) and cannot clobber the parent's record.
+    // Identity only: the child names its parent, whose own row holds its
+    // label, so a rename of the parent reaches every child.
     const fields = {
       ...directFields,
       ...(nextParent !== undefined && {

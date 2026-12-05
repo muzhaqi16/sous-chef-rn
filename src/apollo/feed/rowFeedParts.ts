@@ -29,7 +29,6 @@ export function rawQuery(
       {
         query: addTypenameToDocument(query),
         variables,
-        context: { oneShot: true },
       },
       { client },
     ).subscribe({

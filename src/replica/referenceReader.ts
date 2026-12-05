@@ -1,7 +1,6 @@
 import type { ApolloCache, OperationVariables } from '@apollo/client';
 // The variant the project's HKT registration makes writeFragment take.
 import type { GraphQLCodegenDataMasking } from '@apollo/client/masking';
-import type { CompletedEntity, LocalEntity } from '#replica/localEntity';
 import {
   Kind,
   type DocumentNode,
@@ -10,27 +9,34 @@ import {
   type SelectionSetNode,
 } from 'graphql';
 import { isRecord } from '#utils/isRecord';
+import type { LocalEntity } from './localEntity';
+import type { ReferenceReader } from './pendingWrite';
 
 type Row = Record<string, unknown>;
 type Unmasked<TData> = GraphQLCodegenDataMasking.Unmasked<TData>;
 
 /**
- * An entity a local-first create made, complete for everything `fragment`
- * selects. Each field is what the create knows, else what the cache already
- * holds, else the neutral value, and a nested entity the create names, alone or
- * in a list, is completed the same way, field by field.
+ * The online tier's entities as `cache` holds them. A create's entity is
+ * complete for everything its fragment selects: each field is what the create
+ * knows, else what the cache holds, else the table's default, and a nested
+ * entity the create names, alone or in a list, is completed the same way.
  */
-export function completeLocalEntity<TFragment>(
+export function referenceReaderOf(cache: ApolloCache): ReferenceReader {
+  return { complete: entity => completeEntity(cache, entity) };
+}
+
+function completeEntity<TFragment>(
   cache: ApolloCache,
   write: LocalEntity<TFragment>,
-): CompletedEntity<TFragment> {
+): Unmasked<TFragment> {
   const document: DocumentNode = write.fragment;
   const root = fragmentNamed(document, write.fragmentName);
-  // A nested record completes from its field's neutral, else its type's.
+  const { byType } = write.defaults;
+  // A nested record completes from its field's default, else its type's.
   const shapeOf = (record: Row, base: unknown): Row => {
     if (isRecord(base) && !Array.isArray(base)) return base;
     const type = record.__typename;
-    return typeof type === 'string' ? write.neutralByType[type] ?? {} : {};
+    return typeof type === 'string' ? byType[type] ?? {} : {};
   };
   const complete = (
     selectionSet: SelectionSetNode,
@@ -69,12 +75,12 @@ export function completeLocalEntity<TFragment>(
     return out;
   };
 
-  const neutral = isRecord(write.neutral) ? write.neutral : {};
+  const fields: unknown = write.defaults.fields;
   // Assembled field by field from the fragment's own selection.
   return complete(
     root.selectionSet,
     write.known,
-    neutral,
+    isRecord(fields) ? fields : {},
   ) as Unmasked<TFragment>;
 }
 
@@ -95,7 +101,7 @@ function fragmentNamed(
       definition.kind === Kind.FRAGMENT_DEFINITION &&
       definition.name.value === name,
   );
-  if (!found) throw new Error(`completeLocalEntity: no fragment ${name}`);
+  if (!found) throw new Error(`referenceReader: no fragment ${name}`);
   return found;
 }
 
@@ -130,7 +136,7 @@ function readField(
   singleFieldDocs.set(field, byType);
   const key = field.alias?.value ?? field.name.value;
   // One name per content, so no two documents share a name.
-  const fragmentName = `_completeLocalEntity_${typename}_${key}`;
+  const fragmentName = `_reference_${typename}_${key}`;
   let doc = byType.get(typename);
   if (!doc) {
     doc = {
@@ -158,42 +164,4 @@ function readField(
     optimistic: true,
   });
   return read && key in read ? read[key] : undefined;
-}
-
-const idOnlyDocs = new Map<string, DocumentNode>();
-
-/** Whether the cache holds the entity at all (a create can then name it). */
-export function isHeld(
-  cache: ApolloCache,
-  ref: { __typename: string; id: string },
-): boolean {
-  const cacheId = cache.identify(ref);
-  if (!cacheId) return false;
-  let doc = idOnlyDocs.get(ref.__typename);
-  if (!doc) {
-    doc = {
-      kind: Kind.DOCUMENT,
-      definitions: [
-        {
-          kind: Kind.FRAGMENT_DEFINITION,
-          name: { kind: Kind.NAME, value: `_isHeld_${ref.__typename}` },
-          typeCondition: {
-            kind: Kind.NAMED_TYPE,
-            name: { kind: Kind.NAME, value: ref.__typename },
-          },
-          selectionSet: {
-            kind: Kind.SELECTION_SET,
-            selections: [
-              { kind: Kind.FIELD, name: { kind: Kind.NAME, value: 'id' } },
-            ],
-          },
-        },
-      ],
-    };
-    idOnlyDocs.set(ref.__typename, doc);
-  }
-  return (
-    cache.readFragment({ id: cacheId, fragment: doc, optimistic: true }) !==
-    null
-  );
 }

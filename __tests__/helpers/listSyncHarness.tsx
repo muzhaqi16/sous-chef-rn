@@ -23,7 +23,6 @@ import {
 } from '#apollo/pendingWrites/pendingWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { createOfflineReadLink } from '#apollo/links/offlineReadLink';
-import { createLocalWritePrecedenceLink } from '#apollo/links/localWritePrecedenceLink';
 import { createAnswerOrderingLink } from '#apollo/links/answerOrderingLink';
 import { ListFeedSnapshotDocument } from '#features/shoppingList/offline/listFeed.generated';
 import { createHeldFieldLink } from '#apollo/links/heldFieldLink';
@@ -1024,7 +1023,6 @@ export function harnessLink(): ApolloLink {
   if (!current) throw new Error('No list harness is running');
   return ApolloLink.from([
     createOfflineReadLink(),
-    createLocalWritePrecedenceLink(),
     createAnswerOrderingLink(),
     createHeldFieldLink(),
     createAnswerNotesLink(FEATURE_ANSWER_NOTES),

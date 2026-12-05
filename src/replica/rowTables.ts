@@ -102,7 +102,7 @@ function holdsKind(kind: ColumnKind, value: unknown): boolean {
 /**
  * The entries of `fields` that are `table`'s own columns, each of its column's
  * kind, and null only where the column allows it; the rest are left out. For
- * a write whose fields arrive untyped, as an `entityFields` write's do.
+ * a write whose fields arrive untyped, as a field edit's do.
  */
 export function columnFieldsOf<TRow, TFields>(
   table: RowTable<TRow, TFields>,

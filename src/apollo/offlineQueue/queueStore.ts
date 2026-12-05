@@ -690,7 +690,7 @@ export class QueueStore {
   /**
    * Back to the queue with its followers, newest, as the person's latest word
    * on the row, and as old as it was: a retry does not renew the server's dedup
-   * record. Returns the layers to show again.
+   * record. Returns the writes to show again.
    */
   reopen(id: string): PendingWrite[] {
     const reopened = this.refusedWith(id);

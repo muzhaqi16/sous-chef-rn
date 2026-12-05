@@ -1,8 +1,4 @@
-import type {
-  ApolloCache,
-  OperationVariables,
-  TypedDocumentNode,
-} from '@apollo/client';
+import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
 import type { DocumentNode } from 'graphql';
 import type { LocalInputs, PendingWrite } from '#replica/pendingWrite';
 
@@ -22,10 +18,11 @@ export interface WriteSubject {
 }
 
 /**
- * One operation's change on the device. `apply` must give the same result from
- * the same variables, inputs and cache: it re-runs whenever the server's data
- * under it changes, and after a restart. Members are properties, not methods,
- * so a write's inputs are checked strictly where it is bound.
+ * How the queue holds one operation's write: what it stays in order behind,
+ * how a stale or refused one settles, and how a resend converges. What it
+ * changes on the device is its row mutator's (`defineRowWrite`). Members are
+ * properties, not methods, so a write's inputs are checked strictly where it
+ * is bound.
  */
 export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
   /** What the queue reads as the write's row, where the input's name does not say. */
@@ -36,43 +33,8 @@ export interface LocalWrite<TInputs extends LocalInputs = LocalInputs> {
    * whole. Else its subject orders it.
    */
   orderedBy?: (write: PendingWrite<TInputs>) => string | undefined;
-  /** Runs once, when the write is made, for what its caller did not pass. */
-  capture?: (
-    cache: ApolloCache,
-    variables: OperationVariables,
-  ) => Partial<TInputs>;
-  apply: (cache: ApolloCache, write: PendingWrite<TInputs>) => void;
-  /**
-   * What the server's answer does not write itself, such as a new row's edge.
-   * Also runs in a layer while reads in flight hold the write, where `evict`
-   * leaves what the server holds.
-   */
-  commit?: (
-    cache: ApolloCache,
-    write: PendingWrite<TInputs>,
-    data: unknown,
-  ) => void;
-  /**
-   * The server refused a queued write for good: what it left outside the cache,
-   * which dropping its layer cannot reach.
-   */
-  refused?: (cache: ApolloCache, write: PendingWrite<TInputs>) => void;
-  /** False when `refused` hands the write back to a retry of its own. */
+  /** False when a refusal hands the write back to a retry of its own. */
   recoverable?: false;
-  /**
-   * What a write whose rows the local replica holds still changes in Apollo's
-   * cache, for data that stays online (a receipt's record, the household's
-   * stores): run on its answer and on a refusal, as `commit` and `refused`
-   * run for a write held as a layer.
-   */
-  online?: {
-    commit?: (
-      cache: ApolloCache,
-      write: PendingWrite<TInputs>,
-      data: unknown,
-    ) => void;
-    refused?: (cache: ApolloCache, write: PendingWrite<TInputs>) => void;
-  };
   /** How a stale write learns what became of it; absent, the person decides. */
   conflict?: ConflictRead<TInputs>;
   /**
@@ -108,15 +70,7 @@ export type ConflictRow = Pick<ConflictRead, 'typename' | 'query'>;
 export interface RegisteredWrite {
   subject?: WriteSubject;
   orderedBy?(write: PendingWrite): string | undefined;
-  capture?(cache: ApolloCache, variables: OperationVariables): LocalInputs;
-  apply(cache: ApolloCache, write: PendingWrite): void;
-  commit?(cache: ApolloCache, write: PendingWrite, data: unknown): void;
-  refused?(cache: ApolloCache, write: PendingWrite): void;
   recoverable?: false;
-  online?: {
-    commit?(cache: ApolloCache, write: PendingWrite, data: unknown): void;
-    refused?(cache: ApolloCache, write: PendingWrite): void;
-  };
   conflict?: RegisteredConflict;
   settlesFromFeed?: true;
   keyed?: true;

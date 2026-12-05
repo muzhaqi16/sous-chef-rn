@@ -2,7 +2,7 @@ import type { DocumentNode } from 'graphql';
 import { eq } from 'drizzle-orm';
 import { makeCache } from '#apollo/cache';
 import { rowMutatorsOf } from '#apollo/pendingWrites/defineRowWrite';
-import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
+import { referenceReaderOf } from '#replica/referenceReader';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import {
   MEAL_PLAN_ROW_TABLES,

@@ -144,18 +144,9 @@ export const createReceiptCheckInWrite = defineRowWrite(
     rows: checkInRows,
     settled: reconcileReceiptCheckInReplay,
     converged: settleConvergedReceiptCheckIn,
-    // A refusal hands the receipt's lines back to send, held or not; its rows
-    // settle in the replica, and nothing of it is in Apollo's cache.
-    apollo: {
-      refused(_cache, { variables }) {
-        refuseReceiptCheckIn(variables);
-      },
-      online: {
-        refused(_cache, { variables }) {
-          refuseReceiptCheckIn(variables);
-        },
-      },
-    },
+    // A refusal hands the receipt's lines back to send; its rows settle in the
+    // replica.
+    refused: refuseReceiptCheckIn,
   },
 );
 

@@ -220,8 +220,6 @@ describe('a version conflict', () => {
     ]);
     expect(toastError).not.toHaveBeenCalled();
     expect(queueStore.getRefused()).toEqual([]);
-    // The answer schedules this rebuild, which gives the server's row back.
-    pendingWritesOf(client.cache).rebuild();
     expect(shownRow()).toMatchObject({
       itemName: 'Oat milk',
       storageNotes: 'my notes',

@@ -12,7 +12,7 @@ import { WriteLocalPantryItem_RowFragmentDoc } from './writeLocalPantryItem.gene
 /**
  * A stack a write makes, as the replica's row, complete until the server
  * answers: what the write knows, else what the online tier holds, else the
- * schema's neutral.
+ * table's default.
  */
 export function completeLocalStack(
   read: RowRead,
@@ -21,13 +21,15 @@ export function completeLocalStack(
   row: LocalPantryItem,
   now: string,
 ): PantryItemFields {
-  const { neutral, neutralByType, quantity, unitId, known } =
-    knownLocalPantryItem(id, row, now);
+  const { defaults, quantity, unitId, known } = knownLocalPantryItem(
+    id,
+    row,
+    now,
+  );
   const { usageRecordsConnection: _usage, ...stack } = reference.complete({
     fragment: WriteLocalPantryItem_RowFragmentDoc,
     fragmentName: 'writeLocalPantryItem_row',
-    neutral,
-    neutralByType,
+    defaults,
     known,
   });
   // A picked location is a home row, which only the replica holds.

@@ -1,6 +1,5 @@
 import { act } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
-import { isHeld } from '#apollo/utils/writeLocalEntity';
 import {
   Diet,
   ExternalSource,
@@ -292,7 +291,7 @@ describe('useRecipeTextSearch: picking', () => {
   // request once the recipe is held.
   it('names a picked recipe on the meal planned with it before the server answers', async () => {
     const { cache } = await pickSecondOfFive();
-    expect(isHeld(cache, { __typename: 'Recipe', id: 'recipe-2' })).toBe(true);
+    expect(cache.extract()).toHaveProperty(['Recipe:recipe-2']);
 
     expect(
       cache.readFragment({

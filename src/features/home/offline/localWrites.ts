@@ -1,6 +1,6 @@
 /**
- * What each home write changes on the device: a home's in the replica's rows,
- * the account's default home as a pending layer in Apollo's cache.
+ * What each home write changes on the device's rows: a home, its creator's
+ * membership, and the account's default home.
  */
 import type { CreateHomeInput } from '#graphql/generated/schemaTypes';
 import type { HomeCreator } from '#features/home/cache/optimisticHome';
@@ -8,9 +8,10 @@ import {
   defineRowWrite,
   type RegisteredRowWrite,
 } from '#apollo/pendingWrites/defineRowWrite';
-import { entityFields } from '#apollo/pendingWrites/entityFields';
 import type { ReferenceReader } from '#replica/pendingWrite';
 import {
+  HOME_DEFAULTS,
+  HOME_MEMBERSHIP_DEFAULTS,
   HOME_MEMBERSHIP_TABLE,
   HOME_TABLE,
   type HomeFields,
@@ -27,12 +28,6 @@ import {
   Home_MembershipRowFragmentDoc,
   Home_RowFragmentDoc,
 } from '../cache/home.generated';
-import {
-  NEUTRAL_LOCAL_HOME,
-  NEUTRAL_LOCAL_HOME_BY_TYPE,
-  NEUTRAL_LOCAL_MEMBERSHIP,
-  NEUTRAL_LOCAL_MEMBERSHIP_BY_TYPE,
-} from '../cache/homeRowNeutral.generated';
 import { placeholderMembershipId } from '../cache/optimisticHome';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
@@ -75,7 +70,7 @@ type CompletedHome = {
 /**
  * The home and the creator's Owner membership, complete until the server
  * answers: what the create knows, else what the online tier holds, else the
- * schema's neutral.
+ * table's default.
  */
 function completeHome(
   reference: ReferenceReader,
@@ -86,8 +81,7 @@ function completeHome(
   const membership = reference.complete({
     fragment: Home_MembershipRowFragmentDoc,
     fragmentName: 'home_membershipRow',
-    neutral: NEUTRAL_LOCAL_MEMBERSHIP,
-    neutralByType: NEUTRAL_LOCAL_MEMBERSHIP_BY_TYPE,
+    defaults: HOME_MEMBERSHIP_DEFAULTS,
     known: {
       __typename: 'Membership',
       id: placeholderMembershipId(home.id),
@@ -113,8 +107,7 @@ function completeHome(
   const completed = reference.complete({
     fragment: Home_RowFragmentDoc,
     fragmentName: 'home_row',
-    neutral: NEUTRAL_LOCAL_HOME,
-    neutralByType: NEUTRAL_LOCAL_HOME_BY_TYPE,
+    defaults: HOME_DEFAULTS,
     known: {
       __typename: 'Home',
       id: home.id,
@@ -152,7 +145,6 @@ export const createHomeWrite = defineRowWrite(CreateHomeDocument, {
 });
 export const updateHomeWrite = defineRowWrite(UpdateHomeDocument, {
   rows: entityFieldsMutator([HOME_TABLE]),
-  apollo: { apply: entityFields.apply },
 });
 
 /** The home writes, for the kernel's list. */

@@ -124,9 +124,10 @@ describe('a write the row store binds', () => {
     pending.setReplica(null);
     await send({ input: { id: 'a', version: 1, itemName: 'Oat milk' } });
 
+    // Unshown before the replica opens, its answer still reaches no cache.
     expect(sends.map(({ fetchPolicy }) => fetchPolicy)).toEqual([
       'no-cache',
-      undefined,
+      'no-cache',
     ]);
   });
 
@@ -208,45 +209,31 @@ describe('a write the row store binds', () => {
   });
 });
 
-describe('a write the row store holds that changes what stays online', () => {
-  const committed = jest.fn();
+describe('a write the row store holds that settles beyond its rows', () => {
   const refused = jest.fn();
 
   beforeEach(() => {
-    committed.mockClear();
     refused.mockClear();
-    const operation = operationNameOf(UpdateShoppingListItemDocument);
-    const known = LOCAL_WRITES[operation];
-    if (!known) throw new Error(`No local write for ${operation}`);
-    pending = new PendingWrites(makeCache(), {
-      ...LOCAL_WRITES,
-      [operation]: { ...known, online: { commit: committed, refused } },
+    pending = new PendingWrites(makeCache(), LOCAL_WRITES, {
+      [operationNameOf(UpdateShoppingListItemDocument)]: refused,
     });
     pending.setReplica(rows);
   });
 
-  it('changes it on its answer', () => {
+  it('leaves it alone on its answer', () => {
     const write = rename('Oat milk');
 
     pending.confirm(write.id, { updateShoppingListItem: null });
 
-    expect(committed).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ id: write.id }),
-      { updateShoppingListItem: null },
-    );
     expect(refused).not.toHaveBeenCalled();
   });
 
-  it('puts it back on a refusal, as its rows go back', () => {
+  it('settles it on a refusal, as its rows go back', () => {
     const write = rename('Oat milk');
 
     pending.refuse(write.id);
 
-    expect(refused).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ id: write.id }),
-    );
+    expect(refused).toHaveBeenCalledWith(write.variables);
     expect(shown()).toMatchObject({ itemName: 'Milk' });
   });
 });

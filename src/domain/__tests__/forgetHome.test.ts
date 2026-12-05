@@ -3,7 +3,6 @@ import { announceHouseholdLeft } from '#apollo/refetchEvents';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { isHeld } from '#apollo/utils/writeLocalEntity';
 import { gql } from '@apollo/client';
 import { useStore } from '#store/index';
 import { forgetHome } from '../forgetHome';
@@ -38,8 +37,8 @@ function clientWithHomes() {
   return { cache };
 }
 
-const holds = (client: { cache: Parameters<typeof isHeld>[0] }, id: string) =>
-  isHeld(client.cache, { __typename: 'Home', id });
+const holds = (client: { cache: { extract: () => object } }, id: string) =>
+  `Home:${id}` in client.cache.extract();
 
 beforeEach(() => {
   jest.mocked(announceHouseholdLeft).mockClear();

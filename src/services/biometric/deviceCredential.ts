@@ -59,7 +59,7 @@ async function deviceCredentialIsLive(
     const listed = await requireApolloClient().query({
       query: MyDeviceCredentialsDocument,
       fetchPolicy: 'no-cache',
-      context: { signInToken, skipRetryLink: true, oneShot: true },
+      context: { signInToken, skipRetryLink: true },
     });
     const me = listed.data?.me;
     if (!me) return null;
@@ -253,7 +253,7 @@ async function revokeDeviceCredentialForThisDevice(): Promise<boolean> {
     const listed = await requireApolloClient().query({
       query: MyDeviceCredentialsDocument,
       fetchPolicy: 'network-only',
-      context: { allowDuringLogout: true, oneShot: true },
+      context: { allowDuringLogout: true },
     });
     // A failed listing resolves with no data; it is not "nothing to revoke".
     const me = listed.data?.me;

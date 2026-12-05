@@ -1,6 +1,6 @@
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
-import { referenceReaderOf } from '#apollo/pendingWrites/pendingWrites';
+import { referenceReaderOf } from '#replica/referenceReader';
 import { ExpiryKind, StorageType } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';

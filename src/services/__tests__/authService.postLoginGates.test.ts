@@ -217,7 +217,6 @@ describe('a stored fingerprint sign-in, after a password sign-in', () => {
       expect.objectContaining({
         signInToken: 'at',
         skipRetryLink: true,
-        oneShot: true,
       }),
     );
     expect(memoryKeychain.slotOf(INPUT.email)).toBe('dc1:secret');

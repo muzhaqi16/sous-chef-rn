@@ -57,6 +57,8 @@ import {
   SHOPPING_LIST_TABLE,
   shoppingListCollaboratorRows,
   shoppingListItemRows,
+  SHOPPING_LIST_DEFAULTS,
+  SHOPPING_LIST_ITEM_DEFAULTS,
   type ShoppingListFields,
   type ShoppingListItemFields,
 } from '#entities/shoppingList/listRows.generated';
@@ -66,14 +68,6 @@ import {
 } from '#entities/shoppingList/listRowEdits';
 import { Items_RowFragmentDoc } from '#entities/shoppingList/items.generated';
 import { List_RowFragmentDoc } from '#entities/shoppingList/list.generated';
-import {
-  NEUTRAL_LOCAL_SHOPPING_LIST_ITEM,
-  NEUTRAL_LOCAL_SHOPPING_LIST_ITEM_BY_TYPE,
-} from '#entities/shoppingList/shoppingListItemRowNeutral.generated';
-import {
-  NEUTRAL_LOCAL_SHOPPING_LIST,
-  NEUTRAL_LOCAL_SHOPPING_LIST_BY_TYPE,
-} from '#entities/shoppingList/shoppingListRowNeutral.generated';
 import type { ReferenceReader } from '#replica/pendingWrite';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 
@@ -87,7 +81,7 @@ type CompletedList = CompletedLines & { listRow?: ShoppingListFields };
 /**
  * A line a create adds, complete until the server answers: what the create
  * knows, else what the online tier holds (its catalog item and unit), else the
- * schema's neutral. It is shelved where its item is (the API's rule).
+ * table's default. It is shelved where its item is (the API's rule).
  */
 function completeLine(
   reference: ReferenceReader,
@@ -98,8 +92,7 @@ function completeLine(
   const completed = reference.complete({
     fragment: Items_RowFragmentDoc,
     fragmentName: 'items_row',
-    neutral: NEUTRAL_LOCAL_SHOPPING_LIST_ITEM,
-    neutralByType: NEUTRAL_LOCAL_SHOPPING_LIST_ITEM_BY_TYPE,
+    defaults: SHOPPING_LIST_ITEM_DEFAULTS,
     known: {
       __typename: 'ShoppingListItem',
       id: line.id,
@@ -151,8 +144,7 @@ function completeList(
   return reference.complete({
     fragment: List_RowFragmentDoc,
     fragmentName: 'list_row',
-    neutral: NEUTRAL_LOCAL_SHOPPING_LIST,
-    neutralByType: NEUTRAL_LOCAL_SHOPPING_LIST_BY_TYPE,
+    defaults: SHOPPING_LIST_DEFAULTS,
     known: {
       __typename: 'ShoppingList',
       id: list.id,

@@ -23,15 +23,17 @@ the queue is written: the queue then lives in memory for the session.
 
 ## 1. Read path — local-first
 
-- **Shopping lists, pantries and homes, with storage locations, are rows in the local replica**
-  (`src/replica/`, §6), filled only by the server's change feed (§1a). Their screens read rows
-  through their feature's hooks, which return the generated row types (`*Rows.generated.ts`), and
-  none of them reads Apollo's cache. Every other domain reads through Apollo `InMemoryCache`,
+- **Every scope a person changes offline is rows in the local replica** (`src/replica/`, §6): shopping
+  lists, pantries and homes with their storage locations, meal plans and templates, the account, the
+  recipes the person wrote or saved and the stores they or their homes own. The server's change feed
+  fills them (§1a). Their screens read rows through their feature's hooks, which return the generated
+  row types (`*Rows.generated.ts`), and none of them reads Apollo's cache for a held row. Online-only
+  data reads through Apollo `InMemoryCache`,
   persisted to MMKV as one blob (`ApolloCachePersistence.ts`):
   `cache.extract()` / `cache.restore()`, so connection wrappers (`edges`, `pageInfo`) survive across
   launches. The only changes on the way are pruning `__META.extraRootIds` whose entity is gone, and
   skipping a save when no entity changed. The blob is stored with its shape (`apollo-cache-version`,
-  `shape-10`; a mismatch wipes it) and the language it was answered in (`apollo-cache-language`, which
+  `shape-11`; a mismatch wipes it) and the language it was answered in (`apollo-cache-language`, which
   the `languageChanged` resync reads). `cache.write/modify/evict/gc` are wrapped in `client.ts` to
   re-persist (debounced 3 s, then saved when idle). Cold start paints from disk. On app **background**,
   `useAppStateLifecycle` calls `flushCachePersistence()` (`ApolloCachePersistence.flushPending`) to write
@@ -131,109 +133,91 @@ kinds `useChangeFeed` starts it with (lists, pantries and homes), since an unnam
 
 ## 2. Write path — the implemented pattern
 
-A local-first write is **held as an Apollo optimistic layer until the server has it.** The cache's root
-holds only what the server said. Each write it has not taken is one layer over that root, and a screen
-reads the two together. So the change shows at once, a queued write keeps showing across a restart,
-and a refusal drops the layer, with nothing to undo.
-
-**A scope the replica holds keeps its pending writes there instead** (`src/replica/rowWrites.ts`). A
-write's `rows` part changes the rows, and each row it touches keeps the server's copy in `row_shadow`
-until the write is answered. The writes run again, in order, over the newer server rows the feed lands,
-and a refused, superseded or withdrawn write is dropped, so the rows end on the server's copy. The queue
-is the same for both tiers.
+A local-first write is **held on the device's rows until the server has it** (`src/replica/rowWrites.ts`).
+A write's `rows` part changes the rows, and each row it touches keeps the server's copy in `row_shadow`
+until the write is answered. The writes run again, in order, over the newer server rows the feed or an
+answer lands, and a refused, superseded or withdrawn write is dropped, so the rows end on the server's
+copy. So the change shows at once, a queued write keeps showing across a restart, and a refusal takes it
+away, with nothing to undo. No local write touches Apollo's cache: a write is sent `no-cache`, and its
+answer lands on the rows (`rowWritesRouting.test.ts`).
 
 `PendingWrites` (`src/apollo/pendingWrites/pendingWrites.ts`, one per cache through `pendingWritesOf`)
-records the layers itself. An `optimisticResponse` cannot do this job: Apollo removes that layer when
-its mutation settles, and the queue settles a queued write with a `null` result, so the change would
-vanish while it waits.
+hands each write to the rows; before the replica opens it holds the write unshown (`UnshownWrites`) until
+the rows take it. An `optimisticResponse` cannot do this job: Apollo removes that layer when its mutation
+settles, and the queue settles a queued write with a `null` result, so the change would vanish while it
+waits.
 
-**One `LocalWrite` per operation.** `LOCAL_WRITES` (`src/apollo/pendingWrites/localWriteRegistry.ts`)
-maps an operation to what it changes on the device; a feature keeps its own in `offline/localWrites.ts`.
-`__tests__/apollo/localWriteCoverage.test.ts` holds every local-first operation to one, or to a stated
-reason for having none (those show on the answer).
+**One declaration per write.** `defineRowWrite(Document, { rows, … })`
+(`src/apollo/pendingWrites/defineRowWrite.ts`) pairs a document with the write it sends as: its queue
+settings, its row mutator and its replay hooks, on one input type, so a send's variables, inputs and
+answer are checked against that one write and a missing or mistyped input fails typecheck. A feature
+lists its writes in its `*_ROW_WRITES` (`offline/localWrites.ts`, which its own hooks import and no other
+feature may); the shared `#operations` documents' sit in `src/apollo/pendingWrites/sharedWrites.ts`. No
+hook sends another feature's document: one feature changes another's rows through that feature's public
+hook (`useAddShoppingRows`). `registry.data.ts` lists the writes, and `localWriteRegistry.ts` derives
+`LOCAL_WRITES`, `ROW_MUTATORS`, `REFUSED_WRITES` and the replay tables from them, keyed by operation name,
+because a write restored from the queue carries a deserialized document.
 
-| Member      | Runs                                                     | Does                                                                                 |
-| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `apply`     | In a layer: when made, on every rebuild, after a restart | Shows the change                                                                     |
-| `capture`   | Once, when the write is made                             | Reads from the cache what its caller did not pass                                    |
-| `commit`    | On the root, after the server confirms                   | Writes what the answer does not state, such as a new row's edge                      |
-| `refused`   | When the server refuses a queued write for good          | Undoes what the write left outside the cache, which dropping its layer cannot reach  |
-| `orderedBy` | At send, and stored with a queued write                  | Names what the write stays in order behind, when its input names no row              |
-| `subject`   | Read by the queue at send, withdrawal and eviction       | Names the row, where it is not the input's `id`, and whether it is minted or deleted |
+| Part                          | Member                                                                                          | Does                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Queue settings (`LocalWrite`) | `subject`                                                                                       | Names the row, where it is not the input's `id`, and whether it is minted or deleted  |
+|                               | `orderedBy`                                                                                     | Names what the write stays in order behind, when its input names no row               |
+|                               | `recoverable`, `conflict`, `settlesFromFeed`, `keyed`                                           | How a refusal, a stale write, a feed pull and a resend settle it                      |
+| Row mutator (`RowMutator`)    | `capture`                                                                                       | Once, as the write is made: reads from the rows what its caller did not pass          |
+|                               | `apply`                                                                                         | When made, over every newer server copy, after a restart: shows the change            |
+|                               | `removes`, `leftOut`                                                                            | Names the rows the write takes away, or its answer leaves out                         |
+|                               | `commit`                                                                                        | Once, as the answer lands: lands what the answer does not state                       |
+| Replay hooks (`ReplayHooks`)  | `prepare`, `mergeReporter`, `settled`, `converged`, `gone`, `refusedRows`, `overwritesQuantity` | How a replay is restated and settled                                                  |
+|                               | `refused`                                                                                       | When the server refuses a queued write for good: settles what it left beyond the rows |
 
-An operation's registry entry is its descriptor. One that shares another's behaviour spreads it and
-adds only what differs. Unstated, a subject is the
-input's `id`, minted by a `Create*Input` and deleted by a `Delete*Input` (`queuedSubject.ts`).
-Replay behaviour keeps its own registries, keyed by the same operation (`preparationRegistry.ts`,
-`replayRegistry.ts`): it loads unit lookups and reconcilers, and `LOCAL_WRITES` is on the launch path.
+Unstated, a subject is the input's `id`, minted by a `Create*Input` and deleted by a `Delete*Input`
+(`queuedSubject.ts`). Replay behaviour keeps its own registries, keyed by the same operation
+(`preparationRegistry.ts`, `replayRegistry.ts`): it loads unit lookups and reconcilers, and
+`LOCAL_WRITES` is on the launch path.
 
 `recoverable: false` marks a write whose `refused` hands it back to a retry of its own, as a receipt
 check-in does, so it stays out of the list of changes not saved. `conflict` declares the row a stale
 write is compared with: its query, a fragment of the fields a write can change, and what the write
-changed. Its `capture` stores that fragment as `baseline`, read `optimistic`, so it is what the person
-saw. `conflictOutcome` (`conflictRead.ts`) compares it with the server's row.
+changed. The write's `baseline` holds that fragment as the person saw it, and `conflictOutcome`
+(`conflictRead.ts`) compares it with the server's row.
 
-`apply` gives the same result from the same variables, inputs and cache, because it re-runs whenever
-the server's data under it changes. `sous-chef/local-write-is-deterministic` bans clocks, id minting
-and eviction there: what it cannot re-derive goes in `inputs`, which are queued with the write, so they
-are JSON. What is known only after the write is made goes in through `amend`, before the send.
+`apply` gives the same result from the same variables, inputs and rows, because it runs again whenever
+the server's copy under it changes. `sous-chef/local-write-is-deterministic` bans clocks, id minting and
+store reads there: what it cannot re-derive is read once in `capture` and goes in `inputs`, which are
+queued with the write, so they are JSON. What is known only after the write is made goes in through
+`amend`, before the send.
 
 A write shows everything it changes, including what the server does because of it. A check-in adds its
 store to the usual stores of the household and the shopper, so those rows are in the check-in's row
-mutator, and in its `commit` since the answer states no list: it shows while the check-in is queued, survives a restart, and
-goes with a refusal, with no change of its own to end.
-
-**A write is sent through its binding.** `defineRowWrite(Document, declaration)`
-(`src/apollo/pendingWrites/defineRowWrite.ts`) pairs a document with the write it sends as, so a
-send's variables, inputs and answer are checked against that one write; a missing or mistyped input
-fails typecheck (`localWriteCoverage.test.ts`). A binding sits beside its write: a feature's in its
-`offline/localWrites.ts`, which its own hooks import and no other feature may; the shared `#operations`
-documents' in `src/apollo/pendingWrites/sharedWrites.ts`. No hook sends another feature's document: one
-feature changes another's rows through that feature's public hook (`useAddShoppingRows`).
-`registry.data.ts` lists the bindings, and `LOCAL_WRITES` is derived from them, keyed by operation name,
-because a write restored from the queue carries a deserialized document.
-
-A write of a row the replica holds is declared once, with `defineRowWrite(Document, { rows, … })`
-(`src/apollo/pendingWrites/defineRowWrite.ts`): its queue settings, the rows it changes, and how its
-replay is restated and settled (`prepare`, `mergeReporter`, `settled`, `converged`, `gone`,
-`refusedRows`, `overwritesQuantity`), on one input type. Each feature lists them in its
-`*_ROW_WRITES`, and the kernel derives `LOCAL_WRITES`, `ROW_MUTATORS` and the replay tables from
-that list. A write whose answer carries a held row is declared this way or states why not
-(`localWriteCoverage.test.ts`).
+mutator, and in its `commit` since the answer states no list: it shows while the check-in is queued,
+survives a restart, and goes with a refusal, with no change of its own to end.
 
 Lifecycle of a local-first mutation:
 
 ```
 1. id = generateEntityId()                  // creates only: a permanent cuid2, the row's PK
 2. useLocalWrite(binding, settle).send(variables, inputs)   // or its core, sendLocalWrite
-   │  the layer shows the change now; the mutation leaves once the earlier writes it builds on
+   │  the rows show the change now; the mutation leaves once the earlier writes it builds on
    │  have answered (an edit behind its row's create, a version behind the write that moved it)
-   ├─ applied → the answer is in the root; `commit` adds what it does not state; the layer goes
-   ├─ queued  → the layer stays; the queue stores the variables and inputs and replays them
-   └─ failed  → the layer goes; the screen ends on what the server said
+   ├─ applied → the answer lands on the rows; `commit` lands what it does not state; the write goes
+   ├─ queued  → the write stays; the queue stores the variables and inputs and replays them
+   └─ failed  → the write goes; the rows end on the server's copy
 ```
 
 A replay ends the same way: `queueManager` confirms with the replay's answer, so `commit` runs for a
 foreground write and a queued one alike, and the two cannot drift. A write on a row whose create was
 refused is refused with it, and only the create's failure is reported.
 
-**What `commit` owes.** The answer normalizes itself, so `commit` writes only what it does not state,
-and writing one starts from the mutation's selection. `CreateMealTemplateItem` answers the template alone, so
-its `commit` writes the row; `DeleteRecipeFolder` answers a name and a count, so its `commit` repeats
-`apply`. A removal answered "not found" counts as applied: `commit` runs with the refusal member as its
-data, so `appliedPayload(data)` is null there and the write settles its own counts. An `evict` in a
-layer does not reach the root, so `commit` is what removes a row.
+**What the answer and `commit` owe.** A row write's answer states each row it lands whole, every column
+of its table, or names it by its key; a partly held type is whole at its `reach.roots`
+(`optimisticEntityCompleteness.test.ts`). A created row settles on what the answer states, so a column
+it leaves out would be empty. `commit` lands only what the answer does not state, and writing one starts
+from the mutation's selection: `DeleteRecipeFolder` answers a count, so its `commit` lands the saves it
+moved. A removal answered "not found" counts as applied.
 
-**The fence.** A request sent after a mutation's response sees its write, so only a read already in
-flight at the confirm can hold state from before it. `confirm` waits for those reads (`ReadFence`,
-`src/apollo/pendingWrites/readFence.ts`, at most 30 s). Meanwhile the layer shows the answer, and the
-commit writes the answer again, ordered, in case such a read put a row back. With no read in flight it
-commits at once.
-
-**The rebuild.** A layer stores the whole entity it touched, so it hides the root's later change to any
-other field of that entity. Each write to the root schedules a rebuild (one per 50 ms), which swaps
-every layer for one new generation applying every write, in order, over the new root (`pendingLayerProbe.test.ts`). `cache.batch` undoes a layer change made inside
-its `update`, so a write is never begun from one.
+**A read in flight.** Its copy of a held row lands as the server's, under the pending writes, which
+apply again over it, and an older copy never lands over a newer one
+(`src/replica/__tests__/rowWrites.test.ts`), so no hook refetches for this.
 
 **Where the marker lives.** `localFirst` is set once, on the hook's `useMutation` options, not on each
 call. Apollo 4.2 merges execute-time options over the hook's, and a per-call `context` object REPLACES
@@ -256,10 +240,9 @@ field and the success member are derived structurally via `utils/errors/mutation
 per-site — input construction and success UX (navigate / close / toast / restock) — is irreducibly
 site-specific.
 
-**Field edits share one `LocalWrite`.** `entityFields` (`apollo/pendingWrites/entityFields.ts`) is the
-write whose change is fields on one row, in that row's own field names: `apply` writes them with
-`cache.writeFragment` (never `cache.modify`, which skips a field's write-time invariant), and the answer
-states the row, so nothing is left to commit. A document bound to it is sent like any other:
+**Field edits share one row mutator.** `entityFieldsMutator(tables)` (`src/replica/entityFieldsMutator.ts`)
+applies fields on one row, in that row's own field names, the entries that are its table's columns; the
+answer states the row, so nothing is left to commit. A document declared with it is sent like any other:
 `send(variables, { entity, fields })`. A send returns the outcome rather than reporting it, because its
 callers surface a refusal differently, and deciding that centrally is what produces double alerts.
 
@@ -285,9 +268,10 @@ The same cuid rides the create input as `input.id`, and its replay sends the sam
 
 A create writes the whole row, so a newly-added item is visible immediately and survives a
 fully-offline create. In a replica scope, its `rows` part completes the row with
-`reference.complete` (`ReferenceReader`, `src/replica/pendingWrite.ts`) over a readers-based row
-fragment: what the create knows, else what the online tier holds (a catalog item's image, a unit's
-name), else the SDL neutral. An entity two or more features write keeps what builds its
+`reference.complete` (`src/replica/referenceReader.ts`) over a row fragment: what the create knows,
+else what an online answer Apollo holds (a catalog item's image, a unit's name), else the table's
+default (`<TABLE>_DEFAULTS`, which `scripts/generate-row-tables.mjs` writes beside the table from the
+feed's selection and the SDL). An entity two or more features write keeps what builds its
 row in `src/entities/<entity>/`, so every add surface builds the same row:
 
 - **`createLocalShoppingListItem(id, fields)`** (`src/entities/shoppingList/items.ts`) — what a line
@@ -385,28 +369,22 @@ so the result is read from the rows the cook recorded (`cookOutcome`), never fro
 
 A queued cook says only that it will sync. Nothing is cooked again to make up a short draw.
 
-**An optimistic entity is COMPLETE for every query that reads it.** With
-`returnPartialData: false`, one missing field makes the whole cache read
-incomplete and `useQuery` returns nothing; online a refetch hides it, offline
-there is none, so the row stays invisible for the rest of the session. A field
-added to a list query (or a fragment it spreads) must therefore reach EVERY
-writer that links the entity into a read connection: the local row writer, the
-create mutation's selection (which a queued create's replay lands too), a move/restock
-payload, and the subscription read-back fragment a collaborator's change arrives
-through. `__tests__/apollo/optimisticEntityCompleteness.test.ts` executes the
-real schema and asserts `cache.diff` completeness for each, and DERIVES the
-writer list from the tree: every module using `createAddTo*ConnectionUpdater`
-must appear there with a case or a reason, so a new writer cannot ship
-uncovered.
+**A created row is COMPLETE, and stays so once it settles.** A create writes
+every column, from what it knows, else an online answer, else its table's
+default. Its answer lands as the server's copy of the row, so it states every
+column of its table: one it leaves out would be empty once the write settles,
+offline included. `__tests__/apollo/optimisticEntityCompleteness.test.ts`
+reads every row write's document against the generated tables, so a field added
+to a table reaches every write whose answer lands that row.
 
-A nested entity reference (`unit`, `item`) is resolved with `cache.readFragment`
-selecting **every** field the query needs — it returns null on a partially
-cached entity exactly as on a missing one.
+A nested entity reference (`unit`, `item`) read from an online answer is
+resolved with `cache.readFragment` selecting **every** field the query needs —
+it returns null on a partially cached entity exactly as on a missing one.
 
 An edit that names a nested record holds to the same rule: `localBrand` and
 `localUnit` (`features/catalog/cache/localRefs.ts`) return it complete, as held
 or from what the form shows, and a typed name shows under an id of its own. Both
-live in the write's layer, so the answer replaces them.
+live in the write's rows, so the answer replaces them.
 
 The shopping add path is shared rather than copied:
 
@@ -421,12 +399,12 @@ The shopping add path is shared rather than copied:
   calls it. A row names the item its line names, unless it states its own `itemId` (a scanned line
   naming a product record still names the record's item).
 - **Catalog merge** — when the server folded the line into a row it held (a different id), the minted
-  row was only ever in the write's layer, so it goes with it, and `addRows.commit` lists the row the
-  answer names. On replay, `reconcileShoppingAddReplay` moves the writes queued behind it (§ 7).
+  row was only ever the write's, so it goes with it, and `addRows.commit` lists the row the answer
+  names. On replay, `reconcileShoppingAddReplay` moves the writes queued behind it (§ 7).
 
 **Success is decoupled from `result.data`.** A queued create resolves with `data: null` and no error —
-that counts as success (the layer stays; the queue replays). A **real error** or a **non-success
-payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the layer goes.
+that counts as success (the write stays; the queue replays). A **real error** or a **non-success
+payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the write goes.
 
 ## 5. Offline queue
 
@@ -449,7 +427,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
   - (e) a `localFirst` write sent online is refused for a rate limit (`queuedReason: 'rate-limited'`):
     it holds every drain for the refusal's `retryAfter` (`queueManager.holdDrain`), and until that
     wait ends a replayable write is queued without being sent (`isDrainHeld`). No dialog shows; the
-    write's layer stays.
+    write's rows stay.
 
   Offline, a mutation NOT on the allowlist fails fast with `OfflineRejectedError`, an honest immediate
   failure instead of a ghost replay on reconnect; with only the breaker open it is forwarded and
@@ -481,7 +459,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
 - **The server's `disposition` decides.** Every refusal states one (a union error's field, a batch
   row's `failure.disposition`, `extensions.disposition` on a top-level error), so a code newer than
   the build still settles; `classifyError` reads a code only where the client has a recovery of its
-  own. `RETRY` defers, honouring `retryAfter`. `APPLIED` is done: the layer drops and the entry
+  own. `RETRY` defers, honouring `retryAfter`. `APPLIED` is done: the write goes and the entry
   dequeues. `FAIL` goes to the changes not saved, and takes precedence over a 5xx status. `RESOLVE`
   depends on the channel. A union member goes to the changes not saved, which is the choice it waits
   for; a version conflict settles from the row first. At top level the auth family refreshes,
@@ -530,7 +508,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
   PENDING; a replay times out after 30 s. A network/server error that exhausts in-run retries stays
   **PENDING** (never silently FAILED); only a real (validation) error → FAILED.
 - **Failed-mutation entity identity is derived from the cache, not maintained.** The failure
-  handler names the entity's `__typename` in its toast, and needs it to evict for a write with no layer;
+  handler names the entity's `__typename` in its toast, and needs it to evict for a write the rows do not hold;
   `extractEntityInfo` reads it off the normalized cache key (`TypeName:<clientId>`) at failure time.
   Client ids are globally-unique cuids, so the cache is the source of truth. No per-operation map
   exists; an entity that isn't cached yields null and the handler skips the evict — the next refetch
@@ -544,7 +522,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
   that already committed answers its success payload with `converged: true` and the row as it stands,
   so it is treated as applied. A refusal stating `APPLIED` is **converged** too (`IDEMPOTENT_REPLAY`
   today): this exact op committed once, but its row is gone or the caller can no longer read it, so
-  there is no row to commit: the layer is dropped, the entry dequeues as success, and the resync after
+  there is no row to commit: the write goes, the entry dequeues as success, and the resync after
   the drain shows what the server holds. Matched on the **disposition**, never the message; a generic
   `ConflictError` is a real version/uniqueness conflict → rejected.
   A batch settles row by row from `failure.disposition`. A row answering `RETRY` defers the entry
@@ -569,11 +547,11 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
   coded `VERSION_CONFLICT` and applies nothing. For a write that declares `conflict`, the queue reads
   the row `network-only` and compares each field the write changed (`conflictOutcome`):
 
-  | The server's row                                                                | Outcome                                                                                                                                      |
-  | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-  | Every field holds what the write sent                                           | **Landed**: a lost reply, or both agreed. The layer drops, nothing is reported, and the writes behind it move on as after a converged answer |
-  | Every field holds what was sent or what the person saw                          | **Merge**: sent again at the row's version, nothing reported. The writes behind it meet the row themselves                                   |
-  | Any field holds neither, or the write has no baseline or declares no `conflict` | **Clash**: the server's row stands, and the write goes to the changes not saved                                                              |
+  | The server's row                                                                | Outcome                                                                                                                                     |
+  | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Every field holds what the write sent                                           | **Landed**: a lost reply, or both agreed. The write goes, nothing is reported, and the writes behind it move on as after a converged answer |
+  | Every field holds what was sent or what the person saw                          | **Merge**: sent again at the row's version, nothing reported. The writes behind it meet the row themselves                                  |
+  | Any field holds neither, or the write has no baseline or declares no `conflict` | **Clash**: the server's row stands, and the write goes to the changes not saved                                                             |
 
   A read that cannot run defers the entry. A row that moves again on each of 2 resends is a clash.
 
@@ -582,7 +560,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
   network failure or a 5xx, or refused for a rate limit, `handBack` turns it `PENDING` and the drain
   carries it. The drain's reset
   leaves an entry this run is still sending, by an in-memory set, and writes on its row wait behind it.
-  Killed mid-send, the entry is still `PROCESSING` at the next launch: `restore` shows its layer, and the
+  Killed mid-send, the entry is still `PROCESSING` at the next launch: `restore` shows it on its rows, and the
   first drain returns it to `PENDING` and replays it. A create resolves to the same row, and a delta or
   a `keyed` update converges on its key. A write that cannot be stored,
   with storage or the queue full, goes anyway, and `offline_queue_journal_failed_total` counts it.
@@ -591,7 +569,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
   later. So setup (`OnboardingSetupRunner`, beside the questions) never creates on a guess: it sets
   `accountSetupOwed`, the questions go on, and `OwedAccountSetup` at the app root finishes setup once the
   reads answer. The kitchen step, which needs the pantry, offers to read again meanwhile.
-- **Changes not saved keep what the server would not take.** `handleQueueFailure` drops the layer, so
+- **Changes not saved keep what the server would not take.** `handleQueueFailure` drops the write, so
   the row ends on the server's state, and marks the entry `QueueStatus.REFUSED`, where it stays until
   the person acts: on the Changes not saved screen, reached from the toast's action and from a banner
   in Profile while any exists. `REFUSED` is not replayed and takes no place in `MAX_QUEUE_SIZE`,
@@ -599,7 +577,7 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the l
   account as a queued write does: it survives a session end, and a deliberate sign-out or a change of
   account clears it. Writes on a refused create's row follow it unsent (`heldBy`): the list shows the
   parent, and its retry or discard takes them along. `retryRefusedChange` returns the entries to
-  `PENDING`, newest, with `overwrites` set, and shows their layers again; on a conflict such a write
+  `PENDING`, newest, with `overwrites` set, and shows them on their rows again; on a conflict such a write
   goes out at the row's version with no comparison, as the person chose it (a stock check's entries go
   without `expectedVersion`, which the API applies to each stack as it stands). The toast and the list
   name the change the same way (`nameOfChange`). A retry that finds the row
@@ -649,12 +627,11 @@ the reference data offline reads use:
 1. **The offline queue** (`queueStore`, `apollo-mutation-queue`, user-scoped by
    `apollo-queue-current-user`). Written synchronously on every enqueue and change: each entry's
    operation name, variables, and its pending write's id and inputs. It is the durable record of what
-   the server has not taken (§5). At launch `restorePersistedCache` hands it to `pendingWrites.restore`
-   over the restored root, so every queued write shows from the first paint. A sign-in does the same
-   (`queueManager`), since a session end cleared the layers.
+   the server has not taken (§5). At launch `restorePersistedCache` hands it to `pendingWrites.restore`,
+   so every queued write shows on its rows from the first paint. A sign-in does the same
+   (`queueManager`), since a session end cleared the pending writes.
 2. **Raw cache persistence** (`ApolloCachePersistence` + the `client.ts` write wrapper).
-   `cache.extract()` returns the root, so no pending write reaches the blob, and a layer's own write
-   schedules no save. It is re-persisted debounced ~3s and flushed on app **background** via
+   No local write reaches Apollo's cache, so none reaches the blob. It is re-persisted debounced ~3s and flushed on app **background** via
    `flushCachePersistence()` (§1). A kill inside the debounce loses only server data the next read
    brings back, never a write, so this store may be slow, late or lost without harm, which is what lets
    an asynchronous storage port carry it.
@@ -704,7 +681,7 @@ through the client's own.
 
 - **By PK.** The cuid is `input.id` on create and on its replay; the server keys the row by it, so
   online success and queued replay converge on one row.
-- **By key.** A `LocalWrite` that sets `keyed` gets its `input.idempotencyKey` in `begin`, once, so it
+- **By key.** A write that sets `keyed` gets its `input.idempotencyKey` in `begin`, once, so it
   travels with the write through the queue. A resend under a spent key writes nothing and answers the
   row as it stands with `converged: true`, whatever version it names. So `rebasePending` moves the
   writes behind it only past this write's own step, and `updateRow.commit` files a tick by the answer.
@@ -714,7 +691,7 @@ through the client's own.
 - **Shopping catalog-merge.** `addItemToShoppingList` is `@@unique([shoppingListId, itemId])` — if a
   client-created item resolves to a catalog item already on the list, the server keeps the **canonical
   row's PK** and increments quantity, so the returned `serverId` may differ from the client cuid. The
-  minted row was only ever in its layer, and `addRows.commit` lists the row the answer names, so a merged
+  minted row was only ever the write's, and `addRows.commit` lists the row the answer names, so a merged
   line never leaves a ghost beside the canonical row. On replay, `reconcileShoppingAddReplay` moves the
   writes queued behind it to the kept row (§ 5). Custom (non-catalog) shopping items always keep the
   cuid.
@@ -806,14 +783,15 @@ Who reads what:
   device holds the whole set.
 - **Permanent failure.** `registerQueueFailureHandler` (`apollo/offlineQueue/queueFailureHandler.ts`)
   is the one registration, made from `useCoreStartup` (`src/bootstrap/`). `handleQueueFailure` refuses the
-  write (`pendingWrites.refuse`: its `refused`, then its layer goes), toasts the user in the app's own
-  copy and **removes the entry from the queue**. A write with no layer evicts the entity it created or
+  write (`pendingWrites.refuse`: its `refused`, then its rows go back), toasts the user in the app's own
+  copy and **removes the entry from the queue**. A write the rows do not hold evicts the entity it created or
   changed instead — its subject, as its descriptor states it or its input's name implies (`queuedSubject.ts`), never a
   parent or source it merely names. Once the drain pass settles it re-reads the active queries, so a
   refused update's row shows the server's value.
 - **Reconnect ordering.** The resync that follows a reconnect waits for the queue to drain
   (`queueManager.whenIdle()`, § 1), so a refetch reads what the queue sent. A screen that MOUNTS during
-  the drain still runs its own first `cache-and-network` fetch, which lands under the layers.
+  the drain still runs its own first `cache-and-network` fetch, whose held rows land under the pending
+  writes.
 - **Network errors** on an opted-in mutation queue silently; they raise no alert.
 - **The replay reads the CODE.** `queueErrorPolicy.classifyError` decides withdraw-vs-park from a
   failure's code, so anything thrown on the session path is a `SessionError` carrying one: a bare
@@ -846,8 +824,8 @@ were queueable. Areas, with what is worth knowing beyond the pattern:
   takes items at once (the drain holds them behind its create). Known limits: `isDefault: true` doesn't
   clear the flag on other held lists until the feed brings the server's change, and the list-settings
   screen for a fresh offline list still needs the network for collaborator/share fields.
-- **Suggestions:** dismiss and undo (`useSuggestionDismissal`). The dismissal's layer hides the
-  suggestion in its cached sections; a refusal drops it and Undo's own write puts back exactly that
+- **Suggestions:** dismiss and undo (`useSuggestionDismissal`). The dismissal's row hides the
+  suggestion; a refusal drops it and Undo's own write puts back exactly that
   entry, never a refetch. Undo is sent only after the dismissal settles, so a queued pair replays in order.
 - **Pantry:** item create (every add surface through `usePantryIntake`), update, quantity, the
   granular deltas, delete, restock and usage; pantry create, update and delete. A pantry created
@@ -870,7 +848,7 @@ were queueable. Areas, with what is worth knowing beyond the pattern:
   `useAddShoppingRows`, rows written locally). `UpdateRecipe` from the form is queued but writes nothing local: the detail
   catches up when the replay lands.
 - **Receipts:** check-in (`useReceiptCheckIn`), which stamps list lines, moves and intakes locally.
-- **Settings, profile, notifications:** field edits sent through a binding to `entityFields`
+- **Settings, profile, notifications:** field edits declared with `entityFieldsMutator`
   (§2), profile, dietary profile and sharing, brand lists, language, onboarding completion, notification
   read/delete, the device time zone.
 
@@ -913,32 +891,24 @@ replay only after their parent has landed — the drain reads the parent referen
 - **Ghost temp rows / temp→real remap** — eliminated (no temp ids exist).
 - **Add-then-edit/delete offline** — the real id exists immediately; later ops reference it; the queue
   sequences per-entity by that id.
-- **Catalog-merge id divergence** (shopping) — the minted row lives only in its layer, which goes when
-  the write is answered; `addRows.commit` lists the row the answer names, and
+- **Catalog-merge id divergence** (shopping) — the minted row is only the write's, which goes when the
+  write is answered; `addRows.commit` lists the row the answer names, and
   `reconcileShoppingAddReplay` moves the writes queued behind it (§4, §7).
-- **`totalCount` / stats drift** — a layer's counts leave with it, so a refusal needs no inverse, and an
-  answer that states a count settles it with nothing adjusted on top.
+- **`totalCount` / stats drift** — the replica counts from its rows, so a refused write's counts leave
+  with it, and an answer that states a count settles it with nothing adjusted on top.
 - **Rejected-create phantom** — a non-success payload resolves under `errorPolicy: 'all'` without
-  throwing; `settleMutation` reads it as `failed` and the layer goes, so a server-refused create never
+  throwing; `settleMutation` reads it as `failed` and the write goes, so a server-refused create never
   lingers (§2, §4).
 - **First-page refetch of a multi-page list** — an entry an insert or reorder pushed past the refreshed
   page stays held until a page that covers it is refreshed (`mergeAuthoritativeFirstPage`,
   `src/apollo/cacheFieldPolicies.ts`), so `fetchMore` resumes without skipping it.
-- **App-kill at any moment** — the queue holds every write it was handed (§6), and the layers rebuild
-  from it over whatever cache was restored, so a restart can show no stale local value.
-- **A watched read already in flight when a local-first write is sent** — it would answer with the state from
-  before the write, and Apollo shows its watcher nothing newer until it does. `localWritePrecedenceLink`
-  (`src/apollo/links/`) answers each such read whose data the write changed from the cache as the write
-  passes, so the change shows at once, and its late answer lands under the write's layer, where the fence
-  holds the commit until it has (§2). A read the cache can't answer completely goes on, and lands under
-  the layer the same way. A read whose data the write left as it was goes on untouched.
-  A one-shot `client.query` passes untouched, under the same fence: it has no watcher to release, its
-  caller acts on the answer (a conflict's re-read, a time-to-live refresh), and all the cache could give
-  it is what the server last said, from before the write. A link cannot see a fetch policy, so
-  `APOLLO_DEFAULT_OPTIONS.query` marks it `context: { oneShot: true }`, and a caller's own `context`
-  restates the key. A watcher that Apollo deduplicates onto a one-shot read in flight is released
-  when that answer lands (`inflightReadVsLocalWrite.test.ts`).
-- **A page of a list** (`context: { page: true, oneShot: true }`, sent only by
+- **App-kill at any moment** — the queue holds every write it was handed (§6), and the rows apply it
+  again over the server's copy, so a restart can show no stale local value.
+- **A read already in flight when a local-first write is sent** — it would answer with the state from
+  before the write. Its copy of a held row lands as the server's, under the pending writes, which apply
+  again over it, so the change stays (§2). A document Apollo caches selects no held row's columns, so
+  its answer has nothing of the write to undo.
+- **A page of a list** (`context: { page: true }`, sent only by
   `src/hooks/utils/fetchPage.ts`) is never answered from the device, which holds the list already shown
   and none of the page's rows: `offlineReadLink` treats it as a miss. Offline, `usePagination` does not
   send it. The list stays as it is, `PaginationFooter` says why, and the page loads once the server
@@ -947,13 +917,14 @@ replay only after their parent has landed — the drain reads the parent referen
   left before another member's change (or before the person's own confirmed change) can land after it.
   `answerOrderingLink` keeps the device's copy of any row whose answer carries a lower `version` than the
   server last gave the device, and lets the rest of the answer land. Every network read selects
-  `version`, so every row it judges carries one. A pending write is in its layer, out of the link's
-  reach: it judges only the server's rows (`normalizedRowMergeProbe.test.ts`).
+  `version`, so every row it judges carries one. A held row's copies are ordered by the replica, which
+  keeps a newer copy over an older answer (`src/replica/__tests__/rowWrites.test.ts`); the link judges
+  what Apollo stores (`normalizedRowMergeProbe.test.ts`).
 
 ## 13. Divergences from the original plan (for the record)
 
 - **No `useLocalFirstMutation` primitive** (planned §3.1). Replaced by `useLocalWrite` over
-  `pendingWrites.send`, one `LocalWrite` per operation (§2), the shared row writers (§4) and
+  `pendingWrites.send`, one `defineRowWrite` per operation (§2), the shared row writers (§4) and
   `settleMutation`.
 - **Identity is client-generated cuid2** (planned §8), not temp-id + reconciliation. This removed the
   largest planned subsystem — the `idMapping` / `resolveIds` / temp-id machinery has been fully deleted
@@ -965,31 +936,31 @@ replay only after their parent has landed — the drain reads the parent referen
 
 ## 14. Key files
 
-| Area                                               | File                                                                                                                                                                                                                                                                      |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client id generator                                | `src/utils/generateEntityId.ts`                                                                                                                                                                                                                                           |
-| Queue intercept                                    | `src/apollo/offlineQueue/queueLink.ts`; a write's subject and parents: `queuedSubject.ts`                                                                                                                                                                                 |
-| Queue store (MMKV)                                 | `src/apollo/offlineQueue/queueStore.ts`                                                                                                                                                                                                                                   |
-| Replay                                             | `src/apollo/offlineQueue/queueManager.ts`                                                                                                                                                                                                                                 |
-| Replay preparation + registry                      | `src/apollo/offlineQueue/prepareReplay.ts`, `replayPreparation.ts`, `preparationRegistry.ts`                                                                                                                                                                              |
-| Feature replay preparers                           | `src/features/pantry/offline/replayPreparers.ts`                                                                                                                                                                                                                          |
-| Replay payload classification + retry error policy | `src/apollo/offlineQueue/queueErrorPolicy.ts`                                                                                                                                                                                                                             |
-| Pending-changes count (banner)                     | `src/hooks/offline/usePendingMutationCount.ts`                                                                                                                                                                                                                            |
-| Queue triggers                                     | `src/hooks/app/useOnlineQueueSync.ts`, `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                                                                            |
-| Permanent failure (refuse + toast)                 | `src/apollo/offlineQueue/queueFailureHandler.ts`                                                                                                                                                                                                                          |
-| Pending writes                                     | `src/apollo/pendingWrites/pendingWrites.ts` (Apollo's layers), `src/replica/rowWrites.ts` (the replica's), `readFence.ts`, `defineRowWrite.ts`, `localWriteRegistry.ts`; each feature's `offline/localWrites.ts`; coverage: `__tests__/apollo/localWriteCoverage.test.ts` |
-| Cache persistence (debounce + `flushPending`)      | `src/apollo/offline/ApolloCachePersistence.ts`, `src/apollo/client.ts` (`flushCachePersistence`)                                                                                                                                                                          |
-| Background flush trigger                           | `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                                                                                                                   |
-| Shared shopping writers                            | `src/entities/shoppingList/items.ts` (`createLocalShoppingListItem`), `createShoppingListRow.ts`                                                                                                                                                                          |
-| Replay reconcilers                                 | `src/apollo/offlineQueue/replayRegistry.ts` (`REPLAY_RECONCILERS`), `queueReplayReconcilers.ts`, each feature's `offline/replayReconcilers.ts`                                                                                                                            |
-| Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `rowFeed.ts`; `src/features/shoppingList/offline/listRowFeed.ts`, `src/features/pantry/offline/pantryRowFeed.ts`, `src/features/home/offline/homeRowFeed.ts`                                                          |
-| Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                                                                             |
-| Local row writers (`ReferenceReader.complete`)     | `src/replica/pendingWrite.ts`; `completeLocalStack` (`src/entities/pantryItem/localStackRow.ts`)                                                                                                                                                                          |
-| Field-edit write                                   | `src/apollo/pendingWrites/entityFields.ts`, `defineRowWrite.ts`, `useLocalWrite.ts`; `src/apollo/utils/localFirstFields.ts` (`writeEntityFields`)                                                                                                                         |
-| Write-outcome settling and classification          | `src/apollo/utils/settleMutation.ts` (`settleMutation`, `settledStatus`)                                                                                                                                                                                                  |
-| Optimistic-entity completeness guard               | `__tests__/apollo/optimisticEntityCompleteness.test.ts`                                                                                                                                                                                                                   |
-| Offline indicator                                  | `src/components/molecules/OfflineStatusPill.tsx` (in each screen header), `src/components/atoms/OfflineTransitionAnnouncer.tsx` (mounted in `App.tsx`), both reading `src/hooks/ui/useOfflineStatus.ts`                                                                   |
-| Query short-circuit when offline                   | `src/apollo/links/offlineReadLink.ts`                                                                                                                                                                                                                                     |
-| API-reachability circuit breaker                   | `src/apollo/links/apiReachabilityBreaker.ts`, `networkStatusLink.ts`                                                                                                                                                                                                      |
-| Unified `isApiUnavailable` predicate               | `src/store/slices/networkSlice.ts`                                                                                                                                                                                                                                        |
-| Primary add hooks                                  | `src/features/shoppingList/hooks/mutations/useAddShoppingItem.ts`, `src/features/pantry/hooks/usePantryIntake.ts`                                                                                                                                                         |
+| Area                                               | File                                                                                                                                                                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client id generator                                | `src/utils/generateEntityId.ts`                                                                                                                                                                                  |
+| Queue intercept                                    | `src/apollo/offlineQueue/queueLink.ts`; a write's subject and parents: `queuedSubject.ts`                                                                                                                        |
+| Queue store (MMKV)                                 | `src/apollo/offlineQueue/queueStore.ts`                                                                                                                                                                          |
+| Replay                                             | `src/apollo/offlineQueue/queueManager.ts`                                                                                                                                                                        |
+| Replay preparation + registry                      | `src/apollo/offlineQueue/prepareReplay.ts`, `replayPreparation.ts`, `preparationRegistry.ts`                                                                                                                     |
+| Feature replay preparers                           | `src/features/pantry/offline/replayPreparers.ts`                                                                                                                                                                 |
+| Replay payload classification + retry error policy | `src/apollo/offlineQueue/queueErrorPolicy.ts`                                                                                                                                                                    |
+| Pending-changes count (banner)                     | `src/hooks/offline/usePendingMutationCount.ts`                                                                                                                                                                   |
+| Queue triggers                                     | `src/hooks/app/useOnlineQueueSync.ts`, `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                   |
+| Permanent failure (refuse + toast)                 | `src/apollo/offlineQueue/queueFailureHandler.ts`                                                                                                                                                                 |
+| Pending writes                                     | `src/apollo/pendingWrites/pendingWrites.ts`, `unshownWrites.ts`, `defineRowWrite.ts`, `localWriteRegistry.ts`; `src/replica/rowWrites.ts`; each feature's `offline/localWrites.ts`                               |
+| Cache persistence (debounce + `flushPending`)      | `src/apollo/offline/ApolloCachePersistence.ts`, `src/apollo/client.ts` (`flushCachePersistence`)                                                                                                                 |
+| Background flush trigger                           | `src/hooks/app/useAppStateLifecycle.ts`                                                                                                                                                                          |
+| Shared shopping writers                            | `src/entities/shoppingList/items.ts` (`createLocalShoppingListItem`), `createShoppingListRow.ts`                                                                                                                 |
+| Replay reconcilers                                 | `src/apollo/offlineQueue/replayRegistry.ts` (`REPLAY_RECONCILERS`), `queueReplayReconcilers.ts`, each feature's `offline/replayReconcilers.ts`                                                                   |
+| Change feed engine and scope adapters              | `src/apollo/feed/feedEngine.ts`, `feedRegistry.ts`, `rowFeed.ts`; `src/features/shoppingList/offline/listRowFeed.ts`, `src/features/pantry/offline/pantryRowFeed.ts`, `src/features/home/offline/homeRowFeed.ts` |
+| Resync after foreground / reconnect                | `src/apollo/refetchEvents.ts`                                                                                                                                                                                    |
+| Local row writers (`ReferenceReader.complete`)     | `src/replica/referenceReader.ts`, each table's `<TABLE>_DEFAULTS`; `completeLocalStack` (`src/entities/pantryItem/localStackRow.ts`)                                                                             |
+| Field-edit write                                   | `src/replica/entityFieldsMutator.ts`, `defineRowWrite.ts`, `useLocalWrite.ts`                                                                                                                                    |
+| Write-outcome settling and classification          | `src/apollo/utils/settleMutation.ts` (`settleMutation`, `settledStatus`)                                                                                                                                         |
+| Row write answers state their rows whole           | `__tests__/apollo/optimisticEntityCompleteness.test.ts`                                                                                                                                                          |
+| Offline indicator                                  | `src/components/molecules/OfflineStatusPill.tsx` (in each screen header), `src/components/atoms/OfflineTransitionAnnouncer.tsx` (mounted in `App.tsx`), both reading `src/hooks/ui/useOfflineStatus.ts`          |
+| Query short-circuit when offline                   | `src/apollo/links/offlineReadLink.ts`                                                                                                                                                                            |
+| API-reachability circuit breaker                   | `src/apollo/links/apiReachabilityBreaker.ts`, `networkStatusLink.ts`                                                                                                                                             |
+| Unified `isApiUnavailable` predicate               | `src/store/slices/networkSlice.ts`                                                                                                                                                                               |
+| Primary add hooks                                  | `src/features/shoppingList/hooks/mutations/useAddShoppingItem.ts`, `src/features/pantry/hooks/usePantryIntake.ts`                                                                                                |

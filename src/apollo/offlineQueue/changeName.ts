@@ -1,5 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
-import { localFirstFragment } from '#apollo/utils/localFirstFields';
+import { fieldsFragment } from '#apollo/utils/fieldsFragment';
 import { isRecord } from '#utils/isRecord';
 import { heldReplicaWrites } from '#replica/heldReplica';
 import type { QueuedMutation } from './types';
@@ -65,16 +65,13 @@ export function nameOfRows(
   return names.length > 0 ? names.join(', ') : undefined;
 }
 
-/**
- * A row's name fields; a type has only one of them. Under the pending layers,
- * as a delete's own layer has already hidden the row it names.
- */
+/** A row's name fields; a type has only one of them. */
 const storedRow = (cache: ApolloCache, type: string, id: string): unknown => {
   const cacheId = cache.identify({ __typename: type, id });
   if (!cacheId) return undefined;
   return cache.readFragment({
     id: cacheId,
-    fragment: localFirstFragment(type, 'itemName name'),
+    fragment: fieldsFragment(type, 'itemName name'),
     returnPartialData: true,
     optimistic: false,
   });

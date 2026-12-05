@@ -84,8 +84,8 @@ export const createQueueLink = () => {
 
     const state = useStore.getState();
     const localFirst = operation.getContext().localFirst === true;
-    // Replay allowlist: local-first opt-ins (their pending layers show the
-    // change, and their hooks read the queued result as success) plus the
+    // Replay allowlist: local-first opt-ins (their rows show the change, and
+    // their hooks read the queued result as success) plus the
     // registered canonical writes, which are safe without the opt-in.
     const replayable =
       localFirst || hasReplayPreparation(operation.operationName ?? '');
@@ -294,7 +294,7 @@ function holdForRateLimit(refusal: unknown): void {
 
 /**
  * Enqueues, then completes with a null-field result marked `queued`. The UI
- * change is the write's pending layer, which stays until the replay answers.
+ * change is the write's rows, which stay until the replay answers.
  */
 function enqueueAndComplete(
   operation: ApolloLink.Operation,
@@ -322,7 +322,7 @@ function enqueueAndComplete(
       else queueStore.addMutation(queuedMutation);
     } catch (error) {
       if (!(error instanceof QueueCapacityError)) throw error;
-      // The write's layer is on screen, so a refused enqueue would leave the
+      // The write's rows are on screen, so a refused enqueue would leave the
       // change showing with nothing to send it. Withdraw it as a refused
       // replay would be.
       queueManager.withdrawUnqueueableWrite(queuedMutation, {
@@ -336,7 +336,7 @@ function enqueueAndComplete(
       return;
     }
     if (write) pendingWrites.markQueued(write.id);
-    // The enqueue may have superseded earlier writes: their layers go with them.
+    // The enqueue may have superseded earlier writes: their rows go with them.
     pendingWrites.keepQueued(() => queueStore.getQueuedWriteIds());
 
     // Apollo writes a mutation result against its selection set, and a bare

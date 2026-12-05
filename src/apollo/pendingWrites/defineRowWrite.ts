@@ -14,9 +14,6 @@ import { operationNameOf } from '#apollo/utils/documentOperation';
 import type { LocalWrite, LocalWriteBinding, RegisteredWrite } from './types';
 import type { LocalInputs } from '#replica/pendingWrite';
 
-/** The parts of a local write that change Apollo's cache. */
-type ApolloPart = 'capture' | 'apply' | 'commit' | 'refused' | 'online';
-
 /** How the queue restates and settles a write's replay. */
 export interface ReplayHooks {
   /** Restates a replay the queue sends without a `localFirst` opt-in. */
@@ -37,16 +34,19 @@ export interface ReplayHooks {
    * input sets a quantity or unit. A delta (a usage, a restock) moves.
    */
   overwritesQuantity?: 'always' | 'whenSet';
+  /**
+   * The server refused the write for good: what it settles beyond the rows,
+   * which go back to the server's copy by themselves.
+   */
+  refused?: (variables: OperationVariables) => void;
 }
 
 /** Everything one write of a replica scope is, in one place. */
 export interface RowWriteDeclaration<TInputs extends LocalInputs>
-  extends Omit<LocalWrite<TInputs>, ApolloPart>,
+  extends LocalWrite<TInputs>,
     ReplayHooks {
   /** What the write changes in the replica's rows. */
   rows: RowMutator<TInputs>;
-  /** What it still changes in Apollo's cache, for data held only there. */
-  apollo?: Partial<Pick<LocalWrite<TInputs>, ApolloPart>>;
 }
 
 /** A sender's binding, with the rows and replay hooks the kernel registers. */
@@ -67,10 +67,6 @@ export interface RegisteredRowWrite {
   readonly replay: ReplayHooks;
 }
 
-// Where the replica did not open, nothing holds its scopes: the write shows
-// nowhere and waits in the queue alone.
-const showsNowhere = (): void => undefined;
-
 /** Declares a replica scope's write: its queue settings, rows and replay hooks. */
 export const defineRowWrite = <
   TData,
@@ -80,7 +76,6 @@ export const defineRowWrite = <
   document: TypedDocumentNode<TData, TVariables>,
   {
     rows,
-    apollo,
     prepare,
     mergeReporter,
     settled,
@@ -88,11 +83,12 @@ export const defineRowWrite = <
     gone,
     refusedRows,
     overwritesQuantity,
+    refused,
     ...queue
   }: RowWriteDeclaration<TInputs>,
 ): RowWrite<TData, TVariables, TInputs> => ({
   document,
-  write: { ...queue, ...apollo, apply: apollo?.apply ?? showsNowhere },
+  write: queue,
   rows,
   replay: {
     prepare,
@@ -102,6 +98,7 @@ export const defineRowWrite = <
     gone,
     refusedRows,
     overwritesQuantity,
+    refused,
   },
 });
 

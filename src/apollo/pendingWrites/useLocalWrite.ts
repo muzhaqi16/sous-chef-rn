@@ -91,8 +91,8 @@ function sendBound<
 }
 
 /**
- * Sends one local-first write: held as a pending layer from before the send
- * until it settles applied, queued or failed. Its inputs are checked against
+ * Sends one local-first write: shown on its rows from before the send until
+ * it settles applied, queued or failed. Its inputs are checked against
  * the binding's write.
  */
 export function sendLocalWrite<
@@ -120,7 +120,7 @@ export function sendLocalWrite<
 
 /**
  * The one way a local-first write is sent: the mutation, its local-first
- * marker, its pending layer and its settle step, named once by the binding.
+ * marker, its rows and its settle step, named once by the binding.
  * `send` takes the write's variables and the inputs its local write reads.
  */
 export function useLocalWrite<

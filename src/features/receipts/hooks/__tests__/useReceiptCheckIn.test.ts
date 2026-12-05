@@ -31,7 +31,6 @@ import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
 import { t } from '#i18n';
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { useReceiptDraftStore } from '../../store/receiptDraftStore';
 import {
   checkInAnswer,
@@ -372,7 +371,6 @@ describe('useReceiptCheckIn', () => {
       ]);
     });
 
-    pendingWritesOf(cache).rebuild();
     expect(pantryRows()).toEqual(['pi-0']);
     expect(useReceiptDraftStore.getState().draft?.failed).toEqual({
       1: ErrorCode.ValidationFailed,

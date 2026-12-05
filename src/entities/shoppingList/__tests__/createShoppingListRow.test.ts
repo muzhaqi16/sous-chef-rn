@@ -7,7 +7,6 @@ import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/sh
 import { addItemToShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 import { errorService } from '#services/errorService';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { createShoppingListRow } from '#entities/shoppingList/createShoppingListRow';
 import {
   heldLine,
@@ -208,7 +207,6 @@ describe('createShoppingListRow', () => {
         },
       },
     }).created;
-    pendingWritesOf(cache).rebuild();
 
     expect(outcome).toMatchObject({
       outcome: 'reverted',

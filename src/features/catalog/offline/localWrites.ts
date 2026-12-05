@@ -25,14 +25,11 @@ import {
 } from '#apollo/pendingWrites/defineRowWrite';
 import type { ReferenceReader } from '#replica/pendingWrite';
 import {
+  STORAGE_LOCATION_DEFAULTS,
   STORAGE_LOCATION_TABLE,
   type StorageLocationFields,
 } from '#entities/home/homeRows.generated';
 import { StorageLocations_RowFragmentDoc } from '#entities/storageLocation/storageLocations.generated';
-import {
-  NEUTRAL_LOCAL_STORAGE_LOCATION,
-  NEUTRAL_LOCAL_STORAGE_LOCATION_BY_TYPE,
-} from '#entities/storageLocation/storageLocationRowNeutral.generated';
 import { columnFieldsOf } from '#replica/rowTables';
 import type { RowKey, RowMutator, RowRead } from '#replica/rowWrites';
 import {
@@ -275,7 +272,7 @@ type CompletedLocation = { locationRow?: StorageLocationFields };
 
 /**
  * A new location, complete until the server answers: what the create knows,
- * else what the online tier holds, else the schema's neutral, in its home.
+ * else what the online tier holds, else the table's default, in its home.
  */
 function completeLocation(
   reference: ReferenceReader,
@@ -286,8 +283,7 @@ function completeLocation(
     locationRow: reference.complete({
       fragment: StorageLocations_RowFragmentDoc,
       fragmentName: 'storageLocations_row',
-      neutral: NEUTRAL_LOCAL_STORAGE_LOCATION,
-      neutralByType: NEUTRAL_LOCAL_STORAGE_LOCATION_BY_TYPE,
+      defaults: STORAGE_LOCATION_DEFAULTS,
       known: {
         __typename: 'StorageLocation',
         id: location.id,

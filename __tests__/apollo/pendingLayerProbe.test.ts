@@ -6,7 +6,7 @@ import { makeCache } from '#apollo/cache';
  * can be swapped: a layer copies the whole entity it writes, a layer change
  * inside `cache.batch({ update })` is undone, and only
  * `batch({ optimistic, removeOptimistic, update })` swaps layers in one
- * notification. `src/apollo/pendingWrites/` rests on these.
+ * notification. `sous-chef/cache-read-states-optimism` rests on these.
  */
 
 const ROW = gql`

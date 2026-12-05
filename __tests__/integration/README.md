@@ -16,10 +16,9 @@ Cross-subsystem behavior. Examples:
   must run alongside `useStore.clearAuth()` and the resulting state must
   be coherent (no auth user with a populated cache, no cached entities
   from the previous session leaking into the next login).
-- **Optimistic mutations and the Apollo cache.** A mutation hook with an
-  `optimisticResponse` and `update` callback must update the cache
-  immediately when called, with the optimistic value visible to subsequent
-  reads even before the network request resolves.
+- **Local-first writes and the rows.** A write sent through `useLocalWrite`
+  must show on the device's rows immediately when called, visible to
+  subsequent reads even before the network request resolves.
 - **Persisted preferences across an app restart.** Writing to a Zustand
   slice that flows through the persist middleware must round-trip via
   MMKV: a fresh store created after the write must see the new value

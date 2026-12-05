@@ -31,7 +31,11 @@ const PANTRY_ID = 'pantry-1';
 function setup() {
   const cache = makeCache();
   const table = { CreateReceiptCheckIn: createReceiptCheckInWrite.write };
-  return { cache, writes: new PendingWrites(cache, table) };
+  const { refused } = createReceiptCheckInWrite.replay;
+  const refusals = Object.fromEntries(
+    refused ? [['CreateReceiptCheckIn', refused]] : [],
+  );
+  return { cache, writes: new PendingWrites(cache, table, refusals) };
 }
 
 type Setup = ReturnType<typeof setup>;
