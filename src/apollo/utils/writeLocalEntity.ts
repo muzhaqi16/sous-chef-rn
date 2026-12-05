@@ -78,28 +78,6 @@ export function completeLocalEntity<TFragment>(
   ) as Unmasked<TFragment>;
 }
 
-/**
- * Writes an entity a local-first create made, complete (`completeLocalEntity`),
- * so every query reading it resolves offline; held data is never overwritten.
- */
-export function writeLocalEntity<TFragment>(
-  cache: ApolloCache,
-  write: LocalEntity<TFragment>,
-): void {
-  cache.writeFragment({
-    id: cache.identify({
-      __typename: write.known.__typename,
-      id: write.known.id,
-    }),
-    fragment: write.fragment,
-    fragmentName: write.fragmentName,
-    data: completeLocalEntity(cache, write),
-    variables: write.variables,
-  });
-  // Retained, as every explicit write is, until a removal releases it: a queued
-  // create must survive a `gc()` even where no list links it yet.
-}
-
 /** The entity a value names; a neutral stand-in (`id: ''`) names none. */
 const entityRef = (value: Row): { __typename: string; id: string } | null =>
   typeof value.__typename === 'string' &&
@@ -117,7 +95,7 @@ function fragmentNamed(
       definition.kind === Kind.FRAGMENT_DEFINITION &&
       definition.name.value === name,
   );
-  if (!found) throw new Error(`writeLocalEntity: no fragment ${name}`);
+  if (!found) throw new Error(`completeLocalEntity: no fragment ${name}`);
   return found;
 }
 
@@ -152,7 +130,7 @@ function readField(
   singleFieldDocs.set(field, byType);
   const key = field.alias?.value ?? field.name.value;
   // One name per content, so no two documents share a name.
-  const fragmentName = `_writeLocalEntity_${typename}_${key}`;
+  const fragmentName = `_completeLocalEntity_${typename}_${key}`;
   let doc = byType.get(typename);
   if (!doc) {
     doc = {

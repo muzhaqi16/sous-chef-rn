@@ -205,7 +205,7 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
 - **A local-first create writes its row complete** over a row fragment
   spreading the entity's readers: known, else held, else the SDL neutral
   (`generate-optimistic-fillers`); `reference.complete` in a `defineRowWrite`'s
-  rows, `writeLocalEntity` on Apollo's scopes. A shared `*Fragments.graphql` has a consumer-list header, 2+ operations
+  rows. A shared `*Fragments.graphql` has a consumer-list header, 2+ operations
   and 1+ hook. List cells are **strict** (`null` on `!complete`); detail panels and
   sheets **resilient** with guarded scalar reads. A detail screen offline falls back
   to a complete smaller fragment, read with `useFragment` by entity, never to a

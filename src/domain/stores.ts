@@ -19,22 +19,6 @@ export const storeChoiceKey = (choice: StoreChoice): string =>
 export const storeChoiceTarget = (choice: StoreChoice): UsualStoreTargetInput =>
   choice.store ? { storeId: choice.store.id } : { chainId: choice.chain.id };
 
-interface ChoiceRecord {
-  store?: { id: string; name: string } | null;
-  chain?: { id: string; name: string } | null;
-}
-
-/** The choice a record names: its store, else its chain; null for neither. */
-export const storeChoiceOf = ({
-  store,
-  chain,
-}: ChoiceRecord): StoreChoice | null =>
-  store
-    ? { store: { id: store.id, name: store.name } }
-    : chain
-    ? { chain: { id: chain.id, name: chain.name } }
-    : null;
-
 interface StorePlace {
   address?: string | null;
   storeNumber?: string | null;

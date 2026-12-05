@@ -240,10 +240,7 @@ is the worked example: `generateEntityId`, then
 knows; `reference.complete` fills the rest of the row fragment (the entity's
 readers) from the online tier where held, else from the SDL-derived neutral
 base. A nested record completes the same way from its type's neutral
-(`NEUTRAL_*_BY_TYPE`). On Apollo's scopes `writeLocalEntity` does the same in
-the cache (`writeLocalMealPlan`), naming a related entity (an owner, a home) by
-`id` only when `isHeld` says the cache has it; otherwise it leaves the field to
-its neutral, since a reference to an absent entity reads incomplete.
+(`NEUTRAL_*_BY_TYPE`).
 
 ---
 
@@ -723,7 +720,7 @@ cannot hold this alone.
 
 `Unmasked<>` appears only where Apollo's own signature carries it: the data a
 cache writer round-trips through `cache.readFragment` / `writeFragment` (both
-typed `Unmasked<TData>`, e.g. `writeEntityFields`, `writeLocalEntity`) and the
+typed `Unmasked<TData>`, e.g. `writeEntityFields`) and the
 generated neutral rows. Never a prop, state or a hook's return that reaches what
 renders. `@unmask` is Apollo's escape hatch for adopting masking in an existing
 app and is not used here.
