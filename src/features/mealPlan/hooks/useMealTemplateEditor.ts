@@ -9,8 +9,8 @@ import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { alertService } from '#services/alertService';
 import { generateEntityId } from '#utils/generateEntityId';
-import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
 import { rowFirstNow } from '#entities/recipe/heldRecipes';
+import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from '#features/recipes/hooks/useRecipeTextSearch.generated';
 import {
   heldMealTemplate,
   heldTemplateMeal,
@@ -34,8 +34,8 @@ import {
 } from '#features/mealPlan/offline/localWrites';
 
 export function useMealTemplateEditor() {
-  const { t } = useTranslation();
   const client = useApolloClient();
+  const { t } = useTranslation();
   const { createTemplate: create, creating } = useCreateMealTemplate();
 
   // A refused save leaves the row as the server holds it; counting the
@@ -143,15 +143,15 @@ export function useMealTemplateEditor() {
     return settled.status !== 'failed';
   };
 
-  /** Empty when no card of the recipe is held; the row's card fills it later. */
+  /** The held row's name, else the copy a pick left; empty with neither. */
   const readRecipeName = (recipeId: string): string =>
     rowFirstNow(
       recipeId,
       row => row.name,
       () =>
         client.cache.readFragment({
-          fragment: PlannedRecipe_RecipeFragmentDoc,
-          fragmentName: 'PlannedRecipe_recipe',
+          fragment: UseRecipeTextSearch_PickedRecipeFragmentDoc,
+          fragmentName: 'useRecipeTextSearch_pickedRecipe',
           from: { __typename: 'Recipe', id: recipeId },
         })?.name,
     ) ?? '';

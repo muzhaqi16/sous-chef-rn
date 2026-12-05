@@ -1,12 +1,10 @@
 import React, { useEffect } from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { addDays } from 'date-fns';
-import { makeCache } from '#apollo/cache';
 import {
   inputOf,
   recordMock,
   renderWithApollo,
-  seedFragment,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import type {
@@ -35,7 +33,6 @@ import { CreateMealTemplateDocument } from '#features/mealPlan/graphql/mealTempl
 import { MealPlanSettingsSheet } from '#features/mealPlan/components/MealPlanSettingsSheet';
 import { SaveAsTemplateSheet } from '#features/mealPlan/components/SaveAsTemplateSheet';
 import { DayMealList } from '#features/mealPlan/components/DayMealList';
-import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
 import {
   TabBarActionsProvider,
   useTabBarSetters,
@@ -49,6 +46,7 @@ import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { MealPlanMain } from '../MealPlanMain';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The reviewed cook is a capability; every other flag reads as the build has it.
@@ -134,26 +132,13 @@ async function openPlans({
   answers = [],
 }: Visit = {}) {
   if (plans !== 'unread') landPlans(plans, meals);
-  const cache = makeCache();
-  seedFragment(cache, {
-    id: 'Recipe:recipe-1',
-    fragment: PlannedRecipe_RecipeFragmentDoc,
-    fragmentName: 'PlannedRecipe_recipe',
-    data: {
-      __typename: 'Recipe',
-      version: 1,
-      id: 'recipe-1',
-      name: 'Lasagna',
-      servings: 4,
-    },
-  });
+  landRecipes([recipeRow({ id: 'recipe-1', name: 'Lasagna', servings: 4 })]);
   renderWithApollo(
     <TabBarActionsProvider>
       <TabBar />
       <MealPlanMain />
     </TabBarActionsProvider>,
     {
-      cache,
       links: [log.link],
       operationMocks: answers.map(answer => answer.mock),
     },

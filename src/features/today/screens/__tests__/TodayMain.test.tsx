@@ -26,7 +26,6 @@ import {
   landListSeed,
   recordMock,
   renderWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { holdScopes } from '#/test-utils/listRowSeed';
 import { operationLog } from '#/test-utils/operationLog';
@@ -39,14 +38,13 @@ import {
   landLists,
 } from '#/test-utils/fixtures/shoppingListFixtures';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { makeCache } from '#apollo/cache';
 import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
 import {
   landPlans,
   planRow,
   recipeDinner,
 } from '#/test-utils/fixtures/mealPlanFixtures';
-import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { todayTestIDs } from '#features/today/testIDs';
 import { MealPlanItemCardSkeleton } from '#features/mealPlan/ui/MealPlanItemCardSkeleton';
@@ -154,10 +152,10 @@ const MEALS = [
   }),
 ];
 
-/** The recipe cards the planned meals show. */
-const RECIPE_CARDS = [
-  { id: 'r1', name: 'Shakshuka' },
-  { id: 'r2', name: 'Soup' },
+/** The recipes the planned meals name, held as their rows. */
+const PLANNED_RECIPES = [
+  recipeRow({ id: 'r1', name: 'Shakshuka' }),
+  recipeRow({ id: 'r2', name: 'Soup' }),
 ];
 
 /** A full day, one meal of each kind but brunch, `done` marked done. */
@@ -251,20 +249,12 @@ async function openToday({
   stock = STOCKED,
   lists = 'weekly',
 }: Visit = {}) {
-  const cache = makeCache();
   if (held !== 'unread') holdHousehold(held, stock);
   landLists(lists === 'weekly' ? [WEEKLY] : []);
   if (plans !== 'unread') {
     landPlans(plans === 'week' ? [PLAN] : [], plans === 'week' ? meals : []);
   }
-  for (const card of RECIPE_CARDS) {
-    seedFragment(cache, {
-      id: `Recipe:${card.id}`,
-      fragment: PlannedRecipe_RecipeFragmentDoc,
-      fragmentName: 'PlannedRecipe_recipe',
-      data: { __typename: 'Recipe', version: 1, imageUrl: null, ...card },
-    });
-  }
+  landRecipes(PLANNED_RECIPES);
   landListSeed(
     Array.from({ length: unread }, (_, index) => ({
       __typename: 'Notification',
@@ -286,7 +276,6 @@ async function openToday({
       <TodayMain />
     </TabBarActionsProvider>,
     {
-      cache,
       links: [log.link],
       operationMocks: answers.map(answer => answer.mock),
     },

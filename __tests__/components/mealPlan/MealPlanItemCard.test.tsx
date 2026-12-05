@@ -2,9 +2,13 @@ import React from 'react';
 import { userEvent } from '@testing-library/react-native';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
-import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
-import { renderWithApollo, seedCache } from '#/test-utils/apolloMockProvider';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { leftoversLunch } from '#/test-utils/fixtures/mealPlanFixtures';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 
 jest.mock('#components/atoms/CachedImage', () => ({
   CachedImage: () => null,
@@ -19,31 +23,13 @@ const makeItem = (overrides: Partial<MealPlanItemRow> = {}): MealPlanItemRow =>
     ...overrides,
   });
 
-/** The planner's card for `r1`. */
-const heldCard = () =>
-  seedCache([
-    {
-      fragment: PlannedRecipe_RecipeFragmentDoc,
-      fragmentName: 'PlannedRecipe_recipe',
-      data: {
-        __typename: 'Recipe',
-        version: 1,
-        id: 'r1',
-        name: 'Spaghetti Bolognese',
-        imageUrl: null,
-        servings: 4,
-        totalTimeMinutes: 30,
-      },
-    },
-  ]);
-
 const renderCard = (
   item: MealPlanItemRow,
   props: Omit<React.ComponentProps<typeof MealPlanItemCard>, 'item'> = {},
-) =>
-  renderWithApollo(<MealPlanItemCard item={item} {...props} />, {
-    cache: heldCard(),
-  });
+) => renderWithApollo(<MealPlanItemCard item={item} {...props} />);
+
+beforeEach(() => openReplicaForSeeds());
+afterEach(() => dropReplicaForSeeds());
 
 describe('MealPlanItemCard', () => {
   const onToggleCompleted = jest.fn();
@@ -54,6 +40,14 @@ describe('MealPlanItemCard', () => {
   });
 
   it('renders recipe name when recipe exists', () => {
+    landRecipes([
+      recipeRow({
+        id: 'r1',
+        name: 'Spaghetti Bolognese',
+        servings: 4,
+        totalTimeMinutes: 30,
+      }),
+    ]);
     const item = makeItem({
       customMealName: null,
       recipe: { __typename: 'Recipe', version: 1, id: 'r1' },

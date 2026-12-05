@@ -1,14 +1,12 @@
-import type { InMemoryCache } from '@apollo/client';
-import {
-  renderHookWithApollo,
-  seedCache,
-} from '#/test-utils/apolloMockProvider';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import { recipeDinner } from '#/test-utils/fixtures/mealPlanFixtures';
-import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import {
-  PlannedRecipe_RecipeFragmentDoc,
-  type PlannedRecipe_RecipeFragment,
-} from '#features/mealPlan/hooks/usePlannedRecipe.generated';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
+import type { RecipeRow } from '#entities/recipe/recipeRows.generated';
 import { useDailyMeals } from '../useDailyMeals';
 import { MealType } from '#graphql/generated/schemaTypes';
 
@@ -17,7 +15,7 @@ const today = new Date(2025, 5, 15); // June 15, 2025
 const todayKey = '2025-06-15';
 const otherDayKey = '2025-06-16';
 
-/** A meal as its row holds it; its recipe's name is the planner's card. */
+/** A meal as its row holds it; its recipe's name is its recipe's row. */
 const makeItem = (
   overrides: Partial<{
     id: string;
@@ -35,7 +33,7 @@ const makeItem = (
       date: todayKey,
       mealType: MealType.Breakfast,
       customMealName: null,
-      // One recipe per name: the cache normalizes cards by id.
+      // One recipe per name: a recipe is one row by id.
       recipe: name
         ? { __typename: 'Recipe', version: 1, id: `recipe-${name}` }
         : null,
@@ -45,49 +43,36 @@ const makeItem = (
   };
 };
 
-/** The planner's card for a recipe. */
-const card = (id: string, name: string): PlannedRecipe_RecipeFragment => ({
-  __typename: 'Recipe',
-  version: 1,
-  id,
-  name,
-  imageUrl: null,
-  servings: 2,
-  totalTimeMinutes: 20,
-});
-
-/** The recipe cards the planner holds for these meals. */
-const seed = (items: ReturnType<typeof makeItem>[]) =>
-  seedCache(
-    items.flatMap(({ recipe, recipeName }) =>
-      recipe && recipeName
-        ? [
-            {
-              data: card(recipe.id, recipeName),
-              fragment: PlannedRecipe_RecipeFragmentDoc,
-              fragmentName: 'PlannedRecipe_recipe',
-            },
-          ]
-        : [],
-    ),
-  );
+/** The recipes of these meals, held as their rows. */
+const holdRecipes = (items: ReturnType<typeof makeItem>[]) => {
+  const rows = new Map<string, RecipeRow>();
+  for (const { recipe, recipeName } of items) {
+    if (recipe && recipeName) {
+      rows.set(recipe.id, recipeRow({ id: recipe.id, name: recipeName }));
+    }
+  }
+  landRecipes([...rows.values()]);
+};
 
 const renderDailyMeals = (
   items: ReturnType<typeof makeItem>[],
-  cache: InMemoryCache = seed(items),
   selectedDate: Date = today,
-) =>
-  renderHookWithApollo(
+) => {
+  holdRecipes(items);
+  return renderHookWithApollo(
     ({ meals }: { meals: MealPlanItemRow[] }) =>
       useDailyMeals(meals, selectedDate),
-    { cache, initialProps: { meals: items } },
+    { initialProps: { meals: items } },
   );
+};
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 
@@ -130,7 +115,7 @@ describe('useDailyMeals', () => {
       makeItem({ id: 'after', date: otherDayKey, mealType: MealType.Lunch }),
     ];
 
-    const { result } = renderDailyMeals(items, seed(items), selected);
+    const { result } = renderDailyMeals(items, selected);
 
     expect(
       result.current.dailyMeals.flatMap(group => group.items.map(i => i.id)),

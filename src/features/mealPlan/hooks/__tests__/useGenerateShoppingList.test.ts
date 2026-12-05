@@ -1,12 +1,10 @@
-import type { InMemoryCache } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { memoryScreen } from '#/test-utils/memoryPlatform';
 import {
   recordMock,
   landListSeed,
   renderHookWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import {
   landPlans,
@@ -23,11 +21,7 @@ import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import {
-  GenerateShoppingListRecipeDocument,
-  UseGenerateShoppingList_RecipeFragmentDoc,
-  type UseGenerateShoppingList_RecipeFragment,
-} from '#features/mealPlan/hooks/useGenerateShoppingList.generated';
+import type { RecipeIngredientRow } from '#entities/recipe/recipeRows.generated';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import {
@@ -42,15 +36,9 @@ import {
   recipeRow,
 } from '#/test-utils/fixtures/recipeFixtures';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import {
-  MAX_RECIPE_INGREDIENTS,
-  RECIPE_INGREDIENTS_PAGE_SIZE,
-} from '#domain/recipeIngredientsPaging';
+import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 import { t } from '#i18n';
 import { useGenerateShoppingList } from '../useGenerateShoppingList';
-
-type Ingredient =
-  UseGenerateShoppingList_RecipeFragment['ingredientsConnection']['edges'][number];
 
 /**
  * The list is built from the plan's rows and the recipes the device holds, so
@@ -62,74 +50,50 @@ const PLAN_ID = 'plan-1';
 const PLAN_NAME = 'Week One';
 const RECIPE_NAME = 'Sunday Stew';
 
+/** A line of `recipe-1` as its row holds it, linked to its item unless stated. */
 const ingredient = (
   id: string,
   itemId: string,
   quantity: number,
   { linked = true }: { linked?: boolean } = {},
-): Ingredient => ({
-  __typename: 'RecipeIngredientEdge',
-  node: {
-    __typename: 'RecipeIngredient',
+): RecipeIngredientRow =>
+  recipeLineRow({
     id,
     name: `Ingredient ${id}`,
     quantity,
-    isOptional: false,
-    // The id alone: the derive keys on it and sends it back.
-    unit: { __typename: 'Unit', id: 'unit-1' },
+    unit: asAbbreviation({
+      __typename: 'Unit',
+      id: 'unit-1',
+      name: 'piece',
+      symbol: 'pc',
+    }),
     item: linked
       ? {
           __typename: 'Item',
           version: 1,
           id: itemId,
           name: `Item ${itemId}`,
+          imageUrl: null,
         }
       : null,
-  },
-});
-
-/** `recipe-1`, which serves two, as the derive reads it. */
-const recipe = (
-  ingredients: Ingredient[],
-  overLimit = false,
-): UseGenerateShoppingList_RecipeFragment => ({
-  __typename: 'Recipe',
-  version: 1,
-  id: 'recipe-1',
-  name: RECIPE_NAME,
-  servings: 2,
-  // One page is the whole list; `hasNextPage` marks a recipe over the limit.
-  ingredientsConnection: {
-    __typename: 'RecipeIngredientConnection',
-    pageInfo: {
-      __typename: 'PageInfo',
-      hasNextPage: overLimit,
-      endCursor: overLimit ? 'cursor-next' : null,
-    },
-    totalCount: ingredients.length,
-    edges: ingredients,
-  },
-});
-
-/** The device holding `recipe-1` with these lines. */
-const holdRecipe = (
-  ingredients: Ingredient[],
-  { overLimit = false, cache = makeCache() } = {},
-): InMemoryCache => {
-  seedFragment(cache, {
-    id: 'Recipe:recipe-1',
-    fragment: UseGenerateShoppingList_RecipeFragmentDoc,
-    fragmentName: 'useGenerateShoppingList_recipe',
-    variables: { ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
-    data: recipe(ingredients, overLimit),
   });
-  return cache;
-};
+
+/** The device holding `recipe-1`, which serves two, with these lines. */
+const holdRecipe = (lines: RecipeIngredientRow[]) =>
+  landRecipes(
+    [recipeRow({ id: 'recipe-1', name: RECIPE_NAME, servings: 2 })],
+    lines,
+  );
 
 const twoLines = () => [
   ingredient('ri-1', 'item-1', 3),
   ingredient('ri-2', 'item-2', 1),
 ];
+
+const manyLines = (count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    ingredient(`ri-${i}`, `item-${i}`, 1),
+  );
 
 /** The plan holding a meal of `recipe-1` for four, and one custom meal. */
 const landPlan = (servings = 4) =>
@@ -145,12 +109,6 @@ const landPlan = (servings = 4) =>
       leftoversLunch({ id: 'mpi-2', mealPlanId: PLAN_ID }),
     ],
   );
-
-/** The server's answer to the derive's read of a recipe. */
-const recipeRead = (ingredients: Ingredient[], overLimit = false) =>
-  recordMock(GenerateShoppingListRecipeDocument, {
-    data: { recipe: recipe(ingredients, overLimit) },
-  });
 
 function createMock() {
   return recordMock(CreateShoppingListDocument, {
@@ -181,7 +139,15 @@ const sentItems = (fired: unknown) => (fired as Fired).input?.items ?? [];
 
 holdListsInReplica();
 
+// Called through: the engine is not started here, so a catch-up reads nothing.
+let catchUp: jest.SpiedFunction<typeof feedEngine.catchUp>;
+
+beforeEach(() => {
+  catchUp = jest.spyOn(feedEngine, 'catchUp');
+});
+
 afterEach(() => {
+  catchUp.mockRestore();
   useStore.setState({ apiReachable: true, isOnline: true });
   memoryScreen().setFocused(true);
   jest.clearAllMocks();
@@ -223,55 +189,73 @@ describe('generating a shopping list from a meal plan', () => {
     expect(typeof result.current.generateShoppingList).toBe('function');
   });
 
-  it('refuses offline when a planned recipe is not held, without firing anything', async () => {
-    useStore.setState({ apiReachable: false });
-    landPlan();
-    const create = createMock();
-    const { result } = renderHookWithApollo(
-      () => useGenerateShoppingList(PLAN_ID),
-      { operationMocks: [create.mock] },
-    );
+  describe('a planned recipe the feed has not read yet', () => {
+    it('refuses offline without asking the feed, firing nothing', async () => {
+      useStore.setState({ apiReachable: false });
+      landPlan();
+      const create = createMock();
+      const { result } = renderHookWithApollo(
+        () => useGenerateShoppingList(PLAN_ID),
+        { operationMocks: [create.mock] },
+      );
 
-    expect(
-      await result.current.generateShoppingList({ checkPantry: false }),
-    ).toBeNull();
-    expect(create.fired).toHaveLength(0);
-    expect(toastService.error).toHaveBeenCalledWith(
-      t('generateShoppingList.recipesNotHeld'),
-    );
-  });
-
-  it('reads a planned recipe the device lacks online', async () => {
-    landPlan();
-    const read = recipeRead(twoLines());
-    const create = createMock();
-    const { result } = renderHookWithApollo(
-      () => useGenerateShoppingList(PLAN_ID),
-      { operationMocks: [read.mock, create.mock, addMock().mock] },
-    );
-
-    const response = await result.current.generateShoppingList({
-      checkPantry: false,
+      expect(
+        await result.current.generateShoppingList({ checkPantry: false }),
+      ).toBeNull();
+      expect(catchUp).not.toHaveBeenCalled();
+      expect(create.fired).toHaveLength(0);
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('generateShoppingList.recipesNotHeld'),
+      );
     });
 
-    expect(read.fired).toEqual([
-      { id: 'recipe-1', ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
-    ]);
-    expect(response).toEqual({ shoppingListId: 'list-1', lineCount: 2 });
+    it('catches the feed up once online, and builds from the row it brings', async () => {
+      landPlan();
+      catchUp.mockImplementation(() => holdRecipe(twoLines()));
+      const create = createMock();
+      const { result } = renderHookWithApollo(
+        () => useGenerateShoppingList(PLAN_ID),
+        { operationMocks: [create.mock, addMock().mock] },
+      );
+
+      const response = await result.current.generateShoppingList({
+        checkPantry: false,
+      });
+
+      expect(catchUp).toHaveBeenCalledTimes(1);
+      expect(response).toEqual({ shoppingListId: 'list-1', lineCount: 2 });
+    });
+
+    it('refuses online once the feed brings no row of it, firing nothing', async () => {
+      landPlan();
+      const create = createMock();
+      const { result } = renderHookWithApollo(
+        () => useGenerateShoppingList(PLAN_ID),
+        { operationMocks: [create.mock] },
+      );
+
+      const response = await result.current.generateShoppingList({
+        checkPantry: false,
+      });
+
+      expect(response).toBeNull();
+      expect(catchUp).toHaveBeenCalledTimes(1);
+      expect(create.fired).toHaveLength(0);
+      expect(toastService.error).toHaveBeenCalledWith(
+        t('generateShoppingList.recipesNotHeld'),
+      );
+    });
   });
 
-  // One page is all a recipe holds, so one marked `hasNextPage` is over the
-  // ingredient limit and the device has only part of it.
+  // A recipe holding more lines than the derive takes would be added in part.
   it('refuses a plan with a recipe over the ingredient limit, without firing anything', async () => {
     landPlan();
+    holdRecipe(manyLines(MAX_RECIPE_INGREDIENTS + 1));
     const create = createMock();
     const add = addMock();
     const { result } = renderHookWithApollo(
       () => useGenerateShoppingList(PLAN_ID),
-      {
-        operationMocks: [create.mock, add.mock],
-        cache: holdRecipe(twoLines(), { overLimit: true }),
-      },
+      { operationMocks: [create.mock, add.mock] },
     );
 
     const response = await result.current.generateShoppingList({
@@ -292,14 +276,12 @@ describe('generating a shopping list from a meal plan', () => {
   it('derives the planned meals and skips the one with no recipe', async () => {
     useStore.setState({ apiReachable: false });
     landPlan();
+    holdRecipe(twoLines());
     const create = createMock();
     const add = addMock();
     const { result } = renderHookWithApollo(
       () => useGenerateShoppingList(PLAN_ID),
-      {
-        operationMocks: [create.mock, add.mock],
-        cache: holdRecipe(twoLines()),
-      },
+      { operationMocks: [create.mock, add.mock] },
     );
 
     const response = await result.current.generateShoppingList({
@@ -333,170 +315,60 @@ describe('generating a shopping list from a meal plan', () => {
     ]);
   });
 
-  describe('a recipe the device holds as its rows', () => {
-    const carrots = recipeLineRow({
-      id: 'ri-1',
-      name: 'Carrots',
-      quantity: 5,
-      unit: asAbbreviation({
-        __typename: 'Unit',
-        id: 'unit-1',
-        name: 'piece',
-        symbol: 'pc',
-      }),
-      item: {
-        __typename: 'Item',
-        version: 1,
-        id: 'item-1',
-        name: 'Carrot',
-        imageUrl: null,
-      },
+  it('adds nothing for a recipe the device removed, asking the feed for nothing', async () => {
+    landPlan();
+    // Its scope is held and its row gone: a delete of the device's own, or
+    // the server's removal.
+    holdScopes(SyncScopeKind.Recipe, ['recipe-1']);
+    const create = createMock();
+    const { result } = renderHookWithApollo(
+      () => useGenerateShoppingList(PLAN_ID),
+      { operationMocks: [create.mock] },
+    );
+
+    const response = await result.current.generateShoppingList({
+      checkPantry: false,
     });
 
-    it('builds from its held lines, an edit made offline included', async () => {
-      useStore.setState({ apiReachable: false });
-      landPlan();
-      // The server's copy has two lines; the device's edit left one, changed.
-      landRecipes([recipeRow({ id: 'recipe-1', servings: 2 })], [carrots]);
-      const create = createMock();
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [create.mock],
-          cache: holdRecipe(twoLines()),
-        },
-      );
-
-      await result.current.generateShoppingList({ checkPantry: false });
-
-      const items = sentItems(create.fired[0]);
-      expect(items.map(({ item, quantity }) => ({ item, quantity }))).toEqual([
-        { item: { itemId: 'item-1' }, quantity: 10 },
-      ]);
-    });
-
-    it('adds nothing for a recipe whose delete is waiting to be sent', async () => {
-      useStore.setState({ apiReachable: false });
-      landPlan();
-      // Its scope is held and its row gone: the delete is the device's own.
-      holdScopes(SyncScopeKind.Recipe, ['recipe-1']);
-      const create = createMock();
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [create.mock],
-          cache: holdRecipe(twoLines()),
-        },
-      );
-
-      const response = await result.current.generateShoppingList({
-        checkPantry: false,
-      });
-
-      expect(response).toBeNull();
-      expect(create.fired).toHaveLength(0);
-      expect(toastService.info).toHaveBeenCalledWith(
-        t('generateShoppingList.nothingToAdd'),
-      );
-    });
+    expect(response).toBeNull();
+    expect(catchUp).not.toHaveBeenCalled();
+    expect(create.fired).toHaveLength(0);
+    expect(toastService.info).toHaveBeenCalledWith(
+      t('generateShoppingList.nothingToAdd'),
+    );
   });
 
-  describe('an ingredient the server has not linked yet', () => {
-    // Straight after an import the recipe is held with `item: null`; the server
-    // links it on a background job.
-    const holdUnlinked = () =>
-      holdRecipe([
-        ingredient('ri-1', 'item-1', 3),
-        ingredient('ri-2', 'item-2', 1, { linked: false }),
-      ]);
+  // Straight after an import a recipe's lines are held with `item: null`; the
+  // server links them on a background job, and the feed brings the links.
+  it('builds from a held recipe as it stands, leaving out a line not linked yet', async () => {
+    landPlan();
+    holdRecipe([
+      ingredient('ri-1', 'item-1', 3),
+      ingredient('ri-2', 'item-2', 1, { linked: false }),
+    ]);
+    const { result } = renderHookWithApollo(
+      () => useGenerateShoppingList(PLAN_ID),
+      { operationMocks: [createMock().mock, addMock().mock] },
+    );
 
-    it('re-reads the recipe online and includes the linked ingredient', async () => {
-      landPlan();
-      const read = recipeRead(twoLines());
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [read.mock, createMock().mock, addMock().mock],
-          cache: holdUnlinked(),
-        },
-      );
-
-      const response = await result.current.generateShoppingList({
-        checkPantry: false,
-      });
-
-      expect(read.fired).toEqual([
-        { id: 'recipe-1', ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
-      ]);
-      expect(response).toEqual({ shoppingListId: 'list-1', lineCount: 2 });
+    const response = await result.current.generateShoppingList({
+      checkPantry: false,
     });
 
-    it('refuses when the re-read finds the recipe grown past the ingredient limit', async () => {
-      landPlan();
-      const create = createMock();
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [
-            recipeRead(twoLines(), true).mock,
-            create.mock,
-            addMock().mock,
-          ],
-          cache: holdUnlinked(),
-        },
-      );
-
-      const response = await result.current.generateShoppingList({
-        checkPantry: false,
-      });
-
-      expect(response).toBeNull();
-      expect(create.fired).toHaveLength(0);
-      expect(toastService.error).toHaveBeenCalledWith(
-        t('generateShoppingList.recipeOverLimit', {
-          name: RECIPE_NAME,
-          count: MAX_RECIPE_INGREDIENTS,
-        }),
-      );
-    });
-
-    it('builds from the held recipe offline and leaves it out', async () => {
-      useStore.setState({ apiReachable: false });
-      landPlan();
-      const read = recipeRead(twoLines());
-      const { result } = renderHookWithApollo(
-        () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [read.mock, createMock().mock, addMock().mock],
-          cache: holdUnlinked(),
-        },
-      );
-
-      const response = await result.current.generateShoppingList({
-        checkPantry: false,
-      });
-
-      expect(read.fired).toHaveLength(0);
-      expect(response).toEqual({ shoppingListId: 'list-1', lineCount: 1 });
-    });
+    expect(catchUp).not.toHaveBeenCalled();
+    expect(response).toEqual({ shoppingListId: 'list-1', lineCount: 1 });
   });
 
   describe('a derive the API takes in more than one batch', () => {
-    const holdBig = (lines: number) =>
-      holdRecipe(
-        Array.from({ length: lines }, (_, i) =>
-          ingredient(`ri-${i}`, `item-${i}`, 1),
-        ),
-      );
-
     it('sends 50 of 63 lines with the create, the rest as a batch, and reports all of them', async () => {
       useStore.setState({ apiReachable: false });
       landPlan(2);
+      holdRecipe(manyLines(63));
       const create = createMock();
       const add = addMock();
       const { result } = renderHookWithApollo(
         () => useGenerateShoppingList(PLAN_ID),
-        { operationMocks: [create.mock, add.mock], cache: holdBig(63) },
+        { operationMocks: [create.mock, add.mock] },
       );
 
       const response = await result.current.generateShoppingList({
@@ -521,6 +393,7 @@ describe('generating a shopping list from a meal plan', () => {
     it('takes back the rows of a refused batch and reports no success', async () => {
       useStore.setState({ apiReachable: false });
       landPlan(2);
+      holdRecipe(manyLines(3));
       const refused = recordMock(AddItemToShoppingListDocument, {
         data: {
           addItemsToShoppingList: {
@@ -532,10 +405,7 @@ describe('generating a shopping list from a meal plan', () => {
       });
       const { result } = renderHookWithApollo(
         () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [createMock().mock, refused.mock],
-          cache: holdBig(3),
-        },
+        { operationMocks: [createMock().mock, refused.mock] },
       );
 
       const response = await result.current.generateShoppingList({
@@ -559,14 +429,12 @@ describe('generating a shopping list from a meal plan', () => {
     ) => {
       useStore.setState({ apiReachable: false });
       landPlan();
+      holdRecipe(twoLines());
       const create = createMock();
       const add = addMock();
       const { result } = renderHookWithApollo(
         () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [create.mock, add.mock],
-          cache: holdRecipe(twoLines()),
-        },
+        { operationMocks: [create.mock, add.mock] },
       );
       const response = await result.current.generateShoppingList(options);
       return { response, create, add };
@@ -600,13 +468,11 @@ describe('generating a shopping list from a meal plan', () => {
   it('deducts nothing and says the pantry was not checked when none of it is held', async () => {
     useStore.setState({ apiReachable: false });
     landPlan();
+    holdRecipe(twoLines());
     const create = createMock();
     const { result } = renderHookWithApollo(
       () => useGenerateShoppingList(PLAN_ID),
-      {
-        operationMocks: [create.mock, addMock().mock],
-        cache: holdRecipe(twoLines()),
-      },
+      { operationMocks: [create.mock, addMock().mock] },
     );
     await act(async () => {
       await result.current.generateShoppingList();
@@ -646,6 +512,7 @@ describe('generating a shopping list from a meal plan', () => {
         isHomeSelectionReady: true,
       });
       landPlan();
+      holdRecipe(twoLines());
       const create = createMock();
       landPantry({ id: 'pantry-1' });
       const stack = stackRow('pantry-1', { id: 'stack-1', quantity: 2 });
@@ -660,10 +527,7 @@ describe('generating a shopping list from a meal plan', () => {
 
       const { result } = renderHookWithApollo(
         () => useGenerateShoppingList(PLAN_ID),
-        {
-          operationMocks: [create.mock, addMock().mock],
-          cache: holdRecipe(twoLines()),
-        },
+        { operationMocks: [create.mock, addMock().mock] },
       );
       await act(async () => {
         await result.current.generateShoppingList();

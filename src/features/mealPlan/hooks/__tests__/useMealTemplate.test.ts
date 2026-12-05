@@ -1,8 +1,5 @@
 import { act } from '@testing-library/react-native';
-import {
-  renderHookWithApollo,
-  seedCache,
-} from '#/test-utils/apolloMockProvider';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import {
   landTemplates,
   templateDinner,
@@ -13,7 +10,7 @@ import {
   landListRows,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
-import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import { useStore } from '#store';
 import { useMealTemplate } from '../useMealTemplate';
 import { useMealTemplateForEdit } from '../useMealTemplateForEdit';
@@ -70,7 +67,7 @@ describe('useMealTemplate', () => {
     expect(result.current.loading).toBe(false);
   });
 
-  it('names a meal from its recipe card once one is held', () => {
+  it('names a meal from its recipe once its row is held', () => {
     landTemplates(
       [templateRow({ id: 't1' })],
       [
@@ -81,24 +78,8 @@ describe('useMealTemplate', () => {
         }),
       ],
     );
-    const cache = seedCache([
-      {
-        fragment: PlannedRecipe_RecipeFragmentDoc,
-        fragmentName: 'PlannedRecipe_recipe',
-        data: {
-          __typename: 'Recipe',
-          version: 1,
-          id: 'r-1',
-          name: 'Ragu',
-          imageUrl: null,
-          servings: 4,
-          totalTimeMinutes: 90,
-        },
-      },
-    ]);
-    const { result } = renderHookWithApollo(() => useMealTemplate('t1'), {
-      cache,
-    });
+    landRecipes([recipeRow({ id: 'r-1', name: 'Ragu' })]);
+    const { result } = renderHookWithApollo(() => useMealTemplate('t1'));
 
     expect(result.current.groupedByDay[0]?.items[0]?.recipeName).toBe('Ragu');
   });

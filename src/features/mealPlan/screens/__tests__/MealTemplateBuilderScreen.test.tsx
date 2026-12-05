@@ -11,12 +11,15 @@ import {
   recordMock,
   renderWithApollo,
   seedAccount,
-  seedFragment,
   seedQuery,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { recipeRead } from '#/test-utils/fixtures/recipeFixtures';
+import {
+  landRecipes,
+  recipeRead,
+  recipeRow,
+} from '#/test-utils/fixtures/recipeFixtures';
 import {
   landTemplates,
   templateDinner,
@@ -41,7 +44,6 @@ import {
   UpdateMealTemplateDocument,
   UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
-import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
@@ -101,13 +103,8 @@ function openBuilder({
     },
     data: { recipe: recipeRead({ id: 'recipe-2', name: 'Pho' }) },
   });
-  // The card a planned meal's recipe shows.
-  seedFragment(cache, {
-    id: 'Recipe:recipe-1',
-    fragment: PlannedRecipe_RecipeFragmentDoc,
-    fragmentName: 'PlannedRecipe_recipe',
-    data: { __typename: 'Recipe', version: 1, id: 'recipe-1', name: 'Lasagna' },
-  });
+  // The recipe a planned meal names, held as its row.
+  landRecipes([recipeRow({ id: 'recipe-1', name: 'Lasagna' })]);
   if (template) landTemplates([template], [LASAGNA_ITEM]);
   const editing = template !== null || unheld;
   const accountLands = () =>

@@ -321,11 +321,13 @@ export const REPLICA_SCOPES = [
         // Null once the author's account is gone.
         lifted: [{ name: 'createdById', path: ['createdBy', 'id'] }],
         indexes: [['createdById']],
-        // What the person wrote or saved; search and discovery are read online.
+        // What the person wrote, saved or plans; search and discovery are read online.
         reach: {
           roots: [
             'User.recipesConnection',
             'SavedRecipe.recipe',
+            'MealPlanItem.recipe',
+            'MealTemplateItem.recipe',
             'CreateRecipePayload.recipe',
             'ForkRecipePayload.recipe',
             'UpdateRecipePayload.recipe',

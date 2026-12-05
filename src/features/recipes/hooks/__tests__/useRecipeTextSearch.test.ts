@@ -5,7 +5,7 @@ import {
   ExternalSource,
   Intolerance,
 } from '#graphql/generated/schemaTypes';
-import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
+import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from '../useRecipeTextSearch.generated';
 import {
   recordMock,
   renderHookWithApollo,
@@ -287,17 +287,16 @@ describe('useRecipeTextSearch: picking', () => {
     expect(recipesKept(cache)).toEqual(['Recipe:recipe-2']);
   });
 
-  // A meal or template meal names its recipe from the planner's card, with no
-  // request once the recipe is held.
+  // A meal or template meal names its recipe from this copy until the feed
+  // reads the recipe's row.
   it('names a picked recipe on the meal planned with it before the server answers', async () => {
     const { cache } = await pickSecondOfFive();
-    expect(cache.extract()).toHaveProperty(['Recipe:recipe-2']);
 
     expect(
       cache.readFragment({
         id: 'Recipe:recipe-2',
-        fragment: PlannedRecipe_RecipeFragmentDoc,
-        fragmentName: 'PlannedRecipe_recipe',
+        fragment: UseRecipeTextSearch_PickedRecipeFragmentDoc,
+        fragmentName: 'useRecipeTextSearch_pickedRecipe',
       }),
     ).toMatchObject({
       name: 'Recipe 2',

@@ -86,7 +86,7 @@ model in `utils/homeLinkedPermissions.ts`: the owner is `plan.user` (not
 | `useDuplicateMealPlan`                                            | Recreates a held plan under new dates                                                        |
 | `useGenerateShoppingList`                                         | Derives a shopping list from the plan's rows and the recipes held, and writes it local-first |
 | `useMealTemplates` / `useMealTemplate` / `useMealTemplateForEdit` | Held templates (search + category), one template grouped by day, the builder's edit read     |
-| `useMealTemplateUsage` / `usePlannedRecipe`                       | A template's usage counters, and a planned meal's recipe card, read online                   |
+| `useMealTemplateUsage` / `usePlannedRecipe`                       | A template's usage counters, read online, and a planned meal's recipe card, row first        |
 | `useMealTemplateActions`                                          | Plan from template, template from plan, delete template, duplicate template                  |
 | `useMealTemplateEditor`                                           | Builder writes: create/update template, add/update/remove template items                     |
 | `useMealPlanPermissions`                                          | `canEdit`, `canDelete`, `canDuplicate`, `canGenerateShoppingList`, `canSaveAsTemplate`       |
@@ -110,8 +110,13 @@ NotFoundError | ValidationError`); hooks settle them with `settleMutation` /
 pantry items, generated lists) is read at the server's largest page of meals
 (`MEALS_PAGE_SIZE`, a variable: a literal `first` multiplies the server's cost limit),
 and read again when a feed page or a write's answer lands a row of the plan.
-`MealTemplateUsage` is read on each card. `PlannedRecipe` reads a planned meal's recipe
-card; offline, a card the device lacks says the recipe shows once online.
+`MealTemplateUsage` is read on each card.
+
+**A planned recipe is held.** Every recipe a held plan or template names is in its
+planner's RECIPE reach, so a meal's recipe card and the list derive read its rows. Until
+the feed has read it, the copy a pick from search left in the cache names the card
+(`useRecipeTextSearch_pickedRecipe`); with none, the card says it is loading, or offline
+that the recipe shows once online. A recipe the device removed says it is unavailable.
 
 A plan's `startDate` / `endDate` and a meal's `date` are calendar days (`LocalDate`,
 `YYYY-MM-DD`): sent with `toDateKey`, compared as keys, and turned into a `Date` only
@@ -228,9 +233,8 @@ The cart icon (or the settings sheet) opens `GenerateShoppingListSheet`: check p
 (default on), new list with an optional name, or an existing list.
 `useGenerateShoppingList` derives the lines on the client
 (`utils/deriveShoppingListFromMealPlan.ts`) from the plan's rows and each recipe's
-`useGenerateShoppingList_recipe` lines. A recipe the device lacks, or one whose
-ingredients are not linked to catalog items yet (an import fresh from the server's
-job), is read once online (`GenerateShoppingListRecipe`):
+held lines. A recipe the feed has not read yet, planned a moment ago, is waited for
+once while the API is up (`feedEngine.catchUp`):
 
 - ingredients are scaled by meal servings ÷ recipe servings;
 - lines aggregate on catalog item + exact unit;

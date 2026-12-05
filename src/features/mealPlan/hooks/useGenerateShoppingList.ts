@@ -1,9 +1,4 @@
-import { useApolloClient } from '@apollo/client/react';
-import {
-  GenerateShoppingListRecipeDocument,
-  UseGenerateShoppingList_RecipeFragmentDoc,
-  type UseGenerateShoppingList_RecipeFragment,
-} from '#features/mealPlan/hooks/useGenerateShoppingList.generated';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { rowFirstNow } from '#entities/recipe/heldRecipes';
 import type {
   RecipeIngredientRow,
@@ -36,10 +31,7 @@ import { Telemetry } from '#services/telemetry';
 import { t as tGlobal, useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import type { CollectionCoverage } from '#utils/connectionUtils';
-import {
-  MAX_RECIPE_INGREDIENTS,
-  RECIPE_INGREDIENTS_PAGE_SIZE,
-} from '#domain/recipeIngredientsPaging';
+import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 
 /** A planned recipe as the derive reads it. */
 interface PlannedRecipe {
@@ -47,10 +39,8 @@ interface PlannedRecipe {
   name: string;
   servings: number;
   ingredients: NonNullable<PlannedMeal['recipe']>['ingredients'];
-  /** More lines than one read holds: the derive would miss some. */
+  /** More lines than the derive takes: it would miss some. */
   overLimit: boolean;
-  /** Every line names its item, or the device holds the recipe's own rows. */
-  linked: boolean;
 }
 
 const plannedFromRows = (
@@ -69,30 +59,7 @@ const plannedFromRows = (
     itemId: line.item?.id,
   })),
   overLimit: lines.length > MAX_RECIPE_INGREDIENTS,
-  // A held recipe's links arrive with its scope's next pull.
-  linked: true,
 });
-
-const plannedFromAnswer = (
-  recipe: UseGenerateShoppingList_RecipeFragment,
-): PlannedRecipe => {
-  const { edges, pageInfo } = recipe.ingredientsConnection;
-  return {
-    id: recipe.id,
-    name: recipe.name,
-    servings: recipe.servings,
-    ingredients: edges.map(({ node }) => ({
-      id: node.id,
-      name: node.name,
-      quantity: node.quantity,
-      isOptional: node.isOptional,
-      unitId: node.unit?.id,
-      itemId: node.item?.id,
-    })),
-    overLimit: pageInfo.hasNextPage,
-    linked: edges.every(({ node }) => !!node.item),
-  };
-};
 
 /** What the caller may choose; the plan's meals come from its rows. */
 export interface GenerateShoppingListOptions {
@@ -110,7 +77,6 @@ export interface GenerateShoppingListOptions {
  */
 export function useGenerateShoppingList(mealPlanId: string | null) {
   const { t } = useTranslation();
-  const client = useApolloClient();
   const pantryId = useSelectedPantryId();
 
   // A pantry not held reads as "not checked", never an empty pantry.
@@ -125,44 +91,18 @@ export function useGenerateShoppingList(mealPlanId: string | null) {
   const apiUnavailable = useIsApiUnavailable();
 
   /**
-   * A recipe's lines as the device has them: its rows where it holds them,
-   * else a read's copy; null where it removed the recipe, undefined where it
-   * has neither.
+   * A recipe's lines as the device holds them: null where it removed the
+   * recipe, undefined before the feed has read it.
    */
   const plannedRecipe = (id: string) =>
-    rowFirstNow(id, plannedFromRows, () => {
-      const read = client.cache.readFragment({
-        fragment: UseGenerateShoppingList_RecipeFragmentDoc,
-        fragmentName: 'useGenerateShoppingList_recipe',
-        from: { __typename: 'Recipe', id },
-        variables: { ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
-      });
-      return read ? plannedFromAnswer(read) : undefined;
-    });
+    rowFirstNow(id, plannedFromRows, () => undefined);
 
-  // An imported recipe's ingredients link to catalog items on a server job, so
-  // one read straight after the import holds `item: null` and the derive would
-  // skip them: that recipe, and one the device lacks, is read once more.
+  // A recipe planned a moment ago joins the planner's reach once the server
+  // takes the plan: with the API up, the feed reads it before the derive asks.
   const readRecipes = async (ids: readonly string[]) => {
-    const stale = ids.filter(id => {
-      const planned = plannedRecipe(id);
-      return planned === undefined || (planned !== null && !planned.linked);
-    });
-    if (stale.length > 0 && !apiUnavailable) {
-      await Promise.all(
-        stale.map(id =>
-          client
-            .query({
-              query: GenerateShoppingListRecipeDocument,
-              variables: {
-                id,
-                ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-              },
-              fetchPolicy: 'network-only',
-            })
-            .catch(() => null),
-        ),
-      );
+    if (!apiUnavailable && ids.some(id => plannedRecipe(id) === undefined)) {
+      feedEngine.catchUp();
+      await feedEngine.whenSettled();
     }
     return ids.map(plannedRecipe);
   };

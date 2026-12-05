@@ -250,18 +250,6 @@ export const heldPlanMeal = (id: string): MealPlanItemRow | null => {
     : null;
 };
 
-/** The plans as the replica holds them now, outside React, newest first. */
-export const heldMealPlans = (): MealPlanRow[] => {
-  const store = heldReplica();
-  return store ? readPlans(store) : [];
-};
-
-/** The plans once the feed has brought what it can, outside React. */
-export const settledMealPlans = async (): Promise<MealPlanRow[]> => {
-  await feedEngine.whenSettled();
-  return heldMealPlans();
-};
-
 /** A plan's meals as the replica holds them now, outside React. */
 export const heldPlanMeals = (planId: string): MealPlanItemRow[] => {
   const store = heldReplica();

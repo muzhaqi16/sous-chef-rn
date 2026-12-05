@@ -30,9 +30,11 @@ import {
 } from '#features/mealPlan/graphql/mealPlan.generated';
 import {
   heldMealPlan,
-  heldMealPlans,
   heldPlanMeals,
 } from '#features/mealPlan/offline/useRowMealPlans';
+import { mealPlanRows } from '#entities/mealPlan/mealPlanRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
 import { alertService } from '#services/alertService';
 import { getVersionConflictMessage } from '#utils/errors/versionConflict';
@@ -80,6 +82,18 @@ const deleteAnswering = (
 
 const renderActions = (mocks: MockedResponse[] = []) =>
   renderHookWithApollo(() => useMealPlanActions(), { operationMocks: mocks });
+
+/** The names of the plans the replica holds. */
+const heldPlanNames = (): string[] => {
+  const store = heldReplica();
+  return store
+    ? rowDb(store)
+        .select()
+        .from(mealPlanRows)
+        .all()
+        .map(plan => plan.name)
+    : [];
+};
 
 /** `plan-1` at version 3, holding one meal. */
 const landPlan = () =>
@@ -169,7 +183,7 @@ describe('useMealPlanActions', () => {
         failure: expect.objectContaining({ code: ErrorCode.ValidationFailed }),
       });
       expect(alertService.alert).not.toHaveBeenCalled();
-      expect(heldMealPlans().map(plan => plan.name)).not.toContain('X');
+      expect(heldPlanNames()).not.toContain('X');
     });
   });
 

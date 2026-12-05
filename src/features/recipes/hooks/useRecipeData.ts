@@ -1,11 +1,7 @@
 import { errorCopy } from '#services/errorService';
 import { useTranslation } from '#i18n';
-import type { ApolloClient } from '@apollo/client';
-import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
-import { heldRecipe } from '#entities/recipe/heldRecipes';
 import type { RecipeFields } from '#entities/recipe/recipeRows.generated';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { knownEntry } from '#utils/closedEnum';
 import {
   Diet,
@@ -167,23 +163,6 @@ function buildDisplayData(
       : 'complete',
   };
 }
-
-/**
- * Holds a recipe no held scope reaches as this hook reads it online, for a
- * screen opened offline; a held one is on the device already.
- */
-export const warmRecipe = async (
-  client: ApolloClient,
-  id: string,
-): Promise<void> => {
-  if (heldRecipe(id)) return;
-  await client.query({
-    query: GetRecipeDocument,
-    variables: { id, ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
-    fetchPolicy: 'cache-first',
-    errorPolicy: 'none',
-  });
-};
 
 /**
  * The recipe the screen shows, row first (`useRecipeRows`). A catalog recipe

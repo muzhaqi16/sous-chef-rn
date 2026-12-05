@@ -2,7 +2,6 @@ import type { DocumentNode } from 'graphql';
 import {
   recordMock,
   renderHookWithApollo,
-  seedCache,
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { settledInAct } from '#/test-utils/settledInAct';
@@ -27,7 +26,7 @@ import {
   heldTemplateMeal,
   heldTemplateMeals,
 } from '#features/mealPlan/offline/useRowMealPlans';
-import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import {
   ErrorCode,
   MealType,
@@ -409,25 +408,9 @@ describe('removeItem', () => {
 });
 
 describe('readRecipeName', () => {
-  it('reads a picked recipe name from its held card, empty when unseen', () => {
-    const cache = seedCache([
-      {
-        fragment: PlannedRecipe_RecipeFragmentDoc,
-        fragmentName: 'PlannedRecipe_recipe',
-        data: {
-          __typename: 'Recipe',
-          version: 1,
-          id: 'recipe-1',
-          name: 'Carbonara',
-          imageUrl: null,
-          servings: 4,
-          totalTimeMinutes: 25,
-        },
-      },
-    ]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-    });
+  it('reads a picked recipe name from its held row, empty when unseen', () => {
+    landRecipes([recipeRow({ id: 'recipe-1', name: 'Carbonara' })]);
+    const { result } = renderEditor();
 
     expect(result.current.readRecipeName('recipe-1')).toBe('Carbonara');
     expect(result.current.readRecipeName('recipe-unknown')).toBe('');
