@@ -1,96 +1,11 @@
-# Screen-level fragment for the recipe-detail flow, read live through
-# `useFragment` so the screen + `RecipeDetail` consumers read display fields
-# directly. `GetRecipe` also spreads the form fragment, so the same query
-# populates the edit screen's cache.
+# A recipe as its screens read it online: the rows of one no held scope
+# reaches, and beside a held one what only the server works out (a line's
+# price, its amount in the reader's units). Read row first: a held recipe's
+# row and lines win.
 fragment useRecipeData_recipe on Recipe {
   version
   id
-  name
-  description
-  imageUrl
-  servings
-  totalTimeMinutes
-  caloriesPerServing
-  nutritionPerServing {
-    calories
-    protein
-    totalCarbs
-    totalFat
-    dietaryFiber
-    totalSugars
-    sodium
-  }
-  status
-  publishedAt
-  reviewNote
-  # The author's edit to a PUBLISHED recipe, held for review while the recipe
-  # stays live; both are null for anyone but the author.
-  pendingRevision {
-    version
-    id
-  }
-  latestRevision {
-    version
-    id
-    status
-    reviewNote
-  }
-  forkedFromId
-  forkedFrom {
-    version
-    id
-    name
-  }
-  originalAuthor
-  tips
-  videoUrl
-  tags
-  source
-  sourceUrl
-  # The provider's notices (its backlink); empty for an in-app recipe.
-  dataAttributions {
-    source
-    notice
-    licenseUrl
-    sourceUrl
-  }
-  instructions {
-    number
-    text
-    section
-  }
-  isExternal
-  # A catalog recipe's copy against its provider: PENDING and NOT_FOUND carry
-  # only the name and image.
-  sourceMapping {
-    id
-    syncStatus
-  }
-  healthScore
-  diets
-  freeOf
-  # Display/badge fields for the detail screen
-  savedDetails {
-    id
-    folder
-    tags
-    notes
-    personalRating
-    cookedCount
-    lastCookedAt
-  }
-  averageRating
-  totalReviews
-  rating1Count
-  rating2Count
-  rating3Count
-  rating4Count
-  rating5Count
-  createdBy {
-    id
-    email
-    displayName
-  }
+  ...recipe_row
   # The page size is a VARIABLE: the server's cost rule multiplies a literal
   # `first` into everything beneath it. Every selection of this field in one
   # operation carries the same argument, or the document does not validate.
@@ -98,31 +13,14 @@ fragment useRecipeData_recipe on Recipe {
     edges {
       node {
         id
-        name
-        quantity
-        originalText
+        ...recipeIngredient_row
         estimatedPrice {
           amount
           currencyCode
         }
-        item {
-          version
-          id
-          name
-          imageUrl
-        }
-        unit {
-          id
-          name
-          symbol
-          localizedSymbolForms {
-            one
-            other
-          }
-        }
         # Viewer-scoped: the server converts to the reader's preferred system.
         # Null when the ingredient names no unit, or no seeded unit of that
-        # system shares its dimension — the stored pair above is the fallback.
+        # system shares its dimension — the stored pair is the fallback.
         convertedQuantity {
           value
           unit {
@@ -134,12 +32,6 @@ fragment useRecipeData_recipe on Recipe {
             }
           }
         }
-        image
-        isOptional
-        notes
-        preparation
-        sortOrder
-        section
       }
     }
     # `hasNextPage` marks a recipe over the ingredient limit: a derived write
@@ -153,7 +45,7 @@ fragment useRecipeData_recipe on Recipe {
 }
 
 # What a list or a planned meal holds of a recipe, read by id: all an offline
-# screen has of one never opened on this device.
+# screen has of one no held scope reaches.
 fragment useRecipeData_heldRecipe on Recipe {
   id
   name

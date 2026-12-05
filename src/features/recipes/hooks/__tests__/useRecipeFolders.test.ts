@@ -1,84 +1,50 @@
-import { useApolloClient } from '@apollo/client/react';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { recordMock } from '#/test-utils/apolloMockProvider';
-import { SavedRecipeFoldersDocument } from '#features/recipes/graphql/recipe.generated';
+import { renderHook } from '@testing-library/react-native';
 import { useStore } from '#store';
+import { landSaves, savedRow } from '#/test-utils/fixtures/recipeFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { useRecipeFolders } from '../useRecipeFolders';
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  dropReplicaForSeeds();
+  useStore.setState({ isOnline: true, apiReachable: null });
 });
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
-function withFolders(folders: string[]) {
-  return {
-    mocks: {
-      User: () => ({ savedRecipeFolders: folders }),
-    },
-  };
-}
 
 describe('useRecipeFolders', () => {
-  it('returns folder names from query', async () => {
-    const { result } = renderHookWithApollo(
-      () => useRecipeFolders(),
-      withFolders(['Weeknight', 'Holiday', 'Quick']),
-    );
+  it('names each folder the saves sit in once, in order, leaving out none', () => {
+    landSaves([
+      savedRow({ recipeId: 'recipe-a', folder: 'Weeknight' }),
+      savedRow({ recipeId: 'recipe-b', folder: 'holiday' }),
+      savedRow({ recipeId: 'recipe-c', folder: 'Weeknight' }),
+      savedRow({ recipeId: 'recipe-d', folder: null }),
+    ]);
 
-    await drainTimers();
-    expect(result.current.folders).toEqual(['Weeknight', 'Holiday', 'Quick']);
-  });
+    const { result } = renderHook(() => useRecipeFolders());
 
-  it('returns empty array when data is empty', async () => {
-    const { result } = renderHookWithApollo(
-      () => ({ ...useRecipeFolders(), client: useApolloClient() }),
-      withFolders([]),
-    );
-
-    await drainTimers();
-    expect(
-      result.current.client.cache.readQuery({
-        query: SavedRecipeFoldersDocument,
-      }),
-    ).not.toBeNull();
-    expect(result.current.folders).toEqual([]);
-  });
-
-  it('calls no folders empty, and folders never loaded offline', async () => {
-    const { result } = renderHookWithApollo(
-      () => useRecipeFolders(),
-      withFolders([]),
-    );
-    await drainTimers();
+    expect(result.current.folders).toEqual(['holiday', 'Weeknight']);
     expect(result.current.unavailable).toBeUndefined();
-
-    useStore.setState({ isOnline: false, apiReachable: null });
-    const miss = recordMock(SavedRecipeFoldersDocument, {
-      error: new Error('Network request failed'),
-    });
-    const offline = renderHookWithApollo(() => useRecipeFolders(), {
-      operationMocks: [miss.mock],
-    });
-    await drainTimers();
-    useStore.setState({ isOnline: true, apiReachable: null });
-
-    expect(offline.result.current.unavailable?.state).toBe('offline');
   });
 
-  it('exposes refetch function', () => {
-    const { result } = renderHookWithApollo(
-      () => useRecipeFolders(),
-      withFolders([]),
-    );
+  it('calls no folders an answer once the account is held', () => {
+    landSaves([]);
 
-    expect(typeof result.current.refetch).toBe('function');
+    const { result } = renderHook(() => useRecipeFolders());
+
+    expect(result.current.folders).toEqual([]);
+    expect(result.current.unavailable).toBeUndefined();
+  });
+
+  it('says offline while the account is not held, never that there are none', () => {
+    useStore.setState({ isOnline: false });
+
+    const { result } = renderHook(() => useRecipeFolders());
+
+    expect(result.current.unavailable?.state).toBe('offline');
   });
 });

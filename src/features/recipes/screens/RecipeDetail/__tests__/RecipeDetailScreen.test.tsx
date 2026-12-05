@@ -17,9 +17,14 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import {
+  landRecipes,
+  landSaves,
   recipeIngredientRead,
   recipeRead,
+  recipeRow,
+  savedRow,
 } from '#/test-utils/fixtures/recipeFixtures';
+import type { SavedRecipeRow } from '#entities/recipe/savedRecipeRows.generated';
 import {
   holdListsInReplica,
   landLists,
@@ -48,7 +53,6 @@ import {
   MarkRecipeAsCookedDocument,
   MatchRecipeIngredientsToPantryDocument,
   GetRecipeReviewsDocument,
-  SavedRecipeFoldersDocument,
   UpdateFavoriteRecipeDocument,
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
@@ -57,7 +61,6 @@ import { ManageRecipeSheet } from '#features/recipes/components/modals/ManageRec
 import { MarkCookedModal } from '#features/recipes/ui/MarkCookedModal';
 import { RecipeDietaryAlertsDocument } from '#features/recipes/hooks/useRecipeDietaryAlerts.generated';
 import { RecipeSubstitutesDocument } from '#features/recipes/hooks/useRecipeSubstitutes.generated';
-import { MySavedRecipesDocument } from '#features/recipes/screens/useSavedRecipes.generated';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
 import { isRecord } from '#utils/isRecord';
@@ -89,6 +92,8 @@ let log = operationLog();
 
 interface Visit {
   recipe?: ReturnType<typeof recipeRead> | null;
+  /** The person's save of it on the device; none unless stated. */
+  saved?: Partial<SavedRecipeRow> | null;
   /** The recipe cannot be read. */
   readFails?: boolean;
   answers?: ReturnType<typeof recordMock>[];
@@ -103,6 +108,7 @@ interface Visit {
 /** The detail screen opened on recipe-1, its reads answered. */
 async function openRecipe({
   recipe = recipeRead(),
+  saved = null,
   readFails = false,
   answers = [],
   rereads = [],
@@ -122,6 +128,7 @@ async function openRecipe({
         maxUsageCount: rereads.length > 0 ? 1 : 10,
       });
   landLists([ownShoppingList('list-1', 'Groceries')]);
+  landSaves(saved ? [savedRow({ id: 'saved-1', folder: null, ...saved })] : []);
   const view = renderWithApollo(
     <RecipeDetail route={{ params: mockRoute.params }} />,
     {
@@ -134,9 +141,7 @@ async function openRecipe({
         recordMock(GetRecipeReviewsDocument, { held: true }).mock,
         recordMock(RecipeDietaryAlertsDocument, { held: true }).mock,
         recordMock(RecipeSubstitutesDocument, { held: true }).mock,
-        recordMock(SavedRecipeFoldersDocument, { held: true }).mock,
         recordMock(RecipeMissingIngredientsDocument, { held: true }).mock,
-        recordMock(MySavedRecipesDocument, { held: true }).mock,
         recordMock(MyFeatureFlagsDocument, {
           data: { me: { id: 'user-1', featureFlags: [] } },
         }).mock,
@@ -198,26 +203,11 @@ function pull() {
   });
 }
 
-type SavedDetails = NonNullable<ReturnType<typeof recipeRead>['savedDetails']>;
-
-/** A save in no folder, untagged, unrated and never cooked, unless stated. */
-const savedDetails = (overrides: SavedDetails = {}): SavedDetails => ({
-  __typename: 'SavedRecipe',
-  id: 'saved-1',
-  folder: null,
-  tags: [],
-  notes: null,
-  personalRating: null,
-  cookedCount: 0,
-  lastCookedAt: null,
-  ...overrides,
-});
-
 const MINE: ReturnType<typeof recipeRead>['createdBy'] = {
   __typename: 'User',
   id: ME,
-  email: 'cook@example.com',
   displayName: 'Sam',
+  profile: null,
 };
 
 describe('a recipe', () => {
@@ -290,17 +280,16 @@ describe('a recipe', () => {
 });
 
 describe('cooking it', () => {
-  const saved = (cookedCount: number, lastCookedAt: string | null) =>
-    recipeRead({
-      savedDetails: savedDetails({
-        folder: 'Weeknights',
-        tags: ['quick'],
-        notes: 'double cheese',
-        personalRating: 4,
-        cookedCount,
-        lastCookedAt,
-      }),
-    });
+  const saved = (cookedCount: number, lastCookedAt: string | null): Visit => ({
+    saved: {
+      folder: 'Weeknights',
+      tags: ['quick'],
+      notes: 'double cheese',
+      personalRating: 4,
+      cookedCount,
+      lastCookedAt,
+    },
+  });
 
   it('offers to mark a recipe never cooked', async () => {
     await openRecipe();
@@ -309,7 +298,7 @@ describe('cooking it', () => {
   });
 
   it('says how often it was cooked, and when last', async () => {
-    await openRecipe({ recipe: saved(3, '2026-10-05T12:00:00.000Z') });
+    await openRecipe(saved(3, '2026-10-05T12:00:00.000Z'));
 
     expect(
       screen.getByText(
@@ -322,7 +311,7 @@ describe('cooking it', () => {
   });
 
   it('says how often with no date on record', async () => {
-    await openRecipe({ recipe: saved(1, null) });
+    await openRecipe(saved(1, null));
 
     expect(
       screen.getByText(t('recipes.cookedCount', { count: 1 })),
@@ -361,7 +350,7 @@ describe('cooking it', () => {
 
   it('clears its rating when its own star is pressed again', async () => {
     const rated = recordMock(UpdateFavoriteRecipeDocument, { held: true });
-    await openRecipe({ recipe: saved(0, null), answers: [rated] });
+    await openRecipe({ ...saved(0, null), answers: [rated] });
     const [fourth] = screen.getAllByLabelText(
       t('a11y.rateStars', { count: 4 }),
     );
@@ -376,7 +365,7 @@ describe('cooking it', () => {
   });
 
   it("shows a saved recipe's folder, tags and notes", async () => {
-    await openRecipe({ recipe: saved(0, null) });
+    await openRecipe(saved(0, null));
 
     expect(screen.getByText('Weeknights')).toBeTruthy();
     expect(screen.getAllByText('quick').length).toBeGreaterThan(0);
@@ -464,11 +453,26 @@ describe('saving it', () => {
     ]);
   });
 
+  it('shows it saved at once offline, from the device', async () => {
+    useStore.setState({ apiReachable: false });
+    landRecipes([recipeRow({ id: 'recipe-1', name: 'Lasagna' })]);
+    // No payload and no error: the offline queue took the save.
+    const queued = recordMock(AddRecipeToFavoritesDocument, {
+      data: { addRecipeToFavorites: null },
+    });
+    await openRecipe({ readFails: true, answers: [queued] });
+
+    fireEvent.press(screen.getByLabelText(t('recipes.favoriteA11y')));
+    await act(() => Promise.resolve());
+
+    expect(screen.getByLabelText(t('recipes.unfavoriteA11y'))).toBeTruthy();
+  });
+
   it.each([
     ['saves one not saved, with a folder', null, 'save'],
-    ['manages a saved one', savedDetails({ folder: 'Weeknights' }), 'manage'],
+    ['manages a saved one', { folder: 'Weeknights' }, 'manage'],
   ] as const)('from its folder, %s', async (_, saved, sheet) => {
-    await openRecipe({ recipe: recipeRead({ savedDetails: saved }) });
+    await openRecipe({ saved });
 
     await pressHeaderAction(recipesTestIDs.folderButton);
 
@@ -481,12 +485,7 @@ describe('saving it', () => {
 
   it('manages a favorite from its heart rather than saving it again', async () => {
     const saved = recordMock(AddRecipeToFavoritesDocument, { held: true });
-    await openRecipe({
-      recipe: recipeRead({
-        savedDetails: savedDetails({ folder: 'Favorites' }),
-      }),
-      answers: [saved],
-    });
+    await openRecipe({ saved: { folder: 'Favorites' }, answers: [saved] });
 
     await userEvent
       .setup()
@@ -869,8 +868,8 @@ describe('a catalog recipe', () => {
           id: 'map-1',
           syncStatus: ExternalSyncStatus.Pending,
         },
-        savedDetails: isSaved ? savedDetails() : null,
       }),
+      saved: isSaved ? {} : null,
     });
 
     expect(screen.getByText(t(said))).toBeTruthy();

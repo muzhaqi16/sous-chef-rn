@@ -1,53 +1,29 @@
+import { renderHook } from '@testing-library/react-native';
+import { landSaves, savedRow } from '#/test-utils/fixtures/recipeFixtures';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { MySavedRecipesDocument } from '#features/recipes/screens/useSavedRecipes.generated';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { useRecipeTags } from '../useRecipeTags';
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  openReplicaForSeeds();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  dropReplicaForSeeds();
 });
-
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
-function withSavedRecipes(recipeTags: string[][]) {
-  return recordMock(MySavedRecipesDocument, {
-    data: {
-      me: {
-        id: 'user-1',
-        savedRecipesConnection: {
-          edges: recipeTags.map((tags, idx) => ({
-            cursor: `c-${idx}`,
-            node: { id: `sr-${idx}`, tags },
-          })),
-          pageInfo: { hasNextPage: false, endCursor: null },
-        },
-      },
-    },
-  });
-}
 
 describe('useRecipeTags', () => {
-  it('extracts unique tags sorted case-insensitively', async () => {
-    const server = withSavedRecipes([
-      ['Italian', 'Quick'],
-      ['italian', 'Quick'],
-      ['Vegetarian'],
+  it('names each tag on the saves once, sorted case-insensitively', () => {
+    landSaves([
+      savedRow({ recipeId: 'recipe-a', tags: ['Italian', 'Quick'] }),
+      savedRow({ recipeId: 'recipe-b', tags: ['italian', 'Quick'] }),
+      savedRow({ recipeId: 'recipe-c', tags: ['Vegetarian'] }),
     ]);
-    const { result } = renderHookWithApollo(() => useRecipeTags(), {
-      operationMocks: [server.mock],
-    });
 
-    await drainTimers();
-    expect(result.current.tags.length).toBeGreaterThan(0);
+    const { result } = renderHook(() => useRecipeTags());
+
     expect(result.current.tags).toEqual([
       'Italian',
       'italian',
@@ -56,14 +32,11 @@ describe('useRecipeTags', () => {
     ]);
   });
 
-  it('returns empty tags when no saved recipes', async () => {
-    const server = withSavedRecipes([]);
-    const { result } = renderHookWithApollo(() => useRecipeTags(), {
-      operationMocks: [server.mock],
-    });
+  it('has none while nothing saved carries one', () => {
+    landSaves([savedRow({ recipeId: 'recipe-a' })]);
 
-    await drainTimers();
-    expect(server.fired).toHaveLength(1);
+    const { result } = renderHook(() => useRecipeTags());
+
     expect(result.current.tags).toEqual([]);
   });
 });

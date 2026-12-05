@@ -69,7 +69,6 @@ fragment UserReaders on User {
     profileVisibility
   }
   role
-  savedRecipeFolders
   settings {
     id
     budgetAndPrices

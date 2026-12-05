@@ -228,6 +228,18 @@ export function holdsScope(store: RowStore, scopeId: string): boolean {
   );
 }
 
+/** The scopes of `kind` the feed has read in full. */
+export function scopesReadOf(
+  store: RowStore,
+  kind: string,
+): ReadonlySet<string> {
+  return new Set(
+    store
+      .read('SELECT scope_id FROM sync_cursor WHERE kind = ?', [kind])
+      .map(({ scope_id: scopeId }) => String(scopeId)),
+  );
+}
+
 /**
  * Whether the replica holds every scope of `kind` the person reaches: the
  * reach read, and each scope in it read in full. Short of that, what it holds

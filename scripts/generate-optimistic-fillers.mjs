@@ -226,51 +226,6 @@ const TARGETS = [
       list_row: ['NEUTRAL_LOCAL_SHOPPING_LIST', 'List_RowFragment'],
     },
   },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'recipes',
-      'utils',
-      'recipeCacheWriters.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'recipes',
-      'utils',
-      'recipeRowNeutral.generated.ts',
-    ),
-    typesFrom: './recipeCacheWriters.generated',
-    unmasked: true,
-    fragments: {
-      recipeCacheWriters_row: [
-        'NEUTRAL_LOCAL_RECIPE',
-        'RecipeCacheWriters_RowFragment',
-      ],
-    },
-  },
-  {
-    graphql: fromRoot(
-      'src',
-      'features',
-      'recipes',
-      'cache',
-      'favorites.graphql',
-    ),
-    out: fromRoot(
-      'src',
-      'features',
-      'recipes',
-      'cache',
-      'savedRecipeRowNeutral.generated.ts',
-    ),
-    typesFrom: './favorites.generated',
-    unmasked: true,
-    fragments: {
-      favorites_row: ['NEUTRAL_LOCAL_SAVED_RECIPE', 'Favorites_RowFragment'],
-    },
-  },
 ];
 
 function neutralForField(schema, parentType, fieldName, selectionSet, path) {

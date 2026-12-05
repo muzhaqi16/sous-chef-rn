@@ -286,6 +286,171 @@ describe('a write restored before its rows', () => {
   });
 });
 
+describe('a write that took a row away', () => {
+  it('keeps it when the answer states it', () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+    expect(shown('a')).toBeNull();
+
+    rows.confirm(remove.id, {
+      line: { __typename: 'Line', id: 'a', version: 4, name: 'Oat milk' },
+    });
+
+    expect(shown('a')).toMatchObject({ version: 4, name: 'Oat milk' });
+  });
+
+  it('lets it go when the answer names only its key', () => {
+    const remove = write('RemoveLine', { id: 'a' });
+    rows.begin(remove);
+
+    rows.confirm(remove.id, { line: { __typename: 'Line', id: 'a' } });
+
+    expect(shown('a')).toBeNull();
+  });
+});
+
+describe("an answer's copy of a row, in another row's column", () => {
+  const renameWithCopy = (bought: Record<string, unknown>) => {
+    const rename = write('Rename', { id: 'a', name: 'Oat milk' });
+    rows.begin(rename);
+    rows.confirm(rename.id, {
+      updateLine: {
+        __typename: 'Line',
+        id: 'a',
+        version: 4,
+        name: 'Oat milk',
+        bought,
+      },
+    });
+  };
+
+  it('makes no row the device does not hold', () => {
+    renameWithCopy({ __typename: 'Line', id: 'ghost', version: 1 });
+
+    expect(shown('a')).toMatchObject({ version: 4, name: 'Oat milk' });
+    expect(shown('ghost')).toBeNull();
+  });
+
+  it('lands over the row held', () => {
+    rows.applyServer({
+      rows: [server({ id: 'b', version: 1, name: 'Bread', done: false })],
+    });
+
+    renameWithCopy({ __typename: 'Line', id: 'b', version: 2, name: 'Rye' });
+
+    expect(shown('b')).toMatchObject({ version: 2, name: 'Rye' });
+  });
+});
+
+describe('an answer naming a row of a table held only where reached', () => {
+  const REACHED: RowTable<LineRow> = {
+    ...LINE,
+    name: 'reached',
+    typename: 'Reached',
+    partial: true,
+  };
+  const reached = (id: string) => {
+    const [row] = store.read('SELECT * FROM reached WHERE id = ?', [id]);
+    return row ? decodeRow(REACHED, row) : null;
+  };
+  const answer = (id: string) => ({
+    reached: { __typename: 'Reached', id, version: 2, name: 'Stated' },
+  });
+
+  beforeEach(() => {
+    opened += 1;
+    store = RowStore.open(
+      `row-writes-test-${opened}`,
+      schemaOf([LINE, REACHED]),
+    );
+    rows = new RowWrites(store, [LINE, REACHED], {
+      ...MUTATORS,
+      AddReached: {
+        apply: (edit, { variables }) =>
+          edit.put(REACHED, {
+            id: String(variables.id),
+            version: 0,
+            name: null,
+            done: false,
+            bought: null,
+            tags: null,
+          }),
+      },
+    });
+  });
+
+  it('makes none the device does not hold from some of its columns', () => {
+    const rename = write('Rename', { id: 'a', name: 'Oat milk' });
+    rows.begin(rename);
+    rows.confirm(rename.id, answer('unreached'));
+
+    expect(reached('unreached')).toBeNull();
+  });
+
+  it('makes one the answer states whole', () => {
+    const rename = write('Rename', { id: 'a', name: 'Oat milk' });
+    rows.begin(rename);
+    rows.confirm(rename.id, {
+      reached: {
+        ...answer('copied').reached,
+        done: false,
+        bought: null,
+        tags: null,
+      },
+    });
+
+    expect(reached('copied')).toMatchObject({ version: 2, name: 'Stated' });
+  });
+
+  it('lands the row a write made', () => {
+    const add = write('AddReached', { id: 'new' });
+    rows.begin(add);
+    rows.confirm(add.id, answer('new'));
+
+    expect(reached('new')).toMatchObject({ version: 2, name: 'Stated' });
+  });
+
+  it('lands over a row held', () => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'reached',
+          row: {
+            __typename: 'Reached',
+            id: 'held',
+            version: 1,
+            name: 'Old',
+            done: true,
+          },
+        },
+      ],
+    });
+    const rename = write('Rename', { id: 'a', name: 'Oat milk' });
+    rows.begin(rename);
+    rows.confirm(rename.id, answer('held'));
+
+    expect(reached('held')).toMatchObject({
+      version: 2,
+      name: 'Stated',
+      done: true,
+    });
+  });
+});
+
+describe('an answer naming a row by its key and version', () => {
+  it('moves a held row and makes none', () => {
+    const rename = write('Rename', { id: 'a', name: 'Oat milk' });
+    rows.begin(rename);
+    rows.confirm(rename.id, {
+      line: { __typename: 'Line', id: 'a', version: 4 },
+      other: { __typename: 'Line', id: 'b', version: 1 },
+    });
+
+    expect(shown('a')).toMatchObject({ version: 4 });
+    expect(shown('b')).toBeNull();
+  });
+});
+
 describe('a confirmed removal', () => {
   const removeA = () => {
     const remove = write('RemoveLine', { id: 'a' });

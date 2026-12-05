@@ -21,7 +21,6 @@ query SearchRecipes(
           totalTimeMinutes
           diets
           freeOf
-          isSaved
         }
         ... on CatalogRecipeHit {
           provider

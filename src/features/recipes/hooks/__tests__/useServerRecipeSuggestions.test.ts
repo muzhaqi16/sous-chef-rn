@@ -22,7 +22,8 @@ jest.mock('#hooks/app/useToday', () => ({
 }));
 
 // The cards as the list shows them, in the copy of en.json.
-const shown = (rows: RecipeRow[]) => toDisplayItems(rows, getI18n().t);
+const shown = (rows: RecipeRow[]) =>
+  toDisplayItems(rows, getI18n().t, new Set());
 
 type Suggestion = NonNullable<
   NonNullable<

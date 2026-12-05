@@ -31,13 +31,12 @@ interface RecipePreviewProps {
  */
 export const RecipePreview: React.FC<RecipePreviewProps> = ({ target }) => {
   const { recipeId, failure, reopen } = useRecipeTarget(target);
-  const { displayData, loading, error, backendRecipe, refetch } = useRecipeData(
-    {
+  const { displayData, loading, error, backendRecipe, savedDetails, refetch } =
+    useRecipeData({
       recipeId,
       hint: 'catalog' in target ? target.catalog : target.row,
       openFailure: recipeId ? null : failure,
-    },
-  );
+    });
   const household = useRecipeDietaryAlerts(recipeId);
   const retry = () => {
     void (recipeId ? refetch() : reopen());
@@ -79,7 +78,7 @@ export const RecipePreview: React.FC<RecipePreviewProps> = ({ target }) => {
         />
         <RecipeDetailsNotice
           details={displayData.details}
-          saved={!!backendRecipe?.savedDetails}
+          saved={!!savedDetails}
         />
       </View>
       <RecipeEnrichment

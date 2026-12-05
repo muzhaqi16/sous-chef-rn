@@ -17,6 +17,7 @@ const capture = (overrides: Partial<Capture> = {}): Capture => ({
   alreadySaved: false,
   failure: null,
   recipe: null,
+  draft: null,
   ...overrides,
 });
 
@@ -39,7 +40,6 @@ describe('captureOutcomeOf', () => {
     __typename: 'Recipe',
     version: 1,
     id: 'r-1',
-    name: 'Miso salmon',
   };
 
   it.each([
@@ -54,8 +54,14 @@ describe('captureOutcomeOf', () => {
         status: RecipeCaptureStatus.Saved,
         alreadySaved: true,
         recipe: MISO_SALMON,
+        draft: { name: 'Miso salmon' },
       }),
-      outcome: { kind: 'saved', recipe: MISO_SALMON, alreadySaved: true },
+      outcome: {
+        kind: 'saved',
+        recipe: MISO_SALMON,
+        draftName: 'Miso salmon',
+        alreadySaved: true,
+      },
     },
     {
       name: 'opens the editor for an incomplete read',

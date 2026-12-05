@@ -219,7 +219,7 @@ ${table.fields
   }],
   indexes: [${table.indexes
     .map(index => `[${index.map(c => `'${c}'`).join(', ')}]`)
-    .join(', ')}],
+    .join(', ')}],${table.reach ? '\n  partial: true,' : ''}
 };
 
 /** \`${table.constant}\` for typed queries through \`rowDb\`. */

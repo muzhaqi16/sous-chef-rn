@@ -176,18 +176,12 @@ describe('unconfirmed-create wiring (pantry items)', () => {
     // The connection updaters dedupe BY ID, so a payload whose returned id
     // differs from the minted one leaves the client cuid behind as a second,
     // permanently unresolvable edge — a row that 404s on every tap for the rest
-    // of the session.
-    //
-    // Two valid reconciliations: adopt the server's id, or withdraw the local
-    // row and let the answer add the server's. The move path must take the
-    // second — its divergence names a row that already exists. A pending write
-    // withdraws by lifting its layer.
+    // of the session. A pending write withdraws the local row by lifting its
+    // layer, and the answer adds the server's.
     file => {
       const calls = callsIn(file);
-      const adopts = calls.has('adoptServerEntityId');
-      const withdraws = PENDING_WRITE_SENDS.some(send => calls.has(send));
 
-      expect(adopts || withdraws).toBe(true);
+      expect(PENDING_WRITE_SENDS.some(send => calls.has(send))).toBe(true);
     },
   );
 

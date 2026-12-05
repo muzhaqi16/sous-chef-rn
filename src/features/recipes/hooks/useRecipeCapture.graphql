@@ -7,10 +7,10 @@ query RecipeCapture($id: ID!) {
     source
     alreadySaved
     failure
+    # Named by its row where the device holds it, else by the draft's title.
     recipe {
       version
       id
-      name
     }
     measurementRegion {
       region

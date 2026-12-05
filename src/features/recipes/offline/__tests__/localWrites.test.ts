@@ -1,487 +1,394 @@
-import { gql, type InMemoryCache } from '@apollo/client';
+import type { OperationVariables, TypedDocumentNode } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
-import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
-import type { PendingWrite } from '#replica/pendingWrite';
-import {
-  completeSeed,
-  seedFragment,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import {
   AddRecipeToFavoritesDocument,
-  CreateRecipeDocument,
   DeleteRecipeFolderDocument,
+  MarkRecipeAsCookedDocument,
   RemoveRecipeFromFavoritesDocument,
-  SavedRecipeFoldersDocument,
   UpdateFavoriteRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
+import { savedRecipeRows } from '#entities/recipe/savedRecipeRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
+import type { LocalInputs } from '#replica/pendingWrite';
 import {
-  MySavedRecipesDocument,
-  type MySavedRecipesQuery,
-} from '#features/recipes/screens/useSavedRecipes.generated';
+  landRecipes,
+  landSaves,
+  recipeRow,
+  savedRow,
+} from '#/test-utils/fixtures/recipeFixtures';
 import {
-  addFavorite,
-  createRecipe,
-  moveFolder,
-  removeFavorite,
-  savedFields,
-  type AddFavoriteInputs,
-  type CreateRecipeInputs,
-  type MoveFolderInputs,
-  type RemoveFavoriteInputs,
-  type SavedFieldsInputs,
+  attachReplicaForSeeds,
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import type {
+  AddFavoriteInputs,
+  CookRecipeInputs,
+  MoveFolderInputs,
+  SavedFieldsInputs,
 } from '../localWrites';
 
-const NOW = '2026-10-30T10:00:00.000Z';
+const NOW = '2026-11-30T10:00:00.000Z';
 const MINTED_ID = 'minted-saved-1';
 const SERVER_ID = 'server-saved-1';
 const RECIPE_ID = 'recipe-1';
 
-const SAVED_DETAILS = gql`
-  fragment LocalWritesSavedDetails on Recipe {
-    id
-    savedDetails {
-      id
-    }
-  }
-`;
+/** What the screen showed of a recipe the device does not hold. */
+const SHOWN_CARD = savedRow({ recipeId: RECIPE_ID }).recipe;
 
-const SAVED_FOLDER = gql`
-  fragment LocalWritesSavedFolder on SavedRecipe {
-    id
-    recipeId
-    folder
-  }
-`;
-
-const RECIPE_INGREDIENTS = gql`
-  fragment LocalWritesIngredients on Recipe {
-    id
-    ingredientsConnection {
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-
-function setup(saved: string[] = []) {
-  const cache = makeCache();
-  seedQuery<MySavedRecipesQuery>(cache, {
-    query: MySavedRecipesDocument,
-    data: {
-      __typename: 'Query',
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        savedRecipesConnection: {
-          __typename: 'SavedRecipeConnection',
-          totalCount: saved.length,
-          edges: saved.map(id => ({
-            __typename: 'SavedRecipeEdge',
-            node: { __typename: 'SavedRecipe', id, recipeId: RECIPE_ID },
-          })),
-          pageInfo: { __typename: 'PageInfo' },
-        },
-      },
-    },
-  });
-  seedQuery(cache, {
-    query: SavedRecipeFoldersDocument,
-    data: {
-      __typename: 'Query',
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        savedRecipeFolders: ['Dinner', 'Lunch'],
-      },
-    },
-  });
-  seedFragment(cache, {
-    fragment: SAVED_DETAILS,
-    data: {
-      __typename: 'Recipe',
-      id: RECIPE_ID,
-      savedDetails: saved[0]
-        ? { __typename: 'SavedRecipe', id: saved[0] }
-        : null,
-    },
-  });
-  const table = {
-    CreateRecipe: createRecipe,
-    AddRecipeToFavorites: addFavorite,
-    RemoveRecipeFromFavorites: removeFavorite,
-    UpdateFavoriteRecipe: savedFields,
-    DeleteRecipeFolder: moveFolder,
-  };
-  return { cache, writes: new PendingWrites(cache, table) };
-}
-
-type Setup = ReturnType<typeof setup>;
-
-const savedList = ({ cache }: Setup, optimistic = true) => {
-  const connection = cache.readQuery({
-    query: MySavedRecipesDocument,
-    optimistic,
-  })?.me?.savedRecipesConnection;
-  return {
-    ids: connection?.edges.map(edge => edge.node.id),
-    totalCount: connection?.totalCount,
-  };
-};
-
-const heart = ({ cache }: Setup, optimistic = true) =>
-  cache.readFragment<{ savedDetails: { id: string } | null }>({
-    id: cache.identify({ __typename: 'Recipe', id: RECIPE_ID }),
-    fragment: SAVED_DETAILS,
-    optimistic,
-  })?.savedDetails?.id;
-
-const folders = ({ cache }: Setup, optimistic = true) =>
-  cache.readQuery({ query: SavedRecipeFoldersDocument, optimistic })?.me
-    ?.savedRecipeFolders;
-
-const folderOf = (cache: InMemoryCache, id: string, optimistic = true) =>
-  cache.readFragment<{ folder: string | null }>({
-    id: cache.identify({ __typename: 'SavedRecipe', id }),
-    fragment: SAVED_FOLDER,
-    optimistic,
-  })?.folder;
-
-const seedSavedRow = (cache: InMemoryCache, id: string, folder: string) =>
-  seedFragment(cache, {
-    fragment: SAVED_FOLDER,
-    data: { __typename: 'SavedRecipe', id, recipeId: RECIPE_ID, folder },
-  });
-
-/** The server answers: Apollo writes it to the root, then the write commits. */
-function answered(
-  { cache, writes }: Setup,
-  { id, document, variables }: PendingWrite,
-  data: Record<string, unknown>,
-): void {
-  const stated = completeSeed(document, variables, data);
-  seedQuery(cache, {
-    id: 'ROOT_MUTATION',
-    query: document,
-    variables,
-    data: stated,
-  });
-  writes.confirm(id, stated);
-  writes.rebuild();
-}
-
-const save = ({ writes }: Setup) => {
-  const inputs: AddFavoriteInputs = {
-    savedRecipeId: MINTED_ID,
-    recipeId: RECIPE_ID,
-    options: { folder: 'Dinner' },
-    now: NOW,
-  };
-  return writes.begin(
-    AddRecipeToFavoritesDocument,
-    { input: { id: MINTED_ID, recipeId: RECIPE_ID, folder: 'Dinner' } },
-    inputs,
+/** The person's saves as the device holds them now, by id. */
+const saves = () => {
+  const store = heldReplica();
+  return new Map(
+    (store ? rowDb(store).select().from(savedRecipeRows).all() : []).map(
+      save => [save.id, save],
+    ),
   );
 };
 
+const saveOf = (id: string) => saves().get(id);
+
+let writes: ReturnType<typeof pendingWritesOf>;
+
+beforeEach(() => {
+  openReplicaForSeeds();
+  const cache = makeCache();
+  attachReplicaForSeeds(cache);
+  writes = pendingWritesOf(cache);
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
+});
+
+const begin = <TVariables extends OperationVariables>(
+  document: TypedDocumentNode<unknown, TVariables>,
+  variables: TVariables,
+  inputs: LocalInputs = {},
+) => writes.begin(document, variables, inputs);
+
+const save = (inputs: Partial<AddFavoriteInputs> = {}, folder?: string) =>
+  begin(
+    AddRecipeToFavoritesDocument,
+    { input: { id: MINTED_ID, recipeId: RECIPE_ID, folder } },
+    {
+      options: { folder },
+      card: SHOWN_CARD,
+      now: NOW,
+      ...inputs,
+    } satisfies AddFavoriteInputs,
+  );
+
+/** The save's answer: the row the server holds for the recipe, whole. */
 const savedAs = (id: string, folder = 'Dinner') => ({
   addRecipeToFavorites: {
     __typename: 'AddRecipeToFavoritesPayload',
     savedRecipe: {
       __typename: 'SavedRecipe',
-      id,
-      recipeId: RECIPE_ID,
-      folder,
-    },
-    recipe: {
-      __typename: 'Recipe',
-      id: RECIPE_ID,
-      savedDetails: { __typename: 'SavedRecipe', id },
+      ...savedRow({ id, recipeId: RECIPE_ID, folder, createdAt: NOW }),
     },
   },
 });
 
-const unsave = ({ writes }: Setup) => {
-  const inputs: RemoveFavoriteInputs = { recipeId: RECIPE_ID };
-  return writes.begin(
-    RemoveRecipeFromFavoritesDocument,
-    { input: { recipeId: RECIPE_ID } },
-    inputs,
-  );
-};
-
-const moveTo = (
-  { writes }: Setup,
-  folder: string,
-  destination: string | null,
-) => {
-  const inputs: MoveFolderInputs = { folder, moveTo: destination };
-  return writes.begin(
-    DeleteRecipeFolderDocument,
-    { input: { folder, moveTo: destination } },
-    inputs,
-  );
-};
-
-describe('creating a recipe', () => {
-  const create = ({ writes }: Setup) => {
-    const inputs: CreateRecipeInputs = {
-      id: 'recipe-new',
-      recipe: {
-        name: 'Soup',
-        instructions: [],
-        ingredients: [{ name: 'Salt' }, { name: 'Water' }],
-      },
-      createdBy: null,
-      ingredientIds: ['ingredient-1', 'ingredient-2'],
-    };
-    return writes.begin(
-      CreateRecipeDocument,
-      { input: { id: 'recipe-new' } },
-      inputs,
-    );
-  };
-
-  const ingredientIds = ({ cache }: Setup) =>
-    cache
-      .readFragment<{
-        ingredientsConnection: { edges: { node: { id: string } }[] };
-      }>({
-        id: 'Recipe:recipe-new',
-        fragment: RECIPE_INGREDIENTS,
-        optimistic: true,
-      })
-      ?.ingredientsConnection.edges.map(edge => edge.node.id);
-
-  it('keeps the ingredient ids it was made with, however often it is rebuilt', () => {
-    const screen = setup();
-
-    create(screen);
-    screen.writes.rebuild();
-    screen.writes.rebuild();
-
-    expect(ingredientIds(screen)).toEqual(['ingredient-1', 'ingredient-2']);
+const unsave = () =>
+  begin(RemoveRecipeFromFavoritesDocument, {
+    input: { recipeId: RECIPE_ID },
   });
 
-  it('leaves nothing when refused', () => {
-    const screen = setup();
+const edit = (inputs: SavedFieldsInputs) =>
+  begin(
+    UpdateFavoriteRecipeDocument,
+    { input: { recipeId: RECIPE_ID, ...inputs.fields } },
+    inputs,
+  );
 
-    screen.writes.drop(create(screen).id);
+const moveFolder = (folder: string, moveTo: string | null) =>
+  begin(DeleteRecipeFolderDocument, { input: { folder, moveTo } }, {
+    folder,
+    moveTo,
+  } satisfies MoveFolderInputs);
 
-    expect(screen.cache.extract(true)['Recipe:recipe-new']).toBeUndefined();
-  });
-});
+const cook = () =>
+  begin(
+    MarkRecipeAsCookedDocument,
+    {
+      input: { id: 'cook-1', recipeId: RECIPE_ID, deductFromPantry: false },
+    },
+    { draws: [], now: NOW } satisfies CookRecipeInputs,
+  );
 
 describe('saving a recipe', () => {
-  it('fills the heart and lists the row, leaving the server data as it was', () => {
-    const screen = setup();
+  it('shows the save at once, whole, with the held recipe as its card', () => {
+    landRecipes([recipeRow({ id: RECIPE_ID, name: 'Leek soup' })]);
+    landSaves([]);
 
-    save(screen);
-    screen.writes.rebuild();
+    save({}, 'Dinner');
 
-    expect(savedList(screen)).toEqual({ ids: [MINTED_ID], totalCount: 1 });
-    expect(heart(screen)).toBe(MINTED_ID);
-    expect(savedList(screen, false)).toEqual({ ids: [], totalCount: 0 });
-    expect(heart(screen, false)).toBeUndefined();
-  });
-
-  it('ends on the server data when refused', () => {
-    const screen = setup();
-
-    screen.writes.drop(save(screen).id);
-
-    expect(savedList(screen)).toEqual({ ids: [], totalCount: 0 });
-    expect(heart(screen)).toBeUndefined();
-    expect(
-      screen.cache.extract(true)[`SavedRecipe:${MINTED_ID}`],
-    ).toBeUndefined();
-  });
-
-  it('lists the row under its minted id once answered', () => {
-    const screen = setup();
-
-    answered(screen, save(screen), savedAs(MINTED_ID));
-
-    expect(savedList(screen, false)).toEqual({
-      ids: [MINTED_ID],
-      totalCount: 1,
+    expect(saveOf(MINTED_ID)).toEqual({
+      id: MINTED_ID,
+      recipeId: RECIPE_ID,
+      folder: 'Dinner',
+      tags: [],
+      notes: null,
+      personalRating: null,
+      cookedCount: 0,
+      lastCookedAt: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+      recipe: expect.objectContaining({ id: RECIPE_ID, name: 'Leek soup' }),
     });
-    expect(heart(screen, false)).toBe(MINTED_ID);
   });
 
-  it('moves a save the server converged on an existing row onto that row', () => {
-    const screen = setup();
+  it('carries the card the screen showed for a recipe the device does not hold', () => {
+    landSaves([]);
 
-    answered(screen, save(screen), savedAs(SERVER_ID));
+    save();
 
-    expect(savedList(screen, false)).toEqual({
-      ids: [SERVER_ID],
-      totalCount: 1,
-    });
-    expect(heart(screen, false)).toBe(SERVER_ID);
-    expect(screen.cache.extract()[`SavedRecipe:${MINTED_ID}`]).toBeUndefined();
+    expect(saveOf(MINTED_ID)?.recipe).toEqual(SHOWN_CARD);
   });
 
-  it('offers a folder the list did not hold', () => {
-    const screen = setup();
+  it('files it in Favorites when it names no folder, as the server does', () => {
+    landSaves([]);
 
-    answered(screen, save(screen), savedAs(MINTED_ID, 'Soups'));
+    save({}, '  ');
 
-    expect(folders(screen, false)).toEqual(['Dinner', 'Lunch', 'Soups']);
+    expect(saveOf(MINTED_ID)?.folder).toBe('Favorites');
+  });
+
+  it('shows nothing once refused', () => {
+    landSaves([]);
+
+    writes.drop(save().id);
+
+    expect(saves().size).toBe(0);
+  });
+
+  it('keeps the save under its minted id once answered', () => {
+    landSaves([]);
+
+    writes.confirm(save().id, savedAs(MINTED_ID));
+
+    expect([...saves().keys()]).toEqual([MINTED_ID]);
+  });
+
+  it('shows the save the server converged on once, in place of the minted one', () => {
+    landSaves([]);
+
+    writes.confirm(save().id, savedAs(SERVER_ID, 'Soups'));
+
+    expect([...saves().keys()]).toEqual([SERVER_ID]);
+    expect(saveOf(SERVER_ID)?.folder).toBe('Soups');
+  });
+
+  it('leaves a save the device already holds as the only one', () => {
+    landSaves([savedRow({ id: SERVER_ID, recipeId: RECIPE_ID })]);
+
+    save();
+
+    expect([...saves().keys()]).toEqual([SERVER_ID]);
   });
 });
 
-describe('un-saving a recipe', () => {
-  it('empties the heart and the list, leaving the server data as it was', () => {
-    const screen = setup([SERVER_ID]);
+describe('unsaving a recipe', () => {
+  it('takes the save away at once', () => {
+    landSaves([savedRow({ id: SERVER_ID, recipeId: RECIPE_ID })]);
 
-    unsave(screen);
-    screen.writes.rebuild();
+    unsave();
 
-    expect(savedList(screen)).toEqual({ ids: [], totalCount: 0 });
-    expect(heart(screen)).toBeUndefined();
-    expect(savedList(screen, false)).toEqual({
-      ids: [SERVER_ID],
-      totalCount: 1,
-    });
+    expect(saves().size).toBe(0);
   });
 
-  it('counts the removal once, however often it is rebuilt', () => {
-    const screen = setup([SERVER_ID]);
+  it('puts the save back when refused', () => {
+    landSaves([savedRow({ id: SERVER_ID, recipeId: RECIPE_ID })]);
 
-    unsave(screen);
-    screen.writes.rebuild();
-    screen.writes.rebuild();
+    writes.drop(unsave().id);
 
-    expect(savedList(screen).totalCount).toBe(0);
+    expect([...saves().keys()]).toEqual([SERVER_ID]);
   });
 
-  it('shows the recipe saved again when refused', () => {
-    const screen = setup([SERVER_ID]);
+  it('keeps it gone once answered, which names only its key', () => {
+    landSaves([savedRow({ id: SERVER_ID, recipeId: RECIPE_ID })]);
 
-    screen.writes.drop(unsave(screen).id);
-
-    expect(savedList(screen)).toEqual({ ids: [SERVER_ID], totalCount: 1 });
-    expect(heart(screen)).toBe(SERVER_ID);
-  });
-
-  it('leaves the list once answered, which the answer does not state', () => {
-    const screen = setup([SERVER_ID]);
-
-    answered(screen, unsave(screen), {
+    writes.confirm(unsave().id, {
       removeRecipeFromFavorites: {
         __typename: 'RemoveRecipeFromFavoritesPayload',
         savedRecipe: { __typename: 'SavedRecipe', id: SERVER_ID },
-        recipe: { __typename: 'Recipe', id: RECIPE_ID, savedDetails: null },
       },
     });
 
-    expect(savedList(screen, false)).toEqual({ ids: [], totalCount: 0 });
-    expect(heart(screen, false)).toBeUndefined();
+    expect(saves().size).toBe(0);
   });
 });
 
-describe('editing a saved row', () => {
-  const edit = ({ writes }: Setup, inputs: SavedFieldsInputs) =>
-    writes.begin(
-      UpdateFavoriteRecipeDocument,
-      { input: { recipeId: RECIPE_ID, folder: 'Soups' } },
-      inputs,
-    );
-
-  it('shows the edit, and ends on the server data when refused', () => {
-    const screen = setup([SERVER_ID]);
-    seedSavedRow(screen.cache, SERVER_ID, 'Dinner');
-
-    const write = edit(screen, {
-      savedRecipeId: SERVER_ID,
-      fields: { folder: 'Soups' },
-    });
-    screen.writes.rebuild();
-    expect(folderOf(screen.cache, SERVER_ID)).toBe('Soups');
-
-    screen.writes.drop(write.id);
-    expect(folderOf(screen.cache, SERVER_ID)).toBe('Dinner');
+describe('editing a save', () => {
+  beforeEach(() => {
+    landSaves([
+      savedRow({ id: SERVER_ID, recipeId: RECIPE_ID, folder: 'Dinner' }),
+    ]);
   });
 
-  it('offers the folder its answer states', () => {
-    const screen = setup([SERVER_ID]);
-    seedSavedRow(screen.cache, SERVER_ID, 'Dinner');
+  it('shows the fields it states at once, and the save as it was when refused', () => {
+    const write = edit({ fields: { folder: 'Soups', personalRating: 4 } });
+    expect(saveOf(SERVER_ID)).toMatchObject({
+      folder: 'Soups',
+      personalRating: 4,
+      notes: null,
+    });
 
-    answered(
-      screen,
-      edit(screen, { savedRecipeId: SERVER_ID, fields: { folder: 'Soups' } }),
-      {
-        updateFavoriteRecipe: {
-          __typename: 'UpdateFavoriteRecipePayload',
-          savedRecipe: {
-            __typename: 'SavedRecipe',
+    writes.drop(write.id);
+    expect(saveOf(SERVER_ID)).toMatchObject({
+      folder: 'Dinner',
+      personalRating: null,
+    });
+  });
+
+  it('lands the save its answer states', () => {
+    writes.confirm(edit({ fields: { notes: 'Less salt' } }).id, {
+      updateFavoriteRecipe: {
+        __typename: 'UpdateFavoriteRecipePayload',
+        savedRecipe: {
+          __typename: 'SavedRecipe',
+          ...savedRow({
             id: SERVER_ID,
             recipeId: RECIPE_ID,
-            folder: 'Soups',
-          },
-          recipe: { __typename: 'Recipe', id: RECIPE_ID },
+            folder: 'Dinner',
+            notes: 'Less salt',
+            updatedAt: NOW,
+          }),
         },
       },
-    );
+    });
 
-    expect(folders(screen, false)).toEqual(['Dinner', 'Lunch', 'Soups']);
+    expect(saveOf(SERVER_ID)).toMatchObject({
+      notes: 'Less salt',
+      updatedAt: NOW,
+    });
   });
 });
 
 describe('moving a folder', () => {
-  it('renames it and carries its recipes, leaving the server data as it was', () => {
-    const screen = setup([SERVER_ID]);
-    seedSavedRow(screen.cache, SERVER_ID, 'Dinner');
-    seedSavedRow(screen.cache, 'other-saved', 'Lunch');
-
-    moveTo(screen, 'Dinner', 'Suppers');
-    screen.writes.rebuild();
-
-    expect(folders(screen)).toEqual(['Suppers', 'Lunch']);
-    expect(folderOf(screen.cache, SERVER_ID)).toBe('Suppers');
-    expect(folderOf(screen.cache, 'other-saved')).toBe('Lunch');
-    expect(folders(screen, false)).toEqual(['Dinner', 'Lunch']);
-    expect(folderOf(screen.cache, SERVER_ID, false)).toBe('Dinner');
+  beforeEach(() => {
+    landSaves([
+      savedRow({ id: 'saved-a', recipeId: 'recipe-a', folder: 'Dinner' }),
+      savedRow({ id: 'saved-b', recipeId: 'recipe-b', folder: 'Dinner' }),
+      savedRow({ id: 'saved-c', recipeId: 'recipe-c', folder: 'Lunch' }),
+    ]);
   });
 
-  it('unfolders its recipes when deleted', () => {
-    const screen = setup([SERVER_ID]);
-    seedSavedRow(screen.cache, SERVER_ID, 'Dinner');
+  const folders = () =>
+    Object.fromEntries([...saves()].map(([id, held]) => [id, held.folder]));
 
-    moveTo(screen, 'Dinner', null);
-    screen.writes.rebuild();
+  it("moves the folder's saves, and only those, in one write", () => {
+    moveFolder('Dinner', 'Suppers');
 
-    expect(folders(screen)).toEqual(['Lunch']);
-    expect(folderOf(screen.cache, SERVER_ID)).toBeNull();
+    expect(folders()).toEqual({
+      'saved-a': 'Suppers',
+      'saved-b': 'Suppers',
+      'saved-c': 'Lunch',
+    });
   });
 
-  it('ends on the server data when refused', () => {
-    const screen = setup([SERVER_ID]);
-    seedSavedRow(screen.cache, SERVER_ID, 'Dinner');
+  it('takes its saves out of every folder when deleted', () => {
+    moveFolder('Dinner', null);
 
-    screen.writes.drop(moveTo(screen, 'Dinner', 'Suppers').id);
-
-    expect(folders(screen)).toEqual(['Dinner', 'Lunch']);
-    expect(folderOf(screen.cache, SERVER_ID)).toBe('Dinner');
+    expect(folders()).toEqual({
+      'saved-a': null,
+      'saved-b': null,
+      'saved-c': 'Lunch',
+    });
   });
 
-  it('keeps the move once answered, as the answer states only a name', () => {
-    const screen = setup([SERVER_ID]);
-    seedSavedRow(screen.cache, SERVER_ID, 'Dinner');
+  it('puts its saves back when refused', () => {
+    writes.drop(moveFolder('Dinner', 'Suppers').id);
 
-    answered(screen, moveTo(screen, 'Dinner', 'Suppers'), {
+    expect(folders()).toEqual({
+      'saved-a': 'Dinner',
+      'saved-b': 'Dinner',
+      'saved-c': 'Lunch',
+    });
+  });
+
+  it('keeps the move once answered, as the answer states only a count', () => {
+    writes.confirm(moveFolder('Dinner', null).id, {
       deleteRecipeFolder: {
         __typename: 'DeleteRecipeFolderPayload',
         folder: 'Dinner',
-        movedCount: 1,
+        movedCount: 2,
       },
     });
 
-    expect(folders(screen, false)).toEqual(['Suppers', 'Lunch']);
-    expect(folderOf(screen.cache, SERVER_ID, false)).toBe('Suppers');
+    expect(folders()).toEqual({
+      'saved-a': null,
+      'saved-b': null,
+      'saved-c': 'Lunch',
+    });
+  });
+});
+
+describe('cooking a saved recipe', () => {
+  const answered = {
+    markRecipeAsCooked: {
+      __typename: 'MarkRecipeAsCookedPayload',
+      converged: false,
+    },
+  };
+
+  const answeredWith = (cookedCount: number) => ({
+    markRecipeAsCooked: {
+      ...answered.markRecipeAsCooked,
+      recipe: {
+        __typename: 'Recipe',
+        id: RECIPE_ID,
+        version: 1,
+        savedDetails: {
+          __typename: 'SavedRecipe',
+          id: SERVER_ID,
+          cookedCount,
+          lastCookedAt: NOW,
+        },
+      },
+    },
+  });
+
+  it("raises the save's count at once, and the answer's count settles it", () => {
+    landSaves([
+      savedRow({ id: SERVER_ID, recipeId: RECIPE_ID, cookedCount: 2 }),
+    ]);
+
+    const write = cook();
+    expect(saveOf(SERVER_ID)).toMatchObject({
+      cookedCount: 3,
+      lastCookedAt: NOW,
+    });
+
+    writes.confirm(write.id, answeredWith(3));
+    expect(saveOf(SERVER_ID)).toMatchObject({
+      cookedCount: 3,
+      lastCookedAt: NOW,
+    });
+  });
+
+  it('counts each of two cooks', () => {
+    landSaves([savedRow({ id: SERVER_ID, recipeId: RECIPE_ID })]);
+
+    const first = cook();
+    const second = cook();
+    expect(saveOf(SERVER_ID)?.cookedCount).toBe(2);
+
+    writes.confirm(first.id, answeredWith(1));
+    expect(saveOf(SERVER_ID)?.cookedCount).toBe(2);
+    writes.confirm(second.id, answeredWith(2));
+    expect(saveOf(SERVER_ID)?.cookedCount).toBe(2);
+  });
+
+  it('counts nothing for a recipe that is not saved', () => {
+    landSaves([savedRow({ id: 'saved-other', recipeId: 'recipe-other' })]);
+
+    writes.confirm(cook().id, answered);
+
+    expect(saveOf('saved-other')?.cookedCount).toBe(0);
+    expect(saves().size).toBe(1);
   });
 });

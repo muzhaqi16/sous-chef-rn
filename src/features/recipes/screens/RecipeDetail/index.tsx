@@ -73,7 +73,7 @@ const RecipeDetailScreen: React.FC = () => {
 
   const { state: reviewState, actions: reviewActions } = useRecipeReviews({
     recipeId: recipeId ?? '',
-    backendRecipe: backendRecipe ?? null,
+    recipe: backendRecipe ?? null,
   });
 
   // The source URL comes from the recipe provider or another member, so it is

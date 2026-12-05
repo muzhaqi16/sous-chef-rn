@@ -1,4 +1,5 @@
 import { catalogKey } from '#domain/catalogRecipes';
+import type { RecipeRow as HeldRecipe } from '#entities/recipe/recipeRows.generated';
 import type { SearchRecipesQuery } from '#features/recipes/hooks/useRecipeSearch.generated';
 import type {
   CatalogRecipesByIngredientsQuery,
@@ -8,8 +9,18 @@ import type { RecipeSuggestionsQuery } from '#features/recipes/hooks/useServerRe
 
 type FoundNode = SearchRecipesQuery['searchRecipes']['edges'][number]['node'];
 
-/** A recipe the API holds, as search lists it. */
-export type FoundRecipe = Extract<FoundNode, { __typename: 'Recipe' }>;
+/** A recipe the API holds, as search lists it: the held row where there is one. */
+export type FoundRecipe = Pick<
+  HeldRecipe,
+  | 'id'
+  | 'version'
+  | 'name'
+  | 'imageUrl'
+  | 'servings'
+  | 'totalTimeMinutes'
+  | 'diets'
+  | 'freeOf'
+>;
 
 /** A catalog recipe the API does not hold yet, as search lists it. */
 export type FoundHit = Extract<FoundNode, { __typename: 'CatalogRecipeHit' }>;
@@ -21,8 +32,16 @@ export type IngredientMatch =
 export type RandomHit =
   RandomCatalogRecipesQuery['randomCatalogRecipes']['recipes'][number];
 
-export type RecipeSuggestion =
-  RecipeSuggestionsQuery['recipeSuggestions'][number];
+/** A suggested recipe as its card shows it: the held row where there is one. */
+export type SuggestedRecipe = Pick<
+  HeldRecipe,
+  'id' | 'name' | 'imageUrl' | 'servings' | 'totalTimeMinutes'
+>;
+
+export type RecipeSuggestion = Omit<
+  RecipeSuggestionsQuery['recipeSuggestions'][number],
+  'recipe'
+> & { recipe: SuggestedRecipe };
 
 /**
  * A search result or suggestion as it is kept: the row a source returned, with

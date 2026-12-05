@@ -5,7 +5,6 @@ import { mergeConnectionByNodeId } from '#apollo/cacheFieldPolicies';
 export const profileTypePolicies: TypePolicies = {
   User: {
     fields: {
-      savedRecipesConnection: mergeConnectionByNodeId(),
       reviewSubmissionsConnection: mergeConnectionByNodeId([]),
     },
   },

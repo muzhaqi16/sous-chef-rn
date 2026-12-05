@@ -4,7 +4,7 @@ import { useTranslation } from '#i18n';
 import { HorizontalRail } from '#components/molecules/HorizontalRail';
 import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeData';
+import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeRows';
 import type { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDietaryAlerts';
 import type { RecipeDetailState } from '#features/recipes/screens/RecipeDetail/useRecipeDetail';
 import { recipesTestIDs } from '#features/recipes/testIDs';

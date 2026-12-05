@@ -32,7 +32,6 @@ interface Page {
 }
 
 const HOME: Entity = { __typename: 'Home', id: 'home-1' };
-const ME: Entity = { __typename: 'User', id: 'user-1' };
 
 /**
  * A `<type>Connection` page whose end cursor is `after-<its last id>`, or null
@@ -126,11 +125,11 @@ const connectionOn =
     };
   };
 
-const RECIPES = gql`
-  query Recipes($after: String) {
-    me {
+const PURCHASES = gql`
+  query Purchases($after: String) {
+    home(id: "home-1") {
       id
-      recipesConnection(after: $after) {
+      purchasesConnection(after: $after) {
         edges {
           node {
             id
@@ -146,15 +145,15 @@ const RECIPES = gql`
   }
 `;
 
-const NAMED_RECIPES = gql`
-  query NamedRecipes($after: String) {
-    me {
+const NAMED_PURCHASES = gql`
+  query NamedPurchases($after: String) {
+    home(id: "home-1") {
       id
-      recipesConnection(after: $after) {
+      purchasesConnection(after: $after) {
         edges {
           node {
             id
-            name
+            itemName
           }
         }
         pageInfo {
@@ -261,19 +260,19 @@ const HOME_ROWS_SELECTING_HOME = gql`
   }
 `;
 
-const recipes = connectionOn({
-  query: RECIPES,
+const purchases = connectionOn({
+  query: PURCHASES,
   variables: {},
-  parent: ['me', ME],
-  field: 'recipesConnection',
-  type: 'Recipe',
+  parent: ['home', HOME],
+  field: 'purchasesConnection',
+  type: 'Purchase',
 });
-const namedRecipes = connectionOn({
-  query: NAMED_RECIPES,
+const namedPurchases = connectionOn({
+  query: NAMED_PURCHASES,
   variables: {},
-  parent: ['me', ME],
-  field: 'recipesConnection',
-  type: 'Recipe',
+  parent: ['home', HOME],
+  field: 'purchasesConnection',
+  type: 'Purchase',
 });
 const usageRecords = connectionOn({
   query: USAGE_RECORDS,
@@ -313,7 +312,7 @@ const ABC_LOADED = {
 
 describe('cache pagination integration', () => {
   describe.each([
-    ['User.recipesConnection (mergeConnectionByNodeId)', recipes],
+    ['Home.purchasesConnection (mergeConnectionByNodeId)', purchases],
     [
       'PantryItem.usageRecordsConnection (mergeConnectionByNodeId)',
       usageRecords,
@@ -425,17 +424,17 @@ describe('cache pagination integration', () => {
 
   describe('a connection merged by node id', () => {
     it("takes a refetched row's new fields and keeps the page after it", () => {
-      const lists = namedRecipes();
-      lists.write([{ id: 'a', name: 'Soup' }], { hasNextPage: true });
-      lists.write([{ id: 'b', name: 'Stew' }], { after: 'after-a' });
-      lists.write([{ id: 'a', name: 'Renamed' }], { hasNextPage: true });
+      const lists = namedPurchases();
+      lists.write([{ id: 'a', itemName: 'Soup' }], { hasNextPage: true });
+      lists.write([{ id: 'b', itemName: 'Stew' }], { after: 'after-a' });
+      lists.write([{ id: 'a', itemName: 'Renamed' }], { hasNextPage: true });
 
       expect(lists.ids()).toEqual(['a', 'b']);
-      expect(lists.read()?.edges[0]?.node.name).toBe('Renamed');
+      expect(lists.read()?.edges[0]?.node.itemName).toBe('Renamed');
     });
 
     it('reads the totalCount of the latest answer', () => {
-      const lists = recipes();
+      const lists = purchases();
       lists.write(['a', 'b'], { hasNextPage: true, totalCount: 5 });
       expect(lists.read()?.totalCount).toBe(5);
 
@@ -447,7 +446,7 @@ describe('cache pagination integration', () => {
     });
 
     it('reads the same object after a refetch that changes nothing', () => {
-      const lists = recipes();
+      const lists = purchases();
       lists.write(['a', 'b'], { hasNextPage: true, totalCount: 5 });
       const before = lists.read();
 
@@ -456,42 +455,13 @@ describe('cache pagination integration', () => {
     });
 
     it('reads a new object after a refetch that changes only totalCount', () => {
-      const lists = recipes();
+      const lists = purchases();
       lists.write(['a'], { hasNextPage: true, totalCount: 3 });
       const before = lists.read();
 
       lists.write(['a'], { hasNextPage: true, totalCount: 5 });
       expect(lists.read()).not.toBe(before);
       expect(lists.read()).toEqual({ ...before, totalCount: 5 });
-    });
-  });
-
-  describe('User.recipesConnection', () => {
-    it('lets a variable-less updateQuery reach the entry a variable-less read resolves', () => {
-      const list = recipes();
-      list.write(['a']);
-
-      // recipeCacheWriters' pattern: cache.updateQuery({ query }), no variables.
-      list.cache.updateQuery<{
-        me?: Entity & { recipesConnection?: Connection };
-      }>({ query: RECIPES }, data =>
-        data?.me?.recipesConnection
-          ? {
-              me: {
-                ...data.me,
-                recipesConnection: {
-                  ...data.me.recipesConnection,
-                  edges: [
-                    ...data.me.recipesConnection.edges,
-                    ...connection('Recipe', ['b']).edges,
-                  ],
-                },
-              },
-            }
-          : data,
-      );
-
-      expect(list.ids()).toEqual(['a', 'b']);
     });
   });
 

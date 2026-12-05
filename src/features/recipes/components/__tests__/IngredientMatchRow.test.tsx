@@ -18,6 +18,7 @@ import {
   asAbbreviation,
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
+import { recipeLineRow } from '#/test-utils/fixtures/recipeFixtures';
 
 jest.mock('#features/recipes/hooks/useRecipeIngredientMatching', () => ({
   getAvailabilityStatus: jest.fn(
@@ -61,9 +62,7 @@ const left = (
 };
 
 describe('IngredientMatchRow', () => {
-  // Minimal structural fixtures: the strict `EditableMatch` type requires
-  // fully-materialized masked-fragment shapes (RecipeIngredientFragment, full
-  // RecipeIngredientMatch, typed Unit) that these tests intentionally omit.
+  // The line is the recipe's row; the match is stated whole.
   const makeMatch = (
     name: string,
     {
@@ -91,21 +90,11 @@ describe('IngredientMatchRow', () => {
       alternativeMatches: [],
     };
 
-    const ingredientDefaults: EditableMatch['ingredient'] = {
-      __typename: 'RecipeIngredient',
+    const ingredientDefaults: EditableMatch['ingredient'] = recipeLineRow({
       id: 'i1',
       name,
       quantity: 0,
-      estimatedPrice: null,
-      image: null,
-      isOptional: false,
-      notes: null,
-      preparation: null,
-      sortOrder: 0,
-      section: null,
-      item: null,
-      unit: null,
-    };
+    });
 
     const match: EditableMatch['match'] = {
       ...matchDefaults,

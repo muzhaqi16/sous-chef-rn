@@ -30,7 +30,18 @@ import {
 } from '#features/mealPlan/hooks/useGenerateShoppingList.generated';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
-import { AddedContext, ErrorCode } from '#graphql/generated/schemaTypes';
+import {
+  AddedContext,
+  ErrorCode,
+  SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
+import { holdScopes } from '#/test-utils/listRowSeed';
+import {
+  landRecipes,
+  recipeLineRow,
+  recipeRow,
+} from '#/test-utils/fixtures/recipeFixtures';
+import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import {
   MAX_RECIPE_INGREDIENTS,
   RECIPE_INGREDIENTS_PAGE_SIZE,
@@ -320,6 +331,74 @@ describe('generating a shopping list from a meal plan', () => {
         recipeIngredientId: 'ri-2',
       },
     ]);
+  });
+
+  describe('a recipe the device holds as its rows', () => {
+    const carrots = recipeLineRow({
+      id: 'ri-1',
+      name: 'Carrots',
+      quantity: 5,
+      unit: asAbbreviation({
+        __typename: 'Unit',
+        id: 'unit-1',
+        name: 'piece',
+        symbol: 'pc',
+      }),
+      item: {
+        __typename: 'Item',
+        version: 1,
+        id: 'item-1',
+        name: 'Carrot',
+        imageUrl: null,
+      },
+    });
+
+    it('builds from its held lines, an edit made offline included', async () => {
+      useStore.setState({ apiReachable: false });
+      landPlan();
+      // The server's copy has two lines; the device's edit left one, changed.
+      landRecipes([recipeRow({ id: 'recipe-1', servings: 2 })], [carrots]);
+      const create = createMock();
+      const { result } = renderHookWithApollo(
+        () => useGenerateShoppingList(PLAN_ID),
+        {
+          operationMocks: [create.mock],
+          cache: holdRecipe(twoLines()),
+        },
+      );
+
+      await result.current.generateShoppingList({ checkPantry: false });
+
+      const items = sentItems(create.fired[0]);
+      expect(items.map(({ item, quantity }) => ({ item, quantity }))).toEqual([
+        { item: { itemId: 'item-1' }, quantity: 10 },
+      ]);
+    });
+
+    it('adds nothing for a recipe whose delete is waiting to be sent', async () => {
+      useStore.setState({ apiReachable: false });
+      landPlan();
+      // Its scope is held and its row gone: the delete is the device's own.
+      holdScopes(SyncScopeKind.Recipe, ['recipe-1']);
+      const create = createMock();
+      const { result } = renderHookWithApollo(
+        () => useGenerateShoppingList(PLAN_ID),
+        {
+          operationMocks: [create.mock],
+          cache: holdRecipe(twoLines()),
+        },
+      );
+
+      const response = await result.current.generateShoppingList({
+        checkPantry: false,
+      });
+
+      expect(response).toBeNull();
+      expect(create.fired).toHaveLength(0);
+      expect(toastService.info).toHaveBeenCalledWith(
+        t('generateShoppingList.nothingToAdd'),
+      );
+    });
   });
 
   describe('an ingredient the server has not linked yet', () => {

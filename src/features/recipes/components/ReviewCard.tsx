@@ -2,23 +2,19 @@ import React from 'react';
 import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
 import { View } from 'react-native';
 import { useTranslation } from '#i18n';
-import { useFragment } from '@apollo/client/react';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { StyleSheet } from 'react-native-unistyles';
 import { CachedImage } from '#components/atoms/CachedImage';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
-import {
-  RecipeReviewFragmentDoc,
-  type RecipeReviewFragment,
-} from '#features/recipes/graphql/recipeFragments.generated';
+import type { RecipeReviewRow } from '#entities/recipe/recipeRows.generated';
 import { formatRelativeToNow } from '#utils/formatters/date';
 import { personName } from '#utils/formatters/memberFormatters';
 import { useUser } from '#store/useAppStore';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
 interface ReviewCardProps {
-  review: RecipeReviewFragment;
+  review: RecipeReviewRow;
   isOwn: boolean;
   hasVotedHelpful: boolean;
   onToggleHelpful: () => void;
@@ -29,7 +25,7 @@ interface ReviewCardProps {
 }
 
 export const ReviewCard: React.FC<ReviewCardProps> = ({
-  review: reviewSource,
+  review,
   isOwn,
   hasVotedHelpful,
   onToggleHelpful,
@@ -39,17 +35,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
 }) => {
   const { t } = useTranslation();
   const viewer = useUser();
-  // Re-renders only when this review's fragment fields change, and falls back
-  // to the prop on a cache miss so a list cell never blanks.
-  const fragmentResult = useFragment({
-    fragment: RecipeReviewFragmentDoc,
-    fragmentName: 'RecipeReviewFragment',
-    from: reviewSource,
-  });
-  const review = fragmentResult.complete ? fragmentResult.data : reviewSource;
-
-  // User fields are inlined in RecipeReviewFragment, so direct field reads.
-  // `user` is null once the author permanently deletes their account — the
+  // `user` is null once the author permanently deletes their account: the
   // review stays and still counts toward the recipe's rating totals.
   const user = review.user;
   const displayName = user

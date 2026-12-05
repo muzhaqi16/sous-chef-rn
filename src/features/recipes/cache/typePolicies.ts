@@ -21,20 +21,14 @@ const catalogPage: FieldPolicy<StoreObject> = {
 };
 
 /**
- * A recipe merges field-wise; the user's own recipes' pages are one list.
- * Ingredients are ONE list whatever arguments read them: a paged selection and
- * a local writer naming none hold the same rows.
+ * A recipe merges field-wise. Ingredients are ONE list whatever arguments read
+ * them: two selections paging it differently hold the same rows.
  */
 export const recipesTypePolicies: TypePolicies = {
   Recipe: {
     merge: true, // Enable automatic field-level merging for partial data
     fields: {
       ingredientsConnection: mergeConnectionByNodeId(false),
-    },
-  },
-  User: {
-    fields: {
-      recipesConnection: mergeConnectionByNodeId([]),
     },
   },
   Query: {

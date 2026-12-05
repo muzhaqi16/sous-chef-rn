@@ -29,6 +29,11 @@ export interface RowTable<TRow, TFields = TRow> {
   lifted: readonly LiftedColumn[];
   indexes: readonly (readonly string[])[];
   /**
+   * Held only where the person reaches it (`reach` in `replicaScopes.mjs`): an
+   * answer makes such a row only where it states it whole or a write made it.
+   */
+  partial?: true;
+  /**
    * Types only, never set: carries `TRow` to `decodeRow`, as a
    * `TypedDocumentNode` carries its result type in `__apiType`.
    */

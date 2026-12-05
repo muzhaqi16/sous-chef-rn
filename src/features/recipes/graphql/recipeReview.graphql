@@ -1,20 +1,30 @@
-# ============================================
-# RECIPE REVIEW MUTATIONS
-# ============================================
+# Each answer lands as rows: the review whole, and the counts its recipe holds,
+# which the server works out over every review of it. A replay's answer names
+# no recipe; the pull after the queue drains brings its counts.
+
+fragment recipe_reviewCounts on Recipe {
+  id
+  version
+  averageRating
+  totalReviews
+  rating1Count
+  rating2Count
+  rating3Count
+  rating4Count
+  rating5Count
+}
 
 mutation CreateRecipeReview($input: CreateRecipeReviewInput!) {
   createRecipeReview(input: $input) {
     __typename
     ... on CreateRecipeReviewPayload {
       recipeReview {
-        version
         id
-        ...RecipeReviewReaders
-        ...RecipeReviewFragment
+        ...recipeReview_row
       }
       recipe {
         id
-        ...RecipeReaders
+        ...recipe_reviewCounts
       }
     }
     ... on Error {
@@ -38,15 +48,15 @@ mutation UpdateRecipeReview($input: UpdateRecipeReviewInput!) {
   updateRecipeReview(input: $input) {
     __typename
     ... on UpdateRecipeReviewPayload {
+      # True when a resend under a spent key wrote nothing.
+      converged
       recipeReview {
-        version
         id
-        ...RecipeReviewReaders
-        ...RecipeReviewFragment
+        ...recipeReview_row
       }
       recipe {
         id
-        ...RecipeReaders
+        ...recipe_reviewCounts
       }
     }
     ... on Error {
@@ -66,6 +76,7 @@ mutation UpdateRecipeReview($input: UpdateRecipeReviewInput!) {
   }
 }
 
+# The removed review answers by its key alone.
 mutation DeleteRecipeReview($input: DeleteRecipeReviewInput!) {
   deleteRecipeReview(input: $input) {
     __typename
@@ -77,7 +88,7 @@ mutation DeleteRecipeReview($input: DeleteRecipeReviewInput!) {
       }
       recipe {
         id
-        ...RecipeReaders
+        ...recipe_reviewCounts
       }
     }
     ... on Error {
@@ -97,21 +108,16 @@ mutation DeleteRecipeReview($input: DeleteRecipeReviewInput!) {
   }
 }
 
+# The vote as it stands, which a resend under a spent key answers too. The
+# review's helpful count is not stated.
 mutation ToggleReviewHelpful($input: ToggleReviewHelpfulInput!) {
   toggleReviewHelpful(input: $input) {
     __typename
     ... on ToggleReviewHelpfulPayload {
       reviewHelpful {
         id
-        user {
-          id
-        }
+        ...reviewHelpful_row
       }
-      # NOT selecting the payload's `recipeReview`, deliberately. The hook's
-      # `update` callback applies a relative ±1 to `helpful`, and `update` runs
-      # AFTER Apollo normalizes the response — so a server-authoritative count
-      # in the response would get incremented a second time on top of itself.
-      # The count stays client-derived until the next GetRecipeReviews read.
     }
     ... on Error {
       code

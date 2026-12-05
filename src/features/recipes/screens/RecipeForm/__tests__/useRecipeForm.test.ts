@@ -11,11 +11,13 @@ import {
   Intolerance,
 } from '#graphql/generated/schemaTypes';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
-import {
-  recipeFormFragment,
-  recipeFormIngredient,
-} from '#/test-utils/fixtures/recipeFixtures';
-import type { UseRecipeFormWrites_RecipeFragment } from '#features/recipes/hooks/useRecipeFormWrites.generated';
+import { recipeLineRow, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
+import type {
+  RecipeFields,
+  RecipeIngredientRow,
+  RecipeRow,
+} from '#entities/recipe/recipeRows.generated';
+import type { EditableRecipe } from '#features/recipes/hooks/useRecipeFormWrites';
 import { useRecipeForm } from '../useRecipeForm';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
@@ -36,19 +38,30 @@ beforeEach(() => {
 const step = (
   number: number,
   text: string,
-): UseRecipeFormWrites_RecipeFragment['instructions'][number] => ({
+): RecipeFields['instructions'][number] => ({
   __typename: 'RecipeStep',
   number,
   text,
   section: null,
 });
 
-/** The first page of a recipe over the ingredient limit. */
-const OVER_THE_LIMIT = {
-  totalCount: 150,
-  hasNextPage: true,
-  endCursor: 'cursor-100',
-};
+/**
+ * A recipe as an edit session loads it: a draft with no optional field set and
+ * its whole ingredient list on the device, unless stated.
+ */
+const editable = ({
+  ingredients = [],
+  linesUnread = false,
+  ...overrides
+}: Partial<RecipeRow> & {
+  ingredients?: RecipeIngredientRow[];
+  /** Part of a recipe over the ingredient limit. */
+  linesUnread?: boolean;
+} = {}): EditableRecipe => ({
+  recipe: recipeRow(overrides),
+  lines: ingredients,
+  linesUnread,
+});
 
 describe('useRecipeForm', () => {
   it('initializes with default state', () => {
@@ -430,7 +443,7 @@ describe('useRecipeForm', () => {
 
     act(() => {
       result.current.populateFromRecipe(
-        recipeFormFragment({
+        editable({
           version: 4,
           name: 'Existing Recipe',
           servings: 2,
@@ -438,7 +451,7 @@ describe('useRecipeForm', () => {
           healthGoals: [HealthGoal.HighProtein],
           intolerances: [Intolerance.Dairy],
           ingredients: [
-            recipeFormIngredient({ id: 'ing-1', name: 'Salt', quantity: 1 }),
+            recipeLineRow({ id: 'ing-1', name: 'Salt', quantity: 1 }),
           ],
           instructions: [step(1, 'Add salt')],
         }),
@@ -467,9 +480,9 @@ describe('useRecipeForm', () => {
 
     act(() => {
       result.current.populateFromRecipe(
-        recipeFormFragment({
+        editable({
           ingredients: [
-            recipeFormIngredient({
+            recipeLineRow({
               id: 'ing-1',
               name: 'all-purpose flour',
               originalText: '2 ½ cups all-purpose flour, sifted',
@@ -501,7 +514,7 @@ describe('useRecipeForm', () => {
   it('populateFromRecipe reopens a pending edit from what it proposes', () => {
     const { result } = renderHook(() => useRecipeForm());
 
-    const recipe = recipeFormFragment({
+    const recipe = editable({
       name: 'Live Name',
       servings: 2,
       status: RecipeStatus.Published,
@@ -509,7 +522,7 @@ describe('useRecipeForm', () => {
       instructions: [step(1, 'Live step')],
       // The live recipe is over the ingredient limit, so the device holds part
       // of its list; the proposed one below is whole.
-      ingredientsPage: OVER_THE_LIMIT,
+      linesUnread: true,
       pendingRevision: {
         __typename: 'RecipeRevision',
         version: 1,
@@ -594,7 +607,7 @@ describe('useRecipeForm', () => {
 
     act(() => {
       result.current.populateFromRecipe(
-        recipeFormFragment({ version: 7, ingredientsPage: OVER_THE_LIMIT }),
+        editable({ version: 7, linesUnread: true }),
       );
     });
 

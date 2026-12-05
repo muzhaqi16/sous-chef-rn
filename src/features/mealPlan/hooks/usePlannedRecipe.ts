@@ -2,18 +2,38 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
+import { rowFirst, useRecipeStandings } from '#entities/recipe/heldRecipes';
+import type { RecipeRow } from '#entities/recipe/recipeRows.generated';
 import {
   PlannedRecipe_RecipeFragmentDoc,
   PlannedRecipeDocument,
-  type PlannedRecipe_RecipeFragment,
 } from './usePlannedRecipe.generated';
 
-export type PlannedRecipeCard = PlannedRecipe_RecipeFragment;
+/** A planned meal's recipe as its card shows it. */
+export type PlannedRecipeCard = Pick<
+  RecipeRow,
+  'id' | 'name' | 'imageUrl' | 'servings' | 'totalTimeMinutes'
+>;
+
+const cardOf = ({
+  id,
+  name,
+  imageUrl,
+  servings,
+  totalTimeMinutes,
+}: RecipeRow): PlannedRecipeCard => ({
+  id,
+  name,
+  imageUrl,
+  servings,
+  totalTimeMinutes,
+});
 
 /**
- * One planned meal's recipe card, read online once and from the cache after.
- * `gone` once the server says the viewer cannot read it; `notHeld` while the
- * server cannot be reached and the device has no card for it.
+ * One planned meal's recipe card: the held row, else read online once and
+ * from the cache after. `gone` once the viewer cannot read it, or the device
+ * removed it; `notHeld` while the server cannot be reached and the device has
+ * no card for it.
  */
 export function usePlannedRecipe(recipeId: string | null): {
   card: PlannedRecipeCard | null;
@@ -21,9 +41,12 @@ export function usePlannedRecipe(recipeId: string | null): {
   notHeld: boolean;
 } {
   const offline = useIsApiUnavailable();
+  const standing = useRecipeStandings(recipeId ? [recipeId] : []).get(
+    recipeId ?? '',
+  );
   const { data, error } = useQuery(
     PlannedRecipeDocument,
-    recipeId
+    recipeId && !standing
       ? {
           variables: { id: recipeId },
           fetchPolicy: 'cache-first',
@@ -32,25 +55,39 @@ export function usePlannedRecipe(recipeId: string | null): {
       : skipToken,
   );
   useApolloErrorLogger(PlannedRecipeDocument, error);
-  const [held] = usePlannedRecipes(recipeId ? [recipeId] : []);
-  const card = held ?? null;
+  const [card = null] = usePlannedRecipes(recipeId ? [recipeId] : []);
   return {
     card,
-    gone: !!data && !data.recipe,
-    notHeld: !card && !data && offline,
+    gone: standing === 'removed' || (!standing && !!data && !data.recipe),
+    notHeld: !card && !standing && !data && offline,
   };
 }
 
-/** The cards held for these recipes, by position; null where none is held. */
+/**
+ * The cards for these recipes, by position: the held row, else the cache's
+ * copy; null where neither is, or the device removed the recipe.
+ */
 export function usePlannedRecipes(
   recipeIds: readonly string[],
 ): Array<PlannedRecipeCard | null> {
-  return useFragmentList({
+  const standings = useRecipeStandings(recipeIds);
+  const cached = useFragmentList({
     fragment: PlannedRecipe_RecipeFragmentDoc,
     fragmentName: 'PlannedRecipe_recipe',
     from: recipeIds.map((id): { __typename: 'Recipe'; id: string } => ({
       __typename: 'Recipe',
       id,
     })),
+  });
+  return recipeIds.map((id, at) => {
+    const standing = standings.get(id) ?? null;
+    return (
+      rowFirst<PlannedRecipeCard>(
+        standing && standing !== 'removed'
+          ? { row: cardOf(standing.row) }
+          : standing,
+        cached[at],
+      ) ?? null
+    );
   });
 }

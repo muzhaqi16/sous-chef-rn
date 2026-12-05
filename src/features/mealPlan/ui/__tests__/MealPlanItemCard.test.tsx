@@ -7,6 +7,14 @@ import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem
 import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
 import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
 import { MealPlanItemCard } from '../MealPlanItemCard';
+import { t } from '#i18n';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  dropReplicaForSeeds,
+  holdScopes,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 
 /** A meal of `r-1`, and the planner's card for it. */
 const meal = (overrides: Partial<MealPlanItemRow> = {}) =>
@@ -87,5 +95,31 @@ describe('MealPlanItemCard', () => {
     expect(
       screen.UNSAFE_getAllByType(Icon).map(icon => icon.props.name),
     ).toEqual(['checkmark-circle']);
+  });
+});
+
+describe('MealPlanItemCard over a recipe the device holds', () => {
+  beforeEach(() => openReplicaForSeeds());
+  afterEach(() => dropReplicaForSeeds());
+
+  it('shows the held row, an edit made offline included', () => {
+    landRecipes([
+      recipeRow({ id: 'r-1', name: 'Pizza, thin crust', totalTimeMinutes: 30 }),
+    ]);
+
+    renderCard(25);
+
+    expect(screen.getByText('Pizza, thin crust')).toBeTruthy();
+    expect(screen.getByText('30 min')).toBeTruthy();
+  });
+
+  it('names no recipe whose delete is waiting to be sent', () => {
+    // Its scope is held and its row gone: the delete is the device's own.
+    holdScopes(SyncScopeKind.Recipe, ['r-1']);
+
+    renderCard(25);
+
+    expect(screen.queryByText('Pizza')).toBeNull();
+    expect(screen.getByText(t('mealPlanItem.recipeUnavailable'))).toBeTruthy();
   });
 });

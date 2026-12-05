@@ -10,6 +10,7 @@ import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePla
 import {
   recordMock,
   renderHookWithApollo,
+  type MockDataFor,
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
@@ -19,7 +20,6 @@ import { SearchRecipesDocument } from '../useRecipeSearch.generated';
 import { useRecipeTextSearch } from '../useRecipeTextSearch';
 
 const heldRecipe: FoundRecipe = {
-  __typename: 'Recipe',
   version: 1,
   id: 'recipe-1',
   name: 'Pasta al Forno',
@@ -28,7 +28,6 @@ const heldRecipe: FoundRecipe = {
   totalTimeMinutes: 25,
   diets: [Diet.Vegetarian, Diet.Vegan],
   freeOf: [],
-  isSaved: false,
 };
 
 const catalogHit: FoundHit = {
@@ -44,6 +43,18 @@ const catalogHit: FoundHit = {
   likes: 12,
 };
 
+/** A search answer's node: a recipe is listed as its row, which names no type. */
+type SearchNode = NonNullable<
+  NonNullable<
+    NonNullable<
+      MockDataFor<typeof SearchRecipesDocument>['searchRecipes']
+    >['edges']
+  >[number]
+>['node'];
+
+const searchNode = (node: FoundRecipe | FoundHit): SearchNode =>
+  '__typename' in node ? node : { __typename: 'Recipe', ...node };
+
 // One member type per response: the mock completion pins a list's union
 // members by path, so a mixed list completes as one type.
 const searchMock = (
@@ -56,7 +67,7 @@ const searchMock = (
   recordMock(SearchRecipesDocument, {
     data: {
       searchRecipes: {
-        edges: nodes.map(node => ({ node })),
+        edges: nodes.map(node => ({ node: searchNode(node) })),
         catalogAvailable: true,
       },
     },

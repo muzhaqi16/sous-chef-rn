@@ -10,6 +10,10 @@ import {
   dietaryRestrictionRows,
 } from '#entities/user/accountRows.generated';
 import { onNotificationsArrived } from '#entities/user/notificationArrivals';
+import {
+  reviewHelpfulRows,
+  savedRecipeRows,
+} from '#entities/recipe/savedRecipeRows.generated';
 import { dismissedSuggestionRows } from '#entities/dismissedSuggestion/dismissalRows.generated';
 import {
   NotificationStatus,
@@ -74,11 +78,25 @@ const entry = (id: string) => ({
   brand: { __typename: 'Brand', id: 'brand-1', version: 1, name: 'Acme' },
 });
 
+const saved = {
+  __typename: 'SavedRecipe',
+  id: 'saved-1',
+  recipeId: 'recipe-1',
+  folder: 'Weeknights',
+};
+
 const dismissal = {
   __typename: 'DismissedSuggestion',
   id: `user:${ME}:item-1:${SuggestionSurface.Shopping}`,
   itemId: 'item-1',
   surface: SuggestionSurface.Shopping,
+};
+
+const vote = {
+  __typename: 'ReviewHelpful',
+  id: `user:${ME}:review-1`,
+  reviewId: 'review-1',
+  isHelpful: true,
 };
 
 function db() {
@@ -153,22 +171,33 @@ describe('the account feed over the replica', () => {
     expect(entryIds()).toEqual([]);
   });
 
-  it('lands a dismissal, and drops the one the feed removes', async () => {
+  it('lands a save, a dismissal and a vote, and drops the dismissal and vote the feed removes', async () => {
     const client = openWith({
-      accountSnapshot: () => wholeList([account(UnitSystem.Metric), dismissal]),
+      accountSnapshot: () =>
+        wholeList([account(UnitSystem.Metric), saved, dismissal, vote]),
       accountPull: () =>
         pulled([
           page(ME, {
-            removed: [{ entityType: 'DismissedSuggestion', id: dismissal.id }],
+            removed: [
+              { entityType: 'DismissedSuggestion', id: dismissal.id },
+              { entityType: 'ReviewHelpful', id: vote.id },
+            ],
           }),
         ]),
     });
     (await userFeedOnStore.snapshot(client, ME)).data?.replace();
 
+    expect(db().select().from(savedRecipeRows).get()).toMatchObject({
+      recipeId: 'recipe-1',
+      folder: 'Weeknights',
+    });
     expect(db().select().from(dismissedSuggestionRows).get()).toMatchObject({
       surface: SuggestionSurface.Shopping,
       itemId: 'item-1',
     });
+    expect(db().select().from(reviewHelpfulRows).get()?.reviewId).toBe(
+      'review-1',
+    );
 
     const answer = await userFeedOnStore.pull(client, [
       { id: ME, cursor: 'c0' },
@@ -176,6 +205,8 @@ describe('the account feed over the replica', () => {
     answer.data?.forEach(each => each.apply());
 
     expect(db().select().from(dismissedSuggestionRows).all()).toEqual([]);
+    expect(db().select().from(reviewHelpfulRows).all()).toEqual([]);
+    expect(db().select().from(savedRecipeRows).all()).toHaveLength(1);
   });
 
   it('leaves no account row after a sign-out', async () => {

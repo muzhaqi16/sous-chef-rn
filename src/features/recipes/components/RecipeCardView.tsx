@@ -31,7 +31,7 @@ interface RecipeCardViewProps {
 
 /**
  * The recipe row, with no knowledge of where its data came from. `MyRecipeCard`
- * and `SavedRecipeCard` are thin fragment readers over it.
+ * and `SavedRecipeCard` are thin readers over it.
  */
 export const RecipeCardView: React.FC<RecipeCardViewProps> = ({
   name,

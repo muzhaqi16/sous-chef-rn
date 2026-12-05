@@ -15,15 +15,10 @@ import {
   recordMock,
   renderHookWithApollo,
   type MockedResponse,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { recipeRead } from '#/test-utils/fixtures/recipeFixtures';
 import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
-import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
-import { UseRecipeData_RecipeFragmentDoc } from '#features/recipes/hooks/useRecipeData.generated';
-import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   heldLine,
@@ -38,7 +33,7 @@ import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
-import type { DisplayIngredient, MaterializedRecipe } from '../useRecipeData';
+import type { DisplayIngredient } from '../useRecipeRows';
 import { useRecipeShoppingList } from '../useRecipeShoppingList';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { REPLAY_PREPARATIONS } from '#apollo/offlineQueue/preparationRegistry';
@@ -108,8 +103,8 @@ const holdLists = (listIds: readonly string[]) =>
 const ingredient = (
   overrides: Partial<DisplayIngredient> = {},
 ): DisplayIngredient => ({
-  __typename: 'RecipeIngredient',
   id: 'ing-1',
+  recipeId: 'recipe-1',
   name: 'Flour',
   quantity: 2,
   originalText: null,
@@ -135,42 +130,17 @@ const ingredient = (
 const ingredients = (count: number) =>
   range(1, count).map(n => ingredient({ id: `ing-${n}` }));
 
-// Add-all reads only the recipe's ingredients, and `hasNextPage`, which marks
-// a recipe over the ingredient limit.
+/** What the hook reads of a recipe: its lines, and whether it holds them all. */
+interface RecipeLines {
+  lines: DisplayIngredient[];
+  linesUnread: boolean;
+}
+
+// `linesUnread` marks a recipe over the ingredient limit.
 const recipeWith = (
-  nodes: DisplayIngredient[],
-  { hasNextPage = false }: { hasNextPage?: boolean } = {},
-): MaterializedRecipe => {
-  const cache = makeCache();
-  const recipe = recipeRead({ ingredients: nodes });
-  seedQuery(cache, {
-    query: GetRecipeDocument,
-    variables: {
-      id: 'recipe-1',
-      ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-    },
-    data: {
-      recipe: {
-        ...recipe,
-        ingredientsConnection: {
-          ...recipe.ingredientsConnection,
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage,
-            endCursor: hasNextPage ? 'cursor-next' : null,
-          },
-        },
-      },
-    },
-  });
-  const read = cache.readFragment({
-    fragment: UseRecipeData_RecipeFragmentDoc,
-    fragmentName: 'useRecipeData_recipe',
-    id: 'Recipe:recipe-1',
-  });
-  if (!read) throw new Error('the recipe did not read back whole');
-  return read;
-};
+  lines: DisplayIngredient[],
+  { linesUnread = false }: { linesUnread?: boolean } = {},
+): RecipeLines => ({ lines, linesUnread });
 
 type Hook = { current: ReturnType<typeof useRecipeShoppingList> };
 
@@ -192,7 +162,7 @@ async function renderShopping(
     missing?: string[];
     /** The catalog items the list's open lines name. */
     listedItemIds?: string[];
-    recipe?: MaterializedRecipe | null;
+    recipe?: RecipeLines | null;
     /** A recipe still loading: the screen has no id to hand the hook. */
     withoutRecipeId?: boolean;
     listIds?: string[];
@@ -215,8 +185,12 @@ async function renderShopping(
   }
   // The recipe is a prop, so a test can hand the hook a later read of it.
   const rendered = renderHookWithApollo(
-    (backendRecipe: MaterializedRecipe | null) =>
-      useRecipeShoppingList({ recipeId, backendRecipe }),
+    (shown: RecipeLines | null) =>
+      useRecipeShoppingList({
+        recipeId,
+        lines: shown?.lines ?? [],
+        linesUnread: shown?.linesUnread ?? false,
+      }),
     {
       operationMocks: [
         add,
@@ -519,7 +493,7 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
     {
       name: 'counts a row queued offline once, even from a recipe over the ingredient limit',
       add: queuedAdd,
-      recipe: recipeWith(ingredients(1), { hasNextPage: true }),
+      recipe: recipeWith(ingredients(1), { linesUnread: true }),
       rows: [rowId(1)],
       total: 1,
       said: ADDED,
@@ -798,7 +772,7 @@ describe('useRecipeShoppingList — Add All', () => {
   it('sends nothing for a recipe over the ingredient limit, and says why', async () => {
     const add = queuedAdd();
     const { result } = await renderShopping(add.mock, {
-      recipe: recipeWith(ingredients(2), { hasNextPage: true }),
+      recipe: recipeWith(ingredients(2), { linesUnread: true }),
     });
 
     openPicker(result);
@@ -823,7 +797,7 @@ describe('useRecipeShoppingList — Add All', () => {
     expect(result.current.listPickerVisible).toBe(true);
     // The recipe grew past the limit elsewhere, and a refresh restated its
     // one page.
-    rerender(recipeWith(ingredients(2), { hasNextPage: true }));
+    rerender(recipeWith(ingredients(2), { linesUnread: true }));
     await pickList(result, 0);
 
     expect(add.fired).toEqual([]);

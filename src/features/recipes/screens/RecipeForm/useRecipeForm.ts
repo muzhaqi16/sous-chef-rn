@@ -8,9 +8,11 @@ import type {
   HealthGoal,
   Intolerance,
 } from '#graphql/generated/schemaTypes';
-import type { UseRecipeFormWrites_RecipeFragment } from '#features/recipes/hooks/useRecipeFormWrites.generated';
 import type { RecipeCaptureQuery } from '#features/recipes/hooks/useRecipeCapture.generated';
-import type { RecipeUpdateFields } from '#features/recipes/hooks/useRecipeFormWrites';
+import type {
+  EditableRecipe,
+  RecipeUpdateFields,
+} from '#features/recipes/hooks/useRecipeFormWrites';
 import type {
   IngredientFormState,
   StepFormState,
@@ -20,7 +22,6 @@ import { recipeFormSchema, recipeFormDefaults } from './recipeFormConfig';
 import { parseCommaTags } from '#utils/validation/common';
 import { stripPriceFromName } from '#features/recipes/utils/stripPriceFromName';
 import { toPastedIngredient } from '#features/recipes/utils/pastedIngredients';
-import { extractNodes } from '#utils/connectionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { firstNonBlank } from '#utils/firstNonBlank';
@@ -282,12 +283,14 @@ export function useRecipeForm() {
   // Populate from existing recipe (edit mode). A pending edit reopens from
   // what it proposes: a save sends the whole form, so live values would set
   // every pending change back.
-  const populateFromRecipe = (recipe: UseRecipeFormWrites_RecipeFragment) => {
+  const populateFromRecipe = ({
+    recipe,
+    lines,
+    linesUnread,
+  }: EditableRecipe) => {
     const proposed = recipe.pendingRevision?.proposed;
     const content = proposed ?? recipe;
-    const ingredients = proposed
-      ? proposed.ingredients
-      : extractNodes(recipe.ingredientsConnection);
+    const ingredients = proposed ? proposed.ingredients : lines;
     const formState: RecipeFormState = {
       name: content.name,
       description: content.description ?? '',
@@ -334,10 +337,9 @@ export function useRecipeForm() {
       capturedFrom: null,
       tags: content.tags.join(', '),
       version: recipe.version,
-      // A proposed edit carries its whole list; the live one is one page, and
-      // `hasNextPage` marks a recipe over the ingredient limit.
-      ingredientsUnread:
-        !proposed && recipe.ingredientsConnection.pageInfo.hasNextPage,
+      // A proposed edit carries its whole list; the live one may be part of a
+      // list over the ingredient limit.
+      ingredientsUnread: !proposed && linesUnread,
     };
     // `reset` re-baselines `isDirty`, so loading a recipe does not read as an
     // edit — which is what the hand-rolled initial-state snapshot was for.

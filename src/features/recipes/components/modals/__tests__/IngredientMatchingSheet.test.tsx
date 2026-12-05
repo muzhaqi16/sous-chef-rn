@@ -7,6 +7,7 @@ import type {
   EditableMatch,
   MatchSummary,
 } from '#features/recipes/hooks/useRecipeIngredientMatching';
+import { recipeLineRow } from '#/test-utils/fixtures/recipeFixtures';
 
 jest.mock('#hooks/settings/useReadingSystem', () => ({
   useReadingSystem: () => 'METRIC',
@@ -41,21 +42,7 @@ describe('IngredientMatchingSheet', () => {
       alternativeMatches: [],
       suggestedUnit: null,
     },
-    ingredient: {
-      __typename: 'RecipeIngredient',
-      id,
-      name,
-      quantity: 1,
-      estimatedPrice: null,
-      image: null,
-      isOptional: false,
-      notes: null,
-      preparation: null,
-      sortOrder: 0,
-      section: null,
-      item: null,
-      unit: null,
-    },
+    ingredient: recipeLineRow({ id, name, quantity: 1 }),
     matchedStack: null,
     stackOptions: [],
     selectedStack: null,

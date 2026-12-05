@@ -15,9 +15,9 @@ query RecipeSuggestions(
     coverage
     # Pantry basics left out of both: what is held, and what is left to buy.
     missingIngredientCount
+    # Named by their items: the pantry holds an item, not a recipe's line.
     usedIngredients {
       id
-      name
       item {
         version
         id
@@ -30,6 +30,7 @@ query RecipeSuggestions(
       version
       id
     }
+    # The held row wins: an online read of a recipe the device does not hold.
     recipe {
       version
       id

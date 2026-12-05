@@ -8,7 +8,11 @@ fragment RecipeReaders on Recipe {
   createdBy {
     id
     displayName
-    email
+    profile {
+      id
+      avatar
+      displayName
+    }
   }
   cuisines
   dataAttributions {
@@ -37,7 +41,6 @@ fragment RecipeReaders on Recipe {
   }
   intolerances
   isExternal
-  isSaved
   latestRevision {
     id
     reviewNote
@@ -117,15 +120,6 @@ fragment RecipeReaders on Recipe {
   rating4Count
   rating5Count
   reviewNote
-  savedDetails {
-    id
-    cookedCount
-    folder
-    lastCookedAt
-    notes
-    personalRating
-    tags
-  }
   servings
   source
   sourceMapping {

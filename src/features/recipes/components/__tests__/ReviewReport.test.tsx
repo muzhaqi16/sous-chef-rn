@@ -8,7 +8,8 @@ import {
   ReportType,
 } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
-import type { RecipeReviewFragment } from '#features/recipes/graphql/recipeFragments.generated';
+import type { RecipeReviewRow } from '#entities/recipe/recipeRows.generated';
+import { recipeReviewRow } from '#/test-utils/fixtures/recipeFixtures';
 import { CreateUserReportDocument } from '#features/profile/hooks/useReportContent.generated';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { recipesTestIDs } from '#features/recipes/testIDs';
@@ -27,32 +28,20 @@ const VIEWER = {
   preferredCurrency: 'USD',
 };
 
-const review = (id: string, authorId: string | null): RecipeReviewFragment => ({
-  __typename: 'RecipeReview',
-  id,
-  version: 1,
-  rating: 4,
-  comment: 'Too salty',
-  helpful: 0,
-  verified: false,
-  createdAt: '2026-10-01T09:00:00.000Z',
-  updatedAt: '2026-10-01T09:00:00.000Z',
-  user: authorId
-    ? {
-        __typename: 'User',
-        id: authorId,
-        email: null,
-        displayName: null,
-        profile: null,
-      }
-    : null,
-  viewerHasVotedHelpful: false,
-});
+const review = (id: string, authorId: string | null): RecipeReviewRow =>
+  recipeReviewRow({
+    id,
+    comment: 'Too salty',
+    userId: authorId,
+    user: authorId
+      ? { __typename: 'User', id: authorId, displayName: null, profile: null }
+      : null,
+  });
 
 const reportButton = (reviewId: string) =>
   screen.queryByTestId(recipesTestIDs.reviewReportButton(reviewId));
 
-function renderCard(subject: RecipeReviewFragment) {
+function renderCard(subject: RecipeReviewRow) {
   const onReport = jest.fn();
   renderWithApollo(
     <ReviewCard

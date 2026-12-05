@@ -25,6 +25,10 @@ import {
   UserFeedChangesDocument,
   UserFeedSnapshotDocument,
 } from '#features/profile/offline/userFeed.generated';
+import {
+  RecipeFeedChangesDocument,
+  RecipeFeedSnapshotDocument,
+} from '#features/recipes/offline/recipeFeed.generated';
 import { completeMockedResponse } from './apolloMockProvider';
 
 /**
@@ -37,6 +41,8 @@ export const KIND = SyncScopeKind.ShoppingList;
 export interface Scope {
   id: string;
   cursor: string;
+  /** The list's, unless stated. */
+  kind?: SyncScopeKind;
 }
 interface PullInput {
   input: { scopes: { id: string; cursor: string | null }[] };
@@ -84,6 +90,8 @@ export interface Server {
   planSnapshot: (input: SnapshotInput['input']) => unknown;
   accountPull: (input: PullInput['input']) => unknown;
   accountSnapshot: (input: SnapshotInput['input']) => unknown;
+  recipePull: (input: PullInput['input']) => unknown;
+  recipeSnapshot: (input: SnapshotInput['input']) => unknown;
 }
 
 export const listed = (scopes: readonly Scope[], hasNextPage = false) => ({
@@ -188,6 +196,13 @@ export function clientOver(server: Partial<Server>): ApolloClient {
       mock(UserFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
         snapshots.push(input);
         return (server.accountSnapshot ?? (() => wholeList([])))(input);
+      }),
+      mock(RecipeFeedChangesDocument as never, ({ input }: PullInput) =>
+        (server.recipePull ?? (() => pulled([])))(input),
+      ),
+      mock(RecipeFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
+        snapshots.push(input);
+        return (server.recipeSnapshot ?? (() => wholeList([])))(input);
       }),
     ]),
   });

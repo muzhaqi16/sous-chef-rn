@@ -1,0 +1,226 @@
+# A recipe as its RECIPE scope lands it: every field a held recipe's screens
+# read. `isSaved` and `savedDetails` come from the person's saved rows, and a
+# person card holds no email. Prices and unit conversions are read online.
+fragment recipe_row on Recipe {
+  id
+  version
+  name
+  description
+  imageUrl
+  status
+  publishedAt
+  category
+  cuisines
+  diets
+  difficulty
+  freeOf
+  healthGoals
+  healthScore
+  intolerances
+  isExternal
+  servings
+  prepTimeMinutes
+  cookTimeMinutes
+  totalTimeMinutes
+  caloriesPerServing
+  nutritionPerServing {
+    calories
+    protein
+    totalCarbs
+    totalFat
+    dietaryFiber
+    totalSugars
+    sodium
+  }
+  instructions {
+    number
+    section
+    text
+  }
+  notes
+  tips
+  tags
+  videoUrl
+  source
+  sourceUrl
+  originalAuthor
+  dataAttributions {
+    licenseUrl
+    notice
+    source
+    sourceUrl
+  }
+  sourceMapping {
+    id
+    syncStatus
+  }
+  forkedFromId
+  forkedFrom {
+    id
+    version
+    name
+  }
+  createdBy {
+    id
+    displayName
+    profile {
+      id
+      displayName
+      avatar
+    }
+  }
+  averageRating
+  totalReviews
+  rating1Count
+  rating2Count
+  rating3Count
+  rating4Count
+  rating5Count
+  reviewNote
+  latestRevision {
+    id
+    version
+    status
+    reviewNote
+  }
+  pendingRevision {
+    id
+    version
+    proposed {
+      caloriesPerServing
+      category
+      cookTimeMinutes
+      cuisines
+      description
+      diets
+      difficulty
+      healthGoals
+      imageUrl
+      ingredients {
+        isOptional
+        item {
+          id
+          version
+          imageUrl
+          name
+        }
+        name
+        notes
+        preparation
+        quantity
+        section
+        sortOrder
+        unit {
+          id
+          name
+          symbol
+          localizedSymbolForms {
+            one
+            other
+          }
+        }
+      }
+      instructions {
+        number
+        section
+        text
+      }
+      intolerances
+      name
+      notes
+      originalAuthor
+      prepTimeMinutes
+      servings
+      tags
+      tips
+      videoUrl
+    }
+  }
+}
+
+# A recipe's line as its scope lands it, in the recipe's order.
+fragment recipeIngredient_row on RecipeIngredient {
+  id
+  recipeId
+  sortOrder
+  section
+  name
+  quantity
+  originalText
+  preparation
+  notes
+  isOptional
+  image
+  item {
+    id
+    version
+    name
+    imageUrl
+  }
+  unit {
+    id
+    name
+    symbol
+    localizedSymbolForms {
+      one
+      other
+    }
+  }
+}
+
+# A review as its recipe's scope lands it. Whether the person voted it helpful
+# is their own vote row.
+fragment recipeReview_row on RecipeReview {
+  id
+  version
+  recipeId
+  userId
+  rating
+  comment
+  helpful
+  verified
+  createdAt
+  updatedAt
+  user {
+    id
+    displayName
+    profile {
+      id
+      displayName
+      avatar
+    }
+  }
+}
+
+# A save as the account's feed lands it, with the card Saved shows for a
+# recipe whose own scope the device does not hold yet.
+fragment savedRecipe_row on SavedRecipe {
+  id
+  recipeId
+  folder
+  tags
+  notes
+  personalRating
+  cookedCount
+  lastCookedAt
+  createdAt
+  updatedAt
+  recipe {
+    id
+    version
+    name
+    description
+    imageUrl
+    servings
+    prepTimeMinutes
+    cookTimeMinutes
+    totalTimeMinutes
+  }
+}
+
+# A review the person voted helpful, under the id they compute from it.
+fragment reviewHelpful_row on ReviewHelpful {
+  id
+  reviewId
+  isHelpful
+}

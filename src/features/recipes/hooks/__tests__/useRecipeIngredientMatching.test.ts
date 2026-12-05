@@ -11,7 +11,6 @@ import {
   landListSeed,
   recordMock,
   renderHookWithApollo,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { stackRow } from '#/test-utils/fixtures/pantryFixtures';
@@ -29,7 +28,11 @@ import {
   type EditableMatch,
   type PantryStackOption,
 } from '../useRecipeIngredientMatching';
-import { RecipeIngredientFragmentDoc } from '#features/recipes/graphql/recipeFragments.generated';
+import {
+  landRecipes,
+  recipeLineRow,
+  recipeRow,
+} from '#/test-utils/fixtures/recipeFixtures';
 import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
 import {
   asAbbreviation,
@@ -84,36 +87,27 @@ beforeEach(() => {
   holdStack('stack-lemon', { itemName: 'Lemon Juice', unitId: 'u-tbsp' });
 });
 
-function seedIngredientCache(ids: string[]) {
-  return seedCache(
-    ids.map(id => ({
-      // The production selection the consumer reads, so a thin fixture fails
-      // here instead of defining its own idea of complete.
-      fragment: RecipeIngredientFragmentDoc,
-      data: {
-        __typename: 'RecipeIngredient',
+/**
+ * recipe-1 and these lines of it, held: the review names its lines by them.
+ * Two servings, so a cook of four is a double batch.
+ */
+function holdLines(ids: string[], optional: readonly string[] = []) {
+  landRecipes(
+    [recipeRow({ id: 'recipe-1', servings: 2 })],
+    ids.map(id =>
+      recipeLineRow({
         id,
         name: `Ingredient ${id}`,
         quantity: 1,
-        // RecipeIngredientFragment selects estimatedPrice — without it the
-        // cache.readFragment in loadMatches is incomplete and returns null,
-        // filtering every match out (empty editableMatches).
-        estimatedPrice: null,
-        image: null,
-        isOptional: id === 'ing-3',
-        notes: null,
-        preparation: null,
-        sortOrder: 0,
-        section: null,
-        item: null,
+        isOptional: optional.includes(id),
         unit: asAbbreviation({
           __typename: 'Unit',
           id: `u-${id}`,
           name: 'cup',
           symbol: 'cup',
         }),
-      },
-    })),
+      }),
+    ),
   );
 }
 
@@ -158,16 +152,11 @@ const matchesMock = (matches: Match[]) =>
   });
 
 /**
- * The server's match for a required ingredient: an available stack, two of
- * the ingredient's cups suggested. `isOptional` is stated because the SDL
- * would fill it `true`.
+ * The server's match for an ingredient: an available stack, two of the
+ * ingredient's cups suggested.
  */
 const match = (ingredientId: string, overrides: Match = {}): Match => ({
-  ingredient: {
-    id: ingredientId,
-    isOptional: false,
-    unit: { id: `u-${ingredientId}` },
-  },
+  ingredient: { id: ingredientId },
   isAvailable: true,
   matchKind: RecipeIngredientMatchKind.Item,
   matchedPantryItem: { id: 'pi-1' },
@@ -250,9 +239,10 @@ describe('useRecipeIngredientMatching', () => {
   it('loadMatches populates editableMatches on success', async () => {
     const m = matchesMock([match('ing-1')]);
 
+    holdLines(['ing-1']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
-      { operationMocks: [m.mock], cache: seedIngredientCache(['ing-1']) },
+      { operationMocks: [m.mock] },
     );
 
     const review = await drained(() => result.current.loadMatches(4));
@@ -309,46 +299,9 @@ describe('useRecipeIngredientMatching', () => {
     ]);
   });
 
-  it('logs and drops a match whose cached ingredient fragment is incomplete', async () => {
-    // No seedIngredientCache: the only RecipeIngredient write is the match
-    // mock's partial `ingredient` (missing most fragment fields), so
-    // cache.readFragment returns null. The ingredient must be dropped WITH a
-    // diagnostic, not silently vanish.
-    // The partial `ingredient` IS the subject: completing it from the SDL
-    // would make `cache.readFragment` succeed and nothing would be dropped.
-    // The opt-out rides on THIS mock, so it excuses only the fields this
-    // payload omits, and the payload states every `__typename`.
-    const m = recordMock(MatchRecipeIngredientsToPantryDocument, {
-      data: {
-        matchRecipeIngredientsToPantry: [
-          {
-            __typename: 'RecipeIngredientMatch',
-            ingredient: {
-              __typename: 'RecipeIngredient',
-              id: 'ing-1',
-              isOptional: false,
-              unit: asAbbreviation({
-                __typename: 'Unit',
-                id: 'u-ing-1',
-                name: 'cup',
-                symbol: 'cup',
-              }),
-            },
-            isAvailable: true,
-            matchKind: RecipeIngredientMatchKind.Item,
-            matchedPantryItem: {
-              __typename: 'PantryItem',
-              version: 1,
-              id: 'pi-1',
-            },
-            availableQuantity: 5,
-            suggestedQuantity: 2,
-            suggestedUnit: { __typename: 'Unit', id: 'su-1' },
-          },
-        ],
-      },
-      partial: true,
-    });
+  it('logs and drops a match naming a line the recipe does not show', async () => {
+    const m = matchesMock([match('ing-1'), match('ing-9')]);
+    holdLines(['ing-1']);
 
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
@@ -357,11 +310,33 @@ describe('useRecipeIngredientMatching', () => {
 
     await drained(() => result.current.loadMatches(4));
 
-    expect(result.current.editableMatches).toHaveLength(0);
+    expect(
+      result.current.editableMatches.map(({ ingredient }) => ingredient.id),
+    ).toEqual(['ing-1']);
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('incomplete RecipeIngredient'),
-      expect.objectContaining({ ingredientId: 'ing-1' }),
+      expect.stringContaining('does not show'),
+      expect.objectContaining({ ingredientId: 'ing-9' }),
     );
+  });
+
+  it('reads a held line as the device holds it, an edit made offline included', async () => {
+    const m = matchesMock([match('ing-1')]);
+    landRecipes(
+      [recipeRow({ id: 'recipe-1' })],
+      [recipeLineRow({ id: 'ing-1', name: 'Shallots', isOptional: true })],
+    );
+
+    const { result } = renderHookWithApollo(
+      () => useRecipeIngredientMatching('recipe-1'),
+      { operationMocks: [m.mock] },
+    );
+
+    await drained(() => result.current.loadMatches(4));
+
+    const [first] = result.current.editableMatches;
+    expect(first?.ingredient.name).toBe('Shallots');
+    // An optional line is left out until the cook includes it.
+    expect(first?.isIncluded).toBe(false);
   });
 
   it('updateMatch updates a specific match entry', async () => {
@@ -369,9 +344,10 @@ describe('useRecipeIngredientMatching', () => {
       match('ing-1', { matchKind: RecipeIngredientMatchKind.Concept }),
     ]);
 
+    holdLines(['ing-1']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
-      { operationMocks: [m.mock], cache: seedIngredientCache(['ing-1']) },
+      { operationMocks: [m.mock] },
     );
 
     await drained(() => result.current.loadMatches(4));
@@ -389,9 +365,10 @@ describe('useRecipeIngredientMatching', () => {
       match('ing-1', { matchKind: RecipeIngredientMatchKind.Concept }),
     ]);
 
+    holdLines(['ing-1']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
-      { operationMocks: [m.mock], cache: seedIngredientCache(['ing-1']) },
+      { operationMocks: [m.mock] },
     );
 
     await drained(() => result.current.loadMatches(4));
@@ -415,7 +392,7 @@ describe('useRecipeIngredientMatching', () => {
         suggestedUnit: null,
       }),
       match('ing-3', {
-        ingredient: { id: 'ing-3', isOptional: true, unit: { id: 'u-ing-3' } },
+        ingredient: { id: 'ing-3' },
         isAvailable: false,
         matchKind: RecipeIngredientMatchKind.None,
         matchedPantryItem: null,
@@ -427,11 +404,11 @@ describe('useRecipeIngredientMatching', () => {
     const m = matchesMock(matches);
     holdStack('pi-2', { unitId: 'u-ing-2', left: 1 });
 
+    holdLines(['ing-1', 'ing-2', 'ing-3'], ['ing-3']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
       {
         operationMocks: [m.mock],
-        cache: seedIngredientCache(['ing-1', 'ing-2', 'ing-3']),
       },
     );
 
@@ -561,12 +538,10 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     cook: ReturnType<typeof cookMock>,
   ) {
     const matchesM = matchesMock(matches);
+    holdLines(matches.flatMap(({ ingredient }) => ingredient?.id ?? []));
     const rendered = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
-      {
-        operationMocks: [matchesM.mock, cook.mock],
-        cache: seedIngredientCache(['ing-1', 'ing-2']),
-      },
+      { operationMocks: [matchesM.mock, cook.mock] },
     );
 
     await drained(() => rendered.result.current.loadMatches(4));
@@ -738,11 +713,11 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     const matchesM = matchesMock([
       { ...includedMatch, isAvailable: false, availableQuantity: 0 },
     ]);
+    holdLines(['ing-1']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
       {
         operationMocks: [matchesM.mock],
-        cache: seedIngredientCache(['ing-1']),
       },
     );
     await drained(() => result.current.loadMatches(4));
@@ -753,11 +728,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
 
   /** Buttermilk is out; milk and lemon juice stand in, both held. */
   const buttermilkMissing: Match = {
-    ingredient: {
-      id: 'ing-2',
-      isOptional: false,
-      unit: { id: 'u-ing-2' },
-    },
+    ingredient: { id: 'ing-2' },
     isAvailable: false,
     matchKind: RecipeIngredientMatchKind.None,
     matchedPantryItem: null,
@@ -786,8 +757,6 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
       data: {
         recipe: {
           id: 'recipe-1',
-          // Four servings of a two-serving recipe: a double batch.
-          servings: 2,
           ingredientsConnection: {
             edges: [
               {
@@ -815,6 +784,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
   /** A cook of four servings missing buttermilk, its swap offered. */
   async function loadSwapCook(cook: ReturnType<typeof cookMock>) {
     const substitutes = milkAndLemonMock();
+    holdLines(['ing-1', 'ing-2']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
       {
@@ -823,7 +793,6 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
           substitutes.mock,
           cook.mock,
         ],
-        cache: seedIngredientCache(['ing-1', 'ing-2']),
       },
     );
     await drained(() => result.current.loadMatches(4));
@@ -1046,6 +1015,7 @@ describe('useRecipeIngredientMatching — what a cook recorded', () => {
     context: Parameters<typeof useRecipeIngredientMatching>[1] = {},
   ) {
     holdStack('pi-1', { itemName: 'Eggs', unitId: 'pc' });
+    holdLines(['ing-1']);
     const rendered = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1', context),
       {
@@ -1053,7 +1023,6 @@ describe('useRecipeIngredientMatching — what a cook recorded', () => {
           matchesMock([eggsMatch]).mock,
           ...answers.map(answer => answer.mock),
         ],
-        cache: seedIngredientCache(['ing-1']),
       },
     );
     await drained(() => rendered.result.current.loadMatches(4));

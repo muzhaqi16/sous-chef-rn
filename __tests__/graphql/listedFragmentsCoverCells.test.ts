@@ -305,7 +305,7 @@ describe('cells read by id', () => {
     expect(reads).toContainEqual({
       file: 'src/features/recipes/hooks/useRecipeReviews.ts',
       hook: 'useFragmentList',
-      fragment: 'RecipeReviewFragment',
+      fragment: 'recipeReview_row',
       typename: 'RecipeReview',
     });
     const fixture = byIdReads(

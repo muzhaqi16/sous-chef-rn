@@ -25,7 +25,6 @@ export interface TagPickerProps {
   selectedTags: string[];
   onSelect: (tags: string[]) => void;
   onCancel: () => void;
-  loading?: boolean;
 }
 
 type TagPickerContentProps = Omit<TagPickerProps, 'visible' | 'onCancel'>;
@@ -35,7 +34,6 @@ const TagPickerContent: React.FC<TagPickerContentProps> = ({
   tags,
   selectedTags,
   onSelect,
-  loading = false,
 }) => {
   const BottomSheetScrollable = useBottomSheetScrollableCreator();
   const { t } = useTranslation();
@@ -109,13 +107,7 @@ const TagPickerContent: React.FC<TagPickerContentProps> = ({
       </View>
 
       {/* The list fills what the header leaves. */}
-      {loading ? (
-        <View style={styles.centeredSpinner}>
-          <Text role="body" tone="secondary">
-            {t('tagPicker.loading')}
-          </Text>
-        </View>
-      ) : filteredTags.length > 0 ? (
+      {filteredTags.length > 0 ? (
         <FlashList
           renderScrollComponent={BottomSheetScrollable}
           data={filteredTags}
@@ -199,10 +191,6 @@ const styles = StyleSheet.create(theme => ({
   },
   tagSeparator: {
     height: theme.spacing.sm,
-  },
-  centeredSpinner: {
-    paddingVertical: theme.spacing.lg,
-    alignItems: 'center',
   },
   emptyInset: {
     paddingHorizontal: theme.layout.pageGutter,

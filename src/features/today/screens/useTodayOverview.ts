@@ -13,6 +13,7 @@ import { useDailyMeals } from '#features/mealPlan/hooks/useDailyMeals';
 import { useMealPlan } from '#features/mealPlan/screens/useMealPlan';
 import { useServerRecipeSuggestions } from '#features/recipes/hooks/useServerRecipeSuggestions';
 import { toDisplayItems } from '#features/recipes/screens/recipeDisplayItems';
+import { useSavedRecipeIds } from '#entities/recipe/heldRecipes';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
 import { useUnreadNotificationCount } from '#features/notifications/hooks/useUnreadNotificationCount';
@@ -32,6 +33,7 @@ const MEAL_PREVIEW = 3;
  */
 export function useTodayOverview() {
   const { t } = useTranslation();
+  const savedIds = useSavedRecipeIds();
   const isFocused = useIsScreenFocused();
   const standDown: StandDownOptions = {
     skip: !isFocused,
@@ -167,7 +169,11 @@ export function useTodayOverview() {
     },
     suggestions: {
       items: suggestionsEnabled
-        ? toDisplayItems(suggestions.rows.slice(0, SUGGESTION_PREVIEW), t)
+        ? toDisplayItems(
+            suggestions.rows.slice(0, SUGGESTION_PREVIEW),
+            t,
+            savedIds,
+          )
         : [],
       /** Asked and not yet answered: the section holds its rows' place. */
       loading: suggestions.loading,

@@ -1,9 +1,14 @@
-# A recipe a notification recommends, as it is now. No query takes a list of
-# ids, so each recipe is read on its own.
+# A recipe a notification recommends, as it is now, for one no held scope
+# reaches: the held row wins. No query takes a list of ids, so each recipe is
+# read on its own. Its coverage is not read: the card shows the one the
+# recommendation was sent with.
 query RecommendedRecipe($id: ID!) {
   recipe(id: $id) {
     version
     id
-    ...RecommendedRecipeCard_recipe
+    name
+    imageUrl
+    servings
+    totalTimeMinutes
   }
 }

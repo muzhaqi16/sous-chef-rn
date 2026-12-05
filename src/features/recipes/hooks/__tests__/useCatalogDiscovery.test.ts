@@ -34,7 +34,8 @@ import {
 } from '../useCatalogDiscovery.generated';
 
 // The rows as the list shows them, in the copy of en.json.
-const shown = (rows: RecipeRow[]) => toDisplayItems(rows, getI18n().t);
+const shown = (rows: RecipeRow[]) =>
+  toDisplayItems(rows, getI18n().t, new Set());
 
 const mockUseCurrentHome = jest.fn();
 jest.mock('#features/pantry/hooks/useCurrentHome', () => ({

@@ -5,7 +5,12 @@ import { useToday } from '#hooks/app/useToday';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import type { StandDownOptions } from '#hooks/apollo/standDownOptions';
 import { useDayConfirmedRead } from '#hooks/apollo/useDayConfirmedRead';
-import type { RecipeRow } from '#features/recipes/utils/recipeRows';
+import type {
+  RecipeRow,
+  SuggestedRecipe,
+} from '#features/recipes/utils/recipeRows';
+import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
+import type { RecipeRow as HeldRecipe } from '#entities/recipe/recipeRows.generated';
 import { useSelectedHomeId } from '#store/useAppStore';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import { useRowFragmentList } from '#replica/useRowFragment';
@@ -13,6 +18,20 @@ import {
   RecipeSuggestionsDocument,
   UseServerRecipeSuggestions_PantryItemFragmentDoc,
 } from './useServerRecipeSuggestions.generated';
+
+const suggestedRecipeOf = ({
+  id,
+  name,
+  imageUrl,
+  servings,
+  totalTimeMinutes,
+}: HeldRecipe): SuggestedRecipe => ({
+  id,
+  name,
+  imageUrl,
+  servings,
+  totalTimeMinutes,
+});
 
 /** The server ranks one page; there is no later one to ask for. */
 const SUGGESTION_COUNT = 20;
@@ -72,17 +91,28 @@ export function useServerRecipeSuggestions(
   const nameOf = new Map(
     stacks.flatMap(stack => (stack ? [[stack.id, stack.itemName]] : [])),
   );
+  // A recipe the device holds shows as its row; one it removed, nowhere.
+  const recipes = new Map(
+    useRowFirstRecipes<SuggestedRecipe>(
+      (suggestions ?? []).map(suggestion => suggestion.recipe),
+      suggestedRecipeOf,
+    ).map(recipe => [recipe.id, recipe]),
+  );
 
   return {
-    rows: (suggestions ?? []).map(
-      (suggestion): RecipeRow => ({
-        source: 'suggestion',
-        suggestion,
-        expiring: suggestion.expiringStacks.flatMap(
-          stack => nameOf.get(stack.id) ?? [],
-        ),
-      }),
-    ),
+    rows: (suggestions ?? []).flatMap((suggestion): RecipeRow[] => {
+      const recipe = recipes.get(suggestion.recipe.id);
+      if (!recipe) return [];
+      return [
+        {
+          source: 'suggestion',
+          suggestion: { ...suggestion, recipe },
+          expiring: suggestion.expiringStacks.flatMap(
+            stack => nameOf.get(stack.id) ?? [],
+          ),
+        },
+      ];
+    }),
     loading: enabled && loading && !data,
     /** Some suggestion uses what the pantry holds; else they are only ideas. */
     fromPantry: (suggestions ?? []).some(suggestion => suggestion.coverage > 0),

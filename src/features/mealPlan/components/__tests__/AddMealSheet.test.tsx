@@ -68,81 +68,52 @@ jest.mock('#components/molecules/SearchBar', () => {
   };
 });
 
-// The hook now returns connection node refs; the rendered row internally calls
-// `useFragment` to read the saved-recipe shape. We mock both so the component
-// renders without an Apollo provider.
-const savedRecipeNodes = [
-  {
-    __typename: 'SavedRecipe',
-    id: 'sr-1',
-    folder: null,
-    tags: [],
-    notes: null,
-    personalRating: null,
-    cookedCount: 0,
-    lastCookedAt: null,
-    recipe: {
-      __typename: 'Recipe',
-      version: 1,
-      id: 'r1',
-      name: 'Pasta Carbonara',
-      description: null,
-      imageUrl: null,
-      servings: 4,
-      prepTimeMinutes: null,
-      cookTimeMinutes: null,
-      totalTimeMinutes: 30,
-    },
+const PASTA = savedRow({
+  id: 'sr-1',
+  recipeId: 'r1',
+  createdAt: '2026-11-02T10:00:00.000Z',
+  recipe: {
+    __typename: 'Recipe',
+    version: 1,
+    id: 'r1',
+    name: 'Pasta Carbonara',
+    description: null,
+    imageUrl: null,
+    servings: 4,
+    prepTimeMinutes: null,
+    cookTimeMinutes: null,
+    totalTimeMinutes: 30,
   },
-  {
-    __typename: 'SavedRecipe',
-    id: 'sr-2',
-    folder: null,
-    tags: [],
-    notes: null,
-    personalRating: null,
-    cookedCount: 0,
-    lastCookedAt: null,
-    recipe: {
-      __typename: 'Recipe',
-      version: 1,
-      id: 'r2',
-      name: 'Chicken Salad',
-      description: null,
-      imageUrl: null,
-      servings: 2,
-      prepTimeMinutes: null,
-      cookTimeMinutes: null,
-      totalTimeMinutes: 15,
-    },
+});
+const SALAD = savedRow({
+  id: 'sr-2',
+  recipeId: 'r2',
+  createdAt: '2026-11-01T10:00:00.000Z',
+  recipe: {
+    __typename: 'Recipe',
+    version: 1,
+    id: 'r2',
+    name: 'Chicken Salad',
+    description: null,
+    imageUrl: null,
+    servings: 2,
+    prepTimeMinutes: null,
+    cookTimeMinutes: null,
+    totalTimeMinutes: 15,
   },
-];
-
-jest.mock('#features/recipes/screens/useSavedRecipes', () => ({
-  useSavedRecipes: jest.fn(),
-}));
-
-const savedRecipesResult = (pagesRemain: boolean) => ({
-  state: {
-    recipes: savedRecipeNodes,
-    hasMore: pagesRemain,
-    isLoadingRemainingPages: pagesRemain,
-  },
-  actions: { loadMore: jest.fn() },
 });
 
-// AddMealSheet's saved-recipe row uses `useFragment` for its per-entity cache
-// subscription. The parent `useSavedRecipes` hook is mocked in this suite, but
-// the row still needs an Apollo client to call `useFragment`. We wrap renders
-// in a real Apollo provider with the saved-recipe nodes seeded into the cache,
-// satisfying the row's lookup without coupling the test to operation names.
 import {
   createApolloTestWrapper,
   recordMock,
-  seedCache,
+  type MockDataFor,
   type MockedResponse,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
+import { landSaves, savedRow } from '#/test-utils/fixtures/recipeFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { t } from '#i18n';
 import { useStore } from '#store';
@@ -157,6 +128,18 @@ import {
   useOpenedCatalogRecipesStore,
 } from '#features/recipes/store/openedCatalogRecipes';
 
+/** A search answer's node: a recipe is listed as its row, which names no type. */
+type SearchNode = NonNullable<
+  NonNullable<
+    NonNullable<
+      MockDataFor<typeof SearchRecipesDocument>['searchRecipes']
+    >['edges']
+  >[number]
+>['node'];
+
+const searchNode = (node: FoundRecipe | FoundHit): SearchNode =>
+  '__typename' in node ? node : { __typename: 'Recipe', ...node };
+
 // One member type per response: the mock completion pins a list's union
 // members by path, so a mixed list completes as one type.
 const searchAnswering = (
@@ -165,7 +148,7 @@ const searchAnswering = (
   recordMock(SearchRecipesDocument, {
     data: {
       searchRecipes: {
-        edges: nodes.map(node => ({ node })),
+        edges: nodes.map(node => ({ node: searchNode(node) })),
         catalogAvailable: true,
       },
     },
@@ -175,25 +158,7 @@ function renderWithApollo(
   ui: React.ReactElement,
   operationMocks: MockedResponse[] = [searchAnswering([]).mock],
 ) {
-  const cache = seedCache(
-    savedRecipeNodes.map(node => ({
-      ...node,
-      recipe: { ...node.recipe },
-    })),
-  );
-  // Also seed the nested Recipe entries (seedCache doesn't recurse into
-  // referenced entities): written through the row's own fragment, at the
-  // saved recipe's id, the recipe normalizes beneath it.
-  for (const node of savedRecipeNodes) {
-    seedFragment(cache, {
-      id: `SavedRecipe:${node.id}`,
-      fragment: require('../SavedRecipeRow.generated')
-        .SavedRecipeRow_SavedRecipeFragmentDoc,
-      fragmentName: 'SavedRecipeRow_savedRecipe',
-      data: node,
-    });
-  }
-  const Wrapper = createApolloTestWrapper({ cache, operationMocks });
+  const Wrapper = createApolloTestWrapper({ operationMocks });
   return render(<Wrapper>{ui}</Wrapper>);
 }
 
@@ -212,22 +177,20 @@ const typeAndSearch = (text: string) => {
   fireEvent(searchField(), 'submitEditing');
 };
 
-const { useSavedRecipes: mockUseSavedRecipes } = jest.requireMock<{
-  useSavedRecipes: jest.Mock;
-}>('#features/recipes/screens/useSavedRecipes');
-
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
+  landSaves([PASTA, SALAD]);
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 
 describe('AddMealSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseSavedRecipes.mockImplementation(() => savedRecipesResult(false));
   });
 
   it('renders the header title', () => {
@@ -275,16 +238,11 @@ describe('AddMealSheet', () => {
   });
 
   it('leaves an unpublished recipe out of the picker, searching included', () => {
-    mockUseSavedRecipes.mockImplementation(() => ({
-      ...savedRecipesResult(false),
-      state: {
-        ...savedRecipesResult(false).state,
-        recipes: [
-          ...savedRecipeNodes,
-          { ...savedRecipeNodes[0], id: 'sr-gone', recipe: null },
-        ],
-      },
-    }));
+    landSaves([
+      PASTA,
+      SALAD,
+      savedRow({ id: 'sr-gone', recipeId: 'r-gone', recipe: null }),
+    ]);
     renderWithApollo(<AddMealSheet {...defaultProps} />);
 
     fireEvent.changeText(
@@ -341,36 +299,6 @@ describe('AddMealSheet', () => {
     // itself, rather than rendering them as empty cells.
     expect(screen.getByText('Pasta Carbonara')).toBeTruthy();
     expect(screen.queryByText('Chicken Salad')).toBeNull();
-  });
-
-  it('asks for every saved-recipe page only while a search term is entered', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
-    expect(mockUseSavedRecipes).toHaveBeenLastCalledWith({
-      loadAllPages: false,
-    });
-
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Search recipes or add a custom meal...'),
-      'la',
-    );
-    expect(mockUseSavedRecipes).toHaveBeenLastCalledWith({
-      loadAllPages: true,
-    });
-  });
-
-  it('shows the loading indicator, not "no results", while pages remain', () => {
-    mockUseSavedRecipes.mockImplementation(() => savedRecipesResult(true));
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
-
-    fireEvent.changeText(
-      screen.getByPlaceholderText('Search recipes or add a custom meal...'),
-      'zz',
-    );
-
-    expect(
-      screen.getByText('Searching all your saved recipes...'),
-    ).toBeTruthy();
-    expect(screen.queryByText('No recipes match your search')).toBeNull();
   });
 
   it('shows the no-results message once the catalog search settles empty', async () => {
@@ -611,7 +539,6 @@ describe('AddMealSheet', () => {
 
   describe('a recipe the API holds', () => {
     const held = (id: string, name: string): FoundRecipe => ({
-      __typename: 'Recipe',
       version: 1,
       id,
       name,
@@ -620,7 +547,6 @@ describe('AddMealSheet', () => {
       totalTimeMinutes: 20,
       diets: [Diet.Vegetarian],
       freeOf: [],
-      isSaved: false,
     });
 
     it('is planned by its id, with no open', async () => {

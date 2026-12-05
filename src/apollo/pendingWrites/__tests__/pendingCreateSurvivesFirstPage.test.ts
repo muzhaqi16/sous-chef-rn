@@ -1,204 +1,93 @@
 /**
- * A first page is authoritative, and a row created offline is not on it. The
- * root takes the page as the server sent it; the row's layer, rebuilt over it,
- * keeps showing the row until its write is answered or refused.
+ * A first read is authoritative, and an entry added offline is not on it. The
+ * root takes the list as the server sent it; the entry's layer, rebuilt over
+ * it, keeps showing the entry until its write is answered or refused.
  */
-import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
-import { seedQuery } from '#/test-utils/apolloMockProvider';
+import { seedQuery, type MockDataFor } from '#/test-utils/apolloMockProvider';
+import { AddUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreWrites.generated';
 import {
-  AddRecipeToFavoritesDocument,
-  ForkRecipeDocument,
-} from '#features/recipes/graphql/recipe.generated';
-import {
-  addFavorite,
-  createRecipe,
-  type AddFavoriteInputs,
-  type CreateRecipeInputs,
-} from '#features/recipes/offline/localWrites';
+  addUsualStore,
+  type UsualStoreInputs,
+} from '#features/catalog/offline/localWrites';
+import { UsualStoresDocument } from '#entities/store/usualStores.generated';
 import { PendingWrites } from '../pendingWrites';
 
 const NOW = '2026-10-30T10:00:00.000Z';
+const HOME_ID = 'home-1';
 
-const RECIPES = gql`
-  query PendingCreateRecipes {
-    me {
-      id
-      recipesConnection(first: 25) {
-        totalCount
-        edges {
-          node {
-            id
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
-    }
-  }
-`;
-
-const SAVED = gql`
-  query PendingCreateSaved {
-    me {
-      id
-      savedRecipesConnection(first: 20) {
-        totalCount
-        edges {
-          node {
-            id
-          }
-        }
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-      }
-    }
-  }
-`;
-
-const FAVORITES_VIEWER = gql`
-  query PendingCreateViewer {
-    me {
-      id
-    }
-  }
-`;
-
-type Recipes = {
-  me: { recipesConnection: { edges: { node: { id: string } }[] } };
-};
-type Saved = {
-  me: { savedRecipesConnection: { edges: { node: { id: string } }[] } };
-};
-
-const recipePage = (ids: string[]) => ({
-  me: {
-    __typename: 'User',
-    id: 'user-1',
-    recipesConnection: {
-      __typename: 'RecipeConnection',
-      totalCount: ids.length,
-      edges: ids.map(id => ({
-        __typename: 'RecipeEdge',
-        node: { __typename: 'Recipe', id },
-      })),
-      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-    },
-  },
-});
-
-const savedPage = (ids: string[]) => ({
-  me: {
-    __typename: 'User',
-    id: 'user-1',
-    savedRecipesConnection: {
-      __typename: 'SavedRecipeConnection',
-      totalCount: ids.length,
-      edges: ids.map(id => ({
-        __typename: 'SavedRecipeEdge',
-        node: { __typename: 'SavedRecipe', id, recipeId: `recipe-of-${id}` },
-      })),
-      pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null },
-    },
-  },
+/** The household's usual stores as the server lists them. */
+const usualStores = (
+  storeIds: string[],
+): MockDataFor<typeof UsualStoresDocument> => ({
+  usualStores: storeIds.map(id => ({
+    id: `usual-${id}`,
+    store: { id, name: `Store ${id}` },
+    chain: null,
+  })),
 });
 
 function setup() {
   const cache = makeCache();
-  seedQuery(cache, { query: RECIPES, data: recipePage(['source-1']) });
-  seedQuery(cache, { query: SAVED, data: savedPage(['saved-1']) });
   seedQuery(cache, {
-    query: FAVORITES_VIEWER,
-    data: { me: { __typename: 'User', id: 'user-1' } },
+    query: UsualStoresDocument,
+    variables: { homeId: HOME_ID },
+    data: usualStores(['store-1']),
   });
-  const table = {
-    ForkRecipe: createRecipe,
-    AddRecipeToFavorites: addFavorite,
-  };
+  const table = { AddUsualStore: addUsualStore };
   return { cache, writes: new PendingWrites(cache, table) };
 }
 
 type Setup = ReturnType<typeof setup>;
 
-const recipes = ({ cache }: Setup, optimistic = true) =>
+const listed = ({ cache }: Setup, optimistic = true) =>
   cache
-    .readQuery<Recipes>({ query: RECIPES, optimistic })
-    ?.me.recipesConnection.edges.map(({ node }) => node.id);
+    .readQuery({
+      query: UsualStoresDocument,
+      variables: { homeId: HOME_ID },
+      optimistic,
+    })
+    ?.usualStores.map(entry => entry.store?.id);
 
-const saved = ({ cache }: Setup, optimistic = true) =>
-  cache
-    .readQuery<Saved>({ query: SAVED, optimistic })
-    ?.me.savedRecipesConnection.edges.map(({ node }) => node.id);
-
-const fork = ({ writes }: Setup) => {
-  const inputs: CreateRecipeInputs = {
-    id: 'fork-1',
-    recipe: { name: 'Copy', instructions: [], ingredients: [] },
-    createdBy: null,
-    ingredientIds: [],
-  };
-  return writes.begin(
-    ForkRecipeDocument,
-    { input: { id: 'source-1', newRecipeId: 'fork-1' } },
-    inputs,
-  );
-};
-
-const favourite = ({ writes }: Setup) => {
-  const inputs: AddFavoriteInputs = {
-    savedRecipeId: 'saved-offline',
-    recipeId: 'recipe-1',
-    options: {},
+const add = ({ writes }: Setup) => {
+  const inputs: UsualStoreInputs = {
+    homeId: HOME_ID,
+    choice: { store: { id: 'store-offline', name: 'Corner shop' } },
     now: NOW,
   };
   return writes.begin(
-    AddRecipeToFavoritesDocument,
-    { input: { id: 'saved-offline', recipeId: 'recipe-1' } },
+    AddUsualStoreDocument,
+    { input: { homeId: HOME_ID, target: { storeId: 'store-offline' } } },
     inputs,
   );
 };
 
-describe('a create the server has not taken, and a first page', () => {
-  it('keeps a fork in the recipe list, leaving the page as the server sent it', () => {
-    const screen = setup();
-    fork(screen);
-
-    seedQuery(screen.cache, {
-      query: RECIPES,
-      data: recipePage(['source-2', 'source-1']),
-    });
-    screen.writes.rebuild();
-
-    expect(recipes(screen)).toEqual(
-      expect.arrayContaining(['fork-1', 'source-2', 'source-1']),
-    );
-    expect(recipes(screen, false)).toEqual(['source-2', 'source-1']);
+const serverRereads = ({ cache }: Setup) =>
+  seedQuery(cache, {
+    query: UsualStoresDocument,
+    variables: { homeId: HOME_ID },
+    data: usualStores(['store-1']),
   });
 
-  it('keeps a favourite in the saved list, leaving the page as the server sent it', () => {
+describe('a create the server has not taken, and a first read', () => {
+  it('keeps a usual store in the list, leaving the list as the server sent it', () => {
     const screen = setup();
-    favourite(screen);
+    add(screen);
 
-    seedQuery(screen.cache, { query: SAVED, data: savedPage(['saved-1']) });
+    serverRereads(screen);
     screen.writes.rebuild();
 
-    expect(saved(screen)).toEqual(
-      expect.arrayContaining(['saved-1', 'saved-offline']),
-    );
-    expect(saved(screen, false)).toEqual(['saved-1']);
+    expect(listed(screen)).toEqual(['store-1', 'store-offline']);
+    expect(listed(screen, false)).toEqual(['store-1']);
   });
 
-  it('shows the page alone once the write is refused', () => {
+  it('shows the list alone once the write is refused', () => {
     const screen = setup();
-    const write = favourite(screen);
+    const write = add(screen);
 
-    seedQuery(screen.cache, { query: SAVED, data: savedPage(['saved-1']) });
+    serverRereads(screen);
     screen.writes.drop(write.id);
 
-    expect(saved(screen)).toEqual(['saved-1']);
+    expect(listed(screen)).toEqual(['store-1']);
   });
 });

@@ -367,7 +367,6 @@ const searchAnswer = (
         totalTimeMinutes: 20,
         diets: [],
         freeOf: [],
-        isSaved: false,
       },
     })),
     pageInfo: {

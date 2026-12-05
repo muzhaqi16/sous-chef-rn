@@ -8,7 +8,7 @@ import { Icon } from '#components/atoms/Icon';
 import { RatingBreakdown } from './RatingBreakdown';
 import { ReviewCard } from './ReviewCard';
 import { WriteReviewSheet } from './WriteReviewSheet';
-import type { RecipeReviewFragment } from '#features/recipes/graphql/recipeFragments.generated';
+import type { RecipeReviewRow } from '#entities/recipe/recipeRows.generated';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -21,7 +21,7 @@ import {
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
 interface ReviewSectionProps {
-  reviews: RecipeReviewFragment[];
+  reviews: RecipeReviewRow[];
   reviewsState: DataState;
   retryReviews: () => void;
   totalReviews: number;
@@ -31,17 +31,17 @@ interface ReviewSectionProps {
   rating3Count: number;
   rating4Count: number;
   rating5Count: number;
-  userReview: RecipeReviewFragment | null;
+  userReview: RecipeReviewRow | null;
   hasReviewed: boolean;
   isOwnRecipe: boolean;
   createReview: (rating: number, comment?: string) => Promise<void>;
   updateReview: (
-    review: Pick<RecipeReviewFragment, 'id' | 'version'>,
+    review: Pick<RecipeReviewRow, 'id' | 'version'>,
     input: { rating?: number; comment?: string },
   ) => Promise<void>;
   deleteReview: (id: string) => Promise<void>;
   toggleHelpful: (reviewId: string, isHelpful: boolean) => Promise<void>;
-  hasVotedHelpful: (review: RecipeReviewFragment) => boolean;
+  hasVotedHelpful: (review: Pick<RecipeReviewRow, 'id'>) => boolean;
   submitting: boolean;
 }
 
@@ -176,7 +176,7 @@ export const ReviewSection: React.FC<ReviewSectionProps> = ({
       {/* Write/Edit Review Sheet */}
       <WriteReviewSheet
         visible={sheetVisible}
-        existingReviewId={userReview?.id ?? null}
+        existingReview={userReview}
         onSubmit={handleSubmit}
         onClose={() => setSheetVisible(false)}
         submitting={submitting}

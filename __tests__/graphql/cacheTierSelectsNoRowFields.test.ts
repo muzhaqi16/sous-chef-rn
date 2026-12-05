@@ -4,13 +4,12 @@ import { relative } from 'node:path';
 import {
   buildSchema,
   getNamedType,
+  isObjectType,
+  isInterfaceType,
   Kind,
   parse,
-  TypeInfo,
-  visit,
-  visitWithTypeInfo,
-  type DocumentNode,
   type FragmentDefinitionNode,
+  type GraphQLNamedType,
   type OperationDefinitionNode,
   type SelectionSetNode,
 } from 'graphql';
@@ -20,13 +19,15 @@ import {
   ROW_MUTATORS,
 } from '#apollo/pendingWrites/localWriteRegistry';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
 
 /**
  * A row the replica holds has one copy. A document whose answer lands in
  * Apollo's cache selects only a replica type's key (`id`, `version`) and what
  * the server computes beside it, never a field the replica's table holds: a
- * second copy goes stale beside the row and is read by mistake.
+ * second copy goes stale beside the row and is read by mistake. A type held
+ * only where the person reaches it is checked at and under its `reach.roots`
+ * (`scripts/lib/replicaScopes.mjs`); elsewhere it is an online read, which a
+ * reader resolves row first. A `derived` field is checked everywhere.
  *
  * Row-tier documents are exempt: the feed's (the tables are made from them),
  * the replica's writes (sent `no-cache`, landing through their mutators) and
@@ -34,9 +35,6 @@ import { ACCOUNT_TABLE } from '#entities/user/accountRows.generated';
  * landing on the rows. So is what an invite names: the invitee does not reach
  * that home or list, so no row of it is held.
  *
- * The account's table holds one `User`, the viewer's, whom a document reads as
- * `me`. A `User` anywhere else (an author, a member, a reviewer) is a person
- * the replica holds no row of.
  */
 const { operationGlobs } = require('../../scripts/lib/sourceRoots.js') as {
   operationGlobs: () => string[];
@@ -63,20 +61,41 @@ const ROW_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
   ]),
 );
 
-const feedOperations = (): string[] => {
-  const scopes = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [
-        '--input-type=module',
-        '-e',
-        "import { REPLICA_SCOPES } from './scripts/lib/replicaScopes.mjs'; process.stdout.write(JSON.stringify(REPLICA_SCOPES));",
-      ],
-      { encoding: 'utf8' },
-    ),
-  ) as { operations: string[] }[];
-  return scopes.flatMap(scope => scope.operations);
-};
+interface DeclaredTable {
+  typename: string;
+  reach?: { roots: string[] };
+  derived?: string[];
+}
+
+const DECLARED = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      "import { REPLICA_SCOPES } from './scripts/lib/replicaScopes.mjs'; process.stdout.write(JSON.stringify(REPLICA_SCOPES));",
+    ],
+    { encoding: 'utf8' },
+  ),
+) as { operations: string[]; tables: DeclaredTable[] }[];
+
+const feedOperations = (): string[] =>
+  DECLARED.flatMap(scope => scope.operations);
+
+const TABLES = DECLARED.flatMap(scope => scope.tables);
+
+/** The types held only where reached. */
+const PARTLY_HELD = new Set(
+  TABLES.flatMap(({ typename, reach }) => (reach ? [typename] : [])),
+);
+
+/** `Parent.field` coordinates whose every answer is held. */
+const ROOTS = new Set(TABLES.flatMap(({ reach }) => reach?.roots ?? []));
+
+/** Each type's per-viewer fields, answered by rows. */
+const DERIVED: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  TABLES.map(({ typename, derived = [] }) => [typename, new Set(derived)]),
+);
 
 /** Documents a production file sends raw by name: never answered into the cache. */
 const rawSends = (): string[] =>
@@ -88,9 +107,6 @@ const rawSends = (): string[] =>
       ),
     ])
     .map(([, name = '']) => name);
-
-const VIEWER = ACCOUNT_TABLE.typename;
-const VIEWER_READ = 'Query.me';
 
 const ROW_TIER = new Set([
   ...feedOperations(),
@@ -127,45 +143,83 @@ const OPERATIONS = DEFINITIONS.filter(
     d.kind === Kind.OPERATION_DEFINITION,
 );
 
-/** The operation with every fragment it reaches past invites, as one document. */
-function withFragments(operation: OperationDefinitionNode): DocumentNode {
-  const reached = new Map<string, FragmentDefinitionNode>();
-  const pending: (OperationDefinitionNode | FragmentDefinitionNode)[] = [
-    operation,
-  ];
-  while (pending.length > 0) {
-    visit(pending.pop()!, {
-      Field(node) {
-        return INVITED_SCOPES.has(node.name.value) ? false : undefined;
-      },
-      FragmentSpread(spread) {
-        const name = spread.name.value;
-        const fragment = FRAGMENTS.get(name);
-        if (!fragment || reached.has(name)) return;
-        reached.set(name, fragment);
-        pending.push(fragment);
-      },
-    });
+const OPERATION_TYPES = new Set(
+  [
+    SCHEMA.getQueryType(),
+    SCHEMA.getMutationType(),
+    SCHEMA.getSubscriptionType(),
+  ].flatMap(type => (type ? [type.name] : [])),
+);
+
+/**
+ * Whether what `parent.field` answers is held: a root's answer is, where its
+ * parent is; a table's other fields and an operation's are not; a connection,
+ * edge or payload passes on its parent's.
+ */
+function reaches(parent: string, field: string, reached: boolean): boolean {
+  if (ROOTS.has(`${parent}.${field}`)) {
+    return PARTLY_HELD.has(parent) ? reached : true;
   }
-  return {
-    kind: Kind.DOCUMENT,
-    definitions: [operation, ...reached.values()],
-  };
+  if (ROW_FIELDS.has(parent) || OPERATION_TYPES.has(parent)) return false;
+  return reached;
 }
 
-/** The fields a selection set names, spreads and inline fragments included. */
-function fieldsOf(selectionSet: SelectionSetNode, into = new Set<string>()) {
+/** Adds `Type.field` for each held field `selectionSet` names, fragments inlined. */
+function walk(
+  selectionSet: SelectionSetNode,
+  type: GraphQLNamedType | undefined,
+  reached: boolean,
+  found: Set<string>,
+  spread: ReadonlySet<string> = new Set(),
+): void {
+  if (!type) return;
+  const columns = ROW_FIELDS.get(type.name);
+  const checked = columns && (!PARTLY_HELD.has(type.name) || reached);
+  const derived = DERIVED.get(type.name);
+  const fields =
+    isObjectType(type) || isInterfaceType(type) ? type.getFields() : {};
   for (const selection of selectionSet.selections) {
     if (selection.kind === Kind.FIELD) {
-      into.add(selection.name.value);
+      const name = selection.name.value;
+      if (INVITED_SCOPES.has(name)) continue;
+      if (
+        (checked && !KEYS.has(name) && columns.has(name)) ||
+        derived?.has(name)
+      ) {
+        found.add(`${type.name}.${name}`);
+      }
+      const field = fields[name];
+      if (selection.selectionSet && field) {
+        walk(
+          selection.selectionSet,
+          getNamedType(field.type),
+          reaches(type.name, name, reached),
+          found,
+          spread,
+        );
+      }
     } else if (selection.kind === Kind.INLINE_FRAGMENT) {
-      fieldsOf(selection.selectionSet, into);
+      const condition = selection.typeCondition?.name.value;
+      walk(
+        selection.selectionSet,
+        condition ? SCHEMA.getType(condition) ?? undefined : type,
+        reached,
+        found,
+        spread,
+      );
     } else {
-      const fragment = FRAGMENTS.get(selection.name.value);
-      if (fragment) fieldsOf(fragment.selectionSet, into);
+      const name = selection.name.value;
+      const fragment = FRAGMENTS.get(name);
+      if (!fragment || spread.has(name)) continue;
+      walk(
+        fragment.selectionSet,
+        SCHEMA.getType(fragment.typeCondition.name.value) ?? undefined,
+        reached,
+        found,
+        new Set([...spread, name]),
+      );
     }
   }
-  return into;
 }
 
 /** `Operation (file): Type.field, …` for each row field a document selects. */
@@ -173,34 +227,11 @@ function rowFieldsSelected(
   operation: Located<OperationDefinitionNode>,
 ): string | null {
   const found = new Set<string>();
-  const typeInfo = new TypeInfo(SCHEMA);
-  // `Parent.field` for each field the walk is inside, the innermost last.
-  const owners: string[] = [];
-  visit(
-    withFragments(operation),
-    visitWithTypeInfo(typeInfo, {
-      Field: {
-        enter(node) {
-          if (INVITED_SCOPES.has(node.name.value)) return false;
-          owners.push(`${typeInfo.getParentType()?.name}.${node.name.value}`);
-          return undefined;
-        },
-        leave() {
-          owners.pop();
-        },
-      },
-      SelectionSet(node) {
-        const type = getNamedType(typeInfo.getType());
-        const columns = type && ROW_FIELDS.get(type.name);
-        if (!type || !columns) return;
-        if (type.name === VIEWER && owners.at(-1) !== VIEWER_READ) return;
-        for (const field of fieldsOf(node)) {
-          if (!KEYS.has(field) && columns.has(field)) {
-            found.add(`${type.name}.${field}`);
-          }
-        }
-      },
-    }),
+  walk(
+    operation.selectionSet,
+    SCHEMA.getRootType(operation.operation) ?? undefined,
+    false,
+    found,
   );
   return found.size > 0
     ? `${operation.name?.value} (${operation.file}): ${[...found].join(', ')}`
@@ -241,6 +272,26 @@ describe('a document answered into the cache', () => {
 
     expect(rowFieldsSelected({ ...probe, file: 'probe.graphql' })).toBe(
       'ProbeViewer (probe.graphql): User.emailVerified',
+    );
+  });
+
+  it('checks a partly held type at and under its roots, and nowhere else', () => {
+    const probe = parse(
+      'query ProbeReach($text: String!) { me { id recipesConnection { edges { node { id name ingredientsConnection { edges { node { id name } } } } } } } searchRecipes(query: $text) { edges { node { ... on Recipe { id name ingredientsConnection { edges { node { id name } } } } } } } }',
+    ).definitions[0] as OperationDefinitionNode;
+
+    expect(rowFieldsSelected({ ...probe, file: 'probe.graphql' })).toBe(
+      'ProbeReach (probe.graphql): Recipe.name, RecipeIngredient.name',
+    );
+  });
+
+  it('checks a per-viewer field the rows answer, wherever it is read', () => {
+    const probe = parse(
+      'query ProbeDerived($id: ID!) { recipe(id: $id) { id isSaved } }',
+    ).definitions[0] as OperationDefinitionNode;
+
+    expect(rowFieldsSelected({ ...probe, file: 'probe.graphql' })).toBe(
+      'ProbeDerived (probe.graphql): Recipe.isSaved',
     );
   });
 

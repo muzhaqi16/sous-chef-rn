@@ -1,168 +1,100 @@
-import { useApolloClient } from '@apollo/client/react';
-import type { MockDataFor } from '#/test-utils/apolloMockProvider';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { MyRecipesDocument } from '../useRecipeManagement.generated';
-import {
-  MyRecipeCard_RecipeFragmentDoc,
-  type MyRecipeCard_RecipeFragment,
-} from '#features/recipes/components/MyRecipeCard.generated';
+  dropReplicaForSeeds,
+  holdScopes,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
 import { useRecipeManagement } from '../useRecipeManagement';
 
 jest.mock('#hooks/auth/useIsLoggedOut', () => ({
   useIsLoggedOut: () => false,
 }));
 
-jest.mock('#utils/finallyHelpers', () => ({
-  executeMutation: jest.fn((fn: () => unknown) => fn()),
-}));
-
-jest.mock('#hooks/apollo/useApolloErrorLogger', () => ({
-  useApolloErrorLogger: jest.fn(),
-}));
+const ME = 'author-1';
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  openReplicaForSeeds();
+  useStore.setState({
+    user: {
+      id: ME,
+      email: 'a@example.com',
+      emailVerified: true,
+      onBoarded: true,
+    },
+    isOnline: true,
+    apiReachable: null,
+  });
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  useStore.setState({ user: null, isOnline: true, apiReachable: null });
+  dropReplicaForSeeds();
 });
 
-beforeEach(() => {
-  jest.clearAllMocks();
-});
-
-const edge = (cursor: string, id: string, name: string) => ({
-  cursor,
-  node: { id, name },
-});
-
-function recipesMock() {
-  return recordMock(MyRecipesDocument, {
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        recipesConnection: {
-          edges: [
-            edge('c1', 'r1', 'Pasta'),
-            edge('c2', 'r2', 'Salad'),
-            edge('c3', 'r3', 'Soup'),
-          ],
-          pageInfo: { hasNextPage: false, endCursor: null },
-          totalCount: 3,
-        },
-      },
-    },
-  });
-}
-
-// Page one ends at `page-1`; asking past it returns the last recipe.
-function pagedRecipesMock() {
-  return recordMock(MyRecipesDocument, {
-    dataFor: (
-      vars: Record<string, unknown>,
-    ): MockDataFor<typeof MyRecipesDocument> => {
-      const secondPage = vars.cursor === 'page-1';
-      return {
-        me: {
-          __typename: 'User',
-          id: 'user-1',
-          recipesConnection: {
-            edges: [
-              secondPage
-                ? edge('c2', 'r2', 'Lasagne')
-                : edge('c1', 'r1', 'Pasta'),
-            ],
-            pageInfo: {
-              hasNextPage: !secondPage,
-              endCursor: secondPage ? null : 'page-1',
-            },
-            totalCount: 2,
-          },
-        },
-      };
-    },
-  });
-}
-
-function useRecipeManagementWithClient() {
-  const state = useRecipeManagement();
-  const client = useApolloClient();
-  return { ...state, client };
-}
-
-async function renderReady() {
-  const { result } = renderHookWithApollo(
-    () => useRecipeManagementWithClient(),
-    {
-      operationMocks: [recipesMock().mock],
-    },
-  );
-  await drainTimers();
-  expect(result.current.state.recipes).toHaveLength(3);
-  return result;
-}
-
-function readName(
-  result: { current: ReturnType<typeof useRecipeManagementWithClient> },
-  recipeId: string,
-): string | undefined {
-  const ref = result.current.state.recipes.find(r => r.id === recipeId);
-  if (!ref) return undefined;
-  return result.current.client.cache.readFragment<MyRecipeCard_RecipeFragment>({
-    fragment: MyRecipeCard_RecipeFragmentDoc,
-    fragmentName: 'MyRecipeCard_recipe',
-    from: ref,
-  })?.name;
-}
+const names = (recipes: readonly { name: string }[]) =>
+  recipes.map(recipe => recipe.name);
 
 describe('useRecipeManagement', () => {
-  it('returns recipes from query data', async () => {
-    const result = await renderReady();
-    expect(readName(result, 'r1')).toBe('Pasta');
+  it('is loading while the feed has not brought every recipe', () => {
+    const { result } = renderHookWithApollo(() => useRecipeManagement(''));
+
+    expect(result.current.loading).toBe(true);
+    expect(result.current.hasResult).toBe(false);
   });
 
-  it('returns loading and error state', async () => {
-    const result = await renderReady();
-    expect(result.current.state.loading).toBe(false);
-    expect(result.current.state.error).toBeUndefined();
+  it('offline with nothing held, has no result rather than no recipes', () => {
+    useStore.setState({ isOnline: false });
+    const { result } = renderHookWithApollo(() => useRecipeManagement(''));
+
+    expect(result.current.loading).toBe(false);
+    expect(result.current.hasResult).toBe(false);
   });
 
-  it('stops at the first page until the list asks for more', async () => {
-    const { result } = renderHookWithApollo(() => useRecipeManagement(), {
-      operationMocks: [pagedRecipesMock().mock],
-    });
-
-    await drainTimers();
-    expect(result.current.state.recipes).toHaveLength(1);
-    expect(result.current.state.hasMore).toBe(true);
-
-    await drained(() => result.current.actions.loadMore());
-    expect(result.current.state.recipes).toHaveLength(2);
-    expect(result.current.state.hasMore).toBe(false);
-  });
-
-  it('loadAllPages pages through the rest, so a search sees every recipe', async () => {
-    const { result } = renderHookWithApollo(
-      () => useRecipeManagement({ loadAllPages: true }),
-      { operationMocks: [pagedRecipesMock().mock] },
-    );
-
-    await drainTimers();
-    expect(result.current.state.recipes.map(r => r.name)).toEqual([
-      'Pasta',
-      'Lasagne',
+  it("lists the person's held recipes and no one else's", () => {
+    landRecipes([
+      recipeRow({ id: 'r-1', name: 'Pasta' }),
+      recipeRow({ id: 'r-2', name: 'Salad' }),
+      recipeRow({
+        id: 'r-3',
+        name: 'Soup',
+        createdBy: {
+          __typename: 'User',
+          id: 'someone-else',
+          displayName: 'Bo',
+          profile: null,
+        },
+        createdById: 'someone-else',
+      }),
     ]);
-    expect(result.current.state.isLoadingRemainingPages).toBe(false);
+    const { result } = renderHookWithApollo(() => useRecipeManagement(''));
+
+    expect(result.current.hasResult).toBe(true);
+    expect(names(result.current.recipes)).toEqual(['Pasta', 'Salad']);
   });
 
-  it('exposes refetch function', async () => {
-    const result = await renderReady();
-    expect(typeof result.current.actions.refetch).toBe('function');
+  it('holds every recipe it reaches and none of them: empty, not loading', () => {
+    holdScopes(SyncScopeKind.Recipe, []);
+    const { result } = renderHookWithApollo(() => useRecipeManagement(''));
+
+    expect(result.current.loading).toBe(false);
+    expect(result.current.isEmpty).toBe(true);
+  });
+
+  it('searches the held recipes on the device', () => {
+    landRecipes([
+      recipeRow({ id: 'r-1', name: 'Pasta bake' }),
+      recipeRow({ id: 'r-2', name: 'Salad', description: 'With pasta' }),
+      recipeRow({ id: 'r-3', name: 'Soup' }),
+    ]);
+    const { result } = renderHookWithApollo(() => useRecipeManagement('pasta'));
+
+    expect(names(result.current.recipes).sort()).toEqual([
+      'Pasta bake',
+      'Salad',
+    ]);
+    expect(result.current.isEmpty).toBe(false);
   });
 });

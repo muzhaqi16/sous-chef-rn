@@ -5,6 +5,11 @@
  * `lifted` copies a nested leaf into a column a query filters or sorts on;
  * `indexes` serve the scope's own reads. `name` reads in the generated
  * comments ("the list feed", "the list store").
+ *
+ * A table holds every row of its type the person sees, unless `reach` names
+ * the `roots`: the fields whose every answer is held, a root on a partly held
+ * type counting only where that type's row is held. `derived` names the
+ * per-viewer fields its rows answer, which no cached document selects.
  */
 export const REPLICA_SCOPES = [
   {
@@ -174,6 +179,8 @@ export const REPLICA_SCOPES = [
         rowType: 'AccountRow',
         lifted: [],
         indexes: [],
+        // The viewer's own; an author, a member or a reviewer is no row.
+        reach: { roots: ['Query.me'] },
       },
       {
         table: 'dietary_restriction',
@@ -212,6 +219,32 @@ export const REPLICA_SCOPES = [
   },
   {
     name: 'account',
+    // An entity's: recipes writes saves and votes, the account feed lands them.
+    out: ['src', 'entities', 'recipe', 'savedRecipeRows.generated.ts'],
+    operations: ['UserFeedChanges', 'UserFeedSnapshot'],
+    tablesConstant: 'SAVED_RECIPE_ROW_TABLES',
+    tables: [
+      {
+        table: 'saved_recipe',
+        typename: 'SavedRecipe',
+        constant: 'SAVED_RECIPE_TABLE',
+        rowType: 'SavedRecipeRow',
+        lifted: [],
+        // A recipe's save, and a folder's recipes.
+        indexes: [['recipeId'], ['folder']],
+      },
+      {
+        table: 'review_helpful',
+        typename: 'ReviewHelpful',
+        constant: 'REVIEW_HELPFUL_TABLE',
+        rowType: 'ReviewHelpfulRow',
+        lifted: [],
+        indexes: [['reviewId']],
+      },
+    ],
+  },
+  {
+    name: 'account',
     // An entity's: catalog writes dismissals, the account feed lands them and
     // both add sheets read them.
     out: [
@@ -230,6 +263,56 @@ export const REPLICA_SCOPES = [
         rowType: 'DismissedSuggestionRow',
         lifted: [],
         indexes: [['surface', 'itemId']],
+      },
+    ],
+  },
+  {
+    name: 'recipe',
+    // An entity's: recipes writes it, and meal plans read the recipes they plan.
+    out: ['src', 'entities', 'recipe', 'recipeRows.generated.ts'],
+    operations: ['RecipeFeedChanges', 'RecipeFeedSnapshot'],
+    tablesConstant: 'RECIPE_ROW_TABLES',
+    tables: [
+      {
+        table: 'recipe',
+        typename: 'Recipe',
+        constant: 'RECIPE_TABLE',
+        rowType: 'RecipeRow',
+        // Null once the author's account is gone.
+        lifted: [{ name: 'createdById', path: ['createdBy', 'id'] }],
+        indexes: [['createdById']],
+        // What the person wrote or saved; search and discovery are read online.
+        reach: {
+          roots: [
+            'User.recipesConnection',
+            'SavedRecipe.recipe',
+            'CreateRecipePayload.recipe',
+            'ForkRecipePayload.recipe',
+            'UpdateRecipePayload.recipe',
+            'AddRecipeToFavoritesPayload.recipe',
+            'UpdateFavoriteRecipePayload.recipe',
+          ],
+        },
+        derived: ['isSaved', 'savedDetails'],
+      },
+      {
+        table: 'recipe_ingredient',
+        typename: 'RecipeIngredient',
+        constant: 'RECIPE_INGREDIENT_TABLE',
+        rowType: 'RecipeIngredientRow',
+        lifted: [],
+        indexes: [['recipeId', 'sortOrder']],
+        reach: { roots: ['Recipe.ingredientsConnection'] },
+      },
+      {
+        table: 'recipe_review',
+        typename: 'RecipeReview',
+        constant: 'RECIPE_REVIEW_TABLE',
+        rowType: 'RecipeReviewRow',
+        lifted: [],
+        indexes: [['recipeId']],
+        reach: { roots: ['Recipe.reviewsConnection'] },
+        derived: ['viewerHasVotedHelpful'],
       },
     ],
   },

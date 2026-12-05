@@ -13,9 +13,12 @@ import type { RecipeFilters } from '#features/recipes/utils/recipeFilterOptions'
 import {
   foundRow,
   rowKey,
+  type FoundRecipe,
   type FoundRow,
   type RecipeRow,
 } from '#features/recipes/utils/recipeRows';
+import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
+import type { RecipeRow as HeldRecipe } from '#entities/recipe/recipeRows.generated';
 import { SearchRecipesDocument } from './useRecipeSearch.generated';
 import { CatalogRecipesByIngredientsDocument } from './useCatalogDiscovery.generated';
 
@@ -189,6 +192,48 @@ async function fetchNextPage(
   return null;
 }
 
+const foundRecipeOf = ({
+  id,
+  version,
+  name,
+  imageUrl,
+  servings,
+  totalTimeMinutes,
+  diets,
+  freeOf,
+}: HeldRecipe): FoundRecipe => ({
+  id,
+  version,
+  name,
+  imageUrl,
+  servings,
+  totalTimeMinutes,
+  diets,
+  freeOf,
+});
+
+type FoundRecipeRow = Extract<RecipeRow, { source: 'recipe' }>;
+
+/**
+ * Search's rows with each recipe the device holds as its row: an edit made
+ * offline shows, and a recipe it removed shows nowhere.
+ */
+export function useRowFirstFound<TRow extends RecipeRow>(
+  rows: readonly TRow[],
+): (TRow | FoundRecipeRow)[] {
+  const held = new Map(
+    useRowFirstRecipes<FoundRecipe>(
+      rows.flatMap(row => (row.source === 'recipe' ? [row.recipe] : [])),
+      foundRecipeOf,
+    ).map(recipe => [recipe.id, recipe]),
+  );
+  return rows.flatMap((row): (TRow | FoundRecipeRow)[] => {
+    if (row.source !== 'recipe') return [row];
+    const recipe = held.get(row.recipe.id);
+    return recipe ? [{ source: 'recipe', recipe }] : [];
+  });
+}
+
 /**
  * Recipe search through the API: the recipes it holds, best match first, then
  * the catalog's, one cursor for both. The caller presents each search's
@@ -325,7 +370,7 @@ export function useRecipeSearch() {
 
   return {
     query: last?.kind === 'text' ? last.query : '',
-    rows: results.rows,
+    rows: useRowFirstFound(results.rows),
     performed: last !== null,
     waitingForApi,
     loading,

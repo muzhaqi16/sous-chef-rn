@@ -36,11 +36,12 @@ type CardContent = Omit<DisplayItem, 'id'>;
 const recipeDisplayItem = (
   recipe: FoundRecipe,
   translate: Translate,
+  saved: ReadonlySet<string>,
 ): CardContent => {
   const basics = recipeCardBasics(recipe, translate);
   return {
     ...basics,
-    badge: recipe.isSaved
+    badge: saved.has(recipe.id)
       ? { text: translate('recipes.savedBadge'), variant: 'success' }
       : undefined,
     target: {
@@ -141,15 +142,16 @@ function suggestionDisplayItem(
     });
   const subtitleParts: string[] = [];
   const [firstUsed] = usedIngredients;
+  const usedName = firstUsed?.item?.name;
   if (tier === 'ready') {
     subtitleParts.push(translate('recipes.readyToCook'));
   } else if (tier === 'almost') {
     // The stock about to expire already names what it uses.
     subtitleParts.push(
-      expiring.length > 0 || !firstUsed
+      expiring.length > 0 || !usedName
         ? translate('recipes.moreToBuy', { count: missingIngredientCount })
         : translate('recipes.usesYourMoreToBuy', {
-            item: firstUsed.item?.name ?? firstUsed.name,
+            item: usedName,
             count: missingIngredientCount,
           }),
     );
@@ -181,10 +183,14 @@ function suggestionDisplayItem(
   };
 }
 
-function cardContent(row: RecipeRow, translate: Translate): CardContent {
+function cardContent(
+  row: RecipeRow,
+  translate: Translate,
+  saved: ReadonlySet<string>,
+): CardContent {
   switch (row.source) {
     case 'recipe':
-      return recipeDisplayItem(row.recipe, translate);
+      return recipeDisplayItem(row.recipe, translate, saved);
     case 'catalog':
       return catalogDisplayItem(row.hit, translate);
     case 'random':
@@ -196,9 +202,13 @@ function cardContent(row: RecipeRow, translate: Translate): CardContent {
   }
 }
 
-/** The rows as the list shows them, in the language of the caller's `t`. */
+/**
+ * The rows as the list shows them, in the language of the caller's `t`.
+ * `saved` holds the recipes the person saved.
+ */
 export const toDisplayItems = (
   rows: readonly RecipeRow[],
   translate: Translate,
+  saved: ReadonlySet<string>,
 ): DisplayItem[] =>
-  rows.map(row => ({ id: rowKey(row), ...cardContent(row, translate) }));
+  rows.map(row => ({ id: rowKey(row), ...cardContent(row, translate, saved) }));

@@ -6,7 +6,7 @@ import {
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
 import type { HouseholdAlert } from '#domain/dietary';
-import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeData';
+import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeRows';
 import { IngredientTile } from '../IngredientTile';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { money } from '#/test-utils/fixtures/money';
@@ -23,8 +23,8 @@ const ingredient = (
   symbol: string | null,
   overrides: Partial<DisplayIngredient> = {},
 ): DisplayIngredient => ({
-  __typename: 'RecipeIngredient',
   id: 'ingredient-1',
+  recipeId: 'recipe-1',
   name: 'monk fruit extract',
   quantity,
   originalText: null,

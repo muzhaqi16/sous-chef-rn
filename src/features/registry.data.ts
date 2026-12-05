@@ -31,17 +31,7 @@ import { NOTIFICATION_ROW_WRITES } from './notifications/offline/localWrites';
 import { PANTRY_ROW_WRITES } from './pantry/offline/localWrites';
 import { PROFILE_ROW_WRITES } from './profile/offline/localWrites';
 import { RECEIPT_ROW_WRITES } from './receipts/offline/localWrites';
-import {
-  addRecipeToFavoritesWrite,
-  createRecipeWrite,
-  deleteRecipeFolderWrite,
-  deleteRecipeWrite,
-  forkRecipeWrite,
-  RECIPE_ROW_WRITES,
-  removeRecipeFromFavoritesWrite,
-  updateFavoriteRecipeWrite,
-  updateRecipeWrite,
-} from './recipes/offline/localWrites';
+import { RECIPE_ROW_WRITES } from './recipes/offline/localWrites';
 import { LIST_ROW_WRITES } from './shoppingList/offline/localWrites';
 import type { RegisteredBinding } from '#apollo/pendingWrites/types';
 import type {
@@ -57,14 +47,6 @@ export const FEATURE_LOCAL_WRITES: readonly RegisteredBinding[] = [
   addUsualStoreWrite,
   updateUsualStoreWrite,
   removeUsualStoreWrite,
-  createRecipeWrite,
-  forkRecipeWrite,
-  updateRecipeWrite,
-  deleteRecipeWrite,
-  addRecipeToFavoritesWrite,
-  removeRecipeFromFavoritesWrite,
-  updateFavoriteRecipeWrite,
-  deleteRecipeFolderWrite,
 ];
 
 /**

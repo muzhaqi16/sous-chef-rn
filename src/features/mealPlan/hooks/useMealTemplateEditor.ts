@@ -10,6 +10,7 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { alertService } from '#services/alertService';
 import { generateEntityId } from '#utils/generateEntityId';
 import { PlannedRecipe_RecipeFragmentDoc } from '#features/mealPlan/hooks/usePlannedRecipe.generated';
+import { rowFirstNow } from '#entities/recipe/heldRecipes';
 import {
   heldMealTemplate,
   heldTemplateMeal,
@@ -144,12 +145,17 @@ export function useMealTemplateEditor() {
 
   /** Empty when no card of the recipe is held; the row's card fills it later. */
   const readRecipeName = (recipeId: string): string =>
-    client.cache.readFragment({
-      fragment: PlannedRecipe_RecipeFragmentDoc,
-      fragmentName: 'PlannedRecipe_recipe',
-      from: { __typename: 'Recipe', id: recipeId },
-      optimistic: true,
-    })?.name ?? '';
+    rowFirstNow(
+      recipeId,
+      row => row.name,
+      () =>
+        client.cache.readFragment({
+          fragment: PlannedRecipe_RecipeFragmentDoc,
+          fragmentName: 'PlannedRecipe_recipe',
+          from: { __typename: 'Recipe', id: recipeId },
+          optimistic: true,
+        })?.name,
+    ) ?? '';
 
   return {
     createTemplate,

@@ -261,10 +261,10 @@ describe('operations sharing a merged connection field', () => {
 
     // Read through `useFragment` alone.
     expect(canWrite(byName('useHeldStores_store'))).toBe(false);
-    expect(canWrite(byName('SavedRecipeRow_savedRecipe'))).toBe(false);
+    expect(canWrite(byName('useSearchResults_item'))).toBe(false);
     // Written directly, never spread: only the use scan can catch these.
-    expect(canWrite(byName('favorites_savedDetails'))).toBe(true);
-    expect(canWrite(byName('favorites_row'))).toBe(true);
+    expect(canWrite(byName('home_row'))).toBe(true);
+    expect(canWrite(byName('home_membershipRow'))).toBe(true);
     // Spread into an operation; an operation itself.
     expect(canWrite(byName('LoginUser'))).toBe(true);
     expect(canWrite(byName('ResolveShareLink'))).toBe(true);

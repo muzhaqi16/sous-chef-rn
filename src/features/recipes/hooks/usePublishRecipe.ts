@@ -1,7 +1,7 @@
 /**
  * Submit, withdraw or unpublish via `updateRecipe(status)`, an absolute set, so
  * idempotent on replay. Submitting lands in PENDING_REVIEW until a moderator
- * approves, which the device shows until the server answers.
+ * approves, which the row shows at once.
  */
 
 import { useApolloClient } from '@apollo/client/react';
@@ -10,6 +10,7 @@ import { RecipeStatus } from '#graphql/generated/schemaTypes';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { readVersion } from '#apollo/utils/entityWriteChain';
+import { heldRecipe } from '#entities/recipe/heldRecipes';
 import { alertService } from '#services/alertService';
 import { updateRecipeWrite } from '#features/recipes/offline/localWrites';
 
@@ -25,25 +26,23 @@ export function usePublishRecipe() {
     recipeId: string,
     submitted: boolean,
   ): Promise<boolean> => {
-    const entity = { __typename: 'Recipe', id: recipeId };
-    const version = readVersion(client.cache, entity);
+    // The held row's, else what the online answer read.
+    const version =
+      heldRecipe(recipeId)?.version ??
+      readVersion(client.cache, { __typename: 'Recipe', id: recipeId });
     if (version === undefined) {
       alertService.alert(t('labels.error'), t('labels.failedToUpdateRecipe'));
       return false;
     }
 
-    const status = submitted ? RecipeStatus.Published : RecipeStatus.Draft;
+    const input = {
+      id: recipeId,
+      status: submitted ? RecipeStatus.Published : RecipeStatus.Draft,
+      version,
+    };
     const settled = await publish.send(
-      {
-        input: { id: recipeId, status, version },
-        ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-      },
-      {
-        entity,
-        fields: {
-          status: submitted ? RecipeStatus.PendingReview : RecipeStatus.Draft,
-        },
-      },
+      { input, ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
+      { recipe: input },
     );
     return settled.status !== 'failed';
   };

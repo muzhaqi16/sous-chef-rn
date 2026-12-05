@@ -5,26 +5,24 @@ import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { StyleSheet } from 'react-native-unistyles';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { DataStateView } from '#components/organisms/DataStateView';
-import { Loading } from '#components/molecules/Loading';
-import { PaginationFooter } from '#components/atoms/PaginationFooter';
 import { useDataState } from '#hooks/data/useDataState';
+import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
 import { useDeleteRecipe } from '#features/recipes/hooks/useDeleteRecipe';
 import { MyRecipeCard } from '#features/recipes/components/MyRecipeCard';
-import { useRecipeManagement, type MyRecipeNode } from './useRecipeManagement';
+import type { RecipeRow } from '#entities/recipe/recipeRows.generated';
+import { useRecipeManagement } from './useRecipeManagement';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { useFlashListPerformance } from '#hooks/performance/useFlashListPerformance';
 import { useDataReferenceTracker } from '#hooks/performance/useDataReferenceTracker';
-import { useLocalSearch } from '#hooks/search/useLocalSearch';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { recipesTestIDs } from '#features/recipes/testIDs';
-import { SearchIncompleteNotice } from '#features/recipes/components/SearchIncompleteNotice';
 
-const keyExtractor = (item: MyRecipeNode) => item.id;
+const keyExtractor = (item: RecipeRow) => item.id;
 // Every row is the same component, so one recycling pool is correct.
 const getItemType = () => 'item';
 
@@ -35,38 +33,19 @@ export const MyRecipes: React.FC = () => {
   const listInset = useScreenListInset({ belowControls: true });
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Search filters on the device, so a query needs every page.
-  const searchTerm = searchQuery.trim();
   const {
-    state: {
-      recipes: myRecipes,
-      loading,
-      error,
-      hasResult,
-      skipped,
-      hasMore,
-      isLoadingMore,
-      isLoadingRemainingPages,
-      isSearchIncomplete,
-    },
-    actions: { refetch, loadMore, retryRemainingPages },
-  } = useRecipeManagement({
-    loadAllPages: searchTerm.length > 0,
-    filterKey: searchTerm,
-  });
-
-  // Filtered here, never in the cell: a cell returning null keeps its layout
-  // slot and fragment subscription. `name`/`description` are selected on the
-  // query's node for this (recipe.graphql).
-  const filteredRecipes = useLocalSearch(myRecipes, searchQuery, [
-    r => r.name,
-    r => r.description,
-  ]);
+    recipes: filteredRecipes,
+    isEmpty,
+    loading,
+    hasResult,
+    skipped,
+    refetch,
+  } = useRecipeManagement(searchQuery);
 
   // Instrumented like PantryContent/SortableList so this list reports
   // `flashlist_initial_load_ms` and blank-cell episodes instead of being
   // invisible to every metric we have.
-  const flashListRef = useRef<FlashListRef<MyRecipeNode>>(null);
+  const flashListRef = useRef<FlashListRef<RecipeRow>>(null);
   const perfCallbacks = useFlashListPerformance(flashListRef, {
     componentName: 'MyRecipes',
     hasRealContent: filteredRecipes.length > 0,
@@ -78,29 +57,15 @@ export const MyRecipes: React.FC = () => {
     perfCallbacks.onDataReferenceChange,
   );
 
-  const dataState = useDataState({
-    loading,
-    error,
-    hasResult,
-    skipped,
-    isEmpty: myRecipes.length === 0,
-  });
+  const dataState = useDataState({ loading, hasResult, skipped, isEmpty });
+  // A result is every recipe the person wrote, so no match is the answer.
+  const noMatch = useNoMatchCopy(searchQuery.trim(), true);
 
   // A search matching nothing is not an empty library: `isEmpty` reads the
   // UNFILTERED list, so this branch keeps a non-matching query off both a blank
   // list and "create your first recipe".
-  const emptyProps = isSearchIncomplete
-    ? {
-        icon: 'warning-outline',
-        title: t('recipes.searchIncompleteTitle'),
-        description: t('recipes.searchIncompleteDescription'),
-        action: { label: t('labels.retry'), onPress: retryRemainingPages },
-      }
-    : myRecipes.length > 0
-    ? {
-        icon: 'search-outline',
-        title: t('empty.noResultsFor', { query: searchTerm }),
-      }
+  const emptyProps = !isEmpty
+    ? { icon: 'search-outline', title: noMatch.title }
     : {
         icon: 'create-outline',
         title: t('recipes.myRecipesEmptyTitle'),
@@ -121,26 +86,18 @@ export const MyRecipes: React.FC = () => {
     toRecipeEdit({ recipeId: id });
   };
 
-  const handleDeleteRecipe = async (id: string) => {
-    // A refusal has been reported and the recipe still exists server-side, so
-    // a refetch restores the list. A queued removal stands and replays later.
-    const deleted = await deleteRecipe(id);
-    if (!deleted) await refetch();
+  // A refused removal is reported, and its row comes back with it.
+  const handleDeleteRecipe = (id: string) => {
+    void deleteRecipe(id);
   };
 
   const [refreshing, setRefreshing] = useState(false);
   const handleRefresh = () =>
     executeRefreshWithFinally(() => refetch(), setRefreshing);
 
-  const handleEndReached = () => {
-    if (hasMore) {
-      void loadMore();
-    }
-  };
-
-  const renderItem = ({ item }: { item: MyRecipeNode }) => (
+  const renderItem = ({ item }: { item: RecipeRow }) => (
     <MyRecipeCard
-      recipeRef={item}
+      recipe={item}
       onPress={handleItemPress}
       onEdit={handleEditRecipe}
       onDelete={handleDeleteRecipe}
@@ -163,11 +120,7 @@ export const MyRecipes: React.FC = () => {
           />
         }
       >
-        {dataState === 'ready' &&
-        filteredRecipes.length === 0 &&
-        isLoadingRemainingPages ? (
-          <Loading size="small" message={t('recipes.myRecipesSearchingAll')} />
-        ) : dataState !== 'ready' || filteredRecipes.length === 0 ? (
+        {dataState !== 'ready' || filteredRecipes.length === 0 ? (
           <DataStateView
             state={dataState === 'ready' ? 'empty' : dataState}
             onRetry={handleRefresh}
@@ -190,28 +143,6 @@ export const MyRecipes: React.FC = () => {
                 onRefresh={handleRefresh}
               />
             }
-            onEndReached={handleEndReached}
-            ListHeaderComponentStyle={styles.listHeader}
-            ListHeaderComponent={
-              isSearchIncomplete ? (
-                <SearchIncompleteNotice onRetry={retryRemainingPages} />
-              ) : null
-            }
-            ListFooterComponent={
-              isLoadingRemainingPages ? (
-                <Loading
-                  size="small"
-                  message={t('recipes.myRecipesSearchingAll')}
-                  style={styles.loadingRemaining}
-                />
-              ) : (
-                <PaginationFooter
-                  hasMore={hasMore}
-                  isFetchingMore={isLoadingMore}
-                  itemCount={filteredRecipes.length}
-                />
-              )
-            }
             contentContainerStyle={[styles.listContent, listInset]}
             {...FLASHLIST_DEFAULTS.fullScreen}
           />
@@ -222,12 +153,6 @@ export const MyRecipes: React.FC = () => {
 };
 
 const styles = StyleSheet.create(theme => ({
-  listHeader: {
-    paddingBottom: theme.layout.rowGap,
-  },
-  loadingRemaining: {
-    flex: 0,
-  },
   listContent: {
     paddingHorizontal: theme.layout.pageGutter,
   },

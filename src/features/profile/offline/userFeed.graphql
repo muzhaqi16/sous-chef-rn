@@ -1,8 +1,8 @@
 # The account's rows as the local replica holds them, the feed alone filling it:
 # the `User` root with its profile, settings, notification preferences and
 # dietary profile, its restrictions, its brand lists with their entries, its
-# notifications and its dismissed suggestions. Its saved recipes, helpful votes
-# and stores are not read yet.
+# notifications, its saved recipes, its dismissed suggestions and its helpful
+# votes. Its stores are not read yet.
 query UserFeedChanges($input: SyncChangesInput!) {
   syncChanges(input: $input) {
     scope {
@@ -51,8 +51,14 @@ query UserFeedChanges($input: SyncChangesInput!) {
       ... on Notification {
         ...notification_row
       }
+      ... on SavedRecipe {
+        ...savedRecipe_row
+      }
       ... on DismissedSuggestion {
         ...dismissal_row
+      }
+      ... on ReviewHelpful {
+        ...reviewHelpful_row
       }
     }
     removed {
@@ -114,8 +120,14 @@ query UserFeedSnapshot($input: SyncSnapshotInput!) {
       ... on Notification {
         ...notification_row
       }
+      ... on SavedRecipe {
+        ...savedRecipe_row
+      }
       ... on DismissedSuggestion {
         ...dismissal_row
+      }
+      ... on ReviewHelpful {
+        ...reviewHelpful_row
       }
     }
   }

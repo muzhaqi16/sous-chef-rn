@@ -6,10 +6,8 @@ import {
   RecipeCookUsesDocument,
   type MatchRecipeIngredientsToPantryQuery,
 } from '#features/recipes/graphql/recipe.generated';
-import {
-  RecipeIngredientFragmentDoc,
-  type RecipeIngredientFragment,
-} from '#features/recipes/graphql/recipeFragments.generated';
+import type { RecipeIngredientFields } from '#entities/recipe/recipeRows.generated';
+import { useRecipeRows } from './useRecipeRows';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import {
@@ -147,10 +145,8 @@ export interface CookSubstitute {
 
 export interface EditableMatch {
   match: IngredientMatch;
-  /** Materialized RecipeIngredient fragment (id, isOptional, unit, …). The
-   *  match's `ingredient` field is a masked fragment ref; we unmask once
-   *  when building the editable so consumers can read fields directly. */
-  ingredient: RecipeIngredientFragment;
+  /** The recipe's line the match is for, the held row first. */
+  ingredient: RecipeIngredientFields;
   /** The server's pick, as the pantry's row holds it. */
   matchedStack: PantryStackOption | null;
   /** Every stack that could serve the ingredient, the server's pick first. */
@@ -240,6 +236,8 @@ export function useRecipeIngredientMatching(
   const pantryId = useSelectedPantryId();
   const homeId = useSelectedHomeId();
   const client = useApolloClient();
+  // The answers name lines by id: the recipe's own, as its page shows them.
+  const { recipe, lines } = useRecipeRows(recipeId);
   const [editableMatches, setEditableMatches] = useState<EditableMatch[]>([]);
   const [isSheetVisible, setIsSheetVisible] = useState(false);
 
@@ -324,12 +322,13 @@ export function useRecipeIngredientMatching(
         operation: 'Load recipe substitutes error:',
       });
     }
-    const recipe = result?.data?.recipe;
-    if (!recipe || read !== substitutesRead.current) return;
+    const answered = result?.data?.recipe;
+    if (!answered || read !== substitutesRead.current) return;
     // As the cook scales every amount: servings / Recipe.servings.
-    const ratio = recipe.servings > 0 ? servings / recipe.servings : 1;
+    const written = recipe?.servings ?? 0;
+    const ratio = written > 0 ? servings / written : 1;
     const swaps = new Map<string, CookSubstitute[]>();
-    for (const { node } of recipe.ingredientsConnection.edges) {
+    for (const { node } of answered.ingredientsConnection.edges) {
       if (!uncovered.has(node.id)) continue;
       const options = node.substitutes.flatMap(
         option => toCookSubstitute(option, ratio) ?? [],
@@ -419,20 +418,15 @@ export function useRecipeIngredientMatching(
     if (!matches) return 'unavailable';
     if (matches.length === 0) return 'empty';
 
+    const lineOf = new Map(lines.map(line => [line.id, line]));
     const editable: EditableMatch[] = matches
       .map((match): EditableMatch | null => {
-        // The match query spreads RecipeIngredientFragment on `ingredient`, so
-        // a null means the server returned an ingredient missing a fragment
-        // field: surfaced, not silently dropped from the sheet.
-        const ingredient = client.cache.readFragment<RecipeIngredientFragment>({
-          fragment: RecipeIngredientFragmentDoc,
-          fragmentName: 'RecipeIngredientFragment',
-          from: match.ingredient,
-          optimistic: true,
-        });
+        // A line the page does not show (an edit the server has not taken
+        // yet) is surfaced, not drawn from.
+        const ingredient = lineOf.get(match.ingredient.id);
         if (!ingredient) {
           logger.warn(
-            '[useRecipeIngredientMatching] incomplete RecipeIngredient in cache; dropping from matches',
+            '[useRecipeIngredientMatching] a match names a line the recipe does not show; dropping it',
             { recipeId, ingredientId: match.ingredient.id },
           );
           return null;

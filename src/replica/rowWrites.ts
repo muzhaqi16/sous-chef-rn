@@ -20,6 +20,22 @@ import {
   type RowTable,
 } from './rowTables';
 
+/** What names a row in an answer, and the version it is at, without stating it. */
+const KEY_FIELDS: ReadonlySet<string> = new Set([
+  '__typename',
+  'id',
+  'version',
+]);
+
+const statesRow = (row: Readonly<Record<string, unknown>>): boolean =>
+  Object.keys(row).some(field => !KEY_FIELDS.has(field));
+
+/** Whether an answer states every column a row holds. */
+const statesWhole = (
+  table: RowTable<unknown, unknown>,
+  row: Readonly<Record<string, unknown>>,
+): boolean => table.columns.every(column => column.name in row);
+
 /**
  * What a mutator changes rows through: in each table's GraphQL shape, as a
  * document answers it. Every row it touches is shadowed first, so the server's
@@ -248,12 +264,18 @@ export class RowWrites implements LocalEffects {
     const named = answered
       ? this.mutators[answered.operationName]?.removes?.(answered) ?? []
       : [];
+    const landed = this.rowsIn(data);
+    // A row the answer states is the server's, whatever the write took away.
+    const stated = new Set(
+      landed
+        .filter(({ row }) => statesRow(row))
+        .map(({ table, row }) => keyOf(table, row.id)),
+    );
     const removed = uniqueKeys([
       ...named,
       ...[...(this.removedBy.get(id) ?? [])].map(rowKeyOf),
-    ]);
+    ]).filter(key => !stated.has(keyOf(key.table, key.id)));
     const next = this.writes.filter(write => write.id !== id);
-    const landed = this.rowsIn(data);
     this.store.transaction(tx => {
       this.landRows(tx, landed, [], sentAt);
       this.landRows(tx, [], removed);
@@ -410,24 +432,60 @@ export class RowWrites implements LocalEffects {
     );
   }
 
-  /** The table rows an answer carries, wherever they sit in it. */
+  /** Whether a pending write has touched the row, a new one included. */
+  private written(table: string, id: string): boolean {
+    return (
+      this.store.read(
+        'SELECT id FROM row_shadow WHERE table_name = ? AND id = ?',
+        [table, id],
+      ).length > 0
+    );
+  }
+
+  /**
+   * The table rows an answer states, wherever they sit in it; one naming only
+   * its key, as a removal's does, states nothing, and its version alone only
+   * moves a held row. A row's column holds its own copy of what it names: that
+   * copy lands over the server's row held, and never makes one, which only its
+   * own scope's feed does. A table held only where reached gets a row stated
+   * whole, as a copy a fork makes, or one a write made; some of its columns,
+   * such as a recipe's counts, only move a row held.
+   */
   private rowsIn(data: unknown): ServerRow[] {
     const found: ServerRow[] = [];
-    const visit = (value: unknown) => {
+    const visit = (value: unknown, inCopy: boolean) => {
       if (Array.isArray(value)) {
-        value.forEach(visit);
+        value.forEach(entry => visit(entry, inCopy));
         return;
       }
       if (!isRecord(value)) return;
       const { __typename: typename, id } = value;
       const table =
         typeof typename === 'string' ? this.byTypename.get(typename) : null;
-      if (table && typeof id === 'string') {
+      if (!table || typeof id !== 'string') {
+        Object.values(value).forEach(entry => visit(entry, inCopy));
+        return;
+      }
+      // Its version alone, as its key alone, makes no row.
+      const states = statesRow(value);
+      const makes =
+        states &&
+        !inCopy &&
+        (!table.partial ||
+          statesWhole(table, value) ||
+          this.written(table.name, id));
+      const lands =
+        makes ||
+        ((states || 'version' in value) && this.holdsServerRow(table.name, id));
+      if (lands) {
         found.push({ table: table.name, row: { ...value, id } });
       }
-      Object.values(value).forEach(visit);
+      const columns = new Set(table.columns.map(column => column.name));
+      for (const [field, entry] of Object.entries(value)) {
+        visit(entry, inCopy || columns.has(field));
+      }
     };
-    visit(data);
+    visit(data, false);
     return found;
   }
 

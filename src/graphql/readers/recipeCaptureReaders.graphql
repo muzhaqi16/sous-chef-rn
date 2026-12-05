@@ -55,7 +55,6 @@ fragment RecipeCaptureReaders on RecipeCapture {
   }
   recipe {
     id
-    name
     version
   }
   source

@@ -71,6 +71,7 @@ describe('a keyed write', () => {
     expect(keyedNames).toEqual([
       'UpdateBrandList',
       'UpdatePantryItem',
+      'UpdateRecipeReview',
       'UpdateShoppingListItem',
     ]);
   });

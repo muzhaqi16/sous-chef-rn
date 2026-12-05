@@ -3,11 +3,9 @@ import { makeCache } from '#apollo/cache';
 import {
   createAddToParentConnectionUpdater,
   createRemoveFromParentConnectionUpdater,
-  createRemoveFromMeConnectionUpdater,
   skipUnmatchedFilterVariants,
   safeEvict,
   safeEvictMany,
-  adoptServerEntityId,
 } from '../cacheUpdaters';
 import { logger } from '#utils/environment';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
@@ -111,21 +109,21 @@ describe('createAddToParentConnectionUpdater', () => {
   // written into every filtered variant.
   it('skips variants the caller opts out of', () => {
     const add = createAddToParentConnectionUpdater(
-      'User',
-      'savedRecipesConnection',
-      'SavedRecipe',
+      'Home',
+      'invitesConnection',
+      'HomeInvite',
     );
     const seen: string[] = [];
     const modifyMock = jest.fn(({ fields }) => {
-      // Two cached variants: unfiltered, and one filtered to DINNER.
+      // Two cached variants: unfiltered, and one filtered to PENDING.
       for (const storeFieldName of [
-        'savedRecipesConnection',
-        'savedRecipesConnection({"filters":{"mealType":"DINNER"}})',
+        'invitesConnection',
+        'invitesConnection({"status":"PENDING"})',
       ]) {
         const before = { edges: [], totalCount: 0 };
-        const after = fields.savedRecipesConnection(before, {
+        const after = fields.invitesConnection(before, {
           readField: () => undefined,
-          toReference: () => ({ __ref: 'SavedRecipe:s1' }),
+          toReference: () => ({ __ref: 'HomeInvite:i1' }),
           canRead: () => false,
           storeFieldName,
         });
@@ -134,20 +132,20 @@ describe('createAddToParentConnectionUpdater', () => {
       return true;
     });
     const cache = {
-      identify: () => 'User:me',
+      identify: () => 'Home:h1',
       modify: modifyMock,
     } as unknown as Parameters<typeof add>[0];
 
     add(
       cache,
-      'me',
-      { __typename: 'SavedRecipe', id: 's1' },
+      'h1',
+      { __typename: 'HomeInvite', id: 'i1' },
       {
-        skipStoreField: name => name.includes('DINNER'),
+        skipStoreField: name => name.includes('PENDING'),
       },
     );
 
-    expect(seen).toEqual(['savedRecipesConnection']);
+    expect(seen).toEqual(['invitesConnection']);
   });
 
   beforeEach(() => {
@@ -764,47 +762,6 @@ describe('direct cache helpers', () => {
       ).not.toThrow();
     });
   });
-
-  describe('adoptServerEntityId', () => {
-    it('evicts the client-id row when the server resolved to a different one', () => {
-      const cache = makeCache();
-      seedLocation(cache, 'client-1');
-      seedLocation(cache, 'server-1');
-
-      adoptServerEntityId(cache, 'StorageLocation', 'server-1', 'client-1');
-
-      const extract = cache.extract();
-      expect(extract).not.toHaveProperty('StorageLocation:client-1');
-      expect(extract).toHaveProperty('StorageLocation:server-1');
-    });
-
-    it('keeps the row when the server echoed the client id back', () => {
-      const cache = makeCache();
-      seedLocation(cache, 'client-1');
-
-      adoptServerEntityId(cache, 'StorageLocation', 'client-1', 'client-1');
-
-      expect(cache.extract()).toHaveProperty('StorageLocation:client-1');
-    });
-
-    it('keeps the row when no client id was minted', () => {
-      const cache = makeCache();
-      seedLocation(cache, 'server-1');
-
-      adoptServerEntityId(cache, 'StorageLocation', 'server-1', null);
-
-      expect(cache.extract()).toHaveProperty('StorageLocation:server-1');
-    });
-
-    it('keeps the minted row when the answer names none', () => {
-      const cache = makeCache();
-      seedLocation(cache, 'client-1');
-
-      adoptServerEntityId(cache, 'StorageLocation', undefined, 'client-1');
-
-      expect(cache.extract()).toHaveProperty('StorageLocation:client-1');
-    });
-  });
 });
 
 /**
@@ -860,8 +817,9 @@ describe('an evicting removal', () => {
       },
     });
 
-    createRemoveFromMeConnectionUpdater('homesConnection', 'Home')(
+    createRemoveFromParentConnectionUpdater('User', 'homesConnection', 'Home')(
       cache,
+      'user-1',
       'home-2',
       { evictItem: true },
     );
