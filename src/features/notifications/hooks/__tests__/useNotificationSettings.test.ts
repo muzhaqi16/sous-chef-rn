@@ -84,13 +84,14 @@ function withPrefs(prefs: StoredPreferences | null) {
 function updatedPrefs(
   patch: Partial<typeof mockPreferencesData>,
 ): MockDataFor<typeof UpdateNotificationPreferencesDocument> {
+  const notificationPreferences = { ...mockPreferencesData, ...patch };
   return {
     updateNotificationPreferences: {
       __typename: 'UpdateNotificationPreferencesPayload',
       notificationPreferences: {
-        ...mockPreferencesData,
+        ...notificationPreferences,
         userId: 'user-1',
-        ...patch,
+        user: { id: 'user-1', notificationPreferences },
       },
     },
   };

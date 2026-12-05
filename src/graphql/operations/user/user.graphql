@@ -31,6 +31,11 @@ mutation UpdateNotificationPreferences(
         quietHoursStart
         quietHoursEnd
         quietHoursTimezone
+        # The account's row, which the preferences write lands on.
+        user {
+          id
+          ...account_row
+        }
       }
     }
     ... on Error {

@@ -63,7 +63,7 @@ export const updateDietaryProfileWrite = defineRowWrite(
   UpdateDietaryProfileDocument,
   {
     ...accountRowOrder,
-    rows: accountPartMutator('dietaryProfile', { answerStatesRow: true }),
+    rows: accountPartMutator('dietaryProfile'),
     // A religious diet screens what is suggested.
     apollo: {
       online: {

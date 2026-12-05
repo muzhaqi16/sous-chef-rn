@@ -259,6 +259,13 @@ describe('the profile photo screen', () => {
             userProfile: {
               id: 'profile-1',
               avatar: 'https://cdn.example/avatars/user-1.jpg',
+              user: {
+                id: 'user-1',
+                profile: {
+                  id: 'profile-1',
+                  avatar: 'https://cdn.example/avatars/user-1.jpg',
+                },
+              },
             },
           },
         },

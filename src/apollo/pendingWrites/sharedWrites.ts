@@ -26,7 +26,7 @@ export const updateUserPreferencesWrite = defineRowWrite(
   UpdateUserPreferencesDocument,
   {
     ...accountRowOrder,
-    rows: accountPartMutator('settings', { answerStatesRow: true }),
+    rows: accountPartMutator('settings'),
     // A picker's answers in the old unit system are Apollo's.
     apollo: {
       online: {
@@ -41,9 +41,7 @@ export const updateNotificationPreferencesWrite = defineRowWrite(
   UpdateNotificationPreferencesDocument,
   {
     ...accountRowOrder,
-    rows: accountPartMutator('notificationPreferences', {
-      answerStatesRow: false,
-    }),
+    rows: accountPartMutator('notificationPreferences'),
   },
 );
 export const completeOnboardingWrite = defineRowWrite(
@@ -54,7 +52,7 @@ export const updateUserProfileWrite = defineRowWrite(
   UpdateUserProfileDocument,
   {
     ...accountRowOrder,
-    rows: accountPartMutator('profile', { answerStatesRow: false }),
+    rows: accountPartMutator('profile'),
   },
 );
 

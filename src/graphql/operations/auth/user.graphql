@@ -40,6 +40,11 @@ mutation UpdateUserProfile($input: UpdateProfileInput!) {
         gender
         profileVisibility
         createdAt
+        # The account's row, which the profile write lands on.
+        user {
+          id
+          ...account_row
+        }
       }
     }
     ... on Error {

@@ -36,39 +36,16 @@ function withFields<P extends AccountPart>(
 
 /**
  * A write of one part of the account's row, which shows its fields at once.
- * Where the answer cannot state the `User` row, the part as shown is written
- * as the server's once it accepts the write.
+ * Every such answer states the `User` row, so the server's row lands from it.
  */
 export function accountPartMutator<P extends AccountPart>(
   part: P,
-  { answerStatesRow }: { answerStatesRow: boolean },
 ): RowMutator<AccountPartInputs<P>> {
-  const patched = (
-    read: Pick<Parameters<RowMutator['apply']>[0], 'read'>,
-    { userId, fields }: AccountPartInputs<P>,
-  ) => {
-    const held = userId ? read.read(ACCOUNT_TABLE, userId) : null;
-    return held && userId
-      ? { userId, patch: withFields(held, part, fields) }
-      : null;
-  };
   return {
-    apply: (edit, { inputs }) => {
-      const found = patched(edit, inputs);
-      if (found?.patch) edit.patch(ACCOUNT_TABLE, found.userId, found.patch);
+    apply: (edit, { inputs: { userId, fields } }) => {
+      const held = userId ? edit.read(ACCOUNT_TABLE, userId) : null;
+      const patch = held && userId ? withFields(held, part, fields) : null;
+      if (userId && patch) edit.patch(ACCOUNT_TABLE, userId, patch);
     },
-    commit: answerStatesRow
-      ? undefined
-      : (read, { inputs }) => {
-          const found = patched(read, inputs);
-          return found?.patch
-            ? [
-                {
-                  table: ACCOUNT_TABLE.name,
-                  row: { id: found.userId, ...found.patch },
-                },
-              ]
-            : [];
-        },
   };
 }

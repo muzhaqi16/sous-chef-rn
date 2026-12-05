@@ -11,6 +11,7 @@ import {
   dropReplicaForSeeds,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
+import { heldAccountRow } from '#entities/user/accountRow';
 import type { AccountFields } from '#entities/user/accountRows.generated';
 import { operationLog } from '#/test-utils/operationLog';
 import { isRecord } from '#utils/isRecord';
@@ -125,6 +126,25 @@ describe('personal information', () => {
     await log.requested(UpdateUserProfileDocument);
 
     expect(inputOf(update.fired[0] ?? {})).toMatchObject(sent);
+  });
+
+  it('ends on the name the server stored', async () => {
+    const stored = { ...PROFILE, firstName: 'Annie' };
+    const update = recordMock(UpdateUserProfileDocument, {
+      data: {
+        updateProfile: {
+          __typename: 'UpdateProfilePayload',
+          userProfile: { ...stored, user: { id: ME, profile: stored } },
+        },
+      },
+    });
+    await openInfo({ answers: [update] });
+
+    await saveRow('firstName', '  Annie ');
+    await log.landed(UpdateUserProfileDocument);
+    await act(async () => undefined);
+
+    expect(heldAccountRow(ME)?.profile?.firstName).toBe('Annie');
   });
 
   it('sends no visibility it does not know', async () => {
