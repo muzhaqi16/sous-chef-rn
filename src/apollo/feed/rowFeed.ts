@@ -106,18 +106,22 @@ export function heldIn(
   });
 }
 
-/** The rows of `landing` the device holds no copy of, a pending write's shadow included. */
-function unheld(store: RowStore, landing: readonly ServerRow[]): RowKey[] {
-  return landing.flatMap(({ table, row: { id } }) =>
+/** Whether the device holds a copy of the row, a pending write's shadow included. */
+function isHeld(store: RowStore, { table, id }: RowKey): boolean {
+  return (
     store.read(`SELECT id FROM ${table} WHERE id = ?`, [id]).length > 0 ||
     store.read('SELECT id FROM row_shadow WHERE table_name = ? AND id = ?', [
       table,
       id,
     ]).length > 0
-      ? []
-      : [{ table, id }],
   );
 }
+
+/** The rows of `landing` the device holds no copy of. */
+const unheld = (store: RowStore, landing: readonly ServerRow[]): RowKey[] =>
+  landing.flatMap(({ table, row: { id } }) =>
+    isHeld(store, { table, id }) ? [] : [{ table, id }],
+  );
 
 function pageOf(
   spec: RowFeedSpec,
@@ -251,6 +255,8 @@ function rowFeedAdapter(
 
     isOnScreen: id => spec.isOnScreen(id),
 
+    holds: id => spec.rowsOf(store, id).some(key => isHeld(store, key)),
+
     reached: ids => {
       store.transaction(tx => writeReach(tx, spec.kind, ids));
     },
@@ -280,6 +286,7 @@ export function feedOnReplicaOnly(spec: RowFeedSpec): FeedAdapter {
     snapshot: async (client, id) =>
       (await current()?.snapshot(client, id)) ?? unopened,
     evict: id => current()?.evict(id),
+    holds: id => current()?.holds(id) ?? false,
     isOnScreen: id => spec.isOnScreen(id),
     reached: ids => current()?.reached?.(ids),
     replica: { kind: spec.kind, tables: spec.tables },

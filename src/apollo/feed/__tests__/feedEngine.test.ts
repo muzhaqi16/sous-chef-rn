@@ -30,12 +30,14 @@ import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/s
 import { listFeedOnStore } from '#features/shoppingList/offline/listRowFeed';
 import { useStore } from '#store';
 import { heldLineIds } from '#/test-utils/fixtures/shoppingListFixtures';
+import { landListSeed } from '#/test-utils/apolloMockProvider';
 import {
   dropReplicaForSeeds,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 import type { FeedPokesSubscription } from '../feed.generated';
 import { FeedEngine } from '../feedEngine';
+import type { ReachChange } from '../types';
 import {
   clearPositions,
   heldScopes,
@@ -784,6 +786,156 @@ describe('a signal', () => {
     await run(() => engine.receivePoke(poke(SyncPokeKind.ScopeChanged, 'any')));
 
     expect(scopes).toHaveBeenCalledTimes(3);
+  });
+});
+
+// sync/reach-announcements: only a change made on another device, while the
+// app is connected, is announced.
+describe('what a change of reach announces', () => {
+  const reachChanged = (
+    originDeviceId: string | null,
+  ): FeedPokesSubscription['mySyncPokes'] => ({
+    __typename: 'SyncPoke',
+    kind: SyncPokeKind.ReachChanged,
+    scope: null,
+    originDeviceId,
+    originOperationId: null,
+    work: null,
+  });
+
+  let reach: { id: string; cursor: string }[];
+  let announced: ReachChange[];
+
+  // A scope with no position is read in full, as the API asks.
+  const server = (scopes: Server['scopes'] = () => listed(reach)) => ({
+    scopes,
+    pull: () =>
+      pulled([
+        page(LIST, { status: SyncPageStatus.ResyncRequired, cursor: null }),
+      ]),
+    snapshot: () => wholeList([], { cursor: 'kept' }),
+  });
+
+  beforeEach(() => {
+    reach = [];
+    announced = [];
+    mockClient = clientOver(server());
+    engine.onReachChanged(change => announced.push(change));
+  });
+
+  const changedBy = (origin: string | null) =>
+    run(() => engine.receivePoke(reachChanged(origin)));
+
+  it('announces a list its owner added the person to', async () => {
+    await run();
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await changedBy(null);
+
+    expect(announced).toEqual([
+      { gained: [{ id: LIST, kind: KIND }], dropped: [] },
+    ]);
+    expect(positionOf(LIST)?.cursor).toBe('kept');
+  });
+
+  it('announces nothing for an invitation accepted on this device', async () => {
+    await run();
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await changedBy('this-device');
+
+    expect(announced).toEqual([]);
+    expect(positionOf(LIST)?.cursor).toBe('kept');
+  });
+
+  it('announces a list its owner removed the person from, and drops it', async () => {
+    hold(LIST, 'c');
+    reach = [{ id: LIST, cursor: 'c' }];
+    await run();
+
+    reach = [];
+    await changedBy(null);
+
+    expect(announced).toEqual([
+      { gained: [], dropped: [{ id: LIST, kind: KIND }] },
+    ]);
+    expect(positionOf(LIST)).toBeUndefined();
+  });
+
+  it('announces a list left on another of the person’s devices', async () => {
+    hold(LIST, 'c');
+    reach = [{ id: LIST, cursor: 'c' }];
+    await run();
+
+    reach = [];
+    await changedBy('tablet');
+
+    expect(announced).toEqual([
+      { gained: [], dropped: [{ id: LIST, kind: KIND }] },
+    ]);
+  });
+
+  it('drops a list left on this device without announcing it', async () => {
+    hold(LIST, 'c');
+    reach = [{ id: LIST, cursor: 'c' }];
+    await run();
+
+    reach = [];
+    await changedBy('this-device');
+
+    expect(announced).toEqual([]);
+    expect(positionOf(LIST)).toBeUndefined();
+  });
+
+  it('announces nothing it finds signing in or opening the app', async () => {
+    hold('left-while-closed', 'c');
+    reach = [{ id: LIST, cursor: 'c' }];
+
+    await run();
+
+    expect(announced).toEqual([]);
+    expect(positionOf(LIST)?.cursor).toBe('kept');
+    expect(positionOf('left-while-closed')).toBeUndefined();
+  });
+
+  it('announces nothing a reconnect finds', async () => {
+    await run();
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await run(() => engine.catchUp());
+
+    expect(announced).toEqual([]);
+  });
+
+  // Its rows are on the device before the server has read it to it.
+  it('does not announce a list this device created as one gained', async () => {
+    await run();
+    landListSeed({ __typename: 'ShoppingList', id: LIST });
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await changedBy('tablet');
+
+    expect(announced).toEqual([]);
+  });
+
+  it('announces a change whose first read failed once it is read', async () => {
+    await run();
+    let answers = 0;
+    mockClient = clientOver(
+      server(() => {
+        answers += 1;
+        return answers === 1 ? fault() : listed(reach);
+      }),
+    );
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await changedBy(null);
+    expect(announced).toEqual([]);
+    await run(() => engine.catchUp());
+
+    expect(announced).toEqual([
+      { gained: [{ id: LIST, kind: KIND }], dropped: [] },
+    ]);
   });
 });
 

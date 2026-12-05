@@ -24,7 +24,7 @@ import {
   positionOf,
 } from '#replica/feedPositions';
 import { adapterOfKind, FEED_ADAPTERS } from './feedRegistry';
-import type { FeedAdapter, FeedPage } from './types';
+import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
 
 /** The API refuses a pull naming more; `offlineLimits` states it once on production. */
 const MAX_SCOPES_PER_PULL = 25;
@@ -58,6 +58,11 @@ export class FeedEngine {
   private kinds: SyncScopeKind[] = [];
   private draining = false;
   private scopesOwed = false;
+  /** The owed read of the reach answers a change made on another device. */
+  private announceOwed = false;
+  /** This session has read the reach once: what it held before is known. */
+  private reachRead = false;
+  private readonly reachListeners = new Set<(change: ReachChange) => void>();
   private readonly owed = new Map<string, string>();
   /** Owed scopes a poke named, until a pull answers them. */
   private readonly poked = new Set<string>();
@@ -84,6 +89,8 @@ export class FeedEngine {
     this.enabled = false;
     this.session += 1;
     this.scopesOwed = false;
+    this.announceOwed = false;
+    this.reachRead = false;
     this.owed.clear();
     this.poked.clear();
     this.fullReadsOwed.clear();
@@ -91,17 +98,32 @@ export class FeedEngine {
     clearTimeout(this.wakeTimer);
   }
 
-  /** On a connection or a change of reach: re-reads what the person reaches. */
-  catchUp(): void {
+  /**
+   * On a connection or a change of reach: re-reads what the person reaches.
+   * With `announce`, the scopes it gains and drops are reported.
+   */
+  catchUp({ announce = false }: { announce?: boolean } = {}): void {
     if (!this.enabled) return;
     this.scopesOwed = true;
+    if (announce) this.announceOwed = true;
     this.drain();
+  }
+
+  /** Told the scopes each announced read gained and dropped. */
+  onReachChanged(listener: (change: ReachChange) => void): () => void {
+    this.reachListeners.add(listener);
+    return () => {
+      this.reachListeners.delete(listener);
+    };
   }
 
   receivePoke({ kind, scope, originDeviceId }: Poke): void {
     if (!this.enabled) return;
     if (kind === SyncPokeKind.ReachChanged) {
-      this.catchUp();
+      // The origin is null when someone else acted, and names the device
+      // when the person did.
+      const own = !!originDeviceId && originDeviceId === getDeviceId();
+      this.catchUp({ announce: !own });
       return;
     }
     if (!scope || !this.adapterFor(scope.kind)) return;
@@ -216,12 +238,18 @@ export class FeedEngine {
     let hasNextPage = true;
     // Taken up before asking: a change of reach during the read asks again.
     this.scopesOwed = false;
+    const announces = this.announceOwed;
+    this.announceOwed = false;
+    const owedAgain = () => {
+      this.scopesOwed = true;
+      if (announces) this.announceOwed = true;
+    };
     while (hasNextPage) {
       const { data, error }: Awaited<ReturnType<typeof readScopesPage>> =
         await readScopesPage(client, after, this.kinds);
       if (!this.isCurrent(session)) return false;
       if (error || !data) {
-        this.scopesOwed = true;
+        owedAgain();
         this.paceAfter(error);
         return false;
       }
@@ -231,12 +259,19 @@ export class FeedEngine {
       ({ hasNextPage } = data.syncScopes.pageInfo);
       after = data.syncScopes.pageInfo.endCursor ?? null;
       if (hasNextPage && !after) {
-        this.scopesOwed = true;
+        owedAgain();
         return false;
       }
     }
 
-    this.evictMissing(reached);
+    // A launch, a sign-in or a reconnect catches up silently.
+    const reports = announces && this.reachRead;
+    this.reachRead = true;
+    const gained = reports ? this.unheld(reached) : [];
+    const dropped = this.evictMissing(reached);
+    if (reports && (gained.length > 0 || dropped.length > 0)) {
+      for (const listener of this.reachListeners) listener({ gained, dropped });
+    }
     for (const kind of this.kinds) {
       // A reached scope's kind is the feed's string.
       const named: string = kind;
@@ -254,19 +289,28 @@ export class FeedEngine {
     return true;
   }
 
-  private evictMissing(reached: ReadonlyMap<string, unknown>): void {
-    const gone = [...heldScopes()].filter(([id, { kind }]) => {
+  /** Reached scopes the device holds nothing of. */
+  private unheld(
+    reached: ReadonlyMap<string, { kind: string }>,
+  ): ReachedScope[] {
+    return [...reached].flatMap(([id, { kind }]) => {
       const adapter = this.adapterFor(kind);
-      return (
-        !reached.has(id) &&
-        adapter !== undefined &&
-        !queueStore.holdsCreateFor(id)
-      );
+      return adapter && positionOf(id) === undefined && !adapter.holds(id)
+        ? [{ id, kind }]
+        : [];
     });
-    for (const [id, { kind }] of gone) {
+  }
+
+  /** Removes the held scopes the read did not reach, and names them. */
+  private evictMissing(reached: ReadonlyMap<string, unknown>): ReachedScope[] {
+    const gone = [...heldScopes()].flatMap(([id, { kind }]) => {
       const adapter = this.adapterFor(kind);
-      if (adapter) this.evict(adapter, id);
-    }
+      return !reached.has(id) && adapter && !queueStore.holdsCreateFor(id)
+        ? [{ id, kind, adapter }]
+        : [];
+    });
+    for (const { id, adapter } of gone) this.evict(adapter, id);
+    return gone.map(({ id, kind }) => ({ id, kind }));
   }
 
   private evict(adapter: FeedAdapter, id: string): void {

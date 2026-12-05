@@ -57,10 +57,24 @@ export interface FeedAdapter {
   ): Promise<FeedAnswer<FeedSnapshot>>;
   /** Removes the scope's rows and position from the device. */
   evict(scopeId: string): void;
+  /** Whether the device holds any of the scope's rows, its own creates included. */
+  holds(scopeId: string): boolean;
   /** The scope on screen, which reads in full ahead of the rest. */
   isOnScreen(scopeId: string): boolean;
   /** The kind's tables and mutators where the local replica holds it. */
   readonly replica?: ReplicaScope;
   /** Each read of the whole reach: the scopes of this kind the person reaches. */
   reached?(scopeIds: readonly string[]): void;
+}
+
+/** A scope the person reaches, by its id and the feed's name for its kind. */
+export interface ReachedScope {
+  readonly id: string;
+  readonly kind: string;
+}
+
+/** What a reach change made on another device brought and took away. */
+export interface ReachChange {
+  readonly gained: readonly ReachedScope[];
+  readonly dropped: readonly ReachedScope[];
 }

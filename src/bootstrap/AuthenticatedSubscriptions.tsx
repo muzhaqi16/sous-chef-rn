@@ -3,6 +3,7 @@ import { useChangeFeed } from '#hooks/subscriptions/useChangeFeed';
 import { useDeviceTimezoneSync } from '#features/notifications/hooks/useDeviceTimezoneSync';
 import { useMarkPushOpenedRead } from '#features/notifications/hooks/useMarkPushOpenedRead';
 import { useAccountCurrencySync } from '#features/profile/hooks/useAccountCurrencySync';
+import { useReachAnnouncements } from '#features/profile/hooks/useReachAnnouncements';
 import { useServerFeatureFlagsRead } from '#hooks/settings/useFeatureFlag';
 
 interface AuthenticatedSubscriptionsProps {
@@ -18,6 +19,7 @@ export const AuthenticatedSubscriptions: React.FC<
   AuthenticatedSubscriptionsProps
 > = ({ userId }) => {
   useChangeFeed(userId);
+  useReachAnnouncements();
 
   // Not subscriptions, but they need the same app-wide authenticated mount: a
   // traveller has no reason to open a settings screen, and a currency changed

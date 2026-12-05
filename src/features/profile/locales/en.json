@@ -229,9 +229,9 @@
     "dateOfBirthPlaceholder": "e.g. 1990-01-15"
   },
   "accountEvents": {
-    "removedFromHome": "You were removed from a home",
+    "homeNoLongerShared": "A home is no longer shared with you",
     "addedToHome": "You were added to a new home",
-    "removedFromShoppingList": "You were removed from a shopping list",
+    "shoppingListNoLongerShared": "A shopping list is no longer shared with you",
     "addedToShoppingList": "You were added to a shopping list",
     "accountBanned": "Your account has been banned",
     "accountSuspended": "Your account has been suspended",

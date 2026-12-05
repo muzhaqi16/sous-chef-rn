@@ -588,7 +588,9 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
   // answered — while a memo changes only what it costs. Sound now that
   // completion is deterministic: the same inputs could not produce a different
   // result anyway. `recordMock` records variables in `request.variables`, not
-  // here, so nothing observable is skipped on a hit.
+  // here, so nothing observable is skipped on a hit. A result function can
+  // answer the same variables differently over a test, so its data is part of
+  // the key.
   const memo = new Map<string, unknown>();
   return {
     ...mock,
@@ -597,7 +599,7 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
       if (!resolved || !('data' in resolved) || resolved.data === undefined) {
         return resolved;
       }
-      const key = variablesKey(vars);
+      const key = `${variablesKey(vars)}|${JSON.stringify(resolved.data)}`;
       if (!memo.has(key)) {
         memo.set(
           key,
