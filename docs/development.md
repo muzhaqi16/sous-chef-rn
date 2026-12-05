@@ -302,7 +302,7 @@ code relies on.
    `await Promise.resolve()` doesn't flush Apollo's microtask chain.
 
 4. **Schema-driven `mocks` for deep selections.** Queries with 3-4 levels of
-   fragment spreads (`GetMealPlan`, etc.) are impractical to mock literally —
+   fragment spreads (`MealPlanFigures`, etc.) are impractical to mock literally —
    use `{ mocks: { Query: () => ({ mealPlan: { id: 'mp1' } }) } }` and let
    `@graphql-tools/mock` fill the rest.
 
