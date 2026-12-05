@@ -8385,7 +8385,7 @@ type MealPlanItem {
   """Free text about the meal; null when none"""
   notes: String
   """
-  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one or one unpublished that is not theirs
+  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one or one unpublished that is not theirs. When it is published, unpublished or deleted, the meal is recorded again in its scope.
   """
   recipe: Recipe
   """
@@ -8644,7 +8644,7 @@ type MealTemplateItem {
   """Free text about the meal; null when none"""
   notes: String
   """
-  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one or one unpublished that is not theirs
+  The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one or one unpublished that is not theirs. When it is published, unpublished or deleted, the meal is recorded again in its scope.
   """
   recipe: Recipe
   """
@@ -13834,6 +13834,14 @@ type Query {
     recipeId: ID!
   ): CookingLogConnection!
   """
+  A review by id, read as its recipe reads by id: null when no review has
+  that id, or its recipe is deleted or one the caller cannot see.
+  """
+  recipeReview(
+    """The id of the RecipeReview to read"""
+    id: ID!
+  ): RecipeReview
+  """
   Recipes the caller could cook from what the pantries in scope hold: that
   home's with homeId, else every pantry the caller may view. Published
   recipes anyone can discover, and the caller's own and saved ones, come
@@ -18858,7 +18866,7 @@ input ToggleReviewHelpfulInput {
   """The review to vote on; one the caller wrote is refused"""
   id: ID!
   """
-  A CUID2 minted per write for an offline queue: a resend under a spent key writes nothing, so it never undoes a later write
+  A CUID2 minted per write for an offline queue: a resend under a spent key writes nothing and answers the vote as it stands with converged true, so it never undoes a later write
   """
   idempotencyKey: ID
   """
@@ -18869,6 +18877,11 @@ input ToggleReviewHelpfulInput {
 
 """What the toggleReviewHelpful mutation returns when it succeeds"""
 type ToggleReviewHelpfulPayload {
+  """
+  True when this call wrote nothing: a resend under a key already spent, or a
+  vote already holding the value sent. The vote is read as it stands.
+  """
+  converged: Boolean!
   """The caller's vote on the review, as it stands"""
   reviewHelpful: ReviewHelpful!
 }
