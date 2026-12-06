@@ -5,6 +5,7 @@ it first, then follow the links into the deep dives.
 
 - [The shape of the app](#the-shape-of-the-app)
 - [Layers](#layers)
+- [Dependency rule](#dependency-rule)
 - [Feature modules](#feature-modules)
 - [State: three systems, one rule](#state-three-systems-one-rule)
 - [The data layer](#the-data-layer)
@@ -177,6 +178,76 @@ created later hydrates as it registers.
 The `screen` service is hooks rather than an object to call: a screen calls a
 data hook in its own body, above anything a context provider in it could wrap,
 so the host supplies the hooks themselves. `#platform/screen` exports them.
+
+---
+
+## Dependency rule
+
+Storage, the API and every library are details behind the app's own types, so
+replacing one (SQLite, Apollo, GraphQL for REST, Zustand), or reusing the code
+against another API, changes the data layer and not the screens, hooks, rules or
+tests. It is the dependency rule of Clean Architecture and of ports and
+adapters, applied to the folders the app already has. It is a second axis beside
+core and mobile: a file has a place on both.
+
+```
+presentation  -->  hooks (view models)  -->  domain  <--  data layer
+                                                              |
+                                          replica, Drizzle, Apollo, MMKV, generated types
+```
+
+### Where each folder sits
+
+| Folder | Role | May import |
+|---|---|---|
+| a feature's or entity's `domain/`, `src/domain/` | domain: the app's types and pure rules | domain only; no React, React Native, Apollo, `#graphql`, generated file, replica, Drizzle or Zustand |
+| `screens/`, `components/`, `ui/`, `context/`, `src/components/` | presentation | domain types, its feature's hooks, other features' public API, the kit, named store hooks |
+| `hooks/`, `src/hooks/` (not `src/hooks/data/`), a `use*.ts` beside a component | view models | domain, data modules, presentation-side libraries; Apollo for an online-only read until that read moves |
+| `offline/`, `cache/`, `graphql/`, `src/entities/<entity>/` (its data module and generated files), `src/hooks/data/`, `src/replica/`, `src/apollo/` | data layer | anything |
+| `store/`, `src/store/` | app state | as § State says |
+| `utils/`, `locales/` | unchanged | as today |
+
+- **An entity's data module** is `src/entities/<entity>/<entity>Data.ts`. It
+  exports read hooks under the app's names (`usePantryItem(id)`) and the
+  commands that write the entity, and maps generated row and GraphQL types to
+  the domain's. A feature-only read lives in the feature's `offline/`.
+- **A domain type is written by the app**, under the app's name, matching the
+  API's only where the two coincide (the signed-in `User` is `Account`). It is a
+  structural subset of what the data layer holds, with no `version`,
+  `__typename` or copied-out column. A row satisfies it as it is, so a component
+  can switch to the domain type before its callers do, and the mapper is an
+  identity the compiler checks wherever the shapes match.
+- **A write takes ids and values.** The data layer reads the `version` lock when
+  it sends. A write that must catch a change made while the person looked
+  (stock check, recipe form) takes an opaque token from `see(id)`, taken when
+  the person looks.
+- **Tests check behaviour**: what the person sees, what a hook returns, or what
+  the server received, over the in-memory replica and a fake server. A cache or
+  store is asserted only in its own data-layer tests.
+
+### Getting there
+
+The rule arrived after most of the code, so the code reaches it in steps
+(Strangler Fig, not a rewrite):
+
+- **New code follows it from its first file**; lint holds that as each rule
+  lands.
+- **Old code moves when a change touches it**: the prop that takes a row type,
+  the hook that queries storage, the write that passes `version`, the test that
+  mocks Apollo. Callers move only when the change needs them.
+- **A shared mechanism changes on one feature first**, and its contract is fixed
+  before the rest move, so features are not rewritten twice.
+
+The larger pieces start when something calls for them, each as its own change:
+
+| Piece | Starts when |
+|---|---|
+| The outbox saves commands in the app's words, in SQLite, in the same transaction as the row change; one translator per API sends, pulls and answers online reads | the next API contract change that forces a queue migration, or reuse against a second API |
+| Repository contracts and their injection | a second implementation exists |
+| Online reads leave hooks for the data layer | another client or REST is chosen, or a converted hook's online read is in the way |
+| A feature converted whole | little of it is left to convert |
+
+Where a decision could go either way, take the one closer to that end state.
 
 ---
 
@@ -524,11 +595,12 @@ rules report nothing without it.
 
 ### Fragment colocation and data masking
 
-`dataMasking: true` is on globally. Each component or hook owns its fragment
-(`<Consumer>_<entity>`), screens compose children's fragments by spread, and
-queries spread the screen fragment. Components materialize Apollo-cached
-data through `useFragment` rather than receiving deep prop trees; a row the
-device holds is read as its row type, never through a fragment.
+`dataMasking: true` is on globally. The hook that owns an online read owns its
+fragment (`<Consumer>_<entity>`), reads it through `useFragment`, and returns the
+app's values; a query spreads the fragments of the hooks it feeds, and a
+component owns no fragment (§ Dependency rule). A row the device holds is read
+by its entity's data module, never through a fragment. Components that still own
+a fragment move when a change touches them.
 
 One rule worth internalizing: **any selection set on a type that has an `id`
 must select it directly** — spreading a fragment that selects it is not enough.

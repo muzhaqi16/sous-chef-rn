@@ -62,7 +62,9 @@ Every other whole-tree gate and which hook or workflow runs it:
 
 Storage, the API and every library are details behind the app's own types, so
 swapping one stays inside the data layer. This axis sits beside core and mobile.
-New code follows it; old code moves when a change touches it.
+New code follows it; old code moves when a change touches it. Folder roles, the
+end state and when its larger pieces start: `docs/architecture.md`
+§ Dependency rule.
 
 - **Dependencies point toward the domain**: presentation → hooks → domain ←
   data layer. The data layer is `offline/`, `cache/`, `graphql/`, an entity's
