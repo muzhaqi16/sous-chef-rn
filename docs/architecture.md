@@ -205,23 +205,22 @@ presentation  -->  hooks (view models)  -->  domain  <--  data layer
 
 | Folder | Role | May import |
 |---|---|---|
-| a feature's or entity's `domain/`, `src/domain/` | domain: the app's types and pure rules | domain only; no React, React Native, Apollo, `#graphql`, generated file, replica, Drizzle or Zustand |
+| a feature's or entity's `domain/`, `src/domain/` | domain: the app's types and pure rules | domain, `src/types`, `src/constants`; no `src/utils`, React, React Native, Apollo, `#graphql`, generated file, replica, Drizzle or Zustand |
 | `screens/`, `components/`, `ui/`, `context/`, `src/components/` | presentation | domain types, its feature's hooks, an entity data module's read hooks, other features' public API, the kit, named store hooks |
 | `hooks/`, `src/hooks/` (not `src/hooks/data/`), a `use*.ts` beside a component | view models | domain, data modules, presentation-side libraries; Apollo for an online-only read until that read moves |
 | `offline/`, `cache/`, `graphql/`, `src/entities/<entity>/` (its data module and generated files), `src/hooks/data/`, `src/replica/`, `src/apollo/` | data layer | anything |
 | `store/`, `src/store/` | app state | as § State says |
-| `utils/`, `locales/` | unchanged | as today |
+| `src/utils/`, a feature's `utils/` and `types.ts`, `src/{types,constants,context,navigation,config,i18n,styles,theme}/` | support code | domain types and values passed in; no storage, transport or generated module (`sous-chef/support-imports`) |
 
 - **An entity's data module** is `src/entities/<entity>/<entity>Data.ts`. It
   exports read hooks under the app's names (`usePantryItem(id)`) and the
   commands that write the entity, and maps generated row and GraphQL types to
   the domain's. A feature-only read lives in the feature's `offline/`.
 - **A domain type is written by the app**, under the app's name, matching the
-  API's only where the two coincide (the signed-in `User` is `Account`). It is a
-  structural subset of what the data layer holds, with no `version`,
-  `__typename` or copied-out column. A row satisfies it as it is, so a component
-  can switch to the domain type before its callers do, and the mapper is an
-  identity the compiler checks wherever the shapes match.
+  API's only where the two coincide (the signed-in `User` is `Account`). It
+  holds what the app reads, with no `version`, `__typename` or copied-out
+  column. The data module maps where the API's name or shape differs
+  (`itemName` is `name`, `purchase.purchaseDate` is `purchasedOn`).
 - **A write takes ids and values.** The data layer reads the `version` lock when
   it sends. A write that must catch a change made while the person looked
   (stock check, recipe form) takes an opaque token from `see(id)`, taken when
@@ -229,6 +228,40 @@ presentation  -->  hooks (view models)  -->  domain  <--  data layer
 - **Tests check behaviour**: what the person sees, what a hook returns, or what
   the server received, over the in-memory replica and a fake server. A cache or
   store is asserted only in its own data-layer tests.
+
+### The worked example: pantry items and batches
+
+`src/entities/pantryItem/` is the first entity moved whole; a new entity, or a
+change that converts one, copies it.
+
+- **Domain types** (`domain/pantryItem.ts`): `PantryItem` and
+  `PantryItemBatch`, `readonly`, holding what the app reads under its own
+  names. A nested shape is a type of the app's (`Amount`, `Measure`, `Unit`,
+  `Money`) in the domain of the concept it belongs to (`src/domain/`,
+  `src/entities/unit/domain/`). An enum is a string union there
+  (`BatchStatus`); codegen emits schema enums as string unions too, so a
+  generated value passes into the domain's unchanged.
+- **Reads** (`pantryItemData.ts`): `usePantryItem(id)` and
+  `usePantryItemBatch(id)` return the app's type, or `null` until the device
+  holds the record whole; `usePantryItemBatches(pantryItemId)` returns a list
+  that keeps each record's object identity across reads (`mapRows`), so a list
+  re-renders only the row that changed. The mappers (`toPantryItem`) stay
+  private to the module.
+- **Writes** sit in the same module: `useOpenPantryItemBatch().openBatch(id)`
+  takes an id, shows the change at once and resolves whether it stands. Its
+  descriptor (`pantryItemWrites.ts`) and document (`pantryItemWrites.graphql`)
+  sit beside it; the feature lists the descriptor in its `*_ROW_WRITES`.
+- **Components call the data module** (`BatchListItem` reads
+  `usePantryItemBatch(id)`). A view-model hook is written where it adds logic,
+  never as a pass-through.
+- **Rules are pure functions in the entity's `domain/`**: the order batches
+  are used in is one function (`domain/batchOrder.ts`), read by the list and
+  the history alike.
+- **Tests** seed through builders in the app's terms and render on the device
+  (`docs/development.md` § On the device): `BatchListItem.test.tsx`,
+  `useOpenPantryItemBatch.test.ts`.
+- **The commit that fixes a recorded finding prunes it** from
+  `eslint-suppressions.json` (`docs/development.md` § Bulk suppressions).
 
 ### Getting there
 

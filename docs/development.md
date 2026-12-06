@@ -200,8 +200,9 @@ npm run test:changed                        # only what changed vs main
 npx jest --findRelatedTests path/to/File.ts # what a specific file affects
 ```
 
-A test outside the data layer runs on the device (§ On the device below) and
-imports no Apollo test helper (`sous-chef/test-fakes-edges`). The data layer's
+A test outside the data layer runs on the device (§ On the device below): it
+imports no Apollo test helper, replica, row type or fixture, and mocks no Apollo
+module or operation hook (`sous-chef/test-fakes-edges`). The data layer's
 own tests, and tests not yet moved, use `renderHookWithApollo` /
 `renderWithApollo` from `__tests__/helpers/apolloMockProvider.tsx`. Two layers, and a description has
 to say which is which, because crediting one's fidelity to the other hides a
@@ -232,22 +233,33 @@ received. Only the device and the network are fakes; the replica, the hooks
 and the write path are the app's own.
 
 - **Builders** (`__tests__/helpers/builders/`) put data on the device in the
-  app's terms: `seedDevice(aPantry({ id, items: [aPantryItem({ name, batches:
-  [aPantryItemBatch({ expiresOn })] })] }))`. A test states only what it turns
-  on; a builder supplies the app's defaults (a batch starts sealed) and the SDL
-  completes the rest. Builders are the only test code that writes storage, so
-  a storage change edits them, not the tests. A new entity adds its builder
-  beside `pantry.ts`.
+  app's terms: `aPantry({ id, items: [aPantryItem({ name, unit: { symbol:
+  'cups', type: 'VOLUME' }, batches: [aPantryItemBatch({ id, expiresOn })] })]
+  })`. A test states only what it turns on; a builder gives every field the
+  app reads a default (a batch starts active, sealed, unpriced and undated; a
+  unit is named by its symbol and its id is `unit-<symbol>`) and the SDL
+  completes the rest. Builders are the only test code that writes storage,
+  so a storage change edits them, not the tests. A field a test needs and no
+  builder states is added to the builder, never seeded around it; a new
+  entity adds its builder beside `pantry.ts`.
+- **The account**: `anAccount({ readsIn: 'IMPERIAL', pricesOn: true })` sets
+  the signed-in person's settings on their row and in the mirror a session
+  fills from it, and puts both back after the test. A test never mocks
+  `useReadingSystem` or a settings hook.
 - **`renderOnDevice(ui, { seed, link })`** opens the in-memory replica
   (`installMemoryPlatform`, `nodeRowDatabase`), lands the seeds and renders
   under a real client. Its default link is an `EdgeServer`, which receives
   every request and answers none, so a write shows as the device made it.
-  Pass another fake's link (a `ListServer`'s) when the test needs answers.
+- **A hook**: `renderHookOnDevice(() => useThing(id), { seed, link })` returns
+  what it returns, on the same device (`useOpenPantryItemBatch.test.ts`).
 - **What the server received**: `await server.receives(Document)` waits inside
   `act` for the request, then `server.requestsFor(Document)` gives each
   request's variables. Never `findBy*` or `waitFor`, which wait on a clock.
-- **A hook** is tested through a stand-in component that renders what it
-  returns (`__tests__/harness/renderOnDevice.test.tsx`).
+- **What the server answers**: `new EdgeServer().answers(Document, data)`
+  answers that operation, typed by its document and completed from the SDL:
+  a payload of `null` is a write the server queued, a `ValidationError` one a
+  refusal. Pass another fake's link (a `ListServer`'s) when the test needs a
+  server that keeps state.
 - **A fake API over the SDL**, one that keeps state and answers writes, is
   built only when a converted feature's sending is under test and neither
   `EdgeServer` nor `ListServer` can serve it.
@@ -598,7 +610,10 @@ is held from its first file.
   yes; `.claude/settings.json` asks before `--suppress-all`, `--suppress-rule`
   or an edit of the file.
 - **A rule's entries are recorded once, when it lands:**
-  `npx eslint --suppress-rule <id> <the rule's folders>`.
+  `npx eslint --suppress-rule <id> <the rule's folders>`, and the rule's ID
+  joins the list in `__tests__/lint/suppressionsHoldOnlyTheDependencyRule.test.ts`.
+  lint-staged runs no test for a commit of rules and JSON alone, so run
+  `npx jest __tests__/lint` before it.
 - **Each rule has its own rule ID.** The file counts findings per file and per
   rule ID, so under a shared ID such as `no-restricted-imports` a fixed finding
   would hide a new one of another ban.
