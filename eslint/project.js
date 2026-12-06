@@ -250,6 +250,23 @@ const overrides = [
     rules: { 'sous-chef/hook-returns-no-library-type': 'error' },
   },
   {
+    // The import bans cannot see a generated type that arrives inferred, so a
+    // component's props and a hook's or data module's exports are read by type.
+    files: [
+      ...PRESENTATION_FILES,
+      ...VIEW_MODEL_FILES,
+      'src/entities/*/*Data.{ts,tsx}',
+    ],
+    ignores: [
+      ...TEST_FILES,
+      '**/__mocks__/**',
+      '**/*.generated.ts',
+      'src/hooks/data/**',
+    ],
+    languageOptions: { parserOptions: TYPED },
+    rules: { 'sous-chef/exposes-no-generated-type': 'error' },
+  },
+  {
     // A hook beside the UI that owns its query reads the data layer like any
     // feature hook; the rest of the boundary still holds.
     files: COLOCATED_DATA_HOOKS,

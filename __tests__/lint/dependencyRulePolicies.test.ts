@@ -24,6 +24,8 @@ const VERSION = 'sous-chef/no-version-outside-data';
 const STORE = 'sous-chef/store-access';
 const FAKES = 'sous-chef/test-fakes-edges';
 const SUPPORT = 'sous-chef/support-imports';
+const GENERATED_TYPE = 'sous-chef/exposes-no-generated-type';
+const DATA_MODULE = 'src/entities/pantryItem/pantryItemData.ts';
 const SUPPORT_FILE = 'src/utils/formatQuantity.ts';
 const APOLLO_MOCK =
   "import { renderWithApollo as x } from '#/test-utils/apolloMockProvider';\nexport const y: unknown = x;\n";
@@ -202,6 +204,34 @@ const CASES: Case[] = [
     filePath: 'src/features/pantry/offline/localWrites.ts',
     code: 'export const y = (row: { version: number }): number => row.version;\n',
     rule: VERSION,
+    blocked: false,
+  },
+  {
+    label: "a row type in a component's props",
+    filePath: COMPONENT_FILE,
+    code: "import type { PantryItemBatchRow as R } from '#entities/pantryItem/pantryRows.generated';\nexport const BatchRow = (props: { batch: R }): string => props.batch.id;\n",
+    rule: GENERATED_TYPE,
+    blocked: true,
+  },
+  {
+    label: 'a row handed back by a hook beside a component',
+    filePath: HOOK_BESIDE_COMPONENT,
+    code: "import type { PantryItemRow as R } from '#entities/pantryItem/pantryRows.generated';\ndeclare const row: R | null;\nexport const useStackRow = () => row;\n",
+    rule: GENERATED_TYPE,
+    blocked: true,
+  },
+  {
+    label: 'a row handed back by a data module',
+    filePath: DATA_MODULE,
+    code: "import type { PantryItemRow as R } from '#entities/pantryItem/pantryRows.generated';\ndeclare const row: R | null;\nexport const usePantryItem = () => row;\n",
+    rule: GENERATED_TYPE,
+    blocked: true,
+  },
+  {
+    label: "the app's type, from a data module",
+    filePath: DATA_MODULE,
+    code: "import type { PantryItem as P } from '#entities/pantryItem/domain/pantryItem';\ndeclare const item: P | null;\nexport const usePantryItem = () => item;\n",
+    rule: GENERATED_TYPE,
     blocked: false,
   },
   {

@@ -12,6 +12,7 @@ const DEPENDENCY_RULES = [
   'sous-chef/presentation-imports',
   'sous-chef/view-model-imports',
   'sous-chef/support-imports',
+  'sous-chef/exposes-no-generated-type',
   'sous-chef/no-version-outside-data',
   'sous-chef/store-access',
   'sous-chef/test-fakes-edges',
