@@ -4243,14 +4243,6 @@
       "count": 3
     }
   },
-  "src/features/shoppingList/components/AislePickerSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/CollaboratorMemberCard.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -4295,17 +4287,9 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/components/SortableShoppingList/AisleHeader.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/SortableShoppingList/SortableItem.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/shoppingList/components/SortableShoppingList/SortableListThemeContext.tsx": {
@@ -4316,27 +4300,6 @@
   "src/features/shoppingList/components/SortableShoppingList/__tests__/SortableItem.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 5
-    }
-  },
-  "src/features/shoppingList/components/SortableShoppingList/__tests__/aisleRows.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/SortableShoppingList/aisleRows.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/SortableShoppingList/types.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/components/__tests__/PendingListInvites.test.tsx": {
@@ -4431,9 +4394,6 @@
   "src/features/shoppingList/components/moveToPantry/useMoveToPantryForm.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/components/moveToPantry/useMoveToPantryItem.ts": {
@@ -4446,11 +4406,6 @@
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/storeMode/StoreModeHeader.tsx": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },
@@ -4834,9 +4789,6 @@
     }
   },
   "src/features/shoppingList/hooks/useMoveToAisleModal.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/no-version-outside-data": {
       "count": 2
     },
@@ -4885,9 +4837,6 @@
   },
   "src/features/shoppingList/hooks/usePurchaseAmountModal.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
       "count": 1
     }
   },
@@ -4961,9 +4910,6 @@
   "src/features/shoppingList/hooks/useStoreModeCart.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/offline/listRowFeed.ts": {
@@ -4981,7 +4927,7 @@
   },
   "src/features/shoppingList/screens/ItemDetail.tsx": {
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/shoppingList/screens/JoinByShareCodeScreen.tsx": {
@@ -5119,11 +5065,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/ui/PurchaseAmountSheet.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/ui/ShoppingListPickerSheet.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -5131,16 +5072,6 @@
   },
   "src/features/shoppingList/utils/__tests__/listFromTemplate.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/utils/aisles.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/utils/lineReading.ts": {
-    "sous-chef/support-imports": {
       "count": 1
     }
   },

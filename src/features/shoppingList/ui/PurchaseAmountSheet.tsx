@@ -19,7 +19,7 @@ import {
   shownUnitPrice,
   totalFromUnitPrice,
   unitPriceFromTotal,
-} from '#entities/shoppingList/purchasePrice';
+} from '#entities/shoppingList/domain/purchasePrice';
 import { PerUnitHint } from '#features/shoppingList/components/PerUnitHint';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';

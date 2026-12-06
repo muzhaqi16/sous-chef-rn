@@ -7,7 +7,7 @@ import {
 import { localQuantity, packagesNeedSizing } from '#domain/stockAmount';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import type { Money } from '#domain/money';
-import { unitPriceFromTotal } from './purchasePrice';
+import { unitPriceFromTotal } from './domain/purchasePrice';
 /** What a move reads of the list line it takes off the list. */
 interface MovedLine {
   itemName?: string | null;

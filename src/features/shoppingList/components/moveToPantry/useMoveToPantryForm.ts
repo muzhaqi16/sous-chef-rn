@@ -11,7 +11,7 @@ import type { MoveToPantryInput } from '#features/shoppingList/hooks/useMoveToPa
 import {
   shownUnitPrice,
   totalFromUnitPrice,
-} from '#entities/shoppingList/purchasePrice';
+} from '#entities/shoppingList/domain/purchasePrice';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';

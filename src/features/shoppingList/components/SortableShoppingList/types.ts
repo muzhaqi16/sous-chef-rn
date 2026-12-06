@@ -5,7 +5,7 @@ import type {
   SwipeableRef,
   SwipeAction,
 } from '#components/organisms/SwipeableItem/types';
-import type { StoreDepartment } from '#graphql/generated/schemaTypes';
+import type { Aisle } from '#entities/shoppingList/domain/aisle';
 
 export type Positions = Record<number, number>;
 
@@ -26,14 +26,14 @@ export interface ShoppingListRowItem {
    * propagates through the cache. */
   isPurchased: boolean;
   sortOrder: string | null;
-  /** The aisle Store mode groups it under. */
-  storeDepartment: StoreDepartment;
+  /** The aisle Store mode groups it under, as the server names it. */
+  storeDepartment: string;
 }
 
 /** The heading over one aisle's lines in Store mode. */
 export interface AisleHeaderRow {
   id: string;
-  department: StoreDepartment;
+  department: Aisle;
   /** How many lines the aisle holds. */
   count: number;
 }

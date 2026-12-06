@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import { unitPriceFromTotal } from '#entities/shoppingList/purchasePrice';
+import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice';
 import { unitLabel } from '#utils/formatQuantity';
 import { useListLine } from '#features/shoppingList/offline/useListLine';
 

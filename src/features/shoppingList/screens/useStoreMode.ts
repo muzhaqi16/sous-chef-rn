@@ -9,7 +9,7 @@ import {
   type ShoppingListEntry,
   type ShoppingListRowItem,
 } from '#features/shoppingList/components/SortableShoppingList/types';
-import { aisleAfter, type AisleTab } from '#features/shoppingList/utils/aisles';
+import { aisleAfter, type AisleTab } from '#entities/shoppingList/domain/aisle';
 import { linesInAisle } from '#features/shoppingList/components/SortableShoppingList/aisleRows';
 import {
   formatCostToGo,

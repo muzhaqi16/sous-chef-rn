@@ -6,7 +6,7 @@ import {
   type ScannedProductRef,
 } from '#features/shoppingList/utils/matchScannedLine';
 import { useToggleShoppingItem } from './mutations/useToggleShoppingItem';
-import { unitPriceFromTotal } from '#entities/shoppingList/purchasePrice';
+import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice';
 import type { PurchaseAmountItem } from './usePurchaseAmountModal';
 import type { PurchasedItemInput } from '#graphql/generated/schemaTypes';
 import { useListCurrency } from './useListCurrency';
