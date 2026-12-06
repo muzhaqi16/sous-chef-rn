@@ -43,43 +43,67 @@ interface KeptNode {
   node: ShoppingListItemNode;
 }
 
-/** A tab's lines, and each line's node with the row version it was read at. */
+/** A list's tab: its lines, and each line's node with the row version it was read at. */
 interface TabRead {
+  listId: string | null;
   lines: ShoppingListItemNode[];
   kept: ReadonlyMap<string, KeptNode>;
 }
 
-const NO_TAB: TabRead = { lines: [], kept: new Map() };
+const NO_TAB: TabRead = { listId: null, lines: [], kept: new Map() };
 
-// As Apollo keeps an unchanged entity's object: a line's node stays the same
-// object while its row has not changed, and a tab its read while none of its
-// lines did, so a tick renders only what it moved. Only changed lines are
-// read whole and decoded.
-const readTab = (
+const inTab = (listId: string, bought: boolean) =>
+  and(
+    eq(shoppingListItemRows.listId, listId),
+    eq(shoppingListItemRows.isPurchased, bought),
+  );
+
+const IN_ORDER = [
+  asc(shoppingListItemRows.sortOrder),
+  asc(shoppingListItemRows.id),
+];
+
+const versionOf = (store: RowStore, id: string) =>
+  store.rowVersion(SHOPPING_LIST_ITEM_TABLE.name, id);
+
+/** Every line of the tab, read whole in one pass over its index. */
+const readEveryLine = (store: RowStore, listId: string, bought: boolean) => {
+  const kept = new Map<string, KeptNode>();
+  const lines = rowDb(store)
+    .select()
+    .from(shoppingListItemRows)
+    .where(inTab(listId, bought))
+    .orderBy(...IN_ORDER)
+    .all()
+    .map(line => {
+      const node = listNodeOf(line);
+      kept.set(line.id, { version: versionOf(store, line.id), node });
+      return node;
+    });
+  return { lines, kept };
+};
+
+/** The tab's lines in order, reading whole only those whose row changed. */
+const readChangedLines = (
   store: RowStore,
   listId: string,
   bought: boolean,
-  previous: TabRead | undefined,
-): TabRead => {
+  held: ReadonlyMap<string, KeptNode>,
+) => {
   const db = rowDb(store);
   const order = db
     .select({ id: shoppingListItemRows.id })
     .from(shoppingListItemRows)
-    .where(
-      and(
-        eq(shoppingListItemRows.listId, listId),
-        eq(shoppingListItemRows.isPurchased, bought),
-      ),
-    )
-    .orderBy(asc(shoppingListItemRows.sortOrder), asc(shoppingListItemRows.id))
+    .where(inTab(listId, bought))
+    .orderBy(...IN_ORDER)
     .all()
-    .map(({ id }) => ({
-      id,
-      version: store.rowVersion(SHOPPING_LIST_ITEM_TABLE.name, id),
-    }));
+    .map(({ id }) => ({ id, version: versionOf(store, id) }));
   const changed = order
-    .filter(({ id, version }) => previous?.kept.get(id)?.version !== version)
+    .filter(({ id, version }) => held.get(id)?.version !== version)
     .map(({ id }) => id);
+  if (changed.length === order.length) {
+    return readEveryLine(store, listId, bought);
+  }
   const read = new Map(
     (changed.length === 0
       ? []
@@ -93,15 +117,33 @@ const readTab = (
   const kept = new Map<string, KeptNode>();
   const lines: ShoppingListItemNode[] = [];
   for (const { id, version } of order) {
-    const node = read.get(id) ?? previous?.kept.get(id)?.node;
+    const node = read.get(id) ?? held.get(id)?.node;
     if (!node) continue;
     kept.set(id, { version, node });
     lines.push(node);
   }
+  return { lines, kept };
+};
+
+// As Apollo keeps an unchanged entity's object: a line's node stays the same
+// object while its row has not changed, and a tab its read while none of its
+// lines did, so a tick renders only what it moved.
+const readTab = (
+  store: RowStore,
+  listId: string,
+  bought: boolean,
+  previous: TabRead | undefined,
+): TabRead => {
+  const held = previous?.listId === listId ? previous.kept : undefined;
+  const { lines, kept } =
+    held && held.size > 0
+      ? readChangedLines(store, listId, bought, held)
+      : readEveryLine(store, listId, bought);
   const unchanged =
-    previous?.lines.length === lines.length &&
+    previous?.listId === listId &&
+    previous.lines.length === lines.length &&
     previous.lines.every((node, index) => node === lines[index]);
-  return unchanged ? previous : { lines, kept };
+  return unchanged ? previous : { listId, lines, kept };
 };
 
 const holds = (store: RowStore, listId: string) =>
