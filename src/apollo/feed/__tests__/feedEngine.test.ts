@@ -503,6 +503,26 @@ describe('a full read for what the feed omits', () => {
     expect(snapshots).toHaveLength(2);
     expect(positionOf(LIST)?.snapshotAt).toBeGreaterThan(0);
   });
+
+  it('asks again by itself after a transient fault', async () => {
+    let answers = 0;
+    const { promise: retried, resolve } = Promise.withResolvers<void>();
+    await heldAtLatest({
+      snapshot: () => {
+        answers += 1;
+        if (answers === 2) resolve();
+        return answers === 1
+          ? fault()
+          : wholeList([line('row-1')], { cursor: 'same' });
+      },
+    });
+
+    await run(() => engine.refresh(KIND, LIST));
+    await retried;
+    await engine.whenSettled();
+
+    expect(positionOf(LIST)?.snapshotAt).toBeGreaterThan(0);
+  });
 });
 
 describe('what it reports', () => {

@@ -1,5 +1,6 @@
 import {
   ApolloLink,
+  CombinedGraphQLErrors,
   type ApolloClient,
   type DocumentNode,
   type OperationVariables,
@@ -33,8 +34,11 @@ export function rawQuery(
       { client },
     ).subscribe({
       next: result => {
-        if (result.errors?.length) resolve({ error: result.errors });
-        else if (isRecord(result.data)) data = result.data;
+        // As Apollo's own reads give it, so a refusal's code, disposition and
+        // wait read the same.
+        if (result.errors?.length) {
+          resolve({ error: new CombinedGraphQLErrors(result) });
+        } else if (isRecord(result.data)) data = result.data;
       },
       error: (error: unknown) => resolve({ error }),
       complete: () =>

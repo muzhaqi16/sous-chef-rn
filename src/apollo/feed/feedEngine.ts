@@ -1,5 +1,6 @@
 import type { ApolloClient } from '@apollo/client';
 import { requireApolloClient } from '#apollo/clientRegistry';
+import { classifyError } from '#apollo/offlineQueue/queueErrorPolicy';
 import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import {
@@ -10,6 +11,7 @@ import {
 import { getDeviceId } from '#services/auth/deviceId';
 import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
+import { backoffDelay } from '#utils/backoff';
 import { rateLimitWaitMs } from '#utils/errors/rateLimit';
 import { logger } from '#utils/environment';
 import { markSinceStart } from '#utils/measureMarks';
@@ -29,6 +31,7 @@ import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
 
 /** The API refuses a pull naming more; `offlineLimits` states it once on production. */
 const MAX_SCOPES_PER_PULL = 25;
+const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };
 const SCOPES_PAGE_SIZE = 100;
 
 type Poke = FeedPokesSubscription['mySyncPokes'];
@@ -70,6 +73,8 @@ export class FeedEngine {
   /** Full reads asked for what the feed omits, kept until one is answered. */
   private readonly fullReadsOwed = new Map<string, string>();
   private notBefore = 0;
+  /** Transient failures in a row, for the backoff. */
+  private failures = 0;
   private wakeTimer: ReturnType<typeof setTimeout> | undefined;
   private pass: Promise<void> = Promise.resolve();
   /** Moves on at each stop, so a pass outlived by its session writes nothing. */
@@ -96,6 +101,7 @@ export class FeedEngine {
     this.poked.clear();
     this.fullReadsOwed.clear();
     this.notBefore = 0;
+    this.failures = 0;
     clearTimeout(this.wakeTimer);
   }
 
@@ -230,11 +236,23 @@ export class FeedEngine {
     this.wakeTimer = setTimeout(() => this.drain(), ms);
   }
 
+  /**
+   * A rate limit holds every request until its wait ends. Another transient
+   * refusal (`RETRY`, a lost connection, a 5xx) is asked again after a
+   * backoff, or sooner if something else asks: nothing else wakes a pass the
+   * socket did not see fail.
+   */
   private paceAfter(error: unknown): void {
     const wait = rateLimitWaitMs(error);
-    if (wait === null) return;
-    this.notBefore = Date.now() + wait;
-    this.wakeIn(wait);
+    if (wait !== null) {
+      this.notBefore = Date.now() + wait;
+      this.wakeIn(wait);
+      return;
+    }
+    const { type, retryable } = classifyError(error);
+    if (retryable && (type === 'network' || type === 'server')) {
+      this.wakeIn(backoffDelay(this.failures++, TRANSIENT_BACKOFF));
+    }
   }
 
   /** False leaves the read owed, and removes nothing. */
@@ -260,6 +278,7 @@ export class FeedEngine {
         this.paceAfter(error);
         return false;
       }
+      this.failures = 0;
       for (const { node } of data.syncScopes.edges) {
         reached.set(node.id, { kind: node.kind, cursor: node.cursor });
       }
@@ -396,6 +415,7 @@ export class FeedEngine {
       this.paceAfter(answer.error);
       return false;
     }
+    this.failures = 0;
     const { data: pages } = answer;
     for (const page of pages) {
       this.settle(adapter, page, unread);
@@ -445,6 +465,7 @@ export class FeedEngine {
       if (answer.data === undefined) this.paceAfter(answer.error);
       return false;
     }
+    this.failures = 0;
     this.fullReadsOwed.delete(id);
     const { status, cursor, replace } = answer.data;
     if (status === SyncPageStatus.Unavailable) {
