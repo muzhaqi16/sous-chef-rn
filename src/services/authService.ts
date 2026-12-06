@@ -39,7 +39,12 @@ import {
   Account_RowFragmentDoc,
   type Account_RowFragment,
 } from '#entities/user/account.generated';
-import { landAccountAnswer } from '#entities/user/accountRow';
+import {
+  landAccountAnswer,
+  landRawAccountRow,
+} from '#entities/user/accountRow';
+import { rawQuery } from '#apollo/feed/rowFeedParts';
+import { isRecord } from '#utils/isRecord';
 import {
   deviceRegionCurrency,
   isUnchosenCurrency,
@@ -93,30 +98,24 @@ async function applyRegionCurrencyDefault(
   // reverted below if the server refuses.
   store.setPreferredCurrency(inferred);
 
-  // Two ways to fail, and both have to revert. `errorPolicy: 'all'` makes a
-  // REFUSAL resolve, so the outcome has to be read; a transport failure still
-  // THROWS, which is the offline case this runs in most often.
-  let result;
-  try {
-    // Not `localFirst`: a queued write would leave the money on screen in a
-    // currency the account does not hold until some later replay.
-    result = await requireApolloClient().mutate({
-      mutation: UpdateUserPreferencesDocument,
-      variables: { input: { regional: { preferredCurrency: inferred } } },
-    });
-  } catch (error) {
-    useStore.getState().setPreferredCurrency(previous);
-    logger.warn('Could not apply the region currency default:', error);
-    return;
-  }
-
-  if (appliedPayload(result.data)) {
-    const account = requireApolloClient().cache.readFragment({
-      fragment: Account_RowFragmentDoc,
-      fragmentName: 'account_row',
-      from: { __typename: 'User', id: user.id },
-    });
-    if (account) landAccountAnswer(account);
+  // Sent raw, never queued: a queued write would leave the money on screen in a
+  // currency the account does not hold until some later replay. Its answer
+  // lands on the account's row. A refusal or a failed send (offline, most
+  // often) states no row, and reverts.
+  const client = requireApolloClient();
+  const { data, error } = await rawQuery(
+    client,
+    UpdateUserPreferencesDocument,
+    {
+      input: { regional: { preferredCurrency: inferred } },
+    },
+  );
+  const payload = data?.updateSettings;
+  const landed =
+    isRecord(payload) && isRecord(payload.userSettings)
+      ? landRawAccountRow(payload.userSettings.user)
+      : null;
+  if (landed) {
     store.setUserNavigationState(user.id, { currencyDefaultApplied: true });
     // The persisted record follows, or the next launch restores the old one.
     useStore.getState().updateUser({ preferredCurrency: inferred });
@@ -124,10 +123,7 @@ async function applyRegionCurrencyDefault(
   }
 
   useStore.getState().setPreferredCurrency(previous);
-  logger.warn(
-    'Could not apply the region currency default:',
-    result.error ?? result.data?.updateSettings,
-  );
+  logger.warn('Could not apply the region currency default:', error ?? payload);
 }
 
 // The masked AuthPayload resolved into a plain LoginUser via the Apollo cache.

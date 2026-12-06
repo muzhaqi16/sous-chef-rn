@@ -59,6 +59,18 @@ export function landAccountAnswer(account: Account_RowFragment): void {
 }
 
 /**
+ * Lands the account's row a raw answer (`rawQuery`) states as the server's.
+ * Its id, or null when the answer states none.
+ */
+export function landRawAccountRow(account: unknown): string | null {
+  if (!isRecord(account) || typeof account.id !== 'string') return null;
+  heldReplicaWrites()?.applyServer({
+    rows: [{ table: ACCOUNT_TABLE.name, row: { ...account, id: account.id } }],
+  });
+  return account.id;
+}
+
+/**
  * Asks the server for the account's row and lands it over the held one, which
  * stays readable until then: for what the feed carries no change to. Null when
  * the read failed.
@@ -67,13 +79,10 @@ export async function rereadAccountRow(
   client: ApolloClient,
 ): Promise<AccountRow | null> {
   const { data, error } = await rawQuery(client, AccountRowDocument, {});
-  const me = data?.me;
-  if (!isRecord(me) || typeof me.id !== 'string') {
+  const id = landRawAccountRow(data?.me);
+  if (!id) {
     logger.warn('Account re-read failed:', error);
     return null;
   }
-  heldReplicaWrites()?.applyServer({
-    rows: [{ table: ACCOUNT_TABLE.name, row: { ...me, id: me.id } }],
-  });
-  return heldAccountRow(me.id);
+  return heldAccountRow(id);
 }
