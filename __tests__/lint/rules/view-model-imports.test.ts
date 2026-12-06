@@ -6,6 +6,8 @@ testRule('view-model-imports', {
     "import { useQuery } from '@apollo/client/react';",
     "import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';",
     "import { useStacks } from '#features/pantry/offline/useStacks';",
+    "import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';",
+    "import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';",
   ],
   invalid: [
     { code: "import { useRow } from '#replica/useRow';", errors: ['storage'] },
@@ -17,6 +19,18 @@ testRule('view-model-imports', {
     {
       code: "import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';",
       errors: ['storage'],
+    },
+    {
+      code: "import { useAccountRow } from '#entities/user/accountRow';",
+      errors: ['entityInternals'],
+    },
+    {
+      code: "import { openPantryItemBatchWrite } from '#entities/pantryItem/pantryItemWrites';",
+      errors: ['entityInternals'],
+    },
+    {
+      code: "import { StockDocument } from '#entities/pantryItem/stock.generated';",
+      errors: ['entityInternals'],
     },
   ],
 });
