@@ -438,8 +438,11 @@ payload** (e.g. `ConflictError` / `ValidationError`) settles `failed`, and the w
 
 - **`queueStore`** persists the queue to MMKV, user-scoped: each entry's operation name and variables,
   never its document. Survives restart. A reloaded entry is sent as this build's document for its
-  operation (`MUTATION_DOCUMENTS`, which codegen writes from every `.graphql` mutation); an entry whose
-  operation this build does not declare is dropped on load. The persisted `context` is an **allowlisted subset** (`localFirst`
+  operation (`MUTATION_DOCUMENTS`, which codegen writes from every `.graphql` mutation). The blob's layout
+  version (`QUEUE_LAYOUT`) is bumped with each breaking API contract. At the first load, an earlier layout's
+  unsettled entries move to `beforeUpdate`, as does an entry under an operation this build does not
+  declare. They are never sent and never shown on a row: Changes not saved lists them (`getBeforeUpdate`,
+  reason `beforeUpdate`), and the person can only discard them. The persisted `context` is an **allowlisted subset** (`localFirst`
   only) — the live Apollo operation context carries client internals that don't survive JSON
   serialization (functions silently drop; a circular value would make the MMKV write throw and lose the
   enqueue). Cumulative-op idempotency rides on `input.idempotencyKey` inside the persisted variables, not

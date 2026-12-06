@@ -334,6 +334,7 @@
     "bannerSubtitle_other": "{{count}} cambios necesitan tu decisión",
     "intro": "Estos cambios no se guardaron. Cada uno indica por qué y qué puedes hacer.",
     "aChange": "Un cambio",
+    "reasonBeforeUpdate": "Esto se hizo antes de que la app se actualizara y ya no se puede enviar, así que solo se puede descartar.",
     "reasonConflict": "Otra persona cambió lo mismo antes.",
     "reasonForbidden": "Ya no tienes acceso a esto, así que solo se puede descartar.",
     "reasonGone": "Esto ya no existe, así que solo se puede descartar.",

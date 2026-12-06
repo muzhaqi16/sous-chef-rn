@@ -334,6 +334,7 @@
     "bannerSubtitle_other": "{{count}} modifiche richiedono una tua decisione",
     "intro": "Queste modifiche non sono state salvate. Ognuna indica il motivo e cosa puoi fare.",
     "aChange": "Una modifica",
+    "reasonBeforeUpdate": "Questa modifica è stata fatta prima che l'app si aggiornasse e ora non si può inviare, quindi si può solo scartare.",
     "reasonConflict": "Qualcun altro ha cambiato la stessa cosa prima.",
     "reasonForbidden": "Non hai più accesso a questo, quindi si può solo scartare.",
     "reasonGone": "Non esiste più, quindi si può solo scartare.",

@@ -18,6 +18,7 @@ import { profileTestIDs } from '#features/profile/testIDs';
 import { RowGroup } from '#components/atoms/RowGroup';
 
 const REASON_KEYS = {
+  beforeUpdate: 'changesNotSaved.reasonBeforeUpdate',
   conflict: 'changesNotSaved.reasonConflict',
   expired: 'changesNotSaved.reasonExpired',
   forbidden: 'changesNotSaved.reasonForbidden',

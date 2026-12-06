@@ -12,6 +12,7 @@ import {
 } from './queuedSubject';
 import { MUTATION_DOCUMENTS } from '#graphql/generated/mutationDocuments.generated';
 import { isOwnKey } from '#utils/isOwnKey';
+import { isRecord } from '#utils/isRecord';
 import type { PendingWrite } from '#replica/pendingWrite';
 import { replayWindowMs } from './replayWindow';
 
@@ -49,7 +50,7 @@ export const isPastSyncWindow = (
   entry: Pick<QueuedMutation, 'agedFrom' | 'createdAt'>,
 ): boolean => isOlderThan(entry, replayWindowMs());
 
-type StoredEntry = Omit<QueuedMutation, 'mutation'>;
+export type StoredEntry = Omit<QueuedMutation, 'mutation'>;
 
 /** What the server has not taken: pending, replaying, or parked for re-auth. */
 const UNDELIVERED: readonly QueueStatus[] = [
@@ -71,16 +72,47 @@ const pendingWriteOf = ({
 /** The memoized id sets the queue derives; any queue change drops them all. */
 type IdSet = 'pending' | 'unconfirmed' | 'undelivered';
 
+/**
+ * The stored layout, bumped with each breaking API contract: an earlier
+ * layout's entries were written for an earlier contract and are never sent.
+ */
+const QUEUE_LAYOUT = 4;
+
 /** Entries without their documents: each is sent as this build's document. */
 interface QueueBlob {
-  v: 3;
+  v: typeof QUEUE_LAYOUT;
   entries: StoredEntry[];
+  /** Changes this build cannot send, kept for the person to see and discard. */
+  beforeUpdate: StoredEntry[];
 }
 
-function serializeQueue(mutations: readonly QueuedMutation[]): string {
+/** What the server has not taken, of an entry this build will never send. */
+const UNSETTLED: readonly QueueStatus[] = [
+  QueueStatus.PENDING,
+  QueueStatus.PROCESSING,
+  QueueStatus.AUTH_ERROR,
+  QueueStatus.REFUSED,
+];
+
+const isStoredEntry = (value: unknown): value is StoredEntry =>
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  typeof value.userId === 'string' &&
+  typeof value.operationName === 'string' &&
+  typeof value.createdAt === 'number' &&
+  isRecord(value.variables) &&
+  UNSETTLED.concat(QueueStatus.SUCCESS, QueueStatus.FAILED).some(
+    status => status === value.status,
+  );
+
+function serializeQueue(
+  mutations: readonly QueuedMutation[],
+  beforeUpdate: readonly StoredEntry[],
+): string {
   const blob: QueueBlob = {
-    v: 3,
+    v: QUEUE_LAYOUT,
     entries: mutations.map(({ mutation: _document, ...entry }) => entry),
+    beforeUpdate: [...beforeUpdate],
   };
   return JSON.stringify(blob);
 }
@@ -91,11 +123,53 @@ const currentDocumentOf = (operationName: string): DocumentNode | undefined =>
     ? MUTATION_DOCUMENTS[operationName]?.()
     : undefined;
 
+/**
+ * The queue a stored blob holds, and the changes it holds that this build
+ * cannot send: every unsettled entry of an earlier layout, and an entry under
+ * an operation this build does not declare.
+ */
+function readStoredQueue(blob: unknown): {
+  queue: QueuedMutation[];
+  beforeUpdate: StoredEntry[];
+  moved: boolean;
+} {
+  const current = isRecord(blob) && blob.v === QUEUE_LAYOUT;
+  const stored: unknown = isRecord(blob)
+    ? blob.entries
+    : Array.isArray(blob)
+    ? blob
+    : [];
+  const entries = (Array.isArray(stored) ? stored : []).filter(isStoredEntry);
+  const kept: unknown = current ? blob.beforeUpdate : [];
+  const beforeUpdate = (Array.isArray(kept) ? kept : []).filter(isStoredEntry);
+  if (!current) {
+    const unsent = entries.filter(({ status }) => UNSETTLED.includes(status));
+    return {
+      queue: [],
+      beforeUpdate: [...beforeUpdate, ...unsent],
+      moved: true,
+    };
+  }
+  const queue: QueuedMutation[] = [];
+  for (const entry of entries) {
+    const mutation = currentDocumentOf(entry.operationName);
+    if (mutation) queue.push({ ...entry, mutation });
+    else beforeUpdate.push(entry);
+  }
+  return { queue, beforeUpdate, moved: queue.length < entries.length };
+}
+
 /** User-scoped mutation queue persisted to MMKV. */
 export class QueueStore {
   // Write-through in-memory cache: updated on every write, invalidated on a
   // user change, so MMKV reads and JSON parsing don't repeat.
   private cache: QueuedMutation[] | null = null;
+  private beforeUpdate: StoredEntry[] = [];
+  private beforeUpdateView: {
+    from: StoredEntry[];
+    userId: string | null;
+    view: StoredEntry[];
+  } | null = null;
 
   // Mirror of CURRENT_USER_KEY (undefined = not yet read) plus the memoized
   // id sets. The connection merge and the queue link read them on every
@@ -138,38 +212,45 @@ export class QueueStore {
       const queueJson = storage.getString(QUEUE_STORAGE_KEY);
       if (!queueJson) {
         this.cache = [];
+        this.beforeUpdate = [];
         return [];
       }
 
-      const { entries } = JSON.parse(queueJson) as QueueBlob;
-      const queue = entries.flatMap(entry => {
-        const mutation = currentDocumentOf(entry.operationName);
-        if (mutation) return [{ ...entry, mutation }];
-        logger.warn(`Queue: dropped ${entry.operationName}, not in this build`);
-        return [];
-      });
-
+      const blob: unknown = JSON.parse(queueJson);
+      const { queue, beforeUpdate, moved } = readStoredQueue(blob);
       this.cache = queue;
+      this.beforeUpdate = beforeUpdate;
+      // Written at once, so no later read sends what an earlier layout held.
+      if (moved) this.persist(queue);
 
       return queue;
     } catch (error) {
       logger.error('Failed to load queue from storage:', error);
       // Read once: the next save replaces what could not be read. Storage
       // that is not open yet is not that, so the next read tries again.
-      if (storage.isReady()) this.cache = [];
+      if (storage.isReady()) {
+        this.cache = [];
+        this.beforeUpdate = [];
+      }
       return [];
+    }
+  }
+
+  private persist(mutations: QueuedMutation[]): void {
+    // A queued mutation carries its full variables, so it is written only to
+    // the encrypted instance. The in-memory cache still updates, so a
+    // quarantined session queues and replays normally within its lifetime.
+    if (!storage.isRecovery()) {
+      storage.set(
+        QUEUE_STORAGE_KEY,
+        serializeQueue(mutations, this.beforeUpdate),
+      );
     }
   }
 
   private saveQueue(mutations: QueuedMutation[]): void {
     try {
-      // A queued mutation carries its full variables, so it is written only to
-      // the encrypted instance. The in-memory cache below still updates, so a
-      // quarantined session queues and replays normally within its lifetime.
-      if (!storage.isRecovery()) {
-        storage.set(QUEUE_STORAGE_KEY, serializeQueue(mutations));
-      }
-
+      this.persist(mutations);
       this.cache = mutations;
     } catch (error) {
       logger.error('Failed to save queue to storage:', error);
@@ -546,6 +627,7 @@ export class QueueStore {
   clearAllQueues(): void {
     storage.remove(QUEUE_STORAGE_KEY);
     this.cache = null;
+    this.beforeUpdate = [];
     this.idSets.clear();
     this.refused = null;
     logger.debug('🧹 Queue: Cleared all mutations');
@@ -722,7 +804,26 @@ export class QueueStore {
   /** Gone with its followers, none of them sent. */
   discard(id: string): void {
     const ids = new Set(this.refusedWith(id).map(m => m.id));
-    this.saveQueue(this.loadQueue().filter(m => !ids.has(m.id)));
+    const queue = this.loadQueue();
+    this.beforeUpdate = this.beforeUpdate.filter(entry => entry.id !== id);
+    this.saveQueue(queue.filter(m => !ids.has(m.id)));
+  }
+
+  /**
+   * The current user's changes this build cannot send, oldest first. One
+   * array until they change, for `useSyncExternalStore`.
+   */
+  getBeforeUpdate(): StoredEntry[] {
+    this.loadQueue();
+    const from = this.beforeUpdate;
+    const userId = this.getCurrentUserId();
+    const held = this.beforeUpdateView;
+    if (held && held.from === from && held.userId === userId) return held.view;
+    const view = from
+      .filter(entry => entry.userId === userId)
+      .sort((a, b) => a.createdAt - b.createdAt);
+    this.beforeUpdateView = { from, userId, view };
+    return view;
   }
 
   incrementRetry(mutationId: string): boolean {
@@ -791,6 +892,7 @@ export class QueueStore {
 
   invalidateCache(): void {
     this.cache = null;
+    this.beforeUpdate = [];
     this.idSets.clear();
     this.refused = null;
     this.sending.clear();

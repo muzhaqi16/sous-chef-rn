@@ -184,6 +184,49 @@ describe('ChangesNotSavedScreen', () => {
     expect(screen.getByText(t('changesNotSaved.emptyTitle'))).toBeTruthy();
   });
 
+  it('lists a change made before the update, which can only be discarded', () => {
+    // As the store build left it: layout 3, never sent by this build.
+    storage.set(
+      'apollo-mutation-queue',
+      JSON.stringify({
+        v: 3,
+        entries: [
+          {
+            id: 'earlier',
+            userId: 'user-1',
+            operationName: 'MarkSuggestionDismissed',
+            variables: { input: { itemId: 'item-1' } },
+            pendingWrite: { id: 'w', inputs: { fields: { notes: 'oat' } } },
+            name: 'Oat milk',
+            status: 'pending',
+            createdAt: 1,
+            updatedAt: 1,
+            retryCount: 0,
+            maxRetries: 3,
+          },
+        ],
+      }),
+    );
+    queueStore.invalidateCache();
+
+    render(<ChangesNotSavedScreen />);
+
+    expect(screen.getByText('Oat milk')).toBeTruthy();
+    expect(screen.getByText('oat')).toBeTruthy();
+    expect(
+      screen.getByText(t('changesNotSaved.reasonBeforeUpdate')),
+    ).toBeTruthy();
+    expect(
+      screen.queryByTestId(profileTestIDs.changeNotSavedRetry('earlier')),
+    ).toBeNull();
+
+    act(() => {
+      queueStore.discard('earlier');
+    });
+
+    expect(screen.getByText(t('changesNotSaved.emptyTitle'))).toBeTruthy();
+  });
+
   it('holds nothing of another account’s', () => {
     keep({ userId: 'user-2' });
 

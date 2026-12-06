@@ -334,6 +334,7 @@
     "bannerSubtitle_other": "{{count}} changes need your decision",
     "intro": "These changes weren't saved. Each one says why, and what you can do.",
     "aChange": "A change",
+    "reasonBeforeUpdate": "This was made before the app updated and can't be sent now, so it can only be discarded.",
     "reasonConflict": "Someone else changed the same thing first.",
     "reasonForbidden": "You no longer have access to this, so it can only be discarded.",
     "reasonGone": "This no longer exists, so it can only be discarded.",
