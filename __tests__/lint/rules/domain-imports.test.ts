@@ -2,7 +2,7 @@ import { testRule } from '#/test-utils/eslintRuleTester';
 
 testRule('domain-imports', {
   valid: [
-    "import { roundMoney } from '#domain/money';",
+    "import { resolveCurrency } from '#domain/money';",
     "import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';",
     "import { isLow } from '#features/pantry/domain/stock';",
     "import { isLow } from './src/features/pantry/domain/stock';",

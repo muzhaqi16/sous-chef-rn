@@ -7,7 +7,10 @@
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 
-const DEPENDENCY_RULES = ['sous-chef/domain-imports'];
+const DEPENDENCY_RULES = [
+  'sous-chef/domain-imports',
+  'sous-chef/presentation-imports',
+];
 
 const suppressions = JSON.parse(
   readFileSync(

@@ -16,6 +16,9 @@ type Case = {
 
 const DOMAIN_FILE = 'src/domain/money.ts';
 const DOMAIN = 'sous-chef/domain-imports';
+const COMPONENT_FILE = 'src/features/pantry/components/BatchListItem.tsx';
+const HOOK_BESIDE_COMPONENT = 'src/features/pantry/components/useStackRow.ts';
+const PRESENTATION = 'sous-chef/presentation-imports';
 
 const CASES: Case[] = [
   {
@@ -51,6 +54,41 @@ const CASES: Case[] = [
     filePath: 'src/features/pantry/offline/localWrites.ts',
     code: "import type { Unit as X } from '#graphql/generated/schemaTypes';\nexport type Y = X;\n",
     rule: DOMAIN,
+    blocked: false,
+  },
+  {
+    label: 'the replica, from a component',
+    filePath: COMPONENT_FILE,
+    code: "import { useRow as x } from '#replica/useRow';\nexport const y: unknown = x;\n",
+    rule: PRESENTATION,
+    blocked: true,
+  },
+  {
+    label: 'Apollo, from a component',
+    filePath: COMPONENT_FILE,
+    code: "import { useQuery as x } from '@apollo/client/react';\nexport const y: unknown = x;\n",
+    rule: PRESENTATION,
+    blocked: true,
+  },
+  {
+    label: 'a generated type, from a kit component',
+    filePath: 'src/components/atoms/Badge.tsx',
+    code: "import type { Unit as X } from '#graphql/generated/schemaTypes';\nexport type Y = X;\n",
+    rule: PRESENTATION,
+    blocked: true,
+  },
+  {
+    label: 'a domain module, from a component',
+    filePath: COMPONENT_FILE,
+    code: "import { resolveCurrency as x } from '#domain/money';\nexport const y: unknown = x;\n",
+    rule: PRESENTATION,
+    blocked: false,
+  },
+  {
+    label: 'the replica, from a hook beside a component (a view model)',
+    filePath: HOOK_BESIDE_COMPONENT,
+    code: "import { useRow as x } from '#replica/useRow';\nexport const y: unknown = x;\n",
+    rule: PRESENTATION,
     blocked: false,
   },
 ];

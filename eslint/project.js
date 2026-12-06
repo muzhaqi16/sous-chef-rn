@@ -171,6 +171,19 @@ const base = {
   },
 };
 
+// The dependency rule's layers, by folder (`docs/architecture.md`
+// § Dependency rule). A `use*.ts` beside a component is a view model.
+const PRESENTATION_FILES = [
+  'src/features/*/{screens,components,ui,context}/**/*.{ts,tsx}',
+  'src/components/**/*.{ts,tsx}',
+  'src/screens/**/*.{ts,tsx}',
+];
+const VIEW_MODELS_BESIDE_UI = [
+  'src/features/*/{screens,components,ui,context}/**/use*.{ts,tsx}',
+  'src/components/**/use*.{ts,tsx}',
+  'src/screens/**/use*.{ts,tsx}',
+];
+
 const overrides = [
   {
     // Repo-wide, Jest's globals let a stray `describe()` in `src/` pass
@@ -964,6 +977,11 @@ const overrides = [
     ],
     ignores: TEST_FILES,
     rules: { 'sous-chef/domain-imports': 'error' },
+  },
+  {
+    files: PRESENTATION_FILES,
+    ignores: [...TEST_FILES, ...VIEW_MODELS_BESIDE_UI],
+    rules: { 'sous-chef/presentation-imports': 'error' },
   },
 ];
 

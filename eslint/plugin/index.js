@@ -39,5 +39,6 @@ module.exports = {
     'use-variants-return-is-read': require('./rules/use-variants-return-is-read'),
     'shared-value-is-read-with-get': require('./rules/shared-value-is-read-with-get'),
     'domain-imports': require('./rules/domain-imports'),
+    'presentation-imports': require('./rules/presentation-imports'),
   },
 };
