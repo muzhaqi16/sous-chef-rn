@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useTranslation } from '#i18n';
 import { formatNetWeightDisplay, unitLabel } from '#utils/formatQuantity';

@@ -46,6 +46,8 @@ const selectIsOnline = (state: RootState) => state.isOnline;
 const selectClientUpgradeRequired = (state: RootState) =>
   state.clientUpgradeRequired;
 const selectCachedUnits = (state: RootState) => state.cachedUnits;
+const selectPreferredCurrency = (state: RootState) => state.preferredCurrency;
+const selectCurrencyDecimals = (state: RootState) => state.currencyDecimals;
 
 // No user means the auth navigator in the SAME render: the stored value only
 // catches up in RootNavigator's effect, and that commit would re-render the
@@ -165,6 +167,11 @@ export const useTheme = () => useAppStore(selectTheme);
 export const useShowNavigationLabels = () =>
   useAppStore(selectShowNavigationLabels);
 export const useShowTutorials = () => useAppStore(selectShowTutorials);
+/** The account's currency as mirrored; empty until the account says. */
+export const useStoredCurrency = () => useAppStore(selectPreferredCurrency);
+/** Each currency's `decimalPlaces`, once the device holds the table. */
+export const useCurrencyDecimalPlaces = () =>
+  useAppStore(selectCurrencyDecimals);
 /** A setting the account keeps, as the store mirrors it (`MIRRORED_SETTINGS`). */
 export const useMirroredSetting = <K extends keyof MirroredSettings>(key: K) =>
   useAppStore(state => state[key]);

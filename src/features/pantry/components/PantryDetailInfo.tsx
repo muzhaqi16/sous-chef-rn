@@ -12,7 +12,7 @@ import {
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { purchaseDay } from '#utils/dateUtils';
 import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import {
   formatCondition,
   formatAcquisitionMethod,

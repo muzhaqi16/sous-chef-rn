@@ -4,7 +4,7 @@ import {
   totalFromUnitPrice,
   unitPriceFromTotal,
 } from '#entities/shoppingList/purchasePrice';
-import type { DecimalsOf } from '#domain/money';
+import type { DecimalsOf } from '#hooks/settings/useMoney';
 import { formatCurrency } from '#utils/formatters/number';
 import { money } from '#/test-utils/fixtures/money';
 

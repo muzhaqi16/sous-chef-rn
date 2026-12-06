@@ -1,33 +1,15 @@
-import { BatchStatus } from '#graphql/generated/schemaTypes';
-import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
+import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
 import { money } from '#/test-utils/fixtures/money';
 
-const batch = (
-  overrides: Partial<PantryItemBatchRow> & { id: string },
-): PantryItemBatchRow =>
-  ({
-    __typename: 'PantryItemBatch',
-    batchNumber: 1,
-    quantity: 1,
-    status: BatchStatus.Active,
-    expiresOn: null,
-    expiresAtIsManual: false,
-    costPerUnit: null,
-    totalCost: null,
-    notes: null,
-    isOpened: false,
-    openedAt: null,
-    depletedAt: null,
-    remainingNetWeight: null,
-    createdAt: '2026-08-01',
-    updatedAt: '2026-08-01',
-    wasteReason: null,
-    pantryItemId: 'pi1',
-    store: null,
-    purchase: null,
-    ...overrides,
-  } as PantryItemBatchRow);
+const batch = (overrides: Partial<PantryItemBatch> & { id: string }) => ({
+  status: 'ACTIVE' as const,
+  costPerUnit: null,
+  totalCost: null,
+  purchasedOn: null,
+  createdAt: '2026-08-01',
+  ...overrides,
+});
 
 describe('summarizeBatchPricing', () => {
   it('calls the rate an average once two priced batches back it', () => {
@@ -76,13 +58,13 @@ describe('summarizeBatchPricing', () => {
         id: 'b2',
         quantity: 3,
         costPerUnit: money(1),
-        status: BatchStatus.Wasted,
+        status: 'WASTED',
       }),
       batch({
         id: 'b3',
         quantity: 2,
         costPerUnit: money(9),
-        status: BatchStatus.Depleted,
+        status: 'DEPLETED',
       }),
     ]);
 
@@ -186,7 +168,7 @@ describe('which acquisition is the newest', () => {
     const before = summarizeBatchPricing([older, newest]);
     const after = summarizeBatchPricing([
       older,
-      { ...newest, status: BatchStatus.Depleted },
+      { ...newest, status: 'DEPLETED' },
     ]);
 
     expect(after.lastPurchase?.date).toBe(before.lastPurchase?.date);
@@ -203,24 +185,14 @@ describe('which acquisition is the newest', () => {
         costPerUnit: money(1.85),
         totalCost: money(1.85),
         createdAt: '2026-10-19T09:00:00Z',
-        purchase: {
-          __typename: 'Purchase',
-          version: 1,
-          id: 'pu1',
-          purchaseDate: '2026-10-10T00:00:00Z',
-        },
+        purchasedOn: '2026-10-10T00:00:00Z',
       }),
       batch({
         id: 'shop',
         costPerUnit: money(2),
         totalCost: money(4),
         createdAt: '2026-10-15T18:30:00Z',
-        purchase: {
-          __typename: 'Purchase',
-          version: 1,
-          id: 'pu2',
-          purchaseDate: '2026-10-15T18:30:00Z',
-        },
+        purchasedOn: '2026-10-15T18:30:00Z',
       }),
     ]);
 
@@ -237,12 +209,7 @@ describe('which acquisition is the newest', () => {
         costPerUnit: money(2.99),
         totalCost: money(2.99),
         createdAt: '2026-10-19T09:00:00Z',
-        purchase: {
-          __typename: 'Purchase',
-          version: 1,
-          id: 'pu1',
-          purchaseDate: '2026-10-17T00:00:00Z',
-        },
+        purchasedOn: '2026-10-17T00:00:00Z',
       }),
     ]);
 

@@ -99,7 +99,7 @@ const AdjustQuantityForm: React.FC<
         pantryItem.amountLeft,
         {
           value: pantryItem.displayAmount.quantity,
-          unitId: pantryItem.displayAmount.unit.id,
+          unitId: pantryItem.displayAmount.unitId,
         },
         readingSystem,
       )
@@ -200,7 +200,7 @@ const AdjustQuantityForm: React.FC<
         <>
           <View style={commonStyles.bottomSheetItemInfo}>
             <Text role="heading" style={commonStyles.bottomSheetItemName}>
-              {pantryItem.itemName}
+              {pantryItem.name}
             </Text>
             <View style={commonStyles.bottomSheetItemRow}>
               <Text role="body" tone="secondary">

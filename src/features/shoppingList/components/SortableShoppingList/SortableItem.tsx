@@ -36,7 +36,7 @@ import type { ShoppingListRowItem } from './types';
 import { motion } from '#theme/motion';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { suggestedLineCost } from '#entities/shoppingList/purchasePrice';
-import { useCurrencyDecimals } from '#domain/money';
+import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { useMeasuredRect } from '#hooks/ui/useMeasuredRect';
 import { useListLine } from '#features/shoppingList/offline/useListLine';
 

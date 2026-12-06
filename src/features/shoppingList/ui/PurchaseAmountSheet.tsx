@@ -26,7 +26,7 @@ import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { parseMoneyInput, quantityCapMessage } from '#utils/validation/common';
 import { MAX_MONEY, MAX_QUANTITY } from '#utils/validation/entryLimits';
 import { formatDecimal } from '#utils/formatters/number';
-import { useFormatCurrency } from '#domain/money';
+import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 interface PurchaseAmountSheetItem {

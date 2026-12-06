@@ -1,7 +1,7 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import { useRow } from '#replica/useRow';
-import { useRowBatches } from '#features/pantry/offline/useRowBatches';
+import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
 import { GetPantryItemDocument } from './usePantryItemDetailData.generated';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
@@ -49,7 +49,7 @@ export function usePantryItemDetailData(itemId: string) {
   const answered = itemData?.pantryItem;
   const mergedIntoId = answered && answered.id !== itemId ? answered.id : null;
 
-  const batches = useRowBatches(itemId);
+  const batches = usePantryItemBatches(itemId);
 
   const refreshAll = async () => {
     if (isUnconfirmed) return;

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { TextLink } from '#components/atoms/TextLink';
 import { StyleSheet } from 'react-native-unistyles';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
-import { compareExpiry } from '#domain/expiry';
+import { activeInUseOrder } from '#entities/pantryItem/domain/batchOrder';
 import { BatchListItem } from './BatchListItem';
 import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpenPantryItemBatch';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
@@ -43,14 +43,7 @@ export const BatchSection: React.FC<BatchSectionProps> = ({
   const { openBatch } = useOpenPantryItemBatch();
   const permissions = usePantryPermissions();
 
-  // Sort active batches by expiration (FIFO order) — earliest first
-  const activeBatches = batches
-    .filter(b => b.status === 'ACTIVE')
-    .sort(
-      (a, b) =>
-        compareExpiry(a.expiresOn, b.expiresOn) ||
-        a.batchNumber - b.batchNumber,
-    );
+  const activeBatches = activeInUseOrder(batches);
 
   const activeBatchCount = activeBatches.length;
   // Depleted and wasted batches are never pruned, so the full set is unbounded

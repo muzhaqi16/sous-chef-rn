@@ -8,7 +8,7 @@ import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { refByIdOrName } from '#utils/refInput';
 import { toDateKey } from '#utils/dateUtils';
 import type { AddPantryItemFormData } from '#features/pantry/types';
-import { usePreferredCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 export function usePantryItemSubmission({
   pantryId,

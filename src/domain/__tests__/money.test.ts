@@ -1,10 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
-import {
-  pricePerBasis,
-  resolveCurrency,
-  useMoney,
-  usePreferredCurrency,
-} from '#domain/money';
+import { pricePerBasis, resolveCurrency } from '#domain/money';
+import { useMoney, usePreferredCurrency } from '#hooks/settings/useMoney';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { useStore } from '#store';

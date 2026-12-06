@@ -5,7 +5,8 @@ import { Text } from '#components/atoms/Text';
 import { InfoRow } from '#components/atoms/InfoRow';
 import { useTranslation } from '#i18n';
 import { commonStyles } from '#styles/commonStyles';
-import { useFormatCurrency, useMoney, type Money } from '#domain/money';
+import type { Money } from '#domain/money';
+import { useFormatCurrency, useMoney } from '#hooks/settings/useMoney';
 import {
   formatCostToGo,
   type ListCostToGo,

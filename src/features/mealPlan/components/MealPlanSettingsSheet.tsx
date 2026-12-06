@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { View } from 'react-native';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import { AppPressable } from '#components/atoms/AppPressable';
 import { alertService } from '#services/alertService';

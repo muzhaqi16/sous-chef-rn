@@ -1,7 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation, type TranslateFn } from '#i18n';
 import { Badge } from '#components/atoms/Badge';
 import { CachedImage } from '#components/atoms/CachedImage';

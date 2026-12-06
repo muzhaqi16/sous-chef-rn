@@ -2,12 +2,11 @@ import type {
   AdjustmentKind,
   ItemCondition,
   StorageState,
-  UnitType,
   UsagePurpose,
   WasteReason,
 } from '#graphql/generated/schemaTypes';
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
-import type { MeasureShape } from '#domain/measure';
+import type { MeasureShape, UnitType } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 import type { Money } from '#domain/money';
 

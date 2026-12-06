@@ -1,15 +1,58 @@
+import { asc, eq } from 'drizzle-orm';
+import { heldReplica } from '#replica/heldReplica';
+import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
+import { rowDb } from '#replica/rowDb';
+import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
 import type { PantryItem, PantryItemBatch } from './domain/pantryItem';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
+  pantryItemBatchRows,
   type PantryItemBatchRow,
   type PantryItemRow,
 } from './pantryRows.generated';
 
-const toPantryItem = (row: PantryItemRow): PantryItem => row;
+const toPantryItem = (row: PantryItemRow): PantryItem => ({
+  id: row.id,
+  name: row.itemName,
+  quantity: row.quantity,
+  unit: row.unit,
+  displayUnit: row.displayUnit,
+  netWeightUnit: row.netWeightUnit,
+  portionUnitId: row.portionUnitId,
+  amountLeft: row.amountLeft,
+  displayAmount: {
+    quantity: row.displayAmount.quantity,
+    unitId: row.displayAmount.unit.id,
+  },
+  remaining: row.remaining,
+  remainingNetWeight: row.remainingNetWeight,
+  lastUsedAt: row.lastUsedAt,
+});
 
-const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => row;
+const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({
+  id: row.id,
+  pantryItemId: row.pantryItemId,
+  batchNumber: row.batchNumber,
+  quantity: row.quantity,
+  status: row.status,
+  isOpened: row.isOpened,
+  expiresOn: row.expiresOn,
+  expiryKind: row.expiryKind,
+  expiresAtIsManual: row.expiresAtIsManual,
+  netWeight: row.netWeight,
+  packageSize: row.packageSize,
+  remaining: row.remaining,
+  remainingNetWeight: row.remainingNetWeight,
+  storeName: row.store?.name ?? null,
+  costPerUnit: row.costPerUnit,
+  totalCost: row.totalCost,
+  purchasedOn: row.purchase?.purchaseDate ?? null,
+  createdAt: row.createdAt,
+  depletedAt: row.depletedAt,
+  notes: row.notes,
+});
 
 /** A pantry item the device holds, live; null until it holds all of it. */
 export function usePantryItem(id: string | null): PantryItem | null {
@@ -21,4 +64,29 @@ export function usePantryItem(id: string | null): PantryItem | null {
 export function usePantryItemBatch(id: string | null): PantryItemBatch | null {
   const row = useRow(PANTRY_ITEM_BATCH_TABLE, id);
   return row ? toPantryItemBatch(row) : null;
+}
+
+/** A stack's batches the device holds, live, in no particular order. */
+export function usePantryItemBatches(
+  pantryItemId: string | null,
+): readonly PantryItemBatch[] {
+  return useTableRead<MappedRows<PantryItemBatch>>(
+    pantryItemId ? heldReplica() : null,
+    PANTRY_ITEM_BATCH_TABLE.name,
+    `pantryItemBatches:${pantryItemId ?? ''}`,
+    (store, previous) =>
+      pantryItemId
+        ? mapRows(
+            rowDb(store)
+              .select()
+              .from(pantryItemBatchRows)
+              .where(eq(pantryItemBatchRows.pantryItemId, pantryItemId))
+              .orderBy(asc(pantryItemBatchRows.id))
+              .all(),
+            previous,
+            toPantryItemBatch,
+          )
+        : NO_MAPPED_ROWS,
+    NO_MAPPED_ROWS,
+  ).values;
 }

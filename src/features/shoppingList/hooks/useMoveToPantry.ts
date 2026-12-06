@@ -16,7 +16,7 @@ import { todayKey } from '#utils/dateUtils';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { moveShoppingItemToPantryWrite } from '#features/shoppingList/offline/localWrites';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
-import { usePreferredCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 export interface MoveToPantryInput {
   pantryId: string;

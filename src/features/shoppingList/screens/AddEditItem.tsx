@@ -39,7 +39,7 @@ import { refByIdOrName, typedItemRef } from '#utils/refInput';
 import { unitLabel } from '#utils/formatQuantity';
 import { MAX_SHOPPING_NOTE_LENGTH } from '#utils/validation/entryLimits';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
-import { usePreferredCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 type RouteParams = {

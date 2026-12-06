@@ -10,7 +10,7 @@ import type { PurchasedItemInput } from '#graphql/generated/schemaTypes';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
 import { startSpan } from '#utils/measureMarks';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
-import { usePreferredCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 interface UseToggleShoppingItemOptions {
   listId: string | null | undefined;

@@ -3,7 +3,8 @@ import { and, eq, isNull, or } from 'drizzle-orm';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
-import { resolveCurrency, usePreferredCurrency } from '#domain/money';
+import { resolveCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,

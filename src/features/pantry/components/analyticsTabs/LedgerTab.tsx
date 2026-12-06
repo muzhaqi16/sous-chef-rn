@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, ScrollView } from 'react-native';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
-import { moneyByCurrency, useFormatCurrency } from '#domain/money';
+import { moneyByCurrency } from '#domain/money';
+import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { PlainScrollRefreshControl } from '#components/atoms/themedComponents';

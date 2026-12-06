@@ -6,7 +6,7 @@
 
 import type { DeepPartial } from '@apollo/client/utilities';
 import type { PriceSuggestion } from '#graphql/generated/schemaTypes';
-import type { DecimalsOf } from '#domain/money';
+import type { DecimalsOf } from '#hooks/settings/useMoney';
 import { formatCurrency } from '#utils/formatters/number';
 
 /**

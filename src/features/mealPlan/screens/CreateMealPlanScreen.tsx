@@ -40,7 +40,7 @@ import {
 } from './createMealPlanFormConfig';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { toDateKey } from '#utils/dateUtils';
-import { usePreferredCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 const PLAN_TYPES = [MealPlanType.Weekly, MealPlanType.Monthly];
 

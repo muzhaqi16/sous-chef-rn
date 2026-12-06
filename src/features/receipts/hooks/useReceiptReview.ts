@@ -80,7 +80,8 @@ import { toDateKey } from '#utils/dateUtils';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { useReceiptCurrency } from './useReceiptCurrency';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
-import { resolveCurrency, usePreferredCurrency } from '#domain/money';
+import { resolveCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 // The chain and its store number print above the items (`ALDI` / `Store #027`).
 const HEADER_LINES = 6;

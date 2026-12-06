@@ -15,7 +15,7 @@ import { parseFractionalInput } from '#utils/fractionUtils';
 import { refByIdOrName, typedItemRef } from '#utils/refInput';
 import { lineUnitFields } from '#features/shoppingList/utils/lineUnit';
 import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
-import { usePreferredCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 interface UseAddShoppingItemOptions {
   listId: string | null | undefined;

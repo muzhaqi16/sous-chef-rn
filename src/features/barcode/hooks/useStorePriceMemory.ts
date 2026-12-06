@@ -6,7 +6,8 @@ import {
   type PriceBasis,
   PriceComparisonScope,
 } from '#graphql/generated/schemaTypes';
-import { pricePerBasis, useCurrencyDecimals, type Money } from '#domain/money';
+import { pricePerBasis, type Money } from '#domain/money';
+import { useCurrencyDecimals } from '#hooks/settings/useMoney';
 import { formatCurrency } from '#utils/formatters/number';
 import { formatMonthDay } from '#utils/formatters/date';
 import { useSelectedHomeId } from '#store/useAppStore';

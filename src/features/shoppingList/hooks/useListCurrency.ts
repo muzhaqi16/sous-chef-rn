@@ -1,6 +1,7 @@
 import { useRow } from '#replica/useRow';
 import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
-import { resolveCurrency, usePreferredCurrency } from '#domain/money';
+import { resolveCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 /**
  * The currency a price recorded on the list is in: the list's own, else the

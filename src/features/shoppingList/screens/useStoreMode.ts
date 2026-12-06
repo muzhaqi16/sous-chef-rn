@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useFormatCurrency, type FormatCurrency } from '#domain/money';
+import type { FormatCurrency } from '#domain/money';
+import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { toastService } from '#services/toastService';
 import { useUser } from '#store/useAppStore';
 import {

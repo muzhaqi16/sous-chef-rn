@@ -14,15 +14,13 @@ import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
+import { moneyByCurrency, resolveCurrency, type Money } from '#domain/money';
 import {
-  moneyByCurrency,
-  resolveCurrency,
   useFormatCurrency,
   useMoney,
   usePreferredCurrency,
   type FormatMoney,
-  type Money,
-} from '#domain/money';
+} from '#hooks/settings/useMoney';
 import { formatDateTime, formatMonthDayYear } from '#utils/formatters/date';
 import { isCalendarDayInstant, purchaseDay } from '#utils/dateUtils';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';

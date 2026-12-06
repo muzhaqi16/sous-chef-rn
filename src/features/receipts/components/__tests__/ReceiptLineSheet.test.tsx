@@ -109,7 +109,9 @@ jest.mock('../useEarlierPurchases', () => ({
 jest.mock('../../hooks/useReceiptCurrency', () => ({
   useReceiptMoney: () =>
     jest
-      .requireActual<typeof import('#domain/money')>('#domain/money')
+      .requireActual<typeof import('#hooks/settings/useMoney')>(
+        '#hooks/settings/useMoney',
+      )
       .useMoney(),
 }));
 

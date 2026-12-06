@@ -58,6 +58,12 @@ export interface Measure
   unitId: string;
 }
 
+/** A quantity in one unit, named by its id. */
+export interface Amount {
+  readonly quantity: number;
+  readonly unitId: string;
+}
+
 const IN_SYSTEM: Record<ReadingSystem, 'metric' | 'imperial'> = {
   METRIC: 'metric',
   IMPERIAL: 'imperial',

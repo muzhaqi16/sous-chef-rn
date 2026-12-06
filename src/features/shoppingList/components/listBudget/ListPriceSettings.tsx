@@ -10,7 +10,7 @@ import { BaseInput } from '#components/molecules/BaseInput/BaseInput';
 import { useTranslation } from '#i18n';
 import { commonStyles } from '#styles/commonStyles';
 import { formatNumberForInput } from '#utils/formatters/number';
-import { useFormatCurrency } from '#domain/money';
+import { useFormatCurrency } from '#hooks/settings/useMoney';
 import { StoreAutocompleteField } from '#features/catalog/ui/autocomplete/StoreAutocompleteField';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import {

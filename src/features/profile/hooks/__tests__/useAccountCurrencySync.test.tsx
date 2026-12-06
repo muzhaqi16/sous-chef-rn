@@ -11,7 +11,10 @@ import {
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
 import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
-import { useFormatCurrency, usePreferredCurrency } from '#domain/money';
+import {
+  useFormatCurrency,
+  usePreferredCurrency,
+} from '#hooks/settings/useMoney';
 import { DEFAULT_CURRENCY } from '#utils/formatters/number';
 import { useStore } from '#store';
 import { useAccountCurrencySync } from '../useAccountCurrencySync';

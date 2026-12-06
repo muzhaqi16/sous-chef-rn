@@ -9,7 +9,8 @@ import {
 } from '#features/pantry/utils/itemEnumLabels';
 import { isTranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
-import type { FormatMoney, Money } from '#domain/money';
+import type { Money } from '#domain/money';
+import type { FormatMoney } from '#hooks/settings/useMoney';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import {
   formatQuantityForDisplay,

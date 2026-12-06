@@ -1,6 +1,6 @@
 import React from 'react';
 import { IconButton, iconTargetSlack } from '#components/atoms/IconButton';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
 import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
 import { View } from 'react-native';
@@ -129,9 +129,9 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
           </View>
         ) : null}
 
-        {batch.store?.name ? (
+        {batch.storeName ? (
           <Text role="caption" tone="tertiary" style={styles.metaText}>
-            {batch.store.name}
+            {batch.storeName}
           </Text>
         ) : null}
 

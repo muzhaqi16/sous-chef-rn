@@ -18,7 +18,7 @@ import {
   useRecordPantryUsage,
   type PantryUsage,
 } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
-import { usePreferredCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 interface UsePantryItemActionsOptions {
   pantryId: string | undefined;

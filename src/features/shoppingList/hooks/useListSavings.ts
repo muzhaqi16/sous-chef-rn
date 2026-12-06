@@ -7,11 +7,8 @@ import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import {
-  useCurrencyDecimals,
-  type DecimalsOf,
-  type Money,
-} from '#domain/money';
+import type { Money } from '#domain/money';
+import { useCurrencyDecimals, type DecimalsOf } from '#hooks/settings/useMoney';
 import { chainOption, storeOption, type StoreOption } from '#domain/stores';
 import { formatMonthDay } from '#utils/formatters/date';
 import {

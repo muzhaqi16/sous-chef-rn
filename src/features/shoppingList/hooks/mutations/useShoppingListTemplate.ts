@@ -12,7 +12,7 @@ import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { toastService } from '#services/toastService';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { markShoppingListAsTemplateWrite } from '#features/shoppingList/offline/localWrites';
-import { usePreferredCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { ListStatus } from '#graphql/generated/schemaTypes';
 
 export function useShoppingListTemplate() {

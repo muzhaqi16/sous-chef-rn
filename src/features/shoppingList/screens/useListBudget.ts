@@ -9,7 +9,8 @@ import { useShoppingListBudget } from '#features/shoppingList/hooks/mutations/us
 import { listOwnershipOf } from '#features/shoppingList/utils/ownershipHelpers';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { useListCostToGo } from '#features/shoppingList/hooks/useListCostToGo';
-import { resolveCurrency, usePreferredCurrency } from '#domain/money';
+import { resolveCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 /** What finishing the budget field did: `invalid` is reported on the field. */
 export type BudgetSaveOutcome = 'saved' | 'unchanged' | 'invalid';

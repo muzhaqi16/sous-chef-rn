@@ -33,8 +33,11 @@ const batch = (quantity: number): PantryItemBatch => ({
   packageSize: null,
   remaining: null,
   remainingNetWeight: null,
-  store: null,
+  storeName: null,
   costPerUnit: null,
+  totalCost: null,
+  purchasedOn: null,
+  createdAt: '2026-08-01',
   depletedAt: null,
   notes: null,
 });

@@ -1,11 +1,7 @@
 import { skipToken, useFragment, useQuery } from '@apollo/client/react';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import {
-  pricePerBasis,
-  useCurrencyDecimals,
-  type DecimalsOf,
-  type Money,
-} from '#domain/money';
+import { pricePerBasis, type Money } from '#domain/money';
+import { useCurrencyDecimals, type DecimalsOf } from '#hooks/settings/useMoney';
 import { PriceBasis } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';

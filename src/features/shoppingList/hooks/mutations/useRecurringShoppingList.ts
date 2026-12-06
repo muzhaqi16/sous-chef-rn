@@ -18,7 +18,7 @@ import {
 } from '#features/shoppingList/offline/localWrites';
 import { readListRow } from '#features/shoppingList/offline/readListRow';
 import type { ShoppingListRow } from '#entities/shoppingList/listRows.generated';
-import { usePreferredCurrency } from '#domain/money';
+import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 export function useRecurringShoppingList() {
   const { t } = useTranslation();

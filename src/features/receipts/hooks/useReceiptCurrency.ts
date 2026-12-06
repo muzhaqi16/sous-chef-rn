@@ -1,4 +1,4 @@
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useReceiptDraft } from '../store/receiptDraftStore';
 
 /**

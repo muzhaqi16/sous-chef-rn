@@ -8,7 +8,7 @@ import { AdjustmentKind, UsagePurpose } from '#graphql/generated/schemaTypes';
 import { formatDate } from '#features/pantry/hooks/usePantryItemTransformation';
 import { Text } from '#components/atoms/Text';
 import { formatQuantityWithUnit } from '#utils/formatQuantity';
-import { useMoney } from '#domain/money';
+import { useMoney } from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import type { UsageRecord } from '#features/pantry/types';
 import { formatReading, readingOf, type ReadingSystem } from '#domain/measure';

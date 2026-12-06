@@ -12,7 +12,7 @@ import {
 } from '#features/catalog/hooks/useResolveUnit';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
-import { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import {
   usePantryItem,
   usePantryItemBatch,
@@ -135,7 +135,7 @@ const CorrectPackageSizeForm: React.FC<
     setValue('selectedUnitType', unitType);
     setValue(
       'definesCount',
-      unitType === UnitType.Count && unitId !== pantryItem?.portionUnitId,
+      unitType === 'COUNT' && unitId !== pantryItem?.portionUnitId,
     );
     // The reason rule reads `definesCount`; `setValue` re-runs only what it writes.
     if (getFieldState('reason').invalid) void trigger('reason');
@@ -217,7 +217,7 @@ const CorrectPackageSizeForm: React.FC<
         <>
           <View style={commonStyles.bottomSheetItemInfo}>
             <Text role="heading" style={commonStyles.bottomSheetItemName}>
-              {pantryItem.itemName}
+              {pantryItem.name}
             </Text>
             <View style={commonStyles.bottomSheetItemRow}>
               <Text role="body" tone="secondary">
