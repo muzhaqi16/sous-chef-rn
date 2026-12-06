@@ -9,7 +9,6 @@ import {
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
 import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { money } from '#/test-utils/fixtures/money';
 import type { ExpiryKind } from '#domain/expiry';
 import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
 import { t } from '#i18n';
@@ -73,7 +72,10 @@ describe('BatchListItem', () => {
   });
 
   describe('what a batch cost', () => {
-    const priced = held({ quantity: 2, costPerUnit: money(1.25) });
+    const priced = held({
+      quantity: 2,
+      costPerUnit: { amount: 1.25, currencyCode: 'USD' },
+    });
 
     it('shows the cost per unit with budget & prices on', () => {
       renderOnDevice(<HeldBatch />, {
