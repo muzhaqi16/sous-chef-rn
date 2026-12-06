@@ -334,7 +334,6 @@
     "bannerSubtitle_other": "{{count}} ndryshime presin vendimin tuaj",
     "intro": "Këto ndryshime nuk u ruajtën. Secili tregon arsyen dhe çfarë mund të bëni.",
     "aChange": "Një ndryshim",
-    "reasonBeforeUpdate": "Kjo u bë para përditësimit të aplikacionit dhe tani nuk mund të dërgohet, prandaj mund vetëm ta hidhni.",
     "reasonConflict": "Dikush tjetër ndryshoi të njëjtën gjë më parë.",
     "reasonForbidden": "Nuk keni më qasje te kjo, prandaj mund vetëm ta hidhni.",
     "reasonGone": "Kjo nuk ekziston më, prandaj mund vetëm ta hidhni.",

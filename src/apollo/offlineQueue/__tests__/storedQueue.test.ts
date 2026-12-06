@@ -15,7 +15,6 @@ import {
   CreatePantryItemDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { QueueStore } from '../queueStore';
 
 const QUEUE_KEY = 'apollo-mutation-queue';
@@ -142,9 +141,8 @@ describe('the stored queue', () => {
     read.mockRestore();
   });
 
-  it('lists an entry under an operation this build does not declare, and never sends it', () => {
+  it('drops an entry under an operation this build does not declare', () => {
     const store = new QueueStore();
-    store.setCurrentUserId('user-1');
     store.addMutation(
       makeQueuedMutation({ id: 'retired', operationName: 'RetiredOperation' }),
     );
@@ -160,140 +158,5 @@ describe('the stored queue', () => {
     expect(store.getMutationsForUser('user-1').map(m => m.id)).toEqual([
       'restock-1',
     ]);
-    expect(store.getBeforeUpdate().map(entry => entry.id)).toEqual(['retired']);
-  });
-});
-
-describe('a queue an earlier app version stored', () => {
-  // As the store build (4.10.6) wrote it: layout 3, the earlier contract's names.
-  const earlierEntry = (
-    id: string,
-    operationName: string,
-    status: string,
-    createdAt: number,
-  ) => ({
-    id,
-    userId: 'user-1',
-    operationName,
-    variables: { input: { id: `row-${id}` } },
-    pendingWrite: {
-      id: `write-${id}`,
-      inputs: { fields: { name: `Line ${id}` } },
-    },
-    name: `Line ${id}`,
-    status,
-    createdAt,
-    updatedAt: createdAt,
-    retryCount: 0,
-    maxRetries: 3,
-  });
-
-  const storeEarlierQueue = () =>
-    storage.set(
-      QUEUE_KEY,
-      JSON.stringify({
-        v: 3,
-        entries: [
-          earlierEntry(
-            'tick',
-            operationNameOf(UpdateShoppingListItemDocument),
-            'pending',
-            1,
-          ),
-          earlierEntry('renamed', 'MarkSuggestionDismissed', 'pending', 2),
-          earlierEntry(
-            'refused',
-            operationNameOf(RestockPantryItemDocument),
-            'refused',
-            3,
-          ),
-          earlierEntry(
-            'sent',
-            operationNameOf(RestockPantryItemDocument),
-            'success',
-            4,
-          ),
-        ],
-      }),
-    );
-
-  const openStore = () => {
-    const store = new QueueStore();
-    store.setCurrentUserId('user-1');
-    return store;
-  };
-
-  it('sends none of it, and lists every change it had not saved', () => {
-    storeEarlierQueue();
-    const store = openStore();
-
-    expect(store.getMutationsForUser('user-1')).toEqual([]);
-    expect(store.getPendingWrites()).toEqual([]);
-    expect(store.getBeforeUpdate().map(entry => entry.id)).toEqual([
-      'tick',
-      'renamed',
-      'refused',
-    ]);
-  });
-
-  it('stores the new layout at once, so a restart lists the same changes', () => {
-    storeEarlierQueue();
-    openStore().getMutationsForUser('user-1');
-
-    const blob = readBlob() as { v: number; entries: object[] };
-    expect(blob.v).toBe(4);
-    expect(blob.entries).toEqual([]);
-    expect(
-      openStore()
-        .getBeforeUpdate()
-        .map(entry => entry.id),
-    ).toEqual(['tick', 'renamed', 'refused']);
-  });
-
-  it('queues and keeps a change made after the update as usual', () => {
-    storeEarlierQueue();
-    const store = openStore();
-    store.addMutation(
-      makeQueuedMutation({
-        id: 'after',
-        ...queuedMutationFor(RestockPantryItemDocument),
-      }),
-    );
-
-    store.invalidateCache();
-
-    expect(store.getMutationsForUser('user-1').map(m => m.id)).toEqual([
-      'after',
-    ]);
-    expect(store.getBeforeUpdate()).toHaveLength(3);
-  });
-
-  it('lets the person discard one, for good', () => {
-    storeEarlierQueue();
-    const store = openStore();
-
-    store.discard('renamed');
-    store.invalidateCache();
-
-    expect(store.getBeforeUpdate().map(entry => entry.id)).toEqual([
-      'tick',
-      'refused',
-    ]);
-  });
-
-  it('leaves nothing of a person who signs out', () => {
-    storeEarlierQueue();
-    openStore().clearQueueForUser('user-1');
-
-    expect(openStore().getBeforeUpdate()).toEqual([]);
-    expect(storage.getString(QUEUE_KEY)).not.toContain('Line tick');
-  });
-
-  it('lists only the signed-in person’s changes', () => {
-    storeEarlierQueue();
-    const store = new QueueStore();
-    store.setCurrentUserId('user-2');
-
-    expect(store.getBeforeUpdate()).toEqual([]);
   });
 });

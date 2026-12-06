@@ -1,9 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import {
-  isPastSyncWindow,
-  queueStore,
-  type StoredEntry,
-} from '#apollo/offlineQueue/queueStore';
+import { isPastSyncWindow, queueStore } from '#apollo/offlineQueue/queueStore';
 import {
   deniesAccess,
   discardRefusedChange,
@@ -17,7 +13,6 @@ import { formatQuantity } from '#utils/formatQuantity';
 import { isRecord } from '#utils/isRecord';
 
 export type NotSavedReason =
-  | 'beforeUpdate'
   | 'conflict'
   | 'expired'
   | 'forbidden'
@@ -52,8 +47,6 @@ const subscribe = (onStoreChange: () => void) =>
 
 const getSnapshot = () => queueStore.getRefused();
 
-const getBeforeUpdate = () => queueStore.getBeforeUpdate();
-
 const stringIn = (source: unknown, field: string): string | undefined => {
   if (!isRecord(source)) return undefined;
   const value = source[field];
@@ -82,13 +75,10 @@ function reasonOf(entry: QueuedMutation): NotSavedReason {
 export function useChangesNotSaved() {
   const { t } = useTranslation();
   const refused = useSyncExternalStore(subscribe, getSnapshot);
-  const beforeUpdate = useSyncExternalStore(subscribe, getBeforeUpdate);
 
-  const listed = (
-    entry: StoredEntry,
-    reason: NotSavedReason,
-  ): ChangeNotSaved => {
+  const changes = refused.map((entry): ChangeNotSaved => {
     const resourceKey = `errors.resourceNames.${entry.refusedResource ?? ''}`;
+    const reason = reasonOf(entry);
     return {
       id: entry.id,
       name:
@@ -100,12 +90,7 @@ export function useChangesNotSaved() {
       reason,
       canRetry: reason === 'conflict' || reason === 'refused',
     };
-  };
-
-  const changes = [
-    ...refused.map(entry => listed(entry, reasonOf(entry))),
-    ...beforeUpdate.map(entry => listed(entry, 'beforeUpdate')),
-  ];
+  });
 
   return {
     changes,
