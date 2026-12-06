@@ -413,9 +413,9 @@ const joinNames = (
 };
 
 type PantryChangeType =
-  | NotificationType.NewItemAdded
-  | NotificationType.ItemUpdated
-  | NotificationType.ItemDeleted;
+  | typeof NotificationType.NewItemAdded
+  | typeof NotificationType.ItemUpdated
+  | typeof NotificationType.ItemDeleted;
 
 /**
  * One item by name, or several by count. Pluralized on the number of people who

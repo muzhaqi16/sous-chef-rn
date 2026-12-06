@@ -38,7 +38,7 @@ const routeAnswer = (
   },
 });
 
-function renderAisles(source = StoreRouteSource.Household) {
+function renderAisles(source: StoreRouteSource = StoreRouteSource.Household) {
   const route = recordMock(AisleViewRouteDocument, {
     data: routeAnswer(source),
   });

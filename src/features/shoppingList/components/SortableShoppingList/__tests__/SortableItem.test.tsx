@@ -138,7 +138,7 @@ interface Row {
   isPurchased?: boolean;
   index?: number;
   permissions?: SortableListPermissions;
-  readingSystem?: UnitSystem.Metric | UnitSystem.Imperial;
+  readingSystem?: typeof UnitSystem.Metric | typeof UnitSystem.Imperial;
   showPrices?: boolean;
   showImages?: boolean;
 }

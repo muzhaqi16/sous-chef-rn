@@ -29,18 +29,31 @@ function readCodegenEnums() {
     ts.ScriptKind.TS,
   );
 
+  // Codegen emits each enum as `export const E = { Member: 'VALUE' } as const`
+  // beside `export type E = …` (`enumsAsConst`).
   for (const statement of source.statements) {
-    if (!ts.isEnumDeclaration(statement)) continue;
-    enums.set(
-      statement.name.text,
-      statement.members.flatMap(member =>
-        ts.isIdentifier(member.name) &&
-        member.initializer &&
-        ts.isStringLiteral(member.initializer)
-          ? [{ member: member.name.text, value: member.initializer.text }]
-          : [],
-      ),
-    );
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const declaration of statement.declarationList.declarations) {
+      const init = declaration.initializer;
+      if (
+        !ts.isIdentifier(declaration.name) ||
+        !init ||
+        !ts.isAsExpression(init) ||
+        !ts.isObjectLiteralExpression(init.expression)
+      ) {
+        continue;
+      }
+      enums.set(
+        declaration.name.text,
+        init.expression.properties.flatMap(property =>
+          ts.isPropertyAssignment(property) &&
+          ts.isIdentifier(property.name) &&
+          ts.isStringLiteral(property.initializer)
+            ? [{ member: property.name.text, value: property.initializer.text }]
+            : [],
+        ),
+      );
+    }
   }
 
   // Fail closed: an empty map would make every consuming rule pass silently.

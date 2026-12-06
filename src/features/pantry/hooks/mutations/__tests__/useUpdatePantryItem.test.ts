@@ -120,7 +120,10 @@ const held = () =>
     data: { updatePantryItem: null },
     held: true,
   });
-const refused = (field: string | null, code = ErrorCode.ValidationFailed) =>
+const refused = (
+  field: string | null,
+  code: ErrorCode = ErrorCode.ValidationFailed,
+) =>
   recordMock(UpdatePantryItemDocument, {
     data: {
       updatePantryItem: {

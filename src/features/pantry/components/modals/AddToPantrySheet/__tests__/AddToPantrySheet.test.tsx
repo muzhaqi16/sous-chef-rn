@@ -89,7 +89,7 @@ const found = (id: string, name: string, unitId: string | null): Found => ({
 });
 
 /** One stack of milk, counted in pieces of `unitType`, and a freezer. */
-function stockedPantry(unitType = UnitType.Count) {
+function stockedPantry(unitType: UnitType = UnitType.Count) {
   landPantry({
     id: PANTRY_ID,
     storageLocations: [{ id: 'loc-1', name: 'Chest freezer' }],

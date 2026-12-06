@@ -23,7 +23,7 @@ import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 const ROW_ID = 'pi-oats';
 
 /** The stack as the feed read it: `held` of its unit, in one batch. */
-function holdRow(held = 3, unitType = UnitType.Count) {
+function holdRow(held = 3, unitType: UnitType = UnitType.Count) {
   landListSeed([
     {
       __typename: 'PantryItem',

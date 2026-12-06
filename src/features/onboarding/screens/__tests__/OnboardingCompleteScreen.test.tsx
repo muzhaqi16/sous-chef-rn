@@ -81,7 +81,7 @@ const profileOf = (
 const usualStore = (
   id: string,
   name: string,
-  addedVia = UsualStoreSource.Picked,
+  addedVia: UsualStoreSource = UsualStoreSource.Picked,
 ): UsualStoreRow =>
   usualStoreRow(namedStore(id, name), {
     ownerHomeId: HOME,

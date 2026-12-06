@@ -25,6 +25,10 @@ testTypedRule(
       code('export const a = <Chip value={mealType} />;'),
       // A plain string renders as-is.
       code('export const a = <Text>{name}</Text>;'),
+      // A union of the app's own words, no API values among them.
+      code(
+        "declare const side: 'left' | 'right';\nexport const a = <Text>{side}</Text>;",
+      ),
       // Compared or sent on, not shown.
       code("export const isFrozen = mealType.toLowerCase() === 'dinner';"),
       code('export const param = mealType.toLowerCase();'),
@@ -39,6 +43,13 @@ testTypedRule(
     invalid: [
       {
         code: code('export const a = <Text>{mealType}</Text>;'),
+        errors: ['rendered'],
+      },
+      // An app union over an enum's values is still an API identifier.
+      {
+        code: code(
+          "declare const kind: 'LABEL' | 'PERISHABLE_ESTIMATE';\nexport const a = <Text>{kind}</Text>;",
+        ),
         errors: ['rendered'],
       },
       {

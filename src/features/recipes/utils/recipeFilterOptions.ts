@@ -12,11 +12,11 @@ import {
 
 /** The categories the meal-type filter offers (`MEAL_TYPES`). */
 export type MealTypeCategory =
-  | RecipeCategory.Breakfast
-  | RecipeCategory.Lunch
-  | RecipeCategory.Dinner
-  | RecipeCategory.Snack
-  | RecipeCategory.Dessert;
+  | typeof RecipeCategory.Breakfast
+  | typeof RecipeCategory.Lunch
+  | typeof RecipeCategory.Dinner
+  | typeof RecipeCategory.Snack
+  | typeof RecipeCategory.Dessert;
 
 export interface RecipeFilters {
   diet: Diet[];

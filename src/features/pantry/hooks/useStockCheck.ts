@@ -2,7 +2,6 @@ import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
 import { heldReplica } from '#replica/heldReplica';
 import {
   StockCheckAnswer,
-  type ExpiryKind,
   type StockConfidence,
   type StockDoubtReason,
   type WasteReason,
@@ -44,7 +43,7 @@ export interface StockCheckRow {
   /** The pantry its answer is recorded in. */
   pantryId: string;
   /** Where Still good moves its date, offered once the date has come. */
-  stillGood: StillGoodMove<ExpiryKind> | null;
+  stillGood: StillGoodMove | null;
   /** The version the household saw: a count found against it fails if it moved. */
   version: number;
   name: string;

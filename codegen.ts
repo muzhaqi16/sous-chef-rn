@@ -110,6 +110,7 @@ const config: CodegenConfig = {
           object: false,
         },
         enumsAsTypes: false,
+        enumsAsConst: true,
         strictScalars: true,
         nonOptionalTypename: true,
       },

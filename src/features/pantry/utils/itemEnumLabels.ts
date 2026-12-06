@@ -32,10 +32,10 @@ export const conditionLabelKey = (value: ItemCondition): TranslationKey =>
  * SHOPPING_LIST are set automatically by those flows, so they're not offered.
  */
 export type OfferedAcquisitionMethod =
-  | AcquisitionMethod.Purchased
-  | AcquisitionMethod.Homegrown
-  | AcquisitionMethod.Gifted
-  | AcquisitionMethod.Other;
+  | typeof AcquisitionMethod.Purchased
+  | typeof AcquisitionMethod.Homegrown
+  | typeof AcquisitionMethod.Gifted
+  | typeof AcquisitionMethod.Other;
 
 export const ACQUISITION_METHOD_OPTIONS: OfferedAcquisitionMethod[] = [
   AcquisitionMethod.Purchased,

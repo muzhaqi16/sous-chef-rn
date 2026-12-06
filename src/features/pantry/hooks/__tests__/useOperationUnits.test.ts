@@ -43,7 +43,7 @@ const unitOf = (
   id: string,
   symbol: string,
   type: UnitType,
-  role = UnitRole.Measurement,
+  role: UnitRole = UnitRole.Measurement,
 ) =>
   asAbbreviation({
     __typename: 'Unit',

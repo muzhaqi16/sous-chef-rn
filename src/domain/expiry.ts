@@ -113,9 +113,9 @@ export const expiryWhen = (reading: ExpiryReading, t: Translate): string => {
 };
 
 /** Where a Still good moves a date, and the kind it is then. */
-export interface StillGoodMove<Kind extends ExpiryKind = ExpiryKind> {
+export interface StillGoodMove {
   expiresOn: string;
-  expiryKind: Kind;
+  expiryKind: ExpiryKind;
 }
 
 /**
@@ -123,14 +123,14 @@ export interface StillGoodMove<Kind extends ExpiryKind = ExpiryKind> {
  * while it is ahead, or with no date. The step and its kind are the API's
  * (`PantryItem.stillGoodStepDays`, `stillGoodKind`).
  */
-export const stillGoodMove = <Kind extends ExpiryKind>(
+export const stillGoodMove = (
   stack: {
     expiresOn?: string | null;
     stillGoodStepDays?: number | null;
-    stillGoodKind?: Kind | null;
+    stillGoodKind?: ExpiryKind | null;
   },
   today: string,
-): StillGoodMove<Kind> | null => {
+): StillGoodMove | null => {
   const { expiresOn, stillGoodStepDays, stillGoodKind } = stack;
   if (!expiresOn || stillGoodStepDays == null || !stillGoodKind) return null;
   if (daysUntilExpiry(expiresOn, today) > 0) return null;

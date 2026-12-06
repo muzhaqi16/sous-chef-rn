@@ -35,7 +35,7 @@ beforeEach(() => {
   useRecipeCaptureStore.getState().reset();
 });
 
-const accepted = (status = RecipeCaptureStatus.Pending) =>
+const accepted = (status: RecipeCaptureStatus = RecipeCaptureStatus.Pending) =>
   recordMock(CreateRecipeCaptureDocument, {
     data: {
       createRecipeCapture: {

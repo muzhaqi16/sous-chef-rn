@@ -65,7 +65,10 @@ const brandList = {
   enabled: true,
 };
 
-const notification = (id: string, status = NotificationStatus.Sent) => ({
+const notification = (
+  id: string,
+  status: NotificationStatus = NotificationStatus.Sent,
+) => ({
   __typename: 'Notification',
   id,
   status,

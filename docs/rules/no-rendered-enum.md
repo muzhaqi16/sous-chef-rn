@@ -4,7 +4,7 @@ A schema enum value reaches the screen through a translation table, never raw or
 
 ## Reports
 
-A value typed as a generated enum from `src/graphql/generated/schemaTypes.ts` (or a union of its members, nullish aside) that:
+A value typed as a generated enum from `src/graphql/generated/schemaTypes.ts`, or as a union of its values (the app's own union included, nullish aside), that:
 
 - `rendered` — reaches a JSX child, a copy attribute (the `i18next/no-literal-string` include list in `eslint/i18n.js`: `label`, `title`, `accessibilityLabel`, …), a copy-named object property (`{ label: status }`), a `t(…)` interpolation value, a `toastService.*` / `alertService.*` argument, or a template literal / `+` returned from a display formatter (`format*`, `*Label`, `*Text`, …) or assigned to a copy-named variable. The value is followed through `?.`, `!`, `??` / `||`, either branch of `?:`, the right side of `&&`, `String(…)` and array literals.
 - `transformed` — is re-cased by `charAt` / `slice` / `substring` anywhere, or by `toLowerCase` / `toUpperCase` / `replace` / `split` / … when the result reaches one of the outputs above (a `const` it is assigned to is followed).

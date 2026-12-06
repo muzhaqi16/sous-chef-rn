@@ -64,7 +64,7 @@ export type ReceiptMatchState = 'matching' | 'failed' | 'done';
 // The API's cap per call.
 const MAX_LINES = 100;
 
-const SURE = new Set([
+const SURE = new Set<ReceiptMatchConfidence>([
   ReceiptMatchConfidence.High,
   ReceiptMatchConfidence.Medium,
 ]);

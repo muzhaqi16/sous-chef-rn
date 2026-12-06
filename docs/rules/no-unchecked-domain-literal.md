@@ -12,7 +12,7 @@ Values are read from the generated code: enum members from `src/graphql/generate
 
 ## Use instead
 
-Type the operand with the generated type where it is declared, and compare against the member:
+Type the operand with the generated type, or the app's union of its values, where it is declared. Either is a union of string literals, so tsc checks the comparison, against the member or the value:
 
 ```ts
 interface Invite {

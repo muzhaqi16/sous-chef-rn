@@ -43,7 +43,9 @@ const AvoidFoodContent: React.FC<AvoidFoodContentProps> = ({
   onPick,
 }) => {
   const { t } = useTranslation();
-  const [severity, setSeverity] = useState(RestrictionSeverity.Preference);
+  const [severity, setSeverity] = useState<RestrictionSeverity>(
+    RestrictionSeverity.Preference,
+  );
   const [saving, setSaving] = useState(false);
 
   const handlePick = async (food: { id: string; name: string }) => {

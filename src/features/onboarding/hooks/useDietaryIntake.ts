@@ -15,7 +15,9 @@ import { useRecordOnboardingProgress } from '#features/onboarding/store/onboardi
 export interface DietarySelection {
   allergens: {
     value: Intolerance;
-    severity: RestrictionSeverity.Allergy | RestrictionSeverity.Intolerance;
+    severity:
+      | typeof RestrictionSeverity.Allergy
+      | typeof RestrictionSeverity.Intolerance;
   }[];
   /** One animal-food diet and one eating style at most (`withDietPicked`). */
   diets: Diet[];
