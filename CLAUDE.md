@@ -9,7 +9,9 @@ the device's rows immediately and replay through an offline queue.
 
 - **Lint and tests carry most rules, and report them where you break them.**
   Every file an agent edits is linted at once and the findings come back as a
-  blocking result; a stop runs `typecheck`. `docs/rules/README.md` indexes every
+  blocking result (a hook in the untracked `.claude/`, so this checkout only);
+  every staged file is linted at commit, and `typecheck` runs before each push
+  and in CI. `docs/rules/README.md` indexes every
   `sous-chef/*` rule and `docs/rules/restricted-syntax.md` every
   `no-restricted-syntax` entry, each message naming the replacement. This file
   holds what NO gate catches, and names the enforcer where one exists.
