@@ -45,12 +45,8 @@ import {
 import { UpdateSuggestionDismissalDocument } from '#operations/item/item.generated';
 import {
   DISMISSED_SUGGESTION_TABLE,
-  dismissedSuggestionRows,
   type DismissedSuggestionFields,
 } from '#entities/dismissedSuggestion/dismissalRows.generated';
-import { eq } from 'drizzle-orm';
-import { heldReplica } from '#replica/heldReplica';
-import { rowDb } from '#replica/rowDb';
 
 export type CreateLocationInputs = {
   location: LocalStorageLocation;
@@ -207,18 +203,6 @@ const dismissedOf = ({ input }: OperationVariables): boolean | undefined => {
   return isRecord(value) && typeof value.dismissed === 'boolean'
     ? value.dismissed
     : undefined;
-};
-
-/** The dismissal the device holds under `id`, if any. */
-export const heldDismissal = (id: string): DismissedSuggestionFields | null => {
-  const store = heldReplica();
-  return store
-    ? rowDb(store)
-        .select()
-        .from(dismissedSuggestionRows)
-        .where(eq(dismissedSuggestionRows.id, id))
-        .get() ?? null
-    : null;
 };
 
 /**

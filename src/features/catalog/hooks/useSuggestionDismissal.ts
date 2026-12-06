@@ -6,10 +6,8 @@ import { useUserId } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { generateEntityId } from '#utils/generateEntityId';
 import type { DismissedSuggestionFields } from '#entities/dismissedSuggestion/dismissalRows.generated';
-import {
-  heldDismissal,
-  updateSuggestionDismissalWrite,
-} from '#features/catalog/offline/localWrites';
+import { heldDismissal } from '#entities/dismissedSuggestion/heldDismissals';
+import { updateSuggestionDismissalWrite } from '#features/catalog/offline/localWrites';
 
 interface DismissTarget {
   itemId: string;

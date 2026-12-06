@@ -27,7 +27,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { ServerError } from '@apollo/client/errors';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
-import { heldDismissal } from '#features/catalog/offline/localWrites';
+import { heldDismissal } from '#entities/dismissedSuggestion/heldDismissals';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
 import { isRecord } from '#utils/isRecord';
 
