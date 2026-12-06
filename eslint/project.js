@@ -188,6 +188,12 @@ const VIEW_MODEL_FILES = [
   'src/hooks/**/*.{ts,tsx}',
   ...VIEW_MODELS_BESIDE_UI,
 ];
+// Support code: neither presentation, view model, domain nor data layer.
+const SUPPORT_FILES = [
+  'src/{utils,types,constants,context,navigation,config,i18n,styles,theme}/**/*.{ts,tsx}',
+  'src/features/*/utils/**/*.{ts,tsx}',
+  'src/features/*/types.ts',
+];
 const DATA_LAYER_TESTS = [
   'src/{replica,apollo,graphql,entities}/**',
   'src/features/*/{offline,cache,graphql}/**',
@@ -993,6 +999,11 @@ const overrides = [
     files: PRESENTATION_FILES,
     ignores: [...TEST_FILES, ...VIEW_MODELS_BESIDE_UI],
     rules: { 'sous-chef/presentation-imports': 'error' },
+  },
+  {
+    files: SUPPORT_FILES,
+    ignores: TEST_FILES,
+    rules: { 'sous-chef/support-imports': 'error' },
   },
   {
     files: VIEW_MODEL_FILES,

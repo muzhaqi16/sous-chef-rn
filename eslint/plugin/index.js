@@ -41,6 +41,7 @@ module.exports = {
     'domain-imports': require('./rules/domain-imports'),
     'presentation-imports': require('./rules/presentation-imports'),
     'view-model-imports': require('./rules/view-model-imports'),
+    'support-imports': require('./rules/support-imports'),
     'no-version-outside-data': require('./rules/no-version-outside-data'),
     'store-access': require('./rules/store-access'),
     'test-fakes-edges': require('./rules/test-fakes-edges'),

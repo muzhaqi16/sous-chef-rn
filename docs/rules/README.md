@@ -59,6 +59,7 @@ nothing it was not. Removing or loosening a gate needs a yes that names it.
 | [`sous-chef/domain-imports`](domain-imports.md) | A domain module imports only domain and pure helpers, and no framework, storage or transport library. |
 | [`sous-chef/presentation-imports`](presentation-imports.md) | A component or screen imports no storage, transport or generated module. |
 | [`sous-chef/view-model-imports`](view-model-imports.md) | A hook reads held rows through a data module, never the replica, Drizzle or a row type. |
+| [`sous-chef/support-imports`](support-imports.md) | Support code (utils, types, constants, context, navigation, config, i18n, styles, theme) imports no storage, transport or generated module. |
 | [`sous-chef/no-version-outside-data`](no-version-outside-data.md) | A component or hook never reads or passes the version lock; the data layer holds it. |
 | [`sous-chef/store-access`](store-access.md) | State is read through a named store hook or accessor; Zustand, `useAppStore` and a store's `getState`/`setState`/`subscribe` stay inside the store folders. |
 | [`sous-chef/test-fakes-edges`](test-fakes-edges.md) | Outside the data layer a test fakes only the device and network: never Apollo, the replica, a row type or a fixture. |
