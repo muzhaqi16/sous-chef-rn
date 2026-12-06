@@ -1,48 +1,64 @@
+import { ApolloClient } from '@apollo/client';
+import { makeCache } from '#apollo/cache';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   recordMock,
   renderHookWithApollo,
-  seedCache,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
-  GetShoppingListItemsFilteredDocument,
-  UpdateShoppingListDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import { UseUpdateShoppingList_ListFragmentDoc } from '../useUpdateShoppingList.generated';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
+  heldList,
+  holdListsInReplica,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
+import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
+import { ErrorCode, SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useUpdateShoppingList } from '../useUpdateShoppingList';
 import { useShoppingListBudget } from '../useShoppingListBudget';
-import { ApolloClient } from '@apollo/client';
-import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
+import { money } from '#/test-utils/fixtures/money';
 
-const LIST = {
-  __typename: 'ShoppingList',
-  id: 'list-1',
-  name: 'Groceries',
-  isDefault: false,
-  status: 'ACTIVE',
-  isCompleted: false,
-  completedShopDate: null,
-  budgetAmount: null,
-  currency: 'USD',
-  targetStore: null,
-  version: 1,
-  updatedAt: '2026-01-01T00:00:00Z',
+holdListsInReplica();
+
+/** `list-1` as the feed landed it. */
+const holdList = () =>
+  landLists([
+    {
+      __typename: 'ShoppingList',
+      id: 'list-1',
+      name: 'Groceries',
+      budgetAmount: null,
+      targetStore: null,
+      priceTracking: false,
+      version: 1,
+      updatedAt: '2026-01-01T00:00:00Z',
+    },
+  ]);
+
+/** The hook over a client whose writes show in the rows. */
+const renderUpdate = (mocks: ReturnType<typeof recordMock>[]) => {
+  const cache = makeCache();
+  attachReplicaForSeeds(cache);
+  return renderHookWithApollo(
+    () => ({
+      ...useUpdateShoppingList('Failed to save'),
+      ...useShoppingListBudget(),
+    }),
+    { cache, operationMocks: mocks.map(each => each.mock) },
+  );
 };
 
-const seedList = () => seedCache([LIST]);
-
-const readName = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ name: string }>({
-    id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-    fragment: UseUpdateShoppingList_ListFragmentDoc,
-    fragmentName: 'useUpdateShoppingList_list',
-    optimistic: true,
-  })?.name;
+/** Offline-queued signature: top-level field null, no error. */
+const queuedUpdate = () =>
+  recordMock(UpdateShoppingListDocument, {
+    data: { updateShoppingList: null },
+  });
 
 beforeEach(() => {
   jest.useFakeTimers();
+  holdList();
 });
 
 afterEach(() => {
@@ -51,64 +67,35 @@ afterEach(() => {
 
 describe('useUpdateShoppingList', () => {
   it('writes the rename PERMANENTLY before the mutation settles; a queued (null) result keeps it and resolves null', async () => {
-    const cache = seedList();
-    const { result } = renderHookWithApollo(
-      () => useUpdateShoppingList('Failed to save'),
-      {
-        cache,
-        operationMocks: [
-          {
-            request: {
-              query: UpdateShoppingListDocument,
-              variables: () => true,
-            },
-            // Offline-queued signature: top-level field null, no error.
-            result: { data: { updateShoppingList: null } },
-          },
-        ],
-      },
-    );
+    const { result } = renderUpdate([queuedUpdate()]);
 
     let resolved: unknown = 'unset';
     await drained(async () => {
       const promise = result.current.updateShoppingList('list-1', {
         name: 'Weekly Run',
       });
-      // Synchronous permanent write — visible before the mutation settles.
-      expect(readName(cache)).toBe('Weekly Run');
+      // Visible before the mutation settles.
+      expect(heldList('list-1')?.name).toBe('Weekly Run');
       resolved = await promise;
     });
 
     expect(resolved).toBeNull();
-    expect(readName(cache)).toBe('Weekly Run');
+    expect(heldList('list-1')?.name).toBe('Weekly Run');
   });
 
-  it('restores the snapshot and throws localized copy on a rejection', async () => {
-    const cache = seedList();
-    const { result } = renderHookWithApollo(
-      () => useUpdateShoppingList('Failed to save'),
-      {
-        cache,
-        operationMocks: [
-          {
-            request: {
-              query: UpdateShoppingListDocument,
-              variables: () => true,
-            },
-            result: {
-              data: {
-                updateShoppingList: {
-                  __typename: 'ValidationError',
-                  code: ErrorCode.ValidationFailed,
-                  message: 'Name too long',
-                  field: 'name',
-                },
-              },
-            },
+  it('restores the list and throws localized copy on a rejection', async () => {
+    const { result } = renderUpdate([
+      recordMock(UpdateShoppingListDocument, {
+        data: {
+          updateShoppingList: {
+            __typename: 'ValidationError',
+            code: ErrorCode.ValidationFailed,
+            message: 'Name too long',
+            issues: [{ path: 'name' }],
           },
-        ],
-      },
-    );
+        },
+      }),
+    ]);
 
     let thrown: unknown;
     await drained(() =>
@@ -123,46 +110,27 @@ describe('useUpdateShoppingList', () => {
     expect((thrown as Error).message).toBe('Failed to save');
 
     await drainTimers();
-    expect(readName(cache)).toBe('Groceries');
+    expect(heldList('list-1')?.name).toBe('Groceries');
   });
 
   it('returns the server entity on online success', async () => {
-    const cache = seedList();
-    const { result } = renderHookWithApollo(
-      () => useUpdateShoppingList('Failed to save'),
-      {
-        cache,
-        operationMocks: [
-          {
-            request: {
-              query: UpdateShoppingListDocument,
-              variables: () => true,
-            },
-            result: {
-              data: {
-                updateShoppingList: {
-                  __typename: 'UpdateShoppingListPayload',
-                  shoppingList: {
-                    id: 'list-1',
-                    name: 'Weekly Run',
-                    isDefault: true,
-                    totalItems: 0,
-                    completedItems: 0,
-                    updatedAt: '2026-01-02T00:00:00Z',
-                    ownerships: [],
-                  },
-                },
-              },
+    const { result } = renderUpdate([
+      recordMock(UpdateShoppingListDocument, {
+        data: {
+          updateShoppingList: {
+            __typename: 'UpdateShoppingListPayload',
+            shoppingList: {
+              __typename: 'ShoppingList',
+              id: 'list-1',
+              name: 'Weekly Run',
+              version: 2,
             },
           },
-        ],
-      },
-    );
+        },
+      }),
+    ]);
 
-    let updated:
-      | Awaited<ReturnType<typeof result.current.updateShoppingList>>
-      | undefined;
-    updated = await drained(() =>
+    const updated = await drained(() =>
       result.current.updateShoppingList('list-1', {
         name: 'Weekly Run',
         isDefault: true,
@@ -170,31 +138,22 @@ describe('useUpdateShoppingList', () => {
     );
 
     expect(updated).toMatchObject({ id: 'list-1', name: 'Weekly Run' });
+    expect(heldList('list-1')?.name).toBe('Weekly Run');
   });
 
   it('saves the budget on the same write as the rename, and writes it before the mutation settles', async () => {
-    const cache = seedList();
-    const update = recordMock(UpdateShoppingListDocument, {
-      data: { updateShoppingList: null }, // queued signature
-    });
-    const { result } = renderHookWithApollo(
-      () => useUpdateShoppingList('Failed to save'),
-      { cache, operationMocks: [update.mock] },
-    );
+    const update = queuedUpdate();
+    const { result } = renderUpdate([update]);
 
     await drained(async () => {
       const promise = result.current.updateShoppingList('list-1', {
         name: 'Groceries',
-        planning: { budgetAmount: 150, currency: 'USD' },
+        planning: {
+          budgetAmount: { amount: 150, currencyCode: 'USD' },
+          currency: 'USD',
+        },
       });
-      expect(
-        cache.readFragment<{ budgetAmount: number | null }>({
-          id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-          fragment: UseUpdateShoppingList_ListFragmentDoc,
-          fragmentName: 'useUpdateShoppingList_list',
-          optimistic: true,
-        })?.budgetAmount,
-      ).toBe(150);
+      expect(heldList('list-1')?.budgetAmount).toEqual(money(150));
       await promise;
     });
 
@@ -203,7 +162,10 @@ describe('useUpdateShoppingList', () => {
         input: {
           id: 'list-1',
           name: 'Groceries',
-          planning: { budgetAmount: 150, currency: 'USD' },
+          planning: {
+            budgetAmount: { amount: 150, currencyCode: 'USD' },
+            currency: 'USD',
+          },
           version: 1,
         },
       },
@@ -212,28 +174,18 @@ describe('useUpdateShoppingList', () => {
 
   // The trip's store is where a ticked line's price is recorded.
   it('sends the store as planning.targetStoreId, shows it by name at once, and clears it with null', async () => {
-    const cache = seedList();
-    const update = recordMock(UpdateShoppingListDocument, {
-      data: { updateShoppingList: null }, // queued signature
-    });
-    const { result } = renderHookWithApollo(
-      () => useUpdateShoppingList('Failed to save'),
-      { cache, operationMocks: [update.mock] },
-    );
-    const readStore = () =>
-      cache.readFragment<{ targetStore: { id: string; name: string } | null }>({
-        id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-        fragment: UseUpdateShoppingList_ListFragmentDoc,
-        fragmentName: 'useUpdateShoppingList_list',
-        optimistic: true,
-      })?.targetStore;
+    const update = queuedUpdate();
+    const { result } = renderUpdate([update]);
 
     await drained(async () => {
       const promise = result.current.updateShoppingList('list-1', {
         name: 'Groceries',
         targetStore: { id: 'store-1', name: 'Costco' },
       });
-      expect(readStore()).toMatchObject({ id: 'store-1', name: 'Costco' });
+      expect(heldList('list-1')?.targetStore).toMatchObject({
+        id: 'store-1',
+        name: 'Costco',
+      });
       await promise;
     });
     await drained(() =>
@@ -243,7 +195,7 @@ describe('useUpdateShoppingList', () => {
       }),
     );
 
-    expect(readStore()).toBeNull();
+    expect(heldList('list-1')?.targetStore).toBeNull();
     expect(update.fired).toEqual([
       {
         input: {
@@ -265,72 +217,71 @@ describe('useUpdateShoppingList', () => {
   });
 
   // The list's store prices every line's suggestion and is what the savings
-  // compare against: once the change is applied, both are read again.
+  // compare against; the feed reports only the list.
   describe('what the store prices', () => {
-    const toCostco = { id: 'store-1', name: 'Costco' };
     const saveStore = async (
-      result: MockDataFor<typeof UpdateShoppingListDocument>,
+      answer: MockDataFor<typeof UpdateShoppingListDocument>,
     ) => {
       const refetchQueries = jest.spyOn(
         ApolloClient.prototype,
         'refetchQueries',
       );
-      const update = recordMock(UpdateShoppingListDocument, { data: result });
-      const hook = renderHookWithApollo(
-        () => useUpdateShoppingList('Failed to save'),
-        { cache: seedList(), operationMocks: [update.mock] },
-      );
+      const refresh = jest.spyOn(feedEngine, 'refresh');
+      const { result } = renderUpdate([
+        recordMock(UpdateShoppingListDocument, { data: answer }),
+      ]);
       await drained(() =>
-        hook.result.current.updateShoppingList('list-1', {
+        result.current.updateShoppingList('list-1', {
           name: 'Groceries',
-          targetStore: toCostco,
+          targetStore: { id: 'store-1', name: 'Costco' },
         }),
       );
-      return refetchQueries;
+      return { refetchQueries, refresh };
     };
 
     afterEach(() => jest.restoreAllMocks());
 
-    it('re-reads the lines and the savings once the change is applied', async () => {
-      const refetchQueries = await saveStore({
+    it('reads the lines in full and the savings again once the change is applied', async () => {
+      const { refetchQueries, refresh } = await saveStore({
         updateShoppingList: {
           __typename: 'UpdateShoppingListPayload',
           shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
         },
       });
 
+      expect(refresh).toHaveBeenCalledWith(
+        SyncScopeKind.ShoppingList,
+        'list-1',
+      );
       expect(refetchQueries).toHaveBeenCalledWith({
-        include: [GetShoppingListItemsFilteredDocument, ListSavingsDocument],
+        include: [ListSavingsDocument],
       });
     });
 
     it('is not asked while the change waits in the queue', async () => {
-      const refetchQueries = await saveStore({ updateShoppingList: null });
+      const { refetchQueries, refresh } = await saveStore({
+        updateShoppingList: null,
+      });
 
+      expect(refresh).not.toHaveBeenCalled();
       expect(refetchQueries).not.toHaveBeenCalled();
     });
   });
 
   it("sends the server's bumped version on the next versioned write", async () => {
-    const cache = seedCache([{ ...LIST, priceTracking: false }]);
     const update = recordMock(UpdateShoppingListDocument, {
       dataFor: (vars): MockDataFor<typeof UpdateShoppingListDocument> => ({
         updateShoppingList: {
           __typename: 'UpdateShoppingListPayload',
           shoppingList: {
+            __typename: 'ShoppingList',
             id: 'list-1',
             version: (vars.input as { version: number }).version + 1,
           },
         },
       }),
     });
-    const { result } = renderHookWithApollo(
-      () => ({
-        ...useUpdateShoppingList('Failed to save'),
-        ...useShoppingListBudget(),
-      }),
-      { cache, operationMocks: [update.mock] },
-    );
+    const { result } = renderUpdate([update]);
 
     await drained(async () => {
       await result.current.updateShoppingList('list-1', { name: 'Weekly Run' });

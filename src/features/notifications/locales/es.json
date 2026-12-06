@@ -74,6 +74,7 @@
     },
     "copy": {
       "title": {
+        "ACCOUNT_WARNING": "Advertencia sobre la cuenta",
         "COLLABORATION_ACCEPTED": "Invitación aceptada",
         "COLLABORATION_DECLINED": "Invitación rechazada",
         "COLLABORATION_INVITE": "Invitación a una lista de compras",
@@ -105,6 +106,7 @@
         "unknown": "Notificación"
       },
       "message": {
+        "ACCOUNT_WARNING": "Un moderador ha advertido tu cuenta.",
         "homeInvitation": "{{inviterName}} te invitó a unirte a {{homeName}}",
         "homeInvitationNoInviter": "Tienes una invitación para unirte a {{homeName}}",
         "homeInvitationGeneric": "Tienes una invitación para unirte a un hogar",

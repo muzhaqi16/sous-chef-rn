@@ -4,7 +4,7 @@ import { errorService } from '#services/errorService';
 import { alertService } from '#services/alertService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
-import { dropRankedUnits } from '#features/pantry/cache/rankedUnits';
+import { rereadRankedUnits } from '#features/pantry/offline/rankedUnits';
 import {
   TopLevelErrorCode,
   UsagePurpose,
@@ -43,13 +43,11 @@ export interface PantryUsage {
 export function useRecordPantryUsage() {
   const { t } = useTranslation();
   const client = useApolloClient();
-  const refetchRankedUnits = () => dropRankedUnits(client.cache);
   // Replays as the canonical mutation, deduped by its idempotencyKey.
   // The sheet holds an amount to the stock it reads, so the server refuses one
   // only when the stock moved meanwhile.
   const createUsage = useLocalWrite(createPantryItemUsageWrite, {
     fallback: t('errors.recordUsageFailedRetry'),
-    on: { [TopLevelErrorCode.UnitInvalid]: refetchRankedUnits },
     copy: {
       INSUFFICIENT_QUANTITY: {
         title: t('deduction.stockMovedTitle'),
@@ -95,8 +93,14 @@ export function useRecordPantryUsage() {
       idempotencyKey: generateEntityId(),
     };
     try {
-      const settled = await createUsage.send({ today, input }, inputs, {
-        settle: { fallback },
+      const settled = await createUsage.send({ input }, inputs, {
+        settle: {
+          fallback,
+          on: {
+            [TopLevelErrorCode.UnitInvalid]: () =>
+              rereadRankedUnits(pantryItemId),
+          },
+        },
       });
       return settled.status;
     } catch (error) {

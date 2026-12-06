@@ -12,13 +12,14 @@ import { TemplateSheets } from '#features/mealPlan/components/TemplateSheets';
 import { useDuplicateMealPlan } from '#features/mealPlan/hooks/useDuplicateMealPlan';
 import { useGenerateShoppingList } from '#features/mealPlan/hooks/useGenerateShoppingList';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
-import type { useMealPlanDisplay } from '#features/mealPlan/hooks/useMealPlans';
+import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import type { useMealPlanPermissions } from '#features/mealPlan/hooks/useMealPlanPermissions';
 import { useMealTemplateActions } from '#features/mealPlan/hooks/useMealTemplateActions';
 import type { ActiveMealPlan } from '#features/mealPlan/screens/useActiveMealPlan';
 import type { MealPlanItemHandlers } from '#features/mealPlan/screens/useMealPlanItemHandlers';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useAppStore } from '#store/useAppStore';
+import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 export type MealPlanSheet =
   | { type: 'addMeal'; mealType?: MealType }
@@ -32,8 +33,7 @@ export type MealPlanSheet =
 interface MealPlanSheetsProps {
   sheets: ActiveSheet<MealPlanSheet>;
   plan: ActiveMealPlan;
-  /** The active plan in the list's own shape, as the duplicate sheet reads it. */
-  display: ReturnType<typeof useMealPlanDisplay>;
+  figures: MealPlanFigures;
   permissions: ReturnType<typeof useMealPlanPermissions>;
   items: MealPlanItemHandlers;
 }
@@ -42,13 +42,14 @@ interface MealPlanSheetsProps {
 export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
   sheets: { active, open, close },
   plan,
-  display,
+  figures,
   permissions,
   items,
 }) => {
   const { t } = useTranslation();
   const setSelectedMealPlanId = useAppStore(s => s.setSelectedMealPlanId);
   const { activePlanId, mealPlan } = plan;
+  const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
   const { createTemplateFromPlan, creatingTemplate } = useMealTemplateActions();
   const { generateShoppingList, loading: generating } =
     useGenerateShoppingList(activePlanId);
@@ -82,7 +83,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         // `useActiveMealPlan` falls back from when it is deleted or unshared,
         // so naming from it labels one plan's template with another's name.
         mealPlanName={mealPlan?.name}
-        homeName={mealPlan?.home?.name}
+        homeName={homeName}
         onClose={() => close('saveTemplate')}
         onSave={async input => {
           if (await createTemplateFromPlan(input)) close('saveTemplate');
@@ -102,12 +103,13 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
           if (await generateShoppingList(options)) close('shoppingList');
         }}
         loading={generating}
-        homeName={mealPlan?.home?.name}
+        homeName={homeName}
       />
 
       <MealPlanSettingsSheet
         visible={active?.type === 'settings'}
-        mealPlanRef={plan.mealPlanRef}
+        mealPlan={mealPlan}
+        figures={figures}
         permissions={permissions}
         onClose={() => close('settings')}
         onDuplicate={() => open({ type: 'duplicate' })}
@@ -120,7 +122,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
         visible={active?.type === 'duplicate'}
         // The ACTIVE plan, whose settings opened this sheet: the SELECTED one
         // is a different plan once the active-plan fallback fires.
-        mealPlan={display}
+        mealPlan={mealPlan}
         onClose={() => close('duplicate')}
         onDuplicate={async input => {
           if (await duplicatePlan(input)) close('duplicate');

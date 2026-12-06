@@ -1,31 +1,28 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import { t } from '#i18n';
 import {
+  landListSeed,
   renderWithApollo,
-  toFragmentRef,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { HomeMemberCard } from '../HomeMemberCard';
-import {
-  HomeMemberCard_MemberFragmentDoc,
-  type HomeMemberCard_MemberFragment,
-} from '../HomeMemberCard.generated';
+import type { HomeMembershipRow } from '#entities/home/homeRows.generated';
 import {
   MembershipRole,
   MembershipStatus,
 } from '#graphql/generated/schemaTypes';
 import type { HomeViewer } from '#features/home/utils/homePermissions';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
-const member: HomeMemberCard_MemberFragment = {
-  __typename: 'Membership',
+const member: HomeMembershipRow = {
   id: 'm-2',
   version: 1,
   homeId: 'home-1',
   userId: 'user-2',
   role: MembershipRole.Member,
   status: MembershipStatus.Active,
+  displayName: null,
+  sharesDietaryNeeds: false,
   canManageHome: false,
   canViewPantry: true,
   canEditPantry: false,
@@ -35,8 +32,8 @@ const member: HomeMemberCard_MemberFragment = {
   user: {
     __typename: 'User',
     id: 'user-2',
-    email: 'jane@test.com',
     displayName: 'Jane',
+    profile: null,
   },
 };
 
@@ -60,18 +57,12 @@ function renderCard(
   viewer: HomeViewer = viewerAs(MembershipRole.Owner),
   memberRole: MembershipRole = member.role,
 ) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    id: cache.identify({ __typename: 'Membership', id: member.id }),
-    fragment: HomeMemberCard_MemberFragmentDoc,
-    fragmentName: 'HomeMemberCard_member',
-    data: { ...member, role: memberRole },
-  });
+  landListSeed({ __typename: 'Membership', ...member, role: memberRole });
   const onChangeRole = jest.fn();
   const onRemove = jest.fn();
   renderWithApollo(
     <HomeMemberCard
-      memberRef={toFragmentRef<typeof HomeMemberCard_MemberFragmentDoc>(member)}
+      memberId={member.id}
       displayName="Jane"
       isCurrentUser={false}
       viewer={viewer}
@@ -81,13 +72,14 @@ function renderCard(
       onTransferOwnership={onTransfer}
       transferDisabled={transferDisabled}
     />,
-    { cache },
   );
   if (memberRow()) fireEvent.press(memberRow()!);
   return { onChangeRole, onRemove };
 }
 
 const memberRow = () => screen.queryByRole('button', { name: /Jane/ });
+
+holdListsInReplica();
 
 describe('HomeMemberCard', () => {
   it('offers "Make Owner" to the owner when no transfer is running', () => {

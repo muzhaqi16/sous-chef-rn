@@ -84,7 +84,7 @@ export function useDietaryIntake() {
     updateDietaryProfile,
     addDietaryRestriction,
     removeDietaryRestriction,
-  } = useDietaryProfile({ fetchPolicy: 'cache-first' });
+  } = useDietaryProfile();
   // Whether this step set the religious diet, so it may clear it again.
   const setReligiousDiet = useRef(false);
   const { recordDietarySaved } = useRecordOnboardingProgress();

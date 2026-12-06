@@ -16,10 +16,10 @@
     "startDateRequiredTitle": "Fecha de inicio requerida",
     "startDateRequiredMessage": "Selecciona una fecha de inicio.",
     "failedToCreate": "No se pudo crear el plan de comidas.",
-    "needsThePlan": "Abre primero el plan para tener sus comidas.",
+    "needsThePlan": "Este plan aún no está en este dispositivo. Conéctate a internet para cargarlo.",
     "addNeedsPlan": "Crea primero un plan de comidas y luego añade comidas.",
     "noAddPermission": "Puedes ver este plan, pero no añadirle comidas.",
-    "needsTheTemplate": "Abre primero la plantilla para tener sus comidas.",
+    "needsTheTemplate": "Esta plantilla aún no está en este dispositivo. Conéctate a internet para cargarla.",
     "daily": "Diario",
     "guideCreateTitle": "Empieza un plan",
     "guideCreateSubtitle": "Un plan reúne una semana de comidas. Empieza uno y luego pon comidas en sus días.",
@@ -50,6 +50,7 @@
   },
   "mealPlanItem": {
     "recipeUnavailable": "Receta no disponible",
+    "recipeNotHeld": "La receta aparecerá con conexión",
     "pantryUpdated": "Despensa actualizada",
     "calories": "{{count}} cal"
   },
@@ -76,8 +77,7 @@
   },
   "addToMealPlan": {
     "title": "Añadir al plan de comidas",
-    "dateLabel": "Fecha",
-    "morePlans": "Más planes"
+    "dateLabel": "Fecha"
   },
   "duplicatePlan": {
     "duplicating": "Duplicando...",
@@ -110,7 +110,7 @@
     "createdSuccess_other": "Lista de la compra \"{{name}}\" creada con {{count}} artículos{{shared}}",
     "sharedSuffix": " (compartida con {{homeName}})",
     "generateFailed": "No se pudo generar la lista de la compra",
-    "planNotLoaded": "Abre primero el plan de comidas para tener sus recetas.",
+    "recipesNotHeld": "Algunas recetas de este plan aún no están en este dispositivo. Conéctate a internet para añadirlas a una lista.",
     "recipeOverLimit": "\"{{name}}\" tiene más de {{count}} ingredientes, así que no se puede añadir por completo a una lista de la compra.",
     "nothingToAdd": "Nada que añadir: este plan aún no tiene ingredientes de recetas.",
     "defaultName": "Lista de la compra para {{name}}",
@@ -156,8 +156,7 @@
     "planSettingsLabel": "Ajustes del plan",
     "deleteMealPlanFailed": "No se pudo eliminar el plan de comidas",
     "mealPlanDeleted": "Plan de comidas eliminado",
-    "mealsIncompleteTitle": "No se pudieron cargar algunas comidas",
-    "mealsIncompleteBody": "Este plan muestra solo una parte de sus comidas. Toca para reintentar."
+    "nutritionNotHeld": "Aparecerá con conexión"
   },
   "mealTemplateBuilder": {
     "namePlaceholder": "p. ej. Cenas entre semana",
@@ -189,8 +188,7 @@
     "createFromTemplate": "Plantilla",
     "searchPlaceholder": "Buscar planes",
     "filterActive": "Activos",
-    "personalSubtitle": "Personal",
-    "loadMore": "Mostrar más planes"
+    "personalSubtitle": "Personal"
   },
   "macroTargets": {
     "caloriesRange": "Las calorías deben estar entre {{min}} y {{max}}",

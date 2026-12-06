@@ -1,9 +1,11 @@
-import { Observable } from '@apollo/client';
-import type {
+import {
   ApolloClient,
-  OperationVariables,
   ApolloLink,
+  InMemoryCache,
+  Observable,
+  type OperationVariables,
 } from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { OperationTypeNode, parse } from 'graphql';
 
 jest.mock('#utils/errorSerialization', () => ({
@@ -21,6 +23,13 @@ import { createConsoleLink } from '../consoleLink';
 
 const clockNow = jest.spyOn(performance, 'now');
 
+// An operation carries its client; this link never reaches it.
+const client = new ApolloClient({
+  cache: new InMemoryCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+
 // Helper to create a mock operation
 const createMockOperation = (
   name: string,
@@ -34,7 +43,7 @@ const createMockOperation = (
   extensions: {},
   setContext: jest.fn(),
   getContext: jest.fn(() => ({})),
-  client: {} as ApolloClient,
+  client,
 });
 
 // Helper to create a mock forward function

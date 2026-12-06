@@ -1,88 +1,72 @@
 /**
- * The notification feed — the ONLY source; it projects the Apollo cache and
- * holds nothing. The category filter is server-side, so the screen must not
- * filter again; offline, a category never loaded narrows the feed the device
- * holds here. Each row is read live: `dataMasking` leaves `node` as
- * `{ __typename, id }`, and marking one read changes only its own fields.
+ * The notification feed, read from the account's rows. The device holds every
+ * notification the server keeps, so a category narrows what it holds and there
+ * is no page left to ask for.
  */
 
-import { usePagination } from '#hooks/utils/usePagination';
-import { skipToken, useQuery } from '@apollo/client/react';
-import { useFragmentList } from '#hooks/apollo/useFragmentList';
-import { GetNotificationsDocument } from '#features/notifications/graphql/notifications.generated';
+import { desc, eq } from 'drizzle-orm';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { useAccountHeld } from '#entities/user/accountRow';
 import {
-  UseNotificationsOnLaunch_NotificationFragmentDoc,
-  type UseNotificationsOnLaunch_NotificationFragment,
-} from './useNotificationsOnLaunch.generated';
+  NOTIFICATION_TABLE,
+  notificationRows,
+  type NotificationRow,
+} from '#entities/user/accountRows.generated';
 import type { NotificationCategory } from '#graphql/generated/schemaTypes';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { useDataState, type DataState } from '#hooks/data/useDataState';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
+import type { RowStore } from '#replica/rowStore';
+import { useTableRead } from '#replica/useLiveRows';
 import {
   toDisplayNotification,
   type DisplayNotification,
 } from '#features/notifications/utils/toDisplayNotification';
 
-const PAGE_SIZE = 30;
+const NO_ROWS: NotificationRow[] = [];
+
+const readFeed = (
+  store: RowStore,
+  category: NotificationCategory | null,
+): NotificationRow[] =>
+  rowDb(store)
+    .select()
+    .from(notificationRows)
+    .where(category ? eq(notificationRows.category, category) : undefined)
+    .orderBy(desc(notificationRows.sentAt))
+    .all();
+
+interface NotificationHistory {
+  notifications: DisplayNotification[];
+  /** Why there is no feed to show: not held yet, offline, or none. */
+  state: DataState;
+  /** Reads the account's feed again. */
+  retry: () => void;
+}
 
 export function useNotificationHistory(
   category: NotificationCategory | null,
-  enabled: boolean,
-) {
-  const narrowsHeldFeed = useIsApiUnavailable() && !!category;
-  const askedCategory = narrowsHeldFeed ? null : category;
-
-  const { data, error, loading, observable, refetch } = useQuery(
-    GetNotificationsDocument,
-    enabled
-      ? {
-          variables: {
-            filter: askedCategory ? { category: askedCategory } : undefined,
-            first: PAGE_SIZE,
-          },
-        }
-      : skipToken,
+): NotificationHistory {
+  const rows = useTableRead(
+    heldReplica(),
+    NOTIFICATION_TABLE.name,
+    `feed:${category ?? 'all'}`,
+    store => readFeed(store, category),
+    NO_ROWS,
   );
-
-  useApolloErrorLogger(GetNotificationsDocument, error);
-
-  const connection = data?.me?.notificationsConnection;
-
-  const entries = useFragmentList({
-    fragment: UseNotificationsOnLaunch_NotificationFragmentDoc,
-    fragmentName: 'useNotificationsOnLaunch_notification',
-    from: connection?.edges.map(edge => edge.node) ?? [],
+  const held = useAccountHeld();
+  const offline = useIsApiUnavailable();
+  const state = useDataState({
+    loading: !held && !offline,
+    hasResult: held,
+    isEmpty: rows.length === 0,
   });
-  const notifications: DisplayNotification[] = entries
-    .filter(
-      (n): n is UseNotificationsOnLaunch_NotificationFragment => n !== null,
-    )
-    .map(n => toDisplayNotification(n))
-    .filter(n => !narrowsHeldFeed || n.category === category);
-
-  // No local cap. The store capped at MAX_NOTIFICATIONS and evicted the
-  // oldest, so paging past it fetched rows that could never become visible;
-  // the cache has no such ceiling and the connection merges by node id.
-  const { hasMore, loadMore, isLoadingMore } = usePagination({
-    pageInfo: connection?.pageInfo,
-    loading,
-    itemCount: notifications.length,
-    observable,
-    cursorVariableName: 'after',
-    restart: refetch,
-  });
-
   return {
-    notifications,
-    hasMore,
-    loadMore,
-    loadingMore: isLoadingMore,
-    loading,
-    error,
-    /** A category narrowed from the held feed, with pages the device never loaded. */
-    mayHoldMore: narrowsHeldFeed && !!connection?.pageInfo.hasNextPage,
-    // `data !== undefined` — a response arrived, empty or not. Separates "no
-    // notifications" from "the feed could not be loaded".
-    hasResult: data !== undefined,
-    refetch,
+    notifications: rows.map(toDisplayNotification),
+    state,
+    retry: () => {
+      feedEngine.catchUp();
+    },
   };
 }

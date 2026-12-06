@@ -6,31 +6,31 @@ jest.mock('#graphql/generated/fragmentMatcher.json', () => ({
 }));
 
 import type { Unmasked } from '@apollo/client/masking';
+import type { DeepPartial } from '@apollo/client/utilities';
 import { AddedContext, EntryImageSource } from '#graphql/generated/schemaTypes';
 import { makeCache } from '../cache';
+import { money } from '#/test-utils/fixtures/money';
 import {
-  ItemDetail_ShoppingListItemFragmentDoc,
-  type ItemDetail_ShoppingListItemFragment,
-} from '#features/shoppingList/screens/ItemDetail.generated';
+  ShoppingListItemReadersFragmentDoc,
+  type ShoppingListItemReadersFragment,
+} from '#graphql/readers/shoppingListItemReaders.generated';
 import {
   UseToggleShoppingItem_ItemFragmentDoc,
   type UseToggleShoppingItem_ItemFragment,
 } from '#features/shoppingList/hooks/mutations/useToggleShoppingItem.generated';
 import {
-  UseQuantityEditModal_ItemFragmentDoc,
-  type UseQuantityEditModal_ItemFragment,
-} from '#features/shoppingList/hooks/useQuantityEditModal.generated';
+  AddedShoppingListItemFieldsFragmentDoc,
+  type AddedShoppingListItemFieldsFragment,
+} from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { seedFragment } from '#/test-utils/apolloMockProvider';
 
 /**
  * A nested object with no type policy is REPLACED on write, not merged
- * field-by-field. `ShoppingListItem.purchaseInfo` is read in full by exactly one
- * selection — ItemDetail's — and in the `{ isPurchased }` shape by eleven
- * others, including the list query that refetches on every visit and the item
- * subscription. So without the `ShoppingListItemPurchaseInfo` type policy, any
- * of those narrow writes strips four fields off the entity while the detail
- * screen is open, its fragment read goes incomplete, and the screen renders
- * "Item not found" over an item that is sitting right there in the cache.
+ * field-by-field. `ShoppingListItem.purchaseInfo` is read in full by a line's
+ * whole selection (`ShoppingListItemReaders`) and in the `{ isPurchased }` shape by others,
+ * such as the toggle's answer. So without the `ShoppingListItemPurchaseInfo`
+ * type policy, any of those narrow writes strips four fields off the entity
+ * and the whole read goes incomplete.
  *
  * These tests use the real documents and the real `makeCache()`, so they fail
  * the moment the policy is removed.
@@ -38,7 +38,7 @@ import { seedFragment } from '#/test-utils/apolloMockProvider';
 
 const ITEM_CACHE_ID = 'ShoppingListItem:si1';
 
-const fullItem: Unmasked<ItemDetail_ShoppingListItemFragment> = {
+const fullItem: DeepPartial<Unmasked<ShoppingListItemReadersFragment>> = {
   __typename: 'ShoppingListItem',
   version: 1,
   brand: null,
@@ -55,7 +55,7 @@ const fullItem: Unmasked<ItemDetail_ShoppingListItemFragment> = {
   priority: 0,
   createdAt: '2025-12-19T00:00:00.000Z',
   updatedAt: '2026-08-19T00:00:00.000Z',
-  priceEstimate: { __typename: 'PriceEstimate', estimated: 2.5 },
+  priceEstimate: { __typename: 'PriceEstimate', estimated: money(2.5) },
   storeInfo: {
     __typename: 'ShoppingListItemStoreInfo',
     preferredStore: null,
@@ -65,7 +65,7 @@ const fullItem: Unmasked<ItemDetail_ShoppingListItemFragment> = {
     movedToPantryAt: null,
     isPurchased: true,
     purchasedQuantity: 2,
-    purchasedPrice: 3.5,
+    purchasedPrice: money(3.5),
     purchaseDate: '2026-08-19T00:00:00.000Z',
     purchasedBy: {
       __typename: 'User',
@@ -138,20 +138,19 @@ function seedFullItem() {
   const cache = makeCache();
   seedFragment(cache, {
     id: ITEM_CACHE_ID,
-    fragment: ItemDetail_ShoppingListItemFragmentDoc,
-    fragmentName: 'ItemDetail_shoppingListItem',
+    fragment: ShoppingListItemReadersFragmentDoc,
+    fragmentName: 'ShoppingListItemReaders',
     data: fullItem,
   });
   return cache;
 }
 
 function readDetail(cache: ReturnType<typeof makeCache>) {
-  // `readFragment` returns null on an incomplete read, exactly as
-  // ItemDetail's `useFragment(...).complete ? data : null` does.
-  return cache.readFragment<ItemDetail_ShoppingListItemFragment>({
+  // `readFragment` returns null on an incomplete read.
+  return cache.readFragment({
     id: ITEM_CACHE_ID,
-    fragment: ItemDetail_ShoppingListItemFragmentDoc,
-    fragmentName: 'ItemDetail_shoppingListItem',
+    fragment: ShoppingListItemReadersFragmentDoc,
+    fragmentName: 'ShoppingListItemReaders',
   });
 }
 
@@ -175,7 +174,7 @@ describe('nested value objects on ShoppingListItem', () => {
     expect(afterNarrowWrite?.purchaseInfo).toMatchObject({
       isPurchased: true,
       purchasedQuantity: 2,
-      purchasedPrice: 3.5,
+      purchasedPrice: money(3.5),
       purchaseDate: '2026-08-19T00:00:00.000Z',
     });
     expect(
@@ -267,7 +266,7 @@ describe('nested value objects on ShoppingListItem', () => {
       expect(readDetail(cache)?.purchaseInfo).toMatchObject({
         isPurchased: true,
         purchasedQuantity: 2,
-        purchasedPrice: 3.5,
+        purchasedPrice: money(3.5),
       });
     });
   });
@@ -280,7 +279,7 @@ describe('nested value objects on ShoppingListItem', () => {
  * `catalogImageId` would strip it and blank the detail.
  */
 describe('the entry photo on ShoppingListItem', () => {
-  type EntryImage = Unmasked<UseQuantityEditModal_ItemFragment>['image'];
+  type EntryImage = Unmasked<AddedShoppingListItemFieldsFragment>['image'];
 
   const householdPhoto = (catalogImageId: string, url: string): EntryImage => ({
     __typename: 'EntryImage',
@@ -293,8 +292,8 @@ describe('the entry photo on ShoppingListItem', () => {
     const cache = makeCache();
     seedFragment(cache, {
       id: ITEM_CACHE_ID,
-      fragment: ItemDetail_ShoppingListItemFragmentDoc,
-      fragmentName: 'ItemDetail_shoppingListItem',
+      fragment: ShoppingListItemReadersFragmentDoc,
+      fragmentName: 'ShoppingListItemReaders',
       data: { ...fullItem, image },
     });
     return cache;
@@ -303,8 +302,8 @@ describe('the entry photo on ShoppingListItem', () => {
   const writeRow = (cache: ReturnType<typeof makeCache>, image: EntryImage) =>
     seedFragment(cache, {
       id: ITEM_CACHE_ID,
-      fragment: UseQuantityEditModal_ItemFragmentDoc,
-      fragmentName: 'useQuantityEditModal_item',
+      fragment: AddedShoppingListItemFieldsFragmentDoc,
+      fragmentName: 'AddedShoppingListItemFields',
       data: {
         __typename: 'ShoppingListItem',
         id: 'si1',

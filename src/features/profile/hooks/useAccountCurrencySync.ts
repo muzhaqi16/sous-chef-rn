@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
+import { useAccountRow } from '#entities/user/accountRow';
 import { skipToken, useQuery } from '@apollo/client/react';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
 import { GetCurrenciesDocument } from '#features/profile/graphql/currency.generated';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useUser } from '#store/useAppStore';
@@ -8,17 +8,12 @@ import { useStore } from '#store';
 
 /**
  * Keeps this device's money in the currency the account's settings hold, at
- * each currency's precision. No live event carries a settings write, so one
- * made on another device arrives when the resync re-reads these app-wide
- * queries.
+ * each currency's precision, as the account's row holds it: a change made on
+ * another device arrives with the account's feed.
  */
 export function useAccountCurrencySync(): void {
   const user = useUser();
-  const { data } = useQuery(
-    GetUserSettingsDocument,
-    user?.id ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
-  const currency = data?.me?.settings?.preferredCurrency;
+  const currency = useAccountRow(user?.id ?? null)?.settings?.preferredCurrency;
   const table = useQuery(
     GetCurrenciesDocument,
     user?.id ? { fetchPolicy: 'cache-first' } : skipToken,

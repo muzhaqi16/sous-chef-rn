@@ -35,7 +35,6 @@ const BADGE_CONFIG: Record<
   available: { labelKey: 'labels.available', variant: 'success' },
   partial: { labelKey: 'labels.partial', variant: 'warning' },
   missing: { labelKey: 'labels.missing', variant: 'danger' },
-  unsure: { labelKey: 'labels.check', variant: 'warning' },
 };
 
 const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
@@ -58,7 +57,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
     selectedSubstitute,
     includedBeforeSubstitute,
   } = editableMatch;
-  const status = getAvailabilityStatus(match);
+  const status = getAvailabilityStatus(editableMatch);
   const badge = BADGE_CONFIG[status];
   const isOptional = ingredient.isOptional;
   // The server's availability speaks for its own pick only.
@@ -164,7 +163,6 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
             selected={selectedStack.id}
             onSelect={id => {
               const picked = stackOptions.find(stack => stack.id === id);
-              // Picking a stack is the confirmation an unsure match waits for.
               if (picked) {
                 onUpdate(index, { selectedStack: picked, isIncluded: true });
               }
@@ -180,12 +178,6 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
               })}
             </Text>
           )
-        )}
-
-        {status === 'unsure' && !isIncluded && (
-          <Text role="caption" tone="warning">
-            {t('ingredientMatch.unsureHint')}
-          </Text>
         )}
 
         <View style={styles.bottomRow}>

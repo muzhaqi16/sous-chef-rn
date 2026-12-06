@@ -9,7 +9,7 @@ import {
 } from '#features/pantry/utils/itemEnumLabels';
 import { isTranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
-import type { FormatCurrency } from '#domain/money';
+import type { FormatMoney, Money } from '#domain/money';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import {
   formatQuantityForDisplay,
@@ -190,10 +190,6 @@ export const formatAcquisitionMethod = (
 // A cost, or null when none was recorded, so callers omit the row instead of an
 // em dash. A cost recorded AS zero is a fact (a gift) and is shown.
 export const formatCostOrNull = (
-  amount: number | null | undefined,
-  currency: string,
-  format: FormatCurrency,
-): string | null => {
-  if (amount == null) return null;
-  return format(amount, currency);
-};
+  cost: Money | null | undefined,
+  format: FormatMoney,
+): string | null => (cost == null ? null : format(cost));

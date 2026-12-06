@@ -21,7 +21,7 @@ import {
 } from '#features/pantry/graphql/pantry.generated';
 import {
   AddItemToShoppingListDocument,
-  RemoveItemsFromShoppingListDocument,
+  BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
@@ -99,7 +99,7 @@ const queueQuantitySetAtV5 = () =>
       id: 'set',
       ...queuedMutationFor(UpdatePantryItemQuantityDocument),
       variables: {
-        input: { pantryItemId: 'row-1', quantity: '4', version: 5 },
+        input: { id: 'row-1', quantity: '4', version: 5 },
       },
       createdAt: NOW + 1,
     }),
@@ -442,7 +442,7 @@ describe("a merged create's queued writes", () => {
         __typename: 'AddItemsToShoppingListPayload',
         results: [
           {
-            __typename: 'BatchAddShoppingListItemResult',
+            __typename: 'AddShoppingListItemOutcome',
             index: 0,
             success: true,
             item: {
@@ -500,7 +500,7 @@ describe("a merged create's queued writes", () => {
   it('keep the other rows of a clear queued while the create was replaying', async () => {
     queueShoppingAdd();
     mockClient.mutate.mockImplementationOnce(() => {
-      queueAfterCreate('clear', RemoveItemsFromShoppingListDocument, {
+      queueAfterCreate('clear', BulkRemoveItemsFromShoppingListDocument, {
         shoppingListId: 'list-1',
         ids: ['minted-2', 'sli-1'],
       });
@@ -521,7 +521,7 @@ describe("a merged create's queued writes", () => {
   it('withdraw a quantity overwrite as a conflict on the created entry', async () => {
     queuePantryCreate();
     queueAfterCreate('set', UpdatePantryItemQuantityDocument, {
-      pantryItemId: 'minted-1',
+      id: 'minted-1',
       quantity: '4',
       version: 1,
     });
@@ -565,7 +565,7 @@ describe("a merged create's queued writes", () => {
     });
     queuePantryCreate();
     queueAfterCreate('set', UpdatePantryItemQuantityDocument, {
-      pantryItemId: 'minted-1',
+      id: 'minted-1',
       quantity: '4',
       version: 1,
     });
@@ -849,7 +849,7 @@ describe('a delta queued against a stack merged since', () => {
     queue(
       'recount',
       UpdatePantryItemQuantityDocument,
-      { pantryItemId: 'merged-1', quantity: '4', version: 3 },
+      { id: 'merged-1', quantity: '4', version: 3 },
       1,
     );
     mockClient.mutate.mockResolvedValueOnce(useOnMerged);

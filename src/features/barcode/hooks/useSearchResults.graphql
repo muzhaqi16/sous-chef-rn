@@ -11,18 +11,12 @@
 # Without a home there are no alerts to read; `$homeId` is then never sent on.
 query ItemByLookup(
   $lookup: ItemLookupInput!
-  $pantry: ID
+  $pantryId: ID
   $homeId: ID = ""
-  $listId: ID = ""
   $withHome: Boolean = false
   $withPrices: Boolean = false
   $withShelfPrices: Boolean = false
 ) {
-  shoppingList(id: $listId) @include(if: $withPrices) {
-    version
-    id
-    ...useStorePriceMemory_list
-  }
   items(filters: { lookup: $lookup }, first: 1) {
     edges {
       cursor
@@ -172,7 +166,7 @@ query ItemByLookup(
           }
         }
         # A count unit here is the add's package unit; a measure is not.
-        trackingUnit(pantry: $pantry) {
+        trackingUnit(pantryId: $pantryId) {
           id
           name
           symbol

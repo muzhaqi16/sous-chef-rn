@@ -1,19 +1,25 @@
 import { noteTipFact } from '#hooks/settings/useFeatureHint';
 import { useState } from 'react';
 import { errorService } from '#services/errorService';
-import type { MaterializedRecipe } from '#features/recipes/hooks/useRecipeData';
+import type { RecipeSavedDetails } from '#features/recipes/hooks/useRecipeRows';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type { SaveToFavoritesOptions } from '#features/recipes/cache/favorites';
-import type { AddFavoriteInputs } from '#features/recipes/offline/localWrites';
+import type { RecipeFields } from '#entities/recipe/recipeRows.generated';
+import { savedCardOf } from '#entities/recipe/savedRecipeCard';
+import {
+  addRecipeToFavoritesWrite,
+  type AddFavoriteInputs,
+  type SaveToFavoritesOptions,
+} from '#features/recipes/offline/localWrites';
 import { toastService } from '#services/toastService';
 import { useTranslation } from '#i18n';
-import { addRecipeToFavoritesWrite } from '#features/recipes/offline/localWrites';
 
 export interface UseRecipeFavoriteStateParams {
-  backendRecipe: MaterializedRecipe | undefined;
+  /** The recipe as the screen shows it; absent until it is read. */
+  recipe: RecipeFields | undefined;
+  savedDetails: RecipeSavedDetails;
   /** After a save lands, applied or queued. */
   onSaved: () => void;
 }
@@ -33,7 +39,8 @@ export interface UseRecipeFavoriteStateResult {
  * Every recipe the screen shows is the API's own, catalog ones included.
  */
 export function useRecipeFavoriteState({
-  backendRecipe,
+  recipe,
+  savedDetails,
   onSaved,
 }: UseRecipeFavoriteStateParams): UseRecipeFavoriteStateResult {
   const { t } = useTranslation();
@@ -46,16 +53,15 @@ export function useRecipeFavoriteState({
   });
 
   const favorite = async (
-    recipeId: string,
+    target: RecipeFields,
     saveOptions: SaveToFavoritesOptions,
   ): Promise<void> => {
     // The SavedRecipe's permanent id is minted here, so an online create and a
     // queued replay converge on one row.
     const savedRecipeId = generateEntityId();
     const inputs: AddFavoriteInputs = {
-      savedRecipeId,
-      recipeId,
       options: saveOptions,
+      card: savedCardOf(target),
       now: new Date().toISOString(),
     };
 
@@ -63,7 +69,7 @@ export function useRecipeFavoriteState({
       {
         input: {
           id: savedRecipeId,
-          recipeId,
+          recipeId: target.id,
           folder: saveOptions.folder,
           tags: saveOptions.tags,
           notes: saveOptions.notes,
@@ -83,22 +89,21 @@ export function useRecipeFavoriteState({
     tags?: string[],
     notes?: string,
   ) => {
-    if (!backendRecipe) return;
-    const recipeId = backendRecipe.id;
+    if (!recipe) return;
     const options: SaveToFavoritesOptions = {
       folder: folder ?? undefined,
       tags: tags && tags.length > 0 ? tags : undefined,
       notes: firstNonBlank(notes),
     };
     void executeWithLoadingState(
-      () => favorite(recipeId, options),
+      () => favorite(recipe, options),
       setSaving,
       err => errorService.reportError(err, { operation: 'saveRecipe' }),
     );
   };
 
   return {
-    isSaved: !!backendRecipe?.savedDetails,
+    isSaved: !!savedDetails,
     saving,
     handleSaveRecipe,
   };

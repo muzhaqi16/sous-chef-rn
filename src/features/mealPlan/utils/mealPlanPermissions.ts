@@ -1,3 +1,4 @@
+import type { MembershipRole } from '#graphql/generated/schemaTypes';
 import {
   getPermissionLevel,
   canEdit,
@@ -33,9 +34,14 @@ export function isMealPlanOwner(
 /** Via the shared HomeLinkedResource model: MEMBER edits but cannot delete. */
 export function getMealPlanPermissions(
   mealPlan: MealPlanData,
-  userId?: string,
+  userId: string | undefined,
+  homeRole: MembershipRole | null | undefined,
 ): MealPlanPermissions {
-  const level = getPermissionLevel(mealPlan, isMealPlanOwner(mealPlan, userId));
+  const level = getPermissionLevel(
+    mealPlan,
+    isMealPlanOwner(mealPlan, userId),
+    homeRole,
+  );
 
   return {
     canEdit: canEdit(level),

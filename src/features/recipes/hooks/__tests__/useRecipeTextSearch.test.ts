@@ -1,18 +1,15 @@
 import { act } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
-import { isHeld } from '#apollo/utils/writeLocalEntity';
 import {
   Diet,
   ExternalSource,
   Intolerance,
-  MealType,
 } from '#graphql/generated/schemaTypes';
-import { readRecipeRef } from '#features/mealPlan/cache/mealTemplateItem';
-import { showLocalMealPlanItem } from '#features/mealPlan/cache/mealPlanItem';
-import { MealPlanItem_RowFragmentDoc } from '#features/mealPlan/cache/mealPlanItem.generated';
+import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from '../useRecipeTextSearch.generated';
 import {
   recordMock,
   renderHookWithApollo,
+  type MockDataFor,
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
@@ -22,7 +19,6 @@ import { SearchRecipesDocument } from '../useRecipeSearch.generated';
 import { useRecipeTextSearch } from '../useRecipeTextSearch';
 
 const heldRecipe: FoundRecipe = {
-  __typename: 'Recipe',
   version: 1,
   id: 'recipe-1',
   name: 'Pasta al Forno',
@@ -31,7 +27,6 @@ const heldRecipe: FoundRecipe = {
   totalTimeMinutes: 25,
   diets: [Diet.Vegetarian, Diet.Vegan],
   freeOf: [],
-  isSaved: false,
 };
 
 const catalogHit: FoundHit = {
@@ -47,6 +42,18 @@ const catalogHit: FoundHit = {
   likes: 12,
 };
 
+/** A search answer's node: a recipe is listed as its row, which names no type. */
+type SearchNode = NonNullable<
+  NonNullable<
+    NonNullable<
+      MockDataFor<typeof SearchRecipesDocument>['searchRecipes']
+    >['edges']
+  >[number]
+>['node'];
+
+const searchNode = (node: FoundRecipe | FoundHit): SearchNode =>
+  '__typename' in node ? node : { __typename: 'Recipe', ...node };
+
 // One member type per response: the mock completion pins a list's union
 // members by path, so a mixed list completes as one type.
 const searchMock = (
@@ -58,8 +65,8 @@ const searchMock = (
 ) =>
   recordMock(SearchRecipesDocument, {
     data: {
-      findRecipes: {
-        edges: nodes.map(node => ({ node })),
+      searchRecipes: {
+        edges: nodes.map(node => ({ node: searchNode(node) })),
         catalogAvailable: true,
       },
     },
@@ -280,30 +287,17 @@ describe('useRecipeTextSearch: picking', () => {
     expect(recipesKept(cache)).toEqual(['Recipe:recipe-2']);
   });
 
-  it('names a picked recipe the user never saved in a template draft', async () => {
-    const { cache } = await pickSecondOfFive();
-
-    expect(readRecipeRef(cache, 'recipe-2')?.name).toBe('Recipe 2');
-  });
-
+  // A meal or template meal names its recipe from this copy until the feed
+  // reads the recipe's row.
   it('names a picked recipe on the meal planned with it before the server answers', async () => {
     const { cache } = await pickSecondOfFive();
-    expect(isHeld(cache, { __typename: 'Recipe', id: 'recipe-2' })).toBe(true);
-
-    showLocalMealPlanItem(cache, {
-      id: 'meal-1',
-      mealPlanId: 'plan-1',
-      date: '2026-10-20',
-      mealType: MealType.Dinner,
-      meal: { recipeId: 'recipe-2' },
-    });
 
     expect(
       cache.readFragment({
-        id: 'MealPlanItem:meal-1',
-        fragment: MealPlanItem_RowFragmentDoc,
-        fragmentName: 'mealPlanItem_row',
-      })?.recipe,
+        id: 'Recipe:recipe-2',
+        fragment: UseRecipeTextSearch_PickedRecipeFragmentDoc,
+        fragmentName: 'useRecipeTextSearch_pickedRecipe',
+      }),
     ).toMatchObject({
       name: 'Recipe 2',
       imageUrl: 'https://cdn.example.com/forno.jpg',

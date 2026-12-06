@@ -1,63 +1,68 @@
-'use no memo';
-
 import React from 'react';
-import { render } from '@testing-library/react-native';
-import { TemplateBrowserSheet } from '../../../src/features/mealPlan/components/TemplateBrowserSheet';
+import { screen } from '@testing-library/react-native';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  landTemplates,
+  templateRow,
+} from '#/test-utils/fixtures/mealPlanFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
+import { useStore } from '#store';
+import { t } from '#i18n';
 
-jest.mock('../../../src/features/mealPlan/hooks/useMealTemplates', () => ({
-  useMealTemplates: () => ({
-    state: {
-      templates: [],
-      loading: false,
-      error: undefined,
-      // A response arrived — separates an empty result from a fetch that
-      // never answered, which must not render the same way.
-      hasResult: true,
-      hasMore: false,
-      searchQuery: '',
-      selectedCategory: undefined,
+jest.mock('#features/mealPlan/components/TemplateCard', () => ({
+  TemplateCard: ({ template }: { template: { name: string } }) => {
+    const { Text } = require('react-native');
+    return require('react').createElement(Text, null, template.name);
+  },
+}));
+
+const openBrowser = () =>
+  renderWithApollo(
+    <TemplateBrowserSheet
+      visible
+      onClose={jest.fn()}
+      onSelectTemplate={jest.fn()}
+    />,
+  );
+
+beforeEach(() => {
+  openReplicaForSeeds();
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'a@b.c',
+      displayName: 'Cook',
+      emailVerified: true,
+      onBoarded: true,
     },
-    actions: {
-      refetch: jest.fn(),
-      loadMore: jest.fn(),
-      setSearchQuery: jest.fn(),
-      setSelectedCategory: jest.fn(),
-    },
-  }),
-}));
-jest.mock('../../../src/features/mealPlan/components/TemplateCard', () => ({
-  TemplateCard: () => null,
-}));
-jest.mock('../../../src/components/molecules/ChipScrollRow', () => ({
-  ChipScrollRow: () => null,
-}));
+  });
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
+  useStore.setState({ user: null });
+});
 
 describe('TemplateBrowserSheet', () => {
-  const defaultProps = {
-    visible: true,
-    onClose: jest.fn(),
-    onSelectTemplate: jest.fn(),
-  };
+  it('lists the templates the device holds, under its title and search', () => {
+    landTemplates([templateRow({ name: 'Weeknights' })]);
 
-  it('renders without crashing', () => {
-    const { toJSON } = render(<TemplateBrowserSheet {...defaultProps} />);
-    expect(toJSON()).toBeTruthy();
+    openBrowser();
+
+    expect(screen.getByText('Browse Templates')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Search templates...')).toBeTruthy();
+    expect(screen.getByText('Weeknights')).toBeTruthy();
   });
 
-  it('shows Browse Templates title', () => {
-    const { getByText } = render(<TemplateBrowserSheet {...defaultProps} />);
-    expect(getByText('Browse Templates')).toBeTruthy();
-  });
+  it('says there are none once every template is held', () => {
+    landTemplates([]);
 
-  it('shows empty state when no templates', () => {
-    const { getByText } = render(<TemplateBrowserSheet {...defaultProps} />);
-    expect(getByText('No templates found')).toBeTruthy();
-  });
+    openBrowser();
 
-  it('renders search input placeholder', () => {
-    const { getByPlaceholderText } = render(
-      <TemplateBrowserSheet {...defaultProps} />,
-    );
-    expect(getByPlaceholderText('Search templates...')).toBeTruthy();
+    expect(screen.getByText(t('templateBrowser.noTemplates'))).toBeTruthy();
   });
 });

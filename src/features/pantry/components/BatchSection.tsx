@@ -3,7 +3,7 @@ import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { TextLink } from '#components/atoms/TextLink';
 import { StyleSheet } from 'react-native-unistyles';
-import type { PantryItemBatchFragment } from '#entities/pantryItem/batches.generated';
+import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
 import { BatchStatus } from '#graphql/generated/schemaTypes';
 import { compareExpiry } from '#domain/expiry';
 import { BatchListItem } from './BatchListItem';
@@ -20,7 +20,7 @@ interface BatchSectionProps {
    * inactive are already present. `BatchListItem` runs its own `useFragment`
    * for reactive per-row updates.
    */
-  batches: ReadonlyArray<PantryItemBatchFragment>;
+  batches: ReadonlyArray<PantryItemBatchRow>;
   /** Every batch, including pages this screen did not fetch. */
   totalCount?: number;
   onViewAll: () => void;

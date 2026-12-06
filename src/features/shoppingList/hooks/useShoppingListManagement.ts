@@ -3,24 +3,16 @@ import { shoppingListItemSearch } from '#utils/searchUtils';
 import { useShoppingListItemsQuery } from './useShoppingListItemsQuery';
 import { usePaginatedShoppingItems } from './usePaginatedShoppingItems';
 import { useShoppingListItemMutations } from './mutations/useShoppingListItemMutations';
-import { useLoadRemainingPages } from '#hooks/utils/useLoadRemainingPages';
 
 /**
  * Data-layer composition for the shopping list screen. `currentListId` must come
  * from `useShoppingListSelection`, which guarantees it exists in the available
  * lists so no query fires for a deleted one.
  */
-export function useShoppingListManagement(
-  currentListId: string | undefined,
-  // Store mode walks the whole list, so an aisle can't miss a later page's line.
-  {
-    loadEveryUnpurchasedPage = false,
-  }: { loadEveryUnpurchasedPage?: boolean } = {},
-) {
+export function useShoppingListManagement(currentListId: string | undefined) {
   const {
     shoppingList,
     notFound: listNotFound,
-    error: listError,
     loading: detailsLoading,
     refetch: refetchDetails,
   } = useShoppingListItemsQuery(currentListId);
@@ -38,13 +30,6 @@ export function useShoppingListManagement(
     listId: currentListId,
   });
 
-  useLoadRemainingPages(
-    loadEveryUnpurchasedPage,
-    itemsLoading,
-    unpurchased,
-    currentListId ?? '',
-  );
-
   const unpurchasedItems = unpurchased.items;
   const purchasedItems = purchased.items;
   // The entity-level counts are server-authoritative; the connection's
@@ -59,10 +44,10 @@ export function useShoppingListManagement(
       : 0);
 
   const loading = itemsLoading;
-  const error = listError ?? itemsError;
+  const error = itemsError;
 
   const { removeItem, toggleItem, recordPurchase } =
-    useShoppingListItemMutations(currentListId, refetchItems);
+    useShoppingListItemMutations(currentListId);
 
   // The permissions and counts a retry or pull-to-refresh must also recover.
   const refetch = async () => {

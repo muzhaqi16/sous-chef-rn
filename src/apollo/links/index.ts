@@ -4,10 +4,10 @@ import { languageLink } from './languageLink';
 import { createConsoleLink } from './consoleLink';
 import { createTelemetryLink } from './telemetryLink';
 import { createOfflineReadLink } from './offlineReadLink';
-import { createLocalWritePrecedenceLink } from './localWritePrecedenceLink';
 import { createAnswerOrderingLink } from './answerOrderingLink';
 import { createHeldFieldLink } from './heldFieldLink';
 import { createAnswerNotesLink } from './answerNotesLink';
+import { createOnlineWriteCatchUpLink } from './onlineWriteCatchUpLink';
 import { createNetworkStatusLink } from './networkStatusLink';
 import { createClientReleaseLink } from './clientReleaseLink';
 import { errorLink } from './errorLink';
@@ -53,12 +53,11 @@ export function createLink() {
 
   return ApolloLink.from([
     offlineReadLink, // Answer queries from the cache when offline (before telemetry to skip tracking)
-    // Sees every read that may reach the network.
-    createLocalWritePrecedenceLink(), // A read in flight never undoes a local-first write
-    // Under the precedence link, so it and Apollo only see ordered answers.
+    // Sees every read that may reach the network, so Apollo only sees ordered answers.
     createAnswerOrderingLink(), // An answer's older copy of a row never replaces a newer one
     createHeldFieldLink(), // A failed field keeps the value the device holds
     createAnswerNotesLink(FEATURE_ANSWER_NOTES), // What only a server's answer records
+    createOnlineWriteCatchUpLink(), // An online write of held rows brings them in through the feed
     networkStatusLink, // Feed the API-reachability circuit breaker (one outcome/op)
     clientReleaseLink, // Surface the server's "newer build available" extension
     telemetryLink, // Track operations for monitoring

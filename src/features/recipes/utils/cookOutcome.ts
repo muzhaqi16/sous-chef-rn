@@ -1,5 +1,6 @@
 import type { IngredientUsageInput } from '#graphql/generated/schemaTypes';
 import type { UnitLabelSource } from '#utils/formatQuantity';
+import { flexibleQuantityValue } from '#domain/stockAmount';
 
 /** One entry a reviewed cook sends, under the stack it draws on. */
 export interface CookDraw {
@@ -45,7 +46,9 @@ const TOLERANCE = 1e-6;
 /** A draw's ask in the unit its stack recorded, or null where the device cannot say. */
 function askIn(draw: CookDraw, unitId: string | undefined): number | null {
   if (unitId === undefined) return null;
-  if (draw.usage.actualUnitId === unitId) return draw.usage.actualQuantity;
+  if (draw.usage.actualUnitId === unitId) {
+    return flexibleQuantityValue(draw.usage.actualQuantity);
+  }
   if (draw.stackUnitId === unitId) return draw.inStackUnit;
   return null;
 }

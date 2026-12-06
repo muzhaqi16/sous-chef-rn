@@ -1,10 +1,7 @@
 'use no memo';
 
 import { renderHook } from '@testing-library/react-native';
-import {
-  usePreservedConnection,
-  usePreservedNodes,
-} from '../usePreservedConnection';
+import { usePreservedConnection } from '../usePreservedConnection';
 
 type Node = { id: string };
 type Conn = {
@@ -106,21 +103,5 @@ describe('usePreservedConnection', () => {
     expect(result.current.nodes).toEqual([]);
     expect(result.current.totalCount).toBeUndefined();
     expect(result.current.pageInfo).toBeUndefined();
-  });
-});
-
-describe('usePreservedNodes', () => {
-  it('returns just the preserved node array and survives an undefined blip', () => {
-    const c = conn(['x', 'y']);
-    const { result, rerender } = renderHook(
-      ({ connection }: { connection: Conn | undefined }) =>
-        usePreservedNodes(connection, 'k'),
-      { initialProps: { connection: c } },
-    );
-
-    expect(result.current).toEqual([{ id: 'x' }, { id: 'y' }]);
-
-    rerender({ connection: undefined });
-    expect(result.current).toEqual([{ id: 'x' }, { id: 'y' }]); // preserved
   });
 });

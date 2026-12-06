@@ -4,12 +4,10 @@
  * holds.
  */
 
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { heldRow } from '#replica/useRow';
 import { useApolloClient } from '@apollo/client/react';
-import {
-  UseUpdatePantryItem_RowFragmentDoc,
-  type UseUpdatePantryItem_PantryItemFragment,
-  type UseUpdatePantryItem_RowFragment,
-} from './useUpdatePantryItem.generated';
+import type { UseUpdatePantryItem_PantryItemFragment } from './useUpdatePantryItem.generated';
 import { alertService } from '#services/alertService';
 import type { StorageType } from '#graphql/generated/schemaTypes';
 import { localBrand } from '#entities/brand/localBrand';
@@ -20,12 +18,9 @@ import { buildDirtyUpdateInput } from './utils';
 import type { DirtyFieldFlags, FormDataInput } from './types';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { logger } from '#utils/environment';
-import { toDateKey, todayKey } from '#utils/dateUtils';
+import { toDateKey } from '#utils/dateUtils';
 import { updatePantryItemWrite } from '#features/pantry/offline/localWrites';
-
-interface UseUpdatePantryItemOptions {
-  refetch?: () => void;
-}
+import { feedEngine } from '#apollo/feed/feedEngine';
 
 interface UpdatePantryItemFieldsParams {
   itemId: string;
@@ -40,23 +35,20 @@ interface UpdatePantryItemFieldsParams {
   } | null;
 }
 
-export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
+export function useUpdatePantryItem() {
   const { t } = useTranslation();
   const client = useApolloClient();
 
   const update = useLocalWrite(updatePantryItemWrite, {
     fallback: t('errors.updateItemFailed'),
-    onConflictRefresh: refetch,
+    onConflictRefresh: () => {
+      feedEngine.catchUp();
+    },
   });
 
   /** The stack as the device holds it; null, with an alert, when it holds none. */
   const readRow = (itemId: string) => {
-    const row = client.cache.readFragment<UseUpdatePantryItem_RowFragment>({
-      id: client.cache.identify({ __typename: 'PantryItem', id: itemId }),
-      fragment: UseUpdatePantryItem_RowFragmentDoc,
-      fragmentName: 'useUpdatePantryItem_row',
-      optimistic: true,
-    });
+    const row = heldRow(PANTRY_ITEM_TABLE, itemId);
     if (!row) {
       logger.warn('Item not found, cannot update:', itemId);
       alertService.alert(t('labels.error'), t('itemForm.updateFailed'));
@@ -132,11 +124,7 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
       const typedLocation = input.location.trim();
       optimisticUpdate.storageLocation =
         selectedStorageLocation || typedLocation
-          ? localStorageLocation(
-              client.cache,
-              selectedStorageLocation,
-              typedLocation,
-            )
+          ? localStorageLocation(selectedStorageLocation, typedLocation)
           : null;
     }
     if (dirtyFields.notes) optimisticUpdate.storageNotes = input.notes;
@@ -152,7 +140,6 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
     const settled = await update.send(
       {
         input: { ...updateInput, id: itemId, version: currentItem.version },
-        today: todayKey(),
       },
       {
         entity: { __typename: 'PantryItem', id: itemId },
@@ -173,7 +160,6 @@ export function useUpdatePantryItem({ refetch }: UseUpdatePantryItemOptions) {
     const settled = await update.send(
       {
         input: { id: itemId, version: currentItem.version, expiresOn: null },
-        today: todayKey(),
       },
       {
         entity: { __typename: 'PantryItem', id: itemId },

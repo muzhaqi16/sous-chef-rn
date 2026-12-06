@@ -9,14 +9,11 @@ import { createStorageLocationWrite } from '#features/catalog/offline/localWrite
 type CreateLocationInput = Omit<CreateStorageLocationInput, 'homeId'>;
 
 /**
- * Creates a storage location local-first under a client-minted id, listed in the
- * `storageLocations` query and `Pantry.storageLocationsConnection` until the
- * server answers, so a queued create replays under the same primary key.
+ * Creates a storage location local-first under a client-minted id, held as its
+ * home's row until the server answers, so a queued create replays under the
+ * same primary key.
  */
-export function useCreateStorageLocation(
-  homeId: string | undefined,
-  pantryId: string | undefined,
-) {
+export function useCreateStorageLocation(homeId: string | undefined) {
   const { t } = useTranslation();
 
   const create = useLocalWrite(createStorageLocationWrite, {
@@ -33,7 +30,6 @@ export function useCreateStorageLocation(
     const inputs: CreateLocationInputs = {
       location: { ...input, id },
       homeId,
-      pantryId,
     };
     const settled = await create.send(
       { input: { ...input, homeId, id } },

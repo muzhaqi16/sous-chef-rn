@@ -29,9 +29,13 @@ import { createHash } from 'crypto';
  *
  * Re-record by running this test: the failure message prints the new hash.
  */
-// `Query.pantryItemsByIds` is keyed by `ids`: an old blob's single list is a
-// key nothing reads, so it restores safely.
-const REVIEWED_CACHE_POLICY_HASH = 'b6f2dfc82bb1cbe7';
+// Lists, pantries, homes, meal plans, templates, the account and its
+// notifications are rows: their policies are gone but a line's purchase.
+// `shape-10` purges every blob written before the cutover, and no build has
+// shipped since. Recipes' and usual stores' list policies went with their
+// queries: a stranded key, no purge. The cache stores every answer it is
+// handed now that no pending write's answer is marked: no purge.
+const REVIEWED_CACHE_POLICY_HASH = '5db52f8b57029359';
 
 const FEATURES = join('src', 'features');
 
@@ -59,10 +63,15 @@ const shapeFiles = (): string[] => {
  * redefinition are different reasons to purge, and only the first moves the
  * hash above. Without this, a bump made for the second reason is invisible.
  */
+// shape-11: local writes hold no layer in Apollo's cache any more, so a blob
+// holding one is not restored.
+// shape-10: the API's group 10 contract (money as CurrencyAmount, typed
+// steps, list orderBy, reads under `me`) redefines what an old blob holds, so
+// the cutover starts every device fresh.
 // shape-9: `StorageLocation` gained a `version` and every read selects it, so a
 // location cached without one reads as incomplete offline. Purges those rows,
 // which no local write may stand in for (a version is never invented).
-const REVIEWED_CACHE_VERSION = 'shape-9';
+const REVIEWED_CACHE_VERSION = 'shape-11';
 
 it('the persisted cache version matches the decision recorded here', () => {
   const source = readFileSync(

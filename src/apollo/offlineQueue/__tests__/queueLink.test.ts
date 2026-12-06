@@ -1,10 +1,13 @@
 import { ServerError } from '@apollo/client/errors';
-import { gql, type InMemoryCache, Observable } from '@apollo/client';
-import type {
+import {
   ApolloClient,
-  OperationVariables,
   ApolloLink,
+  gql,
+  Observable,
+  type InMemoryCache,
+  type OperationVariables,
 } from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { OperationTypeNode } from 'graphql';
 import type { DocumentNode } from 'graphql';
 import { createQueueLink } from '../queueLink';
@@ -126,10 +129,11 @@ function makeOperation(options: {
     getContext: () => contextMap,
     setContext: jest.fn(),
     extensions: {},
-    // The link reads only the cache, where the queued write's row is.
-    client: {
+    client: new ApolloClient({
       cache: options.cache ?? makeCache(),
-    } as Partial<ApolloClient> as ApolloClient,
+      link: ApolloLink.empty(),
+      defaultOptions: APOLLO_DEFAULT_OPTIONS,
+    }),
   };
 }
 
@@ -746,39 +750,6 @@ describe('createQueueLink', () => {
         expect.objectContaining({
           pendingWrite: { id: write.id, inputs: {} },
         }),
-      );
-    });
-
-    it('queues the write with the stored lists its layer reads', () => {
-      offline();
-      const cache = makeCache();
-      seedFragment(cache, {
-        fragment: gql`
-          fragment QueuedList on ShoppingList {
-            id
-          }
-        `,
-        data: { __typename: 'ShoppingList', id: 'list-1' },
-      });
-      const write = pendingWritesOf(cache).begin(MOCK_MUTATION, {
-        input: { name: 'Apple' },
-      });
-
-      link
-        .request(
-          makeOperation({
-            query: MOCK_MUTATION,
-            operationName: 'AddItem',
-            variables: { input: { name: 'Apple', shoppingListId: 'list-1' } },
-            context: { localFirst: true, pendingWriteId: write.id },
-            cache,
-          }),
-          makeForward(),
-        )
-        .subscribe();
-
-      expect(queueStore.addMutation).toHaveBeenCalledWith(
-        expect.objectContaining({ scopeIds: ['list-1'] }),
       );
     });
 

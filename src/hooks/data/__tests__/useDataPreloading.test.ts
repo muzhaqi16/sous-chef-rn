@@ -9,7 +9,6 @@ import {
   GetCategoriesDocument,
   GetBrandsDocument,
 } from '#operations/item/item.generated';
-import { GetStoresDocument } from '#operations/store/store.generated';
 import { CategoryType, UnitType } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
 import { useDataPreloading } from '../useDataPreloading';
@@ -45,7 +44,6 @@ const mockState = {
   lastUnitsFetchedAt: null as number | null,
   lastCategoriesFetchedAt: null as number | null,
   lastBrandsFetchedAt: null as number | null,
-  lastStoresFetchedAt: null as number | null,
 };
 const mockNetwork = {
   isOnline: true,
@@ -58,8 +56,6 @@ const mockSetters = {
   setLastCategoriesFetchedAt: jest.fn(),
   setCachedBrands: jest.fn(),
   setLastBrandsFetchedAt: jest.fn(),
-  setCachedStores: jest.fn(),
-  setLastStoresFetchedAt: jest.fn(),
 };
 
 jest.mock('#store/useAppStore', () => ({
@@ -89,9 +85,6 @@ function referenceMocks() {
     recordMock(GetBrandsDocument, {
       data: { brands: { edges: [{ node: { id: 'b1' } }] } },
     }).mock,
-    recordMock(GetStoresDocument, {
-      data: { stores: { edges: [{ node: { id: 's1' } }] } },
-    }).mock,
   ];
 }
 
@@ -105,7 +98,6 @@ beforeEach(() => {
   mockState.lastUnitsFetchedAt = null;
   mockState.lastCategoriesFetchedAt = null;
   mockState.lastBrandsFetchedAt = null;
-  mockState.lastStoresFetchedAt = null;
 });
 
 describe('useDataPreloading', () => {
@@ -117,7 +109,6 @@ describe('useDataPreloading', () => {
     await drainTimers();
     expect(mockSetters.setCachedCategories).toHaveBeenCalled();
     expect(mockSetters.setCachedBrands).toHaveBeenCalled();
-    expect(mockSetters.setCachedStores).toHaveBeenCalled();
     expect(mockSetters.setCachedUnits).toHaveBeenCalled();
 
     // Cached the mapped suggestion shape.
@@ -180,7 +171,6 @@ describe('useDataPreloading', () => {
     mockState.lastUnitsFetchedAt = expired;
     mockState.lastCategoriesFetchedAt = now;
     mockState.lastBrandsFetchedAt = now;
-    mockState.lastStoresFetchedAt = now;
     const units = recordMock(GetCommonUnitsDocument, {
       data: { units: [{ id: 'u-fresh' }] },
     });
@@ -204,7 +194,6 @@ describe('useDataPreloading', () => {
     mockState.lastUnitsFetchedAt = now;
     mockState.lastCategoriesFetchedAt = now;
     mockState.lastBrandsFetchedAt = now;
-    mockState.lastStoresFetchedAt = now;
     const units = recordMock(GetCommonUnitsDocument, {
       data: { units: [{ id: 'u-fresh' }] },
     });

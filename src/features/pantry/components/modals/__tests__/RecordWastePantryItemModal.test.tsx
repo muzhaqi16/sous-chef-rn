@@ -7,18 +7,18 @@ import {
 } from '@testing-library/react-native';
 import { alertService } from '#services/alertService';
 import { RecordWastePantryItemModal } from '#features/pantry/components/modals/RecordWastePantryItemModal';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import {
   ACTION_ITEM_ID,
   actionItemCache,
   rankedUnit,
   emptyActionItem,
 } from '#/test-utils/fixtures/pantryActionFixtures';
-import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { landStackUnits } from '#/test-utils/fixtures/pantryFixtures';
 import { UnitType, WasteReason } from '#graphql/generated/schemaTypes';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { t } from '#i18n';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 type Props = React.ComponentProps<typeof RecordWastePantryItemModal>;
 
@@ -26,8 +26,6 @@ const POUNDS = rankedUnit(
   { id: 'u1', symbol: 'lbs', name: 'Pounds', type: UnitType.Weight },
   0,
 );
-
-let log = operationLog();
 
 const onClose = jest.fn();
 const onConfirm = jest.fn();
@@ -43,18 +41,9 @@ const sheet = (over: Partial<Props> = {}) => (
 );
 
 /** The sheet over five pounds of flour, once its units are read. */
-async function openWaste(over: Partial<Props> = {}, cache = actionItemCache()) {
-  const view = renderWithApollo(sheet(over), {
-    cache,
-    links: [log.link],
-    operationMocks: [
-      recordMock(ConsumptionUnitsForPantryItemDocument, {
-        data: { consumptionUnitsForPantryItem: [POUNDS] },
-      }).mock,
-    ],
-  });
-  await log.landed(ConsumptionUnitsForPantryItemDocument);
-  return view;
+function openWaste(over: Partial<Props> = {}, cache = actionItemCache()) {
+  landStackUnits(ACTION_ITEM_ID, { consumptionUnits: [POUNDS] });
+  return renderWithApollo(sheet(over), { cache });
 }
 
 /** The amount field's wrapper, by the label a user reads; it holds the error. */
@@ -96,20 +85,21 @@ const stated = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
 });
 
 describe('RecordWastePantryItemModal', () => {
   it('renders with title Record Waste', async () => {
-    await openWaste();
+    openWaste();
     expect(screen.getByText('Record Waste')).toBeTruthy();
   });
 
   it('shows waste reason options when expanded', async () => {
     const user = userEvent.setup();
-    await openWaste();
+    openWaste();
     // Collapsed by default — only selected value visible in header
     expect(screen.getByText('Expired')).toBeTruthy();
     // Expand the collapsible picker
@@ -118,14 +108,14 @@ describe('RecordWastePantryItemModal', () => {
   });
 
   it('shows sustainability checkboxes', async () => {
-    await openWaste();
+    openWaste();
     expect(screen.getByText('Composted')).toBeTruthy();
     expect(screen.getByText('Recycled (packaging)')).toBeTruthy();
   });
 
   // The caller closes it as the waste is sent.
   it('records all the stack holds when nothing is typed', async () => {
-    await openWaste();
+    openWaste();
 
     expect(amountInput()).toHaveDisplayValue('5');
     await confirm();
@@ -139,10 +129,10 @@ describe('RecordWastePantryItemModal', () => {
   it('holds the amount to the stock no more once the waste is sent', async () => {
     const cache = actionItemCache();
     onConfirm.mockImplementationOnce(() => {
-      emptyActionItem(cache);
+      emptyActionItem();
       return Promise.resolve('applied');
     });
-    await openWaste({}, cache);
+    openWaste({}, cache);
 
     typeAmount('5');
     await confirm();
@@ -158,7 +148,7 @@ describe('RecordWastePantryItemModal', () => {
 
   it('records the reason, what was kept from the bin, and the notes', async () => {
     const user = userEvent.setup();
-    await openWaste();
+    openWaste();
 
     typeAmount('2');
     await user.press(screen.getByText('Waste Reason *'));
@@ -182,7 +172,7 @@ describe('RecordWastePantryItemModal', () => {
 
   // An amount the person can fix is shown where they fix it, never as an alert.
   it('says on the amount field that it is more than is held', async () => {
-    await openWaste();
+    openWaste();
 
     typeAmount('15');
     await confirm();
@@ -194,7 +184,7 @@ describe('RecordWastePantryItemModal', () => {
   });
 
   it('keeps saying so while the amount is still more than is held', async () => {
-    await openWaste();
+    openWaste();
     typeAmount('15');
     await confirm();
 
@@ -204,7 +194,7 @@ describe('RecordWastePantryItemModal', () => {
   });
 
   it('clears the amount error once the amount is edited', async () => {
-    await openWaste();
+    openWaste();
     typeAmount('15');
     await confirm();
     expect(within(amountField()).getByText(MORE_THAN_HELD())).toBeTruthy();
@@ -215,7 +205,7 @@ describe('RecordWastePantryItemModal', () => {
   });
 
   it('starts fresh each time it opens, with no error left from the last', async () => {
-    const view = await openWaste();
+    const view = openWaste();
     fireEvent.press(screen.getByText('Composted'));
     fireEvent.changeText(
       screen.getByPlaceholderText(t('recordWaste.notesPlaceholder')),
@@ -238,7 +228,7 @@ describe('RecordWastePantryItemModal', () => {
     const batch = { quantity: 2, remainingNetWeight: null };
 
     it('throws the batch out whole when nothing is typed', async () => {
-      await openWaste({ batch });
+      openWaste({ batch });
 
       expect(amountInput()).toHaveDisplayValue('2');
       await confirm();
@@ -249,7 +239,7 @@ describe('RecordWastePantryItemModal', () => {
     });
 
     it('holds the amount to what the batch holds', async () => {
-      await openWaste({ batch });
+      openWaste({ batch });
 
       typeAmount('3');
       await confirm();
@@ -259,7 +249,7 @@ describe('RecordWastePantryItemModal', () => {
     });
 
     it('records part of the batch as part of it', async () => {
-      await openWaste({ batch });
+      openWaste({ batch });
 
       typeAmount('1');
       await confirm();

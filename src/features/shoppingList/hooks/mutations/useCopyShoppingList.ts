@@ -5,10 +5,8 @@
  * parent-before-children.
  */
 
-import { useState } from 'react';
-import { useApolloClient } from '@apollo/client/react';
 import { toastService } from '#services/toastService';
-import { loadCopyableList } from '#features/shoppingList/cache/copySource';
+import { readCopyableList } from '#features/shoppingList/cache/copySource';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { createLocalShoppingListItem } from '#entities/shoppingList/items';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
@@ -22,17 +20,13 @@ export function useCopyShoppingList(fallbackErrorMessage: string) {
   const { createShoppingList, loading: creating } =
     useCreateShoppingList(fallbackErrorMessage);
   const { addRows, adding } = useAddShoppingRows();
-  const client = useApolloClient();
-  const [loadingSource, setLoadingSource] = useState(false);
 
   /**
-   * The list a copy starts from, whole: what the device lacks loads while the
-   * API can be reached. Null once the person is told it is not on the device.
+   * The list a copy starts from, whole as the device holds it. Null once the
+   * person is told it is not on the device.
    */
-  const loadSource = async (id: string): Promise<CopyableList | null> => {
-    setLoadingSource(true);
-    const source = await loadCopyableList(client, id);
-    setLoadingSource(false);
+  const loadSource = (id: string): CopyableList | null => {
+    const source = readCopyableList(id);
     if (source.coverage !== 'complete') {
       toastService.error(t('shoppingListScreens.copySourceNotLoaded'));
       return null;
@@ -99,6 +93,6 @@ export function useCopyShoppingList(fallbackErrorMessage: string) {
   return {
     loadSource,
     copyList,
-    copying: creating || adding || loadingSource,
+    copying: creating || adding,
   };
 }

@@ -37,6 +37,7 @@ export interface Env {
   HERMES_PROFILE_STARTUP?: string;
   ALLOW_LAUNCH_ARG_AUTH?: string;
   FEATURE_FLAGS?: string;
+  MEASURE_LIST_TIMINGS?: string;
 }
 
 /**
@@ -230,6 +231,50 @@ export interface ScreenHooks {
   useScreenFocusEffect(effect: EffectCallback): void;
 }
 
+/** A value a SQLite statement binds or reads. */
+export type SqlValue = string | number | null;
+
+/** One row a statement read, by column name. */
+export type SqlRow = Readonly<Record<string, SqlValue>>;
+
+/**
+ * An open SQLite database. Statements run synchronously and one at a time, so
+ * the reads after a write see what it wrote.
+ */
+export interface SqlConnection {
+  /** Runs one statement and returns the rows it read. */
+  run(sql: string, params?: readonly SqlValue[]): SqlRow[];
+  /** Runs one statement and returns each row's values in column order. */
+  runRaw(sql: string, params?: readonly SqlValue[]): SqlValue[][];
+  close(): void;
+}
+
+/**
+ * How a database opened: from its file, made anew because its file could not
+ * be read under the key, or in memory because no file could be used.
+ */
+export type RowDatabaseOpening = 'opened' | 'remade' | 'memory';
+
+export interface OpenedDatabase {
+  connection: SqlConnection;
+  opening: RowDatabaseOpening;
+}
+
+/**
+ * The device's SQLite databases, encrypted at rest. Synchronous, as the driver
+ * is: the key is the one device storage opened with, so a database opens once
+ * storage is ready, in the same step that reads the rest of it.
+ */
+export interface RowDatabase {
+  /**
+   * Opens or creates `name`. Where no encrypted file can be used, the database
+   * is held in memory for the run, so nothing reaches the disk.
+   */
+  open(name: string): OpenedDatabase;
+  /** Deletes `name` and everything it holds. */
+  remove(name: string): void;
+}
+
 export interface PlatformServices {
   environment: Env;
   keyValueStore: KeyValueStore;
@@ -246,4 +291,5 @@ export interface PlatformServices {
   approximateLocation: ApproximateLocation;
   fileParts: FileParts;
   screen: ScreenHooks;
+  rowDatabase: RowDatabase;
 }

@@ -19,21 +19,15 @@ beforeEach(() => {
 });
 
 describe('useShoppingListItemMutations', () => {
-  const mockRefetch = jest.fn().mockResolvedValue(undefined);
-
   it('returns the remove and toggle mutation functions', () => {
-    const { result } = renderHook(() =>
-      useShoppingListItemMutations('list-1', mockRefetch),
-    );
+    const { result } = renderHook(() => useShoppingListItemMutations('list-1'));
 
     expect(result.current.removeItem).toBe(mockRemoveItem);
     expect(result.current.toggleItem).toBe(mockToggleItem);
   });
 
   it('composes individual hooks together', () => {
-    const { result } = renderHook(() =>
-      useShoppingListItemMutations('list-1', mockRefetch),
-    );
+    const { result } = renderHook(() => useShoppingListItemMutations('list-1'));
 
     expect(result.current).toEqual({
       removeItem: mockRemoveItem,

@@ -49,8 +49,8 @@ fi
 
 if [ -z "${TOKEN:-}" ]; then
 echo "→ authenticating"
-TOKEN=$(gql "{\"query\":\"mutation(\$input: LoginInput!){login(input:\$input){__typename ... on AuthPayload{accessToken}}}\",\"variables\":{\"input\":{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}}}" \
-  | python3 -c "import json,sys;d=json.load(sys.stdin);print((d.get('data') or {}).get('login',{}).get('accessToken') or '')")
+TOKEN=$(gql "{\"query\":\"mutation(\$input: LoginInput!){login(input:\$input){__typename ... on AuthPayload{session{accessToken}}}}\",\"variables\":{\"input\":{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}}}" \
+  | python3 -c "import json,sys;d=json.load(sys.stdin);print(((d.get('data') or {}).get('login',{}).get('session') or {}).get('accessToken') or '')")
   if [ -z "$TOKEN" ]; then
     echo "✗ login failed — if this says OPERATION_RATE_LIMITED, wait for the window to reset (10 logins / 900s)"
     exit 1
@@ -58,13 +58,13 @@ TOKEN=$(gql "{\"query\":\"mutation(\$input: LoginInput!){login(input:\$input){__
   printf '%s' "$TOKEN" > "$TOKEN_CACHE"
 fi
 
-FIRST_ITEM_QUERY='{"query":"{ shoppingLists(first:1){edges{node{itemsConnection(first:1){edges{node{id itemName priceEstimate{estimated}}}}}}} }"}'
+FIRST_ITEM_QUERY='{"query":"{ me { id shoppingListsConnection(first:1){edges{node{itemsConnection(first:1){edges{node{id itemName priceEstimate{estimated}}}}}}} } }"}'
 
 read_item() {
   gql "$FIRST_ITEM_QUERY" | python3 -c "
 import json,sys
 d=json.load(sys.stdin)
-n=d['data']['shoppingLists']['edges'][0]['node']['itemsConnection']['edges'][0]['node']
+n=d['data']['me']['shoppingListsConnection']['edges'][0]['node']['itemsConnection']['edges'][0]['node']
 print(n['id'], n['itemName'], (n.get('priceEstimate') or {}).get('estimated'))
 "
 }

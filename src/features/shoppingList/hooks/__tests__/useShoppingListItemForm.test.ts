@@ -1,8 +1,12 @@
 import { renderHook, act } from '@testing-library/react-native';
-import { useShoppingListItemForm } from '../useShoppingListItemForm';
-import type { UseShoppingListItemForm_ItemFragment } from '../useShoppingListItemForm.generated';
+import {
+  useShoppingListItemForm,
+  type ShoppingItemFormLine,
+} from '../useShoppingListItemForm';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { money } from '#/test-utils/fixtures/money';
+import { UnitType } from '#graphql/generated/schemaTypes';
 
 // Mock parseFractionalInput
 jest.mock('#utils/fractionUtils', () => ({
@@ -90,20 +94,23 @@ describe('useShoppingListItemForm', () => {
 
   describe('setFromItem', () => {
     function createFragment(
-      overrides: Partial<UseShoppingListItemForm_ItemFragment> = {},
-    ): UseShoppingListItemForm_ItemFragment {
+      overrides: Partial<ShoppingItemFormLine> = {},
+    ): ShoppingItemFormLine {
       return {
-        __typename: 'ShoppingListItem',
-        id: 'sli-1',
-        version: 1,
         itemName: 'Butter',
         quantity: 2,
         quantityInput: '2',
         unitName: 'lb',
         notes: 'Unsalted',
         category: 'Dairy',
-        unit: { __typename: 'Unit', id: 'unit-1' },
-        priceEstimate: { __typename: 'PriceEstimate', estimated: 5.99 },
+        unit: asAbbreviation({
+          __typename: 'Unit',
+          id: 'unit-1',
+          name: 'pound',
+          symbol: 'lb',
+          type: UnitType.Weight,
+        }),
+        priceEstimate: { __typename: 'PriceEstimate', estimated: money(5.99) },
         priority: 0,
         storeInfo: {
           __typename: 'ShoppingListItemStoreInfo',
@@ -254,7 +261,7 @@ describe('useShoppingListItemForm', () => {
       const { result } = renderHook(() => useShoppingListItemForm());
 
       expect(result.current.hasDirtyFields).toBe(false);
-      expect(result.current.buildDirtyInput()).toEqual({});
+      expect(result.current.buildDirtyInput('USD')).toEqual({});
     });
 
     it('detects dirty fields after setFromItem + change', () => {
@@ -262,9 +269,6 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -293,7 +297,7 @@ describe('useShoppingListItemForm', () => {
       });
 
       expect(result.current.hasDirtyFields).toBe(true);
-      expect(result.current.buildDirtyInput()).toEqual({
+      expect(result.current.buildDirtyInput('USD')).toEqual({
         itemName: 'Whole Milk',
       });
     });
@@ -311,7 +315,7 @@ describe('useShoppingListItemForm', () => {
       // Never marked dirty at all — excluded in `setFieldValue`, not
       // subtracted afterwards.
       expect(result.current.hasDirtyFields).toBe(false);
-      expect(result.current.buildDirtyInput()).toEqual({});
+      expect(result.current.buildDirtyInput('USD')).toEqual({});
     });
 
     it('counts storeId, which is sent', () => {
@@ -364,9 +368,6 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -386,7 +387,7 @@ describe('useShoppingListItemForm', () => {
         });
       });
 
-      expect(result.current.buildDirtyInput()).toEqual({});
+      expect(result.current.buildDirtyInput('USD')).toEqual({});
     });
 
     it('includes only changed fields', () => {
@@ -394,9 +395,6 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -421,7 +419,7 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('category', 'Beverages');
       });
 
-      const dirty = result.current.buildDirtyInput();
+      const dirty = result.current.buildDirtyInput('USD');
       expect(dirty.itemName).toBe('Whole Milk');
       expect(dirty.category).toBe('Beverages');
       expect(dirty).not.toHaveProperty('notes');
@@ -432,9 +430,6 @@ describe('useShoppingListItemForm', () => {
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -458,18 +453,15 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('quantityInput', '1/2');
       });
 
-      const dirty = result.current.buildDirtyInput();
+      const dirty = result.current.buildDirtyInput('USD');
       expect(dirty.quantity).toBe('1/2');
     });
 
-    it('includes estimatedPrice as float when dirty', () => {
+    it('includes estimatedPrice as an amount in the list currency when dirty', () => {
       const { result } = renderHook(() => useShoppingListItemForm());
 
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -493,21 +485,18 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('estimatedPrice', '4.99');
       });
 
-      const dirty = result.current.buildDirtyInput();
-      expect(dirty.pricing).toEqual({ estimatedPrice: 4.99 });
+      const dirty = result.current.buildDirtyInput('USD');
+      expect(dirty.pricing).toEqual({
+        estimatedPrice: { amount: 4.99, currencyCode: 'USD' },
+      });
     });
   });
 
   describe('buildDirtyInput — brand and net weight', () => {
-    const seed = (
-      overrides: Partial<UseShoppingListItemForm_ItemFragment> = {},
-    ) => {
+    const seed = (overrides: Partial<ShoppingItemFormLine> = {}) => {
       const { result } = renderHook(() => useShoppingListItemForm());
       act(() => {
         result.current.setFromItem({
-          __typename: 'ShoppingListItem',
-          id: 'sli-1',
-          version: 1,
           itemName: 'Milk',
           quantity: 1,
           quantityInput: '1',
@@ -546,7 +535,7 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('brandId', 'brand-2');
         result.current.setFieldValue('brand', 'Chobani');
       });
-      expect(result.current.buildDirtyInput().brand).toEqual({
+      expect(result.current.buildDirtyInput('USD').brand).toEqual({
         id: 'brand-2',
       });
     });
@@ -558,7 +547,7 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('brandId', null);
         result.current.setFieldValue('brand', 'Chobani');
       });
-      expect(result.current.buildDirtyInput().brand).toEqual({
+      expect(result.current.buildDirtyInput('USD').brand).toEqual({
         name: 'Chobani',
       });
     });
@@ -569,31 +558,33 @@ describe('useShoppingListItemForm', () => {
         result.current.setFieldValue('brandId', null);
         result.current.setFieldValue('brand', '');
       });
-      expect(result.current.buildDirtyInput().brand).toBeNull();
+      expect(result.current.buildDirtyInput('USD').brand).toBeNull();
     });
 
     it('clears the estimated price when the field is emptied', () => {
       // `PricingEstimatesInput.estimatedPrice` is nullable: an emptied field is
       // a clear, and leaving `pricing` out would keep the old price on the server.
       const result = seed({
-        priceEstimate: { __typename: 'PriceEstimate', estimated: 5.99 },
+        priceEstimate: { __typename: 'PriceEstimate', estimated: money(5.99) },
       });
       act(() => {
         result.current.setFieldValue('estimatedPrice', '');
       });
-      expect(result.current.buildDirtyInput().pricing).toEqual({
+      expect(result.current.buildDirtyInput('USD').pricing).toEqual({
         estimatedPrice: null,
       });
     });
 
     it('leaves the price out of the input when it is not touched', () => {
       const result = seed({
-        priceEstimate: { __typename: 'PriceEstimate', estimated: 5.99 },
+        priceEstimate: { __typename: 'PriceEstimate', estimated: money(5.99) },
       });
       act(() => {
         result.current.setFieldValue('notes', 'organic');
       });
-      expect(result.current.buildDirtyInput()).not.toHaveProperty('pricing');
+      expect(result.current.buildDirtyInput('USD')).not.toHaveProperty(
+        'pricing',
+      );
     });
 
     it('leaves brand and net weight out when they did not change', () => {
@@ -601,7 +592,7 @@ describe('useShoppingListItemForm', () => {
       act(() => {
         result.current.setFieldValue('notes', 'changed');
       });
-      const dirty = result.current.buildDirtyInput();
+      const dirty = result.current.buildDirtyInput('USD');
       expect(dirty).not.toHaveProperty('brand');
       expect(dirty).not.toHaveProperty('netWeight');
     });
@@ -611,7 +602,7 @@ describe('useShoppingListItemForm', () => {
       act(() => {
         result.current.setFieldValue('netWeight', '750');
       });
-      expect(result.current.buildDirtyInput().netWeight).toEqual({
+      expect(result.current.buildDirtyInput('USD').netWeight).toEqual({
         netWeight: 750,
         netWeightUnitId: 'unit-g',
       });
@@ -622,7 +613,7 @@ describe('useShoppingListItemForm', () => {
       act(() => {
         result.current.setFieldValue('netWeight', '');
       });
-      expect(result.current.buildDirtyInput().netWeight).toEqual({
+      expect(result.current.buildDirtyInput('USD').netWeight).toEqual({
         netWeight: null,
       });
     });

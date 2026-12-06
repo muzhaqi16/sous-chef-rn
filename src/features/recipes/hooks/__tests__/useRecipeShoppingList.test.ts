@@ -1,11 +1,11 @@
 import { toastService } from '#services/toastService';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { act } from '@testing-library/react-native';
-import { gql } from '@apollo/client';
 import {
   AddedContext,
   CreateOutcome,
   ErrorCode,
+  ListStatus,
 } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
 import type { InMemoryCache } from '@apollo/client';
@@ -15,24 +15,25 @@ import {
   recordMock,
   renderHookWithApollo,
   type MockedResponse,
-  seedFragment,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { recipeRead } from '#/test-utils/fixtures/recipeFixtures';
 import { useStore } from '#store';
 import { isRecord } from '#utils/isRecord';
-import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
-import { UseRecipeData_RecipeFragmentDoc } from '#features/recipes/hooks/useRecipeData.generated';
-import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
+import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
-  CreateShoppingListDocument,
-  GetShoppingListItemsFilteredDocument,
-  GetShoppingListsLiteDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+  heldLine,
+  heldLineIds,
+  heldList,
+  holdListsInReplica,
+  landLines,
+  landLists,
+  listLine,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
+import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
+import { heldReplica } from '#replica/heldReplica';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
-import type { DisplayIngredient, MaterializedRecipe } from '../useRecipeData';
+import type { DisplayIngredient } from '../useRecipeRows';
 import { useRecipeShoppingList } from '../useRecipeShoppingList';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { REPLAY_PREPARATIONS } from '#apollo/offlineQueue/preparationRegistry';
@@ -55,6 +56,8 @@ jest.mock('#utils/generateEntityId', () => ({
 
 let log = operationLog();
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockMinted = 0;
@@ -76,27 +79,32 @@ beforeEach(() => {
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, index) => from + index);
 
-const shoppingListsMock = (
-  listIds: string[],
-): MockFor<typeof GetShoppingListsLiteDocument> => ({
-  request: { query: GetShoppingListsLiteDocument, variables: () => true },
-  result: {
-    data: {
-      shoppingLists: {
-        edges: listIds.map(id => ({
-          node: { id, name: 'My List', isDefault: true, totalItems: 0 },
-        })),
-        totalCount: listIds.length,
-      },
-    },
-  },
-});
+/** A client whose writes show in the rows, as on the device. */
+const deviceCache = () => {
+  const cache = makeCache();
+  attachReplicaForSeeds(cache);
+  return cache;
+};
+
+/** The user's lists as the feed landed them, holding nothing yet. */
+const holdLists = (listIds: readonly string[]) =>
+  landLists(
+    listIds.map(id => ({
+      __typename: 'ShoppingList',
+      id,
+      name: 'My List',
+      isDefault: true,
+      totalItems: 0,
+      completedItems: 0,
+      remainingItems: 0,
+    })),
+  );
 
 const ingredient = (
   overrides: Partial<DisplayIngredient> = {},
 ): DisplayIngredient => ({
-  __typename: 'RecipeIngredient',
   id: 'ing-1',
+  recipeId: 'recipe-1',
   name: 'Flour',
   quantity: 2,
   originalText: null,
@@ -122,50 +130,25 @@ const ingredient = (
 const ingredients = (count: number) =>
   range(1, count).map(n => ingredient({ id: `ing-${n}` }));
 
-// Add-all reads only the recipe's ingredients, and `hasNextPage`, which marks
-// a recipe over the ingredient limit.
+/** What the hook reads of a recipe: its lines, and whether it holds them all. */
+interface RecipeLines {
+  lines: DisplayIngredient[];
+  linesUnread: boolean;
+}
+
+// `linesUnread` marks a recipe over the ingredient limit.
 const recipeWith = (
-  nodes: DisplayIngredient[],
-  { hasNextPage = false }: { hasNextPage?: boolean } = {},
-): MaterializedRecipe => {
-  const cache = makeCache();
-  const recipe = recipeRead({ ingredients: nodes });
-  seedQuery(cache, {
-    query: GetRecipeDocument,
-    variables: {
-      id: 'recipe-1',
-      ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-    },
-    data: {
-      recipe: {
-        ...recipe,
-        ingredientsConnection: {
-          ...recipe.ingredientsConnection,
-          pageInfo: {
-            __typename: 'PageInfo',
-            hasNextPage,
-            endCursor: hasNextPage ? 'cursor-next' : null,
-          },
-        },
-      },
-    },
-  });
-  const read = cache.readFragment({
-    fragment: UseRecipeData_RecipeFragmentDoc,
-    fragmentName: 'useRecipeData_recipe',
-    id: 'Recipe:recipe-1',
-  });
-  if (!read) throw new Error('the recipe did not read back whole');
-  return read;
-};
+  lines: DisplayIngredient[],
+  { linesUnread = false }: { linesUnread?: boolean } = {},
+): RecipeLines => ({ lines, linesUnread });
 
 type Hook = { current: ReturnType<typeof useRecipeShoppingList> };
 
-/** Renders the hook beside `add` and waits for the lists query's answer. */
+/** Renders the hook beside `add` over the lists the device holds. */
 async function renderShopping(
   add: MockedResponse,
   {
-    cache = makeCache(),
+    cache = deviceCache(),
     recipe = null,
     withoutRecipeId = false,
     listIds = ['sl-1'],
@@ -179,26 +162,37 @@ async function renderShopping(
     missing?: string[];
     /** The catalog items the list's open lines name. */
     listedItemIds?: string[];
-    recipe?: MaterializedRecipe | null;
+    recipe?: RecipeLines | null;
     /** A recipe still loading: the screen has no id to hand the hook. */
     withoutRecipeId?: boolean;
     listIds?: string[];
-    /** The lists read stays out. */
+    /** The feed has not read the lists yet. */
     listsHeld?: boolean;
     /** Further answers, such as a new list's. */
     also?: MockedResponse[];
   } = {},
 ) {
   const recipeId = withoutRecipeId ? undefined : 'recipe-1';
+  if (!listsHeld) holdLists(listIds);
+  if (listedItemIds.length > 0) {
+    landLines(
+      'sl-1',
+      listedItemIds.map(itemId => ({
+        ...listLine(`line-${itemId}`, itemId),
+        item: { __typename: 'Item', id: itemId },
+      })),
+    );
+  }
   // The recipe is a prop, so a test can hand the hook a later read of it.
   const rendered = renderHookWithApollo(
-    (backendRecipe: MaterializedRecipe | null) =>
-      useRecipeShoppingList({ recipeId, backendRecipe }),
+    (shown: RecipeLines | null) =>
+      useRecipeShoppingList({
+        recipeId,
+        lines: shown?.lines ?? [],
+        linesUnread: shown?.linesUnread ?? false,
+      }),
     {
       operationMocks: [
-        listsHeld
-          ? recordMock(GetShoppingListsLiteDocument, { held: true }).mock
-          : shoppingListsMock(listIds),
         add,
         ...also,
         recordMock(RecipeMissingIngredientsDocument, {
@@ -211,29 +205,13 @@ async function renderShopping(
             },
           },
         }).mock,
-        recordMock(GetShoppingListItemsFilteredDocument, {
-          data: {
-            shoppingList: {
-              id: 'sl-1',
-              itemsConnection: {
-                edges: listedItemIds.map(itemId => ({
-                  node: { id: `line-${itemId}`, item: { id: itemId } },
-                })),
-              },
-            },
-          },
-        }).mock,
       ],
       cache,
       links: [log.link],
       initialProps: recipe,
     },
   );
-  if (listsHeld) {
-    await log.requested(GetShoppingListsLiteDocument);
-    return { ...rendered, cache };
-  }
-  await log.landed(GetShoppingListsLiteDocument);
+  if (listsHeld) return { ...rendered, cache };
   if (recipeId) await log.landed(RecipeMissingIngredientsDocument);
   expect(rendered.result.current.shoppingLists).toHaveLength(listIds.length);
   return { ...rendered, cache };
@@ -294,7 +272,16 @@ const accepted = (
   success: true,
   outcome,
   failure: null,
-  item: { id: itemId, purchaseInfo: { isPurchased: false } },
+  item: {
+    __typename: 'ShoppingListItem',
+    id: itemId,
+    shoppingList: { __typename: 'ShoppingList', id: 'sl-1' },
+    purchaseInfo: {
+      __typename: 'ShoppingListItemPurchaseInfo',
+      isPurchased: false,
+      movedToPantryAt: null,
+    },
+  },
 });
 
 /** Every row a request carried, accepted as created. */
@@ -312,7 +299,9 @@ const refusedEntry = (index: number): AddResult => ({
 
 /** The list as the server states it, holding `count` rows to buy. */
 const listHolding = (count: number): AddPayload['shoppingList'] => ({
+  __typename: 'ShoppingList',
   id: 'sl-1',
+  version: 1,
   totalItems: count,
   completedItems: 0,
   remainingItems: count,
@@ -328,7 +317,12 @@ const appliedData = (
 ): AddData => ({
   addItemsToShoppingList: {
     __typename: 'AddItemsToShoppingListPayload',
-    results,
+    // Each added line states its list's counts as the payload does.
+    results: results.map(entry =>
+      entry.item
+        ? { ...entry, item: { ...entry.item, shoppingList: list } }
+        : entry,
+    ),
     shoppingList: list,
   },
 });
@@ -338,7 +332,7 @@ const REFUSED: AddData = {
   addItemsToShoppingList: {
     __typename: 'ValidationError',
     code: ErrorCode.ValidationFailed,
-    field: 'quantity',
+    issues: [{ path: 'quantity' }],
   },
 };
 
@@ -363,24 +357,21 @@ const OVER_LIMIT =
   "This recipe has more than 100 ingredients, so it can't be added or copied in full.";
 const NOTHING_TO_ADD = 'No ingredients available to add.';
 
-/** What the list shows once the writes answered have left their layers. */
-const shown = (cache: InMemoryCache) => {
-  pendingWritesOf(cache).rebuild();
-  return cache.extract(true);
-};
+/** A line as the device holds it, its writes' layers over it. */
+const cachedRow = (id: string) => heldLine(id) ?? undefined;
 
-const cachedRow = (cache: InMemoryCache, id: string) =>
-  shown(cache)[`ShoppingListItem:${id}`];
-
-const cachedRowIds = (cache: InMemoryCache) =>
-  Object.keys(shown(cache))
-    .flatMap(key => /^ShoppingListItem:(.+)$/.exec(key)?.[1] ?? [])
+/** Every line the device holds, by id. */
+const cachedRowIds = () =>
+  (
+    heldReplica()?.read(
+      `SELECT id FROM ${SHOPPING_LIST_ITEM_TABLE.name}`,
+      [],
+    ) ?? []
+  )
+    .map(row => String(row.id))
     .sort();
 
-const cachedTotal = (cache: InMemoryCache) => {
-  const list: unknown = shown(cache)['ShoppingList:sl-1'];
-  return isRecord(list) ? list.totalItems : undefined;
-};
+const cachedTotal = () => heldList('sl-1')?.totalItems;
 
 /** Every toast shown, by kind. */
 const toasts = () => ({
@@ -443,20 +434,20 @@ it('sends the add that restates a retired unit on replay', async () => {
 describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
   it('sends the ingredient as a batch of one, and writes its row before any answer', async () => {
     const add = queuedAdd();
-    const { result, cache } = await renderShopping(add.mock);
+    const { result } = await renderShopping(add.mock);
 
     await addOne(result, { id: 'ing-7' });
 
     expect(add.fired).toEqual([batchOf([sentRow(1, 'ing-7')])]);
     // `update:` only runs with a server payload, so offline the row has to be
     // written before the mutation fires, under the id the replay merges onto.
-    expect(cachedRow(cache, rowId(1))).toEqual(
+    expect(cachedRow(rowId(1))).toEqual(
       expect.objectContaining({
         itemName: 'Flour',
         quantity: 2,
         unitName: 'cup',
         // The item the request sends the typed name under.
-        item: { __ref: `Item:${typedItemId(1)}` },
+        item: expect.objectContaining({ id: typedItemId(1) }),
       }),
     );
   });
@@ -502,7 +493,7 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
     {
       name: 'counts a row queued offline once, even from a recipe over the ingredient limit',
       add: queuedAdd,
-      recipe: recipeWith(ingredients(1), { hasNextPage: true }),
+      recipe: recipeWith(ingredients(1), { linesUnread: true }),
       rows: [rowId(1)],
       total: 1,
       said: ADDED,
@@ -550,13 +541,13 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
     },
   ])('$name', async ({ add, recipe = null, rows, total, said }) => {
     const sent = add();
-    const { result, cache } = await renderShopping(sent.mock, { recipe });
+    const { result } = await renderShopping(sent.mock, { recipe });
 
     await addOne(result);
 
     expect(sent.fired).toHaveLength(1);
-    expect(cachedRowIds(cache)).toEqual(rows);
-    expect(cachedTotal(cache)).toBe(total);
+    expect(cachedRowIds()).toEqual(rows);
+    expect(cachedTotal()).toBe(total);
     expect(toasts()).toEqual(said);
     // Marked exactly when the add is reported.
     expect(marked(result)).toEqual(said === ADDED ? ['ing-1'] : []);
@@ -585,86 +576,23 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
   });
 });
 
-const LINES = gql`
-  fragment RecipeAddLines on ShoppingList {
-    id
-    active: itemsConnection(filters: { isPurchased: false }) {
-      totalCount
-      edges {
-        cursor
-        node {
-          id
-          purchaseInfo {
-            isPurchased
-          }
-        }
-      }
-    }
-    bought: itemsConnection(filters: { isPurchased: true }) {
-      totalCount
-      edges {
-        cursor
-        node {
-          id
-          purchaseInfo {
-            isPurchased
-          }
-        }
-      }
-    }
-  }
-`;
-
-/** A cache whose list already holds one line to buy and one bought. */
-function cacheWithListedLines() {
-  const cache = makeCache();
-  const lines = (ids: string[], isPurchased: boolean) => ({
-    __typename: 'ShoppingListItemConnection',
-    totalCount: ids.length,
-    edges: ids.map(id => ({
-      __typename: 'ShoppingListItemEdge',
-      cursor: id,
-      node: {
-        __typename: 'ShoppingListItem',
-        version: 1,
-        id,
-        purchaseInfo: {
-          __typename: 'ShoppingListItemPurchaseInfo',
-          isPurchased,
-        },
-      },
-    })),
-  });
-  seedFragment(cache, {
-    id: 'ShoppingList:sl-1',
-    fragment: LINES,
-    data: {
-      __typename: 'ShoppingList',
-      version: 1,
-      id: 'sl-1',
-      active: lines(['sli-live'], false),
-      bought: lines(['sli-bought'], true),
-    },
-  });
-  return cache;
+/** The list already holds one line to buy and one bought. */
+function holdListedLines() {
+  landLines('sl-1', [
+    listLine('sli-live', 'Live'),
+    listLine('sli-bought', 'Bought', { bought: true }),
+  ]);
 }
 
-const listedIds = (cache: InMemoryCache) => {
-  pendingWritesOf(cache).rebuild();
-  const held = cache.readFragment<{
-    active: { edges: { node: { id: string } }[] };
-    bought: { edges: { node: { id: string } }[] };
-  }>({ id: 'ShoppingList:sl-1', fragment: LINES, optimistic: true });
-  return {
-    active: held?.active.edges.map(edge => edge.node.id).sort(),
-    bought: held?.bought.edges.map(edge => edge.node.id).sort(),
-  };
-};
+const listedIds = () => ({
+  active: heldLineIds('sl-1', false).sort(),
+  bought: heldLineIds('sl-1', true).sort(),
+});
 
 describe('useRecipeShoppingList — Add All', () => {
   it('queues every ingredient but an optional one under its own minted id, and counts the rows sent', async () => {
     const add = queuedAdd();
-    const { result, cache } = await renderShopping(add.mock, {
+    const { result } = await renderShopping(add.mock, {
       recipe: recipeWith([
         ingredient({ id: 'ing-1', name: 'Flour' }),
         ingredient({ id: 'ing-2', isOptional: true }),
@@ -680,31 +608,30 @@ describe('useRecipeShoppingList — Add All', () => {
     // No response to count: every row sent replays on reconnect.
     expect(toasts()).toEqual(succeeded('Added 2 items to "My List"'));
     expect(
-      [1, 2].map(
-        n => (cachedRow(cache, rowId(n)) as { itemName: string }).itemName,
-      ),
+      [1, 2].map(n => (cachedRow(rowId(n)) as { itemName: string }).itemName),
     ).toEqual(['Flour', 'Butter']);
-    expect(cachedTotal(cache)).toBe(2);
+    expect(cachedTotal()).toBe(2);
     expect(marked(result)).toEqual(['ing-1', 'ing-3']);
   });
 
   it('folds each merged row onto the line the server names, and reports only a line the list showed as updated', async () => {
     // One created, one merged onto a listed line, one onto a bought line.
-    const { result, cache } = await renderShopping(
+    holdListedLines();
+    const { result } = await renderShopping(
       appliedAdd([
         accepted(0, rowId(1)),
         accepted(1, 'sli-live', CreateOutcome.Merged),
         accepted(2, 'sli-bought', CreateOutcome.Merged),
       ]).mock,
-      { cache: cacheWithListedLines(), recipe: recipeWith(ingredients(3)) },
+      { recipe: recipeWith(ingredients(3)) },
     );
 
     await addAllTo(result);
 
     // The merged rows never came to exist under their minted ids, and the
     // bought line the server reused is back among the lines to buy.
-    expect(cachedRowIds(cache)).toEqual([rowId(1), 'sli-bought', 'sli-live']);
-    expect(listedIds(cache)).toEqual({
+    expect(cachedRowIds()).toEqual([rowId(1), 'sli-bought', 'sli-live']);
+    expect(listedIds()).toEqual({
       active: [rowId(1), 'sli-bought', 'sli-live'],
       bought: [],
     });
@@ -719,8 +646,9 @@ describe('useRecipeShoppingList — Add All', () => {
       name: "reports the plain count when nothing the list showed was updated, and takes the list's count from the response",
       add: () =>
         appliedAdd([accepted(0, rowId(1)), accepted(1, rowId(2))], {
-          id: 'sl-1',
-          totalItems: 7,
+          ...listHolding(7),
+          remainingItems: 5,
+          completedItems: 2,
         }),
       rows: [rowId(1), rowId(2)],
       total: 7,
@@ -753,14 +681,14 @@ describe('useRecipeShoppingList — Add All', () => {
       marks: [],
     },
   ])('$name', async ({ add, rows, total, said, marks }) => {
-    const { result, cache } = await renderShopping(add().mock, {
+    const { result } = await renderShopping(add().mock, {
       recipe: recipeWith(ingredients(2)),
     });
 
     await addAllTo(result);
 
-    expect(cachedRowIds(cache)).toEqual(rows);
-    expect(cachedTotal(cache)).toBe(total);
+    expect(cachedRowIds()).toEqual(rows);
+    expect(cachedTotal()).toBe(total);
     expect(toasts()).toEqual(said);
     expect(marked(result)).toEqual(marks);
   });
@@ -802,7 +730,7 @@ describe('useRecipeShoppingList — Add All', () => {
         return appliedData(acceptEach(vars), listHolding(listed));
       },
     });
-    const { result, cache } = await renderShopping(add.mock, {
+    const { result } = await renderShopping(add.mock, {
       recipe: recipeWith(ingredients(51)),
     });
 
@@ -813,7 +741,7 @@ describe('useRecipeShoppingList — Add All', () => {
       batchOf([sentRow(51)]),
     ]);
     expect(toasts()).toEqual(succeeded('Added 51 items to "My List"'));
-    expect(cachedTotal(cache)).toBe(51);
+    expect(cachedTotal()).toBe(51);
     expect(marked(result)).toHaveLength(51);
   });
 
@@ -826,7 +754,7 @@ describe('useRecipeShoppingList — Add All', () => {
           ? appliedData(acceptEach(vars), listHolding(50))
           : REFUSED,
     });
-    const { result, cache } = await renderShopping(add.mock, {
+    const { result } = await renderShopping(add.mock, {
       recipe: recipeWith(ingredients(51)),
     });
 
@@ -834,8 +762,8 @@ describe('useRecipeShoppingList — Add All', () => {
 
     expect(toasts()).toEqual(failed(QUANTITY_COPY));
     // The 50 that landed are on the list and marked; the refused one is neither.
-    expect(cachedTotal(cache)).toBe(50);
-    expect(cachedRow(cache, rowId(51))).toBeUndefined();
+    expect(cachedTotal()).toBe(50);
+    expect(cachedRow(rowId(51))).toBeUndefined();
     expect(marked(result)).toEqual(range(1, 50).map(n => `ing-${n}`));
   });
 
@@ -843,8 +771,8 @@ describe('useRecipeShoppingList — Add All', () => {
   // derived on the device: that page alone would add a short list.
   it('sends nothing for a recipe over the ingredient limit, and says why', async () => {
     const add = queuedAdd();
-    const { result, cache } = await renderShopping(add.mock, {
-      recipe: recipeWith(ingredients(2), { hasNextPage: true }),
+    const { result } = await renderShopping(add.mock, {
+      recipe: recipeWith(ingredients(2), { linesUnread: true }),
     });
 
     openPicker(result);
@@ -855,8 +783,8 @@ describe('useRecipeShoppingList — Add All', () => {
     expect(add.fired).toEqual([]);
     expect(toasts()).toEqual(failed(OVER_LIMIT));
     expect(marked(result)).toEqual([]);
-    expect(cachedRowIds(cache)).toEqual([]);
-    expect(cachedTotal(cache)).toBe(0);
+    expect(cachedRowIds()).toEqual([]);
+    expect(cachedTotal()).toBe(0);
   });
 
   it('sends nothing when a refresh finds the recipe over the limit while the picker is open', async () => {
@@ -869,7 +797,7 @@ describe('useRecipeShoppingList — Add All', () => {
     expect(result.current.listPickerVisible).toBe(true);
     // The recipe grew past the limit elsewhere, and a refresh restated its
     // one page.
-    rerender(recipeWith(ingredients(2), { hasNextPage: true }));
+    rerender(recipeWith(ingredients(2), { linesUnread: true }));
     await pickList(result, 0);
 
     expect(add.fired).toEqual([]);
@@ -954,7 +882,6 @@ describe('useRecipeShoppingList — Add what is missing', () => {
       missing: ['ing-2', 'ing-3'],
       listedItemIds: ['item-vanilla'],
     });
-    await log.landed(GetShoppingListItemsFilteredDocument);
 
     expect(missingIds(result)).toEqual(['ing-3']);
     expect(marked(result)).toEqual(['ing-2']);
@@ -969,27 +896,6 @@ describe('useRecipeShoppingList — Add what is missing', () => {
 });
 
 describe('useRecipeShoppingList — handleCreateListAndAddIngredients', () => {
-  const LISTS_QUERY = gql`
-    query TestRecipeShoppingLists($homeId: ID, $filters: ShoppingListFilters) {
-      shoppingLists(homeId: $homeId, filters: $filters) {
-        totalCount
-        edges {
-          cursor
-          node {
-            id
-          }
-        }
-      }
-    }
-  `;
-  type Variant = { homeId?: string | null; filters?: { isTemplate: boolean } };
-  const readIds = (cache: InMemoryCache, variables: Variant) =>
-    cache
-      .readQuery<{
-        shoppingLists: { edges: Array<{ node: { id: string } }> };
-      }>({ query: LISTS_QUERY, variables })
-      ?.shoppingLists.edges.map(edge => edge.node.id);
-
   const createListMock: MockFor<typeof CreateShoppingListDocument> = {
     request: { query: CreateShoppingListDocument, variables: () => true },
     result: variables => ({
@@ -1000,34 +906,16 @@ describe('useRecipeShoppingList — handleCreateListAndAddIngredients', () => {
             id: String(variables.input.id),
             homeId: 'home-a',
             home: { id: 'home-a' },
+            basedOnTemplate: null,
           },
+          itemResults: [],
         },
       },
     }),
   };
 
-  it("adds the new list to its own home's and the unscoped variants only", async () => {
-    const cache = makeCache();
-    const variants: Variant[] = [
-      { homeId: 'home-a' },
-      { homeId: 'home-b' },
-      { homeId: null },
-      { filters: { isTemplate: true } },
-    ];
-    variants.forEach(variables =>
-      seedQuery(cache, {
-        query: LISTS_QUERY,
-        variables,
-        data: {
-          shoppingLists: {
-            __typename: 'ShoppingListConnection',
-            totalCount: 0,
-            edges: [],
-          },
-        },
-      }),
-    );
-    const { result } = await renderShopping(createListMock, { cache });
+  it("adds the new list to the user's lists, never to the templates", async () => {
+    const { result } = await renderShopping(createListMock);
 
     await act(async () => {
       result.current.handleCreateListAndAddIngredients('Dinner');
@@ -1035,12 +923,11 @@ describe('useRecipeShoppingList — handleCreateListAndAddIngredients', () => {
     await log.landed(CreateShoppingListDocument);
     await act(async () => undefined);
 
-    expect(variants.map(variables => readIds(cache, variables))).toEqual([
-      ['gen-id-1'],
-      [],
-      ['gen-id-1'],
-      [],
+    expect(result.current.shoppingLists.map(list => list.id).sort()).toEqual([
+      'gen-id-1',
+      'sl-1',
     ]);
+    expect(heldList('gen-id-1')?.status).toBe(ListStatus.Active);
   });
 
   /** A new list, answered with the id and name it was sent. */
@@ -1054,7 +941,9 @@ describe('useRecipeShoppingList — handleCreateListAndAddIngredients', () => {
             name: 'Dinner',
             homeId: 'home-1',
             home: { id: 'home-1' },
+            basedOnTemplate: null,
           },
+          itemResults: [],
         },
       }),
     });

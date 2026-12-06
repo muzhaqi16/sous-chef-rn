@@ -14,28 +14,17 @@ import type {
   ItemSelectorRef,
 } from '#components/organisms/AnimatedItemSelector/types';
 import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelector/SelectorItemContainer';
-import type { MealPlanDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
-import { useDebouncedValue } from '#hooks/utils/useDebouncedValue';
-import { useMealPlanList } from '#features/mealPlan/hooks/useMealPlans';
+import type { MealPlanRow } from '#entities/mealPlan/mealPlanRows.generated';
+import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import {
   filterMealPlans,
   hasMealPlanFilter,
-  toMealPlanServerFilters,
   type MealPlanFilterState,
 } from '#features/mealPlan/utils/mealPlanFilters';
 
-const SEARCH_DEBOUNCE_MS = 300;
-
-interface MealPlanPages {
-  mealPlans: MealPlanDisplayFragment[];
-  hasMore: boolean;
-  loadingMore: boolean;
-  loadMore: () => Promise<void>;
-}
-
 interface UseMealPlanSelectorConfigOptions {
-  /** The unfiltered plan list, as far as it has been paged. */
-  plans: MealPlanPages;
+  /** Every plan the device holds. */
+  plans: MealPlanRow[];
   filters: MealPlanFilterState;
   selectedMealPlanId?: string | null;
   loading: boolean;
@@ -54,7 +43,7 @@ function formatPlanDateRange(startDate: string, endDate: string): string {
 
 export function useMealPlanSelectorConfig(
   options: UseMealPlanSelectorConfigOptions,
-): SelectorConfig<MealPlanDisplayFragment> {
+): SelectorConfig<MealPlanRow> {
   const { t } = useTranslation();
   const {
     plans,
@@ -69,30 +58,16 @@ export function useMealPlanSelectorConfig(
     listHeader,
   } = options;
   const personalLabel = t('mealPlanSelector.personalSubtitle');
+  const { homes } = useHomesRead();
+  const homeNames = new Map((homes ?? []).map(home => [home.id, home.name]));
 
-  // A filter runs on the server so it reaches every plan, not the loaded pages.
-  const debouncedSearch = useDebouncedValue(filters.search, SEARCH_DEBOUNCE_MS);
   const today = useToday();
-  const serverFilters = toMealPlanServerFilters(
-    { ...filters, search: debouncedSearch },
-    today,
-  );
-  const filtered = useMealPlanList(serverFilters, { skip: !serverFilters });
-  const isFiltering = hasMealPlanFilter(filters);
-
-  // Until the variant for THESE filters answers (typing, first fetch, offline)
-  // the loaded pages stand in. The client pass also drops what a local create
-  // wrote into a variant it does not match.
-  const source: MealPlanPages =
-    isFiltering && filtered.hasResult && debouncedSearch === filters.search
-      ? filtered
-      : plans;
-  const mealPlans = isFiltering
-    ? filterMealPlans(source.mealPlans, filters, today)
-    : plans.mealPlans;
+  const mealPlans = hasMealPlanFilter(filters)
+    ? filterMealPlans(plans, filters, today)
+    : plans;
 
   const renderMealPlanItem = (
-    item: MealPlanDisplayFragment,
+    item: MealPlanRow,
     isSelected: boolean,
     onPress: () => void,
   ) => {
@@ -106,7 +81,10 @@ export function useMealPlanSelectorConfig(
           <Text role="caption" tone="secondary" style={styles.itemSubtext}>
             {formatPlanDateRange(item.startDate, item.endDate)} ·{' '}
             {t(MEAL_PLAN_TYPE_LABEL_KEYS[item.planType])}
-            {` · ${item.home?.name ?? personalLabel}`}
+            {` · ${
+              (item.homeId ? homeNames.get(item.homeId) : undefined) ??
+              personalLabel
+            }`}
           </Text>
         </View>
         {!!isSelected && <Icon name="checkmark" size="sm" tone="primary" />}
@@ -124,14 +102,6 @@ export function useMealPlanSelectorConfig(
     },
     displayProperty: 'name',
     loading,
-    pagination: {
-      hasMore: source.hasMore,
-      loadingMore: source.loadingMore,
-      onLoadMore: () => {
-        void source.loadMore();
-      },
-      loadMoreLabel: t('mealPlanSelector.loadMore'),
-    },
     emptyMessage: t('mealPlanSelector.emptyMessage'),
     listHeader,
     renderCustomItem: renderMealPlanItem,

@@ -1,15 +1,7 @@
-import { useApolloClient } from '@apollo/client/react';
-import {
-  MealPlanItemActions_ItemFragmentDoc,
-  MealPlanItemActions_PlanBoundsFragmentDoc,
-} from './useMealPlanItemActions.generated';
 import { useCreateMealPlanItem } from './useCreateMealPlanItem';
 import type { CreateMealPlanItemInput } from '#graphql/generated/schemaTypes';
 import { toastService } from '#services/toastService';
-import { MEAL_PLAN_ITEMS_FIELD } from '#features/mealPlan/cache/mealPlanItem';
-import type { RemovePlanItemInputs } from '#features/mealPlan/offline/localWrites';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { keepDayInsidePlan } from '#utils/dateUtils';
@@ -17,6 +9,10 @@ import {
   deleteMealPlanItemWrite,
   updateMealPlanItemWrite,
 } from '#features/mealPlan/offline/localWrites';
+import {
+  heldMealPlan,
+  heldPlanMeal,
+} from '#features/mealPlan/offline/useRowMealPlans';
 
 /** The server draws the pantry: queued, nothing is deducted yet. */
 function completionToast(deducts: boolean, queued: boolean): TranslationKey {
@@ -24,17 +20,12 @@ function completionToast(deducts: boolean, queued: boolean): TranslationKey {
   return queued ? 'toasts.mealCompletedQueued' : 'toasts.mealCompletedDeducted';
 }
 
-export function useMealPlanItemActions(mealPlanId: string | null) {
-  const client = useApolloClient();
+export function useMealPlanItemActions() {
   const { t } = useTranslation();
   const { sendItem, creating } = useCreateMealPlanItem();
 
   const updateItem = useLocalWrite(updateMealPlanItemWrite, {
     fallback: t('toasts.mealUpdateFailed'),
-    // A stale version means another member changed the meal: show theirs.
-    onVersionConflict: () => {
-      void client.refetchQueries({ include: ['GetMealPlan'] });
-    },
     present: 'toast',
   });
 
@@ -48,12 +39,7 @@ export function useMealPlanItemActions(mealPlanId: string | null) {
   const createItem = async (
     input: CreateMealPlanItemInput,
   ): Promise<boolean> => {
-    const bounds = client.cache.readFragment({
-      fragment: MealPlanItemActions_PlanBoundsFragmentDoc,
-      fragmentName: 'MealPlanItemActions_planBounds',
-      from: { __typename: 'MealPlan', id: input.mealPlanId },
-      optimistic: true,
-    });
+    const bounds = heldMealPlan(input.mealPlanId);
     const settled = await sendItem(
       {
         ...input,
@@ -69,12 +55,7 @@ export function useMealPlanItemActions(mealPlanId: string | null) {
     id: string,
     options?: { deductFromPantry?: boolean; servings?: number; notes?: string },
   ): Promise<boolean> => {
-    const item = client.cache.readFragment({
-      fragment: MealPlanItemActions_ItemFragmentDoc,
-      fragmentName: 'MealPlanItemActions_item',
-      from: { __typename: 'MealPlanItem', id },
-      optimistic: true,
-    });
+    const item = heldPlanMeal(id);
     if (!item) {
       toastService.error(t('toasts.mealUpdateFailed'));
       return false;
@@ -130,25 +111,7 @@ export function useMealPlanItemActions(mealPlanId: string | null) {
   };
 
   const deleteItem = async (id: string) => {
-    // Claimed for the mutation's duration: a meal-plan event for this id
-    // (another member's earlier ITEM_ADDED, or the server's echo) would re-add
-    // it. `useMealPlanSubscriptions` checks this before applying.
-    if (mealPlanId) {
-      subscriptionService.registerPendingDelete(
-        id,
-        mealPlanId,
-        'MealPlanItem',
-        'MealPlan',
-        MEAL_PLAN_ITEMS_FIELD,
-      );
-    }
-
-    const inputs: RemovePlanItemInputs = { mealPlanId };
-    const settled = await removeItem.send({ input: { id } }, inputs);
-
-    // Released on every outcome — settling never throws, so this runs whether
-    // the delete committed, was refused, or was queued.
-    subscriptionService.unregisterPendingDelete(id);
+    const settled = await removeItem.send({ input: { id } });
     return !settled.failure;
   };
 

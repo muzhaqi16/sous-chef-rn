@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useApolloClient } from '@apollo/client/react';
 
 import { useUser } from '#store/useAppStore';
 import { requirePlatform } from '#platform/install';
 import { isShoppingListOwner } from '#features/shoppingList/utils/ownershipHelpers';
 import { canDeleteShoppingList } from '#features/shoppingList/utils/shoppingListPermissions';
+import { useViewerHomeRoles } from '#features/home/hooks/useViewerMembership';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { isResourceAccessLostError } from '#utils/errors/graphqlErrors';
 import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
@@ -16,7 +16,6 @@ import { useShoppingListManagement } from '../hooks/useShoppingListManagement';
 /** Facade for the shopping list screen: lists, selection, items, transform. */
 export function useShoppingListScreen() {
   const user = useUser();
-  const client = useApolloClient();
 
   const {
     lists,
@@ -77,18 +76,6 @@ export function useShoppingListScreen() {
     setDeniedListIds(prev => new Set(prev).add(deniedId));
   }
 
-  // Evict denied lists from the (persisted) cache so they don't resurface from a
-  // cold-start hydrate. Pure cache side-effect — no React state set here.
-  useEffect(() => {
-    if (deniedListIds.size === 0) return;
-    deniedListIds.forEach(id => {
-      client.cache.evict({
-        id: client.cache.identify({ __typename: 'ShoppingList', id }),
-      });
-    });
-    client.cache.gc();
-  }, [deniedListIds, client]);
-
   // Turning images off waits for pull-to-refresh; turning them on is immediate.
   const showImagesPreference = useShowShoppingListImages();
   const [displayedShowImages, setDisplayedShowImages] =
@@ -115,12 +102,16 @@ export function useShoppingListScreen() {
     rawPurchasedItems: filteredPurchasedItems,
   });
 
+  const homeRoles = useViewerHomeRoles();
   const listDataWithOwnership = lists.map(list => {
     const isOwner = isShoppingListOwner(list, user?.id);
     return {
       ...list,
       _isOwner: isOwner,
-      _canDelete: canDeleteShoppingList(isOwner, list.home?.myMembership?.role),
+      _canDelete: canDeleteShoppingList(
+        isOwner,
+        list.homeId ? homeRoles.get(list.homeId) : undefined,
+      ),
     };
   });
 

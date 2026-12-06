@@ -1,6 +1,5 @@
-import { useMirroredSettings, useUser } from '#store/useAppStore';
-import { skipToken, useQuery } from '@apollo/client/react';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
+import { useMirroredSettings } from '#store/useAppStore';
+import { useAccount } from '#hooks/settings/useAccount';
 import { AppTheme, UnitSystem } from '#graphql/generated/schemaTypes';
 import { MIRRORED_SETTINGS, type SettingValues } from '#domain/serverSettings';
 import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
@@ -19,17 +18,13 @@ const DEFAULT_SETTINGS: AppSettings = {
 
 export const useAppSettings = () => {
   const { t } = useTranslation();
-  const user = useUser();
-  const { data, loading, error, refetch } = useQuery(
-    GetUserSettingsDocument,
-    user?.id ? { fetchPolicy: 'cache-first' } : skipToken,
-  );
+  const { account, loading, refetch } = useAccount();
   const { updateSettings } = useUpdateSettings();
 
-  const settings = data?.me?.settings;
+  const settings = account?.settings;
   const mirrored = useMirroredSettings();
 
-  // The server's answer once read; before it, the store's mirror of it.
+  // The account's row once held; before it, the store's mirror of it.
   const current: AppSettings = settings ?? { ...DEFAULT_SETTINGS, ...mirrored };
 
   /** Single-key convenience over {@link useUpdateSettings}. */
@@ -52,12 +47,9 @@ export const useAppSettings = () => {
   return {
     settings: current,
     loading,
-    // `settings` is never empty (defaults fill every field), so it
-    // cannot say whether the server replied; gating on `loading` blanks the
-    // screen on every mount, since Apollo reports it true on each one.
+    // `settings` is never empty (defaults fill every field), so it cannot
+    // say whether the device holds the account.
     hasLoadedSettings: !!settings,
-    // Failures RESOLVE under the global `errorPolicy: 'all'`.
-    error,
     updateAppSetting,
     resetToDefaults,
     refetch,

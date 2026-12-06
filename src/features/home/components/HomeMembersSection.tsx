@@ -15,13 +15,12 @@ import {
   canManageHome,
   type HomeViewer,
 } from '#features/home/utils/homePermissions';
-import type { HomeDetailScreen_HomeFragment } from '#features/home/screens/HomeDetailScreen.generated';
+import type { HomeMembershipRow } from '#entities/home/homeRows.generated';
+import type { HomeDetailInvite } from '#features/home/screens/homeDetailOfRows';
 import { RowGroup } from '#components/atoms/RowGroup';
 
-type MemberNode =
-  HomeDetailScreen_HomeFragment['membersConnection']['edges'][number]['node'];
-type InviteNode =
-  HomeDetailScreen_HomeFragment['invitesConnection']['edges'][number]['node'];
+type MemberNode = HomeMembershipRow;
+type InviteNode = HomeDetailInvite;
 
 interface HomeMembersSectionProps {
   members: ReadonlyArray<MemberNode>;
@@ -86,7 +85,7 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
             return (
               <HomeMemberCard
                 key={member.id}
-                memberRef={member}
+                memberId={member.id}
                 displayName={displayName}
                 isCurrentUser={isCurrentUser}
                 viewer={viewer}

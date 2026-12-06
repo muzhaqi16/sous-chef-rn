@@ -3,44 +3,58 @@
  * mint an id the server accepts, so a queued replay converges on the same row.
  */
 
+import { useState } from 'react';
 import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { alertService } from '#services/alertService';
 import { generateEntityId } from '#utils/generateEntityId';
-import { readRecipeRef } from '#features/mealPlan/cache/mealTemplateItem';
+import { rowFirstNow } from '#entities/recipe/heldRecipes';
+import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from '#features/recipes/hooks/useRecipeTextSearch.generated';
+import {
+  heldMealTemplate,
+  heldTemplateMeal,
+} from '#features/mealPlan/offline/useRowMealPlans';
 import { useCreateMealTemplate } from '#features/mealPlan/hooks/useCreateMealTemplate';
-import type {
-  AddTemplateItemInputs,
-  RemoveTemplateItemInputs,
+import {
+  recipeOf,
+  type CreateTemplateItemInputs,
 } from '#features/mealPlan/offline/localWrites';
 import type {
   CreateMealTemplateInput,
   UpdateMealTemplateInput,
-  AddTemplateItemInput,
-  UpdateTemplateItemInput,
+  CreateMealTemplateItemInput,
+  UpdateMealTemplateItemInput,
 } from '#graphql/generated/schemaTypes';
 import {
-  addTemplateItemWrite,
-  removeTemplateItemWrite,
+  createMealTemplateItemWrite,
+  deleteMealTemplateItemWrite,
   updateMealTemplateWrite,
-  updateTemplateItemWrite,
+  updateMealTemplateItemWrite,
 } from '#features/mealPlan/offline/localWrites';
 
 export function useMealTemplateEditor() {
-  const { t } = useTranslation();
   const client = useApolloClient();
+  const { t } = useTranslation();
   const { createTemplate: create, creating } = useCreateMealTemplate();
+
+  // A refused save leaves the row as the server holds it; counting the
+  // refusals refills the form from it.
+  const [latestRead, setLatestRead] = useState(0);
 
   const updateMealTemplate = useLocalWrite(updateMealTemplateWrite, {
     fallback: t('mealTemplateBuilder.failedToSave'),
+    onVersionConflict: () => {
+      setLatestRead(read => read + 1);
+    },
   });
-  const addTemplateItem = useLocalWrite(addTemplateItemWrite, {
+  const addTemplateItem = useLocalWrite(createMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToAddItem'),
   });
-  const updateTemplateItem = useLocalWrite(updateTemplateItemWrite, {
+  const updateTemplateItem = useLocalWrite(updateMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToSaveItem'),
   });
-  const removeTemplateItem = useLocalWrite(removeTemplateItemWrite, {
+  const removeTemplateItem = useLocalWrite(deleteMealTemplateItemWrite, {
     fallback: t('mealTemplateBuilder.failedToRemoveItem'),
     removal: true,
   });
@@ -51,12 +65,22 @@ export function useMealTemplateEditor() {
 
   const updateTemplate = async (
     id: string,
-    input: Omit<UpdateMealTemplateInput, 'id'>,
+    input: Omit<UpdateMealTemplateInput, 'id' | 'version'>,
   ): Promise<boolean> => {
+    const entity = { __typename: 'MealTemplate', id };
+    const version = heldMealTemplate(id)?.version;
+    if (version === undefined) {
+      alertService.alert(
+        t('labels.error'),
+        t('mealTemplateBuilder.failedToSave'),
+      );
+      return false;
+    }
+
     const settled = await updateMealTemplate.send(
-      { input: { ...input, id } },
+      { input: { ...input, id, version } },
       {
-        entity: { __typename: 'MealTemplate', id },
+        entity,
         fields: {
           name: input.name ?? undefined,
           description: input.description,
@@ -70,19 +94,30 @@ export function useMealTemplateEditor() {
     return settled.status !== 'failed';
   };
 
-  // `AddTemplateItemInput.id` takes a minted id, so a replayed add answers the
-  // same row and a replayed remove converges.
-  const addItem = async (input: AddTemplateItemInput): Promise<boolean> => {
+  // `CreateMealTemplateItemInput.id` takes a minted id, so a replayed add
+  // answers the same row and a replayed remove converges.
+  const addItem = async (
+    input: CreateMealTemplateItemInput,
+  ): Promise<boolean> => {
     const item = { ...input, id: generateEntityId() };
-    const inputs: AddTemplateItemInputs = { item };
+    const inputs: CreateTemplateItemInputs = { item };
     const settled = await addTemplateItem.send({ input: item }, inputs);
     return settled.status !== 'failed';
   };
 
   const updateItem = async (
-    input: UpdateTemplateItemInput,
+    input: Omit<UpdateMealTemplateItemInput, 'version'>,
   ): Promise<boolean> => {
     const { id, meal, ...flatFields } = input;
+    const entity = { __typename: 'MealTemplateItem', id };
+    const version = heldTemplateMeal(id)?.version;
+    if (version === undefined) {
+      alertService.alert(
+        t('labels.error'),
+        t('mealTemplateBuilder.failedToSaveItem'),
+      );
+      return false;
+    }
     // `meal` is an @oneOf ref naming one of `customMealName` / `recipe`, but
     // the entity carries both, so BOTH are written: the other would keep the
     // value it replaces, and offline no response reconciles it.
@@ -91,34 +126,35 @@ export function useMealTemplateEditor() {
       ...(meal
         ? {
             customMealName: meal.customMealName ?? null,
-            recipe: readRecipeRef(client.cache, meal.recipeId),
+            recipe: recipeOf(meal),
           }
         : {}),
     };
 
     const settled = await updateTemplateItem.send(
-      { input },
-      { entity: { __typename: 'MealTemplateItem', id }, fields: fields },
+      { input: { ...input, version } },
+      { entity, fields: fields },
     );
     return settled.status !== 'failed';
   };
 
-  /** `templateId` is the parent, whose `items` list shows the row. */
-  const removeItem = async (
-    itemId: string,
-    templateId: string,
-  ): Promise<boolean> => {
-    const inputs: RemoveTemplateItemInputs = { templateId };
-    const settled = await removeTemplateItem.send(
-      { input: { id: itemId } },
-      inputs,
-    );
+  const removeItem = async (itemId: string): Promise<boolean> => {
+    const settled = await removeTemplateItem.send({ input: { id: itemId } });
     return settled.status !== 'failed';
   };
 
-  /** Empty when the cache has not seen the recipe; the save response fills it. */
+  /** The held row's name, else the copy a pick left; empty with neither. */
   const readRecipeName = (recipeId: string): string =>
-    readRecipeRef(client.cache, recipeId)?.name ?? '';
+    rowFirstNow(
+      recipeId,
+      row => row.name,
+      () =>
+        client.cache.readFragment({
+          fragment: UseRecipeTextSearch_PickedRecipeFragmentDoc,
+          fragmentName: 'useRecipeTextSearch_pickedRecipe',
+          from: { __typename: 'Recipe', id: recipeId },
+        })?.name,
+    ) ?? '';
 
   return {
     createTemplate,
@@ -127,6 +163,7 @@ export function useMealTemplateEditor() {
     updateItem,
     removeItem,
     readRecipeName,
+    latestRead,
     creating,
     updating: updateMealTemplate.sending,
   };

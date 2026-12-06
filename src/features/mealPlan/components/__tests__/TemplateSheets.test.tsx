@@ -1,15 +1,15 @@
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
-import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
-import {
-  MembershipRole,
-  TemplateCategory,
-} from '#graphql/generated/schemaTypes';
+import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
+import { MembershipRole } from '#graphql/generated/schemaTypes';
+import { templateRow } from '#/test-utils/fixtures/mealPlanFixtures';
 import { TemplateSheets } from '../TemplateSheets';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 interface PreviewProps {
   visible: boolean;
-  template: MealTemplateDisplayFragment | null;
+  template: MealTemplateRow | null;
   onEdit?: (templateId: string) => void;
   onDelete?: (templateId: string) => void;
   onDuplicate?: (templateId: string, newName: string) => Promise<void>;
@@ -17,7 +17,7 @@ interface PreviewProps {
 
 const previewRenders: PreviewProps[] = [];
 const browserRenders: {
-  onSelectTemplate: (template: MealTemplateDisplayFragment) => void;
+  onSelectTemplate: (template: MealTemplateRow) => void;
 }[] = [];
 
 jest.mock('../TemplatePreviewSheet', () => ({
@@ -52,28 +52,18 @@ jest.mock('#hooks/navigation/useAppNavigation', () => ({
 
 jest.mock('#store/useAppStore', () => ({
   useUser: () => ({ id: 'user-1' }),
+  useUserId: () => 'user-1',
 }));
 
-const template = (
-  overrides: Partial<MealTemplateDisplayFragment> = {},
-): MealTemplateDisplayFragment => ({
-  __typename: 'MealTemplate',
-  id: 'tmpl-1',
-  name: 'Weekly Healthy',
-  description: null,
-  category: TemplateCategory.Weekly,
-  durationDays: 7,
-  defaultServings: 2,
-  tags: [],
-  usageCount: 0,
-  lastUsedAt: null,
-  homeId: null,
-  home: null,
-  user: { __typename: 'User', id: 'user-1' },
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  ...overrides,
-});
+holdListsInReplica();
+
+const template = (overrides: Partial<MealTemplateRow> = {}): MealTemplateRow =>
+  templateRow({
+    id: 'tmpl-1',
+    name: 'Weekly Healthy',
+    user: { __typename: 'User', id: 'user-1' },
+    ...overrides,
+  });
 
 const lastPreview = () => {
   const props = previewRenders[previewRenders.length - 1];
@@ -81,7 +71,7 @@ const lastPreview = () => {
   return props;
 };
 
-const openPreview = (selected: MealTemplateDisplayFragment) => {
+const openPreview = (selected: MealTemplateRow) => {
   const browser = browserRenders[browserRenders.length - 1];
   if (!browser) throw new Error('the browser sheet never rendered');
   act(() => browser.onSelectTemplate(selected));
@@ -108,23 +98,12 @@ describe('TemplateSheets', () => {
   });
 
   it('offers only duplicate on a home template the user may only view', () => {
+    holdHomes([{ id: 'home-1', name: 'Family', role: MembershipRole.Guest }]);
     render(<TemplateSheets browserVisible onCloseBrowser={jest.fn()} />);
     openPreview(
       template({
         homeId: 'home-1',
         user: { __typename: 'User', id: 'someone-else' },
-        home: {
-          __typename: 'Home',
-          version: 1,
-          id: 'home-1',
-          name: 'Family',
-          myMembership: {
-            __typename: 'Membership',
-            version: 1,
-            id: 'mem-1',
-            role: MembershipRole.Guest,
-          },
-        },
       }),
     );
 

@@ -1,5 +1,5 @@
 import { toDisplayNotification } from '../toDisplayNotification';
-import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
+import type { NotificationRow } from '#entities/user/accountRows.generated';
 import {
   NotificationCategory,
   NotificationSourceType,
@@ -8,8 +8,7 @@ import {
   Priority,
 } from '#graphql/generated/schemaTypes';
 
-const base: UseNotificationsOnLaunch_NotificationFragment = {
-  __typename: 'Notification',
+const base: NotificationRow = {
   id: 'n-1',
   type: NotificationType.ExpiryReminder,
   isAuthoredContent: false,
@@ -17,8 +16,15 @@ const base: UseNotificationsOnLaunch_NotificationFragment = {
   priority: Priority.Urgent,
   title: 'Expiring soon',
   message: 'milk expires tomorrow',
-  payload: null,
-  data: null,
+  data: {
+    __typename: 'ExpiryReminderNotificationData',
+    itemName: 'Milk',
+    daysUntilExpiry: 1,
+    expiresOn: '2026-01-02',
+    isMultiBatch: false,
+    batchOpenedAt: null,
+    batchAddedAt: null,
+  },
   category: NotificationCategory.Pantry,
   sentAt: '2026-01-01T00:00:00Z',
   expiresAt: null,
@@ -57,14 +63,25 @@ describe('toDisplayNotification', () => {
   });
 
   // The stack is the server's reading of the source as it is now, so it is
-  // carried as stated — a null included — and never rebuilt from the payload.
+  // carried as stated — a null included — and never rebuilt from its data.
   it.each([['item-9'], ['merged-into-item-12'], [null]])(
     'carries the stack the server names (%s)',
     pantryItemId => {
       const item = toDisplayNotification({
         ...base,
         pantryItemId,
-        payload: { pantryItemId: 'item-9' },
+        data: {
+          __typename: 'ExpiryDigestNotificationData',
+          itemCount: 1,
+          items: [
+            {
+              __typename: 'NotificationPantryItem',
+              name: 'Milk',
+              pantryItemId: 'item-9',
+              expiryKind: null,
+            },
+          ],
+        },
       });
       expect(item.pantryItemId).toBe(pantryItemId);
     },

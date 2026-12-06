@@ -15,7 +15,6 @@ import { useApolloClient } from '@apollo/client/react';
 import { gql, type OperationVariables } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
-import { onCacheWrite } from '#apollo/utils/onCacheWrite';
 import { isRecord } from '#utils/isRecord';
 import { SchemaLink } from '@apollo/client/link/schema';
 import { MockedProvider } from '@apollo/client/testing/react';
@@ -93,6 +92,18 @@ import {
 import type { IResolvers } from '@graphql-tools/utils';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import {
+  attachReplicaForSeeds,
+  holdScopes,
+  landSeededRows,
+  type CompleteRow,
+  type SeedScope,
+} from './listRowSeed';
+import { ListFeedChangesDocument } from '#features/shoppingList/offline/listFeed.generated';
+import { PantryReplicaChangesDocument } from '#features/pantry/offline/pantryReplica.generated';
+import { HomeReplicaChangesDocument } from '#features/home/offline/homeReplica.generated';
+import { UserFeedChangesDocument } from '#features/profile/offline/userFeed.generated';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 
 /**
  * Centralized Apollo testing helper. Every test mounts under Apollo's
@@ -561,6 +572,12 @@ function variablesKey(value: unknown): string {
   return JSON.stringify(value) ?? 'undefined';
 }
 
+/** A mocked answer's `data`: an object, or null where the answer is null. */
+function answeredData(value: unknown): Record<string, unknown> | null {
+  if (value === null || isRecord(value)) return value;
+  throw new Error('A mocked answer states its data as an object or null');
+}
+
 export function completeMockedResponse(mock: MockedResponse): MockedResponse {
   if (isPartial(mock)) return mock;
   if (!('result' in mock) || mock.result === undefined) return mock;
@@ -576,8 +593,10 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
   // answered — while a memo changes only what it costs. Sound now that
   // completion is deterministic: the same inputs could not produce a different
   // result anyway. `recordMock` records variables in `request.variables`, not
-  // here, so nothing observable is skipped on a hit.
-  const memo = new Map<string, unknown>();
+  // here, so nothing observable is skipped on a hit. A result function can
+  // answer the same variables differently over a test, so its data is part of
+  // the key.
+  const memo = new Map<string, Record<string, unknown> | null>();
   return {
     ...mock,
     result: (vars: Record<string, unknown>) => {
@@ -585,10 +604,10 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
       if (!resolved || !('data' in resolved) || resolved.data === undefined) {
         return resolved;
       }
-      const key = variablesKey(vars);
-      if (!memo.has(key)) {
-        memo.set(
-          key,
+      const key = `${variablesKey(vars)}|${JSON.stringify(resolved.data)}`;
+      let data = memo.get(key);
+      if (data === undefined) {
+        data = answeredData(
           completeFromSchema(
             mock.request.query,
             vars,
@@ -596,33 +615,19 @@ export function completeMockedResponse(mock: MockedResponse): MockedResponse {
             !statesFutureValues(mock),
           ),
         );
+        memo.set(key, data);
       }
-      return { ...resolved, data: memo.get(key) };
+      return { ...resolved, data };
     },
-  } as MockedResponse;
+  };
 }
 
-const rebuilt = new WeakSet<InMemoryCache>();
 const heldByThisTest = new Set<InMemoryCache>();
 
-/**
- * A write a test leaves pending owes a rebuild on a timer, which would run its
- * `apply` inside the next test, over that test's mocks.
- */
+/** A write a test leaves pending goes with that test, so the next starts with none. */
 function releasePendingWrites(): void {
   heldByThisTest.forEach(cache => pendingWritesOf(cache).clear());
   heldByThisTest.clear();
-}
-
-/** The rebuild `createApolloClient` wires, so a pending write lies over what lands under it. */
-function rebuildOverServerWrites(cache: InMemoryCache): void {
-  heldByThisTest.add(cache);
-  if (rebuilt.has(cache)) return;
-  rebuilt.add(cache);
-  const pending = pendingWritesOf(cache);
-  onCacheWrite(cache, () => {
-    if (!pending.isApplying) pending.scheduleRebuild();
-  });
 }
 
 /**
@@ -682,7 +687,9 @@ export function createApolloTestWrapper(options: ApolloTestOptions = {}) {
   // `cache` — the escape hatch is the parameter, not the default.
   // Guarded by `__tests__/apollo/testCacheIsTheProductionCache.test.ts`.
   const cache = providedCache ?? makeCache();
-  rebuildOverServerWrites(cache);
+  heldByThisTest.add(cache);
+  // A suite holding lists in the replica shows its writes there, as launch does.
+  attachReplicaForSeeds(cache);
 
   // An EMPTY array is still a choice of strategy: it says "no per-operation
   // mocks", not "answer everything from the schema". Falling through hands 14
@@ -832,27 +839,8 @@ import {
   type GraphQLInputType,
   type OperationDefinitionNode,
 } from 'graphql';
-import type { FragmentType, Unmasked } from '@apollo/client/masking';
+import type { Unmasked } from '@apollo/client/masking';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
-
-/**
- * Brand a plain data fixture as `FragmentType<typeof SomeFragmentDoc>` so it
- * can be passed to component props that expect an opaque fragment ref.
- *
- * At runtime `useFragment` only reads `__typename` + key fields from the ref
- * (via `cache.identify`), so any object with those fields works. This helper
- * exists purely to satisfy the type system without `as never` or
- * `as unknown as X`.
- *
- * @example
- *   const item = buildItem();
- *   <PantryItemCard pantryItemRef={toFragmentRef<typeof PantryItemCard_PantryItemFragmentDoc>(item)} />
- */
-export function toFragmentRef<TDoc extends TypedDocumentNode>(
-  data: Record<string, unknown> & { __typename: string; id: string },
-): FragmentType<TDoc> {
-  return data as FragmentType<TDoc>;
-}
 
 export interface RecordedMock {
   /**
@@ -1571,6 +1559,21 @@ function completeFromSchema(
 }
 
 /**
+ * One answer to `query`, completed from the SDL on every call, for a server
+ * whose state moves between two requests with the same variables, which
+ * `completeMockedResponse`'s memo would answer with the first. Such a server
+ * states whole rows, so a field the document does not select is not an error:
+ * the client writes only what its document selects.
+ */
+export function completeAnswer(
+  query: DocumentNode,
+  variables: Record<string, unknown>,
+  data: unknown,
+): unknown {
+  return completeFromSchema(query, variables, data, true, false);
+}
+
+/**
  * Build a `MockedResponse` that records every invocation's variables. Use to
  * replace the legacy `mockMutation.toHaveBeenCalledWith({ variables: ... })`
  * pattern: pass `mock` to `operationMocks`, then assert on `fired`.
@@ -1607,10 +1610,13 @@ export function recordMock<
   // Completion is NOT applied here — `createApolloTestWrapper` does it for
   // every mock it serves, so there is one place that decides. `partial` only
   // records the caller's intent for that single place to honour.
+  const answer = (value: unknown): ApolloLink.Result => ({
+    data: answeredData(value),
+  });
   const result = dataFor
-    ? (vars: Record<string, unknown>) => ({ data: dataFor(vars) })
+    ? (vars: Record<string, unknown>) => answer(dataFor(vars))
     : data
-    ? { data }
+    ? answer(data)
     : undefined;
 
   const recorded: MockedResponse = {
@@ -1623,7 +1629,7 @@ export function recordMock<
       },
     },
     maxUsageCount: maxUsageCount ?? Number.POSITIVE_INFINITY,
-    ...(error ? { error } : { result: result as MockedResponse['result'] }),
+    ...(error ? { error } : { result }),
   };
 
   const { mock, release } = held
@@ -1684,6 +1690,41 @@ export const completeSeed = (
   data: unknown,
 ): unknown => completeFromSchema(document, variables ?? {}, data, false, false);
 
+const FEED_OF: Record<SeedScope, DocumentNode> = {
+  list: ListFeedChangesDocument,
+  pantry: PantryReplicaChangesDocument,
+  home: HomeReplicaChangesDocument,
+  account: UserFeedChangesDocument,
+};
+
+/**
+ * A scope row a seed lands in the row store, completed as one row of its
+ * feed's page, so it holds every field the feed's selection, and so its
+ * table, has.
+ */
+const completeRow: CompleteRow = (scope, row) => {
+  const answer = completeSeed(
+    FEED_OF[scope],
+    { input: { scopes: [] } },
+    { syncChanges: [{ changed: [row] }] },
+  );
+  const [page]: unknown[] =
+    isRecord(answer) && Array.isArray(answer.syncChanges)
+      ? answer.syncChanges
+      : [];
+  const [completed]: unknown[] =
+    isRecord(page) && Array.isArray(page.changed) ? page.changed : [];
+  // A failed completion hands the seed back as it was: say so, never land it.
+  if (!isRecord(completed) || completed === row) {
+    throw new Error(
+      `completeRow: the ${scope} feed does not complete a ${String(
+        row.__typename,
+      )} row`,
+    );
+  }
+  return completed;
+};
+
 /** A query whose only selection is the fragment, on its type's seed root. */
 function fragmentAsQuery(
   fragment: DocumentNode,
@@ -1720,10 +1761,9 @@ export function seedQuery<
     data: DeepPartial<Unmasked<TData>>;
   },
 ): void {
-  cache.writeQuery({
-    ...options,
-    data: completeSeed(options.query, options.variables, options.data),
-  } as Cache.WriteQueryOptions<TData, TVariables>);
+  const data = completeSeed(options.query, options.variables, options.data);
+  cache.writeQuery({ ...options, data });
+  landSeededRows(data, completeRow);
 }
 
 /** {@link seedQuery} for `cache.writeFragment`. */
@@ -1732,7 +1772,10 @@ export function seedFragment<
   TVariables extends OperationVariables = OperationVariables,
 >(
   cache: ApolloCache,
-  options: Omit<Cache.WriteFragmentOptions<TData, TVariables>, 'data'> & {
+  options: Omit<
+    Cache.WriteFragmentOptions<TData, TVariables>,
+    'data' | 'from'
+  > & {
     data: DeepPartial<Unmasked<TData>>;
   },
 ): void {
@@ -1744,10 +1787,32 @@ export function seedFragment<
     : undefined;
   // A type the SDL does not know has no root, and stays as the seed states it.
   const row = isRecord(completed) ? completed[asQuery?.root ?? ''] : undefined;
-  cache.writeFragment({
-    ...options,
-    data: row ?? options.data,
-  } as Cache.WriteFragmentOptions<TData, TVariables>);
+  // The schema's answer, which no document types: written as `unknown` data.
+  const data: unknown = row ?? options.data;
+  cache.writeFragment({ ...options, data });
+  landSeededRows(data, completeRow);
+}
+
+/**
+ * Scope rows land in the open replica as the feed lands them: a new row is
+ * completed for its feed's selection, a held one takes what `data` states.
+ */
+export function landListSeed(data: unknown): void {
+  landSeededRows(data, completeRow);
+}
+
+/**
+ * The signed-in account's row as its feed lands it, completed from the SDL, so
+ * a seed states only what its test reads; `held` also marks the account read
+ * whole, as its feed's first snapshot does. Its restrictions and brand lists
+ * land the same way through {@link landListSeed}.
+ */
+export function seedAccount(
+  user: Record<string, unknown> & { id: string },
+  { held = true }: { held?: boolean } = {},
+): void {
+  landSeededRows({ __typename: 'User', ...user }, completeRow);
+  if (held) holdScopes(SyncScopeKind.User, [user.id]);
 }
 
 /**
@@ -1769,9 +1834,10 @@ export function seedCache(entries: SeedEntry[]): InMemoryCache {
   const cache = makeCache();
   for (const entry of entries) {
     const { data, fragment, fragmentName } = normalizeSeedEntry(entry);
-    const identified = cache.identify(
-      data as Parameters<InMemoryCache['identify']>[0],
-    );
+    const identified = cache.identify({
+      __typename: data.__typename,
+      id: data.id,
+    });
     seedFragment(cache, {
       id: identified ?? `${data.__typename}:${data.id}`,
       fragment,

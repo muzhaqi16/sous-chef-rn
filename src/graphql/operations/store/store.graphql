@@ -1,7 +1,11 @@
 # Stores by name or address: useStoreSearch, for every store field and the
 # store picker. The chain offers "any" of its stores. Only the picker sets
 # `withPrices`, to mark a store priced from shelf prices.
-query SearchStores($search: String!, $limit: Int, $withPrices: Boolean = false) {
+query SearchStores(
+  $search: String!
+  $limit: Int
+  $withPrices: Boolean = false
+) {
   stores(filters: { search: $search }, first: $limit) {
     edges {
       node {
@@ -21,20 +25,5 @@ query SearchStores($search: String!, $limit: Int, $withPrices: Boolean = false) 
       }
     }
     totalCount
-  }
-}
-
-# Warm the store autocomplete cache for offline use (API caps `first` at 100 per
-# page). Reference data preloaded by useDataPreloading while online.
-query GetStores($first: Int = 100) {
-  stores(first: $first) {
-    edges {
-      node {
-        id
-        name
-        address
-        storeNumber
-      }
-    }
   }
 }

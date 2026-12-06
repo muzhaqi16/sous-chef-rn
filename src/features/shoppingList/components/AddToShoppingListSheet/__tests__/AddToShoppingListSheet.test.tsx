@@ -17,15 +17,6 @@ import { AddToShoppingListSheet } from '../AddToShoppingListSheet';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
-jest.mock('#features/shoppingList/hooks/useShoppingListSuggestions', () => ({
-  SHOPPING_SUGGESTIONS_LIMIT: 20,
-  useShoppingListSuggestions: jest.fn(() => ({
-    grouped: {},
-    state: 'empty',
-    refetch: jest.fn(),
-  })),
-}));
-
 jest.mock('#features/catalog/ui/AddItemSheet/useDeferredSheetFetch', () => ({
   useDeferredSheetFetch: jest.fn(() => true),
 }));
@@ -63,36 +54,42 @@ const row = (itemId: string): Sections['popular'][number] => ({
   defaultUnitId: null,
 });
 
+const suggestionsOf = (popular: string[]): GetShoppingListSuggestionsQuery => ({
+  __typename: 'Query',
+  shoppingList: {
+    __typename: 'ShoppingList',
+    version: 1,
+    id: 'list-1',
+    suggestions: {
+      __typename: 'ShoppingListSuggestions',
+      recentlyDeleted: [],
+      frequentlyAdded: [],
+      popular: popular.map(row),
+    },
+  },
+});
+
+/** The suggestions held from an earlier visit, which the server answers again on open. */
 const seedSuggestions = (popular: string[]) => {
   const cache = makeCache();
   seedQuery(cache, {
     query: GetShoppingListSuggestionsDocument,
     variables: VARIABLES,
-    data: {
-      __typename: 'Query',
-      shoppingList: {
-        __typename: 'ShoppingList',
-        version: 1,
-        id: 'list-1',
-        suggestions: {
-          __typename: 'ShoppingListSuggestions',
-          recentlyDeleted: [],
-          frequentlyAdded: [],
-          popular: popular.map(row),
-        },
-      },
-    },
+    data: suggestionsOf(popular),
   });
-  return cache;
+  const answered = recordMock(GetShoppingListSuggestionsDocument, {
+    data: suggestionsOf(popular),
+  });
+  return { cache, answered: answered.mock };
 };
 
-const shown = (cache: ReturnType<typeof makeCache>) =>
-  cache
-    .readQuery({
-      query: GetShoppingListSuggestionsDocument,
-      variables: VARIABLES,
-    })
-    ?.shoppingList?.suggestions.popular.map(s => s.itemId);
+/** The suggestions the sheet shows, as it hands them to its tiles. */
+const shown = () =>
+  (
+    sheetProps.current.suggestions as {
+      grouped: { popular: ReadonlyArray<{ itemId: string }> };
+    }
+  ).grouped.popular.map(s => s.itemId);
 
 /** The row a tile hands its handler, as `useShoppingListSuggestions` maps it. */
 const tile = (itemId: string) => ({
@@ -102,10 +99,16 @@ const tile = (itemId: string) => ({
   defaultUnitId: null,
 });
 
-const quickAdd = (item: unknown) =>
-  (sheetProps.current.onQuickAddSuggestion as (row: unknown) => Promise<void>)(
-    item,
-  );
+/** A tap on a tile: its add is on its way once this returns. */
+const quickAdd = (item: unknown): Promise<void> => {
+  let adding: Promise<void> = Promise.resolve();
+  act(() => {
+    adding = (
+      sheetProps.current.onQuickAddSuggestion as (row: unknown) => Promise<void>
+    )(item);
+  });
+  return adding;
+};
 
 const names = (itemId: string) => (variables: unknown) =>
   JSON.stringify(variables).includes(`"${itemId}"`);
@@ -143,15 +146,15 @@ beforeEach(() => {
 
 describe('AddToShoppingListSheet quick add under fast taps', () => {
   it('lets a second suggestion go ahead while the first add is in flight', async () => {
-    const cache = seedSuggestions(['apples', 'bread', 'cheese']);
+    const { cache, answered } = seedSuggestions(['apples', 'bread', 'cheese']);
     const apples = added('apples', true);
     const bread = added('bread');
-    renderSheet(cache, [apples.mock, bread.mock]);
+    renderSheet(cache, [answered, apples.mock, bread.mock]);
 
     void quickAdd(tile('apples'));
     const breadAdded = quickAdd(tile('bread'));
 
-    expect(shown(cache)).toEqual(['cheese']);
+    expect(shown()).toEqual(['cheese']);
     await act(() => breadAdded);
     expect(bread.fired).toHaveLength(1);
     expect(apples.fired).toHaveLength(1);
@@ -162,9 +165,9 @@ describe('AddToShoppingListSheet quick add under fast taps', () => {
   });
 
   it('sends one add for a double tap', async () => {
-    const cache = seedSuggestions(['apples', 'bread']);
+    const { cache, answered } = seedSuggestions(['apples', 'bread']);
     const apples = added('apples');
-    renderSheet(cache, [apples.mock]);
+    renderSheet(cache, [answered, apples.mock]);
 
     // Each tap settles only with its own add, so a second send is in by then.
     await act(() =>
@@ -175,7 +178,7 @@ describe('AddToShoppingListSheet quick add under fast taps', () => {
   });
 
   it('puts back a refused suggestion at its old place', async () => {
-    const cache = seedSuggestions(['apples', 'bread']);
+    const { cache, answered } = seedSuggestions(['apples', 'bread']);
     const refused = recordMock(AddItemToShoppingListDocument, {
       data: {
         addItemsToShoppingList: {
@@ -184,13 +187,13 @@ describe('AddToShoppingListSheet quick add under fast taps', () => {
         },
       },
     });
-    renderSheet(cache, [refused.mock]);
+    renderSheet(cache, [answered, refused.mock]);
 
     const refusal = quickAdd(tile('apples'));
 
-    expect(shown(cache)).toEqual(['bread']);
+    expect(shown()).toEqual(['bread']);
     await act(() => refusal);
-    expect(shown(cache)).toEqual(['apples', 'bread']);
+    expect(shown()).toEqual(['apples', 'bread']);
     expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,4 @@
-import { ApolloClient, gql } from '@apollo/client';
+import { ApolloClient, gql, type TypedDocumentNode } from '@apollo/client';
 import { MockLink } from '@apollo/client/testing';
 import type { DocumentNode } from 'graphql';
 import { QueueManager } from '#apollo/offlineQueue/queueManager';
@@ -82,7 +82,11 @@ const gqlPantryIdAndUnit = gql`
   }
 `;
 
-const gqlPantryName = gql`
+const gqlPantryName: TypedDocumentNode<{
+  __typename: 'PantryItem';
+  id: string;
+  itemName: string;
+}> = gql`
   fragment ReplayName on PantryItem {
     id
     itemName
@@ -197,7 +201,7 @@ function startServer() {
 }
 
 const cachedItemName = (): string | undefined =>
-  mockClient?.cache.readFragment<{ itemName: string }>({
+  mockClient?.cache.readFragment({
     id: 'PantryItem:item-1',
     fragment: gqlPantryName,
   })?.itemName;
@@ -214,7 +218,7 @@ const quantityWrite = (id: string) =>
     ...queuedMutationFor(UpdatePantryItemQuantityDocument),
     variables: {
       input: {
-        pantryItemId: 'item-1',
+        id: 'item-1',
         quantity: '3',
         unitId: 'unit-1',
         version: 1,

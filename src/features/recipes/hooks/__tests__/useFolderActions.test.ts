@@ -1,14 +1,18 @@
 import { toastService } from '#services/toastService';
 import { act } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
-  seedFragment,
-  seedQuery,
+  type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
+import { landSaves, savedRow } from '#/test-utils/fixtures/recipeFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { useHeldSaves } from '#entities/recipe/heldRecipes';
 import { DeleteRecipeFolderDocument } from '#features/recipes/graphql/recipe.generated';
 import { getNotFoundMessage } from '#utils/errors/notFoundMessage';
 import { useFolderActions } from '../useFolderActions';
@@ -185,97 +189,70 @@ describe('useFolderActions', () => {
 });
 
 describe('folder actions move the recipes, not just the folder list', () => {
-  const { gql } = require('@apollo/client');
-  const {
-    SavedRecipeFoldersDocument,
-  } = require('#features/recipes/graphql/recipe.generated');
+  beforeEach(() => {
+    openReplicaForSeeds();
+    landSaves([
+      savedRow({ id: 'saved-1', recipeId: 'recipe-1', folder: 'Weeknight' }),
+      savedRow({ id: 'saved-2', recipeId: 'recipe-2', folder: 'Weeknight' }),
+      // A recipe in another folder must not be touched.
+      savedRow({ id: 'saved-3', recipeId: 'recipe-3', folder: 'Favorites' }),
+    ]);
+  });
 
-  const SAVED_RECIPE = gql`
-    fragment SeedSavedRecipe on SavedRecipe {
-      id
-      folder
-    }
-  `;
+  afterEach(() => {
+    dropReplicaForSeeds();
+  });
 
-  function seed(cache: InMemoryCache) {
-    seedQuery(cache, {
-      query: SavedRecipeFoldersDocument,
-      data: {
-        __typename: 'Query',
-        savedRecipeFolders: ['Weeknight', 'Favorites'],
-      },
-    });
-    for (const id of ['saved-1', 'saved-2']) {
-      seedFragment(cache, {
-        id: `SavedRecipe:${id}`,
-        fragment: SAVED_RECIPE,
-        data: { __typename: 'SavedRecipe', id, folder: 'Weeknight' },
-      });
-    }
-    // A recipe in another folder must not be touched.
-    seedFragment(cache, {
-      id: 'SavedRecipe:saved-3',
-      fragment: SAVED_RECIPE,
-      data: { __typename: 'SavedRecipe', id: 'saved-3', folder: 'Favorites' },
-    });
-  }
+  /** The hook, and each save's folder as the device holds it. */
+  const renderWith = (mock: MockedResponse) =>
+    renderHookWithApollo(
+      () => ({
+        ...useFolderActions(),
+        folders: Object.fromEntries(
+          (useHeldSaves() ?? []).map(save => [save.id, save.folder]),
+        ),
+      }),
+      { cache: makeCacheWithPossibleTypes(), operationMocks: [mock] },
+    );
 
-  const readFolder = (cache: InMemoryCache, id: string) =>
-    cache.readFragment<{ folder: string | null }>({
-      id: `SavedRecipe:${id}`,
-      fragment: SAVED_RECIPE,
-      optimistic: true,
-    })?.folder;
-
-  // Queued: the response that would reconcile `savedRecipes` never arrives,
-  // so the local write is all the user has. This is the offline case.
+  // Queued: the answer never arrives, so the rows the write moved are all the
+  // person has. This is the offline case.
   const queued = () =>
     recordMock(DeleteRecipeFolderDocument, {
       data: { deleteRecipeFolder: null },
     });
 
   it('carries the recipes to the new folder name on rename', async () => {
-    const cache = makeCacheWithPossibleTypes();
-    seed(cache);
-    const mock = queued();
-
-    const { result } = renderHookWithApollo(() => useFolderActions(), {
-      cache,
-      operationMocks: [mock.mock],
-    });
+    const { result } = renderWith(queued().mock);
 
     await act(async () => {
       await result.current.renameFolder('Weeknight', 'Weeknight Dinners');
     });
 
-    // The screen filters `recipe.folder === selectedFolder`, so without this
+    // The screen filters `save.folder === selectedFolder`, so without this
     // the renamed folder renders empty under a success toast.
-    expect(readFolder(cache, 'saved-1')).toBe('Weeknight Dinners');
-    expect(readFolder(cache, 'saved-2')).toBe('Weeknight Dinners');
-    expect(readFolder(cache, 'saved-3')).toBe('Favorites');
+    expect(result.current.folders).toEqual({
+      'saved-1': 'Weeknight Dinners',
+      'saved-2': 'Weeknight Dinners',
+      'saved-3': 'Favorites',
+    });
   });
 
   it('unfolders the recipes on delete', async () => {
-    const cache = makeCacheWithPossibleTypes();
-    seed(cache);
-    const mock = queued();
-
-    const { result } = renderHookWithApollo(() => useFolderActions(), {
-      cache,
-      operationMocks: [mock.mock],
-    });
+    const { result } = renderWith(queued().mock);
 
     await act(async () => {
       await result.current.deleteFolder('Weeknight');
     });
 
-    expect(readFolder(cache, 'saved-1')).toBeNull();
-    expect(readFolder(cache, 'saved-3')).toBe('Favorites');
+    expect(result.current.folders).toEqual({
+      'saved-1': null,
+      'saved-2': null,
+      'saved-3': 'Favorites',
+    });
   });
 
   it('puts the recipes back when the rename is refused', async () => {
-    const cache = makeCacheWithPossibleTypes();
-    seed(cache);
     const refused = recordMock(DeleteRecipeFolderDocument, {
       data: {
         deleteRecipeFolder: {
@@ -284,17 +261,16 @@ describe('folder actions move the recipes, not just the folder list', () => {
         },
       },
     });
-
-    const { result } = renderHookWithApollo(() => useFolderActions(), {
-      cache,
-      operationMocks: [refused.mock],
-    });
+    const { result } = renderWith(refused.mock);
 
     await act(async () => {
       await result.current.renameFolder('Weeknight', 'Weeknight Dinners');
     });
 
-    expect(readFolder(cache, 'saved-1')).toBe('Weeknight');
-    expect(readFolder(cache, 'saved-2')).toBe('Weeknight');
+    expect(result.current.folders).toEqual({
+      'saved-1': 'Weeknight',
+      'saved-2': 'Weeknight',
+      'saved-3': 'Favorites',
+    });
   });
 });

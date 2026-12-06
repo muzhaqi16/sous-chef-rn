@@ -61,6 +61,17 @@ const smithInvite = (token: string): NotificationItem['data'] => ({
   token,
 });
 
+// The row's own type's data, which names no invitation.
+const noInvite: NotificationItem['data'] = {
+  __typename: 'ExpiryReminderNotificationData',
+  itemName: 'Milk',
+  daysUntilExpiry: 2,
+  expiresOn: null,
+  isMultiBatch: false,
+  batchOpenedAt: null,
+  batchAddedAt: null,
+};
+
 const inviteNotification = (
   data: NotificationItem['data'],
 ): NotificationItem => ({
@@ -139,7 +150,7 @@ describe('closing the invitation modal', () => {
     const getActions = renderHandler();
 
     await act(async () => {
-      getActions().handleNotificationAction(inviteNotification(null));
+      getActions().handleNotificationAction(inviteNotification(noInvite));
     });
     await act(async () => {
       capturedClose?.();

@@ -4,14 +4,11 @@ import { useMoney } from '#domain/money';
 import { useTranslation } from '#i18n';
 import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
 import { View } from 'react-native';
-import { useFragment } from '@apollo/client/react';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { BatchStatus, UnitType } from '#graphql/generated/schemaTypes';
-import {
-  PantryItemBatchFragmentDoc,
-  type PantryItemBatchFragment,
-} from '#entities/pantryItem/batches.generated';
+import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
+import { useBatchRow, useStackRow } from './useStackRow';
 import {
   formatQuantityForDisplay,
   formatQuantityWithUnit,
@@ -20,7 +17,6 @@ import { shownStock } from '#entities/pantryItem/stockDisplay';
 import { currentReading, formatReading } from '#domain/measure';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { BatchListItem_PantryItemFragmentDoc } from './BatchListItem.generated';
 import { Text } from '#components/atoms/Text';
 import { Badge } from '#components/atoms/Badge';
 import { formatMonthDay } from '#utils/formatters/date';
@@ -28,7 +24,7 @@ import { useToday } from '#hooks/app/useToday';
 import { pantryTestIDs } from '../testIDs';
 
 interface BatchListItemProps {
-  batch: PantryItemBatchFragment;
+  batch: PantryItemBatchRow;
   /** A use taken from this batch alone, not the stack's usual order. */
   onUse?: (batchId: string) => void;
   onOpen?: (batchId: string) => void;
@@ -60,30 +56,18 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
   const money = useMoney();
   const readingSystem = useReadingSystem();
   const showsCost = useBudgetAndPricesEnabled();
-  // Per-entity cache subscription: re-renders only when this batch's
-  // PantryItemBatchFragment fields change (e.g., status, isOpened, quantity
-  // updated by openBatch / wasteBatch mutations). Falls back to the source
-  // prop on cache miss so the list cell never blanks out.
-  const fragmentResult = useFragment({
-    fragment: PantryItemBatchFragmentDoc,
-    fragmentName: 'PantryItemBatchFragment',
-    from: batchSource,
-  });
-  const batch = fragmentResult.complete ? fragmentResult.data : batchSource;
+  // The batch's own row, so an open or a waste re-renders this cell alone;
+  // the prop stands in while the row is not held whole.
+  const batch = useBatchRow(batchSource.id) ?? batchSource;
   // A batch reads as its stack does: "1 doz" when that is whole or a common
   // fraction of the dozen the stack is shown in, else its own unit.
-  const stack = useFragment({
-    fragment: BatchListItem_PantryItemFragmentDoc,
-    fragmentName: 'BatchListItem_pantryItem',
-    from: { __typename: 'PantryItem', id: batch.pantryItemId },
-  });
-  const shown = stack.complete
-    ? shownStock(batch.quantity, stack.data.unit, stack.data.displayUnit)
+  const stack = useStackRow(batch.pantryItemId);
+  const shown = stack
+    ? shownStock(batch.quantity, stack.unit, stack.displayUnit)
     : null;
-  const netWeightUnit = stack.complete ? stack.data.netWeightUnit : null;
+  const netWeightUnit = stack?.netWeightUnit ?? null;
   const holdsContents =
-    batch.netWeight != null ||
-    (stack.complete && stack.data.unit.type === UnitType.Count);
+    batch.netWeight != null || stack?.unit.type === UnitType.Count;
 
   // In the user's unit system while the reading still describes the stored
   // size; after a local correction, as stored until the server answers.
@@ -153,7 +137,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
         {showsCost && batch.costPerUnit != null ? (
           <Text role="caption" tone="tertiary" style={styles.metaText}>
             {t('pantryItemDetail.batch.costPerUnit', {
-              cost: money(batch.costPerUnit, batch.currency),
+              cost: money(batch.costPerUnit),
             })}
           </Text>
         ) : null}

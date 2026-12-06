@@ -69,7 +69,7 @@ const refusedCode = () =>
         code: ErrorCode.ValidationFailed,
         disposition: ErrorDisposition.Fail,
         message: 'Invalid code',
-        field: 'code',
+        issues: [{ path: 'code' }],
       },
     },
   });

@@ -41,12 +41,10 @@ import {
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 
-const mockCombinedGraphQLErrorsIs =
-  CombinedGraphQLErrors.is as unknown as jest.Mock;
-const mockServerErrorIs = ServerError.is as unknown as jest.Mock;
-const mockServerParseErrorIs = ServerParseError.is as unknown as jest.Mock;
-const mockCombinedProtocolErrorsIs =
-  CombinedProtocolErrors.is as unknown as jest.Mock;
+const mockCombinedGraphQLErrorsIs = jest.mocked(CombinedGraphQLErrors.is);
+const mockServerErrorIs = jest.mocked(ServerError.is);
+const mockServerParseErrorIs = jest.mocked(ServerParseError.is);
+const mockCombinedProtocolErrorsIs = jest.mocked(CombinedProtocolErrors.is);
 
 describe('errorService', () => {
   beforeEach(() => {
@@ -325,7 +323,7 @@ describe('errorService', () => {
     it.each([
       [401, 'AUTH_TOKEN_INVALID'],
       [403, 'FORBIDDEN'],
-      [404, 'RESOURCE_NOT_FOUND'],
+      [404, 'NOT_FOUND'],
       [429, 'RATE_LIMIT_EXCEEDED'],
       [500, 'SERVICE_UNAVAILABLE'],
       [503, 'SERVICE_UNAVAILABLE'],
@@ -507,7 +505,7 @@ describe('localizedErrorMessage', () => {
       errors: [
         {
           message: serverText,
-          extensions: { code: 'RESOURCE_NOT_FOUND' },
+          extensions: { code: 'NOT_FOUND' },
         },
       ],
     });

@@ -1,15 +1,7 @@
-import { useEffect } from 'react';
 import { useUser } from '#store/useAppStore';
-import {
-  skipToken,
-  useApolloClient,
-  useMutation,
-  useQuery,
-} from '@apollo/client/react';
-import {
-  GetNotificationPreferencesDocument,
-  UpdateNotificationPreferencesDocument,
-} from '#operations/user/user.generated';
+import { useApolloClient, useMutation } from '@apollo/client/react';
+import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
+import { useAccount } from '#hooks/settings/useAccount';
 import {
   ExpirationFrequency,
   type UpdateNotificationPreferencesInput,
@@ -17,10 +9,7 @@ import {
 import type { ApolloCache } from '@apollo/client';
 import type { LocalWriteSend } from '#apollo/pendingWrites/pendingWrites';
 import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type { FieldsEntityRef } from '#apollo/utils/localFirstFields';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { computeIsQuietTime } from '#features/notifications/utils/quietHours';
-import { logger } from '#utils/environment';
 import { t } from '#i18n';
 import { updateNotificationPreferencesWrite } from '#apollo/pendingWrites/sharedWrites';
 
@@ -150,12 +139,12 @@ function toNestedInput(
  */
 export async function applySettingsUpdate({
   cache,
-  entity,
+  userId,
   updates,
   mutate,
 }: {
   cache: ApolloCache;
-  entity: FieldsEntityRef | undefined;
+  userId: string | undefined;
   updates: Partial<NotificationSettings>;
   mutate: (
     write: LocalWriteSend<{ input: UpdateNotificationPreferencesInput }>,
@@ -171,38 +160,17 @@ export async function applySettingsUpdate({
       // The screen alerts off the returned boolean; the timezone sync logs.
       present: 'none',
     },
-    { entity, fields: { ...updates } },
+    { userId, fields: { ...updates } },
   );
   return settled.status !== 'failed';
 }
 
-export const useNotificationSettings = (options?: { skip?: boolean }) => {
+export const useNotificationSettings = () => {
   const user = useUser();
   const client = useApolloClient();
-
-  // The app-wide cache-and-network, never cache-first: a cache lacking
-  // `me.notificationPreferences` must still reach the network to repair itself.
-  const skipped = !user?.id || !!options?.skip;
-  const { data, loading, error, refetch } = useQuery(
-    GetNotificationPreferencesDocument,
-    skipped ? skipToken : {},
-  );
-
-  const preferences = data?.me?.notificationPreferences;
-
-  useApolloErrorLogger(GetNotificationPreferencesDocument, error);
-
-  // `User.notificationPreferences` is NULL until a first change, when the
-  // defaults below are right; only a read with no `me` leaves the screen unsure.
-  const readUser = data?.me;
-  useEffect(() => {
-    if (!loading && !skipped && !readUser) {
-      logger.warn(
-        'Notification preferences could not be read — settings screen is showing defaults.',
-        { hasError: !!error },
-      );
-    }
-  }, [loading, readUser, skipped, error]);
+  const skipped = !user?.id;
+  const { account, loading, refetch } = useAccount();
+  const preferences = account?.notificationPreferences;
 
   const [updatePreferences] = useMutation(
     UpdateNotificationPreferencesDocument,
@@ -248,17 +216,12 @@ export const useNotificationSettings = (options?: { skip?: boolean }) => {
     };
   })();
 
-  /** The cached entity carrying the settings fields, once the query has loaded. */
-  const preferencesEntity = preferences?.id
-    ? { __typename: 'NotificationPreferences', id: preferences.id }
-    : undefined;
-
   const updateMultipleSettings = async (
     updates: Partial<NotificationSettings>,
   ) =>
     applySettingsUpdate({
       cache: client.cache,
-      entity: preferencesEntity,
+      userId: user?.id,
       updates,
       mutate: updatePreferences,
     });
@@ -306,12 +269,10 @@ export const useNotificationSettings = (options?: { skip?: boolean }) => {
   return {
     settings,
     loading,
-    // `settings` always has a value (fabricated defaults), so it cannot say
-    // whether the server answered; gating on `loading` blanks the screen on
-    // every mount, since Apollo reports it true on each one.
+    // `settings` always has a value (defaults fill it), so it cannot say
+    // whether the device holds the account.
     hasPreferences: !!preferences,
     skipped,
-    error,
     refetch,
     updateNotificationSetting,
     updateMultipleSettings,

@@ -3,20 +3,20 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { CorrectPackageSizeModal } from '#features/pantry/components/modals/CorrectPackageSizeModal';
-import { renderWithApollo, seedCache } from '../../helpers/apolloMockProvider';
+import { makeCache as emptyCache } from '#apollo/cache';
+import {
+  landListSeed,
+  renderWithApollo,
+} from '../../helpers/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { writeUnitSystemSettings } from '../../helpers/fixtures/userSettingsFixtures';
-import {
-  CorrectPackageSizeModal_BatchFragmentDoc,
-  CorrectPackageSizeModal_PantryItemFragmentDoc,
-  type CorrectPackageSizeModal_BatchFragment,
-  type CorrectPackageSizeModal_PantryItemFragment,
-} from '#features/pantry/components/modals/CorrectPackageSizeModal.generated';
+import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
 import { UnitSystem, UnitType } from '#graphql/generated/schemaTypes';
 import {
   asAbbreviation,
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock(
   '../../../src/components/atoms/BottomSheetKeyboardAwareScrollView',
@@ -60,7 +60,16 @@ jest.mock('../../../src/components/molecules/FormattedItemSubtitle', () => ({
 const PANTRY_ITEM_ID = 'pi1';
 const BATCH_ID = 'b1';
 
-type Batch = CorrectPackageSizeModal_BatchFragment;
+/** A batch as its row is seeded; the feed's landing completes the rest. */
+type Batch = { __typename: 'PantryItemBatch' } & Pick<
+  PantryItemBatchRow,
+  | 'id'
+  | 'batchNumber'
+  | 'netWeight'
+  | 'remainingNetWeight'
+  | 'packageSize'
+  | 'remaining'
+>;
 type Reading = NonNullable<Batch['remaining']>['metric'];
 
 const reading = (value: number, id: string, symbol: string): Reading =>
@@ -85,7 +94,10 @@ const measure = (
   imperial,
 });
 
-const ounces: CorrectPackageSizeModal_PantryItemFragment = {
+/** A stack as its row is seeded; the feed's landing completes the rest. */
+type Stack = Record<string, unknown> & { __typename: 'PantryItem' };
+
+const ounces: Stack = {
   __typename: 'PantryItem',
   id: PANTRY_ITEM_ID,
   itemName: 'Pasta sauce',
@@ -99,7 +111,7 @@ const ounces: CorrectPackageSizeModal_PantryItemFragment = {
   unit: { __typename: 'Unit', id: 'u-jar' },
 };
 
-const grams: CorrectPackageSizeModal_PantryItemFragment = {
+const grams: Stack = {
   ...ounces,
   itemName: 'Honey',
   netWeightUnit: asAbbreviation({
@@ -129,19 +141,9 @@ const honeyJar: Batch = {
   ),
 };
 
-function makeCache(
-  pantryItem: CorrectPackageSizeModal_PantryItemFragment,
-  batch: Batch,
-) {
-  // The production selections the consumer reads, so a thin fixture fails
-  // here instead of defining its own idea of complete.
-  return seedCache([
-    {
-      fragment: CorrectPackageSizeModal_PantryItemFragmentDoc,
-      data: pantryItem,
-    },
-    { fragment: CorrectPackageSizeModal_BatchFragmentDoc, data: batch },
-  ]);
+function makeCache(pantryItem: Stack, batch: Batch) {
+  landListSeed([pantryItem, batch]);
+  return emptyCache();
 }
 
 const sauceJar: Batch = {
@@ -153,6 +155,8 @@ const sauceJar: Batch = {
   packageSize: null,
   remaining: null,
 };
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -178,7 +182,7 @@ describe('CorrectPackageSizeModal', () => {
     system?: UnitSystem,
   ) => {
     const cache = makeCache(pantryItem, batch);
-    if (system) writeUnitSystemSettings(cache, system, system);
+    if (system) writeUnitSystemSettings(system, system);
     return renderWithApollo(<CorrectPackageSizeModal {...defaultProps} />, {
       cache,
     });

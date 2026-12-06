@@ -6,16 +6,18 @@ import { drainTimers } from '#/test-utils/drainTimers';
 import {
   recordMock,
   renderHookWithApollo,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
 import {
-  GetNotificationPreferencesDocument,
-  UpdateNotificationPreferencesDocument,
-} from '#operations/user/user.generated';
-import {
-  GetUserSettingsDocument,
-  UpdateUserPreferencesDocument,
-} from '#operations/auth/user.generated';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import type { AccountFields } from '#entities/user/accountRows.generated';
+import { heldAccountRow } from '#entities/user/accountRow';
+import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
 import { useDeviceTimezoneSync } from '../useDeviceTimezoneSync';
 
 jest.mock('#services/errorService');
@@ -40,10 +42,8 @@ const mockGetDeviceTimezone = jest.requireMock(
   '#features/notifications/utils/quietHours',
 ).getDeviceTimezone as jest.Mock;
 
-type StoredPreferences = NonNullable<
-  NonNullable<
-    MockDataFor<typeof GetNotificationPreferencesDocument>['me']
-  >['notificationPreferences']
+type StoredPreferences = Partial<
+  NonNullable<AccountFields['notificationPreferences']>
 >;
 
 const basePreferences: StoredPreferences = {
@@ -52,15 +52,26 @@ const basePreferences: StoredPreferences = {
   quietHoursTimezone: 'UTC',
 };
 
-const prefsQueryMock = (patch: StoredPreferences = {}) =>
-  recordMock(GetNotificationPreferencesDocument, {
-    data: {
-      me: {
-        id: 'user-1',
-        notificationPreferences: { ...basePreferences, ...patch },
-      },
+/**
+ * The account's row as its feed lands it: its preferences over the API's
+ * defaults, and its settings' zone; `null` is an account with no settings yet.
+ */
+const holdAccount = (
+  patch: StoredPreferences = {},
+  timezone: string | null = 'America/New_York',
+) =>
+  seedAccount({
+    id: 'user-1',
+    notificationPreferences: {
+      __typename: 'NotificationPreferences',
+      ...basePreferences,
+      ...patch,
     },
-  }).mock;
+    settings:
+      timezone === null
+        ? null
+        : { __typename: 'UserSettings', id: 'settings-1', timezone },
+  });
 
 const updatedPrefs = (
   patch: StoredPreferences,
@@ -71,35 +82,40 @@ const updatedPrefs = (
   },
 });
 
-/** The account's settings as the server holds them; `null` is no row yet. */
-const settingsQueryMock = (timezone: string | null = 'America/New_York') =>
-  recordMock(GetUserSettingsDocument, {
-    data: {
-      me: {
-        id: 'user-1',
-        settings: timezone === null ? null : { id: 'settings-1', timezone },
-      },
-    },
-  }).mock;
-
+/** The server's answer, stating the account's row the zone lands on. */
 const settingsUpdate = (timezone: string) =>
   recordMock(UpdateUserPreferencesDocument, {
     data: {
       updateSettings: {
         __typename: 'UpdateSettingsPayload',
-        userSettings: { id: 'settings-1', timezone },
+        userSettings: {
+          id: 'settings-1',
+          timezone,
+          user: { id: 'user-1', settings: { id: 'settings-1', timezone } },
+        },
       },
     },
   });
 
-const heldSettingsZone = (cache: ReturnType<typeof makeCache>) =>
-  cache.readQuery({ query: GetUserSettingsDocument })?.me?.settings?.timezone;
+const SIGNED_IN = {
+  id: 'user-1',
+  email: 'cook@example.com',
+  emailVerified: true,
+  onBoarded: true,
+};
+
+const heldSettingsZone = () => heldAccountRow('user-1')?.settings?.timezone;
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
+  // The settings write names the account the store has signed in.
+  useStore.setState({ user: SIGNED_IN });
 });
 
 afterEach(() => {
+  dropReplicaForSeeds();
+  useStore.setState({ user: null });
   jest.useRealTimers();
 });
 
@@ -132,12 +148,9 @@ describe('useDeviceTimezoneSync', () => {
       data: updatedPrefs({ quietHoursTimezone: 'America/New_York' }),
     });
 
+    holdAccount(stored);
     renderHookWithApollo(() => useDeviceTimezoneSync(), {
-      operationMocks: [
-        prefsQueryMock(stored),
-        settingsQueryMock(),
-        update.mock,
-      ],
+      operationMocks: [update.mock],
     });
 
     await drainTimers();
@@ -159,12 +172,9 @@ describe('useDeviceTimezoneSync', () => {
       data: updatedPrefs({}),
     });
 
+    holdAccount(stored);
     renderHookWithApollo(() => useDeviceTimezoneSync(), {
-      operationMocks: [
-        prefsQueryMock(stored),
-        settingsQueryMock(),
-        update.mock,
-      ],
+      operationMocks: [update.mock],
     });
 
     await drainTimers();
@@ -181,8 +191,9 @@ describe('useDeviceTimezoneSync', () => {
       data: updatedPrefs({ quietHoursTimezone: 'America/New_York' }),
     });
 
+    holdAccount();
     const { rerender } = renderHookWithApollo(() => useDeviceTimezoneSync(), {
-      operationMocks: [prefsQueryMock(), settingsQueryMock(), update.mock],
+      operationMocks: [update.mock],
     });
 
     await drainTimers();
@@ -204,13 +215,14 @@ describe('useDeviceTimezoneSync', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Invalid timezone',
-          field: 'quietHours.quietHoursTimezone',
+          issues: [{ path: 'quietHours.quietHoursTimezone' }],
         },
       },
     });
 
+    holdAccount();
     renderHookWithApollo(() => useDeviceTimezoneSync(), {
-      operationMocks: [prefsQueryMock(), settingsQueryMock(), update.mock],
+      operationMocks: [update.mock],
     });
 
     await drainTimers();
@@ -223,23 +235,23 @@ describe('useDeviceTimezoneSync', () => {
  * UTC, and defaults to "UTC" too.
  */
 describe('useDeviceTimezoneSync — the settings zone', () => {
-  const matchingPrefs = () =>
-    prefsQueryMock({ quietHoursTimezone: 'America/New_York' });
+  const MATCHING = { quietHoursTimezone: 'America/New_York' };
 
   it('writes the device zone to settings that hold another', async () => {
     const cache = makeCache();
     const update = settingsUpdate('America/New_York');
 
+    holdAccount(MATCHING, 'UTC');
     renderHookWithApollo(() => useDeviceTimezoneSync(), {
       cache,
-      operationMocks: [matchingPrefs(), settingsQueryMock('UTC'), update.mock],
+      operationMocks: [update.mock],
     });
 
     await drainTimers();
     expect(update.fired).toEqual([
       { input: { regional: { timezone: 'America/New_York' } } },
     ]);
-    expect(heldSettingsZone(cache)).toBe('America/New_York');
+    expect(heldSettingsZone()).toBe('America/New_York');
   });
 
   // An account with no settings gets none: a row reads as a currency chosen.
@@ -253,15 +265,16 @@ describe('useDeviceTimezoneSync — the settings zone', () => {
     const cache = makeCache();
     const update = settingsUpdate('America/New_York');
 
+    holdAccount(MATCHING, held);
     renderHookWithApollo(() => useDeviceTimezoneSync(), {
       cache,
-      operationMocks: [matchingPrefs(), settingsQueryMock(held), update.mock],
+      operationMocks: [update.mock],
     });
 
     await drainTimers();
-    expect(
-      cache.readQuery({ query: GetUserSettingsDocument })?.me,
-    ).toMatchObject({ settings: held === null ? null : { timezone: held } });
+    expect(heldAccountRow('user-1')).toMatchObject({
+      settings: held === null ? null : { timezone: held },
+    });
     expect(update.fired).toEqual([]);
   });
 
@@ -273,20 +286,21 @@ describe('useDeviceTimezoneSync — the settings zone', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Invalid timezone',
-          field: 'regional.timezone',
+          issues: [{ path: 'regional.timezone' }],
         },
       },
     });
 
+    holdAccount(MATCHING, 'UTC');
     renderHookWithApollo(() => useDeviceTimezoneSync(), {
       cache,
-      operationMocks: [matchingPrefs(), settingsQueryMock('UTC'), update.mock],
+      operationMocks: [update.mock],
     });
 
     await drainTimers();
     expect(update.fired).toHaveLength(1);
     // The refusal puts the zone the server holds back.
-    expect(heldSettingsZone(cache)).toBe('UTC');
+    expect(heldSettingsZone()).toBe('UTC');
   });
 
   it('follows the device to another zone when the app returns to the foreground', async () => {
@@ -296,17 +310,13 @@ describe('useDeviceTimezoneSync — the settings zone', () => {
       data: updatedPrefs({ quietHoursTimezone: 'Europe/Rome' }),
     });
 
+    holdAccount(MATCHING);
     renderHookWithApollo(() => useDeviceTimezoneSync(), {
       cache,
-      operationMocks: [
-        matchingPrefs(),
-        settingsQueryMock(),
-        settings.mock,
-        preferences.mock,
-      ],
+      operationMocks: [settings.mock, preferences.mock],
     });
     await drainTimers();
-    expect(heldSettingsZone(cache)).toBe('America/New_York');
+    expect(heldSettingsZone()).toBe('America/New_York');
     expect(settings.fired).toEqual([]);
 
     act(() => memoryLifecycle().moveTo('background'));
@@ -321,6 +331,6 @@ describe('useDeviceTimezoneSync — the settings zone', () => {
     expect(preferences.fired).toEqual([
       { input: { quietHours: { quietHoursTimezone: 'Europe/Rome' } } },
     ]);
-    expect(heldSettingsZone(cache)).toBe('Europe/Rome');
+    expect(heldSettingsZone()).toBe('Europe/Rome');
   });
 });

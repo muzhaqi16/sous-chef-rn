@@ -6,7 +6,10 @@ fragment ShoppingListReaders on ShoppingList {
     name
     version
   }
-  budgetAmount
+  budgetAmount {
+    amount
+    currencyCode
+  }
   canMoveToPantry
   completedItems
   completedShopDate
@@ -15,20 +18,13 @@ fragment ShoppingListReaders on ShoppingList {
   description
   home {
     id
-    myMembership {
-      id
-      role
-      version
-    }
     name
     version
   }
   homeId
-  isCompleted
   isDefault
   isPublic
   isRecurring
-  isTemplate
   name
   nextRecurringDate
   ownerships {
@@ -66,7 +62,10 @@ fragment ShoppingListReaders on ShoppingList {
     name
   }
   templateName
-  totalCost
+  totalCost {
+    amount
+    currencyCode
+  }
   totalItems
   updatedAt
   version

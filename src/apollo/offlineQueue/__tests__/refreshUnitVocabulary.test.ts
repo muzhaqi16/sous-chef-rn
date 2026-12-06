@@ -1,5 +1,6 @@
-import { gql } from '@apollo/client';
+import { ApolloClient, ApolloLink, gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import {
   registerApolloClient,
   clearApolloClient,
@@ -57,7 +58,13 @@ describe('refreshUnitVocabulary keeps what the retry needs', () => {
         ],
       },
     });
-    registerApolloClient({ cache } as never);
+    registerApolloClient(
+      new ApolloClient({
+        cache,
+        link: ApolloLink.empty(),
+        defaultOptions: APOLLO_DEFAULT_OPTIONS,
+      }),
+    );
     return cache;
   };
 

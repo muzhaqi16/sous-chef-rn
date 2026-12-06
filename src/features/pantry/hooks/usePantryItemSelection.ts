@@ -1,16 +1,12 @@
-import { skipToken, useQuery } from '@apollo/client/react';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import {
-  UsePantryItemSelection_PantryItemFragmentDoc,
-  type UsePantryItemSelection_PantryItemFragment,
-} from './usePantryItemSelection.generated';
+  PANTRY_ITEM_TABLE,
+  type PantryItemRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import { useRows } from '#replica/useRow';
 import { usePantryItemMutations } from '#features/pantry/hooks/mutations/usePantryItemMutations';
 import { usePantryIntake } from '#features/pantry/hooks/usePantryIntake';
-import { extractNodes } from '#utils/connectionUtils';
-import { useFragmentList } from '#hooks/apollo/useFragmentList';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useDataState } from '#hooks/data/useDataState';
-import { useToday } from '#hooks/app/useToday';
 
 interface ExistingPantryIndex {
   /** catalog id -> the pantry row's id */
@@ -18,17 +14,17 @@ interface ExistingPantryIndex {
   existingCatalogIds: Set<string>;
 }
 
-type PantryRow = UsePantryItemSelection_PantryItemFragment | null;
+type StackRow = PantryItemRow | null;
 
-// Keyed by the live rows array, which Apollo replaces whenever a row changes,
-// so a hit cannot go stale.
-const indexCache = new WeakMap<readonly PantryRow[], ExistingPantryIndex>();
+// Keyed by the live rows array, replaced whenever a row changes, so a hit
+// cannot go stale.
+const indexCache = new WeakMap<readonly StackRow[], ExistingPantryIndex>();
 
 /**
  * The React Compiler leaves this derivation uncached in a component body, so
  * it is cached explicitly against the rows' identity.
  */
-function buildIndex(rows: readonly PantryRow[]): ExistingPantryIndex {
+function buildIndex(rows: readonly StackRow[]): ExistingPantryIndex {
   const cached = indexCache.get(rows);
   if (cached) return cached;
 
@@ -53,24 +49,10 @@ function buildIndex(rows: readonly PantryRow[]): ExistingPantryIndex {
  * pantry's documents and row shape are this feature's to know.
  */
 export function usePantryItemSelection(pantryId: string | null | undefined) {
-  const today = useToday();
-  const { data, loading, error, refetch } = useQuery(
-    GetPantryDocument,
-    pantryId
-      ? {
-          variables: {
-            id: pantryId,
-            itemsFirst: 100,
-            today,
-          },
-        }
-      : skipToken,
-  );
-  const held = usePreservedQueryData(data, undefined, pantryId ?? '');
+  const { data, loading, refetch } = usePantryRead(pantryId);
   const state = useDataState({
     loading,
-    error,
-    hasResult: held !== undefined,
+    hasResult: data !== undefined,
     isEmpty: false,
     skipped: !pantryId,
   });
@@ -81,27 +63,22 @@ export function usePantryItemSelection(pantryId: string | null | undefined) {
 
   const { addItem } = usePantryIntake(pantryId ?? undefined);
 
-  const rows = useFragmentList({
-    fragment: UsePantryItemSelection_PantryItemFragmentDoc,
-    fragmentName: 'usePantryItemSelection_pantryItem',
-    from: extractNodes(held?.pantry?.itemsConnection),
-  });
+  const rows = useRows(
+    PANTRY_ITEM_TABLE,
+    (data?.items ?? []).map(({ id }) => id),
+  );
   const { existingItemMap, existingCatalogIds } = buildIndex(rows);
 
   return {
     existingItemMap,
     existingCatalogIds,
     loading,
-    /**
-     * Whether the pantry read has anything to show. `cache-and-network` reports
-     * `loading: true` on EVERY mount whatever the cache holds, so a caller that
-     * gates on `loading` alone blanks the screen on every revisit.
-     */
-    hasLoaded: !!held?.pantry,
+    /** The pantry is held. */
+    hasLoaded: !!data,
     state,
     refetch,
     addItem,
-    /** Local-first: the row leaves the cache before the delete fires. */
+    /** Local-first: the row goes before the delete is sent. */
     removeItem,
   };
 }

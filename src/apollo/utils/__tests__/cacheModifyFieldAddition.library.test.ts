@@ -2,8 +2,8 @@
  * The installed Apollo runs a `cache.modify` modifier only for a field the
  * store object already holds: one named for an absent field never runs, and
  * nothing is written, with no error. Which fields a row carries is whatever
- * query loaded it decided, so `writeEntityFields` (`../localFirstFields.ts`)
- * writes through `writeFragment`, which adds them.
+ * query loaded it decided, so a field the store may lack is written through
+ * `writeFragment`, which adds it.
  */
 import { gql } from '@apollo/client';
 import { makeCache } from '#apollo/cache';

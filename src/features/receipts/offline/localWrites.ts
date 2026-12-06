@@ -1,28 +1,58 @@
 /**
- * What a receipt check-in changes on the device, as a pending layer. The
- * server's answer writes each line's rows and the totals; `commit` lists them.
+ * What a receipt check-in changes on the device: the stacks it mints, the
+ * lines it ticks and the usual store it adds are the replica's rows; the
+ * receipt's record stays online.
  */
-import type { LocalWrite } from '#apollo/pendingWrites/types';
-import { appliedPayload } from '#utils/errors/mutationPayload';
 import { isRecord } from '#utils/isRecord';
+import type { StoreChoice } from '#domain/stores';
+import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import {
-  listNewUsualStore,
-  type NewUsualStore,
-} from '#entities/store/usualStores';
-import {
-  listAnsweredPantryItem,
-  showLocalPantryItem,
-  type PantryItemRef,
-} from '#entities/pantryItem/items';
+  USUAL_STORE_TABLE,
+  type UsualStoreFields,
+} from '#entities/store/storeRows.generated';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import {
-  stampItemBoughtOnList,
-  stampItemKeptOnListAfterMoveToPantry,
-} from '#entities/shoppingList/moveToPantry';
-import { readIsPurchased } from '#entities/shoppingList/purchase';
-import { refuseReceiptCheckIn, resultsOf } from './receiptCheckIn';
-import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
+  reconcileReceiptCheckInReplay,
+  refuseReceiptCheckIn,
+  settleConvergedReceiptCheckIn,
+} from './receiptCheckIn';
+import {
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
+import { completeLocalStack } from '#entities/pantryItem/localStackRow';
+import {
+  PANTRY_ITEM_TABLE,
+  type PantryItemFields,
+} from '#entities/pantryItem/pantryRows.generated';
+import { markLineBought } from '#entities/shoppingList/listRowEdits';
+import type { RowMutator } from '#replica/rowWrites';
 import { CreateReceiptCheckInDocument } from '#features/receipts/hooks/useReceiptCheckIn.generated';
+
+/** A store new to a household, which a receipt's check-in adds on the server. */
+export interface NewUsualStore {
+  choice: StoreChoice;
+  /**
+   * A `RECEIPT` usual store for each owner the API records the use for, the
+   * household and the shopper, under the ids it computes.
+   */
+  rows: UsualStoreFields[];
+}
+
+const later = (a: string | null, b: string | null) =>
+  a && b ? (a > b ? a : b) : a ?? b;
+
+/**
+ * A use recorded on a usual store held already, as the API records it: the
+ * later use stands, and a picked store stays picked, else it came by receipt.
+ */
+const usedOn = (held: UsualStoreFields, use: UsualStoreFields) => ({
+  lastUsedAt: later(held.lastUsedAt, use.lastUsedAt),
+  addedVia:
+    held.addedVia === UsualStoreSource.Picked
+      ? UsualStoreSource.Picked
+      : UsualStoreSource.Receipt,
+});
 
 /** What one line shows until the server answers. */
 export type LocalCheckInLine = {
@@ -46,63 +76,81 @@ export type CheckInInputs = {
   newStore?: NewUsualStore;
 };
 
-export const checkIn: LocalWrite<CheckInInputs> = {
-  // It adds its store to the usual ones, so taking that store off waits for it.
-  orderedBy({ variables }) {
-    const input: unknown = variables.input;
-    return isRecord(input) && typeof input.storeId === 'string'
-      ? input.storeId
-      : undefined;
-  },
-  apply(cache, { inputs: { listId, lines, now, newStore } }) {
-    if (newStore) listNewUsualStore(cache, newStore, now);
-    for (const { stack, listLineId } of lines) {
-      if (stack && !stack.joined) {
-        const ref: PantryItemRef = { __typename: 'PantryItem', id: stack.id };
-        showLocalPantryItem(cache, ref, stack.row, now);
-      }
-      if (!listId || !listLineId) continue;
-      const wasPurchased = readIsPurchased(cache, listLineId);
-      if (stack) {
-        stampItemKeptOnListAfterMoveToPantry(
-          cache,
-          listId,
-          listLineId,
-          wasPurchased,
-          now,
-        );
-      } else {
-        stampItemBoughtOnList(cache, listId, listLineId, wasPurchased);
-      }
-    }
-  },
-  // A line the server refused had only its layer, and one it merged into a held
-  // stack answers that stack's id, so the minted row was never the server's.
-  // The answer states no usual stores, so the new one is listed here.
-  commit(cache, { inputs: { pantryId, lines, now, newStore } }, data) {
-    const payload: unknown = appliedPayload(data);
-    if (!isRecord(payload)) return;
-    if (newStore) listNewUsualStore(cache, newStore, now);
-    for (const { index, success, pantryItem } of resultsOf(data)) {
-      const stack = lines[index]?.stack;
-      if (!success || !stack) continue;
-      listAnsweredPantryItem(cache, pantryId, stack.id, {
-        pantryItem,
-        pantry: payload.pantry,
-      });
-    }
-  },
-  refused(cache, { variables }) {
-    refuseReceiptCheckIn(cache, variables);
-  },
-  recoverable: false,
+type CompletedCheckIn = {
+  /** The stacks its lines mint, complete, each its own (a joined line has none). */
+  stackRows?: PantryItemFields[];
 };
 
-// Each document this feature sends as a local write, bound to its write.
-export const createReceiptCheckInWrite = bindLocalWrite(
+/**
+ * A check-in, one write over three scopes: the stacks its lines mint, the list
+ * lines it ticks, stamped moved where their stock went to the pantry, and the
+ * store it adds to the household's. One write, so a refusal restores them all
+ * and a replay records once. The answer states no usual store, so the one it
+ * adds lands as the server's once it is answered.
+ */
+const checkInRows: RowMutator<CheckInInputs & CompletedCheckIn> = {
+  captures: ['stackRows'],
+  capture: (read, _variables, { given: { lines = [], now }, cache }) => ({
+    stackRows: now
+      ? lines.flatMap(({ stack }) =>
+          stack && !stack.joined
+            ? [completeLocalStack(read, cache, stack.id, stack.row, now)]
+            : [],
+        )
+      : [],
+  }),
+  apply: (
+    edit,
+    { inputs: { listId, lines, now, newStore, stackRows = [] } },
+  ) => {
+    for (const row of stackRows) {
+      if (!edit.read(PANTRY_ITEM_TABLE, row.id))
+        edit.put(PANTRY_ITEM_TABLE, row);
+    }
+    for (const row of newStore?.rows ?? []) {
+      const held = edit.read(USUAL_STORE_TABLE, row.id);
+      if (held) edit.patch(USUAL_STORE_TABLE, row.id, usedOn(held, row));
+      else edit.put(USUAL_STORE_TABLE, row);
+    }
+    if (!listId) return;
+    for (const { stack, listLineId } of lines) {
+      if (listLineId) {
+        markLineBought(edit, listLineId, now, { movedToPantry: !!stack });
+      }
+    }
+  },
+  commit: ({ read }, { inputs: { newStore } }) =>
+    (newStore?.rows ?? []).map(row => {
+      const held = read(USUAL_STORE_TABLE, row.id);
+      return {
+        table: USUAL_STORE_TABLE.name,
+        row: held ? { id: row.id, ...usedOn(held, row) } : { ...row },
+      };
+    }),
+};
+
+export const createReceiptCheckInWrite = defineRowWrite(
   CreateReceiptCheckInDocument,
   {
-    ...checkIn,
     subject: { key: 'lines', rowKey: 'pantryItemId', mints: true },
+    // It adds its store to the usual ones, so taking that store off waits for it.
+    orderedBy({ variables }) {
+      const input: unknown = variables.input;
+      return isRecord(input) && typeof input.storeId === 'string'
+        ? input.storeId
+        : undefined;
+    },
+    recoverable: false,
+    rows: checkInRows,
+    settled: reconcileReceiptCheckInReplay,
+    converged: settleConvergedReceiptCheckIn,
+    // A refusal hands the receipt's lines back to send; its rows settle in the
+    // replica.
+    refused: refuseReceiptCheckIn,
   },
 );
+
+/** The receipt writes, for the kernel's list. */
+export const RECEIPT_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  createReceiptCheckInWrite,
+];

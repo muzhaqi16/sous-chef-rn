@@ -1,11 +1,7 @@
 import type { ApolloCache } from '@apollo/client';
-import {
-  skipToken,
-  useApolloClient,
-  useFragment,
-  useQuery,
-} from '@apollo/client/react';
-import { ShoppingListItemForEditDocument } from './useShoppingListItemWrites.generated';
+import { useApolloClient } from '@apollo/client/react';
+import { useListLine } from '#features/shoppingList/offline/useListLine';
+import { retryRowRead } from '#features/shoppingList/offline/useRowListReads';
 import type {
   ShoppingListItem,
   UpdateShoppingListItemInput,
@@ -15,7 +11,6 @@ import { localBrand } from '#entities/brand/localBrand';
 import { localUnit } from '#entities/unit/localUnit';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { parseStoredQuantityText } from '#utils/formatQuantity';
-import { UseShoppingListItemForm_ItemFragmentDoc } from '#features/shoppingList/hooks/useShoppingListItemForm.generated';
 import type {
   ShoppingRowFields,
   ShoppingRowLine,
@@ -121,7 +116,10 @@ function localItemFields(
     ...(input.pricing?.estimatedPrice !== undefined && {
       priceEstimate: {
         __typename: 'PriceEstimate',
-        estimated: input.pricing.estimatedPrice,
+        estimated: input.pricing.estimatedPrice && {
+          __typename: 'CurrencyAmount',
+          ...input.pricing.estimatedPrice,
+        },
       },
     }),
     ...(storeId !== undefined && {
@@ -150,22 +148,11 @@ export function useShoppingListItemWrites(
   const client = useApolloClient();
   const { t } = useTranslation();
 
-  const { loading, error, refetch } = useQuery(
-    ShoppingListItemForEditDocument,
-    itemId ? { variables: { id: itemId } } : skipToken,
-  );
-
-  // Watched by ENTITY key, not read off the query result: a line the list holds
-  // opens offline with no read, and an edit made elsewhere flows back in.
-  const itemFragmentResult = useFragment({
-    fragment: UseShoppingListItemForm_ItemFragmentDoc,
-    fragmentName: 'useShoppingListItemForm_item',
-    from: itemId ? { __typename: 'ShoppingListItem', id: itemId } : null,
-  });
-  const itemData = itemFragmentResult.complete ? itemFragmentResult.data : null;
+  // The line's row is whole: it opens offline with no read, and an edit made
+  // elsewhere flows back in.
+  const itemData = useListLine(itemId ?? null);
   const itemState = useDataState({
-    loading,
-    error,
+    loading: false,
     hasResult: itemData !== null,
     isEmpty: false,
   });
@@ -214,5 +201,11 @@ export function useShoppingListItemWrites(
     return settled.status !== 'failed';
   };
 
-  return { itemData, itemState, retryItem: refetch, createItem, updateItem };
+  return {
+    itemData,
+    itemState,
+    retryItem: retryRowRead,
+    createItem,
+    updateItem,
+  };
 }

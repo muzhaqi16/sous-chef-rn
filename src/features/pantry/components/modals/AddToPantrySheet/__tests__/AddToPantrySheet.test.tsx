@@ -1,6 +1,5 @@
 import React from 'react';
 import type { DocumentNode } from 'graphql';
-import type { ApolloCache, ApolloClient } from '@apollo/client';
 import {
   act,
   fireEvent,
@@ -9,20 +8,20 @@ import {
 } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   type MockDataFor,
   recordMock,
   renderWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import {
-  pantryData,
-  pantryReadOf,
-  readPantry,
-  seedPantry,
+  heldStack,
+  landPantry,
+  stackRow,
 } from '#/test-utils/fixtures/pantryFixtures';
-import { screenShows } from '#/test-utils/cacheWaits';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { t } from '#i18n';
-import { todayKey } from '#utils/dateUtils';
+import { useStore } from '#store';
 import {
   ErrorCode,
   PantrySuggestionSource,
@@ -31,11 +30,10 @@ import {
 import { toastService } from '#services/toastService';
 import {
   AutocompleteItemsDocument,
-  MarkSuggestionDismissedDocument,
+  UpdateSuggestionDismissalDocument,
 } from '#operations/item/item.generated';
 import {
   CreatePantryItemDocument,
-  GetPantryDocument,
   GetPantryItemSuggestionsDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
@@ -91,34 +89,21 @@ const found = (id: string, name: string, unitId: string | null): Found => ({
 });
 
 /** One stack of milk, counted in pieces of `unitType`, and a freezer. */
-function stockedPantry(unitType = UnitType.Count, totalItems?: number) {
-  const cache = makeCache();
-  const data = pantryData({
+function stockedPantry(unitType = UnitType.Count) {
+  landPantry({
     id: PANTRY_ID,
-    items: [{ id: 'pi-1', itemName: 'Milk', quantity: 3 }],
     storageLocations: [{ id: 'loc-1', name: 'Chest freezer' }],
-    totalItems,
   });
-  for (const edge of data.pantry!.itemsConnection.edges) {
-    edge.node.unit = { ...edge.node.unit, type: unitType };
-  }
-  seedPantry(cache, { id: PANTRY_ID }, data);
-  return cache;
-}
-/** A pantry of `totalItems` stacks, none of them loaded on the device. */
-function unloadedPantry(totalItems: number) {
-  const cache = makeCache();
-  seedPantry(
-    cache,
-    { id: PANTRY_ID },
-    pantryData({ id: PANTRY_ID, totalItems }),
-  );
-  return cache;
+  const milk = stackRow(PANTRY_ID, {
+    id: 'pi-1',
+    itemName: 'Milk',
+    quantity: 3,
+  });
+  landListSeed([{ ...milk, unit: { ...milk.unit, type: unitType } }]);
+  return makeCache();
 }
 const STOCKED_ITEM = 'item-pi-1';
 const STOCKED_UNIT = 'unit-piece';
-
-const pantryRead = (cache: ApolloCache) => readPantry(cache, PANTRY_ID);
 
 const created = (
   over: { match?: (vars: unknown) => boolean; held?: boolean } = {},
@@ -156,6 +141,8 @@ const refusedRestock = () =>
   });
 
 let log = operationLog();
+
+holdListsInReplica();
 
 // Fresh per test: a write still on its way when a test ends calls the
 // callbacks it was rendered with.
@@ -220,67 +207,10 @@ async function openSheet({
   return { ...view, cache, suggestions };
 }
 
-const SUGGESTIONS_READ = {
-  pantryId: PANTRY_ID,
-  limit: 20,
-  today: todayKey(),
-};
-
-/** The item ids the pantry suggests, every section in order. */
-const listed = (
-  data: MockDataFor<typeof GetPantryItemSuggestionsDocument> | null | undefined,
-) => {
-  const sections = data?.pantry?.suggestions;
-  return [
-    ...(sections?.lowStock ?? []),
-    ...(sections?.expiringSoon ?? []),
-    ...(sections?.recentlyDeleted ?? []),
-    ...(sections?.frequentlyAdded ?? []),
-    ...(sections?.popular ?? []),
-  ].map(row => row?.itemId);
-};
-
-/** What the cache suggests now, as the sheet will show it. */
-const suggested = (cache: ApolloCache) =>
-  listed(
-    cache.readQuery({
-      query: GetPantryItemSuggestionsDocument,
-      variables: SUGGESTIONS_READ,
-      optimistic: true,
-    }),
-  );
-
-/** Resolves once the sheet, as it watches its suggestions, holds `itemId` again. */
-const suggestedAgain = (client: ApolloClient, itemId: string) =>
-  screenShows(
-    client,
-    { query: GetPantryItemSuggestionsDocument, variables: SUGGESTIONS_READ },
-    () => suggested(client.cache),
-    ids => ids.includes(itemId),
-  );
-
-/**
- * Resolves once the pantry, as its screen watches it, counts `total`. A
- * confirmed write's layer is rebuilt after a short window, not on its answer.
- */
-const pantryCounts = (client: ApolloClient, total: number) =>
-  screenShows(
-    client,
-    { query: GetPantryDocument, variables: pantryReadOf(PANTRY_ID) },
-    () => pantryRead(client.cache)?.stats.totalItems,
-    seen => seen === total,
-  );
-
-/** Lets a refused write's answer land, and its suggestion come back. */
-const refusedBack = (
-  client: ApolloClient,
-  document: DocumentNode,
-  itemId: string,
-) =>
+/** Lets a refused write's answer land, and the sheet act on it. */
+const refusedBack = (document: DocumentNode) =>
   act(async () => {
-    const back = suggestedAgain(client, itemId);
     await log.answered(document);
-    await back;
   });
 
 /** A suggestion's add control, as a screen reader offers it. */
@@ -288,6 +218,23 @@ const tile = (name: string) =>
   screen.getAllByLabelText(t('labels.addNamed', { name }))[0]!;
 const shown = (name: string) =>
   screen.queryAllByLabelText(t('labels.addNamed', { name })).length > 0;
+/** Which of `names` the sheet shows, in the order it shows them. */
+const shownInOrder = (...names: string[]) => {
+  const labels = new Map(
+    names.map(name => [t('labels.addNamed', { name }), name]),
+  );
+  const escaped = [...labels.keys()].map(label =>
+    label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+  );
+  const tiles = screen
+    .queryAllByLabelText(new RegExp(`^(${escaped.join('|')})$`))
+    .flatMap(({ props }) => {
+      const name = labels.get(String(props.accessibilityLabel));
+      return name ? [name] : [];
+    });
+  // A tile carries its label on more than one node.
+  return [...new Set(tiles)];
+};
 
 let searches = 0;
 
@@ -303,6 +250,10 @@ async function search(text: string) {
 }
 const result = (name: string) =>
   screen.getByLabelText(t('a11y.quickAdd', { name }));
+
+afterEach(() => {
+  useStore.setState({ user: null });
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -342,14 +293,14 @@ describe('opening', () => {
 describe('a suggestion', () => {
   it('leaves the list at once and is added, with a toast', async () => {
     const create = created();
-    const { cache } = await openSheet({
+    await openSheet({
       sections: { popular: [popular('item-b', 'Bread')] },
       answers: [create],
     });
 
     fireEvent.press(tile('Bread'));
 
-    expect(suggested(cache)).toEqual([]);
+    expect(shown('Bread')).toBe(false);
     expect(toastService.success).toHaveBeenCalledWith(
       t('addItemSheet.added', { name: 'Bread' }),
     );
@@ -384,7 +335,7 @@ describe('a suggestion', () => {
       match: names('apples'),
     });
     const accepted = created({ match: names('bread') });
-    const { cache } = await openSheet({
+    await openSheet({
       sections: {
         popular: [popular('apples'), popular('bread'), popular('cheese')],
       },
@@ -395,7 +346,10 @@ describe('a suggestion', () => {
     fireEvent.press(tile('bread'));
     await log.landed(CreatePantryItemDocument, 2);
 
-    expect(suggested(cache)).toEqual(['apples', 'cheese']);
+    expect(shownInOrder('apples', 'bread', 'cheese')).toEqual([
+      'apples',
+      'cheese',
+    ]);
     expect(toastService.error).toHaveBeenCalledWith(t('errors.addItemFailed'));
     expect(onItemAdded).toHaveBeenCalledTimes(1);
   });
@@ -405,9 +359,10 @@ describe('a suggestion', () => {
     const restock = restocked('pi-1');
     await openSheet({
       cache: stockedPantry(),
+      // A held item is suggested only as an alert, never from the catalog.
       sections: {
-        popular: [
-          suggestion(PantrySuggestionSource.Popular, STOCKED_ITEM, 'Milk', {
+        lowStock: [
+          suggestion(PantrySuggestionSource.LowStock, STOCKED_ITEM, 'Milk', {
             defaultUnitId: STOCKED_UNIT,
           }),
         ],
@@ -429,13 +384,21 @@ describe('a suggestion', () => {
   });
 
   it('dismisses with its ✕', async () => {
-    const { cache } = await openSheet({
+    useStore.setState({
+      user: {
+        id: 'user-1',
+        email: 'cook@example.com',
+        emailVerified: true,
+        onBoarded: true,
+      },
+    });
+    await openSheet({
       sections: { popular: [popular('item-b', 'Bread')] },
       answers: [
-        recordMock(MarkSuggestionDismissedDocument, {
+        recordMock(UpdateSuggestionDismissalDocument, {
           data: {
-            markSuggestionDismissed: {
-              __typename: 'MarkSuggestionDismissedPayload',
+            updateSuggestionDismissal: {
+              __typename: 'UpdateSuggestionDismissalPayload',
               itemId: 'item-b',
               dismissed: true,
             },
@@ -447,10 +410,11 @@ describe('a suggestion', () => {
     fireEvent.press(
       screen.getByLabelText(t('labels.dismissNamed', { name: 'Bread' })),
     );
-    await log.requested(MarkSuggestionDismissedDocument);
-    await log.landed(MarkSuggestionDismissedDocument);
+    expect(shown('Bread')).toBe(false);
+    await log.requested(UpdateSuggestionDismissalDocument);
+    await log.landed(UpdateSuggestionDismissalDocument);
 
-    expect(suggested(cache)).toEqual([]);
+    expect(shown('Bread')).toBe(false);
   });
 });
 
@@ -516,7 +480,7 @@ describe('a row that names its stack', () => {
             __typename: 'ValidationError',
             code: ErrorCode.ValidationFailed,
             message: 'state how much one package holds',
-            field: 'amount.packages.size',
+            issues: [{ path: 'amount.packages.size' }],
           },
         },
       });
@@ -550,7 +514,7 @@ describe('a row that names its stack', () => {
     });
 
     it('says why, and puts the row back, when no form can ask', async () => {
-      const { client } = await openSheet({
+      await openSheet({
         props: { onRestockNeedsAmount: () => false },
         sections: expiring,
         answers: [unsized()],
@@ -558,7 +522,7 @@ describe('a row that names its stack', () => {
 
       fireEvent.press(tile('Milk'));
       await log.requested(RestockPantryItemDocument);
-      await refusedBack(client, RestockPantryItemDocument, 'item-m');
+      await refusedBack(RestockPantryItemDocument);
 
       expect(toastService.error).toHaveBeenCalledWith(
         t('errors.field.amountPackagesSize'),
@@ -569,7 +533,7 @@ describe('a row that names its stack', () => {
 
   it('can be tapped again once its restock is refused', async () => {
     const restock = refusedRestock();
-    const { client } = await openSheet({
+    await openSheet({
       sections: {
         lowStock: [
           suggestion(PantrySuggestionSource.LowStock, 'item-m', 'Milk', {
@@ -581,7 +545,7 @@ describe('a row that names its stack', () => {
     });
     fireEvent.press(tile('Milk'));
     await log.requested(RestockPantryItemDocument);
-    await refusedBack(client, RestockPantryItemDocument, 'item-m');
+    await refusedBack(RestockPantryItemDocument);
     expect(toastService.error).toHaveBeenCalledWith(
       t('addToPantry.restockFailed'),
     );
@@ -650,7 +614,7 @@ describe('a search result', () => {
 
   it('restocks a stack held by volume by one package, never by one litre', async () => {
     const restock = restocked('pi-1', { held: true });
-    const { cache } = await openSheet({
+    await openSheet({
       cache: stockedPantry(UnitType.Volume),
       answers: [restock],
       searchFinds: [found(STOCKED_ITEM, 'Milk', STOCKED_UNIT)],
@@ -663,7 +627,7 @@ describe('a search result', () => {
     expect(restock.fired[0]).toMatchObject({
       input: { id: 'pi-1', amount: { packages: { count: 1 } } },
     });
-    expect(pantryRead(cache)?.itemsConnection.edges[0]?.node.quantity).toBe(3);
+    expect(heldStack('pi-1')?.quantity).toBe(3);
   });
 
   it.each([
@@ -712,7 +676,7 @@ describe('a search result', () => {
     const refused = recordMock(CreatePantryItemDocument, {
       data: { createPantryItem: forbidden },
     });
-    const { client } = await openSheet({
+    await openSheet({
       sections: { popular: [popular('item-m', 'Milk')] },
       answers: [refused],
       searchFinds: [found('item-m', 'Milk', null)],
@@ -721,53 +685,13 @@ describe('a search result', () => {
 
     fireEvent.press(result('Milk'));
     await log.requested(CreatePantryItemDocument);
-    await refusedBack(client, CreatePantryItemDocument, 'item-m');
+    await refusedBack(CreatePantryItemDocument);
 
     expect(shown('Milk')).toBe(true);
     expect(toastService.error).toHaveBeenCalledWith(
       t('errors.addItemFailedRetry'),
     );
     expect(onItemAdded).not.toHaveBeenCalled();
-  });
-
-  // A stack the device cannot see (past the loaded window, or a collaborator's
-  // add) is joined by the server, which answers with that stack's id: the
-  // header count must not stay one up.
-  it('leaves the pantry count where it was when the server joins it to a stack', async () => {
-    const joined = recordMock(CreatePantryItemDocument, {
-      data: {
-        createPantryItem: {
-          __typename: 'CreatePantryItemPayload',
-          pantryItem: { id: 'pi-1', version: 1 },
-          pantry: {
-            __typename: 'Pantry',
-            id: PANTRY_ID,
-            version: 1,
-            stats: { totalItems: 70 },
-          },
-        },
-      },
-      held: true,
-    });
-    const { cache, client } = await openSheet({
-      cache: unloadedPantry(70),
-      answers: [joined],
-      searchFinds: [found(STOCKED_ITEM, 'Milk', null)],
-    });
-    await search('Mi');
-
-    fireEvent.press(result('Milk'));
-    await log.requested(CreatePantryItemDocument);
-    expect(pantryRead(cache)?.stats.totalItems).toBe(71);
-    await act(async () => {
-      const settled = pantryCounts(client, 70);
-      joined.release();
-      await log.answered(CreatePantryItemDocument);
-      await settled;
-    });
-
-    expect(pantryRead(cache)?.stats.totalItems).toBe(70);
-    expect(pantryRead(cache)?.itemsConnection.totalCount).toBe(70);
   });
 });
 

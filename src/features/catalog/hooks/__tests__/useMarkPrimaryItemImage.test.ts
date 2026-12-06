@@ -5,7 +5,7 @@ import {
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { ErrorCode, ItemImageStatus } from '#graphql/generated/schemaTypes';
-import { MarkPrimaryItemImageDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
+import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
 import { useMarkPrimaryItemImage } from '#features/catalog/hooks/useMarkPrimaryItemImage';
 import { alertService } from '#services/alertService';
 import { ItemPhotoCarousel_ItemPhotoFragmentDoc } from '#features/catalog/ui/ItemPhotoCarousel.generated';
@@ -35,10 +35,10 @@ beforeEach(() => {
 
 describe('useMarkPrimaryItemImage', () => {
   it('sends the image id and reports success', async () => {
-    const { mock, fired } = recordMock(MarkPrimaryItemImageDocument, {
+    const { mock, fired } = recordMock(MarkItemImageAsPrimaryDocument, {
       data: {
-        markPrimaryItemImage: {
-          __typename: 'MarkPrimaryItemImagePayload',
+        markItemImageAsPrimary: {
+          __typename: 'MarkItemImageAsPrimaryPayload',
           item: {
             id: 'item-1',
             imageUrl: 'https://cdn.test/photo-2.jpg',
@@ -54,7 +54,7 @@ describe('useMarkPrimaryItemImage', () => {
     expect(succeeded).toBe(true);
     // The input takes the ItemImage row id, NOT the item's — passing the item
     // id is the mistake the API docs call out, and it returns a ValidationError.
-    expect(fired).toContainEqual({ input: { imageId: 'photo-2' } });
+    expect(fired).toContainEqual({ input: { id: 'photo-2' } });
     expect(alertService.alert).not.toHaveBeenCalled();
   });
 
@@ -62,9 +62,9 @@ describe('useMarkPrimaryItemImage', () => {
   // the realistic way this fires, and it must not fail silently — the user
   // tapped an affordance that then did nothing.
   it('alerts and reports failure on ForbiddenError', async () => {
-    const { mock } = recordMock(MarkPrimaryItemImageDocument, {
+    const { mock } = recordMock(MarkItemImageAsPrimaryDocument, {
       data: {
-        markPrimaryItemImage: {
+        markItemImageAsPrimary: {
           __typename: 'ForbiddenError',
           code: ErrorCode.Forbidden,
           message: 'You cannot edit this item.',
@@ -82,13 +82,13 @@ describe('useMarkPrimaryItemImage', () => {
   // The server refuses a size rendition or a non-APPROVED photo. It authors the
   // most specific copy available, so the alert body is its message.
   it("routes a refusal to localized copy, never the server's text", async () => {
-    const { mock } = recordMock(MarkPrimaryItemImageDocument, {
+    const { mock } = recordMock(MarkItemImageAsPrimaryDocument, {
       data: {
-        markPrimaryItemImage: {
+        markItemImageAsPrimary: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'That photo is not approved.',
-          field: 'imageId',
+          issues: [{ path: 'id' }],
         },
       },
     });
@@ -102,7 +102,7 @@ describe('useMarkPrimaryItemImage', () => {
       // Not 'That photo is not approved.' — the server's text is English by
       // construction (no `Accept-Language`, no locale on the token), so
       // displaying it puts English in front of every es/it/sq reader. With no
-      // `errors.field.imageId` to resolve, this falls back to the caller's own
+      // `errors.field.id` to resolve, this falls back to the caller's own
       // copy: vaguer, but in the reader's language, and the precise sentence is
       // still in the log.
       'Something went wrong updating the main photo. Please try again.',
@@ -130,10 +130,10 @@ describe('useMarkPrimaryItemImage', () => {
         data: photo('photo-2', false),
       },
     ]);
-    const { mock } = recordMock(MarkPrimaryItemImageDocument, {
+    const { mock } = recordMock(MarkItemImageAsPrimaryDocument, {
       data: {
-        markPrimaryItemImage: {
-          __typename: 'MarkPrimaryItemImagePayload',
+        markItemImageAsPrimary: {
+          __typename: 'MarkItemImageAsPrimaryPayload',
           item: {
             id: 'item-1',
             imageUrl: 'https://cdn.test/photo-2.jpg',

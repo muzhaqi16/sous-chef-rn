@@ -5,27 +5,12 @@ fragment HomeReaders on Home {
   createdAt
   currency
   description
-  isDefault
   isPublic
   joinCode
   joinLink {
     universal
   }
   maxMembers
-  myMembership {
-    id
-    canAddItems
-    canEditPantry
-    canInviteOthers
-    canManageHome
-    canRemoveItems
-    canViewPantry
-    displayName
-    role
-    sharesDietaryNeeds
-    status
-    version
-  }
   name
   timezone
   updatedAt

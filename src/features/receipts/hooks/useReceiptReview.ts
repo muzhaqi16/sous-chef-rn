@@ -59,7 +59,18 @@ import { useCreateStore } from '#features/catalog/hooks/useCreateStore';
 import { useCreateStoreFromPlace } from '#features/catalog/hooks/useCreateStoreFromPlace';
 import { useUsualStores } from '#features/catalog/hooks/useUsualStores';
 import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites';
-import type { NewUsualStore } from '#entities/store/usualStores';
+import type { NewUsualStore } from '#features/receipts/offline/localWrites';
+import { UsualStoreSource } from '#graphql/generated/schemaTypes';
+import { useUser } from '#store/useAppStore';
+import {
+  heldStore,
+  useHeldStore,
+  usualStoreIdOf,
+  useStoreOwner,
+  type HeldStore,
+  type StoreOwner,
+} from '#entities/store/heldStores';
+import { flexibleQuantityValue } from '#domain/stockAmount';
 import {
   storeChoiceKey,
   storeChoiceName,
@@ -68,6 +79,8 @@ import {
 import { toDateKey } from '#utils/dateUtils';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { useReceiptCurrency } from './useReceiptCurrency';
+import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { resolveCurrency, usePreferredCurrency } from '#domain/money';
 
 // The chain and its store number print above the items (`ALDI` / `Store #027`).
 const HEADER_LINES = 6;
@@ -207,7 +220,8 @@ const stockedBy = (
 export function useReceiptReview() {
   const { t } = useTranslation();
   const draft = useReceiptDraft();
-  const currency = useReceiptCurrency();
+  const receiptCurrency = useReceiptCurrency();
+  const preferredCurrency = usePreferredCurrency();
   const {
     chooseLine,
     setPurchasedOn,
@@ -225,15 +239,23 @@ export function useReceiptReview() {
     loading: listsLoading,
     state: listsState,
     refetch: refetchLists,
-  } = useShoppingListsLite({ fetchPolicy: 'cache-first' });
+  } = useShoppingListsLite();
   const listId = useActiveShoppingListId(lists);
+  // The receipt's own currency, else the list's, else the account's: every
+  // amount the check-in sends states it.
+  const listCurrency = useListCurrency(listId);
+  const currency = resolveCurrency(
+    receiptCurrency ?? listCurrency,
+    preferredCurrency,
+  );
   const { pantry, currentHome } = useCurrentPantry();
   // The household's stores, to tell a receipt's new store from a known one.
   const homeId = currentHome?.id ?? null;
   const { stores: usualStores } = useUsualStores(homeId, {
-    fetchPolicy: 'cache-first',
     skip: !currentHome,
   });
+  const user = useUser();
+  const storeOwner = useStoreOwner(homeId, user?.id ?? null);
   const usualStoreWrites = useUsualStoreWrites(homeId);
   const pantryId = pantry?.id;
   const { heldUnitOf } = usePantryIntake(pantryId);
@@ -293,9 +315,8 @@ export function useReceiptReview() {
       skipped: explicit === null,
     };
   });
-  // A list line links by its catalog item, so the review asks only for the
-  // lines naming an item a receipt line is. What a line may be instead rides
-  // along while the lookup has room, so picking one shows its list line at once.
+  // A list line links by its catalog item: the lines naming an item a receipt
+  // line is.
   const {
     lines: openLines,
     loading: openLinesLoading,
@@ -307,14 +328,6 @@ export function useReceiptReview() {
     chosen
       .flatMap(({ choice }) => choice?.itemId ?? [])
       .concat(pickingItemId ?? []),
-    chosen.flatMap(({ match }) => {
-      const ids = [
-        match?.preselect?.itemId,
-        match?.guess?.itemId,
-        ...(match?.candidates ?? []).map(candidate => candidate.itemId),
-      ];
-      return ids.filter((itemId): itemId is string => !!itemId);
-    }),
   );
   const { createStore } = useCreateStore();
   // What the user picked, else the store the receipt's header names.
@@ -337,7 +350,9 @@ export function useReceiptReview() {
   const locates =
     !!receiptParseId ||
     !!firstNonBlank(phoneMerchant?.address, phoneMerchant?.storeNumber);
-  const picked = placed.complete ? placed.data : null;
+  // A store the device holds reads from its row; one a search found, from its answer.
+  const heldPick = useHeldStore(store?.id ?? null);
+  const picked = heldPick ?? (placed.complete ? placed.data : null);
   // A pick with no place of its own is placed where the receipt says on check-in.
   const takesReceiptPlace =
     !!picked && locates && !firstNonBlank(picked.address, picked.storeNumber);
@@ -435,6 +450,9 @@ export function useReceiptReview() {
       bought && 'amount' in bought && bought.fromList
         ? bought.amount.measured
         : undefined;
+    const fromListQuantity = measured
+      ? flexibleQuantityValue(measured.quantity)
+      : null;
     return {
       ...line,
       status: statusOf(entry, failure),
@@ -444,8 +462,8 @@ export function useReceiptReview() {
       failure,
       ...(failure && failedOn ? { failedOn } : {}),
       onList: !!listLine,
-      ...(asked && measured
-        ? { fromList: { ...asked, quantity: measured.quantity } }
+      ...(asked && fromListQuantity !== null
+        ? { fromList: { ...asked, quantity: fromListQuantity } }
         : {}),
       ...(asked && bought && 'needs' in bought && bought.needs === 'amount'
         ? { asked }
@@ -497,7 +515,7 @@ export function useReceiptReview() {
       chainId ? { chainId, storeNumber } : undefined,
     );
     if (lastStoreChoice.current !== placeId) return;
-    if (created) chooseStore(created);
+    if (created.status === 'made') chooseStore(created.store);
     else toastService.error(t('receipts.review.storeChoiceFailed'));
   };
 
@@ -508,10 +526,42 @@ export function useReceiptReview() {
    */
   const newStoreOf = (id: string): NewUsualStore | null => {
     const name = store?.name ?? proposedStore?.name;
-    if (!usualStores || !name) return null;
+    if (!usualStores || !name || !storeOwner) return null;
     const choice: StoreChoice = { store: { id, name } };
     const key = storeChoiceKey(choice);
-    return usualStores.some(row => row.key === key) ? null : { homeId, choice };
+    if (usualStores.some(row => row.key === key)) return null;
+    const named: HeldStore = heldStore(id) ?? {
+      __typename: 'Store',
+      id,
+      name,
+      address: firstNonBlank(proposedStore?.address) ?? null,
+      storeNumber: proposedStore?.storeNumber ?? null,
+      chain: proposedStore?.chain
+        ? {
+            __typename: 'StoreChain',
+            id: proposedStore.chain.id,
+            name: proposedStore.chain.name,
+          }
+        : null,
+    };
+    const owners: StoreOwner[] = [
+      storeOwner,
+      ...(user && storeOwner.ownerHomeId
+        ? [{ ownerHomeId: null, ownerUserId: user.id }]
+        : []),
+    ];
+    return {
+      choice,
+      rows: owners.map(owner => ({
+        id: usualStoreIdOf(owner, choice),
+        ...owner,
+        addedVia: UsualStoreSource.Receipt,
+        pinned: false,
+        lastUsedAt: new Date().toISOString(),
+        store: named,
+        chain: named.chain,
+      })),
+    };
   };
 
   // Refused whole, the check-in recorded nothing: the store never joined.
@@ -580,6 +630,7 @@ export function useReceiptReview() {
         ids,
         listLine,
         heldUnit: itemId ? heldUnitOf(itemId) : null,
+        currencyCode: currency,
         proposed: match?.preselect
           ? { ...match.preselect, preselected: true }
           : match?.guess && { ...match.guess, preselected: false },
@@ -615,8 +666,14 @@ export function useReceiptReview() {
           ...(receiptParseId ? { receiptParseId } : {}),
           ...(phoneMerchant ? { merchant: phoneMerchant } : {}),
           ...(!store && merchantHeader ? { merchantHeader } : {}),
-          ...(orderDiscount ? { orderDiscount } : {}),
-          ...(currency ? { currency } : {}),
+          ...(orderDiscount
+            ? {
+                orderDiscount: {
+                  amount: orderDiscount,
+                  currencyCode: currency,
+                },
+              }
+            : {}),
         },
         toSend,
       );

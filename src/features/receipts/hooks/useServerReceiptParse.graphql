@@ -16,7 +16,9 @@ mutation CreateReceiptParse($input: CreateReceiptParseInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -38,7 +40,6 @@ query ReceiptParse($id: ID!) {
       }
       purchasedOn
       purchaseTime
-      currency
       lines {
         text
         kind
@@ -57,8 +58,14 @@ query ReceiptParse($id: ID!) {
             other
           }
         }
-        unitPrice
-        amount
+        unitPrice {
+          amount
+          currencyCode
+        }
+        amount {
+          amount
+          currencyCode
+        }
         appliesTo
         # A size the product prints, checked in as that many packages of it.
         packages {

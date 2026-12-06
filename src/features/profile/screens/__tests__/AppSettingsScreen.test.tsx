@@ -9,18 +9,20 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
-  type MockDataFor,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import type { AccountFields } from '#entities/user/accountRows.generated';
 import { operationLog } from '#/test-utils/operationLog';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { AppTheme, UnitSystem } from '#graphql/generated/schemaTypes';
-import {
-  GetUserSettingsDocument,
-  UpdateUserPreferencesDocument,
-} from '#operations/auth/user.generated';
+import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
 import { useReceiptPhotoConsentStore } from '#features/receipts/store/receiptPhotoConsentStore';
 import { profileTestIDs } from '#features/profile/testIDs';
 import { AppSettingsScreen } from '../AppSettingsScreen';
@@ -31,9 +33,7 @@ const ME = 'user-1';
 
 let log = operationLog();
 
-type Settings = NonNullable<
-  NonNullable<MockDataFor<typeof GetUserSettingsDocument>['me']>['settings']
->;
+type Settings = NonNullable<AccountFields['settings']>;
 
 const SETTINGS: Settings = {
   __typename: 'UserSettings',
@@ -54,27 +54,14 @@ const SETTINGS: Settings = {
 };
 
 async function openSettings({
-  readFails = false,
   answers = [],
-}: { readFails?: boolean; answers?: ReturnType<typeof recordMock>[] } = {}) {
+}: { answers?: ReturnType<typeof recordMock>[] } = {}) {
+  seedAccount({ id: ME, settings: SETTINGS });
   renderWithApollo(<AppSettingsScreen />, {
     links: [log.link],
-    operationMocks: [
-      ...answers.map(each => each.mock),
-      ...(readFails
-        ? [
-            recordMock(GetUserSettingsDocument, {
-              error: new Error('Network request failed'),
-              maxUsageCount: 1,
-            }).mock,
-          ]
-        : []),
-      recordMock(GetUserSettingsDocument, {
-        data: { me: { __typename: 'User', id: ME, settings: SETTINGS } },
-      }).mock,
-    ],
+    operationMocks: answers.map(each => each.mock),
   });
-  await log.landed(GetUserSettingsDocument);
+  await act(async () => undefined);
 }
 
 const saved = () => recordMock(UpdateUserPreferencesDocument, { held: true });
@@ -93,8 +80,13 @@ async function answerAlert(text: string) {
   });
 }
 
+afterEach(() => {
+  dropReplicaForSeeds();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
+  openReplicaForSeeds();
   log = operationLog();
   useReceiptPhotoConsentStore.setState({ consent: null });
   useStore.setState({
@@ -113,18 +105,6 @@ beforeEach(() => {
 });
 
 describe('app settings', () => {
-  it('offers to read them again when they could not be read', async () => {
-    await openSettings({ readFails: true });
-
-    expect(screen.getByTestId(profileTestIDs.settingsState)).toBeTruthy();
-    await userEvent.setup().press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetUserSettingsDocument, 2);
-
-    expect(
-      screen.getByTestId(profileTestIDs.settingsUnitSystemPicker),
-    ).toBeTruthy();
-  });
-
   it('names the unit system chosen, and saves another picked', async () => {
     const update = saved();
     await openSettings({ answers: [update] });

@@ -12,9 +12,7 @@ import { useAppStore } from '#store/useAppStore';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { onFailedRead } from '#utils/onFailedRead';
 
-type SemanticItem = NonNullable<
-  SearchItemsSemanticQuery['searchItemsSemantic']['edges'][number]
->['node'];
+type SemanticItem = SearchItemsSemanticQuery['searchItemsSemantic'][number];
 
 function semanticItemToSuggestion(node: SemanticItem): ItemSuggestion {
   const primaryCategory =
@@ -109,9 +107,7 @@ export function useItemAutocomplete(options?: { debounceMs?: number }) {
   // term's: it stands for this term only once asked with it.
   const semanticSuggestions =
     semanticVariables.prompt === activeTerm
-      ? (semanticData?.searchItemsSemantic.edges ?? []).map(edge =>
-          semanticItemToSuggestion(edge.node),
-        )
+      ? (semanticData?.searchItemsSemantic ?? []).map(semanticItemToSuggestion)
       : [];
 
   const items: ItemSuggestion[] = hasAutocompleteResults

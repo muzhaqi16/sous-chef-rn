@@ -8,9 +8,11 @@ import type {
   HealthGoal,
   Intolerance,
 } from '#graphql/generated/schemaTypes';
-import type { UseRecipeFormWrites_RecipeFragment } from '#features/recipes/hooks/useRecipeFormWrites.generated';
 import type { RecipeCaptureQuery } from '#features/recipes/hooks/useRecipeCapture.generated';
-import type { RecipeUpdateFields } from '#features/recipes/hooks/useRecipeFormWrites';
+import type {
+  EditableRecipe,
+  RecipeUpdateFields,
+} from '#features/recipes/hooks/useRecipeFormWrites';
 import type {
   IngredientFormState,
   StepFormState,
@@ -20,7 +22,6 @@ import { recipeFormSchema, recipeFormDefaults } from './recipeFormConfig';
 import { parseCommaTags } from '#utils/validation/common';
 import { stripPriceFromName } from '#features/recipes/utils/stripPriceFromName';
 import { toPastedIngredient } from '#features/recipes/utils/pastedIngredients';
-import { extractNodes } from '#utils/connectionUtils';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { firstNonBlank } from '#utils/firstNonBlank';
@@ -29,23 +30,6 @@ import { unitLabel } from '#utils/formatQuantity';
 let nextTempId = 1;
 function generateTempId(): string {
   return `temp-${nextTempId++}`;
-}
-
-/**
- * A stored step is a string, `{ text }` or `{ step }` (untyped JSON). A `text`
- * that is present wins; a non-scalar one has no readable instruction.
- */
-function stepInstruction(step: unknown): string {
-  if (typeof step === 'string') return step;
-  if (!step || typeof step !== 'object') return '';
-  const text = 'text' in step ? step.text : null;
-  if (text == null) {
-    return 'step' in step && typeof step.step === 'string' ? step.step : '';
-  }
-  if (typeof text === 'string') return text;
-  return typeof text === 'number' || typeof text === 'boolean'
-    ? String(text)
-    : '';
 }
 
 /** Who wrote the recipe and where a capture read it; undefined when neither is known. */
@@ -210,8 +194,8 @@ export function useRecipeForm() {
   const buildCreateInput = (): CreateRecipeInput => {
     const ingredients = buildIngredientsInput();
 
-    const instructions = state.steps.map((step, index) => ({
-      step: index + 1,
+    // The server numbers the steps by their place.
+    const instructions = state.steps.map(step => ({
       text: step.instruction.trim(),
     }));
 
@@ -268,8 +252,7 @@ export function useRecipeForm() {
       tips: state.tips.trim() || null,
       tags: parseCommaTags(state.tags),
       attribution: { originalAuthor: state.originalAuthor.trim() || null },
-      instructions: state.steps.map((step, index) => ({
-        step: index + 1,
+      instructions: state.steps.map(step => ({
         text: step.instruction.trim(),
       })),
       media: {
@@ -300,12 +283,14 @@ export function useRecipeForm() {
   // Populate from existing recipe (edit mode). A pending edit reopens from
   // what it proposes: a save sends the whole form, so live values would set
   // every pending change back.
-  const populateFromRecipe = (recipe: UseRecipeFormWrites_RecipeFragment) => {
+  const populateFromRecipe = ({
+    recipe,
+    lines,
+    linesUnread,
+  }: EditableRecipe) => {
     const proposed = recipe.pendingRevision?.proposed;
     const content = proposed ?? recipe;
-    const ingredients = proposed
-      ? proposed.ingredients
-      : extractNodes(recipe.ingredientsConnection);
+    const ingredients = proposed ? proposed.ingredients : lines;
     const formState: RecipeFormState = {
       name: content.name,
       description: content.description ?? '',
@@ -341,23 +326,20 @@ export function useRecipeForm() {
         isOptional: ing.isOptional,
         sortOrder: ing.sortOrder,
       })),
-      steps: Array.isArray(content.instructions)
-        ? content.instructions.map((step: unknown, i: number) => ({
-            id: generateTempId(),
-            instruction: stepInstruction(step),
-            sortOrder: i,
-          }))
-        : [],
+      steps: content.instructions.map((step, i) => ({
+        id: generateTempId(),
+        instruction: step.text,
+        sortOrder: i,
+      })),
       notes: content.notes ?? '',
       tips: content.tips ?? '',
       originalAuthor: content.originalAuthor ?? '',
       capturedFrom: null,
       tags: content.tags.join(', '),
       version: recipe.version,
-      // A proposed edit carries its whole list; the live one is one page, and
-      // `hasNextPage` marks a recipe over the ingredient limit.
-      ingredientsUnread:
-        !proposed && recipe.ingredientsConnection.pageInfo.hasNextPage,
+      // A proposed edit carries its whole list; the live one may be part of a
+      // list over the ingredient limit.
+      ingredientsUnread: !proposed && linesUnread,
     };
     // `reset` re-baselines `isDirty`, so loading a recipe does not read as an
     // edit — which is what the hand-rolled initial-state snapshot was for.

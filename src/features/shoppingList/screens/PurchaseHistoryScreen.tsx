@@ -20,8 +20,8 @@ import {
   useFormatCurrency,
   useMoney,
   usePreferredCurrency,
-  type FigureCurrency,
   type FormatMoney,
+  type Money,
 } from '#domain/money';
 import { formatDateTime, formatMonthDayYear } from '#utils/formatters/date';
 import { isCalendarDayInstant, purchaseDay } from '#utils/dateUtils';
@@ -47,15 +47,14 @@ const formatDate = (dateString: string) =>
 // rather than show "$0.00". Formatted from the ISO code, not `currencySymbol`,
 // so the symbol and separator land where the locale puts them.
 const formatPrice = (
-  amount: number | null | undefined,
-  currency: FigureCurrency,
+  price: Money | null | undefined,
   money: FormatMoney,
 ): string | null => {
   // Only an ABSENT price has nothing to show. A price recorded as zero is a
   // price somebody entered — a comped or free line — and it is counted in the
   // totals below, so suppressing its own row would disagree with them.
-  if (amount == null) return null;
-  return money(amount, currency);
+  if (price == null) return null;
+  return money(price);
 };
 
 /**
@@ -68,12 +67,12 @@ const spendByCurrency = (
   preferredCurrency: string,
 ) => {
   const tallies = new Map<string, { total: number; count: number }>();
-  for (const { totalPrice, currency } of purchases) {
+  for (const { totalPrice } of purchases) {
     if (totalPrice == null) continue;
-    const code = resolveCurrency(currency, preferredCurrency);
+    const code = resolveCurrency(totalPrice.currencyCode, preferredCurrency);
     const tally = tallies.get(code) ?? { total: 0, count: 0 };
     tallies.set(code, {
-      total: tally.total + totalPrice,
+      total: tally.total + totalPrice.amount,
       count: tally.count + 1,
     });
   }
@@ -103,15 +102,11 @@ const PurchaseHistoryItemComponent: React.FC<PurchaseHistoryItemProps> = ({
   const money = useMoney();
   // Off, a purchase reads as when and how much, with no price.
   const showPrices = useBudgetAndPricesEnabled();
-  const priceText = showPrices
-    ? formatPrice(purchase.totalPrice, purchase.currency, money)
-    : null;
+  const priceText = showPrices ? formatPrice(purchase.totalPrice, money) : null;
   // At quantity 1 the per-unit price IS the total. Every other quantity gets
   // the rate — a fractional one most of all.
   const perUnitText =
-    purchase.quantity !== 1
-      ? formatPrice(purchase.unitPrice, purchase.currency, money)
-      : null;
+    purchase.quantity !== 1 ? formatPrice(purchase.unitPrice, money) : null;
 
   return (
     <View style={[styles.purchaseCard, commonStyles.shadow]}>

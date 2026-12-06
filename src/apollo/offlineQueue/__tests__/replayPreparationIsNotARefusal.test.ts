@@ -78,7 +78,7 @@ const flatUnitEntry = () =>
     ...queuedMutationFor(UpdatePantryItemQuantityDocument),
     variables: {
       input: {
-        pantryItemId: 'pi-1',
+        id: 'pi-1',
         quantity: '2',
         unitId: 'unit-old',
         version: 3,
@@ -243,10 +243,8 @@ describe('a replay that cannot be prepared on the device', () => {
 
   it('does not spin: the entry is not retried inside the pass', async () => {
     const handleMutationError = manager['handleMutationError'].bind(manager);
-    const processMutation = jest.spyOn(
-      manager as unknown as { processMutation: () => Promise<unknown> },
-      'processMutation',
-    );
+    const processMutation = jest.fn(manager['processMutation'].bind(manager));
+    manager['processMutation'] = processMutation;
 
     await handleMutationError(
       toggleEntry(),

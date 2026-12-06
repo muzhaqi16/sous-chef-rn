@@ -9,6 +9,7 @@ import type {
 import type { OfferedAcquisitionMethod } from '#features/pantry/utils/itemEnumLabels';
 import type { MeasureShape } from '#domain/measure';
 import type { UnitLabelSource } from '#utils/formatQuantity';
+import type { Money } from '#domain/money';
 
 /** A unit as `UnitPicker` renders it; the hooks that rank units produce this shape. */
 export interface PickableUnit {
@@ -83,8 +84,8 @@ export interface UsageRecord {
   adjustmentKind?: AdjustmentKind | null;
   adjustmentReason?: string | null;
   usageUnit?: UnitLabelSource | null;
-  totalCost?: number | null;
-  currency?: { code: string } | null;
+  /** On a purchase, what was paid, in its own currency; null when unknown. */
+  totalCost?: Money | null;
   /** A recount stated in a unit, read in both systems; null on every other row. */
   statedAmount?: MeasureShape | null;
 }

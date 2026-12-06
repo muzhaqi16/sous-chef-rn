@@ -2,7 +2,8 @@
 # swaps, those whose parts the pantry holds first, none a member is allergic or
 # intolerant to, each part with the stack a cook draws it from. The recipe page
 # reads it while a row is flagged; the cook review reads it fresh, in the same
-# shape, so the two share one cached answer.
+# shape, so the two share one cached answer. The recipe and its lines are read
+# row first, so it states only their keys.
 #
 # It shares the cached `ingredientsConnection` with GetRecipe, whose first page
 # a write replaces: the connection's own fields (`pageInfo`, `totalCount`) are
@@ -17,7 +18,6 @@ query RecipeSubstitutes(
   recipe(id: $recipeId) {
     version
     id
-    servings
     ingredientsConnection(first: $ingredientsFirst) {
       edges {
         node {
@@ -57,46 +57,14 @@ query RecipeSubstitutes(
               pantryItem {
                 version
                 id
-                itemName
-                unit {
-                  id
-                  name
-                  symbol
-                  localizedSymbolForms {
-                    one
-                    other
-                  }
-                }
-                amountLeft {
-                  value
-                  unitId
-                  metric {
-                    value
-                    unitId
-                    symbol
-                    localizedSymbol
-                    displayAsFraction
-                    type
-                  }
-                  imperial {
-                    value
-                    unitId
-                    symbol
-                    localizedSymbol
-                    displayAsFraction
-                    type
-                  }
-                }
               }
             }
             alerts {
               state
+              # The member is read from the home's rows.
               membership {
                 version
                 id
-                userId
-                role
-                displayName
               }
               restriction {
                 id

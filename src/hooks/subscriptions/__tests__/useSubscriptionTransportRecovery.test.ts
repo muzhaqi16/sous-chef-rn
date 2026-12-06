@@ -7,7 +7,7 @@ import {
   useSubscriptionTransportRecovery,
 } from '../useSubscriptionTransportRecovery';
 import { errorService } from '#services/errorService';
-import { PantryEventsDocument } from '#features/pantry/graphql/pantry.generated';
+import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 
 // Typed through the module mock rather than the factory, so the listener
@@ -56,7 +56,7 @@ const renderRecovery = (initial: {
   renderHook(
     (props: { error?: Error; restart: () => void; skip?: boolean }) =>
       useSubscriptionTransportRecovery(
-        PantryEventsDocument,
+        FeedPokesDocument,
         { error: props.error, restart: props.restart },
         props.skip ?? false,
       ),
@@ -228,7 +228,7 @@ describe('useSubscriptionTransportRecovery', () => {
     expect(errorService.reportError).toHaveBeenCalledTimes(1);
     expect(errorService.reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining(operationNameOf(PantryEventsDocument)),
+        message: expect.stringContaining(operationNameOf(FeedPokesDocument)),
       }),
       expect.objectContaining({
         operation: 'subscriptionTransportRecoveryExhausted',

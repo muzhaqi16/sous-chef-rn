@@ -1,10 +1,10 @@
 import type { ApolloCache } from '@apollo/client';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import {
-  GetUserSettingsDocument,
   UpdateUserPreferencesDocument,
   type UpdateUserPreferencesMutationVariables,
 } from '#operations/auth/user.generated';
+import { heldAccountRow } from '#entities/user/accountRow';
 import { useStore } from '#store';
 import {
   mirroredFrom,
@@ -17,12 +17,12 @@ import {
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
 import type { LocalWriteSend } from '#apollo/pendingWrites/pendingWrites';
-import { snapshotFields } from '#apollo/utils/localFirstFields';
+import { snapshotFields } from '#utils/snapshotFields';
 import { useTranslation } from '#i18n';
 import { updateUserPreferencesWrite } from '#apollo/pendingWrites/sharedWrites';
 
 /**
- * The one writer of the account's settings: applied to the cache and the
+ * The one writer of the account's settings: shown on the account's row and the
  * store's mirror at once, replayed when the API is reachable, and put back
  * only when the server refuses it, where no later change has replaced it.
  * Module scope so the timezone effect's dependency never re-arms it. True when
@@ -41,10 +41,8 @@ export async function applyAccountSettings({
   ) => Promise<{ data?: unknown; error?: unknown }>;
   settle: WriteSettle;
 }): Promise<boolean> {
-  const settings = cache.readQuery({
-    query: GetUserSettingsDocument,
-    optimistic: true,
-  })?.me?.settings;
+  const userId = useStore.getState().user?.id;
+  const settings = userId ? heldAccountRow(userId)?.settings : null;
   // The store's mirror is no cached row, so its refusal is put back here.
   const previous = snapshotFields<SettingValues>(
     settings ?? mirroredFrom(useStore.getState()),
@@ -58,12 +56,7 @@ export async function applyAccountSettings({
     { input: settingsInput(updates) },
     mutate,
     settle,
-    {
-      entity: settings
-        ? { __typename: 'UserSettings', id: settings.id }
-        : undefined,
-      fields: updates,
-    },
+    { userId, fields: updates },
   );
   const landed = settled.status !== 'failed';
   if (!landed) {

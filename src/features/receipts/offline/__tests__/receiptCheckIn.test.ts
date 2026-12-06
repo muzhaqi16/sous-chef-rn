@@ -36,7 +36,10 @@ describe('a queued check-in', () => {
         {
           index: 2,
           success: false,
-          failure: { code: 'VALIDATION_FAILED' },
+          failure: {
+            code: 'VALIDATION_FAILED',
+            issues: [{ path: 'totalPaid', message: 'Must be positive' }],
+          },
           pantryItem: null,
         },
       ],
@@ -72,6 +75,7 @@ describe('a queued check-in', () => {
     const draft = useReceiptDraftStore.getState().draft;
     expect(draft?.added).toEqual([0]);
     expect(draft?.failed).toEqual({ 2: 'VALIDATION_FAILED' });
+    expect(draft?.failedOn).toEqual({ 2: 'totalPaid' });
     expect(draft?.checkIn?.state).toBe('idle');
   });
 
@@ -143,14 +147,15 @@ describe('a queued check-in', () => {
     useReceiptDraftStore.getState().markAdded([0, 1, 2, 3]);
     useReceiptDraftStore.getState().setCheckInState('queued');
 
-    refuseReceiptCheckIn(cache, { input: queuedInput() });
+    refuseReceiptCheckIn({ input: queuedInput() });
     const once = useReceiptDraftStore.getState().draft;
-    refuseReceiptCheckIn(cache, { input: queuedInput() });
+    refuseReceiptCheckIn({ input: queuedInput() });
 
     expect(once?.added).toEqual([]);
     expect(once?.failed).toEqual({ 0: null, 1: null, 2: null, 3: null });
     expect(once?.checkIn?.state).toBe('idle');
     expect(useReceiptDraftStore.getState().draft).toEqual(once);
+    expect(forgetReceipt).not.toHaveBeenCalled();
   });
 
   it('leaves a receipt holding another check-in alone when one is refused for good', () => {
@@ -158,7 +163,7 @@ describe('a queued check-in', () => {
     useReceiptDraftStore.getState().setCheckInState('sending');
     const before = useReceiptDraftStore.getState().draft;
 
-    refuseReceiptCheckIn(cache, {
+    refuseReceiptCheckIn({
       input: { ...INPUT, id: 'an-older-check-in' },
     });
 

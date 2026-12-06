@@ -8,7 +8,8 @@ export interface StorageLocationOption {
   type: StorageType;
   isDefault: boolean;
   temperature?: StorageState | null;
-  parentLocation?: { id: string; name: string } | null;
+  parentLocation?: { id: string } | null;
+  parentName?: string | null;
 }
 
 interface UseStorageLocationAutocompleteOptions {
@@ -28,7 +29,7 @@ export function useStorageLocationAutocomplete({
     return filterByTerm(storageLocations, searchTerm, [
       l => l.name,
       l => l.type,
-      l => l.parentLocation?.name,
+      l => l.parentName,
     ]);
   })();
 

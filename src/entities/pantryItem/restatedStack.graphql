@@ -1,26 +1,32 @@
-# What a write that restates a stack's batches returns for its detail screen:
-# the batch page `writeRestatedBatches` writes over GetPantryItemBatches, and
-# the usage summary's first page, which normalizes onto the stack.
-fragment writeRestatedBatches_page on PantryItemBatchConnection {
-  totalCount
-  pageInfo {
-    hasNextPage
-    endCursor
-  }
-  edges {
-    node {
-      id
-      ...PantryItemBatchFragment
+# What a write that restates a stack's batches returns: its batches, at the
+# page size the write asks for.
+fragment restatedStack_batches on PantryItem {
+  version
+  id
+  batchesConnection(first: $batchesFirst) {
+    totalCount
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    edges {
+      node {
+        id
+        ...PantryItemBatchReaders
+      }
     }
   }
 }
 
-# The detail's selection of the field (`PantryItemDetail.graphql`): a node
+# The detail's selection of the field (`usePantryItemDetailData.graphql`): a node
 # short a field it reads leaves the detail's read incomplete.
 fragment restatedStack_usage on PantryItem {
   version
   id
-  usageRecordsConnection(first: 5, orderBy: { usedAt: DESC }) {
+  usageRecordsConnection(
+    first: 5
+    orderBy: [{ field: USED_AT, direction: DESC }]
+  ) {
     totalCount
     pageInfo {
       hasNextPage
@@ -43,10 +49,9 @@ fragment restatedStack_usage on PantryItem {
         purpose
         adjustmentReason
         adjustmentKind
-        totalCost
-        currency {
-          id
-          code
+        totalCost {
+          amount
+          currencyCode
         }
       }
     }

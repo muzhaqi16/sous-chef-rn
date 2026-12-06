@@ -1,15 +1,11 @@
 import type { InMemoryCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
-import {
-  renderHookWithApollo,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { GetHomesDocument } from '#operations/home/home.generated';
-import {
-  homesData,
-  type HomeFixture,
-} from '../../../../../__tests__/helpers/fixtures/homeFixtures';
+import type { HomeFixture } from '#/test-utils/fixtures/homeFixtures';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useCurrentPantry } from '../useCurrentPantry';
 
 const mockStoreState = {
@@ -23,6 +19,7 @@ const mockStoreState = {
 jest.mock('#store/useAppStore', () => ({
   useAppStore: <T>(selector: (state: typeof mockStoreState) => T): T =>
     selector(mockStoreState),
+  useUserId: () => 'user-1',
   useSelectedHomeId: jest.fn(() => mockStoreState.selectedHomeId),
   usePantryState: jest.fn(() => ({
     selectedPantryId: mockStoreState.selectedPantryId,
@@ -30,6 +27,8 @@ jest.mock('#store/useAppStore', () => ({
   })),
   useIsHomeSelectionReady: jest.fn(() => mockStoreState.isHomeSelectionReady),
 }));
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -46,18 +45,15 @@ beforeEach(() => {
   mockStoreState.isHomeSelectionReady = false;
 });
 
-/**
- * Build a cache pre-populated with GetHomes data in the actual production
- * Connection-shape selection (HomeListFragment). Production code's
- * `normalizeHome` then converts the connections into flat arrays.
- */
+/** The homes and their pantries, held as the feed lands them. */
 function cacheWithHomes(homes: HomeFixture[]): InMemoryCache {
-  const cache = makeCache();
-  seedQuery(cache, {
-    query: GetHomesDocument,
-    data: homesData(homes),
-  });
-  return cache;
+  holdHomes(homes.map(({ id, name }) => ({ id, name: name ?? `Home ${id}` })));
+  for (const home of homes) {
+    for (const pantry of home.pantries ?? []) {
+      landPantry({ ...pantry, homeId: home.id });
+    }
+  }
+  return makeCache();
 }
 
 function emptyCache(): InMemoryCache {

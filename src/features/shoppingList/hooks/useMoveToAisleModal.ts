@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { useFragment } from '@apollo/client/react';
 import { StoreDepartment } from '#graphql/generated/schemaTypes';
 import { knownDepartment } from '#features/shoppingList/utils/aisles';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
 import { useTranslation } from '#i18n';
-import { UseMoveToAisleModal_ItemFragmentDoc } from './useMoveToAisleModal.generated';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
+import { useListLine } from '#features/shoppingList/offline/useListLine';
 
 /** The line the aisle picker is open for. */
 export interface AisleLine {
@@ -29,12 +28,7 @@ export function useMoveToAisleModal() {
     }),
   });
 
-  const { data, complete } = useFragment({
-    fragment: UseMoveToAisleModal_ItemFragmentDoc,
-    fragmentName: 'useMoveToAisleModal_item',
-    from: lineId ? { __typename: 'ShoppingListItem', id: lineId } : null,
-  });
-  const current = lineId && complete ? data : null;
+  const current = useListLine(lineId);
 
   const close = () => setLineId(null);
 

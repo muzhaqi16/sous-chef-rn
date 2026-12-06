@@ -1,60 +1,35 @@
-'use no memo';
-
 import React from 'react';
 import { userEvent } from '@testing-library/react-native';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
+import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { leftoversLunch } from '#/test-utils/fixtures/mealPlanFixtures';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import {
-  MealPlanItemCard_ItemFragmentDoc,
-  type MealPlanItemCard_ItemFragment,
-} from '#features/mealPlan/ui/MealPlanItemCard.generated';
-import {
-  renderWithApollo,
-  seedCache,
-  toFragmentRef,
-} from '#/test-utils/apolloMockProvider';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 
 jest.mock('#components/atoms/CachedImage', () => ({
   CachedImage: () => null,
 }));
 
-const makeItem = (
-  overrides: Partial<MealPlanItemCard_ItemFragment> = {},
-): MealPlanItemCard_ItemFragment => ({
-  __typename: 'MealPlanItem',
-  version: 1,
-  id: 'mp1',
-  isCompleted: false,
-  customMealName: 'Pasta Night',
-  recipe: null,
-  servings: 4,
-  calories: 500,
-  usedPantryItems: [],
-  ...overrides,
-});
+const makeItem = (overrides: Partial<MealPlanItemRow> = {}): MealPlanItemRow =>
+  leftoversLunch({
+    id: 'mp1',
+    customMealName: 'Pasta Night',
+    servings: 4,
+    calories: 500,
+    ...overrides,
+  });
 
-/** A strict cell: the item is read from the cache, the prop is its key. */
 const renderCard = (
-  item: MealPlanItemCard_ItemFragment,
-  props: Omit<
-    React.ComponentProps<typeof MealPlanItemCard>,
-    'item' | 'position'
-  > = {},
-) =>
-  renderWithApollo(
-    <MealPlanItemCard
-      item={toFragmentRef<typeof MealPlanItemCard_ItemFragmentDoc>(item)}
-      {...props}
-    />,
-    {
-      cache: seedCache([
-        {
-          data: item,
-          fragment: MealPlanItemCard_ItemFragmentDoc,
-          fragmentName: 'MealPlanItemCard_item',
-        },
-      ]),
-    },
-  );
+  item: MealPlanItemRow,
+  props: Omit<React.ComponentProps<typeof MealPlanItemCard>, 'item'> = {},
+) => renderWithApollo(<MealPlanItemCard item={item} {...props} />);
+
+beforeEach(() => openReplicaForSeeds());
+afterEach(() => dropReplicaForSeeds());
 
 describe('MealPlanItemCard', () => {
   const onToggleCompleted = jest.fn();
@@ -65,15 +40,17 @@ describe('MealPlanItemCard', () => {
   });
 
   it('renders recipe name when recipe exists', () => {
-    const item = makeItem({
-      recipe: {
-        __typename: 'Recipe',
-        version: 1,
+    landRecipes([
+      recipeRow({
         id: 'r1',
         name: 'Spaghetti Bolognese',
-        imageUrl: null,
+        servings: 4,
         totalTimeMinutes: 30,
-      },
+      }),
+    ]);
+    const item = makeItem({
+      customMealName: null,
+      recipe: { __typename: 'Recipe', version: 1, id: 'r1' },
     });
     const { getByText } = renderCard(item, { onToggleCompleted });
     expect(getByText('Spaghetti Bolognese')).toBeTruthy();

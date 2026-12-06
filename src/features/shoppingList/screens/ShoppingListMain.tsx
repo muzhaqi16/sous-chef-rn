@@ -17,6 +17,7 @@ import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle'
 
 import { ShoppingListMainContent } from '#features/shoppingList/components/ShoppingListMainContent';
 import { Screen } from '#components/templates/Screen';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 
 /**
@@ -123,11 +124,19 @@ const ShoppingListMainFallback: React.FC = () => {
 };
 
 // Screen-level error boundary prevents full app reset on mutation failures
-export const ShoppingListMain: React.FC = () => (
-  <ShoppingListErrorBoundary>
-    <DeferredScreen
-      fallback={<ShoppingListMainFallback />}
-      component={ShoppingListMainInner}
-    />
-  </ShoppingListErrorBoundary>
-);
+export const ShoppingListMain: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <ShoppingListErrorBoundary>
+      <HeldDataGate
+        header={{ variant: 'tab', title: t('labels.shoppingList') }}
+        testID={shoppingListTestIDs.screen}
+      >
+        <DeferredScreen
+          fallback={<ShoppingListMainFallback />}
+          component={ShoppingListMainInner}
+        />
+      </HeldDataGate>
+    </ShoppingListErrorBoundary>
+  );
+};

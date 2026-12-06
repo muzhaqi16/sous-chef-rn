@@ -11,20 +11,18 @@ import { isVersionConflictCode } from '#utils/errors/versionConflict';
 import { errorService } from '#services/errorService';
 import { useTranslation } from '#i18n';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { writeRestatedBatches } from '#entities/pantryItem/restatedStack';
-import { appliedPayload } from '#utils/errors/mutationPayload';
 import {
   ChangePantryItemUnitDocument,
   PreviewPantryItemUnitChangeDocument,
   type PreviewPantryItemUnitChangeQuery,
 } from './usePantryUnitChange.generated';
-import { todayKey } from '#utils/dateUtils';
 
 export type UnitChangePreview =
   PreviewPantryItemUnitChangeQuery['previewPantryItemUnitChange'];
 
 export interface UnitChangeRequest {
-  pantryItemId: string;
+  /** The stack. */
+  id: string;
   unitId: string;
   resolution?: PantryUnitChangeResolution;
   /** What the stack holds in the new unit; read with RECOUNT or no route. */
@@ -47,17 +45,7 @@ export function usePantryUnitChange() {
   const { t } = useTranslation();
   const client = useApolloClient();
   const isApiUnavailable = useIsApiUnavailable();
-  const [changeMutation] = useMutation(ChangePantryItemUnitDocument, {
-    update(cache, { data }, { variables }) {
-      const changed = appliedPayload(data);
-      if (!changed || !variables) return;
-      writeRestatedBatches(
-        cache,
-        variables.input.pantryItemId,
-        changed.batchesConnection,
-      );
-    },
-  });
+  const [changeMutation] = useMutation(ChangePantryItemUnitDocument);
 
   const preview = async (
     request: UnitChangeRequest,
@@ -85,8 +73,7 @@ export function usePantryUnitChange() {
     request: UnitChangeRequest & { version: number },
   ): Promise<ChangeOutcome> => {
     const settled = await settleMutation(
-      () =>
-        changeMutation({ variables: { input: request, today: todayKey() } }),
+      () => changeMutation({ variables: { input: request } }),
       {
         document: ChangePantryItemUnitDocument,
         fallback: t('unitChange.failed'),

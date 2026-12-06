@@ -1,5 +1,8 @@
 import type { ReplayPreparer } from '#apollo/offlineQueue/replayPreparation';
-import { readVersion } from '#apollo/utils/entityWriteChain';
+import { eq } from 'drizzle-orm';
+import { mealPlanItemRows } from '#entities/mealPlan/mealPlanRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { isRecord } from '#utils/isRecord';
 
 /**
@@ -8,19 +11,23 @@ import { isRecord } from '#utils/isRecord';
  * refuses on its own once another cook took it, so another member's edit to
  * the meal since never strands it.
  */
-export const withCurrentMealVersion: ReplayPreparer = (mutation, { cache }) => {
+export const withCurrentMealVersion: ReplayPreparer = mutation => {
   const { variables } = mutation;
   const input: unknown = variables.input;
   if (!isRecord(input) || typeof input.mealPlanItemId !== 'string') {
     return Promise.resolve(variables);
   }
-  const version = readVersion(cache, {
-    __typename: 'MealPlanItem',
-    id: input.mealPlanItemId,
-  });
+  const store = heldReplica();
+  const meal = store
+    ? rowDb(store)
+        .select({ version: mealPlanItemRows.version })
+        .from(mealPlanItemRows)
+        .where(eq(mealPlanItemRows.id, input.mealPlanItemId))
+        .get()
+    : undefined;
   return Promise.resolve(
-    version === undefined
-      ? variables
-      : { ...variables, input: { ...input, mealPlanItemVersion: version } },
+    meal
+      ? { ...variables, input: { ...input, mealPlanItemVersion: meal.version } }
+      : variables,
   );
 };

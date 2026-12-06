@@ -15,35 +15,9 @@ fragment LoginUser on User {
   onBoarded
   createdAt
   defaultHomeId
-  defaultHome {
-    version
-    id
-    name
-    isDefault
-    # An argument, so it shares the one stored list GetHomes keeps.
-    pantriesConnection(first: 20) {
-      edges {
-        node {
-          version
-          id
-          isDefault
-        }
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-    }
-  }
-  # The CURRENT user's profile is written here with the SAME shape
-  # `GetUserProfile` reads. `returnPartialData` is false, so one missing field
-  # makes that whole read incomplete and the Profile screen falls back to its
-  # skeleton until the network answers — the shipped bug this shape fixes.
-  # `authSlice.setAuth` also reads firstName/lastName off this payload, which
-  # the three-field version never carried. Kept inline rather than behind a
-  # shared fragment because `dataMasking` is on and these consumers read the
-  # fields directly; `__tests__/apollo/userProfileCompleteness.test.ts` is what
-  # holds the four copies together.
+  # `authSlice.setAuth` reads the name and avatar off this payload before any
+  # screen paints. Inline because `dataMasking` is on and it reads the fields
+  # directly.
   profile {
     id
     firstName

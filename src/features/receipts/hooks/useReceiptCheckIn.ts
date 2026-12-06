@@ -6,7 +6,6 @@ import {
   type ReceiptCheckInLineInput,
 } from '#graphql/generated/schemaTypes';
 import type { ShoppingListItemNode } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
-import type { NewUsualStore } from '#entities/store/usualStores';
 import { localIntakeRow } from '#entities/pantryItem/localIntake';
 import { localMoveRow } from '#entities/shoppingList/localMove';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
@@ -19,7 +18,11 @@ import { Telemetry } from '#services/telemetry';
 import { useTranslation } from '#i18n';
 import { useReceiptDraftActions } from '../store/receiptDraftStore';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
-import type { CheckInInputs, LocalCheckInLine } from '../offline/localWrites';
+import type {
+  CheckInInputs,
+  LocalCheckInLine,
+  NewUsualStore,
+} from '../offline/localWrites';
 import {
   receiptLineOutcomes,
   settleReceiptCheckIn,
@@ -46,7 +49,8 @@ export interface CheckInLineToSend {
 
 /**
  * What every line was bought on, sent as given: the caller leaves out a field
- * it has no value for.
+ * it has no value for. Its amounts and its lines' are in the receipt's one
+ * currency.
  */
 export interface ReceiptToCheckIn
   extends Pick<
@@ -59,7 +63,6 @@ export interface ReceiptToCheckIn
     | 'merchant'
     | 'merchantHeader'
     | 'orderDiscount'
-    | 'currency'
   > {
   /** One per send: a receipt over the API's cap goes as several. */
   checkInIds: readonly string[];
@@ -247,7 +250,7 @@ export function useReceiptCheckIn(listId: string | undefined) {
       lines: localLines(receipt.pantryId, lines),
       now: new Date().toISOString(),
     };
-    const settled = createCheckIn.send({ input, today }, inputs, {
+    const settled = createCheckIn.send({ input }, inputs, {
       ready: async (write, amend) => {
         const placed = await turn;
         if (!placed) return null;

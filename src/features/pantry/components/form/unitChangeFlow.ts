@@ -51,7 +51,7 @@ export function unitChangeMode(preview: UnitChangePreview): UnitChangeMode {
 export type UnitChangeField = 'unit' | 'quantityInput' | 'netWeight';
 
 type PackageSize = NonNullable<UnitChangeRequest['packageSize']>;
-type ChangeRequest = Omit<UnitChangeRequest, 'pantryItemId'>;
+type ChangeRequest = Omit<UnitChangeRequest, 'id'>;
 
 export interface UnitChangeDeps {
   preview: (request: ChangeRequest) => Promise<PreviewOutcome>;

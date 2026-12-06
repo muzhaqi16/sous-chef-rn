@@ -2,15 +2,11 @@
 // denominated, so it is denominated from the device, once, and only when the
 // write is known to have landed.
 //
-// `errorPolicy: 'all'` is global, so a refused `updateSettings` RESOLVES.
-// Latching the "applied" flag before reading that outcome leaves the account
+// A refused `updateSettings` answers an error member rather than failing, so
+// latching the "applied" flag before reading that outcome leaves the account
 // showing a currency the server never recorded, with every cost it takes
 // denominated in the one it did — and no second attempt, ever.
 
-const mockMutate = jest.fn();
-// `unmaskAuthPayload` reads the LoginUser back out of the cache the mutation
-// just wrote, so the double has to answer that read for the login to complete.
-const mockReadFragment = jest.fn();
 jest.mock('#apollo/client', () => ({
   restorePersistedCache: jest.fn(),
   flushCachePersistence: jest.fn(),
@@ -61,16 +57,45 @@ jest.mock('#native/storage/keychain', () => ({
   getBiometricCapability: jest.fn().mockResolvedValue({ isAvailable: false }),
 }));
 
+import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
+import { makeCache } from '#apollo/cache';
 import { registerApolloClient } from '#apollo/clientRegistry';
-import type { ApolloClient } from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { authService } from '#services/authService';
-import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
+import { heldAccountRow } from '#entities/user/accountRow';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 
-// The client the code under test reads from the registry.
-registerApolloClient({
-  mutate: (...args: unknown[]) => mockMutate(...args),
-  cache: { readFragment: () => mockReadFragment() },
-} as unknown as ApolloClient);
+/** The answer the raw settings write gets; an Error fails its send. */
+let settingsAnswer: ApolloLink.Result | Error;
+/** The variables of each settings write sent. */
+const settingsWrites: unknown[] = [];
+
+// The client the code under test reads from the registry. The sign-in goes
+// through `mutate`, answered below; the settings write is sent raw, here.
+const client = new ApolloClient({
+  cache: makeCache(),
+  link: new ApolloLink(
+    operation =>
+      new Observable(observer => {
+        settingsWrites.push(operation.variables);
+        if (settingsAnswer instanceof Error) {
+          observer.error(settingsAnswer);
+          return;
+        }
+        observer.next(settingsAnswer);
+        observer.complete();
+      }),
+  ),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+const mockMutate = jest.spyOn(client, 'mutate');
+// `unmaskAuthPayload` reads the LoginUser back out of the cache the mutation
+// just wrote; with `mutate` answered here, nothing wrote it, so this answers.
+const mockReadFragment = jest.spyOn(client.cache, 'readFragment');
+registerApolloClient(client);
 
 /** An account's settings row; `null` until its first settings write. */
 type Settings = { preferredCurrency: string } | null;
@@ -96,8 +121,10 @@ const loginOk = (settings: Settings) => ({
   data: {
     login: {
       __typename: 'AuthPayload',
-      accessToken: 'access',
-      refreshToken: 'refresh',
+      session: {
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      },
       user: user(settings),
     },
   },
@@ -105,41 +132,44 @@ const loginOk = (settings: Settings) => ({
 
 const signIn = async (
   settings: Settings,
-  updateResult: object,
-  updateThrows?: Error,
+  answer: ApolloLink.Result | Error,
 ) => {
   mockReadFragment.mockReturnValue(user(settings));
   mockMutate.mockResolvedValueOnce(loginOk(settings));
-  if (updateThrows) {
-    mockMutate.mockRejectedValueOnce(updateThrows);
-  } else {
-    mockMutate.mockResolvedValueOnce(updateResult);
-  }
+  settingsAnswer = answer;
   await authService.login({ email: 'ada@example.com', password: 'pw-12345' });
   // The write is fired without being awaited by `handleLogin`.
   await new Promise(resolve => setImmediate(resolve));
 };
 
 const accepted = {
-  data: { updateSettings: { __typename: 'UpdateSettingsPayload' } },
+  data: {
+    updateSettings: {
+      __typename: 'UpdateSettingsPayload',
+      userSettings: {
+        __typename: 'UserSettings',
+        id: 'settings-1',
+        user: user(settingsStating('EUR')),
+      },
+    },
+  },
 };
 const refused = {
   data: {
-    updateSettings: { __typename: 'ValidationError', code: 'BAD', field: 'x' },
+    updateSettings: {
+      __typename: 'ValidationError',
+      code: 'BAD',
+      issues: [{ path: 'x' }],
+    },
   },
 };
-
-/** The settings writes sent, apart from the login that precedes them. */
-const settingsWrites = () =>
-  mockMutate.mock.calls
-    .map(([options]) => options)
-    .filter(options => options.mutation === UpdateUserPreferencesDocument);
 
 beforeEach(() => {
   jest.clearAllMocks();
   // `clearAllMocks` leaves queued `mockResolvedValueOnce` values in place, and
   // a case where the update never fires leaves one behind for the next login.
   mockMutate.mockReset();
+  settingsWrites.length = 0;
   mockStore.preferredCurrency = 'USD';
   mockStore.navState = {};
   mockDeviceRegionCurrency.mockReturnValue('EUR');
@@ -150,13 +180,10 @@ describe('the region currency default', () => {
     await signIn(null, accepted);
 
     expect(mockStore.setPreferredCurrency).toHaveBeenCalledWith('EUR');
-    // The settings' own currency, and sent as is: no `localFirst` context, so
-    // it is never queued behind a currency the account does not hold.
-    expect(settingsWrites()).toEqual([
-      {
-        mutation: UpdateUserPreferencesDocument,
-        variables: { input: { regional: { preferredCurrency: 'EUR' } } },
-      },
+    // The settings' own currency, sent raw: never queued behind a currency
+    // the account does not hold.
+    expect(settingsWrites).toEqual([
+      { input: { regional: { preferredCurrency: 'EUR' } } },
     ]);
     expect(mockStore.navState.currencyDefaultApplied).toBe(true);
     // The persisted record follows the mirror, so the next launch keeps it.
@@ -164,6 +191,14 @@ describe('the region currency default', () => {
     expect(mockStore.updateUser).toHaveBeenCalledWith({
       preferredCurrency: 'EUR',
     });
+  });
+
+  it("lands the answer's account row, so the settings read it", async () => {
+    openReplicaForSeeds();
+    await signIn(null, accepted);
+
+    expect(heldAccountRow('u1')?.settings?.preferredCurrency).toBe('EUR');
+    dropReplicaForSeeds();
   });
 
   it.each(['USD', 'GBP'])(
@@ -174,7 +209,7 @@ describe('the region currency default', () => {
       await signIn(settingsStating(stated), accepted);
 
       expect(mockStore.setPreferredCurrency).not.toHaveBeenCalled();
-      expect(settingsWrites()).toEqual([]);
+      expect(settingsWrites).toEqual([]);
       expect(mockStore.navState.currencyDefaultApplied).toBeUndefined();
       expect(mockStore.updateUser).not.toHaveBeenCalled();
     },
@@ -183,7 +218,7 @@ describe('the region currency default', () => {
   it('reverts and stays unapplied when the write is refused', async () => {
     await signIn(null, refused);
 
-    expect(settingsWrites()).toHaveLength(1);
+    expect(settingsWrites).toHaveLength(1);
     expect(mockStore.setPreferredCurrency).toHaveBeenLastCalledWith('USD');
     expect(mockStore.preferredCurrency).toBe('USD');
     expect(mockStore.navState.currencyDefaultApplied).toBeUndefined();
@@ -191,12 +226,11 @@ describe('the region currency default', () => {
   });
 
   it('reverts and stays unapplied when the write cannot be sent', async () => {
-    // `errorPolicy: 'all'` makes a REFUSAL resolve, but a transport failure
-    // still throws — and offline is the state this runs in most often. An
-    // unreverted local value shows a currency the server never recorded.
-    await signIn(null, accepted, new Error('Network request failed'));
+    // Offline is the state this runs in most often. An unreverted local value
+    // shows a currency the server never recorded.
+    await signIn(null, new Error('Network request failed'));
 
-    expect(settingsWrites()).toHaveLength(1);
+    expect(settingsWrites).toHaveLength(1);
     expect(mockStore.setPreferredCurrency).toHaveBeenLastCalledWith('USD');
     expect(mockStore.preferredCurrency).toBe('USD');
     expect(mockStore.navState.currencyDefaultApplied).toBeUndefined();
@@ -209,7 +243,7 @@ describe('the region currency default', () => {
     await signIn(null, accepted);
 
     expect(mockStore.setPreferredCurrency).not.toHaveBeenCalled();
-    expect(settingsWrites()).toEqual([]);
+    expect(settingsWrites).toEqual([]);
     expect(mockStore.updateUser).not.toHaveBeenCalled();
   });
 
@@ -219,7 +253,7 @@ describe('the region currency default', () => {
     await signIn(null, accepted);
 
     expect(mockStore.setPreferredCurrency).not.toHaveBeenCalled();
-    expect(settingsWrites()).toEqual([]);
+    expect(settingsWrites).toEqual([]);
     expect(mockStore.updateUser).not.toHaveBeenCalled();
   });
 });

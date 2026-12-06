@@ -1,52 +1,4 @@
 # ============================================
-# QUERIES
-# ============================================
-
-query GetMealPlans(
-  $first: Int
-  $after: String
-  $filters: MealPlanFilters
-  $orderBy: MealPlanOrderBy
-) {
-  mealPlans(
-    first: $first
-    after: $after
-    filters: $filters
-    orderBy: $orderBy
-  ) {
-    edges {
-      node {
-        id
-        ...MealPlanDisplay
-      }
-      cursor
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
-  }
-}
-
-# `$mealsFirst` is the server's largest page, so a plan of up to 100 meals is
-# one request; `$mealsAfter` follows `endCursor` for a longer one.
-# `$ingredientsFirst` is the same page for each meal's recipe, which is the
-# most a recipe holds.
-
-# Event read-back. `MealPlanEvents` carries only the envelope plus the changed
-# entity's id — a subscription document is validated against depth 5, which no
-# fragment spread fits under. A plan that has just joined the overview needs the
-# canonical list-card shape, and this is where it comes from: an ordinary HTTP
-# query with the ordinary HTTP budget.
-query MealPlanForEvent($id: ID!) {
-  mealPlan(id: $id) {
-    id
-    ...MealPlanDisplay
-  }
-}
-
-# ============================================
 # MUTATIONS
 # ============================================
 
@@ -57,7 +9,6 @@ mutation CreateMealPlan($input: CreateMealPlanInput!) {
       mealPlan {
         id
         ...MealPlanReaders
-        ...MealPlanDisplay
       }
     }
     ... on Error {
@@ -70,7 +21,9 @@ mutation CreateMealPlan($input: CreateMealPlanInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -82,7 +35,6 @@ mutation UpdateMealPlan($input: UpdateMealPlanInput!) {
       mealPlan {
         id
         ...MealPlanReaders
-        ...MealPlanDisplay
       }
     }
     ... on Error {
@@ -95,7 +47,9 @@ mutation UpdateMealPlan($input: UpdateMealPlanInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -120,7 +74,9 @@ mutation DeleteMealPlan($input: DeleteMealPlanInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -132,8 +88,6 @@ mutation CreateMealPlanItem($input: CreateMealPlanItemInput!) {
       mealPlanItem {
         id
         ...MealPlanItemReaders
-        ...DailyMeals_item
-        ...MealPlanItemActions_item
       }
       mealPlan {
         id
@@ -150,7 +104,9 @@ mutation CreateMealPlanItem($input: CreateMealPlanItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -162,8 +118,6 @@ mutation UpdateMealPlanItem($input: UpdateMealPlanItemInput!) {
       mealPlanItem {
         id
         ...MealPlanItemReaders
-        ...DailyMeals_item
-        ...MealPlanItemActions_item
       }
       mealPlan {
         id
@@ -180,7 +134,9 @@ mutation UpdateMealPlanItem($input: UpdateMealPlanItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -209,65 +165,8 @@ mutation DeleteMealPlanItem($input: DeleteMealPlanItemInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
-    }
-  }
-}
-
-# ============================================
-# SUBSCRIPTIONS
-# ============================================
-
-# Consolidated meal-plan domain stream for one home. One subscription carries
-# plan, plan-item, template and template-item changes, discriminated by
-# `subtype`. Keeps the per-user concurrent-subscription count low (the server
-# caps it cluster-wide).
-#
-# Home-scoped by nature: a personal plan (`homeId: null`) has nobody to share
-# with, so it emits no events and needs none — the only device that can change
-# it is this one.
-#
-# Thin event: the envelope plus the identity of what changed, nothing more.
-# Subscription documents are validated against depth 5 / cost 500 rather than
-# the HTTP limits, because the server re-executes the document on every
-# published event for the life of the connection. An inline fragment counts as
-# a depth level (graphql-armor counts unflattened), so `node { ... on X { id } }`
-# is already depth 4 — a fragment spread inside a branch cannot fit.
-#
-# `updatedFields` is what lets the handler skip work rather than pay for it: an
-# event whose changed fields are all off-screen needs no read at all. When one
-# is needed, `MealPlanForEvent` / `GetMealPlan` / `GetMealTemplate` fetch the
-# entity over HTTP, where the budget is generous.
-# See `__tests__/graphql/documentLimits.test.ts` for the enforced bound.
-subscription MealPlanEvents($homeId: ID!) {
-  mealPlanEvents(homeId: $homeId) {
-    subtype
-    mutation
-    homeId
-    mealPlanId
-    templateId
-    updatedFields
-    # The device that made the change — the server echoes back the
-    # `x-device-id` the mutation carried. Suppressing on this rather than on
-    # `actorUserId` is what lets the same user's second device keep updating.
-    originatorClientId
-    actorUserId
-    timestamp
-    node {
-      __typename
-      ... on MealPlan {
-        version
-        id
-      }
-      ... on MealPlanItem {
-        version
-        id
-      }
-      ... on MealTemplate {
-        id
-      }
-      ... on MealTemplateItem {
-        id
+      issues {
+        path
       }
     }
   }

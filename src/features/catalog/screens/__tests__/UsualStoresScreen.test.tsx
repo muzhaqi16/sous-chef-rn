@@ -1,17 +1,22 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { createLocalWritePrecedenceLink } from '#apollo/links/localWritePrecedenceLink';
 import { useStore } from '#store';
 import { toastService } from '#services/toastService';
 import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import {
-  writeUsualStores,
-  type UsualStoreEntry,
-} from '#entities/store/usualStores';
-import { UsualStoresDocument } from '#entities/store/usualStores.generated';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
+  holdStoreScopes,
+  landStores,
+  namedStore,
+  signInStoreOwner,
+  usualStoreRow,
+} from '#/test-utils/fixtures/storeFixtures';
+import type { UsualStore_RowFragment } from '#entities/store/store.generated';
+import { UsualStoreSource } from '#graphql/generated/schemaTypes';
 import {
   AddUsualStoreDocument,
   RemoveUsualStoreDocument,
@@ -28,23 +33,27 @@ const mockSuccess = toastService.success as jest.Mock;
 const entry = (
   storeId: string,
   name: string,
-  over: Partial<UsualStoreEntry> = {},
-): UsualStoreEntry => ({
-  __typename: 'UsualStore',
-  id: `home-1:${storeId}`,
-  addedVia: UsualStoreSource.Receipt,
-  pinned: false,
-  compared: true,
-  lastUsedAt: '2026-10-20T12:00:00.000Z',
-  store: { __typename: 'Store', id: storeId, name, address: null, chain: null },
-  chain: null,
-  ...over,
-});
+  over: Parameters<typeof usualStoreRow>[1] = {},
+) =>
+  usualStoreRow(namedStore(storeId, name), {
+    addedVia: UsualStoreSource.Receipt,
+    lastUsedAt: '2026-10-20T12:00:00.000Z',
+    ...over,
+  });
 
 const banksville = entry('s1', 'Giant Eagle Banksville');
 const marketDistrict = entry('s2', 'Giant Eagle Market District', {
   lastUsedAt: '2026-10-10T12:00:00.000Z',
 });
+
+/** An answer's list, as the API states it: every row whole. */
+const listed = (...rows: ReturnType<typeof entry>[]) =>
+  rows.map(
+    (row): UsualStore_RowFragment => ({
+      __typename: 'UsualStore',
+      ...row,
+    }),
+  );
 
 const route = {
   key: 'UsualStores',
@@ -52,64 +61,73 @@ const route = {
   params: { homeId: 'home-1' },
 };
 
+/** The screen over the household's held usual stores, its scope read in full. */
 const renderScreen = (
   mocks: ReturnType<typeof recordMock>['mock'][],
-  cached: UsualStoreEntry[] | null = [banksville, marketDistrict],
+  held: ReturnType<typeof entry>[] = [banksville, marketDistrict],
 ) => {
-  const cache = makeCache();
-  if (cached) writeUsualStores(cache, 'home-1', cached);
+  landStores({ usualStores: held });
+  holdStoreScopes();
   return renderWithApollo(<UsualStoresScreen route={route} />, {
-    cache,
     operationMocks: mocks,
-    // As in production: a read in flight never undoes the screen's writes.
-    links: [createLocalWritePrecedenceLink()],
   });
 };
 
-const answering = (usualStores: UsualStoreEntry[]) =>
-  recordMock(UsualStoresDocument, { data: { usualStores } });
-
 const rowOf = (name: string) => screen.getByLabelText(new RegExp(`^${name}`));
+
+const pinOf = (key: string) =>
+  screen.getByTestId(catalogTestIDs.usualStorePin(key));
 
 beforeEach(() => {
   jest.useFakeTimers();
+  // The 90-day window reads the clock: the fixtures' uses are weeks before it.
+  jest.setSystemTime(new Date('2026-11-02T12:00:00.000Z'));
+  jest.clearAllMocks();
+  openReplicaForSeeds();
+  signInStoreOwner();
 });
 
 afterEach(() => {
   jest.useRealTimers();
-});
-
-beforeEach(() => {
-  jest.clearAllMocks();
+  dropReplicaForSeeds();
 });
 
 describe('UsualStoresScreen', () => {
-  // The screen reads cache-and-network, so each open shows the server's list.
-  it('shows a store another member added once the server answers', async () => {
-    const aldi = entry('s3', 'ALDI Wilkinsburg', {
-      addedVia: UsualStoreSource.Picked,
-    });
-    renderScreen([answering([banksville, marketDistrict, aldi]).mock]);
-
+  it('shows a store another member added once the feed lands it', async () => {
+    renderScreen([]);
     await drainTimers();
     expect(screen.getByText('Giant Eagle Banksville')).toBeTruthy();
-    await drainTimers();
+
+    act(() => {
+      landStores({
+        usualStores: [
+          entry('s3', 'ALDI Wilkinsburg', {
+            addedVia: UsualStoreSource.Picked,
+          }),
+        ],
+      });
+    });
+
     expect(screen.getByText('ALDI Wilkinsburg')).toBeTruthy();
     expect(screen.getByText(/Added by your household/)).toBeTruthy();
   });
 
   it('says how each store came and when it was last used', async () => {
-    renderScreen([answering([banksville]).mock]);
+    renderScreen([], [banksville]);
 
     await drainTimers();
     expect(screen.getByText('From a receipt · Last used Oct 20')).toBeTruthy();
   });
 
   it('marks a store unused for 90 days as not compared', async () => {
-    renderScreen([
-      answering([entry('s1', 'Giant Eagle Banksville', { compared: false })])
-        .mock,
-    ]);
+    renderScreen(
+      [],
+      [
+        entry('s1', 'Giant Eagle Banksville', {
+          lastUsedAt: '2026-07-01T12:00:00.000Z',
+        }),
+      ],
+    );
 
     await drainTimers();
     expect(screen.getByText('Not compared: unused for 90 days')).toBeTruthy();
@@ -120,18 +138,17 @@ describe('UsualStoresScreen', () => {
       data: {
         updateUsualStore: {
           __typename: 'UpdateUsualStorePayload',
-          usualStores: [{ ...marketDistrict, pinned: true }, banksville],
+          usualStores: listed({ ...marketDistrict, pinned: true }, banksville),
         },
       },
     });
-    renderScreen([answering([banksville, marketDistrict]).mock, pin.mock]);
+    renderScreen([pin.mock]);
     await drainTimers();
     expect(screen.getByText('Giant Eagle Market District')).toBeTruthy();
 
-    fireEvent.press(
-      screen.getByTestId(catalogTestIDs.usualStorePin('store:s2')),
-    );
+    fireEvent.press(pinOf('store:s2'));
 
+    expect(screen.getByText('Pinned')).toBeTruthy();
     await drainTimers();
     expect(screen.getByText('Pinned')).toBeTruthy();
     expect(pin.fired).toEqual([
@@ -139,48 +156,40 @@ describe('UsualStoresScreen', () => {
     ]);
   });
 
-  it('keeps a pin made while the list is refreshing, and one more tap unpins it', async () => {
-    const refresh = recordMock(UsualStoresDocument, {
-      data: { usualStores: [banksville, marketDistrict] },
-      held: true,
-      maxUsageCount: 1,
-    });
+  it('keeps a pin while the feed lands the store as it was, and one more tap unpins it', async () => {
     const pinTo = (pinned: boolean) =>
       recordMock(UpdateUsualStoreDocument, {
         match: vars => (vars.input as { pinned?: boolean }).pinned === pinned,
+        held: pinned,
         data: {
           updateUsualStore: {
             __typename: 'UpdateUsualStorePayload',
-            usualStores: [{ ...marketDistrict, pinned }, banksville],
+            usualStores: listed({ ...marketDistrict, pinned }, banksville),
           },
         },
       });
     const pin = pinTo(true);
     const unpin = pinTo(false);
-    renderScreen([refresh.mock, pin.mock, unpin.mock]);
+    renderScreen([pin.mock, unpin.mock]);
     await drainTimers();
-    expect(screen.getByText('Giant Eagle Market District')).toBeTruthy();
-    await drainTimers();
-    expect(refresh.fired).toHaveLength(1);
 
-    fireEvent.press(
-      screen.getByTestId(catalogTestIDs.usualStorePin('store:s2')),
-    );
-    // Short of the fence's limit, which a drain runs past and so commits.
-    await act(() => jest.advanceTimersByTimeAsync(1000));
+    fireEvent.press(pinOf('store:s2'));
+    await drainTimers();
+    expect(screen.getByText('Pinned')).toBeTruthy();
+
+    // The feed reads the store from before the pin reached the server.
+    act(() => {
+      landStores({ usualStores: [marketDistrict] });
+    });
     expect(screen.getByText('Pinned')).toBeTruthy();
 
     await act(async () => {
-      refresh.release();
+      pin.release();
     });
     await drainTimers();
-    // It lands under the pin, so nothing is asked again.
-    expect(refresh.fired).toHaveLength(1);
     expect(screen.getByText('Pinned')).toBeTruthy();
 
-    fireEvent.press(
-      screen.getByTestId(catalogTestIDs.usualStorePin('store:s2')),
-    );
+    fireEvent.press(pinOf('store:s2'));
     await drainTimers();
     expect(screen.queryByText('Pinned')).toBeNull();
     expect(pin.fired).toHaveLength(1);
@@ -194,7 +203,7 @@ describe('UsualStoresScreen', () => {
       data: {
         removeUsualStore: {
           __typename: 'RemoveUsualStorePayload',
-          usualStores: [{ id: banksville.id }],
+          usualStores: [{ __typename: 'UsualStore', id: banksville.id }],
         },
       },
     });
@@ -202,15 +211,11 @@ describe('UsualStoresScreen', () => {
       data: {
         addUsualStore: {
           __typename: 'AddUsualStorePayload',
-          usualStores: [banksville, marketDistrict],
+          usualStores: listed(banksville, marketDistrict),
         },
       },
     });
-    renderScreen([
-      answering([banksville, marketDistrict]).mock,
-      remove.mock,
-      add.mock,
-    ]);
+    renderScreen([remove.mock, add.mock]);
     await drainTimers();
     expect(screen.getByText('Giant Eagle Market District')).toBeTruthy();
 
@@ -238,12 +243,9 @@ describe('UsualStoresScreen', () => {
     ]);
   });
 
-  it('shows the cached stores offline', async () => {
+  it('shows the held stores offline', async () => {
     useStore.setState({ isOnline: false });
-    const offline = recordMock(UsualStoresDocument, {
-      error: new Error('Network request failed'),
-    });
-    renderScreen([offline.mock]);
+    renderScreen([]);
 
     await drainTimers();
     expect(screen.getByText('Giant Eagle Banksville')).toBeTruthy();
@@ -252,7 +254,7 @@ describe('UsualStoresScreen', () => {
   });
 
   it('says where stores come from while there are none', async () => {
-    renderScreen([answering([]).mock], null);
+    renderScreen([], []);
 
     await drainTimers();
     expect(screen.getByText('No stores yet')).toBeTruthy();

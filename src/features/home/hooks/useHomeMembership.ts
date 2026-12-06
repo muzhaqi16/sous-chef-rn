@@ -19,22 +19,44 @@ import {
   settleMutation,
   type SettleStatus,
 } from '#apollo/utils/settleMutation';
-import { chainVersionedWrite } from '#apollo/utils/entityWriteChain';
+import {
+  chainEntityWrite,
+  UnreadVersionError,
+} from '#apollo/utils/entityWriteChain';
+import { eq } from 'drizzle-orm';
+import { homeMembershipRows } from '#entities/home/homeRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
 import { appliedPayload, isAlreadyGone } from '#utils/errors/mutationPayload';
 import { useCrudOperations } from '#features/home/hooks/useCrudOperations';
 import { forgetHome } from '#domain/forgetHome';
 import { useMarkHomeAsDefault } from './useMarkHomeAsDefault';
 
-const removeFromMembers = createRemoveFromParentConnectionUpdater(
-  'Home',
-  'membersConnection',
-  'Membership',
-);
 const removeFromInvites = createRemoveFromParentConnectionUpdater(
   'Home',
   'invitesConnection',
   'HomeInvite',
 );
+
+/**
+ * The membership's version: the newer of its last answer's, which only Apollo
+ * holds, and the row the feed read.
+ */
+const membershipVersion = (
+  answered: number | undefined,
+  membershipId: string,
+): number | undefined => {
+  const store = heldReplica();
+  const held = store
+    ? rowDb(store)
+        .select({ version: homeMembershipRows.version })
+        .from(homeMembershipRows)
+        .where(eq(homeMembershipRows.id, membershipId))
+        .get()?.version
+    : undefined;
+  if (answered === undefined) return held;
+  return held === undefined ? answered : Math.max(answered, held);
+};
 
 /** A removal landed, or the server says its row is already gone. */
 const removalLanded = <TData>(data: TData | null | undefined) =>
@@ -69,18 +91,11 @@ export function useHomeMembership(
   // DELETES the field and blanks the card.
   const [updateMembershipMutation] = useMutation(UpdateMembershipDocument);
 
-  const [removeMemberMutation] = useMutation(RemoveMemberDocument, {
-    update(cache, { data }, { variables }) {
-      if (!variables || !removalLanded(data)) return;
-      removeFromMembers(cache, homeId, variables.input.membershipId, {
-        evictItem: true,
-      });
-    },
-  });
+  const [removeMemberMutation] = useMutation(RemoveMemberDocument);
 
   const [revokeInviteMutation] = useMutation(DeleteHomeInviteDocument, {
     update(cache, { data }, { variables }) {
-      if (!variables || !removalLanded(data)) return;
+      if (!removalLanded(data)) return;
       removeFromInvites(cache, homeId, variables.input.id, { evictItem: true });
     },
   });
@@ -100,7 +115,7 @@ export function useHomeMembership(
     return settled.status !== 'failed';
   };
 
-  /** One membership edit, stating the version the cache holds for that row. */
+  /** One membership edit, stating the version the device holds for that row. */
   const updateMembership = (
     membershipId: string,
     fields: Omit<UpdateMembershipInput, 'id' | 'version'>,
@@ -108,13 +123,19 @@ export function useHomeMembership(
     settleWrite(
       UpdateMembershipDocument,
       () =>
-        chainVersionedWrite(
+        chainEntityWrite(
           client.cache,
           { __typename: 'Membership', id: membershipId },
-          version =>
-            updateMembershipMutation({
-              variables: { input: { id: membershipId, ...fields, version } },
-            }),
+          answered => {
+            const version = membershipVersion(answered, membershipId);
+            return version === undefined
+              ? Promise.reject(new UnreadVersionError('Membership'))
+              : updateMembershipMutation({
+                  variables: {
+                    input: { id: membershipId, ...fields, version },
+                  },
+                });
+          },
         ),
       t('errors.updateMemberRoleFailed'),
     );
@@ -154,8 +175,8 @@ export function useHomeMembership(
       ]);
     });
 
-  // Not `createRemoveOperation`: it sends `{ id }`, and this input's key is
-  // `membershipId`.
+  // Not `createRemoveOperation`: its confirm reads Remove, and a conflict
+  // re-reads the home.
   const removeMember = (membershipId: string, memberName: string) =>
     confirmRemoval(
       t('confirmations.removeMemberTitle'),
@@ -164,7 +185,9 @@ export function useHomeMembership(
       () =>
         settleMutation(
           () =>
-            removeMemberMutation({ variables: { input: { membershipId } } }),
+            removeMemberMutation({
+              variables: { input: { id: membershipId } },
+            }),
           {
             document: RemoveMemberDocument,
             fallback: t('errors.removeMemberFailed'),
@@ -195,7 +218,7 @@ export function useHomeMembership(
       t('labels.leave'),
       () =>
         settleMutation(
-          () => leaveHomeMutation({ variables: { input: { homeId } } }),
+          () => leaveHomeMutation({ variables: { input: { id: homeId } } }),
           {
             document: LeaveHomeDocument,
             fallback: t('errors.codes.genericRetry'),
@@ -240,14 +263,13 @@ export function useHomeMembership(
       rotateJoinCodeMutation({ variables: { input: { id: homeId } } }),
     );
 
-  // Hand the home off to another member. The server flips the OWNER role; the
-  // response carries the refreshed membersConnection so roles update in-place.
+  // Hand the home off to another member. The server flips the OWNER role.
   const transferOwnership = async (newOwnerId: string) => {
     if (transferInFlight.current) return false;
     transferInFlight.current = true;
     const transferred = await settleWrite(TransferHomeOwnershipDocument, () =>
       transferOwnershipMutation({
-        variables: { input: { homeId, newOwnerId } },
+        variables: { input: { id: homeId, newOwnerId } },
       }),
     );
     transferInFlight.current = false;

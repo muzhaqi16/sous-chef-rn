@@ -1,21 +1,19 @@
-import { useQuery } from '@apollo/client/react';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import { useHeldSaves } from '#entities/recipe/heldRecipes';
 import { useDataState } from '#hooks/data/useDataState';
-import { SavedRecipeFoldersDocument } from '#features/recipes/graphql/recipe.generated';
+import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
+import { sortedLabels } from '#features/recipes/utils/folders';
 
-/**
- * Hook to get folder names for saved recipes
- * Uses the dedicated savedRecipeFolders query for efficiency
- */
+/** The folders the person's saves sit in, read from the saves the device holds. */
 export function useRecipeFolders() {
-  const { data, loading, error, refetch } = useQuery(
-    SavedRecipeFoldersDocument,
-    {},
+  const saves = useHeldSaves();
+  const offline = useIsApiUnavailable();
+  const folders = sortedLabels(
+    (saves ?? []).flatMap(save => (save.folder ? [save.folder] : [])),
   );
-  const folders = data?.savedRecipeFolders ?? [];
   const state = useDataState({
-    loading,
-    error,
-    hasResult: data !== undefined,
+    loading: saves === undefined && !offline,
+    hasResult: saves !== undefined,
     isEmpty: folders.length === 0,
   });
 
@@ -27,10 +25,9 @@ export function useRecipeFolders() {
         ? {
             state,
             onRetry: () => {
-              void refetch();
+              feedEngine.catchUp();
             },
           }
         : undefined,
-    refetch,
   };
 }

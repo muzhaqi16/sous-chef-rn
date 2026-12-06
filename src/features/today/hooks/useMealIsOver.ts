@@ -35,7 +35,7 @@ export function useMealIsOver() {
   useApolloErrorLogger(MealTimesDocument, error);
 
   const due = new Set(
-    (data?.mealTimes ?? [])
+    (data?.me?.mealTimes ?? [])
       .filter(({ time }) => {
         const at = minutesOf(time);
         return at !== null && minute >= at;

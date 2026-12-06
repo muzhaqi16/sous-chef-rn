@@ -3,7 +3,7 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { MarkItemForReviewDocument } from '#operations/item/item.generated';
+import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { useReportWrongPhoto } from '#features/catalog/hooks/useReportWrongPhoto';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
@@ -11,10 +11,10 @@ import type { AlertButton } from '#platform/presenters';
 import { changeLanguage } from '#i18n';
 
 const sentReport = () =>
-  recordMock(MarkItemForReviewDocument, {
+  recordMock(CreateItemReportDocument, {
     data: {
-      markItemForReview: {
-        __typename: 'MarkItemForReviewPayload',
+      createItemReport: {
+        __typename: 'CreateItemReportPayload',
         alreadyReported: false,
         item: { id: 'item-1' },
       },

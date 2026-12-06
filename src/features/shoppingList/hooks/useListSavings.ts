@@ -9,6 +9,11 @@ import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
+import {
+  useCurrencyDecimals,
+  type DecimalsOf,
+  type Money,
+} from '#domain/money';
 import { chainOption, storeOption, type StoreOption } from '#domain/stores';
 import { formatMonthDay } from '#utils/formatters/date';
 import {
@@ -19,6 +24,11 @@ import {
 import { formatPackageSize } from '#utils/formatQuantity';
 import { resolveImageUrl } from '#utils/imageUtils';
 import {
+  SHOPPING_LIST_ITEM_TABLE,
+  type ShoppingListItemRow,
+} from '#entities/shoppingList/listRows.generated';
+import { useRows } from '#replica/useRow';
+import {
   ListSavingsDocument,
   type ListSavingsQuery,
 } from './useListSavings.generated';
@@ -26,6 +36,7 @@ import {
 type Answer = ListSavingsQuery['shoppingListStoreSavings'];
 type Candidate = Answer['candidates'][number];
 type Line = Candidate['lines'][number];
+type LineRow = ShoppingListItemRow;
 
 /** How a line is priced at a store, as the server judged it. */
 export type SavingsLineKind = 'same' | 'similar' | 'estimated' | 'none';
@@ -95,33 +106,39 @@ const onShelf = (kind: SavingsLineKind) =>
  */
 function toListSavings(
   answer: Answer,
+  rowOf: ReadonlyMap<string, LineRow>,
   t: Translate,
   readingSystem: UnitSystem,
+  decimalsOf: DecimalsOf,
 ): ListSavings {
-  const { code, decimalPlaces } = answer.currency;
-  const money = (amount: number) => formatCurrency(amount, code, decimalPlaces);
+  const placesOf = (code: string) => decimalsOf(code) ?? 2;
+  const money = ({ amount, currencyCode }: Money) =>
+    formatCurrency(amount, currencyCode, decimalsOf(currencyCode));
   // "About": to the whole unit, where one is not too coarse.
-  const roughly = (amount: number) =>
+  const roughly = ({ amount, currencyCode }: Money) =>
     Math.abs(amount) >= 1
-      ? formatApproximateCurrency(Math.abs(amount), code)
-      : money(Math.abs(amount));
-  const minor = (amount: number) => Math.round(amount * 10 ** decimalPlaces);
+      ? formatApproximateCurrency(Math.abs(amount), currencyCode)
+      : money({ amount: Math.abs(amount), currencyCode });
+  const minor = ({ amount, currencyCode }: Money) =>
+    Math.round(amount * 10 ** placesOf(currencyCode));
 
   const target = answer.candidates.find(candidate => candidate.isTarget);
   const atTarget = new Map(
     (target?.lines ?? []).map(line => [line.line.id, line]),
   );
 
-  const lineOf = (line: Line, isTarget: boolean): SavingsLine => {
+  const lineOf = (line: Line, row: LineRow, isTarget: boolean): SavingsLine => {
     const kind = kindOf(line.kind);
     const amount = kind === 'none' ? null : line.amount;
     const there = isTarget ? undefined : atTarget.get(line.line.id);
     const thereKind = there ? kindOf(there.kind) : 'none';
     const thereAmount = thereKind === 'none' ? null : there?.amount ?? null;
-    // Only shelf prices at both compare, as the server's saving counts them.
+    // Only shelf prices at both compare, as the server's saving counts them,
+    // and only in one currency.
     const gap =
       amount !== null &&
       thereAmount !== null &&
+      amount.currencyCode === thereAmount.currencyCode &&
       onShelf(kind) &&
       onShelf(thereKind)
         ? minor(thereAmount) - minor(amount)
@@ -130,9 +147,9 @@ function toListSavings(
       ? formatPackageSize(line.packageNetWeight, line.packageNetWeightUnit)
       : null;
     return {
-      lineId: line.line.id,
-      name: line.line.itemName ?? '',
-      photoUrl: resolveImageUrl(line.line),
+      lineId: row.id,
+      name: row.itemName ?? '',
+      photoUrl: resolveImageUrl(row),
       kind,
       price: amount === null ? null : money(amount),
       product:
@@ -147,11 +164,14 @@ function toListSavings(
           : null,
       atListStore: thereAmount === null ? null : money(thereAmount),
       difference:
-        gap === 0
+        gap === 0 || amount === null
           ? null
           : {
               kind: gap > 0 ? 'cheaper' : 'dearer',
-              amount: money(Math.abs(gap) / 10 ** decimalPlaces),
+              amount: money({
+                amount: Math.abs(gap) / 10 ** placesOf(amount.currencyCode),
+                currencyCode: amount.currencyCode,
+              }),
             },
     };
   };
@@ -173,7 +193,7 @@ function toListSavings(
         : saving.aboutTheSame
         ? { kind: 'aboutTheSame', coveredLines: saving.coveredLines }
         : {
-            kind: saving.amount > 0 ? 'save' : 'more',
+            kind: saving.amount.amount > 0 ? 'save' : 'more',
             amount: roughly(saving.amount),
             coveredLines: saving.coveredLines,
           },
@@ -187,7 +207,11 @@ function toListSavings(
             ),
           })
         : null,
-      lines: candidate.lines.map(line => lineOf(line, candidate.isTarget)),
+      // A line the held list lacks is gone from it.
+      lines: candidate.lines.flatMap(line => {
+        const row = rowOf.get(line.line.id);
+        return row ? [lineOf(line, row, candidate.isTarget)] : [];
+      }),
     };
   };
 
@@ -209,6 +233,7 @@ export function useListSavings(
 ) {
   const { t } = useTranslation();
   const readingSystem = useReadingSystem();
+  const decimalsOf = useCurrencyDecimals();
   const pricesShown = useBudgetAndPricesEnabled();
   const unavailable = useIsApiUnavailable();
   const { data, loading, error, refetch } = useQuery(
@@ -232,10 +257,22 @@ export function useListSavings(
     listId ?? '',
   );
   const answer = asked ? preserved : undefined;
+  const rows = useRows(SHOPPING_LIST_ITEM_TABLE, [
+    ...new Set(
+      (answer?.candidates ?? []).flatMap(candidate =>
+        candidate.lines.map(({ line }) => line.id),
+      ),
+    ),
+  ]);
+  const rowOf = new Map(
+    rows.flatMap((row): [string, LineRow][] => (row ? [[row.id, row]] : [])),
+  );
   return {
     /** Budget & prices is on and there is a list: the comparison is asked for. */
     offered: asked,
-    savings: answer ? toListSavings(answer, t, readingSystem) : null,
+    savings: answer
+      ? toListSavings(answer, rowOf, t, readingSystem, decimalsOf)
+      : null,
     loading: loading && !answer,
     /** The request failed or never could: the last answer, if any, stands. */
     failed: !!error || unavailable,

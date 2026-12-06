@@ -6,7 +6,7 @@ export const MAX_CATALOG_INGREDIENTS = 20;
 /** `catalogRecipesByIngredients` refuses a request holding a longer name. */
 export const MAX_CATALOG_INGREDIENT_LENGTH = 100;
 
-/** `findRecipes` refuses a longer query, measured after it is normalised. */
+/** `searchRecipes` refuses a longer query, measured after it is normalised. */
 export const MAX_RECIPE_QUERY_LENGTH = 200;
 
 const normalized = (text: string): string =>

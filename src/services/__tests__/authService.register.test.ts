@@ -51,8 +51,10 @@ const registered = () =>
 const signingIn = (
   login: MockDataFor<typeof LoginDocument>['login'] = {
     __typename: 'AuthPayload',
-    accessToken: 'at',
-    refreshToken: 'rt',
+    session: {
+      accessToken: 'at',
+      refreshToken: 'rt',
+    },
     user: {
       __typename: 'User',
       id: USER_ID,
@@ -131,8 +133,7 @@ describe('where the install came from', () => {
       second,
       signingIn({
         __typename: 'AuthPayload',
-        accessToken: 'at2',
-        refreshToken: 'rt2',
+        session: { accessToken: 'at2', refreshToken: 'rt2' },
         user: {
           __typename: 'User',
           id: 'u2',
@@ -203,8 +204,7 @@ describe('the sign-up count', () => {
       registered(),
       signingIn({
         __typename: 'AuthPayload',
-        accessToken: 'at',
-        refreshToken: 'rt',
+        session: { accessToken: 'at', refreshToken: 'rt' },
         user: {
           __typename: 'User',
           id: USER_ID,
@@ -300,7 +300,7 @@ describe('a refused registration', () => {
         data: {
           register: {
             __typename: 'ValidationError',
-            field: 'email',
+            issues: [{ path: 'email' }],
             code: ErrorCode.ValidationFailed,
             disposition: ErrorDisposition.Fail,
             message: 'Email is invalid.',

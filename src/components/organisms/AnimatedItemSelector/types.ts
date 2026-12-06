@@ -25,7 +25,7 @@ export interface SelectorPagination {
 
 export interface SelectorConfig<T extends SelectableItem> {
   title: string;
-  data: T[];
+  data: readonly T[];
   selectedId?: string;
   onSelect: (id: string, item: T) => void;
   displayProperty: keyof T;

@@ -14,8 +14,13 @@
  * the leaf side effects.
  */
 import { renderHook } from '@testing-library/react-native';
-import { Observable } from '@apollo/client';
-import type { ApolloClient, ApolloLink } from '@apollo/client';
+import {
+  ApolloClient,
+  ApolloLink,
+  InMemoryCache,
+  Observable,
+} from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { OperationTypeNode } from 'graphql';
 import type { DocumentNode } from 'graphql';
 import { createTestStore } from '#/test-utils/createTestStore';
@@ -73,7 +78,13 @@ import { createQueueLink } from '#apollo/offlineQueue/queueLink';
 import { OfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
 import { probeApiHealth } from '#apollo/links/apiHealthProbe';
 
-function makeOperation(query: DocumentNode) {
+const client = new ApolloClient({
+  cache: new InMemoryCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+
+function makeOperation(query: DocumentNode): ApolloLink.Operation {
   const context: ApolloLink.OperationContext = {};
   return {
     query,
@@ -83,8 +94,8 @@ function makeOperation(query: DocumentNode) {
     getContext: () => context,
     setContext: jest.fn(),
     extensions: {},
-    client: {} as ApolloClient,
-  } as ApolloLink.Operation;
+    client,
+  };
 }
 
 /** Flush the microtask chain behind an async probe under fake timers. */

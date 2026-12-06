@@ -7,7 +7,7 @@ const EMPTY_ROW_ITEMS: ShoppingListRowItem[] = [];
 /**
  * FlashList re-renders a cell only when its `item` changes identity (`ViewHolder`
  * memo, `===`), so reusing an unchanged node's row makes an append cost only its
- * own cells; Apollo mints a new node on any field change, so an edit still shows.
+ * own cells; the row read mints a new node on any change, so an edit still shows.
  */
 const wrapItemsCache = new WeakMap<
   readonly ShoppingListItemNode[],

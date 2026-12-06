@@ -231,39 +231,47 @@ export interface HouseholdAlert {
 /** An alert as the API answers it, less what the app never shows. */
 interface AlertFromServer {
   state: DietaryAlertState;
-  membership: {
-    id: string;
-    userId: string;
-    role: MembershipRole;
-    displayName: string | null;
-  };
+  membership: { id: string };
   restriction: Parameters<typeof restrictionLabel>[0] & {
     id: string;
     severity: RestrictionSeverity;
   };
 }
 
+/** A member of the home, as its rows hold them. */
+export interface AlertMember {
+  id: string;
+  userId: string;
+  role: MembershipRole;
+  displayName: string | null;
+}
+
 /**
  * Words an alert from its restriction, never from the server's `matched`
- * evidence, which is English or an enum.
+ * evidence, which is English or an enum; the member it names is read from the
+ * home's rows, "unknown" until they are held.
  */
 export function toHouseholdAlert(
   { state, membership, restriction }: AlertFromServer,
+  members: ReadonlyMap<string, AlertMember>,
   t: Translate,
   currentUserId: string | undefined,
 ): HouseholdAlert {
+  const member = members.get(membership.id);
   return {
     id: restriction.id,
-    memberName: getMemberDisplayName(
-      {
-        id: membership.id,
-        role: membership.role,
-        displayName: membership.displayName,
-        user: { id: membership.userId },
-      },
-      t,
-      currentUserId,
-    ),
+    memberName: member
+      ? getMemberDisplayName(
+          {
+            id: member.id,
+            role: member.role,
+            displayName: member.displayName,
+            user: { id: member.userId },
+          },
+          t,
+          currentUserId,
+        )
+      : t('labels.unknown'),
     what: restrictionLabel(restriction, t),
     state,
     severity: restriction.severity,

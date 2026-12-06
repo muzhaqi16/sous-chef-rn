@@ -32,7 +32,8 @@ interface NutritionGoalProgressShape {
 }
 
 interface NutritionSummaryCardProps {
-  nutritionSummary: NutritionSummaryShape;
+  /** Null offline before the server answered: the card says it shows once online. */
+  nutritionSummary: NutritionSummaryShape | null;
   nutritionGoalProgress?: NutritionGoalProgressShape | null;
 }
 
@@ -66,6 +67,17 @@ export const NutritionSummaryCard: React.FC<NutritionSummaryCardProps> = ({
   const [expanded, setExpanded] = useState(false);
 
   const toggle = () => setExpanded(prev => !prev);
+
+  if (!nutritionSummary) {
+    return (
+      <View style={styles.header}>
+        <Text role="bodyStrong">{t('nutritionSummary.title')}</Text>
+        <Text role="caption" tone="secondary">
+          {t('mealPlanMain.nutritionNotHeld')}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

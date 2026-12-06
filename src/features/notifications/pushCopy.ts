@@ -229,6 +229,7 @@ const readCopyData = (
         recipesCooked: readCount(data.recipesCooked),
         wastedItemCount: readCount(data.wastedItemCount),
       };
+    case NotificationType.AccountWarning:
     case NotificationType.HomeJoined:
     case NotificationType.MembershipInvite:
     case NotificationType.RecipeSaved:

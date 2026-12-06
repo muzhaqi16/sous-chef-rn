@@ -1,5 +1,5 @@
 import { NotificationCategory } from '#graphql/generated/schemaTypes';
-import type { UseNotificationsOnLaunch_NotificationFragment } from '#features/notifications/hooks/useNotificationsOnLaunch.generated';
+import type { NotificationRow } from '#entities/user/accountRows.generated';
 
 export const NOTIFICATION_CATEGORIES = Object.values(NotificationCategory);
 
@@ -18,9 +18,7 @@ type Shown<Value> = Value extends readonly (infer Item)[]
  * and can be dropped to fit the provider's size limit, so any field may be
  * missing.
  */
-export type NotificationCopyData = Shown<
-  NonNullable<UseNotificationsOnLaunch_NotificationFragment['data']>
->;
+export type NotificationCopyData = Shown<NotificationRow['data']>;
 
 /** A pending invite as the acceptance modal and its action handler see it. */
 export interface InvitationData {

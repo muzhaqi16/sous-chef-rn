@@ -105,15 +105,7 @@ This document describes the performance monitoring infrastructure added to the S
   - Configurable minimum query length
   - Extended variant `useDeferredSearchWithSort` for combined search + sort
 
-### 8. Deferred Callback
-
-- **Hook**: `useDeferredCallback(callback, enabled?, timeout?)`
-- **Features**:
-  - Defers background work execution via `setTimeout` (default: 1000ms)
-  - Ensures work runs after startup hot zone
-  - `enabled` gate to conditionally run
-
-### 9. Deferred Render
+### 8. Deferred Render
 
 - **Hook**: `useDeferredRender(delay?)`
 - **Features**:
@@ -121,7 +113,7 @@ This document describes the performance monitoring infrastructure added to the S
   - Uses `useDeferredValue` with initial value — replaces `requestIdleCallback` (iOS reliability issues)
   - Ideal for gating heavy renders behind skeleton placeholders
 
-### 10. After Interaction
+### 9. After Interaction
 
 - **Hook**: `useAfterInteraction(callback, options?)`
 - **Features**:
@@ -129,7 +121,7 @@ This document describes the performance monitoring infrastructure added to the S
   - Ensures heavy work doesn't interfere with navigation transitions
   - `enabled` gate option
 
-### 11. Performance Dashboard
+### 10. Performance Dashboard
 
 - **Location**: Profile → Performance Dashboard (from profile settings list)
 - **Availability**: Development builds only (`__DEV__`)
@@ -173,7 +165,6 @@ src/
 │       ├── useScreenTelemetry.ts # One-time screen view tracking
 │       ├── useFilterTransition.ts # Non-blocking filter transitions
 │       ├── useDeferredSearch.ts  # Responsive search (debounced, NOT deferred)
-│       ├── useDeferredCallback.ts # Deferred background work execution
 │       ├── useDeferredRender.ts  # Deferred render until idle
 │       └── useAfterInteraction.ts # Run callback via requestIdleCallback
 ├── store/
@@ -249,7 +240,7 @@ const DEFAULT_PERFORMANCE_CONFIG = {
 };
 ```
 
-### 12. Native Performance Service
+### 11. Native Performance Service
 
 - **Service**: `NativePerformanceService` (singleton)
 - **Library**: `react-native-performance` v6
@@ -395,7 +386,6 @@ All performance data is reported to the Telemetry system:
 - `app_memory_used_bytes` - Current memory usage
 - `app_memory_limit_bytes` - Memory limit
 - `app_memory_usage_percent` - Memory usage percentage
-- `cache_persist_shard_kb` - Lists stored apart from the launch blob
 
 ## Performance Considerations
 
@@ -650,7 +640,7 @@ reduced sizes.
 Updated documentation to reflect current codebase state:
 
 - Fixed store access pattern (`usePerformanceStore` from isolated store)
-- Added 7 missing hook descriptions (useFPSMonitor, useScreenTelemetry, useFilterTransition, useDeferredSearch, useDeferredCallback, useDeferredRender, useAfterInteraction)
+- Added missing hook descriptions (useFPSMonitor, useScreenTelemetry, useFilterTransition, useDeferredSearch, useDeferredRender, useAfterInteraction)
 - Updated file structure to match actual files (removed nonexistent index.ts barrel files)
 - Fixed config defaults (enabled in all envs, trackMemory disabled, slowRenderThreshold varies by env)
 - Fixed MemoryMonitor description (uses react-native-device-info, not platform-specific fallbacks)

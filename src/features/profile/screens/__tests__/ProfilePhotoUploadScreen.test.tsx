@@ -5,7 +5,13 @@ import {
   inputOf,
   recordMock,
   renderWithApollo,
+  seedAccount,
 } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { heldAccountRow } from '#entities/user/accountRow';
 import { operationLog } from '#/test-utils/operationLog';
 import { useStore } from '#store';
 import { t } from '#i18n';
@@ -115,6 +121,11 @@ const uploadAnswers = () => [
 
 beforeEach(() => {
   jest.clearAllMocks();
+  openReplicaForSeeds();
+  seedAccount({
+    id: 'user-1',
+    profile: { __typename: 'UserProfile', id: 'profile-1', avatar: null },
+  });
   log = operationLog();
   useStore.setState({
     user: {
@@ -127,6 +138,10 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
   });
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
 });
 
 describe('the profile photo screen', () => {
@@ -233,7 +248,7 @@ describe('the profile photo screen', () => {
     expect(mockNav.goBack).not.toHaveBeenCalled();
   });
 
-  it('leaves once the avatar is set', async () => {
+  it("leaves once the avatar is set, showing it on the account's row", async () => {
     const uploads = stubUploads(204);
     openUpload([
       ...uploadAnswers(),
@@ -243,7 +258,14 @@ describe('the profile photo screen', () => {
             __typename: 'UpdateProfilePayload',
             userProfile: {
               id: 'profile-1',
-              avatar: 'https://cdn.example/a.jpg',
+              avatar: 'https://cdn.example/avatars/user-1.jpg',
+              user: {
+                id: 'user-1',
+                profile: {
+                  id: 'profile-1',
+                  avatar: 'https://cdn.example/avatars/user-1.jpg',
+                },
+              },
             },
           },
         },
@@ -258,6 +280,9 @@ describe('the profile photo screen', () => {
     uploads.restore();
 
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
+    expect(heldAccountRow('user-1')?.profile?.avatar).toBe(
+      'https://cdn.example/avatars/user-1.jpg',
+    );
   });
 
   it('says so when the upload fails, and stays', async () => {

@@ -6,12 +6,18 @@ import { act } from '@testing-library/react-native';
 import {
   recordMock,
   renderHookWithApollo,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { CreateHomeDocument } from '#operations/home/home.generated';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
-import { Home_RowFragmentDoc } from '#features/home/cache/home.generated';
+import {
+  HOME_MEMBERSHIP_TABLE,
+  HOME_TABLE,
+} from '#entities/home/homeRows.generated';
+import { PANTRY_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { decodeRow } from '#replica/rowTables';
 import { useCreateHome } from '../useCreateHome';
 import { useCreatePantry } from '#features/pantry/hooks/useCreatePantry';
 import { useStore } from '#store';
@@ -36,17 +42,30 @@ const queuedHome = () =>
 const queuedPantry = () =>
   recordMock(CreatePantryDocument, { data: { createPantry: null } });
 
-const readHome = (cache: ReturnType<typeof seedCache>, id: string) =>
-  cache.readFragment<{
-    name: string;
-    myMembership: { role: string; canEditPantry: boolean } | null;
-    pantriesConnection: { edges: Array<{ node: { id: string } }> };
-  }>({
-    optimistic: true,
-    id: cache.identify({ __typename: 'Home', id }),
-    fragment: Home_RowFragmentDoc,
-    fragmentName: 'home_row',
-  });
+const heldHome = (id: string) => {
+  const [row] =
+    heldReplica()?.read(`SELECT * FROM ${HOME_TABLE.name} WHERE id = ?`, [
+      id,
+    ]) ?? [];
+  return row ? decodeRow(HOME_TABLE, row) : null;
+};
+
+const heldMembers = (homeId: string) =>
+  (
+    heldReplica()?.read(
+      `SELECT * FROM ${HOME_MEMBERSHIP_TABLE.name} WHERE homeId = ?`,
+      [homeId],
+    ) ?? []
+  ).map(row => decodeRow(HOME_MEMBERSHIP_TABLE, row));
+
+const heldPantryIds = (homeId: string) =>
+  (
+    heldReplica()?.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE homeId = ?`, [
+      homeId,
+    ]) ?? []
+  ).map(row => decodeRow(PANTRY_TABLE, row).id);
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -91,9 +110,7 @@ describe('creating a home with the API unreachable', () => {
 
   it('writes the home and an Owner membership every permission gate can read', async () => {
     const home = queuedHome();
-    const cache = seedCache([]);
     const { result } = renderHookWithApollo(() => useCreateHome(), {
-      cache,
       operationMocks: [home.mock],
     });
 
@@ -102,21 +119,22 @@ describe('creating a home with the API unreachable', () => {
       id = (await result.current.createHome({ name: 'Offline Home' })).id;
     });
 
-    const cached = readHome(cache, id);
-    expect(cached?.name).toBe('Offline Home');
-    expect(cached?.myMembership).toMatchObject({
-      role: 'OWNER',
-      canEditPantry: true,
-    });
+    expect(heldHome(id)?.name).toBe('Offline Home');
+    expect(heldMembers(id)).toEqual([
+      expect.objectContaining({
+        userId: USER.id,
+        role: 'OWNER',
+        canEditPantry: true,
+      }),
+    ]);
   });
 
   it('parents the queued pantry to the home, in that order', async () => {
     const home = queuedHome();
     const pantry = queuedPantry();
-    const cache = seedCache([]);
     const { result } = renderHookWithApollo(
       () => ({ ...useCreateHome(), ...useCreatePantry() }),
-      { cache, operationMocks: [home.mock, pantry.mock] },
+      { operationMocks: [home.mock, pantry.mock] },
     );
 
     let homeId = '';
@@ -135,18 +153,14 @@ describe('creating a home with the API unreachable', () => {
       input: { id: pantryId, homeId, name: 'Kitchen' },
     });
 
-    // And the home already lists it, so the pantry tab has one to open.
-    expect(
-      readHome(cache, homeId)?.pantriesConnection.edges.map(e => e.node.id),
-    ).toEqual([pantryId]);
+    // And the home already holds it, so the pantry tab has one to open.
+    expect(heldPantryIds(homeId)).toEqual([pantryId]);
   });
 
   it('falls back to online-only with no auth identity to own the home', async () => {
     useStore.setState({ user: null });
     const home = queuedHome();
-    const cache = seedCache([]);
     const { result } = renderHookWithApollo(() => useCreateHome(), {
-      cache,
       operationMocks: [home.mock],
     });
 
@@ -157,7 +171,7 @@ describe('creating a home with the API unreachable', () => {
 
     // No membership can be materialized for nobody, so no home is written
     // either — rather than one whose permission checks answer for no user.
-    expect(cache.extract(true)[`Home:${id}`]).toBeUndefined();
+    expect(heldHome(id)).toBeNull();
   });
 });
 

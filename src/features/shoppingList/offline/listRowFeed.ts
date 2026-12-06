@@ -1,0 +1,34 @@
+import {
+  feedOnReplicaOnly,
+  heldUnder,
+  type RowFeedSpec,
+} from '#apollo/feed/rowFeed';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
+import {
+  LIST_ROW_TABLES,
+  SHOPPING_LIST_COLLABORATOR_TABLE,
+  SHOPPING_LIST_ITEM_TABLE,
+  SHOPPING_LIST_TABLE,
+} from '#entities/shoppingList/listRows.generated';
+import {
+  ListFeedChangesDocument,
+  ListFeedSnapshotDocument,
+} from './listFeed.generated';
+
+/** The lists over the replica. */
+const LIST_ROWS: RowFeedSpec = {
+  kind: SyncScopeKind.ShoppingList,
+  tables: LIST_ROW_TABLES,
+  changes: ListFeedChangesDocument,
+  snapshot: ListFeedSnapshotDocument,
+  rowsOf: (store, id) => [
+    { table: SHOPPING_LIST_TABLE.name, id },
+    ...heldUnder(store, SHOPPING_LIST_ITEM_TABLE.name, 'listId', [id]),
+    ...heldUnder(store, SHOPPING_LIST_COLLABORATOR_TABLE.name, 'listId', [id]),
+  ],
+  isOnScreen: id => useStore.getState().selectedShoppingListId === id,
+};
+
+/** The list feed, which only the replica holds. */
+export const listFeedOnStore = feedOnReplicaOnly(LIST_ROWS);

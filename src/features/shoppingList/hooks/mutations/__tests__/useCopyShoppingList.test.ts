@@ -1,9 +1,16 @@
 import { act } from '@testing-library/react-native';
+import { makeCache } from '#apollo/cache';
 import {
   recordMock,
   renderHookWithApollo,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
+import {
+  SHOPPING_LIST_ITEM_TABLE,
+  SHOPPING_LIST_TABLE,
+} from '#entities/shoppingList/listRows.generated';
+import { heldReplica } from '#replica/heldReplica';
 import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
@@ -12,7 +19,6 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { DerivedList } from '#features/shoppingList/utils/listFromTemplate';
 import { toastService } from '#services/toastService';
 import { useStore } from '#store';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { useCopyShoppingList } from '../useCopyShoppingList';
 
 const USER = {
@@ -46,13 +52,22 @@ const queuedCreate = () =>
     data: { createShoppingList: null },
   });
 
-/** The rows shown once the writes answered have left their layers. */
-const cachedRows = (cache: ReturnType<typeof seedCache>) => {
-  pendingWritesOf(cache).rebuild();
-  return Object.entries(cache.extract(true)).flatMap(([key, row]) =>
-    key.startsWith('ShoppingListItem:') && row ? [key] : [],
-  );
+/** A client whose writes show in the rows. */
+const deviceCache = () => {
+  const cache = makeCache();
+  attachReplicaForSeeds(cache);
+  return cache;
 };
+
+/** The ids the device shows in `table`. */
+const shownIds = (table: string) =>
+  (heldReplica()?.read(`SELECT id FROM ${table}`, []) ?? []).map(row =>
+    String(row.id),
+  );
+
+const cachedRows = () => shownIds(SHOPPING_LIST_ITEM_TABLE.name);
+
+holdListsInReplica();
 
 describe('useCopyShoppingList', () => {
   beforeEach(() => {
@@ -72,7 +87,7 @@ describe('useCopyShoppingList', () => {
     });
     const { result } = renderHookWithApollo(
       () => useCopyShoppingList('copy failed'),
-      { cache: seedCache([]), operationMocks: [create.mock, add.mock] },
+      { cache: deviceCache(), operationMocks: [create.mock, add.mock] },
     );
 
     let copied: Awaited<ReturnType<typeof result.current.copyList>> = null;
@@ -99,7 +114,7 @@ describe('useCopyShoppingList', () => {
         },
       },
     });
-    const cache = seedCache([]);
+    const cache = deviceCache();
     const { result } = renderHookWithApollo(
       () => useCopyShoppingList('copy failed'),
       { cache, operationMocks: [refused.mock] },
@@ -111,11 +126,8 @@ describe('useCopyShoppingList', () => {
     });
 
     expect(copied).toBeNull();
-    expect(
-      Object.keys(cache.extract(true)).filter(key =>
-        key.startsWith('ShoppingList:'),
-      ),
-    ).toEqual([]);
+    expect(shownIds(SHOPPING_LIST_TABLE.name)).toEqual([]);
+    expect(cachedRows()).toEqual([]);
     expect(toastService.error).toHaveBeenCalledTimes(1);
   });
 
@@ -129,7 +141,7 @@ describe('useCopyShoppingList', () => {
         },
       },
     });
-    const cache = seedCache([]);
+    const cache = deviceCache();
     const { result } = renderHookWithApollo(
       () => useCopyShoppingList('copy failed'),
       { cache, operationMocks: [queuedCreate().mock, refused.mock] },
@@ -141,8 +153,8 @@ describe('useCopyShoppingList', () => {
     });
 
     // The create's 50 stand; only the refused batch's 3 are taken back.
-    expect(cachedRows(cache)).toHaveLength(50);
-    expect(cachedRows(cache)).not.toContain('ShoppingListItem:line-50');
+    expect(cachedRows()).toHaveLength(50);
+    expect(cachedRows()).not.toContain('line-50');
     expect(copied).toEqual(expect.any(String));
     expect(toastService.error).toHaveBeenCalledTimes(1);
   });
@@ -161,7 +173,7 @@ describe('useCopyShoppingList', () => {
         },
       },
     });
-    const cache = seedCache([]);
+    const cache = deviceCache();
     const { result } = renderHookWithApollo(
       () => useCopyShoppingList('copy failed'),
       { cache, operationMocks: [created.mock] },
@@ -171,9 +183,6 @@ describe('useCopyShoppingList', () => {
       await result.current.copyList(derivedList(3));
     });
 
-    expect(cachedRows(cache).sort()).toEqual([
-      'ShoppingListItem:line-0',
-      'ShoppingListItem:line-2',
-    ]);
+    expect(cachedRows().sort()).toEqual(['line-0', 'line-2']);
   });
 });

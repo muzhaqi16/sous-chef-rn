@@ -1,21 +1,29 @@
 import { act } from '@testing-library/react-native';
-import { gql, type InMemoryCache } from '@apollo/client';
+import type { InMemoryCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import {
   inputOf,
   recordMock,
   renderHookWithApollo,
-  seedFragment,
   type MockDataFor,
   type RecordedMock,
 } from '#/test-utils/apolloMockProvider';
 import {
   displayedLine,
+  heldLine,
+  heldLineIds,
+  holdListsInReplica,
+  landLines,
+  landLists,
   listLine,
-  listLineIds,
-  seedListLines,
 } from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import {
+  heldStack,
+  heldStacks,
+  landPantry,
+} from '#/test-utils/fixtures/pantryFixtures';
 import { MoveShoppingItemToPantryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import {
@@ -29,7 +37,6 @@ import { onTutorialEvent } from '#domain/tutorialEvents';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
 import { t } from '#i18n';
-import { cacheShows } from '#/test-utils/cacheWaits';
 import { useMoveToPantry, type MoveToPantryInput } from '../useMoveToPantry';
 
 type Answer = MockDataFor<
@@ -62,6 +69,7 @@ const echoed =
       pantryItem: {
         __typename: 'PantryItem',
         id: String(inputOf(variables).pantryItemId),
+        pantryId: MOVE.pantryId,
         ...(expiresOn && { expiresOn }),
       },
     },
@@ -72,80 +80,6 @@ const REFUSED: Answer = {
   code: ErrorCode.Conflict,
   message: 'Pantry item was modified',
 };
-
-/** What a pantry holds: 63 stacks counted, none of them on the page. */
-const PANTRY = gql`
-  fragment MovePantryProbe on Pantry {
-    id
-    stats {
-      totalItems
-    }
-    itemsConnection {
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-
-function pantryWith63(cache: InMemoryCache) {
-  seedFragment(cache, {
-    fragment: PANTRY,
-    data: {
-      __typename: 'Pantry',
-      id: 'pantry-1',
-      stats: { __typename: 'PantryStats', totalItems: 63 },
-      itemsConnection: { __typename: 'PantryItemConnection', edges: [] },
-    },
-  });
-}
-
-const pantryTotal = (cache: InMemoryCache) =>
-  cache.readFragment<{ stats: { totalItems: number } }>({
-    id: 'Pantry:pantry-1',
-    fragment: PANTRY,
-    optimistic: true,
-  })?.stats.totalItems;
-
-const rowOf = <T>(
-  cache: InMemoryCache,
-  id: string,
-  fragment: ReturnType<typeof gql>,
-) =>
-  cache.readFragment<T>({
-    id: cache.identify({ __typename: 'PantryItem', id }),
-    fragment,
-    optimistic: true,
-  });
-
-const isCached = (cache: InMemoryCache, typename: string, id: string) =>
-  `${typename}:${id}` in cache.extract(true);
-
-/** A stack as the pantry shows it, its expiry included. */
-const STACK = gql`
-  fragment MoveStackProbe on PantryItem {
-    id
-    expiresOn
-  }
-`;
-
-/**
- * Resolves once the stack reads as `ok` says. An answer reaches what the
- * pantry shows when the move's layer is next rebuilt.
- */
-const stackShows = (
-  cache: InMemoryCache,
-  id: string,
-  ok: (stack: { expiresOn: string | null } | null) => boolean,
-) =>
-  cacheShows(
-    cache,
-    { fragment: STACK, from: `PantryItem:${id}` },
-    () => rowOf<{ expiresOn: string | null }>(cache, id, STACK),
-    ok,
-  );
 
 interface Move {
   /** The answer, or a function of what was sent; `null` is a queued move. */
@@ -213,16 +147,15 @@ describe('moving a line to the pantry', () => {
     expect(moved).toBe(true);
     const [variables] = sent.fired;
     expect(variables).toEqual({
-      today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       input: expect.objectContaining({
-        shoppingListItemId: 'line-1',
+        id: 'line-1',
         pantryId: 'pantry-1',
         pantryItemId: expect.any(String),
         idempotencyKey: expect.any(String),
         amount: { measured: { quantity: 2 } },
         removeFromList: true,
         // Kept by a queued replay, so an expiry counts from the day of the move.
-        today: variables?.today,
+        today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       }),
     });
   });
@@ -248,7 +181,7 @@ describe('moving a line to the pantry', () => {
       storageState: StorageState.Frozen,
       expiresOn: '2024-12-31',
       removeFromList: false,
-      totalCost: 5.99,
+      totalCost: { amount: 5.99, currencyCode: 'USD' },
       notes: 'Keep frozen',
       receipt: { purchasedOn: '2024-12-01', storeId: 'store-1' },
       priceSource: PriceSource.ReceiptScan,
@@ -318,37 +251,26 @@ describe('moving a line to the pantry', () => {
 });
 
 describe('the pantry, as the move shows it', () => {
-  it('counts the stack it adds, under the id it sent', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
+  holdListsInReplica();
+  beforeEach(() => landPantry({ id: 'pantry-1' }));
 
-    const { sent } = await moveLine({ cache, answer: null });
+  it('holds the stack it adds, under the id it sent', async () => {
+    const { sent } = await moveLine({ answer: null });
 
-    expect(pantryTotal(cache)).toBe(64);
-    expect(isCached(cache, 'PantryItem', mintedId(sent))).toBe(true);
+    expect(heldStacks('pantry-1').map(({ id }) => id)).toEqual([
+      mintedId(sent),
+    ]);
   });
 
   it('shows the stack as a detail screen reads it, offline', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
-
     const { sent } = await moveLine({
-      cache,
       answer: null,
       input: { amount: { measured: { quantity: 5 } }, totalCost: 0.59 },
     });
 
-    expect(
-      rowOf<{ acquisitionMethod: string }>(
-        cache,
-        mintedId(sent),
-        gql`
-          fragment MoveDetailProbe on PantryItem {
-            acquisitionMethod
-          }
-        `,
-      ),
-    ).toMatchObject({ acquisitionMethod: 'SHOPPING_LIST' });
+    expect(heldStack(mintedId(sent))).toMatchObject({
+      acquisitionMethod: 'SHOPPING_LIST',
+    });
   });
 
   // The server counts packages of a counted line in its unit, and sizes those
@@ -360,11 +282,7 @@ describe('the pantry, as the move shows it', () => {
   ])(
     'shows two packages as %s until the server answers',
     async (_, type, shownUnitId) => {
-      const cache = makeCache();
-      pantryWith63(cache);
-
       const { sent } = await moveLine({
-        cache,
         answer: null,
         line: displayedLine({
           quantity: 1,
@@ -379,98 +297,101 @@ describe('the pantry, as the move shows it', () => {
         input: { amount: { packages: { count: 2 } }, totalCost: 3.98 },
       });
 
-      expect(
-        rowOf<{ quantity: number; unit: { id: string } }>(
-          cache,
-          mintedId(sent),
-          gql`
-            fragment MovePackagesProbe on PantryItem {
-              quantity
-              unit {
-                id
-              }
-            }
-          `,
-        ),
-      ).toMatchObject({ quantity: 2, unit: { id: shownUnitId } });
+      expect(heldStack(mintedId(sent))).toMatchObject({
+        quantity: 2,
+        unit: { id: shownUnitId },
+      });
     },
   );
 
-  it('takes back the stack and its count when refused', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
+  it('takes back the stack when refused', async () => {
+    const { sent } = await moveLine({ answer: REFUSED });
 
-    const { sent } = await moveLine({ cache, answer: REFUSED });
-
-    expect(pantryTotal(cache)).toBe(63);
-    expect(isCached(cache, 'PantryItem', mintedId(sent))).toBe(false);
+    expect(heldStack(mintedId(sent))).toBeNull();
+    expect(heldStacks('pantry-1')).toEqual([]);
   });
 
   // A different id means the server restocked a stack it held.
-  it('drops the stack it showed, and takes the count from the answer, when the server restocks another', async () => {
-    const cache = makeCache();
-    pantryWith63(cache);
-
+  it('drops the stack it showed when the server restocks another', async () => {
     const { sent } = await moveLine({
-      cache,
       answer: {
         __typename: 'MoveShoppingItemToPantryPayload',
-        pantryItem: { __typename: 'PantryItem', id: 'held-stack' },
-        pantry: {
-          __typename: 'Pantry',
-          id: 'pantry-1',
-          stats: { __typename: 'PantryStats', totalItems: 63 },
+        pantryItem: {
+          __typename: 'PantryItem',
+          id: 'held-stack',
+          pantryId: 'pantry-1',
         },
       },
     });
 
-    await expect(
-      stackShows(cache, mintedId(sent), stack => stack === null),
-    ).resolves.toBeUndefined();
-    expect(pantryTotal(cache)).toBe(63);
+    expect(heldStack(mintedId(sent))).toBeNull();
+    expect(heldStacks('pantry-1').map(({ id }) => id)).toEqual(['held-stack']);
   });
 
   it("shows the server's default expiry once the answer lands", async () => {
-    const { sent, cache } = await moveLine({
+    const { sent } = await moveLine({
       answer: echoed({ expiresOn: '2026-10-12' }),
       input: { removeFromList: false },
     });
 
-    await expect(
-      stackShows(
-        cache,
-        mintedId(sent),
-        stack => stack?.expiresOn === '2026-10-12',
-      ),
-    ).resolves.toBeUndefined();
+    expect(heldStack(mintedId(sent))?.expiresOn).toBe('2026-10-12');
   });
 });
 
 describe('the list, as the move shows it', () => {
-  /** The list holding the line, ticked or not, on its two pages. */
+  holdListsInReplica();
+
+  /** The answer to a move that keeps the line: bought, and stamped. */
+  const keptLine = (
+    variables: Record<string, unknown>,
+  ): MockDataFor<typeof MoveShoppingItemToPantryDocument> => ({
+    moveShoppingItemToPantry: {
+      __typename: 'MoveShoppingItemToPantryPayload',
+      pantryItem: {
+        __typename: 'PantryItem',
+        id: String(inputOf(variables).pantryItemId),
+      },
+      shoppingListItem: {
+        __typename: 'ShoppingListItem',
+        id: 'line-1',
+        shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
+        purchaseInfo: {
+          __typename: 'ShoppingListItemPurchaseInfo',
+          isPurchased: true,
+          movedToPantryAt: '2026-10-12T10:00:00.000Z',
+        },
+      },
+    },
+  });
+
+  /** The list holding the line, ticked or not, its writes shown in its rows. */
   function listWith(bought: boolean) {
     const cache = makeCache();
-    seedListLines(cache, 'list-1', [listLine('line-1', 'Milk', { bought })]);
+    landLists([{ __typename: 'ShoppingList', id: 'list-1' }]);
+    landLines('list-1', [listLine('line-1', 'Milk', { bought })]);
+    attachReplicaForSeeds(cache);
     return cache;
   }
 
   // Offline neither an answer nor a replay takes the line off; the move does,
   // and keeps the row so a refused replay can put it back.
-  it('takes the line off at once, keeping its row', async () => {
+  it.each([
+    ['takes the line off at once', null, []],
+    ['brings the line back when the move is refused', REFUSED, ['line-1']],
+  ] as const)('%s', async (_, answer, shown) => {
     const cache = listWith(true);
 
-    await moveLine({ cache, answer: null });
+    await moveLine({ cache, answer });
 
-    expect(listLineIds(cache, 'list-1', true)).toEqual([]);
-    expect(isCached(cache, 'ShoppingListItem', 'line-1')).toBe(true);
+    expect(heldLineIds('list-1', true)).toEqual(shown);
   });
 
   // The API marks a kept line bought and stamps it, whatever its state; the
   // stamp stops the row offering the move. A refusal leaves it where it was.
   it.each([
-    ['an open line', false, 'done', echoed(), true],
+    ['an open line', false, 'done', keptLine, true],
     ['an open line', false, 'queued', null, true],
-    ['a bought line', true, 'done', echoed(), true],
+    ['a bought line', true, 'done', keptLine, true],
     ['a bought line', true, 'queued', null, true],
     ['a bought line', true, 'refused', REFUSED, false],
     ['an open line', false, 'refused', REFUSED, false],
@@ -493,23 +414,11 @@ describe('the list, as the move shows it', () => {
         input: { removeFromList: false },
       });
 
-      expect(listLineIds(cache, 'list-1', lands)).toEqual(['line-1']);
-      expect(listLineIds(cache, 'list-1', !lands)).toEqual([]);
-      expect(
-        cache.readFragment<{
-          purchaseInfo: { movedToPantryAt: string | null };
-        }>({
-          id: 'ShoppingListItem:line-1',
-          fragment: gql`
-            fragment MoveStampProbe on ShoppingListItem {
-              purchaseInfo {
-                movedToPantryAt
-              }
-            }
-          `,
-          optimistic: true,
-        })?.purchaseInfo.movedToPantryAt,
-      ).toEqual(stamped ? expect.any(String) : null);
+      expect(heldLineIds('list-1', lands)).toEqual(['line-1']);
+      expect(heldLineIds('list-1', !lands)).toEqual([]);
+      expect(heldLine('line-1')?.purchaseInfo.movedToPantryAt).toEqual(
+        stamped ? expect.any(String) : null,
+      );
     },
   );
 });

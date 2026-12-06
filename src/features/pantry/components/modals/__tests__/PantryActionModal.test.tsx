@@ -1,6 +1,5 @@
 import React from 'react';
 import { Text } from '#components/atoms/Text';
-import { ThemedActivityIndicator } from '#components/atoms/themedComponents';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
@@ -9,17 +8,18 @@ import {
 } from '#features/pantry/components/modals/PantryActionModal';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
-  recordMock,
+  type recordMock,
   renderWithApollo,
   seedCache,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { UnitSystem, UnitType } from '#graphql/generated/schemaTypes';
-import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
-import { GetPantryActionItemDocument } from '#features/pantry/components/modals/PantryActionModal.generated';
+import { landStackUnits } from '#/test-utils/fixtures/pantryFixtures';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import type { PantryActionSharedState } from '#features/pantry/types';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import {
@@ -33,11 +33,6 @@ import { unitLabel } from '#utils/formatQuantity';
 const PANTRY_ITEM_ID = ACTION_ITEM_ID;
 const stockedCache = actionItemCache;
 const ranked = rankedUnit;
-
-const unitsAnswer = (units: RankedActionUnit[]) =>
-  recordMock(ConsumptionUnitsForPantryItemDocument, {
-    data: { consumptionUnitsForPantryItem: units },
-  });
 
 let log = operationLog();
 
@@ -94,15 +89,17 @@ function renderModal({
   units?: RankedActionUnit[];
   answers?: ReturnType<typeof recordMock>[];
 } = {}) {
+  if (units.length > 0) {
+    landStackUnits(PANTRY_ITEM_ID, { consumptionUnits: units });
+  }
   return renderWithApollo(modal(props), {
     cache,
     links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      unitsAnswer(units).mock,
-    ],
+    operationMocks: answers.map(answer => answer.mock),
   });
 }
+
+holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -165,7 +162,7 @@ describe('opening on a stack', () => {
         imperial: reading(5, 'lb', 'lb'),
       },
     });
-    writeUnitSystemSettings(cache, UnitSystem.Imperial, UnitSystem.Imperial);
+    writeUnitSystemSettings(UnitSystem.Imperial, UnitSystem.Imperial);
     renderModal({ cache });
 
     expect(screen.getByText('5 lb')).toBeTruthy();
@@ -276,20 +273,8 @@ describe('the header', () => {
 });
 
 describe('a stack the device does not hold', () => {
-  it('waits on it with a spinner', () => {
-    renderModal({
-      cache: seedCache([]),
-      answers: [recordMock(GetPantryActionItemDocument, { held: true })],
-    });
-
-    expect(screen.UNSAFE_getByType(ThemedActivityIndicator)).toBeTruthy();
-  });
-
-  it('offers to close while it waits, and nothing to confirm', () => {
-    renderModal({
-      cache: seedCache([]),
-      answers: [recordMock(GetPantryActionItemDocument, { held: true })],
-    });
+  it('offers to close, and nothing to confirm', () => {
+    renderModal({ cache: seedCache([]) });
 
     expect(screen.getByText('Use some')).toBeTruthy();
     expect(screen.getByLabelText(t('labels.close'))).toBeTruthy();
@@ -297,18 +282,15 @@ describe('a stack the device does not hold', () => {
     expect(screen.queryByText('Action Fields')).toBeNull();
   });
 
-  it('offers to read it again rather than opening empty', async () => {
-    const failed = recordMock(GetPantryActionItemDocument, {
-      error: new Error('network down'),
-    });
-    renderModal({ cache: seedCache([]), answers: [failed] });
-    await log.landed(GetPantryActionItemDocument);
+  it('offers to read it in again rather than opening empty', () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    renderModal({ cache: seedCache([]) });
 
     expect(screen.getByText(t('dataState.errorTitle'))).toBeTruthy();
 
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetPantryActionItemDocument, 2);
-    expect(failed.fired).toHaveLength(2);
+    expect(catchUp).toHaveBeenCalledTimes(1);
+    catchUp.mockRestore();
   });
 });
 
@@ -326,7 +308,6 @@ describe('each time it opens', () => {
         ),
       ],
     });
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
     fireEvent.press(screen.getByRole('button', { name: 'oz' }));
     expect(shared().activeUnitId).toBe('oz');
 
@@ -336,18 +317,20 @@ describe('each time it opens', () => {
     expect(shared().activeUnitId).toBe('cup');
   });
 
-  it('takes the ranked unit once it is read', async () => {
-    renderModal({
-      units: [
-        ranked(
-          { id: 'cup', symbol: 'cup', name: 'cup', type: UnitType.Volume },
-          0,
-        ),
-      ],
-    });
+  it("takes the ranked unit once the stack's units land", () => {
+    renderModal();
     expect(shared().activeUnitId).toBe('u1');
 
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
+    act(() =>
+      landStackUnits(PANTRY_ITEM_ID, {
+        consumptionUnits: [
+          ranked(
+            { id: 'cup', symbol: 'cup', name: 'cup', type: UnitType.Volume },
+            0,
+          ),
+        ],
+      }),
+    );
 
     expect(shared().activeUnitId).toBe('cup');
   });
@@ -369,7 +352,6 @@ describe('picking a unit', () => {
 
   it('measures in the unit picked, with its own step, as a converted one', async () => {
     renderModal({ units });
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
     expect(shared().isConvertedUnit).toBe(false);
 
     fireEvent.press(screen.getByRole('button', { name: 'oz' }));
@@ -562,7 +544,6 @@ describe('a stack of pieces shown in dozens', () => {
 
   it('needs no conversion in dozens, which count 12 pieces each', async () => {
     renderModal({ cache: stockedCache(eggs), units: [dozen] });
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
 
     expect(shared().activeUnitId).toBe('doz');
     expect(shared().exactFactor).toBe(12);
@@ -582,7 +563,6 @@ describe('a stack of pieces shown in dozens', () => {
       }),
       units: [dozen],
     });
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
 
     expect(shared().activeUnitId).toBe('doz');
     expect(shared().exactFactor).toBeNull();

@@ -39,6 +39,7 @@ import {
   ReceiptParseDocument,
 } from '../useServerReceiptParse.generated';
 import { useServerReceiptParse } from '../useServerReceiptParse';
+import { money } from '#/test-utils/fixtures/money';
 
 jest.mock('#services/errorService');
 
@@ -82,9 +83,9 @@ const MILK_RECEIPT = {
       text: 'GV WHOLE MILK 007874235186 F 3.48 N',
       kind: ReceiptLineKind.Item,
       product: 'GV WHOLE MILK',
-      amount: 3.48,
+      amount: money(3.48),
     },
-    { text: 'TOTAL 3.48', kind: ReceiptLineKind.Total, amount: 3.48 },
+    { text: 'TOTAL 3.48', kind: ReceiptLineKind.Total, amount: money(3.48) },
   ],
 };
 
@@ -735,7 +736,7 @@ describe('useServerReceiptParse', () => {
         createReceiptParse: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: 'pages',
+          issues: [{ path: 'pages' }],
         },
       },
     });

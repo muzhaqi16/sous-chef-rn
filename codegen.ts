@@ -56,7 +56,7 @@ const SCALARS = {
 // Codegen forgets its outputs between runs, so a `.generated.ts` whose
 // `.graphql` was deleted, renamed or left behind by a branch switch would
 // stay. Each run deletes those it no longer writes; our own generators'
-// outputs (fillers, env) open with their banner and stay. Codegen passes
+// outputs (versioned types, env) open with their banner and stay. Codegen passes
 // each output path as its own argument.
 const removeStaleOutputs = (...outputs: string[]) => {
   const writing = new Set(outputs.map(file => resolve(file)));

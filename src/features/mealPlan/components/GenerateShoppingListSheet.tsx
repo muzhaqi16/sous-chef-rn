@@ -72,7 +72,7 @@ const GenerateShoppingListForm: React.FC<GenerateShoppingListFormProps> = ({
     lists: shoppingLists,
     state: listsState,
     refetch: refetchLists,
-  } = useShoppingListsLite({ fetchPolicy: 'cache-first' });
+  } = useShoppingListsLite();
 
   const generate = handleSubmit(
     ({ checkPantry, mode: destination, name, shoppingListId }) => {

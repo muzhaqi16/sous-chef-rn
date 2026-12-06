@@ -5,20 +5,16 @@
  * settings by useUpdateShoppingList.
  */
 
-import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
-import {
-  UseShoppingListBudget_ListFragmentDoc,
-  type UseShoppingListBudget_ListFragment,
-} from './useShoppingListBudget.generated';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { toastService } from '#services/toastService';
 import type { UpdateShoppingListInput } from '#graphql/generated/schemaTypes';
 import { updateShoppingListWrite } from '#features/shoppingList/offline/localWrites';
+import { readListRow } from '#features/shoppingList/offline/readListRow';
+import type { ShoppingListRow } from '#entities/shoppingList/listRows.generated';
 
 export function useShoppingListBudget() {
   const { t } = useTranslation();
-  const client = useApolloClient();
   const update = useLocalWrite(updateShoppingListWrite, {
     fallback: t('shoppingListScreens.failedToSetPriceTracking'),
   });
@@ -26,18 +22,12 @@ export function useShoppingListBudget() {
   const runUpdate = async (
     id: string,
     input: Omit<UpdateShoppingListInput, 'id' | 'version'>,
-    patch: Partial<UseShoppingListBudget_ListFragment>,
+    patch: Partial<ShoppingListRow>,
     failureMessage: string,
   ): Promise<boolean> => {
     // The server requires the version: an update sent without one reports
     // success while overwriting a concurrent edit.
-    const current =
-      client.cache.readFragment<UseShoppingListBudget_ListFragment>({
-        id: client.cache.identify({ __typename: 'ShoppingList', id }),
-        fragment: UseShoppingListBudget_ListFragmentDoc,
-        fragmentName: 'useShoppingListBudget_list',
-        optimistic: true,
-      });
+    const current = readListRow(id);
     if (!current) {
       toastService.error(failureMessage);
       return false;

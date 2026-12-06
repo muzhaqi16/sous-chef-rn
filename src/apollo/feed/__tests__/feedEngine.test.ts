@@ -1,5 +1,4 @@
 import type { ApolloClient } from '@apollo/client';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import {
   SyncPageStatus,
@@ -11,7 +10,6 @@ import { Telemetry } from '#services/telemetry';
 import {
   clientOver,
   fault,
-  itemsOf,
   KIND,
   line,
   LIST,
@@ -29,16 +27,23 @@ import {
   queuedMutationFor,
 } from '#/test-utils/queuedMutation';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { listFeedAdapter } from '#features/shoppingList/offline/listFeed';
+import { listFeedOnStore } from '#features/shoppingList/offline/listRowFeed';
 import { useStore } from '#store';
+import { heldLineIds } from '#/test-utils/fixtures/shoppingListFixtures';
+import { landListSeed } from '#/test-utils/apolloMockProvider';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import type { FeedPokesSubscription } from '../feed.generated';
 import { FeedEngine } from '../feedEngine';
+import type { ReachChange } from '../types';
 import {
   clearPositions,
   heldScopes,
   holdPosition,
   positionOf,
-} from '../feedPositions';
+} from '#replica/feedPositions';
 
 jest.mock('#services/auth/deviceId');
 
@@ -54,6 +59,9 @@ const hold = (id: string, cursor: string) =>
   holdPosition(id, { kind: KIND, cursor, snapshotAt: 0 });
 
 let engine: FeedEngine;
+
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 /** Starts the engine and waits for every pass it leads to. */
 async function run(start: () => void = () => engine.start()): Promise<void> {
@@ -85,6 +93,32 @@ describe('catching up', () => {
     await run();
 
     expect(pulls).toEqual([]);
+  });
+
+  it('tells each kind the scopes the person reaches, once read whole', async () => {
+    const reached = jest.spyOn(listFeedOnStore, 'reached');
+    hold('list-a', 'a-1');
+    hold('list-b', 'b-1');
+    mockClient = clientOver({
+      scopes: () =>
+        listed([
+          { id: 'list-a', cursor: 'a-1' },
+          { id: 'list-b', cursor: 'b-1' },
+        ]),
+    });
+
+    await run();
+
+    expect(reached).toHaveBeenCalledWith(['list-a', 'list-b']);
+  });
+
+  it('tells no kind its reach from a read that failed', async () => {
+    const reached = jest.spyOn(listFeedOnStore, 'reached');
+    mockClient = clientOver({ scopes: () => fault() });
+
+    await run();
+
+    expect(reached).not.toHaveBeenCalled();
   });
 
   it('pulls only the list that moved', async () => {
@@ -161,20 +195,6 @@ describe('catching up', () => {
         },
       }),
     });
-    mockClient = {
-      ...mockClient,
-      query: () =>
-        Promise.resolve({
-          data: {
-            syncScopes: {
-              edges: [
-                { node: { kind: 'PANTRY', id: 'pantry-1', cursor: 'c' } },
-              ],
-              pageInfo: { hasNextPage: false, endCursor: null },
-            },
-          },
-        }),
-    } as unknown as ApolloClient;
 
     await run(() => engine.start([SyncScopeKind.ShoppingList]));
 
@@ -216,8 +236,8 @@ describe('a list with no position', () => {
       'kept',
     ]);
     expect(positionOf(LIST)?.cursor).toBe('c-1');
-    expect(itemsOf(mockClient, false)).toEqual(['row-1']);
-    expect(itemsOf(mockClient, true)).toEqual(['row-2']);
+    expect(heldLineIds(LIST, false)).toEqual(['row-1']);
+    expect(heldLineIds(LIST, true)).toEqual(['row-2']);
   });
 
   it('leaves no feed answer in the cache', async () => {
@@ -260,22 +280,6 @@ describe('a server that keeps asking for a full read', () => {
 });
 
 describe('a list the person no longer reaches', () => {
-  const seeded = async (extra: Partial<Server> = {}) => {
-    mockClient = clientOver({
-      scopes: () => listed([{ id: LIST, cursor: 'c-1' }]),
-      pull: () =>
-        pulled([
-          page(LIST, { status: SyncPageStatus.ResyncRequired, cursor: null }),
-        ]),
-      snapshot: () => wholeList([line('row-1')], { cursor: 'c-1' }),
-    });
-    await run();
-    engine.stop();
-    const { cache } = mockClient;
-    mockClient = Object.assign(clientOver(extra), {});
-    (mockClient as { cache: unknown }).cache = cache;
-  };
-
   it('leaves when a pull says it is unavailable', async () => {
     mockClient = clientOver({
       scopes: () => listed([{ id: LIST, cursor: 'moved' }]),
@@ -341,15 +345,6 @@ describe('a list the person no longer reaches', () => {
     await run();
 
     expect(positionOf(LIST)?.cursor).toBe('old');
-  });
-
-  it('takes nothing that is only cached, not held', async () => {
-    await seeded({ scopes: () => listed([]) });
-    clearPositions();
-
-    await run();
-
-    expect(itemsOf(mockClient as ApolloClient, false)).toEqual(['row-1']);
   });
 });
 
@@ -508,6 +503,26 @@ describe('a full read for what the feed omits', () => {
     expect(snapshots).toHaveLength(2);
     expect(positionOf(LIST)?.snapshotAt).toBeGreaterThan(0);
   });
+
+  it('asks again by itself after a transient fault', async () => {
+    let answers = 0;
+    const { promise: retried, resolve } = Promise.withResolvers<void>();
+    await heldAtLatest({
+      snapshot: () => {
+        answers += 1;
+        if (answers === 2) resolve();
+        return answers === 1
+          ? fault()
+          : wholeList([line('row-1')], { cursor: 'same' });
+      },
+    });
+
+    await run(() => engine.refresh(KIND, LIST));
+    await retried;
+    await engine.whenSettled();
+
+    expect(positionOf(LIST)?.snapshotAt).toBeGreaterThan(0);
+  });
 });
 
 describe('what it reports', () => {
@@ -608,6 +623,7 @@ describe('a signal', () => {
       : null,
     originDeviceId,
     originOperationId: null,
+    work: null,
   });
 
   const started = async (server: Partial<Server>) => {
@@ -626,6 +642,26 @@ describe('a signal', () => {
 
     expect(pulls).toHaveLength(1);
     expect(positionOf(LIST)?.cursor).toBe('new');
+  });
+
+  // What a poked pull adds arrived while the app was connected.
+  it('tells the pull a poke asked for it, and a catch-up not', async () => {
+    hold(LIST, 'old');
+    const pull = jest.spyOn(listFeedOnStore, 'pull');
+    await started({
+      scopes: () => listed([{ id: LIST, cursor: 'mid' }]),
+      pull: ({ scopes: [scope] }) =>
+        pulled([
+          page(LIST, { cursor: scope?.cursor === 'old' ? 'mid' : 'new' }),
+        ]),
+    });
+
+    await run(() => engine.receivePoke(poke(SyncPokeKind.ScopeChanged, 'new')));
+
+    expect(pull.mock.calls.map(([, [scope]]) => scope?.poked)).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it('pulls nothing for the position it holds', async () => {
@@ -759,6 +795,156 @@ describe('a signal', () => {
   });
 });
 
+// sync/reach-announcements: only a change made on another device, while the
+// app is connected, is announced.
+describe('what a change of reach announces', () => {
+  const reachChanged = (
+    originDeviceId: string | null,
+  ): FeedPokesSubscription['mySyncPokes'] => ({
+    __typename: 'SyncPoke',
+    kind: SyncPokeKind.ReachChanged,
+    scope: null,
+    originDeviceId,
+    originOperationId: null,
+    work: null,
+  });
+
+  let reach: { id: string; cursor: string }[];
+  let announced: ReachChange[];
+
+  // A scope with no position is read in full, as the API asks.
+  const server = (scopes: Server['scopes'] = () => listed(reach)) => ({
+    scopes,
+    pull: () =>
+      pulled([
+        page(LIST, { status: SyncPageStatus.ResyncRequired, cursor: null }),
+      ]),
+    snapshot: () => wholeList([], { cursor: 'kept' }),
+  });
+
+  beforeEach(() => {
+    reach = [];
+    announced = [];
+    mockClient = clientOver(server());
+    engine.onReachChanged(change => announced.push(change));
+  });
+
+  const changedBy = (origin: string | null) =>
+    run(() => engine.receivePoke(reachChanged(origin)));
+
+  it('announces a list its owner added the person to', async () => {
+    await run();
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await changedBy(null);
+
+    expect(announced).toEqual([
+      { gained: [{ id: LIST, kind: KIND }], dropped: [] },
+    ]);
+    expect(positionOf(LIST)?.cursor).toBe('kept');
+  });
+
+  it('announces nothing for an invitation accepted on this device', async () => {
+    await run();
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await changedBy('this-device');
+
+    expect(announced).toEqual([]);
+    expect(positionOf(LIST)?.cursor).toBe('kept');
+  });
+
+  it('announces a list its owner removed the person from, and drops it', async () => {
+    hold(LIST, 'c');
+    reach = [{ id: LIST, cursor: 'c' }];
+    await run();
+
+    reach = [];
+    await changedBy(null);
+
+    expect(announced).toEqual([
+      { gained: [], dropped: [{ id: LIST, kind: KIND }] },
+    ]);
+    expect(positionOf(LIST)).toBeUndefined();
+  });
+
+  it('announces a list left on another of the person’s devices', async () => {
+    hold(LIST, 'c');
+    reach = [{ id: LIST, cursor: 'c' }];
+    await run();
+
+    reach = [];
+    await changedBy('tablet');
+
+    expect(announced).toEqual([
+      { gained: [], dropped: [{ id: LIST, kind: KIND }] },
+    ]);
+  });
+
+  it('drops a list left on this device without announcing it', async () => {
+    hold(LIST, 'c');
+    reach = [{ id: LIST, cursor: 'c' }];
+    await run();
+
+    reach = [];
+    await changedBy('this-device');
+
+    expect(announced).toEqual([]);
+    expect(positionOf(LIST)).toBeUndefined();
+  });
+
+  it('announces nothing it finds signing in or opening the app', async () => {
+    hold('left-while-closed', 'c');
+    reach = [{ id: LIST, cursor: 'c' }];
+
+    await run();
+
+    expect(announced).toEqual([]);
+    expect(positionOf(LIST)?.cursor).toBe('kept');
+    expect(positionOf('left-while-closed')).toBeUndefined();
+  });
+
+  it('announces nothing a reconnect finds', async () => {
+    await run();
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await run(() => engine.catchUp());
+
+    expect(announced).toEqual([]);
+  });
+
+  // Its rows are on the device before the server has read it to it.
+  it('does not announce a list this device created as one gained', async () => {
+    await run();
+    landListSeed({ __typename: 'ShoppingList', id: LIST });
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await changedBy('tablet');
+
+    expect(announced).toEqual([]);
+  });
+
+  it('announces a change whose first read failed once it is read', async () => {
+    await run();
+    let answers = 0;
+    mockClient = clientOver(
+      server(() => {
+        answers += 1;
+        return answers === 1 ? fault() : listed(reach);
+      }),
+    );
+
+    reach = [{ id: LIST, cursor: 'c' }];
+    await changedBy(null);
+    expect(announced).toEqual([]);
+    await run(() => engine.catchUp());
+
+    expect(announced).toEqual([
+      { gained: [{ id: LIST, kind: KIND }], dropped: [] },
+    ]);
+  });
+});
+
 describe('a pass outlived by its session', () => {
   it('holds no position after a stop', async () => {
     hold(LIST, 'old');
@@ -781,7 +967,7 @@ describe('a page that cannot be applied', () => {
     mockClient = clientOver({
       scopes: () => listed([{ id: LIST, cursor: 'moved' }]),
     });
-    jest.spyOn(listFeedAdapter, 'pull').mockResolvedValue({
+    jest.spyOn(listFeedOnStore, 'pull').mockResolvedValue({
       data: [
         {
           scopeId: LIST,
@@ -821,23 +1007,5 @@ describe('a queued write on a list that leaves', () => {
     expect(positionOf(LIST)).toBeUndefined();
     expect(queueStore.getMutation('queued-edit')).toBeTruthy();
     queueStore.removeMutation('queued-edit');
-  });
-});
-
-describe('a pending write', () => {
-  it('rebuilds over what a page wrote', async () => {
-    hold(LIST, 'old');
-    mockClient = clientOver({
-      scopes: () => listed([{ id: LIST, cursor: 'moved' }]),
-      pull: () => pulled([page(LIST, { cursor: 'next' })]),
-    });
-    const rebuild = jest.spyOn(
-      pendingWritesOf(mockClient.cache),
-      'scheduleRebuild',
-    );
-
-    await run();
-
-    expect(rebuild).toHaveBeenCalled();
   });
 });

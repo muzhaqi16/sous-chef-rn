@@ -302,8 +302,8 @@ code relies on.
    `await Promise.resolve()` doesn't flush Apollo's microtask chain.
 
 4. **Schema-driven `mocks` for deep selections.** Queries with 3-4 levels of
-   fragment spreads (`GetPantry`, etc.) are impractical to mock literally —
-   use `{ mocks: { Query: () => ({ pantry: { id: 'p1' } }) } }` and let
+   fragment spreads (`MealPlanFigures`, etc.) are impractical to mock literally —
+   use `{ mocks: { Query: () => ({ mealPlan: { id: 'mp1' } }) } }` and let
    `@graphql-tools/mock` fill the rest.
 
 5. **The mock provider doesn't auto-flatten connections.** If a query selects
@@ -312,13 +312,7 @@ code relies on.
    `normalize*` helper, or (b) update the production hook to read the
    connection edges directly.
 
-6. **Subscription hooks with `customOnData`.** When a hook delegates to
-   `subscriptionService.register({ customOnData })`, keep mocking
-   `subscriptionService.register` to capture and invoke `customOnData`
-   directly. Driving a real subscription event through `MockedProvider` is
-   brittle and not what the cache-update assertion is testing.
-
-7. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
+6. **`__typename` on every entity in `operationMocks`.** Without it, Apollo
    can't normalize/cache the entity. The schema-driven path adds it
    automatically; literal `operationMocks` must include it explicitly. Use the
    generated TypeScript types as a structural reference.
@@ -344,6 +338,13 @@ code relies on.
   joined with `client.query` (`renderWithApollo` returns `client`); a schema
   resolver's call, for what a screen sent. `waitFor` and `findBy*` owe a
   timeout, and a fake clock ties the test to the code's timers.
+- **A read's first answer is not always its last.** Two reads of one entity
+  (`me`, a stack and its batches) race: when one writes the entity while the
+  other is in flight, Apollo sends the other again once it answers, and a
+  failure in between never shows. A state that follows a read awaits
+  `settled(Doc)`, all its requests answered. A test of a failed read answers
+  the sibling after it: MockLink's answers wait 20 to 50 ms at random, so
+  their order is not the order sent.
 - **`act` holds the updates made while it is awaited.** A debounced term's
   update must render before its request goes, so await `requested` outside
   `act`, then `answered` in it; inside, the two wait on each other.
@@ -504,19 +505,19 @@ counters on independent sequences, read by `getBuildNumber()`.
 
 The whole-tree gates, and where each runs:
 
-| Gate                          | Holds                                                                                                                                                                                                                              | Runs in               |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `check-i18n`                  | `en`, `es`, `it`, `sq` carry the same keys, core and feature locales merged                                                                                                                                                        | pre-commit, CI        |
-| `check-version-sync`          | `package.json`, `versionName` and every `MARKETING_VERSION` agree                                                                                                                                                                  | pre-commit, CI        |
-| `check-startup-origin`        | the startup clock is the first module Metro's output evaluates                                                                                                                                                                     | pre-commit, CI        |
-| `check-launch-arg-auth`       | no distributable build accepts an injected session                                                                                                                                                                                 | pre-commit, CI, build |
-| `check-compiler-bailouts`     | no component silently skips React Compiler compilation                                                                                                                                                                             | pre-push, CI          |
-| `check:dead-modules` (knip)   | every `src/` module and export has a production importer; a test import or `jest.mock()` does not count, an export used only in its own file is fine, and a test seam is tagged `@internal`                                        | pre-push, CI          |
-| `check:import-cycles` (madge) | no load-time import cycle; `import type` and `await import()` edges are skipped                                                                                                                                                    | pre-push, CI          |
-| `find-stale-cache-fields`     | every mutation returns what the queries read on each entity it returns and on the collection it moves (via the generated `<Type>Readers`); the readers files are current; API-blocked pairs expire when the schema gains the field | CI                    |
-| `check-bundled-secrets`       | every credential in a built bundle carries a recorded decision                                                                                                                                                                     | build                 |
-| `check-build-provenance`      | the build identity in `env.generated.ts` is the one CI intended                                                                                                                                                                    | build                 |
-| `release-check`               | a release's operations validate against every schema production serves, and the app compiles against each                                                                                                                          | store build           |
+| Gate                          | Holds                                                                                                                                                                                               | Runs in               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `check-i18n`                  | `en`, `es`, `it`, `sq` carry the same keys, core and feature locales merged                                                                                                                         | pre-commit, CI        |
+| `check-version-sync`          | `package.json`, `versionName` and every `MARKETING_VERSION` agree                                                                                                                                   | pre-commit, CI        |
+| `check-startup-origin`        | the startup clock is the first module Metro's output evaluates                                                                                                                                      | pre-commit, CI        |
+| `check-launch-arg-auth`       | no distributable build accepts an injected session                                                                                                                                                  | pre-commit, CI, build |
+| `check-compiler-bailouts`     | no component silently skips React Compiler compilation                                                                                                                                              | pre-push, CI          |
+| `check:dead-modules` (knip)   | every `src/` module and export has a production importer; a test import or `jest.mock()` does not count, an export used only in its own file is fine, and a test seam is tagged `@internal`         | pre-push, CI          |
+| `check:import-cycles` (madge) | no load-time import cycle; `import type` and `await import()` edges are skipped                                                                                                                     | pre-push, CI          |
+| `find-stale-cache-fields`     | every mutation returns what the queries read on each entity it returns (via the generated `<Type>Readers`); the readers files are current; API-blocked pairs expire when the schema gains the field | CI                    |
+| `check-bundled-secrets`       | every credential in a built bundle carries a recorded decision                                                                                                                                      | build                 |
+| `check-build-provenance`      | the build identity in `env.generated.ts` is the one CI intended                                                                                                                                     | build                 |
+| `release-check`               | a release's operations validate against every schema production serves, and the app compiles against each                                                                                           | store build           |
 
 Everything else that used to be a script — the data-layer boundary, the
 canonical mechanisms, the token, typography and tier rules — is either a
@@ -533,7 +534,7 @@ The core/mobile split (`docs/architecture.md` § Layers) is held by:
 | `boundaries/dependencies` (`eslint/boundaries.js`) | a core file imports no mobile file, type imports included, and only the packages in `CORE_EXTERNALS`; `__tests__/lint/layerPolicies.test.ts` pins this                                                                   |
 | `tsconfig.core.json` (`npm run typecheck`)         | every core file compiles with no host's ambient types, at React Native's language level plus the DOM's                                                                                                                   |
 | `core-portability` (Jest project)                  | every core file loads in node with React Native unloadable, and core flows run there with no device: sign-out, the meal-plan writes                                                                                      |
-| `__tests__/architecture/documentOwnership.test.ts` | no core GraphQL document spreads a fragment a mobile file defines; a list a core hook runs spreads its `<entity>_listed` fragment instead, which `listedFragmentsCoverCells.test.ts` holds to the cells its header names |
+| `__tests__/architecture/documentOwnership.test.ts` | no core GraphQL document spreads a fragment a mobile file defines                                                                                                                                                        |
 | `scripts/lib/sourceRoots.js`                       | one list of production and operation roots, read by codegen, the release check's operation list, readers, GraphQL lint, the bailout check and the GraphQL scanner tests                                                  |
 
 `core-portability` runs inside `npm test`; the others run with `npm run lint`
@@ -569,18 +570,17 @@ only. Detection does not depend on either.
 
 A pin names its reason and the test that lifts it; an upgrade PR runs that test.
 
-- **`@apollo/client` 4.2.12.** From 4.3.0 (apollographql/apollo-client#13406),
-  a read that fails while a local write's optimistic layer lands is handed the
-  cache's partial row as `dataState: 'partial'` under `returnPartialData: false`:
-  offline, an errored read plus any local write hands a screen a row missing
-  fields. Lifts when `src/apollo/__tests__/partialAfterFailedRead.library.test.ts`
-  passes on the newer version.
 - **`react-native-pager-view` 10.0.2.** `react-native-tab-view` 4.3 types
   `TabView`'s props as pager-view's minus a fixed list plus its own `lazy`,
   `lazyPreloadDistance` and `renderLazyPlaceholder`; 10.0.3 adds props of those
   names with other types, so a `TabView` passing `renderLazyPlaceholder` stops
   typechecking. The one left (`ShoppingListTabs`) passes only `lazy`, so the pin
   lifts when `npm run typecheck` passes on 10.0.3.
+- **`drizzle-orm` 0.45.x.** `rowDb` is a session built on Drizzle's
+  `sqlite-core` driver classes, which 1.0 reworks (PowerSync's driver pins
+  below 1.0 for the same reason), and keeps its own copy of the row mapper
+  Drizzle marks internal. Lifts when `src/replica/__tests__/rowDb.library.test.ts`
+  passes on the newer version.
 
 ### Git hooks (installed by husky on `npm install`)
 
@@ -588,7 +588,7 @@ A pin names its reason and the test that lifts it; an upgrade PR runs that test.
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **pre-commit** | `lint-staged --no-revert` — ESLint + Prettier + related Jest tests on staged files; a failed task never resets the shared tree — then the whole-tree checks that cost ~0.2s together: `check-i18n`, `check-version-sync`, `check-startup-origin`, `check-launch-arg-auth` |
 | **commit-msg** | commitlint — [Conventional Commits](https://www.conventionalcommits.org/) required                                                                                                                                                                                        |
-| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**, then a codegen drift check and `check:fillers` (the generated optimistic fillers)                                                                 |
+| **pre-push**   | `typecheck`, `check:compiler-bailouts`, `check:dead-modules` (knip) and `check:import-cycles` (madge) **concurrently**, then a codegen drift check                                                                                                                        |
 
 The split is by cost. The five sub-second checks run per commit so a broken
 locale key or a version drift surfaces at the commit that caused it. The four

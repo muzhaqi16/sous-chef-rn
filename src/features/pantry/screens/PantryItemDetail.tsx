@@ -1,7 +1,6 @@
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import React, { useEffect, useState } from 'react';
 import { alertService } from '#services/alertService';
-import { PantryItemHeldDetail } from '#features/pantry/components/PantryItemHeldDetail';
 import { useDataState } from '#hooks/data/useDataState';
 import { useTranslation } from '#i18n';
 import { usePantryItemDetailData } from './usePantryItemDetailData';
@@ -32,8 +31,9 @@ import {
   PantryItemDetailSheets,
   type PantryItemSheet,
 } from '#features/pantry/components/PantryItemDetailSheets';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
-export const PantryItemDetail: React.FC<
+const PantryItemDetailContent: React.FC<
   StaticScreenProps<{
     itemId: string;
   }>
@@ -57,7 +57,6 @@ export const PantryItemDetail: React.FC<
   const data = usePantryItemDetailData(itemId);
   const {
     item,
-    listedRow,
     deletedOnServer,
     hiddenFromViewer,
     mergedIntoId,
@@ -174,17 +173,6 @@ export const PantryItemDetail: React.FC<
     );
   }
 
-  if (!item && itemState === 'offline' && listedRow) {
-    return (
-      <PantryItemHeldDetail
-        item={listedRow}
-        onBack={goBack}
-        onRetry={handleRefresh}
-        onEdit={permissions.canEditItems ? handleEdit : undefined}
-      />
-    );
-  }
-
   if (!item) {
     return (
       <CollapsingHeroDetail
@@ -259,5 +247,18 @@ export const PantryItemDetail: React.FC<
         onConflictRefresh={handleRefresh}
       />
     </>
+  );
+};
+
+export const PantryItemDetail: typeof PantryItemDetailContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      hero={{ title: t('labels.details'), onBack: goBack }}
+      testID={pantryTestIDs.itemDetail}
+    >
+      <PantryItemDetailContent {...props} />
+    </HeldDataGate>
   );
 };

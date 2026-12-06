@@ -1,25 +1,47 @@
-import { ApolloClient } from '@apollo/client';
+import {
+  ApolloClient,
+  type ApolloLink,
+  type OperationVariables,
+  type TypedDocumentNode,
+} from '@apollo/client';
 import { MockLink } from '@apollo/client/testing';
 import { GraphQLError } from 'graphql';
 import { makeCache } from '#apollo/cache';
-import { FeedScopesDocument } from '#apollo/feed/feed.generated';
+import {
+  FeedScopesDocument,
+  type FeedScopesQueryVariables,
+} from '#apollo/feed/feed.generated';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { SyncPageStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  SyncPageStatus,
+  SyncScopeKind,
+  type SyncChangesInput,
+  type SyncSnapshotInput,
+} from '#graphql/generated/schemaTypes';
 import {
   ListFeedChangesDocument,
   ListFeedSnapshotDocument,
 } from '#features/shoppingList/offline/listFeed.generated';
 import {
-  PantryFeedChangesDocument,
-  PantryFeedSnapshotDocument,
-  PantryFeedSummaryDocument,
-} from '#features/pantry/offline/pantryFeed.generated';
+  PantryReplicaChangesDocument,
+  PantryReplicaSnapshotDocument,
+} from '#features/pantry/offline/pantryReplica.generated';
 import {
-  HomeFeedChangesDocument,
-  HomeFeedSnapshotDocument,
-  HomeFeedSummaryDocument,
-} from '#features/home/offline/homeFeed.generated';
+  HomeReplicaChangesDocument,
+  HomeReplicaSnapshotDocument,
+} from '#features/home/offline/homeReplica.generated';
+import {
+  MealPlanFeedChangesDocument,
+  MealPlanFeedSnapshotDocument,
+} from '#features/mealPlan/offline/mealPlanFeed.generated';
+import {
+  UserFeedChangesDocument,
+  UserFeedSnapshotDocument,
+} from '#features/profile/offline/userFeed.generated';
+import {
+  RecipeFeedChangesDocument,
+  RecipeFeedSnapshotDocument,
+} from '#features/recipes/offline/recipeFeed.generated';
 import { completeMockedResponse } from './apolloMockProvider';
 
 /**
@@ -32,12 +54,8 @@ export const KIND = SyncScopeKind.ShoppingList;
 export interface Scope {
   id: string;
   cursor: string;
-}
-interface PullInput {
-  input: { scopes: { id: string; cursor: string | null }[] };
-}
-interface SnapshotInput {
-  input: { id: string; after?: string | null };
+  /** The list's, unless stated. */
+  kind?: SyncScopeKind;
 }
 
 export const line = (id: string, isPurchased = false, listId = LIST) => ({
@@ -67,16 +85,22 @@ export const fault = (code = 'INTERNAL_SERVER_ERROR', extensions = {}) => ({
   ],
 });
 
+type Answer = ApolloLink.Result;
+
 export interface Server {
-  scopes: (after: string | null) => unknown;
-  pull: (input: PullInput['input']) => unknown;
-  snapshot: (input: SnapshotInput['input']) => unknown;
-  pantryPull: (input: PullInput['input']) => unknown;
-  pantrySnapshot: (input: SnapshotInput['input']) => unknown;
-  homePull: (input: PullInput['input']) => unknown;
-  homeSnapshot: (input: SnapshotInput['input']) => unknown;
-  /** A home's computed values and people; its default states the home alone. */
-  homeSummary: (id: string) => unknown;
+  scopes: (after: string | null) => Answer;
+  pull: (input: SyncChangesInput) => Answer;
+  snapshot: (input: SyncSnapshotInput) => Answer;
+  pantryPull: (input: SyncChangesInput) => Answer;
+  pantrySnapshot: (input: SyncSnapshotInput) => Answer;
+  homePull: (input: SyncChangesInput) => Answer;
+  homeSnapshot: (input: SyncSnapshotInput) => Answer;
+  planPull: (input: SyncChangesInput) => Answer;
+  planSnapshot: (input: SyncSnapshotInput) => Answer;
+  accountPull: (input: SyncChangesInput) => Answer;
+  accountSnapshot: (input: SyncSnapshotInput) => Answer;
+  recipePull: (input: SyncChangesInput) => Answer;
+  recipeSnapshot: (input: SyncSnapshotInput) => Answer;
 }
 
 export const listed = (scopes: readonly Scope[], hasNextPage = false) => ({
@@ -106,81 +130,78 @@ export const wholeList = (
   },
 });
 
-export const pulls: PullInput['input'][] = [];
-export const pantryPulls: PullInput['input'][] = [];
-export const summaries: string[] = [];
-export const homePulls: PullInput['input'][] = [];
-export const homeSummaries: string[] = [];
-export const scopeReads: { kinds?: string[] | null }[] = [];
-export const snapshots: SnapshotInput['input'][] = [];
+export const pulls: SyncChangesInput[] = [];
+export const pantryPulls: SyncChangesInput[] = [];
+export const homePulls: SyncChangesInput[] = [];
+export const scopeReads: Pick<FeedScopesQueryVariables, 'kinds'>[] = [];
+export const snapshots: SyncSnapshotInput[] = [];
+
+const mock = <TData, TVariables extends OperationVariables>(
+  query: TypedDocumentNode<TData, TVariables>,
+  respond: (variables: TVariables) => Answer,
+): MockLink.MockedResponse =>
+  completeMockedResponse({
+    request: { query, variables: () => true },
+    maxUsageCount: Number.POSITIVE_INFINITY,
+    result: respond,
+  });
 
 /** Answers from the schema, so a row is as complete as the server's. */
 export function clientOver(server: Partial<Server>): ApolloClient {
-  const mock = (query: never, respond: (variables: never) => unknown) =>
-    completeMockedResponse({
-      request: { query, variables: () => true },
-      maxUsageCount: Number.POSITIVE_INFINITY,
-      result: respond as never,
-    });
   return new ApolloClient({
     cache: makeCache(),
     dataMasking: true,
     defaultOptions: APOLLO_DEFAULT_OPTIONS,
     link: new MockLink([
-      mock(
-        FeedScopesDocument as never,
-        ({ after, kinds }: { after: string | null; kinds?: string[] | null }) => {
-          scopeReads.push({ kinds });
-          return (server.scopes ?? (() => listed([])))(after ?? null);
-        },
-      ),
-      mock(ListFeedChangesDocument as never, ({ input }: PullInput) => {
+      mock(FeedScopesDocument, ({ after, kinds }) => {
+        scopeReads.push({ kinds });
+        return (server.scopes ?? (() => listed([])))(after ?? null);
+      }),
+      mock(ListFeedChangesDocument, ({ input }) => {
         pulls.push(input);
         return (server.pull ?? (() => pulled([])))(input);
       }),
-      mock(ListFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
+      mock(ListFeedSnapshotDocument, ({ input }) => {
         snapshots.push(input);
         return (server.snapshot ?? (() => wholeList([])))(input);
       }),
-      mock(PantryFeedChangesDocument as never, ({ input }: PullInput) => {
+      mock(PantryReplicaChangesDocument, ({ input }) => {
         pantryPulls.push(input);
         return (server.pantryPull ?? (() => pulled([])))(input);
       }),
-      mock(PantryFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
+      mock(PantryReplicaSnapshotDocument, ({ input }) => {
         snapshots.push(input);
         return (server.pantrySnapshot ?? (() => wholeList([])))(input);
       }),
-      mock(PantryFeedSummaryDocument as never, ({ id }: { id: string }) => {
-        summaries.push(id);
-        return { data: { pantry: { __typename: 'Pantry', id } } };
-      }),
-      mock(HomeFeedChangesDocument as never, ({ input }: PullInput) => {
+      mock(HomeReplicaChangesDocument, ({ input }) => {
         homePulls.push(input);
         return (server.homePull ?? (() => pulled([])))(input);
       }),
-      mock(HomeFeedSnapshotDocument as never, ({ input }: SnapshotInput) => {
+      mock(HomeReplicaSnapshotDocument, ({ input }) => {
         snapshots.push(input);
         return (server.homeSnapshot ?? (() => wholeList([])))(input);
       }),
-      mock(HomeFeedSummaryDocument as never, ({ id }: { id: string }) => {
-        homeSummaries.push(id);
-        return (
-          server.homeSummary ??
-          (() => ({ data: { home: { __typename: 'Home', id } } }))
-        )(id);
+      mock(MealPlanFeedChangesDocument, ({ input }) =>
+        (server.planPull ?? (() => pulled([])))(input),
+      ),
+      mock(MealPlanFeedSnapshotDocument, ({ input }) => {
+        snapshots.push(input);
+        return (server.planSnapshot ?? (() => wholeList([])))(input);
+      }),
+      mock(UserFeedChangesDocument, ({ input }) =>
+        (server.accountPull ?? (() => pulled([])))(input),
+      ),
+      mock(UserFeedSnapshotDocument, ({ input }) => {
+        snapshots.push(input);
+        return (server.accountSnapshot ?? (() => wholeList([])))(input);
+      }),
+      mock(RecipeFeedChangesDocument, ({ input }) =>
+        (server.recipePull ?? (() => pulled([])))(input),
+      ),
+      mock(RecipeFeedSnapshotDocument, ({ input }) => {
+        snapshots.push(input);
+        return (server.recipeSnapshot ?? (() => wholeList([])))(input);
       }),
     ]),
   });
 }
-
-export const itemsOf = (
-  client: ApolloClient,
-  isPurchased: boolean,
-  id = LIST,
-) =>
-  client.cache
-    .readQuery({
-      query: GetShoppingListItemsFilteredDocument,
-      variables: { id, first: 50, isPurchased },
-    })
-    ?.shoppingList?.itemsConnection.edges.map(edge => edge.node.id);

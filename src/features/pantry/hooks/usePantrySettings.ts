@@ -1,16 +1,12 @@
-import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import type { RemovePantryInputs } from '#features/pantry/offline/localWrites';
 import {
   useCreatePantry,
   type PantryWriteOutcome,
 } from '#features/pantry/hooks/useCreatePantry';
-import { useToday } from '#hooks/app/useToday';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { readVersion } from '#apollo/utils/entityWriteChain';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
-import { todayKey } from '#utils/dateUtils';
 import {
   deletePantryWrite,
   markPantryAsDefaultWrite,
@@ -25,32 +21,15 @@ interface UsePantrySettingsArgs {
 /** The pantry a settings screen reads, and every write it can make to it. */
 export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
   const { t } = useTranslation();
-  const today = useToday();
-  const client = useApolloClient();
   // The create is `useCreatePantry`'s — one pantry create, wherever it is made.
   const { createPantry: createPantryWrite } = useCreatePantry();
   const hasValidPantryId = !!pantryId?.trim();
 
   const {
-    data: pantryData,
+    data: pantry,
     loading: loadingPantry,
-    error: pantryError,
     refetch: refetchPantry,
-  } = useQuery(
-    GetPantryDocument,
-    hasValidPantryId && pantryId
-      ? {
-          variables: {
-            id: pantryId,
-            itemsFirst: 25,
-            storageLocationsFirst: 15,
-            today,
-          },
-        }
-      : skipToken,
-  );
-
-  const pantry = pantryData?.pantry;
+  } = usePantryRead(hasValidPantryId ? pantryId : null);
 
   const updatePantry = useLocalWrite(updatePantryWrite, {
     fallback: t('errors.saveSettingsFailed'),
@@ -75,7 +54,7 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
    */
   const setDefault = async (id: string): Promise<boolean> => {
     const settled = await markAsDefault.send(
-      { input: { id }, today: todayKey() },
+      { input: { id } },
       { entity: { __typename: 'Pantry', id }, fields: { isDefault: true } },
     );
     return settled.status !== 'failed';
@@ -101,9 +80,7 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
     updates: { name: string; description: string },
   ): Promise<boolean> => {
     const entity = { __typename: 'Pantry', id };
-    // From the cache, not the query: another screen's read can hold the row
-    // before this one answers.
-    const version = readVersion(client.cache, entity);
+    const version = pantry?.id === id ? pantry.version : undefined;
     if (version === undefined) {
       alertService.alert(t('labels.error'), t('errors.saveSettingsFailed'));
       return false;
@@ -111,7 +88,7 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
 
     // A save made elsewhere since is refused, not overwritten.
     const settled = await updatePantry.send(
-      { input: { id, ...updates, version }, today: todayKey() },
+      { input: { id, ...updates, version } },
       { entity: entity, fields: updates },
     );
     return settled.status !== 'failed';
@@ -131,9 +108,8 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
 
   return {
     pantry,
-    pantryItemCount: pantry?.itemsConnection.totalCount ?? 0,
+    pantryItemCount: pantry?.stats.totalItems ?? 0,
     loadingPantry,
-    pantryError,
     setDefault,
     createPantry,
     savePantryFields,

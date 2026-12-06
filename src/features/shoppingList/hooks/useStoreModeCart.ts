@@ -1,10 +1,6 @@
-import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import { heldFetchPolicy } from '#hooks/apollo/standDownOptions';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { GetShoppingListItemsFilteredDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { SHOPPING_ITEMS_PAGE_SIZE } from '#features/shoppingList/hooks/shoppingItemsPage';
+import { useRowListLines } from '#features/shoppingList/offline/useRowListLines';
 import {
   matchScannedLine,
   type ScannedProductRef,
@@ -26,46 +22,16 @@ export function useStoreModeCart(
   scanned: ScannedProductRef & { variationId?: string },
 ) {
   const { t } = useTranslation();
-  // Store mode's own entries for the list, read without asking the network:
-  // it loaded every line to buy, and a second watcher's fetch would reset them.
-  const toBuy = useQuery(
-    GetShoppingListItemsFilteredDocument,
-    listId
-      ? {
-          variables: {
-            id: listId,
-            first: SHOPPING_ITEMS_PAGE_SIZE,
-            isPurchased: false,
-          },
-          ...heldFetchPolicy('cache-only'),
-        }
-      : skipToken,
-  );
-  const cart = useQuery(
-    GetShoppingListItemsFilteredDocument,
-    listId
-      ? {
-          variables: {
-            id: listId,
-            first: SHOPPING_ITEMS_PAGE_SIZE,
-            isPurchased: true,
-          },
-          ...heldFetchPolicy('cache-only'),
-        }
-      : skipToken,
-  );
-  useApolloErrorLogger(GetShoppingListItemsFilteredDocument, toBuy.error);
-  useApolloErrorLogger(GetShoppingListItemsFilteredDocument, cart.error);
+  // The lines the device holds, so a shelf with no signal still matches.
+  const rows = useRowListLines(listId ?? null);
   const recordsIn = useListCurrency(listId);
-  // A refused tick re-reads both tabs from the server, as store mode's does.
-  const { claimPurchased, recordPurchase } = useToggleShoppingItem({
-    listId,
-    refetch: () => Promise.all([toBuy.refetch(), cart.refetch()]),
-  });
+  const { claimPurchased, recordPurchase } = useToggleShoppingItem({ listId });
 
-  const nodes = (data: typeof toBuy.data) =>
-    data?.shoppingList?.itemsConnection.edges.map(edge => edge.node) ?? [];
-  const match = matchScannedLine(nodes(toBuy.data), nodes(cart.data), scanned);
+  const match = matchScannedLine(
+    rows.state.unpurchased.items,
+    rows.state.purchased.items,
+    scanned,
+  );
   const open = match && !match.inCart ? match.line : null;
 
   // The tick records the price on the product scanned, at its barcode's pack,
@@ -77,8 +43,8 @@ export function useStoreModeCart(
   // The hint is a bare number, so a suggestion in another currency would read
   // as one in the list's.
   const suggested =
-    open?.suggestedPrice?.currency.code === recordsIn
-      ? open.suggestedPrice.amount
+    open?.suggestedPrice?.price.currencyCode === recordsIn
+      ? open.suggestedPrice.price.amount
       : null;
   const line: PurchaseAmountItem | null = open
     ? {
@@ -87,7 +53,7 @@ export function useStoreModeCart(
         requestedQuantity: open.quantity ?? 1,
         unitName: firstNonBlank(unitLabel(open.unit), open.unitName) ?? null,
         // The price sheet's hint only: a typed estimate, else the suggestion.
-        estimatedPrice: open.priceEstimate.estimated ?? suggested,
+        estimatedPrice: open.priceEstimate.estimated?.amount ?? suggested,
       }
     : null;
 

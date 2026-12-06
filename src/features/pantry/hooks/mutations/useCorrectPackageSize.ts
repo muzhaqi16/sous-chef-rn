@@ -5,20 +5,19 @@
  * used by: a new one defines it, and the one it has corrects the batch's.
  */
 
-import { useApolloClient } from '@apollo/client/react';
 import {
-  UseCorrectPackageSize_BatchFragmentDoc,
-  UseCorrectPackageSize_StackFragmentDoc,
-  type UseCorrectPackageSize_BatchFragment,
-  type UseCorrectPackageSize_StackFragment,
-} from './useCorrectPackageSize.generated';
+  PANTRY_ITEM_BATCH_TABLE,
+  PANTRY_ITEM_TABLE,
+  type PantryItemBatchRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import { heldRow } from '#replica/useRow';
+import { useApolloClient } from '@apollo/client/react';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { localUnit } from '#entities/unit/localUnit';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { generateEntityId } from '#utils/generateEntityId';
 import { errorService } from '#services/errorService';
 import { useTranslation } from '#i18n';
-import { todayKey } from '#utils/dateUtils';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import {
   correctPantryItemPackageSizeWrite,
@@ -31,7 +30,7 @@ export interface PackageSizeCorrection extends PackageSizeCorrectionInput {
 }
 
 function scaledRemaining(
-  batch: UseCorrectPackageSize_BatchFragment,
+  batch: Pick<PantryItemBatchRow, 'netWeight' | 'remainingNetWeight'>,
   netWeight: number,
 ): number | null {
   if (batch.remainingNetWeight == null || !batch.netWeight) return null;
@@ -61,17 +60,7 @@ export function useCorrectPackageSize() {
     unitType,
     reason,
   }: PackageSizeCorrection): Promise<string | null> => {
-    const item = client.cache.readFragment<UseCorrectPackageSize_StackFragment>(
-      {
-        id: client.cache.identify({
-          __typename: 'PantryItem',
-          id: pantryItemId,
-        }),
-        fragment: UseCorrectPackageSize_StackFragmentDoc,
-        fragmentName: 'useCorrectPackageSize_stack',
-        optimistic: true,
-      },
-    );
+    const item = heldRow(PANTRY_ITEM_TABLE, pantryItemId);
     if (!item) {
       errorService.reportError(new Error('Pantry item not in cache'), {
         operation: 'Correct package size',
@@ -82,7 +71,6 @@ export function useCorrectPackageSize() {
     if (unitType === UnitType.Count && item.portionUnitId !== unitId) {
       const settled = await update.send(
         {
-          today: todayKey(),
           input: {
             id: pantryItemId,
             version: item.version,
@@ -105,16 +93,7 @@ export function useCorrectPackageSize() {
         : null;
     }
 
-    const batch =
-      client.cache.readFragment<UseCorrectPackageSize_BatchFragment>({
-        id: client.cache.identify({
-          __typename: 'PantryItemBatch',
-          id: batchId,
-        }),
-        fragment: UseCorrectPackageSize_BatchFragmentDoc,
-        fragmentName: 'useCorrectPackageSize_batch',
-        optimistic: true,
-      });
+    const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, batchId);
 
     // A batch's size is recorded in the stack's net-weight unit; a size stated
     // in another unit is converted by the server, so only its answer is shown.
@@ -130,7 +109,6 @@ export function useCorrectPackageSize() {
 
     const settled = await correct.send(
       {
-        today: todayKey(),
         input: {
           batchId,
           correction:

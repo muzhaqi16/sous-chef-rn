@@ -17,10 +17,17 @@ import { formatShortDate } from '#utils/formatters/date';
 import { photoDisplayUrl, type PhotoLike } from '#utils/imageUtils';
 import { REPORT_TYPE_LABEL_KEYS } from '#features/profile/utils/reportLabels';
 import { profileTestIDs } from '#features/profile/testIDs';
+import { useRowFirstRecipes } from '#entities/recipe/heldRecipes';
+import type { RecipeRow } from '#entities/recipe/recipeRows.generated';
 import {
   MyReportRow_SubmissionFragmentDoc,
   type MyReportRow_SubmissionFragment,
 } from './MyReportRow.generated';
+
+/** A reported recipe as the row names it. */
+type ReportedRecipe = Pick<RecipeRow, 'id' | 'name'>;
+
+const reportedOf = ({ id, name }: RecipeRow): ReportedRecipe => ({ id, name });
 
 const SUBJECT_LABEL_KEYS: Record<ModerationContentType, TranslationKey> = {
   [ModerationContentType.Recipe]: 'reports.about.recipe',
@@ -78,10 +85,13 @@ interface Described {
   outcome: Outcome;
 }
 
-function describe(submission: MyReportRow_SubmissionFragment): Described {
+function describe(
+  submission: MyReportRow_SubmissionFragment,
+  recipe: ReportedRecipe | null,
+): Described {
   switch (submission.__typename) {
     case 'UserReportSubmission': {
-      const { report, recipe, reportedUser } = submission;
+      const { report, reportedUser } = submission;
       return {
         kind: report.contentType
           ? SUBJECT_LABEL_KEYS[report.contentType]
@@ -132,12 +142,25 @@ export const MyReportRow: React.FC<MyReportRowProps> = ({ reportRef }) => {
     from: reportRef,
   });
 
+  // The held row names the recipe; one the device removed falls to the person.
+  const reported =
+    complete && submission.__typename === 'UserReportSubmission'
+      ? submission.recipe
+      : null;
+  const [recipe = null] = useRowFirstRecipes<ReportedRecipe>(
+    reported ? [reported] : [],
+    reportedOf,
+  );
+
   if (!complete) return null;
 
   // The wire can carry a member this build's enum predates, which has no key.
   const labelOf = (key: TranslationKey | undefined) =>
     key ? t(key) : t('labels.unknown');
-  const { kind, reason, subject, photo, outcome } = describe(submission);
+  const { kind, reason, subject, photo, outcome } = describe(
+    submission,
+    recipe,
+  );
   const about = [t(kind), reason ? labelOf(reason) : null]
     .filter(part => part !== null)
     .join(' · ');

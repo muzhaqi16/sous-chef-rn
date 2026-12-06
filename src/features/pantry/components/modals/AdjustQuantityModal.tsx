@@ -4,13 +4,12 @@ import { View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { useFragment } from '@apollo/client/react';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { FormInput } from '#components/atoms/FormInput';
 import { FormattedItemSubtitle } from '#components/molecules/FormattedItemSubtitle';
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
-import { AdjustQuantityModal_PantryItemFragmentDoc } from './AdjustQuantityModal.generated';
+import { useStackRow } from '../useStackRow';
 import { localizeNumericHint } from '#utils/formatters/number';
 import {
   formatNetWeightDisplay,
@@ -56,14 +55,10 @@ export const AdjustQuantityModal: React.FC<AdjustQuantityModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  const { complete } = useFragment({
-    fragment: AdjustQuantityModal_PantryItemFragmentDoc,
-    fragmentName: 'AdjustQuantityModal_pantryItem',
-    from: pantryItemId ? { __typename: 'PantryItem', id: pantryItemId } : null,
-  });
+  const held = useStackRow(pantryItemId);
   // Shown once the stack is read, so each opening's form seeds from it once:
   // a cache update to the stack while it is open keeps what was typed.
-  const presented = visible && !!pantryItemId && complete;
+  const presented = visible && !!pantryItemId && !!held;
   const opening = useOpening(presented, pantryItemId);
 
   return (
@@ -93,12 +88,7 @@ const AdjustQuantityForm: React.FC<
   }
 > = ({ pantryItemId, onClose, onConfirm }) => {
   const { t } = useTranslation();
-  const { data, complete } = useFragment({
-    fragment: AdjustQuantityModal_PantryItemFragmentDoc,
-    fragmentName: 'AdjustQuantityModal_pantryItem',
-    from: { __typename: 'PantryItem', id: pantryItemId },
-  });
-  const pantryItem = complete ? data : null;
+  const pantryItem = useStackRow(pantryItemId);
   const readingSystem = useReadingSystem();
   // The count as the row reads it ("3 lb" for 1360.78 g) while the row reads
   // the count: an opened stack reads what is inside, so this keeps its own unit.

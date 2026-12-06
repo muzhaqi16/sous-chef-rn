@@ -84,7 +84,7 @@ const REFUSED: UpdateData = {
     __typename: 'ValidationError',
     code: ErrorCode.ValidationFailed,
     message: 'Unknown currency',
-    field: 'regional.preferredCurrency',
+    issues: [{ path: 'regional.preferredCurrency' }],
   },
 };
 

@@ -1,15 +1,9 @@
-import { useApolloClient } from '@apollo/client/react';
+import { makeCache } from '#apollo/cache';
 import { announceHouseholdLeft } from '#apollo/refetchEvents';
-import {
-  GetHomesDocument,
-  type GetHomesQuery,
-} from '#operations/home/home.generated';
-import {
-  recordMock,
-  renderHookWithApollo,
-  type MockPart,
-} from '#/test-utils/apolloMockProvider';
-import { isHeld } from '#apollo/utils/writeLocalEntity';
+import { seedFragment } from '#/test-utils/apolloMockProvider';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { gql } from '@apollo/client';
 import { useStore } from '#store/index';
 import { forgetHome } from '../forgetHome';
 
@@ -17,39 +11,34 @@ jest.mock('#apollo/refetchEvents', () => ({
   announceHouseholdLeft: jest.fn(),
 }));
 
-const homeEdge = (
-  id: string,
-): MockPart<GetHomesQuery['homes']['edges'][number]> => ({
-  __typename: 'HomeEdge',
-  cursor: id,
-  node: { __typename: 'Home', id, name: id },
-});
+holdListsInReplica();
 
-/** A client whose cache holds the two homes the caller belongs to. */
-async function clientWithHomes() {
-  const homes = recordMock(GetHomesDocument, {
-    data: {
-      homes: {
-        __typename: 'HomeConnection',
-        totalCount: 2,
-        edges: [homeEdge('h1'), homeEdge('h2')],
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
-        },
-      },
-    },
-  });
-  const { result } = renderHookWithApollo(() => useApolloClient(), {
-    operationMocks: [homes.mock],
-  });
-  await result.current.query({ query: GetHomesDocument });
-  return result.current;
+/**
+ * The two homes the caller belongs to, held as rows, each also in Apollo's
+ * cache as a join or an accept's answer leaves it.
+ */
+function clientWithHomes() {
+  holdHomes([
+    { id: 'h1', name: 'h1' },
+    { id: 'h2', name: 'h2' },
+  ]);
+  const cache = makeCache();
+  for (const id of ['h1', 'h2']) {
+    seedFragment(cache, {
+      fragment: gql`
+        fragment ForgetHomeHeld on Home {
+          id
+          name
+        }
+      `,
+      data: { __typename: 'Home', id, name: id },
+    });
+  }
+  return { cache };
 }
 
-const holds = (client: { cache: Parameters<typeof isHeld>[0] }, id: string) =>
-  isHeld(client.cache, { __typename: 'Home', id });
+const holds = (client: { cache: { extract: () => object } }, id: string) =>
+  `Home:${id}` in client.cache.extract();
 
 beforeEach(() => {
   jest.mocked(announceHouseholdLeft).mockClear();
@@ -62,8 +51,8 @@ beforeEach(() => {
 });
 
 describe('forgetHome', () => {
-  it('moves every pick off the home it forgets, onto the next home', async () => {
-    const client = await clientWithHomes();
+  it('moves every pick off the home it forgets, onto the next home', () => {
+    const client = clientWithHomes();
 
     expect(forgetHome(client.cache, 'h1')).toBe('h2');
 
@@ -76,8 +65,8 @@ describe('forgetHome', () => {
     });
   });
 
-  it('leaves the picks alone when another home is selected', async () => {
-    const client = await clientWithHomes();
+  it('leaves the picks alone when another home is selected', () => {
+    const client = clientWithHomes();
 
     expect(forgetHome(client.cache, 'h2')).toBeNull();
 
@@ -91,8 +80,8 @@ describe('forgetHome', () => {
 
   // What the household holds stays with it, the caller's own lists and plans
   // included, so every screen showing it is asked again.
-  it('resyncs what the app shows', async () => {
-    const client = await clientWithHomes();
+  it('resyncs what the app shows', () => {
+    const client = clientWithHomes();
 
     forgetHome(client.cache, 'h2');
 

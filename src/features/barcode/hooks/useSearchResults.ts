@@ -173,7 +173,6 @@ export const useSearchResults = (
         homeId,
         withHome: true,
         withPrices: !!pricesListId,
-        listId: pricesListId,
       }
     : {};
   // A store's shelf price is no household's, so it rides with or without one.
@@ -188,7 +187,7 @@ export const useSearchResults = (
   } = useQuery(ItemByLookupDocument, {
     variables: {
       lookup: { upc: { code: barcode, format: upcFormat } },
-      pantry: pantryId,
+      pantryId,
       ...homeVariables,
       withShelfPrices,
     },
@@ -215,7 +214,7 @@ export const useSearchResults = (
       : {
           variables: {
             lookup: { sku: { sku: barcode } },
-            pantry: pantryId,
+            pantryId,
             ...homeVariables,
             withShelfPrices,
           },

@@ -11,6 +11,10 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
   recipeIngredientRead,
   recipeRead,
 } from '#/test-utils/fixtures/recipeFixtures';
@@ -36,7 +40,7 @@ import {
   GetRecipeDocument,
   UpdateRecipeDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { UseRecipeData_RecipeFragmentDoc } from '#features/recipes/hooks/useRecipeData.generated';
+import { heldRecipe } from '#entities/recipe/heldRecipes';
 import { RecipeCaptureDocument } from '#features/recipes/hooks/useRecipeCapture.generated';
 import { ParseIngredientLinesDocument } from '#features/recipes/hooks/useIngredientPaste.generated';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
@@ -92,15 +96,19 @@ function openForm({
       ...answers.map(answer => answer.mock),
       recordMock(MyFeatureFlagsDocument, {
         data: {
-          myFeatureFlags: paste
-            ? [
-                {
-                  __typename: 'FeatureFlagState',
-                  flag: FeatureFlagName.IngredientPaste,
-                  enabled: true,
-                },
-              ]
-            : [],
+          me: {
+            __typename: 'User',
+            id: 'user-1',
+            featureFlags: paste
+              ? [
+                  {
+                    __typename: 'FeatureFlagState',
+                    flag: FeatureFlagName.IngredientPaste,
+                    enabled: true,
+                  },
+                ]
+              : [],
+          },
         },
       }).mock,
     ],
@@ -111,7 +119,7 @@ function openForm({
 const FEAST = recipeRead({
   name: 'Feast',
   version: 3,
-  instructions: [{ __typename: 'RecipeInstruction', step: 1, text: 'Cook' }],
+  instructions: [{ __typename: 'RecipeStep', number: 1, text: 'Cook' }],
   ingredients: [recipeIngredientRead('ri-1', 'Salt')],
 });
 
@@ -197,6 +205,7 @@ beforeEach(() => {
     .mockImplementation(() => undefined);
   log = operationLog();
   resetSessionScopedStores();
+  openReplicaForSeeds();
   useStore.setState({
     user: {
       id: 'user-1',
@@ -207,6 +216,10 @@ beforeEach(() => {
     isOnline: true,
     apiReachable: true,
   });
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
 });
 
 describe('a new recipe', () => {
@@ -230,7 +243,7 @@ describe('a new recipe', () => {
 
   it('sends what was typed and picked, written by the person', async () => {
     const create = recordMock(CreateRecipeDocument, { held: true });
-    const { cache } = openForm({ answers: [create] });
+    openForm({ answers: [create] });
     const user = userEvent.setup();
     await fillNew(user);
     await user.press(screen.getByText(t('recipes.diets')));
@@ -248,13 +261,7 @@ describe('a new recipe', () => {
       dietary: expect.objectContaining({ diets: [Diet.Vegetarian] }),
     });
     // The new recipe shows at once, as the person's own.
-    const shown = cache.readFragment({
-      fragment: UseRecipeData_RecipeFragmentDoc,
-      fragmentName: 'useRecipeData_recipe',
-      id: `Recipe:${String(sent.id)}`,
-      optimistic: true,
-    });
-    expect(shown?.createdBy?.id).toBe('user-1');
+    expect(heldRecipe(String(sent.id))?.createdById).toBe('user-1');
   });
 
   it('leaves once the save lands, without asking about what it saved', async () => {
@@ -307,7 +314,7 @@ describe('a new recipe', () => {
               code: ErrorCode.ValidationFailed,
               disposition: ErrorDisposition.Fail,
               message: 'Name is too long',
-              field: 'input.name',
+              issues: [{ path: 'input.name' }],
             },
           },
         }),
@@ -540,7 +547,7 @@ describe('a capture', () => {
           author: 'Ana',
           sourceName: 'instagram.com',
           lines: [line('salmon')],
-          steps: [{ step: 1, text: 'Roast', section: null }],
+          steps: [{ number: 1, text: 'Roast', section: null }],
         }),
         create,
       ],
@@ -784,7 +791,7 @@ describe('an edit', () => {
             name: 'Feast',
             imageUrl: null,
             videoUrl: null,
-            instructions: [{ step: 1, text: 'Cook' }],
+            instructions: [{ number: 1, text: 'Cook' }],
             ingredients: Array.from(
               { length: MAX_RECIPE_INGREDIENTS + 1 },
               (_, sortOrder) => ({

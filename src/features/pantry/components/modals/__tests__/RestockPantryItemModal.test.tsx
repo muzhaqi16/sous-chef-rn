@@ -26,9 +26,10 @@ import { t } from '#i18n';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { UnitType } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
-import { RestockUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { landStackUnits } from '#/test-utils/fixtures/pantryFixtures';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 type Props = React.ComponentProps<typeof RestockPantryItemModal>;
 
@@ -113,7 +114,7 @@ const sheet = (over: Partial<Props> = {}) => (
 );
 
 /** The sheet over the stack the device holds, once its units are read. */
-async function openRestock({
+function openRestock({
   props = {},
   item = {},
   units = [POUNDS],
@@ -122,13 +123,12 @@ async function openRestock({
   item?: Record<string, unknown>;
   units?: RankedActionUnit[];
 } = {}) {
-  const view = renderWithApollo(sheet(props), {
-    cache: actionItemCache(item),
+  const cache = actionItemCache(item);
+  landStackUnits(ACTION_ITEM_ID, { restockUnits: units });
+  return renderWithApollo(sheet(props), {
+    cache,
     links: [log.link],
     operationMocks: [
-      recordMock(RestockUnitsForPantryItemDocument, {
-        data: { restockUnitsForPantryItem: units },
-      }).mock,
       recordMock(SearchUnitsDocument, {
         dataFor: ({ query }) => ({
           searchUnits: SEARCHED.filter(
@@ -138,8 +138,6 @@ async function openRestock({
       }).mock,
     ],
   });
-  await log.landed(RestockUnitsForPantryItemDocument);
-  return view;
 }
 
 /**
@@ -177,6 +175,8 @@ const retypeInto = async (label: string, placeholder: string, text: string) => {
   await user.type(input, text);
 };
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
   log = operationLog();
@@ -191,7 +191,7 @@ beforeEach(() => {
 
 describe('restocking', () => {
   it('restocks one of the stack’s own unit, and closes', async () => {
-    await openRestock();
+    openRestock();
 
     await confirm();
 
@@ -209,7 +209,7 @@ describe('restocking', () => {
   });
 
   it('sends what was paid, the notes and the expiry', async () => {
-    await openRestock();
+    openRestock();
 
     typeQuantity('2');
     typeCost(TOTAL_PAID(), '3.49');
@@ -234,7 +234,7 @@ describe('restocking', () => {
   });
 
   it('starts fresh each time it opens', async () => {
-    const view = await openRestock();
+    const view = openRestock();
     typeQuantity('3');
     typeCost(COST_PER_UNIT(), '1.25');
     typeCost(TOTAL_PAID(), '3.75');
@@ -252,7 +252,7 @@ describe('restocking', () => {
   });
 
   it('opens again with no error left from the last opening', async () => {
-    const view = await openRestock();
+    const view = openRestock();
     typeCost(TOTAL_PAID(), '-3');
     await confirm();
     expect(
@@ -272,7 +272,7 @@ describe('restocking', () => {
     const REASON = "We don't know how much one package of this holds.";
 
     it('says it on the amount until the amount is edited', async () => {
-      await openRestock({ props: { reason: REASON } });
+      openRestock({ props: { reason: REASON } });
       expect(within(field(QUANTITY())).getByText(REASON)).toBeTruthy();
 
       typeQuantity('2');
@@ -293,7 +293,7 @@ describe('an entry that cannot be restocked', () => {
   ])(
     'refuses $typed paid on its field, and restocks nothing',
     async ({ label, typed }) => {
-      await openRestock();
+      openRestock();
 
       typeCost(label(), typed);
       await confirm();
@@ -304,7 +304,7 @@ describe('an entry that cannot be restocked', () => {
   );
 
   it('reports an unusable amount on its field, not through an alert', async () => {
-    await openRestock();
+    openRestock();
 
     typeQuantity('0');
     await confirm();
@@ -317,7 +317,7 @@ describe('an entry that cannot be restocked', () => {
   });
 
   it('says nothing before a confirm, and clears once fixed', async () => {
-    await openRestock();
+    openRestock();
 
     typeCost(TOTAL_PAID(), '-3');
     expect(within(field(TOTAL_PAID())).queryByText(INVALID_PAID())).toBeNull();
@@ -333,7 +333,7 @@ describe('with budget & prices off', () => {
   beforeEach(() => useStore.setState({ budgetAndPrices: false }));
 
   it('asks for no cost, and sends none', async () => {
-    await openRestock();
+    openRestock();
 
     expect(screen.queryByLabelText(COST_PER_UNIT())).toBeNull();
     expect(screen.queryByLabelText(TOTAL_PAID())).toBeNull();
@@ -367,13 +367,13 @@ describe('a package of a different size', () => {
   };
 
   it('is not offered on a stack held in a measure', async () => {
-    await openRestock();
+    openRestock();
 
     expect(screen.queryByTestId(pantryTestIDs.restockDifferentSize)).toBeNull();
   });
 
   it('is not offered while another unit is picked', async () => {
-    await openCase();
+    openCase();
 
     fireEvent.press(screen.getByRole('button', { name: 'can' }));
 
@@ -381,7 +381,7 @@ describe('a package of a different size', () => {
   });
 
   it('asks nothing until it is pressed', async () => {
-    await openCase();
+    openCase();
 
     expect(screen.queryByLabelText(EACH_HOLDS())).toBeNull();
 
@@ -390,7 +390,7 @@ describe('a package of a different size', () => {
   });
 
   it('stays the stack’s own restock when no size is typed', async () => {
-    await openCase();
+    openCase();
 
     askSize();
     await confirm();
@@ -400,7 +400,7 @@ describe('a package of a different size', () => {
   });
 
   it('sends a measure as the new package’s size', async () => {
-    await openCase();
+    openCase();
     askSize();
     typeSize('3');
     await pickSizeUnit('pou', 'pound');
@@ -413,7 +413,7 @@ describe('a package of a different size', () => {
   });
 
   it('keeps a count in the stack’s portion unit on the batch', async () => {
-    await openRestock({
+    openRestock({
       item: {
         ...caseOfCans,
         portionUnitId: 'can',
@@ -442,7 +442,7 @@ describe('a package of a different size', () => {
 
   it('stays open on a refused size and says why on the field', async () => {
     onConfirm.mockResolvedValueOnce('Use a weight here.');
-    await openCase();
+    openCase();
     askSize();
     typeSize('3');
     await pickSizeUnit('pou', 'pound');
@@ -466,7 +466,7 @@ describe('a package of a different size', () => {
         answer = resolve;
       }),
     );
-    await openCase();
+    openCase();
     askSize();
     typeSize('3');
     await pickSizeUnit('pou', 'pound');
@@ -479,7 +479,7 @@ describe('a package of a different size', () => {
   });
 
   it('takes whole packages once a size is stated', async () => {
-    await openCase();
+    openCase();
     askSize();
     typeSize('3');
     await pickSizeUnit('pou', 'pound');
@@ -499,7 +499,7 @@ describe('a package of a different size', () => {
         { id: 'can', name: 'can', symbol: 'can', type: UnitType.Count },
       ],
     });
-    await openCase();
+    openCase();
     askSize();
     typeSize('12');
     fireEvent.changeText(
@@ -516,7 +516,7 @@ describe('a package of a different size', () => {
   });
 
   it('asks for the size’s unit on its field', async () => {
-    await openCase();
+    openCase();
     askSize();
     typeSize('3');
 
@@ -574,7 +574,7 @@ describe('a stack of pieces shown in dozens', () => {
   );
 
   it('reads the new total in dozens when it is a common fraction of one', async () => {
-    await openRestock({ item: eggs(36), units: [DOZEN] });
+    openRestock({ item: eggs(36), units: [DOZEN] });
 
     expect(
       screen.getByText(`${t('restockItem.newQuantityPrefix')}4 doz`),
@@ -582,7 +582,7 @@ describe('a stack of pieces shown in dozens', () => {
   });
 
   it('reads any other total in pieces, never a decimal of a dozen', async () => {
-    await openRestock({ item: eggs(11), units: [DOZEN] });
+    openRestock({ item: eggs(11), units: [DOZEN] });
 
     expect(
       screen.getByText(`${t('restockItem.newQuantityPrefix')}23 pc`),
@@ -590,7 +590,7 @@ describe('a stack of pieces shown in dozens', () => {
   });
 
   it('takes a quick fraction of a dozen as the amount', async () => {
-    await openRestock({
+    openRestock({
       item: eggs(36),
       units: [{ ...DOZEN, commonFractions: [1 / 2] }],
     });

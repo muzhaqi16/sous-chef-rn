@@ -2,142 +2,6 @@
 # QUERIES
 # ============================================
 
-query GetPantry(
-  $id: ID!
-  $itemsCursor: String
-  $itemsFirst: Int = 50
-  $itemsFilter: PantryItemFilters
-  $itemsOrderBy: PantryItemOrderBy
-  $storageLocationsCursor: String
-  $storageLocationsFirst: Int = 20
-  # The viewer's calendar date, so the expiring and expired counts split where
-  # the rows do. Required: omitted, the server counts on UTC's date.
-  $today: LocalDate!
-) {
-  pantry(id: $id) {
-    id
-    homeId
-    name
-    description
-    isDefault
-    version
-    stats(today: $today) {
-      totalItems
-      expiringCount
-      expiredCount
-      lowStockCount
-      storageStateCounts {
-        refrigerated
-        frozen
-        ambient
-        # Its own bucket: `ambient` counts a DELIBERATE shelf-stable choice, so
-        # an item nobody assigned would otherwise be counted nowhere.
-        none
-      }
-      storageLocationCounts {
-        storageLocationId
-        name
-        type
-        itemCount
-      }
-    }
-    itemsConnection(
-      first: $itemsFirst
-      after: $itemsCursor
-      filters: $itemsFilter
-      orderBy: $itemsOrderBy
-    ) {
-      edges {
-        node {
-          # Direct selections cover what the screen-level hooks + filtered
-          # views read off each node — local sort comparators (itemName,
-          # expiresOn, quantity, createdAt), local search (itemName),
-          # location filtering (storageState, storageLocation.id), stats
-          # (isLowStock), and `FilteredPantryItems`' subtitle (unit.symbol).
-          # `pantryItem_listed` carries what the cells read by id: the card,
-          # and the Consume/Waste/Restock modals opened from this list, which
-          # would otherwise open on an incomplete cache read and render blank.
-          version
-          id
-          itemName
-          # The CATALOG item's id, which is what a shopping-list add sends —
-          # the row's own `id` is the PantryItem and the server cannot resolve
-          # it as an Item.
-          itemId
-          quantity
-          heldQuantity
-          displayAmount {
-            quantity
-            localizedSymbol
-            fraction
-            unit {
-              id
-              symbol
-              localizedSymbolForms {
-                one
-                other
-              }
-            }
-          }
-          expiresOn
-          expiryKind
-          storageState
-          isLowStock
-          createdAt
-          updatedAt
-          storageLocation {
-            version
-            id
-          }
-          unit {
-            id
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
-          }
-          ...pantryItem_listed
-        }
-        cursor
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-    storageLocationsConnection(
-      first: $storageLocationsFirst
-      after: $storageLocationsCursor
-    ) {
-      edges {
-        node {
-          version
-          id
-          name
-          type
-          color
-          temperature
-          isDefault
-          currentItemCount
-          parentLocation {
-            version
-            id
-            name
-          }
-        }
-        cursor
-      }
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      totalCount
-    }
-  }
-}
-
 # One call returns every section: the server places an item only in the first
 # section that offers it, which separate per-section calls cannot do. `limit`
 # is per section, generous enough to back the drill-down. Rows select only what
@@ -366,8 +230,10 @@ query GetPantryLedgerAnalytics(
         }
         # One average per currency AND unit: a kilogram and a piece do not average.
         averageCostPerUnit {
-          amount
-          currencyCode
+          cost {
+            amount
+            currencyCode
+          }
           unitSymbol
           unit {
             id
@@ -387,8 +253,10 @@ query GetPantryLedgerAnalytics(
           }
           itemCount
           averageCostPerUnit {
-            amount
-            currencyCode
+            cost {
+              amount
+              currencyCode
+            }
             unitSymbol
             unit {
               id
@@ -412,66 +280,11 @@ query GetPantryLedgerAnalytics(
   }
 }
 
-# Per STACK, not per catalog item: the server reads the whole measurement
-# profile (net weight, portion definition, density), so every unit returned is
-# one createPantryItemUsage accepts for this row.
-query ConsumptionUnitsForPantryItem($pantryItemId: ID!) {
-  consumptionUnitsForPantryItem(pantryItemId: $pantryItemId) {
-    unit {
-      id
-      name
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-      type
-      unitRole
-      commonFractions
-      displayAsFraction
-      hasStandardCountFactor
-      baseUnitId
-      conversionFactor
-    }
-    rank
-    source
-    defaultIncrement
-    commonFractions
-    isWholeContainer
-  }
-}
-
-query RestockUnitsForPantryItem($pantryItemId: ID!) {
-  restockUnitsForPantryItem(pantryItemId: $pantryItemId) {
-    unit {
-      id
-      name
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-      type
-      unitRole
-      commonFractions
-      displayAsFraction
-      hasStandardCountFactor
-      baseUnitId
-      conversionFactor
-    }
-    rank
-    source
-    defaultIncrement
-    commonFractions
-    isWholeContainer
-  }
-}
-
 # ============================================
 # MUTATIONS
 # ============================================
 
-mutation CreatePantry($input: CreatePantryInput!, $today: LocalDate!) {
+mutation CreatePantry($input: CreatePantryInput!) {
   createPantry(input: $input) {
     __typename
     ... on CreatePantryPayload {
@@ -492,12 +305,14 @@ mutation CreatePantry($input: CreatePantryInput!, $today: LocalDate!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation UpdatePantry($input: UpdatePantryInput!, $today: LocalDate!) {
+mutation UpdatePantry($input: UpdatePantryInput!) {
   updatePantry(input: $input) {
     __typename
     ... on UpdatePantryPayload {
@@ -518,7 +333,9 @@ mutation UpdatePantry($input: UpdatePantryInput!, $today: LocalDate!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -541,15 +358,14 @@ mutation DeletePantry($input: DeletePantryInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation MarkPantryAsDefault(
-  $input: MarkPantryAsDefaultInput!
-  $today: LocalDate!
-) {
+mutation MarkPantryAsDefault($input: MarkPantryAsDefaultInput!) {
   markPantryAsDefault(input: $input) {
     __typename
     ... on MarkPantryAsDefaultPayload {
@@ -568,12 +384,14 @@ mutation MarkPantryAsDefault(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation CreatePantryItem($input: CreatePantryItemInput!, $today: LocalDate!) {
+mutation CreatePantryItem($input: CreatePantryItemInput!) {
   createPantryItem(input: $input) {
     __typename
     ... on CreatePantryItemPayload {
@@ -604,7 +422,9 @@ mutation CreatePantryItem($input: CreatePantryItemInput!, $today: LocalDate!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -616,18 +436,12 @@ mutation CreatePantryItem($input: CreatePantryItemInput!, $today: LocalDate!) {
 
 mutation UpdatePantryItem(
   $input: UpdatePantryItemInput!
-  $today: LocalDate!
   $batchesFirst: Int = 100
 ) {
   updatePantryItem(input: $input) {
     __typename
     ... on UpdatePantryItemPayload {
       converged
-      # GetPantryItemBatches' page, at its size: a date edit moves every
-      # active batch's date.
-      batchesConnection(first: $batchesFirst) {
-        ...writeRestatedBatches_page
-      }
       storageLocation {
         version
         id
@@ -642,6 +456,8 @@ mutation UpdatePantryItem(
         id
         ...PantryItemReaders
         ...useUpdatePantryItem_pantryItem
+        # A date edit moves every active batch's date.
+        ...restatedStack_batches
       }
       pantry {
         id
@@ -658,7 +474,9 @@ mutation UpdatePantryItem(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -666,7 +484,7 @@ mutation UpdatePantryItem(
   }
 }
 
-mutation DeletePantryItem($input: DeletePantryItemInput!, $today: LocalDate!) {
+mutation DeletePantryItem($input: DeletePantryItemInput!) {
   deletePantryItem(input: $input) {
     __typename
     ... on DeletePantryItemPayload {
@@ -694,15 +512,14 @@ mutation DeletePantryItem($input: DeletePantryItemInput!, $today: LocalDate!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation CreatePantryItemUsage(
-  $input: CreatePantryItemUsageInput!
-  $today: LocalDate!
-) {
+mutation CreatePantryItemUsage($input: CreatePantryItemUsageInput!) {
   createPantryItemUsage(input: $input) {
     __typename
     ... on CreatePantryItemUsagePayload {
@@ -725,6 +542,7 @@ mutation CreatePantryItemUsage(
         isRecycled
         pantryItem {
           id
+          ...PantryItemReaders
           quantity
           heldQuantity
           displayAmount {
@@ -760,7 +578,9 @@ mutation CreatePantryItemUsage(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -775,10 +595,7 @@ mutation CreatePantryItemUsage(
   }
 }
 
-mutation RestockPantryItem(
-  $input: RestockPantryItemInput!
-  $today: LocalDate!
-) {
+mutation RestockPantryItem($input: RestockPantryItemInput!) {
   restockPantryItem(input: $input) {
     __typename
     ... on RestockPantryItemPayload {
@@ -794,8 +611,14 @@ mutation RestockPantryItem(
       pantryItemUsage {
         id
         ...PantryItemUsageReaders
-        costPerUnit
-        totalCost
+        costPerUnit {
+          amount
+          currencyCode
+        }
+        totalCost {
+          amount
+          currencyCode
+        }
         pantryItem {
           id
           ...PantryItemReaders
@@ -812,7 +635,9 @@ mutation RestockPantryItem(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -822,10 +647,7 @@ mutation RestockPantryItem(
   }
 }
 
-mutation UpdatePantryItemQuantity(
-  $input: UpdatePantryItemQuantityInput!
-  $today: LocalDate!
-) {
+mutation UpdatePantryItemQuantity($input: UpdatePantryItemQuantityInput!) {
   updatePantryItemQuantity(input: $input) {
     __typename
     ... on UpdatePantryItemQuantityPayload {
@@ -854,7 +676,9 @@ mutation UpdatePantryItemQuantity(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -864,10 +688,7 @@ mutation UpdatePantryItemQuantity(
   }
 }
 
-mutation AdjustPantryItemQuantity(
-  $input: AdjustPantryItemQuantityInput!
-  $today: LocalDate!
-) {
+mutation AdjustPantryItemQuantity($input: AdjustPantryItemQuantityInput!) {
   adjustPantryItemQuantity(input: $input) {
     __typename
     ... on AdjustPantryItemQuantityPayload {
@@ -897,7 +718,9 @@ mutation AdjustPantryItemQuantity(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
     ... on UnitEligibilityError {
       field
@@ -909,7 +732,6 @@ mutation AdjustPantryItemQuantity(
 
 mutation CorrectPantryItemPackageSize(
   $input: CorrectPantryItemPackageSizeInput!
-  $today: LocalDate!
 ) {
   correctPantryItemPackageSize(input: $input) {
     __typename
@@ -928,7 +750,6 @@ mutation CorrectPantryItemPackageSize(
       batch {
         id
         ...PantryItemBatchReaders
-        ...PantryItemBatchFragment
       }
       pantry {
         id
@@ -945,14 +766,15 @@ mutation CorrectPantryItemPackageSize(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
 mutation ConvertExpiredToWaste(
   $input: ConvertExpiredToWasteInput!
-  $today: LocalDate!
   $batchesFirst: Int = 100
 ) {
   convertExpiredToWaste(input: $input) {
@@ -968,14 +790,11 @@ mutation ConvertExpiredToWaste(
         ...PantryItemReaders
         ...useConvertExpiredToWaste_pantryItem
         ...restatedStack_usage
+        ...restatedStack_batches
       }
       pantry {
         id
         ...PantryReaders
-      }
-      # GetPantryItemBatches' page, at its size.
-      batchesConnection(first: $batchesFirst) {
-        ...writeRestatedBatches_page
       }
     }
     ... on Error {
@@ -988,7 +807,9 @@ mutation ConvertExpiredToWaste(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -997,72 +818,7 @@ mutation ConvertExpiredToWaste(
 # BATCH OPERATIONS
 # ============================================
 
-# The batch-history screen's read. Depleted and wasted batches are never pruned,
-# so this is the one unbounded list in the pantry — it pages rather than taking
-# a fixed slice.
-query GetPantryItemBatchHistory(
-  $pantryItemId: ID!
-  $first: Int
-  $after: String
-) {
-  # The units its rows read off the stack (`BatchListItem_pantryItem`), in the
-  # same request; a core document spreads no component's fragment.
-  pantryItem(id: $pantryItemId) {
-    version
-    id
-    unit {
-      id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-    }
-    displayUnit {
-      id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-      type
-      hasStandardCountFactor
-      baseUnitId
-      conversionFactor
-      commonFractions
-    }
-    netWeightUnit {
-      id
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-    }
-  }
-  pantryItemBatchesConnection(
-    pantryItemId: $pantryItemId
-    first: $first
-    after: $after
-  ) {
-    totalCount
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    edges {
-      node {
-        id
-        ...PantryItemBatchFragment
-      }
-    }
-  }
-}
-
-mutation OpenPantryItemBatch(
-  $input: OpenPantryItemBatchInput!
-  $today: LocalDate!
-) {
+mutation OpenPantryItemBatch($input: OpenPantryItemBatchInput!) {
   openPantryItemBatch(input: $input) {
     __typename
     ... on OpenPantryItemBatchPayload {
@@ -1091,15 +847,14 @@ mutation OpenPantryItemBatch(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
 
-mutation WastePantryItemBatch(
-  $input: WastePantryItemBatchInput!
-  $today: LocalDate!
-) {
+mutation WastePantryItemBatch($input: WastePantryItemBatchInput!) {
   wastePantryItemBatch(input: $input) {
     __typename
     ... on WastePantryItemBatchPayload {
@@ -1128,7 +883,9 @@ mutation WastePantryItemBatch(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -1143,55 +900,6 @@ mutation WastePantryItemBatch(
 # mutation's input — the server records the key in the same transaction as the
 # delta, so a queued replay applies it at most once and answers the row with
 # `converged: true`. See docs/api/offline-sync.md.
-
-# ============================================
-# SUBSCRIPTIONS
-# ============================================
-
-# Thin event: the envelope plus the identity of what changed. Subscription
-# documents are validated against depth 5 / cost 500 — a fraction of the HTTP
-# query budget — because the server re-executes the document on every published
-# event for the life of the connection, so a fat selection is a standing cost
-# rather than a one-time one. An inline fragment counts as a depth level here
-# (graphql-armor counts unflattened), so `node { ... on X { id } }` is already
-# depth 4 and one nested object inside a branch is the whole budget.
-#
-# The handler reads the entity back through a normal query
-# (`PantryItemsForEvents` and friends), which gets the generous HTTP limits.
-# See `__tests__/graphql/documentLimits.test.ts` for the enforced bound.
-subscription PantryEvents($pantryId: ID!) {
-  pantryEvents(pantryId: $pantryId) {
-    # The device that made the change — the server echoes back the
-    # `x-device-id` the mutation carried. Suppressing on this rather than on
-    # `actorUserId` is what lets the same user's second device keep updating.
-    originatorClientId
-    actorUserId
-    mutation
-    subtype
-    pantryId
-    timestamp
-    # On a MERGED event, the stacks folded into `node`: gone as rows, their
-    # ids now read as the survivor.
-    mergedIds
-    node {
-      __typename
-      ... on PantryItem {
-        version
-        id
-      }
-      ... on Pantry {
-        version
-        id
-      }
-      ... on PantryItemUsage {
-        id
-      }
-      ... on ExpirationNotification {
-        id
-      }
-    }
-  }
-}
 
 # The usage-history screen's read. Usage records are append-only and never
 # pruned, so this is the pantry's other unbounded list.
@@ -1209,7 +917,7 @@ query GetPantryItemUsageHistory(
     usageRecordsConnection(
       first: $first
       after: $after
-      orderBy: { usedAt: DESC }
+      orderBy: [{ field: USED_AT, direction: DESC }]
     ) {
       totalCount
       pageInfo {
@@ -1234,10 +942,9 @@ query GetPantryItemUsageHistory(
           adjustmentReason
           adjustmentKind
           # A purchase's price: null on every other row, and when unknown.
-          totalCost
-          currency {
-            id
-            code
+          totalCost {
+            amount
+            currencyCode
           }
           # A recount stated in a unit, as stated ("2.5 lb" on a gram stack).
           statedAmount {

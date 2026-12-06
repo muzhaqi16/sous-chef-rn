@@ -35,23 +35,6 @@ export const extractNodes = <T>(
  */
 export type CollectionCoverage = 'none' | 'partial' | 'complete';
 
-export const coverageOf = (
-  connection?: {
-    pageInfo?: { hasNextPage?: boolean | null } | null;
-  } | null,
-): CollectionCoverage => {
-  if (!connection?.pageInfo) return 'none';
-  return connection.pageInfo.hasNextPage ? 'partial' : 'complete';
-};
-
-/** The least of several collections' coverage: a source is whole only if each part is. */
-export const leastCoverage = (
-  ...coverages: CollectionCoverage[]
-): CollectionCoverage => {
-  if (coverages.includes('none')) return 'none';
-  return coverages.includes('partial') ? 'partial' : 'complete';
-};
-
 /** `totalCount`, falling back to the number of extracted nodes. */
 export const getConnectionTotalCount = (
   connection?: {

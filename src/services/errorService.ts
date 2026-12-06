@@ -113,10 +113,6 @@ export class ErrorService {
     VALIDATION_FAILED: 'validationFailed',
     VALIDATION_UNIQUE_CONSTRAINT: 'uniqueConstraint',
 
-    // Resource Errors
-    RESOURCE_NOT_FOUND: 'resourceNotFound',
-    RESOURCE_CONFLICT: 'resourceConflict',
-
     // Rate Limiting Errors
     RATE_LIMIT_EXCEEDED: 'rateLimitExceeded',
 
@@ -134,6 +130,7 @@ export class ErrorService {
     // Version Control Errors
     VERSION_CONFLICT: 'versionConflict',
 
+    // Resource Errors, one spelling on both channels
     NOT_FOUND: 'resourceNotFound',
     CONFLICT: 'resourceConflict',
     UNIT_INVALID: 'unitInvalid',
@@ -148,7 +145,6 @@ export class ErrorService {
     HOME_MEMBERSHIP_REMOVED: 'homeMembershipRemoved',
     HOME_MEMBERSHIP_SUSPENDED: 'homeMembershipSuspended',
     OPERATION_RATE_LIMITED: 'rateLimitExceeded',
-    RESOURCE_VERSION_CONFLICT: 'versionConflict',
     WS_OPERATION_NOT_ALLOWED: 'operationNotAllowed',
     // Refused before execution: the request is larger than the server reads.
     PAYLOAD_TOO_LARGE: 'payloadTooLarge',
@@ -345,8 +341,7 @@ export class ErrorService {
       // conditions share 403. Deliberately NOT an AUTH_* code: isAuthError()
       // must stay false, or a key-provisioning fault reads as a dead session.
       else if (statusCode === 403) errorCode = TopLevelErrorCode.Forbidden;
-      else if (statusCode === 404)
-        errorCode = TopLevelErrorCode.ResourceNotFound;
+      else if (statusCode === 404) errorCode = TopLevelErrorCode.NotFound;
       else if (statusCode === 429)
         errorCode = TopLevelErrorCode.RateLimitExceeded;
       else if (statusCode >= 500)

@@ -21,11 +21,33 @@ fragment PantryItemReaders on PantryItem {
     name
     symbol
   }
-  costCurrency {
-    id
-    code
+  consumptionUnits {
+    commonFractions
+    defaultIncrement
+    isWholeContainer
+    rank
+    source
+    unit {
+      id
+      baseUnitId
+      commonFractions
+      conversionFactor
+      displayAsFraction
+      hasStandardCountFactor
+      localizedSymbolForms {
+        one
+        other
+      }
+      name
+      symbol
+      type
+      unitRole
+    }
   }
-  costPerUnit
+  costPerUnit {
+    amount
+    currencyCode
+  }
   createdAt
   displayAmount {
     fraction
@@ -161,14 +183,16 @@ fragment PantryItemReaders on PantryItem {
   portionUnitId
   purchase {
     id
-    currency {
-      id
-      code
-    }
     purchaseDate
     quantity
-    totalPrice
-    unitPrice
+    totalPrice {
+      amount
+      currencyCode
+    }
+    unitPrice {
+      amount
+      currencyCode
+    }
     version
   }
   quantity
@@ -178,6 +202,29 @@ fragment PantryItemReaders on PantryItem {
   remainingNetWeight
   remainingPortions
   restockQuantity
+  restockUnits {
+    commonFractions
+    defaultIncrement
+    isWholeContainer
+    rank
+    source
+    unit {
+      id
+      baseUnitId
+      commonFractions
+      conversionFactor
+      displayAsFraction
+      hasStandardCountFactor
+      localizedSymbolForms {
+        one
+        other
+      }
+      name
+      symbol
+      type
+      unitRole
+    }
+  }
   stillGoodKind
   stillGoodStepDays
   stockBreakdown {
@@ -196,7 +243,10 @@ fragment PantryItemReaders on PantryItem {
     name
   }
   tags
-  totalCost
+  totalCost {
+    amount
+    currencyCode
+  }
   unit {
     id
     commonFractions

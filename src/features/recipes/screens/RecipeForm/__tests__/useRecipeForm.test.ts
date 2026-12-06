@@ -11,10 +11,13 @@ import {
   Intolerance,
 } from '#graphql/generated/schemaTypes';
 import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
-import {
-  recipeFormFragment,
-  recipeFormIngredient,
-} from '#/test-utils/fixtures/recipeFixtures';
+import { recipeLineRow, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
+import type {
+  RecipeFields,
+  RecipeIngredientRow,
+  RecipeRow,
+} from '#entities/recipe/recipeRows.generated';
+import type { EditableRecipe } from '#features/recipes/hooks/useRecipeFormWrites';
 import { useRecipeForm } from '../useRecipeForm';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
@@ -31,12 +34,34 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-/** The first page of a recipe over the ingredient limit. */
-const OVER_THE_LIMIT = {
-  totalCount: 150,
-  hasNextPage: true,
-  endCursor: 'cursor-100',
-};
+/** A step as the server numbers it. */
+const step = (
+  number: number,
+  text: string,
+): RecipeFields['instructions'][number] => ({
+  __typename: 'RecipeStep',
+  number,
+  text,
+  section: null,
+});
+
+/**
+ * A recipe as an edit session loads it: a draft with no optional field set and
+ * its whole ingredient list on the device, unless stated.
+ */
+const editable = ({
+  ingredients = [],
+  linesUnread = false,
+  ...overrides
+}: Partial<RecipeRow> & {
+  ingredients?: RecipeIngredientRow[];
+  /** Part of a recipe over the ingredient limit. */
+  linesUnread?: boolean;
+} = {}): EditableRecipe => ({
+  recipe: recipeRow(overrides),
+  lines: ingredients,
+  linesUnread,
+});
 
 describe('useRecipeForm', () => {
   it('initializes with default state', () => {
@@ -301,12 +326,8 @@ describe('useRecipeForm', () => {
     expect(input.name).toBe('Test Recipe');
     expect(input.metadata?.servings).toBe(6);
     expect(input.ingredients).toHaveLength(1);
-    expect(input.instructions).toHaveLength(1);
-    // instructions is a JSON scalar (JsonInput union); narrow via Array.isArray.
-    expect(Array.isArray(input.instructions)).toBe(true);
-    if (Array.isArray(input.instructions)) {
-      expect(input.instructions[0].step).toBe(1);
-    }
+    // The server numbers the steps by their place; the client sends none.
+    expect(input.instructions).toEqual([{ text: 'Mix ingredients' }]);
   });
 
   it('buildUpdateInput creates update structure', () => {
@@ -422,7 +443,7 @@ describe('useRecipeForm', () => {
 
     act(() => {
       result.current.populateFromRecipe(
-        recipeFormFragment({
+        editable({
           version: 4,
           name: 'Existing Recipe',
           servings: 2,
@@ -430,9 +451,9 @@ describe('useRecipeForm', () => {
           healthGoals: [HealthGoal.HighProtein],
           intolerances: [Intolerance.Dairy],
           ingredients: [
-            recipeFormIngredient({ id: 'ing-1', name: 'Salt', quantity: 1 }),
+            recipeLineRow({ id: 'ing-1', name: 'Salt', quantity: 1 }),
           ],
-          instructions: [{ text: 'Add salt' }],
+          instructions: [step(1, 'Add salt')],
         }),
       );
     });
@@ -452,25 +473,6 @@ describe('useRecipeForm', () => {
     expect(result.current.buildUpdateInput().ingredientsUnread).toBe(false);
   });
 
-  it('populateFromRecipe handles { number, step } instruction format', () => {
-    const { result } = renderHook(() => useRecipeForm());
-
-    act(() => {
-      result.current.populateFromRecipe(
-        recipeFormFragment({
-          instructions: [
-            { number: 1, step: 'Boil the water' },
-            { number: 2, step: 'Cook the pasta' },
-          ],
-        }),
-      );
-    });
-
-    expect(result.current.state.steps).toHaveLength(2);
-    expect(result.current.state.steps[0]!.instruction).toBe('Boil the water');
-    expect(result.current.state.steps[1]!.instruction).toBe('Cook the pasta');
-  });
-
   // The API matches a replaced ingredient by name, so a renamed one keeps its
   // line as written only when the form sends it back.
   it("keeps an ingredient's line as written and its unit through a rename", () => {
@@ -478,9 +480,9 @@ describe('useRecipeForm', () => {
 
     act(() => {
       result.current.populateFromRecipe(
-        recipeFormFragment({
+        editable({
           ingredients: [
-            recipeFormIngredient({
+            recipeLineRow({
               id: 'ing-1',
               name: 'all-purpose flour',
               originalText: '2 ½ cups all-purpose flour, sifted',
@@ -512,15 +514,15 @@ describe('useRecipeForm', () => {
   it('populateFromRecipe reopens a pending edit from what it proposes', () => {
     const { result } = renderHook(() => useRecipeForm());
 
-    const recipe = recipeFormFragment({
+    const recipe = editable({
       name: 'Live Name',
       servings: 2,
       status: RecipeStatus.Published,
       tags: ['live'],
-      instructions: [{ text: 'Live step' }],
+      instructions: [step(1, 'Live step')],
       // The live recipe is over the ingredient limit, so the device holds part
       // of its list; the proposed one below is whole.
-      ingredientsPage: OVER_THE_LIMIT,
+      linesUnread: true,
       pendingRevision: {
         __typename: 'RecipeRevision',
         version: 1,
@@ -545,7 +547,7 @@ describe('useRecipeForm', () => {
           tips: null,
           originalAuthor: null,
           tags: ['proposed'],
-          instructions: [{ text: 'Proposed step' }],
+          instructions: [step(1, 'Proposed step')],
           ingredients: [
             {
               __typename: 'RecipeIngredientLine',
@@ -605,7 +607,7 @@ describe('useRecipeForm', () => {
 
     act(() => {
       result.current.populateFromRecipe(
-        recipeFormFragment({ version: 7, ingredientsPage: OVER_THE_LIMIT }),
+        editable({ version: 7, linesUnread: true }),
       );
     });
 

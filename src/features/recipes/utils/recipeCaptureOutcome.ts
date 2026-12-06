@@ -12,7 +12,12 @@ import type { RecipeCaptureReadersFragment } from '#graphql/readers/recipeCaptur
 type Capture = Pick<
   RecipeCaptureReadersFragment,
   'status' | 'alreadySaved' | 'failure' | 'recipe'
->;
+> & {
+  draft: Pick<
+    NonNullable<RecipeCaptureReadersFragment['draft']>,
+    'name'
+  > | null;
+};
 
 const UNAVAILABLE: TranslationKey = 'recipes.captureFailedUnavailable';
 
@@ -71,7 +76,9 @@ export type CaptureOutcome =
   | {
       kind: 'saved';
       /** Null once the user deleted it. */
-      recipe: { id: string; name: string } | null;
+      recipe: { id: string } | null;
+      /** The title as read; the recipe's row names it where the device holds it. */
+      draftName: string | null;
       alreadySaved: boolean;
     }
   | { kind: 'incomplete' }
@@ -92,6 +99,7 @@ export function captureOutcomeOf(capture: Capture): CaptureOutcome | undefined {
       return {
         kind: 'saved',
         recipe: capture.recipe,
+        draftName: capture.draft?.name ?? null,
         alreadySaved: capture.alreadySaved,
       };
     case RecipeCaptureStatus.Incomplete:

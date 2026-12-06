@@ -1,3 +1,4 @@
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { makeCache } from '#apollo/cache';
 import { StoreLineMatch, UnitSystem } from '#graphql/generated/schemaTypes';
 import {
@@ -16,9 +17,11 @@ import {
   cell,
   saving,
   savingsAnswer,
+  holdSavingsLines,
   savingsLine,
   type SavingsAnswer,
 } from '#/test-utils/fixtures/listSavingsFixtures';
+import { money } from '#/test-utils/fixtures/money';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { formatMonthDay } from '#utils/formatters/date';
@@ -58,19 +61,19 @@ const threeStores = savingsAnswer([
   candidate(GIANT_EAGLE, {
     isTarget: true,
     lines: [
-      cell(milk, { amount: 3.49 }),
-      cell(bacon, { amount: 7.49 }),
-      cell(oil, { amount: 9.99 }),
+      cell(milk, { amount: money(3.49) }),
+      cell(bacon, { amount: money(7.49) }),
+      cell(oil, { amount: money(9.99) }),
     ],
   }),
   candidate(ALDI, {
-    total: 52,
+    total: money(52),
     savingVsTarget: saving(8, 7),
     lines: [
-      cell(milk, { amount: 2.99 }),
+      cell(milk, { amount: money(2.99) }),
       cell(bacon, {
         kind: StoreLineMatch.Similar,
-        amount: 5.99,
+        amount: money(5.99),
         product: {
           __typename: 'Item',
           version: 1,
@@ -80,11 +83,11 @@ const threeStores = savingsAnswer([
         packageNetWeight: 12,
         packageNetWeightUnit: OZ,
       }),
-      cell(oil, { kind: StoreLineMatch.Estimated, amount: 8.49 }),
+      cell(oil, { kind: StoreLineMatch.Estimated, amount: money(8.49) }),
     ],
   }),
   candidate(KROGER, {
-    total: 58.8,
+    total: money(58.8),
     savingVsTarget: saving(1.2, 9, true),
     lines: [
       cell(milk),
@@ -106,6 +109,9 @@ const storeAt = (
   result: { current: ReturnType<typeof useListSavings> },
   key: string,
 ) => result.current.savings?.stores.find(s => s.option.key === key);
+
+holdListsInReplica();
+beforeEach(holdSavingsLines);
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -312,7 +318,9 @@ describe('useListSavings', () => {
   it('reads a kind this build does not know as No price', async () => {
     const future = savingsAnswer([
       candidate(ALDI, {
-        lines: [cell(milk, { kind: 'BY_WEIGHT' as StoreLineMatch, amount: 1 })],
+        lines: [
+          cell(milk, { kind: 'BY_WEIGHT' as StoreLineMatch, amount: money(1) }),
+        ],
       }),
     ]);
     const { result } = renderHookWithApollo(

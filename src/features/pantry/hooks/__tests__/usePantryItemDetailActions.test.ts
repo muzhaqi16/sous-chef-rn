@@ -1,19 +1,23 @@
 import { act } from '@testing-library/react-native';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 
-import { gql, type InMemoryCache } from '@apollo/client';
+import type { InMemoryCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   type MockDataFor,
   recordMock,
   renderHookWithApollo,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
-import { seedPantry } from '#/test-utils/fixtures/pantryFixtures';
-import { pantryItemData } from '#/test-utils/fixtures/pantryItemFixtures';
+import {
+  heldLine,
+  holdListsInReplica,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
+import { heldStacks, landPantry } from '#/test-utils/fixtures/pantryFixtures';
 import { t } from '#i18n';
-import { todayKey } from '#utils/dateUtils';
 import { isRecord } from '#utils/isRecord';
 import {
   BatchStatus,
@@ -30,8 +34,6 @@ import {
   CreatePantryItemUsageDocument,
   DeletePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
-import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { usePantryItemDetailActions } from '../usePantryItemDetailActions';
 
 type Params = Parameters<typeof usePantryItemDetailActions>[0];
@@ -48,58 +50,17 @@ const milk = {
   activeBatchCount: 0,
 };
 
-const LISTED = gql`
-  fragment DetailActionsTestListed on Pantry {
-    stats {
-      totalItems
-    }
-    itemsConnection(first: 50) {
-      edges {
-        node {
-          id
-        }
-      }
-    }
-  }
-`;
-
-/** The rows a pantry's list holds, the pending writes included. */
-const listed = (cache: InMemoryCache, pantryId: string) =>
-  cache
-    .readFragment<{
-      itemsConnection: { edges: { node: { id: string } }[] };
-    }>({
-      id: `Pantry:${pantryId}`,
-      fragment: LISTED,
-      optimistic: true,
-    })
-    ?.itemsConnection.edges.map(edge => edge.node.id);
-
-/** How many rows a pantry counts, the pending writes included. */
-const counted = (cache: InMemoryCache, pantryId: string) =>
-  cache.readFragment<{ stats: { totalItems: number } }>({
-    id: `Pantry:${pantryId}`,
-    fragment: LISTED,
-    optimistic: true,
-  })?.stats.totalItems;
+/** The stacks a pantry holds, the pending writes included. */
+const listed = (pantryId: string) => heldStacks(pantryId).map(({ id }) => id);
 
 /** Milk listed in its pantry, beside a jar in another the user has selected. */
 function stocked(owner = 'pantry-1') {
-  const cache = makeCache();
-  seedPantry(cache, {
-    id: owner,
-    items: [{ id: 'item-1', itemName: 'Milk' }],
-  });
-  seedPantry(cache, {
+  landPantry({ id: owner, items: [{ id: 'item-1', itemName: 'Milk' }] });
+  landPantry({
     id: 'pantry-other',
     items: [{ id: 'item-9', itemName: 'Jam' }],
   });
-  seedQuery(cache, {
-    query: GetPantryItemDocument,
-    variables: { id: 'item-1' },
-    data: pantryItemData({ id: 'item-1', itemName: 'Milk', quantity: 3 }),
-  });
-  return cache;
+  return makeCache();
 }
 
 const deleted: MockDataFor<typeof DeletePantryItemDocument> = {
@@ -117,6 +78,8 @@ const added: MockDataFor<typeof AddItemToShoppingListDocument> = {
 };
 
 let log = operationLog();
+
+holdListsInReplica();
 
 const goBack = jest.fn();
 const needsList = jest.fn();
@@ -193,14 +156,14 @@ describe('deleting the stack', () => {
       data: deleted,
       held: true,
     });
-    const { result, cache } = renderActions({}, { answers: [del] });
+    const { result } = renderActions({}, { answers: [del] });
 
     act(() => result.current.handleDelete());
     confirm();
     await log.requested(DeletePantryItemDocument);
 
-    expect(del.fired).toEqual([{ input: { id: 'item-1' }, today: todayKey() }]);
-    expect(listed(cache, 'pantry-1')).not.toContain('item-1');
+    expect(del.fired).toEqual([{ input: { id: 'item-1' } }]);
+    expect(listed('pantry-1')).not.toContain('item-1');
     expect(goBack).not.toHaveBeenCalled();
 
     del.release();
@@ -214,7 +177,7 @@ describe('deleting the stack', () => {
       data: deleted,
       held: true,
     });
-    const { result, cache } = renderActions(
+    const { result } = renderActions(
       {
         item: { ...milk, pantryId: 'pantry-own' },
         selectedPantryId: 'pantry-other',
@@ -226,10 +189,8 @@ describe('deleting the stack', () => {
     confirm();
     await log.requested(DeletePantryItemDocument);
 
-    expect(listed(cache, 'pantry-own')).toEqual([]);
-    expect(counted(cache, 'pantry-own')).toBe(0);
-    expect(listed(cache, 'pantry-other')).toEqual(['item-9']);
-    expect(counted(cache, 'pantry-other')).toBe(1);
+    expect(listed('pantry-own')).toEqual([]);
+    expect(listed('pantry-other')).toEqual(['item-9']);
   });
 
   it('deletes with no pantry selected, from the stack’s own', async () => {
@@ -290,7 +251,7 @@ describe('deleting the stack', () => {
         },
       },
     });
-    const { result, cache } = renderActions({}, { answers: [refused] });
+    const { result } = renderActions({}, { answers: [refused] });
 
     act(() => result.current.handleDelete());
     confirm();
@@ -298,7 +259,7 @@ describe('deleting the stack', () => {
 
     expect(lastAlert().title).toBe(t('labels.error'));
     expect(goBack).not.toHaveBeenCalled();
-    expect(listed(cache, 'pantry-1')).toContain('item-1');
+    expect(listed('pantry-1')).toContain('item-1');
   });
 });
 
@@ -437,28 +398,24 @@ describe('adding it to the shopping list', () => {
     expect(result.current.addToListStatus).toBe('success');
   });
 
-  it("names the new row's unit", async () => {
-    const add = recordMock(AddItemToShoppingListDocument, {
-      data: added,
-      held: true,
-    });
-    const { result, cache } = renderActions({}, { answers: [add] });
+  describe('on the device', () => {
+    it("names the new row's unit", async () => {
+      landLists([{ __typename: 'ShoppingList', id: 'list-1' }]);
+      const add = recordMock(AddItemToShoppingListDocument, {
+        data: added,
+        held: true,
+      });
+      const cache = stocked();
+      attachReplicaForSeeds(cache);
+      const { result } = renderActions({}, { cache, answers: [add] });
 
-    act(() => {
-      void result.current.handleAddToShoppingList();
-    });
-    await log.requested(AddItemToShoppingListDocument);
+      act(() => {
+        void result.current.handleAddToShoppingList();
+      });
+      await log.requested(AddItemToShoppingListDocument);
 
-    const row = cache.readFragment<{ unitName: string | null }>({
-      id: `ShoppingListItem:${String(sentLine(add).id)}`,
-      fragment: gql`
-        fragment DetailActionsTestRow on ShoppingListItem {
-          unitName
-        }
-      `,
-      optimistic: true,
+      expect(heldLine(String(sentLine(add).id))?.unitName).toBe('c');
     });
-    expect(row?.unitName).toBe('c');
   });
 });
 
@@ -544,7 +501,7 @@ describe('discarding what expired', () => {
 
       expect(convert.fired).toEqual([
         expect.objectContaining({
-          input: expect.objectContaining({ pantryItemId: 'item-1' }),
+          input: expect.objectContaining({ id: 'item-1' }),
         }),
       ]);
       expect(toastService.success).toHaveBeenCalledWith(toast());
@@ -581,7 +538,6 @@ describe('a recount', () => {
 
     expect(adjust.fired).toEqual([
       {
-        today: todayKey(),
         input: {
           id: 'item-1',
           newQuantity: 5,
@@ -654,22 +610,11 @@ describe('correcting a package size', () => {
 
   const withBatch = () => {
     const cache = stocked();
-    seedQuery(cache, {
-      query: GetPantryItemBatchesDocument,
-      variables: { pantryItemId: 'item-1' },
-      data: {
-        pantryItemBatchesConnection: {
-          edges: [
-            {
-              node: {
-                __typename: 'PantryItemBatch',
-                id: 'batch-1',
-                status: BatchStatus.Active,
-              },
-            },
-          ],
-        },
-      },
+    landListSeed({
+      __typename: 'PantryItemBatch',
+      id: 'batch-1',
+      pantryItemId: 'item-1',
+      status: BatchStatus.Active,
     });
     return cache;
   };
@@ -696,7 +641,6 @@ describe('correcting a package size', () => {
     expect(refusal).toBeNull();
     expect(correct.fired).toEqual([
       {
-        today: todayKey(),
         input: expect.objectContaining({
           batchId: 'batch-1',
           correction: {

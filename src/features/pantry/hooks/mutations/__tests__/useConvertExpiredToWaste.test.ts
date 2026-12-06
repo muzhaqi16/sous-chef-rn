@@ -2,8 +2,8 @@ import { t } from '#i18n';
 import React, { type ReactNode } from 'react';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { renderHook, act } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
-import { gql, ApolloClient, ApolloLink } from '@apollo/client';
+import { ApolloClient, ApolloLink } from '@apollo/client';
+import { makeCache } from '#apollo/cache';
 import { ApolloProvider } from '@apollo/client/react';
 import { MockLink } from '@apollo/client/testing';
 import type {
@@ -12,29 +12,24 @@ import type {
 } from '#/test-utils/apolloMockProvider';
 import {
   completeMockedResponse,
+  landListSeed,
   recordMock,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
+import { heldStack } from '#/test-utils/fixtures/pantryFixtures';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { ConvertExpiredToWasteDocument } from '#features/pantry/graphql/pantry.generated';
-import { GetPantryItemBatchesDocument } from '#entities/pantryItem/batches.generated';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { ItemCondition, ErrorCode } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { todayKey } from '#utils/dateUtils';
 import { useConvertExpiredToWaste } from '../useConvertExpiredToWaste';
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
-
-const READ_STATE = gql`
-  fragment _readConvertState on PantryItem {
-    id
-    quantity
-    heldQuantity
-    condition
-  }
-`;
 
 const SEEDED_STATE = {
   quantity: 4,
@@ -42,15 +37,21 @@ const SEEDED_STATE = {
   condition: ItemCondition.Good,
 };
 
-const seedItem = () =>
-  seedCache([{ __typename: 'PantryItem', id: 'item-1', ...SEEDED_STATE }]);
+const seedItem = () => {
+  landListSeed([
+    {
+      __typename: 'PantryItem',
+      id: 'item-1',
+      pantryId: 'pantry-1',
+      ...SEEDED_STATE,
+    },
+  ]);
+  const cache = makeCache();
+  attachReplicaForSeeds(cache);
+  return cache;
+};
 
-const readState = (cache: InMemoryCache) =>
-  cache.readFragment<{
-    quantity: number;
-    heldQuantity: number;
-    condition: ItemCondition;
-  }>({ optimistic: true, id: 'PantryItem:item-1', fragment: READ_STATE });
+const readState = () => heldStack('item-1');
 
 type ConvertData = MockDataFor<typeof ConvertExpiredToWasteDocument>;
 
@@ -81,7 +82,10 @@ interface CapturedOperation {
  * both for the convert op, then forwards to a `MockLink` serving the supplied
  * responses.
  */
-function renderConvert(cache: InMemoryCache, mocks: MockedResponse[]) {
+function renderConvert(
+  cache: ReturnType<typeof makeCache>,
+  mocks: MockedResponse[],
+) {
   const fired: CapturedOperation[] = [];
   const onSuccess = jest.fn();
   const tapLink = new ApolloLink((operation, forward) => {
@@ -119,10 +123,9 @@ function expectConvertSent(fired: CapturedOperation[]) {
   expect(sent?.context.localFirst).toBe(true);
   expect(sent?.context.operationId).toBeUndefined();
   expect(sent?.variables).toEqual({
-    today: todayKey(),
     batchesFirst: 100,
     input: {
-      pantryItemId: 'item-1',
+      id: 'item-1',
       idempotencyKey: expect.any(String),
       today: todayKey(),
     },
@@ -146,7 +149,7 @@ describe('useConvertExpiredToWaste — a stack with no batches', () => {
         hasBatches: false,
       });
       // Synchronous permanent write — visible before the mutation settles.
-      expect(readState(cache)).toMatchObject({
+      expect(readState()).toMatchObject({
         quantity: 0,
         heldQuantity: 0,
         condition: ItemCondition.Spoiled,
@@ -156,7 +159,7 @@ describe('useConvertExpiredToWaste — a stack with no batches', () => {
 
     expect(resolved).toBe(true);
     // Queued result keeps the optimistic state for replay.
-    expect(readState(cache)).toMatchObject({
+    expect(readState()).toMatchObject({
       quantity: 0,
       heldQuantity: 0,
       condition: ItemCondition.Spoiled,
@@ -180,7 +183,7 @@ describe('useConvertExpiredToWaste — a stack with no batches', () => {
     });
 
     expect(resolved).toBe(false);
-    expect(readState(cache)).toMatchObject(SEEDED_STATE);
+    expect(readState()).toMatchObject(SEEDED_STATE);
     expect(onSuccess).not.toHaveBeenCalled();
     // A refusal resolves as data; the hook still tells the user, in the copy
     // for a missing record rather than the server's text.
@@ -205,12 +208,12 @@ describe('useConvertExpiredToWaste — a stack held in batches', () => {
         hasBatches: true,
       });
       // Which batches expired is the server's to say: no optimistic write.
-      expect(readState(cache)).toMatchObject(SEEDED_STATE);
+      expect(readState()).toMatchObject(SEEDED_STATE);
       resolved = await promise;
     });
 
     expect(resolved).toBe(true);
-    expect(readState(cache)).toMatchObject(SEEDED_STATE);
+    expect(readState()).toMatchObject(SEEDED_STATE);
     expectConvertSent(fired);
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(onSuccess).toHaveBeenCalledWith({ hasBatches: true });
@@ -233,13 +236,13 @@ describe('useConvertExpiredToWaste — a stack held in batches', () => {
             heldQuantity: 1,
             condition: ItemCondition.Good,
             activeBatchCount: 1,
-          },
-          batchesConnection: {
-            totalCount: 1,
-            pageInfo: { hasNextPage: false, endCursor: null },
-            edges: [
-              { node: { __typename: 'PantryItemBatch', id: 'batch-kept' } },
-            ],
+            batchesConnection: {
+              totalCount: 1,
+              pageInfo: { hasNextPage: false, endCursor: null },
+              edges: [
+                { node: { __typename: 'PantryItemBatch', id: 'batch-kept' } },
+              ],
+            },
           },
         },
       }),
@@ -254,20 +257,12 @@ describe('useConvertExpiredToWaste — a stack held in batches', () => {
 
     expect(resolved).toBe(true);
     // Only the expired batches left: the stack is not zeroed or spoiled.
-    expect(readState(cache)).toMatchObject({
+    expect(readState()).toMatchObject({
       quantity: 1,
       heldQuantity: 1,
       condition: ItemCondition.Good,
     });
     expect(onSuccess).toHaveBeenCalledWith({ hasBatches: true });
-    // The answer restates the batches too: the wasted one leaves the detail's
-    // list with its discard, and nothing is read again.
-    const batches = cache.readQuery({
-      optimistic: true,
-      query: GetPantryItemBatchesDocument,
-      variables: { pantryItemId: 'item-1' },
-    })?.pantryItemBatchesConnection;
-    expect(batches?.edges.map(edge => edge.node.id)).toEqual(['batch-kept']);
     expect(refetchQueries).not.toHaveBeenCalled();
     refetchQueries.mockRestore();
   });
@@ -286,7 +281,7 @@ describe('useConvertExpiredToWaste — a stack held in batches', () => {
     });
 
     expect(resolved).toBe(false);
-    expect(readState(cache)).toMatchObject(SEEDED_STATE);
+    expect(readState()).toMatchObject(SEEDED_STATE);
     expect(onSuccess).not.toHaveBeenCalled();
     expect(alertService.alert).toHaveBeenCalledWith(
       t('errors.notFoundTitle'),

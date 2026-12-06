@@ -18,10 +18,10 @@ import { useApolloErrorLogger } from '../useApolloErrorLogger';
 import { Telemetry } from '#services/telemetry';
 import { isApiUnavailable } from '#store/slices/networkSlice';
 import { logger } from '#utils/environment';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
+import { GetPantryItemDocument } from '#features/pantry/screens/usePantryItemDetailData.generated';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 
-const OPERATION = operationNameOf(GetPantryDocument);
+const OPERATION = operationNameOf(GetPantryItemDocument);
 
 const mockedIsApiUnavailable = isApiUnavailable as jest.Mock;
 
@@ -40,7 +40,7 @@ describe('useApolloErrorLogger', () => {
   afterEach(() => {});
 
   it('does nothing when error is undefined', () => {
-    renderHook(() => useApolloErrorLogger(GetPantryDocument, undefined));
+    renderHook(() => useApolloErrorLogger(GetPantryItemDocument, undefined));
 
     expect(Telemetry.error).not.toHaveBeenCalled();
     expect(Telemetry.increment).not.toHaveBeenCalled();
@@ -48,7 +48,7 @@ describe('useApolloErrorLogger', () => {
 
   it('reports a graphql error to telemetry', () => {
     const error = { message: 'Something went wrong' };
-    renderHook(() => useApolloErrorLogger(GetPantryDocument, error));
+    renderHook(() => useApolloErrorLogger(GetPantryItemDocument, error));
 
     expect(Telemetry.error).toHaveBeenCalledWith(
       `Apollo query error: ${OPERATION}`,
@@ -62,7 +62,7 @@ describe('useApolloErrorLogger', () => {
 
   it('increments apollo_client_errors_total counter for graphql errors', () => {
     const error = { message: 'Something went wrong' };
-    renderHook(() => useApolloErrorLogger(GetPantryDocument, error));
+    renderHook(() => useApolloErrorLogger(GetPantryItemDocument, error));
 
     expect(Telemetry.increment).toHaveBeenCalledWith(
       'apollo_client_errors_total',
@@ -73,7 +73,7 @@ describe('useApolloErrorLogger', () => {
 
   it('reports an Apollo InvariantError as an invariant', () => {
     const error = new InvariantError('Could not identify object {}');
-    renderHook(() => useApolloErrorLogger(GetPantryDocument, error));
+    renderHook(() => useApolloErrorLogger(GetPantryItemDocument, error));
 
     expect(Telemetry.error).toHaveBeenCalledWith(
       `Apollo invariant error: ${OPERATION}`,
@@ -88,7 +88,7 @@ describe('useApolloErrorLogger', () => {
 
   it('does not classify by message text', () => {
     const error = new Error('Missing field "name" while extracting keyFields');
-    renderHook(() => useApolloErrorLogger(GetPantryDocument, error));
+    renderHook(() => useApolloErrorLogger(GetPantryItemDocument, error));
 
     expect(Telemetry.increment).toHaveBeenCalledWith(
       'apollo_client_errors_total',
@@ -100,7 +100,7 @@ describe('useApolloErrorLogger', () => {
   it('suppresses the dev query-error log once the API is unavailable, but still reports telemetry', () => {
     mockedIsApiUnavailable.mockReturnValue(true);
     const error = { message: 'Network request failed' };
-    renderHook(() => useApolloErrorLogger(GetPantryDocument, error));
+    renderHook(() => useApolloErrorLogger(GetPantryItemDocument, error));
 
     const queryWarn = warnSpy.mock.calls.find(
       call => typeof call[0] === 'string' && call[0].includes('Query error'),
@@ -116,7 +116,7 @@ describe('useApolloErrorLogger', () => {
   it('still logs an invariant in dev even when the API is unavailable', () => {
     mockedIsApiUnavailable.mockReturnValue(true);
     const error = new InvariantError('Cannot automatically merge arrays');
-    renderHook(() => useApolloErrorLogger(GetPantryDocument, error));
+    renderHook(() => useApolloErrorLogger(GetPantryItemDocument, error));
 
     const invariantWarn = warnSpy.mock.calls.find(
       call =>
@@ -129,7 +129,7 @@ describe('useApolloErrorLogger', () => {
     const error = { message: 'Some error' };
     const { rerender } = renderHook(
       ({ err }: { err: { message: string } | undefined }) =>
-        useApolloErrorLogger(GetPantryDocument, err),
+        useApolloErrorLogger(GetPantryItemDocument, err),
       { initialProps: { err: error } },
     );
 

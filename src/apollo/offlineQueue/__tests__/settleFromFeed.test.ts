@@ -16,7 +16,13 @@ import { QueueManager } from '../queueManager';
 import { queueStore } from '../queueStore';
 import { QueueStatus } from '../types';
 
-let mockClient: ApolloClient | null = null;
+const freshClient = () =>
+  new ApolloClient({
+    cache: makeCache(),
+    defaultOptions: APOLLO_DEFAULT_OPTIONS,
+    link: ApolloLink.empty(),
+  });
+let mockClient = freshClient();
 jest.mock('#apollo/clientRegistry', () => ({
   getApolloClient: () => mockClient,
   requireApolloClient: () => mockClient,
@@ -45,11 +51,7 @@ beforeEach(() => {
   storage.clearAll();
   queueStore.invalidateCache();
   queueStore.setCurrentUserId(USER);
-  mockClient = new ApolloClient({
-    cache: makeCache(),
-    defaultOptions: APOLLO_DEFAULT_OPTIONS,
-    link: ApolloLink.empty(),
-  });
+  mockClient = freshClient();
 });
 
 const settled = (entryId: string) => !queueStore.getMutation(entryId);
@@ -166,10 +168,7 @@ describe('a pull confirming a queued write', () => {
 
   it('drops the write’s layer with it', () => {
     queueStore.addMutation(edit('layered'));
-    const drop = jest.spyOn(
-      pendingWritesOf((mockClient as ApolloClient).cache),
-      'drop',
-    );
+    const drop = jest.spyOn(pendingWritesOf(mockClient.cache), 'drop');
 
     new QueueManager().settleFromFeed([applied('write-layered', 'row-1')]);
 

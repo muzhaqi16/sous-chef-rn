@@ -2,9 +2,11 @@
 fragment ReceiptParseReaders on ReceiptParse {
   id
   receipt {
-    currency
     lines {
-      amount
+      amount {
+        amount
+        currencyCode
+      }
       appliesTo
       code
       kind
@@ -36,7 +38,10 @@ fragment ReceiptParseReaders on ReceiptParse {
       quantity
       text
       unit
-      unitPrice
+      unitPrice {
+        amount
+        currencyCode
+      }
     }
     merchant {
       address

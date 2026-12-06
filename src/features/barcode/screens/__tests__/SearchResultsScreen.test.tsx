@@ -170,10 +170,7 @@ describe('a scanned code', () => {
     const asked = lookingUp('upc', found());
     await openResults({ source: 'storeMode', answers: [asked] });
 
-    expect(asked.fired[0]).toMatchObject({
-      listId: 'list-1',
-      withPrices: true,
-    });
+    expect(asked.fired[0]).toMatchObject({ withPrices: true });
   });
 
   it('asks no prices in store mode with budget and prices off', async () => {

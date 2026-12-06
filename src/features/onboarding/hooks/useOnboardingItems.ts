@@ -1,7 +1,8 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { ItemLevel, ItemType } from '#graphql/generated/schemaTypes';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { useSelectedHomeId, useUser } from '#store/useAppStore';
+import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
+import { useSelectedHomeId } from '#store/useAppStore';
 import { GetOnboardingItemsDocument } from './useOnboardingItems.generated';
 
 /**
@@ -15,7 +16,7 @@ import { GetOnboardingItemsDocument } from './useOnboardingItems.generated';
  */
 export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
   const homeId = useSelectedHomeId();
-  const userId = useUser()?.id;
+  const ownMembershipId = useViewerMembership(homeId)?.id;
   const { data, loading, error, refetch, variables } = useQuery(
     GetOnboardingItemsDocument,
     homeId
@@ -41,7 +42,9 @@ export function useOnboardingItems({ first = 50 }: { first?: number } = {}) {
     .map(edge => edge.node)
     .filter(
       node =>
-        !node.dietaryAlerts.some(alert => alert.membership.userId === userId),
+        !node.dietaryAlerts.some(
+          alert => alert.membership.id === ownMembershipId,
+        ),
     );
 
   return {

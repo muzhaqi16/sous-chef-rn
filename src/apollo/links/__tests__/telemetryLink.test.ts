@@ -1,10 +1,16 @@
-import type { ApolloLink } from '@apollo/client';
-import { Observable } from '@apollo/client';
+import {
+  ApolloClient,
+  ApolloLink,
+  InMemoryCache,
+  Observable,
+} from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
+import { OperationTypeNode, parse } from 'graphql';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { Telemetry } from '#services/telemetry';
 import { Environment } from '#utils/environment';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { NotificationEventsDocument } from '#features/notifications/graphql/notifications.generated';
+import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 
 // Telemetry uses the shared mock from `src/services/telemetry/__mocks__/`
 // (applied globally in jest.setup.js), whose `isLevelEnabled` defaults to true
@@ -37,35 +43,28 @@ import { NetworkRequestError } from '#utils/errors/networkRequestError';
 const mockedEnvironment = Environment as jest.Mocked<typeof Environment>;
 const clockNow = jest.spyOn(performance, 'now');
 
-// The mock operation/forward are intentionally partial fixtures.
-interface MockOperation {
-  operationName: string | undefined;
-  query: {
-    definitions: Array<{ kind: string; operation: string }>;
-  };
-  variables: Record<string, unknown>;
-  setContext: jest.Mock;
-  getContext: jest.Mock;
-}
+// An operation carries its client; this link never reaches it.
+const client = new ApolloClient({
+  cache: new InMemoryCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+
 type MockForward = jest.Mock<Observable<ApolloLink.Result>, []>;
 
 // Helper to create a mock operation
 const createMockOperation = (
-  name: string,
-  type: string = 'query',
-): MockOperation => ({
+  name: string | undefined,
+  type: OperationTypeNode = OperationTypeNode.QUERY,
+): ApolloLink.Operation => ({
   operationName: name,
-  query: {
-    definitions: [
-      {
-        kind: 'OperationDefinition',
-        operation: type,
-      },
-    ],
-  },
+  query: parse(`${type} ${name ?? ''} { test }`),
+  operationType: type,
   variables: { id: '123' },
+  extensions: {},
   setContext: jest.fn(),
   getContext: jest.fn(() => ({})),
+  client,
 });
 
 // Helper to create a mock forward function
@@ -79,26 +78,6 @@ const createMockForward = (
         observer.complete();
       }),
   );
-
-// `runRequest` drives the link's public `request` handler with those fixtures,
-// keeping every call site free of explicit `any` while reflecting the real
-// argument shapes. The link only reads `operationName` / `query` / `variables`
-// off the operation; the full `ApolloLink.Operation` additionally requires a
-// live `ApolloClient` (and the overloaded `setContext`), which the partial
-// fixtures intentionally omit, so the single residual cast lives here.
-type RunRequest = (
-  operation: MockOperation,
-  forward: MockForward,
-) => Observable<ApolloLink.Result>;
-const runRequest = (
-  link: ApolloLink,
-  operation: MockOperation,
-  forward: MockForward,
-): Observable<ApolloLink.Result> => {
-  const request: RunRequest = (link as unknown as { request: RunRequest })
-    .request;
-  return request(operation, forward);
-};
 
 describe('createTelemetryLink', () => {
   beforeEach(() => {
@@ -120,7 +99,7 @@ describe('createTelemetryLink', () => {
       const operation = createMockOperation('TestQuery');
       const forward = createMockForward();
 
-      runRequest(link, operation, forward);
+      link.request(operation, forward);
 
       // Should just forward without wrapping
       expect(forward).toHaveBeenCalledWith(operation);
@@ -137,7 +116,7 @@ describe('createTelemetryLink', () => {
       const operation = createMockOperation('TestQuery');
       const forward = createMockForward();
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         next: () => {},
         complete: () => {
@@ -163,7 +142,7 @@ describe('createTelemetryLink', () => {
       const operation = createMockOperation('TestQuery');
       const forward = createMockForward();
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         next: () => {},
         complete: () => {
@@ -207,7 +186,7 @@ describe('createTelemetryLink', () => {
       const operation = createMockOperation('TestQuery');
       const forward = createMockForward();
 
-      runRequest(link, operation, forward);
+      link.request(operation, forward);
 
       expect(forward).toHaveBeenCalledWith(operation);
       expect(Telemetry.debug).not.toHaveBeenCalled();
@@ -220,8 +199,7 @@ describe('createTelemetryLink', () => {
       jest.spyOn(Math, 'random').mockReturnValue(0.999999);
 
       const link = linkFactoryWithRate('1.0')();
-      const result = runRequest(
-        link,
+      const result = link.request(
         createMockOperation('TestQuery'),
         createMockForward(),
       );
@@ -244,8 +222,7 @@ describe('createTelemetryLink', () => {
       jest.spyOn(Math, 'random').mockReturnValue(0.99);
 
       const link = linkFactoryWithRate('0.1')();
-      const result = runRequest(
-        link,
+      const result = link.request(
         createMockOperation('TestQuery'),
         createMockForward(),
       );
@@ -264,8 +241,7 @@ describe('createTelemetryLink', () => {
       jest.spyOn(Math, 'random').mockReturnValue(0.05); // sampled in at 0.1
 
       const link = linkFactoryWithRate('0.1')();
-      const result = runRequest(
-        link,
+      const result = link.request(
         createMockOperation('TestQuery'),
         createMockForward(),
       );
@@ -288,8 +264,7 @@ describe('createTelemetryLink', () => {
       jest.spyOn(Math, 'random').mockReturnValue(0.05);
 
       const link = linkFactoryWithRate('0.1')();
-      const result = runRequest(
-        link,
+      const result = link.request(
         createMockOperation('FailQuery'),
         createMockForward({
           data: null,
@@ -332,8 +307,7 @@ describe('createTelemetryLink', () => {
         jest.spyOn(Math, 'random').mockReturnValue(0.999999);
 
         const link = linkFactoryWithRate(rate)();
-        const result = runRequest(
-          link,
+        const result = link.request(
           createMockOperation('TestQuery'),
           createMockForward(),
         );
@@ -358,10 +332,10 @@ describe('createTelemetryLink', () => {
       mockedEnvironment.isDevelopment.mockReturnValue(true);
 
       const link = createTelemetryLink();
-      const operation = createMockOperation('GetUser', 'query');
+      const operation = createMockOperation('GetUser', OperationTypeNode.QUERY);
       const forward = createMockForward({ data: { user: { id: '1' } } });
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         next: () => {},
         complete: () => {
@@ -387,7 +361,7 @@ describe('createTelemetryLink', () => {
       const operation = createMockOperation('GetItems');
       const forward = createMockForward();
 
-      runRequest(link, operation, forward).subscribe({
+      link.request(operation, forward).subscribe({
         next: () => {},
         complete: () => {
           expect(Telemetry.histogram).toHaveBeenCalledWith(
@@ -412,7 +386,7 @@ describe('createTelemetryLink', () => {
         () => new Observable<ApolloLink.Result>(() => {}),
       );
 
-      const subscription = runRequest(link, operation, forward).subscribe({
+      const subscription = link.request(operation, forward).subscribe({
         next: () => {},
       });
 
@@ -434,7 +408,7 @@ describe('createTelemetryLink', () => {
       };
       const forward = createMockForward(errorResponse);
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         next: () => {},
         complete: () => {
@@ -470,7 +444,7 @@ describe('createTelemetryLink', () => {
       const operation = createMockOperation('SlowQuery');
       const forward = createMockForward();
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         next: () => {},
         complete: () => {
@@ -503,7 +477,7 @@ describe('createTelemetryLink', () => {
           }),
       );
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         error: () => {
           expect(Telemetry.error).toHaveBeenCalledWith(
@@ -530,8 +504,11 @@ describe('createTelemetryLink', () => {
       mockedEnvironment.isDevelopment.mockReturnValue(true);
 
       const link = createTelemetryLink();
-      const subscriptionName = operationNameOf(NotificationEventsDocument);
-      const operation = createMockOperation(subscriptionName, 'subscription');
+      const subscriptionName = operationNameOf(FeedPokesDocument);
+      const operation = createMockOperation(
+        subscriptionName,
+        OperationTypeNode.SUBSCRIPTION,
+      );
       const socketError = new Error('Socket closed');
 
       const forward: MockForward = jest.fn(
@@ -541,7 +518,7 @@ describe('createTelemetryLink', () => {
           }),
       );
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         error: () => {
           expect(Telemetry.warn).toHaveBeenCalledWith(
@@ -570,8 +547,11 @@ describe('createTelemetryLink', () => {
       mockedEnvironment.isDevelopment.mockReturnValue(true);
 
       const link = createTelemetryLink();
-      const subscriptionName = operationNameOf(NotificationEventsDocument);
-      const operation = createMockOperation(subscriptionName, 'subscription');
+      const subscriptionName = operationNameOf(FeedPokesDocument);
+      const operation = createMockOperation(
+        subscriptionName,
+        OperationTypeNode.SUBSCRIPTION,
+      );
       const serverError = new CombinedGraphQLErrors({
         errors: [{ message: 'Database connection pool exhausted' }],
       });
@@ -583,7 +563,7 @@ describe('createTelemetryLink', () => {
           }),
       );
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         error: () => {
           expect(Telemetry.warn).not.toHaveBeenCalledWith(
@@ -606,18 +586,10 @@ describe('createTelemetryLink', () => {
       mockedEnvironment.isDevelopment.mockReturnValue(true);
 
       const link = createTelemetryLink();
-      const operation: MockOperation = {
-        operationName: undefined,
-        query: {
-          definitions: [{ kind: 'OperationDefinition', operation: 'query' }],
-        },
-        variables: {},
-        setContext: jest.fn(),
-        getContext: jest.fn(() => ({})),
-      };
+      const operation = createMockOperation(undefined);
       const forward = createMockForward();
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         next: () => {},
         complete: () => {
@@ -635,10 +607,13 @@ describe('createTelemetryLink', () => {
       mockedEnvironment.isDevelopment.mockReturnValue(true);
 
       const link = createTelemetryLink();
-      const operation = createMockOperation('CreateItem', 'mutation');
+      const operation = createMockOperation(
+        'CreateItem',
+        OperationTypeNode.MUTATION,
+      );
       const forward = createMockForward();
 
-      const result = runRequest(link, operation, forward);
+      const result = link.request(operation, forward);
       result.subscribe({
         next: () => {},
         complete: () => {

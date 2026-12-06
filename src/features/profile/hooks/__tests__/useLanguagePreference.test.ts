@@ -33,7 +33,7 @@ const refused = ({ once = false } = {}) =>
       updateSettings: {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'regional.language',
+        issues: [{ path: 'regional.language' }],
       },
     },
   });

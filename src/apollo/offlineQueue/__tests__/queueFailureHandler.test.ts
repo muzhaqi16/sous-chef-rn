@@ -14,7 +14,9 @@ import { classifyError } from '../queueErrorPolicy';
 import { subjectTypeOf } from '../queuedSubject';
 import { CombinedGraphQLErrors } from '@apollo/client/errors';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
-import type { ApolloClient } from '@apollo/client';
+import { ApolloClient, ApolloLink } from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
+import { makeCache } from '#apollo/cache';
 import type { LocalWriteTable } from '#apollo/pendingWrites/types';
 import { registerApolloClient } from '#apollo/clientRegistry';
 import { operationNameOf } from '#apollo/utils/documentOperation';
@@ -24,10 +26,12 @@ import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/s
 import { UpdateMealPlanItemDocument } from '#features/mealPlan/graphql/mealPlan.generated';
 import { makeQueuedMutation } from '#/test-utils/queuedMutation';
 
-const client = {
-  cache: {},
-  refetchQueries: jest.fn(() => Promise.resolve([])),
-} as unknown as jest.Mocked<ApolloClient>;
+const client = new ApolloClient({
+  cache: makeCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+const refetchQueries = jest.spyOn(client, 'refetchQueries');
 registerApolloClient(client);
 jest.mock('#services/errorService', () => ({
   errorService: { reportError: jest.fn() },
@@ -48,11 +52,6 @@ jest.mock('#apollo/utils/cacheUpdaters', () => ({
   safeEvict: jest.fn(),
   createAddToParentConnectionUpdater: jest.fn(() => jest.fn()),
   createRemoveFromParentConnectionUpdater: jest.fn(() => jest.fn()),
-  createAddToQueryConnectionUpdater: jest.fn(() => jest.fn()),
-  createRemoveFromQueryConnectionUpdater: jest.fn(() => jest.fn()),
-}));
-jest.mock('#entities/shoppingList/purchase', () => ({
-  writePurchaseInfo: jest.fn(),
 }));
 const mockRefuse = jest.fn();
 jest.mock('#apollo/pendingWrites/pendingWrites', () => ({
@@ -333,13 +332,13 @@ describe('queue failure handler', () => {
     expect(message).toBe(t('errors.queuedClashKept'));
   });
 
-  it('gives a RESOURCE_VERSION_CONFLICT refusal the overwrite copy', () => {
+  it('gives a VERSION_CONFLICT refusal the overwrite copy', () => {
     const error = classifyError(
       new CombinedGraphQLErrors({
         errors: [
           {
             message: 'Resource was modified by another request',
-            extensions: { code: TopLevelErrorCode.ResourceVersionConflict },
+            extensions: { code: TopLevelErrorCode.VersionConflict },
           },
         ],
       }),
@@ -445,12 +444,12 @@ describe('queue failure handler — a withdrawn row is read back', () => {
         entityId: 'sli-1',
       }),
     );
-    expect(client.refetchQueries).not.toHaveBeenCalled();
+    expect(refetchQueries).not.toHaveBeenCalled();
 
     await settle();
 
     expect(whenIdle).toHaveBeenCalled();
-    expect(client.refetchQueries).toHaveBeenCalledWith({ include: 'active' });
+    expect(refetchQueries).toHaveBeenCalledWith({ include: 'active' });
   });
 
   it('re-reads once for every withdrawal in the same pass', async () => {
@@ -459,6 +458,6 @@ describe('queue failure handler — a withdrawn row is read back', () => {
 
     await settle();
 
-    expect(client.refetchQueries).toHaveBeenCalledTimes(1);
+    expect(refetchQueries).toHaveBeenCalledTimes(1);
   });
 });

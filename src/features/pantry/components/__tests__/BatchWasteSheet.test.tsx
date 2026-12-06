@@ -1,16 +1,16 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import {
   ACTION_ITEM_ID,
   actionItemCache,
   rankedUnit,
 } from '#/test-utils/fixtures/pantryActionFixtures';
-import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { landStackUnits } from '#/test-utils/fixtures/pantryFixtures';
 import { UnitType, WasteReason } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { BatchWasteSheet } from '../BatchWasteSheet';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 const POUNDS = rankedUnit(
   { id: 'u1', symbol: 'lbs', name: 'Pounds', type: UnitType.Weight },
@@ -26,8 +26,9 @@ const BATCH = {
 
 const onConfirm = jest.fn(() => Promise.resolve('applied'));
 
-async function openOn(wastingBatchId: string | null) {
-  const log = operationLog();
+function openOn(wastingBatchId: string | null) {
+  const cache = actionItemCache();
+  landStackUnits(ACTION_ITEM_ID, { consumptionUnits: [POUNDS] });
   renderWithApollo(
     <BatchWasteSheet
       pantryItemId={ACTION_ITEM_ID}
@@ -36,31 +37,24 @@ async function openOn(wastingBatchId: string | null) {
       onClose={jest.fn()}
       onConfirm={onConfirm}
     />,
-    {
-      cache: actionItemCache(),
-      links: [log.link],
-      operationMocks: [
-        recordMock(ConsumptionUnitsForPantryItemDocument, {
-          data: { consumptionUnitsForPantryItem: [POUNDS] },
-        }).mock,
-      ],
-    },
+    { cache },
   );
-  if (wastingBatchId) await log.landed(ConsumptionUnitsForPantryItemDocument);
 }
+
+holdListsInReplica();
 
 beforeEach(() => jest.clearAllMocks());
 
 describe('BatchWasteSheet', () => {
   it('opens on the batch, with the usual reason and all the batch holds', async () => {
-    await openOn('b2');
+    openOn('b2');
 
     expect(screen.getByDisplayValue('2')).toBeOnTheScreen();
     expect(screen.getByText(t('labels.expired'))).toBeOnTheScreen();
   });
 
   it('throws the batch out whole when nothing is changed', async () => {
-    await openOn('b2');
+    openOn('b2');
 
     await userEvent
       .setup()
@@ -77,7 +71,7 @@ describe('BatchWasteSheet', () => {
   });
 
   it('shows nothing with no batch being thrown out', async () => {
-    await openOn(null);
+    openOn(null);
 
     expect(screen.queryByText(t('labels.recordWaste'))).toBeNull();
   });

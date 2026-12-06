@@ -69,8 +69,10 @@ const selectsConverged = (selectionSet: SelectionSetNode): boolean =>
 describe('a keyed write', () => {
   it('covers every update the server dedupes on a key', () => {
     expect(keyedNames).toEqual([
+      'ToggleReviewHelpful',
       'UpdateBrandList',
       'UpdatePantryItem',
+      'UpdateRecipeReview',
       'UpdateShoppingListItem',
     ]);
   });

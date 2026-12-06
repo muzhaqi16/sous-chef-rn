@@ -1,435 +1,280 @@
-import { gql } from '@apollo/client';
+import type { DocumentNode } from 'graphql';
 import { makeCache } from '#apollo/cache';
-import { PendingWrites } from '#apollo/pendingWrites/pendingWrites';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import type { PendingWrite } from '#replica/pendingWrite';
+import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
+import { rowDb } from '#replica/rowDb';
+import { completeSeed, landListSeed } from '#/test-utils/apolloMockProvider';
 import {
-  completeSeed,
-  seedFragment,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
+  brandListEntryRows,
+  brandListRows,
+  dietaryRestrictionRows,
+  type BrandListEntryFields,
+  type DietaryRestrictionFields,
+} from '#entities/user/accountRows.generated';
 import {
   AddDietaryRestrictionDocument,
-  GetDietaryProfileDocument,
   RemoveDietaryRestrictionDocument,
-  UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
-import {
-  Diet,
-  ReligiousDiet,
-  RestrictionSeverity,
-  type RestrictionKindInput,
-} from '#graphql/generated/schemaTypes';
-import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
-import { CatalogRecipesByIngredientsDocument } from '#features/recipes/hooks/useCatalogDiscovery.generated';
-import type { EntityFieldsInputs } from '#apollo/pendingWrites/entityFields';
-import type { LocalBrandEntry } from '#features/profile/cache/brandLists';
+import { Diet, RestrictionSeverity } from '#graphql/generated/schemaTypes';
 import {
   AddBrandToListDocument,
-  BrandListsDocument,
   CreateBrandListDocument,
   DeleteBrandListDocument,
   RemoveBrandFromListDocument,
 } from '#features/profile/hooks/useBrandLists.generated';
-import {
-  addBrand,
-  addRestriction,
-  createBrandList,
-  dietaryProfileFields,
-  removeBrand,
-  removeBrandList,
-  removeRestriction,
-  type AddBrandInputs,
-  type AddRestrictionInputs,
-  type CreateBrandListInputs,
-  type RemoveBrandInputs,
-  type RemoveRestrictionInputs,
-} from '../localWrites';
 
-const LIST_ID = 'list-1';
-const PROFILE_ID = 'profile-1';
+let sent = 0;
 
-const RESTRICTIONS = gql`
-  fragment LocalWritesRestrictions on DietaryProfile {
-    id
-    restrictions {
-      id
-    }
-  }
-`;
+const writes = () => {
+  const held = heldReplicaWrites();
+  if (!held) throw new Error('the replica is open');
+  return held;
+};
 
-const entry = (id: string, brandId: string): LocalBrandEntry => ({
-  __typename: 'BrandListEntry',
-  id,
-  reason: null,
-  version: 1,
-  brand: {
-    __typename: 'Brand',
-    id: brandId,
-    name: `Brand ${brandId}`,
-    version: 1,
-  },
+const db = () => {
+  const store = heldReplica();
+  if (!store) throw new Error('the replica is open');
+  return rowDb(store);
+};
+
+/** A write as the queue sends it, its rows applied at once. */
+function begun(
+  document: DocumentNode,
+  input: Record<string, unknown>,
+  inputs: object = {},
+): PendingWrite {
+  sent += 1;
+  const operationName = operationNameOf(document);
+  const variables = { input };
+  const write: PendingWrite = {
+    id: `write-${sent}`,
+    operationName,
+    document,
+    variables,
+    inputs: {
+      ...inputs,
+      ...writes().capture(operationName, variables, {
+        given: {},
+        cache: makeCache(),
+      }),
+    },
+  };
+  writes().begin(write);
+  return write;
+}
+
+const answered = (write: PendingWrite, data: Record<string, unknown>) => {
+  writes().confirm(
+    write.id,
+    completeSeed(write.document, write.variables, data),
+  );
+};
+
+const listIds = () =>
+  db()
+    .select()
+    .from(brandListRows)
+    .all()
+    .map(r => r.id);
+const entryIds = () =>
+  db()
+    .select()
+    .from(brandListEntryRows)
+    .all()
+    .map(r => r.id);
+const restrictionIds = () =>
+  db()
+    .select()
+    .from(dietaryRestrictionRows)
+    .all()
+    .map(r => r.id);
+
+beforeEach(() => {
+  openReplicaForSeeds();
+  landListSeed({
+    __typename: 'BrandList',
+    id: 'list-held',
+    name: 'Avoid',
+    enabled: true,
+    entries: [
+      {
+        __typename: 'BrandListEntry',
+        id: 'entry-held',
+        reason: null,
+        brand: { __typename: 'Brand', id: 'brand-held', name: 'SodaCo' },
+      },
+    ],
+  });
+  landListSeed({
+    __typename: 'DietaryRestriction',
+    id: 'held',
+    diet: Diet.Vegetarian,
+    intolerance: null,
+    healthGoal: null,
+    religiousDiet: null,
+    item: null,
+    severity: RestrictionSeverity.Preference,
+  });
 });
 
-function setup() {
-  const cache = makeCache();
-  seedQuery(cache, {
-    query: BrandListsDocument,
-    data: {
-      brandLists: [
-        {
-          __typename: 'BrandList',
-          id: LIST_ID,
-          name: 'Avoid',
-          enabled: true,
-          entries: [entry('entry-1', 'brand-1')],
-        },
-      ],
-    },
-  });
-  seedQuery(cache, {
-    query: GetDietaryProfileDocument,
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        dietaryProfile: {
-          __typename: 'DietaryProfile',
-          id: PROFILE_ID,
-          restrictions: [{ __typename: 'DietaryRestriction', id: 'held' }],
-        },
-      },
-    },
-  });
-  const table = {
-    CreateBrandList: createBrandList,
-    DeleteBrandList: removeBrandList,
-    AddBrandToList: addBrand,
-    RemoveBrandFromList: removeBrand,
-    AddDietaryRestriction: addRestriction,
-    RemoveDietaryRestriction: removeRestriction,
-    UpdateDietaryProfile: dietaryProfileFields,
-  };
-  return { cache, writes: new PendingWrites(cache, table) };
-}
-
-type Setup = ReturnType<typeof setup>;
-
-const lists = ({ cache }: Setup, optimistic = true) =>
-  cache
-    .readQuery({ query: BrandListsDocument, optimistic })
-    ?.brandLists.map(list => list.id);
-
-const entries = ({ cache }: Setup, optimistic = true) =>
-  cache
-    .readQuery({ query: BrandListsDocument, optimistic })
-    ?.brandLists[0]?.entries.map(({ id }) => id);
-
-const restrictions = ({ cache }: Setup, optimistic = true) =>
-  cache
-    .readFragment<{ restrictions: { id: string }[] }>({
-      id: cache.identify({ __typename: 'DietaryProfile', id: PROFILE_ID }),
-      fragment: RESTRICTIONS,
-      optimistic,
-    })
-    ?.restrictions.map(({ id }) => id);
-
-/** The server answers: Apollo writes it to the root, then the write commits. */
-function answered(
-  { cache, writes }: Setup,
-  { id, document, variables }: PendingWrite,
-  data: Record<string, unknown>,
-): void {
-  const stated = completeSeed(document, variables, data);
-  seedQuery(cache, {
-    id: 'ROOT_MUTATION',
-    query: document,
-    variables,
-    data: stated,
-  });
-  writes.confirm(id, stated);
-  writes.rebuild();
-}
-
-const create = ({ writes }: Setup) => {
-  const inputs: CreateBrandListInputs = { name: 'Prefer' };
-  return writes.begin(
-    CreateBrandListDocument,
-    { input: { id: 'minted', name: 'Prefer', enabled: true } },
-    inputs,
-  );
-};
-
-const add = ({ writes }: Setup) => {
-  const inputs: AddBrandInputs = {
-    listId: LIST_ID,
-    entry: entry('entry-new', 'brand-2'),
-  };
-  return writes.begin(
-    AddBrandToListDocument,
-    {
-      input: { id: 'entry-new', brandListId: LIST_ID, brandId: 'brand-2' },
-    },
-    inputs,
-  );
-};
-
-const removeEntry = ({ writes }: Setup) => {
-  const inputs: RemoveBrandInputs = { listId: LIST_ID };
-  return writes.begin(
-    RemoveBrandFromListDocument,
-    { input: { id: 'entry-1' } },
-    inputs,
-  );
-};
-
-const addHeldKind = (
-  { writes }: Setup,
-  kind: RestrictionKindInput = { diet: Diet.Vegan },
-) => {
-  const severity = RestrictionSeverity.Preference;
-  const inputs: AddRestrictionInputs = {
-    row: { id: 'minted', kind, severity },
-    now: '2026-10-31T10:00:00.000Z',
-  };
-  return writes.begin(
-    AddDietaryRestrictionDocument,
-    { input: { id: 'minted', kind, severity } },
-    inputs,
-  );
-};
-
-const shownRestrictions = ({ cache }: Setup) =>
-  cache.readQuery({ query: GetDietaryProfileDocument, optimistic: true })?.me
-    ?.dietaryProfile?.restrictions;
-
-const removeHeldRestriction = ({ writes }: Setup) => {
-  const inputs: RemoveRestrictionInputs = { profileId: PROFILE_ID };
-  return writes.begin(
-    RemoveDietaryRestrictionDocument,
-    { input: { id: 'held' } },
-    inputs,
-  );
-};
+afterEach(() => {
+  dropReplicaForSeeds();
+});
 
 describe('a brand list', () => {
-  it('shows a new one last, however often it is rebuilt', () => {
-    const screen = setup();
+  const create = () =>
+    begun(
+      CreateBrandListDocument,
+      { id: 'list-new', name: 'Snacks', enabled: true },
+      { row: { id: 'list-new', name: 'Snacks', enabled: true, version: 0 } },
+    );
 
-    create(screen);
-    screen.writes.rebuild();
-    screen.writes.rebuild();
+  it('shows a new one at once, and takes it back out when refused', () => {
+    const write = create();
+    expect(listIds()).toContain('list-new');
 
-    expect(lists(screen)).toEqual([LIST_ID, 'minted']);
-    expect(lists(screen, false)).toEqual([LIST_ID]);
+    writes().refuse(write.id);
+
+    expect(listIds()).toEqual(['list-held']);
   });
 
-  it('ends on the server data when a create is refused', () => {
-    const screen = setup();
-
-    screen.writes.drop(create(screen).id);
-
-    expect(lists(screen)).toEqual([LIST_ID]);
-    expect(screen.cache.extract(true)['BrandList:minted']).toBeUndefined();
-  });
-
-  it('lists a new one in the server data once answered', () => {
-    const screen = setup();
-
-    answered(screen, create(screen), {
+  it('keeps a new one once answered', () => {
+    answered(create(), {
       createBrandList: {
         __typename: 'CreateBrandListPayload',
-        brandList: {
-          __typename: 'BrandList',
-          id: 'minted',
-          name: 'Prefer',
-          enabled: true,
-          entries: [],
-        },
+        brandList: { id: 'list-new', name: 'Snacks', enabled: true },
       },
     });
 
-    expect(lists(screen, false)).toEqual([LIST_ID, 'minted']);
+    expect(listIds()).toContain('list-new');
+    expect(writes().heldRow('list-new', 'BrandList')).toBeTruthy();
   });
 
-  it('hides a deleted one, shows it when refused, and keeps it gone once answered', () => {
-    const screen = setup();
-    const remove = () =>
-      screen.writes.begin(DeleteBrandListDocument, {
-        input: { id: LIST_ID },
-      });
+  it('hides a deleted one with its brands, and puts both back when refused', () => {
+    const write = begun(DeleteBrandListDocument, { id: 'list-held' });
+    expect(listIds()).toEqual([]);
+    expect(entryIds()).toEqual([]);
 
-    const refused = remove();
-    screen.writes.rebuild();
-    expect(lists(screen)).toEqual([]);
-    screen.writes.drop(refused.id);
-    expect(lists(screen)).toEqual([LIST_ID]);
+    writes().refuse(write.id);
 
-    answered(screen, remove(), {
+    expect(listIds()).toEqual(['list-held']);
+    expect(entryIds()).toEqual(['entry-held']);
+  });
+
+  it('keeps a deleted one gone, brands too, once answered by key', () => {
+    answered(begun(DeleteBrandListDocument, { id: 'list-held' }), {
       deleteBrandList: {
         __typename: 'DeleteBrandListPayload',
-        converged: false,
-        brandList: { __typename: 'BrandList', id: LIST_ID },
+        brandList: { id: 'list-held' },
       },
     });
-    expect(lists(screen, false)).toEqual([]);
+
+    expect(listIds()).toEqual([]);
+    expect(entryIds()).toEqual([]);
   });
 });
 
 describe('a brand on a list', () => {
-  it('shows an added one, and ends on the server data when refused', () => {
-    const screen = setup();
+  const entry: BrandListEntryFields = {
+    id: 'entry-new',
+    brandListId: 'list-held',
+    reason: 'too salty',
+    version: 0,
+    brand: {
+      __typename: 'Brand',
+      id: 'brand-chips',
+      name: 'ChipCo',
+      version: 1,
+    },
+  };
 
-    const write = add(screen);
-    screen.writes.rebuild();
-    expect(entries(screen)).toEqual(['entry-1', 'entry-new']);
+  it('shows an added one at once, and takes it off when refused', () => {
+    const write = begun(
+      AddBrandToListDocument,
+      {
+        id: 'entry-new',
+        brandListId: 'list-held',
+        brandId: 'brand-chips',
+        reason: 'too salty',
+      },
+      { row: entry },
+    );
+    expect(entryIds()).toEqual(['entry-held', 'entry-new']);
 
-    screen.writes.drop(write.id);
-    expect(entries(screen)).toEqual(['entry-1']);
+    writes().refuse(write.id);
+
+    expect(entryIds()).toEqual(['entry-held']);
   });
 
   it('hides a removed one, and puts it back when refused', () => {
-    const screen = setup();
+    const write = begun(RemoveBrandFromListDocument, { id: 'entry-held' });
+    expect(entryIds()).toEqual([]);
 
-    const write = removeEntry(screen);
-    screen.writes.rebuild();
-    expect(entries(screen)).toEqual([]);
-    expect(entries(screen, false)).toEqual(['entry-1']);
+    writes().refuse(write.id);
 
-    screen.writes.drop(write.id);
-    expect(entries(screen)).toEqual(['entry-1']);
-  });
-
-  it('keeps a removed one off the list, which the answer does not state', () => {
-    const screen = setup();
-
-    answered(screen, removeEntry(screen), {
-      removeBrandFromList: {
-        __typename: 'RemoveBrandFromListPayload',
-        converged: false,
-        brandListEntry: { __typename: 'BrandListEntry', id: 'entry-1' },
-      },
-    });
-
-    expect(entries(screen, false)).toEqual([]);
+    expect(entryIds()).toEqual(['entry-held']);
   });
 });
 
-describe('adding a dietary restriction', () => {
-  it('shows it last, complete for the profile, however often it is rebuilt', () => {
-    const screen = setup();
+describe('a dietary restriction', () => {
+  const vegan: DietaryRestrictionFields = {
+    id: 'minted',
+    createdAt: '2026-11-10T00:00:00.000Z',
+    diet: Diet.Vegan,
+    intolerance: null,
+    healthGoal: null,
+    religiousDiet: null,
+    item: null,
+    severity: RestrictionSeverity.Preference,
+    notes: null,
+  };
+  const add = (row: DietaryRestrictionFields | undefined) =>
+    begun(
+      AddDietaryRestrictionDocument,
+      { id: 'minted', kind: { diet: Diet.Vegan }, severity: vegan.severity },
+      { row },
+    );
+  const addAnswer = {
+    addRestriction: {
+      __typename: 'AddRestrictionPayload',
+      dietaryRestriction: { ...vegan, __typename: 'DietaryRestriction' },
+    },
+  };
 
-    addHeldKind(screen);
-    screen.writes.rebuild();
-    screen.writes.rebuild();
+  it('shows an added one at once, and takes it off when refused', () => {
+    const write = add(vegan);
+    expect(restrictionIds()).toEqual(['held', 'minted']);
 
-    expect(shownRestrictions(screen)?.at(-1)).toMatchObject({
-      id: 'minted',
-      diet: Diet.Vegan,
-      severity: RestrictionSeverity.Preference,
-    });
-    expect(restrictions(screen)).toEqual(['held', 'minted']);
-    expect(restrictions(screen, false)).toEqual(['held']);
-  });
+    writes().refuse(write.id);
 
-  it('ends on the server data when refused', () => {
-    const screen = setup();
-
-    screen.writes.drop(addHeldKind(screen).id);
-
-    expect(restrictions(screen)).toEqual(['held']);
-    expect(
-      screen.cache.extract(true)['DietaryRestriction:minted'],
-    ).toBeUndefined();
-  });
-
-  it('lists it in the server data once answered', () => {
-    const screen = setup();
-
-    answered(screen, addHeldKind(screen), {
-      addRestriction: {
-        __typename: 'AddRestrictionPayload',
-        dietaryRestriction: {
-          __typename: 'DietaryRestriction',
-          id: 'minted',
-          diet: Diet.Vegan,
-          intolerance: null,
-          healthGoal: null,
-          item: null,
-          severity: RestrictionSeverity.Preference,
-          notes: null,
-          createdAt: '2026-10-31T10:00:00.000Z',
-        },
-      },
-    });
-
-    expect(restrictions(screen, false)).toEqual(['held', 'minted']);
-  });
-
-  it('shows a food the device holds under its name', () => {
-    const screen = setup();
-    seedFragment(screen.cache, {
-      fragment: gql`
-        fragment LocalWritesFood on Item {
-          id
-          name
-          version
-        }
-      `,
-      data: { __typename: 'Item', id: 'food', name: 'Bacon', version: 3 },
-    });
-
-    addHeldKind(screen, { item: 'food' });
-
-    expect(shownRestrictions(screen)?.at(-1)?.item).toMatchObject({
-      id: 'food',
-      name: 'Bacon',
-    });
+    expect(restrictionIds()).toEqual(['held']);
   });
 
   it('waits for the answer to show a food the device cannot name', () => {
-    const screen = setup();
+    const write = add(undefined);
+    expect(restrictionIds()).toEqual(['held']);
 
-    addHeldKind(screen, { item: 'unread' });
+    answered(write, addAnswer);
 
-    expect(restrictions(screen)).toEqual(['held']);
+    expect(restrictionIds()).toEqual(['held', 'minted']);
   });
 
-  it('shows nothing before the first write creates the profile', () => {
-    const screen = setup();
-    seedQuery(screen.cache, {
-      query: GetDietaryProfileDocument,
-      data: { me: { __typename: 'User', id: 'user-1', dietaryProfile: null } },
-    });
+  it('takes a removed one off, and puts it back when refused', () => {
+    const write = begun(RemoveDietaryRestrictionDocument, { id: 'held' });
+    expect(restrictionIds()).toEqual([]);
 
-    addHeldKind(screen);
+    writes().refuse(write.id);
 
-    expect(shownRestrictions(screen)).toBeUndefined();
-  });
-});
-
-describe('removing a dietary restriction', () => {
-  it('takes it off the profile, leaving the server data as it was', () => {
-    const screen = setup();
-
-    removeHeldRestriction(screen);
-    screen.writes.rebuild();
-
-    expect(restrictions(screen)).toEqual([]);
-    expect(restrictions(screen, false)).toEqual(['held']);
+    expect(restrictionIds()).toEqual(['held']);
   });
 
-  it('puts it back when refused', () => {
-    const screen = setup();
-
-    screen.writes.drop(removeHeldRestriction(screen).id);
-
-    expect(restrictions(screen)).toEqual(['held']);
-  });
-
-  it('does not revive it through the { id } its answer names', () => {
-    const screen = setup();
-
-    answered(screen, removeHeldRestriction(screen), {
+  it('keeps a removed one gone once its answer names it by key', () => {
+    answered(begun(RemoveDietaryRestrictionDocument, { id: 'held' }), {
       removeRestriction: {
         __typename: 'RemoveRestrictionPayload',
         converged: false,
@@ -437,119 +282,6 @@ describe('removing a dietary restriction', () => {
       },
     });
 
-    expect(restrictions(screen, false)).toEqual([]);
-    expect(screen.cache.extract()['DietaryRestriction:held']).toBeUndefined();
-  });
-});
-
-describe('what the server screened by the restrictions before', () => {
-  /** The rankings Today and Recipes show, as the server screened them. */
-  const withScreenedAnswers = () => {
-    const screen = setup();
-    seedQuery(screen.cache, {
-      query: RecipeSuggestionsDocument,
-      variables: {
-        first: 20,
-        today: '2026-11-10',
-        homeId: 'home-1',
-        excludeDietaryConflicts: true,
-      },
-      data: { recipeSuggestions: { edges: [] } },
-    });
-    seedQuery(screen.cache, {
-      query: CatalogRecipesByIngredientsDocument,
-      variables: { ingredients: ['milk'], first: 25 },
-      data: {
-        catalogRecipesByIngredients: { edges: [], catalogAvailable: true },
-      },
-    });
-    return screen;
-  };
-
-  const screened = ({ cache }: Setup) =>
-    Object.keys(cache.extract().ROOT_QUERY ?? {})
-      .filter(
-        key =>
-          key.startsWith('recipeSuggestions') ||
-          key.startsWith('catalogRecipesByIngredients'),
-      )
-      .map(key => key.replace(/[(:].*$/, ''));
-
-  const updateProfile = ({ writes }: Setup, input: Record<string, unknown>) => {
-    const inputs: EntityFieldsInputs = {
-      entity: { __typename: 'DietaryProfile', id: PROFILE_ID },
-      fields: input,
-    };
-    return writes.begin(UpdateDietaryProfileDocument, { input }, inputs);
-  };
-
-  const profileAnswer = (fields: Record<string, unknown>) => ({
-    updateDietaryProfile: {
-      __typename: 'UpdateDietaryProfilePayload',
-      dietaryProfile: {
-        __typename: 'DietaryProfile',
-        id: PROFILE_ID,
-        ...fields,
-      },
-    },
-  });
-
-  it('keeps them while an added restriction waits, and drops them once answered', () => {
-    const screen = withScreenedAnswers();
-
-    const write = addHeldKind(screen);
-    expect(screened(screen)).toEqual([
-      'recipeSuggestions',
-      'catalogRecipesByIngredients',
-    ]);
-
-    answered(screen, write, {
-      addRestriction: {
-        __typename: 'AddRestrictionPayload',
-        dietaryRestriction: {
-          __typename: 'DietaryRestriction',
-          id: 'minted',
-          diet: Diet.Vegan,
-          severity: RestrictionSeverity.Preference,
-        },
-      },
-    });
-
-    expect(screened(screen)).toEqual([]);
-  });
-
-  it('drops them once a removal is answered', () => {
-    const screen = withScreenedAnswers();
-
-    answered(screen, removeHeldRestriction(screen), {
-      removeRestriction: {
-        __typename: 'RemoveRestrictionPayload',
-        converged: false,
-        dietaryRestriction: { __typename: 'DietaryRestriction', id: 'held' },
-      },
-    });
-
-    expect(screened(screen)).toEqual([]);
-  });
-
-  it('drops them once a religious diet is set, and keeps them for any other field', () => {
-    const halal = withScreenedAnswers();
-    answered(
-      halal,
-      updateProfile(halal, { religiousDiet: ReligiousDiet.Halal }),
-      profileAnswer({ religiousDiet: ReligiousDiet.Halal }),
-    );
-    expect(screened(halal)).toEqual([]);
-
-    const cooks = withScreenedAnswers();
-    answered(
-      cooks,
-      updateProfile(cooks, { cooksFor: 4 }),
-      profileAnswer({ cooksFor: 4 }),
-    );
-    expect(screened(cooks)).toEqual([
-      'recipeSuggestions',
-      'catalogRecipesByIngredients',
-    ]);
+    expect(restrictionIds()).toEqual([]);
   });
 });

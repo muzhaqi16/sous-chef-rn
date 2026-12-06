@@ -3,6 +3,7 @@ import type { MealType } from '#graphql/generated/schemaTypes';
 import type { MealPlanSheet } from '#features/mealPlan/components/MealPlanSheets';
 import type { PlannedCook } from '#features/mealPlan/components/PlannedMealCook';
 import { useMealPlanItemActions } from '#features/mealPlan/hooks/useMealPlanItemActions';
+import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { toDateKey } from '#utils/dateUtils';
@@ -16,13 +17,12 @@ interface UseMealPlanItemHandlersOptions {
 
 /** What a meal on the plan does when completed, cooked, added or opened. */
 export function useMealPlanItemHandlers({
-  plan: { activePlanId, itemDetails },
+  plan: { activePlanId, mealPlan, meals },
   selectedDate,
   sheets,
 }: UseMealPlanItemHandlersOptions) {
   const { toRecipeDetail } = useAppNavigation();
-  const { createItem, toggleCompleted, deleteItem } =
-    useMealPlanItemActions(activePlanId);
+  const { createItem, toggleCompleted, deleteItem } = useMealPlanItemActions();
   // The meal being cooked, kept once its sheet closes: a review follows it.
   // Held by id, with its version read from the plan as it now stands, so a
   // cook refused because the meal changed is sent again at the new version.
@@ -30,25 +30,33 @@ export function useMealPlanItemHandlers({
     null,
   );
   const cookingItem = cooking
-    ? itemDetails.find(i => i.id === cooking.id)
+    ? meals.find(meal => meal.id === cooking.id)
     : undefined;
+  const recipeIds = meals.flatMap(meal =>
+    meal.recipe ? [meal.recipe.id] : [],
+  );
+  const cards = usePlannedRecipes(recipeIds);
+  const cardOf = (recipeId: string) =>
+    cards.find(card => card?.id === recipeId) ?? null;
   const pendingCook: PlannedCook | null =
     cooking && cookingItem
       ? { ...cooking, version: cookingItem.version }
       : null;
 
   const toggle = (id: string, isCompleted: boolean, hasRecipe: boolean) => {
-    const item = itemDetails.find(i => i.id === id);
+    const item = meals.find(meal => meal.id === id);
     if (!item) return;
 
     // A recipe meal is cooked as it is completed, once: a meal a cook already
     // completed is checked again with nothing more cooked or deducted.
     if (!isCompleted && hasRecipe && item.recipe && !item.cookingLogId) {
+      const card = cardOf(item.recipe.id);
       setCooking({
         id: item.id,
         recipeId: item.recipe.id,
-        recipeName: item.recipe.name,
-        defaultServings: item.servings ?? item.recipe.servings,
+        recipeName: card?.name ?? item.customMealName ?? '',
+        defaultServings:
+          item.servings ?? card?.servings ?? mealPlan?.planServings ?? 1,
       });
       sheets.open({ type: 'cook' });
       return;
@@ -100,7 +108,7 @@ export function useMealPlanItemHandlers({
     addCustomMeal: (name: string, mealType: MealType) =>
       add({ customMealName: name }, mealType),
     open: (id: string) => {
-      const recipeId = itemDetails.find(i => i.id === id)?.recipe?.id;
+      const recipeId = meals.find(meal => meal.id === id)?.recipe?.id;
       if (recipeId) toRecipeDetail({ recipeId });
     },
   };

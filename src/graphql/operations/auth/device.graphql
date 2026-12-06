@@ -16,7 +16,9 @@ mutation RegisterDevice($input: RegisterDeviceInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -37,7 +39,9 @@ mutation UpdateDevice($input: UpdateDeviceInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

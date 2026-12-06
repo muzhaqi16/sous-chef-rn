@@ -17,10 +17,6 @@ export const APOLLO_DEFAULT_OPTIONS: ApolloClient.DefaultOptions.Input = {
     // callers that opt out.
     fetchPolicy: 'cache-first',
     errorPolicy: 'all', // Return both data and errors for observability
-    // A link cannot see a fetch policy, and only a watcher waits on its read, so
-    // this is how `localWritePrecedenceLink` tells them apart. A caller's own
-    // `context` replaces this one, so it restates the key.
-    context: { oneShot: true },
   },
   mutate: {
     errorPolicy: 'all', // Mutations need full error info for handling
@@ -33,9 +29,9 @@ export const APOLLO_DEFAULT_OPTIONS: ApolloClient.DefaultOptions.Input = {
     nextFetchPolicy: 'cache-first',
     errorPolicy: 'all', // Return both cached data and errors for observability
     // Stated, not defaulted: an incomplete cache read yields NO data (not a
-    // partial object) and goes to the network, which is why every optimistic
-    // entity must be written complete for every query that reads it. Flipping
-    // this to `true` is an architectural change, not a tweak.
+    // partial object) and goes to the network, which is why every writer
+    // writes the full shape its reader selects. Flipping this to `true` is an
+    // architectural change, not a tweak.
     returnPartialData: false,
   },
 };

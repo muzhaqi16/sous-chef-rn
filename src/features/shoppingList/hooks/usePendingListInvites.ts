@@ -95,7 +95,7 @@ export function usePendingListInvites({
     answer(
       { inviteId: invite.id, answer: 'accept' },
       async () => {
-        const outcome = await acceptListInvite({ inviteId: invite.id });
+        const outcome = await acceptListInvite({ id: invite.id });
         if (outcome.status === 'failed') {
           reportFailure(outcome.failure);
           return;
@@ -118,7 +118,7 @@ export function usePendingListInvites({
         answer(
           { inviteId: invite.id, answer: 'decline' },
           async () => {
-            const outcome = await declineListInvite({ inviteId: invite.id });
+            const outcome = await declineListInvite({ id: invite.id });
             if (outcome.status === 'failed') {
               reportFailure(outcome.failure);
               return;

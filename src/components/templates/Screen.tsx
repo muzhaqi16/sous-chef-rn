@@ -76,7 +76,12 @@ interface ScreenBaseProps {
    * Loading, error, offline and empty all come from here, so a screen cannot
    * implement three of the four and leave a failed fetch reading "nothing yet".
    */
-  state?: { value: DataState; onRetry: () => void; empty?: EmptyStateProps };
+  state?: {
+    value: DataState;
+    onRetry: () => void;
+    onReset?: () => void;
+    empty?: EmptyStateProps;
+  };
   /**
    * Fixed below the scroll host; it takes the bottom inset instead of the
    * content. Under a scrolling page it rides above the keyboard.
@@ -178,6 +183,7 @@ export const Screen: React.FC<ScreenProps> = props => {
     <DataStateView
       state={state.value}
       onRetry={state.onRetry}
+      onReset={state.onReset}
       empty={state.empty}
     />
   ) : null;

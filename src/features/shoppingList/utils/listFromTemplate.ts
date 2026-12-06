@@ -2,6 +2,7 @@ import { generateEntityId } from '#utils/generateEntityId';
 import { itemIdOf, typedItemRef } from '#utils/refInput';
 import type { CreateShoppingListInput } from '#graphql/generated/schemaTypes';
 import type { ShoppingRowLine } from '#entities/shoppingList/createShoppingListRow';
+import type { Money } from '#domain/money';
 import { lineUnitFields } from './lineUnit';
 
 /** One line of the list being copied, as `copySource_shoppingList` caches it. */
@@ -23,7 +24,7 @@ export interface CopyableList {
   id: string;
   name: string;
   description?: string | null;
-  budgetAmount?: number | null;
+  budgetAmount?: Money | null;
   tags?: string[] | null;
   homeId?: string | null;
   lines: CopyableLine[];
@@ -55,6 +56,8 @@ export interface DerivedList {
 interface CopyOptions {
   /** Already resolved and localized by the caller. */
   name: string;
+  /** The new list's currency: its creator's preferred. */
+  currency: string;
   mintId?: () => string;
 }
 
@@ -111,8 +114,12 @@ export function listFromTemplate(
     list: {
       name: options.name,
       ...(source.description != null && { description: source.description }),
-      ...(source.budgetAmount != null && {
-        budgetAmount: source.budgetAmount,
+      // A budget in another currency is not the new list's: it is left out.
+      ...(source.budgetAmount?.currencyCode === options.currency && {
+        budgetAmount: {
+          amount: source.budgetAmount.amount,
+          currencyCode: source.budgetAmount.currencyCode,
+        },
       }),
       ...(source.tags != null && { tags: source.tags }),
       ...(source.homeId != null && { homeId: source.homeId }),

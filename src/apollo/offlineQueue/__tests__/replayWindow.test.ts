@@ -1,22 +1,31 @@
-import { requireApolloClient } from '#apollo/clientRegistry';
+import { ApolloClient, ApolloLink } from '@apollo/client';
+import { makeCache } from '#apollo/cache';
+import {
+  clearApolloClient,
+  registerApolloClient,
+} from '#apollo/clientRegistry';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import {
   readReplayWindow,
   replayWindowMs,
   resetReplayWindow,
 } from '../replayWindow';
 
-jest.mock('#apollo/clientRegistry', () => ({
-  requireApolloClient: jest.fn(),
-}));
-
 const DAY_MS = 24 * 60 * 60 * 1000;
-const query = jest.fn();
+const client = new ApolloClient({
+  cache: makeCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+const query = jest.spyOn(client, 'query');
 
 beforeEach(() => {
   resetReplayWindow();
   query.mockReset();
-  jest.mocked(requireApolloClient).mockReturnValue({ query } as never);
+  registerApolloClient(client);
 });
+
+afterEach(() => clearApolloClient());
 
 const answers = (replayWindowDays: number) =>
   query.mockResolvedValue({ data: { offlineLimits: { replayWindowDays } } });

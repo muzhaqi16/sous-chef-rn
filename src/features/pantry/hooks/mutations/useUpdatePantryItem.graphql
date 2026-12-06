@@ -1,5 +1,4 @@
-# What UpdatePantryItem answers on `pantryItem`, and what the hook reads the
-# row's version from.
+# What UpdatePantryItem answers on `pantryItem`.
 fragment useUpdatePantryItem_pantryItem on PantryItem {
   id
   pantryId
@@ -102,15 +101,5 @@ fragment useUpdatePantryItem_pantryItem on PantryItem {
       }
     }
     totalNetWeight
-  }
-}
-
-# What the write itself needs of the row, so a stack a list holds can be edited
-# with nothing read first.
-fragment useUpdatePantryItem_row on PantryItem {
-  id
-  version
-  netWeightUnit {
-    id
   }
 }

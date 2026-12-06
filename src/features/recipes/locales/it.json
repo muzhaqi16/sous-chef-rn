@@ -134,7 +134,6 @@
     "myRecipesSubtitle": "Crea e gestisci le tue ricette",
     "myRecipesTitle": "Le mie ricette",
     "myRecipesSearchPlaceholder": "Cerca le mie ricette...",
-    "myRecipesSearchingAll": "Ricerca in tutte le tue ricette...",
     "myRecipesEmptyTitle": "Ancora nessuna ricetta",
     "myRecipesEmptyDescription": "Crea la tua prima ricetta",
     "createRecipe": "Crea ricetta",
@@ -174,7 +173,7 @@
     "pendingChangesBadge": "Modifiche in revisione — tutti vedono la versione pubblicata finché non vengono approvate",
     "revisionRejectedNote": "Le tue ultime modifiche non sono state approvate. Nota di moderazione: {{note}}",
     "forkFailed": "Impossibile duplicare la ricetta",
-    "forkSourceNotLoaded": "Apri questa ricetta una volta con la connessione, così è sul dispositivo e si può copiare.",
+    "forkNeedsConnection": "Per copiare questa ricetta serve una connessione. Riprova quando sei di nuovo online.",
     "forkCopyName": "{{name}} (la mia versione)",
     "forkA11y": "Duplica questa ricetta",
     "publishA11y": "Invia ricetta per la revisione",
@@ -196,9 +195,6 @@
     "savedRecipesSearchPlaceholder": "Cerca ricette salvate...",
     "savedRecipesEmptyTitle": "Nessuna ricetta salvata",
     "savedRecipesEmptyDescription": "Salva le ricette dalla ricerca per vederle qui",
-    "savedRecipesSearchingAll": "Ricerca in tutte le tue ricette salvate...",
-    "searchIncompleteTitle": "Impossibile caricare tutte le tue ricette",
-    "searchIncompleteDescription": "Alcuni risultati potrebbero mancare.",
     "removeRecipeFailed": "Impossibile rimuovere la ricetta. Riprova.",
     "folders": "Cartelle",
     "tagCount_one": "{{count}} Tag",
@@ -472,8 +468,6 @@
     "summaryPartial_other": "{{count}} parziali",
     "summaryMissing_one": "{{count}} mancante",
     "summaryMissing_other": "{{count}} mancanti",
-    "summaryUnsure_one": "{{count}} da verificare",
-    "summaryUnsure_other": "{{count}} da verificare",
     "skipReview": "Salta revisione"
   },
   "markCookedModal": {
@@ -558,7 +552,6 @@
     "optional": "Opzionale",
     "matchedPantryItem": "Abbinato: {{name}} ({{amount}} disponibili)",
     "qtyLabel": "Q.tà:",
-    "unsureHint": "Corrisponde solo il nome. Attivalo se è l’articolo giusto.",
     "useInstead": "Usa invece",
     "substitutePart": "{{part}}: da {{name}} ({{amount}} disponibili)"
   }

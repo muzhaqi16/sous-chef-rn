@@ -8,13 +8,15 @@ import { ListSavingsSection } from '#features/shoppingList/components/listBudget
 import { ListPriceSettings } from '#features/shoppingList/components/listBudget/ListPriceSettings';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useListBudget } from './useListBudget';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 
 /**
  * A list's money on a screen of its own, answers first: what is left to buy
  * costs and what that leaves of the budget, then what other stores would
  * save, then the budget, store and price asks. Each control saves itself.
  */
-export const ListBudget: React.FC<StaticScreenProps<{ listId: string }>> = ({
+const ListBudgetContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   route,
 }) => {
   useScreenTransition('ListBudget');
@@ -32,7 +34,6 @@ export const ListBudget: React.FC<StaticScreenProps<{ listId: string }>> = ({
       {list ? (
         <>
           <CostSummary
-            currency={list.currency}
             budgetAmount={list.budgetAmount}
             totalCost={list.totalCost}
             costToGo={budget.costToGo}
@@ -40,8 +41,8 @@ export const ListBudget: React.FC<StaticScreenProps<{ listId: string }>> = ({
           />
           <ListSavingsSection listId={listId} homeId={list.homeId ?? null} />
           <ListPriceSettings
-            currency={list.currency}
-            budgetAmount={list.budgetAmount}
+            currency={list.budgetAmount?.currencyCode ?? list.currency}
+            budgetAmount={list.budgetAmount?.amount ?? null}
             store={list.targetStore}
             priceTracking={list.priceTracking}
             canEdit={budget.canEdit}
@@ -52,5 +53,18 @@ export const ListBudget: React.FC<StaticScreenProps<{ listId: string }>> = ({
         </>
       ) : null}
     </SubScreen>
+  );
+};
+
+export const ListBudget: typeof ListBudgetContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('labels.budgetAndPrices'), back: goBack }}
+      testID={shoppingListTestIDs.listBudgetScreen}
+    >
+      <ListBudgetContent {...props} />
+    </HeldDataGate>
   );
 };

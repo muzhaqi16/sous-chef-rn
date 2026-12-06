@@ -4,7 +4,6 @@ import { makeCache } from '#apollo/cache';
 import { screen } from '@testing-library/react-native';
 import {
   renderWithApollo,
-  toFragmentRef,
   seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { HomeInviteCard } from '../HomeInviteCard';
@@ -12,6 +11,7 @@ import {
   HomeInviteCard_InviteFragmentDoc,
   type HomeInviteCard_InviteFragment,
 } from '../HomeInviteCard.generated';
+import type { HomeInviteSurfaceQuery } from '../useHomeInviteSurface.generated';
 import { InviteStatus, MembershipRole } from '#graphql/generated/schemaTypes';
 import { Text as AppText } from '#components/atoms/Text';
 
@@ -39,6 +39,16 @@ function buildInvite(
   };
 }
 
+type InviteNode = NonNullable<
+  HomeInviteSurfaceQuery['home']
+>['invitesConnection']['edges'][number]['node'];
+
+/** The ref the card is handed: its parent's invite node, masked. */
+const refTo = (invite: HomeInviteCard_InviteFragment): InviteNode => ({
+  ...invite,
+  inviter: null,
+});
+
 /**
  * Build a cache pre-seeded with the invite via its colocated fragment doc.
  * The card's `useFragment` then reads back complete data and renders.
@@ -63,9 +73,7 @@ describe('HomeInviteCard', () => {
     const invite = buildInvite();
     renderWithApollo(
       <HomeInviteCard
-        inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-          invite,
-        )}
+        inviteRef={refTo(invite)}
         displayName="Test User"
         onRevoke={onRevoke}
       />,
@@ -79,9 +87,7 @@ describe('HomeInviteCard', () => {
     const invite = buildInvite();
     renderWithApollo(
       <HomeInviteCard
-        inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-          invite,
-        )}
+        inviteRef={refTo(invite)}
         displayName="Test User"
         canRevoke
         onRevoke={onRevoke}
@@ -95,9 +101,7 @@ describe('HomeInviteCard', () => {
     const invite = buildInvite();
     renderWithApollo(
       <HomeInviteCard
-        inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-          invite,
-        )}
+        inviteRef={refTo(invite)}
         displayName="Test User"
         canRevoke={false}
         onRevoke={onRevoke}
@@ -111,9 +115,7 @@ describe('HomeInviteCard', () => {
     const accepted = buildInvite({ status: InviteStatus.Accepted });
     renderWithApollo(
       <HomeInviteCard
-        inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-          accepted,
-        )}
+        inviteRef={refTo(accepted)}
         displayName="Test User"
         canRevoke
         onRevoke={onRevoke}
@@ -134,9 +136,7 @@ describe('HomeInviteCard', () => {
       const invite = buildInvite({ status });
       renderWithApollo(
         <HomeInviteCard
-          inviteRef={toFragmentRef<typeof HomeInviteCard_InviteFragmentDoc>(
-            invite,
-          )}
+          inviteRef={refTo(invite)}
           displayName="Test User"
           onRevoke={onRevoke}
         />,

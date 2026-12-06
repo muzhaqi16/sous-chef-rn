@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { useIsSignedIn, useUser } from '#store/useAppStore';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import {
   enableAutoReconnect,
   disableAutoReconnect,
@@ -13,9 +12,9 @@ interface CoreSubscriptionProviderProps {
 }
 
 /**
- * Mounts every domain's real-time subscription through `SubscriptionService`, so
- * deduplication, cache updates and logout teardown behave the same everywhere.
- * Must sit inside `ApolloProvider`, alongside `DataProvider`.
+ * Mounts the signed-in person's data and, once the startup window has passed,
+ * the change feed's pokes. Must sit inside `ApolloProvider`, alongside
+ * `DataProvider`.
  */
 export const CoreSubscriptionProvider: React.FC<
   CoreSubscriptionProviderProps
@@ -27,7 +26,7 @@ export const CoreSubscriptionProvider: React.FC<
   // Defer WebSocket subscriptions to avoid competing with startup queries on the JS thread
   const [subscriptionsReady, setSubscriptionsReady] = useState(false);
 
-  // Enable/disable auto-reconnect and cleanup subscriptions based on auth state
+  // Auto-reconnect follows the auth state
   useEffect(() => {
     const initializeWebSocket = () => {
       if (isAuthenticated) {
@@ -37,9 +36,7 @@ export const CoreSubscriptionProvider: React.FC<
         enableAutoReconnect();
         setIsTokenReady(true);
       } else {
-        // Disable auto-reconnection and cleanup on logout
         disableAutoReconnect();
-        subscriptionService.cleanup();
         // Reset for next login
         setIsTokenReady(false);
         setSubscriptionsReady(false);
@@ -58,8 +55,8 @@ export const CoreSubscriptionProvider: React.FC<
     }
   }
 
-  // Delay subscription mounting by 3s so startup queries (GetHomes, GetPantry)
-  // complete without competing with 12+ WebSocket subscription setups on the JS thread
+  // Delay the subscription by 3s so startup reads finish without competing with
+  // the WebSocket setup on the JS thread
   useEffect(() => {
     if (isTokenReady) {
       const timer = setTimeout(() => setSubscriptionsReady(true), 3000);

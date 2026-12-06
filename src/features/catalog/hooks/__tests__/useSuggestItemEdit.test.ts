@@ -290,7 +290,7 @@ describe('useSuggestItemEdit', () => {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
           message: 'Item is not public',
-          field: 'itemId',
+          issues: [{ path: 'itemId' }],
         },
       },
     });

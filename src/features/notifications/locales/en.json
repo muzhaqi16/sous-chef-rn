@@ -74,6 +74,7 @@
     },
     "copy": {
       "title": {
+        "ACCOUNT_WARNING": "Account warning",
         "COLLABORATION_ACCEPTED": "Invitation accepted",
         "COLLABORATION_DECLINED": "Invitation declined",
         "COLLABORATION_INVITE": "Shopping list invitation",
@@ -105,6 +106,7 @@
         "unknown": "Notification"
       },
       "message": {
+        "ACCOUNT_WARNING": "A moderator has warned your account.",
         "homeInvitation": "{{inviterName}} invited you to join {{homeName}}",
         "homeInvitationNoInviter": "You have an invitation to join {{homeName}}",
         "homeInvitationGeneric": "You have an invitation to join a home",

@@ -6,13 +6,13 @@ import {
   parse,
   visit,
   type DefinitionNode,
-  type DocumentNode,
   type FragmentDefinitionNode,
   type OperationDefinitionNode,
   type SelectionSetNode,
 } from 'graphql';
 import * as ts from 'typescript';
 import { SRC, walk } from '#/test-utils/queueableOperations';
+import { isRecord } from '#utils/isRecord';
 
 /**
  * Two operations selecting one merged connection share a cache field.
@@ -48,9 +48,7 @@ const mergedConnectionFields = (): string[] => {
         ...declarations.matchAll(
           /^\s*(\w+):\s*(?:\.\.\.)?mergeConnectionByNodeId\(/gm,
         ),
-      ]
-        .map(m => m[1]!)
-        .filter(name => name !== 'homes'),
+      ].map(m => m[1]!),
     ),
   ];
 };
@@ -95,16 +93,26 @@ const SPREAD = new Set(
   }),
 );
 
+/** The fragment a generated document defines first, read off the module. */
+function fragmentNameOf(document: unknown): string | undefined {
+  if (!isRecord(document) || !Array.isArray(document.definitions)) return;
+  const [first]: unknown[] = document.definitions;
+  if (!isRecord(first) || first.kind !== Kind.FRAGMENT_DEFINITION) return;
+  const name: unknown = first.name;
+  return isRecord(name) && typeof name.value === 'string'
+    ? name.value
+    : undefined;
+}
+
 /** Fragment name → the generated `…FragmentDoc` export that carries it. */
 const FRAGMENT_DOCS = new Map(
   globSync('src/**/*.generated.ts').flatMap(file => {
     const exported = require(resolve(file)) as Record<string, unknown>;
     return Object.entries(exported).flatMap(([name, value]) => {
-      if (!name.endsWith('FragmentDoc')) return [];
-      const [first] = (value as DocumentNode).definitions;
-      return first?.kind === Kind.FRAGMENT_DEFINITION
-        ? [[first.name.value, name] as const]
-        : [];
+      const fragmentName = name.endsWith('FragmentDoc')
+        ? fragmentNameOf(value)
+        : undefined;
+      return fragmentName ? [[fragmentName, name] as const] : [];
     });
   }),
 );
@@ -232,7 +240,7 @@ describe('operations sharing a merged connection field', () => {
       const found: Set<string>[] = [];
       visit(def, {
         Field(node) {
-          if (node.name.value === 'pantryItemBatchesConnection') {
+          if (node.name.value === 'batchesConnection') {
             found.push(fieldNames(node.selectionSet));
           }
         },
@@ -261,17 +269,14 @@ describe('operations sharing a merged connection field', () => {
     const byName = (name: string) =>
       DEFINITIONS.find(def => nameOf(def) === name)!;
 
-    // Read through `readFragment` alone.
-    expect(canWrite(byName('homePantries_home'))).toBe(false);
-    expect(canWrite(byName('useDefaultHome_home'))).toBe(false);
+    // Read through `useFragment` alone.
+    expect(canWrite(byName('useHeldStores_store'))).toBe(false);
+    expect(canWrite(byName('useSearchResults_item'))).toBe(false);
     // Written directly, never spread: only the use scan can catch these.
-    expect(canWrite(byName('favorites_savedDetails'))).toBe(true);
-    expect(canWrite(byName('favorites_row'))).toBe(true);
-    // Read in one place, and written in another through a variable.
-    expect(canWrite(byName('purchase_write'))).toBe(true);
+    expect(canWrite(byName('useRecipeTextSearch_pickedRecipe'))).toBe(true);
     // Spread into an operation; an operation itself.
     expect(canWrite(byName('LoginUser'))).toBe(true);
-    expect(canWrite(byName('GetHomes'))).toBe(true);
+    expect(canWrite(byName('ResolveShareLink'))).toBe(true);
   });
 
   it('selects pageInfo everywhere, so no consumer strips it', () => {

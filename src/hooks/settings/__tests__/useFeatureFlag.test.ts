@@ -7,15 +7,17 @@ import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { useUser } from '#store/useAppStore';
-import { useFeatureFlag } from '../useFeatureFlag';
+import { useFeatureFlag, useServerFeatureFlagsRead } from '../useFeatureFlag';
 
 jest.mock('#store/useAppStore', () => ({
   ...jest.requireActual('#store/useAppStore'),
   useUser: jest.fn(() => ({ id: 'user-1' })),
 }));
 
-const flags = (myFeatureFlags: { flag: FeatureFlagName; enabled: boolean }[]) =>
-  recordMock(MyFeatureFlagsDocument, { data: { myFeatureFlags } });
+const flags = (featureFlags: { flag: FeatureFlagName; enabled: boolean }[]) =>
+  recordMock(MyFeatureFlagsDocument, {
+    data: { me: { id: 'user-1', featureFlags } },
+  });
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -130,5 +132,17 @@ describe('useFeatureFlag', () => {
 
     expect(answer.fired).toEqual([]);
     expect(result.current).toBe(false);
+  });
+});
+
+describe('useServerFeatureFlagsRead', () => {
+  it("reads the server's flags for a signed-in user", async () => {
+    const read = flags([]);
+    renderHookWithApollo(() => useServerFeatureFlagsRead(), {
+      operationMocks: [read.mock],
+    });
+    await drainTimers();
+
+    expect(read.fired).toHaveLength(1);
   });
 });

@@ -38,7 +38,6 @@ const makeNotification = (
   overrides?: Partial<NotificationItemData>,
 ): NotificationItemData => ({
   ...toDisplayNotification({
-    __typename: 'Notification',
     id: 'notif-1',
     type: NotificationType.HomeInvitation,
     isAuthoredContent: false,
@@ -46,7 +45,6 @@ const makeNotification = (
     priority: Priority.Normal,
     title: SERVER_TITLE,
     message: SERVER_MESSAGE,
-    payload: {},
     data: {
       __typename: 'HomeInvitationNotificationData',
       homeName: 'The Smiths',

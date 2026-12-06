@@ -39,6 +39,7 @@ export function mockAppStore(state: Partial<RootState>) {
 
     // ── Atomic hooks ─────────────────────────────────────────────────────
     useUser: jest.fn(() => state.user),
+    useUserId: jest.fn(() => state.user?.id),
     useSelectedHomeId: jest.fn(() => state.selectedHomeId),
     useSelectedPantryId: jest.fn(() => state.selectedPantryId),
     useSelectedShoppingListId: jest.fn(() => state.selectedShoppingListId),

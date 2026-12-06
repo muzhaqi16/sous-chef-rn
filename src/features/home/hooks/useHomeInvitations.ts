@@ -7,9 +7,9 @@ import {
   InviteToHomeDocument,
   JoinHomeByCodeDocument,
   ResolveShareLinkDocument,
-  type GetHomesQuery,
 } from '#operations/home/home.generated';
 import { homeLink } from '#features/home/utils/shareLink';
+import type { HeldHome } from '../offline/useRowHomes';
 import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { settleMutation } from '#apollo/utils/settleMutation';
@@ -24,10 +24,8 @@ const addInviteToHomeCache = createAddToParentConnectionUpdater(
   'HomeInvite',
 );
 
-type HomeNode = GetHomesQuery['homes']['edges'][number]['node'];
-
 interface UseHomeInvitationsOptions {
-  homes: HomeNode[] | null;
+  homes: readonly HeldHome[];
   refetch: () => Promise<void>;
   setSelectedHomeId: (homeId: string) => void;
 }
@@ -40,7 +38,7 @@ export function useHomeInvitations({
   const [inviteUserMutation] = useMutation(InviteToHomeDocument, {
     update: (cache, { data }, { variables }) => {
       const payload = appliedPayload(data);
-      if (!payload || !variables) return;
+      if (!payload) return;
 
       try {
         addInviteToHomeCache(
@@ -145,8 +143,8 @@ export function useHomeInvitations({
     // read would race the un-awaited `refetch()`). No `MarkHomeAsDefault`: the
     // server makes a first joined home the default, and `useDefaultHome`
     // adopts its pantry once the homes list holds it.
-    const { homeId } = payload.membership;
-    if ((homes ?? []).length === 0) {
+    const homeId = payload.membership.home.id;
+    if (homes.length === 0) {
       setSelectedHomeId(homeId);
     }
 

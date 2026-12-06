@@ -1,23 +1,13 @@
-import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import type { SuggestionSurface } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { Settled } from '#apollo/utils/settleMutation';
+import { useUserId } from '#store/useAppStore';
 import { toastService } from '#services/toastService';
 import { generateEntityId } from '#utils/generateEntityId';
-import {
-  readHeldSuggestions,
-  type HeldSuggestion,
-  type SuggestionParent,
-} from '#features/catalog/cache/suggestions';
-import type {
-  DismissSuggestionInputs,
-  UndoDismissalInputs,
-} from '#features/catalog/offline/localWrites';
-import {
-  markSuggestionActiveWrite,
-  markSuggestionDismissedWrite,
-} from '#features/catalog/offline/localWrites';
+import type { DismissedSuggestionFields } from '#entities/dismissedSuggestion/dismissalRows.generated';
+import { heldDismissal } from '#entities/dismissedSuggestion/heldDismissals';
+import { updateSuggestionDismissalWrite } from '#features/catalog/offline/localWrites';
 
 interface DismissTarget {
   itemId: string;
@@ -25,36 +15,36 @@ interface DismissTarget {
 }
 
 /**
- * Dismiss/undismiss catalog items from a suggestion surface. Both are pending
- * layers: a failure drops the dismissal, and an Undo puts back exactly the
- * entries taken, never a refetch, which would also restore suggestions whose
- * own writes are still in flight.
+ * Dismiss/undismiss catalog items from a suggestion surface. A dismissal is a
+ * held row the suggestions leave out; an Undo takes the row away, and a
+ * failure drops it.
  */
-export function useSuggestionDismissal(
-  surface: SuggestionSurface,
-  parent: SuggestionParent | undefined,
-) {
+export function useSuggestionDismissal(surface: SuggestionSurface) {
   const { t } = useTranslation();
-  const client = useApolloClient();
-  const dismiss = useLocalWrite(markSuggestionDismissedWrite, {
+  const viewerId = useUserId();
+  const dismiss = useLocalWrite(updateSuggestionDismissalWrite, {
     fallback: t('addItemSheet.dismissFailed'),
     present: 'toast',
   });
-  const undismiss = useLocalWrite(markSuggestionActiveWrite, {
+  const undismiss = useLocalWrite(updateSuggestionDismissalWrite, {
     fallback: t('addItemSheet.undoFailed'),
     present: 'toast',
   });
 
   const undo = async (
-    from: SuggestionParent,
-    itemId: string,
-    held: HeldSuggestion[],
+    dismissal: DismissedSuggestionFields,
     dismissed: Promise<Settled<unknown>>,
   ) => {
-    const inputs: UndoDismissalInputs = { parent: from, held };
     await undismiss.send(
-      { input: { itemId, surface, idempotencyKey: generateEntityId() } },
-      inputs,
+      {
+        input: {
+          itemId: dismissal.itemId,
+          surface,
+          dismissed: false,
+          idempotencyKey: generateEntityId(),
+        },
+      },
+      { dismissal },
       {
         // A dismissal that failed left nothing to undo. One on its way or
         // queued keeps this behind it, as both share an `orderedBy`.
@@ -65,22 +55,34 @@ export function useSuggestionDismissal(
   };
 
   const dismissSuggestion = ({ itemId, name }: DismissTarget) => {
-    if (!parent) return;
-    const held = readHeldSuggestions(client.cache, parent, itemId);
-    // Already taken: this tap's dismissal is on its way.
-    if (held.length === 0) return;
-    const inputs: DismissSuggestionInputs = { parent };
+    if (!viewerId) return;
+    // The server's id for this dismissal, so the row it answers is this one.
+    const dismissal: DismissedSuggestionFields = {
+      id: `user:${viewerId}:${itemId}:${surface}`,
+      itemId,
+      surface,
+      createdAt: new Date().toISOString(),
+    };
+    // Already held: this tap's dismissal is on its way.
+    if (heldDismissal(dismissal.id)) return;
     // One key per tap, kept by the queued write and its replays: a re-send
     // under a spent key writes nothing, so it never undoes a later Undo.
     const dismissed = dismiss.send(
-      { input: { itemId, surface, idempotencyKey: generateEntityId() } },
-      inputs,
+      {
+        input: {
+          itemId,
+          surface,
+          dismissed: true,
+          idempotencyKey: generateEntityId(),
+        },
+      },
+      { dismissal },
     );
     toastService.success(t('addItemSheet.dismissed', { name }), {
       action: {
         label: t('labels.undo'),
         onPress: () => {
-          void undo(parent, itemId, held, dismissed);
+          void undo(dismissal, dismissed);
         },
       },
     });

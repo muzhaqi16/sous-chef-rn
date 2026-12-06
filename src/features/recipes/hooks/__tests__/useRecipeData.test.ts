@@ -6,7 +6,20 @@ import {
   ExternalSyncStatus,
   Intolerance,
   RecipeRevisionStatus,
+  SyncScopeKind,
 } from '#graphql/generated/schemaTypes';
+import {
+  landRecipes,
+  landSaves,
+  recipeLineRow,
+  recipeRow,
+  savedRow,
+} from '#/test-utils/fixtures/recipeFixtures';
+import {
+  dropReplicaForSeeds,
+  holdScopes,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import {
   recordMock,
   renderHookWithApollo,
@@ -17,8 +30,10 @@ import {
   type MockFor,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
-import { writeLocalFavorite } from '#features/recipes/cache/favorites';
+import {
+  GetRecipeDocument,
+  RecipeFiguresDocument,
+} from '#features/recipes/graphql/recipe.generated';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { UseRecipeData_HeldRecipeFragmentDoc } from '../useRecipeData.generated';
 import { useStore } from '#store';
@@ -352,10 +367,7 @@ describe('useRecipeData', () => {
 
       await drainTimers();
       expect(shownIds(result)).toEqual(['i1', 'i2']);
-      expect(
-        result.current.backendRecipe?.ingredientsConnection.pageInfo
-          .hasNextPage,
-      ).toBe(true);
+      expect(result.current.linesUnread).toBe(true);
 
       // A pull reads the same one page again: nothing follows the cursor.
       await drained(() => result.current.refetch());
@@ -366,10 +378,130 @@ describe('useRecipeData', () => {
       };
       expect(get.fired).toEqual([onePage, onePage]);
       expect(shownIds(result)).toEqual(['i1', 'i2']);
-      expect(
-        result.current.backendRecipe?.ingredientsConnection.pageInfo
-          .hasNextPage,
-      ).toBe(true);
+      expect(result.current.linesUnread).toBe(true);
+    });
+  });
+
+  describe('a recipe the device holds', () => {
+    beforeEach(() => {
+      openReplicaForSeeds();
+    });
+
+    afterEach(() => {
+      useStore.setState({ isOnline: true, apiReachable: null });
+      dropReplicaForSeeds();
+    });
+
+    const shownIds = (result: { current: ReturnType<typeof useRecipeData> }) =>
+      result.current.displayData?.ingredients.map(row => row.id);
+
+    it('opens offline from its row and lines', async () => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+      landRecipes(
+        [recipeRow({ id: 'r1', name: 'Leek soup', servings: 2 })],
+        [
+          recipeLineRow({
+            id: 'l2',
+            name: 'Stock',
+            recipeId: 'r1',
+            sortOrder: 1,
+          }),
+          recipeLineRow({
+            id: 'l1',
+            name: 'Leek',
+            recipeId: 'r1',
+            sortOrder: 0,
+          }),
+        ],
+      );
+      const { result } = renderData({ recipeId: 'r1' }, [
+        recordMock(GetRecipeDocument, {
+          error: new Error('Network request failed'),
+        }).mock,
+      ]);
+      await drainTimers();
+
+      expect(result.current.displayData).toMatchObject({
+        title: 'Leek soup',
+        servings: 2,
+        details: 'complete',
+      });
+      expect(shownIds(result)).toEqual(['l1', 'l2']);
+      expect(result.current.error).toBeNull();
+      expect(result.current.loading).toBe(false);
+    });
+
+    it("wins over the online answer, which brings only the server's figures", async () => {
+      landRecipes(
+        [recipeRow({ id: 'r1', name: 'Held name' })],
+        [recipeLineRow({ id: 'l1', name: 'Leek', recipeId: 'r1' })],
+      );
+      const { result } = renderData({ recipeId: 'r1' }, [
+        recordMock(RecipeFiguresDocument, {
+          data: {
+            recipe: {
+              id: 'r1',
+              ingredientsConnection: {
+                edges: [
+                  {
+                    node: {
+                      id: 'l1',
+                      estimatedPrice: { amount: 2.5, currencyCode: 'EUR' },
+                    },
+                  },
+                ],
+                pageInfo: { hasNextPage: false, endCursor: null },
+                totalCount: 1,
+              },
+            },
+          },
+        }).mock,
+      ]);
+      await drainTimers();
+
+      expect(result.current.displayData?.title).toBe('Held name');
+      expect(result.current.lines).toEqual([
+        expect.objectContaining({
+          id: 'l1',
+          name: 'Leek',
+          estimatedPrice: expect.objectContaining({ amount: 2.5 }),
+        }),
+      ]);
+    });
+
+    it('one removed from a held scope is not found, whatever the server answered', async () => {
+      holdScopes(SyncScopeKind.Recipe, ['r1']);
+      const { result } = renderData({ recipeId: 'r1' }, [
+        recipeMock(authoredRecipe({ name: 'Answered name' })),
+      ]);
+      await drainTimers();
+
+      expect(result.current.displayData).toBeNull();
+      expect(result.current.backendRecipe).toBeUndefined();
+      expect(result.current.error).toBe('Recipe not found');
+    });
+
+    it("shows the person's save as it lands, and then its notes and rating", async () => {
+      landRecipes([recipeRow({ id: 'r1' })]);
+      landSaves([]);
+      const { result } = renderData({ recipeId: 'r1' }, [
+        recipeMock(authoredRecipe()),
+      ]);
+      await drainTimers();
+      expect(result.current.savedDetails).toBeNull();
+
+      const save = savedRow({ id: 'saved-1', recipeId: 'r1' });
+      await drained(async () => {
+        landSaves([{ ...save, notes: 'Less salt' }]);
+        await Promise.resolve();
+      });
+      expect(result.current.savedDetails?.notes).toBe('Less salt');
+
+      await drained(async () => {
+        landSaves([{ ...save, notes: 'Less salt', personalRating: 4 }]);
+        await Promise.resolve();
+      });
+      expect(result.current.savedDetails?.personalRating).toBe(4);
     });
   });
 
@@ -573,38 +705,6 @@ describe('useRecipeData', () => {
       expect(rendered.result.current.backendRecipe).toBeDefined();
       return { cache, ...rendered };
     };
-
-    it('shows a save, and then its notes and rating', async () => {
-      const { cache, result } = await openRecipe(
-        authoredRecipe({ savedDetails: null }),
-      );
-      expect(result.current.backendRecipe?.savedDetails).toBeNull();
-
-      await drained(async () => {
-        writeLocalFavorite(
-          cache,
-          'saved-1',
-          'r1',
-          { notes: 'Less salt' },
-          '2026-10-30T10:00:00.000Z',
-        );
-        await Promise.resolve();
-      });
-      expect(result.current.backendRecipe?.savedDetails?.notes).toBe(
-        'Less salt',
-      );
-
-      await drained(async () => {
-        cache.modify({
-          id: cache.identify({ __typename: 'SavedRecipe', id: 'saved-1' }),
-          fields: { personalRating: () => 4 },
-        });
-        await Promise.resolve();
-      });
-      expect(result.current.backendRecipe?.savedDetails?.personalRating).toBe(
-        4,
-      );
-    });
 
     it('drops the pending notice once the recipe is fetched', async () => {
       const { cache, result } = await openRecipe(

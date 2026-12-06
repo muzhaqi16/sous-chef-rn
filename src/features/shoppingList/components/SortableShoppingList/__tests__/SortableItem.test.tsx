@@ -2,8 +2,8 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   renderWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { withDeadline } from '#/test-utils/cacheWaits';
 import { shoppingListRowItem } from '#/test-utils/fixtures/shoppingListRowItem';
@@ -42,18 +42,19 @@ import {
   useFirstShopTourContext,
 } from '#features/shoppingList/context/FirstShopTourContext';
 import { SwipeableListItem } from '../SortableItem';
-import {
-  SortableItem_ItemFragmentDoc,
-  type SortableItem_ItemFragment,
-} from '../SortableItem.generated';
+import { money } from '#/test-utils/fixtures/money';
+import type { ShoppingListItemFields } from '#entities/shoppingList/listRows.generated';
 import type { DeepPartial } from '@apollo/client/utilities';
-import type { Unmasked } from '@apollo/client/masking';
 import {
   SortableListActionsProvider,
   type SortableListActions,
   type SortableListPermissions,
 } from '../SortableListActionsContext';
 import { ShoppingListRowOptionsContext } from '../SortableListThemeContext';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 
 // Jest lays nothing out, so a measured tip target reports a fixed rect.
 jest.mock('#hooks/ui/useMeasuredRect', () => {
@@ -78,7 +79,9 @@ jest.mock('#hooks/ui/useMeasuredRect', () => {
 const USER_ID = 'user-1';
 const ID = 'item-1';
 
-type Line = DeepPartial<Unmasked<SortableItem_ItemFragment>>;
+type Line = DeepPartial<
+  ShoppingListItemFields & { __typename: 'ShoppingListItem' }
+>;
 
 /** The line as its row reads it: a litre of milk, to buy. */
 const milk = (overrides: Line = {}): Line => ({
@@ -182,12 +185,7 @@ function RowUnderTest({
 
 function renderRow({ entry = milk(), ...row }: Row = {}) {
   const cache = makeCache();
-  if (entry) {
-    seedFragment(cache, {
-      fragment: SortableItem_ItemFragmentDoc,
-      data: entry,
-    });
-  }
+  if (entry) landListSeed(entry);
   return renderWithApollo(<RowUnderTest {...row} />, { cache });
 }
 
@@ -196,6 +194,10 @@ const row = () => screen.getByTestId(shoppingListTestIDs.itemRow(ID));
 /** Runs a swipe action as a screen reader offers it. */
 const swipe = (actionName: 'edit' | 'delete') =>
   fireEvent(row(), 'accessibilityAction', { nativeEvent: { actionName } });
+
+// The spike build reads list rows from the row store a seed lands them in.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -318,14 +320,8 @@ describe('a line to buy', () => {
 describe('its price', () => {
   const suggestedPrice: NonNullable<Line['suggestedPrice']> = {
     __typename: 'PriceSuggestion',
-    amount: 1.25,
+    price: money(1.25),
     substitute: false,
-    currency: {
-      __typename: 'Currency',
-      id: 'cur-usd',
-      code: 'USD',
-      decimalPlaces: 2,
-    },
   };
 
   // Per one of the line's unit, so the line costs that times its quantity.
@@ -537,7 +533,7 @@ function TourRow({
 
 function renderTourRow(entry: Line, tour: Tour & Row) {
   const cache = makeCache();
-  seedFragment(cache, { fragment: SortableItem_ItemFragmentDoc, data: entry });
+  landListSeed(entry);
   return renderWithApollo(<TourRow {...tour} />, { cache });
 }
 

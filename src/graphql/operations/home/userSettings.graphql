@@ -1,17 +1,20 @@
-mutation MarkHomeAsDefault(
-  $input: MarkHomeAsDefaultInput!
-  $today: LocalDate!
-) {
+mutation MarkHomeAsDefault($input: MarkHomeAsDefaultInput!) {
   markHomeAsDefault(input: $input) {
     __typename
     ... on MarkHomeAsDefaultPayload {
       settings {
         id
         ...UserSettingsReaders
+        # The account's row, which the default this write moved lands on.
+        user {
+          id
+          ...account_row
+        }
       }
+      # The home's default pantry; its row is the feed's.
       defaultPantry {
+        version
         id
-        ...PantryReaders
       }
     }
     ... on Error {
@@ -24,7 +27,9 @@ mutation MarkHomeAsDefault(
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }

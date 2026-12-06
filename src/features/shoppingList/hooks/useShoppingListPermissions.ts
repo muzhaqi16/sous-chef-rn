@@ -1,13 +1,9 @@
-import { useFragment } from '@apollo/client/react';
-import { useFragmentList } from '#hooks/apollo/useFragmentList';
-import {
-  ShoppingListCollaboratorFragmentDoc,
-  ShoppingListOwnershipFragmentDoc,
-} from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import {
   getShoppingListPermissionsWithOwner,
   type ShoppingListPermissionFlags,
 } from '#features/shoppingList/utils/shoppingListPermissions';
+import { useRowListPeople } from '#features/shoppingList/offline/useRowListReads';
+import { useViewerMembership } from '#features/home/hooks/useViewerMembership';
 
 /** What the caller may do to the list it is showing. */
 export interface ShoppingListPermissions extends ShoppingListPermissionFlags {
@@ -28,43 +24,23 @@ const NOTHING_ALLOWED: ShoppingListPermissions = {
   resolved: false,
 };
 
-/** The membership shape the permission resolver accepts, without re-declaring it. */
-type HomeMembership = Parameters<typeof getShoppingListPermissionsWithOwner>[2];
-
 interface ListDetails {
+  id: string;
   homeId?: string | null;
-  collaboratorsConnection?: { edges: { node: { id: string } }[] } | null;
-  ownerships?: readonly { id: string }[] | null;
-  home?: { myMembership?: HomeMembership } | null;
 }
 
 /**
- * Reads the collaborator and ownership fragments live, then derives the
- * permissions from them: a role change edits only those entities. Reads by
- * CACHE KEY (`{ __typename, id }`), since `listDetails` may be a plain object.
+ * What the caller may do to the list, from the list's own rows of its people
+ * and the caller's membership of its home.
  */
 export function useShoppingListPermissions(
   listDetails: ListDetails | null | undefined,
   userId: string | undefined,
 ): ShoppingListPermissions {
-  const collaboratorNodes = useFragmentList({
-    fragment: ShoppingListCollaboratorFragmentDoc,
-    fragmentName: 'ShoppingListCollaboratorFragment',
-    from:
-      listDetails?.collaboratorsConnection?.edges.map(e => ({
-        __typename: 'ShoppingListCollaborator',
-        id: e.node.id,
-      })) ?? [],
-  });
-
-  const ownershipRef = listDetails?.ownerships?.[0];
-  const ownership = useFragment({
-    fragment: ShoppingListOwnershipFragmentDoc,
-    fragmentName: 'ShoppingListOwnershipFragment',
-    from: ownershipRef
-      ? { __typename: 'ShoppingListOwnership', id: ownershipRef.id }
-      : null,
-  });
+  const { collaborators, ownership } = useRowListPeople(
+    listDetails?.id ?? null,
+  );
+  const membership = useViewerMembership(listDetails?.homeId);
 
   if (!listDetails) return NOTHING_ALLOWED;
 
@@ -72,12 +48,12 @@ export function useShoppingListPermissions(
     {
       homeId: listDetails.homeId,
       collaboratorsConnection: {
-        edges: collaboratorNodes.map(node => ({ node })),
+        edges: collaborators.map(node => ({ node })),
       },
-      ownership: ownership.complete ? ownership.data : null,
+      ownership,
     },
     userId,
-    listDetails.home?.myMembership ?? null,
+    membership,
   );
 
   return { ...permissions, resolved: true };

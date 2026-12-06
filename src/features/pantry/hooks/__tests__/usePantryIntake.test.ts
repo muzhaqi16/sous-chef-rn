@@ -8,12 +8,11 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import {
-  pantryReadOf,
-  pantryRows,
-  seedPantry,
+  heldStacks,
+  landPantry,
   type PantryItemFixture,
 } from '#/test-utils/fixtures/pantryFixtures';
-import { cacheShows } from '#/test-utils/cacheWaits';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import { t } from '#i18n';
 import { todayKey } from '#utils/dateUtils';
 import {
@@ -22,11 +21,7 @@ import {
   UnitType,
 } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
-import {
-  CreatePantryItemDocument,
-  GetPantryDocument,
-} from '#features/pantry/graphql/pantry.generated';
-import { PantryDetailInfo_PantryItemFragmentDoc } from '#features/pantry/components/PantryDetailInfo.generated';
+import { CreatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
 import { usePantryIntake } from '../usePantryIntake';
 
 type Cache = ReturnType<typeof makeCache>;
@@ -34,40 +29,25 @@ type Input = Parameters<ReturnType<typeof usePantryIntake>['addItem']>[1];
 type Options = Parameters<ReturnType<typeof usePantryIntake>['addItem']>[2];
 
 const PANTRY_ID = 'p-1';
-const MILK: Input = { item: { id: 'item-milk' }, quantity: 1 };
+const MILK: Input = {
+  item: { id: 'item-milk' },
+  amount: { measured: { quantity: 1 } },
+};
 
-/** The pantry as its screen holds it. */
+/** The pantry as the device holds it. */
 function pantryHolding(items: PantryItemFixture[] = []) {
-  const cache = makeCache();
-  seedPantry(cache, { id: PANTRY_ID, items });
-  return cache;
+  landPantry({ id: PANTRY_ID, items });
+  return makeCache();
 }
 
-const rows = (cache: Cache) => pantryRows(cache, PANTRY_ID);
+const rows = () => heldStacks(PANTRY_ID);
 
 /** The row the add published: the one the pantry did not hold. */
-const addedRow = (cache: Cache) => {
-  const [row] = rows(cache).filter(node => node.id !== 'pi-1');
+const addedRow = () => {
+  const [row] = rows().filter(node => node.id !== 'pi-1');
   if (!row) throw new Error('the add published no row');
   return row;
 };
-
-/**
- * Resolves once the pantry's rows, as the cache shows them, satisfy `ok`. A
- * confirmed write's layer is rebuilt after a short window, not on its answer.
- */
-const rowsSettle = (
-  cache: Cache,
-  ok: (shown: ReturnType<typeof rows>) => boolean,
-) =>
-  act(async () => {
-    await cacheShows(
-      cache,
-      { query: GetPantryDocument, variables: pantryReadOf(PANTRY_ID) },
-      () => rows(cache),
-      ok,
-    );
-  });
 
 /** The id the create was sent under. */
 const sentId = (variables: Record<string, unknown>) => {
@@ -93,6 +73,7 @@ const created = ({
         pantryItem: {
           id: joined ?? sentId(variables),
           version: 1,
+          pantryId: PANTRY_ID,
           ...(matchedItem ? { item: { id: matchedItem, version: 1 } } : {}),
         },
       },
@@ -107,7 +88,7 @@ const refused = (field: string) =>
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'The server’s own words',
-        field,
+        issues: [{ path: field }],
       },
     },
   });
@@ -147,6 +128,8 @@ function renderIntake(
   return { result, add, start };
 }
 
+holdListsInReplica();
+
 beforeEach(() => {
   jest.clearAllMocks();
   log = operationLog();
@@ -162,12 +145,11 @@ describe('an add', () => {
 
     expect(create.fired[0]).toMatchObject({
       input: {
-        id: addedRow(cache).id,
+        id: addedRow().id,
         pantryId: PANTRY_ID,
         forceAdd: true,
         today: todayKey(),
       },
-      today: todayKey(),
     });
   });
 
@@ -177,7 +159,7 @@ describe('an add', () => {
     const { start } = renderIntake(cache, [create]);
 
     const settle = await start('Milk', MILK);
-    const { id } = addedRow(cache);
+    const { id } = addedRow();
     expect(unconfirmedCreates.has(id)).toBe(true);
 
     create.release();
@@ -191,7 +173,7 @@ describe('an add', () => {
 
     await start(
       'Oats',
-      { item: { variation: 'esm-1' }, quantity: 1 },
+      { item: { variation: 'esm-1' }, amount: { measured: { quantity: 1 } } },
       {
         local: {
           itemId: 'item-oats',
@@ -201,19 +183,12 @@ describe('an add', () => {
       },
     );
 
-    const row = addedRow(cache);
-    expect(row).toMatchObject({
+    expect(addedRow()).toMatchObject({
       itemName: 'Oats',
       item: { id: 'item-oats' },
       unit: { id: 'unit-bag' },
+      acquisitionMethod: AcquisitionMethod.BarcodeScan,
     });
-    expect(
-      cache.readFragment({
-        fragment: PantryDetailInfo_PantryItemFragmentDoc,
-        id: `PantryItem:${row.id}`,
-        optimistic: true,
-      })?.acquisitionMethod,
-    ).toBe(AcquisitionMethod.BarcodeScan);
   });
 
   it('shows what a package holds as a count until the server answers', async () => {
@@ -229,7 +204,7 @@ describe('an add', () => {
       },
     });
 
-    expect(addedRow(cache)).toMatchObject({
+    expect(addedRow()).toMatchObject({
       portionUnitId: 'unit-can',
       remainingPortions: 10,
     });
@@ -252,7 +227,7 @@ describe('an add', () => {
 describe('a typed item', () => {
   const PEPPER: Input = {
     item: { inline: { name: 'Cubanelle pepper', brand: 'Farm' } },
-    quantity: 1,
+    amount: { measured: { quantity: 1 } },
   };
 
   it('is sent under an id of its own, which the row names at once', async () => {
@@ -262,7 +237,7 @@ describe('a typed item', () => {
 
     await start('Cubanelle pepper', PEPPER);
 
-    const itemId = addedRow(cache).item?.id;
+    const itemId = addedRow().item?.id;
     expect(itemId).toEqual(expect.any(String));
     expect(create.fired[0]).toMatchObject({
       input: {
@@ -279,7 +254,7 @@ describe('a typed item', () => {
 
     await add('Mayonnaise', {
       item: { inline: { id: 'item-receipt', name: 'Mayonnaise' } },
-      quantity: 1,
+      amount: { measured: { quantity: 1 } },
     });
 
     expect(create.fired[0]).toMatchObject({
@@ -287,18 +262,16 @@ describe('a typed item', () => {
     });
   });
 
-  it('shows the item the server matched it to, and leaves no other', async () => {
+  it('shows the item the server matched it to', async () => {
     const cache = pantryHolding();
     const create = created({ matchedItem: 'item-held', held: true });
     const { start } = renderIntake(cache, [create]);
     const settle = await start('Cubanelle pepper', PEPPER);
-    const mintedItem = addedRow(cache).item?.id;
 
     create.release();
     await settle();
-    await rowsSettle(cache, ([row]) => row?.item?.id === 'item-held');
 
-    expect(cache.extract(true)).not.toHaveProperty(`Item:${mintedItem}`);
+    expect(addedRow().item.id).toBe('item-held');
   });
 });
 
@@ -308,9 +281,8 @@ describe('the server’s answer', () => {
     const { add } = renderIntake(cache, [created({ joined: 'pi-1' })]);
 
     expect(await add('Milk', MILK)).toEqual({ status: 'added' });
-    await rowsSettle(cache, shown => shown.length === 1);
 
-    expect(rows(cache).map(row => row.id)).toEqual(['pi-1']);
+    expect(rows().map(row => row.id)).toEqual(['pi-1']);
   });
 
   it('keeps the row under its own id when it stands the add apart', async () => {
@@ -320,7 +292,7 @@ describe('the server’s answer', () => {
 
     expect(await add('Milk', MILK)).toEqual({ status: 'added' });
 
-    expect(rows(cache).map(row => row.id)).toContain(sentId(create.fired[0]!));
+    expect(rows().map(row => row.id)).toContain(sentId(create.fired[0]!));
   });
 });
 

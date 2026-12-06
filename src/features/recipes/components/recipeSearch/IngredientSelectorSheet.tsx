@@ -6,7 +6,6 @@ import { useBottomSheetScrollableCreator } from '@gorhom/bottom-sheet';
 import { Sheet } from '#components/templates/Sheet';
 import { FlashList } from '@shopify/flash-list';
 import { StyleSheet } from 'react-native-unistyles';
-import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { useOpening } from '#hooks/ui/useOpening';
 import { pantryItemSearch } from '#utils/searchUtils';
@@ -33,8 +32,6 @@ interface IngredientSelectorSheetProps {
   screen: Pick<
     ReturnType<typeof useRecipeScreen>,
     | 'pantryItems'
-    | 'pantryHasMore'
-    | 'loadMorePantryItems'
     | 'selectedIngredients'
     | 'toggleIngredient'
     | 'clearSelectedIngredients'
@@ -151,12 +148,6 @@ const IngredientSelector: React.FC<{
             showSearch || showSelection ? styles.listLead : undefined,
           ]}
           showsVerticalScrollIndicator={false}
-          onEndReached={
-            screen.pantryHasMore ? screen.loadMorePantryItems : undefined
-          }
-          onEndReachedThreshold={
-            FLASHLIST_DEFAULTS.bottomSheet.onEndReachedThreshold
-          }
           ListEmptyComponent={
             query ? (
               <Text

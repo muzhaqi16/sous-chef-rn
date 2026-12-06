@@ -1,50 +1,32 @@
 'use no memo';
 import React from 'react';
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { t } from '#i18n';
-import { GetShoppingListsLiteDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { useStore } from '#store';
+import {
+  holdListsInReplica,
+  landLists,
+  ownShoppingList,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import { GenerateShoppingListSheet } from '../GenerateShoppingListSheet';
 
 type SheetProps = React.ComponentProps<typeof GenerateShoppingListSheet>;
 
-function listsMock() {
-  return recordMock(GetShoppingListsLiteDocument, {
-    data: {
-      shoppingLists: {
-        __typename: 'ShoppingListConnection',
-        edges: [
-          {
-            __typename: 'ShoppingListEdge',
-            cursor: 'c1',
-            node: {
-              __typename: 'ShoppingList',
-              id: 'sl-1',
-              name: 'Weekly Groceries',
-              totalItems: 10,
-            },
-          },
-          {
-            __typename: 'ShoppingListEdge',
-            cursor: 'c2',
-            node: {
-              __typename: 'ShoppingList',
-              id: 'sl-2',
-              name: 'Party Supplies',
-              totalItems: 5,
-            },
-          },
-        ],
-        pageInfo: {
-          __typename: 'PageInfo',
-          hasNextPage: false,
-          endCursor: null,
-        },
-      },
-    },
-  }).mock;
-}
+/** The feed has read the account's two lists. */
+const holdLists = () =>
+  landLists([
+    ownShoppingList('sl-1', 'Weekly Groceries'),
+    ownShoppingList('sl-2', 'Party Supplies'),
+  ]);
+
+holdListsInReplica();
 
 let log = operationLog();
 
@@ -53,8 +35,9 @@ const sheet = (props: Partial<SheetProps> = {}) => (
 );
 
 function renderSheet(props: Partial<SheetProps> = {}) {
+  holdLists();
   return renderWithApollo(sheet(props), {
-    operationMocks: [listsMock()],
+    operationMocks: [],
     links: [log.link],
   });
 }
@@ -151,27 +134,21 @@ describe('GenerateShoppingListSheet', () => {
     renderSheet();
     await user.press(screen.getByText('Existing List'));
     expect(screen.getByText('Select a list')).toBeTruthy();
-    await log.landed(GetShoppingListsLiteDocument);
     expect(screen.getByText('Weekly Groceries')).toBeTruthy();
     expect(screen.getByText('Party Supplies')).toBeTruthy();
   });
 
-  it('offers to read the lists again, never that there are none', async () => {
+  it('says the lists cannot be read offline, never that there are none', async () => {
+    useStore.setState({ apiReachable: false, isOnline: false });
     const user = userEvent.setup();
-    const failed = recordMock(GetShoppingListsLiteDocument, {
-      error: new Error('network down'),
-      maxUsageCount: 1,
-    });
-    renderWithApollo(sheet(), {
-      operationMocks: [failed.mock, listsMock()],
-      links: [log.link],
-    });
+    renderWithApollo(sheet(), { operationMocks: [], links: [log.link] });
     await user.press(screen.getByText('Existing List'));
-    await log.landed(GetShoppingListsLiteDocument);
     expect(screen.queryByText(t('generateShoppingList.noLists'))).toBeNull();
 
-    await user.press(screen.getByText(t('labels.tryAgain')));
-    await log.landed(GetShoppingListsLiteDocument, 2);
+    act(() => {
+      useStore.setState({ apiReachable: true, isOnline: true });
+      holdLists();
+    });
     expect(screen.getByText('Weekly Groceries')).toBeTruthy();
   });
 
@@ -208,7 +185,6 @@ describe('GenerateShoppingListSheet', () => {
     const user = userEvent.setup();
     renderSheet();
     await user.press(screen.getByText('Existing List'));
-    await log.landed(GetShoppingListsLiteDocument);
     await user.press(screen.getByText('Party Supplies'));
     await user.press(generateButton());
     expect(defaultProps.onGenerate).toHaveBeenCalledWith({
@@ -223,7 +199,6 @@ describe('GenerateShoppingListSheet', () => {
     const user = userEvent.setup();
     renderSheet();
     await user.press(screen.getByText('Existing List'));
-    await log.landed(GetShoppingListsLiteDocument);
     const pickAList = t('generateShoppingList.selectListLabel');
     expect(screen.getAllByText(pickAList)).toHaveLength(1);
 

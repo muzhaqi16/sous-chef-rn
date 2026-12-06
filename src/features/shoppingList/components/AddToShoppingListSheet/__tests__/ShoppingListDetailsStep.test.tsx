@@ -31,6 +31,18 @@ import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { Sheet } from '#components/templates/Sheet';
 import { ShoppingListDetailsStep } from '../ShoppingListDetailsStep';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+
+beforeEach(() => {
+  openReplicaForSeeds();
+});
+
+afterEach(() => {
+  dropReplicaForSeeds();
+});
 
 let log = operationLog();
 
@@ -59,7 +71,7 @@ function renderStep({
   onSuccess = jest.fn(),
 }: Step = {}) {
   const cache = makeCache();
-  writeUnitSystemSettings(cache, UnitSystem.Metric, UnitSystem.Metric);
+  writeUnitSystemSettings(UnitSystem.Metric, UnitSystem.Metric);
   // In its sheet, as the add sheet hosts it: the sheet asks before a close.
   renderWithApollo(
     <Sheet visible onDismiss={() => undefined} snapPoints={['90%']}>
@@ -189,7 +201,7 @@ describe('the details step', () => {
       unit: { id: 'unit-l' },
       brand: { id: 'brand-horizon' },
       netWeight: { netWeight: 500, netWeightUnitId: 'unit-g' },
-      pricing: { estimatedPrice: 3.5 },
+      pricing: { estimatedPrice: { amount: 3.5, currencyCode: 'USD' } },
       priority: 2,
       storePrefs: { preferredStoreId: 'store-tj' },
       notes: 'the big one',

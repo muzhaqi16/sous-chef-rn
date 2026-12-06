@@ -1,30 +1,9 @@
-import { skipToken, useQuery } from '@apollo/client/react';
-import { GetUserProfileDocument } from '#operations/auth/user.generated';
+import { useAccount } from '#hooks/settings/useAccount';
 import { useUser } from '#store/useAppStore';
 
+/** The signed-in person's profile, from the account's row. */
 export const useProfileData = () => {
   const user = useUser();
-
-  // `nextFetchPolicy` lives on the ObservableQuery, which `useQuery` rebuilds
-  // per mount, so EVERY mount runs a network leg and reports `loading: true`
-  // throughout. Gate on `!profile`, never `loading` alone — and with
-  // `returnPartialData` false, `profile` is null whenever the cache read is
-  // INCOMPLETE, which is why every writer must write the full shape
-  // (`__tests__/apollo/userProfileCompleteness.test.ts`).
-  const { data, loading, error, refetch } = useQuery(
-    GetUserProfileDocument,
-    !user ? skipToken : { notifyOnNetworkStatusChange: false },
-  );
-
-  const profile = data?.me?.profile ?? null;
-
-  return {
-    user,
-    profile,
-    loading,
-    // errorPolicy:'all' (global) resolves failures with data+error rather than
-    // throwing.
-    error,
-    refetch,
-  };
+  const { account, loading, refetch } = useAccount();
+  return { user, profile: account?.profile ?? null, loading, refetch };
 };

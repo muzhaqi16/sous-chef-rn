@@ -103,6 +103,7 @@ const mockPendingWrites = {
   conflictOf: jest.fn(),
   drop: jest.fn(),
   restore: jest.fn(),
+  sendPolicyOf: jest.fn(() => ({})),
 };
 jest.mock('#apollo/pendingWrites/pendingWrites', () => ({
   pendingWritesOf: () => mockPendingWrites,
@@ -199,7 +200,10 @@ const normalizedFixture = (
 ): Record<string, unknown> =>
   Object.fromEntries(
     entities.map(entity => {
-      const key = realCache.identify(entity as StoreObject);
+      const key = realCache.identify({
+        __typename: entity.__typename,
+        id: entity.id,
+      });
       if (!key) {
         throw new Error(`Cache does not normalize ${entity.__typename}`);
       }
@@ -1707,7 +1711,7 @@ describe('QueueManager', () => {
         id: 'conflict-1',
         ...queuedMutationFor(UpdatePantryItemQuantityDocument),
         variables: {
-          input: { pantryItemId: 'item-1', quantity: '3', version: 7 },
+          input: { id: 'item-1', quantity: '3', version: 7 },
         },
       });
       mockClient.mutate.mockResolvedValue({
@@ -1889,6 +1893,7 @@ describe('QueueManager', () => {
           expect(mockPendingWrites.confirm).toHaveBeenCalledWith(
             'write-1',
             data,
+            expect.any(Number),
           );
         });
 
@@ -2204,14 +2209,14 @@ describe('QueueManager', () => {
               __typename: 'BatchAddShoppingListItemsPayload',
               results: [
                 {
-                  __typename: 'BatchAddShoppingListItemResult',
+                  __typename: 'AddShoppingListItemOutcome',
                   index: 0,
                   success: true,
                   failure: null,
                   item: { __typename: 'ShoppingListItem', id: 'row-1' },
                 },
                 {
-                  __typename: 'BatchAddShoppingListItemResult',
+                  __typename: 'AddShoppingListItemOutcome',
                   index: 1,
                   success: false,
                   failure: {
@@ -2962,9 +2967,9 @@ describe('QueueManager', () => {
           'pi-1',
         ],
         [
-          'UpdatePantryItemQuantityInput.pantryItemId',
+          'UpdatePantryItemQuantityInput.id',
           UpdatePantryItemQuantityDocument,
-          { input: { pantryItemId: 'pid-1', quantity: '2' } },
+          { input: { id: 'pid-1', quantity: '2' } },
           'pid-1',
         ],
         [
@@ -2974,9 +2979,9 @@ describe('QueueManager', () => {
           'sli-7',
         ],
         [
-          'OpenPantryItemBatchInput.batchId',
+          'OpenPantryItemBatchInput.id',
           OpenPantryItemBatchDocument,
-          { input: { batchId: 'b-1' } },
+          { input: { id: 'b-1' } },
           'b-1',
         ],
       ])(

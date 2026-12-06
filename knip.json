@@ -15,7 +15,9 @@
     "src/apollo/config.ts",
     "src/services/performance/startupClock.ts",
     "src/services/performance/armStartupProfiling.ts",
-    "src/**/*.{ios,android}.{ts,tsx}"
+    "src/**/*.{ios,android}.{ts,tsx}",
+    "!src/**/__tests__/**",
+    "!src/**/*.test.*"
   ],
   "project": [
     "src/**/*.{ts,tsx}",

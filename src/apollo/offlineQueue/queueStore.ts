@@ -12,7 +12,7 @@ import {
 } from './queuedSubject';
 import { MUTATION_DOCUMENTS } from '#graphql/generated/mutationDocuments.generated';
 import { isOwnKey } from '#utils/isOwnKey';
-import type { PendingWrite } from '#apollo/pendingWrites/types';
+import type { PendingWrite } from '#replica/pendingWrite';
 import { replayWindowMs } from './replayWindow';
 
 const QUEUE_STORAGE_KEY = 'apollo-mutation-queue';
@@ -481,24 +481,6 @@ export class QueueStore {
       .flatMap(pendingWriteOf);
   }
 
-  /**
-   * The stored scopes those pending writes' layers read, or null when one of
-   * them recorded none, so a launch restores every stored scope.
-   */
-  getPendingWriteScopes(): Set<string> | null {
-    const userId = this.getCurrentUserId();
-    const scopes = new Set<string>();
-    if (!userId) return scopes;
-    for (const { status, pendingWrite, scopeIds } of this.getMutationsForUser(
-      userId,
-    )) {
-      if (!pendingWrite || !UNDELIVERED.includes(status)) continue;
-      if (!scopeIds) return null;
-      for (const id of scopeIds) scopes.add(id);
-    }
-    return scopes;
-  }
-
   /** The ids of the pending writes the queue carries, whatever their status. */
   getQueuedWriteIds(): Set<string> {
     return new Set(
@@ -708,7 +690,7 @@ export class QueueStore {
   /**
    * Back to the queue with its followers, newest, as the person's latest word
    * on the row, and as old as it was: a retry does not renew the server's dedup
-   * record. Returns the layers to show again.
+   * record. Returns the writes to show again.
    */
   reopen(id: string): PendingWrite[] {
     const reopened = this.refusedWith(id);

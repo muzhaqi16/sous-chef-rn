@@ -3,10 +3,9 @@ import React from 'react';
 import { makeCache } from '#apollo/cache';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
+  landListSeed,
   renderWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
-import { screenShows } from '#/test-utils/cacheWaits';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import { PantryItemCard } from '../PantryItemCard';
 import { StatusLine } from '#components/atoms/StatusLine';
@@ -22,13 +21,8 @@ import {
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { useStore } from '#store';
-import { GetUserSettingsDocument } from '#operations/auth/user.generated';
-import { gql, type ApolloClient } from '@apollo/client';
 import { t } from '#i18n';
-import {
-  PantryItemCard_PantryItemFragmentDoc,
-  type PantryItemCard_PantryItemFragment,
-} from '../PantryItemCard.generated';
+import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import {
   PantryActionsProvider,
   type PantryItemActions,
@@ -46,6 +40,7 @@ import {
   asAbbreviation,
   readingAsAbbreviation,
 } from '#/test-utils/fixtures/unitLabels';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 // Its midnight timer re-arms itself, so a mounted watch never drains.
 jest.mock('#hooks/app/useToday', () => ({
@@ -73,28 +68,6 @@ const rowActions = (): string[] =>
     (action: { name: string }) => action.name,
   );
 
-/** Less of a row than the card reads. */
-const PantryItem_PartialTestFragmentDoc = gql`
-  fragment PantryItemCardTestPartial on PantryItem {
-    id
-    itemName
-  }
-`;
-
-/**
- * Resolves once the cache's watchers read the user's system as `system`: a
- * cache write reaches a watching query a task later (`scheduleNotify`).
- */
-const settingsRead = (client: ApolloClient, system: UnitSystem) =>
-  screenShows(
-    client,
-    { query: GetUserSettingsDocument },
-    () =>
-      client.readQuery({ query: GetUserSettingsDocument })?.me?.settings
-        ?.preferredUnitSystem,
-    seen => seen === system,
-  );
-
 const inDays = (days: number) => {
   const date = new Date();
   date.setDate(date.getDate() + days);
@@ -114,7 +87,7 @@ interface BuildItemOverrides {
   expiresOn?: string | null;
   expiryKind?: ExpiryKind | null;
   imageUrl?: string | null;
-  image?: PantryItemCard_PantryItemFragment['image'];
+  image?: PantryItemFields['image'];
   packageBreakdown?: {
     count: number;
     contentUnit: { id: string; name: string; symbol: string };
@@ -126,7 +99,7 @@ interface BuildItemOverrides {
   remainingPortions?: number | null;
   portionUnit?: { id: string; name: string; symbol: string } | null;
   /** The server's readings; the shown amount in both systems unless stated. */
-  amountLeft?: PantryItemCard_PantryItemFragment['amountLeft'];
+  amountLeft?: PantryItemFields['amountLeft'];
 }
 
 const unitRead = (id: string, symbol: string) =>
@@ -141,7 +114,7 @@ const unitRead = (id: string, symbol: string) =>
 function readsAs(
   value: number,
   symbol: string,
-): PantryItemCard_PantryItemFragment['amountLeft'] {
+): PantryItemFields['amountLeft'] {
   const reading = {
     __typename: 'MeasureReading',
     value,
@@ -157,9 +130,8 @@ function readsAs(
   };
 }
 
-function buildItem(
-  overrides: BuildItemOverrides = {},
-): PantryItemCard_PantryItemFragment {
+/** The stack's row as a seed states it; the feed's landing completes the rest. */
+function buildItem(overrides: BuildItemOverrides = {}) {
   return {
     __typename: 'PantryItem',
     id: overrides.id ?? 'pantry-1',
@@ -209,7 +181,7 @@ function buildItem(
       __typename: 'Item',
       id: `item-${overrides.id ?? 'pantry-1'}`,
       imageUrl: overrides.imageUrl ?? null,
-      images: [] as PantryItemCard_PantryItemFragment['item']['images'],
+      images: [] as PantryItemFields['item']['images'],
     },
     unit: asAbbreviation({
       __typename: 'Unit',
@@ -246,17 +218,9 @@ function buildItem(
   };
 }
 
-function buildCache(item: PantryItemCard_PantryItemFragment) {
-  const cache = makeCache();
-  seedFragment(cache, {
-    id:
-      cache.identify({ __typename: item.__typename, id: item.id }) ??
-      `PantryItem:${item.id}`,
-    fragment: PantryItemCard_PantryItemFragmentDoc,
-    fragmentName: 'PantryItemCard_pantryItem',
-    data: item,
-  });
-  return cache;
+function buildCache(item: ReturnType<typeof buildItem>) {
+  landListSeed(item);
+  return makeCache();
 }
 
 /** Caches the user's settings, as a signed-in session holds them. */
@@ -267,8 +231,7 @@ function renderCard(
 ) {
   const item = buildItem(overrides);
   const cache = buildCache(item);
-  if (settings)
-    writeUnitSystemSettings(cache, settings.preferred, settings.device);
+  if (settings) writeUnitSystemSettings(settings.preferred, settings.device);
   return renderWithApollo(
     <PantryActionsProvider actions={actions}>
       <PantryItemCard pantryItemId={item.id} />
@@ -281,6 +244,8 @@ function renderCard(
 afterEach(() => {
   queueStore.clearQueueForUser('user-1');
 });
+
+holdListsInReplica();
 
 describe('PantryItemCard', () => {
   beforeEach(() => {
@@ -510,18 +475,19 @@ describe('PantryItemCard', () => {
     useStore.getState().setCachedUnits([]);
   });
 
-  // A row whose fields are not all held would show what it does not have.
-  it('shows nothing of a row the cache holds only part of', () => {
-    const cache = makeCache();
-    seedFragment(cache, {
-      fragment: PantryItem_PartialTestFragmentDoc,
-      data: { __typename: 'PantryItem', id: 'pantry-1', itemName: 'Milk' },
+  // A column the row never filled (an update added it before the row was
+  // read in full) would show what it does not have.
+  it('shows nothing of a row missing a field it reads', () => {
+    landListSeed({
+      __typename: 'PantryItem',
+      id: 'pantry-1',
+      itemName: 'Milk',
     });
+    landListSeed({ __typename: 'PantryItem', id: 'pantry-1', quantity: null });
     renderWithApollo(
       <PantryActionsProvider actions={defaultActions}>
         <PantryItemCard pantryItemId="pantry-1" />
       </PantryActionsProvider>,
-      { cache },
     );
 
     expect(screen.queryByText('Milk')).toBeNull();
@@ -652,8 +618,8 @@ describe('PantryItemCard', () => {
     it('follows a change of setting at once, with no request', async () => {
       const item = buildItem(honey);
       const cache = buildCache(item);
-      writeUnitSystemSettings(cache, UnitSystem.Imperial, UnitSystem.Imperial);
-      const { client } = renderWithApollo(
+      writeUnitSystemSettings(UnitSystem.Imperial, UnitSystem.Imperial);
+      renderWithApollo(
         <PantryActionsProvider actions={defaultActions}>
           <PantryItemCard pantryItemId={item.id} />
         </PantryActionsProvider>,
@@ -661,10 +627,8 @@ describe('PantryItemCard', () => {
       );
       expect(screen.getByText('3 lb')).toBeTruthy();
 
-      await act(async () => {
-        const changed = settingsRead(client, UnitSystem.Metric);
-        writeUnitSystemSettings(cache, UnitSystem.Metric, UnitSystem.Metric);
-        await changed;
+      act(() => {
+        writeUnitSystemSettings(UnitSystem.Metric, UnitSystem.Metric);
       });
 
       expect(screen.getByText('1.36 kg')).toBeTruthy();

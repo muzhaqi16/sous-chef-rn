@@ -7,6 +7,8 @@ import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shopp
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
 import type { CreateListInputs } from '#entities/shoppingList/localWrites';
 import { useStore } from '#store';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 
 jest.mock('#hooks/auth/useIsLoggedOut', () => ({
   useIsLoggedOut: () => false,
@@ -15,6 +17,8 @@ jest.mock('#hooks/auth/useIsLoggedOut', () => ({
 const NOW = '2026-10-30T10:00:00.000Z';
 
 describe('a list made offline, opened offline', () => {
+  holdListsInReplica();
+
   beforeEach(() => {
     jest.useFakeTimers();
     useStore.setState({ apiReachable: false, isOnline: false });
@@ -27,6 +31,7 @@ describe('a list made offline, opened offline', () => {
 
   it('reads through its layer, with no error shown', async () => {
     const cache = makeCache();
+    attachReplicaForSeeds(cache);
     const inputs: CreateListInputs = {
       list: { id: 'minted-list', name: 'Dinner' },
       owner: { id: 'user-1' },

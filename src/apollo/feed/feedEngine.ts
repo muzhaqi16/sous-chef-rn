@@ -1,8 +1,8 @@
-import type { ApolloCache, ApolloClient } from '@apollo/client';
+import type { ApolloClient } from '@apollo/client';
 import { requireApolloClient } from '#apollo/clientRegistry';
+import { classifyError } from '#apollo/offlineQueue/queueErrorPolicy';
 import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
 import {
   SyncPageStatus,
   SyncPokeKind,
@@ -11,8 +11,10 @@ import {
 import { getDeviceId } from '#services/auth/deviceId';
 import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
+import { backoffDelay } from '#utils/backoff';
 import { rateLimitWaitMs } from '#utils/errors/rateLimit';
 import { logger } from '#utils/environment';
+import { markSinceStart } from '#utils/measureMarks';
 import { useStore } from '#store';
 import { isApiUnavailable } from '#store/slices/networkSlice';
 import type { FeedPokesSubscription } from './feed.generated';
@@ -23,12 +25,13 @@ import {
   heldScopes,
   holdPosition,
   positionOf,
-} from './feedPositions';
+} from '#replica/feedPositions';
 import { adapterOfKind, FEED_ADAPTERS } from './feedRegistry';
-import type { FeedAdapter, FeedPage } from './types';
+import type { FeedAdapter, FeedPage, ReachChange, ReachedScope } from './types';
 
 /** The API refuses a pull naming more; `offlineLimits` states it once on production. */
 const MAX_SCOPES_PER_PULL = 25;
+const TRANSIENT_BACKOFF = { baseMs: 1000, maxMs: 60_000, jitter: 0.25 };
 const SCOPES_PAGE_SIZE = 100;
 
 type Poke = FeedPokesSubscription['mySyncPokes'];
@@ -48,16 +51,6 @@ const readScopesPage = (
     fetchPolicy: 'no-cache',
   });
 
-/** Left behind, a page would pin its rows, and answer a read made offline. */
-function forgetAnswers(cache: ApolloCache): void {
-  cache.evict({ id: 'ROOT_QUERY', fieldName: 'syncChanges', broadcast: false });
-  cache.evict({
-    id: 'ROOT_QUERY',
-    fieldName: 'syncSnapshot',
-    broadcast: false,
-  });
-}
-
 /**
  * Keeps held scopes current: reads what the person reaches, pulls what moved,
  * and reads in full what has no position. One pass at a time; what arrives
@@ -69,10 +62,19 @@ export class FeedEngine {
   private kinds: SyncScopeKind[] = [];
   private draining = false;
   private scopesOwed = false;
+  /** The owed read of the reach answers a change made on another device. */
+  private announceOwed = false;
+  /** This session has read the reach once: what it held before is known. */
+  private reachRead = false;
+  private readonly reachListeners = new Set<(change: ReachChange) => void>();
   private readonly owed = new Map<string, string>();
+  /** Owed scopes a poke named, until a pull answers them. */
+  private readonly poked = new Set<string>();
   /** Full reads asked for what the feed omits, kept until one is answered. */
   private readonly fullReadsOwed = new Map<string, string>();
   private notBefore = 0;
+  /** Transient failures in a row, for the backoff. */
+  private failures = 0;
   private wakeTimer: ReturnType<typeof setTimeout> | undefined;
   private pass: Promise<void> = Promise.resolve();
   /** Moves on at each stop, so a pass outlived by its session writes nothing. */
@@ -93,23 +95,42 @@ export class FeedEngine {
     this.enabled = false;
     this.session += 1;
     this.scopesOwed = false;
+    this.announceOwed = false;
+    this.reachRead = false;
     this.owed.clear();
+    this.poked.clear();
     this.fullReadsOwed.clear();
     this.notBefore = 0;
+    this.failures = 0;
     clearTimeout(this.wakeTimer);
   }
 
-  /** On a connection or a change of reach: re-reads what the person reaches. */
-  catchUp(): void {
+  /**
+   * On a connection or a change of reach: re-reads what the person reaches.
+   * With `announce`, the scopes it gains and drops are reported.
+   */
+  catchUp({ announce = false }: { announce?: boolean } = {}): void {
     if (!this.enabled) return;
     this.scopesOwed = true;
+    if (announce) this.announceOwed = true;
     this.drain();
+  }
+
+  /** Told the scopes each announced read gained and dropped. */
+  onReachChanged(listener: (change: ReachChange) => void): () => void {
+    this.reachListeners.add(listener);
+    return () => {
+      this.reachListeners.delete(listener);
+    };
   }
 
   receivePoke({ kind, scope, originDeviceId }: Poke): void {
     if (!this.enabled) return;
     if (kind === SyncPokeKind.ReachChanged) {
-      this.catchUp();
+      // The origin is null when someone else acted, and names the device
+      // when the person did.
+      const own = !!originDeviceId && originDeviceId === getDeviceId();
+      this.catchUp({ announce: !own });
       return;
     }
     if (!scope || !this.adapterFor(scope.kind)) return;
@@ -117,6 +138,7 @@ export class FeedEngine {
     // The origin is null unless one write of this person's made the whole range.
     if (originDeviceId && originDeviceId === getDeviceId()) return;
     this.owed.set(scope.id, scope.kind);
+    this.poked.add(scope.id);
     this.drain();
   }
 
@@ -165,12 +187,18 @@ export class FeedEngine {
       })
       .finally(() => {
         this.draining = false;
+        if (
+          !this.scopesOwed &&
+          this.owed.size + this.fullReadsOwed.size === 0
+        ) {
+          markSinceStart('feed:caught_up');
+        }
         // A stop and start while it ran left the new session's work waiting on it.
         if (session !== this.session) this.drain();
       });
   }
 
-  /** @internal Resolves when the pass running now has ended. */
+  /** Resolves when the pass running now has ended. */
   whenSettled(): Promise<void> {
     return this.pass;
   }
@@ -208,11 +236,23 @@ export class FeedEngine {
     this.wakeTimer = setTimeout(() => this.drain(), ms);
   }
 
+  /**
+   * A rate limit holds every request until its wait ends. Another transient
+   * refusal (`RETRY`, a lost connection, a 5xx) is asked again after a
+   * backoff, or sooner if something else asks: nothing else wakes a pass the
+   * socket did not see fail.
+   */
   private paceAfter(error: unknown): void {
     const wait = rateLimitWaitMs(error);
-    if (wait === null) return;
-    this.notBefore = Date.now() + wait;
-    this.wakeIn(wait);
+    if (wait !== null) {
+      this.notBefore = Date.now() + wait;
+      this.wakeIn(wait);
+      return;
+    }
+    const { type, retryable } = classifyError(error);
+    if (retryable && (type === 'network' || type === 'server')) {
+      this.wakeIn(backoffDelay(this.failures++, TRANSIENT_BACKOFF));
+    }
   }
 
   /** False leaves the read owed, and removes nothing. */
@@ -223,27 +263,50 @@ export class FeedEngine {
     let hasNextPage = true;
     // Taken up before asking: a change of reach during the read asks again.
     this.scopesOwed = false;
+    const announces = this.announceOwed;
+    this.announceOwed = false;
+    const owedAgain = () => {
+      this.scopesOwed = true;
+      if (announces) this.announceOwed = true;
+    };
     while (hasNextPage) {
       const { data, error }: Awaited<ReturnType<typeof readScopesPage>> =
         await readScopesPage(client, after, this.kinds);
       if (!this.isCurrent(session)) return false;
       if (error || !data) {
-        this.scopesOwed = true;
+        owedAgain();
         this.paceAfter(error);
         return false;
       }
+      this.failures = 0;
       for (const { node } of data.syncScopes.edges) {
         reached.set(node.id, { kind: node.kind, cursor: node.cursor });
       }
       ({ hasNextPage } = data.syncScopes.pageInfo);
       after = data.syncScopes.pageInfo.endCursor ?? null;
       if (hasNextPage && !after) {
-        this.scopesOwed = true;
+        owedAgain();
         return false;
       }
     }
 
-    this.evictMissing(client, reached);
+    // A launch, a sign-in or a reconnect catches up silently.
+    const reports = announces && this.reachRead;
+    this.reachRead = true;
+    const gained = reports ? this.unheld(reached) : [];
+    const dropped = this.evictMissing(reached);
+    if (reports && (gained.length > 0 || dropped.length > 0)) {
+      for (const listener of this.reachListeners) listener({ gained, dropped });
+    }
+    for (const kind of this.kinds) {
+      // A reached scope's kind is the feed's string.
+      const named: string = kind;
+      this.adapterFor(kind)?.reached?.(
+        [...reached].flatMap(([id, scope]) =>
+          scope.kind === named ? [id] : [],
+        ),
+      );
+    }
     for (const [id, { kind, cursor }] of reached) {
       if (this.adapterFor(kind) && positionOf(id)?.cursor !== cursor) {
         this.owed.set(id, kind);
@@ -252,35 +315,35 @@ export class FeedEngine {
     return true;
   }
 
-  private evictMissing(
-    client: ApolloClient,
-    reached: ReadonlyMap<string, unknown>,
-  ): void {
-    const gone = [...heldScopes()].filter(([id, { kind }]) => {
+  /** Reached scopes the device holds nothing of. */
+  private unheld(
+    reached: ReadonlyMap<string, { kind: string }>,
+  ): ReachedScope[] {
+    return [...reached].flatMap(([id, { kind }]) => {
       const adapter = this.adapterFor(kind);
-      return (
-        !reached.has(id) &&
-        adapter !== undefined &&
-        !queueStore.holdsCreateFor(id)
-      );
+      return adapter && positionOf(id) === undefined && !adapter.holds(id)
+        ? [{ id, kind }]
+        : [];
     });
-    if (gone.length === 0) return;
-    client.cache.batch({
-      optimistic: false,
-      update: cache => {
-        for (const [id, { kind }] of gone) {
-          const adapter = this.adapterFor(kind);
-          if (adapter) this.evict(adapter, cache, id);
-        }
-      },
-    });
-    pendingWritesOf(client.cache).scheduleRebuild();
   }
 
-  private evict(adapter: FeedAdapter, cache: ApolloCache, id: string): void {
+  /** Removes the held scopes the read did not reach, and names them. */
+  private evictMissing(reached: ReadonlyMap<string, unknown>): ReachedScope[] {
+    const gone = [...heldScopes()].flatMap(([id, { kind }]) => {
+      const adapter = this.adapterFor(kind);
+      return !reached.has(id) && adapter && !queueStore.holdsCreateFor(id)
+        ? [{ id, kind, adapter }]
+        : [];
+    });
+    for (const { id, adapter } of gone) this.evict(adapter, id);
+    return gone.map(({ id, kind }) => ({ id, kind }));
+  }
+
+  private evict(adapter: FeedAdapter, id: string): void {
     this.owed.delete(id);
+    this.poked.delete(id);
     this.fullReadsOwed.delete(id);
-    adapter.evict(cache, id);
+    adapter.evict(id);
     forgetPosition(id);
     Telemetry.increment('feed_evicted_total', 1, { kind: adapter.kind });
   }
@@ -336,72 +399,38 @@ export class FeedEngine {
     // Taken up before asking: a poke during the pull can name a change its
     // answer cannot hold, so it has to owe another.
     for (const id of batch) this.owed.delete(id);
+    const poked = new Set(batch.filter(id => this.poked.delete(id)));
     const answer = await adapter.pull(
       client,
-      batch.map(id => ({ id, cursor: positionOf(id)?.cursor ?? null })),
+      batch.map(id => ({
+        id,
+        cursor: positionOf(id)?.cursor ?? null,
+        poked: poked.has(id),
+      })),
     );
-    if (!this.isCurrent(session)) {
-      forgetAnswers(client.cache);
-      return false;
-    }
+    if (!this.isCurrent(session)) return false;
     if (answer.data === undefined) {
-      forgetAnswers(client.cache);
       for (const id of batch) this.owed.set(id, adapter.kind);
+      for (const id of poked) this.poked.add(id);
       this.paceAfter(answer.error);
       return false;
     }
+    this.failures = 0;
     const { data: pages } = answer;
-    client.cache.batch({
-      optimistic: false,
-      update: cache => {
-        for (const page of pages) this.settle(adapter, cache, page, unread);
-        forgetAnswers(cache);
-      },
-    });
-    pendingWritesOf(client.cache).scheduleRebuild();
+    for (const page of pages) {
+      this.settle(adapter, page, unread);
+      if (page.hasMore && poked.has(page.scopeId)) this.poked.add(page.scopeId);
+    }
     Telemetry.histogram('feed_pull_ms', performance.now() - startedAt);
     const applied = pages.flatMap(page => page.applied);
     if (applied.length > 0) queueManager.settleFromFeed(applied);
-    return this.completePages(adapter, pages, session);
+    return true;
   }
 
-  /** False when a page was left incomplete: its scope is owed a full read. */
-  private async completePages(
-    adapter: FeedAdapter,
-    pages: readonly FeedPage[],
-    session: number,
-  ): Promise<boolean> {
-    const answers = await Promise.all(
-      pages.flatMap(page =>
-        page.afterApply
-          ? [
-              page
-                .afterApply()
-                .then(answer => ({ scopeId: page.scopeId, answer })),
-            ]
-          : [],
-      ),
-    );
-    if (!this.isCurrent(session)) return false;
-    let complete = true;
-    for (const { scopeId, answer } of answers) {
-      if (answer.data !== undefined) continue;
-      complete = false;
-      this.fullReadsOwed.set(scopeId, adapter.kind);
-      this.paceAfter(answer.error);
-    }
-    return complete;
-  }
-
-  private settle(
-    adapter: FeedAdapter,
-    cache: ApolloCache,
-    page: FeedPage,
-    unread: string[],
-  ): void {
+  private settle(adapter: FeedAdapter, page: FeedPage, unread: string[]): void {
     const { scopeId, status, cursor, hasMore } = page;
     if (status === SyncPageStatus.Unavailable) {
-      this.evict(adapter, cache, scopeId);
+      this.evict(adapter, scopeId);
       return;
     }
     if (status === SyncPageStatus.ResyncRequired || !cursor) {
@@ -413,7 +442,7 @@ export class FeedEngine {
       unread.push(scopeId);
       return;
     }
-    page.apply(cache);
+    page.apply();
     // Last, so a position never claims rows the device does not have.
     holdPosition(scopeId, {
       kind: adapter.kind,
@@ -433,27 +462,20 @@ export class FeedEngine {
     const client = requireApolloClient();
     const answer = await adapter.snapshot(client, id);
     if (!this.isCurrent(session) || answer.data === undefined) {
-      forgetAnswers(client.cache);
       if (answer.data === undefined) this.paceAfter(answer.error);
       return false;
     }
+    this.failures = 0;
     this.fullReadsOwed.delete(id);
     const { status, cursor, replace } = answer.data;
-    client.cache.batch({
-      optimistic: false,
-      update: cache => {
-        if (status === SyncPageStatus.Unavailable) {
-          this.evict(adapter, cache, id);
-        } else if (status === SyncPageStatus.Current && cursor) {
-          replace(cache);
-          holdPosition(id, { kind, cursor, snapshotAt: Date.now() });
-          // What landed during the read comes from its position.
-          this.owed.set(id, kind);
-        }
-        forgetAnswers(cache);
-      },
-    });
-    pendingWritesOf(client.cache).scheduleRebuild();
+    if (status === SyncPageStatus.Unavailable) {
+      this.evict(adapter, id);
+    } else if (status === SyncPageStatus.Current && cursor) {
+      replace();
+      holdPosition(id, { kind, cursor, snapshotAt: Date.now() });
+      // What landed during the read comes from its position.
+      this.owed.set(id, kind);
+    }
     Telemetry.increment('feed_snapshot_total', 1, { kind });
     return true;
   }

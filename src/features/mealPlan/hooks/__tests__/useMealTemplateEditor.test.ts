@@ -1,266 +1,284 @@
-import { gql, type TypedDocumentNode } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
+import type { DocumentNode } from 'graphql';
 import {
+  recordMock,
   renderHookWithApollo,
-  seedCache,
-  seedQuery,
+  type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { settledInAct } from '#/test-utils/settledInAct';
-import { cacheShows } from '#/test-utils/cacheWaits';
+import {
+  landTemplates,
+  templateDinner,
+  templateRow,
+} from '#/test-utils/fixtures/mealPlanFixtures';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 import {
   CreateMealTemplateDocument,
+  CreateMealTemplateItemDocument,
+  DeleteMealTemplateItemDocument,
   UpdateMealTemplateDocument,
-  AddTemplateItemDocument,
-  GetMealTemplateForEditDocument,
+  UpdateMealTemplateItemDocument,
 } from '#features/mealPlan/graphql/mealTemplate.generated';
-import { MEALS_PAGE_SIZE } from '#features/mealPlan/utils/mealPlanPaging';
-import { TemplateCategory, MealType } from '#graphql/generated/schemaTypes';
+import {
+  heldMealTemplate,
+  heldTemplateMeal,
+  heldTemplateMeals,
+} from '#features/mealPlan/offline/useRowMealPlans';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
+import {
+  ErrorCode,
+  MealType,
+  TemplateCategory,
+} from '#graphql/generated/schemaTypes';
+import { alertService } from '#services/alertService';
+import { getVersionConflictMessage } from '#utils/errors/versionConflict';
+import { t } from '#i18n';
+import { useStore } from '#store';
 import { useMealTemplateEditor } from '../useMealTemplateEditor';
 
-const TEMPLATE = {
-  __typename: 'MealTemplate',
-  id: 'tpl-1',
-  name: 'Weeknight Dinners',
-  description: null,
-  category: TemplateCategory.Weekly,
-  defaultServings: 2,
-  tags: [],
-  updatedAt: '2026-01-01T00:00:00Z',
-};
+const TEMPLATE_ID = 'tpl-1';
 
-const TEMPLATE_NAME = gql`
-  fragment EditorTemplateName on MealTemplate {
-    name
-    category
-  }
-`;
+/** A write the offline queue holds: it resolves with its payload null. */
+const queued = (document: DocumentNode, field: string): MockedResponse => ({
+  request: { query: document, variables: () => true },
+  result: { data: { [field]: null } },
+  maxUsageCount: Number.POSITIVE_INFINITY,
+});
 
-const readTemplate = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ name: string; category: TemplateCategory }>({
-    id: cache.identify({ __typename: 'MealTemplate', id: 'tpl-1' }),
-    fragment: TEMPLATE_NAME,
-    optimistic: true,
+/** The server refusing a write with a field it can name. */
+const refused = (
+  document: DocumentNode,
+  field: string,
+  path: string,
+): MockedResponse => ({
+  request: { query: document, variables: () => true },
+  result: {
+    data: {
+      [field]: {
+        __typename: 'ValidationError',
+        code: 'VALIDATION_FAILED',
+        message: 'nope',
+        issues: [{ path }],
+      },
+    },
+  },
+});
+
+const conflict = (field: string) => ({
+  data: {
+    [field]: {
+      __typename: 'ConflictError',
+      code: ErrorCode.VersionConflict,
+      message: 'raw server English',
+    },
+  },
+});
+
+/** The template at version 3 with one recipe-backed and one custom meal. */
+const landTemplate = () =>
+  landTemplates(
+    [templateRow({ id: TEMPLATE_ID, version: 3, name: 'Weeknight Dinners' })],
+    [
+      templateDinner({
+        id: 'item-1',
+        templateId: TEMPLATE_ID,
+        version: 2,
+        recipe: { __typename: 'Recipe', version: 1, id: 'recipe-1' },
+      }),
+      templateDinner({
+        id: 'item-2',
+        templateId: TEMPLATE_ID,
+        version: 2,
+        dayOffset: 1,
+        customMealName: 'Leftovers',
+        recipe: null,
+      }),
+    ],
+  );
+
+const renderEditor = (operationMocks: MockedResponse[] = []) =>
+  renderHookWithApollo(() => useMealTemplateEditor(), { operationMocks });
+
+const mealIds = () => heldTemplateMeals(TEMPLATE_ID).map(meal => meal.id);
+
+beforeEach(() => {
+  openReplicaForSeeds();
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'a@b.c',
+      displayName: 'Cook',
+      emailVerified: true,
+      onBoarded: true,
+    },
   });
+});
 
-describe('useMealTemplateEditor', () => {
-  it('createTemplate returns the minted id when the create is queued offline', async () => {
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      operationMocks: [
-        {
-          request: {
-            query: CreateMealTemplateDocument,
-            variables: () => true,
-          },
-          result: { data: { createMealTemplate: null } }, // queued signature
-        },
-      ],
-    });
+afterEach(() => {
+  dropReplicaForSeeds();
+  useStore.setState({ user: null });
+});
 
-    let id: string | null = null;
-    id = await settledInAct(() =>
+describe('createTemplate', () => {
+  it('returns the minted id and shows the template while the create is queued', async () => {
+    const { result } = renderEditor([
+      queued(CreateMealTemplateDocument, 'createMealTemplate'),
+    ]);
+
+    const id = await settledInAct(() =>
       result.current.createTemplate({
         name: 'New',
         category: TemplateCategory.Weekly,
         items: [],
       }),
     );
-    expect(typeof id).toBe('string');
-    expect(id).toBeTruthy();
+
+    expect(id).toEqual(expect.any(String));
+    expect(heldMealTemplate(id ?? '')).toMatchObject({ name: 'New' });
   });
 
-  it('createTemplate returns null on a rejection', async () => {
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      operationMocks: [
-        {
-          request: {
-            query: CreateMealTemplateDocument,
-            variables: () => true,
-          },
-          result: {
-            data: {
-              createMealTemplate: {
-                __typename: 'ValidationError',
-                code: 'VALIDATION_FAILED',
-                message: 'bad',
-                field: 'name',
-              },
-            },
-          },
-        },
-      ],
-    });
+  it('returns null and shows nothing once refused', async () => {
+    const { result } = renderEditor([
+      refused(CreateMealTemplateDocument, 'createMealTemplate', 'name'),
+    ]);
 
-    let id: string | null = 'unset';
-    id = await settledInAct(() =>
+    const id = await settledInAct(() =>
       result.current.createTemplate({
         name: '',
         category: TemplateCategory.Weekly,
         items: [],
       }),
     );
+
     expect(id).toBeNull();
-  });
-
-  it('updateTemplate writes the change optimistically and keeps it when queued', async () => {
-    const cache = seedCache([TEMPLATE]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [
-        {
-          request: {
-            query: UpdateMealTemplateDocument,
-            variables: () => true,
-          },
-          result: { data: { updateMealTemplate: null } }, // queued
-        },
-      ],
-    });
-
-    let ok: boolean | undefined;
-    await settledInAct(async () => {
-      const promise = result.current.updateTemplate('tpl-1', {
-        name: 'Renamed',
-      });
-      expect(readTemplate(cache)?.name).toBe('Renamed');
-      ok = await promise;
-    });
-    expect(ok).toBe(true);
-    expect(readTemplate(cache)?.name).toBe('Renamed');
-  });
-
-  it('updateTemplate reverts and returns false on a rejection', async () => {
-    const cache = seedCache([TEMPLATE]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [
-        {
-          request: {
-            query: UpdateMealTemplateDocument,
-            variables: () => true,
-          },
-          result: {
-            data: {
-              updateMealTemplate: {
-                __typename: 'ValidationError',
-                code: 'VALIDATION_FAILED',
-                message: 'nope',
-                field: 'name',
-              },
-            },
-          },
-        },
-      ],
-    });
-
-    let ok: boolean | undefined;
-    ok = await settledInAct(() =>
-      result.current.updateTemplate('tpl-1', { name: 'Renamed' }),
-    );
-    expect(ok).toBe(false);
-    // The refused write's layer drops when the pending writes rebuild.
-    await cacheShows(
-      cache,
-      {
-        fragment: TEMPLATE_NAME,
-        fragmentName: 'EditorTemplateName',
-        from: 'MealTemplate:tpl-1',
-      },
-      () => readTemplate(cache)?.name,
-      name => name === 'Weeknight Dinners',
-    );
-  });
-
-  it('addItem returns false on a rejection', async () => {
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      operationMocks: [
-        {
-          request: { query: AddTemplateItemDocument, variables: () => true },
-          result: {
-            data: {
-              addTemplateItem: {
-                __typename: 'ValidationError',
-                code: 'VALIDATION_FAILED',
-                message: 'nope',
-                field: 'mealType',
-              },
-            },
-          },
-        },
-      ],
-    });
-
-    let ok: boolean | undefined;
-    ok = await settledInAct(() =>
-      result.current.addItem({
-        templateId: 'tpl-1',
-        dayOffset: 0,
-        mealType: MealType.Breakfast,
-        meal: { customMealName: 'Oats' },
-        servings: 1,
-      }),
-    );
-    expect(ok).toBe(false);
   });
 });
 
-describe('updateItem maps the @oneOf meal ref onto BOTH fields', () => {
-  const {
-    MealTemplateItemFragmentDoc,
-  } = require('#features/mealPlan/graphql/mealPlanFragments.generated');
-  const {
-    UpdateTemplateItemDocument,
-  } = require('#features/mealPlan/graphql/mealTemplate.generated');
-
-  const RECIPE = {
-    __typename: 'Recipe',
-    version: 1,
-    id: 'recipe-1',
-    name: 'Carbonara',
-    imageUrl: null,
-    servings: 4,
-    totalTimeMinutes: 25,
-  };
-
-  const RECIPE_BACKED_ITEM = {
-    __typename: 'MealTemplateItem',
-    id: 'item-1',
-    dayOffset: 0,
-    mealType: MealType.Dinner,
-    customMealName: null,
-    servings: 2,
-    notes: null,
-    recipe: RECIPE,
-  };
-
-  const CUSTOM_ITEM = {
-    ...RECIPE_BACKED_ITEM,
-    id: 'item-2',
-    customMealName: 'Leftovers',
-    recipe: null,
-  };
-
-  const readItem = (cache: ReturnType<typeof seedCache>, id: string) =>
-    cache.readFragment({
-      id: cache.identify({ __typename: 'MealTemplateItem', id }),
-      fragment: MealTemplateItemFragmentDoc,
-      fragmentName: 'MealTemplateItemFragment',
-      optimistic: true,
+describe('updateTemplate', () => {
+  it('shows the change at once and keeps it while queued, sent at the held version', async () => {
+    landTemplate();
+    const update = recordMock(UpdateMealTemplateDocument, {
+      data: { updateMealTemplate: null },
+      partial: true,
     });
+    const { result } = renderEditor([update.mock]);
 
-  // Queued: no server response arrives, so whatever the local write left is
-  // what the user sees — which is the whole point of the finding.
-  const queuedUpdate = {
-    request: { query: UpdateTemplateItemDocument, variables: () => true },
-    result: { data: { updateTemplateItem: null } },
-    maxUsageCount: Number.POSITIVE_INFINITY,
+    const ok = await settledInAct(() =>
+      result.current.updateTemplate(TEMPLATE_ID, { name: 'Renamed' }),
+    );
+
+    expect(ok).toBe(true);
+    expect(update.fired).toEqual([
+      { input: { id: TEMPLATE_ID, name: 'Renamed', version: 3 } },
+    ]);
+    expect(heldMealTemplate(TEMPLATE_ID)?.name).toBe('Renamed');
+  });
+
+  it('puts the template back and returns false when refused', async () => {
+    landTemplate();
+    const { result } = renderEditor([
+      refused(UpdateMealTemplateDocument, 'updateMealTemplate', 'name'),
+    ]);
+
+    const ok = await settledInAct(() =>
+      result.current.updateTemplate(TEMPLATE_ID, { name: 'Renamed' }),
+    );
+
+    expect(ok).toBe(false);
+    expect(heldMealTemplate(TEMPLATE_ID)?.name).toBe('Weeknight Dinners');
+  });
+
+  it('sends nothing for a template the device does not hold', async () => {
+    const update = recordMock(UpdateMealTemplateDocument, {
+      data: { updateMealTemplate: null },
+      partial: true,
+    });
+    const { result } = renderEditor([update.mock]);
+
+    const ok = await settledInAct(() =>
+      result.current.updateTemplate(TEMPLATE_ID, { name: 'Renamed' }),
+    );
+
+    expect(ok).toBe(false);
+    expect(update.fired).toEqual([]);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('labels.error'),
+      t('mealTemplateBuilder.failedToSave'),
+    );
+  });
+
+  // Another member renamed it since it was read: the feed brings theirs.
+  it('says the rename was not saved when refused at a stale version, and counts the refusal', async () => {
+    landTemplate();
+    const update = recordMock(UpdateMealTemplateDocument, {
+      ...conflict('updateMealTemplate'),
+    });
+    const { result } = renderEditor([update.mock]);
+
+    const ok = await settledInAct(() =>
+      result.current.updateTemplate(TEMPLATE_ID, { name: 'Renamed' }),
+    );
+
+    expect(ok).toBe(false);
+    expect(heldMealTemplate(TEMPLATE_ID)).toMatchObject({
+      name: 'Weeknight Dinners',
+      version: 3,
+    });
+    expect(result.current.latestRead).toBe(1);
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('errors.changedElsewhereTitle'),
+      t('errors.changedElsewhereLatestShown'),
+    );
+  });
+});
+
+describe('addItem', () => {
+  const add = {
+    templateId: TEMPLATE_ID,
+    dayOffset: 2,
+    mealType: MealType.Breakfast,
+    meal: { customMealName: 'Oats' },
+    servings: 1,
   };
 
-  it('clears the recipe when the row becomes a custom meal', async () => {
-    const cache = seedCache([RECIPE, RECIPE_BACKED_ITEM]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [queuedUpdate],
-    });
+  it('lists the meal on the template while its add is queued', async () => {
+    landTemplate();
+    const { result } = renderEditor([
+      queued(CreateMealTemplateItemDocument, 'createMealTemplateItem'),
+    ]);
+
+    const ok = await settledInAct(() => result.current.addItem(add));
+
+    expect(ok).toBe(true);
+    expect(mealIds()).toHaveLength(3);
+  });
+
+  it('takes a refused add back off and returns false', async () => {
+    landTemplate();
+    const { result } = renderEditor([
+      refused(
+        CreateMealTemplateItemDocument,
+        'createMealTemplateItem',
+        'mealType',
+      ),
+    ]);
+
+    const ok = await settledInAct(() => result.current.addItem(add));
+
+    expect(ok).toBe(false);
+    expect(mealIds().sort()).toEqual(['item-1', 'item-2']);
+  });
+});
+
+describe('updateItem maps the @oneOf meal ref onto both fields', () => {
+  const queuedUpdate = () =>
+    queued(UpdateMealTemplateItemDocument, 'updateMealTemplateItem');
+
+  it('clears the recipe when the meal becomes a custom one', async () => {
+    landTemplate();
+    const { result } = renderEditor([queuedUpdate()]);
 
     await settledInAct(() =>
       result.current.updateItem({
@@ -269,22 +287,16 @@ describe('updateItem maps the @oneOf meal ref onto BOTH fields', () => {
       }),
     );
 
-    const item = readItem(cache, 'item-1') as {
-      customMealName: string | null;
-      recipe: unknown;
-    } | null;
-    expect(item?.customMealName).toBe('Leftovers');
-    // The recipe it replaced must not survive, or a consumer preferring
-    // `recipe.name` still shows the old meal.
-    expect(item?.recipe).toBeNull();
+    // The recipe it replaced must not survive, or the meal still reads as it.
+    expect(heldTemplateMeal('item-1')).toMatchObject({
+      customMealName: 'Leftovers',
+      recipe: null,
+    });
   });
 
-  it('sets the recipe when the row becomes recipe-backed', async () => {
-    const cache = seedCache([RECIPE, CUSTOM_ITEM]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [queuedUpdate],
-    });
+  it('sets the recipe when the meal becomes recipe-backed', async () => {
+    landTemplate();
+    const { result } = renderEditor([queuedUpdate()]);
 
     await settledInAct(() =>
       result.current.updateItem({
@@ -293,391 +305,114 @@ describe('updateItem maps the @oneOf meal ref onto BOTH fields', () => {
       }),
     );
 
-    const item = readItem(cache, 'item-2') as {
-      customMealName: string | null;
-      recipe: { id: string; name: string } | null;
-    } | null;
-    expect(item?.customMealName).toBeNull();
-    // Without this the row has neither a name nor a recipe.
-    expect(item?.recipe?.id).toBe('recipe-1');
-    expect(item?.recipe?.name).toBe('Carbonara');
+    expect(heldTemplateMeal('item-2')).toMatchObject({
+      customMealName: null,
+      recipe: { id: 'recipe-1' },
+    });
   });
 
   it('keeps the recipe when an edit omits the meal', async () => {
-    const cache = seedCache([RECIPE, RECIPE_BACKED_ITEM]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [queuedUpdate],
-    });
+    landTemplate();
+    const { result } = renderEditor([queuedUpdate()]);
 
     await settledInAct(() =>
       result.current.updateItem({ id: 'item-1', servings: 5 }),
     );
 
-    const item = readItem(cache, 'item-1') as {
-      servings: number;
-      recipe: { id: string } | null;
-    } | null;
-    expect(item?.servings).toBe(5);
-    expect(item?.recipe?.id).toBe('recipe-1');
+    expect(heldTemplateMeal('item-1')).toMatchObject({
+      servings: 5,
+      recipe: { id: 'recipe-1' },
+    });
   });
 
-  it('reads a picked recipe name from the cache, empty when unseen', () => {
-    const cache = seedCache([RECIPE]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [],
+  it('sends the meal at the version the row holds', async () => {
+    landTemplate();
+    const update = recordMock(UpdateMealTemplateItemDocument, {
+      data: { updateMealTemplateItem: null },
+      partial: true,
     });
-
-    expect(result.current.readRecipeName('recipe-1')).toBe('Carbonara');
-    expect(result.current.readRecipeName('recipe-unknown')).toBe('');
-  });
-});
-
-describe("a row loaded by the editor's own query", () => {
-  const {
-    UpdateTemplateItemDocument,
-    RemoveTemplateItemDocument,
-  } = require('#features/mealPlan/graphql/mealTemplate.generated');
-
-  // `GetMealTemplateForEdit` selects `recipe`, so a row the editor loaded
-  // CARRIES the key — null when the row has none.
-  const EDITOR_LOADED_ITEM = {
-    __typename: 'MealTemplateItem',
-    id: 'item-9',
-    dayOffset: 1,
-    mealType: MealType.Lunch,
-    customMealName: 'Soup',
-    servings: 2,
-    notes: null,
-    recipe: null,
-  };
-
-  const EDIT_VARS = { id: 'tpl-9', itemsFirst: MEALS_PAGE_SIZE };
-
-  /** The cache as opening the template in the editor leaves it. */
-  const loadedInEditor = () => {
-    const cache = makeCache();
-    seedQuery(cache, {
-      query: GetMealTemplateForEditDocument,
-      variables: EDIT_VARS,
-      data: {
-        __typename: 'Query',
-        mealTemplate: {
-          __typename: 'MealTemplate',
-          id: 'tpl-9',
-          name: 'Week',
-          description: null,
-          category: TemplateCategory.Custom,
-          defaultServings: 2,
-          tags: [],
-          updatedAt: '2026-01-01T00:00:00.000Z',
-          itemsConnection: {
-            __typename: 'MealTemplateItemConnection',
-            totalCount: 1,
-            edges: [
-              {
-                __typename: 'MealTemplateItemEdge',
-                node: {
-                  __typename: 'MealTemplateItem',
-                  id: 'item-9',
-                  dayOffset: 1,
-                  mealType: MealType.Lunch,
-                  customMealName: 'Soup',
-                  servings: 2,
-                  notes: null,
-                  recipe: null,
-                },
-              },
-            ],
-            pageInfo: {
-              __typename: 'PageInfo',
-              hasNextPage: false,
-              endCursor: null,
-            },
-          },
-        },
-      },
-    });
-    return cache;
-  };
-
-  /** The template's meals as the editor's query reads them, or null. */
-  const mealsInEditor = (cache: ReturnType<typeof makeCache>) =>
-    cache
-      .readQuery({
-        query: GetMealTemplateForEditDocument,
-        variables: EDIT_VARS,
-        optimistic: true,
-      })
-      ?.mealTemplate?.itemsConnection.edges.map(edge => edge.node.id) ?? null;
-
-  const queued = (document: TypedDocumentNode, field: string) => ({
-    request: { query: document, variables: () => true },
-    result: { data: { [field]: null } },
-    maxUsageCount: Number.POSITIVE_INFINITY,
-  });
-
-  it('applies an offline edit instead of silently doing nothing', async () => {
-    const cache = seedCache([EDITOR_LOADED_ITEM]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [
-        queued(UpdateTemplateItemDocument, 'updateTemplateItem'),
-      ],
-    });
+    const { result } = renderEditor([update.mock]);
 
     await settledInAct(() =>
+      result.current.updateItem({ id: 'item-1', servings: 6 }),
+    );
+
+    expect(update.fired).toEqual([
+      { input: { id: 'item-1', servings: 6, version: 2 } },
+    ]);
+  });
+
+  it('sends no edit of a meal the device does not hold', async () => {
+    const update = recordMock(UpdateMealTemplateItemDocument, {
+      data: { updateMealTemplateItem: null },
+      partial: true,
+    });
+    const { result } = renderEditor([update.mock]);
+
+    const ok = await settledInAct(() =>
       result.current.updateItem({ id: 'item-9', servings: 6 }),
     );
 
-    const item = cache.readFragment<{ servings: number }>({
-      id: 'MealTemplateItem:item-9',
-      fragment:
-        require('#features/mealPlan/graphql/mealPlanFragments.generated')
-          .MealTemplateItemFragmentDoc,
-      fragmentName: 'MealTemplateItemFragment',
-      returnPartialData: true,
-      optimistic: true,
-    });
-
-    expect(item?.servings).toBe(6);
+    expect(ok).toBe(false);
+    expect(update.fired).toEqual([]);
   });
 
-  it('clears a refused recipe pick on a row that had none', async () => {
-    const RECIPE = {
-      __typename: 'Recipe',
-      version: 1,
-      id: 'recipe-1',
-      name: 'Carbonara',
-      imageUrl: null,
-      servings: 4,
-      totalTimeMinutes: 25,
-    };
-    const cache = seedCache([RECIPE, EDITOR_LOADED_ITEM]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [
-        {
-          request: {
-            query: UpdateTemplateItemDocument,
-            variables: () => true,
-          },
-          error: new Error('refused'),
-          maxUsageCount: Number.POSITIVE_INFINITY,
-        },
-      ],
+  // Only the template's own save shows the latest; a meal's edit just says so.
+  it('puts the meal back and says the edit was not saved when refused at a stale version', async () => {
+    landTemplate();
+    const update = recordMock(UpdateMealTemplateItemDocument, {
+      ...conflict('updateMealTemplateItem'),
     });
+    const { result } = renderEditor([update.mock]);
 
-    let saved: boolean | undefined;
-    saved = await settledInAct(() =>
-      result.current.updateItem({
-        id: 'item-9',
-        meal: { recipeId: 'recipe-1' },
-      }),
+    const ok = await settledInAct(() =>
+      result.current.updateItem({ id: 'item-1', servings: 6 }),
     );
-    expect(saved).toBe(false);
 
-    // The row carried `recipe: null`, so the snapshot RECORDS null and the
-    // revert writes it back — the recipe the server refused does not stay.
-    const item = cache.readFragment<{
-      customMealName: string | null;
-      recipe: { id: string } | null;
-    }>({
-      id: 'MealTemplateItem:item-9',
-      fragment:
-        require('#features/mealPlan/graphql/mealPlanFragments.generated')
-          .MealTemplateItemFragmentDoc,
-      fragmentName: 'MealTemplateItemFragment',
-      returnPartialData: true,
-      optimistic: true,
+    expect(ok).toBe(false);
+    expect(heldTemplateMeal('item-1')).toMatchObject({
+      servings: 2,
+      version: 2,
     });
-
-    expect(item?.customMealName).toBe('Soup');
-    expect(item?.recipe ?? null).toBeNull();
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('errors.changedElsewhereTitle'),
+      getVersionConflictMessage(),
+    );
   });
+});
 
-  it('restores the recipe a refused custom-name edit replaced', async () => {
-    // Finding 13's case, and the mirror of the test above. The row IS
-    // recipe-backed; renaming it to a custom name writes `recipe: null`
-    // locally, and a refusal has to put the link back. It can only do that
-    // because the editor's query selects `recipe`, so the snapshot carries it —
-    // while it did not, the revert wrote null over a link it had never read and
-    // there was no next fetch to repair it.
-    const RECIPE = {
-      __typename: 'Recipe',
-      version: 1,
-      id: 'recipe-1',
-      name: 'Carbonara',
-      imageUrl: null,
-      servings: 4,
-      totalTimeMinutes: 25,
-    };
-    const cache = seedCache([
-      RECIPE,
-      {
-        ...EDITOR_LOADED_ITEM,
-        customMealName: null,
-        recipe: { __typename: 'Recipe', version: 1, id: 'recipe-1' },
-      },
+describe('removeItem', () => {
+  it('takes the meal off at once, and keeps it off while queued', async () => {
+    landTemplate();
+    const { result } = renderEditor([
+      queued(DeleteMealTemplateItemDocument, 'deleteMealTemplateItem'),
     ]);
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [
-        {
-          request: {
-            query: UpdateTemplateItemDocument,
-            variables: () => true,
-          },
-          error: new Error('refused'),
-          maxUsageCount: Number.POSITIVE_INFINITY,
-        },
-      ],
-    });
 
-    let saved: boolean | undefined;
-    saved = await settledInAct(() =>
-      result.current.updateItem({
-        id: 'item-9',
-        meal: { customMealName: 'Leftovers' },
-      }),
-    );
-    expect(saved).toBe(false);
+    const ok = await settledInAct(() => result.current.removeItem('item-1'));
 
-    const item = cache.readFragment<{
-      customMealName: string | null;
-      recipe: { id: string } | null;
-    }>({
-      id: 'MealTemplateItem:item-9',
-      fragment:
-        require('#features/mealPlan/graphql/mealPlanFragments.generated')
-          .MealTemplateItemFragmentDoc,
-      fragmentName: 'MealTemplateItemFragment',
-      returnPartialData: true,
-      optimistic: true,
-    });
-
-    expect(item?.customMealName ?? null).toBeNull();
-    expect(item?.recipe?.id).toBe('recipe-1');
+    expect(ok).toBe(true);
+    expect(mealIds()).toEqual(['item-2']);
   });
 
   it('puts a refused removal back', async () => {
-    const cache = loadedInEditor();
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [
-        {
-          request: {
-            query: RemoveTemplateItemDocument,
-            variables: () => true,
-          },
-          error: new Error('refused'),
-          maxUsageCount: Number.POSITIVE_INFINITY,
-        },
-      ],
-    });
+    landTemplate();
+    const { result } = renderEditor([
+      refused(DeleteMealTemplateItemDocument, 'deleteMealTemplateItem', 'id'),
+    ]);
 
-    let removed: boolean | undefined;
-    removed = await settledInAct(() =>
-      result.current.removeItem('item-9', 'tpl-9'),
-    );
+    const ok = await settledInAct(() => result.current.removeItem('item-1'));
 
-    expect(removed).toBe(false);
-    // The row the user can still see must be the row that still exists.
-    const restored = cache.readFragment<{ id: string; servings: number }>({
-      id: 'MealTemplateItem:item-9',
-      fragment:
-        require('#features/mealPlan/graphql/mealPlanFragments.generated')
-          .MealTemplateItemFragmentDoc,
-      fragmentName: 'MealTemplateItemFragment',
-      returnPartialData: true,
-      optimistic: true,
-    });
-    expect(restored?.id).toBe('item-9');
-    expect(restored?.servings).toBe(2);
-    // Back as an edge of the template's meals, complete for the editor.
-    expect(mealsInEditor(cache)).toEqual(['item-9']);
+    expect(ok).toBe(false);
+    expect(mealIds().sort()).toEqual(['item-1', 'item-2']);
   });
+});
 
-  it('takes a removed row off the template at once, and keeps it off while queued', async () => {
-    const cache = loadedInEditor();
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [
-        queued(RemoveTemplateItemDocument, 'removeTemplateItem'),
-      ],
-    });
+describe('readRecipeName', () => {
+  it('reads a picked recipe name from its held row, empty when unseen', () => {
+    landRecipes([recipeRow({ id: 'recipe-1', name: 'Carbonara' })]);
+    const { result } = renderEditor();
 
-    let removed: boolean | undefined;
-    await settledInAct(async () => {
-      const pending = result.current.removeItem('item-9', 'tpl-9');
-      // Local-first: gone before the request settles.
-      expect(mealsInEditor(cache)).toEqual([]);
-      removed = await pending;
-    });
-
-    expect(removed).toBe(true);
-    expect(mealsInEditor(cache)).toEqual([]);
-    expect(cache.extract(true)['MealTemplateItem:item-9']).toBeUndefined();
-  });
-
-  it('lists an added row on the loaded template while its add is queued', async () => {
-    const cache = loadedInEditor();
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [
-        {
-          request: { query: AddTemplateItemDocument, variables: () => true },
-          result: { data: { addTemplateItem: null } }, // queued
-          maxUsageCount: Number.POSITIVE_INFINITY,
-        },
-      ],
-    });
-
-    let added: boolean | undefined;
-    added = await settledInAct(() =>
-      result.current.addItem({
-        templateId: 'tpl-9',
-        dayOffset: 2,
-        mealType: MealType.Dinner,
-        meal: { customMealName: 'Stew' },
-      }),
-    );
-
-    expect(added).toBe(true);
-    // Appended as an edge, and the editor's read of the template stays whole.
-    const meals = mealsInEditor(cache);
-    expect(meals).toHaveLength(2);
-    expect(meals?.[0]).toBe('item-9');
-    expect(
-      cache.extract(true)[`MealTemplateItem:${meals?.[1] ?? ''}`],
-    ).toMatchObject({ dayOffset: 2, customMealName: 'Stew' });
-  });
-
-  it('takes a refused add back off the loaded template', async () => {
-    const cache = loadedInEditor();
-    const { result } = renderHookWithApollo(() => useMealTemplateEditor(), {
-      cache,
-      operationMocks: [
-        {
-          request: { query: AddTemplateItemDocument, variables: () => true },
-          error: new Error('refused'),
-          maxUsageCount: Number.POSITIVE_INFINITY,
-        },
-      ],
-    });
-
-    let added: boolean | undefined;
-    added = await settledInAct(() =>
-      result.current.addItem({
-        templateId: 'tpl-9',
-        dayOffset: 2,
-        mealType: MealType.Dinner,
-        meal: { customMealName: 'Stew' },
-      }),
-    );
-
-    expect(added).toBe(false);
-    expect(mealsInEditor(cache)).toEqual(['item-9']);
+    expect(result.current.readRecipeName('recipe-1')).toBe('Carbonara');
+    expect(result.current.readRecipeName('recipe-unknown')).toBe('');
   });
 });

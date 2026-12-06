@@ -3,31 +3,27 @@
  * update replays as itself at the version it holds.
  */
 
-import { useApolloClient } from '@apollo/client/react';
+import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { heldRow } from '#replica/useRow';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import {
-  UseUpdatePantryItemQuantity_RowFragmentDoc,
-  type UseUpdatePantryItemQuantity_RowFragment,
-} from './useUpdatePantryItemQuantity.generated';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { logger } from '#utils/environment';
 import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
-import type { writeHeldStock } from '#entities/pantryItem/stock';
+import type { PantryItemFields } from '#entities/pantryItem/pantryRows.generated';
 import type { SetStockInputs } from '#features/pantry/offline/localWrites';
-import { todayKey } from '#utils/dateUtils';
 import { statedAmount } from '#utils/formatQuantity';
 import { updatePantryItemQuantityWrite } from '#features/pantry/offline/localWrites';
-
-interface UseUpdatePantryItemQuantityOptions {
-  refetch?: () => void;
-}
+import { feedEngine } from '#apollo/feed/feedEngine';
 
 /** A unit as the stack's shown amount holds it, whole from the cache. */
 export type StatedUnit = NonNullable<
-  Parameters<typeof writeHeldStock>[3]
->['unit'] & { conversionFactor: number; displayAsFraction: boolean };
+  PantryItemFields['displayAmount']
+>['unit'] & {
+  conversionFactor: number;
+  displayAsFraction: boolean;
+};
 
 interface UpdateQuantityParams {
   itemId: string;
@@ -37,15 +33,14 @@ interface UpdateQuantityParams {
   statedIn?: StatedUnit | null;
 }
 
-export function useUpdatePantryItemQuantity({
-  refetch,
-}: UseUpdatePantryItemQuantityOptions) {
+export function useUpdatePantryItemQuantity() {
   const { t } = useTranslation();
-  const client = useApolloClient();
 
   const setQuantity = useLocalWrite(updatePantryItemQuantityWrite, {
     fallback: t('errors.updateItemFailed'),
-    onConflictRefresh: refetch,
+    onConflictRefresh: () => {
+      feedEngine.catchUp();
+    },
   });
 
   /**
@@ -59,17 +54,7 @@ export function useUpdatePantryItemQuantity({
     quantityValue,
     statedIn,
   }: UpdateQuantityParams): Promise<boolean> => {
-    const cacheId = client.cache.identify({
-      __typename: 'PantryItem',
-      id: itemId,
-    });
-    const currentItem =
-      client.cache.readFragment<UseUpdatePantryItemQuantity_RowFragment>({
-        id: cacheId,
-        fragment: UseUpdatePantryItemQuantity_RowFragmentDoc,
-        fragmentName: 'useUpdatePantryItemQuantity_row',
-        optimistic: true,
-      });
+    const currentItem = heldRow(PANTRY_ITEM_TABLE, itemId);
 
     if (!currentItem) {
       logger.warn('Item not found, cannot update quantity:', itemId);
@@ -107,9 +92,8 @@ export function useUpdatePantryItemQuantity({
     };
     const settled = await setQuantity.send(
       {
-        today: todayKey(),
         input: {
-          pantryItemId: itemId,
+          id: itemId,
           // Separators normalized, fraction preserved: the server parses
           // this string itself and rejects a comma decimal outright.
           quantity: normalizeNumericTextForApi(quantityText),

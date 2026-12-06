@@ -1,16 +1,12 @@
 'use no memo';
 
-import { todayKey } from '#utils/dateUtils';
 import React from 'react';
-import { gql, type InMemoryCache } from '@apollo/client';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
   type MockDataFor,
   recordMock,
   renderWithApollo,
-  seedFragment,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { settledInAct } from '#/test-utils/settledInAct';
@@ -20,29 +16,23 @@ import { useStore } from '#store';
 import {
   CreatePantryDocument,
   DeletePantryDocument,
-  GetPantryDocument,
   MarkPantryAsDefaultDocument,
   UpdatePantryDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
-  pantryData,
+  landPantry,
   type PantryFixture,
-} from '../../../../../__tests__/helpers/fixtures/pantryFixtures';
+} from '#/test-utils/fixtures/pantryFixtures';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { PANTRY_TABLE } from '#entities/pantryItem/pantryRows.generated';
+import { heldReplica } from '#replica/heldReplica';
+import { decodeRow } from '#replica/rowTables';
 import { alertService } from '#services/alertService';
-import { errorService } from '#services/errorService';
-import { subscriptionService } from '#services/subscriptions/SubscriptionService';
 import { Text as AppText } from '#components/atoms/Text';
-import {
-  HomePantries_HomeFragmentDoc,
-  type HomePantries_HomeFragment,
-} from '#features/home/utils/homePantries.generated';
-import type { Unmasked } from '@apollo/client/masking';
 import { PantrySettings } from '../PantrySettings';
-
-type HomeEdge =
-  Unmasked<HomePantries_HomeFragment>['pantriesConnection']['edges'][number];
 
 // The day stays fixed: the hook's midnight timer re-arms itself.
 jest.mock('#hooks/app/useToday', () => ({
@@ -50,25 +40,11 @@ jest.mock('#hooks/app/useToday', () => ({
 }));
 jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#services/errorService');
-jest.mock('#services/subscriptions/SubscriptionService', () => ({
-  subscriptionService: {
-    registerParentDeletion: jest.fn(),
-    unregisterParentDeletion: jest.fn(),
-  },
-}));
 jest.mock('#features/pantry/hooks/usePantryPermissions');
 
 const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
-
-const PANTRY = gql`
-  fragment PantrySettingsTestPantry on Pantry {
-    name
-    description
-    isDefault
-  }
-`;
 
 const ALL_PERMISSIONS = {
   canAddItems: true,
@@ -91,81 +67,48 @@ const creating = { params: undefined };
 
 let log = operationLog();
 
-/** The home's pantries, as the app reads them. */
-function seedHome(cache: InMemoryCache, pantryIds: string[]) {
-  seedFragment(cache, {
-    fragment: HomePantries_HomeFragmentDoc,
-    data: {
-      __typename: 'Home',
-      id: 'h1',
-      pantriesConnection: {
-        __typename: 'PantryConnection',
-        edges: pantryIds.map(
-          (id): HomeEdge => ({
-            __typename: 'PantryEdge',
-            node: { __typename: 'Pantry', id, isDefault: false },
-          }),
-        ),
-      },
-    },
-  });
+holdListsInReplica();
+
+/** The home's pantries, as the device holds them now. */
+const homePantries = () =>
+  (
+    heldReplica()?.read(
+      `SELECT id FROM ${PANTRY_TABLE.name} WHERE homeId = ? ORDER BY id`,
+      ['h1'],
+    ) ?? []
+  ).map(({ id }) => String(id));
+
+/** A pantry's row as the device shows it now. */
+function pantryRow(id: string) {
+  const [row] =
+    heldReplica()?.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE id = ?`, [
+      id,
+    ]) ?? [];
+  return row ? decodeRow(PANTRY_TABLE, row) : null;
 }
 
-const homePantries = (cache: InMemoryCache) =>
-  cache
-    .readFragment({
-      id: 'Home:h1',
-      fragment: HomePantries_HomeFragmentDoc,
-      optimistic: true,
-    })
-    ?.pantriesConnection.edges.map(({ node }) => node.id);
-
-const pantryRow = (cache: InMemoryCache, id: string) =>
-  cache.readFragment<{
-    name: string;
-    description: string | null;
-    isDefault: boolean;
-  }>({ id: `Pantry:${id}`, fragment: PANTRY, optimistic: true });
-
-/** The edit screen over a seeded pantry, its read answered as the cache holds it. */
-async function renderEditing(
+/** The edit screen over a pantry the device holds. */
+function renderEditing(
   pantry: PantryFixture = kitchen,
   answers: ReturnType<typeof recordMock>[] = [],
 ) {
-  const cache = makeCache();
-  seedQuery(cache, {
-    query: GetPantryDocument,
-    variables: {
-      id: pantry.id,
-      itemsFirst: 25,
-      storageLocationsFirst: 15,
-      today: todayKey(),
-    },
-    data: pantryData(pantry),
-  });
-  seedHome(cache, [pantry.id]);
+  holdHomes([{ id: 'h1', name: 'Home', pantries: [pantry.id] }]);
+  landPantry(pantry);
   renderWithApollo(<PantrySettings route={editing} />, {
-    cache,
+    cache: makeCache(),
     links: [log.link],
-    operationMocks: [
-      recordMock(GetPantryDocument, { data: pantryData(pantry) }).mock,
-      ...answers.map(answer => answer.mock),
-    ],
+    operationMocks: answers.map(answer => answer.mock),
   });
-  await log.landed(GetPantryDocument);
-  return cache;
 }
 
 /** The create screen, over a home that has no pantry yet. */
 function renderCreating(answers: ReturnType<typeof recordMock>[] = []) {
-  const cache = makeCache();
-  seedHome(cache, []);
+  holdHomes([{ id: 'h1', name: 'Home' }]);
   renderWithApollo(<PantrySettings route={creating} />, {
-    cache,
+    cache: makeCache(),
     links: [log.link],
     operationMocks: answers.map(answer => answer.mock),
   });
-  return cache;
 }
 
 /** Resolves with the next pantry the store selects. */
@@ -196,7 +139,7 @@ beforeEach(() => {
 
 describe('editing a pantry', () => {
   it('shows its settings, item count and danger zone', async () => {
-    await renderEditing();
+    renderEditing();
 
     expect(screen.getByText('Pantry Settings')).toBeTruthy();
     expect(screen.getByDisplayValue('Kitchen Pantry')).toBeTruthy();
@@ -212,14 +155,14 @@ describe('editing a pantry', () => {
       .mocked(usePantryPermissions)
       .mockReturnValue({ ...ALL_PERMISSIONS, canDeletePantry: false });
 
-    await renderEditing();
+    renderEditing();
 
     expect(screen.queryByText('Danger Zone')).toBeNull();
   });
 
   // The accent says there is something to save; with nothing, Save still saves.
   it('reads Save in plain text until the name or description changes', async () => {
-    await renderEditing();
+    renderEditing();
     const saveTone = () =>
       screen
         .UNSAFE_getAllByType(AppText)
@@ -236,7 +179,7 @@ describe('editing a pantry', () => {
 
   it('shows the name trimmed while it saves', async () => {
     const update = recordMock(UpdatePantryDocument, { held: true });
-    const cache = await renderEditing(kitchen, [update]);
+    renderEditing(kitchen, [update]);
 
     fireEvent.changeText(
       screen.getByDisplayValue('Kitchen Pantry'),
@@ -245,14 +188,14 @@ describe('editing a pantry', () => {
     fireEvent.press(screen.getByText('Save'));
     await log.requested(UpdatePantryDocument);
 
-    expect(pantryRow(cache, 'p1')).toMatchObject({
+    expect(pantryRow('p1')).toMatchObject({
       name: 'Garage',
       description: 'Main pantry',
     });
   });
 
   it('refuses an empty name on the field', async () => {
-    await renderEditing({ ...kitchen, name: '' });
+    renderEditing({ ...kitchen, name: '' });
 
     await settledInAct(() => fireEvent.press(screen.getByText('Save')));
 
@@ -271,7 +214,7 @@ describe('editing a pantry', () => {
         },
       },
     });
-    await renderEditing(kitchen, [markDefault]);
+    renderEditing(kitchen, [markDefault]);
     const isOn = () => screen.getByLabelText('Default Pantry').props.value;
 
     fireEvent(screen.getByLabelText('Default Pantry'), 'valueChange', true);
@@ -283,23 +226,9 @@ describe('editing a pantry', () => {
     expect(isOn()).toBe(false);
   });
 
-  it('reports a pantry that fails to load', async () => {
-    renderWithApollo(<PantrySettings route={editing} />, {
-      cache: makeCache(),
-      links: [log.link],
-      operationMocks: [
-        recordMock(GetPantryDocument, { error: new Error('offline') }).mock,
-      ],
-    });
-    await log.landed(GetPantryDocument);
-
-    expect(errorService.reportError).toHaveBeenCalled();
-    expect(alertService.alert).toHaveBeenCalled();
-  });
-
   describe('deleting it', () => {
     it('asks first, naming the pantry', async () => {
-      await renderEditing();
+      renderEditing();
 
       fireEvent.press(screen.getByText('Delete Pantry'));
 
@@ -320,7 +249,7 @@ describe('editing a pantry', () => {
           },
         },
       });
-      const cache = await renderEditing(kitchen, [remove]);
+      renderEditing(kitchen, [remove]);
 
       fireEvent.press(screen.getByText('Delete Pantry'));
       act(() => {
@@ -328,10 +257,7 @@ describe('editing a pantry', () => {
       });
       await log.requested(DeletePantryDocument);
 
-      expect(subscriptionService.registerParentDeletion).toHaveBeenCalledWith(
-        'p1',
-      );
-      expect(homePantries(cache)).toEqual([]);
+      expect(homePantries()).toEqual([]);
 
       remove.release();
       await log.landed(DeletePantryDocument);
@@ -365,7 +291,7 @@ describe('creating a pantry', () => {
         },
       }),
     });
-    const cache = renderCreating([create]);
+    renderCreating([create]);
 
     fireEvent.changeText(
       screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen Pantry)'),
@@ -375,9 +301,9 @@ describe('creating a pantry', () => {
     fireEvent.press(screen.getByText('Create'));
     await log.requested(CreatePantryDocument);
 
-    const [created] = homePantries(cache) ?? [];
+    const [created] = homePantries();
     expect(created).toBeDefined();
-    expect(pantryRow(cache, created ?? '')).toMatchObject({
+    expect(pantryRow(created ?? '')).toMatchObject({
       name: 'Garage',
       description: 'User created pantry',
       isDefault: true,

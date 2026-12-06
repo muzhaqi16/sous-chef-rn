@@ -1,6 +1,6 @@
 import { useTranslation } from '#i18n';
 import { useMutation } from '@apollo/client/react';
-import { MarkItemForReviewDocument } from '#operations/item/item.generated';
+import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { toastService } from '#services/toastService';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#utils/errors/mutationPayload';
@@ -15,7 +15,7 @@ import { ErrorCode } from '#graphql/generated/schemaTypes';
  */
 export function useReportItem() {
   const { t } = useTranslation();
-  const [markForReview, { loading }] = useMutation(MarkItemForReviewDocument);
+  const [createReport, { loading }] = useMutation(CreateItemReportDocument);
 
   /** `imageId`: the approved photo the report is about, when it is one. */
   const reportItem = async (
@@ -25,11 +25,11 @@ export function useReportItem() {
   ): Promise<boolean> => {
     const settled = await settleMutation(
       () =>
-        markForReview({
+        createReport({
           variables: { input: { itemId, reason: reason.trim(), imageId } },
         }),
       {
-        document: MarkItemForReviewDocument,
+        document: CreateItemReportDocument,
         fallback: t('reportItem.failedBody'),
         title: t('labels.couldnTSendThat'),
         copy: {

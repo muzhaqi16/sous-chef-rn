@@ -2,9 +2,20 @@ import {
   UnitType,
   type MeasurementProfileInput,
   type PackageSizeInput,
+  type Scalars,
   type StockAmountInput,
 } from '#graphql/generated/schemaTypes';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
+import { parseStoredQuantityText } from '#utils/formatQuantity';
+
+/**
+ * A quantity as an input states it: a number, or text such as "1 1/2", read
+ * as the API reads it. Null for text that reads as no number.
+ */
+export const flexibleQuantityValue = (
+  quantity: Scalars['FlexibleQuantity']['input'],
+): number | null =>
+  typeof quantity === 'number' ? quantity : parseStoredQuantityText(quantity);
 
 interface StockAmountOptions {
   /** Records `quantity` as that many whole packages, not an amount in a unit. */
@@ -167,8 +178,10 @@ export function boughtAmountOf(
  * sizes packages of a weighed stack (`packagesNeedSizing`), so their row shows
  * the count, never the line's requested amount as if it were the weight.
  */
-export function localQuantity(amount: StockAmountInput): number {
-  return amount.measured ? amount.measured.quantity : amount.packages.count;
+export function localQuantity(amount: StockAmountInput): number | null {
+  return amount.measured
+    ? flexibleQuantityValue(amount.measured.quantity)
+    : amount.packages.count;
 }
 
 /**

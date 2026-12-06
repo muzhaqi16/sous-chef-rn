@@ -17,7 +17,7 @@ import { FormInput } from '#components/atoms/FormInput';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { EditableCounter } from '#components/molecules/EditableCounter';
 import { useMealTemplate } from '#features/mealPlan/hooks/useMealTemplate';
-import type { MealTemplateDisplayFragment } from '#features/mealPlan/graphql/mealPlanFragments.generated';
+import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { alertService } from '#services/alertService';
@@ -35,10 +35,12 @@ import {
   type PlanFromTemplateFormValues,
 } from './templatePreviewFormConfig';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
+import { templateSpan } from '#features/mealPlan/utils/templateSpan';
+import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 interface TemplatePreviewSheetProps {
   visible: boolean;
-  template: MealTemplateDisplayFragment | null;
+  template: MealTemplateRow | null;
   onClose: () => void;
   onConfirm: (config: {
     templateId: string;
@@ -122,7 +124,7 @@ const DuplicateTemplateForm: React.FC<DuplicateTemplateFormProps> = ({
 type TemplatePreviewContentProps = Omit<
   TemplatePreviewSheetProps,
   'visible' | 'template' | 'duplicating'
-> & { template: MealTemplateDisplayFragment; duplicating: boolean };
+> & { template: MealTemplateRow; duplicating: boolean };
 
 /** One opening: the template's days, the plan made from it, and its actions. */
 const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
@@ -136,13 +138,13 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
   duplicating,
 }) => {
   const { t } = useTranslation();
+  const homeName = useHeldHome(template.homeId ?? null)?.name;
 
-  const { groupedByDay, loading, error, hasResult, refetch } = useMealTemplate(
+  const { groupedByDay, loading, hasResult, refetch } = useMealTemplate(
     template.id,
   );
   const previewState = useDataState({
     loading,
-    error,
     hasResult,
     isEmpty: groupedByDay.length === 0,
   });
@@ -227,10 +229,10 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
         <View style={styles.metaRow}>
           <Text role="caption" tone="tertiary">
             {t('templatePreview.metaLine', {
-              days: template.durationDays,
+              days: templateSpan(template.durationDays, groupedByDay),
               servings: template.defaultServings,
             })}
-            {template.home?.name ? ` · ${template.home.name}` : ''}
+            {homeName ? ` · ${homeName}` : ''}
           </Text>
           <Text role="label" tone="primary">
             {t(TEMPLATE_CATEGORY_LABEL_KEYS[template.category])}
@@ -315,7 +317,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
                       style={styles.mealName}
                       numberOfLines={1}
                     >
-                      {item.recipe?.name ??
+                      {item.recipeName ??
                         item.customMealName ??
                         t('mealPlanItem.recipeUnavailable')}
                     </Text>

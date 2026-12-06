@@ -1,29 +1,15 @@
 'use no memo';
 
 import { act } from '@testing-library/react-native';
-import { gql } from '@apollo/client';
 import {
   recordMock,
   renderHookWithApollo,
-  seedCache,
   type MockDataFor,
 } from '#/test-utils/apolloMockProvider';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { useMovePantryItem } from '#features/pantry/hooks/mutations/useMovePantryItem';
 import { alertService } from '#services/alertService';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
-
-// The payload carries the whole stack, so the cache settles from it: these
-// read the stack back.
-const STACK_ITEM = gql`
-  fragment MovePantryItemTest_pantryItem on PantryItem {
-    id
-    itemId
-    item {
-      id
-    }
-  }
-`;
 
 type Result = MockDataFor<
   typeof ChangePantryItemItemDocument
@@ -32,12 +18,7 @@ type Result = MockDataFor<
 const moved = (receiptCorrectionRecorded: boolean): Result => ({
   __typename: 'ChangePantryItemItemPayload',
   receiptCorrectionRecorded,
-  pantryItem: {
-    __typename: 'PantryItem',
-    id: 'stack-1',
-    itemId: 'produce-bananas',
-    item: { __typename: 'Item', id: 'produce-bananas' },
-  },
+  pantryItem: { __typename: 'PantryItem', id: 'stack-1' },
 });
 
 const STACK = { id: 'stack-1', version: 4 };
@@ -46,12 +27,10 @@ const render = (result: Result) => {
   const move = recordMock(ChangePantryItemItemDocument, {
     data: { changePantryItemItem: result },
   });
-  const cache = seedCache([]);
   const hook = renderHookWithApollo(() => useMovePantryItem(), {
-    cache,
     operationMocks: [move.mock],
   });
-  return { ...hook, cache, fired: move.fired };
+  return { ...hook, fired: move.fired };
 };
 
 const moveTo = async (
@@ -75,7 +54,7 @@ beforeEach(() => {
 
 describe('useMovePantryItem', () => {
   it('moves the stack, sending the version it was read at', async () => {
-    const { result, cache, fired } = render(moved(false));
+    const { result, fired } = render(moved(false));
 
     const outcome = await moveTo(result);
 
@@ -86,18 +65,12 @@ describe('useMovePantryItem', () => {
     expect(fired).toEqual([
       expect.objectContaining({
         input: {
-          pantryItemId: 'stack-1',
+          id: 'stack-1',
           itemId: 'produce-bananas',
           version: 4,
         },
       }),
     ]);
-    expect(
-      cache.readFragment<{ itemId: string }>({
-        id: 'PantryItem:stack-1',
-        fragment: STACK_ITEM,
-      })?.itemId,
-    ).toBe('produce-bananas');
   });
 
   it('says when the next receipts will read the lines as the new item', async () => {

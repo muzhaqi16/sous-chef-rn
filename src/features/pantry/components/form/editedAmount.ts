@@ -1,7 +1,7 @@
-import type { PantryItemForm_PantryItemFragment } from './PantryItemForm.generated';
+import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
 
 type Stack = Pick<
-  PantryItemForm_PantryItemFragment,
+  PantryItemRow,
   'quantity' | 'unit' | 'displayAmount' | 'displayUnit'
 >;
 

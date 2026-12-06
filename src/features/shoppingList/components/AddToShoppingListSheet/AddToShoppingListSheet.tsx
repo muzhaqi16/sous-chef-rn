@@ -40,12 +40,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
   onItemAdded,
 }) => {
   const { t } = useTranslation();
-  const { addItem, removeSuggestion, restoreSuggestion } = useAddToShoppingList(
-    {
-      shoppingListId,
-      suggestionsLimit: SHOPPING_SUGGESTIONS_LIMIT,
-    },
-  );
+  const { addItem } = useAddToShoppingList({ shoppingListId });
   const showImages = useShowShoppingListImages();
   const guide = useFirstShopTourContext()?.guide;
 
@@ -66,9 +61,6 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
   // Dismiss a junk/unwanted suggestion from the SHOPPING surface.
   const { dismissSuggestion } = useSuggestionDismissal(
     SuggestionSurface.Shopping,
-    shoppingListId
-      ? { __typename: 'ShoppingList', id: shoppingListId }
-      : undefined,
   );
 
   // Items whose add is in flight: a second tap on the same one is dropped, a
@@ -99,7 +91,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
   }) => {
     if (!shoppingListId || pendingItemIds.current.has(item.itemId)) return;
     pendingItemIds.current.add(item.itemId);
-    const removal = removeSuggestion(item.itemId);
+    suggestionsResult.takeOut(item.itemId);
     toastService.success(
       t(shoppingListSheetConfig.quickAdd.toastMessageKey, { name: item.name }),
     );
@@ -112,10 +104,11 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
     pendingItemIds.current.delete(item.itemId);
     if (outcome === 'reverted') {
       // Put the tile back and correct the toast that already fired.
-      restoreSuggestion(removal);
+      suggestionsResult.putBack(item.itemId);
       toastService.error(t('errors.addItemFailedRetry'));
       return;
     }
+    suggestionsResult.settle(item.itemId);
     onItemAdded?.();
   };
 

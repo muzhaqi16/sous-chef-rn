@@ -4,7 +4,6 @@ import {
   filterMealPlans,
   isPlanActiveOn,
   resolveCurrentMealPlan,
-  toMealPlanServerFilters,
 } from '../mealPlanFilters';
 
 const TODAY = '2026-03-10';
@@ -135,50 +134,6 @@ describe('filterMealPlans', () => {
       TODAY,
     );
     expect(result.map(p => p.name)).toEqual(['Weekly Groceries']);
-  });
-});
-
-describe('toMealPlanServerFilters', () => {
-  it('sends nothing when no filter is set, whitespace search included', () => {
-    expect(
-      toMealPlanServerFilters(EMPTY_MEAL_PLAN_FILTERS, TODAY),
-    ).toBeUndefined();
-    expect(
-      toMealPlanServerFilters(
-        { ...EMPTY_MEAL_PLAN_FILTERS, search: '  ' },
-        TODAY,
-      ),
-    ).toBeUndefined();
-  });
-
-  it('names only the filters that are set, search trimmed', () => {
-    expect(
-      toMealPlanServerFilters(
-        { search: ' soup ', activeOnly: true, planType: null },
-        TODAY,
-      ),
-    ).toEqual({ search: 'soup', isActive: true, today: TODAY });
-    expect(
-      toMealPlanServerFilters(
-        { ...EMPTY_MEAL_PLAN_FILTERS, planType: MealPlanType.Monthly },
-        TODAY,
-      ),
-    ).toEqual({ planType: MealPlanType.Monthly });
-  });
-
-  it('states the device day beside isActive, and only there', () => {
-    expect(
-      toMealPlanServerFilters(
-        { ...EMPTY_MEAL_PLAN_FILTERS, activeOnly: true },
-        '2026-12-31',
-      ),
-    ).toEqual({ isActive: true, today: '2026-12-31' });
-    expect(
-      toMealPlanServerFilters(
-        { ...EMPTY_MEAL_PLAN_FILTERS, search: 'soup' },
-        '2026-12-31',
-      ),
-    ).toEqual({ search: 'soup' });
   });
 });
 

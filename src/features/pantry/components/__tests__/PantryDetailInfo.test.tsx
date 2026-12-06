@@ -3,13 +3,16 @@ import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithApollo as render } from '#/test-utils/apolloMockProvider';
 import { PantryDetailInfo } from '../PantryDetailInfo';
-import type { PantryDetailInfo_PantryItemFragment } from '../PantryDetailInfo.generated';
 import {
   AcquisitionMethod,
   ItemCondition,
+  StorageType,
+  UnitType,
 } from '#graphql/generated/schemaTypes';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { money } from '#/test-utils/fixtures/money';
+import type { Money } from '#domain/money';
 
 jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
   useBudgetAndPricesEnabled: jest.fn(() => true),
@@ -17,47 +20,36 @@ jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
 
 jest.mock('#features/pantry/hooks/usePantryItemTransformation', () => ({
   ...jest.requireActual('#features/pantry/hooks/usePantryItemTransformation'),
-  // Honours the currency it is given: a double that always prints `$` makes
+  // Honours the amount's own currency: a double that always prints `$` makes
   // the denomination invisible to every assertion.
-  formatCostOrNull: jest.fn(
-    (a: number | null | undefined, currency?: string) => {
-      if (a == null || a <= 0) return null;
-      const symbol = currency === 'EUR' ? '€' : '$';
-      return `${symbol}${a.toFixed(2)}`;
-    },
-  ),
+  formatCostOrNull: jest.fn((cost: Money | null | undefined) => {
+    if (cost == null || cost.amount <= 0) return null;
+    const symbol = cost.currencyCode === 'EUR' ? '€' : '$';
+    return `${symbol}${cost.amount.toFixed(2)}`;
+  }),
   formatDate: jest.fn((d: string | null | undefined) => {
     if (!d) return null;
     return 'Jan 1, 2024';
   }),
 }));
 
-// Typed against the component's own generated fragment — only the fields the
-// fragment actually selects, with the real enum/nullability shapes. (`condition`
-// and `acquisitionMethod` are non-null enums; `tags` is a non-null array; nested
-// entities carry `__typename` + `id`.)
-const baseItem: PantryDetailInfo_PantryItemFragment = {
-  __typename: 'PantryItem',
-  version: 1,
-  id: 'pi1',
+// Typed against the row fields the component reads, with the real
+// enum/nullability shapes.
+type Item = React.ComponentProps<typeof PantryDetailInfo>['item'];
+
+const baseItem: Item = {
   quantity: 2,
   heldQuantity: 2,
-  displayAmount: {
-    __typename: 'DisplayAmount',
-    quantity: 2,
-    localizedSymbol: 'L',
-    fraction: null,
-    unit: asAbbreviation({ __typename: 'Unit', id: 'u1', symbol: 'L' }),
-  },
-  costCurrency: null,
   unit: asAbbreviation({
     __typename: 'Unit',
     id: 'u1',
     name: 'liters',
     symbol: 'L',
+    type: UnitType.Volume,
+    displayAsFraction: false,
+    commonFractions: null,
   }),
   storageLocation: null,
-  brand: null,
   store: null,
   condition: ItemCondition.Good,
   acquisitionMethod: AcquisitionMethod.Purchased,
@@ -72,15 +64,12 @@ const baseItem: PantryDetailInfo_PantryItemFragment = {
   createdAt: '2024-01-01',
 };
 
-/** A stack holding `held`, shown in the unit it counts in. */
-const holding = (held: number) => ({
-  heldQuantity: held,
-  displayAmount: { ...baseItem.displayAmount, quantity: held },
-});
+/** A stack holding `held`. */
+const holding = (held: number) => ({ heldQuantity: held });
 
 describe('PantryDetailInfo', () => {
   const defaultProps = {
-    itemRef: baseItem,
+    item: baseItem,
     brandName: null as string | null,
     quantityText: '2 L',
     netWeightText: null as string | null,
@@ -99,19 +88,19 @@ describe('PantryDetailInfo', () => {
     render(
       <PantryDetailInfo
         {...defaultProps}
-        itemRef={{
+        item={{
           ...baseItem,
           quantity: 5,
-          costPerUnit: 0.59,
-          totalCost: 2.95,
+          costPerUnit: money(0.59),
+          totalCost: money(2.95),
           purchase: {
             __typename: 'Purchase',
             version: 1,
             id: 'pu1',
             purchaseDate: '2026-08-30T00:00:00Z',
-            unitPrice: 0.59,
-            totalPrice: 2.95,
-            currency: { __typename: 'Currency', id: 'cur-usd', code: 'USD' },
+            quantity: 5,
+            unitPrice: money(0.59),
+            totalPrice: money(2.95),
           },
         }}
       />,
@@ -136,14 +125,17 @@ describe('PantryDetailInfo', () => {
       render(
         <PantryDetailInfo
           {...defaultProps}
-          itemRef={{ ...baseItem, costPerUnit: 0.74, totalCost: 5.95 }}
+          item={{
+            ...baseItem,
+            costPerUnit: money(0.74),
+            totalCost: money(5.95),
+          }}
           pricing={{
             isAveraged: true,
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: 3,
-              currency: { __typename: 'Currency', id: 'usd', code: 'USD' },
+              totalCost: money(3),
             },
           }}
         />,
@@ -162,18 +154,18 @@ describe('PantryDetailInfo', () => {
       render(
         <PantryDetailInfo
           {...defaultProps}
-          itemRef={{
+          item={{
             ...baseItem,
-            costPerUnit: 0.59,
-            totalCost: 2.95,
+            costPerUnit: money(0.59),
+            totalCost: money(2.95),
             purchase: {
               __typename: 'Purchase',
               version: 1,
               id: 'pu1',
               purchaseDate: '2026-08-30T00:00:00Z',
-              unitPrice: 0.59,
-              totalPrice: 2.95,
-              currency: { __typename: 'Currency', id: 'cur-usd', code: 'USD' },
+              quantity: 5,
+              unitPrice: money(0.59),
+              totalPrice: money(2.95),
             },
           }}
         />,
@@ -211,7 +203,7 @@ describe('PantryDetailInfo', () => {
     render(
       <PantryDetailInfo
         {...defaultProps}
-        itemRef={{ ...baseItem, quantity: 2, ...holding(1.25) }}
+        item={{ ...baseItem, quantity: 2, ...holding(1.25) }}
       />,
     );
     expect(screen.getByText('Packages')).toBeTruthy();
@@ -254,26 +246,27 @@ describe('PantryDetailInfo', () => {
   });
 
   it('renders Storage row when storageLocation is set', () => {
-    const item: PantryDetailInfo_PantryItemFragment = {
+    const item: Item = {
       ...baseItem,
       storageLocation: {
         __typename: 'StorageLocation',
         version: 1,
         id: 'sl1',
         name: 'Top shelf',
+        type: StorageType.PantryShelf,
       },
     };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Storage')).toBeTruthy();
     expect(screen.getByText('Top shelf')).toBeTruthy();
   });
 
   it('renders Store row when store name exists', () => {
-    const item: PantryDetailInfo_PantryItemFragment = {
+    const item: Item = {
       ...baseItem,
       store: { __typename: 'Store', id: 'st1', name: 'Whole Foods' },
     };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Store')).toBeTruthy();
     expect(screen.getByText('Whole Foods')).toBeTruthy();
   });
@@ -285,14 +278,14 @@ describe('PantryDetailInfo', () => {
 
   it('renders Condition row with error styling for SPOILED', () => {
     const item = { ...baseItem, condition: ItemCondition.Spoiled };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Condition')).toBeTruthy();
     expect(screen.getByText('Spoiled')).toBeTruthy();
   });
 
   it('renders Condition row for EXPIRED', () => {
     const item = { ...baseItem, condition: ItemCondition.Expired };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Condition')).toBeTruthy();
     expect(screen.getByText('Expired')).toBeTruthy();
   });
@@ -302,7 +295,7 @@ describe('PantryDetailInfo', () => {
       ...baseItem,
       acquisitionMethod: AcquisitionMethod.ShoppingList,
     };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Acquired')).toBeTruthy();
     expect(screen.getByText('Shopping list')).toBeTruthy();
   });
@@ -315,15 +308,15 @@ describe('PantryDetailInfo', () => {
   });
 
   it('renders Cost/Unit row when costPerUnit is positive', () => {
-    const item = { ...baseItem, costPerUnit: 3.5 };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    const item = { ...baseItem, costPerUnit: money(3.5) };
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Cost/Unit')).toBeTruthy();
     expect(screen.getByText('$3.50')).toBeTruthy();
   });
 
   it('renders the stock-value row when totalCost is positive', () => {
-    const item = { ...baseItem, totalCost: 7.0 };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    const item = { ...baseItem, totalCost: money(7.0) };
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Stock value')).toBeTruthy();
     expect(screen.getByText('$7.00')).toBeTruthy();
   });
@@ -332,18 +325,21 @@ describe('PantryDetailInfo', () => {
     it('says the rate is an average, and names the last purchase', () => {
       // The server already values the remaining stock; the batches only decide
       // how to label it.
-      const item = { ...baseItem, costPerUnit: 0.74, totalCost: 5.95 };
+      const item = {
+        ...baseItem,
+        costPerUnit: money(0.74),
+        totalCost: money(5.95),
+      };
       render(
         <PantryDetailInfo
           {...defaultProps}
-          itemRef={item}
+          item={item}
           pricing={{
             isAveraged: true,
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: 3,
-              currency: { __typename: 'Currency', id: 'usd', code: 'USD' },
+              totalCost: money(3),
             },
           }}
         />,
@@ -357,22 +353,19 @@ describe('PantryDetailInfo', () => {
       expect(screen.getByText('Aug 31, 2026 · $3.00')).toBeTruthy();
     });
 
-    // The item-level currency is null exactly when the costed batches disagree,
-    // so labelling a batch total with it denominates a foreign purchase in the
-    // account's own currency.
+    // A batch bought abroad keeps its own currency, whatever the stack's.
     it('denominates the last purchase in the currency that batch was bought in', () => {
       const item = { ...baseItem, costPerUnit: null, totalCost: null };
       render(
         <PantryDetailInfo
           {...defaultProps}
-          itemRef={item}
+          item={item}
           pricing={{
             isAveraged: true,
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: 12,
-              currency: { __typename: 'Currency', id: 'eur', code: 'EUR' },
+              totalCost: money(12, 'EUR'),
             },
           }}
         />,
@@ -382,36 +375,38 @@ describe('PantryDetailInfo', () => {
       expect(screen.queryByText(/\$12\.00/)).toBeNull();
     });
 
-    // An amount whose denomination cannot be established is withheld: shown
-    // under an assumed currency it is a wrong number, not a partial one.
-    it('withholds a batch total whose currency cannot be established', () => {
+    // The server states no amount it cannot denominate; the day still stands.
+    it('shows the last purchase day alone when the batch states no total', () => {
       const item = { ...baseItem, costPerUnit: null, totalCost: null };
       render(
         <PantryDetailInfo
           {...defaultProps}
-          itemRef={item}
+          item={item}
           pricing={{
             isAveraged: true,
             isRateDiluted: false,
             lastPurchase: {
               date: '2026-08-31T00:00:00Z',
-              totalCost: 12,
-              currency: null,
+              totalCost: null,
             },
           }}
         />,
       );
 
       expect(screen.getByText('Last purchase')).toBeTruthy();
-      expect(screen.queryByText(/12\.00/)).toBeNull();
+      expect(screen.getByText('Aug 31, 2026')).toBeTruthy();
     });
 
     it('keeps the plain labels for a stack with one purchase behind it', () => {
-      const item = { ...baseItem, costPerUnit: 0.59, totalCost: 2.95 };
+      const item = {
+        ...baseItem,
+        costPerUnit: money(0.59),
+        totalCost: money(2.95),
+      };
       render(
         <PantryDetailInfo
           {...defaultProps}
-          itemRef={item}
+          item={item}
           pricing={{
             isAveraged: false,
             isRateDiluted: false,
@@ -428,11 +423,15 @@ describe('PantryDetailInfo', () => {
     it('hides the rate when unpriced stock dilutes it below any price paid', () => {
       // totalCost covers only the priced batches; costPerUnit spreads it over
       // ALL units, so the rate is not a price anyone paid. The value stands.
-      const item = { ...baseItem, costPerUnit: 0.3, totalCost: 2.95 };
+      const item = {
+        ...baseItem,
+        costPerUnit: money(0.3),
+        totalCost: money(2.95),
+      };
       render(
         <PantryDetailInfo
           {...defaultProps}
-          itemRef={item}
+          item={item}
           pricing={{
             isAveraged: false,
             isRateDiluted: true,
@@ -453,7 +452,7 @@ describe('PantryDetailInfo', () => {
       render(
         <PantryDetailInfo
           {...defaultProps}
-          itemRef={item}
+          item={item}
           pricing={{
             isAveraged: false,
             isRateDiluted: false,
@@ -470,39 +469,39 @@ describe('PantryDetailInfo', () => {
 
   it('formats the Min Stock and Restock At quantities', () => {
     const item = { ...baseItem, minQuantity: 0.5, restockQuantity: 1.3333334 };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('1/2 L')).toBeTruthy();
     expect(screen.getByText('1 1/3 L')).toBeTruthy();
   });
 
   it('renders Min Stock row when minQuantity is set', () => {
     const item = { ...baseItem, minQuantity: 1 };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Min Stock')).toBeTruthy();
   });
 
   it('renders Restock At row when restockQuantity is set', () => {
     const item = { ...baseItem, restockQuantity: 2 };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Restock At')).toBeTruthy();
   });
 
   it('renders Last Used row when lastUsedAt is set', () => {
     const item = { ...baseItem, lastUsedAt: '2024-06-15' };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Last Used')).toBeTruthy();
   });
 
   it('renders notes section when storageNotes exists', () => {
     const item = { ...baseItem, storageNotes: 'Keep refrigerated' };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Notes')).toBeTruthy();
     expect(screen.getByText('Keep refrigerated')).toBeTruthy();
   });
 
   it('renders tags when tags array is non-empty', () => {
     const item = { ...baseItem, tags: ['organic', 'dairy'] };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Tags')).toBeTruthy();
     expect(screen.getByText('organic')).toBeTruthy();
     expect(screen.getByText('dairy')).toBeTruthy();
@@ -510,7 +509,7 @@ describe('PantryDetailInfo', () => {
 
   it('does not render tags section when tags is empty', () => {
     const item = { ...baseItem, tags: [] };
-    render(<PantryDetailInfo {...defaultProps} itemRef={item} />);
+    render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.queryByText('Tags')).toBeNull();
   });
 

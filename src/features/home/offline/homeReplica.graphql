@@ -1,0 +1,206 @@
+# A home's rows as the local replica holds them, the feed alone filling it
+# (API contract, 2026-12-01): its stored columns and the server's dietary
+# needs, every active membership with its person's public card, its storage
+# locations, and the stores and usual stores it owns. Invites, the join link
+# and the counts the device derives are not here.
+query HomeReplicaChanges($input: SyncChangesInput!) {
+  syncChanges(input: $input) {
+    scope {
+      id
+    }
+    status
+    cursor
+    hasMore
+    changed {
+      __typename
+      ... on Home {
+        id
+        version
+        name
+        description
+        currency
+        timezone
+        isPublic
+        maxMembers
+        createdAt
+        updatedAt
+        dietaryNeeds {
+          # The card is the scope's membership row: a change to it restates
+          # that row, never this home's.
+          membership {
+            version
+            id
+          }
+          restrictions {
+            id
+            diet
+            intolerance
+            healthGoal
+            item {
+              version
+              id
+              name
+            }
+            severity
+          }
+        }
+      }
+      ... on Membership {
+        id
+        version
+        homeId
+        userId
+        role
+        status
+        displayName
+        canViewPantry
+        canEditPantry
+        canAddItems
+        canRemoveItems
+        canInviteOthers
+        canManageHome
+        sharesDietaryNeeds
+        user {
+          id
+          ...homeReplica_memberUser
+        }
+      }
+      ... on StorageLocation {
+        id
+        version
+        homeId
+        name
+        type
+        color
+        temperature
+        description
+        isClimateControlled
+        capacity
+        capacityUnit
+        sortOrder
+        isDefault
+        parentLocation {
+          id
+          version
+        }
+      }
+      ... on Store {
+        ...store_row
+      }
+      ... on UsualStore {
+        ...usualStore_row
+      }
+    }
+    removed {
+      entityType
+      id
+    }
+    applied {
+      operationId
+      entityType
+      entityId
+      version
+    }
+  }
+}
+
+query HomeReplicaSnapshot($input: SyncSnapshotInput!) {
+  syncSnapshot(input: $input) {
+    status
+    cursor
+    endCursor
+    hasMore
+    rows {
+      __typename
+      ... on Home {
+        id
+        version
+        name
+        description
+        currency
+        timezone
+        isPublic
+        maxMembers
+        createdAt
+        updatedAt
+        dietaryNeeds {
+          # The card is the scope's membership row: a change to it restates
+          # that row, never this home's.
+          membership {
+            version
+            id
+          }
+          restrictions {
+            id
+            diet
+            intolerance
+            healthGoal
+            item {
+              version
+              id
+              name
+            }
+            severity
+          }
+        }
+      }
+      ... on Membership {
+        id
+        version
+        homeId
+        userId
+        role
+        status
+        displayName
+        canViewPantry
+        canEditPantry
+        canAddItems
+        canRemoveItems
+        canInviteOthers
+        canManageHome
+        sharesDietaryNeeds
+        user {
+          id
+          ...homeReplica_memberUser
+        }
+      }
+      ... on StorageLocation {
+        id
+        version
+        homeId
+        name
+        type
+        color
+        temperature
+        description
+        isClimateControlled
+        capacity
+        capacityUnit
+        sortOrder
+        isDefault
+        parentLocation {
+          id
+          version
+        }
+      }
+      ... on Store {
+        ...store_row
+      }
+      ... on UsualStore {
+        ...usualStore_row
+      }
+    }
+  }
+}
+
+# A member's card, whose profile a new home's own membership reads from the
+# online tier.
+fragment homeReplica_memberUser on User {
+  id
+  displayName
+  profile {
+    id
+    displayName
+    avatar
+  }
+}

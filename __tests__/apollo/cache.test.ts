@@ -1,6 +1,6 @@
 'use no memo';
 
-import { InMemoryCache } from '@apollo/client';
+import { InMemoryCache, type TypedDocumentNode } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import { seedFragment, seedQuery } from '#/test-utils/apolloMockProvider';
 
@@ -14,13 +14,20 @@ interface ItemImageResult {
 /** Shape read back from the Home.membersConnection query. */
 interface HomeMembersResult {
   home: {
+    __typename: 'Home';
+    id: string;
     membersConnection: {
-      edges: unknown[];
+      __typename: 'MembershipConnection';
+      edges: Array<{
+        __typename: 'MembershipEdge';
+        node: { __typename: 'Membership'; id: string; name: string };
+      }>;
+      pageInfo: { __typename: 'PageInfo'; hasNextPage: boolean };
     };
   };
 }
 
-/** Shape read back from the User.profile merge fragment. */
+/** Shape read back from a user's profile fragment. */
 interface UserProfileResult {
   profile: {
     firstName?: string;
@@ -61,7 +68,7 @@ describe('cache.ts', () => {
     });
 
     const gql = require('graphql-tag').default;
-    const QUERY = gql`
+    const QUERY: TypedDocumentNode<ShoppingListResult> = gql`
       query GetShoppingList {
         shoppingList(id: "list-1") {
           id
@@ -91,7 +98,7 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readQuery<ShoppingListResult>({ query: QUERY });
+      const result = cache.readQuery({ query: QUERY });
       expect(result?.shoppingList.suggestions).toEqual(['a', 'b']);
     });
 
@@ -116,7 +123,7 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readQuery<ShoppingListResult>({ query: QUERY });
+      const result = cache.readQuery({ query: QUERY });
       expect(result?.shoppingList.suggestions).toEqual(['x', 'y']);
     });
   });
@@ -131,6 +138,12 @@ describe('cache.ts', () => {
     });
 
     const gql = require('graphql-tag').default;
+    const ITEM_IMAGE_READ: TypedDocumentNode<ItemImageResult> = gql`
+      fragment ItemImgRead on Item {
+        id
+        imageUrl
+      }
+    `;
 
     it('preserves existing imageUrl when incoming is undefined', () => {
       seedFragment(cache, {
@@ -153,14 +166,9 @@ describe('cache.ts', () => {
         `,
         data: { __typename: 'Item', id: 'item-1' },
       });
-      const result = cache.readFragment<ItemImageResult>({
+      const result = cache.readFragment({
         id: cache.identify({ __typename: 'Item', id: 'item-1' }),
-        fragment: gql`
-          fragment ItemImgRead on Item {
-            id
-            imageUrl
-          }
-        `,
+        fragment: ITEM_IMAGE_READ,
       });
       expect(result?.imageUrl).toBe('http://img.png');
     });
@@ -186,14 +194,9 @@ describe('cache.ts', () => {
         `,
         data: { __typename: 'Item', id: 'item-1', imageUrl: null },
       });
-      const result = cache.readFragment<ItemImageResult>({
+      const result = cache.readFragment({
         id: cache.identify({ __typename: 'Item', id: 'item-1' }),
-        fragment: gql`
-          fragment ItemImgRead on Item {
-            id
-            imageUrl
-          }
-        `,
+        fragment: ITEM_IMAGE_READ,
       });
       expect(result?.imageUrl).toBeNull();
     });
@@ -209,7 +212,10 @@ describe('cache.ts', () => {
     });
 
     const gql = require('graphql-tag').default;
-    const QUERY = gql`
+    const QUERY: TypedDocumentNode<
+      HomeMembersResult,
+      { membersCursor?: string | null }
+    > = gql`
       query GetHome($membersCursor: String) {
         home(id: "home-1") {
           id
@@ -249,7 +255,7 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readQuery<HomeMembersResult>({
+      const result = cache.readQuery({
         query: QUERY,
         variables: {},
       });
@@ -307,7 +313,7 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readQuery<HomeMembersResult>({
+      const result = cache.readQuery({
         query: QUERY,
         variables: { membersCursor: 'cursor-1' },
       });
@@ -339,7 +345,7 @@ describe('cache.ts', () => {
       // The merge function returns existing if !incoming
       // We can't easily write null via writeQuery since the cache policy kicks in,
       // but the unit behavior is covered by the code logic
-      const result = cache.readQuery<HomeMembersResult>({
+      const result = cache.readQuery({
         query: QUERY,
         variables: {},
       });
@@ -347,12 +353,9 @@ describe('cache.ts', () => {
     });
   });
 
-  // ─── Query-level merge policies ────────────────────────────────
+  // ─── A user's profile ───────────────────────────────────────────
 
-  /** Result shape for the single-list query merge policies below. */
-  type ListResult<K extends string> = Record<K, { id: string }[] | null>;
-
-  describe('Query-level merge policies', () => {
+  describe("a user's profile", () => {
     let cache: InMemoryCache;
 
     beforeEach(() => {
@@ -360,114 +363,21 @@ describe('cache.ts', () => {
     });
 
     const gql = require('graphql-tag').default;
-
-    it('Query.storageLocations drops an edge whose node was evicted', () => {
-      // The field is a CONNECTION keyed on a plain `homeId` argument, and
-      // Apollo's default broken-reference filtering only handles plain arrays
-      // of refs — so an optimistic delete's evict left `edge.node` dangling,
-      // `GetStorageLocations` went incomplete, and offline `usePreservedNodes`
-      // handed back the PRE-delete connection: the deleted row reappeared and
-      // the list froze at that snapshot for the rest of the session.
-      const QUERY = gql`
-        query GetLocations($homeId: ID!) {
-          storageLocations(homeId: $homeId) {
-            edges {
-              node {
-                id
-                name
-              }
-            }
-            totalCount
-          }
+    const USER_FULL: TypedDocumentNode<UserProfileResult> = gql`
+      fragment UserFull on User {
+        id
+        profile {
+          id
+          firstName
+          lastName
+          avatar
         }
-      `;
-      seedQuery(cache, {
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-        data: {
-          storageLocations: {
-            __typename: 'StorageLocationConnection',
-            totalCount: 2,
-            edges: [
-              {
-                __typename: 'StorageLocationEdge',
-                node: {
-                  __typename: 'StorageLocation',
-                  id: 'loc-1',
-                  name: 'Fridge',
-                },
-              },
-              {
-                __typename: 'StorageLocationEdge',
-                node: {
-                  __typename: 'StorageLocation',
-                  id: 'loc-2',
-                  name: 'Pantry',
-                },
-              },
-            ],
-          },
-        },
-      });
+      }
+    `;
 
-      cache.evict({ id: 'StorageLocation:loc-1' });
-
-      const diff = cache.diff({
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-        optimistic: true,
-        returnPartialData: true,
-      });
-      const read = diff.result as {
-        storageLocations: { edges: unknown[]; totalCount: number };
-      };
-
-      expect(diff.complete).toBe(true);
-      expect(read.storageLocations.edges).toHaveLength(1);
-      expect(read.storageLocations.totalCount).toBe(1);
-    });
-
-    it('Query.storageLocations preserves existing on null incoming', () => {
-      const QUERY = gql`
-        query GetStorageLocations($homeId: ID!) {
-          storageLocations(homeId: $homeId) {
-            id
-          }
-        }
-      `;
-      seedQuery(cache, {
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-        data: {
-          storageLocations: [{ __typename: 'StorageLocation', id: 'sl-1' }],
-        },
-      });
-      seedQuery(cache, {
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-        data: { storageLocations: null },
-      });
-      const result = cache.readQuery<ListResult<'storageLocations'>>({
-        query: QUERY,
-        variables: { homeId: 'h-1' },
-      });
-      expect(result?.storageLocations).toHaveLength(1);
-    });
-  });
-
-  // ─── User.profile merge ────────────────────────────────────────
-
-  describe('User.profile merge', () => {
-    let cache: InMemoryCache;
-
-    beforeEach(() => {
-      cache = makeCache();
-    });
-
-    const gql = require('graphql-tag').default;
-
+    // Every document selects the profile's `id`, so it is one entity two
+    // partial selections fill, and neither blanks the other.
     it('merges partial profile updates without losing fields', () => {
-      // UserProfile has keyFields: ['id'], so it requires an id field
       seedFragment(cache, {
         id: cache.identify({ __typename: 'User', id: 'u-1' }),
         fragment: gql`
@@ -512,19 +422,9 @@ describe('cache.ts', () => {
           },
         },
       });
-      const result = cache.readFragment<UserProfileResult>({
+      const result = cache.readFragment({
         id: cache.identify({ __typename: 'User', id: 'u-1' }),
-        fragment: gql`
-          fragment UserFull on User {
-            id
-            profile {
-              id
-              firstName
-              lastName
-              avatar
-            }
-          }
-        `,
+        fragment: USER_FULL,
       });
       expect(result?.profile.firstName).toBe('John');
       expect(result?.profile.avatar).toBe('avatar.png');

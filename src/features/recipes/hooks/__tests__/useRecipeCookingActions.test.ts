@@ -1,6 +1,5 @@
 import { toastService } from '#services/toastService';
 import { act } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
 import {
   ErrorCode,
   RecipeIngredientMatchKind,
@@ -9,15 +8,23 @@ import {
   inputOf,
   recordMock,
   renderHookWithApollo,
-  seedCache,
   type MockedResponse,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { heldStack, landPantry } from '#/test-utils/fixtures/pantryFixtures';
+import {
+  landRecipes,
+  landSaves,
+  recipeLineRow,
+  recipeRow,
+  savedRow,
+} from '#/test-utils/fixtures/recipeFixtures';
 import {
   MarkRecipeAsCookedDocument,
   MatchRecipeIngredientsToPantryDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { UseRecipeData_RecipeFragmentDoc } from '#features/recipes/hooks/useRecipeData.generated';
+import { useSaveOf } from '#entities/recipe/heldRecipes';
 import type { RootState } from '#store';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { useRecipeCookingActions } from '../useRecipeCookingActions';
@@ -75,11 +82,22 @@ const skip = (itemName: string, code: ErrorCode): SkippedIngredient => ({
 
 // Stated, not left to the schema filler: the success toast branches on it, so
 // a generated non-empty list would silently exercise the wrong arm.
-const cookedMock = (skippedIngredients: SkippedIngredient[] = []) =>
+const cookedMock = (
+  skippedIngredients: SkippedIngredient[] = [],
+  savedDetails: { id: string; cookedCount: number } | null = null,
+) =>
   recordMock(MarkRecipeAsCookedDocument, {
     data: {
       markRecipeAsCooked: {
         __typename: 'MarkRecipeAsCookedPayload',
+        recipe: {
+          id: 'recipe-1',
+          savedDetails: savedDetails && {
+            ...savedDetails,
+            recipeId: 'recipe-1',
+            lastCookedAt: '2026-12-05T12:00:00.000Z',
+          },
+        },
         skippedIngredients,
         // The one stack these cooks draw on, which still holds some after.
         cookingLog: {
@@ -112,18 +130,15 @@ const refusedCookMock = () =>
       markRecipeAsCooked: {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
-        field: 'servings',
+        issues: [{ path: 'servings' }],
       },
     },
   });
 
-const renderCooking = (
-  operationMocks: MockedResponse[],
-  cache?: InMemoryCache,
-) =>
+const renderCooking = (operationMocks: MockedResponse[]) =>
   renderHookWithApollo(
     () => useRecipeCookingActions({ recipeId: 'recipe-1' }),
-    { operationMocks, cache },
+    { operationMocks },
   );
 
 type Cooking = ReturnType<typeof useRecipeCookingActions>;
@@ -141,6 +156,20 @@ const cook = (
       ...args,
     });
   });
+
+// The stack every review here draws on, and the recipe's lines it names,
+// held on the device.
+holdListsInReplica();
+beforeEach(() => {
+  landPantry({
+    id: 'pantry-1',
+    items: [{ id: 'pi-1', itemName: 'Eggs', quantity: 12 }],
+  });
+  landRecipes(
+    [recipeRow({ id: 'recipe-1', servings: 2 })],
+    ['ing-1', 'ing-eggs'].map(id => recipeLineRow({ id, name: 'Eggs' })),
+  );
+});
 
 describe('useRecipeCookingActions', () => {
   beforeEach(() => jest.mocked(askForReviewAfterSuccess).mockClear());
@@ -262,11 +291,9 @@ describe('useRecipeCookingActions', () => {
     expect(mockToastSuccess).not.toHaveBeenCalled();
   });
 
-  it('leaves the cache holding what a cooked stack has left', async () => {
+  it("leaves the stack's row holding what the cook left", async () => {
     // A cook publishes no pantry event: the stacks it returns are the update.
-    const cache = seedCache([
-      { __typename: 'PantryItem', id: 'pi-rice', quantity: 500 },
-    ]);
+    landPantry({ id: 'pantry-1', items: [{ id: 'pi-rice', quantity: 500 }] });
     const cooked = recordMock(MarkRecipeAsCookedDocument, {
       data: {
         markRecipeAsCooked: {
@@ -282,15 +309,13 @@ describe('useRecipeCookingActions', () => {
         },
       },
     });
-    const { result } = renderCooking([cooked.mock], cache);
+    const { result } = renderCooking([cooked.mock]);
 
     await cook(result);
 
     await drainTimers();
     expect(mockToastSuccess).toHaveBeenCalled();
-    expect(cache.extract()['PantryItem:pi-rice']).toMatchObject({
-      quantity: 300,
-    });
+    expect(heldStack('pi-rice')?.quantity).toBe(300);
   });
 
   it('reports a cook that skipped only lines stating no amount as a plain success', async () => {
@@ -576,7 +601,7 @@ describe('useRecipeCookingActions', () => {
             availableQuantity: 5,
             suggestedQuantity: 1,
             matchedPantryItem: { id: 'pi-1' },
-            ingredient: { id: 'ing-1', isOptional: false },
+            ingredient: { id: 'ing-1' },
           },
         ],
       },
@@ -622,57 +647,28 @@ describe('useRecipeCookingActions', () => {
   });
 
   describe('the saved recipe after a cook', () => {
-    const COOKED_AT = '2026-10-13T18:30:00.000Z';
-
-    /** What the detail screen reads of the saved recipe, as the cache holds it. */
-    const readSavedDetails = (cache: InMemoryCache) =>
-      cache.readFragment({
-        id: cache.identify({ __typename: 'Recipe', id: 'recipe-1' }),
-        fragment: UseRecipeData_RecipeFragmentDoc,
-        fragmentName: 'useRecipeData_recipe',
-        returnPartialData: true,
-      })?.savedDetails;
-
-    it('shows the cooked count and the last-cooked date the cook returns', async () => {
-      const cache = seedCache([
-        {
-          __typename: 'Recipe',
-          id: 'recipe-1',
-          savedDetails: {
-            __typename: 'SavedRecipe',
-            id: 'saved-1',
-            cookedCount: 2,
-            lastCookedAt: null,
-          },
-        },
+    it("raises the save's cooked count and sets when it was last cooked", async () => {
+      landSaves([
+        savedRow({ id: 'saved-1', recipeId: 'recipe-1', cookedCount: 2 }),
       ]);
-      expect(readSavedDetails(cache)).toMatchObject({
-        cookedCount: 2,
-        lastCookedAt: null,
-      });
-      const cooked = recordMock(MarkRecipeAsCookedDocument, {
-        data: {
-          markRecipeAsCooked: {
-            __typename: 'MarkRecipeAsCookedPayload',
-            recipe: {
-              id: 'recipe-1',
-              savedDetails: {
-                id: 'saved-1',
-                cookedCount: 3,
-                lastCookedAt: COOKED_AT,
-              },
-            },
-          },
+      const { result } = renderHookWithApollo(
+        () => ({
+          ...useRecipeCookingActions({ recipeId: 'recipe-1' }),
+          save: useSaveOf('recipe-1'),
+        }),
+        {
+          operationMocks: [
+            cookedMock([], { id: 'saved-1', cookedCount: 3 }).mock,
+          ],
         },
-      });
-      const { result } = renderCooking([cooked.mock], cache);
+      );
 
       await cook(result, { deductFromPantry: false });
-
       await drainTimers();
-      expect(readSavedDetails(cache)).toMatchObject({
+
+      expect(result.current.save).toMatchObject({
         cookedCount: 3,
-        lastCookedAt: COOKED_AT,
+        lastCookedAt: '2026-12-05T12:00:00.000Z',
       });
     });
   });
@@ -691,8 +687,8 @@ describe('useRecipeCookingActions — from a recipe or from its planned meal', (
             availableQuantity: 12,
             suggestedQuantity: 4,
             suggestedUnit: { id: 'pc' },
-            matchedPantryItem: { id: 'pi-1', unit: { id: 'pc' } },
-            ingredient: { id: 'ing-eggs', isOptional: false },
+            matchedPantryItem: { id: 'pi-1' },
+            ingredient: { id: 'ing-eggs' },
           },
         ],
       },

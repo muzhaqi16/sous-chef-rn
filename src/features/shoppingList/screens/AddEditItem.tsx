@@ -38,6 +38,9 @@ import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEna
 import { refByIdOrName, typedItemRef } from '#utils/refInput';
 import { unitLabel } from '#utils/formatQuantity';
 import { MAX_SHOPPING_NOTE_LENGTH } from '#utils/validation/entryLimits';
+import { useListCurrency } from '#features/shoppingList/hooks/useListCurrency';
+import { usePreferredCurrency } from '#domain/money';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 
 type RouteParams = {
   listId: string;
@@ -45,7 +48,7 @@ type RouteParams = {
   initialItemName?: string;
 };
 
-export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
+const AddEditItemContent: React.FC<StaticScreenProps<RouteParams>> = ({
   route,
 }) => {
   const { t } = useTranslation();
@@ -53,6 +56,10 @@ export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
   const showPrices = useBudgetAndPricesEnabled();
   const navigation = useAppNavigation();
   const { listId, itemId } = route.params;
+  // A line's estimate is in its list's currency.
+  const listCurrency = useListCurrency(listId);
+  const preferredCurrency = usePreferredCurrency();
+  const currency = listCurrency ?? preferredCurrency;
   // Extract initialItemName (only present when navigating from AddItem route)
   const initialItemName =
     'initialItemName' in route.params
@@ -165,7 +172,7 @@ export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
           if (itemVersion == null) return;
 
           // Only send changed fields - sends raw quantityInput string
-          const input = buildDirtyInput();
+          const input = buildDirtyInput(currency);
           // A version conflict offers Refresh: leaving lets the list refetch.
           const updated = await updateItem(
             {
@@ -204,7 +211,12 @@ export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
             category,
             ...(showPrices &&
               estimatedPrice && {
-                pricing: { estimatedPrice: parseDecimalInput(estimatedPrice) },
+                pricing: {
+                  estimatedPrice: {
+                    amount: parseDecimalInput(estimatedPrice),
+                    currencyCode: currency,
+                  },
+                },
               }),
             // Always sent (0/1/2) so "low" persists, and so an edit can lower
             // priority back to it.
@@ -435,5 +447,26 @@ export const AddEditItem: React.FC<StaticScreenProps<RouteParams>> = ({
         error={errors.notes?.message}
       />
     </FormScreen>
+  );
+};
+
+export const AddEditItem: typeof AddEditItemContent = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const isEdit = !!props.route.params.itemId;
+  return (
+    <HeldDataGate
+      header={{
+        title: isEdit ? t('labels.editItem') : t('labels.addItem'),
+        back: goBack,
+      }}
+      testID={
+        isEdit
+          ? shoppingListTestIDs.editItemForm.screen
+          : shoppingListTestIDs.addItemForm.screen
+      }
+    >
+      <AddEditItemContent {...props} />
+    </HeldDataGate>
   );
 };

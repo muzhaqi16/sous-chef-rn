@@ -122,13 +122,6 @@ export const IngredientMatchingSheet: React.FC<
               count: matchSummary.missing,
             })}
           </Badge>
-          {matchSummary.unsure > 0 && (
-            <Badge variant="warning">
-              {t('ingredientMatching.summaryUnsure', {
-                count: matchSummary.unsure,
-              })}
-            </Badge>
-          )}
           <Text role="caption" tone="secondary" style={styles.includedText}>
             {t('ingredientMatching.includedCount', {
               n: matchSummary.included,

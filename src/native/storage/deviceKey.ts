@@ -149,6 +149,14 @@ export class DeviceKeyManager {
   }
 
   /**
+   * The key once read: device storage reads it before it is ready, so it is
+   * held from then on. Null before, and where the keychain could not give it.
+   */
+  static heldKey(): DeviceEncryptionKey | null {
+    return DeviceKeyManager.cachedKey;
+  }
+
+  /**
    * Clear cached key (useful for testing or forced regeneration)
    */
   static clearCachedKey(): void {

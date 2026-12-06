@@ -12,7 +12,6 @@
 // refusal's `code` resolves to the shared user-facing copy, which is the whole
 // point of routing union members through the same table as top-level errors.
 
-const mockMutate = jest.fn();
 jest.mock('#apollo/client', () => ({
   restorePersistedCache: jest.fn(),
   flushCachePersistence: jest.fn(),
@@ -45,16 +44,22 @@ jest.mock('#native/storage/keychain', () => ({
 
 const mockToastError = jest.mocked(toastService.error);
 
+import { ApolloClient, ApolloLink } from '@apollo/client';
+import { makeCache } from '#apollo/cache';
 import { registerApolloClient } from '#apollo/clientRegistry';
-import type { ApolloClient } from '@apollo/client';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { toastService } from '#services/toastService';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
 
 // The client the code under test reads from the registry.
-registerApolloClient({
-  mutate: (...args: unknown[]) => mockMutate(...args),
-} as unknown as ApolloClient);
+const client = new ApolloClient({
+  cache: makeCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+const mockMutate = jest.spyOn(client, 'mutate');
+registerApolloClient(client);
 
 const INPUT = { email: 'ada@example.com', password: 'pw-12345' };
 
@@ -140,7 +145,7 @@ describe('authService.login — LoginResult union', () => {
       data: {
         login: {
           __typename: 'ValidationError',
-          field: 'email',
+          issues: [{ path: 'email' }],
           code: 'SOME_UNMAPPED_CODE',
           message: 'Email is invalid.',
         },

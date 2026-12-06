@@ -11,6 +11,7 @@ import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { gql } from '@apollo/client';
 import {
+  Kind,
   parse,
   type DocumentNode,
   type FragmentDefinitionNode,
@@ -282,7 +283,9 @@ describe('a pinned variant applies where it was pinned', () => {
           message
         }
         ... on ValidationError {
-          field
+          issues {
+            path
+          }
         }
         ... on NotFoundError {
           resource
@@ -295,7 +298,9 @@ describe('a pinned variant applies where it was pinned', () => {
           message
         }
         ... on ValidationError {
-          field
+          issues {
+            path
+          }
         }
         ... on NotFoundError {
           resource
@@ -306,7 +311,7 @@ describe('a pinned variant applies where it was pinned', () => {
 
   it('honours a different member at each position', () => {
     const data = complete(TWO_POSITIONS, {
-      first: { __typename: 'ValidationError', field: 'name' },
+      first: { __typename: 'ValidationError', issues: [{ path: 'name' }] },
       second: { __typename: 'NotFoundError', resource: 'ShoppingList' },
     });
 
@@ -320,7 +325,7 @@ describe('a pinned variant applies where it was pinned', () => {
 
   it('does not spread one position’s pin onto another', () => {
     const data = complete(TWO_POSITIONS, {
-      first: { __typename: 'ValidationError', field: 'name' },
+      first: { __typename: 'ValidationError', issues: [{ path: 'name' }] },
     });
 
     expect((data.first as { __typename: string }).__typename).toBe(
@@ -585,10 +590,7 @@ function loadEveryOperation(): Array<{ name: string; document: DocumentNode }> {
 
   return operations.map((operation, index) => ({
     name: operation.name?.value ?? `anonymous-${index}`,
-    document: {
-      kind: 'Document',
-      definitions: [operation, ...fragments],
-    } as DocumentNode,
+    document: { kind: Kind.DOCUMENT, definitions: [operation, ...fragments] },
   }));
 }
 

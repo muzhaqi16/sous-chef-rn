@@ -1,31 +1,34 @@
 /**
- * What each profile write changes on the device, as a pending layer. The
- * server's answer writes its own rows; `commit` adds what it cannot state.
+ * What each profile write changes on the device's rows. The server's answer
+ * lands its own rows, and the suggestions a restriction screens follow the
+ * server's copy (`useScreenedAnswersFollowServer`).
  */
+import { eq } from 'drizzle-orm';
 import {
-  entityFields,
-  type EntityFieldsInputs,
-} from '#apollo/pendingWrites/entityFields';
-import { inputIdOf } from '#apollo/pendingWrites/inputId';
-import type { LocalWrite } from '#apollo/pendingWrites/types';
-import { appliedPayload } from '#utils/errors/mutationPayload';
-import { isRecord } from '#utils/isRecord';
+  defineRowWrite,
+  type RegisteredRowWrite,
+} from '#apollo/pendingWrites/defineRowWrite';
 import {
-  changeBrandEntries,
-  dropBrandList,
-  listBrandList,
-  writeLocalBrandList,
-  type LocalBrandEntry,
-} from '#features/profile/cache/brandLists';
+  deleteRow,
+  deleteWithChildren,
+} from '#apollo/pendingWrites/rowRemovals';
 import {
-  dropRestriction,
-  hideRestriction,
-  listRestriction,
-  showLocalRestriction,
-  type LocalRestriction,
-} from '#features/profile/cache/restrictions';
-import { dropScreenedAnswers } from '#features/profile/cache/screenedAnswers';
-import { bindLocalWrite } from '#apollo/pendingWrites/bindLocalWrite';
+  accountPartMutator,
+  accountRowOrder,
+} from '#entities/user/accountWrites';
+import {
+  BRAND_LIST_ENTRY_TABLE,
+  BRAND_LIST_TABLE,
+  DIETARY_RESTRICTION_TABLE,
+  brandListEntryRows,
+  type BrandListEntryFields,
+  type BrandListFields,
+  type DietaryRestrictionFields,
+} from '#entities/user/accountRows.generated';
+import { HOME_MEMBERSHIP_TABLE } from '#entities/home/homeRows.generated';
+import { entityFieldsMutator } from '#replica/entityFieldsMutator';
+import type { RowMutator } from '#replica/rowWrites';
+import type { RowTable } from '#replica/rowTables';
 import {
   AddBrandToListDocument,
   CreateBrandListDocument,
@@ -40,139 +43,85 @@ import {
   UpdateDietaryProfileDocument,
 } from '#operations/user/user.generated';
 
-export type AddRestrictionInputs = { row: LocalRestriction; now: string };
-
-export const addRestriction: LocalWrite<AddRestrictionInputs> = {
-  apply(cache, { inputs: { row, now } }) {
-    showLocalRestriction(cache, row, now);
+/** A new row, put whole unless the device already holds it. */
+const putsRow = <TRow, TFields extends { id: string }>(
+  table: RowTable<TRow, TFields>,
+): RowMutator<{ row?: TFields }> => ({
+  apply: (edit, { inputs: { row } }) => {
+    if (row && !edit.read(table, row.id)) edit.put(table, row);
   },
-  // The answer states the row, not the profile that lists it.
-  commit(cache, _write, data) {
-    const payload: unknown = appliedPayload(data);
-    const id = isRecord(payload)
-      ? inputIdOf({ input: payload.dietaryRestriction })
-      : undefined;
-    if (id) listRestriction(cache, id);
-    dropScreenedAnswers(cache);
-  },
-};
+});
 
-export type RemoveRestrictionInputs = { profileId?: string };
+/** A food the device has never read has no name, so that row waits for its answer. */
+export type AddRestrictionInputs = { row?: DietaryRestrictionFields };
 
-export const removeRestriction: LocalWrite<RemoveRestrictionInputs> = {
-  apply(cache, { variables, inputs: { profileId } }) {
-    const id = inputIdOf(variables);
-    if (id && profileId) hideRestriction(cache, profileId, id);
-  },
-  // The answer names the row, not the profile it left.
-  commit(cache, { variables, inputs: { profileId } }) {
-    const id = inputIdOf(variables);
-    if (id && profileId) dropRestriction(cache, profileId, id);
-    dropScreenedAnswers(cache);
-  },
-};
-
-/** A profile write: one that set the religious diet outdates what was screened. */
-export const dietaryProfileFields: LocalWrite<EntityFieldsInputs> = {
-  ...entityFields,
-  commit(cache, { variables }) {
-    const input: unknown = variables.input;
-    if (isRecord(input) && input.religiousDiet !== undefined) {
-      dropScreenedAnswers(cache);
-    }
-  },
-};
-
-export type CreateBrandListInputs = { name: string };
-
-export const createBrandList: LocalWrite<CreateBrandListInputs> = {
-  apply(cache, { variables, inputs: { name } }) {
-    const id = inputIdOf(variables);
-    if (id) writeLocalBrandList(cache, id, name);
-  },
-  commit(cache, { variables }) {
-    const id = inputIdOf(variables);
-    if (id) listBrandList(cache, id);
-  },
-};
-
-const leaveBrandLists: LocalWrite['apply'] = (cache, { variables }) => {
-  const id = inputIdOf(variables);
-  if (id) dropBrandList(cache, id);
-};
-
-export const removeBrandList: LocalWrite = {
-  apply: leaveBrandLists,
-  // The answer names the row, not the lists it left.
-  commit: leaveBrandLists,
-};
-
-export type AddBrandInputs = { listId: string; entry: LocalBrandEntry };
-
-export const addBrand: LocalWrite<AddBrandInputs> = {
-  // The answer states the list, which settles the entry the server kept.
-  apply(cache, { inputs: { listId, entry } }) {
-    changeBrandEntries(cache, listId, entries =>
-      entries.some(held => held.id === entry.id)
-        ? entries
-        : [...entries, entry],
-    );
-  },
-};
-
-export type RemoveBrandInputs = { listId: string };
-
-const leaveBrandList: LocalWrite<RemoveBrandInputs>['apply'] = (
-  cache,
-  { variables, inputs: { listId } },
-) => {
-  const id = inputIdOf(variables);
-  if (!id) return;
-  changeBrandEntries(cache, listId, entries =>
-    entries.filter(entry => entry.id !== id),
-  );
-};
-
-export const removeBrand: LocalWrite<RemoveBrandInputs> = {
-  apply: leaveBrandList,
-  // The answer names the entry, not the list it left.
-  commit: leaveBrandList,
-};
-
-// Each document this feature sends as a local write, bound to its write.
-export const updateDietaryProfileWrite = bindLocalWrite(
+export const updateDietaryProfileWrite = defineRowWrite(
   UpdateDietaryProfileDocument,
-  dietaryProfileFields,
+  {
+    ...accountRowOrder,
+    rows: accountPartMutator('dietaryProfile'),
+  },
 );
-export const addDietaryRestrictionWrite = bindLocalWrite(
+export const addDietaryRestrictionWrite = defineRowWrite(
   AddDietaryRestrictionDocument,
-  { ...addRestriction, subject: { mints: true } },
+  {
+    subject: { mints: true },
+    rows: putsRow(DIETARY_RESTRICTION_TABLE),
+  },
 );
-export const removeDietaryRestrictionWrite = bindLocalWrite(
+export const removeDietaryRestrictionWrite = defineRowWrite(
   RemoveDietaryRestrictionDocument,
-  removeRestriction,
+  {
+    rows: deleteRow(DIETARY_RESTRICTION_TABLE),
+  },
 );
-export const updateDietarySharingWrite = bindLocalWrite(
+
+/** A home's sharing switch is the viewer's own membership row. */
+export const updateDietarySharingWrite = defineRowWrite(
   UpdateDietarySharingDocument,
-  entityFields,
+  { rows: entityFieldsMutator([HOME_MEMBERSHIP_TABLE]) },
 );
-export const createBrandListWrite = bindLocalWrite(
-  CreateBrandListDocument,
-  createBrandList,
-);
-export const updateBrandListWrite = bindLocalWrite(UpdateBrandListDocument, {
-  ...entityFields,
+
+export type CreateBrandListInputs = { row: BrandListFields };
+
+export const createBrandListWrite = defineRowWrite(CreateBrandListDocument, {
+  rows: putsRow(BRAND_LIST_TABLE),
+});
+export const updateBrandListWrite = defineRowWrite(UpdateBrandListDocument, {
   keyed: true,
+  rows: entityFieldsMutator([BRAND_LIST_TABLE]),
 });
-export const deleteBrandListWrite = bindLocalWrite(
-  DeleteBrandListDocument,
-  removeBrandList,
-);
-export const addBrandToListWrite = bindLocalWrite(AddBrandToListDocument, {
-  ...addBrand,
+export const deleteBrandListWrite = defineRowWrite(DeleteBrandListDocument, {
+  rows: deleteWithChildren(
+    BRAND_LIST_TABLE,
+    BRAND_LIST_ENTRY_TABLE,
+    (read, id) =>
+      read
+        .select(brandListEntryRows, eq(brandListEntryRows.brandListId, id))
+        .map(entry => entry.id),
+  ),
+});
+
+export type AddBrandInputs = { row: BrandListEntryFields };
+
+export const addBrandToListWrite = defineRowWrite(AddBrandToListDocument, {
   subject: { mints: true },
+  rows: putsRow(BRAND_LIST_ENTRY_TABLE),
 });
-export const removeBrandFromListWrite = bindLocalWrite(
+export const removeBrandFromListWrite = defineRowWrite(
   RemoveBrandFromListDocument,
-  removeBrand,
+  { rows: deleteRow(BRAND_LIST_ENTRY_TABLE) },
 );
+
+/** The profile writes, for the kernel's list. */
+export const PROFILE_ROW_WRITES: readonly RegisteredRowWrite[] = [
+  updateDietaryProfileWrite,
+  addDietaryRestrictionWrite,
+  removeDietaryRestrictionWrite,
+  updateDietarySharingWrite,
+  createBrandListWrite,
+  updateBrandListWrite,
+  deleteBrandListWrite,
+  addBrandToListWrite,
+  removeBrandFromListWrite,
+];

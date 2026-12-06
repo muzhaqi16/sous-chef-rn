@@ -102,7 +102,7 @@ export function refusalEnvelopeOf(error: unknown): RefusalEnvelope | null {
 
 // The codes a read is refused with; HOME_NOT_A_MEMBER answers a caller who left
 // the home. A MISSING record is not here: a by-id query reports it as null
-// data, and RESOURCE_NOT_FOUND is the mutation spelling.
+// data, and NOT_FOUND is a mutation's refusal.
 const RESOURCE_ACCESS_LOST_CODES = new Set<string>([
   ErrorCode.Forbidden,
   TopLevelErrorCode.HomeNotAMember,

@@ -69,6 +69,7 @@ import { registerSessionTeardown } from '#store/sessionTeardown';
 import { isRecord } from '#utils/isRecord';
 import { returnedVersionOf, versionOf } from '#apollo/utils/returnedVersion';
 import { pendingWritesOf } from '#apollo/pendingWrites/pendingWrites';
+import { replicaNow } from '#replica/replicaClock';
 import {
   conflictOutcome,
   readServerRow,
@@ -480,9 +481,12 @@ export class QueueManager {
     // Masking applies only to what `mutate` returns; `update` sees the fields
     // inside fragment spreads, which the reconcilers read.
     let unmaskedData: Record<string, unknown> | null | undefined;
+    const writeId = mutation.pendingWrite?.id;
+    const sentAt = replicaNow();
     const result = await client.mutate({
       mutation: typedMutation,
       variables,
+      ...(writeId && pendingWritesOf(client.cache).sendPolicyOf(writeId)),
       context: {
         ...mutation.context,
         skipQueueLink: true,
@@ -507,7 +511,7 @@ export class QueueManager {
 
     // Under errorPolicy 'all' a server refusal RESOLVES as an error union
     // member instead of throwing; without this a rejected replay is marked
-    // SUCCESS and dequeued while the optimistic cache write lingers.
+    // SUCCESS and dequeued while its rows still show the change.
     const outcome = classifyReplayResult(payload, refusal);
     if (refusal && outcome.status !== 'converged') {
       throw refusal;
@@ -560,7 +564,7 @@ export class QueueManager {
     reconcileReplaySuccess(mutation.operationName, variables, data, adoption =>
       this.adoptSurvivingRow(mutation, adoption),
     );
-    if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data);
+    if (pendingWriteId) pendingWrites.confirm(pendingWriteId, data, sentAt);
 
     const refusedRowCode = refusedBatchRowCode(payload);
     if (refusedRowCode !== null) {
@@ -775,6 +779,8 @@ export class QueueManager {
         error: queueError,
       };
     }
+    // The screen shows the server's row from here, whatever the outcome.
+    pendingWrites.landRead({ ...row, __typename: conflict.typename });
 
     const outcome = mutation.overwrites
       ? 'merge'
@@ -1127,7 +1133,7 @@ export class QueueManager {
   }
 
   /**
-   * A local-first write the queue had no room for: its layer goes and the
+   * A local-first write the queue had no room for: its rows go back and the
    * change is kept for the person, who can send it once the queue empties.
    */
   withdrawUnqueueableWrite(mutation: QueuedMutation, error: QueueError): void {
@@ -1208,7 +1214,7 @@ export class QueueManager {
   onSessionToken(userId: string): void {
     // A session that began without a sign-in through `authService` (restored
     // storage, an injected session) still owns its queue: without this its
-    // pending layers are never restored, as `getPendingWrites` reads this user.
+    // pending writes are never restored, as `getPendingWrites` reads this user.
     const queueUser = queueStore.getCurrentUserId();
     if (queueUser !== userId) {
       this.onUserChange(userId, queueUser);
@@ -1294,7 +1300,7 @@ export class QueueManager {
       // a fresh login and a same-user re-login funnel through here.
       queueStore.revivePendingAuthErrors(newUserId);
 
-      // A session end cleared the layers; a same-user sign-in keeps its queue.
+      // A session end cleared the pending writes; a same-user sign-in keeps its queue.
       const client = getApolloClient();
       if (client) {
         pendingWritesOf(client.cache).restore(queueStore.getPendingWrites());

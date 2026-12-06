@@ -301,7 +301,6 @@
     "changePassword": "Cambia password",
     "clear": "Cancella",
     "clearAll": "Cancella tutto",
-    "check": "Verifica",
     "clearInput": "Cancella campo",
     "clearRead": "Cancella lette",
     "close": "Chiudi",
@@ -451,6 +450,7 @@
     "remainingWeight": "Peso rimanente",
     "remove": "Rimuovi",
     "rename": "Rinomina",
+    "resetDeviceData": "Ripristina i dati del dispositivo",
     "restockTo": "Rifornisci fino a",
     "retake": "Riprova foto",
     "retry": "Riprova",
@@ -697,8 +697,6 @@
     "failedBody": "Qualcosa è andato storto durante il caricamento dell'immagine. Riprova.",
     "invalidTypeBody": "Seleziona un file immagine JPEG, PNG o WebP.",
     "profileTooLargeBody": "L'immagine è troppo grande. Le immagini del profilo devono essere inferiori a {{size}} MB.",
-    "updateFailedTitle": "Aggiornamento non riuscito",
-    "avatarUpdateFailedBody": "Impossibile aggiornare l'avatar del profilo",
     "itemImageUpdateFailedBody": "Impossibile aggiornare l'immagine dell'articolo",
     "itemTooLargeBody": "Immagine troppo grande. Le foto degli articoli devono essere inferiori a {{size}} MB.",
     "unreadableBody": "Non siamo riusciti a leggere questo file immagine. Provane un altro.",
@@ -737,7 +735,9 @@
     "errorBody": "Qualcosa è andato storto durante il caricamento. Controlla la connessione e riprova.",
     "offlineBody": "Sei offline e questo contenuto non è ancora stato scaricato. Riconnettiti per caricarlo.",
     "partialTitle": "Il resto richiede una connessione",
-    "partialBody": "Questo è ciò che il dispositivo ha per ora."
+    "partialBody": "Questo è ciò che il dispositivo ha per ora.",
+    "unavailableTitle": "La memoria del dispositivo non è disponibile",
+    "unavailableBody": "Liste, dispense e case non si aprono su questo dispositivo. Il ripristino cancella solo la copia su questo dispositivo."
   },
   "tabBar": {
     "actionButtonHint": "Apre l'azione della scheda corrente",

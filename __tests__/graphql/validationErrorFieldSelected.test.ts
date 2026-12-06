@@ -1,21 +1,21 @@
 /**
  * A mutation that CAN be refused by field must SELECT the field.
  *
- * The server names the refused input on `ValidationError.field`, and
+ * The server names the refused inputs on `ValidationError.issues[].path`, and
  * `settleMutation` (`src/apollo/utils/settleMutation.ts`) turns that name into
  * localized copy from `errors.field.*`, falling back to the caller's own string. That is
  * the whole mechanism by which a refusal says something more useful than
  * "Failed to update item" — and the server's `message` is deliberately never
  * shown, because it is unlocalizable English by construction.
  *
- * The mechanism is reached only if the OPERATION selects `field`. Apollo hands
+ * The mechanism is reached only if the OPERATION selects `issues { path }`. Apollo hands
  * back what the document asked for, so a document that omits it drops the name
  * the server sent, `validationFieldName` returns null, and the localized branch
  * becomes unreachable — for every refusal, forever.
  *
  * Nothing else catches this. It type-checks (the generated union branch simply
  * lacks the field), it never errors (`defaultValue` degrades to copy that looks
- * correct), and no test notices unless its mock states `field` — which on an
+ * correct), and no test notices unless its mock states `issues` — which on an
  * operation that cannot return it is what the fixture-shape guard in
  * `apolloMockProvider` rejects. `RemoveItemsFromShoppingList` was found exactly
  * that way, by a mock that had been written for the behaviour the operation
@@ -52,7 +52,7 @@ function graphqlFiles(dir: string): string[] {
   return out;
 }
 
-/** Mutations whose result union includes `ValidationError`, and whether they select its `field`. */
+/** Mutations whose result union includes `ValidationError`, and whether they select its `issues { path }`. */
 function auditMutations(schema: GraphQLSchema) {
   const mutationFields = schema.getMutationType()?.getFields() ?? {};
   const compliant: string[] = [];
@@ -95,7 +95,12 @@ function auditMutations(schema: GraphQLSchema) {
           selection.kind === Kind.INLINE_FRAGMENT &&
           selection.typeCondition?.name.value === 'ValidationError' &&
           selection.selectionSet.selections.some(
-            sub => sub.kind === Kind.FIELD && sub.name.value === 'field',
+            sub =>
+              sub.kind === Kind.FIELD &&
+              sub.name.value === 'issues' &&
+              !!sub.selectionSet?.selections.some(
+                path => path.kind === Kind.FIELD && path.name.value === 'path',
+              ),
           ),
       );
 
@@ -108,13 +113,13 @@ function auditMutations(schema: GraphQLSchema) {
   return { compliant, missing };
 }
 
-describe('a refusable mutation selects ValidationError.field', () => {
+describe('a refusable mutation selects ValidationError.issues', () => {
   const schema = buildSchema(
     readFileSync(join(SRC, 'graphql/generated/schema.graphql'), 'utf8'),
   );
   const { compliant, missing } = auditMutations(schema);
 
-  it('selects `field` on every mutation whose union can return a ValidationError', () => {
+  it('selects `issues { path }` on every mutation whose union can return a ValidationError', () => {
     expect(missing.sort()).toEqual([]);
   });
 

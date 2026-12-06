@@ -2,13 +2,16 @@ import { act } from '@testing-library/react-native';
 import type { InMemoryCache } from '@apollo/client';
 import { makeCache } from '#apollo/cache';
 import {
+  landListSeed,
   type MockDataFor,
   recordMock,
   renderHookWithApollo,
-  seedFragment,
 } from '#/test-utils/apolloMockProvider';
 import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
-import { displayedLine } from '#/test-utils/fixtures/shoppingListFixtures';
+import {
+  displayedLine,
+  heldLine,
+} from '#/test-utils/fixtures/shoppingListFixtures';
 import {
   asAbbreviation,
   readingAsAbbreviation,
@@ -25,11 +28,13 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import {
-  UseQuantityEditModal_ItemFragmentDoc,
-  type UseQuantityEditModal_ItemFragment,
-} from '../useQuantityEditModal.generated';
+import type { ShoppingListItemFields } from '#entities/shoppingList/listRows.generated';
+import type { DeepPartial } from '@apollo/client/utilities';
 import { useQuantityEditModal } from '../useQuantityEditModal';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
 
 // The device's decimal separator is the device's.
 jest.mock('#utils/deviceLocale', () => ({
@@ -53,38 +58,26 @@ const GALLON = asAbbreviation({
 const listed = (overrides: Partial<ShoppingListItemDisplayFragment> = {}) =>
   displayedLine({ unitName: 'gallon', unit: GALLON, ...overrides });
 
-/** The same line as the cache holds it, which the open sheet reads live. */
-function cachedLine(
-  cache: InMemoryCache,
-  overrides: Partial<UseQuantityEditModal_ItemFragment> = {},
-) {
-  seedFragment(cache, {
-    fragment: UseQuantityEditModal_ItemFragmentDoc,
-    fragmentName: 'useQuantityEditModal_item',
-    data: {
-      __typename: 'ShoppingListItem',
-      id: 'line-1',
-      itemName: 'Milk',
-      quantity: 2,
-      category: 'Dairy',
-      unitName: 'gallon',
-      version: 3,
-      unit: GALLON,
-      amount: null,
-      image: null,
-      item: null,
-      ...overrides,
-    },
+/** The same line as its row holds it, which the open sheet reads live. */
+function cachedLine(overrides: DeepPartial<ShoppingListItemFields> = {}) {
+  landListSeed({
+    __typename: 'ShoppingListItem',
+    id: 'line-1',
+    itemName: 'Milk',
+    quantity: 2,
+    category: 'Dairy',
+    unitName: 'gallon',
+    version: 3,
+    unit: GALLON,
+    amount: null,
+    image: null,
+    item: null,
+    ...overrides,
   });
 }
 
-const quantityOf = (cache: InMemoryCache) =>
-  cache.readFragment({
-    id: cache.identify({ __typename: 'ShoppingListItem', id: 'line-1' }),
-    fragment: UseQuantityEditModal_ItemFragmentDoc,
-    fragmentName: 'useQuantityEditModal_item',
-    optimistic: true,
-  })?.quantity;
+/** The line's quantity as the device shows it, a pending write included. */
+const quantityOf = () => heldLine('line-1')?.quantity;
 
 const applied: Answer = {
   __typename: 'UpdateShoppingListItemPayload',
@@ -126,6 +119,10 @@ function openSheet({
   }
   return { sheet: result, sent, cache };
 }
+
+// The spike build reads list rows from the row store a seed lands them in.
+beforeEach(openReplicaForSeeds);
+afterEach(dropReplicaForSeeds);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -181,7 +178,7 @@ describe('the quantity sheet', () => {
 
   it("shows the household's photo rather than the catalog's", () => {
     const cache = makeCache();
-    cachedLine(cache, {
+    cachedLine({
       image: {
         __typename: 'EntryImage',
         url: 'https://cdn.example.com/household/milk.jpg',
@@ -285,7 +282,7 @@ describe('saving a quantity', () => {
   it('shows what was typed at once, and says it is saving until it is', async () => {
     jest.mocked(getDeviceDecimalSeparator).mockReturnValue(',');
     const cache = makeCache();
-    cachedLine(cache);
+    cachedLine();
     const { sheet, sent } = openSheet({ cache, held: true });
 
     let saving: Promise<void> = Promise.resolve();
@@ -293,7 +290,7 @@ describe('saving a quantity', () => {
       saving = sheet.current.save('1,125', 'unit-1');
     });
 
-    expect(quantityOf(cache)).toBeCloseTo(1.125, 3);
+    expect(quantityOf()).toBeCloseTo(1.125, 3);
     expect(sheet.current.isLoading).toBe(true);
     await act(async () => {
       sent.release();
@@ -304,14 +301,14 @@ describe('saving a quantity', () => {
 
   it('stays open on a refusal, saying why in its own words, and puts the quantity back', async () => {
     const cache = makeCache();
-    cachedLine(cache);
+    cachedLine();
     const { sheet } = openSheet({
       cache,
       answer: {
         __typename: 'ValidationError',
         code: ErrorCode.ValidationFailed,
         message: 'Invalid fraction format',
-        field: 'quantity',
+        issues: [{ path: 'quantity' }],
       },
     });
 
@@ -325,7 +322,7 @@ describe('saving a quantity', () => {
       t('labels.error'),
       t('errors.field.quantity'),
     );
-    expect(quantityOf(cache)).toBe(2);
+    expect(quantityOf()).toBe(2);
   });
 
   it('stays open when it cannot be sent, saying so once', async () => {
@@ -369,7 +366,7 @@ describe('a line the reader sees in another unit', () => {
   /** A 2 lb line, which a metric reader sees as 0.91 kg; its answer held. */
   function twoPounds(system: UnitSystem) {
     const cache = makeCache();
-    cachedLine(cache, {
+    cachedLine({
       itemName: 'Beef',
       quantity: 2,
       unitName: 'lb',
@@ -387,7 +384,7 @@ describe('a line the reader sees in another unit', () => {
         imperial: reading(2, 'unit-lb', 'lb'),
       },
     });
-    writeUnitSystemSettings(cache, system, system);
+    writeUnitSystemSettings(system, system);
     return openSheet({
       cache,
       held: true,
@@ -421,14 +418,14 @@ describe('a line the reader sees in another unit', () => {
     ],
     ['in its own unit at once', UnitSystem.Imperial, 'unit-lb', 3],
   ])('writes a figure %s', async (_, system, unitId, shown) => {
-    const { sheet, sent, cache } = twoPounds(system);
+    const { sheet, sent } = twoPounds(system);
 
     let saving: Promise<void> = Promise.resolve();
     await act(async () => {
       saving = sheet.current.save(unitId === 'unit-kg' ? '1' : '3', unitId);
     });
 
-    expect(quantityOf(cache)).toBe(shown);
+    expect(quantityOf()).toBe(shown);
     await act(async () => {
       sent.release();
       await saving;

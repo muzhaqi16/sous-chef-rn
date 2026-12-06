@@ -1,19 +1,14 @@
 import { noteTipFact } from '#hooks/settings/useFeatureHint';
-import { skipToken, useApolloClient, useQuery } from '@apollo/client/react';
-import {
-  GetRecipeDocument,
-  UpdateRecipeDocument,
-} from '#features/recipes/graphql/recipe.generated';
-import {
-  UseRecipeFormWrites_RecipeFragmentDoc,
-  type UseRecipeFormWrites_RecipeFragment,
-} from './useRecipeFormWrites.generated';
+import { UpdateRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import type {
   CreateRecipeInput,
   UpdateRecipeInput,
 } from '#graphql/generated/schemaTypes';
 import type { CreateRecipeInputs } from '#features/recipes/offline/localWrites';
-import type { RecipeCreatedBy } from '#features/recipes/utils/recipeCacheWriters';
+import type {
+  RecipeFields,
+  RecipeIngredientFields,
+} from '#entities/recipe/recipeRows.generated';
 import {
   useLocalWrite,
   type WriteSettle,
@@ -23,10 +18,10 @@ import {
   type SettledFailure,
 } from '#apollo/utils/settleMutation';
 import { generateEntityId } from '#utils/generateEntityId';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useDataState } from '#hooks/data/useDataState';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { useTranslation } from '#i18n';
+import { useUserId } from '#store/useAppStore';
 import {
   MAX_RECIPE_INGREDIENTS,
   RECIPE_INGREDIENTS_PAGE_SIZE,
@@ -35,10 +30,11 @@ import {
   createRecipeWrite,
   updateRecipeWrite,
 } from '#features/recipes/offline/localWrites';
+import { useRecipeRows } from './useRecipeRows';
 
 /**
  * An edit's fields with what the FORM read, against which it is judged, not the
- * cache at save time. `version` is null until the recipe loads;
+ * row at save time. `version` is null until the recipe loads;
  * `ingredientsUnread` means the form holds only the first page of ingredients.
  */
 export type RecipeUpdateFields = Omit<UpdateRecipeInput, 'id' | 'version'> & {
@@ -53,8 +49,13 @@ export type RecipeWriteOutcome =
   | { status: 'ok' }
   | { status: 'rejected'; failure: RecipeWriteFailure };
 
-/** The recipe as an edit session loads it. */
-type EditableRecipe = UseRecipeFormWrites_RecipeFragment;
+/** The recipe as an edit session loads it: its row and its lines. */
+export interface EditableRecipe {
+  recipe: RecipeFields;
+  lines: readonly RecipeIngredientFields[];
+  /** The device has part of the list: a recipe over the ingredient limit. */
+  linesUnread: boolean;
+}
 
 const outcomeOf = (
   failure: RecipeWriteFailure | undefined,
@@ -63,50 +64,20 @@ const outcomeOf = (
 
 /** The recipe an edit session loads, and the writes the form makes. */
 export function useRecipeFormWrites(recipeId: string | undefined) {
-  const client = useApolloClient();
   const { t } = useTranslation();
-
-  const {
-    data,
-    loading,
-    error,
-    refetch: refetchRecipe,
-  } = useQuery(
-    GetRecipeDocument,
-    recipeId
-      ? {
-          variables: {
-            id: recipeId,
-            ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-          },
-        }
-      : skipToken,
-  );
-  // A resync that fails mid-edit must not take the form away.
-  const recipeData = usePreservedQueryData(data, undefined, recipeId ?? '');
-  const recipeRef = recipeData?.recipe ?? null;
+  const creatorId = useUserId();
+  const rows = useRecipeRows(recipeId);
+  const { recipe } = rows;
+  const editable: EditableRecipe | null = recipe
+    ? { recipe, lines: rows.lines, linesUnread: rows.linesUnread }
+    : null;
   const recipeState = useDataState({
-    loading,
-    error,
-    hasResult: recipeData !== undefined,
-    isEmpty: !recipeRef,
+    loading: rows.loading,
+    error: rows.error,
+    hasResult: recipe !== undefined,
+    isEmpty: !recipe,
     skipped: !recipeId,
   });
-
-  /**
-   * Materialize the masked ref into the form's own narrow fragment. A callback
-   * rather than `useFragment` so the caller can run it from an effect, where a
-   * hook cannot go.
-   */
-  const readRecipe = (): EditableRecipe | null =>
-    recipeRef
-      ? client.cache.readFragment<EditableRecipe>({
-          fragment: UseRecipeFormWrites_RecipeFragmentDoc,
-          fragmentName: 'useRecipeFormWrites_recipe',
-          from: recipeRef,
-          optimistic: true,
-        })
-      : null;
 
   const create = useLocalWrite(createRecipeWrite, {
     fallback: t('recipes.createRecipeFailed'),
@@ -122,17 +93,16 @@ export function useRecipeFormWrites(recipeId: string | undefined) {
   /** The minted cuid is the row's real PK, so a queued create replays onto it. */
   const createRecipe = async (
     input: Omit<CreateRecipeInput, 'id'>,
-    createdBy: RecipeCreatedBy,
   ): Promise<RecipeWriteOutcome> => {
-    const recipe = { ...input, id: generateEntityId() };
     const inputs: CreateRecipeInputs = {
-      id: recipe.id,
-      recipe,
-      createdBy,
-      ingredientIds: input.ingredients.map(() => generateEntityId()),
+      recipe: input,
+      ...(creatorId && { creatorId }),
+      lineIds: input.ingredients.map(() => generateEntityId()),
     };
-
-    const settled = await create.send({ input: recipe }, inputs);
+    const settled = await create.send(
+      { input: { ...input, id: generateEntityId() } },
+      inputs,
+    );
     if (!settled.failure) noteTipFact('recipeAdded');
     return outcomeOf(settled.failure);
   };
@@ -156,41 +126,33 @@ export function useRecipeFormWrites(recipeId: string | undefined) {
         }),
       });
     }
-    const settled =
-      version === null
-        ? await settleMutation(
-            () => Promise.reject(new UnreadVersionError('Recipe')),
-            { ...updateSettle, document: UpdateRecipeDocument },
-          )
-        : await update.send(
-            {
-              input: { ...fields, id, version },
-              ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-            },
-            // The device shows the edit once the server has it.
-            { entity: { __typename: 'Recipe', id }, fields: {} },
-          );
+    if (version === null) {
+      const unread = await settleMutation(
+        () => Promise.reject(new UnreadVersionError('Recipe')),
+        { ...updateSettle, document: UpdateRecipeDocument },
+      );
+      return outcomeOf(unread.failure);
+    }
+    const input = { ...fields, id, version };
+    const settled = await update.send(
+      { input, ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE },
+      { recipe: input },
+    );
     return outcomeOf(settled.failure);
   };
 
-  /**
-   * The recipe as the server now has it, for a form reopening after a conflict;
-   * null when it could not be re-read, since the cache still holds the copy the
-   * save was refused against.
-   */
-  const reloadRecipe = async (): Promise<EditableRecipe | null> => {
-    const refreshed = await refetchRecipe().catch(() => null);
-    return refreshed && !refreshed.error ? readRecipe() : null;
-  };
-
   return {
-    recipeRef,
+    editable,
     recipeState,
     retryRecipe: () => {
-      void refetchRecipe();
+      void rows.refetch();
     },
-    readRecipe,
-    reloadRecipe,
+    /**
+     * Reads the recipe as the server now has it, for a form reopening after a
+     * conflict; false when it could not, since what the device has is the copy
+     * the save was refused against.
+     */
+    reloadRecipe: rows.refetch,
     createRecipe,
     updateRecipe,
     saving: create.sending || update.sending,

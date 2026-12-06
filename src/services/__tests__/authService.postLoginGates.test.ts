@@ -39,8 +39,10 @@ const signingIn = (user: { emailVerified?: boolean } = {}) =>
     data: {
       login: {
         __typename: 'AuthPayload',
-        accessToken: 'at',
-        refreshToken: 'rt',
+        session: {
+          accessToken: 'at',
+          refreshToken: 'rt',
+        },
         user: {
           __typename: 'User',
           id: USER_ID,
@@ -55,19 +57,25 @@ const signingIn = (user: { emailVerified?: boolean } = {}) =>
 
 /** The device credentials the server lists for the account. */
 type ListedCredential = NonNullable<
-  MockDataFor<typeof MyDeviceCredentialsDocument>['deviceCredentials']
+  NonNullable<
+    MockDataFor<typeof MyDeviceCredentialsDocument>['me']
+  >['deviceCredentials']
 >[number];
 
 const listing = (...deviceIds: string[]) =>
   recordMock(MyDeviceCredentialsDocument, {
     data: {
-      deviceCredentials: deviceIds.map(
-        (deviceId, index): ListedCredential => ({
-          __typename: 'DeviceCredential',
-          id: `dc-${index}`,
-          deviceId,
-        }),
-      ),
+      me: {
+        __typename: 'User',
+        id: 'user-1',
+        deviceCredentials: deviceIds.map(
+          (deviceId, index): ListedCredential => ({
+            __typename: 'DeviceCredential',
+            id: `dc-${index}`,
+            deviceId,
+          }),
+        ),
+      },
     },
   });
 
@@ -158,8 +166,10 @@ describe('a sign-in whose user read comes back incomplete', () => {
         data: {
           login: {
             __typename: 'AuthPayload',
-            accessToken: 'at',
-            refreshToken: 'rt',
+            session: {
+              accessToken: 'at',
+              refreshToken: 'rt',
+            },
             user: { __typename: 'User', id: USER_ID, email: INPUT.email },
           },
         },
@@ -207,7 +217,6 @@ describe('a stored fingerprint sign-in, after a password sign-in', () => {
       expect.objectContaining({
         signInToken: 'at',
         skipRetryLink: true,
-        oneShot: true,
       }),
     );
     expect(memoryKeychain.slotOf(INPUT.email)).toBe('dc1:secret');

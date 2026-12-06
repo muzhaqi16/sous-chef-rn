@@ -1,28 +1,33 @@
-import { gql } from '@apollo/client';
+import { makeCache } from '#apollo/cache';
+import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
 import {
-  renderHookWithApollo,
-  seedCache,
-} from '#/test-utils/apolloMockProvider';
+  heldList,
+  holdListsInReplica,
+  landLists,
+} from '#/test-utils/fixtures/shoppingListFixtures';
+import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { MarkShoppingListAsDefaultDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useSetDefaultShoppingList } from '../useSetDefaultShoppingList';
 
-const IS_DEFAULT = gql`
-  fragment testIsDefault on ShoppingList {
-    id
-    isDefault
-  }
-`;
+holdListsInReplica();
 
-const readDefault = (cache: ReturnType<typeof seedCache>) =>
-  cache.readFragment<{ isDefault: boolean }>({
-    id: cache.identify({ __typename: 'ShoppingList', id: 'list-1' }),
-    fragment: IS_DEFAULT,
-    optimistic: true,
-  })?.isDefault;
+const readDefault = () => heldList('list-1')?.isDefault;
 
-const seedList = () =>
-  seedCache([{ __typename: 'ShoppingList', id: 'list-1', isDefault: false }]);
+/** A client over `list-1`, not the default, whose writes show in the rows. */
+const seedList = () => {
+  landLists([
+    {
+      __typename: 'ShoppingList',
+      id: 'list-1',
+      version: 1,
+      isDefault: false,
+    },
+  ]);
+  const cache = makeCache();
+  attachReplicaForSeeds(cache);
+  return cache;
+};
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -51,12 +56,12 @@ describe('useSetDefaultShoppingList', () => {
     let resolved: boolean | undefined;
     await drained(async () => {
       const promise = result.current.setAsDefault('list-1');
-      expect(readDefault(cache)).toBe(true);
+      expect(readDefault()).toBe(true);
       resolved = await promise;
     });
 
     expect(resolved).toBe(true);
-    expect(readDefault(cache)).toBe(true);
+    expect(readDefault()).toBe(true);
   });
 
   it('reverts to the prior flag and returns false on a rejection', async () => {
@@ -89,6 +94,6 @@ describe('useSetDefaultShoppingList', () => {
 
     expect(resolved).toBe(false);
     await drainTimers();
-    expect(readDefault(cache)).toBe(false);
+    expect(readDefault()).toBe(false);
   });
 });

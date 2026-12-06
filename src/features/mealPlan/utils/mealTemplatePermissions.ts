@@ -1,3 +1,4 @@
+import type { MembershipRole } from '#graphql/generated/schemaTypes';
 import {
   canDelete,
   canEdit,
@@ -23,9 +24,10 @@ interface MealTemplateData extends HomeLinkedResource {
 export function getMealTemplatePermissions(
   template: MealTemplateData,
   userId: string | undefined,
+  homeRole: MembershipRole | null | undefined,
 ): MealTemplatePermissions {
   const isCreator = !!userId && template.user?.id === userId;
-  const level = getPermissionLevel(template, isCreator);
+  const level = getPermissionLevel(template, isCreator, homeRole);
 
   return {
     canEdit: canEdit(level),

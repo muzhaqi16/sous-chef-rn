@@ -7,27 +7,19 @@ import { ProductBrandListingsDocument } from '../useProductBrandListings.generat
 import type { BrandListView } from '#features/profile/hooks/useBrandLists';
 import { useProductBrandListings } from '../useProductBrandListings';
 
-const match = (
-  list: { id: string; name: string; enabled: boolean },
-  entry: { id: string; reason: string | null; brand: string },
-  viaParent: boolean,
-) => ({
-  brandList: list,
-  entry: {
-    id: entry.id,
-    reason: entry.reason,
-    brand: { id: `b-${entry.brand}`, name: entry.brand },
-  },
-  brand: { id: 'b-jif', name: 'Jif' },
+/** A match as the server reads it: the list and entry it reached, by key. */
+const match = (listId: string, entryId: string, viaParent: boolean) => ({
+  brandList: { id: listId },
+  entry: { id: entryId },
   viaParent,
 });
 
-const entry = (entryId: string, brandId: string, reason: string | null) => ({
-  entryId,
-  brandId,
-  name: brandId,
-  reason,
-});
+const entry = (
+  entryId: string,
+  brandId: string,
+  reason: string | null,
+  name = brandId,
+) => ({ entryId, brandId, name, reason });
 
 const list = (
   id: string,
@@ -45,40 +37,37 @@ afterEach(() => {
 });
 
 describe('useProductBrandListings', () => {
-  it("names each switched-on list, the parent it went through, and the user's note", async () => {
-    const mock = recordMock(ProductBrandListingsDocument, {
+  const MATCHED = () =>
+    recordMock(ProductBrandListingsDocument, {
       data: {
         item: {
           id: 'jif-creamy',
           listMatches: [
-            match(
-              { id: 'l-boycott', name: 'Boycott', enabled: true },
-              { id: 'e-1', reason: 'parent company', brand: 'Smucker' },
-              true,
-            ),
-            match(
-              { id: 'l-avoid', name: 'Avoid', enabled: true },
-              { id: 'e-2', reason: null, brand: 'Jif' },
-              false,
-            ),
-            // Switched off on this device since the matches were read.
-            match(
-              { id: 'l-old', name: 'Old', enabled: false },
-              { id: 'e-3', reason: null, brand: 'Jif' },
-              false,
-            ),
+            match('l-boycott', 'e-1', true),
+            match('l-avoid', 'e-2', false),
+            match('l-old', 'e-3', false),
           ],
         },
       },
     });
-    // The user's lists not read yet: the matches stand as the item carries them.
+
+  it("names each switched-on list from its row, the parent it went through, and the user's note", async () => {
+    const mock = MATCHED();
+    // Scanned as a Skippy record, so only the item's matches name these lists.
     const { result } = renderHookWithApollo(
-      () => useProductBrandListings('jif-creamy', 'b-jif', null),
+      () =>
+        useProductBrandListings('jif-creamy', 'b-skippy', [
+          list('l-boycott', 'Boycott', true, [
+            entry('e-1', 'b-smucker', 'parent company', 'Smucker'),
+          ]),
+          list('l-avoid', 'Avoid', true, [entry('e-2', 'b-jif', null)]),
+          // Switched off on this device since the matches were read.
+          list('l-old', 'Old', false, [entry('e-3', 'b-jif', null)]),
+        ]),
       { operationMocks: [mock.mock] },
     );
 
     await drainTimers();
-    expect(result.current.listings).toHaveLength(2);
     expect(result.current.listings).toEqual([
       {
         key: 'l-boycott:e-1',
@@ -88,6 +77,18 @@ describe('useProductBrandListings', () => {
       },
       { key: 'l-avoid:e-2', listName: 'Avoid', viaParent: null, reason: null },
     ]);
+  });
+
+  it("names no match until the user's lists are held", async () => {
+    const mock = MATCHED();
+    const { result } = renderHookWithApollo(
+      () => useProductBrandListings('jif-creamy', 'b-skippy', null),
+      { operationMocks: [mock.mock] },
+    );
+
+    await drainTimers();
+    expect(mock.fired).toHaveLength(1);
+    expect(result.current.listings).toEqual([]);
   });
 
   it('shows a list holding the scanned brand before the matches are read again', () => {
@@ -118,13 +119,7 @@ describe('useProductBrandListings', () => {
       data: {
         item: {
           id: 'jif-creamy',
-          listMatches: [
-            match(
-              { id: 'l-boycott', name: 'Boycott', enabled: true },
-              { id: 'e-1', reason: 'parent company', brand: 'Smucker' },
-              true,
-            ),
-          ],
+          listMatches: [match('l-boycott', 'e-1', true)],
         },
       },
     });
@@ -132,7 +127,7 @@ describe('useProductBrandListings', () => {
       () =>
         useProductBrandListings('jif-creamy', 'b-jif', [
           list('l-boycott', 'Boycott', true, [
-            entry('e-1', 'b-Smucker', 'parent company'),
+            entry('e-1', 'b-smucker', 'parent company', 'Smucker'),
             entry('e-2', 'b-jif', null),
           ]),
         ]),
@@ -158,13 +153,7 @@ describe('useProductBrandListings', () => {
         data: {
           item: {
             id: 'jif-creamy',
-            listMatches: [
-              match(
-                { id: 'l-avoid', name: 'Avoid', enabled: true },
-                { id: 'e-2', reason: null, brand: 'Jif' },
-                false,
-              ),
-            ],
+            listMatches: [match('l-avoid', 'e-2', false)],
           },
         },
       });
@@ -184,7 +173,7 @@ describe('useProductBrandListings', () => {
     };
 
     it('drops a match on a list the user deleted', async () => {
-      const { result, rerender } = renderListings(null);
+      const { result, rerender } = renderListings([AVOID_HOLDING_JIF]);
       await drainTimers();
       expect(result.current.listings).toHaveLength(1);
 

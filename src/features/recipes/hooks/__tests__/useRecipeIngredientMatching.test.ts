@@ -3,14 +3,17 @@ import { act } from '@testing-library/react-native';
 import {
   ErrorCode,
   RecipeIngredientMatchKind,
+  UnitType,
 } from '#graphql/generated/schemaTypes';
 import type { MockDataFor } from '#/test-utils/apolloMockProvider';
 import {
   inputOf,
+  landListSeed,
   recordMock,
   renderHookWithApollo,
-  seedCache,
 } from '#/test-utils/apolloMockProvider';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { stackRow } from '#/test-utils/fixtures/pantryFixtures';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import {
   MarkRecipeAsCookedDocument,
@@ -22,43 +25,89 @@ import type { RootState } from '#store';
 import {
   useRecipeIngredientMatching,
   getAvailabilityStatus,
+  type EditableMatch,
+  type PantryStackOption,
 } from '../useRecipeIngredientMatching';
-import { RecipeIngredientFragmentDoc } from '#features/recipes/graphql/recipeFragments.generated';
+import {
+  landRecipes,
+  recipeLineRow,
+  recipeRow,
+} from '#/test-utils/fixtures/recipeFixtures';
 import { RecipeSubstitutesDocument } from '../useRecipeSubstitutes.generated';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import {
+  asAbbreviation,
+  readingAsAbbreviation,
+} from '#/test-utils/fixtures/unitLabels';
 
-type IngredientMatch = Parameters<typeof getAvailabilityStatus>[0];
+holdListsInReplica();
 
-function seedIngredientCache(ids: string[]) {
-  return seedCache(
-    ids.map(id => ({
-      // The production selection the consumer reads, so a thin fixture fails
-      // here instead of defining its own idea of complete.
-      fragment: RecipeIngredientFragmentDoc,
-      data: {
-        __typename: 'RecipeIngredient',
+/** A stack of the selected pantry, as its row holds it. */
+function holdStack(
+  id: string,
+  {
+    itemName = `Stack ${id}`,
+    unitId = 'u-ing-1',
+    left = 5,
+  }: { itemName?: string; unitId?: string; left?: number } = {},
+) {
+  const reading = readingAsAbbreviation({
+    __typename: 'MeasureReading',
+    value: left,
+    unitId,
+    symbol: unitId,
+    displayAsFraction: false,
+    type: UnitType.Count,
+  });
+  landListSeed([
+    {
+      ...stackRow('pantry-1', { id, itemName, quantity: left }),
+      unit: asAbbreviation({
+        __typename: 'Unit',
+        id: unitId,
+        name: unitId,
+        symbol: unitId,
+      }),
+      amountLeft: {
+        __typename: 'Measure',
+        value: left,
+        unitId,
+        metric: reading,
+        imperial: reading,
+      },
+    },
+  ]);
+}
+
+// Every stack these tests draw on, held before each.
+beforeEach(() => {
+  holdStack('pi-1');
+  holdStack('pi-2', { unitId: 'u-ing-2' });
+  holdStack('pi-evoo', { unitId: 'u-ml' });
+  holdStack('stack-milk', { itemName: 'Whole Milk', unitId: 'u-cup' });
+  holdStack('stack-lemon', { itemName: 'Lemon Juice', unitId: 'u-tbsp' });
+});
+
+/**
+ * recipe-1 and these lines of it, held: the review names its lines by them.
+ * Two servings, so a cook of four is a double batch.
+ */
+function holdLines(ids: string[], optional: readonly string[] = []) {
+  landRecipes(
+    [recipeRow({ id: 'recipe-1', servings: 2 })],
+    ids.map(id =>
+      recipeLineRow({
         id,
         name: `Ingredient ${id}`,
         quantity: 1,
-        // RecipeIngredientFragment selects estimatedPrice — without it the
-        // cache.readFragment in loadMatches is incomplete and returns null,
-        // filtering every match out (empty editableMatches).
-        estimatedPrice: null,
-        image: null,
-        isOptional: id === 'ing-3',
-        notes: null,
-        preparation: null,
-        sortOrder: 0,
-        section: null,
-        item: null,
+        isOptional: optional.includes(id),
         unit: asAbbreviation({
           __typename: 'Unit',
           id: `u-${id}`,
           name: 'cup',
           symbol: 'cup',
         }),
-      },
-    })),
+      }),
+    ),
   );
 }
 
@@ -103,16 +152,11 @@ const matchesMock = (matches: Match[]) =>
   });
 
 /**
- * The server's match for a required ingredient: an available stack, two of
- * the ingredient's cups suggested. `isOptional` is stated because the SDL
- * would fill it `true`.
+ * The server's match for an ingredient: an available stack, two of the
+ * ingredient's cups suggested.
  */
 const match = (ingredientId: string, overrides: Match = {}): Match => ({
-  ingredient: {
-    id: ingredientId,
-    isOptional: false,
-    unit: { id: `u-${ingredientId}` },
-  },
+  ingredient: { id: ingredientId },
   isAvailable: true,
   matchKind: RecipeIngredientMatchKind.Item,
   matchedPantryItem: { id: 'pi-1' },
@@ -126,70 +170,38 @@ describe('getAvailabilityStatus', () => {
   it.each([
     {
       name: 'returns "available" for an available stack of a catalog match',
-      read: {
-        isAvailable: true,
-        matchKind: RecipeIngredientMatchKind.Concept,
-        matchedPantryItem: { id: 'pi-1' },
-        availableQuantity: 2,
-      },
+      isAvailable: true,
+      left: 2,
       status: 'available',
     },
     {
       name: 'returns "partial" when the stack holds some, but not enough',
-      read: {
-        isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.Concept,
-        matchedPantryItem: { id: 'pi-1', amountLeft: { value: 1 } },
-        availableQuantity: 1,
-      },
-      status: 'partial',
-    },
-    {
-      // The server reports null available when the recipe's unit cannot
-      // express the stack (a loaf against a pound): unknown, and it holds some.
-      name: 'returns "partial" for a stocked stack the recipe unit cannot express',
-      read: {
-        isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.Item,
-        matchedPantryItem: { id: 'pi-1', amountLeft: { value: 1 } },
-        availableQuantity: null,
-      },
+      isAvailable: false,
+      left: 1,
       status: 'partial',
     },
     {
       name: 'returns "missing" for a matched stack that holds nothing',
-      read: {
-        isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.Item,
-        matchedPantryItem: { id: 'pi-1', amountLeft: { value: 0 } },
-        availableQuantity: 0,
-      },
+      isAvailable: false,
+      left: 0,
       status: 'missing',
     },
     {
-      // The server's 0.7 is a name match only ("olives" finding "Kalamata
-      // Olives"), whatever the stack holds.
-      name: 'returns "unsure" for a stack matched by name only',
-      read: {
-        isAvailable: true,
-        matchKind: RecipeIngredientMatchKind.Name,
-        matchedPantryItem: { id: 'pi-1' },
-        availableQuantity: 5,
-      },
-      status: 'unsure',
-    },
-    {
-      name: 'returns "missing" when no pantry item matched',
-      read: {
-        isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.None,
-        matchedPantryItem: null,
-        availableQuantity: 0,
-      },
+      name: 'returns "missing" when no pantry item matched, or none is held',
+      isAvailable: false,
+      left: null,
       status: 'missing',
     },
-  ])('$name', ({ read, status }) => {
-    expect(getAvailabilityStatus(read as IngredientMatch)).toBe(status);
+  ])('$name', ({ isAvailable, left, status }) => {
+    expect(
+      getAvailabilityStatus({
+        match: { isAvailable } as EditableMatch['match'],
+        matchedStack:
+          left === null
+            ? null
+            : ({ amountLeft: { value: left } } as PantryStackOption),
+      }),
+    ).toBe(status);
   });
 });
 
@@ -207,7 +219,6 @@ describe('useRecipeIngredientMatching', () => {
       available: 0,
       partial: 0,
       missing: 0,
-      unsure: 0,
       included: 0,
     });
   });
@@ -228,9 +239,10 @@ describe('useRecipeIngredientMatching', () => {
   it('loadMatches populates editableMatches on success', async () => {
     const m = matchesMock([match('ing-1')]);
 
+    holdLines(['ing-1']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
-      { operationMocks: [m.mock], cache: seedIngredientCache(['ing-1']) },
+      { operationMocks: [m.mock] },
     );
 
     const review = await drained(() => result.current.loadMatches(4));
@@ -287,42 +299,9 @@ describe('useRecipeIngredientMatching', () => {
     ]);
   });
 
-  it('logs and drops a match whose cached ingredient fragment is incomplete', async () => {
-    // No seedIngredientCache: the only RecipeIngredient write is the match
-    // mock's partial `ingredient` (missing most fragment fields), so
-    // cache.readFragment returns null. The ingredient must be dropped WITH a
-    // diagnostic, not silently vanish.
-    // The partial `ingredient` IS the subject: completing it from the SDL
-    // would make `cache.readFragment` succeed and nothing would be dropped.
-    // The opt-out rides on THIS mock, so it excuses only the fields this
-    // payload omits, and the payload states every `__typename`.
-    const m = recordMock(MatchRecipeIngredientsToPantryDocument, {
-      data: {
-        matchRecipeIngredientsToPantry: [
-          {
-            __typename: 'RecipeIngredientMatch',
-            ingredient: {
-              __typename: 'RecipeIngredient',
-              id: 'ing-1',
-              isOptional: false,
-              unit: asAbbreviation({
-                __typename: 'Unit',
-                id: 'u-ing-1',
-                name: 'cup',
-                symbol: 'cup',
-              }),
-            },
-            isAvailable: true,
-            matchKind: RecipeIngredientMatchKind.Item,
-            matchedPantryItem: { __typename: 'PantryItem', id: 'pi-1' },
-            availableQuantity: 5,
-            suggestedQuantity: 2,
-            suggestedUnit: { __typename: 'Unit', id: 'su-1' },
-          },
-        ],
-      },
-      partial: true,
-    });
+  it('logs and drops a match naming a line the recipe does not show', async () => {
+    const m = matchesMock([match('ing-1'), match('ing-9')]);
+    holdLines(['ing-1']);
 
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
@@ -331,11 +310,33 @@ describe('useRecipeIngredientMatching', () => {
 
     await drained(() => result.current.loadMatches(4));
 
-    expect(result.current.editableMatches).toHaveLength(0);
+    expect(
+      result.current.editableMatches.map(({ ingredient }) => ingredient.id),
+    ).toEqual(['ing-1']);
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('incomplete RecipeIngredient'),
-      expect.objectContaining({ ingredientId: 'ing-1' }),
+      expect.stringContaining('does not show'),
+      expect.objectContaining({ ingredientId: 'ing-9' }),
     );
+  });
+
+  it('reads a held line as the device holds it, an edit made offline included', async () => {
+    const m = matchesMock([match('ing-1')]);
+    landRecipes(
+      [recipeRow({ id: 'recipe-1' })],
+      [recipeLineRow({ id: 'ing-1', name: 'Shallots', isOptional: true })],
+    );
+
+    const { result } = renderHookWithApollo(
+      () => useRecipeIngredientMatching('recipe-1'),
+      { operationMocks: [m.mock] },
+    );
+
+    await drained(() => result.current.loadMatches(4));
+
+    const [first] = result.current.editableMatches;
+    expect(first?.ingredient.name).toBe('Shallots');
+    // An optional line is left out until the cook includes it.
+    expect(first?.isIncluded).toBe(false);
   });
 
   it('updateMatch updates a specific match entry', async () => {
@@ -343,9 +344,10 @@ describe('useRecipeIngredientMatching', () => {
       match('ing-1', { matchKind: RecipeIngredientMatchKind.Concept }),
     ]);
 
+    holdLines(['ing-1']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
-      { operationMocks: [m.mock], cache: seedIngredientCache(['ing-1']) },
+      { operationMocks: [m.mock] },
     );
 
     await drained(() => result.current.loadMatches(4));
@@ -363,9 +365,10 @@ describe('useRecipeIngredientMatching', () => {
       match('ing-1', { matchKind: RecipeIngredientMatchKind.Concept }),
     ]);
 
+    holdLines(['ing-1']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
-      { operationMocks: [m.mock], cache: seedIngredientCache(['ing-1']) },
+      { operationMocks: [m.mock] },
     );
 
     await drained(() => result.current.loadMatches(4));
@@ -383,14 +386,13 @@ describe('useRecipeIngredientMatching', () => {
       match('ing-1', { matchKind: RecipeIngredientMatchKind.Concept }),
       match('ing-2', {
         isAvailable: false,
-        matchKind: RecipeIngredientMatchKind.Name,
         matchedPantryItem: { id: 'pi-2' },
         availableQuantity: 1,
         suggestedQuantity: 3,
         suggestedUnit: null,
       }),
       match('ing-3', {
-        ingredient: { id: 'ing-3', isOptional: true, unit: { id: 'u-ing-3' } },
+        ingredient: { id: 'ing-3' },
         isAvailable: false,
         matchKind: RecipeIngredientMatchKind.None,
         matchedPantryItem: null,
@@ -400,12 +402,13 @@ describe('useRecipeIngredientMatching', () => {
       }),
     ];
     const m = matchesMock(matches);
+    holdStack('pi-2', { unitId: 'u-ing-2', left: 1 });
 
+    holdLines(['ing-1', 'ing-2', 'ing-3'], ['ing-3']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
       {
         operationMocks: [m.mock],
-        cache: seedIngredientCache(['ing-1', 'ing-2', 'ing-3']),
       },
     );
 
@@ -413,23 +416,20 @@ describe('useRecipeIngredientMatching', () => {
     expect(result.current.matchSummary).toEqual({
       total: 3,
       available: 1,
-      partial: 0,
+      partial: 1,
       missing: 1,
-      unsure: 1,
-      included: 1,
+      included: 2,
     });
   });
 });
 
 // A single included match (available, with a matched pantry item) so
 // confirmConsumption builds a non-empty `ingredientsUsed` and fires.
-const includedMatch = match('ing-1', {
-  matchedPantryItem: { id: 'pi-1', unit: { id: 'u-ing-1' } },
-});
+const includedMatch = match('ing-1', { matchedPantryItem: { id: 'pi-1' } });
 
 /** A second included match, for a cook that states more than one stack. */
 const secondMatch = match('ing-2', {
-  matchedPantryItem: { id: 'pi-2', unit: { id: 'u-ing-2' } },
+  matchedPantryItem: { id: 'pi-2' },
   suggestedQuantity: 3,
   // No suggestion: the entry falls back to the ingredient's own unit.
   suggestedUnit: null,
@@ -452,7 +452,8 @@ const DRAWN_AS_ASKED: Use[] = [
   { stack: 'stack-lemon', quantity: 2, unit: 'u-tbsp' },
 ];
 
-const usesPage = (uses: Use[], hasNextPage = false) => ({
+/** A page of the cook's rows; a later page names each stack by its key alone. */
+const usesPage = (uses: Use[], hasNextPage = false, laterPage = false) => ({
   edges: uses.map((use, index) => ({
     node: {
       id: `use-${index}`,
@@ -463,7 +464,9 @@ const usesPage = (uses: Use[], hasNextPage = false) => ({
         symbol: use.unit,
         localizedSymbolForms: null,
       },
-      pantryItem: { id: use.stack, quantity: use.left ?? 5 },
+      pantryItem: laterPage
+        ? { id: use.stack }
+        : { id: use.stack, quantity: use.left ?? 5 },
     },
   })),
   pageInfo: { hasNextPage, endCursor: hasNextPage ? 'cursor-1' : null },
@@ -499,7 +502,7 @@ function cookMock(outcome: CookOutcome) {
         markRecipeAsCooked: {
           __typename: 'ValidationError',
           code: ErrorCode.ValidationFailed,
-          field: null,
+          issues: [],
         },
       },
     });
@@ -535,12 +538,10 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     cook: ReturnType<typeof cookMock>,
   ) {
     const matchesM = matchesMock(matches);
+    holdLines(matches.flatMap(({ ingredient }) => ingredient?.id ?? []));
     const rendered = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
-      {
-        operationMocks: [matchesM.mock, cook.mock],
-        cache: seedIngredientCache(['ing-1', 'ing-2']),
-      },
+      { operationMocks: [matchesM.mock, cook.mock] },
     );
 
     await drained(() => rendered.result.current.loadMatches(4));
@@ -613,14 +614,16 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
 
   it('states one entry for each included stack and none for the rest', async () => {
     const cook = cookMock({ kind: 'success' });
+    holdStack('pi-3', { left: 0 });
     const { result } = await loadMatchesFor(
       [
         includedMatch,
         secondMatch,
-        // Offered, never deducted until the user turns it on.
+        // A stack that holds nothing: no draw to state.
         match('ing-3', {
-          matchKind: RecipeIngredientMatchKind.Name,
-          matchedPantryItem: { id: 'pi-3', unit: { id: 'u-ing-1' } },
+          isAvailable: false,
+          matchedPantryItem: { id: 'pi-3' },
+          availableQuantity: 0,
         }),
         // No stack to draw on at all.
         match('ing-4', {
@@ -683,27 +686,6 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     ]);
   });
 
-  // A name-only match is offered but not deducted until the user turns it on.
-  it('holds back a stack matched by name only until the user includes it', async () => {
-    const cook = cookMock({ kind: 'success' });
-    const { result } = await loadMatchesFor(
-      [{ ...includedMatch, matchKind: RecipeIngredientMatchKind.Name }],
-      cook,
-    );
-
-    expect(result.current.editableMatches[0]!.isIncluded).toBe(false);
-    expect(result.current.editableMatches[0]!.selectedStack?.id).toBe('pi-1');
-
-    act(() => {
-      result.current.updateMatch(0, { isIncluded: true });
-    });
-    await drained(() => result.current.confirmConsumption());
-
-    expect(inputOf(cook.fired[0]!).ingredientsUsed).toEqual([
-      expect.objectContaining({ pantryItemId: 'pi-1' }),
-    ]);
-  });
-
   // "Salt, to taste": held, but the recipe states no amount to deduct.
   it('holds back a line stating no amount until the cook states one', async () => {
     const cook = cookMock({ kind: 'success' });
@@ -727,22 +709,15 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
   // The server can pick a stack that holds nothing (an emptied "milk");
   // deducting from it could only fail.
   it('leaves out a line whose matched stack is empty', async () => {
+    holdStack('pi-1', { left: 0 });
     const matchesM = matchesMock([
-      {
-        ...includedMatch,
-        isAvailable: false,
-        availableQuantity: 0,
-        matchedPantryItem: {
-          ...includedMatch.matchedPantryItem,
-          amountLeft: { value: 0 },
-        },
-      },
+      { ...includedMatch, isAvailable: false, availableQuantity: 0 },
     ]);
+    holdLines(['ing-1']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
       {
         operationMocks: [matchesM.mock],
-        cache: seedIngredientCache(['ing-1']),
       },
     );
     await drained(() => result.current.loadMatches(4));
@@ -753,11 +728,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
 
   /** Buttermilk is out; milk and lemon juice stand in, both held. */
   const buttermilkMissing: Match = {
-    ingredient: {
-      id: 'ing-2',
-      isOptional: false,
-      unit: { id: 'u-ing-2' },
-    },
+    ingredient: { id: 'ing-2' },
     isAvailable: false,
     matchKind: RecipeIngredientMatchKind.None,
     matchedPantryItem: null,
@@ -778,7 +749,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     unit: { id: unitId, symbol: unitId },
     inPantry: true,
     item: { id, name },
-    pantryItem: { id: `stack-${id}`, itemName: name },
+    pantryItem: { id: `stack-${id}` },
   });
 
   const milkAndLemonMock = () =>
@@ -786,8 +757,6 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
       data: {
         recipe: {
           id: 'recipe-1',
-          // Four servings of a two-serving recipe: a double batch.
-          servings: 2,
           ingredientsConnection: {
             edges: [
               {
@@ -815,6 +784,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
   /** A cook of four servings missing buttermilk, its swap offered. */
   async function loadSwapCook(cook: ReturnType<typeof cookMock>) {
     const substitutes = milkAndLemonMock();
+    holdLines(['ing-1', 'ing-2']);
     const { result } = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1'),
       {
@@ -823,7 +793,6 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
           substitutes.mock,
           cook.mock,
         ],
-        cache: seedIngredientCache(['ing-1', 'ing-2']),
       },
     );
     await drained(() => result.current.loadMatches(4));
@@ -902,7 +871,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
   // under its concept; the one the user picks is the one deducted.
   it('deducts from the stack the user picked instead of the server pick', async () => {
     const cook = cookMock({ kind: 'success' });
-    const evoo = { id: 'pi-evoo', unit: { id: 'u-ml' } };
+    const evoo = { id: 'pi-evoo' };
     const { result } = await loadMatchesFor(
       [{ ...includedMatch, alternativeMatches: [evoo] }],
       cook,
@@ -940,18 +909,9 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     'counts a skipped entry naming %s apart from the ones deducted',
     async (_label, skippedName) => {
       const cook = cookMock({ kind: 'success', skipped: [skippedName] });
+      holdStack('pi-2', { itemName: 'Flour', unitId: 'u-ing-2' });
       const { result } = await loadMatchesFor(
-        [
-          includedMatch,
-          {
-            ...secondMatch,
-            matchedPantryItem: {
-              id: 'pi-2',
-              itemName: 'Flour',
-              unit: { id: 'u-ing-2' },
-            },
-          },
-        ],
+        [includedMatch, secondMatch],
         cook,
       );
 
@@ -978,25 +938,10 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
     'counts each skip of a same-named stack against an entry of its own (%j)',
     async (skipped, toast) => {
       const cook = cookMock({ kind: 'success', skipped });
+      holdStack('pi-1', { itemName: 'Butter' });
+      holdStack('pi-2', { itemName: 'Butter', unitId: 'u-ing-2' });
       const { result } = await loadMatchesFor(
-        [
-          {
-            ...includedMatch,
-            matchedPantryItem: {
-              id: 'pi-1',
-              itemName: 'Butter',
-              unit: { id: 'u-ing-1' },
-            },
-          },
-          {
-            ...secondMatch,
-            matchedPantryItem: {
-              id: 'pi-2',
-              itemName: 'Butter',
-              unit: { id: 'u-ing-2' },
-            },
-          },
-        ],
+        [includedMatch, secondMatch],
         cook,
       );
 
@@ -1060,7 +1005,7 @@ describe('useRecipeIngredientMatching — confirmConsumption', () => {
 describe('useRecipeIngredientMatching — what a cook recorded', () => {
   // COOK-03: eggs drawn by another member between the review and the cook.
   const eggsMatch = match('ing-1', {
-    matchedPantryItem: { id: 'pi-1', itemName: 'Eggs', unit: { id: 'pc' } },
+    matchedPantryItem: { id: 'pi-1' },
     suggestedQuantity: 4,
     suggestedUnit: { id: 'pc' },
   });
@@ -1069,6 +1014,8 @@ describe('useRecipeIngredientMatching — what a cook recorded', () => {
     answers: ReturnType<typeof recordMock>[],
     context: Parameters<typeof useRecipeIngredientMatching>[1] = {},
   ) {
+    holdStack('pi-1', { itemName: 'Eggs', unitId: 'pc' });
+    holdLines(['ing-1']);
     const rendered = renderHookWithApollo(
       () => useRecipeIngredientMatching('recipe-1', context),
       {
@@ -1076,7 +1023,6 @@ describe('useRecipeIngredientMatching — what a cook recorded', () => {
           matchesMock([eggsMatch]).mock,
           ...answers.map(answer => answer.mock),
         ],
-        cache: seedIngredientCache(['ing-1']),
       },
     );
     await drained(() => rendered.result.current.loadMatches(4));
@@ -1114,9 +1060,11 @@ describe('useRecipeIngredientMatching — what a cook recorded', () => {
             {
               node: {
                 id: 'client-cooklog-1',
-                pantryItemsUsedConnection: usesPage([
-                  { stack: 'pi-1', quantity: 4, unit: 'pc', left: 8 },
-                ]),
+                pantryItemsUsedConnection: usesPage(
+                  [{ stack: 'pi-1', quantity: 4, unit: 'pc' }],
+                  false,
+                  true,
+                ),
               },
             },
           ],

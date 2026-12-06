@@ -1,6 +1,5 @@
 import { GraphQLError } from 'graphql';
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
 import { useStore } from '#store';
 import {
   recordMock,
@@ -9,12 +8,23 @@ import {
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
 import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import {
+  holdStoreScopes,
+  landStores,
+  namedStore,
+  signInStoreOwner,
+  storeRow,
+  usualStoreRow,
+} from '#/test-utils/fixtures/storeFixtures';
+import {
   StorePlaceCategory,
   ErrorCode,
   UsualStoreSource,
 } from '#graphql/generated/schemaTypes';
 import { SearchStoresDocument } from '#operations/store/store.generated';
-import { writeUsualStores } from '#entities/store/usualStores';
 import {
   useStoreSearch,
   type StoreSearchPlace,
@@ -39,26 +49,18 @@ const banksville = {
 
 // The household already shops at Giant Eagle Banksville.
 const withUsualStores = () => {
-  const cache = makeCache();
-  writeUsualStores(cache, 'home-1', [
-    {
-      __typename: 'UsualStore',
-      id: 'home-1:s-ge-b',
-      addedVia: UsualStoreSource.Receipt,
-      pinned: false,
-      compared: true,
-      lastUsedAt: '2026-10-20T12:00:00.000Z',
-      store: {
-        __typename: 'Store',
-        id: banksville.id,
-        name: banksville.name,
-        address: banksville.address,
-        chain: { __typename: 'StoreChain', ...banksville.chain },
-      },
-      chain: { __typename: 'StoreChain', ...banksville.chain },
-    },
-  ]);
-  return cache;
+  landStores({
+    usualStores: [
+      usualStoreRow(
+        namedStore(banksville.id, banksville.name, {
+          address: banksville.address,
+          chain: { __typename: 'StoreChain', ...banksville.chain },
+        }),
+        { addedVia: UsualStoreSource.Receipt },
+      ),
+    ],
+  });
+  holdStoreScopes();
 };
 
 /** A store on file, as the search lists one. */
@@ -81,7 +83,7 @@ const render = (
   renderHookWithApollo(
     () =>
       useStoreSearch({ household: { homeId: 'home-1' }, place, chains: true }),
-    { cache: withUsualStores(), operationMocks: mocks },
+    { operationMocks: mocks },
   );
 
 const type = (
@@ -98,11 +100,15 @@ const type = (
 
 beforeEach(() => {
   jest.useFakeTimers();
+  openReplicaForSeeds();
+  signInStoreOwner();
+  withUsualStores();
 });
 
 afterEach(() => {
   jest.useRealTimers();
   useStore.setState({ isOnline: true });
+  dropReplicaForSeeds();
 });
 
 describe('useStoreSearch', () => {
@@ -185,22 +191,21 @@ describe('useStoreSearch', () => {
   });
 
   // The first hundred stores by name are not "near you".
-  it('lists no warmed stores before a term when asked not to', () => {
-    useStore.setState({
-      cachedStores: [{ id: 'cached-1', name: 'Corner Grocer', address: null }],
-    } as never);
+  it('lists no held stores before a term when asked not to', () => {
+    landStores({
+      stores: [storeRow({ id: 'label-1', name: 'Corner Grocer' })],
+    });
     const { result } = renderHookWithApollo(
       () =>
         useStoreSearch({
           household: { homeId: 'home-1' },
           listBeforeTyping: false,
         }),
-      { cache: withUsualStores(), operationMocks: [] },
+      { operationMocks: [] },
     );
 
     expect(result.current.options).toEqual([]);
     expect(result.current.answered).toBe(false);
-    useStore.setState({ cachedStores: [] } as never);
   });
 
   it('asks nothing for one character', () => {
@@ -277,6 +282,38 @@ describe('useStoreSearch', () => {
     expect(
       result.current.options.map(option => [option.key, option.added]),
     ).toEqual([['store:s-ge-b', true]]);
+  });
+
+  it('finds the stores the device holds by name offline, its own first', () => {
+    useStore.setState({ isOnline: false });
+    landStores({
+      stores: [
+        storeRow({ id: 'label-1', name: 'Giant Eagle Corner' }),
+        storeRow({ id: 'label-2', name: 'Corner Grocer' }),
+      ],
+    });
+    const search = recordMock(SearchStoresDocument, {
+      data: { stores: { edges: [] } },
+    });
+    const { result } = render(null, [search.mock]);
+    type(result, 'giant');
+
+    expect(search.fired).toEqual([]);
+    expect(
+      result.current.options.map(option => [option.key, option.added]),
+    ).toEqual([
+      ['store:s-ge-b', true],
+      ['store:label-1', false],
+    ]);
+  });
+
+  it('offers the typed name offline when no held store has it', () => {
+    useStore.setState({ isOnline: false });
+    const { result } = render(null, []);
+    type(result, 'Corner Grocer');
+
+    expect(result.current.options).toEqual([]);
+    expect(result.current.unlistedName).toBe('Corner Grocer');
   });
 
   it('reports a zip the API has no record of', async () => {

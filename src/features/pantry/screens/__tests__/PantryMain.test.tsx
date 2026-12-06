@@ -3,23 +3,15 @@
 import React, { useEffect } from 'react';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import {
-  recordMock,
-  renderWithApollo,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { makeCache } from '#apollo/cache';
 import { useStore } from '#store';
-import { GetHomesDocument } from '#operations/home/home.generated';
-import { GetPantryDocument } from '#features/pantry/graphql/pantry.generated';
 import { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { HomeFixture } from '#/test-utils/fixtures/homeFixtures';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import {
-  homesWithRole,
-  type HomeFixture,
-} from '#/test-utils/fixtures/homeFixtures';
-import {
-  pantryData,
+  landPantry,
   type PantryFixture,
 } from '#/test-utils/fixtures/pantryFixtures';
 import {
@@ -115,7 +107,8 @@ function TabBar() {
 const menuAction = (key: string) =>
   shell.addMenu?.find(action => action.key === key);
 
-let log = operationLog();
+holdListsInReplica();
+
 /** Resolves when the tour shows the step, the signal the spotlight is up. */
 const stepViewed = (featureId: string) =>
   new Promise<void>(resolve => {
@@ -126,57 +119,34 @@ const stepViewed = (featureId: string) =>
     });
   });
 
-/** The pantry tab as HomeTabs mounts it, over homes the app has already read. */
-async function renderPantryTab({
+/** The pantry tab as HomeTabs mounts it, over homes and a pantry the device holds. */
+function renderPantryTab({
   homes = [home],
   pantry = kitchen,
   role = MembershipRole.Owner,
-  morePages = false,
 }: {
   homes?: HomeFixture[];
   pantry?: PantryFixture | null;
   role?: MembershipRole;
-  morePages?: boolean;
 } = {}) {
-  // The app fetches the homes before any tab mounts (`useDefaultHome`); the
-  // tab reads them cache-only.
+  holdHomes(
+    homes.map(({ id, name, pantries = [] }) => ({
+      id,
+      name: name ?? id,
+      role,
+      pantries: pantries.map(({ id: pantryId }) => pantryId),
+    })),
+  );
   const cache = makeCache();
-  seedQuery(cache, {
-    query: GetHomesDocument,
-    data: homesWithRole(homes, role),
-  });
-  const answer = pantry ? pantryData(pantry) : null;
-  if (answer?.pantry && morePages) {
-    answer.pantry.itemsConnection.pageInfo = {
-      ...answer.pantry.itemsConnection.pageInfo,
-      hasNextPage: true,
-      endCursor: 'page-1',
-    };
-  }
-  const pantryRead = answer
-    ? recordMock(GetPantryDocument, { data: answer, maxUsageCount: 10 })
-    : null;
+  if (pantry) landPantry(pantry);
   renderWithApollo(
     <TabBarActionsProvider>
       <TabBar />
       <PantryMain />
     </TabBarActionsProvider>,
-    {
-      cache,
-      links: [log.link],
-      operationMocks: pantryRead ? [pantryRead.mock] : [],
-    },
+    { cache },
   );
-  if (pantry) await log.landed(GetPantryDocument);
-  return { pantryReads: pantryRead?.fired ?? [] };
 }
-
-/** The pantry reads that asked for a further page. */
-const pageRequests = (reads: Array<Record<string, unknown>>) =>
-  reads.filter(variables => variables.itemsCursor !== undefined);
-
-const reachListEnd = () =>
-  fireEvent(screen.getByTestId(pantryTestIDs.list), 'endReached');
 
 /** The swipe actions a row offers, by the name assistive tech reads them by. */
 function rowActions(itemName: string) {
@@ -192,7 +162,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRoute.params = {};
   shell.addMenu = undefined;
-  log = operationLog();
   useStore.setState({
     user: member,
     selectedHomeId: 'h1',
@@ -211,7 +180,7 @@ beforeEach(() => {
 
 describe('the + menu', () => {
   it('offers every way to add, in order', async () => {
-    await renderPantryTab();
+    renderPantryTab();
 
     expect(shell.addMenu?.map(action => action.key)).toEqual([
       'search',
@@ -222,7 +191,7 @@ describe('the + menu', () => {
   });
 
   it('opens each way to add', async () => {
-    await renderPantryTab();
+    renderPantryTab();
 
     act(() => menuAction('barcode')?.onPress());
     expect(mockNav.toBarcode).toHaveBeenCalledWith({
@@ -241,7 +210,7 @@ describe('the + menu', () => {
 
   it('with no home yet, takes the one step that gets one', async () => {
     useStore.setState({ selectedHomeId: null, selectedPantryId: null });
-    await renderPantryTab({ homes: [], pantry: null });
+    renderPantryTab({ homes: [], pantry: null });
 
     expect(shell.addMenu).toEqual([
       expect.objectContaining({
@@ -255,7 +224,7 @@ describe('the + menu', () => {
 
   it('with homes but none chosen, asks to choose one', async () => {
     useStore.setState({ selectedHomeId: null, selectedPantryId: null });
-    await renderPantryTab({ pantry: null });
+    renderPantryTab({ pantry: null });
 
     expect(shell.addMenu).toEqual([
       expect.objectContaining({
@@ -267,7 +236,7 @@ describe('the + menu', () => {
 
   it('with no pantry in the home, offers to make one, under the plain title', async () => {
     useStore.setState({ selectedPantryId: null });
-    await renderPantryTab({
+    renderPantryTab({
       homes: [{ ...home, pantries: [] }],
       pantry: null,
     });
@@ -281,7 +250,7 @@ describe('the + menu', () => {
   });
 
   it('tells a member who may not add why, naming the home', async () => {
-    await renderPantryTab({ role: MembershipRole.Guest });
+    renderPantryTab({ role: MembershipRole.Guest });
 
     const reason = t('moveToPantry.cannotAddBody', { home: 'Smith Home' });
     expect(
@@ -297,7 +266,7 @@ describe('the + menu', () => {
 
 describe('the list', () => {
   it("shows the pantry's items under its name, and opens one when pressed", async () => {
-    await renderPantryTab();
+    renderPantryTab();
 
     expect(screen.getByText('Kitchen')).toBeTruthy();
     fireEvent.press(screen.getByText('Rice'));
@@ -306,26 +275,26 @@ describe('the list', () => {
   });
 
   it('offers the swipe actions only a member who may take them', async () => {
-    await renderPantryTab();
+    renderPantryTab();
     expect(rowActions('Rice')).toEqual(
       expect.arrayContaining(['edit', 'delete']),
     );
   });
 
   it('offers a guest no edit or delete', async () => {
-    await renderPantryTab({ role: MembershipRole.Guest });
+    renderPantryTab({ role: MembershipRole.Guest });
 
     expect(rowActions('Rice')).not.toContain('edit');
     expect(rowActions('Rice')).not.toContain('delete');
   });
 
   it('offers to add from an empty pantry only to a member who may', async () => {
-    await renderPantryTab({ pantry: { ...kitchen, items: [] } });
+    renderPantryTab({ pantry: { ...kitchen, items: [] } });
     expect(screen.getByText(t('labels.addItems'))).toBeTruthy();
   });
 
   it('offers a guest no add from an empty pantry', async () => {
-    await renderPantryTab({
+    renderPantryTab({
       pantry: { ...kitchen, items: [] },
       role: MembershipRole.Guest,
     });
@@ -333,81 +302,29 @@ describe('the list', () => {
     expect(screen.queryByText(t('labels.addItems'))).toBeNull();
   });
 
-  it('says no more pages can come offline', async () => {
-    useStore.setState({ apiReachable: false });
-    await renderPantryTab({ morePages: true });
+  it('narrows the held stacks to a search as it is typed', async () => {
+    renderPantryTab();
 
-    expect(screen.getByText(t('errors.offlineNoMorePages'))).toBeTruthy();
-  });
-
-  it('pages nothing while a server search shows, and pages again once cleared', async () => {
-    // A pantry larger than a page reads again in server order once its size
-    // is known, then searches on the server.
-    const { pantryReads } = await renderPantryTab({
-      pantry: { ...kitchen, totalItems: 500 },
-      morePages: true,
-    });
-    await log.landed(GetPantryDocument, 2);
-    const search = screen.getByPlaceholderText(
-      t('pantryScreen.searchPlaceholder'),
+    fireEvent.changeText(
+      screen.getByPlaceholderText(t('pantryScreen.searchPlaceholder')),
+      'ri',
     );
 
-    fireEvent.changeText(search, 'ri');
-    // A term is debounced, so its request is awaited before its answer.
-    await log.requested(GetPantryDocument, 3);
-    await log.landed(GetPantryDocument, 3);
-    expect(pantryReads[2]?.itemsFilter).toMatchObject({ search: 'ri' });
-
-    reachListEnd();
-    // A page the end asked for would go before the next term's answer lands.
-    fireEvent.changeText(search, 'ric');
-    await log.requested(GetPantryDocument, 4);
-    await log.landed(GetPantryDocument, 4);
-    expect(pageRequests(pantryReads)).toEqual([]);
-
-    fireEvent.changeText(search, '');
-    reachListEnd();
-    await log.requested(GetPantryDocument, 5);
-    expect(pageRequests(pantryReads)).toHaveLength(1);
-  });
-
-  it('asks for no further page when the first held none', async () => {
-    const { pantryReads } = await renderPantryTab({
-      homes: [
-        {
-          ...home,
-          pantries: [
-            { id: 'p1', name: 'Kitchen' },
-            { id: 'p2', name: 'Garage' },
-          ],
-        },
-      ],
-      pantry: { ...kitchen, items: [] },
-      morePages: true,
-    });
-
-    reachListEnd();
-    // Switching pantries reads again; a page the end asked for went first, so
-    // it is in the reads by the time that answer lands.
-    act(() => {
-      useStore.setState({ selectedPantryId: 'p2' });
-    });
-    await log.landed(GetPantryDocument, 2);
-
-    expect(pageRequests(pantryReads)).toEqual([]);
+    expect(screen.getByText('Rice')).toBeTruthy();
+    expect(screen.queryByText('Beans')).toBeNull();
   });
 });
 
 describe('arriving on the tab', () => {
   it('switches to the home a link names', async () => {
     mockRoute.params = { homeId: 'h2' };
-    await renderPantryTab();
+    renderPantryTab();
 
     expect(useStore.getState().selectedHomeId).toBe('h2');
   });
 
   it("opens Select pantry from the pantry's name", async () => {
-    await renderPantryTab();
+    renderPantryTab();
     expect(screen.queryByText(t('labels.selectPantry'))).toBeNull();
 
     fireEvent.press(screen.getByTestId(pantryTestIDs.selectPantryButton));
@@ -417,7 +334,7 @@ describe('arriving on the tab', () => {
 
   it('clears a scroll to the top it was asked for', async () => {
     useStore.setState({ pendingPantryScrollToTop: true });
-    await renderPantryTab();
+    renderPantryTab();
 
     expect(useStore.getState().pendingPantryScrollToTop).toBe(false);
   });
@@ -435,7 +352,7 @@ describe('its tours', () => {
     tutorialSession.startGuide(PANTRY_TOUR);
     const viewed = stepViewed('pantry_tutorial_add');
 
-    await renderPantryTab();
+    renderPantryTab();
     // Its step shows through a render, which `act` would hold while awaited.
     await viewed;
 
@@ -448,7 +365,7 @@ describe('its tours', () => {
     tutorialSession.startGuide(PANTRY_TOUR);
     const viewed = stepViewed('pantry_tutorial_settings');
 
-    await renderPantryTab({
+    renderPantryTab({
       homes: [
         {
           ...home,
@@ -470,7 +387,7 @@ describe('its tours', () => {
     tutorialSession.startGuide(GUIDE_TOURS.stock);
     const viewed = stepViewed('stock_guide_receipt');
 
-    await renderPantryTab();
+    renderPantryTab();
     // Its step shows through a render, which `act` would hold while awaited.
     await viewed;
     expect(screen.getByText(t('pantryScreen.stockGuideOffline'))).toBeTruthy();

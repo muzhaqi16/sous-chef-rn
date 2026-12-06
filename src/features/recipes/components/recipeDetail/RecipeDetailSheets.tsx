@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import type { ReportTarget } from '#features/profile/ui/ReportContentSheet';
-import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeData';
+import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeRows';
 import { startingServings } from '#domain/servings';
 import { ReportContentSheet } from '#features/profile/ui/ReportContentSheet';
 import { useCooksFor } from '#features/profile/hooks/useCooksFor';

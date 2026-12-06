@@ -3,8 +3,6 @@
 // answer alone. Driven by results carrying `data` or `error`, as the client
 // resolves them under `errorPolicy: 'all'`.
 
-const mockMutate = jest.fn();
-const mockReadFragment = jest.fn();
 jest.mock('#apollo/client', () => ({
   restorePersistedCache: jest.fn(),
   flushCachePersistence: jest.fn(),
@@ -37,16 +35,26 @@ jest.mock('#hooks/settings/useFeatureHint', () => ({
   recordSignIn: jest.fn(),
 }));
 
-import { CombinedGraphQLErrors, type ApolloClient } from '@apollo/client';
+import {
+  ApolloClient,
+  ApolloLink,
+  CombinedGraphQLErrors,
+} from '@apollo/client';
+import { makeCache } from '#apollo/cache';
 import { registerApolloClient } from '#apollo/clientRegistry';
+import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { authService } from '#services/authService';
 import { toastService } from '#services/toastService';
 
-registerApolloClient({
-  mutate: (...args: unknown[]) => mockMutate(...args),
-  cache: { readFragment: (...args: unknown[]) => mockReadFragment(...args) },
-} as unknown as ApolloClient);
+const client = new ApolloClient({
+  cache: makeCache(),
+  link: ApolloLink.empty(),
+  defaultOptions: APOLLO_DEFAULT_OPTIONS,
+});
+const mockMutate = jest.spyOn(client, 'mutate');
+const mockReadFragment = jest.spyOn(client.cache, 'readFragment');
+registerApolloClient(client);
 
 const mockToastError = jest.mocked(toastService.error);
 
@@ -64,8 +72,10 @@ const session = {
   data: {
     exchangeDeviceCredential: {
       __typename: 'DeviceCredentialSessionPayload',
-      accessToken: 'access',
-      refreshToken: 'refresh',
+      session: {
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      },
       user: { __typename: 'User', id: USER.id },
     },
   },

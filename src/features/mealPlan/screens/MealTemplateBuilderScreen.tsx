@@ -20,6 +20,7 @@ import { EditableCounter } from '#components/molecules/EditableCounter';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useMealTemplateEditor } from '#features/mealPlan/hooks/useMealTemplateEditor';
 import { useMealTemplateForEdit } from '#features/mealPlan/hooks/useMealTemplateForEdit';
 import { useCooksFor } from '#features/profile/hooks/useCooksFor';
@@ -69,9 +70,13 @@ interface DraftItem {
   servings: number;
 }
 
-export const MealTemplateBuilderScreen: React.FC<
-  StaticScreenProps<{ templateId?: string } | undefined>
-> = ({ route }) => {
+type MealTemplateBuilderProps = StaticScreenProps<
+  { templateId?: string } | undefined
+>;
+
+const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
+  route,
+}) => {
   const { t } = useTranslation();
   const { goBack } = useAppNavigation();
   const templateId = route.params?.templateId;
@@ -84,6 +89,7 @@ export const MealTemplateBuilderScreen: React.FC<
     updateItem,
     removeItem,
     readRecipeName,
+    latestRead,
     creating,
     updating,
   } = useMealTemplateEditor();
@@ -93,6 +99,7 @@ export const MealTemplateBuilderScreen: React.FC<
   const {
     template: loaded,
     items: loadedItems,
+    recipeNameOf,
     state: loadState,
     refetch: reloadTemplate,
   } = useMealTemplateForEdit(templateId);
@@ -138,12 +145,15 @@ export const MealTemplateBuilderScreen: React.FC<
   });
 
   // An effect, not a render-time adjustment: `reset` notifies every mounted
-  // `Controller` synchronously. Keyed on the id: a cache write emits a new
-  // object for the same template, and rehydrating on it discards unsaved edits.
-  const hydratedTemplateId = useRef<string | null>(null);
+  // `Controller` synchronously. Keyed on the id and the conflicts re-read: a
+  // cache write emits a new object for the same template, and rehydrating on
+  // it discards unsaved edits.
+  const hydratedFrom = useRef<string | null>(null);
   useEffect(() => {
-    if (!loaded || hydratedTemplateId.current === loaded.id) return;
-    hydratedTemplateId.current = loaded.id;
+    if (!loaded) return;
+    const read = `${loaded.id}:${latestRead}`;
+    if (hydratedFrom.current === read) return;
+    hydratedFrom.current = read;
     templateForm.reset({
       name: loaded.name,
       category: loaded.category,
@@ -151,7 +161,7 @@ export const MealTemplateBuilderScreen: React.FC<
       defaultServings: String(loaded.defaultServings),
       tags: loaded.tags.join(', '),
     });
-  }, [loaded, templateForm]);
+  }, [loaded, latestRead, templateForm]);
 
   const items: DraftItem[] = isEdit
     ? loadedItems.map(item => ({
@@ -161,7 +171,7 @@ export const MealTemplateBuilderScreen: React.FC<
         mealType: item.mealType,
         customMealName: item.customMealName ?? '',
         recipeId: item.recipe?.id ?? null,
-        recipeName: item.recipe?.name ?? '',
+        recipeName: item.recipe ? recipeNameOf(item.recipe.id) : '',
         servings: item.servings ?? 2,
       }))
     : draftItems;
@@ -256,7 +266,7 @@ export const MealTemplateBuilderScreen: React.FC<
 
   const handleRemoveItem = (item: DraftItem) => {
     if (isEdit && item.serverId) {
-      void removeItem(item.serverId, templateId);
+      void removeItem(item.serverId);
     } else {
       setDraftItems(prev => prev.filter(it => it.key !== item.key));
     }
@@ -599,6 +609,24 @@ export const MealTemplateBuilderScreen: React.FC<
         onAddCustomMeal={handlePickCustomMeal}
       />
     </FormScreen>
+  );
+};
+
+export const MealTemplateBuilderScreen: React.FC<
+  MealTemplateBuilderProps
+> = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const title = props.route.params?.templateId
+    ? t('labels.editTemplate')
+    : t('labels.newTemplate');
+  return (
+    <HeldDataGate
+      header={{ title, back: goBack }}
+      testID={mealPlanTestIDs.templateBuilderScreen}
+    >
+      <MealTemplateBuilderContent {...props} />
+    </HeldDataGate>
   );
 };
 

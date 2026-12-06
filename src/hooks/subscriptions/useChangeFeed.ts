@@ -1,35 +1,35 @@
 import { useEffect } from 'react';
 import { useSubscription } from '@apollo/client/react';
-import {
-  FeedPokesDocument,
-  type FeedPokesSubscription,
-} from '#apollo/feed/feed.generated';
+import { FeedPokesDocument } from '#apollo/feed/feed.generated';
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { positionOf } from '#apollo/feed/feedPositions';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
+import { SettledWorkType, SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  announceWorkSettled,
+  type SettledWork,
+} from '#services/subscriptions/settledWork';
+import { operationNameOf } from '#apollo/utils/documentOperation';
+import { reportSubscriptionError } from '#utils/subscriptionErrorHandler';
 import { useSubscriptionTransportRecovery } from './useSubscriptionTransportRecovery';
 
-interface KindSwitches {
-  lists: boolean;
-  pantries: boolean;
-  homes: boolean;
-}
+const WORK_KINDS: Record<SettledWorkType, SettledWork['kind']> = {
+  [SettledWorkType.ReceiptParse]: 'receiptParse',
+  [SettledWorkType.RecipeCapture]: 'recipeCapture',
+};
 
-/** The one place a kind meets its flag. */
-const kindsOf = ({ lists, pantries, homes }: KindSwitches): SyncScopeKind[] => [
-  ...(lists ? [SyncScopeKind.ShoppingList] : []),
-  ...(pantries ? [SyncScopeKind.Pantry] : []),
-  ...(homes ? [SyncScopeKind.Home] : []),
+const settledWorkOf = (work: {
+  type: SettledWorkType;
+  id: string;
+}): SettledWork => ({ kind: WORK_KINDS[work.type], id: work.id });
+
+const FEED_KINDS: SyncScopeKind[] = [
+  SyncScopeKind.ShoppingList,
+  SyncScopeKind.Pantry,
+  SyncScopeKind.Home,
+  SyncScopeKind.MealPlan,
+  SyncScopeKind.MealTemplate,
+  SyncScopeKind.User,
+  SyncScopeKind.Recipe,
 ];
-
-function useKindSwitches(): KindSwitches {
-  return {
-    lists: useFeatureFlag('listChangeFeed'),
-    pantries: useFeatureFlag('pantryChangeFeed'),
-    homes: useFeatureFlag('homeChangeFeed'),
-  };
-}
 
 /**
  * Runs the change feed for the signed-in person. A poke holds no row and a lost
@@ -37,36 +37,25 @@ function useKindSwitches(): KindSwitches {
  * guarantees a catch-up.
  */
 export function useChangeFeed(userId: string): void {
-  const { lists, pantries, homes } = useKindSwitches();
-
   useEffect(() => {
-    const started = kindsOf({ lists, pantries, homes });
-    if (started.length === 0) return;
-    feedEngine.start(started);
+    feedEngine.start(FEED_KINDS);
     return () => feedEngine.stop();
-  }, [lists, pantries, homes, userId]);
+  }, [userId]);
 
-  const kinds = kindsOf({ lists, pantries, homes });
-  const skip = kinds.length === 0;
-  const pokes = useSubscription<FeedPokesSubscription>(FeedPokesDocument, {
-    skip,
-    variables: { kinds },
+  const pokes = useSubscription(FeedPokesDocument, {
+    variables: { kinds: FEED_KINDS },
     fetchPolicy: 'no-cache',
     onData: ({ data }) => {
-      if (data.data) feedEngine.receivePoke(data.data.mySyncPokes);
+      if (!data.data) return;
+      const poke = data.data.mySyncPokes;
+      if (poke.work) announceWorkSettled(settledWorkOf(poke.work));
+      else feedEngine.receivePoke(poke);
+    },
+    // Transport churn is recovered below; any other failure leaves the device
+    // without live updates, so it is reported.
+    onError: error => {
+      reportSubscriptionError(operationNameOf(FeedPokesDocument), error);
     },
   });
-  useSubscriptionTransportRecovery(FeedPokesDocument, pokes, skip);
-}
-
-/**
- * Whether the feed keeps a scope of this kind current, so an event for it is
- * the feed's to apply. With the kind switched off, a position a launch restored
- * claims nothing, and the events apply as they always have.
- */
-export function useFeedKeeps(
-  kind: SyncScopeKind,
-): (scopeId: string) => boolean {
-  const on = kindsOf(useKindSwitches()).includes(kind);
-  return scopeId => on && positionOf(scopeId) !== undefined;
+  useSubscriptionTransportRecovery(FeedPokesDocument, pokes, false);
 }

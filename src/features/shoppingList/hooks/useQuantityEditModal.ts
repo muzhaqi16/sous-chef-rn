@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { useFragment } from '@apollo/client/react';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import { UseQuantityEditModal_ItemFragmentDoc } from './useQuantityEditModal.generated';
 import { Telemetry } from '#services/telemetry';
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
@@ -14,6 +12,7 @@ import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
 import { unitLabel, type UnitLabelSource } from '#utils/formatQuantity';
 import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
+import { useListLine } from '#features/shoppingList/offline/useListLine';
 
 export interface QuantityEditItem {
   id: string;
@@ -33,7 +32,7 @@ export interface QuantityEditItem {
 }
 
 export interface UseQuantityEditModalOptions {
-  /** Fallback lookup for the initial open, before the cache holds the entity. */
+  /** Fallback lookup for the initial open, before the device holds the row. */
   items: ShoppingListItemDisplayFragment[];
 }
 
@@ -47,8 +46,8 @@ export interface UseQuantityEditModalResult {
 }
 
 /**
- * Only the entity id is held in state — the live item is read from the cache via
- * `useFragment`, so mutations reach the open sheet without re-snapshotting.
+ * Only the line's id is held in state — the live item is read from its row, so
+ * writes reach the open sheet without re-snapshotting.
  */
 export function useQuantityEditModal(
   options: UseQuantityEditModalOptions,
@@ -64,29 +63,18 @@ export function useQuantityEditModal(
     fallback: t('errors.adjustQuantityFailed'),
   });
 
-  // `from: null` makes `useFragment` return `complete: false`.
-  const { data: liveItem, complete: liveItemComplete } = useFragment({
-    fragment: UseQuantityEditModal_ItemFragmentDoc,
-    fragmentName: 'useQuantityEditModal_item',
-    from: selectedItemId
-      ? { __typename: 'ShoppingListItem', id: selectedItemId }
-      : null,
-  });
+  const liveItem = useListLine(selectedItemId);
 
-  // The `items` snapshot covers the initial open, before the cache has the entity.
+  // The `items` snapshot covers the initial open, before the device holds the row.
   const fallbackItem = selectedItemId
     ? items.find(i => i.id === selectedItemId) ?? null
     : null;
-  const selectedItemRaw =
-    selectedItemId && liveItemComplete ? liveItem : fallbackItem;
+  const selectedItemRaw = liveItem ?? fallbackItem;
 
   // The sheet opens on the amount as the row reads it, and saves what is typed
   // in that unit; an untouched sheet saves nothing.
   const readingSystem = useReadingSystem();
-  const shown =
-    selectedItemId && liveItemComplete
-      ? shownLineReading(liveItem, readingSystem)
-      : null;
+  const shown = liveItem ? shownLineReading(liveItem, readingSystem) : null;
   const storedUnit = selectedItemRaw?.unit ?? null;
   // A reading names its own unit, carried whole like the stored one.
   const shownUnit = shown

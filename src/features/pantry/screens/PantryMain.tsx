@@ -54,6 +54,7 @@ import { getDefaultPantryTabs } from '#features/pantry/components/pantryDisplay/
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import type { Translate } from '#i18n/types';
 import { Screen } from '#components/templates/Screen';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { ListWithControls } from '#components/templates/ListWithControls';
 import { useCurrentPantry } from '#features/pantry/hooks/useCurrentPantry';
 
@@ -436,10 +437,6 @@ function PantryMainContent({
   });
   const stockStep = stockGuide.currentStep;
 
-  // A server search answers with one page of results, so the list behind it is
-  // not paged while it shows: a further page would load rows the search hides.
-  const pagesTheList = !screen.searchActive;
-
   return (
     <Screen
       testID={pantryTestIDs.screen}
@@ -469,7 +466,6 @@ function PantryMainContent({
         initialSortOption={screen.pantrySortOption}
         initialSortDirection={screen.pantrySortDirection}
         onSortChange={screen.handleSortChange}
-        useServerSort={screen.useServerSort}
         onItemPress={onItemPress}
         onItemEdit={permissions.canEditItems ? handleEditItem : undefined}
         onItemDelete={permissions.canRemoveItems ? handleDeleteItem : undefined}
@@ -485,18 +481,9 @@ function PantryMainContent({
         onCreatePantry={onCreatePantry}
         onAddItem={handleAddItem}
         onRefresh={screen.handleRefresh}
-        onEndReached={
-          pagesTheList && screen.hasMore && screen.pantryItems.length > 0
-            ? screen.loadMore
-            : undefined
-        }
-        isLoadingMore={pagesTheList ? screen.isLoadingMore : false}
-        hasMore={pagesTheList ? screen.hasMore : false}
-        mayHoldMore={screen.mayHoldMore}
         refreshing={screen.isRefreshing}
         loading={screen.isLoadingInitial}
         itemsFailure={screen.itemsFailure}
-        searching={screen.isSearching}
         scrollHandler={scrollHandler}
         onScrollBeginDrag={scrollBeginDragHandler}
         onScrollEndDrag={scrollEndDragHandler}
@@ -587,14 +574,22 @@ const PantryMainFallback: React.FC = () => {
 };
 
 // The screen-level boundary keeps a mutation failure from resetting the whole app.
-export const PantryMain: React.FC = () => (
-  <PantryErrorBoundary>
-    <DeferredScreen
-      fallback={<PantryMainFallback />}
-      component={PantryMainInner}
-    />
-  </PantryErrorBoundary>
-);
+export const PantryMain: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <PantryErrorBoundary>
+      <HeldDataGate
+        header={{ variant: 'tab', title: t('labels.pantry') }}
+        testID={pantryTestIDs.screen}
+      >
+        <DeferredScreen
+          fallback={<PantryMainFallback />}
+          component={PantryMainInner}
+        />
+      </HeldDataGate>
+    </PantryErrorBoundary>
+  );
+};
 // Under `gutter="none"` the skeleton rows take the gutter `PantryContent`'s
 // rows take.
 const styles = StyleSheet.create(theme => ({

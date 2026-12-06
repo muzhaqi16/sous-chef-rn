@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { useFragment } from '@apollo/client/react';
 import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import { UsePurchaseAmountModal_ItemFragmentDoc } from './usePurchaseAmountModal.generated';
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { unitPriceFromTotal } from '#entities/shoppingList/purchasePrice';
 import { unitLabel } from '#utils/formatQuantity';
+import { useListLine } from '#features/shoppingList/offline/useListLine';
 
 export interface PurchaseAmountItem {
   id: string;
@@ -26,7 +25,7 @@ export interface RecordPurchaseAmounts {
 }
 
 export interface UsePurchaseAmountModalOptions {
-  /** Fallback lookup for the initial open, before the cache holds the entity. */
+  /** Fallback lookup for the initial open, before the device holds the row. */
   items: ShoppingListItemDisplayFragment[];
   /** Owned by `useToggleShoppingItem`; this hook never runs the mutation. */
   recordPurchase: (
@@ -47,8 +46,8 @@ export interface UsePurchaseAmountModalResult {
 
 /**
  * Opens pre-filled when an unpurchased item is marked purchased; Cancel leaves
- * the item unpurchased. Only the entity id is held in state — the live item is
- * read from the cache via `useFragment`, so updates reach the open sheet.
+ * the item unpurchased. Only the line's id is held in state — the live item is
+ * read from its row, so updates reach the open sheet.
  */
 export function usePurchaseAmountModal(
   options: UsePurchaseAmountModalOptions,
@@ -60,26 +59,17 @@ export function usePurchaseAmountModal(
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // `from: null` makes `useFragment` return `complete: false`.
-  const { data: liveItem, complete: liveItemComplete } = useFragment({
-    fragment: UsePurchaseAmountModal_ItemFragmentDoc,
-    fragmentName: 'usePurchaseAmountModal_item',
-    from: selectedItemId
-      ? { __typename: 'ShoppingListItem', id: selectedItemId }
-      : null,
-  });
+  const liveItem = useListLine(selectedItemId);
 
-  // The `items` snapshot covers the initial open before the cache has the entity;
-  // the Display fragment lacks `priceEstimate`, so that path shows no estimate
-  // until the live copy arrives.
+  // The `items` snapshot covers the initial open before the device holds the
+  // row; the Display fragment lacks `priceEstimate`, so that path shows no
+  // estimate until the row arrives.
   const fallbackItem = selectedItemId
     ? items.find(i => i.id === selectedItemId) ?? null
     : null;
-  const useLive = !!selectedItemId && liveItemComplete;
-  const liveEstimatedPrice = useLive
-    ? liveItem.priceEstimate.estimated ?? null
-    : null;
-  const selectedItemRaw = useLive ? liveItem : fallbackItem;
+  // In the list's currency, which the sheet shows the price in.
+  const liveEstimatedPrice = liveItem?.priceEstimate.estimated?.amount ?? null;
+  const selectedItemRaw = liveItem ?? fallbackItem;
 
   const selectedItem: PurchaseAmountItem | null = selectedItemRaw
     ? {

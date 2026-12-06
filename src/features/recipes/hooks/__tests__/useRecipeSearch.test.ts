@@ -14,16 +14,23 @@ import {
   ExternalSource,
   Intolerance,
   RecipeCategory,
+  SyncScopeKind,
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { DEFAULT_FILTERS } from '#features/recipes/utils/recipeFilterOptions';
 import type { RecipeRow } from '#features/recipes/utils/recipeRows';
+import {
+  dropReplicaForSeeds,
+  holdScopes,
+  openReplicaForSeeds,
+} from '#/test-utils/listRowSeed';
+import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import { useRecipeSearch, type SearchOutcome } from '../useRecipeSearch';
 import { SearchRecipesDocument } from '../useRecipeSearch.generated';
 import { CatalogRecipesByIngredientsDocument } from '../useCatalogDiscovery.generated';
 
 type Found = NonNullable<
-  MockDataFor<typeof SearchRecipesDocument>['findRecipes']
+  MockDataFor<typeof SearchRecipesDocument>['searchRecipes']
 >;
 type FoundEdge = NonNullable<NonNullable<Found['edges']>[number]>;
 
@@ -54,7 +61,7 @@ const page = (
     catalogAvailable?: boolean;
   } = {},
 ): MockDataFor<typeof SearchRecipesDocument> => ({
-  findRecipes: {
+  searchRecipes: {
     edges,
     pageInfo: { endCursor, hasNextPage },
     catalogAvailable,
@@ -66,11 +73,11 @@ const renderSearch = (operationMocks: MockedResponse[], cache = makeCache()) =>
 
 const ingredientPage = (providerRecipeId: string, name: string) => ({
   catalogRecipesByIngredients: {
-    edges: [
+    matches: [
       {
         usedIngredientCount: 2,
         missedIngredientCount: 1,
-        node: { providerRecipeId, name },
+        recipe: { providerRecipeId, name },
       },
     ],
     catalogAvailable: true,
@@ -326,7 +333,7 @@ describe('useRecipeSearch', () => {
     expect(result.current.rows).toHaveLength(1);
     expect(Object.keys(cache.extract().ROOT_QUERY ?? {})).not.toEqual(
       expect.arrayContaining([
-        expect.stringMatching(/^(findRecipes|catalogRecipesByIngredients)/),
+        expect.stringMatching(/^(searchRecipes|catalogRecipesByIngredients)/),
       ]),
     );
   });
@@ -492,7 +499,7 @@ describe('useRecipeSearch', () => {
       { ingredients: names.slice(0, 20).sort(), first: 25 },
     ]);
     const [row] = result.current.rows;
-    expect(row?.source === 'pantry' && row.edge.usedIngredientCount).toBe(2);
+    expect(row?.source === 'pantry' && row.match.usedIngredientCount).toBe(2);
     expect(result.current.query).toBe('');
     expect(result.current.hasMore).toBe(false);
   });
@@ -653,5 +660,43 @@ describe('useRecipeSearch', () => {
     expect(result.current.performed).toBe(false);
     expect(result.current.loading).toBe(false);
     expect(result.current.query).toBe('');
+  });
+});
+
+describe('useRecipeSearch over the recipes the device holds', () => {
+  beforeEach(() => openReplicaForSeeds());
+  afterEach(() => dropReplicaForSeeds());
+
+  it('lists a held recipe as its row, an edit made offline included', async () => {
+    landRecipes([recipeRow({ id: 'r-1', name: 'Lentil stew, spicier' })]);
+    const search = recordMock(SearchRecipesDocument, {
+      data: page([held('r-1', 'Lentil stew'), held('r-2', 'Red lentil dal')]),
+    });
+    const { result } = renderSearch([search.mock]);
+
+    await act(async () => {
+      await result.current.search('lentil', DEFAULT_FILTERS);
+    });
+
+    expect(
+      result.current.rows.map(row =>
+        row.source === 'recipe' ? row.recipe.name : row.source,
+      ),
+    ).toEqual(['Lentil stew, spicier', 'Red lentil dal']);
+  });
+
+  it('lists nowhere a recipe whose delete is waiting to be sent', async () => {
+    // Its scope is held and its row gone: the delete is the device's own.
+    holdScopes(SyncScopeKind.Recipe, ['r-1']);
+    const search = recordMock(SearchRecipesDocument, {
+      data: page([held('r-1', 'Lentil stew'), hit('716429', 'Lentil soup')]),
+    });
+    const { result } = renderSearch([search.mock]);
+
+    await act(async () => {
+      await result.current.search('lentil', DEFAULT_FILTERS);
+    });
+
+    expect(ids(result.current.rows)).toEqual(['716429']);
   });
 });

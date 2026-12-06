@@ -2,66 +2,13 @@
 # QUERIES
 # ============================================
 
-query GetHomes($first: Int, $after: String) {
-  homes(first: $first, after: $after) {
-    edges {
-      cursor
-      node {
-        # Direct selections cover what `HomeManagement` + hooks read off each
-        # node (id, default flag, default-pantry lookup, membership perms).
-        # `home_listed` is what a listed home's card shows; each card reads its
-        # own fragment of it by id.
-        id
-        name
-        isDefault
-        version
-        myMembership {
-          version
-          id
-          role
-          canManageHome
-          canViewPantry
-          canEditPantry
-          canAddItems
-          canRemoveItems
-          canInviteOthers
-        }
-        pantriesConnection(first: 10) {
-          edges {
-            node {
-              version
-              id
-              name
-              isDefault
-            }
-          }
-          totalCount
-          pageInfo {
-            hasNextPage
-            endCursor
-          }
-        }
-        membersConnection(first: 5) {
-          totalCount
-        }
-        ...home_listed
-      }
-    }
-    pageInfo {
-      hasNextPage
-      endCursor
-    }
-    totalCount
-  }
-}
-
 # Resolve an anyone-with-link code (home join code OR list share code) without
 # knowing its type: the pre-join preview, served logged out too (`@optionalAuth`).
 query ResolveShareLink($code: String!) {
   resolveShareLink(code: $code) {
     targetType
     homeId
-    listId
+    shoppingListId
     name
     alreadyMember
     memberCount
@@ -84,7 +31,25 @@ mutation CreateHome($input: CreateHomeInput!) {
       home {
         id
         ...HomeReaders
-        ...home_gained
+        # As the home feed states it, so the row lands whole.
+        dietaryNeeds {
+          membership {
+            version
+            id
+          }
+          restrictions {
+            id
+            diet
+            intolerance
+            healthGoal
+            item {
+              version
+              id
+              name
+            }
+            severity
+          }
+        }
       }
     }
     ... on Error {
@@ -93,7 +58,9 @@ mutation CreateHome($input: CreateHomeInput!) {
       message
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -105,96 +72,23 @@ mutation UpdateHome($input: UpdateHomeInput!) {
       home {
         id
         ...HomeReaders
-      }
-    }
-    ... on Error {
-      code
-      disposition
-      message
-    }
-    ... on NotFoundError {
-      resource
-      resourceId
-    }
-    ... on ValidationError {
-      field
-    }
-  }
-}
-
-mutation EnableHomeJoinLink($input: EnableHomeJoinLinkInput!) {
-  enableHomeJoinLink(input: $input) {
-    __typename
-    ... on UpdateHomePayload {
-      home {
-        id
-        ...HomeReaders
-      }
-    }
-    ... on Error {
-      code
-      disposition
-      message
-    }
-    ... on NotFoundError {
-      resource
-      resourceId
-    }
-    ... on ValidationError {
-      field
-    }
-  }
-}
-
-mutation UpdateHomeJoinCode($input: UpdateHomeJoinCodeInput!) {
-  updateHomeJoinCode(input: $input) {
-    __typename
-    ... on UpdateHomePayload {
-      home {
-        id
-        ...HomeReaders
-      }
-    }
-    ... on Error {
-      code
-      disposition
-      message
-    }
-    ... on NotFoundError {
-      resource
-      resourceId
-    }
-    ... on ValidationError {
-      field
-    }
-  }
-}
-
-# The response exists to normalize the role flip, not to repaint the screen —
-# the caller reads nothing off it, and the detail screen reads Home through its
-# own query. Spreading `HomeDetailScreen_home` here cost 4885 against the HTTP
-# budget of 3000: its three `first: 20` connections multiply their subtrees, and
-# a mutation payload adds two more levels on top, each worth another 1.5×. So
-# the server refused every transfer. Select the memberships whose role actually
-# moved and let the rest stay as the query left it.
-mutation TransferHomeOwnership($input: TransferHomeOwnershipInput!) {
-  transferHomeOwnership(input: $input) {
-    __typename
-    ... on TransferHomeOwnershipPayload {
-      home {
-        id
-        ...HomeReaders
-        membersConnection(first: 100) {
-          edges {
-            node {
-              id
-              ...MembershipReaders
-            }
+        # As the home feed states it, so the row lands whole.
+        dietaryNeeds {
+          membership {
+            version
+            id
           }
-          totalCount
-          pageInfo {
-            hasNextPage
-            endCursor
+          restrictions {
+            id
+            diet
+            intolerance
+            healthGoal
+            item {
+              version
+              id
+              name
+            }
+            severity
           }
         }
       }
@@ -209,7 +103,101 @@ mutation TransferHomeOwnership($input: TransferHomeOwnershipInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
+    }
+  }
+}
+
+mutation EnableHomeJoinLink($input: EnableHomeJoinLinkInput!) {
+  enableHomeJoinLink(input: $input) {
+    __typename
+    ... on UpdateHomePayload {
+      # The join code and link are read online; the home's row is the feed's.
+      home {
+        version
+        id
+        allowJoinCode
+        joinCode
+        joinLink {
+          universal
+        }
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
+mutation UpdateHomeJoinCode($input: UpdateHomeJoinCodeInput!) {
+  updateHomeJoinCode(input: $input) {
+    __typename
+    ... on UpdateHomePayload {
+      # The join code and link are read online; the home's row is the feed's.
+      home {
+        version
+        id
+        allowJoinCode
+        joinCode
+        joinLink {
+          universal
+        }
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
+    }
+  }
+}
+
+# The role flip reaches the memberships' rows through the feed; the answer
+# names the home only.
+mutation TransferHomeOwnership($input: TransferHomeOwnershipInput!) {
+  transferHomeOwnership(input: $input) {
+    __typename
+    ... on TransferHomeOwnershipPayload {
+      home {
+        version
+        id
+      }
+    }
+    ... on Error {
+      code
+      disposition
+      message
+    }
+    ... on NotFoundError {
+      resource
+      resourceId
+    }
+    ... on ValidationError {
+      issues {
+        path
+      }
     }
   }
 }
@@ -234,7 +222,9 @@ mutation DeleteHome($input: DeleteHomeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -243,10 +233,32 @@ mutation InviteToHome($input: InviteToHomeInput!) {
   inviteToHome(input: $input) {
     __typename
     ... on InviteToHomePayload {
+      # What the invite reads select, but the home's name: the inviter holds
+      # the home's row, and only an invitee, who does not, reads it from here.
       homeInvite {
         version
         id
-        ...HomeInviteReaders
+        email
+        expiresAt
+        home {
+          version
+          id
+        }
+        inviter {
+          id
+          displayName
+          email
+          profile {
+            id
+            avatar
+            displayName
+          }
+        }
+        inviterName
+        message
+        recipientName
+        role
+        status
       }
     }
     ... on Error {
@@ -259,7 +271,9 @@ mutation InviteToHome($input: InviteToHomeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -268,21 +282,19 @@ mutation AcceptHomeInvite($input: AcceptHomeInviteInput!) {
   acceptHomeInvite(input: $input) {
     __typename
     ... on AcceptHomeInvitePayload {
+      # The joined home, its membership and the list the invite names reach
+      # their rows through the feed; the answer names them only.
       membership {
+        version
         id
-        ...MembershipReaders
-        homeId
         home {
+          version
           id
-          ...HomeReaders
-          ...home_gained
         }
       }
-      # The list the invite names, joined with the home: written like any read
-      # of it, so the lists tab shows it before its own query runs.
       landingShoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -295,7 +307,9 @@ mutation AcceptHomeInvite($input: AcceptHomeInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -318,7 +332,9 @@ mutation DeclineHomeInvite($input: DeclineHomeInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -327,9 +343,10 @@ mutation UpdateMembership($input: UpdateMembershipInput!) {
   updateMembership(input: $input) {
     __typename
     ... on UpdateMembershipPayload {
+      # The membership reaches its row through the feed.
       membership {
+        version
         id
-        ...MembershipReaders
       }
     }
     ... on Error {
@@ -342,7 +359,9 @@ mutation UpdateMembership($input: UpdateMembershipInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -367,7 +386,9 @@ mutation RemoveMember($input: RemoveMemberInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -392,7 +413,9 @@ mutation DeleteHomeInvite($input: DeleteHomeInviteInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -401,20 +424,19 @@ mutation JoinHomeByCode($input: JoinHomeByCodeInput!) {
   joinHomeByCode(input: $input) {
     __typename
     ... on JoinHomeByCodePayload {
+      # The joined home, its membership and the list the code names reach
+      # their rows through the feed; the answer names them only.
       membership {
+        version
         id
-        ...MembershipReaders
-        homeId
+        home {
+          version
+          id
+        }
       }
-      home {
-        id
-        ...HomeReaders
-        ...home_gained
-      }
-      # The list the join code names, joined with the home.
       landingShoppingList {
+        version
         id
-        ...ShoppingListReaders
       }
     }
     ... on Error {
@@ -427,7 +449,9 @@ mutation JoinHomeByCode($input: JoinHomeByCodeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
+      issues {
+        path
+      }
     }
   }
 }
@@ -452,55 +476,8 @@ mutation LeaveHome($input: LeaveHomeInput!) {
       resourceId
     }
     ... on ValidationError {
-      field
-    }
-  }
-}
-
-# ============================================
-# SUBSCRIPTIONS
-# ============================================
-
-# Consolidated home-domain stream. One subscription carries both membership
-# changes (MEMBERSHIP_*) and invite lifecycle (INVITE_*), discriminated by
-# `subtype`, replacing the former membershipChanged + homeInviteChanged
-# subscriptions. Keeps the per-user concurrent-subscription count low (the
-# server caps it cluster-wide).
-#
-# Thin event: the envelope plus the identity of what changed. Subscription
-# documents are validated against depth 5 / cost 500 rather than the HTTP
-# limits, because the server re-executes the document on every published event
-# for the life of the connection. An inline fragment counts as a depth level
-# (graphql-armor counts unflattened), so `node { ... on X { id } }` is already
-# depth 4 and a fragment spread inside a branch cannot fit.
-#
-# A membership or invite change is a connection change, which no single entity
-# read can express — so the handler removes by id where the id is enough and
-# otherwise refetches `GetHome` / `GetMyPendingInvites` over HTTP.
-# See `__tests__/graphql/documentLimits.test.ts` for the enforced bound.
-subscription HomeEvents($homeId: ID!) {
-  homeEvents(homeId: $homeId) {
-    subtype
-    mutation
-    homeId
-    # The device that made the change — the server echoes back the
-    # `x-device-id` the mutation carried. Suppressing on this rather than on
-    # `actorUserId` is what lets the same user's second device keep updating.
-    originatorClientId
-    actorUserId
-    previousRole
-    newRole
-    updatedFields
-    timestamp
-    node {
-      __typename
-      ... on Membership {
-        version
-        id
-      }
-      ... on HomeInvite {
-        version
-        id
+      issues {
+        path
       }
     }
   }
