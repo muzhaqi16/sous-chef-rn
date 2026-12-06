@@ -58,6 +58,36 @@ Every other whole-tree gate and which hook or workflow runs it:
   control run first. The full protocol: `docs/performance-monitoring.md`
   § Measurement protocol.
 
+## Architecture: the dependency rule
+
+Storage, the API and every library are details behind the app's own types, so
+swapping one stays inside the data layer. This axis sits beside core and mobile.
+New code follows it; old code moves when a change touches it.
+
+- **Dependencies point toward the domain**: presentation → hooks → domain ←
+  data layer. The data layer is `offline/`, `cache/`, `graphql/`, an entity's
+  data module and generated files, `src/hooks/data/`, `src/replica/` and
+  `src/apollo/`.
+- **Presentation** (the components and screens in `screens/`, `components/`,
+  `ui/`, `context/` and `src/components/`) imports domain types, its feature's
+  hooks, other features' public API and the kit, never `#replica`,
+  `drizzle-orm`, `@apollo/client`, `#apollo`, `#graphql` or a `*.generated` file.
+- **A hook is a view model** (`hooks/`, or a `use*.ts` beside its component): it
+  reads through an entity's data module (`src/entities/<entity>/<entity>Data.ts`,
+  or its feature's `offline/`), never the replica, Drizzle or a row type, and
+  returns the app's values.
+- **A type the UI reads is the app's**, written in a feature's or entity's
+  `domain/` (`src/domain/` when 2+ features share it) under the app's name,
+  matching the API's only where the two coincide. Generated GraphQL and row
+  types stay in the data layer, which maps them.
+- **A business rule is a pure function in `domain/`**, which imports no library.
+- **A write takes ids and values**; the data layer reads `version` when it sends.
+- **Tests check behaviour**: what the person sees, what a hook returns, or what
+  the server received; outside the data layer, never Apollo's cache or a
+  per-operation mock.
+- **A shared mechanism changes on one feature first**, and its contract is fixed
+  before the rest move.
+
 ## Structure & boundaries
 
 Map and reasoning: `docs/architecture.md`.
@@ -133,7 +163,8 @@ Map and reasoning: `docs/architecture.md`.
 
 ## TypeScript & comments
 
-- **Types come from codegen**, never hand-written.
+- **Transport and storage types come from codegen**, never hand-written; the
+  app's domain types are written in `domain/` (§ Architecture).
 - **A condition the types say cannot matter is an error** (`no-unnecessary-condition`,
   all production `src/`). **Never delete a runtime guard to satisfy it**: delete a
   dead branch, or widen the type where DECLARED — annotate the receiving variable
@@ -175,13 +206,15 @@ Deep dive: `docs/apollo-client-patterns.md`; offline model:
   services write about the device through the client. The `src/apollo` import
   zone and `sous-chef/hook-returns-no-library-type` hold part of the rest; a
   screen or component calling `useQuery` or the client directly is caught only
-  by review. `useFragment` and masking types stay allowed.
-- **A held row is read as its generated row type**, whole or not at all:
-  `useRow` / `useRows` / `heldRow` (`src/replica/useRow.ts`), or Drizzle through
-  `rowDb`; a component reads it through a `use*.ts` beside it.
-- **Fragments are for what Apollo caches**: a component or hook owns a sibling
-  `<Consumer>_<entity>` fragment; screens spread children's, queries the
-  screen's. A core document spreads only core fragments
+  by review. `useFragment` and masking types belong in hooks; a component takes
+  the app's values.
+- **The data layer reads a held row whole or not at all**: `useRow` / `useRows`
+  / `heldRow` (`src/replica/useRow.ts`), or Drizzle through `rowDb`, inside the
+  entity's data module, which hands the UI the app's type.
+- **Fragments are for what Apollo caches** and live with the hook that owns the
+  online read, which returns the app's values; a component owns no fragment. The
+  hook's fragment is named `<Consumer>_<entity>`, and a query spreads the
+  fragments of the hooks it feeds. A core document spreads only core fragments
   (`documentOwnership.test.ts`), and a fragment read by id is selected whole by
   a query (`fragmentsReadByIdAreFetched.test.ts`).
 - **Never `readFragment` while rendering**: a masked result keeps its identity
@@ -544,8 +577,9 @@ defaults, prose literals, rendered enums, number–noun concatenation, and serve
 
 Patterns: `docs/development.md` § Testing.
 
-- Assert a mutation on the **cache**; drive a failure with a mock carrying
-  `error`, never a stubbed throw.
+- **Assert what the person sees, what a hook returns, or what the server
+  received**; a cache or store is asserted only in its own data-layer tests.
+  Drive a failure with a mock carrying `error`, never a stubbed throw.
 - A mock's `data` is completed from the SDL: state only what you assert on;
   `partial: true` opts out. `operationMocks: []` is not "answer from the schema".
   A cache seed is too, through `seedQuery` / `seedFragment` (`rawCacheSeed`).
