@@ -1,20 +1,15 @@
 import type { CreatePlanInputs } from '#features/mealPlan/offline/localWrites';
-import type {
-  CreateMealPlanInput,
-  UpdateMealPlanInput,
-} from '#graphql/generated/schemaTypes';
+import type { CreateMealPlanInput } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useUser } from '#store/useAppStore';
-import { alertService } from '#services/alertService';
 import { useTranslation } from '#i18n';
 import {
   createMealPlanWrite,
   deleteMealPlanWrite,
-  updateMealPlanWrite,
 } from '#features/mealPlan/offline/localWrites';
-import { heldMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
+import { useUpdateMealPlan } from '#features/mealPlan/offline/mealPlanWrites';
 
 /** A plan create as its caller acts on it; `failure` is what to show. */
 export type MealPlanCreateOutcome =
@@ -26,23 +21,6 @@ interface CreateMealPlanOptions {
   present?: 'alert' | 'none';
 }
 
-/** Fields an update can change that the plan's row shows. */
-const shownPlanFields = (
-  input: Omit<UpdateMealPlanInput, 'id' | 'version'>,
-) => ({
-  name: input.name ?? undefined,
-  description: input.description,
-  planType: input.planType ?? undefined,
-  startDate: input.startDate ?? undefined,
-  endDate: input.endDate ?? undefined,
-  planServings: input.servings ?? undefined,
-  budgetAmount: input.budgetAmount && {
-    __typename: 'CurrencyAmount',
-    ...input.budgetAmount,
-  },
-  updatedAt: new Date().toISOString(),
-});
-
 export function useMealPlanActions() {
   const user = useUser();
   const { t } = useTranslation();
@@ -51,10 +29,7 @@ export function useMealPlanActions() {
     fallback: t('mealPlan.failedToCreate'),
   });
 
-  // A save made elsewhere since is refused, not overwritten.
-  const updatePlan = useLocalWrite(updateMealPlanWrite, {
-    fallback: t('errors.saveFailed'),
-  });
+  const { updatePlan } = useUpdateMealPlan();
 
   const deletePlan = useLocalWrite(deleteMealPlanWrite, {
     fallback: t('mealPlanMain.deleteMealPlanFailed'),
@@ -81,25 +56,6 @@ export function useMealPlanActions() {
     return { status: settled.status === 'queued' ? 'queued' : 'applied' };
   };
 
-  /** `true` once the change landed or is queued; `false` when it was refused. */
-  const updateMealPlan = async (
-    id: string,
-    input: Omit<UpdateMealPlanInput, 'id' | 'version'>,
-  ): Promise<boolean> => {
-    const entity = { __typename: 'MealPlan', id };
-    const version = heldMealPlan(id)?.version;
-    if (version === undefined) {
-      alertService.alert(t('labels.error'), t('errors.saveFailed'));
-      return false;
-    }
-
-    const settled = await updatePlan.send(
-      { input: { ...input, id, version } },
-      { entity: entity, fields: shownPlanFields(input) },
-    );
-    return settled.status !== 'failed';
-  };
-
   const deleteMealPlan = async (id: string) => {
     const settled = await deletePlan.send({ input: { id } });
     return settled.status !== 'failed';
@@ -107,7 +63,7 @@ export function useMealPlanActions() {
 
   return {
     createMealPlan,
-    updateMealPlan,
+    updateMealPlan: updatePlan,
     deleteMealPlan,
     creating: createPlan.sending,
     deleting: deletePlan.sending,

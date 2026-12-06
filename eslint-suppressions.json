@@ -1752,14 +1752,6 @@
       "count": 2
     }
   },
-  "src/features/mealPlan/hooks/__tests__/useAddRecipeToMealPlan.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
   "src/features/mealPlan/hooks/__tests__/useDuplicateMealPlan.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -1770,22 +1762,7 @@
       "count": 9
     }
   },
-  "src/features/mealPlan/hooks/__tests__/useMealPlanActions.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 7
-    }
-  },
   "src/features/mealPlan/hooks/__tests__/useMealPlanFigures.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
-  "src/features/mealPlan/hooks/__tests__/useMealPlanItemActions.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    }
-  },
-  "src/features/mealPlan/hooks/__tests__/useMealPlanItemConvergence.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
     }
@@ -1828,9 +1805,6 @@
   "src/features/mealPlan/hooks/useMealPlanActions.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 2
     }
   },
   "src/features/mealPlan/hooks/useMealPlanFigures.ts": {
@@ -1839,14 +1813,6 @@
     },
     "sous-chef/view-model-imports": {
       "count": 1
-    }
-  },
-  "src/features/mealPlan/hooks/useMealPlanItemActions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 2
     }
   },
   "src/features/mealPlan/hooks/useMealTemplateEditor.ts": {

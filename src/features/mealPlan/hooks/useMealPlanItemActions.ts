@@ -1,18 +1,25 @@
 import { useCreateMealPlanItem } from './useCreateMealPlanItem';
-import type { CreateMealPlanItemInput } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { toastService } from '#services/toastService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { keepDayInsidePlan } from '#utils/dateUtils';
+import { deleteMealPlanItemWrite } from '#features/mealPlan/offline/localWrites';
 import {
-  deleteMealPlanItemWrite,
-  updateMealPlanItemWrite,
-} from '#features/mealPlan/offline/localWrites';
-import {
-  heldMealPlan,
-  heldPlanMeal,
-} from '#features/mealPlan/offline/useRowMealPlans';
+  usePlannedMealCompletion,
+  type CookedMeal,
+} from '#features/mealPlan/offline/mealPlanWrites';
+import { heldMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
+
+/** A meal put on a plan: a recipe, or one named by hand. */
+interface NewPlannedMeal {
+  mealPlanId: string;
+  meal: { recipeId: string } | { customMealName: string };
+  mealType: MealType;
+  /** Its day, as a `LocalDate` key. */
+  date: string;
+}
 
 /** The server draws the pantry: queued, nothing is deducted yet. */
 function completionToast(deducts: boolean, queued: boolean): TranslationKey {
@@ -23,11 +30,7 @@ function completionToast(deducts: boolean, queued: boolean): TranslationKey {
 export function useMealPlanItemActions() {
   const { t } = useTranslation();
   const { sendItem, creating } = useCreateMealPlanItem();
-
-  const updateItem = useLocalWrite(updateMealPlanItemWrite, {
-    fallback: t('toasts.mealUpdateFailed'),
-    present: 'toast',
-  });
+  const { toggleCompletion } = usePlannedMealCompletion();
 
   const removeItem = useLocalWrite(deleteMealPlanItemWrite, {
     fallback: t('mealTemplateBuilder.failedToRemoveItem'),
@@ -36,15 +39,20 @@ export function useMealPlanItemActions() {
   });
 
   /** `true` once the meal landed or is queued; `false` when it was refused. */
-  const createItem = async (
-    input: CreateMealPlanItemInput,
-  ): Promise<boolean> => {
-    const bounds = heldMealPlan(input.mealPlanId);
+  const createItem = async ({
+    mealPlanId,
+    meal,
+    mealType,
+    date,
+  }: NewPlannedMeal): Promise<boolean> => {
+    const bounds = heldMealPlan(mealPlanId);
     const settled = await sendItem(
       {
-        ...input,
         id: generateEntityId(),
-        date: keepDayInsidePlan(input.date, bounds ?? undefined),
+        mealPlanId,
+        meal,
+        mealType,
+        date: keepDayInsidePlan(date, bounds ?? undefined),
       },
       'toast',
     );
@@ -53,60 +61,15 @@ export function useMealPlanItemActions() {
 
   const toggleCompleted = async (
     id: string,
-    options?: { deductFromPantry?: boolean; servings?: number; notes?: string },
+    cooked?: CookedMeal,
   ): Promise<boolean> => {
-    const item = heldPlanMeal(id);
-    if (!item) {
-      toastService.error(t('toasts.mealUpdateFailed'));
-      return false;
-    }
-
-    const markingComplete = !item.isCompleted;
-    const hasRecipe = !!item.recipe;
-    const deductFromPantry = options?.deductFromPantry;
-    const completedAt = markingComplete ? new Date().toISOString() : null;
-
-    // No idempotencyKey: the write states the `version` it read and every
-    // write steps it, so of two completions sent at one version one lands and
-    // the other is a VERSION_CONFLICT — the pantry is deducted once.
-    const completionInput = {
-      id: item.id,
-      version: item.version,
-      isCompleted: markingComplete,
-      completedAt,
-      ...(markingComplete && deductFromPantry != null && { deductFromPantry }),
-      ...(markingComplete &&
-        options?.servings != null && { servings: options.servings }),
-      ...(markingComplete &&
-        options?.notes != null && { notes: options.notes }),
-    };
-
-    const settled = await updateItem.send(
-      { input: completionInput },
-      {
-        entity: { __typename: 'MealPlanItem', id: item.id },
-        fields: {
-          isCompleted: markingComplete,
-          completedAt,
-          servings: options?.servings,
-          notes: options?.notes,
-        },
-      },
-    );
-
-    if (settled.failure) return false;
-
-    if (markingComplete) {
+    const completion = await toggleCompletion(id, cooked);
+    if (!completion) return false;
+    if (completion.completed) {
       toastService.success(
-        t(
-          completionToast(
-            hasRecipe && !!deductFromPantry,
-            settled.status === 'queued',
-          ),
-        ),
+        t(completionToast(completion.deducts, completion.queued)),
       );
     }
-
     return true;
   };
 
