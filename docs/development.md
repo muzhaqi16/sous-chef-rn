@@ -554,6 +554,29 @@ that IS the canonical mechanism as its only exemption:
 | `react-native-turbo-image`            | `CachedImage`                                                                                     | `CachedImage`, and `RecipeHeroImage` for its shared-transition wrapper                 |
 | `@react-native-vector-icons/ionicons` | `Icon` with a `tone`; `type IconName` for a name                                                  | `Icon`, and `Toast` for a runtime nested-theme lookup                                  |
 
+### Bulk suppressions
+
+A rule of the dependency rule (`docs/architecture.md` § Dependency rule) lands
+on a codebase that already breaks it, so its older findings are recorded in
+`eslint-suppressions.json`, ESLint's own bulk-suppressions file, and new code
+is held from its first file.
+
+- **The file only shrinks.** A finding it does not record fails. A recorded
+  finding that is gone also fails ("There are suppressions left that do not
+  occur anymore", exit 2), so the change that fixes it prunes its entry:
+  `npx eslint --prune-suppressions <files>`. Adding an entry needs the user's
+  yes; `.claude/settings.json` asks before `--suppress-all`, `--suppress-rule`
+  or an edit of the file.
+- **A rule's entries are recorded once, when it lands:**
+  `npx eslint --suppress-rule <id> <the rule's folders>`.
+- **Each rule has its own rule ID.** The file counts findings per file and per
+  rule ID, so under a shared ID such as `no-restricted-imports` a fixed finding
+  would hide a new one of another ban.
+- **The CLI applies it, the Node API does not.** `npm run lint`, lint-staged and
+  CI read it; the lint specs in `__tests__/lint/` lint code snippets through the
+  Node API, which it does not touch; an editor may show a recorded finding, and
+  the CLI is the authority.
+
 ### Dependency vulnerabilities
 
 `npm audit --omit=dev --audit-level=high` (`npm run check:audit`) reports a
