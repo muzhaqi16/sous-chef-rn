@@ -3,6 +3,7 @@ import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/gra
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice';
+import type { PurchaseAmounts } from '#entities/shoppingList/domain/purchase';
 import { unitLabel } from '#utils/formatQuantity';
 import { useListLine } from '#features/shoppingList/offline/useListLine';
 
@@ -15,22 +16,13 @@ export interface PurchaseAmountItem {
   estimatedPrice: number | null;
 }
 
-export interface RecordPurchaseAmounts {
-  purchasedQuantity: number;
-  /**
-   * PER UNIT — the API multiplies it by `purchasedQuantity` to record
-   * `Purchase.totalPrice`, and move-to-pantry derives its per-unit cost from it.
-   */
-  purchasedPrice: number | null;
-}
-
 export interface UsePurchaseAmountModalOptions {
   /** Fallback lookup for the initial open, before the device holds the row. */
   items: ShoppingListItemDisplayFragment[];
-  /** Owned by `useToggleShoppingItem`; this hook never runs the mutation. */
+  /** Owned by `usePurchaseListLine`; this hook never runs the mutation. */
   recordPurchase: (
     itemId: string,
-    amounts: RecordPurchaseAmounts,
+    amounts: PurchaseAmounts,
   ) => Promise<boolean>;
 }
 

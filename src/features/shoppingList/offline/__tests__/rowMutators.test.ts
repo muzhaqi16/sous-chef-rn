@@ -327,6 +327,69 @@ describe('UpdateShoppingListItem', () => {
     });
   });
 
+  const purchase = (isPurchased: boolean) =>
+    writeOf(
+      UpdateShoppingListItemDocument,
+      { input: { id: 'line-1', version: 2 } },
+      { purchase: { listId: 'list-1', isPurchased, now: NOW } },
+    );
+
+  it('keeps the stamp gone and the amount bought when the line is ticked again', () => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'shopping_list_item',
+          row: serverLine('line-1', {
+            version: 2,
+            purchaseInfo: {
+              isPurchased: true,
+              movedToPantryAt: '2026-11-28T09:00:00.000Z',
+              purchasedQuantity: 3,
+            },
+          }),
+        },
+      ],
+    });
+
+    rows.begin(purchase(false));
+    rows.begin(purchase(true));
+
+    expect(line('line-1')?.purchaseInfo).toMatchObject({
+      isPurchased: true,
+      movedToPantryAt: null,
+      purchasedQuantity: 3,
+    });
+  });
+
+  it('counts a line already bought once when its purchase is recorded', () => {
+    rows.applyServer({
+      rows: [
+        {
+          table: 'shopping_list',
+          row: {
+            __typename: 'ShoppingList',
+            id: 'list-1',
+            version: 2,
+            totalItems: 3,
+            completedItems: 1,
+          },
+        },
+        {
+          table: 'shopping_list_item',
+          row: serverLine('line-1', {
+            version: 2,
+            purchaseInfo: { isPurchased: true, movedToPantryAt: null },
+          }),
+        },
+      ],
+    });
+
+    rows.begin(purchase(true));
+
+    expect(list()).toMatchObject({ completedItems: 1 });
+    expect(line('line-1')).toMatchObject({ isPurchased: true });
+  });
+
   it('edits fields, and captures the line as the person saw it', () => {
     const write = writeOf(
       UpdateShoppingListItemDocument,

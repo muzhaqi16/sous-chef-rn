@@ -51,7 +51,7 @@ import { useStore } from '#store';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { isRecord } from '#utils/isRecord';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
-import { useToggleShoppingItem } from '#features/shoppingList/hooks/mutations/useToggleShoppingItem';
+import { usePurchaseListLine } from '#features/shoppingList/offline/listWrites';
 import { useAddShoppingItem } from '#features/shoppingList/hooks/mutations/useAddShoppingItem';
 import { useRemoveShoppingItem } from '#features/shoppingList/hooks/mutations/useRemoveShoppingItem';
 import { useShoppingListItemWrites } from '#features/shoppingList/hooks/useShoppingListItemWrites';
@@ -924,7 +924,7 @@ const NO_LABELS = { brand: '', store: '', netWeightUnit: '' };
 /** The list as its screens use it: the lines, and what can be done to them. */
 export function useListUnderTest(listId: string) {
   const { state: items } = usePaginatedShoppingItems({ listId });
-  const { toggleItem } = useToggleShoppingItem({ listId });
+  const { toggleBought } = usePurchaseListLine();
   const { addItem } = useAddShoppingItem({ listId });
   const { removeItem } = useRemoveShoppingItem({ listId });
   const { updateItem } = useShoppingListItemWrites(listId, undefined);
@@ -970,7 +970,7 @@ export function useListUnderTest(listId: string) {
     lines,
     pendingCount,
     notSaved,
-    toggleItem,
+    toggleItem: toggleBought,
     addItem,
     removeItem,
     editLine,

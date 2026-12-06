@@ -9,16 +9,9 @@ import { resetSessionScopedStores } from '#store/sessionScopedStores';
 import { useStore } from '#store';
 import { registerTestClient } from '#/test-utils/registeredClient';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import {
-  UpdateShoppingListDocument,
-  UpdateShoppingListItemDocument,
-} from '#features/shoppingList/graphql/shoppingList.generated';
-import { useToggleShoppingItem } from '#features/shoppingList/hooks/mutations/useToggleShoppingItem';
+import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/useUpdateShoppingList';
-import {
-  SHOPPING_LIST_ITEM_TABLE,
-  SHOPPING_LIST_TABLE,
-} from '#entities/shoppingList/listRows.generated';
+import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
 import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
@@ -32,7 +25,6 @@ import { ROW_MUTATORS } from '#apollo/pendingWrites/localWriteRegistry';
  */
 
 const LIST = 'list-1';
-const LINE = 'line-1';
 
 beforeEach(() => {
   queueStore.setCurrentUserId('user-1');
@@ -53,63 +45,6 @@ afterEach(() => {
   endReplicaProcess();
   queueStore.clearQueueForUser('user-1');
   useStore.setState({ user: null, isOnline: true, apiReachable: true });
-});
-
-it('ticks a line in the row store, and queues it as before', async () => {
-  const client = registerTestClient(
-    [],
-    [createQueueLink(), ApolloLink.empty()],
-  );
-  restoreReplica(REPLICA_SCOPES, ROW_MUTATORS, showReplicaIn(client.cache));
-  const store = heldReplica();
-  heldReplicaWrites()?.applyServer({
-    rows: [
-      {
-        table: 'shopping_list',
-        row: {
-          __typename: 'ShoppingList',
-          id: LIST,
-          version: 1,
-          totalItems: 1,
-        },
-      },
-      {
-        table: 'shopping_list_item',
-        row: {
-          __typename: 'ShoppingListItem',
-          id: LINE,
-          version: 4,
-          itemName: 'Milk',
-          shoppingList: { id: LIST },
-          purchaseInfo: { isPurchased: false, movedToPantryAt: null },
-        },
-      },
-    ],
-  });
-  const { result } = renderHook(() => useToggleShoppingItem({ listId: LIST }), {
-    wrapper: ({ children }: { children: ReactNode }) =>
-      createElement(ApolloProvider, { client, children }),
-  });
-
-  let sent: unknown;
-  await act(async () => {
-    sent = await result.current.toggleItem(LINE);
-  });
-
-  const [row] =
-    store?.read('SELECT * FROM shopping_list_item WHERE id = ?', [LINE]) ?? [];
-  expect(sent).toBe(true);
-  expect(row && decodeRow(SHOPPING_LIST_ITEM_TABLE, row)).toMatchObject({
-    isPurchased: true,
-  });
-  expect(queueStore.getPendingWrites()).toEqual([
-    expect.objectContaining({
-      operationName: operationNameOf(UpdateShoppingListItemDocument),
-      variables: expect.objectContaining({
-        input: expect.objectContaining({ id: LINE, version: 4 }),
-      }),
-    }),
-  ]);
 });
 
 it('renames a list in the row store, its lock read from the row, and queues it', async () => {

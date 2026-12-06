@@ -4138,16 +4138,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/components/ShoppingListTabs/ShoppingListDataContext.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/ShoppingListTabs/StaggeredTabContent.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/SortableShoppingList/SortableItem.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -4401,11 +4391,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/__tests__/useStoreModeCart.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/shoppingList/hooks/listSettings/useListArchiveSection.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -4486,16 +4471,6 @@
       "count": 3
     }
   },
-  "src/features/shoppingList/hooks/mutations/__tests__/useToggleShoppingItem.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/__tests__/useToggleShoppingItemCounters.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/shoppingList/hooks/mutations/__tests__/useUpdateShoppingList.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -4535,22 +4510,6 @@
   "src/features/shoppingList/hooks/mutations/useShoppingListBudget.ts": {
     "sous-chef/no-version-outside-data": {
       "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/useShoppingListItemMutations.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/useToggleShoppingItem.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 4
     },
     "sous-chef/view-model-imports": {
       "count": 1
@@ -4868,11 +4827,6 @@
   },
   "src/features/shoppingList/screens/__tests__/useShoppingListScreen.loadState.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/screens/useAisleView.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },

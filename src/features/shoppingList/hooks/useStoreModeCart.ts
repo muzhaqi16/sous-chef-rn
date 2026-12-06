@@ -5,10 +5,10 @@ import {
   matchScannedLine,
   type ScannedProductRef,
 } from '#features/shoppingList/utils/matchScannedLine';
-import { useToggleShoppingItem } from './mutations/useToggleShoppingItem';
+import { usePurchaseListLine } from '#features/shoppingList/offline/listWrites';
 import { unitPriceFromTotal } from '#entities/shoppingList/domain/purchasePrice';
 import type { PurchaseAmountItem } from './usePurchaseAmountModal';
-import type { PurchasedItemInput } from '#graphql/generated/schemaTypes';
+import type { BoughtProduct } from '#entities/shoppingList/domain/purchase';
 import { useListCurrency } from './useListCurrency';
 import { unitLabel } from '#utils/formatQuantity';
 
@@ -25,7 +25,7 @@ export function useStoreModeCart(
   // The lines the device holds, so a shelf with no signal still matches.
   const rows = useRowListLines(listId ?? null);
   const recordsIn = useListCurrency(listId);
-  const { claimPurchased, recordPurchase } = useToggleShoppingItem({ listId });
+  const { markBought, recordPurchase } = usePurchaseListLine();
 
   const match = matchScannedLine(
     rows.state.unpurchased.items,
@@ -36,8 +36,8 @@ export function useStoreModeCart(
 
   // The tick records the price on the product scanned, at its barcode's pack,
   // even when the line names a concept above it.
-  const bought: PurchasedItemInput = scanned.variationId
-    ? { variation: scanned.variationId }
+  const bought: BoughtProduct = scanned.variationId
+    ? { variationId: scanned.variationId }
     : { itemId: scanned.id };
 
   // The hint is a bare number, so a suggestion in another currency would read
@@ -85,6 +85,6 @@ export function useStoreModeCart(
             },
             bought,
           )
-        : claimPurchased(lineId, bought),
+        : markBought(lineId, bought),
   };
 }

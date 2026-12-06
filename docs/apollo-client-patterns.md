@@ -117,7 +117,7 @@ only what the response cannot state; `refetchQueries` comes last.
 
 | Pattern                               | Use when                                                        | Example                                        |
 | ------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------- |
-| A row write                           | The row is the device's: it shows at once and survives queueing | `useToggleShoppingItem`, `useUpdateHomeFields` |
+| A row write                           | The row is the device's: it shows at once and survives queueing | `usePurchaseListLine`, `useUpdateHomeFields`   |
 | The response normalizes (no `update`) | An online mutation returns its entity                           | `useHomeMembership` (the join link)            |
 | A cache updater on edges and counts   | An online row joins or leaves a connection                      | `useHomeInvitations`                           |
 | `refetchQueries` (last resort)        | Reproducing the result would duplicate server logic             | `useUpdateShoppingList`                        |
@@ -652,9 +652,9 @@ lookup).
 ### Fragment locations
 
 - A hook owns its fragment in a sibling `<Name>.graphql` file
-  (e.g. `useToggleShoppingItem.graphql` next to `useToggleShoppingItem.ts`). A
+  (e.g. `useProductOrigin.graphql` next to `useProductOrigin.ts`). A
   component owns none; one that still does moves when a change touches it.
-- Naming: `<Consumer>_<entity>` (e.g. `useToggleShoppingItem_item`). A fragment describes one consumer's needs;
+- Naming: `<Consumer>_<entity>` (e.g. `useProductOrigin_item`). A fragment describes one consumer's needs;
   it is for colocation, not reuse.
 - A query spreads the fragments of the hooks it feeds; mutations spread the
   hook-owned fragment.
@@ -837,7 +837,7 @@ watcher ([Apollo: Suspense](https://www.apollographql.com/docs/react/data/suspen
 
 ## Reference implementations
 
-- **Writes**: `useLocalWrite` (`src/apollo/pendingWrites/useLocalWrite.ts`, every local-first send), `usePantryIntake.ts` (a local-first create), `useAddShoppingRows` over `createShoppingListRow` (`src/entities/shoppingList/createShoppingListRow.ts`, the shopping-row create every add site shares), `useToggleShoppingItem.ts` (a row write), `entityFieldsMutator` (`src/replica/entityFieldsMutator.ts`, plain field edits).
+- **Writes**: `useLocalWrite` (`src/apollo/pendingWrites/useLocalWrite.ts`, every local-first send), `usePantryIntake.ts` (a local-first create), `useAddShoppingRows` over `createShoppingListRow` (`src/entities/shoppingList/createShoppingListRow.ts`, the shopping-row create every add site shares), `usePurchaseListLine` (`src/features/shoppingList/offline/listWrites.ts`, a row write that reads its lock as it sends), `entityFieldsMutator` (`src/replica/entityFieldsMutator.ts`, plain field edits).
 - **Replay reconciliation**: `REPLAY_RECONCILERS` in `src/apollo/offlineQueue/replayRegistry.ts`.
 - **Resync**: `src/apollo/refetchEvents.ts`.
 - **Fragment reads**: `useFragmentList` (`src/hooks/apollo/useFragmentList.ts`); `useRecipeData` for a single masked entity.
