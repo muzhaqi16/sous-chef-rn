@@ -1,7 +1,5 @@
-import type {
-  UnitSystem,
-  UsualStoreTargetInput,
-} from '#graphql/generated/schemaTypes';
+import type { UsualStoreTargetInput } from '#graphql/generated/schemaTypes';
+import type { ReadingSystem } from '#domain/measure';
 import type { Translate } from '#i18n/types';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { formatDistance } from '#utils/formatters/number';
@@ -135,7 +133,7 @@ export const storeChoiceName = (choice: StoreChoice, t: Translate): string =>
 export const describeStoreOption = (
   option: FoundOption,
   t: Translate,
-  readingSystem: UnitSystem,
+  readingSystem: ReadingSystem,
 ): { title: string; subtitle: string | undefined } => {
   const parts = [
     storeBranchLabel(option, t),

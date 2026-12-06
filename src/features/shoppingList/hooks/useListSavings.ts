@@ -1,10 +1,8 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
-import {
-  StoreLineMatch,
-  type UnitSystem,
-} from '#graphql/generated/schemaTypes';
+import { StoreLineMatch } from '#graphql/generated/schemaTypes';
+import type { ReadingSystem } from '#domain/measure';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
@@ -108,7 +106,7 @@ function toListSavings(
   answer: Answer,
   rowOf: ReadonlyMap<string, LineRow>,
   t: Translate,
-  readingSystem: UnitSystem,
+  readingSystem: ReadingSystem,
   decimalsOf: DecimalsOf,
 ): ListSavings {
   const placesOf = (code: string) => decimalsOf(code) ?? 2;

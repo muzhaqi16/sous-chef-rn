@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
-import type { UnitSystem } from '#graphql/generated/schemaTypes';
+import type { ReadingSystem } from '#domain/measure';
 import { RowCard } from '#components/atoms/RowCard';
 import { StatusLine, type StatusTone } from '#components/atoms/StatusLine';
 import { Text } from '#components/atoms/Text';
@@ -15,7 +15,7 @@ import { describeStoreOption, type FoundOption } from '#domain/stores';
 interface StoreRowProps {
   option: FoundOption;
   /** Read once per list (`useReadingSystem`), for the distance. */
-  readingSystem: UnitSystem;
+  readingSystem: ReadingSystem;
   /** A line under the branch, such as where its prices come from. */
   detail?: string;
   /** The line under the branch saying what state the store is in. */

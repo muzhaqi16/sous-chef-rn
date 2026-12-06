@@ -1,7 +1,9 @@
 import { addDays, differenceInCalendarDays } from 'date-fns';
 import type { Translate } from '#i18n/types';
-import { ExpiryKind } from '#graphql/generated/schemaTypes';
 import { fromDateKey, toDateKey } from '#utils/dateUtils';
+
+/** Where a date came from: the label, or a shelf-life guess. */
+export type ExpiryKind = 'LABEL' | 'LONG_LIFE_ESTIMATE' | 'PERISHABLE_ESTIMATE';
 
 /**
  * The server's expiring-soon window (`PantryStats.expiringCount`): dated today
@@ -34,8 +36,7 @@ export interface ExpiryReading {
 
 /** Whether a date of this kind is a shelf-life guess, never the label's date. */
 export const isEstimateKind = (kind: ExpiryKind | null | undefined): boolean =>
-  kind === ExpiryKind.PerishableEstimate ||
-  kind === ExpiryKind.LongLifeEstimate;
+  kind === 'PERISHABLE_ESTIMATE' || kind === 'LONG_LIFE_ESTIMATE';
 
 /**
  * A date `days` away, read by its kind. No kind (a date older than kinds, or a
@@ -46,7 +47,7 @@ export const expiryFromDays = (
   kind: ExpiryKind | null | undefined,
 ): ExpiryReading => {
   const estimate = isEstimateKind(kind);
-  if (kind === ExpiryKind.LongLifeEstimate) {
+  if (kind === 'LONG_LIFE_ESTIMATE') {
     return { days, estimate, state: days < 0 ? 'check' : 'later' };
   }
   const state: ExpiryState =
@@ -112,9 +113,9 @@ export const expiryWhen = (reading: ExpiryReading, t: Translate): string => {
 };
 
 /** Where a Still good moves a date, and the kind it is then. */
-export interface StillGoodMove {
+export interface StillGoodMove<Kind extends ExpiryKind = ExpiryKind> {
   expiresOn: string;
-  expiryKind: ExpiryKind;
+  expiryKind: Kind;
 }
 
 /**
@@ -122,14 +123,14 @@ export interface StillGoodMove {
  * while it is ahead, or with no date. The step and its kind are the API's
  * (`PantryItem.stillGoodStepDays`, `stillGoodKind`).
  */
-export const stillGoodMove = (
+export const stillGoodMove = <Kind extends ExpiryKind>(
   stack: {
     expiresOn?: string | null;
     stillGoodStepDays?: number | null;
-    stillGoodKind?: ExpiryKind | null;
+    stillGoodKind?: Kind | null;
   },
   today: string,
-): StillGoodMove | null => {
+): StillGoodMove<Kind> | null => {
   const { expiresOn, stillGoodStepDays, stillGoodKind } = stack;
   if (!expiresOn || stillGoodStepDays == null || !stillGoodKind) return null;
   if (daysUntilExpiry(expiresOn, today) > 0) return null;

@@ -1,14 +1,23 @@
-import { UnitSystem, UnitType } from '#graphql/generated/schemaTypes';
 import {
   formatQuantityWithUnit,
   resolveQuantityNotation,
   type QuantityNotation,
 } from '#utils/formatQuantity';
 
+/** What a unit measures. */
+export type UnitType =
+  | 'AREA'
+  | 'COUNT'
+  | 'LENGTH'
+  | 'TIME'
+  | 'VOLUME'
+  | 'WEIGHT';
+
+/** The system a person reads amounts in; SYSTEM follows the device. */
+type UnitSystem = 'METRIC' | 'IMPERIAL' | 'SYSTEM';
+
 /** A unit system an amount is shown in: SYSTEM resolved to one of these. */
-export type ReadingSystem =
-  | typeof UnitSystem.Metric
-  | typeof UnitSystem.Imperial;
+export type ReadingSystem = Exclude<UnitSystem, 'SYSTEM'>;
 
 /**
  * The user's METRIC or IMPERIAL, else what SYSTEM means on their device; metric,
@@ -18,12 +27,8 @@ export function resolveReadingSystem(
   preferred: UnitSystem | null | undefined,
   device: UnitSystem | null | undefined,
 ): ReadingSystem {
-  if (preferred === UnitSystem.Metric || preferred === UnitSystem.Imperial) {
-    return preferred;
-  }
-  return device === UnitSystem.Imperial
-    ? UnitSystem.Imperial
-    : UnitSystem.Metric;
+  if (preferred === 'METRIC' || preferred === 'IMPERIAL') return preferred;
+  return device === 'IMPERIAL' ? 'IMPERIAL' : 'METRIC';
 }
 
 /** One system's figure for an amount, as the API rounds it for display. */
@@ -46,9 +51,16 @@ export interface MeasureShape<
   imperial: R;
 }
 
+/** A stored figure with its readings in both systems; each names its unit. */
+export interface Measure
+  extends MeasureShape<MeasureReadingShape & { unitId: string }> {
+  value: number;
+  unitId: string;
+}
+
 const IN_SYSTEM: Record<ReadingSystem, 'metric' | 'imperial'> = {
-  [UnitSystem.Metric]: 'metric',
-  [UnitSystem.Imperial]: 'imperial',
+  METRIC: 'metric',
+  IMPERIAL: 'imperial',
 };
 
 /**
@@ -66,7 +78,7 @@ export function readingOf<R extends MeasureReadingShape>(
 export function readingNotation(
   reading: Pick<MeasureReadingShape, 'displayAsFraction' | 'type'>,
 ): QuantityNotation {
-  return reading.type === UnitType.Count
+  return reading.type === 'COUNT'
     ? 'mixed'
     : resolveQuantityNotation(reading.displayAsFraction);
 }

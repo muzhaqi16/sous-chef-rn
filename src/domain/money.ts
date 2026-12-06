@@ -1,14 +1,16 @@
-import {
-  PriceBasis,
-  type CurrencyAmount,
-} from '#graphql/generated/schemaTypes';
 import type { Translate } from '#i18n/types';
 import { useAppStore } from '#store/useAppStore';
 import { DEFAULT_CURRENCY, formatCurrency } from '#utils/formatters/number';
 import { firstNonBlank } from '#utils/firstNonBlank';
 
 /** An amount and the currency it is in, as the API states every amount. */
-export type Money = Pick<CurrencyAmount, 'amount' | 'currencyCode'>;
+export interface Money {
+  amount: number;
+  currencyCode: string;
+}
+
+/** What a shelf price is per. */
+type PriceBasis = 'EACH' | 'PER_KG' | 'PER_L';
 
 /**
  * A figure's own currency wins: a cost paid in euros stays euros. Only an
@@ -96,11 +98,11 @@ export function pricePerBasis(
   price: string,
 ): string | null {
   switch (basis) {
-    case PriceBasis.PerKg:
+    case 'PER_KG':
       return t('labels.pricePer.kg', { price });
-    case PriceBasis.PerL:
+    case 'PER_L':
       return t('labels.pricePer.l', { price });
-    case PriceBasis.Each:
+    case 'EACH':
       return t('labels.pricePer.each', { price });
     default:
       return null;

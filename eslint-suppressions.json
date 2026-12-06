@@ -119,11 +119,6 @@
       "count": 5
     }
   },
-  "src/domain/expiry.ts": {
-    "sous-chef/domain-imports": {
-      "count": 1
-    }
-  },
   "src/domain/forgetHome.ts": {
     "sous-chef/domain-imports": {
       "count": 3
@@ -159,14 +154,9 @@
       "count": 1
     }
   },
-  "src/domain/measure.ts": {
-    "sous-chef/domain-imports": {
-      "count": 1
-    }
-  },
   "src/domain/money.ts": {
     "sous-chef/domain-imports": {
-      "count": 2
+      "count": 1
     },
     "sous-chef/store-access": {
       "count": 2
@@ -584,11 +574,6 @@
     }
   },
   "src/features/catalog/ui/StorageLocationSheet/StorageLocationSheet.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/StoreRow.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
     }

@@ -4,7 +4,7 @@
  * its keypad does not offer. Both follow the DEVICE, because the keypad does
  * (see `deviceLocale`). `Intl` is treated as possibly-absent throughout.
  */
-import { UnitSystem } from '#graphql/generated/schemaTypes';
+import type { ReadingSystem } from '#domain/measure';
 import type { Translate } from '#i18n/types';
 import { getDeviceDecimalSeparator } from '../deviceLocale';
 
@@ -208,10 +208,10 @@ const KM_PER_MILE = 1.609344;
  */
 export function formatDistance(
   km: number,
-  readingSystem: UnitSystem,
+  readingSystem: ReadingSystem,
   t: Translate,
 ): string {
-  const imperial = readingSystem === UnitSystem.Imperial;
+  const imperial = readingSystem === 'IMPERIAL';
   // A tenth is the least shown: one decimal would round a closer store to 0.
   const value = Math.max(imperial ? km / KM_PER_MILE : km, 0.1);
   const distance = formatDecimal(value, {
