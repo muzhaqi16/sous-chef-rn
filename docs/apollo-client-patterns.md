@@ -69,7 +69,7 @@ Drizzle query through `rowDb` for a filtered read
 
 **`errorPolicy: 'all'` stays global.** Apollo discourages a global error policy
 because result types cannot see it; `DeclareDefaultOptions` (4.2,
-`src/types/apollo-default-options.d.ts`) declares it, so they do. `'none'`
+`src/apollo/apollo-default-options.d.ts`) declares it, so they do. `'none'`
 returns `data: undefined` on an error, which would blank an offline screen over
 a good cache. A resolver's `null` no longer overwrites a held value either:
 `createHeldFieldLink` puts the held value back at each error's path, matching
@@ -332,7 +332,7 @@ covers answers that move with the clock and carry no event (expiry counts, the
 day's plan). Measured: a short app switch went from 18 requests to none.
 
 The events are declared (`void` payloads) in
-`src/types/apollo-default-options.d.ts`. `createRefetchEventManager()` is
+`src/apollo/apollo-default-options.d.ts`. `createRefetchEventManager()` is
 passed to the `ApolloClient` constructor with one coalescing default handler;
 `connectResyncSources(client, { onNavigation, scopeOnScreen })` attaches the
 sources at app start in `App.tsx`, because a source subscribes as it is set and
@@ -567,7 +567,7 @@ Rules the module holds:
 
 ### The client's cache type
 
-`TypeOverrides { cache: InMemoryCache }` (`src/types/apollo-masking.d.ts`, 4.3)
+`TypeOverrides { cache: InMemoryCache }` (`src/apollo/apollo-masking.d.ts`, 4.3)
 types `client.cache` and every `update` callback's cache as `InMemoryCache`, so
 `gc({ resetResultCache: true })` after `clearStore()`
 (`src/apollo/logoutCleanup.ts`) reaches `gc()`'s options without a cast, and a
@@ -756,7 +756,7 @@ are no wrapper hooks like `useGetPantryItemQuery`.
 Masking needs `inlineFragmentTypes: 'mask'` (spreads become `$fragmentName`
 markers) and `nonOptionalTypename: true` in `codegen.ts`, and the
 `TypeOverrides extends GraphQLCodegenDataMasking.TypeOverrides` registration in
-`src/types/apollo-masking.d.ts`, without which `FragmentType<X>` is `never`.
+`src/apollo/apollo-masking.d.ts`, without which `FragmentType<X>` is `never`.
 Apollo advises against `@graphql-codegen/client-preset`: it adds runtime code,
 and its type-level fragment masking conflicts with Apollo's runtime masking.
 
@@ -771,7 +771,7 @@ and its type-level fragment masking conflicts with Apollo's runtime masking.
 | `from: null` on `useFragment`                 | 3.12                    | **Adopted** for a fragment whose source may be absent (`from: x ?? null`), in place of a placeholder id.                                                                     |
 | `from` on `readFragment` / `updateFragment`   | 4.1                     | **Adopted** by newer writers; older ones pass `id: cache.identify(...)`.                                                                                                     |
 | `skipToken` on `useQuery`                     | 4.0.4                   | **Adopted** for queries ([Fetch policies](#fetch-policies)); the one subscription (the change feed) never skips.                                                             |
-| Modern signatures (`DeclareDefaultOptions`)   | 4.2                     | **Adopted.** `src/types/apollo-default-options.d.ts` declares `errorPolicy: 'all'` and `returnPartialData: false`, so result types carry them; manual generics are rejected. |
+| Modern signatures (`DeclareDefaultOptions`)   | 4.2                     | **Adopted.** `src/apollo/apollo-default-options.d.ts` declares `errorPolicy: 'all'` and `returnPartialData: false`, so result types carry them; manual generics are rejected. |
 | `RefetchEventManager` + `refetchOn`           | 4.2                     | **Adopted** with app-owned sources. See [Resync](#resync).                                                                                                                   |
 | `extensions` on cache writes, read in `merge` | 4.1                     | Not used: no merge policy tells a local write apart.                                                                                                                         |
 | Hook-level `context` on `useMutation`         | 4.0 (callback form 4.1) | **Adopted.** `localFirst` is set on the `useMutation` options; a per-call context object replaces it, so extra keys use the callback form.                                   |

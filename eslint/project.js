@@ -19,7 +19,6 @@ const {
 const {
   BOUNDARY_ZONES,
   COLOCATED_DATA_HOOKS,
-  COLOCATED_DATA_HOOK_ZONES,
   BOUNDARY_ELEMENTS,
   BOUNDARY_POLICIES,
   ONE_DOOR_POLICIES,
@@ -244,8 +243,18 @@ const overrides = [
   {
     // A hook's return type is the other half of the data-layer boundary: the
     // import rule cannot see a screen coupled by TYPE alone.
-    files: ['src/features/*/hooks/**/*.{ts,tsx}', ...COLOCATED_DATA_HOOKS],
-    ignores: [...TEST_FILES, '**/__mocks__/**', '**/*.generated.ts'],
+    files: [
+      'src/features/*/hooks/**/*.{ts,tsx}',
+      ...COLOCATED_DATA_HOOKS,
+      'src/hooks/**/*.{ts,tsx}',
+      'src/entities/*/*Data.{ts,tsx}',
+    ],
+    ignores: [
+      ...TEST_FILES,
+      '**/__mocks__/**',
+      '**/*.generated.ts',
+      'src/hooks/{data,apollo}/**',
+    ],
     languageOptions: { parserOptions: TYPED },
     rules: { 'sous-chef/hook-returns-no-library-type': 'error' },
   },
@@ -256,25 +265,22 @@ const overrides = [
       ...PRESENTATION_FILES,
       ...VIEW_MODEL_FILES,
       'src/entities/*/*Data.{ts,tsx}',
+      // A store's hooks and a service's API reach screens as surely.
+      'src/store/**/*.{ts,tsx}',
+      'src/features/*/store/**/*.{ts,tsx}',
+      'src/services/**/*.{ts,tsx}',
     ],
     ignores: [
       ...TEST_FILES,
       '**/__mocks__/**',
       '**/*.generated.ts',
-      'src/hooks/data/**',
+      'src/hooks/{data,apollo}/**',
     ],
     languageOptions: { parserOptions: TYPED },
-    rules: { 'sous-chef/exposes-no-generated-type': 'error' },
-  },
-  {
-    // A hook beside the UI that owns its query reads the data layer like any
-    // feature hook; the rest of the boundary still holds.
-    files: COLOCATED_DATA_HOOKS,
-    ignores: [...TEST_FILES, '**/__mocks__/**'],
     rules: {
-      'import/no-restricted-paths': [
+      'sous-chef/exposes-no-generated-type': [
         'error',
-        { zones: COLOCATED_DATA_HOOK_ZONES },
+        { exportForms: true, copiedShapes: true },
       ],
     },
   },
@@ -470,6 +476,17 @@ const overrides = [
     rules: {
       'no-restricted-syntax': restrictedSyntaxForTests({
         allow: ['rawCacheSeed'],
+      }),
+    },
+  },
+  {
+    // These point at `apolloMockProvider`, which `test-fakes-edges` refuses
+    // outside the data layer: there they would send a test to a banned helper.
+    files: TEST_FILES,
+    ignores: DATA_LAYER_TESTS,
+    rules: {
+      'no-restricted-syntax': restrictedSyntaxForTests({
+        allow: ['apolloReactMock', 'rawCacheSeed', 'bareInMemoryCache'],
       }),
     },
   },
@@ -1010,37 +1027,49 @@ const overrides = [
       'src/entities/*/domain/**/*.{ts,tsx}',
     ],
     ignores: TEST_FILES,
-    rules: { 'sous-chef/domain-imports': 'error' },
+    rules: { 'sous-chef/domain-imports': ['error', { allowlist: true }] },
   },
   {
     files: PRESENTATION_FILES,
     ignores: [...TEST_FILES, ...VIEW_MODELS_BESIDE_UI],
-    rules: { 'sous-chef/presentation-imports': 'error' },
+    rules: { 'sous-chef/presentation-imports': ['error', { appClient: true }] },
   },
   {
     files: SUPPORT_FILES,
     ignores: TEST_FILES,
-    rules: { 'sous-chef/support-imports': 'error' },
+    rules: { 'sous-chef/support-imports': ['error', { appClient: true }] },
   },
   {
     files: VIEW_MODEL_FILES,
-    ignores: [...TEST_FILES, 'src/hooks/data/**'],
+    ignores: [...TEST_FILES, 'src/hooks/{data,apollo}/**'],
     rules: { 'sous-chef/view-model-imports': 'error' },
   },
   {
+    // A kit hook beside a component serves several features: it runs no
+    // transport of its own.
+    files: ['src/components/**/use*.{ts,tsx}', 'src/screens/**/use*.{ts,tsx}'],
+    ignores: TEST_FILES,
+    rules: { 'sous-chef/view-model-imports': ['error', { transport: true }] },
+  },
+  {
     files: [...PRESENTATION_FILES, ...VIEW_MODEL_FILES],
-    ignores: [...TEST_FILES, 'src/hooks/data/**'],
-    rules: { 'sous-chef/no-version-outside-data': 'error' },
+    ignores: [...TEST_FILES, 'src/hooks/{data,apollo}/**'],
+    rules: {
+      'sous-chef/no-version-outside-data': ['error', { computed: true }],
+    },
   },
   {
     files: ['src/**/*.{ts,tsx}', 'App.tsx'],
     ignores: [...TEST_FILES, 'src/store/**', 'src/features/*/store/**'],
-    rules: { 'sous-chef/store-access': 'error' },
+    rules: { 'sous-chef/store-access': ['error', { importedStore: true }] },
   },
   {
     files: TEST_FILES,
     ignores: DATA_LAYER_TESTS,
-    rules: { 'sous-chef/test-fakes-edges': 'error' },
+    rules: {
+      'sous-chef/test-fakes-edges': ['error', { cacheAndRows: true }],
+      'sous-chef/test-mocks-only-edges': 'error',
+    },
   },
 ];
 

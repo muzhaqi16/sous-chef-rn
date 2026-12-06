@@ -64,7 +64,7 @@ describe('no-restricted-syntax overrides', () => {
     expect(activeOverrides.length).toBeGreaterThan(1);
     expect(
       activeOverrides.filter(o => isTestSwap(o.rules[RULE]!)),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
   });
 
   it('keeps every production entry in every override that narrows the list', () => {
@@ -96,6 +96,20 @@ describe('no-restricted-syntax overrides', () => {
     const [, exempt] = activeOverrides.filter(o => isTestSwap(o.rules[RULE]!));
     expect(selectorsOf(exempt!.rules[RULE]!)).toEqual(
       TEST_SELECTORS.filter(s => s !== selectorFor('rawCacheSeed')),
+    );
+  });
+
+  it('lets tests outside the data layer drop only the Apollo-helper bans', () => {
+    const [, , outside] = activeOverrides.filter(o =>
+      isTestSwap(o.rules[RULE]!),
+    );
+    const helperBans = [
+      'apolloReactMock',
+      'rawCacheSeed',
+      'bareInMemoryCache',
+    ].map(selectorFor);
+    expect(selectorsOf(outside!.rules[RULE]!)).toEqual(
+      TEST_SELECTORS.filter(s => !helperBans.includes(s)),
     );
   });
 

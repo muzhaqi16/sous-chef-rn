@@ -21,7 +21,7 @@ A selector passed from a component couples it to the store's shape and to Zustan
 
 Off unless the config sets it.
 
-- `importedStore`: refuses importing a store itself (`useAppStore`, `useStore`, a feature's `use…Store`, `storeApi`) outside the store folders, however it is then named or used: `import { useAppStore as useS }`, `const { getState } = useAppStore`, and a feature store called with a selector (`useBarcodeScannerStore(s => s.isScanning)`), which the call check does not match. A store imported here is then reported once, at its import.
+- `importedStore`: refuses importing a store itself (`useAppStore`, `useStore`, a feature's `use…Store`, `storeApi`) outside the store folders, however it is then named or used: `import { useAppStore as useS }`, `const { getState } = useAppStore`, and a feature store called with a selector (`useBarcodeScannerStore(s => s.isScanning)`), which the call check does not match. Each call and `getState`/`setState`/`subscribe` is still reported beside the import, so a new use in a file already suppressed raises its count.
 
 ## Exempt
 

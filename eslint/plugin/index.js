@@ -46,5 +46,6 @@ module.exports = {
     'no-version-outside-data': require('./rules/no-version-outside-data'),
     'store-access': require('./rules/store-access'),
     'test-fakes-edges': require('./rules/test-fakes-edges'),
+    'test-mocks-only-edges': require('./rules/test-mocks-only-edges'),
   },
 };

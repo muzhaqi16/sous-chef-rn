@@ -73,13 +73,15 @@ end state and when its larger pieces start: `docs/architecture.md`
 
 - **Dependencies point toward the domain**: presentation → hooks → domain ←
   data layer. The data layer is `offline/`, `cache/`, `graphql/`, an entity's
-  data module and generated files, `src/hooks/data/`, `src/replica/` and
-  `src/apollo/`.
+  data module and generated files, `src/hooks/data/`, `src/hooks/apollo/`,
+  `src/replica/` and `src/apollo/`. Every `src/` file has exactly one role
+  (`eslint/dependencyRoles.js`, `dependencyRoles.test.ts`).
 - **Presentation** (the components and screens in `screens/`, `components/`,
   `ui/`, `context/` and `src/components/`) imports domain types, its feature's
   hooks, an entity data module's read hooks, other features' public API and
   the kit, never `#replica`,
-  `drizzle-orm`, `@apollo/client`, `#apollo`, `#graphql` or a `*.generated` file
+  `drizzle-orm`, `@apollo/client`, `#apollo`, `#app/apolloClient`, `#graphql` or a
+  `*.generated` file
   (`sous-chef/presentation-imports`). Support code
   (`src/{utils,types,constants,context,navigation,config,i18n,styles,theme}/`,
   a feature's `utils/` and `types.ts`) is held to the same bans
@@ -87,22 +89,26 @@ end state and when its larger pieces start: `docs/architecture.md`
 - **A hook is a view model** (`hooks/`, or a `use*.ts` beside its component): it
   reads through an entity's data module (`src/entities/<entity>/<entity>Data.ts`,
   or its feature's `offline/`), never the replica, Drizzle or a row type
-  (`sous-chef/view-model-imports`), and returns the app's values.
+  (`sous-chef/view-model-imports`), and returns the app's values. A kit hook
+  beside a component runs no transport (`@apollo/client`, `src/apollo`).
 - **A type the UI reads is the app's**, written in a feature's or entity's
   `domain/` (`src/domain/` when 2+ features share it) under the app's name,
   matching the API's only where the two coincide. Generated GraphQL and row
   types stay in the data layer, which maps them: no component's props and
-  nothing a hook or data module exports carries one, inferred or not
+  nothing a hook, data module, store or service exports carries one, inferred
+  or not, by any export form or a `Pick`/`Omit` copy
   (`sous-chef/exposes-no-generated-type`).
 - **A business rule is a pure function in `domain/`**, which imports no
-  framework, storage or transport library (`sous-chef/domain-imports`).
+  framework, storage or transport library, only the pure ones the rule lists
+  (`sous-chef/domain-imports`).
 - **A write takes ids and values**; the data layer reads `version` when it sends
   (`sous-chef/no-version-outside-data`).
 - **Tests check behaviour**: what the person sees, what a hook returns, or what
-  the server received; outside the data layer, never Apollo's cache, `MockLink`
-  or a transport-shaped fixture: the network edge is `EdgeServer`, which records
-  what was sent and answers an online read from the SDL
-  (`sous-chef/test-fakes-edges`).
+  the server received; outside the data layer, never Apollo's client or cache,
+  `MockLink`, a row-seeding helper or a transport-shaped fixture
+  (`sous-chef/test-fakes-edges`), and never a mock of a feature, entity or hook
+  module (`sous-chef/test-mocks-only-edges`): the network edge is `EdgeServer`,
+  which records what was sent and answers an online read from the SDL.
 - **A shared mechanism changes on one feature first**, and its contract is fixed
   before the rest move.
 
@@ -171,8 +177,9 @@ Map and reasoning: `docs/architecture.md`.
 
 - **Server owns it → the replica's rows for a scope it holds, Apollo for the
   rest; else Zustand** via `#store/useAppStore`'s named hooks, never a
-  whole-store subscription; Zustand and `useAppStore(selector)` stay in the
-  store folders (`sous-chef/store-access`). A context only for what a subtree
+  whole-store subscription; Zustand and a store itself (`useAppStore`, a
+  feature's `use…Store`) are imported only in the store folders
+  (`sous-chef/store-access`). A context only for what a subtree
   passes down.
 - **A feature store calls `registerSessionScopedStore(name, reset)`**
   (`sessionEndLeavesNoData.test.ts`).
@@ -606,7 +613,8 @@ Patterns: `docs/development.md` § Testing.
   the data layer's tests (`sous-chef/test-fakes-edges`).
 - A mock's `data` is completed from the SDL: state only what you assert on;
   `partial: true` opts out. `operationMocks: []` is not "answer from the schema".
-  A cache seed is too, through `seedQuery` / `seedFragment` (`rawCacheSeed`).
+  A cache seed is too, through `seedQuery` / `seedFragment` (`rawCacheSeed`),
+  in the data layer's tests only.
 - **`Environment` and `Telemetry` are auto-mocked** (`jest.setup.js`): override
   with `mockReturnValue`, never a partial `jest.mock` factory.
 - Never stub a react-hook-form form with an object: use the real hook, and pair

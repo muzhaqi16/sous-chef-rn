@@ -47,6 +47,18 @@ const CASES: Case[] = [
     blocked: false,
   },
   {
+    label: "another feature's internals, imported as a TYPE",
+    filePath: RECIPES_HOOK,
+    code: "import type { LocationFilter } from '#features/pantry/utils/pantryFilters';\nexport type Y = LocationFilter;\n",
+    blocked: true,
+  },
+  {
+    label: "another feature's *Fragments.generated.ts, imported as a TYPE",
+    filePath: RECIPES_HOOK,
+    code: "import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';\nexport type Y = ShoppingListCollaboratorFragment;\n",
+    blocked: false,
+  },
+  {
     label: "another feature's public hook",
     filePath: RECIPES_HOOK,
     code: `import { x } from '#features/pantry/hooks/pantryDataTypes';\n${VALUE_USE}`,
@@ -89,12 +101,6 @@ const CASES: Case[] = [
     label: 'a feature no zone ever enumerated',
     filePath: 'src/features/onboarding/hooks/useCompleteOnboarding.ts',
     code: `import { x } from '#features/pantry/utils/pantryFilters';\n${VALUE_USE}`,
-    blocked: true,
-  },
-  {
-    label: 'a screen reaching into the data layer',
-    filePath: 'src/features/profile/screens/MyReportsScreen.tsx',
-    code: `import { x } from '#apollo/utils/settleMutation';\n${VALUE_USE}`,
     blocked: true,
   },
   {

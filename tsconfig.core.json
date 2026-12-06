@@ -60,6 +60,7 @@
     "src/hooks/subscriptions/**/*",
     "src/theme/foundations/**/*",
     "src/features/*/utils/**/*",
+    "src/features/*/domain/**/*",
     "src/features/*/graphql/**/*",
     "src/features/*/cache/**/*",
     "src/features/*/hooks/**/*",

@@ -54,12 +54,22 @@ testRule('store-access', {
       "import * as store from '#store/useAppStore';",
       "const m = import('#store/useAppStore');",
     ].map(code => ({ code, options, errors: ['importedStore'] })),
-    // Reported once, at the import, however the store is then used.
-    ...[
-      "import { useAppStore } from '#store/useAppStore';\nconst user = useAppStore(state => state.user);",
-      "import { useAppStore } from '#store/useAppStore';\nuseAppStore.getState().signOut();",
-      "import { useBarcodeScannerStore } from '#features/barcode/store/barcodeScannerStore';\nconst scanning = useBarcodeScannerStore(s => s.isScanning);",
-    ].map(code => ({ code, options, errors: ['importedStore'] })),
+    // The import and each use are reported, so a new call raises the count.
+    {
+      code: "import { useAppStore } from '#store/useAppStore';\nconst user = useAppStore(state => state.user);",
+      options,
+      errors: ['importedStore', 'useAppStore'],
+    },
+    {
+      code: "import { useAppStore } from '#store/useAppStore';\nuseAppStore.getState().signOut();",
+      options,
+      errors: ['importedStore', 'storeApi'],
+    },
+    {
+      code: "import { useBarcodeScannerStore } from '#features/barcode/store/barcodeScannerStore';\nconst scanning = useBarcodeScannerStore(s => s.isScanning);",
+      options,
+      errors: ['importedStore'],
+    },
     // A store that arrives some other way keeps the call's own finding.
     {
       code: 'declare const useStore: () => void;\nuseStore();',
