@@ -6,7 +6,7 @@ import { parseISO, startOfDay } from 'date-fns';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
-import { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import { useAddRecipeToMealPlan } from '#features/mealPlan/hooks/useAddRecipeToMealPlan';
@@ -39,7 +39,7 @@ const AddToMealPlanForm: React.FC<AddToMealPlanFormProps> = ({
   const { t } = useTranslation();
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [selectedMealType, setSelectedMealType] = useState<MealType>(
-    initialMealType ?? MealType.Dinner,
+    initialMealType ?? 'DINNER',
   );
 
   const {

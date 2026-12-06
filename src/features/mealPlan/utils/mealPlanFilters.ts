@@ -1,4 +1,4 @@
-import type { MealPlanType } from '#graphql/generated/schemaTypes';
+import type { MealPlanType } from '#entities/mealPlan/domain/mealPlan';
 import { matchesTerm } from '#hooks/search/useLocalSearch';
 
 export interface MealPlanFilterState {

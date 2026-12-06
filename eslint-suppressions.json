@@ -363,11 +363,6 @@
       "count": 2
     }
   },
-  "src/domain/mealTypeOrder.ts": {
-    "sous-chef/domain-imports": {
-      "count": 1
-    }
-  },
   "src/domain/measure.ts": {
     "sous-chef/domain-imports": {
       "count": 1
@@ -1366,26 +1361,12 @@
     }
   },
   "src/features/mealPlan/components/AddMealSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 2
-    }
-  },
-  "src/features/mealPlan/components/AddToMealPlanSheet/AddToMealPlanSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/presentation-imports": {
       "count": 1
     }
   },
   "src/features/mealPlan/components/DayMealList.tsx": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -1399,17 +1380,6 @@
   },
   "src/features/mealPlan/components/MealPlanDayView.tsx": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/components/MealPlanFilterBar.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -1425,9 +1395,6 @@
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 1
     }
@@ -1437,7 +1404,7 @@
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/mealPlan/components/NutritionGoalProgress.tsx": {
@@ -1694,11 +1661,6 @@
       "count": 1
     }
   },
-  "src/features/mealPlan/hooks/useMealTemplateActions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/hooks/useMealTemplateEditor.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1740,7 +1702,7 @@
   },
   "src/features/mealPlan/screens/MealPlanMain.tsx": {
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     },
     "sous-chef/store-access": {
       "count": 1
@@ -1844,11 +1806,6 @@
       "count": 4
     }
   },
-  "src/features/mealPlan/ui/useAddToMealPlanSheet.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/utils/__tests__/duplicatePlan.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -1875,16 +1832,6 @@
     }
   },
   "src/features/mealPlan/utils/homeLinkedPermissions.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/mealPlanEnumLabels.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/mealPlanFilters.ts": {
     "sous-chef/support-imports": {
       "count": 1
     }

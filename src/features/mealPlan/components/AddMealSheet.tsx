@@ -16,7 +16,7 @@ import { FLASHLIST_DEFAULTS } from '#constants/flashListDefaults';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeader } from '#components/templates/SheetHeader';
 import { useOpening } from '#hooks/ui/useOpening';
-import { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
@@ -78,7 +78,7 @@ const AddMealContent: React.FC<AddMealContentProps> = ({
   const { t } = useTranslation();
 
   const [selectedMealType, setSelectedMealType] = useState<MealType>(
-    initialMealType ?? MealType.Dinner,
+    initialMealType ?? 'DINNER',
   );
   const [searchQuery, setSearchQuery] = useState('');
   const hasQuery = searchQuery.trim().length > 0;

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
-import type { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { toastService } from '#services/toastService';
 import { AddMealSheet } from '#features/mealPlan/components/AddMealSheet';
 import { DuplicatePlanSheet } from '#features/mealPlan/components/DuplicatePlanSheet';

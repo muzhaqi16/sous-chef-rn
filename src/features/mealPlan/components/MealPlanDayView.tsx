@@ -1,5 +1,5 @@
 import React from 'react';
-import type { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { MonthCalendar } from '#components/molecules/MonthCalendar';
 import { CalendarToggleBar } from '#features/mealPlan/components/CalendarToggleBar';
 import { DayMealList } from '#features/mealPlan/components/DayMealList';

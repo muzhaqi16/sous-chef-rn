@@ -4,10 +4,7 @@ import { duplicateTemplate as deriveTemplateCopy } from '#features/mealPlan/util
 import { useCreateMealPlanItem } from '#features/mealPlan/hooks/useCreateMealPlanItem';
 import { useCreateMealTemplate } from '#features/mealPlan/hooks/useCreateMealTemplate';
 import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
-import {
-  MealPlanType,
-  type TemplateCategory,
-} from '#graphql/generated/schemaTypes';
+import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
 import {
   heldPlanSource,
   heldTemplateSource,
@@ -70,7 +67,7 @@ export function useMealTemplateActions() {
       servings: input.servings,
       budgetAmount: input.budgetAmount,
       dietaryProfileId: input.dietaryProfileId,
-      planType: MealPlanType.Weekly,
+      planType: 'WEEKLY',
     });
 
     const created = await createMealPlan(derived.plan);

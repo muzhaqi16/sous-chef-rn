@@ -3,39 +3,39 @@
  * gains fails to compile until it is labelled. Keys, not strings: resolving at
  * module load would freeze the first-loaded language.
  */
-import {
+import type {
   MealPlanType,
   MealType,
   TemplateCategory,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/mealPlan/domain/mealPlan';
 import type { TranslationKey } from '#i18n';
 
 export const MEAL_TYPE_LABEL_KEYS: Record<MealType, TranslationKey> = {
-  [MealType.Breakfast]: 'labels.breakfast',
-  [MealType.Brunch]: 'labels.brunch',
-  [MealType.Lunch]: 'labels.lunch',
-  [MealType.Snack]: 'usagePurpose.SNACK',
-  [MealType.Dinner]: 'labels.dinner',
-  [MealType.Dessert]: 'labels.dessert',
+  BREAKFAST: 'labels.breakfast',
+  BRUNCH: 'labels.brunch',
+  LUNCH: 'labels.lunch',
+  SNACK: 'usagePurpose.SNACK',
+  DINNER: 'labels.dinner',
+  DESSERT: 'labels.dessert',
 };
 
 export const TEMPLATE_CATEGORY_LABEL_KEYS: Record<
   TemplateCategory,
   TranslationKey
 > = {
-  [TemplateCategory.Weekly]: 'labels.weekly',
-  [TemplateCategory.Monthly]: 'labels.monthly',
-  [TemplateCategory.Breakfast]: 'labels.breakfast',
-  [TemplateCategory.Lunch]: 'labels.lunch',
-  [TemplateCategory.Dinner]: 'labels.dinner',
-  [TemplateCategory.Holiday]: 'saveAsTemplate.categoryHoliday',
-  [TemplateCategory.SpecialDiet]: 'saveAsTemplate.categorySpecialDiet',
-  [TemplateCategory.Custom]: 'saveAsTemplate.categoryCustom',
+  WEEKLY: 'labels.weekly',
+  MONTHLY: 'labels.monthly',
+  BREAKFAST: 'labels.breakfast',
+  LUNCH: 'labels.lunch',
+  DINNER: 'labels.dinner',
+  HOLIDAY: 'saveAsTemplate.categoryHoliday',
+  SPECIAL_DIET: 'saveAsTemplate.categorySpecialDiet',
+  CUSTOM: 'saveAsTemplate.categoryCustom',
 };
 
 export const MEAL_PLAN_TYPE_LABEL_KEYS: Record<MealPlanType, TranslationKey> = {
-  [MealPlanType.Daily]: 'mealPlan.daily',
-  [MealPlanType.Weekly]: 'mealPlan.weekly',
-  [MealPlanType.Monthly]: 'mealPlan.monthly',
-  [MealPlanType.Custom]: 'storageLocationForm.typeCustom',
+  DAILY: 'mealPlan.daily',
+  WEEKLY: 'mealPlan.weekly',
+  MONTHLY: 'mealPlan.monthly',
+  CUSTOM: 'storageLocationForm.typeCustom',
 };

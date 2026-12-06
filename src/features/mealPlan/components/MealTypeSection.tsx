@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import { Text } from '#components/atoms/Text';
-import type { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 import { useTranslation } from '#i18n';
