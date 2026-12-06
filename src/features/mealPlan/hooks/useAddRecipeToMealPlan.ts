@@ -1,4 +1,4 @@
-import type { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { useMealPlans } from './useMealPlans';
 import { useMealPlanItemActions } from './useMealPlanItemActions';
 import { toastService } from '#services/toastService';

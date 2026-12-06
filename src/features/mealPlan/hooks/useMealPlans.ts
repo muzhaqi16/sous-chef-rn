@@ -1,11 +1,11 @@
-import type { MealPlanRow } from '#entities/mealPlan/mealPlanRows.generated';
+import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
+import { useHeldMealPlans } from '#entities/mealPlan/mealPlanData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useToday } from '#hooks/app/useToday';
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
-import { useRowMealPlans } from '#features/mealPlan/offline/useRowMealPlans';
 import { resolveCurrentMealPlan } from '#features/mealPlan/utils/mealPlanFilters';
 
-const NO_PLANS: MealPlanRow[] = [];
+const NO_PLANS: readonly MealPlan[] = [];
 
 /**
  * The person's meal plans from the device, newest first, and the one the plan
@@ -16,7 +16,7 @@ export function useMealPlans() {
   const today = useToday();
   const offline = useIsApiUnavailable();
   const isLoggedOut = useIsLoggedOut();
-  const { plans, loading, refetch } = useRowMealPlans({
+  const { plans, loading, refetch } = useHeldMealPlans({
     active: !isLoggedOut,
     offline,
   });

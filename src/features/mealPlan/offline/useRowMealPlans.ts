@@ -1,6 +1,11 @@
-import { asc, desc, eq, sql } from 'drizzle-orm';
-import { feedEngine } from '#apollo/feed/feedEngine';
+import { asc, eq, sql } from 'drizzle-orm';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
+import {
+  catchUp,
+  MEAL_PLAN_KIND,
+  MEAL_TEMPLATE_KIND,
+  useHeldRoots,
+} from '#entities/mealPlan/heldScopes';
 import {
   MEAL_PLAN_ITEM_TABLE,
   MEAL_PLAN_TABLE,
@@ -17,29 +22,14 @@ import {
   type MealTemplateItemRow,
   type MealTemplateRow,
 } from '#entities/mealPlan/mealTemplateRows.generated';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { REACH_TABLE, reachOf } from '#replica/localReplica';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useRowRead, useTableRead } from '#replica/useLiveRows';
 
-// A position's kind is the feed's string.
-const MEAL_PLAN_KIND: string = SyncScopeKind.MealPlan;
-const MEAL_TEMPLATE_KIND: string = SyncScopeKind.MealTemplate;
 const NO_PLAN_MEALS: MealPlanItemRow[] = [];
 const NO_TEMPLATE_MEALS: MealTemplateItemRow[] = [];
-
-const catchUp = async () => {
-  feedEngine.catchUp();
-};
-
-const readPlans = (store: RowStore): MealPlanRow[] =>
-  rowDb(store)
-    .select()
-    .from(mealPlanRows)
-    .orderBy(desc(mealPlanRows.startDate), asc(mealPlanRows.id))
-    .all();
 
 const readPlan = (store: RowStore, id: string): MealPlanRow | null =>
   rowDb(store)
@@ -93,39 +83,6 @@ const readTemplateMeals = (
     .all();
 
 /**
- * Every row of a kind's root table, answered only once every scope of that
- * kind the person reaches is held: short of that, an absent one is not one
- * gone, so nothing is answered, loading while the server can be reached.
- */
-function useHeldRoots<TRow>(
-  table: string,
-  kind: string,
-  readAll: (store: RowStore) => TRow[],
-  { active, offline }: { active: boolean; offline: boolean },
-) {
-  const store = heldReplica();
-  const held = useTableRead(
-    store,
-    [table, REACH_TABLE],
-    `${kind}-held`,
-    open => holdsKind(open, kind),
-    false,
-  );
-  const rows = useTableRead<TRow[] | undefined>(
-    active && held ? store : null,
-    table,
-    `${kind}-all`,
-    readAll,
-    undefined,
-  );
-  return {
-    rows: active ? rows : undefined,
-    loading: active && !held && !offline,
-    refetch: catchUp,
-  };
-}
-
-/**
  * One root row and its children, live. Not found once the reach is read and
  * leaves it out, and no create of it waits to be sent.
  */
@@ -171,20 +128,6 @@ function useHeldScope<TRow, TChild>(
     !queueStore.holdsCreateFor(id);
   return { row, items, notFound };
 }
-
-/** The person's meal plans from the replica, newest first. */
-export const useRowMealPlans = (options: {
-  active: boolean;
-  offline: boolean;
-}) => {
-  const { rows, loading, refetch } = useHeldRoots(
-    MEAL_PLAN_TABLE.name,
-    MEAL_PLAN_KIND,
-    readPlans,
-    options,
-  );
-  return { plans: rows, loading, refetch };
-};
 
 /** The person's meal templates from the replica, by name. */
 export const useRowMealTemplates = (options: {

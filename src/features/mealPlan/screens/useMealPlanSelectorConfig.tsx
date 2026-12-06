@@ -14,7 +14,7 @@ import type {
   ItemSelectorRef,
 } from '#components/organisms/AnimatedItemSelector/types';
 import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelector/SelectorItemContainer';
-import type { MealPlanRow } from '#entities/mealPlan/mealPlanRows.generated';
+import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
 import { useHomesRead } from '#features/home/hooks/useHomesRead';
 import {
   filterMealPlans,
@@ -24,7 +24,7 @@ import {
 
 interface UseMealPlanSelectorConfigOptions {
   /** Every plan the device holds. */
-  plans: MealPlanRow[];
+  plans: readonly MealPlan[];
   filters: MealPlanFilterState;
   selectedMealPlanId?: string | null;
   loading: boolean;
@@ -43,7 +43,7 @@ function formatPlanDateRange(startDate: string, endDate: string): string {
 
 export function useMealPlanSelectorConfig(
   options: UseMealPlanSelectorConfigOptions,
-): SelectorConfig<MealPlanRow> {
+): SelectorConfig<MealPlan> {
   const { t } = useTranslation();
   const {
     plans,
@@ -67,7 +67,7 @@ export function useMealPlanSelectorConfig(
     : plans;
 
   const renderMealPlanItem = (
-    item: MealPlanRow,
+    item: MealPlan,
     isSelected: boolean,
     onPress: () => void,
   ) => {

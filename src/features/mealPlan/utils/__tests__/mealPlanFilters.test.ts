@@ -160,20 +160,33 @@ describe('resolveCurrentMealPlan', () => {
     ).toBe('soon');
   });
 
-  it('keeps a plan current through its last day, over one starting tomorrow', () => {
-    const endingToday = {
-      id: 'ending',
-      startDate: '2026-03-05',
-      endDate: '2026-03-11',
-    };
+  // A plan's last day is one of its days: it is current until that day ends.
+  it.each([
+    ['its last day', '2026-03-05', '2026-03-11', '2026-03-11', 'ours'],
+    [
+      'the one day of a one-day plan',
+      '2026-03-11',
+      '2026-03-11',
+      '2026-03-11',
+      'ours',
+    ],
+    [
+      'the day after its last day',
+      '2026-03-05',
+      '2026-03-11',
+      '2026-03-12',
+      'soon',
+    ],
+  ])(
+    'judges the current plan on %s, over one starting the day after',
+    (_day, startDate, endDate, today, current) => {
+      const ours = { id: 'ours', startDate, endDate };
 
-    expect(
-      resolveCurrentMealPlan([upcomingSoon, endingToday], '2026-03-11')?.id,
-    ).toBe('ending');
-    expect(
-      resolveCurrentMealPlan([upcomingSoon, endingToday], '2026-03-12')?.id,
-    ).toBe('soon');
-  });
+      expect(resolveCurrentMealPlan([upcomingSoon, ours], today)?.id).toBe(
+        current,
+      );
+    },
+  );
 
   it('takes a plan that starts today as active, not as upcoming', () => {
     expect(

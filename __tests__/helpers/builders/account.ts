@@ -6,6 +6,8 @@ import { writeUserSettings } from '../fixtures/userSettingsFixtures';
 import type { Seed } from './seed';
 
 export interface AccountSeed {
+  /** The id the person is signed in under; unstated, the session stays. */
+  id?: string;
   /** The system the person reads amounts in; metric unless stated. */
   readsIn?: ReadingSystem;
   /** Whether the person turned prices and budgets on; off unless stated. */
@@ -25,12 +27,18 @@ let before:
  * the row as it starts (`useSettingsMirror`); both go after the test.
  */
 export const anAccount = ({
+  id,
   readsIn = 'METRIC',
   pricesOn = false,
 }: AccountSeed = {}): Seed => ({
   land() {
     const state = useStore.getState();
     before ??= { user: state.user, mirrored: mirroredFrom(state) };
+    if (id) {
+      useStore.setState({
+        user: { id, email: null, emailVerified: true, onBoarded: true },
+      });
+    }
     const settings = {
       preferredUnitSystem: readsIn,
       deviceUnitSystem: readsIn,
