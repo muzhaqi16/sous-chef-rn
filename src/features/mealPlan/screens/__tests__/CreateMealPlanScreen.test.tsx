@@ -308,13 +308,9 @@ describe('a template', () => {
     openCreate();
 
     act(() => {
-      screen.UNSAFE_getByType(TemplateBrowserSheet).props.onSelectTemplate({
-        __typename: 'MealTemplate',
-        id: 'template-1',
-        name: 'Weeknights',
-        description: null,
-        defaultServings: 4,
-      });
+      screen
+        .UNSAFE_getByType(TemplateBrowserSheet)
+        .props.onSelectTemplate('template-1');
     });
 
     expect(screen.UNSAFE_getByType(TemplatePreviewSheet).props.visible).toBe(

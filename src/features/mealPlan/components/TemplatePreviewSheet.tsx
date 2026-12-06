@@ -17,7 +17,7 @@ import { FormInput } from '#components/atoms/FormInput';
 import { DatePickerField } from '#components/molecules/DatePickerField';
 import { EditableCounter } from '#components/molecules/EditableCounter';
 import { useMealTemplate } from '#features/mealPlan/hooks/useMealTemplate';
-import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
+import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { Text } from '#components/atoms/Text';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { alertService } from '#services/alertService';
@@ -40,7 +40,7 @@ import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 interface TemplatePreviewSheetProps {
   visible: boolean;
-  template: MealTemplateRow | null;
+  template: MealTemplate | null;
   onClose: () => void;
   onConfirm: (config: {
     templateId: string;
@@ -124,7 +124,7 @@ const DuplicateTemplateForm: React.FC<DuplicateTemplateFormProps> = ({
 type TemplatePreviewContentProps = Omit<
   TemplatePreviewSheetProps,
   'visible' | 'template' | 'duplicating'
-> & { template: MealTemplateRow; duplicating: boolean };
+> & { template: MealTemplate; duplicating: boolean };
 
 /** One opening: the template's days, the plan made from it, and its actions. */
 const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
@@ -138,7 +138,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
   duplicating,
 }) => {
   const { t } = useTranslation();
-  const homeName = useHeldHome(template.homeId ?? null)?.name;
+  const homeName = useHeldHome(template.homeId)?.name;
 
   const { groupedByDay, loading, hasResult, refetch } = useMealTemplate(
     template.id,
@@ -160,7 +160,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
     defaultValues: {
       name: '',
       startDate: new Date(),
-      servings: template.defaultServings.toString(),
+      servings: template.servings.toString(),
     },
   });
   useSheetUnsavedInput(isDirty);
@@ -230,7 +230,7 @@ const TemplatePreviewContent: React.FC<TemplatePreviewContentProps> = ({
           <Text role="caption" tone="tertiary">
             {t('templatePreview.metaLine', {
               days: templateSpan(template.durationDays, groupedByDay),
-              servings: template.defaultServings,
+              servings: template.servings,
             })}
             {homeName ? ` · ${homeName}` : ''}
           </Text>

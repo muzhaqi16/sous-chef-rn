@@ -27,7 +27,7 @@ import { useHomeQuery } from '#features/home/hooks/useHomeQuery';
 import { useSelectedHomeId } from '#store/useAppStore';
 import { addDays, addWeeks, addMonths } from 'date-fns';
 import { MealPlanType } from '#graphql/generated/schemaTypes';
-import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
+import { useHeldMealTemplate } from '#entities/mealPlan/mealTemplateData';
 import { Text } from '#components/atoms/Text';
 import type { Translate } from '#i18n/types';
 import { reportValidationErrors } from '#utils/validation/common';
@@ -104,12 +104,15 @@ export const CreateMealPlanScreen: React.FC = () => {
 
   // Template state
   const [templateBrowserVisible, setTemplateBrowserVisible] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] =
-    useState<MealTemplateRow | null>(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
+    null,
+  );
+  const { template: selectedTemplate } =
+    useHeldMealTemplate(selectedTemplateId);
   const [templatePreviewVisible, setTemplatePreviewVisible] = useState(false);
 
-  const handleSelectTemplate = (template: MealTemplateRow) => {
-    setSelectedTemplate(template);
+  const handleSelectTemplate = (templateId: string) => {
+    setSelectedTemplateId(templateId);
     setTemplateBrowserVisible(false);
     setTemplatePreviewVisible(true);
   };
@@ -123,7 +126,7 @@ export const CreateMealPlanScreen: React.FC = () => {
     const result = await createPlanFromTemplate(config);
     if (result) {
       setTemplatePreviewVisible(false);
-      setSelectedTemplate(null);
+      setSelectedTemplateId(null);
       goBack();
     }
   };
@@ -355,7 +358,7 @@ export const CreateMealPlanScreen: React.FC = () => {
         template={selectedTemplate}
         onClose={() => {
           setTemplatePreviewVisible(false);
-          setSelectedTemplate(null);
+          setSelectedTemplateId(null);
         }}
         onConfirm={handleCreateFromTemplate}
         confirmLoading={creatingFromTemplate}

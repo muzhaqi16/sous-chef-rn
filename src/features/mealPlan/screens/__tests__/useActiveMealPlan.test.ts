@@ -1,46 +1,47 @@
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { landPlans, planRow } from '#/test-utils/fixtures/mealPlanFixtures';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
+import { aMealPlan, noMealPlans } from '#/test-utils/builders/mealPlan';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
 import { useActiveMealPlan } from '../useActiveMealPlan';
 
-const renderActive = (currentPlanId: string | null, planIds: string[]) =>
-  renderHookWithApollo(() => useActiveMealPlan({ currentPlanId, planIds }));
+const renderActive = (
+  currentPlanId: string | null,
+  planIds: string[],
+  ...seed: Seed[]
+) =>
+  renderHookOnDevice(() => useActiveMealPlan({ currentPlanId, planIds }), {
+    seed,
+  });
 
 beforeEach(() => {
-  openReplicaForSeeds();
   useStore.setState({ selectedMealPlanId: null });
 });
 
 afterEach(() => {
-  dropReplicaForSeeds();
   useStore.setState({ apiReachable: true });
 });
 
 describe('useActiveMealPlan', () => {
   it('prefers the persisted selection over the current plan', () => {
-    landPlans([
-      planRow({ id: 'plan-current' }),
-      planRow({ id: 'plan-picked' }),
-    ]);
     useStore.setState({ selectedMealPlanId: 'plan-picked' });
 
-    const { result } = renderActive('plan-current', [
+    const { result } = renderActive(
       'plan-current',
-      'plan-picked',
-    ]);
+      ['plan-current', 'plan-picked'],
+      aMealPlan({ id: 'plan-current' }),
+      aMealPlan({ id: 'plan-picked' }),
+    );
 
     expect(result.current.activePlanId).toBe('plan-picked');
     expect(result.current.mealPlan?.id).toBe('plan-picked');
   });
 
   it('shows the current plan with nothing picked', () => {
-    landPlans([planRow({ id: 'plan-current' })]);
-
-    const { result } = renderActive('plan-current', ['plan-current']);
+    const { result } = renderActive(
+      'plan-current',
+      ['plan-current'],
+      aMealPlan({ id: 'plan-current' }),
+    );
 
     expect(result.current.activePlanId).toBe('plan-current');
   });
@@ -48,10 +49,13 @@ describe('useActiveMealPlan', () => {
   // Deleted elsewhere, or the person left its home: the feed holds every plan
   // they reach, and this is not one.
   it('falls back from a pick outside the person reach, and drops the pick', () => {
-    landPlans([planRow({ id: 'plan-current' })]);
     useStore.setState({ selectedMealPlanId: 'plan-gone' });
 
-    const { result } = renderActive('plan-current', ['plan-current']);
+    const { result } = renderActive(
+      'plan-current',
+      ['plan-current'],
+      aMealPlan({ id: 'plan-current' }),
+    );
 
     expect(result.current.activePlanId).toBe('plan-current');
     // The persisted pick is dropped, so the next cold start doesn't repeat it.
@@ -59,10 +63,9 @@ describe('useActiveMealPlan', () => {
   });
 
   it('shows nothing once no held plan is left', () => {
-    landPlans([]);
     useStore.setState({ selectedMealPlanId: 'plan-gone' });
 
-    const { result } = renderActive(null, []);
+    const { result } = renderActive(null, [], noMealPlans);
 
     expect(result.current.activePlanId).toBeNull();
   });

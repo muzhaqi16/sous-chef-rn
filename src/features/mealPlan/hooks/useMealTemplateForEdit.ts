@@ -1,14 +1,18 @@
+import {
+  useHeldMealTemplate,
+  useTemplateMeals,
+} from '#entities/mealPlan/mealTemplateData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useDataState } from '#hooks/data/useDataState';
-import { useRowMealTemplate } from '#features/mealPlan/offline/useRowMealPlans';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 
 /** The template an edit session loads from the device; none while creating a new one. */
 export function useMealTemplateForEdit(templateId: string | undefined) {
   const offline = useIsApiUnavailable();
-  const { template, meals, notFound, refetch } = useRowMealTemplate(
+  const { template, notFound, refetch } = useHeldMealTemplate(
     templateId ?? null,
   );
+  const meals = useTemplateMeals(templateId ?? null);
   const cards = usePlannedRecipes(
     meals.flatMap(meal => (meal.recipe ? [meal.recipe.id] : [])),
   );

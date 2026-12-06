@@ -1,57 +1,25 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
-import {
-  landTemplates,
-  templateRow,
-} from '#/test-utils/fixtures/mealPlanFixtures';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
+import { anAccount } from '#/test-utils/builders/account';
+import { aMealTemplate, noMealTemplates } from '#/test-utils/builders/mealPlan';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { TemplateBrowserSheet } from '#features/mealPlan/components/TemplateBrowserSheet';
-import { useStore } from '#store';
 import { t } from '#i18n';
 
-jest.mock('#features/mealPlan/components/TemplateCard', () => ({
-  TemplateCard: ({ template }: { template: { name: string } }) => {
-    const { Text } = require('react-native');
-    return require('react').createElement(Text, null, template.name);
-  },
-}));
-
-const openBrowser = () =>
-  renderWithApollo(
+const openBrowser = (...seed: Seed[]) =>
+  renderOnDevice(
     <TemplateBrowserSheet
       visible
       onClose={jest.fn()}
       onSelectTemplate={jest.fn()}
     />,
+    { seed: [anAccount({ id: 'user-1' }), ...seed] },
   );
-
-beforeEach(() => {
-  openReplicaForSeeds();
-  useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'a@b.c',
-      displayName: 'Cook',
-      emailVerified: true,
-      onBoarded: true,
-    },
-  });
-});
-
-afterEach(() => {
-  dropReplicaForSeeds();
-  useStore.setState({ user: null });
-});
 
 describe('TemplateBrowserSheet', () => {
   it('lists the templates the device holds, under its title and search', () => {
-    landTemplates([templateRow({ name: 'Weeknights' })]);
-
-    openBrowser();
+    openBrowser(aMealTemplate({ id: 't1', name: 'Weeknights' }));
 
     expect(screen.getByText('Browse Templates')).toBeTruthy();
     expect(screen.getByPlaceholderText('Search templates...')).toBeTruthy();
@@ -59,9 +27,7 @@ describe('TemplateBrowserSheet', () => {
   });
 
   it('says there are none once every template is held', () => {
-    landTemplates([]);
-
-    openBrowser();
+    openBrowser(noMealTemplates);
 
     expect(screen.getByText(t('templateBrowser.noTemplates'))).toBeTruthy();
   });

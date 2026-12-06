@@ -1,12 +1,15 @@
-import type { MealTemplateItemRow } from '#entities/mealPlan/mealTemplateRows.generated';
+import type { TemplateMeal } from '#entities/mealPlan/domain/mealTemplate';
+import {
+  useHeldMealTemplate,
+  useTemplateMeals,
+} from '#entities/mealPlan/mealTemplateData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { useRowMealTemplate } from '#features/mealPlan/offline/useRowMealPlans';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 
 /** A template meal and the name its recipe card gives it, once one is held. */
-export type TemplateMealView = MealTemplateItemRow & {
-  recipeName: string | null;
-};
+export interface TemplateMealView extends TemplateMeal {
+  readonly recipeName: string | null;
+}
 
 interface GroupedDay {
   dayOffset: number;
@@ -16,7 +19,8 @@ interface GroupedDay {
 /** A template's meals from the device, by day. */
 export function useMealTemplate(templateId: string) {
   const offline = useIsApiUnavailable();
-  const { template, meals, notFound, refetch } = useRowMealTemplate(templateId);
+  const { template, notFound, refetch } = useHeldMealTemplate(templateId);
+  const meals = useTemplateMeals(templateId);
   const cards = usePlannedRecipes(
     meals.flatMap(meal => (meal.recipe ? [meal.recipe.id] : [])),
   );

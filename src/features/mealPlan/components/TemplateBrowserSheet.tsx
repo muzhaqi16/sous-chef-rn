@@ -18,8 +18,8 @@ import {
   type ChipOption,
 } from '#components/molecules/ChipScrollRow';
 import { useMealTemplates } from '#features/mealPlan/hooks/useMealTemplates';
-import { TemplateCategory } from '#graphql/generated/schemaTypes';
-import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
+import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
+import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState } from '#hooks/data/useDataState';
 import { useNoMatchCopy } from '#hooks/search/useNoMatchCopy';
@@ -30,32 +30,32 @@ const CATEGORY_KEYS: {
   labelKey: TranslationKey;
 }[] = [
   { key: undefined, labelKey: 'templateBrowser.categoryAll' },
-  { key: TemplateCategory.Weekly, labelKey: 'labels.weekly' },
+  { key: 'WEEKLY', labelKey: 'labels.weekly' },
   {
-    key: TemplateCategory.Monthly,
+    key: 'MONTHLY',
     labelKey: 'labels.monthly',
   },
   {
-    key: TemplateCategory.Breakfast,
+    key: 'BREAKFAST',
     labelKey: 'labels.breakfast',
   },
-  { key: TemplateCategory.Lunch, labelKey: 'labels.lunch' },
-  { key: TemplateCategory.Dinner, labelKey: 'labels.dinner' },
+  { key: 'LUNCH', labelKey: 'labels.lunch' },
+  { key: 'DINNER', labelKey: 'labels.dinner' },
   {
-    key: TemplateCategory.Holiday,
+    key: 'HOLIDAY',
     labelKey: 'saveAsTemplate.categoryHoliday',
   },
   {
-    key: TemplateCategory.SpecialDiet,
+    key: 'SPECIAL_DIET',
     labelKey: 'saveAsTemplate.categorySpecialDiet',
   },
-  { key: TemplateCategory.Custom, labelKey: 'saveAsTemplate.categoryCustom' },
+  { key: 'CUSTOM', labelKey: 'saveAsTemplate.categoryCustom' },
 ];
 
-const keyExtractor = (item: MealTemplateRow) => item.id;
+const keyExtractor = (item: MealTemplate) => item.id;
 
 const TemplateBrowserRenderItemComponent: React.FC<{
-  item: MealTemplateRow;
+  item: MealTemplate;
 }> = ({ item }) => {
   const { onSelectTemplate } = useTemplateBrowserActions();
   return <TemplateCard template={item} onPress={onSelectTemplate} />;
@@ -63,7 +63,7 @@ const TemplateBrowserRenderItemComponent: React.FC<{
 
 const TemplateBrowserRenderItem = TemplateBrowserRenderItemComponent;
 
-const renderTemplate = ({ item }: { item: MealTemplateRow }) => (
+const renderTemplate = ({ item }: { item: MealTemplate }) => (
   <TemplateBrowserRenderItem item={item} />
 );
 
@@ -72,7 +72,7 @@ const getTemplateItemType = () => 'item';
 interface TemplateBrowserSheetProps {
   visible: boolean;
   onClose: () => void;
-  onSelectTemplate: (template: MealTemplateRow) => void;
+  onSelectTemplate: (templateId: string) => void;
 }
 
 export const TemplateBrowserSheet: React.FC<TemplateBrowserSheetProps> = ({

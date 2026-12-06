@@ -1,49 +1,68 @@
 import { act } from '@testing-library/react-native';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { recipeDinner } from '#/test-utils/fixtures/mealPlanFixtures';
-import type { ActiveMealPlan } from '../useActiveMealPlan';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import type { MealPlanSheet } from '#features/mealPlan/components/MealPlanSheets';
+import { useActiveSheet } from '#hooks/ui/useActiveSheet';
+import { useActiveMealPlan } from '../useActiveMealPlan';
 import { useMealPlanItemHandlers } from '../useMealPlanItemHandlers';
 
 jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('#features/mealPlan/hooks/useMealPlanItemActions', () => ({
-  useMealPlanItemActions: () => ({
-    createItem: jest.fn(),
-    toggleCompleted: jest.fn(),
-    deleteItem: jest.fn(),
-  }),
-}));
 
-/** A recipe meal on the plan, at the version its row holds. */
-const recipeMeal = (version: number) =>
-  recipeDinner({ id: 'mpi-1', version, cookingLogId: null });
+/** A recipe meal that states no servings, on a plan for six. */
+const planWithPasta = () =>
+  aMealPlan({
+    id: 'plan-1',
+    servings: 6,
+    meals: [
+      aPlannedMeal({
+        id: 'mpi-1',
+        recipe: { id: 'recipe-1' },
+        customMealName: null,
+      }),
+    ],
+  });
 
-const planWith = (meal: ReturnType<typeof recipeMeal>): ActiveMealPlan =>
-  ({
-    activePlanId: 'plan-1',
-    mealPlan: null,
-    meals: [meal],
-  } as Partial<ActiveMealPlan> as ActiveMealPlan);
+const renderHandlers = () =>
+  renderHookOnDevice(
+    () => {
+      const sheets = useActiveSheet<MealPlanSheet>();
+      const plan = useActiveMealPlan({
+        currentPlanId: 'plan-1',
+        planIds: ['plan-1'],
+      });
+      return {
+        sheet: sheets.active?.type,
+        ...useMealPlanItemHandlers({
+          plan,
+          selectedDate: new Date(2026, 0, 5),
+          sheets,
+        }),
+      };
+    },
+    { seed: [planWithPasta()] },
+  );
 
-const sheets = { active: null, open: jest.fn(), close: jest.fn() };
-
-// The cook's version is the meal's as its row now holds it: after a conflict
-// the feed brings the newer row, and the next confirm must send it.
+// The cook's lock is the meal's as its row now holds it: after a conflict the
+// feed brings the newer row, and the next confirm must send it.
 describe('useMealPlanItemHandlers', () => {
-  it('cooks the meal at the version the plan holds now, not when it opened', () => {
-    let plan = planWith(recipeMeal(2));
-    const { result, rerender } = renderHookWithApollo(() =>
-      useMealPlanItemHandlers({ plan, selectedDate: new Date(), sheets }),
-    );
+  it('cooks a recipe meal at the lock its row holds now, not when it opened', () => {
+    const { result } = renderHandlers();
 
     act(() => result.current.toggle('mpi-1', false, true));
-    expect(result.current.pendingCook?.version).toBe(2);
 
-    plan = planWith(recipeMeal(3));
-    rerender({});
-
+    expect(result.current.sheet).toBe('cook');
     expect(result.current.pendingCook).toMatchObject({
       id: 'mpi-1',
-      version: 3,
+      recipeId: 'recipe-1',
+      defaultServings: 6,
     });
+    const opened = result.current.pendingCook?.version ?? 0;
+
+    act(() => {
+      seedDevice(planWithPasta());
+    });
+
+    expect(result.current.pendingCook?.version).toBe(opened + 1);
   });
 });

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import type { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import type { MealPlanSheet } from '#features/mealPlan/components/MealPlanSheets';
 import type { PlannedCook } from '#features/mealPlan/components/PlannedMealCook';
 import { useMealPlanItemActions } from '#features/mealPlan/hooks/useMealPlanItemActions';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
+import { usePlannedMealLock } from '#features/mealPlan/offline/useRowMealPlans';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { toDateKey } from '#utils/dateUtils';
@@ -24,14 +25,12 @@ export function useMealPlanItemHandlers({
   const { toRecipeDetail } = useAppNavigation();
   const { createItem, toggleCompleted, deleteItem } = useMealPlanItemActions();
   // The meal being cooked, kept once its sheet closes: a review follows it.
-  // Held by id, with its version read from the plan as it now stands, so a
-  // cook refused because the meal changed is sent again at the new version.
+  // Held by id, with its lock read from its row as it now stands, so a cook
+  // refused because the meal changed is sent again at the new one.
   const [cooking, setCooking] = useState<Omit<PlannedCook, 'version'> | null>(
     null,
   );
-  const cookingItem = cooking
-    ? meals.find(meal => meal.id === cooking.id)
-    : undefined;
+  const cookingLock = usePlannedMealLock(cooking?.id ?? null);
   const recipeIds = meals.flatMap(meal =>
     meal.recipe ? [meal.recipe.id] : [],
   );
@@ -39,8 +38,8 @@ export function useMealPlanItemHandlers({
   const cardOf = (recipeId: string) =>
     cards.find(card => card?.id === recipeId) ?? null;
   const pendingCook: PlannedCook | null =
-    cooking && cookingItem
-      ? { ...cooking, version: cookingItem.version }
+    cooking && cookingLock !== null
+      ? { ...cooking, version: cookingLock }
       : null;
 
   const toggle = (id: string, isCompleted: boolean, hasRecipe: boolean) => {
@@ -56,7 +55,7 @@ export function useMealPlanItemHandlers({
         recipeId: item.recipe.id,
         recipeName: card?.name ?? item.customMealName ?? '',
         defaultServings:
-          item.servings ?? card?.servings ?? mealPlan?.planServings ?? 1,
+          item.servings ?? card?.servings ?? mealPlan?.servings ?? 1,
       });
       sheets.open({ type: 'cook' });
       return;

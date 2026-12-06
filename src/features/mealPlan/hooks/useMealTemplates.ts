@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
-import type { TemplateCategory } from '#graphql/generated/schemaTypes';
+import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
+import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
+import { useHeldMealTemplates } from '#entities/mealPlan/mealTemplateData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useIsLoggedOut } from '#hooks/auth/useIsLoggedOut';
 import { useLocalSearch } from '#hooks/search/useLocalSearch';
-import { useRowMealTemplates } from '#features/mealPlan/offline/useRowMealPlans';
 
-const NO_TEMPLATES: MealTemplateRow[] = [];
+const NO_TEMPLATES: readonly MealTemplate[] = [];
 
 /** The person's meal templates from the device, by name, narrowed by a search and a category. */
 export function useMealTemplates() {
@@ -16,7 +16,7 @@ export function useMealTemplates() {
   const [selectedCategory, setSelectedCategory] = useState<
     TemplateCategory | undefined
   >(undefined);
-  const { templates, loading, refetch } = useRowMealTemplates({
+  const { templates, loading, refetch } = useHeldMealTemplates({
     active: !isLoggedOut,
     offline,
   });

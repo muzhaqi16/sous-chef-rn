@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { aMealPlan } from '#/test-utils/builders/mealPlan';
+import { aMealPlan, aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import { seedDevice } from '#/test-utils/builders/seed';
-import { useHeldMealPlans } from '../mealPlanData';
+import { useHeldMealPlans, usePlannedMeals } from '../mealPlanData';
 
 const ONLINE = { active: true, offline: false };
 
@@ -16,6 +16,11 @@ describe('meal plan data', () => {
         startDate: '2026-03-09',
         endDate: '2026-03-15',
         homeId: 'home-1',
+        servings: 3,
+        ownerId: 'user-2',
+        creatorId: 'user-3',
+        budget: { amount: 90, currencyCode: 'EUR' },
+        dietaryProfileId: 'diet-1',
       }),
     );
 
@@ -31,6 +36,11 @@ describe('meal plan data', () => {
         startDate: '2026-03-09',
         endDate: '2026-03-15',
         homeId: 'home-1',
+        servings: 3,
+        ownerId: 'user-2',
+        creatorId: 'user-3',
+        budget: { amount: 90, currencyCode: 'EUR' },
+        dietaryProfileId: 'diet-1',
       },
     ]);
   });
@@ -59,5 +69,31 @@ describe('meal plan data', () => {
     const [kept, changed] = result.current.plans ?? [];
     expect(kept).toBe(first);
     expect(changed?.name).toBe('Renamed');
+  });
+
+  it('reads a plan’s meals in the app’s terms, by day', () => {
+    const later = aPlannedMeal({
+      id: 'mpi-2',
+      date: '2026-01-07',
+      mealType: 'LUNCH',
+      customMealName: 'Leftovers',
+    });
+    const cooked = aPlannedMeal({
+      id: 'mpi-1',
+      recipe: { id: 'recipe-1' },
+      customMealName: null,
+      servings: 2,
+      calories: 640,
+      isCompleted: true,
+      cookingLogId: 'cook-1',
+    });
+    seedDevice(
+      aMealPlan({ id: 'plan-1', meals: [later, cooked] }),
+      aMealPlan({ id: 'plan-2', meals: [aPlannedMeal({ id: 'mpi-3' })] }),
+    );
+
+    const meals = renderHook(() => usePlannedMeals('plan-1')).result.current;
+
+    expect(meals).toEqual([cooked, later]);
   });
 });

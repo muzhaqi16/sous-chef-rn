@@ -158,7 +158,7 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
       name: loaded.name,
       category: loaded.category,
       description: loaded.description ?? '',
-      defaultServings: String(loaded.defaultServings),
+      defaultServings: String(loaded.servings),
       tags: loaded.tags.join(', '),
     });
   }, [loaded, latestRead, templateForm]);

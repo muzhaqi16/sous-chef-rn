@@ -9,7 +9,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import { parseISO } from 'date-fns';
 import { NutritionSummaryCard } from './NutritionSummaryCard';
 import { Icon } from '#components/atoms/Icon';
-import type { MealPlanRow } from '#entities/mealPlan/mealPlanRows.generated';
+import { useHeldMealPlan } from '#entities/mealPlan/mealPlanData';
 import type { MealPlanFigures } from '#features/mealPlan/hooks/useMealPlanFigures';
 import { useHomeMembers } from '#features/home/hooks/useHomeMembers';
 import { useUser } from '#store/useAppStore';
@@ -28,7 +28,8 @@ import { useGeneratedListNames } from './useGeneratedListNames';
 
 interface MealPlanSettingsSheetProps {
   visible: boolean;
-  mealPlan: MealPlanRow | null;
+  /** The plan it settles; it shows nothing until the device holds it. */
+  mealPlanId: string | null;
   /** What the server computes over the plan, read online. */
   figures: MealPlanFigures;
   permissions: MealPlanPermissions;
@@ -86,7 +87,7 @@ function ActionItem({
 
 export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   visible,
-  mealPlan,
+  mealPlanId,
   figures,
   permissions,
   onClose,
@@ -97,6 +98,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
 }) => {
   const { t } = useTranslation();
   const money = useMoney();
+  const { plan: mealPlan } = useHeldMealPlan(mealPlanId);
 
   const homeName = useHeldHome(mealPlan?.homeId ?? null)?.name;
   const generatedLists = useGeneratedListNames(figures.generatedListIds);
@@ -112,7 +114,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
   // shows when the user actually has a profile to link.
   const { profile: dietaryProfile } = useDietaryProfile();
   const { updateMealPlan } = useMealPlanActions();
-  const isDietaryLinked = !!mealPlan?.dietaryProfile?.id;
+  const isDietaryLinked = !!mealPlan?.dietaryProfileId;
 
   const handleToggleDietary = () => {
     if (!mealPlan || !dietaryProfile) return;
@@ -147,7 +149,7 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
         )
       : null;
 
-  const creatorId = mealPlan.createdBy?.id;
+  const { creatorId } = mealPlan;
   const creator = mealPlan.homeId
     ? [...members.values()].find(member => member.userId === creatorId)?.user
     : viewer?.id === creatorId
@@ -157,15 +159,15 @@ export const MealPlanSettingsSheet: React.FC<MealPlanSettingsSheetProps> = ({
 
   // No recorded spend is unknown, not a spend of zero.
   let costLine: string | null = null;
-  if (mealPlan.budgetAmount != null) {
+  if (mealPlan.budget != null) {
     costLine =
       figures.actualCost != null
         ? t('mealPlanSettings.budgetSpent', {
             spent: money(figures.actualCost),
-            budget: money(mealPlan.budgetAmount),
+            budget: money(mealPlan.budget),
           })
         : t('mealPlanSettings.budgetOnly', {
-            budget: money(mealPlan.budgetAmount),
+            budget: money(mealPlan.budget),
           });
   } else if (figures.actualCost != null && figures.actualCost.amount > 0) {
     costLine = t('mealPlanSettings.spentAmount', {

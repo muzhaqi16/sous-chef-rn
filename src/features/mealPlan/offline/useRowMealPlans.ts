@@ -1,32 +1,25 @@
-import { asc, eq, sql } from 'drizzle-orm';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
-import {
-  catchUp,
-  MEAL_PLAN_KIND,
-  MEAL_TEMPLATE_KIND,
-  useHeldRoots,
-} from '#entities/mealPlan/heldScopes';
+import { eq } from 'drizzle-orm';
+import { readPlanMeals } from '#entities/mealPlan/heldScopes';
 import {
   MEAL_PLAN_ITEM_TABLE,
-  MEAL_PLAN_TABLE,
   mealPlanItemRows,
   mealPlanRows,
   type MealPlanItemRow,
   type MealPlanRow,
 } from '#entities/mealPlan/mealPlanRows.generated';
 import {
-  MEAL_TEMPLATE_ITEM_TABLE,
-  MEAL_TEMPLATE_TABLE,
   mealTemplateItemRows,
-  mealTemplateRows,
   type MealTemplateItemRow,
   type MealTemplateRow,
 } from '#entities/mealPlan/mealTemplateRows.generated';
-import { REACH_TABLE, reachOf } from '#replica/localReplica';
+import {
+  readTemplate,
+  readTemplateMeals,
+} from '#entities/mealPlan/templateReads';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
-import { useRowRead, useTableRead } from '#replica/useLiveRows';
+import { useTableRead } from '#replica/useLiveRows';
 
 const NO_PLAN_MEALS: MealPlanItemRow[] = [];
 const NO_TEMPLATE_MEALS: MealTemplateItemRow[] = [];
@@ -38,142 +31,12 @@ const readPlan = (store: RowStore, id: string): MealPlanRow | null =>
     .where(eq(mealPlanRows.id, id))
     .get() ?? null;
 
-const readPlanMeals = (store: RowStore, planId: string): MealPlanItemRow[] =>
+const readPlanMeal = (store: RowStore, id: string): MealPlanItemRow | null =>
   rowDb(store)
     .select()
     .from(mealPlanItemRows)
-    .where(eq(mealPlanItemRows.mealPlanId, planId))
-    .orderBy(
-      asc(mealPlanItemRows.date),
-      asc(mealPlanItemRows.mealType),
-      asc(mealPlanItemRows.id),
-    )
-    .all();
-
-const readTemplates = (store: RowStore): MealTemplateRow[] =>
-  rowDb(store)
-    .select()
-    .from(mealTemplateRows)
-    .orderBy(
-      asc(sql`${mealTemplateRows.name} COLLATE NOCASE`),
-      asc(mealTemplateRows.id),
-    )
-    .all();
-
-const readTemplate = (store: RowStore, id: string): MealTemplateRow | null =>
-  rowDb(store)
-    .select()
-    .from(mealTemplateRows)
-    .where(eq(mealTemplateRows.id, id))
+    .where(eq(mealPlanItemRows.id, id))
     .get() ?? null;
-
-const readTemplateMeals = (
-  store: RowStore,
-  templateId: string,
-): MealTemplateItemRow[] =>
-  rowDb(store)
-    .select()
-    .from(mealTemplateItemRows)
-    .where(eq(mealTemplateItemRows.templateId, templateId))
-    .orderBy(
-      asc(mealTemplateItemRows.dayOffset),
-      asc(mealTemplateItemRows.mealType),
-      asc(mealTemplateItemRows.id),
-    )
-    .all();
-
-/**
- * One root row and its children, live. Not found once the reach is read and
- * leaves it out, and no create of it waits to be sent.
- */
-function useHeldScope<TRow, TChild>(
-  id: string | null,
-  {
-    table,
-    children,
-    readRoot,
-    readChildren,
-    kind,
-    none,
-  }: {
-    table: string;
-    children: string;
-    readRoot: (store: RowStore, id: string) => TRow | null;
-    readChildren: (store: RowStore, parentId: string) => TChild[];
-    kind: string;
-    none: TChild[];
-  },
-) {
-  const store = heldReplica();
-  const row = useRowRead(store, table, id, readRoot, null);
-  const items = useTableRead(
-    store,
-    children,
-    `${children}:${id ?? ''}`,
-    open => (id ? readChildren(open, id) : none),
-    none,
-  );
-  const reach = useTableRead(
-    store,
-    REACH_TABLE,
-    `${kind}-reach`,
-    open => reachOf(open, kind),
-    null,
-  );
-  const notFound =
-    !!id &&
-    !row &&
-    reach !== null &&
-    !reach.has(id) &&
-    !queueStore.holdsCreateFor(id);
-  return { row, items, notFound };
-}
-
-/** The person's meal templates from the replica, by name. */
-export const useRowMealTemplates = (options: {
-  active: boolean;
-  offline: boolean;
-}) => {
-  const { rows, loading, refetch } = useHeldRoots(
-    MEAL_TEMPLATE_TABLE.name,
-    MEAL_TEMPLATE_KIND,
-    readTemplates,
-    options,
-  );
-  return { templates: rows, loading, refetch };
-};
-
-/** One plan and its meals by day. */
-export function useRowMealPlan(planId: string | null) {
-  const { row, items, notFound } = useHeldScope<MealPlanRow, MealPlanItemRow>(
-    planId,
-    {
-      table: MEAL_PLAN_TABLE.name,
-      children: MEAL_PLAN_ITEM_TABLE.name,
-      readRoot: readPlan,
-      readChildren: readPlanMeals,
-      kind: MEAL_PLAN_KIND,
-      none: NO_PLAN_MEALS,
-    },
-  );
-  return { plan: row, meals: items, notFound, refetch: catchUp };
-}
-
-/** One template and its meals by day. */
-export function useRowMealTemplate(templateId: string | null) {
-  const { row, items, notFound } = useHeldScope<
-    MealTemplateRow,
-    MealTemplateItemRow
-  >(templateId, {
-    table: MEAL_TEMPLATE_TABLE.name,
-    children: MEAL_TEMPLATE_ITEM_TABLE.name,
-    readRoot: readTemplate,
-    readChildren: readTemplateMeals,
-    kind: MEAL_TEMPLATE_KIND,
-    none: NO_TEMPLATE_MEALS,
-  });
-  return { template: row, meals: items, notFound, refetch: catchUp };
-}
 
 /** A plan as the replica holds it now, outside React. */
 export const heldMealPlan = (id: string): MealPlanRow | null => {
@@ -181,16 +44,24 @@ export const heldMealPlan = (id: string): MealPlanRow | null => {
   return store ? readPlan(store, id) : null;
 };
 
+/**
+ * The lock a planned meal's row holds, live; null when it is not held. Recipes'
+ * cook sends it with the meal it completes.
+ */
+export function usePlannedMealLock(id: string | null): number | null {
+  return useTableRead(
+    id ? heldReplica() : null,
+    MEAL_PLAN_ITEM_TABLE.name,
+    `lock:${id ?? ''}`,
+    store => (id ? readPlanMeal(store, id)?.version ?? null : null),
+    null,
+  );
+}
+
 /** A plan's meal as the replica holds it now, outside React. */
 export const heldPlanMeal = (id: string): MealPlanItemRow | null => {
   const store = heldReplica();
-  return store
-    ? rowDb(store)
-        .select()
-        .from(mealPlanItemRows)
-        .where(eq(mealPlanItemRows.id, id))
-        .get() ?? null
-    : null;
+  return store ? readPlanMeal(store, id) : null;
 };
 
 /** A plan's meals as the replica holds them now, outside React. */

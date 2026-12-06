@@ -1,10 +1,13 @@
 import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
-import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
 import { EMPTY_MEAL_PLAN_FILTERS } from '#features/mealPlan/utils/mealPlanFilters';
 import { useMealPlanSelectorConfig } from '../useMealPlanSelectorConfig';
 
+type ListedPlan = Parameters<
+  typeof useMealPlanSelectorConfig
+>[0]['plans'][number];
+
 /** A week's plan of the person's own, as the plan screen hands it over. */
-const week = (id: string, startDate: string, endDate: string): MealPlan => ({
+const week = (id: string, startDate: string, endDate: string): ListedPlan => ({
   id,
   name: id,
   description: null,

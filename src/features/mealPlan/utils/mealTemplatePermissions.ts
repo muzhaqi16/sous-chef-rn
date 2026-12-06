@@ -1,10 +1,10 @@
 import type { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import {
   canDelete,
   canEdit,
   canView,
   getPermissionLevel,
-  type HomeLinkedResource,
 } from '#features/mealPlan/utils/homeLinkedPermissions';
 
 export interface MealTemplatePermissions {
@@ -13,20 +13,16 @@ export interface MealTemplatePermissions {
   canDuplicate: boolean;
 }
 
-interface MealTemplateData extends HomeLinkedResource {
-  user?: { id: string } | null;
-}
-
 /**
  * Mirrors the API, as for a meal plan: a home MEMBER edits, deleting takes
  * the creator or the home's OWNER/ADMIN, and duplicating needs only VIEW.
  */
 export function getMealTemplatePermissions(
-  template: MealTemplateData,
+  template: Pick<MealTemplate, 'homeId' | 'ownerId'>,
   userId: string | undefined,
   homeRole: MembershipRole | null | undefined,
 ): MealTemplatePermissions {
-  const isCreator = !!userId && template.user?.id === userId;
+  const isCreator = !!userId && template.ownerId === userId;
   const level = getPermissionLevel(template, isCreator, homeRole);
 
   return {

@@ -108,7 +108,7 @@ export const MealPlanSheets: React.FC<MealPlanSheetsProps> = ({
 
       <MealPlanSettingsSheet
         visible={active?.type === 'settings'}
-        mealPlan={mealPlan}
+        mealPlanId={activePlanId}
         figures={figures}
         permissions={permissions}
         onClose={() => close('settings')}

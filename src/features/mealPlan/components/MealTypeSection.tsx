@@ -4,8 +4,7 @@ import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { MealPlanItemCard } from '#features/mealPlan/ui/MealPlanItemCard';
 import { Text } from '#components/atoms/Text';
-import type { MealType } from '#entities/mealPlan/domain/mealPlan';
-import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
+import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
 import { useTranslation } from '#i18n';
 import { RowGroup } from '#components/atoms/RowGroup';
@@ -13,7 +12,7 @@ import { RowGroup } from '#components/atoms/RowGroup';
 interface MealTypeSectionProps {
   mealType: MealType;
   label: string;
-  items: MealPlanItemRow[];
+  items: readonly PlannedMeal[];
   /** Whether cooking the meal took stock from the pantry, as the server last said. */
   pantryUpdated?: (mealId: string) => boolean;
   onToggleCompleted?: (

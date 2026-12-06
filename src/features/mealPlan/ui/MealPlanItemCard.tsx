@@ -11,13 +11,13 @@ import { Text } from '#components/atoms/Text';
 import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem';
 import { ListItem } from '#components/molecules/ListItem';
 import type { SwipeableRef } from '#components/organisms/SwipeableItem/types';
-import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
+import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { usePlannedRecipe } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 
 interface MealPlanItemCardProps {
-  item: MealPlanItemRow;
+  item: PlannedMeal;
   /** The meal it is, such as "Dinner", where no section heading says so. */
   mealTypeLabel?: string;
   /** Cooking it took stock from the pantry, as the server last said. */

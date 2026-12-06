@@ -1,5 +1,8 @@
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
-import { useRowMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
+import {
+  useHeldMealPlan,
+  usePlannedMeals,
+} from '#entities/mealPlan/mealPlanData';
 
 /**
  * One plan and its meals from the device. A plan not held yet is loading while
@@ -7,7 +10,8 @@ import { useRowMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
  */
 export function useMealPlan(id: string | null) {
   const offline = useIsApiUnavailable();
-  const { plan, meals, notFound, refetch } = useRowMealPlan(id);
+  const { plan, notFound, refetch } = useHeldMealPlan(id);
+  const meals = usePlannedMeals(id);
   return {
     mealPlan: plan,
     meals,

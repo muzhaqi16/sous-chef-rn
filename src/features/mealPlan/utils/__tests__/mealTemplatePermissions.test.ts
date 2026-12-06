@@ -1,19 +1,12 @@
 import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { getMealTemplatePermissions } from '../mealTemplatePermissions';
 
-const homeTemplate = (creatorId = 'creator') => ({
-  homeId: 'home-1',
-  user: { id: creatorId },
-});
+const homeTemplate = (ownerId = 'creator') => ({ homeId: 'home-1', ownerId });
 
 describe('getMealTemplatePermissions', () => {
   it('gives the owner of a personal template every action', () => {
     expect(
-      getMealTemplatePermissions(
-        { homeId: null, user: { id: 'u1' } },
-        'u1',
-        null,
-      ),
+      getMealTemplatePermissions({ homeId: null, ownerId: 'u1' }, 'u1', null),
     ).toEqual({ canEdit: true, canDelete: true, canDuplicate: true });
   });
 

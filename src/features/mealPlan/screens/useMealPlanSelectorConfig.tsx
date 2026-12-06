@@ -22,9 +22,21 @@ import {
   type MealPlanFilterState,
 } from '#features/mealPlan/utils/mealPlanFilters';
 
+/** What the selector lists and filters a plan by. */
+type ListedPlan = Pick<
+  MealPlan,
+  | 'id'
+  | 'name'
+  | 'description'
+  | 'planType'
+  | 'startDate'
+  | 'endDate'
+  | 'homeId'
+>;
+
 interface UseMealPlanSelectorConfigOptions {
   /** Every plan the device holds. */
-  plans: readonly MealPlan[];
+  plans: readonly ListedPlan[];
   filters: MealPlanFilterState;
   selectedMealPlanId?: string | null;
   loading: boolean;
@@ -43,7 +55,7 @@ function formatPlanDateRange(startDate: string, endDate: string): string {
 
 export function useMealPlanSelectorConfig(
   options: UseMealPlanSelectorConfigOptions,
-): SelectorConfig<MealPlan> {
+): SelectorConfig<ListedPlan> {
   const { t } = useTranslation();
   const {
     plans,
@@ -67,7 +79,7 @@ export function useMealPlanSelectorConfig(
     : plans;
 
   const renderMealPlanItem = (
-    item: MealPlan,
+    item: ListedPlan,
     isSelected: boolean,
     onPress: () => void,
   ) => {

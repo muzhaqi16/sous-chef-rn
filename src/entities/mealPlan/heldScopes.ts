@@ -1,9 +1,16 @@
+import { asc, eq } from 'drizzle-orm';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
-import { holdsKind, REACH_TABLE } from '#replica/localReplica';
+import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
+import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
+import {
+  mealPlanItemRows,
+  type MealPlanItemRow,
+} from './mealPlanRows.generated';
 
 // A position's kind is the feed's string.
 export const MEAL_PLAN_KIND: string = SyncScopeKind.MealPlan;
@@ -46,3 +53,44 @@ export function useHeldRoots<T>(
     refetch: catchUp,
   };
 }
+
+/**
+ * Whether `id` is gone from the person's reach: not held, the reach is read and
+ * leaves it out, and no create of it waits to be sent.
+ */
+export function useOutOfReach(
+  kind: string,
+  id: string | null,
+  held: boolean,
+): boolean {
+  const reach = useTableRead(
+    heldReplica(),
+    REACH_TABLE,
+    `${kind}-reach`,
+    open => reachOf(open, kind),
+    null,
+  );
+  return (
+    !!id &&
+    !held &&
+    reach !== null &&
+    !reach.has(id) &&
+    !queueStore.holdsCreateFor(id)
+  );
+}
+
+/** A plan's meals as rows, by day, then meal of the day. */
+export const readPlanMeals = (
+  store: RowStore,
+  planId: string,
+): MealPlanItemRow[] =>
+  rowDb(store)
+    .select()
+    .from(mealPlanItemRows)
+    .where(eq(mealPlanItemRows.mealPlanId, planId))
+    .orderBy(
+      asc(mealPlanItemRows.date),
+      asc(mealPlanItemRows.mealType),
+      asc(mealPlanItemRows.id),
+    )
+    .all();

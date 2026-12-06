@@ -1,27 +1,29 @@
 import { useTranslation } from '#i18n';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
-import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
-import { MealType } from '#graphql/generated/schemaTypes';
+import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { usePlannedRecipes } from '#features/mealPlan/hooks/usePlannedRecipe';
 import { toDateKey } from '#utils/dateUtils';
 
 // Shown, even empty, once a day has any meal, so each slot offers its own add;
 // Brunch and Dessert appear only when they hold a meal.
-const CORE_MEAL_TYPES: MealType[] = [
-  MealType.Breakfast,
-  MealType.Lunch,
-  MealType.Dinner,
-  MealType.Snack,
+const CORE_MEAL_TYPES: readonly MealType[] = [
+  'BREAKFAST',
+  'LUNCH',
+  'DINNER',
+  'SNACK',
 ];
 
 export interface MealTypeGroup {
   mealType: MealType;
   label: string;
-  items: MealPlanItemRow[];
+  items: PlannedMeal[];
 }
 
-export function useDailyMeals(meals: MealPlanItemRow[], selectedDate: Date) {
+export function useDailyMeals(
+  meals: readonly PlannedMeal[],
+  selectedDate: Date,
+) {
   const { t } = useTranslation();
   // A meal's day is a `LocalDate` key: compared as one, never through an
   // instant, which reads the key as UTC midnight.
@@ -33,7 +35,7 @@ export function useDailyMeals(meals: MealPlanItemRow[], selectedDate: Date) {
   const nameOfRecipe = new Map(
     recipeNames.flatMap(card => (card ? [[card.id, card.name]] : [])),
   );
-  const mealName = (meal: MealPlanItemRow) =>
+  const mealName = (meal: PlannedMeal) =>
     (meal.recipe ? nameOfRecipe.get(meal.recipe.id) : undefined) ??
     meal.customMealName ??
     '';

@@ -1,12 +1,23 @@
 import { asc, desc } from 'drizzle-orm';
-import { mapRows, type MappedRows } from '#replica/mapRows';
+import { heldReplica } from '#replica/heldReplica';
+import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
-import type { MealPlan } from './domain/mealPlan';
-import { MEAL_PLAN_KIND, useHeldRoots } from './heldScopes';
+import { useTableRead } from '#replica/useLiveRows';
+import { useRow } from '#replica/useRow';
+import type { MealPlan, PlannedMeal } from './domain/mealPlan';
 import {
+  catchUp,
+  MEAL_PLAN_KIND,
+  readPlanMeals,
+  useHeldRoots,
+  useOutOfReach,
+} from './heldScopes';
+import {
+  MEAL_PLAN_ITEM_TABLE,
   MEAL_PLAN_TABLE,
   mealPlanRows,
+  type MealPlanItemRow,
   type MealPlanRow,
 } from './mealPlanRows.generated';
 
@@ -18,6 +29,28 @@ const toMealPlan = (row: MealPlanRow): MealPlan => ({
   startDate: row.startDate,
   endDate: row.endDate,
   homeId: row.homeId,
+  servings: row.planServings,
+  ownerId: row.user.id,
+  creatorId: row.createdBy?.id ?? null,
+  budget: row.budgetAmount
+    ? {
+        amount: row.budgetAmount.amount,
+        currencyCode: row.budgetAmount.currencyCode,
+      }
+    : null,
+  dietaryProfileId: row.dietaryProfile?.id ?? null,
+});
+
+const toPlannedMeal = (row: MealPlanItemRow): PlannedMeal => ({
+  id: row.id,
+  date: row.date,
+  mealType: row.mealType,
+  recipe: row.recipe ? { id: row.recipe.id } : null,
+  customMealName: row.customMealName,
+  servings: row.servings,
+  calories: row.calories,
+  isCompleted: row.isCompleted,
+  cookingLogId: row.cookingLogId,
 });
 
 const readPlans = (
@@ -49,4 +82,32 @@ export function useHeldMealPlans(options: {
     options,
   );
   return { plans: rows?.values, loading, refetch };
+}
+
+/**
+ * One plan the device holds, live; null until it holds all of it. Not found
+ * once the person's reach is read and leaves it out.
+ */
+export function useHeldMealPlan(id: string | null) {
+  const row = useRow(MEAL_PLAN_TABLE, id);
+  const notFound = useOutOfReach(MEAL_PLAN_KIND, id, row !== null);
+  return {
+    plan: row ? toMealPlan(row) : null,
+    notFound,
+    refetch: catchUp,
+  };
+}
+
+/** A plan's meals the device holds, live, by day. */
+export function usePlannedMeals(planId: string | null): readonly PlannedMeal[] {
+  return useTableRead<MappedRows<PlannedMeal>>(
+    planId ? heldReplica() : null,
+    MEAL_PLAN_ITEM_TABLE.name,
+    `plannedMeals:${planId ?? ''}`,
+    (store, previous) =>
+      planId
+        ? mapRows(readPlanMeals(store, planId), previous, toPlannedMeal)
+        : NO_MAPPED_ROWS,
+    NO_MAPPED_ROWS,
+  ).values;
 }

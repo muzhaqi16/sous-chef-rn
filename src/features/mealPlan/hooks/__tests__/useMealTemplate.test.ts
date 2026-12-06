@@ -1,49 +1,33 @@
 import { act } from '@testing-library/react-native';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import {
-  landTemplates,
-  templateDinner,
-  templateRow,
-} from '#/test-utils/fixtures/mealPlanFixtures';
-import {
-  dropReplicaForSeeds,
-  landListRows,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
+import { aMealTemplate, aTemplateMeal } from '#/test-utils/builders/mealPlan';
+import { aRecipe } from '#/test-utils/builders/recipe';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { useStore } from '#store';
 import { useMealTemplate } from '../useMealTemplate';
 import { useMealTemplateForEdit } from '../useMealTemplateForEdit';
 
 const meal = (id: string, dayOffset: number) =>
-  templateDinner({
-    id,
-    templateId: 't1',
-    dayOffset,
-    customMealName: `Meal ${id}`,
-    recipe: null,
-  });
+  aTemplateMeal({ id, dayOffset, customMealName: `Meal ${id}` });
 
-/** The template and two meals on different days, held as the feed holds them. */
-const landTemplate = () =>
-  landTemplates([templateRow({ id: 't1' })], [meal('i1', 0), meal('i2', 1)]);
+/** The template, with two meals on different days. */
+const template = aMealTemplate({
+  id: 't1',
+  meals: [meal('i1', 0), meal('i2', 1)],
+});
 
 const daysOf = (groups: { dayOffset: number; items: { id: string }[] }[]) =>
   groups.map(g => [g.dayOffset, g.items.map(i => i.id)]);
 
-beforeEach(() => {
-  openReplicaForSeeds();
-});
-
 afterEach(() => {
-  dropReplicaForSeeds();
   useStore.setState({ apiReachable: true });
 });
 
 describe('useMealTemplate', () => {
   it('groups the meals by day', () => {
-    landTemplate();
-    const { result } = renderHookWithApollo(() => useMealTemplate('t1'));
+    const { result } = renderHookOnDevice(() => useMealTemplate('t1'), {
+      seed: [template],
+    });
 
     expect(daysOf(result.current.groupedByDay)).toEqual([
       [0, ['i1']],
@@ -54,7 +38,7 @@ describe('useMealTemplate', () => {
   });
 
   it('is loading while the feed can still bring the template', () => {
-    const { result } = renderHookWithApollo(() => useMealTemplate('t1'));
+    const { result } = renderHookOnDevice(() => useMealTemplate('t1'));
 
     expect(result.current.loading).toBe(true);
     expect(result.current.hasResult).toBe(false);
@@ -62,36 +46,34 @@ describe('useMealTemplate', () => {
 
   it('is not loading offline, where the template cannot come', () => {
     useStore.setState({ apiReachable: false });
-    const { result } = renderHookWithApollo(() => useMealTemplate('t1'));
+    const { result } = renderHookOnDevice(() => useMealTemplate('t1'));
 
     expect(result.current.loading).toBe(false);
   });
 
   it('names a meal from its recipe once its row is held', () => {
-    landTemplates(
-      [templateRow({ id: 't1' })],
-      [
-        templateDinner({
-          id: 'i1',
-          templateId: 't1',
-          recipe: { __typename: 'Recipe', version: 1, id: 'r-1' },
+    const { result } = renderHookOnDevice(() => useMealTemplate('t1'), {
+      seed: [
+        aMealTemplate({
+          id: 't1',
+          meals: [aTemplateMeal({ id: 'i1', recipe: { id: 'r-1' } })],
         }),
+        aRecipe({ id: 'r-1', name: 'Ragu' }),
       ],
-    );
-    landRecipes([recipeRow({ id: 'r-1', name: 'Ragu' })]);
-    const { result } = renderHookWithApollo(() => useMealTemplate('t1'));
+    });
 
     expect(result.current.groupedByDay[0]?.items[0]?.recipeName).toBe('Ragu');
   });
 
   it('regroups a meal moved to another day', () => {
-    landTemplate();
-    const { result } = renderHookWithApollo(() => useMealTemplate('t1'));
+    const { result } = renderHookOnDevice(() => useMealTemplate('t1'), {
+      seed: [template],
+    });
 
     act(() => {
-      landListRows([
-        { table: 'meal_template_item', row: { id: 'i1', dayOffset: 1 } },
-      ]);
+      seedDevice(
+        aMealTemplate({ id: 't1', meals: [meal('i1', 1), meal('i2', 1)] }),
+      );
     });
 
     expect(daysOf(result.current.groupedByDay)).toEqual([[1, ['i1', 'i2']]]);
@@ -100,8 +82,9 @@ describe('useMealTemplate', () => {
 
 describe('useMealTemplateForEdit', () => {
   it('returns the template and its meals as a flat list', () => {
-    landTemplate();
-    const { result } = renderHookWithApollo(() => useMealTemplateForEdit('t1'));
+    const { result } = renderHookOnDevice(() => useMealTemplateForEdit('t1'), {
+      seed: [template],
+    });
 
     expect(result.current.template?.id).toBe('t1');
     expect(result.current.items.map(item => item.id)).toEqual(['i1', 'i2']);
@@ -109,7 +92,7 @@ describe('useMealTemplateForEdit', () => {
   });
 
   it('holds no template and no meals while creating a new one', () => {
-    const { result } = renderHookWithApollo(() =>
+    const { result } = renderHookOnDevice(() =>
       useMealTemplateForEdit(undefined),
     );
 

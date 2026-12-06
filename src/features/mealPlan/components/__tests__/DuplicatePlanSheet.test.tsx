@@ -7,8 +7,6 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { t } from '#i18n';
-import type { MealPlanRow } from '#entities/mealPlan/mealPlanRows.generated';
-import { planRow } from '#/test-utils/fixtures/mealPlanFixtures';
 import { DuplicatePlanSheet } from '../DuplicatePlanSheet';
 
 jest.mock('#components/atoms/Icon', () => ({
@@ -23,12 +21,12 @@ jest.mock('#components/atoms/Icon', () => ({
 }));
 
 describe('DuplicatePlanSheet', () => {
-  const mockMealPlan = planRow({
+  const mockMealPlan = {
     id: 'mp-1',
     name: 'Weekly Plan',
     startDate: '2025-03-01',
     endDate: '2025-03-07',
-  });
+  };
 
   const defaultProps = {
     visible: true,
@@ -152,7 +150,7 @@ describe('DuplicatePlanSheet', () => {
     expect(sent.newStartDate).toBe('2025-03-08');
   });
 
-  const confirmWith = (mealPlan: MealPlanRow) => {
+  const confirmWith = (mealPlan: typeof mockMealPlan) => {
     const user = userEvent.setup();
     render(<DuplicatePlanSheet {...defaultProps} mealPlan={mealPlan} />);
     return user;

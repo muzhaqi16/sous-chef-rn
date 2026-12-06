@@ -6,15 +6,15 @@ import { RowCard } from '#components/atoms/RowCard';
 import { ListItem } from '#components/molecules/ListItem';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
-import type { MealTemplateRow } from '#entities/mealPlan/mealTemplateRows.generated';
+import type { MealTemplate } from '#entities/mealPlan/domain/mealTemplate';
 import { useMealTemplateUsage } from '#features/mealPlan/hooks/useMealTemplateUsage';
 import { Text } from '#components/atoms/Text';
 import { rowType } from '#theme/foundations/type';
 import { useHeldHome } from '#features/home/hooks/useHeldHome';
 
 interface TemplateCardProps {
-  template: MealTemplateRow;
-  onPress: (template: MealTemplateRow) => void;
+  template: MealTemplate;
+  onPress: (templateId: string) => void;
 }
 
 const TemplateCardComponent: React.FC<TemplateCardProps> = ({
@@ -28,7 +28,7 @@ const TemplateCardComponent: React.FC<TemplateCardProps> = ({
   const category = t(TEMPLATE_CATEGORY_LABEL_KEYS[template.category]);
   const days = t('labels.durationDays', { count: template.durationDays });
   const servings = t('labels.servingsCount', {
-    count: template.defaultServings,
+    count: template.servings,
   });
 
   return (
@@ -37,7 +37,7 @@ const TemplateCardComponent: React.FC<TemplateCardProps> = ({
         title={template.name}
         titleNumberOfLines={1}
         badge={{ text: category, variant: 'primary' }}
-        onPress={() => onPress(template)}
+        onPress={() => onPress(template.id)}
         accessibilityLabel={[template.name, category, days, servings]
           .filter(Boolean)
           .join(', ')}

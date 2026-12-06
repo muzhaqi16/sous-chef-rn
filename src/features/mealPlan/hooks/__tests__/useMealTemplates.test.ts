@@ -1,74 +1,41 @@
 import { act } from '@testing-library/react-native';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import {
-  landTemplates,
-  templateRow,
-} from '#/test-utils/fixtures/mealPlanFixtures';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { TemplateCategory } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
+import { aMealTemplate } from '#/test-utils/builders/mealPlan';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { useMealTemplates } from '../useMealTemplates';
 
-jest.mock('#hooks/auth/useIsLoggedOut', () => ({
-  useIsLoggedOut: () => false,
-}));
+const signedIn = anAccount({ id: 'user-1' });
 
-beforeEach(() => {
-  openReplicaForSeeds();
-});
-
-afterEach(() => {
-  dropReplicaForSeeds();
-});
+const renderTemplates = (...seed: Seed[]) =>
+  renderHookOnDevice(() => useMealTemplates(), { seed: [signedIn, ...seed] });
 
 const names = (templates: readonly { name: string }[]) =>
   templates.map(template => template.name);
 
 describe('useMealTemplates', () => {
   it('is loading while the feed has not brought every template', () => {
-    const { result } = renderHookWithApollo(() => useMealTemplates());
+    const { result } = renderTemplates();
 
     expect(result.current.loading).toBe(true);
     expect(result.current.hasResult).toBe(false);
   });
 
-  it('lists the held templates by name', () => {
-    landTemplates([
-      templateRow({ id: 't-2', name: 'Weeknights' }),
-      templateRow({ id: 't-1', name: 'Batch cooking' }),
-    ]);
-    const { result } = renderHookWithApollo(() => useMealTemplates());
+  it('lists the held templates, narrowed to a category and a search, on the device', () => {
+    const { result } = renderTemplates(
+      aMealTemplate({ id: 't-1', name: 'Pasta week', category: 'WEEKLY' }),
+      aMealTemplate({ id: 't-2', name: 'Pasta party', category: 'CUSTOM' }),
+      aMealTemplate({ id: 't-3', name: 'Soups', category: 'WEEKLY' }),
+    );
 
     expect(result.current.hasResult).toBe(true);
     expect(names(result.current.templates)).toEqual([
-      'Batch cooking',
-      'Weeknights',
+      'Pasta party',
+      'Pasta week',
+      'Soups',
     ]);
-  });
 
-  it('narrows to a category and a search, on the device', () => {
-    landTemplates([
-      templateRow({
-        id: 't-1',
-        name: 'Pasta week',
-        category: TemplateCategory.Weekly,
-      }),
-      templateRow({
-        id: 't-2',
-        name: 'Pasta party',
-        category: TemplateCategory.Custom,
-      }),
-      templateRow({
-        id: 't-3',
-        name: 'Soups',
-        category: TemplateCategory.Weekly,
-      }),
-    ]);
-    const { result } = renderHookWithApollo(() => useMealTemplates());
-
-    act(() => result.current.setSelectedCategory(TemplateCategory.Weekly));
+    act(() => result.current.setSelectedCategory('WEEKLY'));
     expect(names(result.current.templates)).toEqual(['Pasta week', 'Soups']);
 
     act(() => result.current.setSearchQuery('pasta'));

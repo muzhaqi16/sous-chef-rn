@@ -1,105 +1,47 @@
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { recipeDinner } from '#/test-utils/fixtures/mealPlanFixtures';
-import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import type { MealPlanItemRow } from '#entities/mealPlan/mealPlanRows.generated';
-import type { RecipeRow } from '#entities/recipe/recipeRows.generated';
+import { aPlannedMeal } from '#/test-utils/builders/mealPlan';
+import { aRecipe } from '#/test-utils/builders/recipe';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { useDailyMeals } from '../useDailyMeals';
-import { MealType } from '#graphql/generated/schemaTypes';
 
-const today = new Date(2025, 5, 15); // June 15, 2025
+const DAY = new Date(2025, 5, 15);
 // A meal's day is a `LocalDate` key: the day itself, never an instant.
-const todayKey = '2025-06-15';
-const otherDayKey = '2025-06-16';
+const DAY_KEY = '2025-06-15';
+const NEXT_DAY_KEY = '2025-06-16';
 
-/** A meal as its row holds it; its recipe's name is its recipe's row. */
-const makeItem = (
-  overrides: Partial<{
-    id: string;
-    date: string;
-    mealType: MealType;
-    recipe: { name: string } | null;
-    customMealName: string | null;
-  }>,
-): MealPlanItemRow & { recipeName: string | null } => {
-  const { recipe, ...rest } = overrides;
-  const name = recipe === null ? null : recipe?.name ?? 'Omelette';
-  return {
-    ...recipeDinner({
-      id: 'item-1',
-      date: todayKey,
-      mealType: MealType.Breakfast,
-      customMealName: null,
-      // One recipe per name: a recipe is one row by id.
-      recipe: name
-        ? { __typename: 'Recipe', version: 1, id: `recipe-${name}` }
-        : null,
-      ...rest,
-    }),
-    recipeName: name,
-  };
-};
+/** A meal named by itself on the selected day, unless said. */
+const meal = (
+  id: string,
+  mealType: MealType,
+  fields: Partial<PlannedMeal> = {},
+) => aPlannedMeal({ id, date: DAY_KEY, mealType, ...fields });
 
-/** The recipes of these meals, held as their rows. */
-const holdRecipes = (items: ReturnType<typeof makeItem>[]) => {
-  const rows = new Map<string, RecipeRow>();
-  for (const { recipe, recipeName } of items) {
-    if (recipe && recipeName) {
-      rows.set(recipe.id, recipeRow({ id: recipe.id, name: recipeName }));
-    }
-  }
-  landRecipes([...rows.values()]);
-};
+/** The groups' meals by id, slot by slot. */
+const idsBySlot = (groups: readonly { items: readonly PlannedMeal[] }[]) =>
+  groups.map(group => group.items.map(item => item.id));
 
-const renderDailyMeals = (
-  items: ReturnType<typeof makeItem>[],
-  selectedDate: Date = today,
-) => {
-  holdRecipes(items);
-  return renderHookWithApollo(
-    ({ meals }: { meals: MealPlanItemRow[] }) =>
-      useDailyMeals(meals, selectedDate),
-    { initialProps: { meals: items } },
-  );
-};
+const renderDay = (
+  meals: readonly PlannedMeal[],
+  { day = DAY, seed = [] }: { day?: Date; seed?: Seed[] } = {},
+) => renderHookOnDevice(() => useDailyMeals(meals, day), { seed });
 
 beforeEach(() => {
   jest.useFakeTimers();
-  openReplicaForSeeds();
 });
 
 afterEach(() => {
-  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 
 describe('useDailyMeals', () => {
-  it('returns empty state when no items match the date', () => {
-    const items = [makeItem({ date: otherDayKey })];
-
-    const { result } = renderDailyMeals(items);
+  it('groups nothing on a day with no meal', () => {
+    const { result } = renderDay([
+      meal('next', 'LUNCH', { date: NEXT_DAY_KEY }),
+    ]);
 
     expect(result.current.dailyMeals).toEqual([]);
     expect(result.current.isEmpty).toBe(true);
-  });
-
-  it('shows only the meals of the selected day, by their day key', () => {
-    const items = [
-      makeItem({ id: 'before', date: '2025-06-14', mealType: MealType.Lunch }),
-      makeItem({ id: 'on', date: todayKey, mealType: MealType.Lunch }),
-      makeItem({ id: 'after', date: otherDayKey, mealType: MealType.Lunch }),
-    ];
-
-    const { result } = renderDailyMeals(items);
-
-    expect(
-      result.current.dailyMeals
-        .find(g => g.mealType === 'LUNCH')
-        ?.items.map(i => i.id),
-    ).toEqual(['on']);
   });
 
   // Local midnight is the previous UTC day east of UTC, and the last minute
@@ -108,183 +50,100 @@ describe('useDailyMeals', () => {
     ['its first minute', new Date(2025, 5, 15, 0, 0)],
     ['noon', new Date(2025, 5, 15, 12, 0)],
     ['its last minute', new Date(2025, 5, 15, 23, 59)],
-  ])('shows the day of the selected local date at %s', (_label, selected) => {
-    const items = [
-      makeItem({ id: 'before', date: '2025-06-14', mealType: MealType.Lunch }),
-      makeItem({ id: 'on', date: todayKey, mealType: MealType.Lunch }),
-      makeItem({ id: 'after', date: otherDayKey, mealType: MealType.Lunch }),
-    ];
+  ])('shows the day of the selected local date at %s', (_label, day) => {
+    const { result } = renderDay(
+      [
+        meal('before', 'LUNCH', { date: '2025-06-14' }),
+        meal('on', 'LUNCH'),
+        meal('after', 'LUNCH', { date: NEXT_DAY_KEY }),
+      ],
+      { day },
+    );
 
-    const { result } = renderDailyMeals(items, selected);
-
-    expect(
-      result.current.dailyMeals.flatMap(group => group.items.map(i => i.id)),
-    ).toEqual(['on']);
+    expect(idsBySlot(result.current.dailyMeals).flat()).toEqual(['on']);
   });
 
-  it('groups items by meal type in correct order', () => {
-    const items = [
-      makeItem({
-        id: 'i1',
-        mealType: MealType.Dinner,
-        recipe: { name: 'Steak' },
-      }),
-      makeItem({
-        id: 'i2',
-        mealType: MealType.Breakfast,
-        recipe: { name: 'Omelette' },
-      }),
-      makeItem({
-        id: 'i3',
-        mealType: MealType.Lunch,
-        recipe: { name: 'Salad' },
-      }),
-    ];
+  // Once a day holds a meal each core slot offers its own add; Brunch and
+  // Dessert show only holding one.
+  it('groups a day’s meals by type in the day’s order, its core slots even empty', () => {
+    const { result } = renderDay([
+      meal('dessert', 'DESSERT'),
+      meal('dinner', 'DINNER'),
+      meal('breakfast', 'BREAKFAST'),
+    ]);
 
-    const { result } = renderDailyMeals(items);
-
-    // Core slots are always shown once a day has any meal — the empty Snack
-    // slot appears between Lunch and Dinner per MEAL_TYPE_ORDER.
     expect(result.current.isEmpty).toBe(false);
-    expect(result.current.dailyMeals.map(g => g.mealType)).toEqual([
-      'BREAKFAST',
-      'LUNCH',
-      'SNACK',
-      'DINNER',
+    expect(result.current.dailyMeals.map(group => group.label)).toEqual([
+      'Breakfast',
+      'Lunch',
+      'Snack',
+      'Dinner',
+      'Dessert',
+    ]);
+    expect(idsBySlot(result.current.dailyMeals)).toEqual([
+      ['breakfast'],
+      [],
+      [],
+      ['dinner'],
+      ['dessert'],
     ]);
   });
 
-  it('provides correct labels for meal types', () => {
-    const items = [
-      makeItem({ id: 'i1', mealType: MealType.Breakfast }),
-      makeItem({
-        id: 'i2',
-        mealType: MealType.Snack,
-        recipe: { name: 'Chips' },
-      }),
-    ];
+  it('sorts a slot’s meals by name, a meal of its own by its own name', () => {
+    const { result } = renderDay(
+      [
+        meal('waffles', 'BREAKFAST', { recipe: { id: 'r-waffles' } }),
+        meal('soup', 'BREAKFAST', { customMealName: 'Leftover soup' }),
+        meal('eggs', 'BREAKFAST', { recipe: { id: 'r-eggs' } }),
+      ],
+      {
+        seed: [
+          aRecipe({ id: 'r-waffles', name: 'Waffles' }),
+          aRecipe({ id: 'r-eggs', name: 'Eggs' }),
+        ],
+      },
+    );
 
-    const { result } = renderDailyMeals(items);
-
-    // [1] is now the empty Lunch core slot; Snack moves to [2].
-    expect(result.current.dailyMeals[0]!.label).toBe('Breakfast');
-    expect(result.current.dailyMeals[2]!.label).toBe('Snack');
-  });
-
-  it('sorts items within a group by recipe name', () => {
-    const items = [
-      makeItem({
-        id: 'i1',
-        mealType: MealType.Breakfast,
-        recipe: { name: 'Waffles' },
-      }),
-      makeItem({
-        id: 'i2',
-        mealType: MealType.Breakfast,
-        recipe: { name: 'Eggs' },
-      }),
-    ];
-
-    const { result } = renderDailyMeals(items);
-
-    expect(result.current.dailyMeals[0]!.items[0]!.id).toBe('i2'); // Eggs before Waffles
-    expect(result.current.dailyMeals[0]!.items[1]!.id).toBe('i1');
-  });
-
-  it('shows core meal slots (even empty) once a day has any meal', () => {
-    const items = [
-      makeItem({
-        id: 'i1',
-        mealType: MealType.Dinner,
-        recipe: { name: 'Steak' },
-      }),
-    ];
-
-    const { result } = renderDailyMeals(items);
-
-    // Core slots Breakfast/Lunch/Snack/Dinner all render (Dinner holds the meal,
-    // the rest are empty add-affordances); non-core empties (Brunch/Dessert) stay
-    // hidden.
-    expect(result.current.isEmpty).toBe(false);
-    expect(result.current.dailyMeals.map(g => g.mealType)).toEqual([
-      'BREAKFAST',
-      'LUNCH',
-      'SNACK',
-      'DINNER',
+    expect(idsBySlot(result.current.dailyMeals)[0]).toEqual([
+      'eggs',
+      'soup',
+      'waffles',
     ]);
-    expect(
-      result.current.dailyMeals.find(g => g.mealType === 'DINNER')?.items,
-    ).toHaveLength(1);
-    expect(
-      result.current.dailyMeals.find(g => g.mealType === 'BREAKFAST')?.items,
-    ).toHaveLength(0);
   });
 
-  it('handles customMealName when recipe is null', () => {
-    const items = [
-      makeItem({
-        id: 'i1',
-        mealType: MealType.Lunch,
-        recipe: null,
-        customMealName: 'Leftover soup',
-      }),
-    ];
-
-    const { result } = renderDailyMeals(items);
-
-    expect(
-      result.current.dailyMeals.find(g => g.mealType === 'LUNCH')?.items,
-    ).toHaveLength(1);
-  });
-  it('regroups a meal moved to another slot', () => {
-    const items = [
-      makeItem({ id: 'i1', mealType: MealType.Breakfast }),
-      makeItem({
-        id: 'i2',
-        mealType: MealType.Lunch,
-        recipe: { name: 'Soup' },
-      }),
-    ];
-    const { result, rerender } = renderDailyMeals(items);
-
-    rerender({
-      meals: [makeItem({ id: 'i1', mealType: MealType.Dinner }), items[1]!],
-    });
-
-    expect(
-      result.current.dailyMeals
-        .find(g => g.mealType === 'DINNER')
-        ?.items.map(i => i.id),
-    ).toEqual(['i1']);
-    expect(
-      result.current.dailyMeals.find(g => g.mealType === 'BREAKFAST')?.items,
-    ).toHaveLength(0);
-  });
-
-  it('marks the days holding a meal by the meals own keys, one per day', () => {
-    const items = [
-      makeItem({ id: 'i1', date: todayKey }),
-      makeItem({ id: 'i2', date: todayKey, mealType: MealType.Dinner }),
-      makeItem({ id: 'i3', date: '2025-07-01', mealType: MealType.Lunch }),
-    ];
-
-    const { result } = renderDailyMeals(items);
+  it('marks the days holding a meal by the meals’ own keys, one per day', () => {
+    const { result } = renderDay([
+      meal('breakfast', 'BREAKFAST'),
+      meal('dinner', 'DINNER'),
+      meal('later', 'LUNCH', { date: '2025-07-01' }),
+    ]);
 
     expect([...result.current.daysWithMeals].sort()).toEqual([
-      todayKey,
+      DAY_KEY,
       '2025-07-01',
     ]);
   });
 
-  it('marks every day holding a meal, and follows a meal moved to another day', () => {
-    const items = [makeItem({ id: 'i1' })];
-    const { result, rerender } = renderDailyMeals(items);
+  it('follows a meal moved to another slot, then to another day', () => {
+    let meals = [meal('moved', 'BREAKFAST'), meal('stays', 'LUNCH')];
+    const { result, rerender } = renderHookOnDevice(() =>
+      useDailyMeals(meals, DAY),
+    );
 
-    expect([...result.current.daysWithMeals]).toEqual([todayKey]);
+    meals = [meal('moved', 'DINNER'), meal('stays', 'LUNCH')];
+    rerender({});
 
-    rerender({ meals: [makeItem({ id: 'i1', date: otherDayKey })] });
+    expect(idsBySlot(result.current.dailyMeals)).toEqual([
+      [],
+      ['stays'],
+      [],
+      ['moved'],
+    ]);
 
-    expect([...result.current.daysWithMeals]).toEqual([otherDayKey]);
+    meals = [meal('moved', 'DINNER', { date: NEXT_DAY_KEY })];
+    rerender({});
+
+    expect([...result.current.daysWithMeals]).toEqual([NEXT_DAY_KEY]);
     expect(result.current.isEmpty).toBe(true);
   });
 });
