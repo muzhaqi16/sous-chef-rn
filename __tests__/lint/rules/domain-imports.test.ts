@@ -8,7 +8,6 @@ testRule('domain-imports', {
     "import { isLow } from './src/features/pantry/domain/stock';",
     "import { addDays } from 'date-fns';",
     "import type { TranslationKey } from '#i18n/types';",
-    "import { firstNonBlank } from '#utils/firstNonBlank';",
   ],
   invalid: [
     {
@@ -25,6 +24,14 @@ testRule('domain-imports', {
     },
     {
       code: "import { requirePlatform } from '#platform/ports';",
+      errors: ['outsideDomain'],
+    },
+    {
+      code: "import { firstNonBlank } from '#utils/firstNonBlank';",
+      errors: ['outsideDomain'],
+    },
+    {
+      code: "import { formatQuantity } from '#utils/formatQuantity';",
       errors: ['outsideDomain'],
     },
     {

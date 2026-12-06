@@ -291,7 +291,7 @@
   },
   "src/domain/acquisition.ts": {
     "sous-chef/domain-imports": {
-      "count": 6
+      "count": 7
     },
     "sous-chef/store-access": {
       "count": 7
@@ -304,7 +304,7 @@
   },
   "src/domain/dietary.ts": {
     "sous-chef/domain-imports": {
-      "count": 2
+      "count": 3
     }
   },
   "src/domain/dropHome.ts": {
@@ -312,6 +312,11 @@
       "count": 5
     },
     "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/domain/expiry.ts": {
+    "sous-chef/domain-imports": {
       "count": 1
     }
   },
@@ -327,7 +332,7 @@
   },
   "src/domain/intakeDraft.ts": {
     "sous-chef/domain-imports": {
-      "count": 1
+      "count": 2
     }
   },
   "src/domain/invitationRefusal.ts": {
@@ -337,7 +342,7 @@
   },
   "src/domain/items/createItemMapping.ts": {
     "sous-chef/domain-imports": {
-      "count": 2
+      "count": 4
     },
     "sous-chef/store-access": {
       "count": 4
@@ -345,7 +350,7 @@
   },
   "src/domain/items/suggestItemChanges.ts": {
     "sous-chef/domain-imports": {
-      "count": 1
+      "count": 2
     }
   },
   "src/domain/mealTypeOrder.ts": {
@@ -353,14 +358,29 @@
       "count": 1
     }
   },
-  "src/domain/nutrition.ts": {
+  "src/domain/measure.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/money.ts": {
     "sous-chef/domain-imports": {
       "count": 2
     }
   },
-  "src/domain/reviewPrompt.ts": {
+  "src/domain/nutrition.ts": {
     "sous-chef/domain-imports": {
       "count": 4
+    }
+  },
+  "src/domain/regionCurrency.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/reviewPrompt.ts": {
+    "sous-chef/domain-imports": {
+      "count": 5
     },
     "sous-chef/store-access": {
       "count": 4
@@ -368,7 +388,7 @@
   },
   "src/domain/serverJobRefusals.ts": {
     "sous-chef/domain-imports": {
-      "count": 2
+      "count": 3
     }
   },
   "src/domain/serverSettings.ts": {
@@ -378,12 +398,12 @@
   },
   "src/domain/stockAmount.ts": {
     "sous-chef/domain-imports": {
-      "count": 1
+      "count": 3
     }
   },
   "src/domain/stores.ts": {
     "sous-chef/domain-imports": {
-      "count": 1
+      "count": 3
     }
   },
   "src/features/auth/hooks/__tests__/useVerifyEmail.test.ts": {

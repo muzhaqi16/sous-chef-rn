@@ -1,7 +1,7 @@
 const { importBanRule } = require('../importBanRule');
 
 const DOMAIN_REACH =
-  /^src\/(?:domain|types|constants|utils|i18n\/types)(?:\/|$)|^src\/(?:features|entities)\/[^/]+\/domain(?:\/|$)/;
+  /^src\/(?:domain|types|constants|i18n\/types)(?:\/|$)|^src\/(?:features|entities)\/[^/]+\/domain(?:\/|$)/;
 
 module.exports = importBanRule({
   name: 'domain-imports',
@@ -18,7 +18,7 @@ module.exports = importBanRule({
       messageId: 'outsideDomain',
       target: { test: t => t.startsWith('src/') && !DOMAIN_REACH.test(t) },
       message:
-        "A domain module imports only domain (`src/domain/`, a feature's or entity's `domain/`), `src/types`, `src/constants`, `src/utils` and `src/i18n/types`. Take what the rule needs as an argument instead of reaching the store, a port or the data layer.",
+        "A domain module imports only domain (`src/domain/`, a feature's or entity's `domain/`), `src/types`, `src/constants` and `src/i18n/types`. A pure helper it needs lives in `domain/`; a formatter that reads i18n or the device stays outside and takes the domain's values; what a rule needs from the store, a port or the data layer arrives as an argument.",
     },
     {
       messageId: 'library',
