@@ -1,27 +1,17 @@
+import { renderHook } from '@testing-library/react-native';
 import {
-  landListSeed,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemBatchSeed,
+} from '#/test-utils/builders/pantry';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { BatchStatus } from '#graphql/generated/schemaTypes';
 import { usePantryBatchHistory } from '../usePantryBatchHistory';
 
-const batch = (
-  id: string,
-  batchNumber: number,
-  status: BatchStatus,
-  expiresOn: string,
-) => ({
-  __typename: 'PantryItemBatch',
-  id,
-  pantryItemId: 'pi-1',
-  batchNumber,
-  status,
-  expiresOn,
-});
-
-holdListsInReplica();
+/** A stack whose batches the device holds. */
+const stackWith = (...batches: PantryItemBatchSeed[]) =>
+  aPantry({ id: 'p1', items: [aPantryItem({ id: 'pi-1', batches })] });
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -33,14 +23,19 @@ afterEach(() => {
 
 describe('usePantryBatchHistory', () => {
   it('lists active batches first, soonest to expire first', async () => {
-    landListSeed([
-      batch('b1', 1, BatchStatus.Depleted, '2029-01-01'),
-      batch('b2', 2, BatchStatus.Active, '2030-02-01'),
-      batch('b3', 3, BatchStatus.Active, '2030-01-01'),
-    ]);
-    const { result } = renderHookWithApollo(() =>
-      usePantryBatchHistory('pi-1'),
+    seedDevice(
+      stackWith(
+        aPantryItemBatch({
+          id: 'b1',
+          batchNumber: 1,
+          status: 'DEPLETED',
+          expiresOn: '2029-01-01',
+        }),
+        aPantryItemBatch({ id: 'b2', batchNumber: 2, expiresOn: '2030-02-01' }),
+        aPantryItemBatch({ id: 'b3', batchNumber: 3, expiresOn: '2030-01-01' }),
+      ),
     );
+    const { result } = renderHook(() => usePantryBatchHistory('pi-1'));
     await drainTimers();
 
     expect(result.current.batches.map(b => b.id)).toEqual(['b3', 'b2', 'b1']);
@@ -48,18 +43,33 @@ describe('usePantryBatchHistory', () => {
   });
 
   it('counts and orders a wasted batch as inactive', async () => {
-    landListSeed([
-      batch('b1', 1, BatchStatus.Active, '2030-01-01'),
-      batch('b2', 2, BatchStatus.Active, '2030-02-01'),
-    ]);
-    const { result } = renderHookWithApollo(() =>
-      usePantryBatchHistory('pi-1'),
+    const b2 = aPantryItemBatch({
+      id: 'b2',
+      batchNumber: 2,
+      expiresOn: '2030-02-01',
+    });
+    seedDevice(
+      stackWith(
+        aPantryItemBatch({ id: 'b1', batchNumber: 1, expiresOn: '2030-01-01' }),
+        b2,
+      ),
     );
+    const { result } = renderHook(() => usePantryBatchHistory('pi-1'));
     await drainTimers();
     expect(result.current.activeCount).toBe(2);
 
     await drained(async () => {
-      landListSeed(batch('b1', 1, BatchStatus.Wasted, '2030-01-01'));
+      seedDevice(
+        stackWith(
+          aPantryItemBatch({
+            id: 'b1',
+            batchNumber: 1,
+            status: 'WASTED',
+            expiresOn: '2030-01-01',
+          }),
+          b2,
+        ),
+      );
       await Promise.resolve();
     });
 

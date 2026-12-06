@@ -2,12 +2,13 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
 import {
-  landListSeed,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+  type PantryItemBatchSeed,
+} from '#/test-utils/builders/pantry';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { BatchStatus } from '#graphql/generated/schemaTypes';
 import { PantryBatchHistoryScreen } from '../PantryBatchHistoryScreen';
 
 // Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
@@ -33,34 +34,9 @@ const route = {
   params: { pantryItemId: 'pi1', itemName: 'oregano', unitSymbol: 'bunch' },
 };
 
-holdListsInReplica();
-
 /** The stack's batches as the device holds them, in no particular order. */
-function holdBatches(
-  batches: Array<{
-    id: string;
-    batchNumber: number;
-    quantity: number;
-    status: BatchStatus;
-    expiresOn?: string | null;
-    depletedAt?: string | null;
-  }>,
-) {
-  landListSeed(
-    batches.map(b => ({
-      __typename: 'PantryItemBatch',
-      pantryItemId: 'pi1',
-      id: b.id,
-      batchNumber: b.batchNumber,
-      quantity: b.quantity,
-      status: b.status,
-      expiresOn: b.expiresOn ?? null,
-      depletedAt: b.depletedAt ?? null,
-      costPerUnit: null,
-      totalCost: null,
-    })),
-  );
-}
+const stackWith = (...batches: PantryItemBatchSeed[]) =>
+  aPantry({ id: 'p1', items: [aPantryItem({ id: 'pi1', batches })] });
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -72,12 +48,20 @@ afterEach(() => {
 
 describe('PantryBatchHistoryScreen', () => {
   it('counts the active batches', async () => {
-    holdBatches([
-      { id: 'b3', batchNumber: 3, quantity: 1, status: BatchStatus.Wasted },
-      { id: 'b2', batchNumber: 2, quantity: 3, status: BatchStatus.Active },
-      { id: 'b1', batchNumber: 1, quantity: 5, status: BatchStatus.Active },
-    ]);
-    renderWithApollo(<PantryBatchHistoryScreen route={route} />);
+    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+      seed: [
+        stackWith(
+          aPantryItemBatch({
+            id: 'b3',
+            batchNumber: 3,
+            quantity: 1,
+            status: 'WASTED',
+          }),
+          aPantryItemBatch({ id: 'b2', batchNumber: 2, quantity: 3 }),
+          aPantryItemBatch({ id: 'b1', batchNumber: 1, quantity: 5 }),
+        ),
+      ],
+    });
 
     await drainTimers();
     expect(screen.getByText('2 active of 3')).toBeTruthy();
@@ -86,23 +70,24 @@ describe('PantryBatchHistoryScreen', () => {
   it('orders active batches by expiry, as the detail section does', async () => {
     // `BatchSection` shows active batches FIFO. Ordering by batchNumber here
     // reorders the rows the reader was looking at when they tapped View all.
-    holdBatches([
-      {
-        id: 'b1',
-        batchNumber: 1,
-        quantity: 5,
-        status: BatchStatus.Active,
-        expiresOn: '2026-12-01',
-      },
-      {
-        id: 'b2',
-        batchNumber: 2,
-        quantity: 3,
-        status: BatchStatus.Active,
-        expiresOn: '2026-09-01',
-      },
-    ]);
-    renderWithApollo(<PantryBatchHistoryScreen route={route} />);
+    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+      seed: [
+        stackWith(
+          aPantryItemBatch({
+            id: 'b1',
+            batchNumber: 1,
+            quantity: 5,
+            expiresOn: '2026-12-01',
+          }),
+          aPantryItemBatch({
+            id: 'b2',
+            batchNumber: 2,
+            quantity: 3,
+            expiresOn: '2026-09-01',
+          }),
+        ),
+      ],
+    });
 
     await drainTimers();
     expect(screen.getByText('2 active of 2')).toBeTruthy();
@@ -116,16 +101,19 @@ describe('PantryBatchHistoryScreen', () => {
     // `depletedAt` is when the batch reached zero, whichever way — so a WASTED
     // batch carries one too. Hardcoding the "Depleted" label put that word
     // directly under a "Wasted" badge on the same row.
-    holdBatches([
-      {
-        id: 'b1',
-        batchNumber: 1,
-        quantity: 0,
-        status: BatchStatus.Wasted,
-        depletedAt: '2026-08-31',
-      },
-    ]);
-    renderWithApollo(<PantryBatchHistoryScreen route={route} />);
+    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+      seed: [
+        stackWith(
+          aPantryItemBatch({
+            id: 'b1',
+            batchNumber: 1,
+            quantity: 0,
+            status: 'WASTED',
+            depletedAt: '2026-08-31',
+          }),
+        ),
+      ],
+    });
 
     // Date rendered in the runner's zone, so match the LABEL, not the day.
     await drainTimers();
@@ -134,23 +122,28 @@ describe('PantryBatchHistoryScreen', () => {
   });
 
   it('still says depleted for a batch that was used up', async () => {
-    holdBatches([
-      {
-        id: 'b1',
-        batchNumber: 1,
-        quantity: 0,
-        status: BatchStatus.Depleted,
-        depletedAt: '2026-08-31',
-      },
-    ]);
-    renderWithApollo(<PantryBatchHistoryScreen route={route} />);
+    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+      seed: [
+        stackWith(
+          aPantryItemBatch({
+            id: 'b1',
+            batchNumber: 1,
+            quantity: 0,
+            status: 'DEPLETED',
+            depletedAt: '2026-08-31',
+          }),
+        ),
+      ],
+    });
 
     await drainTimers();
     expect(screen.getByText(/^Depleted \w+ \d+$/)).toBeTruthy();
   });
 
   it('shows the empty state when the item has no batches', async () => {
-    renderWithApollo(<PantryBatchHistoryScreen route={route} />);
+    renderOnDevice(<PantryBatchHistoryScreen route={route} />, {
+      seed: [stackWith()],
+    });
 
     await drainTimers();
     expect(screen.getByText('No batches yet')).toBeTruthy();
