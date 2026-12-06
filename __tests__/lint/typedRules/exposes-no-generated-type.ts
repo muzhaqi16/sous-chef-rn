@@ -67,3 +67,81 @@ testTypedRule('exposes-no-generated-type', {
     },
   ],
 });
+
+// `exportForms` reads every way a module exports: a specifier list, an
+// anonymous default, the functions an exported object holds, and an exported
+// type. `copiedShapes` reads a shape copied from a generated type (`Pick`,
+// `Omit`, a spread). Both are off until the config sets them.
+const exportForms = [{ exportForms: true }];
+const copiedShapes = [{ copiedShapes: true }];
+const both = [{ exportForms: true, copiedShapes: true }];
+
+testTypedRule('exposes-no-generated-type', {
+  valid: [
+    // Off by default: what the rule read before either option.
+    code('const useBatch = () => row;\nexport { useBatch };'),
+    code('export default () => row;'),
+    code('export const batches = { get: (): PantryItemBatchRow => row };'),
+    code('export type Batch = PantryItemBatchRow;'),
+    code(
+      "type Batch = Omit<PantryItemBatchRow, 'version'>;\nexport const useBatch = (): Batch => row;",
+    ),
+    // The app's own shapes, however exported.
+    ...[
+      'const useBatchId = () => row.id;\nexport { useBatchId };',
+      'export default () => row.id;',
+      'export const batches = { count: 3, get: (): string => row.id };',
+      'export type Batch = { id: string; unit: UnitType };',
+      'export interface Batch { id: string }',
+      'const toBatch = (r: PantryItemBatchRow) => ({ id: r.id });\nexport const useBatch = () => toBatch(row);',
+    ].map(body => ({ code: code(body), options: both })),
+    ...[
+      "type Batch = Pick<{ id: string; unit: UnitType }, 'id'>;\nexport const useBatch = (): Batch => ({ id: row.id });",
+      'export const useBatch = () => ({ id: row.id });',
+    ].map(body => ({ code: code(body), options: copiedShapes })),
+  ],
+  invalid: [
+    ...[
+      'const useBatch = () => row;\nexport { useBatch };',
+      'const useBatch = () => row;\nexport { useBatch as useHeldBatch };',
+      'export default () => row;',
+      'export default function () {\n  return row;\n}',
+      'export const batches = { get: (): PantryItemBatchRow => row };',
+    ].map(body => ({
+      code: code(body),
+      options: exportForms,
+      errors: ['returns'],
+    })),
+    {
+      code: code(
+        'export const batches = { save(batch: PantryItemBatchRow) { return batch.id; } };',
+      ),
+      options: exportForms,
+      errors: ['takes'],
+    },
+    ...[
+      'export type Batch = PantryItemBatchRow;',
+      'export interface Batch { row: PantryItemBatchRow }',
+      'type Batch = PantryItemBatchRow;\nexport type { Batch };',
+    ].map(body => ({
+      code: code(body),
+      options: exportForms,
+      errors: ['type'],
+    })),
+    ...[
+      "type Batch = Omit<PantryItemBatchRow, 'version'>;\nexport const useBatch = (): Batch => row;",
+      "type Batch = Pick<PantryItemBatchRow, 'id'>;\nexport const useBatch = (): Batch => row;",
+      'export const useBatch = (): Partial<PantryItemBatchRow> => row;',
+      'export const useBatch = () => ({ ...row, open: true });',
+    ].map(body => ({
+      code: code(body),
+      options: copiedShapes,
+      errors: ['returns'],
+    })),
+    {
+      code: code("export type Batch = Omit<PantryItemBatchRow, 'version'>;"),
+      options: both,
+      errors: ['type'],
+    },
+  ],
+});

@@ -1,6 +1,6 @@
 # `sous-chef/no-unchecked-domain-literal`
 
-A schema enum value or typename is compared and keyed through its generated symbol.
+A schema enum value or typename is compared and keyed through an operand typed with its values: the app's union in `domain/`, or the generated type inside the data layer.
 
 ## Reports
 
@@ -12,16 +12,19 @@ Values are read from the generated code: enum members from `src/graphql/generate
 
 ## Use instead
 
-Type the operand with the generated type, or the app's union of its values, where it is declared. Either is a union of string literals, so tsc checks the comparison, against the member or the value:
+Type the operand where it is declared: outside the data layer with the app's union of the values in `domain/`, inside it with the generated type. Either is a union of string literals, so tsc checks the comparison:
 
 ```ts
-interface Invite {
+// domain/invite.ts
+export type InviteStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
+export interface Invite {
   status: InviteStatus;
 }
-if (invite.status === InviteStatus.Pending) …
+
+if (invite.status === 'PENDING') …
 ```
 
-Narrow a mutation result to its success member with `appliedPayload`; read a `__typename` from a codegen type, where it is a literal union. Key a table by the enum with computed members: `Record<InviteStatus, string>` with `[InviteStatus.Pending]: …`.
+The generated union is assignable to the app's, so the data module passes the value through. Narrow a mutation result to its success member with `appliedPayload`; read a `__typename` from a codegen type, where it is a literal union. Key a table by the union: `Record<InviteStatus, string>`.
 
 ## Why
 

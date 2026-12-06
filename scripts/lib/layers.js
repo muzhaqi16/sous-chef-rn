@@ -95,6 +95,11 @@ const LAYERS = [
     patterns: ['src/features/*/utils/**'],
   },
   {
+    name: 'features/domain',
+    layer: 'core',
+    patterns: ['src/features/*/domain/**'],
+  },
+  {
     name: 'features/graphql',
     layer: 'core',
     patterns: ['src/features/*/graphql/**'],

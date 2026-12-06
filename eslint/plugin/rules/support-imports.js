@@ -24,5 +24,12 @@ module.exports = importBanRule({
       message:
         "Support code never reaches storage or the data layer's internals: it takes the app's values as arguments, or reads through an entity's data module (`src/entities/<entity>/<entity>Data.ts`).",
     },
+    {
+      option: 'appClient',
+      messageId: 'appClient',
+      target: /^src\/app\/apolloClient$/,
+      message:
+        "Support code never imports the app's Apollo client (`#app/apolloClient`): a hook or the entity's data module reads and writes through it and hands back the app's values.",
+    },
   ],
 });

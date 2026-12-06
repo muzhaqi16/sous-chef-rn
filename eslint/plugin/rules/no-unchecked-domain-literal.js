@@ -90,7 +90,7 @@ module.exports = {
     type: 'problem',
     docs: {
       description:
-        'A schema enum value or typename is compared and keyed through its generated symbol.',
+        'A schema enum value or typename is compared and keyed through an operand typed with its values.',
       url: 'docs/rules/no-unchecked-domain-literal.md',
     },
     schema: [],

@@ -238,8 +238,10 @@ and the write path are the app's own.
   })`. A test states only what it turns on; a builder gives every field the
   app reads a default (a batch starts active, sealed, unpriced and undated; a
   unit is named by its symbol and its id is `unit-<symbol>`) and the SDL
-  completes the rest. Builders are the only test code that writes storage,
-  so a storage change edits them, not the tests. A field a test needs and no
+  completes the rest. Outside the data layer builders are the only test code
+  that writes storage (`test-fakes-edges` refuses the replica and row types,
+  and with `cacheAndRows` Apollo's cache and the row-seeding helpers), so a
+  storage change edits them, not the tests. A field a test needs and no
   builder states is added to the builder, never seeded around it; a new
   entity adds its builder beside `pantry.ts`.
 - **The account**: `anAccount({ readsIn: 'IMPERIAL', pricesOn: true })` sets
@@ -266,7 +268,12 @@ and the write path are the app's own.
 
 ### Apollo testing patterns
 
-The rules are summarized in CLAUDE.md § Testing; this is the full pattern set.
+These are for data-layer tests (`src/apollo/`, `src/replica/`, `src/graphql/`,
+`src/entities/`, a feature's `offline/`, `cache/` and `graphql/`,
+`src/hooks/{data,apollo}/`, `__tests__/{apollo,graphql,helpers}/`). Outside
+them `test-fakes-edges` refuses `apolloMockProvider`, so a test seeds and
+renders on the device as above. The rules are summarized in CLAUDE.md
+§ Testing; this is the full pattern set.
 
 ```ts
 // ✅ Correct — production cache + schema-driven network mocks, type-safe
@@ -413,8 +420,9 @@ code relies on.
   `writeFragment`, with `data` completed from the real SDL as a mock's is, so a
   seed states only what the test asserts on and a field a query gains breaks no
   test. A stated key stands even where the SDL lacks it, and a type the SDL does
-  not know is written as stated. A raw write in a test is an error
-  (`rawCacheSeed`).
+  not know is written as stated. A raw write in a data-layer test is an
+  error (`rawCacheSeed`); outside the data layer a test seeds through the
+  builders.
 - **Pick ONE mocking strategy.** `operationMocks` and `mocks`/`resolvers` are
   mutually exclusive by type, because combined, the second is discarded in
   silence and a suite runs its hook on defaults with every test passing.

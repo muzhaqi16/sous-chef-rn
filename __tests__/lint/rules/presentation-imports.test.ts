@@ -1,7 +1,16 @@
 import { testRule } from '#/test-utils/eslintRuleTester';
 
+// `appClient` also refuses the app's Apollo client, `#app/apolloClient`.
+const options = [{ appClient: true }];
+
 testRule('presentation-imports', {
   valid: [
+    // Off until the config sets `appClient`.
+    "import { client } from '#app/apolloClient';",
+    {
+      code: "import { useAppLifecycle } from '#app/useAppLifecycle';",
+      options,
+    },
     "import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';",
     "import { usePantryItem } from '#features/pantry/hooks/usePantryItem';",
     "import { usePantryItem } from '#entities/pantryItem/pantryItemData';",
@@ -38,7 +47,10 @@ testRule('presentation-imports', {
       code: "import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';",
       errors: ['apollo'],
     },
-    { code: "import { useRow } from '#replica/useRow';", errors: ['dataLayer'] },
+    {
+      code: "import { useRow } from '#replica/useRow';",
+      errors: ['dataLayer'],
+    },
     {
       code: "import { useRow } from './src/replica/useRow';",
       errors: ['dataLayer'],
@@ -64,5 +76,11 @@ testRule('presentation-imports', {
       code: "import { feed } from '#features/pantry/offline/pantryRowFeed';",
       errors: ['dataLayer'],
     },
+    ...[
+      "import { client } from '#app/apolloClient';",
+      "import { client } from './src/app/apolloClient';",
+      "export { client } from '#app/apolloClient';",
+      "const m = import('#app/apolloClient');",
+    ].map(code => ({ code, options, errors: ['appClient'] })),
   ],
 });

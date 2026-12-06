@@ -1,5 +1,10 @@
 const { importBanRule } = require('../importBanRule');
 
+// The pure libraries a domain module may import with `allowlist` set: dates,
+// fractions, ids, hashes, colours and the receipt rules. Each runs anywhere.
+const PURE_LIBRARIES =
+  /^(?:date-fns|fraction\.js|@paralleldrive\/cuid2|uuid|js-sha256|chroma-js|@muzhaqi16\/receipt-rules)(?:\/|$)/;
+
 const DOMAIN_REACH =
   /^src\/(?:domain|types|constants|i18n\/types)(?:\/|$)|^src\/(?:features|entities)\/[^/]+\/domain(?:\/|$)/;
 
@@ -26,6 +31,18 @@ module.exports = importBanRule({
         /^(?:react|@react-native|@react-navigation|expo|@expo|@apollo|graphql|drizzle-orm|zustand|@op-engineering|i18next|@gorhom|@shopify)(?:[-/]|$)/,
       message:
         'A domain module imports no framework, storage or transport library: it is plain TypeScript, tested without rendering, a database or a network.',
+    },
+    {
+      option: 'allowlist',
+      messageId: 'unlistedLibrary',
+      target: {
+        test: t =>
+          !t.startsWith('src/') &&
+          !t.startsWith('.') &&
+          !PURE_LIBRARIES.test(t),
+      },
+      message:
+        'A domain module imports only the pure libraries `domain-imports` lists (`date-fns`, `fraction.js`, `uuid`, `@paralleldrive/cuid2`, `js-sha256`, `chroma-js`, `@muzhaqi16/receipt-rules`). Another one needs a reason it runs anywhere: add it to the list in `eslint/plugin/rules/domain-imports.js`.',
     },
   ],
 });

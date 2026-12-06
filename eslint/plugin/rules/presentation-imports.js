@@ -24,5 +24,12 @@ module.exports = importBanRule({
       message:
         "A component never reaches the data layer: it reads through its entity's data module (`src/entities/<entity>/<entity>Data.ts`) or a hook, which hand it the app's types.",
     },
+    {
+      option: 'appClient',
+      messageId: 'appClient',
+      target: /^src\/app\/apolloClient$/,
+      message:
+        "A component never imports the app's Apollo client (`#app/apolloClient`): a hook or the entity's data module reads and writes through it and hands back the app's values.",
+    },
   ],
 });

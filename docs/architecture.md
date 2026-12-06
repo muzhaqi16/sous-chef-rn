@@ -86,6 +86,7 @@ react-native-web, is [`web-host-decision.md`](web-host-decision.md).
 | hooks/session         | core   | `hooks/{app,offline,subscriptions}/**`                                                                                                   |
 | theme/foundations     | core   | `theme/foundations/**`                                                                                                                   |
 | features/utils        | core   | `features/*/utils/**`                                                                                                                    |
+| features/domain       | core   | `features/*/domain/**`                                                                                                                   |
 | features/graphql      | core   | `features/*/graphql/**`                                                                                                                  |
 | features/cache        | core   | `features/*/cache/**`                                                                                                                    |
 | features/data         | core   | `features/*/{hooks,offline,store,locales,constants}/**`                                                                                  |
@@ -205,10 +206,10 @@ presentation  -->  hooks (view models)  -->  domain  <--  data layer
 
 | Folder | Role | May import |
 |---|---|---|
-| a feature's or entity's `domain/`, `src/domain/` | domain: the app's types and pure rules | domain, `src/types`, `src/constants`; no `src/utils`, React, React Native, Apollo, `#graphql`, generated file, replica, Drizzle or Zustand |
+| a feature's or entity's `domain/`, `src/domain/` | domain: the app's types and pure rules | domain, `src/types`, `src/constants`, `src/i18n/types`, pure libraries (`date-fns`, `fraction.js`, ids, hashes); no `src/utils`, React, React Native, Apollo, `#graphql`, generated file, replica, Drizzle or Zustand |
 | `screens/`, `components/`, `ui/`, `context/`, `src/components/` | presentation | domain types, its feature's hooks, an entity data module's read hooks, other features' public API, the kit, named store hooks |
-| `hooks/`, `src/hooks/` (not `src/hooks/data/`), a `use*.ts` beside a component | view models | domain, data modules, presentation-side libraries; Apollo for an online-only read until that read moves |
-| `offline/`, `cache/`, `graphql/`, `src/entities/<entity>/` (its data module and generated files), `src/hooks/data/`, `src/replica/`, `src/apollo/` | data layer | anything |
+| `hooks/`, `src/hooks/` (not `src/hooks/data/` or `src/hooks/apollo/`), a `use*.ts` beside a component | view models | domain, data modules, presentation-side libraries; Apollo for an online-only read until that read moves |
+| `offline/`, `cache/`, `graphql/`, `src/entities/<entity>/` (its data module and generated files), `src/hooks/data/`, `src/hooks/apollo/`, `src/replica/`, `src/apollo/` | data layer | anything |
 | `store/`, `src/store/` | app state | as § State says |
 | `src/utils/`, a feature's `utils/` and `types.ts`, `src/{types,constants,context,navigation,config,i18n,styles,theme}/` | support code | domain types and values passed in; no storage, transport or generated module (`sous-chef/support-imports`) |
 

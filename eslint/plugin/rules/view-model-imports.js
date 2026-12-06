@@ -17,5 +17,12 @@ module.exports = importBanRule({
       message:
         "A hook reaches an entity through its data module (`src/entities/<entity>/<entity>Data.ts`) and takes its types from the entity's `domain/`; the entity's rows, documents, cache writers and write descriptors stay behind that module.",
     },
+    {
+      option: 'transport',
+      messageId: 'transport',
+      target: /^@apollo\/client(?:\/|$)|^src\/apollo(?:\/|$)/,
+      message:
+        'This hook runs no transport: it imports neither Apollo nor `src/apollo`. A kit hook beside a component serves several features, so it takes the values their hooks and data modules return.',
+    },
   ],
 });
