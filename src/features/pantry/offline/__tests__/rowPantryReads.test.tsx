@@ -28,6 +28,7 @@ import { usePantryItemSelection } from '../../hooks/usePantryItemSelection';
 import { usePantryQuery } from '../../hooks/usePantryQuery';
 import { useSoonestDatedItem } from '../../hooks/useSoonestDatedItem';
 import { usePantryItemDetailData } from '../../screens/usePantryItemDetailData';
+import { useDataState } from '#hooks/data/useDataState';
 
 jest.mock('#hooks/app/useToday', () => ({ useToday: () => '2026-12-01' }));
 
@@ -233,6 +234,24 @@ it('reads a pantry the reach leaves out as not found, never loading', () => {
   expect(result.current.state.loading).toBe(false);
   expect(result.current.state.hasResult).toBe(true);
   expect(result.current.state.pantryItems).toEqual([]);
+});
+
+it('reads a pantry never read in full, offline, as not available, never empty', () => {
+  useStore.setState({ isOnline: false, apiReachable: null });
+
+  const { result } = renderHookWithApollo(
+    () => {
+      const { state } = usePantryQuery('pantry-9');
+      return useDataState({
+        loading: state.loading,
+        hasResult: state.hasResult,
+        isEmpty: state.pantryItems.length === 0,
+      });
+    },
+    { operationMocks: [] },
+  );
+
+  expect(result.current).toBe('offline');
 });
 
 it('counts the pantry for Today from the stacks held', () => {
