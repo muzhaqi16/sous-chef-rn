@@ -1,8 +1,8 @@
 /**
  * `eslint-suppressions.json` is the one allowlist (CLAUDE.md § How rules are
  * held): it records the dependency rule's findings older than its rules, and
- * never another rule's. ESLint itself fails a suppression that no longer
- * matches, so the file only shrinks.
+ * never another rule's. ESLint itself fails a suppression that matches
+ * nothing, so the file only shrinks.
  */
 import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
