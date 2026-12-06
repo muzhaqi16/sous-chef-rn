@@ -660,8 +660,8 @@ Every query outside the kernel is Drizzle: `rowDb(store)` over the query tables 
 `edit.select(rows, where)`. A generated check fails to compile when a query table's select type
 drifts from its row type. Screens read while rendering, so `rowDb` is a synchronous Drizzle session over
 the database port (`src/replica/rowDb.ts`); Drizzle's own op-sqlite driver is async only. Only the kernel
-writes SQL: `src/replica/` (shadows, positions, reach, the by-id `readRow`), the feed engine's
-`rowFeed.ts` and the database port (`sqlString` in `docs/rules/restricted-syntax.md`).
+writes SQL: `src/replica/` (shadows, positions, reach, the by-id `readRow`, the held rows a feed
+counts in `heldRows.ts`) and the database port (`sqlString` in `docs/rules/restricted-syntax.md`).
 
 The store opens with the rest of the persisted state, in launch's restore step (`restoreReplica`),
 ahead of the pending writes, so its rows and positions are back before any reader or the feed asks.

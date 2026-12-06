@@ -180,6 +180,11 @@ export function writePosition(
   );
 }
 
+/** Forgets where a scope's read reached, in the transaction that drops its rows. */
+export function deletePosition(tx: RowWriter, scopeId: string): void {
+  tx.read('DELETE FROM sync_cursor WHERE scope_id = ?', [scopeId]);
+}
+
 /** The table a read of the reach watches: each reach read writes it. */
 export const REACH_TABLE = 'reach_read';
 

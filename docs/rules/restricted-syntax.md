@@ -113,6 +113,6 @@ A file-scoped override in `eslint/project.js`, never a disable comment:
 | Files                                             | Allows            |
 | ------------------------------------------------- | ----------------- |
 | `src/utils/parseDecimalInput.ts`                  | `parseFloat`      |
-| The replica kernel, `rowFeed.ts`, the SQLite port | `sqlString`       |
+| The replica kernel, the SQLite port               | `sqlString`       |
 | The bottom-sheet hooks and owners                 | `imperativeSheet` |
 | The seed helper, cache probes, `core-portability` | `rawCacheSeed`    |

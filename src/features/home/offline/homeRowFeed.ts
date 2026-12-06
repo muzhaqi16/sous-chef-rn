@@ -1,8 +1,5 @@
-import {
-  feedOnReplicaOnly,
-  heldUnder,
-  type RowFeedSpec,
-} from '#apollo/feed/rowFeed';
+import { feedOnReplicaOnly, type RowFeedSpec } from '#apollo/feed/rowFeed';
+import { heldUnder } from '#replica/heldRows';
 import { dropHome } from '#domain/dropHome';
 import {
   HOME_MEMBERSHIP_TABLE,

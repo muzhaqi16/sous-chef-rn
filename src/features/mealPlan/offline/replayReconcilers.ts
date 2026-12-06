@@ -2,7 +2,7 @@
  * A meal replay the server answered with a row other than the one it named,
  * and deletes of rows the server does not have.
  */
-import { heldUnder } from '#apollo/feed/rowFeed';
+import { heldUnder } from '#replica/heldRows';
 import { settleGone } from '#apollo/pendingWrites/rowRemovals';
 import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
 import {

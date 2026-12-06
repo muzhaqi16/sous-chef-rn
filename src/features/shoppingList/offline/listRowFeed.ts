@@ -1,8 +1,5 @@
-import {
-  feedOnReplicaOnly,
-  heldUnder,
-  type RowFeedSpec,
-} from '#apollo/feed/rowFeed';
+import { feedOnReplicaOnly, type RowFeedSpec } from '#apollo/feed/rowFeed';
+import { heldUnder } from '#replica/heldRows';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import {

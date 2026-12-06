@@ -1,9 +1,5 @@
-import {
-  feedOnReplicaOnly,
-  heldIn,
-  heldUnder,
-  type RowFeedSpec,
-} from '#apollo/feed/rowFeed';
+import { feedOnReplicaOnly, type RowFeedSpec } from '#apollo/feed/rowFeed';
+import { heldIn, heldUnder } from '#replica/heldRows';
 import { ACCOUNT_ROW_TABLES } from '#entities/user/accountRows.generated';
 import { SAVED_RECIPE_ROW_TABLES } from '#entities/recipe/savedRecipeRows.generated';
 import { DISMISSAL_ROW_TABLES } from '#entities/dismissedSuggestion/dismissalRows.generated';

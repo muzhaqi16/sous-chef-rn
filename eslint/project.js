@@ -280,11 +280,7 @@ const overrides = [
   {
     // The replica kernel: the one place SQL is written. Everything else
     // queries rows through Drizzle (`rowDb`).
-    files: [
-      'src/replica/**',
-      'src/apollo/feed/rowFeed.ts',
-      'src/native/storage/rowDatabase.ts',
-    ],
+    files: ['src/replica/**', 'src/native/storage/rowDatabase.ts'],
     ignores: TEST_FILES,
     rules: {
       'no-restricted-syntax': restrictedSyntax({ allow: ['sqlString'] }),

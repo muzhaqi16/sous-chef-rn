@@ -1,8 +1,5 @@
-import {
-  feedOnReplicaOnly,
-  heldUnder,
-  type RowFeedSpec,
-} from '#apollo/feed/rowFeed';
+import { feedOnReplicaOnly, type RowFeedSpec } from '#apollo/feed/rowFeed';
+import { heldUnder } from '#replica/heldRows';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,

@@ -1,5 +1,5 @@
 import { useApolloClient } from '@apollo/client/react';
-import { heldIn } from '#apollo/feed/rowFeed';
+import { heldIn } from '#replica/heldRows';
 import {
   ACCOUNT_TABLE,
   DIETARY_RESTRICTION_TABLE,
