@@ -160,7 +160,9 @@ Map and reasoning: `docs/architecture.md`.
 ## State ownership
 
 - **Server owns it → the replica's rows for a scope it holds, Apollo for the
-  rest; else Zustand** via `#store/useAppStore`'s named hooks, never a whole-store subscription; a context only for what a subtree
+  rest; else Zustand** via `#store/useAppStore`'s named hooks, never a
+  whole-store subscription; Zustand and `useAppStore(selector)` stay in the
+  store folders (`sous-chef/store-access`). A context only for what a subtree
   passes down.
 - **A feature store calls `registerSessionScopedStore(name, reset)`**
   (`sessionEndLeavesNoData.test.ts`).

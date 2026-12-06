@@ -21,6 +21,7 @@ const HOOK_BESIDE_COMPONENT = 'src/features/pantry/components/useStackRow.ts';
 const PRESENTATION = 'sous-chef/presentation-imports';
 const VIEW_MODEL = 'sous-chef/view-model-imports';
 const VERSION = 'sous-chef/no-version-outside-data';
+const STORE = 'sous-chef/store-access';
 
 const CASES: Case[] = [
   {
@@ -147,6 +148,27 @@ const CASES: Case[] = [
     filePath: 'src/features/pantry/offline/localWrites.ts',
     code: 'export const y = (row: { version: number }): number => row.version;\n',
     rule: VERSION,
+    blocked: false,
+  },
+  {
+    label: 'a store selector, from a component',
+    filePath: COMPONENT_FILE,
+    code: "import { useAppStore } from '#store/useAppStore';\nexport const y = (): unknown => useAppStore(state => state);\n",
+    rule: STORE,
+    blocked: true,
+  },
+  {
+    label: 'Zustand, from a feature hook',
+    filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
+    code: "import { useShallow as x } from 'zustand/shallow';\nexport const y: unknown = x;\n",
+    rule: STORE,
+    blocked: true,
+  },
+  {
+    label: 'Zustand, in the store',
+    filePath: 'src/store/useAppStore.ts',
+    code: "import { useShallow as x } from 'zustand/shallow';\nexport const y: unknown = x;\n",
+    rule: STORE,
     blocked: false,
   },
 ];

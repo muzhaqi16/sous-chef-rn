@@ -998,6 +998,11 @@ const overrides = [
     ignores: [...TEST_FILES, 'src/hooks/data/**'],
     rules: { 'sous-chef/no-version-outside-data': 'error' },
   },
+  {
+    files: ['src/**/*.{ts,tsx}', 'App.tsx'],
+    ignores: [...TEST_FILES, 'src/store/**', 'src/features/*/store/**'],
+    rules: { 'sous-chef/store-access': 'error' },
+  },
 ];
 
 module.exports = { base, overrides };
