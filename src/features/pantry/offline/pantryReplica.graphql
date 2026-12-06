@@ -31,7 +31,6 @@ query PantryReplicaChanges($input: SyncChangesInput!) {
           version
           id
         }
-        ...PantryItemReaders
         ...pantryReplica_pantryItem
       }
       ... on PantryItemBatch {
@@ -81,7 +80,6 @@ query PantryReplicaSnapshot($input: SyncSnapshotInput!) {
           version
           id
         }
-        ...PantryItemReaders
         ...pantryReplica_pantryItem
       }
       ... on PantryItemBatch {
