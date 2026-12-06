@@ -97,8 +97,10 @@ end state and when its larger pieces start: `docs/architecture.md`
 - **A write takes ids and values**; the data layer reads `version` when it sends
   (`sous-chef/no-version-outside-data`).
 - **Tests check behaviour**: what the person sees, what a hook returns, or what
-  the server received; outside the data layer, never Apollo's cache or a
-  per-operation mock (`sous-chef/test-fakes-edges`).
+  the server received; outside the data layer, never Apollo's cache, `MockLink`
+  or a transport-shaped fixture: the network edge is `EdgeServer`, which records
+  what was sent and answers an online read from the SDL
+  (`sous-chef/test-fakes-edges`).
 - **A shared mechanism changes on one feature first**, and its contract is fixed
   before the rest move.
 
