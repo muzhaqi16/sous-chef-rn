@@ -4679,11 +4679,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/components/QuantityEditSheet/QuantityEditSheet.tsx": {
-    "sous-chef/no-version-outside-data": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/QuantityEditSheet/__tests__/QuantityEditSheet.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
@@ -4904,11 +4899,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/__tests__/useMoveToAisleModal.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/shoppingList/hooks/__tests__/useMoveToPantry.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 7
@@ -4945,11 +4935,6 @@
   "src/features/shoppingList/hooks/__tests__/usePurchaseAmountModal.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/__tests__/useQuantityEditModal.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 7
     }
   },
   "src/features/shoppingList/hooks/__tests__/useRemoveCollaborator.test.ts": {
@@ -5215,14 +5200,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/hooks/useMoveToAisleModal.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/useMoveToPantry.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
@@ -5265,17 +5242,6 @@
   "src/features/shoppingList/hooks/usePurchaseAmountModal.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/hooks/useQuantityEditModal.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 5
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/hooks/useShoppingListActions.ts": {

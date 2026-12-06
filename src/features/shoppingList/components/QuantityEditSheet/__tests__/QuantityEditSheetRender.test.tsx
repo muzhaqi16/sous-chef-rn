@@ -56,8 +56,6 @@ const mockItem = {
   unitName: 'lbs',
   unitId: 'unit-1',
   category: 'Meat',
-  imageUrl: null,
-  version: 1,
   itemUnits: [
     {
       id: 'unit-1',

@@ -2,26 +2,39 @@
  * Shopping lists and their lines in the app's terms. A test states only what
  * it turns on: a list is the person's own, in no home, priced in the
  * account's currency and asking what a line cost; a line is to buy, with no
- * unit and no price. Every other field is the server's, completed from the SDL.
+ * unit, amount or price. Every other field is the server's, completed from the
+ * SDL.
  */
+import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
+import type { Aisle } from '#entities/shoppingList/domain/aisle';
 import {
   landLines,
   landLists,
   listLine,
   ownShoppingList,
 } from '../fixtures/shoppingListFixtures';
-import { asAbbreviation } from '../fixtures/unitLabels';
+import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
+import type { FigureSeed, MeasureSeed } from './pantry';
 import type { Seed } from './seed';
 
 export interface ShoppingListLineSeed {
   id: string;
   name?: string;
-  quantity?: number;
+  quantity?: number | null;
   /** The symbol of the unit it counts in. */
   unit?: string;
+  /** The unit as typed, for a line with none of its own. */
+  unitName?: string;
+  /** The amount as stored, and how each system reads it. */
+  amount?: MeasureSeed;
+  category?: string;
   /** The catalog item it names. */
   itemId?: string;
+  /** The aisle its catalog item is shelved in. */
+  itemAisle?: Aisle;
+  /** The aisle a shopper moved it to, over its item's. */
+  movedTo?: Aisle;
   bought?: boolean;
   /** A price the person typed for one. */
   estimate?: Money;
@@ -50,27 +63,70 @@ const unitRow = (symbol: string) =>
     symbol,
   });
 
+const readingRow = ({ value, unit }: FigureSeed, type: UnitType) =>
+  readingAsAbbreviation({
+    __typename: 'MeasureReading',
+    value,
+    unitId: `unit-${unit}`,
+    symbol: unit,
+    displayAsFraction: false,
+    type,
+  });
+
+const measureRow = ({
+  metric,
+  imperial,
+  type = 'COUNT',
+  ...stored
+}: MeasureSeed) => ({
+  value: stored.value,
+  unitId: `unit-${stored.unit}`,
+  metric: readingRow(metric ?? stored, type),
+  imperial: readingRow(imperial ?? stored, type),
+});
+
 const lineRow = ({
   id,
   name = 'Milk',
   quantity,
   unit,
+  unitName,
+  amount,
+  category,
   itemId,
+  itemAisle,
+  movedTo,
   bought = false,
   estimate,
   suggestedPrice,
   version,
-}: ShoppingListLineSeed) => ({
-  ...listLine(id, name, { quantity, bought }),
-  ...(quantity !== undefined && { quantityInput: String(quantity) }),
-  unit: unit === undefined ? null : unitRow(unit),
-  unitName: null,
-  amount: null,
-  priceEstimate: { estimated: estimate ?? null },
-  suggestedPrice: suggestedPrice ? { price: suggestedPrice } : null,
-  ...(itemId !== undefined && { item: { id: itemId } }),
-  ...(version !== undefined && { version }),
-});
+}: ShoppingListLineSeed) => {
+  const aisle = movedTo ?? itemAisle;
+  return {
+    ...listLine(id, name, { bought }),
+    ...(quantity !== undefined && {
+      quantity,
+      quantityInput: quantity === null ? null : String(quantity),
+    }),
+    unit: unit === undefined ? null : unitRow(unit),
+    unitName: unitName ?? null,
+    amount: amount ? measureRow(amount) : null,
+    ...(category !== undefined && { category }),
+    ...(aisle !== undefined && {
+      storeDepartment: aisle,
+      storeDepartmentOverride: movedTo ?? null,
+    }),
+    priceEstimate: { estimated: estimate ?? null },
+    suggestedPrice: suggestedPrice ? { price: suggestedPrice } : null,
+    ...((itemId !== undefined || itemAisle !== undefined) && {
+      item: {
+        id: itemId ?? `item-${id}`,
+        ...(itemAisle !== undefined && { storeDepartment: itemAisle }),
+      },
+    }),
+    ...(version !== undefined && { version }),
+  };
+};
 
 /**
  * A list the device holds whole, with its lines. Landed again, it is the

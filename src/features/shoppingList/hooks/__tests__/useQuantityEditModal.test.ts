@@ -1,40 +1,24 @@
+import { ApolloLink } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import type { InMemoryCache } from '@apollo/client';
-import { makeCache } from '#apollo/cache';
+import { Observable } from 'rxjs';
+import type { ReadingSystem } from '#domain/measure';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  landListSeed,
-  type MockDataFor,
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import {
-  displayedLine,
-  heldLine,
-} from '#/test-utils/fixtures/shoppingListFixtures';
-import {
-  asAbbreviation,
-  readingAsAbbreviation,
-} from '#/test-utils/fixtures/unitLabels';
+  aListLine,
+  aShoppingList,
+  type ShoppingListLineSeed,
+} from '#/test-utils/builders/shoppingList';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { Telemetry } from '#services/telemetry';
-import {
-  EntryImageSource,
-  ErrorCode,
-  UnitSystem,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
-import type { ShoppingListItemFields } from '#entities/shoppingList/listRows.generated';
-import type { DeepPartial } from '@apollo/client/utilities';
 import { useQuantityEditModal } from '../useQuantityEditModal';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
 
 // The device's decimal separator is the device's.
 jest.mock('#utils/deviceLocale', () => ({
@@ -42,87 +26,93 @@ jest.mock('#utils/deviceLocale', () => ({
   getDeviceDecimalSeparator: jest.fn(() => '.'),
 }));
 
-type Answer = MockDataFor<
-  typeof UpdateShoppingListItemDocument
->['updateShoppingListItem'];
-
-const GALLON = asAbbreviation({
-  __typename: 'Unit',
-  id: 'unit-1',
-  name: 'gallon',
-  symbol: 'gal',
-  type: UnitType.Volume,
-});
-
-/** Two gallons of milk, as the list hands the sheet a line. */
-const listed = (overrides: Partial<ShoppingListItemDisplayFragment> = {}) =>
-  displayedLine({ unitName: 'gallon', unit: GALLON, ...overrides });
-
-/** The same line as its row holds it, which the open sheet reads live. */
-function cachedLine(overrides: DeepPartial<ShoppingListItemFields> = {}) {
-  landListSeed({
-    __typename: 'ShoppingListItem',
-    id: 'line-1',
-    itemName: 'Milk',
-    quantity: 2,
-    category: 'Dairy',
-    unitName: 'gallon',
-    version: 3,
-    unit: GALLON,
-    amount: null,
-    image: null,
-    item: null,
-    ...overrides,
+/** Two gallons of milk, as the server holds the line at version 3. */
+const milk = (line: Omit<ShoppingListLineSeed, 'id'> = {}) =>
+  aShoppingList({
+    id: 'list-1',
+    lines: [
+      aListLine({
+        id: 'line-1',
+        name: 'Milk',
+        quantity: 2,
+        unit: 'gal',
+        unitName: 'gallon',
+        category: 'Dairy',
+        version: 3,
+        ...line,
+      }),
+    ],
   });
-}
-
-/** The line's quantity as the device shows it, a pending write included. */
-const quantityOf = () => heldLine('line-1')?.quantity;
-
-const applied: Answer = {
-  __typename: 'UpdateShoppingListItemPayload',
-  shoppingListItem: { __typename: 'ShoppingListItem', id: 'line-1' },
-};
 
 interface Sheet {
-  items?: ShoppingListItemDisplayFragment[];
-  answer?: Answer;
-  error?: Error;
-  held?: boolean;
-  cache?: InMemoryCache;
+  seed?: readonly Seed[];
+  link?: ApolloLink;
   open?: string | null;
 }
 
-/** The quantity sheet over a list, opened on a line. */
+/** The quantity sheet over the device's lines, opened on one. */
 function openSheet({
-  items = [listed()],
-  answer = applied,
-  error,
-  held = false,
-  cache = makeCache(),
+  seed = [milk()],
+  link = new EdgeServer().link,
   open = 'line-1',
 }: Sheet = {}) {
-  const sent = error
-    ? recordMock(UpdateShoppingListItemDocument, { error, held })
-    : recordMock(UpdateShoppingListItemDocument, {
-        data: { updateShoppingListItem: answer },
-        held,
-      });
-  const { result } = renderHookWithApollo(
-    () => useQuantityEditModal({ items }),
-    { cache, operationMocks: [sent.mock] },
-  );
+  const { result } = renderHookOnDevice(() => useQuantityEditModal(), {
+    seed,
+    link,
+  });
   if (open) {
     act(() => {
       result.current.openForItem(open);
     });
   }
-  return { sheet: result, sent, cache };
+  return result;
 }
 
-// The spike build reads list rows from the row store a seed lands them in.
-beforeEach(openReplicaForSeeds);
-afterEach(dropReplicaForSeeds);
+const sent = (server: EdgeServer) =>
+  server.requestsFor(UpdateShoppingListItemDocument);
+
+/** A save the server has received and not yet answered. */
+async function saving(
+  sheet: ReturnType<typeof openSheet>,
+  server: EdgeServer,
+  quantity: string,
+  unitId: string | null,
+) {
+  act(() => {
+    void sheet.current.save(quantity, unitId);
+  });
+  await server.receives(UpdateShoppingListItemDocument);
+}
+
+const saved = () =>
+  new EdgeServer().answers(UpdateShoppingListItemDocument, {
+    updateShoppingListItem: {
+      __typename: 'UpdateShoppingListItemPayload',
+      shoppingListItem: {
+        id: 'line-1',
+        version: 4,
+        shoppingList: { id: 'list-1' },
+        purchaseInfo: { isPurchased: false },
+        unit: null,
+        unitName: null,
+        amount: null,
+      },
+      shoppingList: { id: 'list-1' },
+    },
+  });
+
+const queued = () =>
+  new EdgeServer().answers(UpdateShoppingListItemDocument, {
+    updateShoppingListItem: null,
+  });
+
+/** A network the request fails on before it reaches the server. */
+const unreachable = new ApolloLink(
+  () =>
+    new Observable(observer => {
+      observer.error(new Error('network down'));
+    }),
+);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -130,8 +120,8 @@ beforeEach(() => {
 });
 
 describe('the quantity sheet', () => {
-  it('opens on the line as the list shows it, its unit the one offered', () => {
-    const { sheet } = openSheet();
+  it('opens on the line as the device holds it, its unit the one offered', () => {
+    const sheet = openSheet();
 
     expect(sheet.current.visible).toBe(true);
     expect(sheet.current.isLoading).toBe(false);
@@ -140,13 +130,11 @@ describe('the quantity sheet', () => {
       itemName: 'Milk',
       quantity: 2,
       unitName: 'gal',
-      unitId: 'unit-1',
+      unitId: 'unit-gal',
       category: 'Dairy',
-      imageUrl: null,
-      version: 3,
       itemUnits: [
         {
-          id: 'unit-1',
+          id: 'unit-gal',
           unit: expect.objectContaining({ symbol: 'gal' }),
           isDefault: true,
           isPreferred: true,
@@ -155,8 +143,8 @@ describe('the quantity sheet', () => {
     });
   });
 
-  it('opens on nothing for a line it was not given', () => {
-    const { sheet } = openSheet({ open: 'line-9' });
+  it('opens on nothing for a line the device does not hold', () => {
+    const sheet = openSheet({ open: 'line-9' });
 
     expect(sheet.current.visible).toBe(false);
     expect(sheet.current.selectedItem).toBeNull();
@@ -164,44 +152,20 @@ describe('the quantity sheet', () => {
 
   it.each([
     ['no quantity, as none', { quantity: null }, { quantity: 0 }],
-    ['no name, as an item', { itemName: '' }, { itemName: t('labels.item') }],
+    ['no name, as an item', { name: '' }, { itemName: t('labels.item') }],
     [
       'no unit, by the name typed, offering none',
-      { unit: null, unitName: 'kilogram' },
+      { unit: undefined, unitName: 'kilogram' },
       { unitName: 'kilogram', unitId: null, itemUnits: [] },
     ],
   ])('opens a line with %s', (_, line, opened) => {
-    const { sheet } = openSheet({ items: [listed(line)] });
+    const sheet = openSheet({ seed: [milk(line)] });
 
     expect(sheet.current.selectedItem).toMatchObject(opened);
   });
 
-  it("shows the household's photo rather than the catalog's", () => {
-    const cache = makeCache();
-    cachedLine({
-      image: {
-        __typename: 'EntryImage',
-        url: 'https://cdn.example.com/household/milk.jpg',
-        source: EntryImageSource.Household,
-        catalogImageId: null,
-      },
-      item: {
-        __typename: 'Item',
-        id: 'milk',
-        imageUrl: 'https://cdn.example.com/catalog/milk.jpg',
-        images: [],
-      },
-    });
-
-    const { sheet } = openSheet({ cache });
-
-    expect(sheet.current.selectedItem?.imageUrl).toBe(
-      'https://cdn.example.com/household/milk.jpg',
-    );
-  });
-
   it('closes', () => {
-    const { sheet } = openSheet();
+    const sheet = openSheet();
 
     act(() => {
       sheet.current.close();
@@ -217,8 +181,8 @@ describe('saving a quantity', () => {
     [
       'in the unit picked',
       '5',
-      'unit-1',
-      { quantity: '5', unit: { id: 'unit-1' } },
+      'unit-gal',
+      { quantity: '5', unit: { id: 'unit-gal' } },
     ],
     // An omitted unit is left as it is; a null one would clear it.
     [
@@ -230,23 +194,20 @@ describe('saving a quantity', () => {
     [
       'with a comma decimal made a point',
       '1,5',
-      'unit-1',
-      { quantity: '1.5', unit: { id: 'unit-1' } },
+      'unit-gal',
+      { quantity: '1.5', unit: { id: 'unit-gal' } },
     ],
     [
       'with a mixed number as typed',
       '2 1/3',
-      'unit-1',
-      { quantity: '2 1/3', unit: { id: 'unit-1' } },
+      'unit-gal',
+      { quantity: '2 1/3', unit: { id: 'unit-gal' } },
     ],
   ])('sends it %s, at the line’s version', async (_, typed, unitId, input) => {
-    const { sheet, sent } = openSheet();
+    const server = new EdgeServer();
+    await saving(openSheet({ link: server.link }), server, typed, unitId);
 
-    await act(async () => {
-      await sheet.current.save(typed, unitId);
-    });
-
-    expect(sent.fired).toEqual([
+    expect(sent(server)).toEqual([
       {
         input: {
           idempotencyKey: expect.any(String),
@@ -259,10 +220,10 @@ describe('saving a quantity', () => {
   });
 
   it.each([
-    ['saved', applied],
-    ['queued', null],
+    ['saved', saved],
+    ['queued', queued],
   ])('closes once %s, saying nothing, and records it', async (_, answer) => {
-    const { sheet } = openSheet({ answer });
+    const sheet = openSheet({ link: answer().link });
 
     await act(async () => {
       await sheet.current.save('5', null);
@@ -270,6 +231,7 @@ describe('saving a quantity', () => {
 
     expect(sheet.current.visible).toBe(false);
     expect(sheet.current.selectedItem).toBeNull();
+    expect(sheet.current.isLoading).toBe(false);
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(Telemetry.trackEvent).toHaveBeenCalledWith(
       'shopping_item_quantity_updated',
@@ -279,38 +241,26 @@ describe('saving a quantity', () => {
 
   // A comma device turns `1,125` into `1.125`, and a second pass would read
   // that point as grouping: the line would hold a thousand-fold.
-  it('shows what was typed at once, and says it is saving until it is', async () => {
+  it('shows what was typed at once, and says it is saving while it waits', async () => {
     jest.mocked(getDeviceDecimalSeparator).mockReturnValue(',');
-    const cache = makeCache();
-    cachedLine();
-    const { sheet, sent } = openSheet({ cache, held: true });
+    const server = new EdgeServer();
+    const sheet = openSheet({ link: server.link });
+    await saving(sheet, server, '1,125', 'unit-gal');
 
-    let saving: Promise<void> = Promise.resolve();
-    await act(async () => {
-      saving = sheet.current.save('1,125', 'unit-1');
-    });
-
-    expect(quantityOf()).toBeCloseTo(1.125, 3);
+    expect(sheet.current.selectedItem?.quantity).toBeCloseTo(1.125, 3);
     expect(sheet.current.isLoading).toBe(true);
-    await act(async () => {
-      sent.release();
-      await saving;
-    });
-    expect(sheet.current.isLoading).toBe(false);
   });
 
   it('stays open on a refusal, saying why in its own words, and puts the quantity back', async () => {
-    const cache = makeCache();
-    cachedLine();
-    const { sheet } = openSheet({
-      cache,
-      answer: {
+    const server = new EdgeServer().answers(UpdateShoppingListItemDocument, {
+      updateShoppingListItem: {
         __typename: 'ValidationError',
-        code: ErrorCode.ValidationFailed,
+        code: 'VALIDATION_FAILED',
         message: 'Invalid fraction format',
         issues: [{ path: 'quantity' }],
       },
     });
+    const sheet = openSheet({ link: server.link });
 
     await act(async () => {
       await sheet.current.save('5', null);
@@ -322,11 +272,11 @@ describe('saving a quantity', () => {
       t('labels.error'),
       t('errors.field.quantity'),
     );
-    expect(quantityOf()).toBe(2);
+    expect(sheet.current.selectedItem?.quantity).toBe(2);
   });
 
   it('stays open when it cannot be sent, saying so once', async () => {
-    const { sheet } = openSheet({ error: new Error('network down') });
+    const sheet = openSheet({ link: unreachable });
 
     await act(async () => {
       await sheet.current.save('5', null);
@@ -341,59 +291,41 @@ describe('saving a quantity', () => {
   });
 
   it('sends nothing with no line open', async () => {
-    const { sheet, sent } = openSheet({ open: null });
+    const server = new EdgeServer();
+    const sheet = openSheet({ link: server.link, open: null });
 
     await act(async () => {
       await sheet.current.save('5', null);
     });
 
-    expect(sent.fired).toEqual([]);
+    expect(sent(server)).toEqual([]);
   });
 });
 
 // The sheet opens on what the row shows, and saves what is typed in that unit.
 describe('a line the reader sees in another unit', () => {
-  const reading = (value: number, unitId: string, symbol: string) =>
-    readingAsAbbreviation({
-      __typename: 'MeasureReading',
-      value,
-      unitId,
-      symbol,
-      displayAsFraction: false,
-      type: UnitType.Weight,
+  /** A 2 lb line, which a metric reader sees as 0.91 kg. */
+  const twoPounds = (readsIn: ReadingSystem, server = new EdgeServer()) =>
+    openSheet({
+      link: server.link,
+      seed: [
+        anAccount({ readsIn }),
+        milk({
+          name: 'Beef',
+          unit: 'lb',
+          unitName: 'lb',
+          amount: {
+            value: 2,
+            unit: 'lb',
+            type: 'WEIGHT',
+            metric: { value: 0.91, unit: 'kg' },
+          },
+        }),
+      ],
     });
-
-  /** A 2 lb line, which a metric reader sees as 0.91 kg; its answer held. */
-  function twoPounds(system: UnitSystem) {
-    const cache = makeCache();
-    cachedLine({
-      itemName: 'Beef',
-      quantity: 2,
-      unitName: 'lb',
-      unit: asAbbreviation({
-        __typename: 'Unit',
-        id: 'unit-lb',
-        name: 'pound',
-        symbol: 'lb',
-      }),
-      amount: {
-        __typename: 'Measure',
-        value: 2,
-        unitId: 'unit-lb',
-        metric: reading(0.91, 'unit-kg', 'kg'),
-        imperial: reading(2, 'unit-lb', 'lb'),
-      },
-    });
-    writeUnitSystemSettings(system, system);
-    return openSheet({
-      cache,
-      held: true,
-      items: [listed({ itemName: 'Beef', unitName: 'lb' })],
-    });
-  }
 
   it('opens on the reading a metric reader sees', () => {
-    const { sheet } = twoPounds(UnitSystem.Metric);
+    const sheet = twoPounds('METRIC');
 
     expect(sheet.current.selectedItem).toMatchObject({
       quantity: 0.91,
@@ -409,26 +341,20 @@ describe('a line the reader sees in another unit', () => {
   });
 
   // Written ahead, 1 would read "1 lb" until the server answers.
-  it.each([
+  it.each<[string, ReadingSystem, string, string, number]>([
     [
       'in another unit only once the server answers',
-      UnitSystem.Metric,
+      'METRIC',
+      '1',
       'unit-kg',
-      2,
+      0.91,
     ],
-    ['in its own unit at once', UnitSystem.Imperial, 'unit-lb', 3],
-  ])('writes a figure %s', async (_, system, unitId, shown) => {
-    const { sheet, sent } = twoPounds(system);
+    ['in its own unit at once', 'IMPERIAL', '3', 'unit-lb', 3],
+  ])('shows a figure %s', async (_, readsIn, typed, unitId, shown) => {
+    const server = new EdgeServer();
+    const sheet = twoPounds(readsIn, server);
+    await saving(sheet, server, typed, unitId);
 
-    let saving: Promise<void> = Promise.resolve();
-    await act(async () => {
-      saving = sheet.current.save(unitId === 'unit-kg' ? '1' : '3', unitId);
-    });
-
-    expect(quantityOf()).toBe(shown);
-    await act(async () => {
-      sent.release();
-      await saving;
-    });
+    expect(sheet.current.selectedItem?.quantity).toBe(shown);
   });
 });

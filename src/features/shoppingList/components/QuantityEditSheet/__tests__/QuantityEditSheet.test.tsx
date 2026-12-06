@@ -96,8 +96,6 @@ const makeItem = (
   unitName: 'cups',
   unitId: 'unit-1',
   category: 'Dairy',
-  imageUrl: null,
-  version: 1,
   itemUnits: [],
   ...overrides,
 });

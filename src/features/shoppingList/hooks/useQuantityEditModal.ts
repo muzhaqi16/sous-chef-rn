@@ -1,17 +1,11 @@
 import { useState } from 'react';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { Telemetry } from '#services/telemetry';
 import { useTranslation } from '#i18n';
 import { firstNonBlank } from '#utils/firstNonBlank';
-import { resolveImageUrl } from '#utils/imageUtils';
-import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
-import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
-import { parseFractionalInput } from '#utils/fractionUtils';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
 import { unitLabel, type UnitLabelSource } from '#utils/formatQuantity';
-import { updateShoppingListItemWrite } from '#features/shoppingList/offline/localWrites';
+import { useEditListLine } from '#features/shoppingList/offline/listWrites';
 import { useListLine } from '#features/shoppingList/offline/useListLine';
 
 export interface QuantityEditItem {
@@ -21,19 +15,12 @@ export interface QuantityEditItem {
   unitName: string | null;
   unitId: string | null;
   category: string | null;
-  imageUrl?: string | null;
-  version: number;
   itemUnits: Array<{
     id: string;
     unit: UnitLabelSource;
     isDefault: boolean;
     isPreferred: boolean;
   }>;
-}
-
-export interface UseQuantityEditModalOptions {
-  /** Fallback lookup for the initial open, before the device holds the row. */
-  items: ShoppingListItemDisplayFragment[];
 }
 
 export interface UseQuantityEditModalResult {
@@ -46,122 +33,71 @@ export interface UseQuantityEditModalResult {
 }
 
 /**
- * Only the line's id is held in state — the live item is read from its row, so
- * writes reach the open sheet without re-snapshotting.
+ * Only the line's id is held in state: the sheet shows the line as the device
+ * holds it, so writes reach it while open, and opens on nothing it does not hold.
  */
-export function useQuantityEditModal(
-  options: UseQuantityEditModalOptions,
-): UseQuantityEditModalResult {
-  const { items } = options;
+export function useQuantityEditModal(): UseQuantityEditModalResult {
   const { t } = useTranslation();
+  const { setQuantity } = useEditListLine();
 
-  const [visible, setVisible] = useState(false);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const updateQuantity = useLocalWrite(updateShoppingListItemWrite, {
-    fallback: t('errors.adjustQuantityFailed'),
-  });
-
-  const liveItem = useListLine(selectedItemId);
-
-  // The `items` snapshot covers the initial open, before the device holds the row.
-  const fallbackItem = selectedItemId
-    ? items.find(i => i.id === selectedItemId) ?? null
-    : null;
-  const selectedItemRaw = liveItem ?? fallbackItem;
+  const line = useListLine(selectedItemId);
 
   // The sheet opens on the amount as the row reads it, and saves what is typed
   // in that unit; an untouched sheet saves nothing.
   const readingSystem = useReadingSystem();
-  const shown = liveItem ? shownLineReading(liveItem, readingSystem) : null;
-  const storedUnit = selectedItemRaw?.unit ?? null;
+  const shown = line ? shownLineReading(line, readingSystem) : null;
+  const storedUnit = line?.unit ?? null;
   // A reading names its own unit, carried whole like the stored one.
   const shownUnit = shown
     ? { id: shown.unitId, unit: shown }
     : storedUnit && { id: storedUnit.id, unit: storedUnit };
 
-  const selectedItem: QuantityEditItem | null = selectedItemRaw
+  const selectedItem: QuantityEditItem | null = line
     ? {
-        id: selectedItemRaw.id,
-        itemName: firstNonBlank(selectedItemRaw.itemName) ?? t('labels.item'),
-        quantity: shown?.value ?? selectedItemRaw.quantity ?? 0,
+        id: line.id,
+        itemName: firstNonBlank(line.itemName) ?? t('labels.item'),
+        quantity: shown?.value ?? line.quantity ?? 0,
         unitName:
           // As the sheet's chip reads it, so an untouched sheet saves nothing.
-          firstNonBlank(unitLabel(shownUnit?.unit), selectedItemRaw.unitName) ??
-          null,
+          firstNonBlank(unitLabel(shownUnit?.unit), line.unitName) ?? null,
         unitId: shownUnit?.id ?? null,
-        category: firstNonBlank(selectedItemRaw.category) ?? null,
-        imageUrl: resolveImageUrl(selectedItemRaw),
-        version: selectedItemRaw.version,
-        // Units are available on the Full fragment (detail view) but not the Display
-        // fragment used in list views. Provide the shown unit as the only option.
+        category: firstNonBlank(line.category) ?? null,
+        // The line holds no unit list: the shown unit is the only option.
         itemUnits: shownUnit
           ? [{ ...shownUnit, isDefault: true, isPreferred: true }]
           : [],
       }
     : null;
 
-  const openForItem = (itemId: string) => {
-    const item = items.find(i => i.id === itemId);
-    if (item) {
-      setSelectedItemId(item.id);
-      setVisible(true);
-    }
-  };
-
-  const close = () => {
-    setVisible(false);
-    setSelectedItemId(null);
-  };
+  const close = () => setSelectedItemId(null);
 
   const save = async (quantity: string, unitId: string | null) => {
-    if (!selectedItemRaw) return;
+    if (!selectedItem) return;
+    const itemId = selectedItem.id;
 
     setIsLoading(true);
-
-    const itemId = selectedItemRaw.id;
-    // Separators normalized, fraction preserved: the server parses this string
-    // itself and rejects a comma decimal outright.
-    const quantityInput = normalizeNumericTextForApi(quantity);
-    // The RAW text: normalizing is not idempotent on a comma device, and a
-    // second pass reads the period it just wrote as thousands grouping.
-    const parsed = parseFractionalInput(quantity);
-
-    // A figure in another unit waits for the server's line: shown here it would
-    // read in the old unit, and the cache may hold too little of the new one.
-    const sameUnit = unitId === null || unitId === selectedItemRaw.unit?.id;
-    const inputs: UpdateRowInputs = {
-      fields: sameUnit
-        ? { quantityInput, ...(parsed !== null && { quantity: parsed }) }
-        : {},
-    };
-    const settled = await updateQuantity.send(
-      {
-        input: {
-          id: itemId,
-          quantity: quantityInput,
-          // An omitted unit is left as it is; null would clear it.
-          ...(unitId !== null && { unit: { id: unitId } }),
-          version: selectedItemRaw.version,
-        },
-      },
-      inputs,
-    );
-
+    const saved = await setQuantity(itemId, quantity, unitId);
     setIsLoading(false);
 
     // The sheet stays open on a failure, so what the user typed survives it.
-    if (settled.status === 'failed') return;
+    if (!saved) return;
 
     Telemetry.trackEvent('shopping_item_quantity_updated', {
       item_id: itemId,
       quantity,
     });
-
-    setVisible(false);
     setSelectedItemId(null);
   };
 
-  return { visible, selectedItem, isLoading, openForItem, close, save };
+  return {
+    visible: selectedItem !== null,
+    selectedItem,
+    isLoading,
+    openForItem: setSelectedItemId,
+    close,
+    save,
+  };
 }

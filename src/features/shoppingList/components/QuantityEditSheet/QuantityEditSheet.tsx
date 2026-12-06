@@ -50,8 +50,6 @@ interface QuantityEditSheetItem {
   unitName?: string | null;
   unitId?: string | null;
   category?: string | null;
-  imageUrl?: string | null;
-  version: number;
   itemUnits?: ItemUnit[];
 }
 

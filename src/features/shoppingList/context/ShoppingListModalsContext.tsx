@@ -72,9 +72,7 @@ export function ShoppingListModalsProvider({
 }: ShoppingListModalsProviderProps) {
   const addItemSheet = useAddItemSheet({ currentListId });
 
-  const quantityEdit = useQuantityEditModal({
-    items,
-  });
+  const quantityEdit = useQuantityEditModal();
 
   const asksPrice = useListAsksPrice(currentListId);
   // Long-press takes a price with prices off, so prices can be gathered.

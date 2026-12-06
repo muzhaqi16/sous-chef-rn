@@ -6,7 +6,6 @@ import {
 import { seedDevice } from '#/test-utils/builders/seed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { useQuantityEditModal } from '../useQuantityEditModal';
 
 /** Milk on list-1, as the server holds it at `version`. */
@@ -16,17 +15,12 @@ const milk = (version: number, quantity = 2) =>
     lines: [aListLine({ id: 'line-1', name: 'Milk', quantity, version })],
   });
 
-/** The quantity sheet over the list's lines as the screen reads them. */
+/** The quantity sheet, opened on the line. */
 function openSheet(server: EdgeServer) {
-  const { result } = renderHookOnDevice(
-    () => {
-      const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
-      return useQuantityEditModal({
-        items: [...state.unpurchased.items, ...state.purchased.items],
-      });
-    },
-    { seed: [milk(3)], link: server.link },
-  );
+  const { result } = renderHookOnDevice(() => useQuantityEditModal(), {
+    seed: [milk(3)],
+    link: server.link,
+  });
   act(() => {
     result.current.openForItem('line-1');
   });
