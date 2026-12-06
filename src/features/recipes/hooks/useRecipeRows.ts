@@ -20,6 +20,7 @@ import {
   RecipeFiguresDocument,
 } from '#features/recipes/graphql/recipe.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { extractNodes } from '#utils/connectionUtils';
@@ -76,6 +77,8 @@ export function useRecipeRows(recipeId: string | undefined) {
     RecipeFiguresDocument,
     variables && onDevice ? variables : skipToken,
   );
+  // A line with no figures shows none: nothing here reads as an empty answer.
+  useApolloErrorLogger(RecipeFiguresDocument, figuresQuery.error);
   // `skipToken` keeps the last run's variables, data and error: a result for
   // another recipe is not this one's.
   const current = !!recipeId && query.variables.id === recipeId;
