@@ -46,6 +46,39 @@ function heldNothing({ dataType }: Column): unknown {
   return null;
 }
 
+/** How one selected field reads from its place in a positional row. */
+interface Slot {
+  /** Its path joined, as `markAbsent` lists it. */
+  name: string;
+  parents: readonly string[];
+  key: string;
+  /** Absent where the column keeps the driver's value as it is. */
+  decode: ((raw: unknown) => unknown) | undefined;
+  notNull: boolean;
+  heldNothing: unknown;
+}
+
+const decodes = (column: Column): boolean =>
+  column.mapFromDriverValue !== Column.prototype.mapFromDriverValue;
+
+/** Each field's reading, worked out once per query rather than per cell. */
+function slotsOf(fields: SelectedFieldsOrdered): Slot[] {
+  return fields.map(({ path, field }) => {
+    const column = is(field, Column) ? field : undefined;
+    return {
+      name: path.join('.'),
+      parents: path.slice(0, -1),
+      key: path[path.length - 1] ?? '',
+      decode:
+        column && decodes(column)
+          ? (raw: unknown) => column.mapFromDriverValue(raw)
+          : undefined,
+      notNull: column?.notNull ?? false,
+      heldNothing: column ? heldNothing(column) : null,
+    };
+  });
+}
+
 /**
  * A positional row as its selection's object, each column decoded by its own
  * mapping (a JSON column parsed, a boolean from 0 or 1). Drizzle keeps its own
@@ -53,33 +86,31 @@ function heldNothing({ dataType }: Column): unknown {
  * column the store holds nothing for (one an app update added) reads as
  * `decodeRow` reads it: its type's default, listed by `absentFieldsOf`.
  */
-function mapRow(fields: SelectedFieldsOrdered, row: unknown[]): unknown {
+function mapRow(slots: readonly Slot[], row: unknown[]): unknown {
   const result: Record<string, unknown> = {};
-  const absent = new Set<string>();
-  fields.forEach(({ path, field }, index) => {
+  let absent: Set<string> | undefined;
+  for (let index = 0; index < slots.length; index++) {
+    const slot = slots[index];
+    if (!slot) continue;
     const raw = row[index];
-    let value: unknown = raw ?? null;
-    if (is(field, Column)) {
-      if (raw !== null && raw !== undefined) {
-        value = field.mapFromDriverValue(raw);
-      } else if (field.notNull) {
-        absent.add(path.join('.'));
-        value = heldNothing(field);
-      }
+    let value: unknown = null;
+    if (raw !== null && raw !== undefined) {
+      value = slot.decode ? slot.decode(raw) : raw;
+    } else if (slot.notNull) {
+      absent ??= new Set();
+      absent.add(slot.name);
+      value = slot.heldNothing;
     }
     let node = result;
-    path.forEach((key, depth) => {
-      if (depth === path.length - 1) {
-        node[key] = value;
-        return;
-      }
-      const next = node[key];
+    for (const parent of slot.parents) {
+      const next = node[parent];
       const child = isRecord(next) ? next : {};
-      node[key] = child;
+      node[parent] = child;
       node = child;
-    });
-  });
-  markAbsent(result, absent);
+    }
+    node[slot.key] = value;
+  }
+  if (absent) markAbsent(result, absent);
   return result;
 }
 
@@ -111,7 +142,9 @@ class RowPreparedQuery extends SQLitePreparedQuery<SyncQuery> {
     }
     const rows = this.values(placeholders);
     if (customResultMapper) return customResultMapper(rows);
-    return fields ? rows.map(row => mapRow(fields, row)) : rows;
+    if (!fields) return rows;
+    const slots = slotsOf(fields);
+    return rows.map(row => mapRow(slots, row));
   }
 
   get(placeholders?: Record<string, unknown>): unknown {
@@ -127,7 +160,7 @@ class RowPreparedQuery extends SQLitePreparedQuery<SyncQuery> {
     const [first] = rows;
     if (!first) return undefined;
     if (customResultMapper) return customResultMapper(rows);
-    return fields ? mapRow(fields, first) : first;
+    return fields ? mapRow(slotsOf(fields), first) : first;
   }
 
   values(placeholders?: Record<string, unknown>): unknown[][] {
