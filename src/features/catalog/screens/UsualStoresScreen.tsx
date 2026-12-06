@@ -8,6 +8,7 @@ import { deleteAction } from '#components/organisms/SwipeableItem/commonActions'
 import type { SwipeAction } from '#components/organisms/SwipeableItem/types';
 import { useDataState } from '#hooks/data/useDataState';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { toastService } from '#services/toastService';
@@ -48,9 +49,9 @@ const statusOf = (row: UsualStoreRow, t: TranslateFn): string => {
  * The stores a household shops at, which its price comparisons use. Every
  * member sees the same list and can pin or remove a store, or add one.
  */
-export const UsualStoresScreen: React.FC<
-  StaticScreenProps<{ homeId: string | null }>
-> = ({ route }) => {
+type UsualStoresScreenProps = StaticScreenProps<{ homeId: string | null }>;
+
+const UsualStoresContent: React.FC<UsualStoresScreenProps> = ({ route }) => {
   useScreenTransition('UsualStoresScreen');
   const { t } = useTranslation();
   const { homeId } = route.params;
@@ -162,5 +163,18 @@ export const UsualStoresScreen: React.FC<
         }}
       />
     </SubScreen>
+  );
+};
+
+export const UsualStoresScreen: React.FC<UsualStoresScreenProps> = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('usualStores.title'), back: goBack }}
+      testID={catalogTestIDs.usualStoresScreen}
+    >
+      <UsualStoresContent {...props} />
+    </HeldDataGate>
   );
 };

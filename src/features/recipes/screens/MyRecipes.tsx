@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useTranslation } from '#i18n';
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { StyleSheet } from 'react-native-unistyles';
 import { SearchBar } from '#components/molecules/SearchBar';
 import { DataStateView } from '#components/organisms/DataStateView';
@@ -26,7 +27,7 @@ const keyExtractor = (item: RecipeRow) => item.id;
 // Every row is the same component, so one recycling pool is correct.
 const getItemType = () => 'item';
 
-export const MyRecipes: React.FC = () => {
+const MyRecipesContent: React.FC = () => {
   useScreenTransition('MyRecipes');
   const { t } = useTranslation();
   const { toRecipeDetail, toRecipeEdit, toRecipeCreate } = useAppNavigation();
@@ -149,6 +150,19 @@ export const MyRecipes: React.FC = () => {
         )}
       </ListWithControls>
     </SubScreen>
+  );
+};
+
+export const MyRecipes: React.FC = () => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('recipes.myRecipesTitle'), back: goBack }}
+      testID={recipesTestIDs.myRecipesScreen}
+    >
+      <MyRecipesContent />
+    </HeldDataGate>
   );
 };
 

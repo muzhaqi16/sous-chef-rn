@@ -38,6 +38,7 @@ import type { MealType } from '#graphql/generated/schemaTypes';
 import { useTabScreenLifecycle } from '#hooks/performance/useTabScreenLifecycle';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
 import { Screen, type ScreenHeaderConfig } from '#components/templates/Screen';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 
 /** The chrome a plan-less Meal Plan shows, before the DeferredScreen gate and
@@ -61,12 +62,20 @@ const MealPlanMainFallback: React.FC = () => {
 
 /** Gates the heavy work behind DeferredScreen: the skeleton paints instantly and
  *  MealPlanMainInner mounts on the deferred re-render. */
-export const MealPlanMain: React.FC = () => (
-  <DeferredScreen
-    fallback={<MealPlanMainFallback />}
-    component={MealPlanMainInner}
-  />
-);
+export const MealPlanMain: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <HeldDataGate
+      header={{ variant: 'tab', title: t('labels.mealPlan') }}
+      testID={mealPlanTestIDs.screen}
+    >
+      <DeferredScreen
+        fallback={<MealPlanMainFallback />}
+        component={MealPlanMainInner}
+      />
+    </HeldDataGate>
+  );
+};
 
 /**
  * Inner component that runs all heavy hooks.

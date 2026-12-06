@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from '#i18n';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { StyleSheet } from 'react-native-unistyles';
 import { NotificationItem } from '#features/notifications/components/NotificationItem';
 import { EmptyNotifications } from '#features/notifications/components/EmptyNotifications';
@@ -29,12 +30,16 @@ import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 
 export const NotificationListScreen: React.FC = () => {
   useScreenTransition('NotificationListScreen');
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
   return (
-    <NotificationActionHandler>
-      {({ handleNotificationAction }) => (
-        <NotificationFeed onAction={handleNotificationAction} />
-      )}
-    </NotificationActionHandler>
+    <HeldDataGate header={{ title: t('labels.notifications'), back: goBack }}>
+      <NotificationActionHandler>
+        {({ handleNotificationAction }) => (
+          <NotificationFeed onAction={handleNotificationAction} />
+        )}
+      </NotificationActionHandler>
+    </HeldDataGate>
   );
 };
 

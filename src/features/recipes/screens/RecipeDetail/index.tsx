@@ -42,6 +42,7 @@ import { SavedRecipeMetadataPanel } from '#features/recipes/components/recipeDet
 import { RecipeInstructions } from '#features/recipes/components/recipeDetail/RecipeInstructions';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { recipesTestIDs } from '#features/recipes/testIDs';
 
 const RecipeDetailScreen: React.FC = () => {
@@ -273,11 +274,20 @@ export const RecipeDetail: React.FC<
     /** A catalog recipe the screen opens itself, shown as the row was. */
     catalog?: CatalogRecipeHint;
   }>
-> = () => (
-  <RecipeDetailErrorBoundary>
-    <RecipeDetailScreen />
-  </RecipeDetailErrorBoundary>
-);
+> = () => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      hero={{ title: t('labels.details'), onBack: goBack }}
+      testID={recipesTestIDs.recipeDetail}
+    >
+      <RecipeDetailErrorBoundary>
+        <RecipeDetailScreen />
+      </RecipeDetailErrorBoundary>
+    </HeldDataGate>
+  );
+};
 
 const styles = StyleSheet.create(theme => ({
   // The page's sections; the title and what describes it are one of them.

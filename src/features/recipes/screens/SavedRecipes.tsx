@@ -14,6 +14,7 @@ import { DataStateView } from '#components/organisms/DataStateView';
 import { useDataState } from '#hooks/data/useDataState';
 import { SavedRecipeCard } from '#features/recipes/components/SavedRecipeCard';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
 import type { SavedRecipeRow } from '#entities/recipe/savedRecipeRows.generated';
@@ -37,7 +38,7 @@ const keyExtractor = (item: SavedRecipeRow) => item.id;
 // Every row is the same component, so one recycling pool is correct.
 const getItemType = () => 'item';
 
-export const SavedRecipes: React.FC = () => {
+const SavedRecipesContent: React.FC = () => {
   useScreenTransition('SavedRecipes');
   const { t } = useTranslation();
   const { toRecipeDetail } = useAppNavigation();
@@ -281,6 +282,18 @@ export const SavedRecipes: React.FC = () => {
         onCancel={() => setShowTagPicker(false)}
       />
     </SubScreen>
+  );
+};
+
+export const SavedRecipes: React.FC = () => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  return (
+    <HeldDataGate
+      header={{ title: t('recipes.savedRecipesTitle'), back: goBack }}
+    >
+      <SavedRecipesContent />
+    </HeldDataGate>
   );
 };
 

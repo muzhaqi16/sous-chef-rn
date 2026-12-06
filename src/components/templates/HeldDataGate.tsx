@@ -20,9 +20,9 @@ type HeldDataGateProps = {
 );
 
 /**
- * A screen of what the device's store holds (lists, pantries, homes): its own
- * content, or, where the store did not open, one state that blocks it and
- * offers to open the store again or clear it.
+ * A screen of what the device's store holds: its own content, or, where the
+ * store did not open, one state that blocks it and offers to open the store
+ * again or clear it.
  */
 export const HeldDataGate: React.FC<HeldDataGateProps> = ({
   header,

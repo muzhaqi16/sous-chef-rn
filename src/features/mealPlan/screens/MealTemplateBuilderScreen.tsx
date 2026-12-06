@@ -20,6 +20,7 @@ import { EditableCounter } from '#components/molecules/EditableCounter';
 import { Icon } from '#components/atoms/Icon';
 import { Text } from '#components/atoms/Text';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useMealTemplateEditor } from '#features/mealPlan/hooks/useMealTemplateEditor';
 import { useMealTemplateForEdit } from '#features/mealPlan/hooks/useMealTemplateForEdit';
 import { useCooksFor } from '#features/profile/hooks/useCooksFor';
@@ -69,9 +70,13 @@ interface DraftItem {
   servings: number;
 }
 
-export const MealTemplateBuilderScreen: React.FC<
-  StaticScreenProps<{ templateId?: string } | undefined>
-> = ({ route }) => {
+type MealTemplateBuilderProps = StaticScreenProps<
+  { templateId?: string } | undefined
+>;
+
+const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
+  route,
+}) => {
   const { t } = useTranslation();
   const { goBack } = useAppNavigation();
   const templateId = route.params?.templateId;
@@ -604,6 +609,24 @@ export const MealTemplateBuilderScreen: React.FC<
         onAddCustomMeal={handlePickCustomMeal}
       />
     </FormScreen>
+  );
+};
+
+export const MealTemplateBuilderScreen: React.FC<
+  MealTemplateBuilderProps
+> = props => {
+  const { t } = useTranslation();
+  const { goBack } = useAppNavigation();
+  const title = props.route.params?.templateId
+    ? t('labels.editTemplate')
+    : t('labels.newTemplate');
+  return (
+    <HeldDataGate
+      header={{ title, back: goBack }}
+      testID={mealPlanTestIDs.templateBuilderScreen}
+    >
+      <MealTemplateBuilderContent {...props} />
+    </HeldDataGate>
   );
 };
 
