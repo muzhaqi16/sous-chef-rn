@@ -22,6 +22,8 @@ const PRESENTATION = 'sous-chef/presentation-imports';
 const VIEW_MODEL = 'sous-chef/view-model-imports';
 const VERSION = 'sous-chef/no-version-outside-data';
 const STORE = 'sous-chef/store-access';
+const FAKES = 'sous-chef/test-fakes-edges';
+const APOLLO_MOCK = "import { renderWithApollo as x } from '#/test-utils/apolloMockProvider';\nexport const y: unknown = x;\n";
 
 const CASES: Case[] = [
   {
@@ -169,6 +171,34 @@ const CASES: Case[] = [
     filePath: 'src/store/useAppStore.ts',
     code: "import { useShallow as x } from 'zustand/shallow';\nexport const y: unknown = x;\n",
     rule: STORE,
+    blocked: false,
+  },
+  {
+    label: 'an Apollo mock, in a component test',
+    filePath: 'src/features/pantry/components/__tests__/PantryContent.test.tsx',
+    code: APOLLO_MOCK,
+    rule: FAKES,
+    blocked: true,
+  },
+  {
+    label: 'an Apollo mock, in a root test',
+    filePath: '__tests__/SplashScreen.test.tsx',
+    code: APOLLO_MOCK,
+    rule: FAKES,
+    blocked: true,
+  },
+  {
+    label: 'an Apollo mock, in a replica test (the data layer)',
+    filePath: 'src/replica/__tests__/localReplica.test.ts',
+    code: APOLLO_MOCK,
+    rule: FAKES,
+    blocked: false,
+  },
+  {
+    label: 'an Apollo mock, in a feature offline test (the data layer)',
+    filePath: 'src/features/pantry/offline/__tests__/rowMutators.test.ts',
+    code: APOLLO_MOCK,
+    rule: FAKES,
     blocked: false,
   },
 ];

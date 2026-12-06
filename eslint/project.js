@@ -188,6 +188,12 @@ const VIEW_MODEL_FILES = [
   'src/hooks/**/*.{ts,tsx}',
   ...VIEW_MODELS_BESIDE_UI,
 ];
+const DATA_LAYER_TESTS = [
+  'src/{replica,apollo,graphql,entities}/**',
+  'src/features/*/{offline,cache,graphql}/**',
+  'src/hooks/{data,apollo}/**',
+  '__tests__/{apollo,graphql,helpers}/**',
+];
 
 const overrides = [
   {
@@ -1002,6 +1008,11 @@ const overrides = [
     files: ['src/**/*.{ts,tsx}', 'App.tsx'],
     ignores: [...TEST_FILES, 'src/store/**', 'src/features/*/store/**'],
     rules: { 'sous-chef/store-access': 'error' },
+  },
+  {
+    files: TEST_FILES,
+    ignores: DATA_LAYER_TESTS,
+    rules: { 'sous-chef/test-fakes-edges': 'error' },
   },
 ];
 

@@ -13,6 +13,7 @@ const DEPENDENCY_RULES = [
   'sous-chef/view-model-imports',
   'sous-chef/no-version-outside-data',
   'sous-chef/store-access',
+  'sous-chef/test-fakes-edges',
 ];
 
 const suppressions = JSON.parse(

@@ -43,5 +43,6 @@ module.exports = {
     'view-model-imports': require('./rules/view-model-imports'),
     'no-version-outside-data': require('./rules/no-version-outside-data'),
     'store-access': require('./rules/store-access'),
+    'test-fakes-edges': require('./rules/test-fakes-edges'),
   },
 };
