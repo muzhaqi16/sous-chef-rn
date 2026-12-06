@@ -50,6 +50,7 @@ import {
   ForkRecipeDocument,
   OpenCatalogRecipeDocument,
   GetRecipeDocument,
+  RecipeFiguresDocument,
   MarkRecipeAsCookedDocument,
   MatchRecipeIngredientsToPantryDocument,
   GetRecipeReviewsDocument,
@@ -139,6 +140,7 @@ async function openRecipe({
         read.mock,
         ...rereads.map(answer => answer.mock),
         recordMock(GetRecipeReviewsDocument, { held: true }).mock,
+        recordMock(RecipeFiguresDocument, { held: true }).mock,
         recordMock(RecipeDietaryAlertsDocument, { held: true }).mock,
         recordMock(RecipeSubstitutesDocument, { held: true }).mock,
         recordMock(RecipeMissingIngredientsDocument, { held: true }).mock,
@@ -460,7 +462,7 @@ describe('saving it', () => {
     const queued = recordMock(AddRecipeToFavoritesDocument, {
       data: { addRecipeToFavorites: null },
     });
-    await openRecipe({ readFails: true, answers: [queued] });
+    await openRecipe({ answers: [queued], awaitRead: false });
 
     fireEvent.press(screen.getByLabelText(t('recipes.favoriteA11y')));
     await act(() => Promise.resolve());

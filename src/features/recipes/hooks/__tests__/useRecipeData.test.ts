@@ -30,7 +30,10 @@ import {
   type MockFor,
 } from '#/test-utils/apolloMockProvider';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import {
+  GetRecipeDocument,
+  RecipeFiguresDocument,
+} from '#features/recipes/graphql/recipe.generated';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { UseRecipeData_HeldRecipeFragmentDoc } from '../useRecipeData.generated';
 import { useStore } from '#store';
@@ -434,24 +437,25 @@ describe('useRecipeData', () => {
         [recipeLineRow({ id: 'l1', name: 'Leek', recipeId: 'r1' })],
       );
       const { result } = renderData({ recipeId: 'r1' }, [
-        recipeMock(
-          authoredRecipe({
-            name: 'Answered name',
-            ingredientsConnection: {
-              edges: [
-                {
-                  node: {
-                    id: 'l1',
-                    name: 'Answered leek',
-                    estimatedPrice: { amount: 2.5, currencyCode: 'EUR' },
+        recordMock(RecipeFiguresDocument, {
+          data: {
+            recipe: {
+              id: 'r1',
+              ingredientsConnection: {
+                edges: [
+                  {
+                    node: {
+                      id: 'l1',
+                      estimatedPrice: { amount: 2.5, currencyCode: 'EUR' },
+                    },
                   },
-                },
-              ],
-              pageInfo: { hasNextPage: false, endCursor: null },
-              totalCount: 1,
+                ],
+                pageInfo: { hasNextPage: false, endCursor: null },
+                totalCount: 1,
+              },
             },
-          }),
-        ),
+          },
+        }).mock,
       ]);
       await drainTimers();
 

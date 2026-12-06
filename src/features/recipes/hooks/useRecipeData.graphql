@@ -1,7 +1,6 @@
-# A recipe as its screens read it online: the rows of one no held scope
-# reaches, and beside a held one what only the server works out (a line's
-# price, its amount in the reader's units). Read row first: a held recipe's
-# row and lines win.
+# A recipe no held scope reaches, as its screens read it online: its rows and
+# what only the server works out (a line's price, its amount in the reader's
+# units).
 fragment useRecipeData_recipe on Recipe {
   version
   id
@@ -14,24 +13,7 @@ fragment useRecipeData_recipe on Recipe {
       node {
         id
         ...recipeIngredient_row
-        estimatedPrice {
-          amount
-          currencyCode
-        }
-        # Viewer-scoped: the server converts to the reader's preferred system.
-        # Null when the ingredient names no unit, or no seeded unit of that
-        # system shares its dimension — the stored pair is the fallback.
-        convertedQuantity {
-          value
-          unit {
-            id
-            symbol
-            localizedSymbolForms {
-              one
-              other
-            }
-          }
-        }
+        ...useRecipeData_recipeIngredient
       }
     }
     # `hasNextPage` marks a recipe over the ingredient limit: a derived write
@@ -41,6 +23,30 @@ fragment useRecipeData_recipe on Recipe {
       endCursor
     }
     totalCount
+  }
+}
+
+# What only the server works out about a line, asked beside a held recipe's
+# lines as well as with an online one's.
+fragment useRecipeData_recipeIngredient on RecipeIngredient {
+  id
+  estimatedPrice {
+    amount
+    currencyCode
+  }
+  # Viewer-scoped: the server converts to the reader's preferred system.
+  # Null when the ingredient names no unit, or no seeded unit of that
+  # system shares its dimension — the stored pair is the fallback.
+  convertedQuantity {
+    value
+    unit {
+      id
+      symbol
+      localizedSymbolForms {
+        one
+        other
+      }
+    }
   }
 }
 

@@ -2,8 +2,8 @@
 # QUERIES
 # ============================================
 
-# A recipe online: the rows of one no held scope reaches, and what only the
-# server works out beside a held one. `$ingredientsFirst` is the server's
+# A recipe no held scope reaches, online: its rows and what only the server
+# works out. `$ingredientsFirst` is the server's
 # largest page and the most a recipe holds, so one request is the whole list.
 # No cursor: a recipe over the limit stays marked `hasNextPage`, which every
 # derived write refuses.
@@ -11,6 +11,28 @@ query GetRecipe($id: ID!, $ingredientsFirst: Int!) {
   recipe(id: $id) {
     id
     ...useRecipeData_recipe
+  }
+}
+
+# Beside a held recipe, only what the server works out about its lines: the
+# row and the lines are the device's, so they are not asked for again.
+query RecipeFigures($id: ID!, $ingredientsFirst: Int!) {
+  recipe(id: $id) {
+    id
+    version
+    ingredientsConnection(first: $ingredientsFirst) {
+      edges {
+        node {
+          id
+          ...useRecipeData_recipeIngredient
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      totalCount
+    }
   }
 }
 

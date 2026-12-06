@@ -15,7 +15,10 @@ import type {
   RecipeIngredientFields,
 } from '#entities/recipe/recipeRows.generated';
 import type { SavedRecipeRow } from '#entities/recipe/savedRecipeRows.generated';
-import { GetRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import {
+  GetRecipeDocument,
+  RecipeFiguresDocument,
+} from '#features/recipes/graphql/recipe.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useFragmentList } from '#hooks/apollo/useFragmentList';
@@ -23,15 +26,15 @@ import { extractNodes } from '#utils/connectionUtils';
 import {
   UseRecipeData_HeldRecipeFragmentDoc,
   UseRecipeData_RecipeFragmentDoc,
-  type UseRecipeData_RecipeFragment,
+  UseRecipeData_RecipeIngredientFragmentDoc,
+  type UseRecipeData_RecipeIngredientFragment,
 } from './useRecipeData.generated';
 
-type AnsweredLine = NonNullable<
-  UseRecipeData_RecipeFragment['ingredientsConnection']['edges'][number]['node']
->;
-
 /** What only the server works out for a line: none until it answers. */
-type LineFigures = Pick<AnsweredLine, 'estimatedPrice' | 'convertedQuantity'>;
+type LineFigures = Pick<
+  UseRecipeData_RecipeIngredientFragment,
+  'estimatedPrice' | 'convertedQuantity'
+>;
 
 /** A recipe's line as its screens show it: the row, with the server's figures. */
 export type DisplayIngredient = RecipeIngredientFields & LineFigures;
@@ -50,21 +53,28 @@ const NO_FIGURES: LineFigures = {
 /**
  * A recipe row first: a held recipe's row and lines win by id, one the device
  * removed is `null`, and `GetRecipe` answers one no held scope reaches. Beside
- * a held one it still brings what only the server works out. The person's
- * save is always the device's.
+ * a held one `RecipeFigures` brings only what the server works out. The
+ * person's save is always the device's.
  */
 export function useRecipeRows(recipeId: string | undefined) {
+  const held = useHeldRecipe(recipeId ?? null);
+  const onDevice = held.standing !== null;
   // One page is the whole list: a recipe holds no more ingredients than it.
+  const variables = recipeId
+    ? {
+        variables: {
+          id: recipeId,
+          ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
+        },
+      }
+    : null;
   const query = useQuery(
     GetRecipeDocument,
-    recipeId
-      ? {
-          variables: {
-            id: recipeId,
-            ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
-          },
-        }
-      : skipToken,
+    variables && !onDevice ? variables : skipToken,
+  );
+  const figuresQuery = useQuery(
+    RecipeFiguresDocument,
+    variables && onDevice ? variables : skipToken,
   );
   // `skipToken` keeps the last run's variables, data and error: a result for
   // another recipe is not this one's.
@@ -72,6 +82,13 @@ export function useRecipeRows(recipeId: string | undefined) {
   // A read again that fails keeps the last answer on screen.
   const data = usePreservedQueryData(
     current ? query.data : undefined,
+    undefined,
+    recipeId ?? '',
+  );
+  const figuresData = usePreservedQueryData(
+    recipeId && figuresQuery.variables.id === recipeId
+      ? figuresQuery.data
+      : undefined,
     undefined,
     recipeId ?? '',
   );
@@ -89,6 +106,14 @@ export function useRecipeRows(recipeId: string | undefined) {
     from: answer ?? null,
   });
   const nodes = extractNodes(answer?.ingredientsConnection);
+  const figuredNodes = onDevice
+    ? extractNodes(figuresData?.recipe?.ingredientsConnection)
+    : nodes;
+  const lineFigures = useFragmentList({
+    fragment: UseRecipeData_RecipeIngredientFragmentDoc,
+    fragmentName: 'useRecipeData_recipeIngredient',
+    from: figuredNodes,
+  });
   const answeredLines = useFragmentList({
     fragment: RecipeIngredient_RowFragmentDoc,
     fragmentName: 'recipeIngredient_row',
@@ -102,19 +127,18 @@ export function useRecipeRows(recipeId: string | undefined) {
     from: recipeId ? { __typename: 'Recipe', id: recipeId } : null,
   });
 
-  const held = useHeldRecipe(recipeId ?? null);
   const savedDetails: RecipeSavedDetails = useSaveOf(recipeId ?? null);
-  const onDevice = held.standing !== null;
   const online: RecipeFields | undefined = answeredRow.complete
     ? answeredRow.data
     : undefined;
   const recipe = rowFirst<RecipeFields>(held.standing, online);
-  const figures = new Map(
-    nodes.map(({ id, estimatedPrice, convertedQuantity }) => [
-      id,
-      { estimatedPrice, convertedQuantity },
-    ]),
-  );
+  const figures = new Map<string, LineFigures>();
+  figuredNodes.forEach(({ id }, index) => {
+    const line = lineFigures[index];
+    if (!line) return;
+    const { estimatedPrice, convertedQuantity } = line;
+    figures.set(id, { estimatedPrice, convertedQuantity });
+  });
   const rowLines: readonly RecipeIngredientFields[] = onDevice
     ? held.lines
     : answeredLines.flatMap(line => line ?? []);
@@ -146,10 +170,14 @@ export function useRecipeRows(recipeId: string | undefined) {
       if (!recipeId) return false;
       if (onDevice) {
         feedEngine.refresh(SyncScopeKind.Recipe, recipeId);
-        await feedEngine.whenSettled();
+        await Promise.all([
+          feedEngine.whenSettled(),
+          figuresQuery.refetch().catch(() => null),
+        ]);
+        return true;
       }
       const read = await query.refetch().catch(() => null);
-      return onDevice || (!!read && !read.error);
+      return !!read && !read.error;
     },
   };
 }
