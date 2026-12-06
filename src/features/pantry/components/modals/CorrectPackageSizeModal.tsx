@@ -13,7 +13,10 @@ import {
 import { commonStyles } from '#styles/commonStyles';
 import { Text } from '#components/atoms/Text';
 import { UnitType } from '#graphql/generated/schemaTypes';
-import { useBatchRow, useStackRow } from '../useStackRow';
+import {
+  usePantryItem,
+  usePantryItemBatch,
+} from '#entities/pantryItem/pantryItemData';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { formatNetWeightDisplay, unitLabel } from '#utils/formatQuantity';
 import { Sheet } from '#components/templates/Sheet';
@@ -48,8 +51,8 @@ interface CorrectPackageSizeModalProps {
 export const CorrectPackageSizeModal: React.FC<
   CorrectPackageSizeModalProps
 > = ({ visible, pantryItemId, batchId, onClose, onConfirm }) => {
-  const heldItem = useStackRow(pantryItemId);
-  const heldBatch = useBatchRow(batchId);
+  const heldItem = usePantryItem(pantryItemId);
+  const heldBatch = usePantryItemBatch(batchId);
   // Shown once the stack and batch are read, so each opening seeds its form
   // once: a cache update to the batch while it is open keeps what was typed.
   const presented = visible && !!batchId && !!heldItem && !!heldBatch;
@@ -83,8 +86,8 @@ const CorrectPackageSizeForm: React.FC<
   }
 > = ({ pantryItemId, batchId, onClose, onConfirm }) => {
   const { t } = useTranslation();
-  const pantryItem = useStackRow(pantryItemId);
-  const batch = useBatchRow(batchId);
+  const pantryItem = usePantryItem(pantryItemId);
+  const batch = usePantryItemBatch(batchId);
   const readingSystem = useReadingSystem();
   const netWeightUnitId = pantryItem?.netWeightUnit?.id;
   const sizeReading = currentReading(

@@ -2,8 +2,7 @@ import React from 'react';
 import { useTranslation } from '#i18n';
 import type { StaticScreenProps } from '@react-navigation/native';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
-import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
-import { BatchStatus } from '#graphql/generated/schemaTypes';
+import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import { usePantryBatchHistory } from '#features/pantry/hooks/usePantryBatchHistory';
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
 import { Text } from '#components/atoms/Text';
@@ -15,11 +14,11 @@ import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermission
 import { HeldDataGate } from '#components/templates/HeldDataGate';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 
-const keyExtractor = (item: PantryItemBatchRow) => item.id;
+const keyExtractor = (item: PantryItemBatch) => item.id;
 // Every batch is held on the device: there is no next page, and no read to retry.
 const nothingToAsk = () => undefined;
-const getItemType = (item: PantryItemBatchRow) =>
-  item.status === BatchStatus.Active ? 'active' : 'inactive';
+const getItemType = (item: PantryItemBatch) =>
+  item.status === 'ACTIVE' ? 'active' : 'inactive';
 
 type RouteParams = {
   pantryItemId: string;
@@ -37,7 +36,7 @@ const PantryBatchHistoryScreenContent: React.FC<
   const permissions = usePantryPermissions();
   const { batches, activeCount } = usePantryBatchHistory(pantryItemId);
 
-  const renderItem = ({ item }: ListRenderItemInfo<PantryItemBatchRow>) => (
+  const renderItem = ({ item }: ListRenderItemInfo<PantryItemBatch>) => (
     <BatchListItem
       batch={item}
       onOpen={permissions.canEditItems ? openBatch : undefined}

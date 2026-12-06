@@ -1,6 +1,6 @@
-import { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 
-type UnitShape = { __typename?: 'Unit'; id: string; symbol: string };
+type UnitShape = { id: string; symbol: string };
 
 /** What says whether a unit is a count multiple of another (a dozen of pieces). */
 export interface CountUnitShape {
@@ -42,7 +42,7 @@ export function countFactorOver(
   baseUnitId: string | undefined,
 ): number | null {
   return baseUnitId !== undefined &&
-    unit.type === UnitType.Count &&
+    unit.type === 'COUNT' &&
     unit.hasStandardCountFactor &&
     unit.baseUnitId === baseUnitId &&
     unit.conversionFactor > 1
@@ -202,8 +202,7 @@ export function amountLeftOf<Shown, Inside>({
 }: AmountLeftSource<Shown, Inside>):
   | { quantity: number; unit: Shown }
   | { quantity: number; unit: Inside } {
-  const isMeasure =
-    trackingType === UnitType.Weight || trackingType === UnitType.Volume;
+  const isMeasure = trackingType === 'WEIGHT' || trackingType === 'VOLUME';
   const partUsed =
     wholeWithin(held, WHOLE_WINDOW) === null ||
     (fullPackages != null && held > fullPackages + WHOLE_WINDOW);

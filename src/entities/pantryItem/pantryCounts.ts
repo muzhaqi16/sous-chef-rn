@@ -4,7 +4,7 @@ import {
   type StorageType,
 } from '#graphql/generated/schemaTypes';
 import { addDaysToKey } from '#utils/dateUtils';
-import { isLowOnStock } from './stockDisplay';
+import { isLowOnStock } from './domain/stockDisplay';
 
 // A pantry's counts as the API counts them (`PantryItemAggregationRepository`,
 // `pantryStatsBatch`), derived on the device from the stacks it holds: the API

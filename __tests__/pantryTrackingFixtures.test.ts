@@ -1,7 +1,7 @@
 import {
   amountLeftOf,
   fullPackagesAfter,
-} from '#entities/pantryItem/stockDisplay';
+} from '#entities/pantryItem/domain/stockDisplay';
 import {
   pantryTrackingContext as context,
   pantryTrackingExamples as examples,

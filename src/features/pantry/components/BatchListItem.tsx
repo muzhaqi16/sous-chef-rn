@@ -6,14 +6,16 @@ import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
 import { View } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
-import { BatchStatus, UnitType } from '#graphql/generated/schemaTypes';
-import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
-import { useBatchRow, useStackRow } from './useStackRow';
+import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
+import {
+  usePantryItem,
+  usePantryItemBatch,
+} from '#entities/pantryItem/pantryItemData';
 import {
   formatQuantityForDisplay,
   formatQuantityWithUnit,
 } from '#utils/formatQuantity';
-import { shownStock } from '#entities/pantryItem/stockDisplay';
+import { shownStock } from '#entities/pantryItem/domain/stockDisplay';
 import { currentReading, formatReading } from '#domain/measure';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
@@ -24,7 +26,7 @@ import { useToday } from '#hooks/app/useToday';
 import { pantryTestIDs } from '../testIDs';
 
 interface BatchListItemProps {
-  batch: PantryItemBatchRow;
+  batch: PantryItemBatch;
   /** A use taken from this batch alone, not the stack's usual order. */
   onUse?: (batchId: string) => void;
   onOpen?: (batchId: string) => void;
@@ -56,18 +58,17 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
   const money = useMoney();
   const readingSystem = useReadingSystem();
   const showsCost = useBudgetAndPricesEnabled();
-  // The batch's own row, so an open or a waste re-renders this cell alone;
-  // the prop stands in while the row is not held whole.
-  const batch = useBatchRow(batchSource.id) ?? batchSource;
+  // The batch as the device holds it, so an open or a waste re-renders this
+  // cell alone; the prop stands in until the device holds it whole.
+  const batch = usePantryItemBatch(batchSource.id) ?? batchSource;
   // A batch reads as its stack does: "1 doz" when that is whole or a common
   // fraction of the dozen the stack is shown in, else its own unit.
-  const stack = useStackRow(batch.pantryItemId);
+  const stack = usePantryItem(batch.pantryItemId);
   const shown = stack
     ? shownStock(batch.quantity, stack.unit, stack.displayUnit)
     : null;
   const netWeightUnit = stack?.netWeightUnit ?? null;
-  const holdsContents =
-    batch.netWeight != null || stack?.unit.type === UnitType.Count;
+  const holdsContents = batch.netWeight != null || stack?.unit.type === 'COUNT';
 
   // In the user's unit system while the reading still describes the stored
   // size; after a local correction, as stored until the server answers.
@@ -83,7 +84,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
     : null;
 
   const expiry = readExpiry(batch.expiresOn, batch.expiryKind, today);
-  const isActive = batch.status === BatchStatus.Active;
+  const isActive = batch.status === 'ACTIVE';
 
   return (
     <View style={styles.container}>
@@ -97,10 +98,10 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
               {t('pantryItemDetail.batch.opened')}
             </Badge>
           )}
-          {batch.status === BatchStatus.Wasted && (
+          {batch.status === 'WASTED' && (
             <Badge variant="danger">{t('pantryItemDetail.batch.wasted')}</Badge>
           )}
-          {batch.status === BatchStatus.Depleted && (
+          {batch.status === 'DEPLETED' && (
             <Badge>{t('pantryItemDetail.batch.depleted')}</Badge>
           )}
         </View>
@@ -147,7 +148,7 @@ const BatchListItemComponent: React.FC<BatchListItemProps> = ({
             {/* `depletedAt` is when the batch reached zero, whichever way —
                 so the label follows the STATUS. */}
             {t(
-              batch.status === BatchStatus.Wasted
+              batch.status === 'WASTED'
                 ? 'pantryItemDetail.batch.wastedOn'
                 : 'pantryItemDetail.batch.depletedOn',
               { date: formatDate(batch.depletedAt) },

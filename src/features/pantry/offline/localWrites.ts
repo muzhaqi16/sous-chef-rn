@@ -72,7 +72,7 @@ import {
 } from '#entities/pantryItem/stockRows';
 import { completeLocalStack } from '#entities/pantryItem/localStackRow';
 import { heldStorageLocation } from '#entities/storageLocation/localStorageLocation';
-import { isLowOnStock } from '#entities/pantryItem/stockDisplay';
+import { isLowOnStock } from '#entities/pantryItem/domain/stockDisplay';
 import { entityFieldsMutator } from '#replica/entityFieldsMutator';
 import { columnFieldsOf } from '#replica/rowTables';
 import type { RowEdit, RowMutator, RowRead } from '#replica/rowWrites';

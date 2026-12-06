@@ -3,8 +3,7 @@ import { useTranslation } from '#i18n';
 import { View } from 'react-native';
 import { TextLink } from '#components/atoms/TextLink';
 import { StyleSheet } from 'react-native-unistyles';
-import type { PantryItemBatchRow } from '#entities/pantryItem/pantryRows.generated';
-import { BatchStatus } from '#graphql/generated/schemaTypes';
+import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import { compareExpiry } from '#domain/expiry';
 import { BatchListItem } from './BatchListItem';
 import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpenPantryItemBatch';
@@ -20,7 +19,7 @@ interface BatchSectionProps {
    * inactive are already present. `BatchListItem` runs its own `useFragment`
    * for reactive per-row updates.
    */
-  batches: ReadonlyArray<PantryItemBatchRow>;
+  batches: ReadonlyArray<PantryItemBatch>;
   /** Every batch, including pages this screen did not fetch. */
   totalCount?: number;
   onViewAll: () => void;
@@ -46,7 +45,7 @@ export const BatchSection: React.FC<BatchSectionProps> = ({
 
   // Sort active batches by expiration (FIFO order) — earliest first
   const activeBatches = batches
-    .filter(b => b.status === BatchStatus.Active)
+    .filter(b => b.status === 'ACTIVE')
     .sort(
       (a, b) =>
         compareExpiry(a.expiresOn, b.expiresOn) ||

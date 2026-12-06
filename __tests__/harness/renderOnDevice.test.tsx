@@ -11,13 +11,13 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { useBatchRow } from '#features/pantry/components/useStackRow';
+import { usePantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { OpenPantryItemBatchDocument } from '#features/pantry/graphql/pantry.generated';
 import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpenPantryItemBatch';
 
 /** Stands in for a component: a held batch, and the write that opens it. */
 function OpenBatch({ id }: { id: string }) {
-  const batch = useBatchRow(id);
+  const batch = usePantryItemBatch(id);
   const { openBatch } = useOpenPantryItemBatch();
   if (!batch) return null;
   return (

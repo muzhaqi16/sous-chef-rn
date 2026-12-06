@@ -25,7 +25,7 @@ import {
   amountLeftOf,
   fullPackagesAfter,
   shownStock,
-} from '#entities/pantryItem/stockDisplay';
+} from '#entities/pantryItem/domain/stockDisplay';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { scopedToBatch } from '#features/pantry/utils/scopedToBatch';
 import { shownParts } from '#features/pantry/utils/judgeDeduction';

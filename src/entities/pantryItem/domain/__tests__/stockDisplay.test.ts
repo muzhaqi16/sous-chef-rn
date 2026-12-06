@@ -8,7 +8,7 @@ import {
   type DisplayUnitShape,
   heldAfterDraw,
   packagesStarted,
-} from '#entities/pantryItem/stockDisplay';
+} from '../stockDisplay';
 
 const PIECE = { id: 'pc', symbol: 'pc' };
 const DOZEN: DisplayUnitShape = {

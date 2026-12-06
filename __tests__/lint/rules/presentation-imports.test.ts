@@ -53,7 +53,7 @@ testRule('presentation-imports', {
       errors: ['generated'],
     },
     {
-      code: "import { shownStock } from '#entities/pantryItem/stockDisplay';",
+      code: "import { heldStack } from '#entities/pantryItem/stockRows';",
       errors: ['dataLayer'],
     },
     {

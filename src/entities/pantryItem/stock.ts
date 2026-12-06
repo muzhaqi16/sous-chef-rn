@@ -1,5 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
-import { countFactorOver, inCountedUnit } from './stockDisplay';
+import { countFactorOver, inCountedUnit } from './domain/stockDisplay';
 import { heldRow } from '#replica/useRow';
 import { PANTRY_ITEM_TABLE } from './pantryRows.generated';
 import { InTrackingUnit_EnteredUnitFragmentDoc } from './stock.generated';

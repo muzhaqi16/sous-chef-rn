@@ -283,7 +283,7 @@ row in `src/entities/<entity>/`, so every add surface builds the same row:
   — the nested record a pending edit names: as held, else complete enough that no row reads a hole.
 
 **A pantry use moves the amount a person reads.** `amountLeft` is the server's, and `amountLeftOf`
-(`src/entities/pantryItem/stockDisplay.ts`) is the client's copy of its rule for the moments before an answer, so
+(`src/entities/pantryItem/domain/stockDisplay.ts`) is the client's copy of its rule for the moments before an answer, so
 `heldStockFields` (`src/entities/pantryItem/stockRows.ts`) writes it beside `displayAmount` and a screen never
 computes one. A use goes in by
 same-unit subtraction: the tracking unit, a dozen of it, the portion unit, or the net-weight unit on a

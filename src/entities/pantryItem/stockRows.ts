@@ -12,7 +12,7 @@ import {
   isLowOnStock,
   packagesStarted,
   shownStock,
-} from './stockDisplay';
+} from './domain/stockDisplay';
 
 // A stack's figures as a write moves them on its row, by the server's
 // `stockDisplay` rules, until the server's own row replaces them.

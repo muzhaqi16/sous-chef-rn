@@ -1355,16 +1355,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/BatchListItem.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 3
-    }
-  },
-  "src/features/pantry/components/BatchSection.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 2
-    }
-  },
   "src/features/pantry/components/PantryDetailInfo.tsx": {
     "sous-chef/presentation-imports": {
       "count": 2
@@ -1576,7 +1566,7 @@
   },
   "src/features/pantry/components/modals/PantryActionModal.tsx": {
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/pantry/components/modals/RecordWastePantryItemModal.tsx": {
@@ -1586,7 +1576,7 @@
   },
   "src/features/pantry/components/modals/RestockPantryItemModal.tsx": {
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/pantry/components/modals/__tests__/AdjustQuantityModal.test.tsx": {
@@ -1878,11 +1868,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/hooks/usePantryBatchHistory.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/usePantryItemActions.ts": {
     "sous-chef/view-model-imports": {
       "count": 2
@@ -1929,11 +1914,6 @@
   "src/features/pantry/screens/FilteredPantryItems.tsx": {
     "sous-chef/presentation-imports": {
       "count": 3
-    }
-  },
-  "src/features/pantry/screens/PantryBatchHistoryScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 2
     }
   },
   "src/features/pantry/screens/PantryItemDetail.tsx": {
