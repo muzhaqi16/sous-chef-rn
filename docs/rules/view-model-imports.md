@@ -1,0 +1,21 @@
+# `sous-chef/view-model-imports`
+
+A hook reads held rows through a data module, never the replica, Drizzle or a row type.
+
+## Reports
+
+- A hook reads held rows through its entity's data module (`src/entities/<entity>/<entity>Data.ts`) or its feature's `offline/`, which return the app's types; never the replica, Drizzle or a row type.
+
+## Use instead
+
+The entity's data module (`usePantryItem(id)`), which reads the replica and maps the row to the domain type.
+
+## Why
+
+A hook is a view model: it combines reads and actions for a screen. When it queries storage itself, a storage change edits every hook. Apollo stays allowed here for an online-only read until that read moves to the data layer (`docs/architecture.md` § Dependency rule). Its own rule ID rather than a `no-restricted-imports` or boundaries entry: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+
+## Exempt
+
+Enabled for production hooks: a feature's `hooks/`, `src/hooks/` except `src/hooks/data/`, and a `use*.ts` beside a component. Findings older than the rule are in `eslint-suppressions.json`.
+
+Source: [`eslint/plugin/rules/view-model-imports.js`](../../eslint/plugin/rules/view-model-imports.js) · spec: [`__tests__/lint/rules/view-model-imports.test.ts`](../../__tests__/lint/rules/view-model-imports.test.ts)

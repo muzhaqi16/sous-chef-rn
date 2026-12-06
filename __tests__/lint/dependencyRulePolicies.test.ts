@@ -19,6 +19,7 @@ const DOMAIN = 'sous-chef/domain-imports';
 const COMPONENT_FILE = 'src/features/pantry/components/BatchListItem.tsx';
 const HOOK_BESIDE_COMPONENT = 'src/features/pantry/components/useStackRow.ts';
 const PRESENTATION = 'sous-chef/presentation-imports';
+const VIEW_MODEL = 'sous-chef/view-model-imports';
 
 const CASES: Case[] = [
   {
@@ -89,6 +90,41 @@ const CASES: Case[] = [
     filePath: HOOK_BESIDE_COMPONENT,
     code: "import { useRow as x } from '#replica/useRow';\nexport const y: unknown = x;\n",
     rule: PRESENTATION,
+    blocked: false,
+  },
+  {
+    label: 'the replica, from a hook beside a component',
+    filePath: HOOK_BESIDE_COMPONENT,
+    code: "import { useRow as x } from '#replica/useRow';\nexport const y: unknown = x;\n",
+    rule: VIEW_MODEL,
+    blocked: true,
+  },
+  {
+    label: 'Drizzle, from a feature hook',
+    filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
+    code: "import { eq as x } from 'drizzle-orm';\nexport const y: unknown = x;\n",
+    rule: VIEW_MODEL,
+    blocked: true,
+  },
+  {
+    label: 'a row type, from a kit hook',
+    filePath: 'src/hooks/ui/tutorialSession.ts',
+    code: "import type { PantryItemRow as X } from '#entities/pantryItem/pantryRows.generated';\nexport type Y = X;\n",
+    rule: VIEW_MODEL,
+    blocked: true,
+  },
+  {
+    label: 'the replica, from a data hook (the data layer)',
+    filePath: 'src/hooks/data/useReplicaState.ts',
+    code: "import { useRow as x } from '#replica/useRow';\nexport const y: unknown = x;\n",
+    rule: VIEW_MODEL,
+    blocked: false,
+  },
+  {
+    label: 'a write, from a feature hook',
+    filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
+    code: "import { useLocalWrite as x } from '#apollo/pendingWrites/useLocalWrite';\nexport const y: unknown = x;\n",
+    rule: VIEW_MODEL,
     blocked: false,
   },
 ];

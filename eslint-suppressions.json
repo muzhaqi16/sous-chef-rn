@@ -149,6 +149,36 @@
       "count": 1
     }
   },
+  "src/features/catalog/hooks/useCreateStore.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/catalog/hooks/useListedStoreIds.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 6
+    }
+  },
+  "src/features/catalog/hooks/useNotSuggested.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 8
+    }
+  },
+  "src/features/catalog/hooks/useSuggestionDismissal.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/catalog/hooks/useUsualStoreWrites.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/catalog/hooks/useUsualStores.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
   "src/features/catalog/screens/StorageLocationsScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -284,6 +314,46 @@
       "count": 1
     }
   },
+  "src/features/home/components/useMemberRow.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/home/hooks/useDefaultHome.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/hooks/useHomeMembers.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/hooks/useHomeMembership.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 4
+    }
+  },
+  "src/features/home/hooks/useHomeMutations.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 3
+    }
+  },
+  "src/features/home/hooks/useHomeSelection.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/hooks/useJoinHomeByCode.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/home/hooks/useViewerMembership.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 6
+    }
+  },
   "src/features/home/screens/HomeDetailScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -399,6 +469,51 @@
       "count": 1
     }
   },
+  "src/features/mealPlan/components/useGeneratedListNames.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/mealPlan/hooks/useDailyMeals.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/mealPlan/hooks/useGenerateShoppingList.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/mealPlan/hooks/useHomeHasPlannedMeal.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 6
+    }
+  },
+  "src/features/mealPlan/hooks/useMealPlanFigures.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/mealPlan/hooks/useMealPlans.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/mealPlan/hooks/useMealTemplate.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/mealPlan/hooks/useMealTemplates.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/mealPlan/hooks/usePlannedRecipe.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
   "src/features/mealPlan/screens/CreateMealPlanScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 2
@@ -424,6 +539,11 @@
       "count": 1
     }
   },
+  "src/features/mealPlan/screens/useMealPlanSelectorConfig.tsx": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
   "src/features/mealPlan/ui/MealPlanItemCard.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -442,6 +562,26 @@
   "src/features/notifications/components/notificationIcon.ts": {
     "sous-chef/presentation-imports": {
       "count": 1
+    }
+  },
+  "src/features/notifications/hooks/useNotificationDetail.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 6
+    }
+  },
+  "src/features/notifications/hooks/useNotificationHistory.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 6
+    }
+  },
+  "src/features/notifications/hooks/useNotificationSync.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/notifications/hooks/useUnreadNotificationCount.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 7
     }
   },
   "src/features/notifications/screens/NotificationListScreen.tsx": {
@@ -554,6 +694,11 @@
       "count": 1
     }
   },
+  "src/features/pantry/components/form/usePantryItemFormSubmit.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
   "src/features/pantry/components/modals/AddToPantrySheet/AddDetailsSheet.tsx": {
     "sous-chef/presentation-imports": {
       "count": 2
@@ -624,6 +769,11 @@
       "count": 1
     }
   },
+  "src/features/pantry/components/modals/usePantryActionItem.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
   "src/features/pantry/components/modals/wasteFormConfig.ts": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -639,9 +789,74 @@
       "count": 1
     }
   },
+  "src/features/pantry/components/useStackRow.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
   "src/features/pantry/context/PantryModalsContext.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
+    }
+  },
+  "src/features/pantry/hooks/mutations/useAddToPantry.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/pantry/hooks/mutations/useCorrectPackageSize.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/pantry/hooks/mutations/useUpdatePantryItem.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/pantry/hooks/mutations/useUpdatePantryItemQuantity.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 3
+    }
+  },
+  "src/features/pantry/hooks/useCurrentPantry.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/pantry/hooks/useHeldStacks.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 6
+    }
+  },
+  "src/features/pantry/hooks/useOperationUnits.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/pantry/hooks/usePantryBatchHistory.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/pantry/hooks/usePantryItemActions.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/pantry/hooks/usePantryItemSelection.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/pantry/hooks/usePantryItemSuggestions.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/pantry/hooks/useStockCheck.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 3
     }
   },
   "src/features/pantry/screens/FilteredPantryItems.tsx": {
@@ -662,6 +877,11 @@
   "src/features/pantry/screens/pantryItemHeaderActions.ts": {
     "sous-chef/presentation-imports": {
       "count": 1
+    }
+  },
+  "src/features/pantry/screens/usePantryItemDetailData.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
     }
   },
   "src/features/pantry/ui/PackageContentsFields.tsx": {
@@ -692,6 +912,21 @@
   "src/features/profile/components/profileFieldFormConfig.ts": {
     "sous-chef/presentation-imports": {
       "count": 1
+    }
+  },
+  "src/features/profile/hooks/useBrandLists.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 6
+    }
+  },
+  "src/features/profile/hooks/useDietaryProfile.tsx": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/profile/hooks/useScreenedAnswersFollowServer.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 7
     }
   },
   "src/features/profile/screens/AppSettingsScreen.tsx": {
@@ -809,6 +1044,46 @@
       "count": 1
     }
   },
+  "src/features/recipes/hooks/useRecipeData.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/recipes/hooks/useRecipeFavoriteState.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/recipes/hooks/useRecipeFormWrites.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/recipes/hooks/useRecipeIngredientMatching.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 3
+    }
+  },
+  "src/features/recipes/hooks/useRecipeReviews.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/recipes/hooks/useRecipeRows.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/recipes/hooks/useRecipeSearch.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/recipes/hooks/useServerRecipeSuggestions.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 3
+    }
+  },
   "src/features/recipes/screens/MyRecipes.tsx": {
     "sous-chef/presentation-imports": {
       "count": 2
@@ -824,6 +1099,16 @@
       "count": 2
     }
   },
+  "src/features/recipes/screens/useRecipeManagement.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/recipes/screens/useSavedRecipes.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
   "src/features/recipes/ui/CuisineChips.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -831,6 +1116,11 @@
   },
   "src/features/recipes/ui/RecommendedRecipeList.tsx": {
     "sous-chef/presentation-imports": {
+      "count": 1
+    }
+  },
+  "src/features/recipes/ui/useRecommendedRecipes.ts": {
+    "sous-chef/view-model-imports": {
       "count": 1
     }
   },
@@ -921,6 +1211,56 @@
   },
   "src/features/shoppingList/context/ShoppingListModalsContext.tsx": {
     "sous-chef/presentation-imports": {
+      "count": 1
+    }
+  },
+  "src/features/shoppingList/hooks/mutations/useRecurringShoppingList.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/shoppingList/hooks/mutations/useShoppingListBudget.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/shoppingList/hooks/mutations/useUpdateShoppingList.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/shoppingList/hooks/useJoinShoppingListByShareCode.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/shoppingList/hooks/useListAsksPrice.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/shoppingList/hooks/useListCostToGo.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 6
+    }
+  },
+  "src/features/shoppingList/hooks/useListCurrency.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/shoppingList/hooks/useListSavings.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 2
+    }
+  },
+  "src/features/shoppingList/hooks/usePaginatedShoppingItems.ts": {
+    "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/shoppingList/hooks/useShoppingListItemForm.ts": {
+    "sous-chef/view-model-imports": {
       "count": 1
     }
   },

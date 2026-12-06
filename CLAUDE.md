@@ -80,8 +80,8 @@ end state and when its larger pieces start: `docs/architecture.md`
   (`sous-chef/presentation-imports`).
 - **A hook is a view model** (`hooks/`, or a `use*.ts` beside its component): it
   reads through an entity's data module (`src/entities/<entity>/<entity>Data.ts`,
-  or its feature's `offline/`), never the replica, Drizzle or a row type, and
-  returns the app's values.
+  or its feature's `offline/`), never the replica, Drizzle or a row type
+  (`sous-chef/view-model-imports`), and returns the app's values.
 - **A type the UI reads is the app's**, written in a feature's or entity's
   `domain/` (`src/domain/` when 2+ features share it) under the app's name,
   matching the API's only where the two coincide. Generated GraphQL and row

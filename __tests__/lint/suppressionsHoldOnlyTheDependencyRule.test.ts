@@ -10,6 +10,7 @@ import * as path from 'node:path';
 const DEPENDENCY_RULES = [
   'sous-chef/domain-imports',
   'sous-chef/presentation-imports',
+  'sous-chef/view-model-imports',
 ];
 
 const suppressions = JSON.parse(

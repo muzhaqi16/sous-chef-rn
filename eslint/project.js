@@ -183,6 +183,11 @@ const VIEW_MODELS_BESIDE_UI = [
   'src/components/**/use*.{ts,tsx}',
   'src/screens/**/use*.{ts,tsx}',
 ];
+const VIEW_MODEL_FILES = [
+  'src/features/*/hooks/**/*.{ts,tsx}',
+  'src/hooks/**/*.{ts,tsx}',
+  ...VIEW_MODELS_BESIDE_UI,
+];
 
 const overrides = [
   {
@@ -982,6 +987,11 @@ const overrides = [
     files: PRESENTATION_FILES,
     ignores: [...TEST_FILES, ...VIEW_MODELS_BESIDE_UI],
     rules: { 'sous-chef/presentation-imports': 'error' },
+  },
+  {
+    files: VIEW_MODEL_FILES,
+    ignores: [...TEST_FILES, 'src/hooks/data/**'],
+    rules: { 'sous-chef/view-model-imports': 'error' },
   },
 ];
 
