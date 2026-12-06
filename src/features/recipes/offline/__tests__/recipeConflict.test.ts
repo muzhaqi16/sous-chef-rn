@@ -110,9 +110,13 @@ function serverAnswers(...answers: RecordedMock[]): ApolloClient {
   return client;
 }
 
-/** An edit of the notes, made offline at version 3 and queued. */
-function queueEdit(client: ApolloClient, id: string): void {
-  const recipe = { id: RECIPE_ID, version: 3, notes: 'my notes' };
+/** An edit made offline at version 3 and queued: the notes, unless stated. */
+function queueEdit(
+  client: ApolloClient,
+  id: string,
+  edit: { name?: string; notes?: string } = { notes: 'my notes' },
+): void {
+  const recipe = { id: RECIPE_ID, version: 3, ...edit };
   const variables = {
     input: recipe,
     ingredientsFirst: RECIPE_INGREDIENTS_PAGE_SIZE,
@@ -224,5 +228,26 @@ describe('a stale recipe edit', () => {
 
     expect(queueStore.getRefused().map(({ id }) => id)).toEqual([EDIT]);
     expect(heldRecipe(RECIPE_ID)).toMatchObject({ notes: 'their notes' });
+  });
+
+  it('is kept for the person when the device took a change after the form read the recipe', async () => {
+    const resent = accepted(5, { name: 'Soup', notes: 'my notes' });
+    const client = serverAnswers(
+      stale(),
+      serverRow({ version: 4, name: 'Leek soup' }),
+      resent,
+    );
+    landRecipes([{ ...HELD, version: 4, name: 'Leek soup' }]);
+    // The form read version 3 and sends all of it: the name it showed, and the new notes.
+    queueEdit(client, EDIT, { name: 'Soup', notes: 'my notes' });
+
+    await drain();
+
+    expect(resent.fired).toEqual([]);
+    expect(queueStore.getRefused().map(({ id }) => id)).toEqual([EDIT]);
+    expect(heldRecipe(RECIPE_ID)).toMatchObject({
+      version: 4,
+      name: 'Leek soup',
+    });
   });
 });

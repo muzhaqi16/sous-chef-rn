@@ -568,11 +568,15 @@ function editPatch(
 const updateRecipeRows: RowMutator<UpdateRecipeInputs> = {
   captures: ['patch'],
   // What the person saw and changed: a stale edit is compared with them (`conflictOutcome`).
+  // A row past the version the form read is not what they saw, so it is no baseline,
+  // and every field the server changed then clashes.
   capture: (read, _variables, { given: { recipe } }) => {
     const held = recipe ? read.read(RECIPE_TABLE, recipe.id) : null;
-    return held && recipe
-      ? { patch: editPatch(held, recipe), baseline: { ...held } }
-      : {};
+    if (!held || !recipe) return {};
+    const patch = editPatch(held, recipe);
+    return held.version === recipe.version
+      ? { patch, baseline: { ...held } }
+      : { patch };
   },
   apply: (edit, { id: writeId, inputs: { recipe: input } }) => {
     const held = input ? edit.read(RECIPE_TABLE, input.id) : null;
