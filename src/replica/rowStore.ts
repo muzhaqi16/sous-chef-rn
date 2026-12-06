@@ -238,15 +238,16 @@ export class RowStore {
     return this.connection.runRaw(sql, params);
   }
 
-  /** How many bytes the database takes: its pages, at their size. */
+  /**
+   * How many bytes the database takes: its pages, at their size. SQLCipher
+   * answers the page size as text (`PRAGMA page_size` even as
+   * `cipher_page_size`), so SQL multiplies, which reads both.
+   */
   bytes(): number {
-    const [count] = this.read('PRAGMA page_count');
-    const [size] = this.read('PRAGMA page_size');
-    const pages = count?.page_count;
-    const pageSize = size?.page_size;
-    return typeof pages === 'number' && typeof pageSize === 'number'
-      ? pages * pageSize
-      : 0;
+    const [size] = this.read(
+      'SELECT pages.page_count * sizes.page_size AS bytes FROM pragma_page_count() AS pages, pragma_page_size() AS sizes',
+    );
+    return typeof size?.bytes === 'number' ? size.bytes : 0;
   }
 
   /**
