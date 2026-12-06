@@ -27,21 +27,26 @@ writable while offline, and consistent across everyone in a shared home.
 
 That goal drives most of the architectural choices below.
 
+Each scope the device holds is rows in the local replica, which the feed keeps
+in step with the server and every write lands on first; Apollo carries requests
+and caches only what is read online (`docs/data-tiers-decision.md`). The domain,
+the app's own types and pure rules, sits beside this stack: everything above
+imports it, and it imports nothing below (§ Dependency rule).
+
 ```
 ┌─────────────────────────────────────────────────────────┐
 │  Screens & components  (features/, screens/)            │
 ├─────────────────────────────────────────────────────────┤
-│  Hooks — the seam between UI and data                   │
-│    feature hooks · shared hooks · store hooks           │
-├───────────────────────────┬─────────────────────────────┤
-│  Apollo Client 4          │  Zustand                    │
-│  server state             │  device & UI state          │
-│  ├ normalized cache       │  ├ selections               │
-│  ├ data masking           │  ├ preferences              │
-│  ├ offline queue          │  ├ auth session             │
-│  └ subscriptions          │  └ network status           │
-├───────────────────────────┴─────────────────────────────┤
-│  MMKV (persistence) · Keychain (secrets)                │
+│  Hooks — view models: the app's values and callbacks    │
+├────────────────────────────┬────────────────────────────┤
+│  Data layer                │  Zustand                   │
+│  ├ replica: the device's   │  device & UI state         │
+│  │  rows (SQLite, Drizzle) │  ├ selections              │
+│  ├ feed + offline queue    │  ├ preferences             │
+│  └ Apollo: transport and   │  ├ auth session            │
+│     online-only cache      │  └ network status          │
+├────────────────────────────┴────────────────────────────┤
+│  SQLite · MMKV (persistence) · Keychain (secrets)       │
 ├─────────────────────────────────────────────────────────┤
 │  GraphQL API  (HTTP + WebSocket)                        │
 └─────────────────────────────────────────────────────────┘

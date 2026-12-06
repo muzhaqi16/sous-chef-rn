@@ -26,10 +26,11 @@ used, which CI re-runs on every upgrade.
 
 ## The data layer stays out of what renders
 
-A screen, sheet or list cell gets its data from a hook in its feature's `hooks/`,
-or from one beside it when the query is that UI's own: a display query spreads
-the fragments its screen's components own, so the query and the hook that runs
-it live with that screen (`COLOCATED_DATA_HOOKS` in `eslint/boundaries.js`).
+A screen, sheet or list cell gets its data from a hook, a view model
+(`docs/architecture.md` § Dependency rule), in its feature's `hooks/`, or from
+one beside it when the query is that UI's own: a display query spreads the
+fragments of the hooks it feeds, so the query and the hook that runs it live
+with that screen (`COLOCATED_DATA_HOOKS` in `eslint/boundaries.js`).
 What renders does not import `#apollo/*` or `@apollo/client`'s operation hooks,
 hold the client, or write the cache; an `import/no-restricted-paths` zone in
 `eslint/` bans the `src/apollo/**` import everywhere but those hooks, which the
@@ -44,21 +45,23 @@ Apollo's own result generic. `sous-chef/hook-returns-no-library-type` resolves
 every feature hook's return type through the checker and fails on a library
 type in it or one property down.
 
-`useFragment` and the masking types stay allowed in a cell: with `dataMasking`
-on, a cell subscribing to one entity is the documented pattern
-([Fragment composition and data masking](#fragment-composition--data-masking)).
+`useFragment` and the masking types belong in the hook that owns the online
+read: it subscribes to the entity and returns the app's values, and the cell
+takes those ([Fragment composition and data masking](#fragment-composition--data-masking)).
+A cell that still reads its own fragment moves when a change touches it.
 
 A core document includes only core fragments
 (`__tests__/architecture/documentOwnership.test.ts`): a write spreads
-`...<Type>Readers`. A cell that reads its own fragment by id from Apollo's
-cache (`from: { __typename, id }`) is held by
+`...<Type>Readers`. A hook, or a cell not yet moved, that reads its own
+fragment by id from Apollo's cache (`from: { __typename, id }`) is held by
 `fragmentsReadByIdAreFetched.test.ts`, which finds every read by id in the
 source and holds it to a query that selects it whole.
 
 Fragments are for what Apollo caches: online-only data. A row the device holds
-is read as its generated row type, whole or not at all: `useRow`, `useRows` or
-`heldRow` (`src/replica/useRow.ts`) by id, or a Drizzle query through `rowDb`
-for a filtered read (`src/features/home/offline/useRowHome.ts`).
+is read by its entity's data module, whole or not at all: the module reads it
+with `useRow`, `useRows` or `heldRow` (`src/replica/useRow.ts`) by id, or a
+Drizzle query through `rowDb` for a filtered read
+(`src/features/home/offline/useRowHome.ts`), and hands the UI the app's type.
 
 ---
 
@@ -613,8 +616,11 @@ A read over a document built at runtime returns `unknown` and is narrowed
 ## Fragment composition & data masking
 
 `dataMasking: true` is enabled globally (`src/apollo/client.ts`), as Apollo
-recommends for every app: **per-component / per-hook colocated fragments**,
-masked at runtime and in the types, materialized through `useFragment`
+recommends for every app. Apollo's own pattern colocates a fragment with each
+component; here it is colocated with the **hook** that owns the online read, so
+masking still gives each consumer only what it selected while components stay
+free of GraphQL (`docs/architecture.md` § Dependency rule). A fragment is
+masked at runtime and in the types, and materialized through `useFragment`
 (anything that renders or derives from the data) or `cache.readFragment`
 (one-shot reads in handlers, effects, writes and event handlers). Apollo never
 masks what a cache API or an `update` callback sees. CLAUDE.md states the rules;
@@ -645,15 +651,13 @@ lookup).
 
 ### Fragment locations
 
-- A component / hook owns its fragment in a sibling `<Name>.graphql` file
-  (e.g. `useToggleShoppingItem.graphql` next to `useToggleShoppingItem.ts`).
+- A hook owns its fragment in a sibling `<Name>.graphql` file
+  (e.g. `useToggleShoppingItem.graphql` next to `useToggleShoppingItem.ts`). A
+  component owns none; one that still does moves when a change touches it.
 - Naming: `<Consumer>_<entity>` (e.g. `useToggleShoppingItem_item`). A fragment describes one consumer's needs;
   it is for colocation, not reuse.
-- Screen-level fragments compose children via spread:
-  `fragment ItemDetail_X on X { ...ChildA_X ...ChildB_X /* + screen fields */ }`
-  — the screen owns one fragment, children own theirs, the screen spreads them.
-- Queries spread the screen-level fragment(s); mutations spread the hook-owned
-  fragment.
+- A query spreads the fragments of the hooks it feeds; mutations spread the
+  hook-owned fragment.
 - **Shared fragments** live in per-feature `*Fragments.graphql` files (find
   them: `ls src/features/*/graphql/*Fragments.graphql src/graphql/operations/*/[a-z]*Fragments.graphql`),
   and each carries a header naming the operations that spread it and the hooks
@@ -667,8 +671,11 @@ lookup).
 
 ### The two consumer shapes
 
-A cell over Apollo-cached data takes one of two shapes. A cell over a held row
-reads the row (`useRow`) and renders nothing without it.
+A read over Apollo-cached data takes one of two shapes. The hook that owns the
+read applies it and hands the cell the app's value, or `null`; a cell not yet
+moved applies it itself, as the examples below still do. A cell over a held row
+takes the app's type from its entity's data module, which returns `null` until
+the row is whole, and renders nothing without it.
 
 | Shape                  | Prop type                          | Cache miss                   | Use for                                                                                                                                                                    |
 | ---------------------- | ---------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -727,9 +734,12 @@ app and is not used here.
 
 ### Testing masked components
 
-Tests wrap with `renderWithApollo` from `#/test-utils/apolloMockProvider` (so
-`useFragment` has an Apollo context) and include `__typename` on the literal
-fixture. For hooks that read from cache via `cache.readFragment`, seed the
+A cell that takes the app's values is tested without Apollo: what the person
+sees, given those values (CLAUDE.md § Testing). A cell not yet moved off its
+fragment is tested as before until it moves: wrap with `renderWithApollo` from
+`#/test-utils/apolloMockProvider` (so `useFragment` has an Apollo context) and
+include `__typename` on the literal fixture. For hooks that read from cache via
+`cache.readFragment`, seed the
 entity with `seedFragment` / `seedQuery`. Do not
 `jest.mock('@apollo/client/react', …)` directly — banned by lint
 (`no-restricted-syntax`: `apolloReactMock`).
