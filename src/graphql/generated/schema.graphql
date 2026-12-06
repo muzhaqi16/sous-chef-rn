@@ -5711,10 +5711,7 @@ type Home {
     """Page size: default 20, at most 100"""
     first: Int
   ): PurchaseConnection!
-  """
-  The home's shopping lists, newest first. The one read of a home's lists;
-  every list the caller can read is me.shoppingListsConnection.
-  """
+  """The home's shopping lists, newest first."""
   shoppingListsConnection(
     """Resume after this cursor: a previous page's endCursor"""
     after: String
@@ -5723,15 +5720,6 @@ type Home {
     """Page size: default 20, at most 100"""
     first: Int
   ): ShoppingListConnection!
-  """
-  The home's storage locations, by name. Every pantry of the home shares them.
-  """
-  storageLocationsConnection(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): StorageLocationConnection!
   """Free-text labels on the home, at most 10; empty when none"""
   tags: [String!]!
   """The home's IANA time zone; UTC unless set, null once cleared"""
@@ -5750,36 +5738,6 @@ type Home {
   updateHome; an update carrying a stale version is refused.
   """
   version: Int!
-}
-
-"""
-A page of Home results. Read "edges" for the rows and "pageInfo" to decide
-whether to request another page.
-"""
-type HomeConnection implements Connection {
-  """The rows in this page, in the connection's sort order."""
-  edges: [HomeEdge!]!
-  """Cursors and flags describing where this page sits in the full result."""
-  pageInfo: PageInfo!
-  """
-  Total rows matching the query across all pages. Computed only when selected; null when not available.
-  """
-  totalCount: Int
-  """
-  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
-  """
-  totalCountCapped: Boolean!
-}
-
-"""
-One Home in a paginated result, paired with the cursor that identifies its
-position. Pass the cursor as "after" to resume from just past this edge.
-"""
-type HomeEdge implements Edge {
-  """Opaque position marker for this edge. Do not parse or construct it."""
-  cursor: String!
-  """The Home this edge wraps."""
-  node: Home!
 }
 
 """An invitation to join a home (HOME_INVITATION)."""
@@ -5916,8 +5874,6 @@ Included when admin requests resources with stats.
 type HomeUsageStats {
   """Number of active shopping lists"""
   activeShoppingListCount: Int!
-  """Last activity timestamp in the home"""
-  lastActivityAt: DateTime
   """Total number of active members"""
   memberCount: Int!
   """Total number of pantries"""
@@ -6547,6 +6503,14 @@ type Item {
   concept, and for a product not yet placed.
   """
   concept: Item
+  """
+  The roots a pantry stack of this item covers, sorted: its root, the
+  concepts above it, what a cook makes from any of those (lemon juice from
+  lemons), and the concepts above that. A recipe line is in stock when its
+  item's rootId is among the roots of a stack in stock. Catalog data, read
+  as it stands.
+  """
+  coveredRootIds: [ID!]!
   """When the item was created."""
   createdAt: DateTime!
   """
@@ -6757,6 +6721,10 @@ type Item {
   households count it in, else piece; never a weight or volume.
   """
   quickAddUnit: Unit!
+  """
+  The item's root, which coverage matches by: a placed product's concept, else the item itself
+  """
+  rootId: ID!
   """
   Size of one labelled serving in servingSizeUnit (for example 240 for 240 mL), or null when unknown.
   """
@@ -8205,6 +8173,20 @@ Always include a __typename so the variant can be discriminated.
 """
 union MarkStorageLocationAsDefaultResult = ConflictError | ForbiddenError | MarkStorageLocationAsDefaultPayload | NotFoundError | ValidationError
 
+"""
+One serving of a planned meal: calories in kcal, the rest in grams; null where unknown
+"""
+type MealNutrition {
+  """Energy, kcal"""
+  calories: Float
+  """Grams"""
+  carbs: Float
+  """Grams"""
+  fat: Float
+  """Grams"""
+  protein: Float
+}
+
 """Meal plan for organizing meals over a period"""
 type MealPlan {
   """What the plan's meals cost; null when none was recorded."""
@@ -8384,6 +8366,13 @@ type MealPlanItem {
   mealType: MealType!
   """Free text about the meal; null when none"""
   notes: String
+  """
+  One serving of the meal as the plan's totals count it: each value as
+  entered for the meal, else its recipe's per serving, a recipe deleted
+  since it was planned included; null where neither states it. A write to a
+  recipe's nutrition records the meals naming it.
+  """
+  nutrition: MealNutrition!
   """
   The recipe planned, answered as a pull of its RECIPE scope would: null for a custom meal, and null when the caller does not reach the recipe, as for a deleted one or one unpublished that is not theirs. When it is published, unpublished or deleted, the meal is recorded again in its scope.
   """
@@ -11360,6 +11349,12 @@ The limits a client shares with the server, so its queue and pulls follow them.
 """
 type OfflineLimits {
   """
+  Days of history a scope holds, counted back from each row's event time: pantry usage, cooking logs and purchases. An older row is read online through its connection.
+  """
+  historyWindowDays: Int!
+  """The REFERENCE scope's id, since the limits are that scope's root"""
+  id: ID!
+  """
   Days a queued write stays safe to replay. A client's own limit never exceeds it.
   """
   replayWindowDays: Int!
@@ -11755,11 +11750,26 @@ type PantryItem {
   """
   The unit this household uses the stack in (a jar of honey, by the
   tablespoon), as a member set it or as they last stated it on a use. Waste
-  leaves it alone. consumptionUnitsForPantryItem leads with it while the stack
-  can be consumed in it. A consumption naming no unit still uses the tracking
-  unit. Null until set.
+  leaves it alone. consumptionUnits leads with it while the stack can be
+  consumed in it. A consumption naming no unit still uses the tracking unit.
+  Null until set.
   """
   consumeUnit: Unit
+  """
+  Ranked units this stack can be consumed in, best first: its consumeUnit,
+  then a universal count (piece) it is counted in → its portion unit → its
+  net-weight unit → its tracking unit → the unit households use the product
+  in → the item's default consume unit → units curated for cooking or serving
+  → its measured family → every other unit the stack converts.
+  
+  Every unit listed is one createPantryItemUsage accepts, with one unit per
+  count factor (piece, not also its synonym item). Curation only ranks: a unit
+  that converts into the stack is listed however it is curated — unless it is
+  a weight, volume or length outside the reader's unit system (see UnitSystem)
+  and not one of the stack's own units, which is withheld though still
+  accepted. No system lists a length unit or a regional measure (dL).
+  """
+  consumptionUnits: [RankedUnit!]!
   """
   Value of the REMAINING stock, per unit of quantity — derived from the
   item's active batches alongside quantity itself.
@@ -11925,6 +11935,14 @@ type PantryItem {
   minQuantity is the target.
   """
   restockQuantity: Float
+  """
+  Ranked units this stack can be restocked in, best first: the tracking unit →
+  its own portion unit → units curated for buying → its measured family →
+  every other unit the stack converts. The same units consumptionUnits holds,
+  ranked for buying, each accepted by restockPantryItem; a weight or volume
+  outside the reader's unit system is withheld as it is there.
+  """
+  restockUnits: [RankedUnit!]!
   """
   The kind of the date that STILL_GOOD would set, an estimate perishable or long-life by its step; null exactly when there is no date
   """
@@ -12347,6 +12365,10 @@ type PantryItemUsage {
   """
   adjustmentReason: String
   """
+  The id of the cooking log that recorded the row; null when none did, or once that log is deleted
+  """
+  cookingLogId: ID
+  """
   On a purchase (a RESTOCK row with no adjustmentKind), the price paid per one usageUnit; never an estimate. Null when the price is unknown (0 is a known price) and on every other row.
   """
   costPerUnit: CurrencyAmount
@@ -12360,12 +12382,22 @@ type PantryItemUsage {
   On a WASTE row recorded with createPantryItemUsage, whether the waste was recycled (false unless stated); null on every other row
   """
   isRecycled: Boolean
+  """
+  The id of the planned meal the row was recorded for; null when none was, or once that meal is deleted outright
+  """
+  mealPlanItemId: ID
   """Free text recorded with the row; null when none"""
   notes: String
+  """The id of the pantry the row was recorded in"""
+  pantryId: ID!
   """
   The stack this row moved stock on, removed stacks included; null once it is permanently deleted, or when the caller cannot view the pantry it is in
   """
   pantryItem: PantryItem
+  """
+  The id of the stack this row moved stock on; null once that stack is deleted outright
+  """
+  pantryItemId: ID
   """
   Why the stock moved. RESTOCK adds stock (a purchase, or an upward correction when adjustmentKind is set); ADJUSTMENT is a downward correction; every other purpose takes stock out.
   """
@@ -13199,6 +13231,10 @@ type Purchase {
   The discount taken; 0 unless one was given, null once an update clears it
   """
   discountAmount: CurrencyAmount
+  """
+  The id of the home the purchase is filed under; null when it names none, or once that home is deleted
+  """
+  homeId: ID
   """The purchase's unique identifier"""
   id: ID!
   """
@@ -13222,6 +13258,14 @@ type Purchase {
   purchasedBy: User
   """How many units were bought, counted in unit; always more than 0"""
   quantity: Float!
+  """
+  The id of the shopping list it was bought from; null when none was recorded, or once that list is deleted outright
+  """
+  shoppingListId: ID
+  """
+  The id of the shopping line that recorded it; null when none did, or once that line is deleted outright
+  """
+  shoppingListItemId: ID
   """
   The store it was bought at; null when none was recorded or the store was deleted, while storeName keeps its name
   """
@@ -13554,27 +13598,6 @@ type Query {
     portionUnitId: ID
     """The unit the stack would be tracked in"""
     trackingUnitId: ID!
-  ): [RankedUnit!]!
-  """
-  Ranked units this pantry stack can be consumed in, best first: its
-  consumeUnit, then a universal count (piece) it is counted in → its portion
-  unit → its net-weight unit → its tracking unit → the unit households use the
-  product in → the item's default consume unit → units curated for cooking or
-  serving → its measured family → every other unit the stack converts.
-  
-  Every unit listed is one createPantryItemUsage accepts, with one unit per
-  count factor (piece, not also its synonym item). Curation only ranks: a unit
-  that converts into the stack is listed however it is curated — unless it is
-  a weight, volume or length outside the caller's unit system (see
-  UnitSystem) and not one of the stack's own units, which is withheld though
-  still accepted. No system lists a length unit or a regional measure (dL).
-  Re-query after any edit to the stack's unit, net weight, portion definition
-  or density, or to the caller's preferredUnitSystem — each changes the
-  answer.
-  """
-  consumptionUnitsForPantryItem(
-    """The pantry item's id"""
-    pantryItemId: ID!
   ): [RankedUnit!]!
   """
   Convert quantity between units with item context
@@ -13910,7 +13933,7 @@ type Query {
   ): ResolveShareLinkResult
   """
   Ranked restock-eligible units for a CATALOG item, for a stack described by
-  its unit ids: the catalog preview of restockUnitsForPantryItem. The
+  its unit ids: the catalog preview of PantryItem.restockUnits. The
   arguments and their refusals are consumptionUnitsForCatalogItem's.
   """
   restockUnitsForCatalogItem(
@@ -13929,17 +13952,6 @@ type Query {
     portionUnitId: ID
     """The unit the stack would be tracked in"""
     trackingUnitId: ID!
-  ): [RankedUnit!]!
-  """
-  Ranked units this pantry stack can be restocked in, best first: the tracking
-  unit → its own portion unit → units curated for buying → its measured family
-  → every other unit the stack converts. The same units the consume list
-  holds, ranked for buying, each accepted by restockPantryItem; a weight or
-  volume outside the caller's unit system is withheld as it is there.
-  """
-  restockUnitsForPantryItem(
-    """The pantry item's id"""
-    pantryItemId: ID!
   ): [RankedUnit!]!
   """
   Search items with cursor-based pagination (Relay spec).
@@ -16990,6 +17002,10 @@ type ShoppingList {
     """
     orderBy: [ShoppingListItemOrder!]
   ): ShoppingListItemConnection!
+  """
+  The id of the meal plan the list was generated from; null when no plan generated it, or once that plan is deleted outright
+  """
+  mealPlanId: ID
   """The list's name"""
   name: String!
   """
@@ -17270,6 +17286,56 @@ input ShoppingListFilters {
   status: ListStatus
   """Only lists carrying at least one of these tags, matched exactly"""
   tags: [String!]
+}
+
+"""
+A pending invite to a shopping list, as its addressee holds it: the
+collaborator entry the invite created, under the same id. The addressee is
+the account it names, or the account holding the address it was sent to.
+"""
+type ShoppingListInvite {
+  """Grants adding items to the list"""
+  canAddItems: Boolean!
+  """Permission flag for editing the list's own details"""
+  canEdit: Boolean!
+  """Grants editing the list's items"""
+  canEditItems: Boolean!
+  """Grants inviting more collaborators"""
+  canInviteOthers: Boolean!
+  """Grants marking the list's items as purchased"""
+  canMarkPurchased: Boolean!
+  """Grants removing items from the list"""
+  canRemoveItems: Boolean!
+  """
+  ID of the account the invite names; null for an invite sent to an email address
+  """
+  collaboratorId: ID
+  """
+  The email address the invite was sent to; null when it names an account only
+  """
+  email: EmailAddress
+  """
+  When the invite stops being usable; null when it does not expire. A device
+  drops an invite past this time by its own clock: its expiry is not
+  announced.
+  """
+  expiresAt: DateTime
+  """
+  The collaborator entry's id, which accepting or declining the invite takes
+  """
+  id: ID!
+  """When the invite was sent"""
+  invitedAt: DateTime!
+  """Who sent the invite; null when that account no longer exists"""
+  invitedBy: User
+  """The inviter's display name, else first name; null when neither is set"""
+  inviterName: String
+  """The role accepting the invite gives"""
+  role: CollaboratorRole!
+  """The list the invite is to"""
+  shoppingList: ShoppingList!
+  """PENDING while the addressee holds the invite"""
+  status: CollaboratorStatus!
 }
 
 """Shopping list item with focused sub-types for better organization"""
@@ -17913,36 +17979,6 @@ type StorageLocation {
 }
 
 """
-A page of StorageLocation results. Read "edges" for the rows and "pageInfo" to decide
-whether to request another page.
-"""
-type StorageLocationConnection implements Connection {
-  """The rows in this page, in the connection's sort order."""
-  edges: [StorageLocationEdge!]!
-  """Cursors and flags describing where this page sits in the full result."""
-  pageInfo: PageInfo!
-  """
-  Total rows matching the query across all pages. Computed only when selected; null when not available.
-  """
-  totalCount: Int
-  """
-  True when totalCount stopped at a cap and more rows match; false when it is exact or null.
-  """
-  totalCountCapped: Boolean!
-}
-
-"""
-One StorageLocation in a paginated result, paired with the cursor that identifies its
-position. Pass the cursor as "after" to resume from just past this edge.
-"""
-type StorageLocationEdge implements Edge {
-  """Opaque position marker for this edge. Do not parse or construct it."""
-  cursor: String!
-  """The StorageLocation this edge wraps."""
-  node: StorageLocation!
-}
-
-"""
 A storage location, by id or by name: exactly one. A name matches a root
 location of the pantry's home in any case, and creates one at the root when
 none does; a nested location is reachable only by id.
@@ -18580,7 +18616,7 @@ input SyncChangesInput {
 }
 
 """A row a sync page can carry."""
-union SyncEntity = BrandList | BrandListEntry | DietaryRestriction | DismissedSuggestion | Home | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | Pantry | PantryItem | PantryItemBatch | Recipe | RecipeIngredient | RecipeReview | ReviewHelpful | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListItem | StorageLocation | Store | User | UsualStore
+union SyncEntity = BrandList | BrandListEntry | Category | CookingLog | Currency | Device | DietaryRestriction | DismissedSuggestion | Home | HomeInvite | MealPlan | MealPlanItem | MealTemplate | MealTemplateItem | Membership | Notification | OfflineLimits | Pantry | PantryItem | PantryItemBatch | PantryItemUsage | Purchase | ReceiptParse | Recipe | RecipeCapture | RecipeIngredient | RecipeReview | ReviewHelpful | SavedRecipe | ShoppingList | ShoppingListCollaborator | ShoppingListInvite | ShoppingListItem | StorageLocation | Store | StoreChain | Unit | User | UsualStore
 
 """What changed in one scope since a cursor."""
 type SyncPage {
@@ -18731,28 +18767,45 @@ What a sync scope covers. One list is one scope. A kind appears here once a pull
 """
 enum SyncScopeKind {
   """
-  One home, with its active memberships, its live storage locations, and the
-  stores and usual stores the household owns. Invites are read online.
+  One home, with its active memberships, its live storage locations, its
+  pending invites, the stores and usual stores the household owns, and the
+  purchases it holds
   """
   HOME
   """One meal plan, with its meals"""
   MEAL_PLAN
   """One meal template, with its meals"""
   MEAL_TEMPLATE
-  """One pantry, with its stacks and their batches"""
+  """
+  One pantry, with its stacks and their batches, and its ledger rows of the
+  history window (OfflineLimits.historyWindowDays)
+  """
   PANTRY
   """
   One recipe, with its ingredients and every review of it. Its author reaches
-  it whatever its status; a person who saved it reaches it while it is published.
+  it whatever its status; while it is published, so does a person who saved
+  it or holds a live meal plan or template naming it.
   """
   RECIPE
-  """One shopping list, with its collaborators and its items"""
+  """
+  The reference data every account shares: the offline limits as its root, then
+  every unit, currency, category and store chain. One scope, reached by every
+  signed-in account; a client follows it by naming it.
+  """
+  REFERENCE
+  """
+  One shopping list, with its active and pending collaborators, its items, and
+  the purchases it holds
+  """
   SHOPPING_LIST
   """
   One account, the caller's own: the user with its profile, settings,
   notification preferences and dietary profile, then its dietary restrictions,
   brand lists and their entries, notifications, saved recipes, the stores and
-  usual stores it owns, its dismissed suggestions, and its helpful votes
+  usual stores it owns, its dismissed suggestions, its helpful votes, its
+  devices, receipt parses and recipe captures, the home and list invites
+  addressed to it, and its cooking logs and the purchases no home or list
+  holds, of the history window
   """
   USER
 }
@@ -21222,16 +21275,6 @@ type User {
   themselves.
   """
   featureFlags: [FeatureFlagState!]!
-  """
-  The homes the user is an ACTIVE member of, newest first. Empty for anyone
-  but the user themselves.
-  """
-  homesConnection(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): HomeConnection!
   """The user's unique identifier"""
   id: ID!
   """
@@ -21344,8 +21387,9 @@ type User {
   """Null unless the caller is this user or an admin. See email."""
   role: UserRole
   """
-  The folder names the user has organized saved recipes into. Empty for
-  anyone but the user themselves.
+  The distinct folders of the user's saved recipes that they still reach,
+  in ascending order of UTF-16 code units. Empty for anyone but the user
+  themselves.
   """
   savedRecipeFolders: [String!]!
   """
@@ -21372,20 +21416,6 @@ type User {
     """Page size: default 20, at most 100"""
     first: Int
   ): ShoppingListOwnershipConnection!
-  """
-  Every shopping list the user can read: owned, collaborated, or in one of
-  their homes, most recently updated first by default. The default list is
-  `filters: { isDefault: true }`; a home's lists alone are
-  Home.shoppingListsConnection. Empty for anyone but the user themselves.
-  """
-  shoppingListsConnection(
-    """Resume after this cursor: a previous page's endCursor"""
-    after: String
-    """Narrows the list: every field given must match"""
-    filters: ShoppingListFilters
-    """Page size: default 20, at most 100"""
-    first: Int
-  ): ShoppingListConnection!
 }
 
 """Sub-input for notification settings within user settings"""
