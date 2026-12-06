@@ -1,103 +1,99 @@
-'use no memo';
-
-import React from 'react';
+import React, { useState } from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { RelinkItemSheet } from '../RelinkItemSheet';
-import { t } from '#i18n';
-import { useStore } from '#store';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { RelinkItemSheet } from '#features/pantry/components/RelinkItemSheet';
+import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { t } from '#i18n';
+import { AutocompleteItemsDocument } from '#operations/item/item.generated';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import type { MoveOutcome } from '#features/pantry/hooks/mutations/useMovePantryItem';
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: () => null,
-}));
-
-const mockSearch = jest.fn();
-const mockReset = jest.fn();
-let mockItems: Array<{ id: string; name: string; category: null }> = [];
-jest.mock('#features/catalog/hooks/useItemAutocomplete', () => ({
-  useItemAutocomplete: () => ({
-    displayItems: mockItems,
-    searchTerm: 'Bananas',
-    isLoading: false,
-    handleSearchTermChange: mockSearch,
-    reset: mockReset,
-  }),
-}));
-
-const mockMoveToItem = jest.fn<Promise<MoveOutcome>, unknown[]>();
-jest.mock('#features/pantry/hooks/mutations/useMovePantryItem', () => ({
-  useMovePantryItem: () => ({
-    moveToItem: (...args: unknown[]) => mockMoveToItem(...args),
-    moving: false,
-  }),
-}));
+import { useStore } from '#store';
 
 const mockToPantryItemDetail = jest.fn();
 jest.mock('#hooks/navigation/useAppNavigation', () => ({
   useAppNavigation: () => ({ toPantryItemDetail: mockToPantryItemDetail }),
 }));
 
-const STACK = {
-  id: 'stack-1',
-  version: 3,
-  itemId: 'baby-food',
-  itemName: 'Bananas',
+/** Bananas, matched to the baby food they are not. */
+const STACK = { id: 'stack-1', itemId: 'baby-food', itemName: 'Bananas' };
+
+const BABY_FOOD = {
+  id: 'baby-food',
+  name: 'Banana baby food',
+  imageUrl: null,
+  category: null,
+};
+const PRODUCE = {
+  id: 'produce-bananas',
+  name: 'Bananas',
+  imageUrl: null,
+  category: null,
 };
 
-const renderSheet = () => {
-  const onDismiss = jest.fn();
-  const onConflictRefresh = jest.fn();
-  renderWithApollo(
+const onConflictRefresh = jest.fn();
+
+/** The stack's "Not this item?" sheet, open until it dismisses itself. */
+function Relink() {
+  const [open, setOpen] = useState(true);
+  return (
     <RelinkItemSheet
-      visible
-      onDismiss={onDismiss}
+      visible={open}
+      onDismiss={() => setOpen(false)}
       stack={STACK}
       onConflictRefresh={onConflictRefresh}
-    />,
+    />
   );
-  return { onDismiss, onConflictRefresh };
-};
+}
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** Opens the sheet on the held stack, the catalog answering `suggestions`. */
+async function openSheet(
+  server = new EdgeServer(),
+  suggestions = [BABY_FOOD, PRODUCE],
+) {
+  server.answers(AutocompleteItemsDocument, {
+    autocompleteItems: { suggestions },
+  });
+  renderOnDevice(<Relink />, {
+    seed: [aPantry({ id: 'p1', items: [aPantryItem({ id: 'stack-1' })] })],
+    link: server.link,
+  });
+  // The opening search is debounced: it is sent after the render.
+  await server.requested(AutocompleteItemsDocument);
+  await server.answered(AutocompleteItemsDocument);
+  return server;
+}
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** Picks the produce, and waits for the server's answer to the move. */
+async function moveToProduce(server: EdgeServer) {
+  fireEvent.press(
+    screen.getByLabelText(t('relinkItem.moveTo', { name: 'Bananas' })),
+  );
+  await server.answered(ChangePantryItemItemDocument);
+}
+
+const sheet = () => screen.queryByTestId(pantryTestIDs.relinkSheet);
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockItems = [
-    { id: 'baby-food', name: 'Banana baby food', category: null },
-    { id: 'produce-bananas', name: 'Bananas', category: null },
-  ];
+  useStore.setState({
+    isOnline: true,
+    apiReachable: null,
+    cachedItemSuggestions: [],
+  });
 });
 
 describe('RelinkItemSheet', () => {
-  it('says a wider search needs a connection when nothing held matches offline', () => {
-    useStore.setState({ isOnline: false, apiReachable: null });
-    mockItems = [];
-    renderSheet();
+  it("opens searching the entry's own name, offering every match but the item it is", async () => {
+    const server = await openSheet();
 
-    expect(
-      screen.getByText(t('empty.noHeldMatchFor', { query: 'Bananas' })),
-    ).toBeTruthy();
-    useStore.setState({ isOnline: true, apiReachable: null });
-  });
-
-  it("opens searching the entry's own name", () => {
-    renderSheet();
-    expect(mockSearch).toHaveBeenCalledWith('Bananas');
-  });
-
-  it('never offers the item the entry already is', () => {
-    renderSheet();
+    expect(server.requestsFor(AutocompleteItemsDocument)).toEqual([
+      { input: { query: 'Bananas', limit: 10 } },
+    ]);
     expect(
       screen.queryByTestId(pantryTestIDs.relinkCandidate('baby-food')),
     ).toBeNull();
@@ -106,76 +102,120 @@ describe('RelinkItemSheet', () => {
     ).toBeTruthy();
   });
 
-  it('moves the entry to the picked item and says so', async () => {
-    mockMoveToItem.mockResolvedValue({
-      status: 'moved',
+  it('says when nothing but the item it is matches', async () => {
+    await openSheet(new EdgeServer(), [BABY_FOOD]);
+
+    expect(
+      screen.getByText(t('empty.noResultsFor', { query: 'Bananas' })),
+    ).toBeTruthy();
+  });
+
+  it('says a wider search needs a connection when nothing held matches offline', () => {
+    useStore.setState({ isOnline: false, apiReachable: null });
+    const server = new EdgeServer();
+    renderOnDevice(<Relink />, { link: server.link });
+
+    expect(
+      screen.getByText(t('empty.noHeldMatchFor', { query: 'Bananas' })),
+    ).toBeTruthy();
+    expect(server.received).toEqual([]);
+  });
+
+  it.each([
+    {
       receiptCorrectionRecorded: false,
-    });
-    const { onDismiss, onConflictRefresh } = renderSheet();
-
-    fireEvent.press(screen.getByLabelText('Move to Bananas'));
-
-    await drainTimers();
-    expect(onDismiss).toHaveBeenCalled();
-    expect(mockMoveToItem).toHaveBeenCalledWith(
-      STACK,
-      'produce-bananas',
-      onConflictRefresh,
-    );
-    expect(toastService.success).toHaveBeenCalledWith(
-      "Done. It's now Bananas.",
-    );
-  });
-
-  it('says when the next receipts will match the item too', async () => {
-    mockMoveToItem.mockResolvedValue({
-      status: 'moved',
+      said: () => t('relinkItem.moved', { name: 'Bananas' }),
+    },
+    {
+      // The household's next receipts will read the lines as the produce.
       receiptCorrectionRecorded: true,
-    });
-    renderSheet();
+      said: () => t('relinkItem.movedLearned', { name: 'Bananas' }),
+    },
+  ])(
+    'moves the entry to the picked item, closes and says so (receipts learn it: $receiptCorrectionRecorded)',
+    async ({ receiptCorrectionRecorded, said }) => {
+      const server = await openSheet(
+        new EdgeServer().answers(ChangePantryItemItemDocument, {
+          changePantryItemItem: {
+            __typename: 'ChangePantryItemItemPayload',
+            receiptCorrectionRecorded,
+          },
+        }),
+      );
 
-    fireEvent.press(screen.getByLabelText('Move to Bananas'));
+      await moveToProduce(server);
 
-    await drainTimers();
-    expect(toastService.success).toHaveBeenCalledWith(
-      "Done. It's now Bananas, and your next receipts will match it too.",
-    );
-  });
+      expect(server.requestsFor(ChangePantryItemItemDocument)).toEqual([
+        { input: { id: 'stack-1', itemId: 'produce-bananas', version: 1 } },
+      ]);
+      expect(sheet()).toBeNull();
+      expect(toastService.success).toHaveBeenCalledWith(said());
+    },
+  );
 
   it('explains a refused move and opens the stack already there', async () => {
-    mockMoveToItem.mockResolvedValue({
-      status: 'duplicate',
-      existingPantryItemId: 'stack-9',
-    });
-    renderSheet();
-
-    fireEvent.press(screen.getByLabelText('Move to Bananas'));
-
-    await drainTimers();
-    expect(alertService.alert).toHaveBeenCalledWith(
-      'Item Already in Pantry',
-      expect.stringContaining('already has Bananas'),
-      expect.any(Array),
+    const server = await openSheet(
+      new EdgeServer().answers(ChangePantryItemItemDocument, {
+        changePantryItemItem: {
+          __typename: 'DuplicatePantryItemError',
+          existingPantryItemIds: ['stack-9'],
+        },
+      }),
     );
-    const [, , buttons] = jest.mocked(alertService.alert).mock.calls[0] ?? [];
-    buttons?.find(button => button.text === 'Open it')?.onPress?.();
+
+    await moveToProduce(server);
+
+    expect(sheet()).toBeNull();
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
+    const [title, body, buttons] =
+      jest.mocked(alertService.alert).mock.lastCall ?? [];
+    expect([title, body]).toEqual([
+      t('duplicateItem.title'),
+      t('relinkItem.duplicateBody', { name: 'Bananas' }),
+    ]);
+    buttons
+      ?.find(({ text }) => text === t('relinkItem.openExisting'))
+      ?.onPress?.();
     expect(mockToPantryItemDetail).toHaveBeenCalledWith({ itemId: 'stack-9' });
   });
 
-  it('stays open when the move did not happen', async () => {
-    mockMoveToItem.mockResolvedValue({ status: 'failed' });
-    const { onDismiss } = renderSheet();
+  it('stays open on any other refusal, and says the move failed', async () => {
+    const server = await openSheet(
+      new EdgeServer().answers(ChangePantryItemItemDocument, {
+        changePantryItemItem: {
+          __typename: 'ForbiddenError',
+          code: 'FORBIDDEN',
+          message: 'raw server words',
+        },
+      }),
+    );
 
-    fireEvent.press(screen.getByLabelText('Move to Bananas'));
+    await moveToProduce(server);
 
-    await drainTimers();
-    expect(mockMoveToItem).toHaveBeenCalled();
-    expect(onDismiss).not.toHaveBeenCalled();
+    expect(sheet()).toBeTruthy();
+    expect(alertService.alert).toHaveBeenCalledWith(
+      t('relinkItem.failedTitle'),
+      expect.any(String),
+    );
+    expect(toastService.success).not.toHaveBeenCalled();
   });
 
-  it('says when nothing matches', () => {
-    mockItems = [];
-    renderSheet();
-    expect(screen.getByText('No results for "Bananas"')).toBeTruthy();
+  it('stays open when the stack changed since it was read, offering to read it again', async () => {
+    const server = await openSheet(
+      new EdgeServer().answers(ChangePantryItemItemDocument, {
+        changePantryItemItem: {
+          __typename: 'ConflictError',
+          code: 'VERSION_CONFLICT',
+          message: 'raw server words',
+        },
+      }),
+    );
+
+    await moveToProduce(server);
+
+    expect(sheet()).toBeTruthy();
+    const buttons = jest.mocked(alertService.alert).mock.lastCall?.[2];
+    buttons?.find(({ text }) => text === t('labels.refresh'))?.onPress?.();
+    expect(onConflictRefresh).toHaveBeenCalledTimes(1);
   });
 });

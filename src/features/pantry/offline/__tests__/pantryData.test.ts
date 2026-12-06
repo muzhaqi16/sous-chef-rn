@@ -19,12 +19,14 @@ import {
   CorrectPantryItemPackageSizeDocument,
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import {
   useAdjustPantryItemQuantity,
   useCorrectPackageSize,
+  useMovePantryItem,
 } from '../pantryData';
 
 /** Two jars of honey, the open one 16 of its 32 oz, held at version 3. */
@@ -45,12 +47,13 @@ const jars = (over: Partial<PantryItemSeed> = {}) =>
 const held = (over: Partial<PantryItemSeed> = {}) =>
   aPantry({ id: 'p1', items: [jars(over)] });
 
-/** Both writes, and the jars and their open batch as the device shows them. */
+/** The writes, and the jars and their open batch as the device shows them. */
 function onDevice(server = new EdgeServer(), seed = [held()]) {
   return renderHookOnDevice(
     () => ({
       ...useAdjustPantryItemQuantity(),
       ...useCorrectPackageSize(),
+      ...useMovePantryItem(),
       stack: usePantryItem('jars'),
       batch: usePantryItemBatch('b1'),
     }),
@@ -106,6 +109,13 @@ describe('a latest write', () => {
         idempotencyKey: expect.any(String),
       },
     },
+    {
+      write: 'a move onto another item',
+      document: ChangePantryItemItemDocument,
+      send: (writes: Writes) =>
+        writes.moveToItem('jars', 'produce-honey', () => undefined),
+      sent: { id: 'jars', itemId: 'produce-honey', version: 4 },
+    },
   ])(
     'sends $write at the version the device holds as it sends',
     async ({ document, send, sent }) => {
@@ -124,25 +134,39 @@ describe('a latest write', () => {
     },
   );
 
-  it('sends no recount of a stack the device does not hold, and says it failed', async () => {
-    const server = new EdgeServer();
-    const writes = onDevice(server, []);
+  it.each([
+    {
+      write: 'recount',
+      send: (writes: Writes) =>
+        writes.adjustQuantity('jars', { newQuantity: 1, reason: 'Recount' }),
+      failed: false,
+      title: () => t('labels.error'),
+      body: () => t('errors.adjustQuantityFailed'),
+    },
+    {
+      write: 'move',
+      send: (writes: Writes) =>
+        writes.moveToItem('jars', 'produce-honey', () => undefined),
+      failed: { status: 'failed' },
+      title: () => t('relinkItem.failedTitle'),
+      body: () => t('relinkItem.failedBody'),
+    },
+  ])(
+    'sends no $write of a stack the device does not hold, and says it failed',
+    async ({ send, failed, title, body }) => {
+      const server = new EdgeServer();
+      const writes = onDevice(server, []);
 
-    let stands: boolean | undefined;
-    await act(async () => {
-      stands = await writes.current.adjustQuantity('jars', {
-        newQuantity: 1,
-        reason: 'Recount',
+      let outcome: unknown;
+      await act(async () => {
+        outcome = await send(writes.current);
       });
-    });
 
-    expect(stands).toBe(false);
-    expect(server.received).toEqual([]);
-    expect(alertService.alert).toHaveBeenCalledWith(
-      t('labels.error'),
-      t('errors.adjustQuantityFailed'),
-    );
-  });
+      expect(outcome).toEqual(failed);
+      expect(server.received).toEqual([]);
+      expect(alertService.alert).toHaveBeenCalledWith(title(), body());
+    },
+  );
 
   it('sends no correction for a stack the device does not hold, and says why for its field', async () => {
     const server = new EdgeServer();

@@ -117,7 +117,6 @@ export const PantryItemDetailSheets: React.FC<PantryItemDetailSheetsProps> = ({
           onDismiss={() => close('relink')}
           stack={{
             id: item.id,
-            version: item.version,
             itemId: item.itemId,
             itemName: item.itemName,
           }}

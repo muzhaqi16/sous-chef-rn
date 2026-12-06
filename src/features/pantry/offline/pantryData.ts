@@ -2,7 +2,7 @@
  * The pantry's latest writes: each takes ids and values, and states as its
  * lock the version of the stack the device holds as it sends.
  */
-import { useApolloClient } from '@apollo/client/react';
+import { useApolloClient, useMutation } from '@apollo/client/react';
 import {
   useLocalWrite,
   type WriteSettle,
@@ -19,12 +19,15 @@ import {
   type PantryItemBatchRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { localUnit } from '#entities/unit/localUnit';
+import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import type {
   PackageSizeCorrectionInput,
   Recount,
 } from '#features/pantry/types';
 import { useTranslation } from '#i18n';
 import { heldRow } from '#replica/useRow';
+import { appliedPayload } from '#utils/errors/mutationPayload';
+import { presentFailure } from '#utils/errors/presentFailure';
 import { generateEntityId } from '#utils/generateEntityId';
 import {
   adjustPantryItemQuantityWrite,
@@ -197,4 +200,61 @@ export function useCorrectPackageSize() {
   };
 
   return { correctPackageSize };
+}
+
+/**
+ * `receiptCorrectionRecorded`: the household's next receipt reads the stack's
+ * lines as the new item. `duplicate`: the pantry already holds the new item in
+ * this unit, so nothing moved; that stack is named. Any other failure is
+ * already reported.
+ */
+type MoveOutcome =
+  | { status: 'moved'; receiptCorrectionRecorded: boolean }
+  | { status: 'duplicate'; existingPantryItemId: string }
+  | { status: 'failed' };
+
+/** Moves a stack onto another catalog item, keeping all of its stock. */
+export function useMovePantryItem() {
+  const { t } = useTranslation();
+  const [changeItem, { loading }] = useMutation(ChangePantryItemItemDocument);
+  const settle: SettleOptions = {
+    document: ChangePantryItemItemDocument,
+    title: t('relinkItem.failedTitle'),
+    fallback: t('relinkItem.failedBody'),
+  };
+
+  const moveToItem = async (
+    id: string,
+    itemId: string,
+    onConflictRefresh: () => void,
+  ): Promise<MoveOutcome> => {
+    const version = heldRow(PANTRY_ITEM_TABLE, id)?.version;
+    if (version === undefined) {
+      await unread(settle);
+      return { status: 'failed' };
+    }
+    const settled = await settleMutation(
+      () => changeItem({ variables: { input: { id, itemId, version } } }),
+      { ...settle, present: 'none' },
+    );
+
+    const payload = appliedPayload(settled.data);
+    if (payload) {
+      return {
+        status: 'moved',
+        receiptCorrectionRecorded: payload.receiptCorrectionRecorded,
+      };
+    }
+    const refusal = settled.data?.changePantryItemItem;
+    if (refusal?.__typename === 'DuplicatePantryItemError') {
+      const [existingPantryItemId] = refusal.existingPantryItemIds;
+      if (existingPantryItemId) {
+        return { status: 'duplicate', existingPantryItemId };
+      }
+    }
+    if (settled.failure) presentFailure(settled.failure, { onConflictRefresh });
+    return { status: 'failed' };
+  };
+
+  return { moveToItem, moving: loading };
 }
