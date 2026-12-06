@@ -6,7 +6,7 @@ import { StyleSheet } from 'react-native-unistyles';
 import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
 import { activeInUseOrder } from '#entities/pantryItem/domain/batchOrder';
 import { BatchListItem } from './BatchListItem';
-import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpenPantryItemBatch';
+import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
 import { CollapsibleSection } from '#components/molecules/CollapsibleSection';
 

@@ -1569,8 +1569,8 @@ export function completeAnswer(
   query: DocumentNode,
   variables: Record<string, unknown>,
   data: unknown,
-): unknown {
-  return completeFromSchema(query, variables, data, true, false);
+): Record<string, unknown> | null {
+  return answeredData(completeFromSchema(query, variables, data, true, false));
 }
 
 /**

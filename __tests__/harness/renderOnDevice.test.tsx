@@ -12,8 +12,8 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItemBatch } from '#entities/pantryItem/pantryItemData';
-import { OpenPantryItemBatchDocument } from '#features/pantry/graphql/pantry.generated';
-import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpenPantryItemBatch';
+import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
+import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 
 /** Stands in for a component: a held batch, and the write that opens it. */
 function OpenBatch({ id }: { id: string }) {

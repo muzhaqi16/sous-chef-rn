@@ -46,7 +46,6 @@ import {
   DeletePantryDocument,
   DeletePantryItemDocument,
   MarkPantryAsDefaultDocument,
-  OpenPantryItemBatchDocument,
   RestockPantryItemDocument,
   UpdatePantryDocument,
   UpdatePantryItemDocument,
@@ -54,6 +53,7 @@ import {
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import { openPantryItemBatchWrite } from '#entities/pantryItem/pantryItemWrites';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
@@ -634,10 +634,6 @@ export const restockPantryItemWrite = defineRowWrite(
 export const convertExpiredToWasteWrite = defineRowWrite(
   ConvertExpiredToWasteDocument,
   { rows: discardExpiredRows, mergeReporter: adoptAnsweredStack('id') },
-);
-export const openPantryItemBatchWrite = defineRowWrite(
-  OpenPantryItemBatchDocument,
-  { rows: fieldRows },
 );
 /** A whole batch thrown out: it is wasted, and its stack holds that much less. */
 export const wastePantryItemBatchWrite = defineRowWrite(

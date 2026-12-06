@@ -7,7 +7,7 @@ import { usePantryBatchHistory } from '#features/pantry/hooks/usePantryBatchHist
 import { PaginatedHistoryScreen } from '#components/templates/PaginatedHistoryScreen';
 import { Text } from '#components/atoms/Text';
 import { BatchListItem } from '#features/pantry/components/BatchListItem';
-import { useOpenPantryItemBatch } from '#features/pantry/hooks/mutations/useOpenPantryItemBatch';
+import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { useBatchWaste } from '#features/pantry/hooks/useBatchWaste';
 import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';

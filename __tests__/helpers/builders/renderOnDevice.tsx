@@ -1,5 +1,11 @@
 import React, { type ReactElement, type ReactNode } from 'react';
-import { ApolloClient, ApolloLink } from '@apollo/client';
+import {
+  ApolloClient,
+  ApolloLink,
+  type OperationVariables,
+  type TypedDocumentNode,
+} from '@apollo/client';
+import type { Unmasked } from '@apollo/client/masking';
 import { ApolloProvider } from '@apollo/client/react';
 import {
   act,
@@ -12,6 +18,7 @@ import { Observable } from 'rxjs';
 import { makeCache } from '#apollo/cache';
 import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import { operationNameOf } from '#apollo/utils/documentOperation';
+import { completeAnswer, type MockPart } from '../apolloMockProvider';
 import { attachReplicaForSeeds } from '../listRowSeed';
 import { operationLog } from '../operationLog';
 import { seedDevice, type Seed } from './seed';
@@ -23,27 +30,48 @@ export interface Received {
 }
 
 /**
- * The API at the network's edge. It receives every request and answers none,
- * so the device shows each write as it made it; a test asserts what the server
- * received.
+ * The API at the network's edge. It receives every request and answers only
+ * what a test states (`answers`), so the device shows each other write as it
+ * made it; a test asserts what the server received.
  */
 export class EdgeServer {
   readonly received: Received[] = [];
 
   private readonly log = operationLog();
 
+  private readonly stated = new Map<string, unknown>();
+
   readonly link = ApolloLink.from([
     this.log.link,
     new ApolloLink(
       operation =>
-        new Observable(() => {
+        new Observable(observer => {
+          const name = operation.operationName ?? '';
           this.received.push({
-            operation: operation.operationName ?? '',
+            operation: name,
             variables: operation.variables,
           });
+          if (!this.stated.has(name)) return;
+          observer.next({
+            data: completeAnswer(
+              operation.query,
+              operation.variables,
+              this.stated.get(name),
+            ),
+          });
+          observer.complete();
         }),
     ),
   ]);
+
+  /** Answers every request for `document` with `data`, completed from the SDL. */
+  answers<TData, TVariables extends OperationVariables>(
+    document: TypedDocumentNode<TData, TVariables>,
+    data: MockPart<Unmasked<TData>>,
+  ): this {
+    this.stated.set(operationNameOf(document), data);
+    return this;
+  }
 
   /** Waits, inside `act`, until `document` has been received `nth` times. */
   async receives(document: DocumentNode, nth = 1): Promise<void> {

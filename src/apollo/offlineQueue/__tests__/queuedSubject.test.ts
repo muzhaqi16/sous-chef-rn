@@ -35,10 +35,10 @@ import {
   CreatePantryItemDocument,
   CreatePantryItemUsageDocument,
   DeletePantryItemDocument,
-  OpenPantryItemBatchDocument,
   UpdatePantryItemQuantityDocument,
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 
 describe('queuedSubject', () => {
   it('reads a receipt check-in as minting the stacks its stocked lines add', () => {

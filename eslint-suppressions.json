@@ -1756,11 +1756,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/mutations/__tests__/useOpenPantryItemBatch.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/mutations/__tests__/usePantryItemMutations.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1

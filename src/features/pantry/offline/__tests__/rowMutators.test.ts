@@ -20,13 +20,13 @@ import {
   DeletePantryDocument,
   DeletePantryItemDocument,
   MarkPantryAsDefaultDocument,
-  OpenPantryItemBatchDocument,
   RestockPantryItemDocument,
   UpdatePantryDocument,
   UpdatePantryItemDocument,
   UpdatePantryItemQuantityDocument,
   WastePantryItemBatchDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import {
   BatchStatus,

@@ -47,10 +47,10 @@ import {
   CreatePantryDocument,
   CreatePantryItemDocument,
   DeletePantryItemDocument,
-  OpenPantryItemBatchDocument,
   UpdatePantryItemDocument,
   UpdatePantryItemQuantityDocument,
 } from '#features/pantry/graphql/pantry.generated';
+import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 import {
   CreateHomeDocument,
   UpdateHomeDocument,

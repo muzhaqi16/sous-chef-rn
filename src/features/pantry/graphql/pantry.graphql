@@ -818,42 +818,6 @@ mutation ConvertExpiredToWaste(
 # BATCH OPERATIONS
 # ============================================
 
-mutation OpenPantryItemBatch($input: OpenPantryItemBatchInput!) {
-  openPantryItemBatch(input: $input) {
-    __typename
-    ... on OpenPantryItemBatchPayload {
-      storageLocation {
-        version
-        id
-        ...StorageLocationReaders
-      }
-      pantryItem {
-        id
-        ...PantryItemReaders
-        ...useOpenPantryItemBatch_pantryItem
-      }
-      pantry {
-        id
-        ...PantryReaders
-      }
-    }
-    ... on Error {
-      code
-      disposition
-      message
-    }
-    ... on NotFoundError {
-      resource
-      resourceId
-    }
-    ... on ValidationError {
-      issues {
-        path
-      }
-    }
-  }
-}
-
 mutation WastePantryItemBatch($input: WastePantryItemBatchInput!) {
   wastePantryItemBatch(input: $input) {
     __typename

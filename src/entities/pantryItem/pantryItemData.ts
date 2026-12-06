@@ -1,4 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
+import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
@@ -12,6 +14,9 @@ import {
   type PantryItemBatchRow,
   type PantryItemRow,
 } from './pantryRows.generated';
+import { openPantryItemBatchWrite } from './pantryItemWrites';
+import { todayKey } from '#utils/dateUtils';
+import { generateEntityId } from '#utils/generateEntityId';
 
 const toPantryItem = (row: PantryItemRow): PantryItem => ({
   id: row.id,
@@ -89,4 +94,34 @@ export function usePantryItemBatches(
         : NO_MAPPED_ROWS,
     NO_MAPPED_ROWS,
   ).values;
+}
+
+/**
+ * Marks a batch opened today. It shows at once and is sent until the server
+ * answers; a refusal puts it back and says so. Resolves whether it stands.
+ */
+export function useOpenPantryItemBatch() {
+  const { t } = useTranslation();
+  const markOpened = useLocalWrite(openPantryItemBatchWrite, {
+    fallback: t('errors.openBatchFailed'),
+  });
+
+  const openBatch = async (batchId: string): Promise<boolean> => {
+    const settled = await markOpened.send(
+      {
+        input: {
+          id: batchId,
+          today: todayKey(),
+          idempotencyKey: generateEntityId(),
+        },
+      },
+      {
+        entity: { __typename: 'PantryItemBatch', id: batchId },
+        fields: { isOpened: true, openedAt: new Date().toISOString() },
+      },
+    );
+    return settled.status !== 'failed';
+  };
+
+  return { openBatch };
 }
