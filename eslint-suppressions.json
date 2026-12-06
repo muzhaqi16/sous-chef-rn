@@ -49,12 +49,107 @@
       "count": 1
     }
   },
+  "src/apollo/feed/feedEngine.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/apollo/links/apiReachabilityBreaker.ts": {
+    "sous-chef/store-access": {
+      "count": 7
+    }
+  },
+  "src/apollo/links/authLink.ts": {
+    "sous-chef/store-access": {
+      "count": 3
+    }
+  },
+  "src/apollo/links/clientReleaseLink.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/apollo/links/errorLink.ts": {
+    "sous-chef/store-access": {
+      "count": 3
+    }
+  },
+  "src/apollo/links/networkStatusLink.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/apollo/links/offlineReadLink.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/apollo/links/refreshToken.ts": {
+    "sous-chef/store-access": {
+      "count": 2
+    }
+  },
+  "src/apollo/links/telemetryLink.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/apollo/links/tokenScheduler.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/apollo/links/wsLink.ts": {
+    "sous-chef/store-access": {
+      "count": 6
+    }
+  },
+  "src/apollo/offlineQueue/queueLink.ts": {
+    "sous-chef/store-access": {
+      "count": 3
+    }
+  },
+  "src/apollo/offlineQueue/queueManager.ts": {
+    "sous-chef/store-access": {
+      "count": 8
+    }
+  },
+  "src/apollo/offlineQueue/refreshUnitVocabulary.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/apollo/refetchEvents.ts": {
+    "sous-chef/store-access": {
+      "count": 5
+    }
+  },
+  "src/apollo/utils/fromServer.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/apollo/utils/settleMutation.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/app/mobileStartupHost.ts": {
+    "sous-chef/store-access": {
+      "count": 5
+    }
+  },
+  "src/bootstrap/followDeviceLanguage.ts": {
     "sous-chef/store-access": {
       "count": 1
     }
   },
   "src/bootstrap/useCoreStartup.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/bootstrap/useSettingsMirror.ts": {
     "sous-chef/store-access": {
       "count": 1
     }
@@ -102,6 +197,9 @@
   "src/domain/acquisition.ts": {
     "sous-chef/domain-imports": {
       "count": 6
+    },
+    "sous-chef/store-access": {
+      "count": 7
     }
   },
   "src/domain/catalogRecipes.ts": {
@@ -117,6 +215,9 @@
   "src/domain/dropHome.ts": {
     "sous-chef/domain-imports": {
       "count": 5
+    },
+    "sous-chef/store-access": {
+      "count": 1
     }
   },
   "src/domain/forgetHome.ts": {
@@ -142,6 +243,9 @@
   "src/domain/items/createItemMapping.ts": {
     "sous-chef/domain-imports": {
       "count": 2
+    },
+    "sous-chef/store-access": {
+      "count": 4
     }
   },
   "src/domain/items/suggestItemChanges.ts": {
@@ -161,6 +265,9 @@
   },
   "src/domain/reviewPrompt.ts": {
     "sous-chef/domain-imports": {
+      "count": 4
+    },
+    "sous-chef/store-access": {
       "count": 4
     }
   },
@@ -200,6 +307,11 @@
     },
     "sous-chef/store-access": {
       "count": 4
+    }
+  },
+  "src/features/auth/screens/ResetPasswordScreen.tsx": {
+    "sous-chef/store-access": {
+      "count": 1
     }
   },
   "src/features/auth/screens/SignUpScreen.tsx": {
@@ -307,6 +419,11 @@
   },
   "src/features/barcode/hooks/__tests__/useStorePriceMemory.test.ts": {
     "sous-chef/test-fakes-edges": {
+      "count": 1
+    }
+  },
+  "src/features/barcode/hooks/useSearchResults.ts": {
+    "sous-chef/store-access": {
       "count": 1
     }
   },
@@ -737,7 +854,7 @@
   },
   "src/features/home/hooks/useDefaultHome.ts": {
     "sous-chef/store-access": {
-      "count": 1
+      "count": 2
     },
     "sous-chef/view-model-imports": {
       "count": 1
@@ -762,6 +879,9 @@
     }
   },
   "src/features/home/hooks/useHomeSelection.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    },
     "sous-chef/view-model-imports": {
       "count": 1
     }
@@ -781,6 +901,11 @@
       "count": 6
     }
   },
+  "src/features/home/offline/homeRowFeed.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/features/home/screens/HomeDetailScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -794,6 +919,11 @@
   "src/features/home/screens/JoinByLinkScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
+    }
+  },
+  "src/features/home/screens/JoinHomeByCodeScreen.tsx": {
+    "sous-chef/store-access": {
+      "count": 2
     }
   },
   "src/features/home/screens/__tests__/HomeDetailScreen.test.tsx": {
@@ -1064,6 +1194,11 @@
       "count": 1
     }
   },
+  "src/features/mealPlan/offline/mealPlanRowFeed.ts": {
+    "sous-chef/store-access": {
+      "count": 2
+    }
+  },
   "src/features/mealPlan/screens/CreateMealPlanScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 2
@@ -1232,6 +1367,11 @@
       "count": 1
     }
   },
+  "src/features/notifications/hooks/useMarkPushOpenedRead.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/features/notifications/hooks/useNotificationDetail.ts": {
     "sous-chef/view-model-imports": {
       "count": 6
@@ -1279,7 +1419,7 @@
   },
   "src/features/notifications/screens/useExpiryPushAsk.ts": {
     "sous-chef/store-access": {
-      "count": 1
+      "count": 2
     }
   },
   "src/features/onboarding/components/InviteCard.tsx": {
@@ -1309,7 +1449,7 @@
   },
   "src/features/onboarding/hooks/useOnboardingSetup.ts": {
     "sous-chef/store-access": {
-      "count": 3
+      "count": 4
     }
   },
   "src/features/onboarding/hooks/useOnboardingSummary.ts": {
@@ -1339,6 +1479,16 @@
   },
   "src/features/onboarding/screens/__tests__/useOnboardingInvites.test.ts": {
     "sous-chef/test-fakes-edges": {
+      "count": 1
+    }
+  },
+  "src/features/onboarding/screens/useOnboardingNavigation.ts": {
+    "sous-chef/store-access": {
+      "count": 2
+    }
+  },
+  "src/features/onboarding/ui/OnboardingSetupRunner.tsx": {
+    "sous-chef/store-access": {
       "count": 1
     }
   },
@@ -1873,6 +2023,11 @@
       "count": 3
     }
   },
+  "src/features/pantry/offline/pantryRowFeed.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/features/pantry/screens/FilteredPantryItems.tsx": {
     "sous-chef/presentation-imports": {
       "count": 3
@@ -1885,7 +2040,7 @@
   },
   "src/features/pantry/screens/PantryMain.tsx": {
     "sous-chef/store-access": {
-      "count": 1
+      "count": 3
     }
   },
   "src/features/pantry/screens/__tests__/FilteredPantryItems.test.tsx": {
@@ -2041,6 +2196,11 @@
       "count": 1
     }
   },
+  "src/features/profile/hooks/useAccountCurrencySync.ts": {
+    "sous-chef/store-access": {
+      "count": 2
+    }
+  },
   "src/features/profile/hooks/useBrandLists.ts": {
     "sous-chef/no-version-outside-data": {
       "count": 3
@@ -2064,6 +2224,11 @@
       "count": 1
     }
   },
+  "src/features/profile/hooks/useLanguagePreference.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/features/profile/hooks/useScreenedAnswersFollowServer.ts": {
     "sous-chef/view-model-imports": {
       "count": 7
@@ -2074,7 +2239,7 @@
       "count": 2
     },
     "sous-chef/store-access": {
-      "count": 5
+      "count": 6
     }
   },
   "src/features/profile/screens/DeleteAccountScreen.tsx": {
@@ -2087,6 +2252,11 @@
       "count": 2
     }
   },
+  "src/features/profile/screens/ImageCropScreen.tsx": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/features/profile/screens/PersonalInformationScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 2
@@ -2095,6 +2265,9 @@
   "src/features/profile/screens/ProfilePhotoUploadScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 2
+    },
+    "sous-chef/store-access": {
+      "count": 1
     }
   },
   "src/features/profile/screens/__tests__/AppSettingsScreen.test.tsx": {
@@ -2235,6 +2408,16 @@
       "count": 1
     }
   },
+  "src/features/receipts/hooks/useReceiptReview.ts": {
+    "sous-chef/store-access": {
+      "count": 2
+    }
+  },
+  "src/features/receipts/offline/receiptCheckIn.ts": {
+    "sous-chef/store-access": {
+      "count": 3
+    }
+  },
   "src/features/receipts/screens/__tests__/ReceiptReviewScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -2247,6 +2430,11 @@
   },
   "src/features/receipts/screens/__tests__/useReceiptScan.test.ts": {
     "sous-chef/test-fakes-edges": {
+      "count": 1
+    }
+  },
+  "src/features/receipts/screens/useReceiptScan.ts": {
+    "sous-chef/store-access": {
       "count": 1
     }
   },
@@ -2498,6 +2686,9 @@
     "sous-chef/no-version-outside-data": {
       "count": 2
     },
+    "sous-chef/store-access": {
+      "count": 1
+    },
     "sous-chef/view-model-imports": {
       "count": 1
     }
@@ -2735,6 +2926,11 @@
       "count": 1
     }
   },
+  "src/features/shoppingList/components/useShoppingListSelectorModal.tsx": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/features/shoppingList/context/ShoppingListModalsContext.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -2935,6 +3131,11 @@
       "count": 1
     }
   },
+  "src/features/shoppingList/hooks/mutations/useDeleteShoppingList.ts": {
+    "sous-chef/store-access": {
+      "count": 2
+    }
+  },
   "src/features/shoppingList/hooks/mutations/useRecurringShoppingList.ts": {
     "sous-chef/view-model-imports": {
       "count": 1
@@ -3001,6 +3202,11 @@
       "count": 1
     }
   },
+  "src/features/shoppingList/hooks/usePricePrompt.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/features/shoppingList/hooks/useQuantityEditModal.ts": {
     "sous-chef/no-version-outside-data": {
       "count": 5
@@ -3008,6 +3214,11 @@
   },
   "src/features/shoppingList/hooks/useShoppingListItemForm.ts": {
     "sous-chef/view-model-imports": {
+      "count": 1
+    }
+  },
+  "src/features/shoppingList/offline/listRowFeed.ts": {
+    "sous-chef/store-access": {
       "count": 1
     }
   },
@@ -3024,6 +3235,11 @@
       "count": 2
     }
   },
+  "src/features/shoppingList/screens/JoinByShareCodeScreen.tsx": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/features/shoppingList/screens/ListSettings.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
@@ -3032,6 +3248,11 @@
   "src/features/shoppingList/screens/ShareList.tsx": {
     "sous-chef/presentation-imports": {
       "count": 3
+    }
+  },
+  "src/features/shoppingList/screens/ShoppingListMain.tsx": {
+    "sous-chef/store-access": {
+      "count": 1
     }
   },
   "src/features/shoppingList/screens/StoreSavingsItems.tsx": {
@@ -3136,7 +3357,7 @@
   },
   "src/features/today/hooks/useGettingStarted.ts": {
     "sous-chef/store-access": {
-      "count": 1
+      "count": 5
     }
   },
   "src/features/today/screens/__tests__/TodayMain.test.tsx": {
@@ -3146,6 +3367,16 @@
   },
   "src/features/today/screens/__tests__/useTodayOverview.test.ts": {
     "sous-chef/test-fakes-edges": {
+      "count": 1
+    }
+  },
+  "src/hooks/apollo/useApolloErrorLogger.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/hooks/app/useAppStateLifecycle.ts": {
+    "sous-chef/store-access": {
       "count": 1
     }
   },
@@ -3161,7 +3392,7 @@
   },
   "src/hooks/app/useOnlineQueueSync.ts": {
     "sous-chef/store-access": {
-      "count": 2
+      "count": 4
     }
   },
   "src/hooks/auth/useAuthPreferences.ts": {
@@ -3181,12 +3412,37 @@
   },
   "src/hooks/data/useDataPreloading.ts": {
     "sous-chef/store-access": {
-      "count": 4
+      "count": 7
+    }
+  },
+  "src/hooks/data/useImageUpload.ts": {
+    "sous-chef/store-access": {
+      "count": 1
     }
   },
   "src/hooks/deepLink/useDeepLinkRouter.ts": {
     "sous-chef/store-access": {
-      "count": 2
+      "count": 4
+    }
+  },
+  "src/hooks/deepLink/useJoinLinkAuthGate.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/hooks/navigation/useTabBarAddMenu.ts": {
+    "sous-chef/store-access": {
+      "count": 4
+    }
+  },
+  "src/hooks/performance/useCommitTracking.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/hooks/performance/useScreenTransition.ts": {
+    "sous-chef/store-access": {
+      "count": 1
     }
   },
   "src/hooks/settings/__tests__/useFeatureFlag.test.ts": {
@@ -3204,6 +3460,16 @@
       "count": 1
     }
   },
+  "src/hooks/settings/useFeatureHint.ts": {
+    "sous-chef/store-access": {
+      "count": 9
+    }
+  },
+  "src/hooks/settings/useUpdateSettings.ts": {
+    "sous-chef/store-access": {
+      "count": 5
+    }
+  },
   "src/hooks/settings/useUserPreferences.ts": {
     "sous-chef/store-access": {
       "count": 5
@@ -3215,6 +3481,11 @@
     }
   },
   "src/hooks/ui/tutorialSession.ts": {
+    "sous-chef/store-access": {
+      "count": 2
+    }
+  },
+  "src/hooks/ui/useAppearance.ts": {
     "sous-chef/store-access": {
       "count": 1
     }
@@ -3239,6 +3510,11 @@
       "count": 1
     }
   },
+  "src/hooks/utils/usePagination.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
   "src/services/__tests__/authService.accountRow.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -3254,13 +3530,48 @@
       "count": 2
     }
   },
+  "src/services/auth/refreshTokenRevocation.ts": {
+    "sous-chef/store-access": {
+      "count": 3
+    }
+  },
+  "src/services/authService.ts": {
+    "sous-chef/store-access": {
+      "count": 13
+    }
+  },
   "src/services/biometric/__tests__/deviceCredential.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
     }
   },
+  "src/services/biometric/credentials.ts": {
+    "sous-chef/store-access": {
+      "count": 2
+    }
+  },
+  "src/services/biometric/deviceCredential.ts": {
+    "sous-chef/store-access": {
+      "count": 9
+    }
+  },
+  "src/services/device/deviceRegistration.ts": {
+    "sous-chef/store-access": {
+      "count": 1
+    }
+  },
+  "src/services/haptic/HapticService.ts": {
+    "sous-chef/store-access": {
+      "count": 3
+    }
+  },
   "src/services/notifications/__tests__/badgeSync.test.ts": {
     "sous-chef/test-fakes-edges": {
+      "count": 1
+    }
+  },
+  "src/services/performance/MemoryMonitor.ts": {
+    "sous-chef/store-access": {
       "count": 1
     }
   },
@@ -3272,6 +3583,11 @@
   "src/services/performance/performanceStore.ts": {
     "sous-chef/store-access": {
       "count": 2
+    }
+  },
+  "src/services/push/pushNotificationRouting.ts": {
+    "sous-chef/store-access": {
+      "count": 1
     }
   }
 }

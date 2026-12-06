@@ -3,7 +3,7 @@ const { importBanRule } = require('../importBanRule');
 module.exports = importBanRule({
   name: 'store-access',
   description:
-    'State is read through a named store hook; Zustand and `useAppStore` stay inside the store folders.',
+    "State is read through a named store hook or accessor; Zustand, `useAppStore` and a store's `getState`/`setState`/`subscribe` stay inside the store folders.",
   bans: [
     {
       messageId: 'zustand',
@@ -15,9 +15,13 @@ module.exports = importBanRule({
   messages: {
     useAppStore:
       "Call a named hook from `#store/useAppStore`, not `useAppStore(selector)` or `useStore(selector)`: the store's shape stays inside `src/store/`. Add the named hook there if none fits.",
+    storeApi:
+      "Outside React, read or change state through a named reader or action exported by `#store`, not a store's `getState()`, `setState()` or `subscribe()`: those are Zustand's API, so a store swap would reach this file. Add one there if none fits.",
   },
   listeners: context => ({
     'CallExpression[callee.type="Identifier"][callee.name=/^use(?:App)?Store$/]':
       node => context.report({ node, messageId: 'useAppStore' }),
+    'MemberExpression[object.type="Identifier"][object.name=/^(?:use[A-Za-z]*Store|storeApi)$/][property.name=/^(?:getState|setState|subscribe)$/]':
+      node => context.report({ node, messageId: 'storeApi' }),
   }),
 });
