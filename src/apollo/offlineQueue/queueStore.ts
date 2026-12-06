@@ -610,6 +610,9 @@ export class QueueStore {
     const queue = this.loadQueue();
     const initialLength = queue.length;
     const filtered = queue.filter(m => m.userId !== userId);
+    this.beforeUpdate = this.beforeUpdate.filter(
+      entry => entry.userId !== userId,
+    );
 
     this.saveQueue(filtered);
 

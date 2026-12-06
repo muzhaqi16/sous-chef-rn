@@ -281,6 +281,14 @@ describe('a queue an earlier app version stored', () => {
     ]);
   });
 
+  it('leaves nothing of a person who signs out', () => {
+    storeEarlierQueue();
+    openStore().clearQueueForUser('user-1');
+
+    expect(openStore().getBeforeUpdate()).toEqual([]);
+    expect(storage.getString(QUEUE_KEY)).not.toContain('Line tick');
+  });
+
   it('lists only the signed-in person’s changes', () => {
     storeEarlierQueue();
     const store = new QueueStore();
