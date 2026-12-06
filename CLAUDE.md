@@ -75,7 +75,8 @@ end state and when its larger pieces start: `docs/architecture.md`
   `src/apollo/`.
 - **Presentation** (the components and screens in `screens/`, `components/`,
   `ui/`, `context/` and `src/components/`) imports domain types, its feature's
-  hooks, other features' public API and the kit, never `#replica`,
+  hooks, an entity data module's read hooks, other features' public API and
+  the kit, never `#replica`,
   `drizzle-orm`, `@apollo/client`, `#apollo`, `#graphql` or a `*.generated` file
   (`sous-chef/presentation-imports`).
 - **A hook is a view model** (`hooks/`, or a `use*.ts` beside its component): it

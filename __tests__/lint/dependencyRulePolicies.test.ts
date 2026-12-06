@@ -90,6 +90,13 @@ const CASES: Case[] = [
     blocked: false,
   },
   {
+    label: "an entity data module's read hook, from a component",
+    filePath: COMPONENT_FILE,
+    code: "import { usePantryItem as x } from '#entities/pantryItem/pantryItemData';\nexport const y: unknown = x;\n",
+    rule: PRESENTATION,
+    blocked: false,
+  },
+  {
     label: 'the replica, from a hook beside a component (a view model)',
     filePath: HOOK_BESIDE_COMPONENT,
     code: "import { useRow as x } from '#replica/useRow';\nexport const y: unknown = x;\n",

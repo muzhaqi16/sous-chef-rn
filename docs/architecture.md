@@ -206,7 +206,7 @@ presentation  -->  hooks (view models)  -->  domain  <--  data layer
 | Folder | Role | May import |
 |---|---|---|
 | a feature's or entity's `domain/`, `src/domain/` | domain: the app's types and pure rules | domain only; no React, React Native, Apollo, `#graphql`, generated file, replica, Drizzle or Zustand |
-| `screens/`, `components/`, `ui/`, `context/`, `src/components/` | presentation | domain types, its feature's hooks, other features' public API, the kit, named store hooks |
+| `screens/`, `components/`, `ui/`, `context/`, `src/components/` | presentation | domain types, its feature's hooks, an entity data module's read hooks, other features' public API, the kit, named store hooks |
 | `hooks/`, `src/hooks/` (not `src/hooks/data/`), a `use*.ts` beside a component | view models | domain, data modules, presentation-side libraries; Apollo for an online-only read until that read moves |
 | `offline/`, `cache/`, `graphql/`, `src/entities/<entity>/` (its data module and generated files), `src/hooks/data/`, `src/replica/`, `src/apollo/` | data layer | anything |
 | `store/`, `src/store/` | app state | as § State says |

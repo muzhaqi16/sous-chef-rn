@@ -4,6 +4,7 @@ testRule('presentation-imports', {
   valid: [
     "import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';",
     "import { usePantryItem } from '#features/pantry/hooks/usePantryItem';",
+    "import { usePantryItem } from '#entities/pantryItem/pantryItemData';",
     "import { Button } from '#components/atoms/Button';",
     "import { View } from 'react-native';",
     "import { formatMoney } from '#utils/formatters';",
@@ -45,6 +46,14 @@ testRule('presentation-imports', {
     { code: "import { eq } from 'drizzle-orm';", errors: ['dataLayer'] },
     {
       code: "import { writeItem } from '#entities/pantryItem/cacheWriters';",
+      errors: ['dataLayer'],
+    },
+    {
+      code: "import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';",
+      errors: ['generated'],
+    },
+    {
+      code: "import { shownStock } from '#entities/pantryItem/stockDisplay';",
       errors: ['dataLayer'],
     },
     {

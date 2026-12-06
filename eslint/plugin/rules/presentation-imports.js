@@ -20,9 +20,9 @@ module.exports = importBanRule({
     {
       messageId: 'dataLayer',
       target:
-        /^src\/replica(?:\/|$)|^drizzle-orm(?:\/|$)|^src\/hooks\/data(?:\/|$)|^src\/features\/[^/]+\/(?:offline|cache|graphql)(?:\/|$)|^src\/entities\/[^/]+\/(?!domain(?:\/|$))/,
+        /^src\/replica(?:\/|$)|^drizzle-orm(?:\/|$)|^src\/hooks\/data(?:\/|$)|^src\/features\/[^/]+\/(?:offline|cache|graphql)(?:\/|$)|^src\/entities\/[^/]+\/(?!domain(?:\/|$)|[a-z][A-Za-z]*Data$)/,
       message:
-        "A component never reaches the data layer: it reads through a hook, which reads the entity's data module.",
+        "A component never reaches the data layer: it reads through its entity's data module (`src/entities/<entity>/<entity>Data.ts`) or a hook, which hand it the app's types.",
     },
   ],
 });

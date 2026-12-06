@@ -6,11 +6,11 @@ A component or screen imports no storage, transport or generated module.
 
 - A component takes the app's types from `domain/`, never a generated or GraphQL module: the data layer maps generated types to the domain's.
 - A component never imports Apollo: the hook that owns the read (its view model) runs it and hands the component the app's values.
-- A component never reaches the data layer: it reads through a hook, which reads the entity's data module.
+- A component never reaches the data layer: it reads through its entity's data module (`src/entities/<entity>/<entity>Data.ts`) or a hook, which hand it the app's types.
 
 ## Use instead
 
-A hook (`hooks/`, or a `use*.ts` beside the component) that returns the app's values; types from a feature's or entity's `domain/`.
+An entity's data module (`usePantryItem(id)` from `pantryItemData.ts`) or a hook (`hooks/`, or a `use*.ts` beside the component), each returning the app's values; types from a feature's or entity's `domain/`. A hook is written where it adds logic, never as a pass-through.
 
 ## Why
 
