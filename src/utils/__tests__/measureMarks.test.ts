@@ -2,6 +2,7 @@ import { requirePlatform } from '#platform/install';
 import {
   endSpansAtPaint,
   markDuration,
+  markMetric,
   markSinceStart,
   sampleFrames,
   startSpan,
@@ -57,6 +58,14 @@ describe('a measuring build', () => {
       expect.stringMatching(
         /^\[measure\] scrollFrames \d+(\.\d)?fps longest \d+\.\dms$/,
       ),
+    ]);
+  });
+
+  it('reports a metric with its labels', () => {
+    markMetric('feed_snapshot_total', 1, { kind: 'RECIPE' });
+
+    expect(measured()).toEqual([
+      '[measure] feed_snapshot_total{kind=RECIPE} 1.0',
     ]);
   });
 

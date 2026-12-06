@@ -12,6 +12,7 @@ import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
 import { rateLimitWaitMs } from '#utils/errors/rateLimit';
 import { logger } from '#utils/environment';
+import { markSinceStart } from '#utils/measureMarks';
 import { useStore } from '#store';
 import { isApiUnavailable } from '#store/slices/networkSlice';
 import type { FeedPokesSubscription } from './feed.generated';
@@ -180,6 +181,12 @@ export class FeedEngine {
       })
       .finally(() => {
         this.draining = false;
+        if (
+          !this.scopesOwed &&
+          this.owed.size + this.fullReadsOwed.size === 0
+        ) {
+          markSinceStart('feed:caught_up');
+        }
         // A stop and start while it ran left the new session's work waiting on it.
         if (session !== this.session) this.drain();
       });

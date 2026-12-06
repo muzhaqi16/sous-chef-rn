@@ -51,6 +51,19 @@ export function endSpansAtPaint(
   }
 }
 
+/** A metric as telemetry records it, its labels in braces. */
+export function markMetric(
+  name: string,
+  value: number,
+  labels: Record<string, string>,
+): void {
+  if (!measuring()) return;
+  const tags = Object.entries(labels)
+    .map(([key, label]) => `${key}=${label}`)
+    .join(',');
+  report(`${name}{${tags}} ${value.toFixed(1)}`);
+}
+
 /** A duration timed where the work ran. */
 export function markDuration(name: string, ms: number): void {
   if (measuring()) report(`${name} ${ms.toFixed(1)}ms`);
