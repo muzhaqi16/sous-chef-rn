@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
 import {
@@ -9,11 +9,14 @@ import {
 } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
+  renderHookOnDevice,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { usePantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
+import { useUnitAutocomplete } from '#features/catalog/hooks/useUnitAutocomplete';
+import { SearchUnitsDocument } from '#operations/item/unit.generated';
 
 /** Stands in for a component: a held batch, and the write that opens it. */
 function OpenBatch({ id }: { id: string }) {
@@ -62,6 +65,26 @@ describe('renderOnDevice', () => {
     expect(screen.getByText('Opened')).toBeTruthy();
     expect(server.requestsFor(OpenPantryItemBatchDocument)).toEqual([
       { input: expect.objectContaining({ id: 'b1' }) },
+    ]);
+  });
+
+  it('waits outside act for a request a render sends, then in it for the answer', async () => {
+    const server = new EdgeServer().answers(SearchUnitsDocument, {
+      searchUnits: [{ id: 'unit-lb', name: 'pound', symbol: 'lb' }],
+    });
+    const { result } = renderHookOnDevice(() => useUnitAutocomplete(), {
+      link: server.link,
+    });
+
+    act(() => {
+      result.current.handleSearchTermChange('po');
+    });
+    // The term is debounced: its update renders before the request goes.
+    await server.requested(SearchUnitsDocument);
+    await server.answered(SearchUnitsDocument);
+
+    expect(result.current.displayItems.map(unit => unit.name)).toEqual([
+      'pound',
     ]);
   });
 });

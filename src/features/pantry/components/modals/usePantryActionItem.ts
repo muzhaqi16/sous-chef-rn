@@ -1,15 +1,15 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
-import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
-import { useStackRow } from '../useStackRow';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { useDataState, type DataState } from '#hooks/data/useDataState';
 
-/** The stack an open action modal acts on, read live from its row. */
+/** The stack an open action modal acts on, read live from the device. */
 export function usePantryActionItem(pantryItemId: string | null | undefined): {
-  pantryItem: PantryItemRow | null;
+  pantryItem: PantryItem | null;
   state: DataState;
   retry: () => void;
 } {
-  const pantryItem = useStackRow(pantryItemId ?? null);
+  const pantryItem = usePantryItem(pantryItemId ?? null);
   const state = useDataState({
     loading: false,
     hasResult: !!pantryItem,

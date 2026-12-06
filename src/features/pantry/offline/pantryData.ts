@@ -1,0 +1,200 @@
+/**
+ * The pantry's latest writes: each takes ids and values, and states as its
+ * lock the version of the stack the device holds as it sends.
+ */
+import { useApolloClient } from '@apollo/client/react';
+import {
+  useLocalWrite,
+  type WriteSettle,
+} from '#apollo/pendingWrites/useLocalWrite';
+import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
+import {
+  settleMutation,
+  type Settled,
+  type SettleOptions,
+} from '#apollo/utils/settleMutation';
+import {
+  PANTRY_ITEM_BATCH_TABLE,
+  PANTRY_ITEM_TABLE,
+  type PantryItemBatchRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import { localUnit } from '#entities/unit/localUnit';
+import type {
+  PackageSizeCorrectionInput,
+  Recount,
+} from '#features/pantry/types';
+import { useTranslation } from '#i18n';
+import { heldRow } from '#replica/useRow';
+import { generateEntityId } from '#utils/generateEntityId';
+import {
+  adjustPantryItemQuantityWrite,
+  correctPantryItemPackageSizeWrite,
+  updatePantryItemWrite,
+  type SetStockInputs,
+} from './localWrites';
+
+/** A write on a stack the device holds no version of: it fails unsent. */
+const unread = (settle: SettleOptions): Promise<Settled<unknown>> =>
+  settleMutation(
+    () => Promise.reject(new UnreadVersionError('PantryItem')),
+    settle,
+  );
+
+/**
+ * A recount: what the stack holds, set absolutely. `idempotencyKey` keeps a
+ * queued replay from writing its ledger row twice.
+ */
+export function useAdjustPantryItemQuantity() {
+  const { t } = useTranslation();
+  const settle: WriteSettle = { fallback: t('errors.adjustQuantityFailed') };
+  const adjust = useLocalWrite(adjustPantryItemQuantityWrite, settle);
+
+  /** Resolves whether the recount stands or waits to be sent. */
+  const adjustQuantity = async (
+    id: string,
+    { newQuantity, reason, remainingNetWeight, units = {} }: Recount,
+  ): Promise<boolean> => {
+    const stack = heldRow(PANTRY_ITEM_TABLE, id);
+    if (!stack) {
+      await unread({
+        ...settle,
+        document: adjustPantryItemQuantityWrite.document,
+      });
+      return false;
+    }
+    // A figure stated in another unit is not shown ahead: only the server
+    // converts it.
+    const statedInOwnUnit = !units.newQuantityUnitId;
+    const weightInOwnUnit = !units.remainingNetWeightUnitId;
+    const inputs: SetStockInputs = {
+      now: new Date().toISOString(),
+      ...(statedInOwnUnit && { held: newQuantity }),
+      ...(statedInOwnUnit &&
+        weightInOwnUnit &&
+        remainingNetWeight != null && { remainingNetWeight }),
+    };
+    const settled = await adjust.send(
+      {
+        input: {
+          id,
+          newQuantity,
+          reason,
+          idempotencyKey: generateEntityId(),
+          version: stack.version,
+          ...(remainingNetWeight != null ? { remainingNetWeight } : {}),
+          ...units,
+        },
+      },
+      inputs,
+    );
+    return settled.status !== 'failed';
+  };
+
+  return { adjustQuantity };
+}
+
+function scaledRemaining(
+  batch: Pick<PantryItemBatchRow, 'netWeight' | 'remainingNetWeight'>,
+  netWeight: number,
+): number | null {
+  if (batch.remainingNetWeight == null || !batch.netWeight) return null;
+  return batch.remainingNetWeight * (netWeight / batch.netWeight);
+}
+
+/**
+ * Corrects what a package holds. A measure restates one batch's size: the same
+ * fraction remains, so the remaining weight scales, and `idempotencyKey` keeps
+ * a replay from writing the history twice. A count is what the stack is used
+ * by: a new one defines it, and the one it has corrects the batch's.
+ */
+export function useCorrectPackageSize() {
+  const { t } = useTranslation();
+  const client = useApolloClient();
+  const settle: WriteSettle = {
+    fallback: t('errors.correctWeightFailed'),
+    present: 'none',
+  };
+  const correct = useLocalWrite(correctPantryItemPackageSizeWrite, settle);
+  const update = useLocalWrite(updatePantryItemWrite, settle);
+
+  const refusalOf = ({ status, failure }: Settled<unknown>) =>
+    status === 'failed' ? failure?.body ?? settle.fallback : null;
+
+  /** Resolves null once it stands, else why it was refused, for its field. */
+  const correctPackageSize = async (
+    pantryItemId: string,
+    batchId: string,
+    { amount, unitId, unitType, reason }: PackageSizeCorrectionInput,
+  ): Promise<string | null> => {
+    const stack = heldRow(PANTRY_ITEM_TABLE, pantryItemId);
+    if (!stack) {
+      return refusalOf(
+        await unread({
+          ...settle,
+          document: correctPantryItemPackageSizeWrite.document,
+        }),
+      );
+    }
+
+    if (unitType === 'COUNT' && stack.portionUnitId !== unitId) {
+      return refusalOf(
+        await update.send(
+          {
+            input: {
+              id: pantryItemId,
+              version: stack.version,
+              measurementProfile: {
+                portionUnitId: unitId,
+                portionsPerTrackingUnit: amount,
+              },
+            },
+          },
+          {
+            entity: { __typename: 'PantryItem', id: pantryItemId },
+            fields: {
+              portionUnitId: unitId,
+              portionUnit: localUnit(client.cache, unitId, ''),
+            },
+          },
+        ),
+      );
+    }
+
+    const batch = heldRow(PANTRY_ITEM_BATCH_TABLE, batchId);
+    // A batch's size is recorded in the stack's net-weight unit; a size stated
+    // in another unit is converted by the server, so only its answer is shown.
+    const sameUnit = unitType !== 'COUNT' && stack.netWeightUnit?.id === unitId;
+    const corrected =
+      batch && sameUnit
+        ? {
+            netWeight: amount,
+            remainingNetWeight: scaledRemaining(batch, amount),
+          }
+        : {};
+
+    return refusalOf(
+      await correct.send(
+        {
+          input: {
+            batchId,
+            correction:
+              unitType === 'COUNT'
+                ? { portionsPerTrackingUnit: amount }
+                : {
+                    packageSize: { netWeight: amount, netWeightUnitId: unitId },
+                  },
+            reason,
+            version: stack.version,
+            idempotencyKey: generateEntityId(),
+          },
+        },
+        {
+          entity: { __typename: 'PantryItemBatch', id: batchId },
+          fields: corrected,
+        },
+      ),
+    );
+  };
+
+  return { correctPackageSize };
+}

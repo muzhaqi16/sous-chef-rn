@@ -1,16 +1,17 @@
 /**
  * Pantries, their items and batches in the app's terms. A test states only
  * what it turns on. A stack is one piece unless it says otherwise, reads its
- * amount as it stores it, and is stocked, undated, unphotographed and kept in
- * no named location; a batch starts active, sealed, unpriced, undated and
- * bought nowhere in particular. Every other field is the server's, completed
- * from the SDL.
+ * amount as it stores it, and is stocked, undated, unphotographed, kept in no
+ * named location and offered in no ranked unit; a batch starts active, sealed,
+ * unpriced, undated and bought nowhere in particular. Every other field is
+ * the server's, completed from the SDL.
  */
 import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { ExpiryKind } from '#domain/expiry';
 import type { ImageSet } from '#domain/image';
 import type { BatchStatus } from '#entities/pantryItem/domain/pantryItem';
+import { PANTRY_ITEM_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
 import type { Unit } from '#entities/unit/domain/unit';
 import { landListSeed } from '../apolloMockProvider';
 import { landPantry } from '../fixtures/pantryFixtures';
@@ -28,6 +29,18 @@ export interface UnitSeed {
 export interface CountedUnitSeed extends UnitSeed {
   of: string;
   factor: number;
+  fractions?: readonly number[];
+}
+
+/** A unit the server ranks for an action on a stack. */
+export interface RankedUnitSeed extends UnitSeed {
+  /** Its place in the server's ranking; its place in the list unless said. */
+  rank?: number;
+  /** The step an amount in it moves by; 1 unless said. */
+  increment?: number;
+  /** A count multiple of another unit, by its symbol: a dozen of pieces. */
+  of?: string;
+  factor?: number;
   fractions?: readonly number[];
 }
 
@@ -68,6 +81,8 @@ export interface PantryItemBatchSeed {
 
 export interface PantryItemSeed {
   id: string;
+  /** The server's version, which a write sends as its lock; 1 unless said. */
+  version?: number;
   name?: string;
   quantity?: number;
   unit?: UnitSeed;
@@ -75,6 +90,23 @@ export interface PantryItemSeed {
   netWeightUnit?: UnitSeed;
   /** The count unit one portion is, by its symbol. */
   portionUnit?: string | null;
+  portionsPerTrackingUnit?: number | null;
+  remainingPortions?: number | null;
+  /** What one package holds, in its net weight unit. */
+  netWeight?: number | null;
+  /** The unopened packages among what it holds; all of them unless said. */
+  fullPackages?: number;
+  /** The unit its last use was stated in, by its symbol. */
+  consumeUnit?: string | null;
+  /** The units a use of it is offered in, most likely first. */
+  useUnits?: readonly RankedUnitSeed[];
+  /** The units a restock of it is offered in, most likely first. */
+  restockUnits?: readonly RankedUnitSeed[];
+  /**
+   * Added on this device and not yet answered: its unit is the neutral one a
+   * local create holds until the server names it.
+   */
+  madeHere?: boolean;
   /** The amount the stack shows; the stored amount unless said. */
   displayAmount?: FigureSeed;
   /** What is left as the server reads it; the stored amount unless said. */
@@ -180,6 +212,24 @@ const measureRow = (
 const moneyRow = (money: Money | null | undefined) =>
   money ? { __typename: 'CurrencyAmount', ...money } : null;
 
+const rankedRow = (
+  { rank, increment = 1, of, factor, fractions, ...unit }: RankedUnitSeed,
+  index: number,
+) => ({
+  __typename: 'RankedUnit',
+  rank: rank ?? index,
+  defaultIncrement: increment,
+  commonFractions: fractions ?? null,
+  isWholeContainer: false,
+  unit: {
+    ...unitRow(unit),
+    hasStandardCountFactor: of !== undefined,
+    baseUnitId: of === undefined ? null : unitId(of),
+    conversionFactor: factor ?? 1,
+    commonFractions: fractions ?? null,
+  },
+});
+
 /** The entry's own image, and its item's renditions and original. */
 const imageFields = (
   id: string,
@@ -208,6 +258,7 @@ const stackFields = (item: PantryItemSeed) => {
   const asFraction = unit.displayAsFraction ?? false;
   const shown = item.displayAmount ?? { value: quantity, unit: unit.symbol };
   return {
+    version: item.version ?? 1,
     displayAmount: {
       __typename: 'DisplayAmount',
       quantity: shown.value,
@@ -231,6 +282,24 @@ const stackFields = (item: PantryItemSeed) => {
     remainingNetWeight: item.remainingNetWeight ?? null,
     lastUsedAt: item.lastUsedAt ?? null,
     portionUnitId: item.portionUnit ? unitId(item.portionUnit) : null,
+    portionUnit: item.portionUnit
+      ? unitRow({ symbol: item.portionUnit })
+      : null,
+    portionsPerTrackingUnit: item.portionsPerTrackingUnit ?? null,
+    remainingPortions: item.remainingPortions ?? null,
+    netWeight: item.netWeight ?? null,
+    stockBreakdown: {
+      __typename: 'StockBreakdown',
+      fullPackages: item.fullPackages ?? item.heldQuantity ?? quantity,
+    },
+    activeBatchCount: (item.batches ?? []).filter(
+      batch => (batch.status ?? 'ACTIVE') === 'ACTIVE',
+    ).length,
+    consumeUnit: item.consumeUnit
+      ? unitRow({ symbol: item.consumeUnit })
+      : null,
+    consumptionUnits: (item.useUnits ?? []).map(rankedRow),
+    restockUnits: (item.restockUnits ?? []).map(rankedRow),
     isLowStock: item.isLowStock ?? false,
     expiresOn: item.expiresOn ?? null,
     expiryKind: item.expiryKind ?? null,
@@ -302,7 +371,9 @@ export const aPantry = ({
         itemName: item.name,
         quantity: item.quantity,
         heldQuantity: item.heldQuantity,
-        unit: unitRow(item.unit ?? PIECE),
+        unit: item.madeHere
+          ? PANTRY_ITEM_DEFAULTS.fields.unit
+          : unitRow(item.unit ?? PIECE),
         displayUnit: item.displayUnit && countedUnitRow(item.displayUnit),
         netWeightUnit: item.netWeightUnit && unitRow(item.netWeightUnit),
         fields: stackFields(item),

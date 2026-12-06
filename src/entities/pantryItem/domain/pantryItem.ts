@@ -7,12 +7,17 @@ import type { CountedUnit, Unit } from '#entities/unit/domain/unit';
 /** Where a batch stands: still in use, used up, or thrown out. */
 export type BatchStatus = 'ACTIVE' | 'DEPLETED' | 'WASTED';
 
+/** The unit a stack is held in, with the fractions it is shown in. */
+export interface StackUnit extends Unit {
+  readonly commonFractions: readonly number[] | null;
+}
+
 /** A stack in a pantry: one food, held in its own unit. */
 export interface PantryItem {
   readonly id: string;
   readonly name: string;
   readonly quantity: number;
-  readonly unit: Unit;
+  readonly unit: StackUnit;
   /** A count multiple the stack reads in where it comes out whole (1 doz). */
   readonly displayUnit: CountedUnit | null;
   readonly netWeightUnit: Unit | null;
@@ -31,6 +36,16 @@ export interface PantryItem {
   readonly expiryKind: ExpiryKind | null;
   /** The name of the location it is kept in, when it has one. */
   readonly storageLocationName: string | null;
+  /** The unopened packages among what it holds. */
+  readonly fullPackages: number;
+  readonly activeBatchCount: number;
+  /** What one package holds, in its net weight unit. */
+  readonly netWeight: number | null;
+  /** The unit its last use was stated in. */
+  readonly consumeUnitId: string | null;
+  readonly portionUnit: Unit | null;
+  readonly portionsPerTrackingUnit: number | null;
+  readonly remainingPortions: number | null;
 }
 
 /** One purchase of a stack, used and dated on its own. */

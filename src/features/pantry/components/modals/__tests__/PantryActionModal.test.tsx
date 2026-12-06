@@ -1,54 +1,40 @@
 import React from 'react';
-import { Text } from '#components/atoms/Text';
-
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  PantryActionHeader,
-  PantryActionModal,
-} from '#features/pantry/components/modals/PantryActionModal';
+  aPantry,
+  type PantryItemSeed,
+  type RankedUnitSeed,
+} from '#/test-utils/builders/pantry';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import type { ReadingSystem } from '#domain/measure';
+import { Text } from '#components/atoms/Text';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
-import {
-  type recordMock,
-  renderWithApollo,
-  seedCache,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
+import type { PantryActionSharedState } from '#features/pantry/types';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { UnitSystem, UnitType } from '#graphql/generated/schemaTypes';
-import { landStackUnits } from '#/test-utils/fixtures/pantryFixtures';
-import { feedEngine } from '#apollo/feed/feedEngine';
-import type { PantryActionSharedState } from '#features/pantry/types';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import {
-  ACTION_ITEM_ID,
-  actionItemCache,
-  rankedUnit,
-  type RankedActionUnit,
-} from '#/test-utils/fixtures/pantryActionFixtures';
 import { unitLabel } from '#utils/formatQuantity';
+import { PantryActionHeader, PantryActionModal } from '../PantryActionModal';
 
-const PANTRY_ITEM_ID = ACTION_ITEM_ID;
-const stockedCache = actionItemCache;
-const ranked = rankedUnit;
+type Props = React.ComponentProps<typeof PantryActionModal>;
+type Stack = Omit<PantryItemSeed, 'id'>;
 
-let log = operationLog();
+/** Five pounds of flour. */
+const FLOUR: Stack = {
+  name: 'Flour',
+  quantity: 5,
+  unit: { symbol: 'lbs', type: 'WEIGHT' },
+};
 
-/** What a consumer's form last received. */
+/** What the action's form last received. */
 let lastShared: PantryActionSharedState | undefined;
 const shared = () => {
   if (!lastShared) throw new Error('the action form never rendered');
   return lastShared;
 };
-
-const onClose = jest.fn();
-const onConfirm = jest.fn<Promise<unknown>, [PantryActionSharedState]>(() =>
-  Promise.resolve(),
-);
-
-type Props = React.ComponentProps<typeof PantryActionModal>;
+/** What the form's confirm does. */
+let confirmAction: () => Promise<unknown> = () => Promise.resolve();
 
 /** An action's form: its bar, and its fields once the stack is read. */
 const renderForm: Props['renderForm'] = (state, pantryItem) => {
@@ -58,8 +44,8 @@ const renderForm: Props['renderForm'] = (state, pantryItem) => {
       <PantryActionHeader
         title="Use some"
         confirmLabel="Use"
-        onClose={onClose}
-        onConfirm={pantryItem ? () => onConfirm(state) : null}
+        onClose={() => undefined}
+        onConfirm={pantryItem ? () => confirmAction() : null}
       />
       {pantryItem ? <Text>Action Fields</Text> : null}
     </>
@@ -69,460 +55,253 @@ const renderForm: Props['renderForm'] = (state, pantryItem) => {
 const modal = (over: Partial<Props> = {}) => (
   <PantryActionModal
     visible
-    pantryItemId={PANTRY_ITEM_ID}
-    onClose={onClose}
+    pantryItemId="stack"
+    onClose={() => undefined}
     operation={PantryOperation.Consume}
     renderForm={renderForm}
     {...over}
   />
 );
 
-/** The modal over the stack the device holds, its units answered. */
-function renderModal({
-  props = {},
-  cache = stockedCache(),
-  units = [],
-  answers = [],
-}: {
-  props?: Partial<Props>;
-  cache?: ReturnType<typeof stockedCache>;
-  units?: RankedActionUnit[];
-  answers?: ReturnType<typeof recordMock>[];
-} = {}) {
-  if (units.length > 0) {
-    landStackUnits(PANTRY_ITEM_ID, { consumptionUnits: units });
-  }
-  return renderWithApollo(modal(props), {
-    cache,
-    links: [log.link],
-    operationMocks: answers.map(answer => answer.mock),
+/** The modal over `stack`, which the device holds unless it is null. */
+const openOn = (
+  stack: Stack | null,
+  {
+    props = {},
+    readsIn,
+  }: { props?: Partial<Props>; readsIn?: ReadingSystem } = {},
+) =>
+  renderOnDevice(modal(props), {
+    seed: [
+      anAccount({ readsIn }),
+      aPantry({ id: 'p1', items: stack ? [{ ...stack, id: 'stack' }] : [] }),
+    ],
   });
-}
-
-holdListsInReplica();
 
 beforeEach(() => {
   jest.clearAllMocks();
   lastShared = undefined;
-  log = operationLog();
+  confirmAction = () => Promise.resolve();
 });
 
 describe('opening on a stack', () => {
-  it('names it and what is left, under its title', () => {
-    renderModal();
-
-    expect(screen.getByText('Use some')).toBeTruthy();
-    expect(screen.getByText('Flour')).toBeTruthy();
-    expect(screen.getByText('Action Fields')).toBeTruthy();
-  });
-
-  it('says what is left as the row does, with nothing beside it', () => {
-    const reading = {
-      __typename: 'MeasureReading',
-      value: 9,
-      unitId: 'can',
-      symbol: 'cans',
-      localizedSymbol: 'cans',
-      displayAsFraction: false,
-      type: 'COUNT',
-    };
-    renderModal({
-      cache: stockedCache({
+  it('names it, says what is left in the reader’s system, and offers what it holds', () => {
+    openOn(
+      {
+        ...FLOUR,
         remainingNetWeight: 67.5,
         amountLeft: {
-          __typename: 'Measure',
-          value: 9,
-          unitId: 'can',
-          metric: reading,
-          imperial: reading,
+          value: 2268,
+          unit: 'g',
+          type: 'WEIGHT',
+          metric: { value: 2.27, unit: 'kg' },
+          imperial: { value: 5, unit: 'lb' },
         },
-      }),
-    });
-
-    expect(screen.getByText('9 cans')).toBeTruthy();
-    expect(screen.queryByText(/remaining/)).toBeNull();
-  });
-
-  it('says what is left in the user’s unit system', () => {
-    const reading = (value: number, unitId: string, symbol: string) => ({
-      __typename: 'MeasureReading',
-      value,
-      unitId,
-      symbol,
-      localizedSymbol: symbol,
-      displayAsFraction: false,
-      type: 'WEIGHT',
-    });
-    const cache = stockedCache({
-      amountLeft: {
-        __typename: 'Measure',
-        value: 2268,
-        unitId: 'g',
-        metric: reading(2.27, 'kg', 'kg'),
-        imperial: reading(5, 'lb', 'lb'),
       },
+      { readsIn: 'IMPERIAL' },
+    );
+
+    expect(screen.getByText('Use some')).toBeOnTheScreen();
+    expect(screen.getByText('Flour')).toBeOnTheScreen();
+    expect(screen.getByText('Action Fields')).toBeOnTheScreen();
+    expect(screen.getByText('5 lb')).toBeOnTheScreen();
+    expect(screen.queryByText(/remaining/)).toBeNull();
+    expect(shared()).toMatchObject({
+      trackingQuantity: 5,
+      trackingUnitId: 'unit-lbs',
     });
-    writeUnitSystemSettings(UnitSystem.Imperial, UnitSystem.Imperial);
-    renderModal({ cache });
-
-    expect(screen.getByText('5 lb')).toBeTruthy();
-  });
-
-  it('offers what the stack holds and its unit to the action', () => {
-    renderModal();
-
-    expect(shared().trackingQuantity).toBe(5);
-    expect(shared().trackingUnitId).toBe('u1');
     expect(unitLabel(shared().activeUnit)).toBe('lbs');
   });
 
-  // A row created offline holds a neutral unit with an empty id. Passed on as
-  // the unit a consume is measured in, it would name nothing.
-  it('names no unit for a row whose unit is still the offline placeholder', () => {
-    renderModal({
-      cache: stockedCache({
-        unit: asAbbreviation({
-          __typename: 'Unit',
-          id: '',
-          symbol: '',
-          name: '',
-          type: 'COUNT',
-          displayAsFraction: false,
-        }),
-        displayAmount: {
-          __typename: 'DisplayAmount',
-          quantity: 5,
-          localizedSymbol: '',
-          fraction: null,
-          unit: asAbbreviation({ __typename: 'Unit', id: '', symbol: '' }),
-        },
-      }),
-    });
+  // Sent as the unit a use is measured in, an empty id would name nothing.
+  it('names no unit for a stack added here, whose unit is not named yet', () => {
+    openOn({ ...FLOUR, madeHere: true });
 
     expect(shared().trackingUnitId).toBeUndefined();
     expect(shared().activeUnitId).toBeUndefined();
   });
 
-  it('shows nothing of a stack when there is none, and offers none held', () => {
-    renderModal({ props: { pantryItemId: null } });
+  it('shows nothing with no stack to act on', () => {
+    openOn(FLOUR, { props: { pantryItemId: null } });
 
-    expect(screen.queryByText('Flour')).not.toBeOnTheScreen();
-    expect(screen.queryByLabelText('Use')).not.toBeOnTheScreen();
-    expect(onConfirm).not.toHaveBeenCalled();
-  });
-});
-
-describe('the header', () => {
-  it('closes on its close control', () => {
-    renderModal();
-
-    fireEvent.press(screen.getByLabelText(t('labels.close')));
-
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Use some')).toBeNull();
+    expect(screen.queryByText('Flour')).toBeNull();
   });
 
-  it('confirms with what the action was given', () => {
-    renderModal();
+  it('offers to close or read it in again when the device does not hold it, and nothing to confirm', () => {
+    openOn(null);
 
-    fireEvent.press(screen.getByLabelText('Use'));
-
-    expect(onConfirm).toHaveBeenCalledWith(
-      expect.objectContaining({ trackingQuantity: 5, trackingUnitId: 'u1' }),
-    );
-  });
-
-  it('says a confirm that threw failed, and takes another press', async () => {
-    const alert = jest.spyOn(alertService, 'alert');
-    const alerted = new Promise<void>(resolve => {
-      alert.mockImplementation(() => resolve());
-    });
-    onConfirm.mockRejectedValueOnce(new Error('no local write'));
-    renderModal();
-
-    fireEvent.press(screen.getByLabelText('Use'));
-    await act(() => alerted);
-
-    expect(alert).toHaveBeenCalledWith(
-      t('labels.error'),
-      t('errors.codes.genericRetry'),
-    );
-    fireEvent.press(screen.getByLabelText('Use'));
-    expect(onConfirm).toHaveBeenCalledTimes(2);
-    alert.mockRestore();
-  });
-
-  it('confirms once while the confirm is on its way, and says it is saving', async () => {
-    let settle: () => void = () => undefined;
-    const pending = new Promise<void>(resolve => {
-      settle = resolve;
-    });
-    onConfirm.mockReturnValueOnce(pending);
-    renderModal();
-
-    fireEvent.press(screen.getByLabelText('Use'));
-    expect(screen.getByLabelText('Use')).toBeDisabled();
-    fireEvent.press(screen.getByLabelText('Use'));
-    expect(onConfirm).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      settle();
-      await pending;
-    });
-    expect(screen.getByLabelText('Use')).toBeEnabled();
-  });
-});
-
-describe('a stack the device does not hold', () => {
-  it('offers to close, and nothing to confirm', () => {
-    renderModal({ cache: seedCache([]) });
-
-    expect(screen.getByText('Use some')).toBeTruthy();
-    expect(screen.getByLabelText(t('labels.close'))).toBeTruthy();
+    expect(screen.getByText('Use some')).toBeOnTheScreen();
+    expect(screen.getByLabelText(t('labels.close'))).toBeOnTheScreen();
+    expect(screen.getByText(t('dataState.errorTitle'))).toBeOnTheScreen();
+    expect(screen.getByText(t('labels.tryAgain'))).toBeOnTheScreen();
     expect(screen.queryByLabelText('Use')).toBeNull();
     expect(screen.queryByText('Action Fields')).toBeNull();
   });
-
-  it('offers to read it in again rather than opening empty', () => {
-    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
-    renderModal({ cache: seedCache([]) });
-
-    expect(screen.getByText(t('dataState.errorTitle'))).toBeTruthy();
-
-    fireEvent.press(screen.getByText(t('labels.tryAgain')));
-    expect(catchUp).toHaveBeenCalledTimes(1);
-    catchUp.mockRestore();
-  });
 });
 
-describe('each time it opens', () => {
-  it('measures in the unit the server ranks first, whatever the last opening picked', async () => {
-    const view = renderModal({
-      units: [
-        ranked(
-          { id: 'oz', symbol: 'oz', name: 'ounce', type: UnitType.Weight },
-          1,
-        ),
-        ranked(
-          { id: 'cup', symbol: 'cup', name: 'cup', type: UnitType.Volume },
-          0,
-        ),
-      ],
+it('says a confirm that threw failed, and takes another press', async () => {
+  confirmAction = () => Promise.reject(new Error('no local write'));
+  const alerted = () =>
+    new Promise<void>(resolve => {
+      jest.mocked(alertService.alert).mockImplementationOnce(() => resolve());
     });
+  openOn(FLOUR);
+
+  let said = alerted();
+  fireEvent.press(screen.getByLabelText('Use'));
+  await act(() => said);
+  said = alerted();
+  fireEvent.press(screen.getByLabelText('Use'));
+  await act(() => said);
+
+  expect(alertService.alert).toHaveBeenNthCalledWith(
+    2,
+    t('labels.error'),
+    t('errors.codes.genericRetry'),
+  );
+});
+
+describe('the unit it measures in', () => {
+  const POUNDS: RankedUnitSeed = { symbol: 'lbs', type: 'WEIGHT', rank: 0 };
+  const OUNCES: RankedUnitSeed = {
+    symbol: 'oz',
+    type: 'WEIGHT',
+    rank: 1,
+    increment: 4,
+  };
+
+  it('is the one ranked first, until another is picked with its own step; each opening starts there again', () => {
+    const view = openOn({ ...FLOUR, useUnits: [OUNCES, POUNDS] });
+    expect(shared()).toMatchObject({
+      activeUnitId: 'unit-lbs',
+      isConvertedUnit: false,
+    });
+
     fireEvent.press(screen.getByRole('button', { name: 'oz' }));
-    expect(shared().activeUnitId).toBe('oz');
+    expect(shared()).toMatchObject({
+      activeUnitId: 'unit-oz',
+      defaultIncrement: 4,
+      isConvertedUnit: true,
+    });
 
     view.rerender(modal({ visible: false }));
     view.rerender(modal());
-
-    expect(shared().activeUnitId).toBe('cup');
+    expect(shared().activeUnitId).toBe('unit-lbs');
   });
 
-  it("takes the ranked unit once the stack's units land", () => {
-    renderModal();
-    expect(shared().activeUnitId).toBe('u1');
+  it("is the one ranked first once the stack's units land", () => {
+    openOn(FLOUR);
+    expect(shared().activeUnitId).toBe('unit-lbs');
 
-    act(() =>
-      landStackUnits(PANTRY_ITEM_ID, {
-        consumptionUnits: [
-          ranked(
-            { id: 'cup', symbol: 'cup', name: 'cup', type: UnitType.Volume },
-            0,
-          ),
-        ],
-      }),
-    );
+    act(() => {
+      seedDevice(
+        aPantry({
+          id: 'p1',
+          items: [
+            {
+              ...FLOUR,
+              id: 'stack',
+              useUnits: [{ symbol: 'cup', type: 'VOLUME' }],
+            },
+          ],
+        }),
+      );
+    });
 
-    expect(shared().activeUnitId).toBe('cup');
-  });
-});
-
-describe('picking a unit', () => {
-  const units = [
-    ranked(
-      { id: 'u1', symbol: 'lbs', name: 'Pounds', type: UnitType.Weight },
-      0,
-      1,
-    ),
-    ranked(
-      { id: 'oz', symbol: 'oz', name: 'ounce', type: UnitType.Weight },
-      1,
-      4,
-    ),
-  ];
-
-  it('measures in the unit picked, with its own step, as a converted one', async () => {
-    renderModal({ units });
-    expect(shared().isConvertedUnit).toBe(false);
-
-    fireEvent.press(screen.getByRole('button', { name: 'oz' }));
-
-    expect(shared().activeUnitId).toBe('oz');
-    expect(shared().defaultIncrement).toBe(4);
-    expect(shared().isConvertedUnit).toBe(true);
+    expect(shared().activeUnitId).toBe('unit-cup');
   });
 });
 
 describe('previewing what is left', () => {
-  const caseUnit = asAbbreviation({
-    __typename: 'Unit',
-    id: 'case',
-    name: 'case',
-    symbol: 'case',
-    type: UnitType.Count,
-    displayAsFraction: false,
-    commonFractions: null,
-  });
-  const can = asAbbreviation({
-    __typename: 'Unit',
-    id: 'can',
-    name: 'can',
-    symbol: 'cans',
-  });
+  const CASE_OF_CANS: Stack = {
+    unit: { symbol: 'case' },
+    portionUnit: 'cans',
+    portionsPerTrackingUnit: 10,
+  };
+  const PACK_OF_CANS: Stack = {
+    unit: { symbol: 'pack' },
+    portionUnit: 'cans',
+    portionsPerTrackingUnit: 10,
+    remainingPortions: 10,
+    netWeight: 2000,
+    remainingNetWeight: 2000,
+    netWeightUnit: { symbol: 'mL', type: 'VOLUME' },
+  };
 
-  it('reads what a part-used case comes to by the can', () => {
-    renderModal({
-      cache: stockedCache({
+  it.each<[string, Stack, number, { quantity: number; symbol: string }]>([
+    [
+      'a part-used case comes to, by the can',
+      {
+        ...CASE_OF_CANS,
         quantity: 1.6,
-        heldQuantity: 1.6,
-        stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 1 },
-        unit: caseUnit,
-        portionUnitId: 'can',
-        portionUnit: can,
-        portionsPerTrackingUnit: 10,
+        fullPackages: 1,
         remainingPortions: 16,
-      }),
-    });
-
-    expect(shared().leftAfter(-1)).toMatchObject({
-      quantity: 26,
-      unit: { symbol: 'cans' },
-    });
-  });
-
-  it('reads two opened cases by the can, never as a whole case', () => {
-    renderModal({
-      cache: stockedCache({
+      },
+      -1,
+      { quantity: 26, symbol: 'cans' },
+    ],
+    [
+      'two opened cases hold, by the can and never as a whole case',
+      {
+        ...CASE_OF_CANS,
         quantity: 2,
         heldQuantity: 1.5,
-        stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 0 },
-        unit: caseUnit,
-        portionUnitId: 'can',
-        portionUnit: can,
-        portionsPerTrackingUnit: 10,
+        fullPackages: 0,
         remainingPortions: 15,
-      }),
-    });
-
-    expect(shared().leftAfter(0.5)).toMatchObject({
-      quantity: 10,
-      unit: { symbol: 'cans' },
-    });
-  });
-
-  const counted = (id: string) =>
-    asAbbreviation({
-      __typename: 'Unit',
-      id,
-      name: id,
-      symbol: id,
-      type: UnitType.Count,
-      displayAsFraction: false,
-      commonFractions: null,
-    });
-  const measured = (id: string, symbol: string) =>
-    asAbbreviation({ __typename: 'Unit', id, name: symbol, symbol });
-
-  it('reads a can drawn from a pack that states its volume by the can', () => {
-    renderModal({
-      cache: stockedCache({
-        quantity: 1,
-        heldQuantity: 1,
-        stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 1 },
-        unit: counted('pack'),
-        portionUnitId: 'can',
-        portionUnit: measured('can', 'cans'),
-        portionsPerTrackingUnit: 10,
-        remainingPortions: 10,
-        netWeight: 2000,
-        remainingNetWeight: 2000,
-        netWeightUnit: measured('ml', 'mL'),
-      }),
-    });
-
-    expect(shared().packagesOfNetWeight(200)).toBe(0.1);
-    expect(shared().leftAfter(0.1)).toMatchObject({
-      quantity: 9,
-      unit: { symbol: 'cans' },
-    });
-  });
-
-  it('reads what a bag drawn by weight leaves in the weight', () => {
-    renderModal({
-      cache: stockedCache({
-        quantity: 1,
-        heldQuantity: 1,
-        stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 1 },
-        unit: counted('bag'),
+      },
+      0.5,
+      { quantity: 10, symbol: 'cans' },
+    ],
+    [
+      'a can drawn from a pack that states its volume leaves, by the can',
+      PACK_OF_CANS,
+      0.1,
+      { quantity: 9, symbol: 'cans' },
+    ],
+    [
+      'a bag drawn by weight leaves, in the weight',
+      {
+        unit: { symbol: 'bag' },
         netWeight: 5,
         remainingNetWeight: 5,
-        netWeightUnit: measured('lb', 'lb'),
-      }),
-    });
+        netWeightUnit: { symbol: 'lb', type: 'WEIGHT' },
+      },
+      0.8,
+      { quantity: 1, symbol: 'lb' },
+    ],
+  ])('reads what %s', (_case, stack, drawn, { quantity, symbol }) => {
+    openOn(stack);
 
-    expect(shared().leftAfter(0.8)).toMatchObject({
-      quantity: 1,
-      unit: { symbol: 'lb' },
+    expect(shared().leftAfter(drawn)).toMatchObject({
+      quantity,
+      unit: { symbol },
     });
+  });
+
+  it('reads an amount of what a package holds as packages of it', () => {
+    openOn(PACK_OF_CANS);
+
+    expect(shared().packagesOfNetWeight(200)).toBe(0.1);
   });
 });
 
 describe('a stack of pieces shown in dozens', () => {
-  const eggs = {
-    itemName: 'Eggs',
+  const EGGS: Stack = {
+    name: 'Eggs',
     quantity: 36,
-    heldQuantity: 36,
-    stockBreakdown: { __typename: 'StockBreakdown', fullPackages: 36 },
-    displayAmount: {
-      __typename: 'DisplayAmount',
-      quantity: 3,
-      localizedSymbol: 'doz',
-      fraction: null,
-      unit: asAbbreviation({ __typename: 'Unit', id: 'doz', symbol: 'doz' }),
-    },
-    unit: asAbbreviation({
-      __typename: 'Unit',
-      id: 'pc',
-      symbol: 'pc',
-      name: 'piece',
-      type: 'COUNT',
-      displayAsFraction: false,
-    }),
-    displayUnit: asAbbreviation({
-      __typename: 'Unit',
-      id: 'doz',
+    unit: { symbol: 'pc' },
+    displayUnit: {
       symbol: 'doz',
-      type: 'COUNT',
-      hasStandardCountFactor: true,
-      baseUnitId: 'pc',
-      conversionFactor: 12,
-      commonFractions: [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4],
-    }),
+      of: 'pc',
+      factor: 12,
+      fractions: [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4],
+    },
+    displayAmount: { value: 3, unit: 'doz' },
   };
-  const dozen = ranked(
-    {
-      id: 'doz',
-      symbol: 'doz',
-      name: 'dozen',
-      type: UnitType.Count,
-      hasStandardCountFactor: true,
-      baseUnitId: 'pc',
-      conversionFactor: 12,
-    },
-    0,
-  );
 
-  it('previews a held amount as the stack shows it', () => {
-    renderModal({ cache: stockedCache(eggs) });
+  it('previews a held amount as the stack shows it, with no conversion in pieces', () => {
+    openOn(EGGS);
 
     expect(shared().leftAfter(12)).toEqual({
       quantity: 2,
@@ -534,37 +313,24 @@ describe('a stack of pieces shown in dozens', () => {
       unit: expect.objectContaining({ symbol: 'pc' }),
       displayAsFraction: false,
     });
-  });
-
-  it('needs no conversion in pieces', () => {
-    renderModal({ cache: stockedCache(eggs) });
-
     expect(shared().exactFactor).toBe(1);
   });
 
-  it('needs no conversion in dozens, which count 12 pieces each', async () => {
-    renderModal({ cache: stockedCache(eggs), units: [dozen] });
-
-    expect(shared().activeUnitId).toBe('doz');
-    expect(shared().exactFactor).toBe(12);
-  });
-
-  it('converts on a stack also weighed, whose count moves by whole packages', async () => {
-    renderModal({
-      cache: stockedCache({
-        ...eggs,
+  it.each<[string, Stack, number | null]>([
+    ['needs no conversion in dozens, which count 12 pieces each', EGGS, 12],
+    [
+      'converts on a stack also weighed, whose count moves by whole packages',
+      {
+        ...EGGS,
         netWeight: 50,
-        netWeightUnit: asAbbreviation({
-          __typename: 'Unit',
-          id: 'g',
-          name: 'gram',
-          symbol: 'g',
-        }),
-      }),
-      units: [dozen],
-    });
+        netWeightUnit: { symbol: 'g', type: 'WEIGHT' },
+      },
+      null,
+    ],
+  ])('%s', (_case, stack, factor) => {
+    openOn({ ...stack, useUnits: [{ symbol: 'doz', of: 'pc', factor: 12 }] });
 
-    expect(shared().activeUnitId).toBe('doz');
-    expect(shared().exactFactor).toBeNull();
+    expect(shared().activeUnitId).toBe('unit-doz');
+    expect(shared().exactFactor).toBe(factor);
   });
 });

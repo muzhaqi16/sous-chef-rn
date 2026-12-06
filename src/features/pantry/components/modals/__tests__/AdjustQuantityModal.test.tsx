@@ -1,5 +1,10 @@
 import React from 'react';
-import { fireEvent, screen, userEvent } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  screen,
+  userEvent,
+} from '@testing-library/react-native';
 import { AdjustQuantityModal } from '#features/pantry/components/modals/AdjustQuantityModal';
 import { anAccount } from '#/test-utils/builders/account';
 import {
@@ -7,11 +12,16 @@ import {
   aPantryItem,
   type PantryItemSeed,
 } from '#/test-utils/builders/pantry';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import type { Seed } from '#/test-utils/builders/seed';
+import { Button } from '#components/molecules/Button';
+import { AdjustPantryItemQuantityDocument } from '#features/pantry/graphql/pantry.generated';
+import { usePantryItemDetailActions } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { t } from '#i18n';
-
-type Props = React.ComponentProps<typeof AdjustQuantityModal>;
+import { alertService } from '#services/alertService';
 
 const PANTRY_ITEM_ID = 'pantry-1';
 
@@ -47,21 +57,42 @@ const honey = (stack: Omit<PantryItemSeed, 'id'> = {}): Seed[] => [
   }),
 ];
 
-const onClose = jest.fn();
-const onConfirm = jest.fn();
+/** The stack's screen as far as a recount goes: its control and its sheet. */
+function Recount() {
+  const actions = usePantryItemDetailActions({
+    itemId: PANTRY_ITEM_ID,
+    item: null,
+    selectedPantryId: 'p1',
+    selectedShoppingListId: null,
+    goBack: () => undefined,
+    onAddToShoppingListNeedsList: () => undefined,
+  });
+  return (
+    <>
+      <Button
+        title="Recount"
+        onPress={() => actions.setAdjustModalVisible(true)}
+      />
+      <AdjustQuantityModal
+        visible={actions.adjustModalVisible}
+        pantryItemId={PANTRY_ITEM_ID}
+        onClose={() => actions.setAdjustModalVisible(false)}
+        onConfirm={actions.handleConfirmAdjust}
+      />
+    </>
+  );
+}
 
-const sheet = (over: Partial<Props> = {}) => (
-  <AdjustQuantityModal
-    visible
-    pantryItemId={PANTRY_ITEM_ID}
-    onClose={onClose}
-    onConfirm={onConfirm}
-    {...over}
-  />
-);
+let server = new EdgeServer();
 
-const renderSheet = (seed = sugar(), over: Partial<Props> = {}) =>
-  renderOnDevice(sheet(over), { seed });
+/** The sheet opened on the stack the device holds, as `seed` has it. */
+const openSheet = (seed = sugar()) => {
+  server = new EdgeServer();
+  renderOnDevice(<Recount />, { seed, link: server.link });
+  fireEvent.press(screen.getByText('Recount'));
+};
+
+const TITLE = () => t('adjustQuantity.title');
 
 const reasonField = () =>
   screen.getByPlaceholderText(t('adjustQuantity.reasonPlaceholder'));
@@ -73,6 +104,24 @@ async function adjust(reason = 'Recount') {
   await user.press(screen.getByLabelText(t('adjustQuantity.adjust')));
 }
 
+/** Confirms, and waits for the recount the server receives. */
+async function adjusted(reason?: string) {
+  await adjust(reason);
+  await server.receives(AdjustPantryItemQuantityDocument);
+  return server
+    .requestsFor(AdjustPantryItemQuantityDocument)
+    .map(({ input }) => input);
+}
+
+/** A recount of the stack as the server receives it. */
+const recount = (over: Record<string, unknown>) => ({
+  id: PANTRY_ITEM_ID,
+  reason: 'Recount',
+  idempotencyKey: expect.any(String),
+  version: 1,
+  ...over,
+});
+
 async function retype(current: string, next: string) {
   const user = userEvent.setup();
   const field = screen.getByDisplayValue(current);
@@ -80,21 +129,38 @@ async function retype(current: string, next: string) {
   await user.type(field, next);
 }
 
+/** Closes the sheet, discarding what was typed when it asks. */
+const close = () => {
+  fireEvent.press(screen.getByLabelText(t('labels.close')));
+  const buttons = jest.mocked(alertService.alert).mock.lastCall?.[2];
+  act(() => {
+    buttons?.find(({ text }) => text === t('labels.discard'))?.onPress?.();
+  });
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
 describe('opening on a stack', () => {
   it('names it and what it holds now', () => {
-    renderSheet();
+    openSheet();
 
-    expect(screen.getByText(t('adjustQuantity.title'))).toBeTruthy();
+    expect(screen.getByText(TITLE())).toBeTruthy();
     expect(screen.getByText('Sugar')).toBeTruthy();
     expect(screen.getByText(/3 cups/)).toBeTruthy();
   });
 
   it('opens on nothing when there is no stack', () => {
-    renderSheet(sugar(), { pantryItemId: null });
+    renderOnDevice(
+      <AdjustQuantityModal
+        visible
+        pantryItemId={null}
+        onClose={() => undefined}
+        onConfirm={() => undefined}
+      />,
+      { seed: sugar() },
+    );
 
     expect(screen.queryByText('Sugar')).toBeNull();
   });
@@ -109,7 +175,7 @@ describe('opening on a stack', () => {
   ])(
     'seeds the count as a unit that $unit reads it',
     ({ displayAsFraction, seeded }) => {
-      renderSheet(
+      openSheet(
         sugar({
           quantity: 0.33333334,
           unit: { symbol: 'cups', type: 'VOLUME', displayAsFraction },
@@ -121,11 +187,11 @@ describe('opening on a stack', () => {
   );
 
   it('starts over each time it opens', async () => {
-    const view = renderSheet();
+    openSheet();
     await retype('3', '7');
 
-    view.rerender(sheet({ visible: false }));
-    view.rerender(sheet());
+    close();
+    fireEvent.press(screen.getByText('Recount'));
 
     expect(screen.getByDisplayValue('3')).toBeTruthy();
   });
@@ -135,47 +201,46 @@ describe('adjusting', () => {
   // The seed rounds to three places, and confirm submits the seed. Sent as
   // is, opening the sheet to record a reason would rewrite the stock.
   it('sends the stored count untouched when it was not changed, and closes', async () => {
-    renderSheet(sugar({ quantity: 2.7182818 }));
+    openSheet(sugar({ quantity: 2.7182818 }));
 
-    await adjust('  Recount  ');
-
-    expect(onConfirm).toHaveBeenCalledWith(2.7182818, 'Recount', undefined, {});
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(await adjusted('  Recount  ')).toEqual([
+      recount({ newQuantity: 2.7182818 }),
+    ]);
+    expect(screen.queryByText(TITLE())).toBeNull();
   });
 
   it('sends a changed count', async () => {
-    renderSheet(sugar({ quantity: 2.7182818 }));
+    openSheet(sugar({ quantity: 2.7182818 }));
 
     await retype('2.718', '5');
-    await adjust();
 
-    expect(onConfirm.mock.calls[0]?.[0]).toBe(5);
+    expect(await adjusted()).toEqual([recount({ newQuantity: 5 })]);
   });
 
   it('asks for a reason on its field before adjusting', async () => {
-    renderSheet();
+    openSheet();
 
     await userEvent
       .setup()
       .press(screen.getByLabelText(t('adjustQuantity.adjust')));
 
     expect(screen.getByText(t('adjustQuantity.reasonRequired'))).toBeTruthy();
-    expect(onConfirm).not.toHaveBeenCalled();
+    expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([]);
   });
 
   it('closes on Cancel, adjusting nothing', () => {
-    renderSheet();
+    openSheet();
 
     fireEvent.press(screen.getByLabelText(t('labels.close')));
 
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.queryByText(TITLE())).toBeNull();
+    expect(server.requestsFor(AdjustPantryItemQuantityDocument)).toEqual([]);
   });
 });
 
 describe('in the user’s unit system', () => {
   it('opens on the count as the row reads it', () => {
-    renderSheet(honey());
+    openSheet(honey());
 
     expect(screen.getByText('3 lb')).toBeTruthy();
     expect(screen.getByDisplayValue('3')).toBeTruthy();
@@ -183,30 +248,19 @@ describe('in the user’s unit system', () => {
 
   // The server converts 2.5 lb onto the gram stack exactly.
   it('sends a recount of 2.5 lb with the pound', async () => {
-    renderSheet(honey());
+    openSheet(honey());
 
     await retype('3', '2.5');
-    await adjust();
 
-    expect(onConfirm.mock.calls[0]).toEqual([
-      2.5,
-      'Recount',
-      undefined,
-      { newQuantityUnitId: 'unit-lb' },
+    expect(await adjusted()).toEqual([
+      recount({ newQuantity: 2.5, newQuantityUnitId: 'unit-lb' }),
     ]);
   });
 
   it('sends the stored grams, and no unit, when the count is unchanged', async () => {
-    renderSheet(honey());
+    openSheet(honey());
 
-    await adjust();
-
-    expect(onConfirm.mock.calls[0]).toEqual([
-      1360.78,
-      'Recount',
-      undefined,
-      {},
-    ]);
+    expect(await adjusted()).toEqual([recount({ newQuantity: 1360.78 })]);
   });
 });
 
@@ -222,7 +276,7 @@ describe('the weight left of an opened stack', () => {
     );
 
   it('is not asked of a stack nothing was used from', () => {
-    renderSheet(
+    openSheet(
       sugar({
         remainingNetWeight: 400,
         netWeightUnit: { symbol: 'g', type: 'WEIGHT' },
@@ -233,18 +287,18 @@ describe('the weight left of an opened stack', () => {
   });
 
   it('is sent as typed, in the stack’s own unit', async () => {
-    renderSheet(sugar(opened));
+    openSheet(sugar(opened));
 
     await userEvent.setup().type(weightField()!, '300');
-    await adjust();
 
-    expect(onConfirm.mock.calls[0]?.[2]).toBe(300);
-    expect(onConfirm.mock.calls[0]?.[3]).toEqual({});
+    expect(await adjusted()).toEqual([
+      recount({ newQuantity: 3, remainingNetWeight: 300 }),
+    ]);
   });
 
   // A weight read in the unit the stack counts in would read as a count.
   it('reads as stored when the reading names the stack’s counting unit', () => {
-    renderSheet(
+    openSheet(
       honey({
         lastUsedAt: '2026-11-01T10:00:00Z',
         remainingNetWeight: 32,
@@ -264,7 +318,7 @@ describe('the weight left of an opened stack', () => {
   });
 
   it('reads in the user’s system, and is sent in the unit it reads in', async () => {
-    renderSheet(
+    openSheet(
       honey({
         ...opened,
         remaining: {
@@ -278,10 +332,13 @@ describe('the weight left of an opened stack', () => {
     expect(screen.getByText(/14\.11 oz/)).toBeTruthy();
 
     await userEvent.setup().type(weightField()!, '10');
-    await adjust();
 
-    expect(onConfirm.mock.calls[0]?.[3]).toEqual({
-      remainingNetWeightUnitId: 'unit-oz',
-    });
+    expect(await adjusted()).toEqual([
+      recount({
+        newQuantity: 1360.78,
+        remainingNetWeight: 10,
+        remainingNetWeightUnitId: 'unit-oz',
+      }),
+    ]);
   });
 });

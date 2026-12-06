@@ -95,6 +95,15 @@ export interface RecountUnits {
   remainingNetWeightUnitId?: string;
 }
 
+/** A recount of a stack: what it holds now, and why it changed. */
+export interface Recount {
+  newQuantity: number;
+  reason: string;
+  /** What its opened package holds now. */
+  remainingNetWeight?: number;
+  units?: RecountUnits;
+}
+
 export interface PackageSizeCorrectionInput {
   amount: number;
   unitId: string;

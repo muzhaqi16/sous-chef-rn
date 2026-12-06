@@ -80,6 +80,21 @@ export class EdgeServer {
     });
   }
 
+  /**
+   * Resolves once `document` has been sent `nth` times. Await it outside
+   * `act`: a request a render sends, as a debounced term's, waits for `act`.
+   */
+  requested(document: DocumentNode, nth = 1): Promise<void> {
+    return this.log.requested(document, nth);
+  }
+
+  /** Waits, inside `act`, for `document`'s `nth` answer to render. */
+  async answered(document: DocumentNode, nth = 1): Promise<void> {
+    await act(async () => {
+      await this.log.answered(document, nth);
+    });
+  }
+
   /** The variables of each request for `document`, oldest first. */
   requestsFor(document: DocumentNode): Record<string, unknown>[] {
     const name = operationNameOf(document);

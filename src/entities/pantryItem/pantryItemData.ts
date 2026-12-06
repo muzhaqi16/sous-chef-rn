@@ -46,6 +46,13 @@ const toPantryItem = (row: PantryItemRow): PantryItem => ({
   expiresOn: row.expiresOn,
   expiryKind: row.expiryKind,
   storageLocationName: row.storageLocation?.name ?? null,
+  fullPackages: row.stockBreakdown.fullPackages,
+  activeBatchCount: row.activeBatchCount,
+  netWeight: row.netWeight,
+  consumeUnitId: row.consumeUnit?.id ?? null,
+  portionUnit: row.portionUnit,
+  portionsPerTrackingUnit: row.portionsPerTrackingUnit,
+  remainingPortions: row.remainingPortions,
 });
 
 const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({

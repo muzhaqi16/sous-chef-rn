@@ -6,8 +6,10 @@ import { errorService } from '#services/errorService';
 import { typedItemRef } from '#utils/refInput';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useConvertExpiredToWaste';
-import { useAdjustPantryItemQuantity } from '#features/pantry/hooks/mutations/useAdjustPantryItemQuantity';
-import { useCorrectPackageSize } from '#features/pantry/hooks/mutations/useCorrectPackageSize';
+import {
+  useAdjustPantryItemQuantity,
+  useCorrectPackageSize,
+} from '#features/pantry/offline/pantryData';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
 import { useUpdatePantryItem } from '#features/pantry/hooks/mutations/useUpdatePantryItem';
 import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
@@ -337,26 +339,19 @@ export function usePantryItemDetailActions({
     remainingNetWeight?: number,
     units?: RecountUnits,
   ) => {
-    if (!item) return;
-    void adjustQuantity(
-      item.id,
+    void adjustQuantity(itemId, {
       newQuantity,
       reason,
-      item.version,
       remainingNetWeight,
       units,
-    );
+    });
   };
 
   const handleCorrectPackageSize = async (
     input: PackageSizeCorrectionInput,
   ): Promise<string | null> => {
     if (!correctingBatchId) return null;
-    return correctPackageSize({
-      ...input,
-      pantryItemId: itemId,
-      batchId: correctingBatchId,
-    });
+    return correctPackageSize(itemId, correctingBatchId, input);
   };
 
   // Taken from the batch picked, which the server never swaps for another. The

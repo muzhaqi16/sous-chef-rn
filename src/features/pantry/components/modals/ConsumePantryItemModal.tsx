@@ -30,7 +30,7 @@ import {
   PantryActionHeader,
   PantryActionModal,
 } from '#features/pantry/components/modals/PantryActionModal';
-import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
+import type { PantryItem } from '#entities/pantryItem/domain/pantryItem';
 import { Text } from '#components/atoms/Text';
 import { localizeNumericHint } from '#utils/formatters/number';
 import { formatQuantityForInput, unitLabel } from '#utils/formatQuantity';
@@ -106,7 +106,7 @@ interface ConsumeFormProps {
   shared: PantryActionSharedState;
   /** Taken from one batch, so no oldest-first order to explain. */
   fromBatch: boolean;
-  pantryItem: PantryItemRow | null;
+  pantryItem: Pick<PantryItem, 'activeBatchCount'> | null;
   onClose: () => void;
   onConfirm: ConsumePantryItemModalProps['onConfirm'];
 }

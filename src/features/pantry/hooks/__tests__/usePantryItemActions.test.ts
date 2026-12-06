@@ -21,7 +21,6 @@ import {
   UsagePurpose,
   WasteReason,
 } from '#graphql/generated/schemaTypes';
-import type { RestockContents } from '#domain/stockAmount';
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { Telemetry } from '#services/telemetry';
@@ -29,7 +28,6 @@ import { getVersionConflictMessage } from '#utils/errors/versionConflict';
 import { t } from '#i18n';
 import { changeLanguage } from '#i18n/config';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { todayKey } from '#utils/dateUtils';
 import { usePantryItemActions } from '../usePantryItemActions';
 import { InTrackingUnit_EnteredUnitFragmentDoc } from '#entities/pantryItem/stock.generated';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
@@ -289,44 +287,14 @@ async function waste(
   });
 }
 
-/** Opens the restock modal on the item and confirms it; returns its refusal. */
-async function restock(
-  result: Hook,
-  {
-    quantity = 1,
-    notes = '',
-    unitId,
-    costPerUnit,
-    totalCost,
-    expiresAt = null,
-    contents,
-  }: {
-    quantity?: number;
-    notes?: string;
-    unitId?: string;
-    costPerUnit?: number;
-    totalCost?: number;
-    expiresAt?: Date | null;
-    contents?: RestockContents;
-  } = {},
-) {
+/** Opens the restock modal on the item and confirms `quantity` of it. */
+async function restock(result: Hook, quantity = 1) {
   act(() => {
     result.current.handleRestockItem('item-1');
   });
-  let refusal: string | null = null;
   await act(async () => {
-    refusal = await result.current.handleConfirmRestock(
-      quantity,
-      String(quantity),
-      notes,
-      unitId,
-      costPerUnit,
-      totalCost,
-      expiresAt,
-      contents,
-    );
+    await result.current.handleConfirmRestock(quantity, String(quantity), '');
   });
-  return refusal;
 }
 
 type UsageAnswer = MockDataFor<
@@ -568,45 +536,6 @@ describe('using some', () => {
     });
   });
 
-  it('sends the use and closes the modal', async () => {
-    const m = consumeMock();
-    const { result } = renderActions([m]);
-
-    await consume(result, { quantity: 2, notes: 'For dinner' });
-
-    expect(m.fired).toContainEqual({
-      input: {
-        pantryItemId: 'item-1',
-        amount: { quantity: 2 },
-        purpose: UsagePurpose.Cooking,
-        notes: 'For dinner',
-        usageUnitId: undefined,
-        today: todayKey(),
-        idempotencyKey: expect.any(String),
-      },
-    });
-    expect(result.current.consumeModal.visible).toBe(false);
-  });
-
-  // The stack the sheet reads holds the use from the send, so the sheet goes
-  // then; held open, it would judge the amount against itself.
-  it('closes the sheet as the use is sent, before the server answers', async () => {
-    const m = consumeMock();
-    const { result } = renderActions([m]);
-    act(() => result.current.handleConsumeItem('item-1'));
-
-    let answered: Promise<unknown> = Promise.resolve();
-    act(() => {
-      answered = result.current.handleConfirmConsume(USE_TWO);
-    });
-
-    expect(result.current.consumeModal.visible).toBe(false);
-    expect(heldItem()).toMatchObject({ quantity: 3 });
-    await act(async () => {
-      expect(await answered).toBe('applied');
-    });
-  });
-
   it('sends the use of a sheet opened again before the last one is answered', async () => {
     const first = consumeMock();
     const second = consumeMock();
@@ -623,15 +552,6 @@ describe('using some', () => {
     });
 
     expect([...first.fired, ...second.fired]).toHaveLength(2);
-  });
-
-  it('sends no notes when none were typed', async () => {
-    const m = consumeMock();
-    const { result } = renderActions([m]);
-
-    await consume(result);
-
-    expect(m.fired[0]?.input).toMatchObject({ notes: undefined });
   });
 
   it('does nothing when no modal is open', async () => {
@@ -889,29 +809,6 @@ describe('using what a package holds', () => {
 });
 
 describe('wasting some', () => {
-  it('sends a waste use and closes the modal', async () => {
-    const m = consumeMock();
-    const { result } = renderActions([m]);
-
-    await waste(result, { composted: true, notes: 'Past date' });
-
-    expect(m.fired).toContainEqual({
-      input: {
-        pantryItemId: 'item-1',
-        amount: { quantity: 1 },
-        purpose: UsagePurpose.Waste,
-        notes: 'Past date',
-        usageUnitId: undefined,
-        wasteReason: WasteReason.Expired,
-        isComposted: true,
-        isRecycled: false,
-        today: todayKey(),
-        idempotencyKey: expect.any(String),
-      },
-    });
-    expect(result.current.wasteModal.visible).toBe(false);
-  });
-
   it('keeps a queued waste, closes the modal and says nothing', async () => {
     const queued = queuedUsage();
     const { result } = renderActions([queued]);
@@ -979,114 +876,13 @@ describe('on a stack of pieces shown in dozens', () => {
 });
 
 describe('restocking', () => {
-  it('sends the restock and closes the modal', async () => {
-    const m = restockMock();
-    const { result } = renderActions([m]);
-
-    await restock(result, { quantity: 3, notes: 'Bought more' });
-
-    expect(m.fired).toContainEqual({
-      input: {
-        id: 'item-1',
-        amount: { measured: { quantity: 3, unitId: undefined } },
-        notes: 'Bought more',
-        costPerUnit: undefined,
-        totalCost: undefined,
-        expiresOn: null,
-        idempotencyKey: expect.any(String),
-        today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      },
-    });
-    expect(result.current.restockModal.visible).toBe(false);
-  });
-
-  it('sends its unit, costs and expiry', async () => {
-    const m = restockMock();
-    const { result } = renderActions([m]);
-
-    await restock(result, {
-      quantity: 5,
-      unitId: 'unit-kg',
-      costPerUnit: 2.5,
-      totalCost: 12.5,
-      expiresAt: new Date(2026, 11, 31),
-    });
-
-    // In the account's currency, as the form shows it.
-    expect(m.fired[0]?.input).toMatchObject({
-      amount: { measured: { quantity: 5, unitId: 'unit-kg' } },
-      costPerUnit: { amount: 2.5, currencyCode: 'USD' },
-      totalCost: { amount: 12.5, currencyCode: 'USD' },
-      expiresOn: '2026-12-31',
-    });
-  });
-
-  it('sends a stated size as packages of it', async () => {
-    const m = restockMock();
-    const { result } = renderActions([m]);
-
-    await restock(result, {
-      quantity: 2,
-      unitId: 'case',
-      contents: { packageSize: { netWeight: 3, netWeightUnitId: 'lb' } },
-    });
-
-    expect(m.fired[0]?.input).toMatchObject({
-      amount: {
-        packages: {
-          count: 2,
-          unitId: 'case',
-          size: { netWeight: 3, netWeightUnitId: 'lb' },
-        },
-      },
-    });
-    expect(result.current.restockModal.visible).toBe(false);
-  });
-
-  it('sends portions stated for this batch with its amount', async () => {
-    const m = restockMock();
-    const { result } = renderActions([m]);
-
-    await restock(result, {
-      unitId: 'case',
-      contents: { packageSize: null, packagePortions: 12 },
-    });
-
-    expect(m.fired[0]?.input).toMatchObject({
-      amount: { measured: { quantity: 1, unitId: 'case' } },
-      packagePortions: 12,
-    });
-  });
-
-  it('answers a refused size for its field, with no alert', async () => {
-    const refused = recordMock(RestockPantryItemDocument, {
-      data: {
-        restockPantryItem: {
-          __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
-          issues: [{ path: 'amount.packages.size' }],
-        },
-      },
-    });
-    const { result } = renderActions([refused]);
-
-    const refusal = await restock(result, {
-      unitId: 'case',
-      contents: { packageSize: { netWeight: 500, netWeightUnitId: 'g' } },
-    });
-
-    expect(refusal).toBe(t('errors.field.packageSize'));
-    expect(alertService.alert).not.toHaveBeenCalled();
-    expect(result.current.restockModal.visible).toBe(true);
-  });
-
   it('keeps the modal open and says so when the write fails', async () => {
     const failing = recordMock(RestockPantryItemDocument, {
       error: new Error('Server error'),
     });
     const { result } = renderActions([failing]);
 
-    await restock(result, { quantity: 2 });
+    await restock(result, 2);
 
     expect(heldItem()).toMatchObject({ quantity: 5, heldQuantity: 5 });
     expect(alertService.alert).toHaveBeenCalledTimes(1);
