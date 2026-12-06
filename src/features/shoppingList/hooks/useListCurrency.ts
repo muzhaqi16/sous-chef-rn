@@ -1,5 +1,4 @@
-import { useRow } from '#replica/useRow';
-import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
+import { useShoppingList } from '#entities/shoppingList/shoppingListData';
 import { resolveCurrency } from '#domain/money';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
@@ -12,7 +11,7 @@ export function useListCurrency(
   listId: string | null | undefined,
 ): string | null {
   const preferred = usePreferredCurrency();
-  const list = useRow(SHOPPING_LIST_TABLE, listId ?? null);
+  const list = useShoppingList(listId ?? null);
   if (!list) return null;
   return resolveCurrency(list.currency, preferred);
 }

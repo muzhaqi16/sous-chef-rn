@@ -1,5 +1,4 @@
-import { useRow } from '#replica/useRow';
-import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
+import { useShoppingList } from '#entities/shoppingList/shoppingListData';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 
 /**
@@ -9,8 +8,8 @@ import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEna
 export function useListTracksPrices(
   listId: string | null | undefined,
 ): boolean {
-  const list = useRow(SHOPPING_LIST_TABLE, listId ?? null);
-  return list ? list.priceTracking : true;
+  const list = useShoppingList(listId ?? null);
+  return list ? list.tracksPrices : true;
 }
 
 /**

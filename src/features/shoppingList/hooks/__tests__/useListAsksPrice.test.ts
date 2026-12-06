@@ -1,77 +1,33 @@
-import {
-  renderHookWithApollo,
-  seedCache,
-} from '#/test-utils/apolloMockProvider';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
+import { anAccount } from '#/test-utils/builders/account';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { useListAsksPrice, useListTracksPrices } from '../useListAsksPrice';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
 
-// The seeds land as rows and the readers read them there.
-beforeEach(openReplicaForSeeds);
-afterEach(dropReplicaForSeeds);
+// The long-press sheet gathers prices before Budget & prices is on, so a list
+// tracks them whatever the switch; recording asks only with prices on. A list
+// not read yet tracks them, as tracking is on by default.
+describe('a list asking what a line cost', () => {
+  it.each([
+    ['a list that tracks prices', true, true, true, true],
+    ['a list that does not', true, false, false, false],
+    ['prices off, a list that tracks', false, true, false, true],
+    ['prices off, a list that does not', false, false, false, false],
+    ['a list the device has not read yet', true, null, true, true],
+  ])('on %s', (_case, pricesOn, tracksPrices, asks, tracks) => {
+    const seed: Seed[] = [anAccount({ pricesOn })];
+    if (tracksPrices !== null) {
+      seed.push(aShoppingList({ id: 'list-1', tracksPrices }));
+    }
 
-jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
-  useBudgetAndPricesEnabled: jest.fn(() => true),
-}));
+    const { result } = renderHookOnDevice(
+      () => ({
+        asks: useListAsksPrice('list-1'),
+        tracks: useListTracksPrices('list-1'),
+      }),
+      { seed },
+    );
 
-const list = (priceTracking: boolean) => ({
-  __typename: 'ShoppingList',
-  id: 'list-1',
-  version: 1,
-  priceTracking,
-});
-
-const asks = (listId: string | undefined, cached = [list(true)]) =>
-  renderHookWithApollo(() => useListAsksPrice(listId), {
-    cache: seedCache(cached),
-    operationMocks: [],
-  }).result.current;
-
-describe('useListAsksPrice', () => {
-  beforeEach(() => {
-    jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(true);
-  });
-
-  it('asks for a list that tracks prices', () => {
-    expect(asks('list-1')).toBe(true);
-  });
-
-  it('asks nobody on a list that does not track prices', () => {
-    expect(asks('list-1', [list(false)])).toBe(false);
-  });
-
-  it('asks nothing with prices turned off, whatever the list', () => {
-    jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(false);
-    expect(asks('list-1')).toBe(false);
-  });
-
-  // Tracking is on by default, so a list the device hasn't read yet asks.
-  it('asks for a list it has not read yet, or no list', () => {
-    expect(asks('list-2')).toBe(true);
-    expect(asks(undefined)).toBe(true);
-  });
-});
-
-describe('useListTracksPrices', () => {
-  const tracks = (listId: string | undefined, cached = [list(true)]) =>
-    renderHookWithApollo(() => useListTracksPrices(listId), {
-      cache: seedCache(cached),
-      operationMocks: [],
-    }).result.current;
-
-  // The long-press sheet gathers prices before Budget & prices is on.
-  it('follows the list alone, with prices turned off', () => {
-    jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(false);
-
-    expect(tracks('list-1')).toBe(true);
-    expect(tracks('list-1', [list(false)])).toBe(false);
-  });
-
-  it('tracks on a list it has not read yet, or no list', () => {
-    expect(tracks('list-2')).toBe(true);
-    expect(tracks(undefined)).toBe(true);
+    expect(result.current).toEqual({ asks, tracks });
   });
 });
