@@ -23,7 +23,10 @@ const VIEW_MODEL = 'sous-chef/view-model-imports';
 const VERSION = 'sous-chef/no-version-outside-data';
 const STORE = 'sous-chef/store-access';
 const FAKES = 'sous-chef/test-fakes-edges';
-const APOLLO_MOCK = "import { renderWithApollo as x } from '#/test-utils/apolloMockProvider';\nexport const y: unknown = x;\n";
+const SUPPORT = 'sous-chef/support-imports';
+const SUPPORT_FILE = 'src/utils/formatQuantity.ts';
+const APOLLO_MOCK =
+  "import { renderWithApollo as x } from '#/test-utils/apolloMockProvider';\nexport const y: unknown = x;\n";
 
 const CASES: Case[] = [
   {
@@ -48,9 +51,16 @@ const CASES: Case[] = [
     blocked: true,
   },
   {
-    label: 'a pure helper, from the domain',
+    label: 'a helper in src/utils, from the domain',
     filePath: DOMAIN_FILE,
     code: "import { addDaysToKey as x } from '#utils/dateUtils';\nexport const y: unknown = x;\n",
+    rule: DOMAIN,
+    blocked: true,
+  },
+  {
+    label: "another domain module's helper, from the domain",
+    filePath: DOMAIN_FILE,
+    code: "import { resolveReadingSystem as x } from '#domain/measure';\nexport const y: unknown = x;\n",
     rule: DOMAIN,
     blocked: false,
   },
@@ -132,6 +142,41 @@ const CASES: Case[] = [
     blocked: false,
   },
   {
+    label: "an entity's write descriptor, from a feature hook",
+    filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
+    code: "import { openPantryItemBatchWrite as x } from '#entities/pantryItem/pantryItemWrites';\nexport const y: unknown = x;\n",
+    rule: VIEW_MODEL,
+    blocked: true,
+  },
+  {
+    label: "an entity's data module, from a feature hook",
+    filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
+    code: "import { usePantryItem as x } from '#entities/pantryItem/pantryItemData';\nexport const y: unknown = x;\n",
+    rule: VIEW_MODEL,
+    blocked: false,
+  },
+  {
+    label: 'a generated type, from support code',
+    filePath: SUPPORT_FILE,
+    code: "import type { UnitType as x } from '#graphql/generated/schemaTypes';\nexport type Y = x;\n",
+    rule: SUPPORT,
+    blocked: true,
+  },
+  {
+    label: 'the replica, from a feature utility',
+    filePath: 'src/features/pantry/utils/judgeDeduction.ts',
+    code: "import { useRow as x } from '#replica/useRow';\nexport const y: unknown = x;\n",
+    rule: SUPPORT,
+    blocked: true,
+  },
+  {
+    label: 'a domain type, from support code',
+    filePath: SUPPORT_FILE,
+    code: "import type { UnitType as x } from '#domain/measure';\nexport type Y = x;\n",
+    rule: SUPPORT,
+    blocked: false,
+  },
+  {
     label: 'a write, from a feature hook',
     filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
     code: "import { useLocalWrite as x } from '#apollo/pendingWrites/useLocalWrite';\nexport const y: unknown = x;\n",
@@ -174,6 +219,13 @@ const CASES: Case[] = [
     blocked: true,
   },
   {
+    label: "a store's getState, from a feature hook",
+    filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
+    code: "import { useAppStore } from '#store/useAppStore';\nexport const y = (): unknown => useAppStore.getState();\n",
+    rule: STORE,
+    blocked: true,
+  },
+  {
     label: 'Zustand, in the store',
     filePath: 'src/store/useAppStore.ts',
     code: "import { useShallow as x } from 'zustand/shallow';\nexport const y: unknown = x;\n",
@@ -186,6 +238,34 @@ const CASES: Case[] = [
     code: APOLLO_MOCK,
     rule: FAKES,
     blocked: true,
+  },
+  {
+    label: 'the replica, in a component test',
+    filePath: 'src/features/pantry/components/__tests__/PantryContent.test.tsx',
+    code: "import { heldReplica as x } from '#replica/heldReplica';\nexport const y: unknown = x;\n",
+    rule: FAKES,
+    blocked: true,
+  },
+  {
+    label: 'a fixture, in a component test',
+    filePath: 'src/features/pantry/components/__tests__/PantryContent.test.tsx',
+    code: "import { landPantry as x } from '#/test-utils/fixtures/pantryFixtures';\nexport const y: unknown = x;\n",
+    rule: FAKES,
+    blocked: true,
+  },
+  {
+    label: 'a mocked hook of an operation, in a component test',
+    filePath: 'src/features/pantry/components/__tests__/PantryContent.test.tsx',
+    code: "jest.mock('#features/pantry/graphql/pantry.generated');\n",
+    rule: FAKES,
+    blocked: true,
+  },
+  {
+    label: 'a builder, in a component test',
+    filePath: 'src/features/pantry/components/__tests__/PantryContent.test.tsx',
+    code: "import { aPantry as x } from '#/test-utils/builders/pantry';\nexport const y: unknown = x;\n",
+    rule: FAKES,
+    blocked: false,
   },
   {
     label: 'an Apollo mock, in a root test',
