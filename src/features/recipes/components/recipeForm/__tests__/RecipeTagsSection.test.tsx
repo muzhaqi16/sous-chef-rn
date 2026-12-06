@@ -85,7 +85,7 @@ describe('RecipeTagsSection', () => {
 
   it('shows chips when diets are selected', () => {
     const { getByText } = render(
-      <RecipeTagsSection {...defaultProps} diets={['VEGAN' as Diet]} />,
+      <RecipeTagsSection {...defaultProps} diets={['VEGAN']} />,
     );
     expect(getByText('Vegan')).toBeTruthy();
   });
@@ -125,20 +125,14 @@ describe('RecipeTagsSection', () => {
 
   it('labels an enum value from its key', () => {
     const { getByText } = render(
-      <RecipeTagsSection
-        {...defaultProps}
-        healthGoals={['HIGH_PROTEIN' as HealthGoal]}
-      />,
+      <RecipeTagsSection {...defaultProps} healthGoals={['HIGH_PROTEIN']} />,
     );
     expect(getByText('High Protein')).toBeTruthy();
   });
 
   it('renders multiple selected chips', () => {
     const { getByText } = render(
-      <RecipeTagsSection
-        {...defaultProps}
-        diets={['VEGAN' as Diet, 'KETO' as Diet]}
-      />,
+      <RecipeTagsSection {...defaultProps} diets={['VEGAN', 'KETO']} />,
     );
     expect(getByText('Vegan')).toBeTruthy();
     expect(getByText('Keto')).toBeTruthy();
