@@ -590,6 +590,10 @@ Patterns: `docs/development.md` § Testing.
 - **Assert what the person sees, what a hook returns, or what the server
   received**; a cache or store is asserted only in its own data-layer tests.
   Drive a failure with a mock carrying `error`, never a stubbed throw.
+- **A test outside the data layer runs on the device**: it seeds through the
+  builders and renders with `renderOnDevice` (`__tests__/helpers/builders/`,
+  `docs/development.md` § On the device); the Apollo test helpers stay with
+  the data layer's tests (`sous-chef/test-fakes-edges`).
 - A mock's `data` is completed from the SDL: state only what you assert on;
   `partial: true` opts out. `operationMocks: []` is not "answer from the schema".
   A cache seed is too, through `seedQuery` / `seedFragment` (`rawCacheSeed`).

@@ -200,8 +200,10 @@ npm run test:changed                        # only what changed vs main
 npx jest --findRelatedTests path/to/File.ts # what a specific file affects
 ```
 
-Apollo-touching tests must use `renderHookWithApollo` / `renderWithApollo` from
-`__tests__/helpers/apolloMockProvider.tsx`. Two layers, and a description has
+A test outside the data layer runs on the device (§ On the device below) and
+imports no Apollo test helper (`sous-chef/test-fakes-edges`). The data layer's
+own tests, and tests not yet moved, use `renderHookWithApollo` /
+`renderWithApollo` from `__tests__/helpers/apolloMockProvider.tsx`. Two layers, and a description has
 to say which is which, because crediting one's fidelity to the other hides a
 bare cache. The NETWORK is schema-driven: an
 executable schema built from the real SDL, mocked by `addMocksToSchema`. The
@@ -221,6 +223,34 @@ assertions remain in `__tests__/apollo/testCacheIsTheProductionCache.test.ts`.
 Shared auto-mocks live in `__mocks__/` folders next to their modules
 (`Environment`, `logger`, MMKV storage, navigation hooks, token scheduler, …) —
 override per-suite with `mockReturnValue` rather than replacing the module.
+
+### On the device: builders and `renderOnDevice`
+
+A test of a component, screen or hook seeds what the device holds and checks
+behaviour: what the person sees, what a hook returns, or what the server
+received. Only the device and the network are fakes; the replica, the hooks
+and the write path are the app's own.
+
+- **Builders** (`__tests__/helpers/builders/`) put data on the device in the
+  app's terms: `seedDevice(aPantry({ id, items: [aPantryItem({ name, batches:
+  [aPantryItemBatch({ expiresOn })] })] }))`. A test states only what it turns
+  on; a builder supplies the app's defaults (a batch starts sealed) and the SDL
+  completes the rest. Builders are the only test code that writes storage, so
+  a storage change edits them, not the tests. A new entity adds its builder
+  beside `pantry.ts`.
+- **`renderOnDevice(ui, { seed, link })`** opens the in-memory replica
+  (`installMemoryPlatform`, `nodeRowDatabase`), lands the seeds and renders
+  under a real client. Its default link is an `EdgeServer`, which receives
+  every request and answers none, so a write shows as the device made it.
+  Pass another fake's link (a `ListServer`'s) when the test needs answers.
+- **What the server received**: `await server.receives(Document)` waits inside
+  `act` for the request, then `server.requestsFor(Document)` gives each
+  request's variables. Never `findBy*` or `waitFor`, which wait on a clock.
+- **A hook** is tested through a stand-in component that renders what it
+  returns (`__tests__/harness/renderOnDevice.test.tsx`).
+- **A fake API over the SDL**, one that keeps state and answers writes, is
+  built only when a converted feature's sending is under test and neither
+  `EdgeServer` nor `ListServer` can serve it.
 
 ### Apollo testing patterns
 
