@@ -515,7 +515,7 @@ export function useReceiptReview() {
       chainId ? { chainId, storeNumber } : undefined,
     );
     if (lastStoreChoice.current !== placeId) return;
-    if (created) chooseStore(created);
+    if (created.status === 'made') chooseStore(created.store);
     else toastService.error(t('receipts.review.storeChoiceFailed'));
   };
 

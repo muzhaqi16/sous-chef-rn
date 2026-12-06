@@ -41,6 +41,7 @@ import {
 } from '#graphql/generated/schemaTypes';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { isRecord } from '#utils/isRecord';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { CreateStoreDocument } from '#features/catalog/hooks/useCreateStore.generated';
 import { CreateStoreFromPlaceDocument } from '#features/catalog/hooks/useCreateStoreFromPlace.generated';
 import {
@@ -264,6 +265,25 @@ describe('StorePickerScreen', () => {
         homeId: 'home-1',
       });
       expect(add.fired).toHaveLength(1);
+    });
+
+    it('makes nothing when the server does not answer', async () => {
+      const unanswered = recordMock(CreateStoreFromPlaceDocument, {
+        error: new NetworkRequestError('Network request failed'),
+      });
+      const create = recordMock(CreateStoreDocument, {
+        data: {},
+        partial: true,
+      });
+      renderPicker([listed().mock, unanswered.mock, create.mock]);
+      typeZip('15221');
+      await drainTimers();
+
+      fireEvent.press(screen.getByText('Save-A-Lot'));
+
+      await drainTimers();
+      expect(create.fired).toHaveLength(0);
+      expect(toastService.error).toHaveBeenCalledWith('Not available offline');
     });
   });
 
