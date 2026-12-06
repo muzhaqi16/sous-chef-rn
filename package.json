@@ -233,8 +233,16 @@
       "prettier --write",
       "jest --bail --findRelatedTests --passWithNoTests"
     ],
+    "{App.tsx,__tests__/**/*.{ts,tsx}}": [
+      "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js --fix --cache --max-warnings 0 --no-warn-ignored",
+      "prettier --write",
+      "jest --bail --findRelatedTests --passWithNoTests"
+    ],
     "*.{json,js,mjs}": [
       "prettier --write"
+    ],
+    "eslint-suppressions.json": [
+      "jest __tests__/lint/suppressionsOnlyShrink.test.ts __tests__/lint/suppressionsHoldOnlyTheDependencyRule.test.ts"
     ]
   },
   "engines": {
