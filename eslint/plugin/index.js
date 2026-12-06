@@ -41,5 +41,6 @@ module.exports = {
     'domain-imports': require('./rules/domain-imports'),
     'presentation-imports': require('./rules/presentation-imports'),
     'view-model-imports': require('./rules/view-model-imports'),
+    'no-version-outside-data': require('./rules/no-version-outside-data'),
   },
 };

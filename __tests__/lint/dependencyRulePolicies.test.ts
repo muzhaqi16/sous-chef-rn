@@ -20,6 +20,7 @@ const COMPONENT_FILE = 'src/features/pantry/components/BatchListItem.tsx';
 const HOOK_BESIDE_COMPONENT = 'src/features/pantry/components/useStackRow.ts';
 const PRESENTATION = 'sous-chef/presentation-imports';
 const VIEW_MODEL = 'sous-chef/view-model-imports';
+const VERSION = 'sous-chef/no-version-outside-data';
 
 const CASES: Case[] = [
   {
@@ -125,6 +126,27 @@ const CASES: Case[] = [
     filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
     code: "import { useLocalWrite as x } from '#apollo/pendingWrites/useLocalWrite';\nexport const y: unknown = x;\n",
     rule: VIEW_MODEL,
+    blocked: false,
+  },
+  {
+    label: 'the version lock, read in a component',
+    filePath: COMPONENT_FILE,
+    code: 'export const y = (row: { version: number }): number => row.version;\n',
+    rule: VERSION,
+    blocked: true,
+  },
+  {
+    label: 'the version lock, passed from a feature hook',
+    filePath: 'src/features/pantry/hooks/usePantryIntake.ts',
+    code: 'export const y = (id: string, version: number) => ({ id, version });\n',
+    rule: VERSION,
+    blocked: true,
+  },
+  {
+    label: 'the version lock, in a data module',
+    filePath: 'src/features/pantry/offline/localWrites.ts',
+    code: 'export const y = (row: { version: number }): number => row.version;\n',
+    rule: VERSION,
     blocked: false,
   },
 ];

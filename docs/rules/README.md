@@ -59,6 +59,7 @@ nothing it was not. Removing or loosening a gate needs a yes that names it.
 | [`sous-chef/domain-imports`](domain-imports.md) | A domain module imports only domain and pure helpers, and no framework, storage or transport library. |
 | [`sous-chef/presentation-imports`](presentation-imports.md) | A component or screen imports no storage, transport or generated module. |
 | [`sous-chef/view-model-imports`](view-model-imports.md) | A hook reads held rows through a data module, never the replica, Drizzle or a row type. |
+| [`sous-chef/no-version-outside-data`](no-version-outside-data.md) | A component or hook never reads or passes the version lock; the data layer holds it. |
 
 A ban that is one esquery selector and nothing else is an entry of the stock
 `no-restricted-syntax` rule instead of a rule of its own — the catalog of those

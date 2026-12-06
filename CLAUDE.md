@@ -88,7 +88,8 @@ end state and when its larger pieces start: `docs/architecture.md`
   types stay in the data layer, which maps them.
 - **A business rule is a pure function in `domain/`**, which imports no
   framework, storage or transport library (`sous-chef/domain-imports`).
-- **A write takes ids and values**; the data layer reads `version` when it sends.
+- **A write takes ids and values**; the data layer reads `version` when it sends
+  (`sous-chef/no-version-outside-data`).
 - **Tests check behaviour**: what the person sees, what a hook returns, or what
   the server received; outside the data layer, never Apollo's cache or a
   per-operation mock.

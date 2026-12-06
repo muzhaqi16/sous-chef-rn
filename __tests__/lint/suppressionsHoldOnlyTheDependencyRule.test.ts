@@ -11,6 +11,7 @@ const DEPENDENCY_RULES = [
   'sous-chef/domain-imports',
   'sous-chef/presentation-imports',
   'sous-chef/view-model-imports',
+  'sous-chef/no-version-outside-data',
 ];
 
 const suppressions = JSON.parse(

@@ -993,6 +993,11 @@ const overrides = [
     ignores: [...TEST_FILES, 'src/hooks/data/**'],
     rules: { 'sous-chef/view-model-imports': 'error' },
   },
+  {
+    files: [...PRESENTATION_FILES, ...VIEW_MODEL_FILES],
+    ignores: [...TEST_FILES, 'src/hooks/data/**'],
+    rules: { 'sous-chef/no-version-outside-data': 'error' },
+  },
 ];
 
 module.exports = { base, overrides };

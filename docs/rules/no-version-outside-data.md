@@ -1,0 +1,21 @@
+# `sous-chef/no-version-outside-data`
+
+A component or hook never reads or passes the version lock; the data layer holds it.
+
+## Reports
+
+- A component or hook never reads or passes `version`: a write takes ids and values and the data layer reads the lock when it sends; a write that must catch a change made while the person looked takes the token from the data module's `see(id)`.
+
+## Use instead
+
+A write that takes ids and values. For a change made while the person looked, the opaque token from the data module's `see(id)`.
+
+## Why
+
+`version` is the server's optimistic lock, a storage and transport detail. Passed through the UI it ties screens to the sync protocol, and a stale one sent from a spread is easy to miss. Its own rule ID rather than a `no-restricted-imports` or boundaries entry: bulk suppressions count findings per rule ID, so a shared ID would let a fixed finding hide a new one.
+
+## Exempt
+
+Enabled for production components, screens and hooks (the scopes of `presentation-imports` and `view-model-imports`). Matches a property named `version` read, written, destructured or declared. Findings older than the rule are in `eslint-suppressions.json`.
+
+Source: [`eslint/plugin/rules/no-version-outside-data.js`](../../eslint/plugin/rules/no-version-outside-data.js) · spec: [`__tests__/lint/rules/no-version-outside-data.test.ts`](../../__tests__/lint/rules/no-version-outside-data.test.ts)
