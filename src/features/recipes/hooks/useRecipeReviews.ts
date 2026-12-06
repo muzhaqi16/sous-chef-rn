@@ -1,6 +1,7 @@
 import { useTranslation } from '#i18n';
 import { skipToken, useQuery } from '@apollo/client/react';
 import { generateEntityId } from '#utils/generateEntityId';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { rowFirst, useHeldReviews } from '#entities/recipe/heldRecipes';
 import { RecipeReview_RowFragmentDoc } from '#entities/recipe/recipe.generated';
@@ -9,6 +10,7 @@ import type {
   RecipeReviewRow,
 } from '#entities/recipe/recipeRows.generated';
 import { GetRecipeReviewsDocument } from '#features/recipes/graphql/recipe.generated';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import {
   createRecipeReviewWrite,
   deleteRecipeReviewWrite,
@@ -178,8 +180,10 @@ export function useRecipeReviews({
         createWrite.sending || updateWrite.sending || deleteWrite.sending,
     },
     actions: {
+      // A held recipe's reviews come with its scope: the feed reads it again.
       retryReviews: () => {
-        void refetch();
+        if (online) void refetch();
+        else if (recipeId) feedEngine.refresh(SyncScopeKind.Recipe, recipeId);
       },
       createReview,
       updateReview,
