@@ -20,7 +20,7 @@ export interface ManageRecipeSheetProps {
   folders: string[];
   availableTags: string[];
   currentFolder?: string | null;
-  currentTags?: string[];
+  currentTags?: readonly string[];
   currentNotes?: string | null;
   currentRating?: number | null;
   onUpdateFolder: (folder: string | null) => Promise<void>;

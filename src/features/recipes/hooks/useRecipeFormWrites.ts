@@ -30,7 +30,7 @@ import {
   createRecipeWrite,
   updateRecipeWrite,
 } from '#features/recipes/offline/localWrites';
-import { useRecipeRows } from './useRecipeRows';
+import { useRecipeRows } from '#features/recipes/offline/recipeData';
 
 /**
  * An edit's fields with what the FORM read, against which it is judged, not the

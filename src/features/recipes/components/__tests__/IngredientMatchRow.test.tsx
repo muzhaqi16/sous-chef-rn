@@ -1,221 +1,208 @@
 'use no memo';
 import React from 'react';
-import { t } from '#i18n';
-import {
-  RecipeIngredientMatchKind,
-  UnitSystem,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
-import type { ReadingSystem } from '#domain/measure';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { t } from '#i18n';
+import type { IngredientUnit } from '#entities/recipe/domain/recipe';
 import type {
+  CookSubstitute,
   EditableMatch,
-  getAvailabilityStatus,
   PantryStackOption,
 } from '#features/recipes/hooks/useRecipeIngredientMatching';
-import { IngredientMatchRow } from '../IngredientMatchRow';
-import {
-  asAbbreviation,
-  readingAsAbbreviation,
-} from '#/test-utils/fixtures/unitLabels';
-import { recipeLineRow } from '#/test-utils/fixtures/recipeFixtures';
 import { pantryStackRow } from '#/test-utils/fixtures/pantryItemFixtures';
+import { IngredientMatchRow } from '../IngredientMatchRow';
 
-jest.mock('#features/recipes/hooks/useRecipeIngredientMatching', () => ({
-  getAvailabilityStatus: jest.fn(
-    (match: Parameters<typeof getAvailabilityStatus>[0]) => {
-      if (match.matchedStack) return 'available';
-      return 'missing';
-    },
-  ),
-}));
-
-type AmountLeft = PantryStackOption['amountLeft'];
-
-/** A stack as the answer names it: its key, the row holding the rest. */
-const named = ({
-  id,
-  version,
-}: PantryStackOption): NonNullable<
-  EditableMatch['match']['matchedPantryItem']
-> => ({ __typename: 'PantryItem', version, id });
-
-const left = (
-  value: number,
-  symbol: string,
+/** A stack holding `amount` of `symbol`, read the same in both systems. */
+const stack = (
+  id: string,
+  itemName: string,
+  amount: number,
+  symbol = 'mL',
   displayAsFraction = false,
-): AmountLeft => {
-  const reading = readingAsAbbreviation({
-    __typename: 'MeasureReading',
-    value,
+): PantryStackOption => {
+  const row = pantryStackRow({ id, itemName, quantity: amount });
+  const reading = {
+    ...row.amountLeft.metric,
+    value: amount,
     unitId: symbol,
     symbol,
+    localizedSymbol: symbol,
     displayAsFraction,
-    type: UnitType.Volume,
-  });
+  };
   return {
-    __typename: 'Measure',
-    value,
-    unitId: symbol,
-    metric: reading,
-    imperial: reading,
+    ...row,
+    storageLocationId: null,
+    amountLeft: {
+      ...row.amountLeft,
+      value: amount,
+      unitId: symbol,
+      metric: reading,
+      imperial: reading,
+    },
   };
 };
 
-describe('IngredientMatchRow', () => {
-  // The line is the recipe's row; the match is stated whole.
-  const makeMatch = (
-    name: string,
-    {
-      matchedPantryItem: matchedStack = null,
-      alternativeMatches: alternatives = [],
-      ...overrides
-    }: Partial<
-      Omit<EditableMatch['match'], 'matchedPantryItem' | 'alternativeMatches'>
-    > & {
-      matchedPantryItem?: PantryStackOption | null;
-      alternativeMatches?: PantryStackOption[];
-      ingredient?: Partial<EditableMatch['ingredient']>;
-    } = {},
-  ): EditableMatch => {
-    const matchDefaults: EditableMatch['match'] = {
-      __typename: 'RecipeIngredientMatch',
-      isAvailable: false,
-      matchKind: RecipeIngredientMatchKind.None,
-      availableQuantity: 0,
-      suggestedQuantity: 2,
-      shortfall: null,
-      ingredient: { __typename: 'RecipeIngredient', id: 'i1' },
-      suggestedUnit: null,
-      matchedPantryItem: null,
-      alternativeMatches: [],
-    };
+const unitOf = (symbol: string): IngredientUnit => ({
+  id: `unit-${symbol}`,
+  name: symbol,
+  symbol,
+  localizedSymbolForms: { one: symbol, other: symbol },
+});
 
-    const ingredientDefaults: EditableMatch['ingredient'] = recipeLineRow({
-      id: 'i1',
-      name,
-      quantity: 0,
+/**
+ * The cook's review of a line the recipe states 2 of: `matched` is the
+ * server's pick, `alternatives` the other stacks that serve it.
+ */
+const lineMatch = (
+  name: string,
+  {
+    matched = null,
+    alternatives = [],
+    isAvailable = false,
+    isOptional = false,
+    ...state
+  }: Partial<Omit<EditableMatch, 'match' | 'ingredient'>> & {
+    matched?: PantryStackOption | null;
+    alternatives?: PantryStackOption[];
+    isAvailable?: boolean;
+    isOptional?: boolean;
+  } = {},
+): EditableMatch => ({
+  match: {
+    ingredientId: 'i1',
+    isAvailable,
+    suggestedQuantity: 2,
+    suggestedUnit: null,
+    matchedStackId: matched?.id ?? null,
+    alternativeStackIds: alternatives.map(option => option.id),
+  },
+  ingredient: {
+    id: 'i1',
+    name,
+    quantity: 2,
+    unit: null,
+    isOptional,
+    originalText: null,
+    item: null,
+    imageUrl: null,
+    estimatedPrice: null,
+    convertedQuantity: null,
+  },
+  matchedStack: matched,
+  stackOptions: matched ? [matched, ...alternatives] : [],
+  selectedStack: matched,
+  adjustedQuantity: 2,
+  adjustedUnitId: null,
+  isIncluded: true,
+  substitutes: [],
+  selectedSubstitute: null,
+  includedBeforeSubstitute: true,
+  ...state,
+});
+
+/** The row under the sheet that holds its match, as the cook review does. */
+function renderRow(initial: EditableMatch) {
+  const sheet = { held: initial };
+  const Sheet = () => {
+    const [editableMatch, setEditableMatch] = React.useState(initial);
+    sheet.held = editableMatch;
+    return (
+      <IngredientMatchRow
+        editableMatch={editableMatch}
+        index={0}
+        readingSystem="METRIC"
+        onUpdate={(_, updates) =>
+          setEditableMatch(current => ({ ...current, ...updates }))
+        }
+      />
+    );
+  };
+  render(<Sheet />);
+  return sheet;
+}
+
+const included = (name: string) =>
+  screen.getByRole('switch', { name }).props.accessibilityState.checked;
+
+describe('IngredientMatchRow', () => {
+  it('shows the line, the amount it deducts, and that the pantry has none', () => {
+    renderRow(lineMatch('Sugar'));
+
+    expect(screen.getByText('Sugar')).toBeTruthy();
+    expect(screen.getByText(t('ingredientMatch.qtyLabel'))).toBeTruthy();
+    expect(screen.getByDisplayValue('2')).toBeTruthy();
+    expect(screen.getByText(t('labels.missing'))).toBeTruthy();
+    expect(included('Sugar')).toBe(true);
+  });
+
+  it('marks an optional line as optional', () => {
+    renderRow(lineMatch('Garnish', { isOptional: true }));
+
+    expect(screen.getByText(t('ingredientMatch.optional'))).toBeTruthy();
+  });
+
+  it('labels the amount with the unit the server suggests', () => {
+    const match = lineMatch('Flour');
+    renderRow({
+      ...match,
+      match: { ...match.match, suggestedUnit: unitOf('cups') },
     });
 
-    const match: EditableMatch['match'] = {
-      ...matchDefaults,
-      ...overrides,
-      matchedPantryItem: matchedStack && named(matchedStack),
-      alternativeMatches: alternatives.map(named),
-    };
-    const ingredient: EditableMatch['ingredient'] = {
-      ...ingredientDefaults,
-      ...(overrides.ingredient ?? {}),
-    };
-
-    return {
-      match,
-      ingredient,
-      matchedStack,
-      stackOptions: matchedStack ? [matchedStack, ...alternatives] : [],
-      selectedStack: matchedStack,
-      adjustedQuantity: 2,
-      adjustedUnitId: null,
-      isIncluded: true,
-      substitutes: [],
-      selectedSubstitute: null,
-      includedBeforeSubstitute: true,
-    };
-  };
-
-  const defaultProps: {
-    editableMatch: EditableMatch;
-    index: number;
-    readingSystem: ReadingSystem;
-    onUpdate: jest.Mock;
-  } = {
-    editableMatch: makeMatch('Sugar'),
-    index: 0,
-    readingSystem: UnitSystem.Metric,
-    onUpdate: jest.fn(),
-  };
-
-  beforeEach(() => {
-    jest.clearAllMocks();
+    expect(screen.getByText('cups')).toBeTruthy();
   });
 
-  it('renders ingredient name', () => {
-    render(<IngredientMatchRow {...defaultProps} />);
-    expect(screen.getByText('Sugar')).toBeTruthy();
-  });
+  it.each([
+    [5, 'cups', false, '5 cups'],
+    [1.25, 'cups', true, '1 1/4 cups'],
+    [177.4412, 'mL', false, '177.441 mL'],
+    [3, 'doz', false, '3 doz'],
+  ])(
+    'names the matched stack holding %s %s as the pantry shows it',
+    (amount, symbol, asFraction, shown) => {
+      renderRow(
+        lineMatch('Sugar', {
+          matched: stack('p1', 'White Sugar', amount, symbol, asFraction),
+        }),
+      );
 
-  it('renders quantity input with value', () => {
-    render(<IngredientMatchRow {...defaultProps} />);
-    expect(screen.getByDisplayValue('2')).toBeTruthy();
-  });
-
-  it('renders status badge', () => {
-    render(<IngredientMatchRow {...defaultProps} />);
-    expect(screen.getByText('Missing')).toBeTruthy();
-  });
-
-  it('renders switch for include/exclude', () => {
-    render(<IngredientMatchRow {...defaultProps} />);
-    // The Switch component is a native component
-    const switchEl = screen.getByRole('switch');
-    expect(switchEl).toBeTruthy();
-  });
-
-  it('renders Optional badge for optional ingredients', () => {
-    const optionalMatch = makeMatch('Garnish');
-    optionalMatch.ingredient.isOptional = true;
-    render(
-      <IngredientMatchRow {...defaultProps} editableMatch={optionalMatch} />,
-    );
-    expect(screen.getByText('Optional')).toBeTruthy();
-  });
-
-  type Stack = NonNullable<EditableMatch['selectedStack']>;
-  const stack = (id: string, itemName: string, amount: number): Stack => ({
-    ...pantryStackRow({ id, itemName, quantity: amount }),
-    storageLocationId: null,
-    unit: asAbbreviation({
-      __typename: 'Unit',
-      id: 'u-ml',
-      name: 'milliliter',
-      symbol: 'mL',
-      type: UnitType.Volume,
-      displayAsFraction: false,
-      commonFractions: null,
-    }),
-    amountLeft: left(amount, 'mL'),
-  });
+      expect(
+        screen.getByText(
+          t('ingredientMatch.matchedPantryItem', {
+            name: 'White Sugar',
+            amount: shown,
+          }),
+        ),
+      ).toBeTruthy();
+    },
+  );
 
   // "Olive oil" is served by the plain bottle and by the extra virgin one
-  // under it; the user picks which one the cook draws on.
-  it('offers every stack that serves the ingredient and takes the one picked', () => {
-    const onUpdate = jest.fn();
+  // under it; the cook picks which one is drawn on.
+  it("offers every stack that serves the line, and drops the server's availability for another picked", () => {
     const evoo = stack('p2', 'Extra virgin olive oil', 500);
-    const match = makeMatch('Olive oil', {
-      matchKind: RecipeIngredientMatchKind.Item,
-      matchedPantryItem: stack('p1', 'Olive oil', 1000),
-      alternativeMatches: [evoo],
-    });
-    render(
-      <IngredientMatchRow
-        {...defaultProps}
-        editableMatch={match}
-        onUpdate={onUpdate}
-      />,
+    const sheet = renderRow(
+      lineMatch('Olive oil', {
+        matched: stack('p1', 'Olive oil', 1000),
+        alternatives: [evoo],
+        isAvailable: true,
+      }),
+    );
+    expect(screen.getByText(t('labels.available'))).toBeTruthy();
+
+    fireEvent.press(
+      screen.getByRole('button', { name: /Extra virgin olive oil/ }),
     );
 
-    fireEvent.press(screen.getByText('Extra virgin olive oil (500 mL)'));
-
-    expect(onUpdate).toHaveBeenCalledWith(0, {
-      selectedStack: evoo,
-      isIncluded: true,
-    });
+    expect(
+      screen.getByRole('button', { name: /Extra virgin olive oil/ }),
+    ).toBeSelected();
+    expect(screen.queryByText(t('labels.available'))).toBeNull();
+    expect(sheet.held.selectedStack?.id).toBe('p2');
   });
 
-  describe('swaps for an ingredient the pantry does not cover', () => {
-    const milkLemon = () => ({
-      id: 's-milk-lemon',
-      label: '1 cup milk, 1 tbsp lemon juice',
+  describe('a swap for a line the pantry does not cover', () => {
+    const swap = (id: string, label: string): CookSubstitute => ({
+      id,
+      label,
       parts: [
         {
           key: 'milk',
@@ -232,297 +219,94 @@ describe('IngredientMatchRow', () => {
           unitId: 'u-tbsp',
         },
       ],
-      scaled: true,
     });
+    const MILK_LEMON = swap('s-milk-lemon', '1 cup milk, 1 tbsp lemon juice');
+    const YOGURT = swap('s-yogurt', '1 cup yogurt');
+    const lemonPart = t('ingredientMatch.substitutePart', {
+      part: '1 tbsp lemon juice',
+      name: 'Lemon Juice',
+      amount: '250 mL',
+    });
+    const press = (label: string) =>
+      fireEvent.press(screen.getByRole('button', { name: label }));
 
-    it('offers each swap, and takes the one picked', () => {
-      const onUpdate = jest.fn();
-      const swap = milkLemon();
-      render(
-        <IngredientMatchRow
-          {...defaultProps}
-          editableMatch={{
-            ...makeMatch('Buttermilk'),
-            isIncluded: false,
-            substitutes: [swap],
-          }}
-          onUpdate={onUpdate}
-        />,
+    it("is taken in, naming each part's stack in place of the line's amount", () => {
+      renderRow(
+        lineMatch('Buttermilk', {
+          isIncluded: false,
+          substitutes: [MILK_LEMON],
+        }),
       );
-
       expect(screen.getByText(t('ingredientMatch.useInstead'))).toBeTruthy();
-      fireEvent.press(screen.getByText('1 cup milk, 1 tbsp lemon juice'));
 
-      expect(onUpdate).toHaveBeenCalledWith(0, {
-        selectedSubstitute: swap,
-        isIncluded: true,
-        includedBeforeSubstitute: false,
-      });
-    });
+      press(MILK_LEMON.label);
 
-    it("names each part's stack once picked, and a second press goes back", () => {
-      const onUpdate = jest.fn();
-      const swap = milkLemon();
-      render(
-        <IngredientMatchRow
-          {...defaultProps}
-          editableMatch={{
-            ...makeMatch('Buttermilk'),
-            substitutes: [swap],
-            selectedSubstitute: swap,
-            includedBeforeSubstitute: false,
-          }}
-          onUpdate={onUpdate}
-        />,
-      );
-
-      expect(
-        screen.getByText(
-          t('ingredientMatch.substitutePart', {
-            part: '1 tbsp lemon juice',
-            name: 'Lemon Juice',
-            amount: '250 mL',
-          }),
-        ),
-      ).toBeTruthy();
-      // The ingredient's own amount is not drawn, so it is not asked.
+      expect(screen.getByText(lemonPart)).toBeTruthy();
       expect(screen.queryByText(t('ingredientMatch.qtyLabel'))).toBeNull();
-
-      fireEvent.press(screen.getByText('1 cup milk, 1 tbsp lemon juice'));
-      expect(onUpdate).toHaveBeenCalledWith(0, {
-        selectedSubstitute: null,
-        isIncluded: false,
-      });
+      expect(included('Buttermilk')).toBe(true);
     });
 
-    it('puts an excluded line with a stack back excluded once its swap is unpicked', () => {
-      const onUpdate = jest.fn();
-      const swap = milkLemon();
-      const withStack = makeMatch('Buttermilk', {
-        matchedPantryItem: stack('p-buttermilk', 'Buttermilk', 100),
-      });
-      render(
-        <IngredientMatchRow
-          {...defaultProps}
-          editableMatch={{
-            ...withStack,
-            ingredient: { ...withStack.ingredient, isOptional: true },
-            isIncluded: true,
-            substitutes: [swap],
-            selectedSubstitute: swap,
-            includedBeforeSubstitute: false,
-          }}
-          onUpdate={onUpdate}
-        />,
+    it('puts the line back as it was before any swap on a second press, after switching swaps', () => {
+      renderRow(
+        lineMatch('Buttermilk', {
+          isIncluded: false,
+          substitutes: [MILK_LEMON, YOGURT],
+        }),
       );
 
-      fireEvent.press(screen.getByText('1 cup milk, 1 tbsp lemon juice'));
-      expect(onUpdate).toHaveBeenCalledWith(0, {
-        selectedSubstitute: null,
-        isIncluded: false,
-      });
-    });
+      press(MILK_LEMON.label);
+      press(YOGURT.label);
+      expect(included('Buttermilk')).toBe(true);
+      press(YOGURT.label);
 
-    it('keeps the state from before the first swap when switching swaps', () => {
-      const onUpdate = jest.fn();
-      const swap = milkLemon();
-      const other = {
-        ...milkLemon(),
-        id: 'swap-yogurt',
-        label: '1 cup yogurt',
-      };
-      render(
-        <IngredientMatchRow
-          {...defaultProps}
-          editableMatch={{
-            ...makeMatch('Buttermilk'),
-            isIncluded: true,
-            substitutes: [swap, other],
-            selectedSubstitute: swap,
-            includedBeforeSubstitute: false,
-          }}
-          onUpdate={onUpdate}
-        />,
-      );
-
-      fireEvent.press(screen.getByText('1 cup yogurt'));
-      expect(onUpdate).toHaveBeenCalledWith(0, {
-        selectedSubstitute: other,
-        isIncluded: true,
-        includedBeforeSubstitute: false,
-      });
+      expect(screen.queryByText(lemonPart)).toBeNull();
+      expect(screen.getByText(t('ingredientMatch.qtyLabel'))).toBeTruthy();
+      expect(included('Buttermilk')).toBe(false);
     });
   });
 
-  // The server's availability describes its own pick, not a stack the user chose.
-  it('drops the availability badge once another stack is picked', () => {
-    const evoo = stack('p2', 'Extra virgin olive oil', 500);
-    const match = {
-      ...makeMatch('Olive oil', {
-        matchKind: RecipeIngredientMatchKind.Item,
-        matchedPantryItem: stack('p1', 'Olive oil', 1000),
-        alternativeMatches: [evoo],
-      }),
-      selectedStack: evoo,
-    };
-    render(<IngredientMatchRow {...defaultProps} editableMatch={match} />);
+  describe('the amount to deduct', () => {
+    it('is seeded rounded to three decimals, never a fraction', () => {
+      renderRow({ ...lineMatch('Milk'), adjustedQuantity: 0.33333334 });
 
-    expect(screen.queryByText('Available')).toBeNull();
-  });
-
-  it('renders matched pantry item info', () => {
-    const matched = makeMatch('Sugar', {
-      matchedPantryItem: {
-        ...stack('p1', 'White Sugar', 1),
-        amountLeft: left(5, 'cups'),
-      },
+      expect(screen.getByDisplayValue('0.333')).toBeTruthy();
     });
-    render(<IngredientMatchRow {...defaultProps} editableMatch={matched} />);
-    expect(screen.getByText(/White Sugar/)).toBeTruthy();
-  });
 
-  it('renders the matched pantry quantity as a fraction where the server shows one', () => {
-    const matched = makeMatch('Sugar', {
-      matchedPantryItem: {
-        ...stack('p1', 'White Sugar', 1),
-        amountLeft: left(1.25, 'cups', true),
-      },
+    it('keeps a half-typed decimal in the field as it is taken', () => {
+      const sheet = renderRow({ ...lineMatch('Milk'), adjustedQuantity: 1 });
+
+      fireEvent.changeText(screen.getByDisplayValue('1'), '1.');
+      expect(sheet.held.adjustedQuantity).toBe(1);
+      expect(screen.getByDisplayValue('1.')).toBeTruthy();
+
+      fireEvent.changeText(screen.getByDisplayValue('1.'), '1.5');
+      expect(sheet.held.adjustedQuantity).toBe(1.5);
     });
-    render(<IngredientMatchRow {...defaultProps} editableMatch={matched} />);
-    expect(screen.getByText(/1 1\/4 cups/)).toBeTruthy();
-  });
 
-  it('rounds a matched pantry quantity no fraction fits to three decimals', () => {
-    const matched = makeMatch('Milk', {
-      matchedPantryItem: {
-        ...stack('p1', 'Milk', 1),
-        amountLeft: left(177.4412, 'mL'),
-      },
+    it.each(['', 'abc'])('is nothing once the field holds %j', text => {
+      const sheet = renderRow(lineMatch('Flour'));
+
+      fireEvent.changeText(screen.getByDisplayValue('2'), text);
+
+      expect(sheet.held.adjustedQuantity).toBe(0);
+      expect(screen.queryByDisplayValue('0')).toBeNull();
     });
-    render(<IngredientMatchRow {...defaultProps} editableMatch={matched} />);
-    expect(screen.getByText(/177\.441 mL/)).toBeTruthy();
-  });
 
-  it('names the matched stack as the pantry shows it, in dozens', () => {
-    const matched = makeMatch('Eggs', {
-      matchedPantryItem: {
-        ...stack('p1', 'Eggs', 1),
-        amountLeft: left(3, 'doz'),
-      },
-    });
-    render(<IngredientMatchRow {...defaultProps} editableMatch={matched} />);
-    expect(screen.getByText('Matched: Eggs (3 doz available)')).toBeTruthy();
-  });
-
-  it('seeds the decimal-pad quantity input rounded to three decimals, never a fraction', () => {
-    render(
-      <IngredientMatchRow
-        {...defaultProps}
-        editableMatch={{ ...makeMatch('Milk'), adjustedQuantity: 0.33333334 }}
-      />,
-    );
-    expect(screen.getByDisplayValue('0.333')).toBeTruthy();
-  });
-
-  it('keeps a half-typed decimal in the field while the quantity updates', () => {
-    const onUpdate = jest.fn();
-    const editableMatch = { ...makeMatch('Milk'), adjustedQuantity: 1 };
-    const { rerender } = render(
-      <IngredientMatchRow
-        {...defaultProps}
-        onUpdate={onUpdate}
-        editableMatch={editableMatch}
-      />,
-    );
-
-    fireEvent.changeText(screen.getByDisplayValue('1'), '1.');
-    expect(onUpdate).toHaveBeenLastCalledWith(0, { adjustedQuantity: 1 });
-    rerender(
-      <IngredientMatchRow
-        {...defaultProps}
-        onUpdate={onUpdate}
-        editableMatch={{ ...editableMatch, adjustedQuantity: 1 }}
-      />,
-    );
-    expect(screen.getByDisplayValue('1.')).toBeTruthy();
-
-    fireEvent.changeText(screen.getByDisplayValue('1.'), '1.5');
-    expect(onUpdate).toHaveBeenLastCalledWith(0, { adjustedQuantity: 1.5 });
-  });
-
-  it('clears the quantity when the field is emptied, so nothing is deducted', () => {
-    const onUpdate = jest.fn();
-    // The sheet owns the match, so the row's update lands in the same render.
-    const Sheet = () => {
-      const [editableMatch, setEditableMatch] = React.useState<EditableMatch>({
-        ...makeMatch('Flour'),
-        adjustedQuantity: 2,
-      });
-      return (
+    it('is reseeded when it changes from outside the field', () => {
+      const match = { ...lineMatch('Milk'), adjustedQuantity: 1 };
+      const row = (editableMatch: EditableMatch) => (
         <IngredientMatchRow
           editableMatch={editableMatch}
           index={0}
-          readingSystem={UnitSystem.Metric}
-          onUpdate={(index, updates) => {
-            onUpdate(index, updates);
-            setEditableMatch(current => ({ ...current, ...updates }));
-          }}
+          readingSystem="METRIC"
+          onUpdate={() => undefined}
         />
       );
-    };
-    render(<Sheet />);
+      const { rerender } = render(row(match));
 
-    fireEvent.changeText(screen.getByDisplayValue('2'), '');
+      rerender(row({ ...match, adjustedQuantity: 2.5 }));
 
-    expect(onUpdate).toHaveBeenLastCalledWith(0, { adjustedQuantity: 0 });
-    expect(screen.queryByDisplayValue('2')).toBeNull();
-    expect(screen.queryByDisplayValue('0')).toBeNull();
-  });
-
-  it('clears the quantity when the field holds no number', () => {
-    const onUpdate = jest.fn();
-    render(
-      <IngredientMatchRow
-        {...defaultProps}
-        onUpdate={onUpdate}
-        editableMatch={{ ...makeMatch('Flour'), adjustedQuantity: 2 }}
-      />,
-    );
-
-    fireEvent.changeText(screen.getByDisplayValue('2'), 'abc');
-
-    expect(onUpdate).toHaveBeenLastCalledWith(0, { adjustedQuantity: 0 });
-  });
-
-  it('reseeds the field when the quantity changes from outside it', () => {
-    const editableMatch = { ...makeMatch('Milk'), adjustedQuantity: 1 };
-    const { rerender } = render(
-      <IngredientMatchRow {...defaultProps} editableMatch={editableMatch} />,
-    );
-    rerender(
-      <IngredientMatchRow
-        {...defaultProps}
-        editableMatch={{ ...editableMatch, adjustedQuantity: 2.5 }}
-      />,
-    );
-    expect(screen.getByDisplayValue('2.5')).toBeTruthy();
-  });
-
-  it('renders suggested unit symbol', () => {
-    const withUnit = makeMatch('Flour', {
-      suggestedUnit: asAbbreviation({
-        __typename: 'Unit',
-        id: 'u2',
-        name: 'cup',
-        symbol: 'cups',
-      }),
+      expect(screen.getByDisplayValue('2.5')).toBeTruthy();
     });
-    render(<IngredientMatchRow {...defaultProps} editableMatch={withUnit} />);
-    expect(screen.getByText('cups')).toBeTruthy();
-  });
-
-  it('renders Qty label', () => {
-    render(<IngredientMatchRow {...defaultProps} />);
-    expect(screen.getByText('Qty:')).toBeTruthy();
   });
 });

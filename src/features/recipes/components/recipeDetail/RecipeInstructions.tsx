@@ -4,14 +4,11 @@ import { useTranslation } from '#i18n';
 import { Text } from '#components/atoms/Text';
 import { StyleSheet } from 'react-native-unistyles';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-import type { RecipeStep } from '#graphql/generated/schemaTypes';
+import type { RecipeStep } from '#entities/recipe/domain/recipe';
 
 interface RecipeInstructionsProps {
   /** The steps in order, as the server numbers them. */
-  instructions:
-    | readonly Pick<RecipeStep, 'number' | 'text'>[]
-    | null
-    | undefined;
+  instructions: readonly RecipeStep[] | null | undefined;
 }
 
 const Step: React.FC<{ num: number; text: string }> = ({ num, text }) => (

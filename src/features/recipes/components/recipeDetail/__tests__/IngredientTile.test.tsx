@@ -6,49 +6,42 @@ import {
   RestrictionSeverity,
 } from '#graphql/generated/schemaTypes';
 import type { HouseholdAlert } from '#domain/dietary';
-import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeRows';
+import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { IngredientTile } from '../IngredientTile';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
-import { money } from '#/test-utils/fixtures/money';
 
-jest.mock('#components/atoms/CachedImage', () => ({
-  CachedImage: ({ uri }: { uri: string }) => {
-    const { Text: RNText } = require('react-native');
-    return require('react').createElement(RNText, null, `image-${uri}`);
-  },
-}));
+/** A unit labelled by its symbol, whatever the count. */
+const unitOf = (symbol: string) => ({
+  id: `unit-${symbol}`,
+  name: symbol,
+  symbol,
+  localizedSymbolForms: { one: symbol, other: symbol },
+});
+
+const PRICE = { amount: 1.5, currencyCode: 'USD' };
 
 const ingredient = (
   quantity: number,
   symbol: string | null,
-  overrides: Partial<DisplayIngredient> = {},
-): DisplayIngredient => ({
+  overrides: Partial<RecipeIngredient> = {},
+): RecipeIngredient => ({
   id: 'ingredient-1',
-  recipeId: 'recipe-1',
   name: 'monk fruit extract',
   quantity,
   originalText: null,
   estimatedPrice: null,
-  image: null,
+  imageUrl: null,
   isOptional: false,
-  notes: null,
-  preparation: null,
-  sortOrder: 0,
-  section: null,
   item: null,
-  unit: symbol
-    ? asAbbreviation({
-        __typename: 'Unit',
-        id: `unit-${symbol}`,
-        name: symbol,
-        symbol,
-      })
-    : null,
+  unit: symbol ? unitOf(symbol) : null,
   convertedQuantity: null,
   ...overrides,
 });
 
-const renderRow = (value: DisplayIngredient, showPrice = true) =>
+/** Every element drawing `uri`. */
+const photosOf = (uri: string) =>
+  screen.UNSAFE_root.findAll(node => node.props.source?.uri === uri);
+
+const renderRow = (value: RecipeIngredient, showPrice = true) =>
   render(
     <IngredientTile
       showPrice={showPrice}
@@ -95,13 +88,8 @@ describe('IngredientTile', () => {
     renderRow(
       ingredient(1, 'cup', {
         convertedQuantity: {
-          __typename: 'ConvertedValue',
           value: 236.588,
-          unit: asAbbreviation({
-            __typename: 'Unit',
-            id: 'unit-ml',
-            symbol: 'ml',
-          }),
+          unit: unitOf('ml'),
         },
       }),
     );
@@ -109,7 +97,7 @@ describe('IngredientTile', () => {
   });
 
   it('shows an estimated price under the name once the recipe has one', () => {
-    renderRow(ingredient(1, 'cup', { estimatedPrice: money(1.5) }));
+    renderRow(ingredient(1, 'cup', { estimatedPrice: PRICE }));
     expect(screen.getByText(/1\.50/)).toBeTruthy();
     expect(screen.getByTestId('tile').props.accessibilityLabel).toMatch(
       /1\.50/,
@@ -117,31 +105,23 @@ describe('IngredientTile', () => {
   });
 
   it('shows and reads out no price with Budget & prices off', () => {
-    renderRow(ingredient(1, 'cup', { estimatedPrice: money(1.5) }), false);
+    renderRow(ingredient(1, 'cup', { estimatedPrice: PRICE }), false);
     expect(screen.queryByText(/1\.50/)).toBeNull();
     expect(screen.getByTestId('tile').props.accessibilityLabel).not.toMatch(
       /1\.50/,
     );
   });
 
-  it("shows the catalog item's photo when the ingredient has none", () => {
-    renderRow(
-      ingredient(1, 'cup', {
-        item: {
-          __typename: 'Item',
-          version: 1,
-          id: 'item-1',
-          name: 'Monk fruit',
-          imageUrl: 'https://example.com/item.jpg',
-        },
-      }),
-    );
-    expect(screen.getByText('image-https://example.com/item.jpg')).toBeTruthy();
-  });
+  it('shows its photo, and none without one', () => {
+    const photo = 'https://example.com/item.jpg';
+    const { unmount } = renderRow(ingredient(1, 'cup', { imageUrl: photo }));
+    expect(photosOf(photo).length).toBeGreaterThan(0);
+    unmount();
 
-  it('shows no picture without a photo', () => {
     renderRow(ingredient(1, 'cup'));
-    expect(screen.queryByText(/^image-/)).toBeNull();
+    expect(
+      screen.UNSAFE_root.findAll(node => !!node.props.source?.uri),
+    ).toEqual([]);
   });
 
   it('adds a plain ingredient on a tap', () => {

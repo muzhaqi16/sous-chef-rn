@@ -9,7 +9,7 @@ import { firstNonBlank } from '#utils/firstNonBlank';
 
 interface SavedRecipeMetadataPanelProps {
   savedFolder: string | null;
-  savedTags: string[];
+  savedTags: readonly string[];
   savedNotes: string | null;
   savedRating: number | null;
   updatingFolderTags: boolean;

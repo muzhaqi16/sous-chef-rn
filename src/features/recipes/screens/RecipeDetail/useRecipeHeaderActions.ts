@@ -1,8 +1,6 @@
 import { useTranslation, type TranslationKey } from '#i18n';
-import {
-  ModerationContentType,
-  RecipeStatus,
-} from '#graphql/generated/schemaTypes';
+import { ModerationContentType } from '#graphql/generated/schemaTypes';
+import type { RecipeStatus } from '#entities/recipe/domain/recipe';
 import type { IconName } from '#components/atoms/Icon';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { useForkRecipe } from '#features/recipes/hooks/useForkRecipe';
@@ -15,14 +13,14 @@ import type { RecipeSheet } from '#features/recipes/components/recipeDetail/Reci
 
 /** Submit a draft, withdraw one in review, unpublish a published one. */
 const PUBLISH_ACTION_ICON: Readonly<Record<RecipeStatus, IconName>> = {
-  [RecipeStatus.Draft]: 'cloud-upload-outline',
-  [RecipeStatus.PendingReview]: 'hourglass-outline',
-  [RecipeStatus.Published]: 'cloud-done-outline',
+  DRAFT: 'cloud-upload-outline',
+  PENDING_REVIEW: 'hourglass-outline',
+  PUBLISHED: 'cloud-done-outline',
 };
 const PUBLISH_ACTION_LABEL: Readonly<Record<RecipeStatus, TranslationKey>> = {
-  [RecipeStatus.Draft]: 'recipes.publishA11y',
-  [RecipeStatus.PendingReview]: 'recipes.withdrawA11y',
-  [RecipeStatus.Published]: 'recipes.unpublishA11y',
+  DRAFT: 'recipes.publishA11y',
+  PENDING_REVIEW: 'recipes.withdrawA11y',
+  PUBLISHED: 'recipes.unpublishA11y',
 };
 
 /**
@@ -72,7 +70,7 @@ export function useRecipeHeaderActions(
           contentId: backendRecipe.id,
         }
       : null;
-  const status = displayData?.status ?? RecipeStatus.Draft;
+  const status: RecipeStatus = displayData?.status ?? 'DRAFT';
 
   // Saved in Favorites: manage it. Otherwise one press saves it there.
   const handleHeartPress = () => {
@@ -134,7 +132,7 @@ export function useRecipeHeaderActions(
             // goes back to a draft.
             icon: PUBLISH_ACTION_ICON[status],
             onPress: () => {
-              void setSubmitted(recipeId, status === RecipeStatus.Draft);
+              void setSubmitted(recipeId, status === 'DRAFT');
             },
             variant: 'primary',
             loading: publishing,

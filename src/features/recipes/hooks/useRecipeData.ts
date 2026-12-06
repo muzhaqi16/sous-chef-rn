@@ -1,26 +1,19 @@
 import { errorCopy } from '#services/errorService';
 import { useTranslation } from '#i18n';
-import type { RecipeFields } from '#entities/recipe/recipeRows.generated';
+import type {
+  CatalogFetchStatus,
+  Recipe,
+  RecipeIngredient,
+  RecipeStatus,
+  RecipeStep,
+  SavedRecipe,
+} from '#entities/recipe/domain/recipe';
+import { useRecipeRead } from '#features/recipes/offline/recipeData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { knownEntry } from '#utils/closedEnum';
-import {
-  Diet,
-  ExternalSyncStatus,
-  Intolerance,
-  RecipeRevisionStatus,
-  type RecipeStatus,
-} from '#graphql/generated/schemaTypes';
 import type { RecipeRowHint } from './useOpenCatalogRecipe';
-import {
-  useRecipeRows,
-  type DisplayIngredient,
-  type RecipeSavedDetails,
-} from './useRecipeRows';
 import type { RecipeNutritionFacts } from '#domain/nutrition';
 import type { DataAttributionValue } from '#types/attribution';
-
-/** A recipe as its screens read it: the held row, else the online answer's. */
-export type MaterializedRecipe = RecipeFields;
 
 /**
  * How much of a recipe there is to show. A catalog recipe the API has not
@@ -35,11 +28,11 @@ export type RecipeDetails =
   | 'unavailable'
   | 'held';
 
-const DETAILS_BY_SYNC_STATUS: Record<ExternalSyncStatus, RecipeDetails> = {
-  [ExternalSyncStatus.Synced]: 'complete',
-  [ExternalSyncStatus.ClientSupplied]: 'complete',
-  [ExternalSyncStatus.Pending]: 'pending',
-  [ExternalSyncStatus.NotFound]: 'unavailable',
+const DETAILS_BY_FETCH: Record<CatalogFetchStatus, RecipeDetails> = {
+  SYNCED: 'complete',
+  CLIENT_SUPPLIED: 'complete',
+  PENDING: 'pending',
+  NOT_FOUND: 'unavailable',
 };
 
 export interface RecipeDisplayData {
@@ -49,8 +42,8 @@ export interface RecipeDisplayData {
   readyInMinutes?: number;
   healthScore?: number;
   summary?: string;
-  ingredients: DisplayIngredient[];
-  instructions?: MaterializedRecipe['instructions'];
+  ingredients: RecipeIngredient[];
+  instructions?: readonly RecipeStep[];
   vegetarian?: boolean;
   vegan?: boolean;
   glutenFree?: boolean;
@@ -68,13 +61,11 @@ export interface RecipeDisplayData {
   hasPendingRevision: boolean;
   /** Why the author's last edit to a published recipe was rejected. */
   revisionRejectionNote?: string;
-  publishedAt?: string;
-  forkedFromId?: string;
   forkedFromName?: string;
   originalAuthor?: string;
   tips?: string;
   videoUrl?: string;
-  tags?: string[];
+  tags?: readonly string[];
   details: RecipeDetails;
 }
 
@@ -91,13 +82,13 @@ export interface UseRecipeDataResult {
   loading: boolean;
   /** Localized: why there is no recipe to show. */
   error: string | null;
-  backendRecipe: MaterializedRecipe | undefined;
+  backendRecipe: Recipe | undefined;
   /** Its lines, as `displayData` shows them. */
-  lines: DisplayIngredient[];
+  lines: RecipeIngredient[];
   /** The device has part of the list: a recipe over the ingredient limit. */
   linesUnread: boolean;
   /** The person's save, from the device. */
-  savedDetails: RecipeSavedDetails;
+  savedDetails: SavedRecipe | null;
   /** Settles when the recipe has been read again, so a pull can wait on it. */
   refetch: () => Promise<unknown>;
 }
@@ -121,10 +112,9 @@ function authorBesidesSource(author: string | null, source: string | null) {
 }
 
 function buildDisplayData(
-  recipe: MaterializedRecipe,
-  ingredients: DisplayIngredient[],
+  recipe: Recipe,
+  ingredients: RecipeIngredient[],
 ): RecipeDisplayData {
-  const syncStatus = recipe.sourceMapping?.syncStatus;
   return {
     title: recipe.name,
     image: recipe.imageUrl ?? undefined,
@@ -134,38 +124,36 @@ function buildDisplayData(
     summary: recipe.description ?? undefined,
     ingredients,
     instructions: recipe.instructions,
-    vegetarian: recipe.diets.includes(Diet.Vegetarian),
-    vegan: recipe.diets.includes(Diet.Vegan),
-    glutenFree: recipe.diets.includes(Diet.GlutenFree),
-    dairyFree: recipe.freeOf.includes(Intolerance.Dairy),
+    vegetarian: recipe.isVegetarian,
+    vegan: recipe.isVegan,
+    glutenFree: recipe.isGlutenFree,
+    dairyFree: recipe.isDairyFree,
     sourceName: recipe.source ?? undefined,
     sourceUrl: recipe.sourceUrl ?? undefined,
     dataAttributions: recipe.dataAttributions,
     caloriesPerServing: recipe.caloriesPerServing ?? undefined,
-    nutrition: recipe.nutritionPerServing ?? null,
+    nutrition: recipe.nutritionPerServing,
     status: recipe.status,
     reviewNote: recipe.reviewNote ?? undefined,
-    hasPendingRevision: !!recipe.pendingRevision,
+    hasPendingRevision: recipe.hasPendingRevision,
     revisionRejectionNote:
-      recipe.latestRevision?.status === RecipeRevisionStatus.Rejected
+      recipe.latestRevision?.status === 'REJECTED'
         ? recipe.latestRevision.reviewNote ?? undefined
         : undefined,
-    publishedAt: recipe.publishedAt ?? undefined,
-    forkedFromId: recipe.forkedFromId ?? undefined,
-    forkedFromName: recipe.forkedFrom?.name ?? undefined,
+    forkedFromName: recipe.forkedFromName ?? undefined,
     originalAuthor: authorBesidesSource(recipe.originalAuthor, recipe.source),
     tips: recipe.tips ?? undefined,
     videoUrl: recipe.videoUrl ?? undefined,
     tags: recipe.tags,
     // A status newer than this build shows what the recipe carries.
-    details: syncStatus
-      ? knownEntry(DETAILS_BY_SYNC_STATUS, syncStatus) ?? 'complete'
+    details: recipe.catalogFetch
+      ? knownEntry(DETAILS_BY_FETCH, recipe.catalogFetch) ?? 'complete'
       : 'complete',
   };
 }
 
 /**
- * The recipe the screen shows, row first (`useRecipeRows`). A catalog recipe
+ * The recipe the screen shows, row first (`useRecipeRead`). A catalog recipe
  * still being opened shows the row's name and image until its id arrives.
  */
 export function useRecipeData({
@@ -179,11 +167,11 @@ export function useRecipeData({
     listed,
     lines,
     linesUnread,
-    savedDetails,
+    saved: savedDetails,
     loading,
     error,
     refetch,
-  } = useRecipeRows(recipeId);
+  } = useRecipeRead(recipeId);
   const backendRecipe = recipe ?? undefined;
 
   const opening = !recipeId && !!hint && !openFailure;

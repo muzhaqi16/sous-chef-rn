@@ -5,10 +5,8 @@ import { feedEngine } from '#apollo/feed/feedEngine';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { rowFirst, useHeldReviews } from '#entities/recipe/heldRecipes';
 import { RecipeReview_RowFragmentDoc } from '#entities/recipe/recipe.generated';
-import type {
-  RecipeFields,
-  RecipeReviewRow,
-} from '#entities/recipe/recipeRows.generated';
+import type { RecipeReviewRow } from '#entities/recipe/recipeRows.generated';
+import type { Recipe } from '#entities/recipe/domain/recipe';
 import { GetRecipeReviewsDocument } from '#features/recipes/graphql/recipe.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import {
@@ -27,7 +25,7 @@ import { firstNonBlank } from '#utils/firstNonBlank';
 
 /** What the reviews read off the recipe the screen shows, the held row first. */
 export type ReviewedRecipe = Pick<
-  RecipeFields,
+  Recipe,
   | 'averageRating'
   | 'totalReviews'
   | 'rating1Count'

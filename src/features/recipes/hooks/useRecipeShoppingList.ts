@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
-import type { DisplayIngredient } from './useRecipeRows';
+import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { useAddRecipeRows } from './useAddRecipeRows';
 import { useShoppingListsLite } from '#features/shoppingList/hooks/useShoppingListsLite';
 import { useActiveShoppingListId } from '#features/shoppingList/hooks/useActiveShoppingListId';
@@ -16,7 +16,7 @@ import { MAX_RECIPE_INGREDIENTS } from '#domain/recipeIngredientsPaging';
 
 interface UseRecipeShoppingListOptions {
   recipeId: string | undefined;
-  lines: readonly DisplayIngredient[];
+  lines: readonly RecipeIngredient[];
   /** The device has part of the list: a recipe over the ingredient limit. */
   linesUnread: boolean;
 }
@@ -77,7 +77,7 @@ export function useRecipeShoppingList({
   const addRows = useAddRecipeRows();
 
   // Add a single ingredient to the user's default/selected list (no picker).
-  const handleAddSingleIngredient = async (ingredient: DisplayIngredient) => {
+  const handleAddSingleIngredient = async (ingredient: RecipeIngredient) => {
     if (!recipeId) {
       toastService.error(t('recipes.noIngredientsToAdd'));
       return;

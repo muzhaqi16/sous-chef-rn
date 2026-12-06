@@ -33,9 +33,8 @@ import { attachReplicaForSeeds } from '#/test-utils/listRowSeed';
 import { SHOPPING_LIST_ITEM_TABLE } from '#entities/shoppingList/listRows.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
-import type { DisplayIngredient } from '../useRecipeRows';
+import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import { useRecipeShoppingList } from '../useRecipeShoppingList';
-import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { REPLAY_PREPARATIONS } from '#apollo/offlineQueue/preparationRegistry';
 import { withCurrentUnits } from '#apollo/offlineQueue/replayPreparation';
 import { operationNameOf } from '#apollo/utils/documentOperation';
@@ -101,28 +100,23 @@ const holdLists = (listIds: readonly string[]) =>
   );
 
 const ingredient = (
-  overrides: Partial<DisplayIngredient> = {},
-): DisplayIngredient => ({
+  overrides: Partial<RecipeIngredient> = {},
+): RecipeIngredient => ({
   id: 'ing-1',
-  recipeId: 'recipe-1',
   name: 'Flour',
   quantity: 2,
   originalText: null,
   estimatedPrice: null,
   item: null,
-  unit: asAbbreviation({
-    __typename: 'Unit',
+  unit: {
     id: 'unit-cup',
     name: 'cup',
     symbol: 'cup',
-  }),
+    localizedSymbolForms: { one: 'cup', other: 'cup' },
+  },
   convertedQuantity: null,
-  image: null,
+  imageUrl: null,
   isOptional: false,
-  notes: null,
-  preparation: null,
-  sortOrder: 0,
-  section: null,
   ...overrides,
 });
 
@@ -132,13 +126,13 @@ const ingredients = (count: number) =>
 
 /** What the hook reads of a recipe: its lines, and whether it holds them all. */
 interface RecipeLines {
-  lines: DisplayIngredient[];
+  lines: RecipeIngredient[];
   linesUnread: boolean;
 }
 
 // `linesUnread` marks a recipe over the ingredient limit.
 const recipeWith = (
-  lines: DisplayIngredient[],
+  lines: RecipeIngredient[],
   { linesUnread = false }: { linesUnread?: boolean } = {},
 ): RecipeLines => ({ lines, linesUnread });
 
@@ -387,7 +381,7 @@ const missingIds = (result: Hook) => [
 ];
 
 /** Adds one ingredient on its own, as its row's add button does. */
-const addOne = (result: Hook, overrides: Partial<DisplayIngredient> = {}) =>
+const addOne = (result: Hook, overrides: Partial<RecipeIngredient> = {}) =>
   act(async () => {
     await result.current.handleAddSingleIngredient(ingredient(overrides));
   });
@@ -462,13 +456,7 @@ describe('useRecipeShoppingList — handleAddSingleIngredient', () => {
       isOptional: true,
       quantity: 0,
       unit: null,
-      item: {
-        __typename: 'Item',
-        version: 1,
-        id: 'item-salt',
-        name: 'Salt',
-        imageUrl: null,
-      },
+      item: { id: 'item-salt' },
     });
 
     expect(add.fired).toEqual([
@@ -869,13 +857,7 @@ describe('useRecipeShoppingList — Add what is missing', () => {
         ingredient({
           id: 'ing-2',
           name: 'Vanilla',
-          item: {
-            __typename: 'Item',
-            id: 'item-vanilla',
-            version: 1,
-            name: 'Vanilla',
-            imageUrl: null,
-          },
+          item: { id: 'item-vanilla' },
         }),
         ingredient({ id: 'ing-3', name: 'Butter' }),
       ]),

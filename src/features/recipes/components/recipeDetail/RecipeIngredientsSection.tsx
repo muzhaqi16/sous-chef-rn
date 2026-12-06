@@ -4,7 +4,7 @@ import { useTranslation } from '#i18n';
 import { HorizontalRail } from '#components/molecules/HorizontalRail';
 import { SectionHeaderRow } from '#components/molecules/SectionHeaderRow';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import type { DisplayIngredient } from '#features/recipes/hooks/useRecipeRows';
+import type { RecipeIngredient } from '#entities/recipe/domain/recipe';
 import type { useRecipeDietaryAlerts } from '#features/recipes/hooks/useRecipeDietaryAlerts';
 import type { RecipeDetailState } from '#features/recipes/screens/RecipeDetail/useRecipeDetail';
 import { recipesTestIDs } from '#features/recipes/testIDs';
@@ -20,11 +20,11 @@ type IngredientShopping = Pick<
   | 'handleAddSingleIngredient'
 > & {
   /** A flagged ingredient opens its sheet instead of going on the list. */
-  onOpenFlagged: (ingredient: DisplayIngredient) => void;
+  onOpenFlagged: (ingredient: RecipeIngredient) => void;
 };
 
 interface RecipeIngredientsSectionProps {
-  ingredients: DisplayIngredient[];
+  ingredients: readonly RecipeIngredient[];
   household: ReturnType<typeof useRecipeDietaryAlerts>;
   /** Left out where the recipe is only shown, as in a preview. */
   shopping?: IngredientShopping;

@@ -9,7 +9,7 @@ import { MAX_TAG_LENGTH, MAX_TAGS } from '#utils/validation/entryLimits';
 import { Chip } from '#components/molecules/Chip';
 
 export interface TagInputProps {
-  tags: string[];
+  tags: readonly string[];
   onTagsChange: (tags: string[]) => void;
   suggestions?: string[];
   placeholder?: string;

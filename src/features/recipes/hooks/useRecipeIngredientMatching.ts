@@ -6,8 +6,11 @@ import {
   RecipeCookUsesDocument,
   type MatchRecipeIngredientsToPantryQuery,
 } from '#features/recipes/graphql/recipe.generated';
-import type { RecipeIngredientFields } from '#entities/recipe/recipeRows.generated';
-import { useRecipeRows } from './useRecipeRows';
+import type {
+  IngredientMatch,
+  RecipeIngredient,
+} from '#entities/recipe/domain/recipe';
+import { useRecipeRead } from '#features/recipes/offline/recipeData';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import {
@@ -45,8 +48,17 @@ import { logger } from '#utils/environment';
 import { errorService } from '#services/errorService';
 import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';
 
-type IngredientMatch =
+type MatchAnswer =
   MatchRecipeIngredientsToPantryQuery['matchRecipeIngredientsToPantry'][number];
+
+const toIngredientMatch = (answer: MatchAnswer): IngredientMatch => ({
+  ingredientId: answer.ingredient.id,
+  isAvailable: answer.isAvailable,
+  suggestedQuantity: answer.suggestedQuantity,
+  suggestedUnit: answer.suggestedUnit,
+  matchedStackId: answer.matchedPantryItem?.id ?? null,
+  alternativeStackIds: answer.alternativeMatches.map(stack => stack.id),
+});
 
 /** What the cook entered before the review: the cooking log records it. */
 export interface CookEntry {
@@ -113,9 +125,9 @@ export type PantryStackOption = PantryItemRow;
 
 /** A stack an answer names, as the pantry's row holds it; null while not held. */
 const heldStack = (
-  stack: { id: string } | null | undefined,
+  stackId: string | null | undefined,
 ): PantryStackOption | null =>
-  stack ? heldRow(PANTRY_ITEM_TABLE, stack.id) : null;
+  stackId ? heldRow(PANTRY_ITEM_TABLE, stackId) : null;
 
 type SubstituteOptionData = NonNullable<
   RecipeSubstitutesQuery['recipe']
@@ -139,7 +151,7 @@ export interface CookSubstitute {
 export interface EditableMatch {
   match: IngredientMatch;
   /** The recipe's line the match is for, the held row first. */
-  ingredient: RecipeIngredientFields;
+  ingredient: RecipeIngredient;
   /** The server's pick, as the pantry's row holds it. */
   matchedStack: PantryStackOption | null;
   /** Every stack that could serve the ingredient, the server's pick first. */
@@ -211,7 +223,7 @@ const recordedUses = (rows: readonly { node: CookedUseRow }[]) =>
             // A stack the device does not hold was emptied.
             stackLeft:
               node.pantryItem.quantity ??
-              heldStack(node.pantryItem)?.quantity ??
+              heldStack(node.pantryItem.id)?.quantity ??
               0,
           },
         ]
@@ -230,7 +242,7 @@ export function useRecipeIngredientMatching(
   const homeId = useSelectedHomeId();
   const client = useApolloClient();
   // The answers name lines by id: the recipe's own, as its page shows them.
-  const { recipe, lines } = useRecipeRows(recipeId);
+  const { recipe, lines } = useRecipeRead(recipeId);
   const [editableMatches, setEditableMatches] = useState<EditableMatch[]>([]);
   const [isSheetVisible, setIsSheetVisible] = useState(false);
 
@@ -270,7 +282,7 @@ export function useRecipeIngredientMatching(
       }),
     );
     const held = parts.flatMap((part, index) => {
-      const stack = heldStack(part.pantryItem);
+      const stack = heldStack(part.pantryItem?.id);
       return stack
         ? [
             {
@@ -406,9 +418,10 @@ export function useRecipeIngredientMatching(
     }
     if (!result) return 'unavailable';
 
-    const matches = result.data?.matchRecipeIngredientsToPantry;
+    const answered = result.data?.matchRecipeIngredientsToPantry;
     // A read that failed (offline) is not an empty answer.
-    if (!matches) return 'unavailable';
+    if (!answered) return 'unavailable';
+    const matches = answered.map(toIngredientMatch);
     if (matches.length === 0) return 'empty';
 
     const lineOf = new Map(lines.map(line => [line.id, line]));
@@ -416,15 +429,15 @@ export function useRecipeIngredientMatching(
       .map((match): EditableMatch | null => {
         // A line the page does not show (an edit the server has not taken
         // yet) is surfaced, not drawn from.
-        const ingredient = lineOf.get(match.ingredient.id);
+        const ingredient = lineOf.get(match.ingredientId);
         if (!ingredient) {
           logger.warn(
             '[useRecipeIngredientMatching] a match names a line the recipe does not show; dropping it',
-            { recipeId, ingredientId: match.ingredient.id },
+            { recipeId, ingredientId: match.ingredientId },
           );
           return null;
         }
-        const matchedStack = heldStack(match.matchedPantryItem);
+        const matchedStack = heldStack(match.matchedStackId);
         const status = getAvailabilityStatus({ match, matchedStack });
         // An empty stack would only fail the deduction; picking another
         // stack includes the line. One stating no amount has nothing to
@@ -440,8 +453,8 @@ export function useRecipeIngredientMatching(
           stackOptions: matchedStack
             ? [
                 matchedStack,
-                ...match.alternativeMatches.flatMap(
-                  stack => heldStack(stack) ?? [],
+                ...match.alternativeStackIds.flatMap(
+                  stackId => heldStack(stackId) ?? [],
                 ),
               ]
             : [],

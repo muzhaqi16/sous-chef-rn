@@ -49,7 +49,7 @@ export function useRecipeDetail() {
     },
     [],
   );
-  const isCatalogRecipe = !!data.backendRecipe?.isExternal;
+  const isCatalogRecipe = !!data.backendRecipe?.isCatalog;
   const refetchRecipe = data.refetch;
   const favorites = useRecipeFavoriteState({
     recipe: data.backendRecipe,

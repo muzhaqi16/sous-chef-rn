@@ -1,12 +1,25 @@
-import { skipToken, useFragment, useQuery } from '@apollo/client/react';
+import {
+  skipToken,
+  useApolloClient,
+  useFragment,
+  useQuery,
+} from '@apollo/client/react';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
+import type {
+  Recipe,
+  RecipeIngredient,
+  RecipeListing,
+  SavedRecipe,
+} from '#entities/recipe/domain/recipe';
 import {
   RecipeIngredient_RowFragmentDoc,
   Recipe_RowFragmentDoc,
 } from '#entities/recipe/recipe.generated';
 import {
   rowFirst,
+  rowFirstNow,
   useHeldRecipe,
   useSaveOf,
 } from '#entities/recipe/heldRecipes';
@@ -15,21 +28,32 @@ import type {
   RecipeIngredientFields,
 } from '#entities/recipe/recipeRows.generated';
 import type { SavedRecipeRow } from '#entities/recipe/savedRecipeRows.generated';
+import { savedCardOf } from '#entities/recipe/savedRecipeCard';
 import {
   GetRecipeDocument,
   RecipeFiguresDocument,
 } from '#features/recipes/graphql/recipe.generated';
-import { SyncScopeKind } from '#graphql/generated/schemaTypes';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
-import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
-import { useFragmentList } from '#hooks/apollo/useFragmentList';
-import { extractNodes } from '#utils/connectionUtils';
 import {
   UseRecipeData_HeldRecipeFragmentDoc,
   UseRecipeData_RecipeFragmentDoc,
   UseRecipeData_RecipeIngredientFragmentDoc,
   type UseRecipeData_RecipeIngredientFragment,
-} from './useRecipeData.generated';
+} from '#features/recipes/hooks/useRecipeData.generated';
+import {
+  addRecipeToFavoritesWrite,
+  type SaveToFavoritesOptions,
+} from '#features/recipes/offline/localWrites';
+import {
+  Diet,
+  Intolerance,
+  SyncScopeKind,
+} from '#graphql/generated/schemaTypes';
+import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
+import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
+import { useFragmentList } from '#hooks/apollo/useFragmentList';
+import { useTranslation } from '#i18n';
+import { extractNodes } from '#utils/connectionUtils';
+import { generateEntityId } from '#utils/generateEntityId';
 
 /** What only the server works out for a line: none until it answers. */
 type LineFigures = Pick<
@@ -38,13 +62,7 @@ type LineFigures = Pick<
 >;
 
 /** A recipe's line as its screens show it: the row, with the server's figures. */
-export type DisplayIngredient = RecipeIngredientFields & LineFigures;
-
-/** What a list shows of a recipe. */
-type RecipeListing = Pick<RecipeFields, 'name' | 'imageUrl'>;
-
-/** The person's save of a recipe, from the device; null when unsaved. */
-export type RecipeSavedDetails = SavedRecipeRow | null;
+type FiguredLine = RecipeIngredientFields & LineFigures;
 
 const NO_FIGURES: LineFigures = {
   estimatedPrice: null,
@@ -130,7 +148,7 @@ export function useRecipeRows(recipeId: string | undefined) {
     from: recipeId ? { __typename: 'Recipe', id: recipeId } : null,
   });
 
-  const savedDetails: RecipeSavedDetails = useSaveOf(recipeId ?? null);
+  const savedDetails: SavedRecipeRow | null = useSaveOf(recipeId ?? null);
   const online: RecipeFields | undefined = answeredRow.complete
     ? answeredRow.data
     : undefined;
@@ -145,7 +163,7 @@ export function useRecipeRows(recipeId: string | undefined) {
   const rowLines: readonly RecipeIngredientFields[] = onDevice
     ? held.lines
     : answeredLines.flatMap(line => line ?? []);
-  const lines: DisplayIngredient[] = rowLines.map(line => ({
+  const lines: FiguredLine[] = rowLines.map(line => ({
     ...line,
     ...(figures.get(line.id) ?? NO_FIGURES),
   }));
@@ -183,4 +201,144 @@ export function useRecipeRows(recipeId: string | undefined) {
       return !!read && !read.error;
     },
   };
+}
+
+const toRecipe = (row: RecipeFields): Recipe => ({
+  id: row.id,
+  name: row.name,
+  description: row.description,
+  imageUrl: row.imageUrl,
+  servings: row.servings,
+  totalTimeMinutes: row.totalTimeMinutes,
+  healthScore: row.healthScore,
+  caloriesPerServing: row.caloriesPerServing,
+  nutritionPerServing: row.nutritionPerServing,
+  instructions: row.instructions.map(({ number, text }) => ({ number, text })),
+  tips: row.tips,
+  tags: row.tags,
+  videoUrl: row.videoUrl,
+  isVegetarian: row.diets.includes(Diet.Vegetarian),
+  isVegan: row.diets.includes(Diet.Vegan),
+  isGlutenFree: row.diets.includes(Diet.GlutenFree),
+  isDairyFree: row.freeOf.includes(Intolerance.Dairy),
+  source: row.source,
+  sourceUrl: row.sourceUrl,
+  originalAuthor: row.originalAuthor,
+  dataAttributions: row.dataAttributions,
+  isCatalog: row.isExternal,
+  catalogFetch: row.sourceMapping?.syncStatus ?? null,
+  createdBy: row.createdBy ? { id: row.createdBy.id } : null,
+  forkedFromName: row.forkedFrom?.name ?? null,
+  status: row.status,
+  reviewNote: row.reviewNote,
+  hasPendingRevision: !!row.pendingRevision,
+  latestRevision: row.latestRevision
+    ? {
+        status: row.latestRevision.status,
+        reviewNote: row.latestRevision.reviewNote,
+      }
+    : null,
+  averageRating: row.averageRating,
+  totalReviews: row.totalReviews,
+  rating1Count: row.rating1Count,
+  rating2Count: row.rating2Count,
+  rating3Count: row.rating3Count,
+  rating4Count: row.rating4Count,
+  rating5Count: row.rating5Count,
+});
+
+const toRecipeIngredient = (line: FiguredLine): RecipeIngredient => ({
+  id: line.id,
+  name: line.name,
+  quantity: line.quantity,
+  unit: line.unit,
+  isOptional: line.isOptional,
+  originalText: line.originalText,
+  item: line.item ? { id: line.item.id } : null,
+  // The API resolves `image` to an absolute address, a catalog item's first.
+  imageUrl: line.image ?? line.item?.imageUrl ?? null,
+  estimatedPrice: line.estimatedPrice,
+  convertedQuantity: line.convertedQuantity,
+});
+
+const toSavedRecipe = (row: SavedRecipeRow): SavedRecipe => ({
+  folder: row.folder,
+  tags: row.tags,
+  notes: row.notes,
+  personalRating: row.personalRating,
+  cookedCount: row.cookedCount,
+  lastCookedAt: row.lastCookedAt,
+});
+
+/**
+ * A recipe as its screens show it, held row first (`useRecipeRows`):
+ * `recipe` is `null` where the device removed it and `undefined` until it is
+ * read; `listed` is what a list showed of one not read.
+ */
+export function useRecipeRead(recipeId: string | undefined) {
+  const rows = useRecipeRows(recipeId);
+  const recipe: Recipe | null | undefined = rows.recipe
+    ? toRecipe(rows.recipe)
+    : rows.recipe;
+  const listed: RecipeListing | null | undefined = rows.listed;
+  const lines: RecipeIngredient[] = rows.lines.map(toRecipeIngredient);
+  const saved: SavedRecipe | null = rows.savedDetails
+    ? toSavedRecipe(rows.savedDetails)
+    : null;
+  return {
+    recipe,
+    listed,
+    lines,
+    linesUnread: rows.linesUnread,
+    saved,
+    loading: rows.loading,
+    error: rows.error,
+    refetch: rows.refetch,
+  };
+}
+
+/**
+ * Saves a recipe to the person's collection, with the card the Saved list
+ * shows: the held row's, else what Apollo's cache holds whole of one read
+ * online. It shows at once and is sent until the server answers; a refusal
+ * takes it back and says so. Resolves whether it stands.
+ */
+export function useSaveRecipe() {
+  const { t } = useTranslation();
+  const { cache } = useApolloClient();
+  const favorite = useLocalWrite(addRecipeToFavoritesWrite, {
+    fallback: t('recipes.saveRecipeFailed'),
+    present: 'toast',
+  });
+
+  const save = async (
+    recipeId: string,
+    options: SaveToFavoritesOptions,
+  ): Promise<boolean> => {
+    const card = rowFirstNow(recipeId, savedCardOf, () => {
+      const online = cache.readFragment({
+        fragment: Recipe_RowFragmentDoc,
+        fragmentName: 'recipe_row',
+        from: { __typename: 'Recipe', id: recipeId },
+      });
+      return online ? savedCardOf(online) : null;
+    });
+    // The save's permanent id is minted here, so an online create and a
+    // queued replay converge on one row.
+    const settled = await favorite.send(
+      {
+        input: {
+          id: generateEntityId(),
+          recipeId,
+          folder: options.folder,
+          tags: options.tags,
+          notes: options.notes,
+        },
+      },
+      { options, card, now: new Date().toISOString() },
+    );
+    return !settled.failure;
+  };
+
+  return { save };
 }

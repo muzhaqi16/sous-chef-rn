@@ -61,7 +61,7 @@ const IngredientMatchRowComponent: React.FC<IngredientMatchRowProps> = ({
   const badge = BADGE_CONFIG[status];
   const isOptional = ingredient.isOptional;
   // The server's availability speaks for its own pick only.
-  const showsServerPick = selectedStack?.id === match.matchedPantryItem?.id;
+  const showsServerPick = (selectedStack?.id ?? null) === match.matchedStackId;
 
   // The field keeps its own text so a half-typed decimal ("1.") survives; it is
   // reseeded only when the quantity changes from outside the field.
