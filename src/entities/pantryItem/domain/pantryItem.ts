@@ -1,4 +1,5 @@
 import type { ExpiryKind } from '#domain/expiry';
+import type { ImageSet } from '#domain/image';
 import type { Amount, Measure } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { CountedUnit, Unit } from '#entities/unit/domain/unit';
@@ -22,6 +23,14 @@ export interface PantryItem {
   readonly remaining: Measure | null;
   readonly remainingNetWeight: number | null;
   readonly lastUsedAt: string | null;
+  readonly image: ImageSet;
+  /** What the stack holds now, in its own unit; 0 once it is used up. */
+  readonly heldQuantity: number;
+  readonly isLowStock: boolean;
+  readonly expiresOn: string | null;
+  readonly expiryKind: ExpiryKind | null;
+  /** The name of the location it is kept in, when it has one. */
+  readonly storageLocationName: string | null;
 }
 
 /** One purchase of a stack, used and dated on its own. */

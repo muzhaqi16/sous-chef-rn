@@ -22,14 +22,14 @@ import {
   usePantryActions,
   usePantryReadingSystem,
 } from './PantryActionsContext';
-import { resolveImageUrl } from '#utils/imageUtils';
+import { imageUrl } from '#domain/image';
 import { useIsPendingSync } from '#hooks/offline/useIsPendingSync';
 import { usePendingUses } from '#features/pantry/hooks/usePendingUses';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { expiryAlert, expiryLabel, readExpiry } from '#domain/expiry';
 import { useToday } from '#hooks/app/useToday';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
-import { useStackRow } from './useStackRow';
+import { usePantryItem } from '#entities/pantryItem/pantryItemData';
 import { motion } from '#theme/motion';
 
 // Slide animation distance only; no reactive updates needed.
@@ -117,7 +117,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   accessory,
 }) => {
   const { t } = useTranslation();
-  const pantryItem = useStackRow(pantryItemId);
+  const pantryItem = usePantryItem(pantryItemId);
 
   const { actions, swipeable } = usePantryActions();
   const readingSystem = usePantryReadingSystem();
@@ -131,8 +131,8 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   if (!pantryItem) return null;
 
   const id = pantryItem.id;
-  const name = pantryItem.itemName;
-  const imageUrl = resolveImageUrl(pantryItem);
+  const name = pantryItem.name;
+  const photoUrl = imageUrl(pantryItem.image);
 
   const isOutOfStock = pantryItem.heldQuantity <= 0;
   const expiry = readExpiry(pantryItem.expiresOn, pantryItem.expiryKind, today);
@@ -149,7 +149,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
 
   const quantity = formatAmountLeft(pantryItem, readingSystem);
   // Custom names only; the default locations are the filter tabs.
-  const location = pantryItem.storageLocation?.name ?? null;
+  const location = pantryItem.storageLocationName;
   // Each of the row's four text slots has ONE owner, and an absent value leaves
   // its slot empty rather than letting another value move in. Amounts and
   // breakdowns belong to the detail screen.
@@ -169,7 +169,7 @@ export const PantryItemCard: React.FC<PantryItemCardProps> = ({
   // otherwise an alerting date outranks stock, and stock outranks a check.
   const isStockStatus = isOutOfStock || (!alert && pantryItem.isLowStock);
 
-  const leftElement = <CardLeftSlot imageUrl={imageUrl} />;
+  const leftElement = <CardLeftSlot imageUrl={photoUrl} />;
 
   const stockText = isOutOfStock
     ? t('pantryScreen.outOfStock')

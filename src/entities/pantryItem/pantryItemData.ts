@@ -34,6 +34,18 @@ const toPantryItem = (row: PantryItemRow): PantryItem => ({
   remaining: row.remaining,
   remainingNetWeight: row.remainingNetWeight,
   lastUsedAt: row.lastUsedAt,
+  image: {
+    entryImage: row.image
+      ? { url: row.image.url, source: row.image.source }
+      : null,
+    renditions: row.item.images.map(({ kind, url }) => ({ kind, url })),
+    originalUrl: row.item.imageUrl,
+  },
+  heldQuantity: row.heldQuantity,
+  isLowStock: row.isLowStock,
+  expiresOn: row.expiresOn,
+  expiryKind: row.expiryKind,
+  storageLocationName: row.storageLocation?.name ?? null,
 });
 
 const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({

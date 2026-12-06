@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react-native';
+import { landListSeed } from '#/test-utils/apolloMockProvider';
 import {
   aPantry,
   aPantryItem,
@@ -63,6 +64,70 @@ describe('pantry item data', () => {
     // The lock a write sends stays with the data layer.
     expect(item).not.toHaveProperty('version');
     expect(batch).not.toHaveProperty('version');
+  });
+
+  it('reads what a stack shows of itself', () => {
+    const image = {
+      entryImage: {
+        url: 'https://example.com/ours.jpg',
+        source: 'HOUSEHOLD',
+      },
+      renditions: [
+        { kind: 'THUMBNAIL', url: 'https://cdn.example.com/thumb.jpg' },
+      ],
+      originalUrl: 'https://cdn.example.com/original.jpg',
+    } as const;
+    seedDevice(
+      aPantry({
+        id: 'p1',
+        items: [
+          aPantryItem({
+            id: 'i1',
+            quantity: 4,
+            heldQuantity: 3,
+            isLowStock: true,
+            expiresOn: '2026-12-10',
+            expiryKind: 'LABEL',
+            storageLocation: 'Cellar',
+            image,
+          }),
+        ],
+      }),
+    );
+
+    const item = renderHook(() => usePantryItem('i1')).result.current;
+
+    expect(item).toMatchObject({
+      heldQuantity: 3,
+      isLowStock: true,
+      expiresOn: '2026-12-10',
+      expiryKind: 'LABEL',
+      storageLocationName: 'Cellar',
+    });
+    expect(item?.image).toEqual(image);
+  });
+
+  it('reads a stack with no photo or location as having none', () => {
+    seedDevice(aPantry({ id: 'p1', items: [aPantryItem({ id: 'i1' })] }));
+
+    const item = renderHook(() => usePantryItem('i1')).result.current;
+
+    expect(item?.image).toEqual({
+      entryImage: null,
+      renditions: [],
+      originalUrl: null,
+    });
+    expect(item?.storageLocationName).toBeNull();
+  });
+
+  // A column the row never filled (an update added it before the row was
+  // read in full) would show what it does not have.
+  it('reads nothing of a row missing a field it reads', () => {
+    seedDevice();
+    landListSeed({ __typename: 'PantryItem', id: 'i1', itemName: 'Milk' });
+    landListSeed({ __typename: 'PantryItem', id: 'i1', quantity: null });
+
+    expect(renderHook(() => usePantryItem('i1')).result.current).toBeNull();
   });
 
   it('reads nothing for an id the device does not hold', () => {

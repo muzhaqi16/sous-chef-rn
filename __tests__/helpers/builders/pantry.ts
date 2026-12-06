@@ -1,14 +1,17 @@
 /**
  * Pantries, their items and batches in the app's terms. A test states only
- * what it turns on. A stack is one piece unless it says otherwise, and reads
- * its amount as it stores it; a batch starts active, sealed, unpriced, undated
- * and bought nowhere in particular. Every other field is the server's,
- * completed from the SDL.
+ * what it turns on. A stack is one piece unless it says otherwise, reads its
+ * amount as it stores it, and is stocked, undated, unphotographed and kept in
+ * no named location; a batch starts active, sealed, unpriced, undated and
+ * bought nowhere in particular. Every other field is the server's, completed
+ * from the SDL.
  */
 import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { ExpiryKind } from '#domain/expiry';
+import type { ImageSet } from '#domain/image';
 import type { BatchStatus } from '#entities/pantryItem/domain/pantryItem';
+import type { Unit } from '#entities/unit/domain/unit';
 import { landListSeed } from '../apolloMockProvider';
 import { landPantry } from '../fixtures/pantryFixtures';
 import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
@@ -79,6 +82,14 @@ export interface PantryItemSeed {
   remaining?: MeasureSeed | null;
   remainingNetWeight?: number | null;
   lastUsedAt?: string | null;
+  /** What it holds now; its quantity unless said. */
+  heldQuantity?: number;
+  isLowStock?: boolean;
+  expiresOn?: string | null;
+  expiryKind?: ExpiryKind | null;
+  image?: Partial<ImageSet>;
+  /** The name of the location it is kept in. */
+  storageLocation?: string | null;
   batches?: readonly PantryItemBatchSeed[];
 }
 
@@ -98,6 +109,20 @@ export const aPantryItem = (item: PantryItemSeed): PantryItemSeed => item;
 const PIECE: UnitSeed = { symbol: 'pc' };
 
 const unitId = (symbol: string) => `unit-${symbol}`;
+
+/** A unit as the device holds it, named by its symbol. */
+export const aUnit = ({
+  symbol,
+  type = 'COUNT',
+  displayAsFraction = false,
+}: UnitSeed): Unit => ({
+  id: unitId(symbol),
+  name: symbol,
+  symbol,
+  type,
+  displayAsFraction,
+  localizedSymbolForms: { one: symbol, other: symbol },
+});
 
 const unitRow = ({
   symbol,
@@ -155,6 +180,27 @@ const measureRow = (
 const moneyRow = (money: Money | null | undefined) =>
   money ? { __typename: 'CurrencyAmount', ...money } : null;
 
+/** The entry's own image, and its item's renditions and original. */
+const imageFields = (
+  id: string,
+  { entryImage, renditions = [], originalUrl = null }: Partial<ImageSet> = {},
+) => ({
+  image: entryImage
+    ? { __typename: 'EntryImage', catalogImageId: null, ...entryImage }
+    : null,
+  item: {
+    __typename: 'Item',
+    id: `item-${id}`,
+    version: 1,
+    imageUrl: originalUrl,
+    images: renditions.map((rendition, index) => ({
+      __typename: 'ItemImage',
+      id: `image-${id}-${index}`,
+      ...rendition,
+    })),
+  },
+});
+
 /** The stack's own columns beyond what the pantry fixture states. */
 const stackFields = (item: PantryItemSeed) => {
   const unit = item.unit ?? PIECE;
@@ -185,6 +231,17 @@ const stackFields = (item: PantryItemSeed) => {
     remainingNetWeight: item.remainingNetWeight ?? null,
     lastUsedAt: item.lastUsedAt ?? null,
     portionUnitId: item.portionUnit ? unitId(item.portionUnit) : null,
+    isLowStock: item.isLowStock ?? false,
+    expiresOn: item.expiresOn ?? null,
+    expiryKind: item.expiryKind ?? null,
+    ...imageFields(item.id, item.image),
+    storageLocation: item.storageLocation
+      ? {
+          __typename: 'StorageLocation',
+          id: `location-${item.storageLocation}`,
+          name: item.storageLocation,
+        }
+      : null,
   };
 };
 
@@ -244,6 +301,7 @@ export const aPantry = ({
         id: item.id,
         itemName: item.name,
         quantity: item.quantity,
+        heldQuantity: item.heldQuantity,
         unit: unitRow(item.unit ?? PIECE),
         displayUnit: item.displayUnit && countedUnitRow(item.displayUnit),
         netWeightUnit: item.netWeightUnit && unitRow(item.netWeightUnit),

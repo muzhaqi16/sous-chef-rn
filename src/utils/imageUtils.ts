@@ -1,10 +1,17 @@
 import {
-  EntryImageSource,
+  imageUrl,
+  isFullUrl,
+  type ImageRendition,
+  type ImageSize,
+} from '#domain/image';
+import {
   ImageKind,
   ImagePerspective,
+  type EntryImageSource,
   type ItemImage,
 } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
+import { isRecord } from '#utils/isRecord';
 import { isTranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
 
@@ -12,12 +19,7 @@ import type { Translate } from '#i18n/types';
 // IMAGE SIZE SELECTION
 // =============================================================================
 
-export type PreferredSize =
-  | 'xlarge'
-  | 'large'
-  | 'medium'
-  | 'small'
-  | 'thumbnail';
+export type PreferredSize = ImageSize;
 
 type ImageVariant = Pick<ItemImage, 'url' | 'kind'>;
 
@@ -44,13 +46,28 @@ export function pickImageUrl(
   );
 }
 
+const renditionsOf = (images: unknown): ImageRendition[] =>
+  Array.isArray(images)
+    ? images.flatMap((image: unknown) =>
+        isRecord(image) && typeof image.url === 'string'
+          ? [
+              {
+                kind:
+                  Object.values(ImageKind).find(kind => kind === image.kind) ??
+                  null,
+                url: image.url,
+              },
+            ]
+          : [],
+      )
+    : [];
+
 /**
- * The LIST/CARD path: an entry's household photo first (`image`, the
- * household's choice), else `Item.images`, which returns at most one row (the
- * primary photo's best asset), from any of the common source shapes, else
- * whatever `image` holds (the viewer's own pending photo). A gallery screen
- * reads `Item.photos` via `photoDisplayUrl` instead. `preferredSize` defaults
- * to 'small'; pass 'large' for a detail screen.
+ * The LIST/CARD path over any of the common source shapes: an entry's `image`
+ * (the household's choice, or the viewer's own pending photo), `Item.images`
+ * (at most one row, the primary photo's best asset) and the original upload.
+ * A gallery screen reads `Item.photos` via `photoDisplayUrl` instead.
+ * `preferredSize` defaults to 'small'; pass 'large' for a detail screen.
  */
 export function resolveImageUrl(
   source:
@@ -65,44 +82,30 @@ export function resolveImageUrl(
   preferredSize: PreferredSize = 'small',
 ): string | null {
   if (!source) return null;
-
-  // A catalog-sourced `image` is the item's own photo, which the sized
-  // variants below serve better; only the household's choice wins outright.
-  if (source.image?.source === EntryImageSource.Household && source.image.url) {
-    return source.image.url;
+  const { image, item } = source;
+  const itemOriginal = item?.imageUrl;
+  if (itemOriginal && !isFullUrl(itemOriginal)) {
+    logger.warn(
+      '[resolveImageUrl] Invalid imageUrl (not a full URL):',
+      itemOriginal,
+    );
   }
-
-  const kind = PREFERRED_SIZE_TO_KIND[preferredSize];
-
-  // 1. Try API-generated variants from nested .item.images
-  if (kind && Array.isArray(source.item?.images)) {
-    const variant = pickImageUrl(source.item.images as ImageVariant[], kind);
-    if (variant) return variant;
-  }
-
-  // 2. Try API-generated variants from own images array
-  if (kind && Array.isArray(source.images)) {
-    const variant = pickImageUrl(source.images as ImageVariant[], kind);
-    if (variant) return variant;
-  }
-
-  // 3. Try own imageUrl (validates it's a full URL)
-  const ownUrl = source.imageUrl;
-  if (
-    ownUrl &&
-    (ownUrl.startsWith('http://') || ownUrl.startsWith('https://'))
-  ) {
-    return ownUrl;
-  }
-
-  // 4. Try nested .item via getItemImageUrl
-  if (source.item) {
-    const fromItem = getItemImageUrl(source.item, preferredSize);
-    if (fromItem) return fromItem;
-  }
-
-  // 5. A PENDING photo is in none of the item's fields above.
-  return source.image?.url ?? null;
+  return imageUrl(
+    {
+      entryImage: image?.url
+        ? { url: image.url, source: image.source ?? 'CATALOG' }
+        : null,
+      renditions: [
+        ...renditionsOf(item?.images),
+        ...renditionsOf(source.images),
+      ],
+      originalUrl:
+        source.imageUrl && isFullUrl(source.imageUrl)
+          ? source.imageUrl
+          : itemOriginal ?? null,
+    },
+    preferredSize,
+  );
 }
 
 export const getItemImageUrl = (
@@ -117,18 +120,18 @@ export const getItemImageUrl = (
   }
 
   // 2. Try imageUrl (original upload)
-  const imageUrl = item?.imageUrl;
-  if (imageUrl) {
+  const original = item?.imageUrl;
+  if (original) {
     // Only return valid URLs - filenames without full path are invalid
     // The API should be returning full CDN URLs, not just filenames
-    if (!imageUrl.startsWith('http://') && !imageUrl.startsWith('https://')) {
+    if (!isFullUrl(original)) {
       logger.warn(
         '[getItemImageUrl] Invalid imageUrl (not a full URL):',
-        imageUrl,
+        original,
       );
       return null;
     }
-    return imageUrl;
+    return original;
   }
 
   return null;

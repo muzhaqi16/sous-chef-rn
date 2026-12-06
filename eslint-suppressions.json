@@ -2287,11 +2287,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/__tests__/PantryItemCard.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    }
-  },
   "src/features/pantry/components/__tests__/RelinkItemSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
