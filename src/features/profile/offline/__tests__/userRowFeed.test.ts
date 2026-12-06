@@ -198,7 +198,7 @@ describe('the account feed over the replica', () => {
     expect(entryIds()).toEqual([]);
   });
 
-  it('lands a save, a dismissal and a vote, and drops the dismissal and vote the feed removes', async () => {
+  it('lands a save, a dismissal and a vote, and drops each the feed removes', async () => {
     const client = openWith({
       accountSnapshot: () =>
         wholeList([account(UnitSystem.Metric), saved, dismissal, vote]),
@@ -206,6 +206,7 @@ describe('the account feed over the replica', () => {
         pulled([
           page(ME, {
             removed: [
+              { entityType: 'SavedRecipe', id: saved.id },
               { entityType: 'DismissedSuggestion', id: dismissal.id },
               { entityType: 'ReviewHelpful', id: vote.id },
             ],
@@ -233,7 +234,7 @@ describe('the account feed over the replica', () => {
 
     expect(db().select().from(dismissedSuggestionRows).all()).toEqual([]);
     expect(db().select().from(reviewHelpfulRows).all()).toEqual([]);
-    expect(db().select().from(savedRecipeRows).all()).toHaveLength(1);
+    expect(db().select().from(savedRecipeRows).all()).toEqual([]);
   });
 
   it("lands the person's own stores, and drops a usual store the feed removes", async () => {
