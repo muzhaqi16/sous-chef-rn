@@ -46,6 +46,7 @@ import {
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { AddEditItem } from '../AddEditItem';
+import { isRecord } from '#utils/isRecord';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The keypad's decimal separator is the device's.
@@ -177,8 +178,9 @@ const addTaken = () =>
 function sentLine(add: ReturnType<typeof recordMock>) {
   const [variables] = add.fired;
   if (!variables) throw new Error('nothing was added');
-  const [line] = (inputOf(variables).items as Record<string, unknown>[]) ?? [];
-  if (!line) throw new Error('the add held no line');
+  const { items } = inputOf(variables);
+  const line: unknown = Array.isArray(items) ? items[0] : undefined;
+  if (!isRecord(line)) throw new Error('the add held no line');
   return line;
 }
 

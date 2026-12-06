@@ -181,7 +181,7 @@ function buildItem(overrides: BuildItemOverrides = {}) {
       __typename: 'Item',
       id: `item-${overrides.id ?? 'pantry-1'}`,
       imageUrl: overrides.imageUrl ?? null,
-      images: [] as PantryItemFields['item']['images'],
+      images: [],
     },
     unit: asAbbreviation({
       __typename: 'Unit',

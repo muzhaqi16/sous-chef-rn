@@ -35,6 +35,7 @@ import {
   dropReplicaForSeeds,
   openReplicaForSeeds,
 } from '#/test-utils/listRowSeed';
+import { isRecord } from '#utils/isRecord';
 
 beforeEach(() => {
   openReplicaForSeeds();
@@ -97,8 +98,9 @@ function renderStep({
 function sentLine(add: ReturnType<typeof recordMock>) {
   const [variables] = add.fired;
   if (!variables) throw new Error('nothing was added');
-  const [line] = (inputOf(variables).items as Record<string, unknown>[]) ?? [];
-  if (!line) throw new Error('the add held no line');
+  const { items } = inputOf(variables);
+  const line: unknown = Array.isArray(items) ? items[0] : undefined;
+  if (!isRecord(line)) throw new Error('the add held no line');
   return line;
 }
 

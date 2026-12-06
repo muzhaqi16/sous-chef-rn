@@ -108,6 +108,11 @@ import {
 } from '#services/auth/deviceId';
 import { MOCK_DEVICE_ID } from '#services/auth/__mocks__/deviceId';
 import * as backoff from '#utils/backoff';
+import { isRecord } from '#utils/isRecord';
+import {
+  registerSessionTeardown,
+  runSessionTeardown,
+} from '#store/sessionTeardown';
 
 // A sign-out revokes and drops the slot through the step the app registers.
 registerMobileSessionHost();
@@ -118,8 +123,8 @@ registerApolloClient(client);
 /** Route client.mutate: RegisterDevice by the `deviceId` it carries. */
 const routeMutate = () =>
   mockMutate.mockImplementation(({ variables }) => {
-    const input = (variables?.input ?? {}) as Record<string, unknown>;
-    if ('deviceId' in input) {
+    const input: unknown = variables?.input;
+    if (isRecord(input) && 'deviceId' in input) {
       return Promise.resolve({
         data: {
           registerDevice: {
@@ -361,7 +366,7 @@ describe('registerDeviceInBackground — a session that ends', () => {
     await flush();
     expect(registerCalls()).toBe(1);
 
-    await require('#store/sessionTeardown').runSessionTeardown();
+    await runSessionTeardown();
     wake();
     await flush();
 
@@ -427,7 +432,6 @@ describe('registerDeviceInBackground — getToken dead-window re-check (P2-13)',
 
 describe('logout — session teardown and pacing', () => {
   it('runs the session teardown, as every other path that ends a session does', async () => {
-    const { registerSessionTeardown } = require('#store/sessionTeardown');
     const step = jest.fn();
     registerSessionTeardown('probe', step);
 
@@ -519,8 +523,8 @@ describe('revoking this device’s credential', () => {
 describe('a device update is judged by its result, not by not throwing', () => {
   const refuse = (typename: string, code: string) =>
     mockMutate.mockImplementation(({ variables }) => {
-      const input = (variables?.input ?? {}) as Record<string, unknown>;
-      if ('deviceId' in input) {
+      const input: unknown = variables?.input;
+      if (isRecord(input) && 'deviceId' in input) {
         return Promise.resolve({
           data: {
             registerDevice: {
@@ -559,8 +563,7 @@ describe('a device update is judged by its result, not by not throwing', () => {
 // registration: signing back in resumes delivery without re-registering, and a
 // write here would need the credential the session end is discarding.
 describe('a session end leaves the push registration to the server', () => {
-  const teardown = () =>
-    require('#store/sessionTeardown').runSessionTeardown() as Promise<void>;
+  const teardown = () => runSessionTeardown();
 
   it('sends no device update from the teardown', async () => {
     registerDeviceInBackground();
@@ -581,7 +584,6 @@ describe('a session end leaves the push registration to the server', () => {
   });
 
   it('cannot skip the rest of the teardown', async () => {
-    const { registerSessionTeardown } = require('#store/sessionTeardown');
     const later = jest.fn();
     registerSessionTeardown('after-device-push-token', later);
 
