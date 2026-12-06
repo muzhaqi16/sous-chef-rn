@@ -128,6 +128,11 @@ fragment pantryReplica_pantryItem on PantryItem {
     ...localStackRow_brand
   }
   condition
+  # Units a use or waste takes, then units a restock takes, best first: every
+  # one is a unit the write accepts.
+  consumptionUnits {
+    ...pantryReplica_rankedUnit
+  }
   consumeUnit {
     id
     name
@@ -338,6 +343,9 @@ fragment pantryReplica_pantryItem on PantryItem {
   }
   storageNotes
   storageState
+  restockUnits {
+    ...pantryReplica_rankedUnit
+  }
   store {
     id
     name
@@ -440,4 +448,28 @@ fragment pantryReplica_batch on PantryItemBatch {
   updatedAt
   wasteReason
   pantryItemId
+}
+
+fragment pantryReplica_rankedUnit on RankedUnit {
+  unit {
+    id
+    name
+    symbol
+    localizedSymbolForms {
+      one
+      other
+    }
+    type
+    unitRole
+    commonFractions
+    displayAsFraction
+    hasStandardCountFactor
+    baseUnitId
+    conversionFactor
+  }
+  rank
+  source
+  defaultIncrement
+  commonFractions
+  isWholeContainer
 }

@@ -21,6 +21,29 @@ fragment PantryItemReaders on PantryItem {
     name
     symbol
   }
+  consumptionUnits {
+    commonFractions
+    defaultIncrement
+    isWholeContainer
+    rank
+    source
+    unit {
+      id
+      baseUnitId
+      commonFractions
+      conversionFactor
+      displayAsFraction
+      hasStandardCountFactor
+      localizedSymbolForms {
+        one
+        other
+      }
+      name
+      symbol
+      type
+      unitRole
+    }
+  }
   costPerUnit {
     amount
     currencyCode
@@ -179,6 +202,29 @@ fragment PantryItemReaders on PantryItem {
   remainingNetWeight
   remainingPortions
   restockQuantity
+  restockUnits {
+    commonFractions
+    defaultIncrement
+    isWholeContainer
+    rank
+    source
+    unit {
+      id
+      baseUnitId
+      commonFractions
+      conversionFactor
+      displayAsFraction
+      hasStandardCountFactor
+      localizedSymbolForms {
+        one
+        other
+      }
+      name
+      symbol
+      type
+      unitRole
+    }
+  }
   stillGoodKind
   stillGoodStepDays
   stockBreakdown {

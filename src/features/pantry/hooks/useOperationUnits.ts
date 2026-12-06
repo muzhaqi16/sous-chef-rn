@@ -1,13 +1,10 @@
-import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
-import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import type { Translate } from '#i18n/types';
 import {
-  ConsumptionUnitsForPantryItemDocument,
-  RestockUnitsForPantryItemDocument,
-  type ConsumptionUnitsForPantryItemQuery,
-  type RestockUnitsForPantryItemQuery,
-} from '#features/pantry/graphql/pantry.generated';
+  PANTRY_ITEM_TABLE,
+  type PantryItemRow,
+} from '#entities/pantryItem/pantryRows.generated';
+import { useRow } from '#replica/useRow';
 import type { UnitRole } from '#graphql/generated/schemaTypes';
 import { UnitType, type UnitSource } from '#graphql/generated/schemaTypes';
 import { countFactorOver } from '#entities/pantryItem/stockDisplay';
@@ -77,8 +74,8 @@ const TYPE_ORDER: UnitType[] = [
 ];
 
 type ApiRankedUnit =
-  | ConsumptionUnitsForPantryItemQuery['consumptionUnitsForPantryItem'][number]
-  | RestockUnitsForPantryItemQuery['restockUnitsForPantryItem'][number];
+  | PantryItemRow['consumptionUnits'][number]
+  | PantryItemRow['restockUnits'][number];
 
 function toRankedUnitInfo(
   ru: ApiRankedUnit,
@@ -160,32 +157,15 @@ export function useOperationUnits({
     operation === PantryOperation.Consume ||
     operation === PantryOperation.Waste;
 
-  // Consume and waste: keyed by the STACK so the server reads its whole
-  // measurement profile — the client holds only part of it.
-  const consumptionResult = useQuery(
-    ConsumptionUnitsForPantryItemDocument,
-    isConsumption && pantryItemId ? { variables: { pantryItemId } } : skipToken,
-  );
-  useApolloErrorLogger(
-    ConsumptionUnitsForPantryItemDocument,
-    consumptionResult.error,
-  );
-
-  // Restock query
-  const restockResult = useQuery(
-    RestockUnitsForPantryItemDocument,
-    !isConsumption && pantryItemId
-      ? { variables: { pantryItemId } }
-      : skipToken,
-  );
-  useApolloErrorLogger(RestockUnitsForPantryItemDocument, restockResult.error);
-
-  const rawUnits = isConsumption
-    ? consumptionResult.data?.consumptionUnitsForPantryItem ?? []
-    : restockResult.data?.restockUnitsForPantryItem ?? [];
-  const loading = isConsumption
-    ? consumptionResult.loading
-    : restockResult.loading;
+  // The server ranks each stack's units from its whole measurement profile,
+  // which the device holds only part of; the stack's row carries both lists.
+  const stack = useRow(PANTRY_ITEM_TABLE, pantryItemId ?? null);
+  const rawUnits = stack
+    ? isConsumption
+      ? stack.consumptionUnits
+      : stack.restockUnits
+    : [];
+  const loading = pantryItemId !== undefined && stack === null;
 
   // The server's per-stack list is the eligibility; it accepts every unit it lists.
   const allUnits = rawUnits.map(ru => toRankedUnitInfo(ru, trackingUnitId));

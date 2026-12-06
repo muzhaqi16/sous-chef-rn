@@ -6,7 +6,6 @@ import { useAccountCurrencySync } from '#features/profile/hooks/useAccountCurren
 import { useReachAnnouncements } from '#features/profile/hooks/useReachAnnouncements';
 import { useScreenedAnswersFollowServer } from '#features/profile/hooks/useScreenedAnswersFollowServer';
 import { useServerFeatureFlagsRead } from '#hooks/settings/useFeatureFlag';
-import { useUnitSystemAnswersFollowServer } from './useUnitSystemAnswersFollowServer';
 
 interface AuthenticatedSubscriptionsProps {
   userId: string;
@@ -29,8 +28,6 @@ export const AuthenticatedSubscriptions: React.FC<
   useDeviceTimezoneSync();
   useAccountCurrencySync();
   useServerFeatureFlagsRead();
-  // Online answers the account's settings shape, dropped as the server's change.
-  useUnitSystemAnswersFollowServer();
   useScreenedAnswersFollowServer();
   // A push can be opened before this mounts; it is marked read once it does.
   useMarkPushOpenedRead();

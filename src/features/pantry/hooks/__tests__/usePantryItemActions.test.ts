@@ -9,15 +9,14 @@ import {
   landListSeed,
   seedCache,
   type SeedEntry,
-  seedQuery,
 } from '#/test-utils/apolloMockProvider';
 import {
-  ConsumptionUnitsForPantryItemDocument,
   CreatePantryItemUsageDocument,
   RestockPantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import {
   ErrorCode,
+  SyncScopeKind,
   UnitType,
   UsagePurpose,
   WasteReason,
@@ -36,6 +35,7 @@ import { InTrackingUnit_EnteredUnitFragmentDoc } from '#entities/pantryItem/stoc
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { heldStack, landPantry } from '#/test-utils/fixtures/pantryFixtures';
 import { heldReplicaWrites } from '#replica/heldReplica';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 jest.mock('#utils/isNetworkError', () => ({
@@ -1148,21 +1148,6 @@ describe('what the answer leaves on the row', () => {
 });
 
 describe('a refused write', () => {
-  /** A cached ranked unit list, which a unit refusal leaves wrong. */
-  const withRankedUnits = () => {
-    const cache = seedPantryItems();
-    seedQuery(cache, {
-      query: ConsumptionUnitsForPantryItemDocument,
-      variables: { pantryItemId: 'item-1' },
-      data: { consumptionUnitsForPantryItem: [] },
-    });
-    return cache;
-  };
-  const holdsRankedUnits = (cache: Cache) =>
-    Object.keys(cache.extract().ROOT_QUERY ?? {}).some(key =>
-      key.startsWith('consumptionUnitsForPantryItem'),
-    );
-
   const usageUnitRefusal = () =>
     consumeMock({
       __typename: 'ValidationError',
@@ -1212,10 +1197,10 @@ describe('a refused write', () => {
   ];
 
   it.each(unitRefusals)(
-    'for its unit: $write says so in the app’s words, $sheet, and drops the ranked units',
+    'for its unit: $write says so in the app’s words, $sheet, and reads its pantry again',
     async ({ answer, confirm, modal, open }) => {
-      const cache = withRankedUnits();
-      expect(holdsRankedUnits(cache)).toBe(true);
+      const refresh = jest.spyOn(feedEngine, 'refresh').mockReturnValue();
+      const cache = seedPantryItems();
       const { result } = renderActions([answer()], cache);
 
       await confirm(result);
@@ -1226,7 +1211,12 @@ describe('a refused write', () => {
         'That unit cannot be used here.',
       );
       expect(result.current[modal].visible).toBe(open);
-      expect(holdsRankedUnits(cache)).toBe(false);
+      // The stack's row carries the units it takes.
+      expect(refresh).toHaveBeenCalledWith(
+        SyncScopeKind.Pantry,
+        heldItem()?.pantryId,
+      );
+      refresh.mockRestore();
     },
   );
 

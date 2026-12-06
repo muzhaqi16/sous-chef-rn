@@ -2,10 +2,9 @@ import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
 import { heldRow } from '#replica/useRow';
 import { useRef, useState } from 'react';
 import { useTranslation } from '#i18n';
-import { useApolloClient } from '@apollo/client/react';
 import { errorService } from '#services/errorService';
 import type { SettleStatus } from '#apollo/utils/settleMutation';
-import { dropRankedUnits } from '#features/pantry/cache/rankedUnits';
+import { rereadRankedUnits } from '#features/pantry/offline/rankedUnits';
 import {
   TopLevelErrorCode,
   UsagePurpose,
@@ -44,7 +43,6 @@ export function usePantryItemActions({
   navigateTo,
 }: UsePantryItemActionsOptions) {
   const { t } = useTranslation();
-  const client = useApolloClient();
   const { restock } = usePantryRestock(pantryId);
   // Single state for all modals — only one can be open at a time
   const [activeModal, setActiveModal] = useState<ActiveModal>(CLOSED_MODAL);
@@ -54,8 +52,6 @@ export function usePantryItemActions({
   const usedFrom = useRef<ActiveModal>(CLOSED_MODAL);
 
   const closeModal = () => setActiveModal(CLOSED_MODAL);
-
-  const refetchRankedUnits = () => dropRankedUnits(client.cache);
 
   const { recordUsage: sendUsage } = useRecordPantryUsage();
   // A typed cost is in the account's currency, as the form shows it.
@@ -141,7 +137,10 @@ export function usePantryItemActions({
       totalCost: inCurrency(totalCost),
       expiresOn: expiresAt ? toDateKey(expiresAt) : null,
       present: contents ? 'none' : 'alert',
-      on: { [TopLevelErrorCode.UnitInvalid]: refetchRankedUnits },
+      on: {
+        [TopLevelErrorCode.UnitInvalid]: () =>
+          rereadRankedUnits(activeModal.itemId),
+      },
     });
     if (settled.status === 'rejected') {
       if (!contents) return null;

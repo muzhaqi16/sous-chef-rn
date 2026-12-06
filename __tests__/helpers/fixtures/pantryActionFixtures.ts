@@ -2,12 +2,12 @@
  * The stack a pantry action sheet reads, and the units it may act in, as the
  * production selections hold them. Shared by the action sheets' tests.
  */
-import type { MockDataFor } from '#/test-utils/apolloMockProvider';
+import type { MockPart } from '#/test-utils/apolloMockProvider';
 import { landListSeed } from '#/test-utils/apolloMockProvider';
 import { makeCache } from '#apollo/cache';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import type { UnitType } from '#graphql/generated/schemaTypes';
-import type { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import type { RankedUnitFixture } from '#/test-utils/fixtures/pantryFixtures';
 
 export const ACTION_ITEM_ID = 'pantry-1';
 
@@ -51,6 +51,8 @@ export function actionItemCache(overrides: Record<string, unknown> = {}) {
     netWeightUnit: null,
     consumeUnit: null,
     packageBreakdown: null,
+    consumptionUnits: [],
+    restockUnits: [],
     ...overrides,
   });
   return makeCache();
@@ -68,11 +70,7 @@ export function emptyActionItem() {
 }
 
 /** A unit an action may be measured in, as the server ranks it. */
-export type RankedActionUnit = NonNullable<
-  MockDataFor<
-    typeof ConsumptionUnitsForPantryItemDocument
-  >['consumptionUnitsForPantryItem']
->[number];
+export type RankedActionUnit = MockPart<RankedUnitFixture>;
 
 export const rankedUnit = (
   unit: { id: string; symbol: string; name: string; type: UnitType } & Record<

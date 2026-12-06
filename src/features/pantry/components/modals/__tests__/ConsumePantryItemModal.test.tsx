@@ -6,7 +6,7 @@ import {
   userEvent,
 } from '@testing-library/react-native';
 import { ConsumePantryItemModal } from '../ConsumePantryItemModal';
-import { renderWithApollo, recordMock } from '#/test-utils/apolloMockProvider';
+import { renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { alertService } from '#services/alertService';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import {
@@ -15,14 +15,19 @@ import {
   rankedUnit,
   emptyActionItem,
 } from '#/test-utils/fixtures/pantryActionFixtures';
-import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { landStackUnits } from '#/test-utils/fixtures/pantryFixtures';
 import { UnitType, UsagePurpose } from '#graphql/generated/schemaTypes';
-import { operationLog } from '#/test-utils/operationLog';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
 import { t } from '#i18n';
 import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 
 type Props = React.ComponentProps<typeof ConsumePantryItemModal>;
+
+/** The stack's cache, its row holding these use units. */
+const withUnits = <T,>(cache: T, units: unknown[]): T => {
+  landStackUnits(ACTION_ITEM_ID, { consumptionUnits: units });
+  return cache;
+};
 
 const NONE_LEFT = t('deduction.exceedsAvailable', { amount: '0', unit: 'lbs' });
 
@@ -38,16 +43,12 @@ it('confirms once, and holds the amount to the stock no more once sent', async (
     emptyActionItem();
     return pending;
   });
-  const units = recordMock(ConsumptionUnitsForPantryItemDocument, {
-    data: {
-      consumptionUnitsForPantryItem: [
-        rankedUnit(
-          { id: 'u1', name: 'Pounds', symbol: 'lbs', type: UnitType.Weight },
-          0,
-        ),
-      ],
-    },
-  });
+  const units = [
+    rankedUnit(
+      { id: 'u1', name: 'Pounds', symbol: 'lbs', type: UnitType.Weight },
+      0,
+    ),
+  ];
   renderWithApollo(
     <ConsumePantryItemModal
       visible
@@ -55,7 +56,7 @@ it('confirms once, and holds the amount to the stock no more once sent', async (
       onClose={jest.fn()}
       onConfirm={onConfirm}
     />,
-    { cache, operationMocks: [units.mock] },
+    { cache: withUnits(cache, units) },
   );
   fireEvent.changeText(screen.getByDisplayValue('1'), '5');
   // The form checks the amount before it confirms, asynchronously.
@@ -93,16 +94,12 @@ it('offers use-all with optional details in the compact presentation', async () 
     confirmed();
     return Promise.resolve('applied');
   });
-  const units = recordMock(ConsumptionUnitsForPantryItemDocument, {
-    data: {
-      consumptionUnitsForPantryItem: [
-        rankedUnit(
-          { id: 'u1', name: 'Pounds', symbol: 'lbs', type: UnitType.Weight },
-          0,
-        ),
-      ],
-    },
-  });
+  const units = [
+    rankedUnit(
+      { id: 'u1', name: 'Pounds', symbol: 'lbs', type: UnitType.Weight },
+      0,
+    ),
+  ];
   renderWithApollo(
     <ConsumePantryItemModal
       compact
@@ -112,8 +109,7 @@ it('offers use-all with optional details in the compact presentation', async () 
       onConfirm={onConfirm}
     />,
     {
-      cache: actionItemCache(),
-      operationMocks: [units.mock],
+      cache: withUnits(actionItemCache(), units),
     },
   );
   expect(screen.queryByText(t('labels.notes'))).toBeNull();
@@ -177,7 +173,6 @@ describe('a known use, confirmed with nothing typed', () => {
     // USE-03: six cans of a multipack, one at a time.
     ['USE-03 one can', { id: 'u-can', symbol: 'can', name: 'Cans' }, 6, 1],
   ])('%s', async (_case, unit, count, increment) => {
-    const log = operationLog();
     let confirmed!: () => void;
     const called = new Promise<void>(resolve => {
       confirmed = resolve;
@@ -186,13 +181,7 @@ describe('a known use, confirmed with nothing typed', () => {
       confirmed();
       return Promise.resolve('applied');
     });
-    const units = recordMock(ConsumptionUnitsForPantryItemDocument, {
-      data: {
-        consumptionUnitsForPantryItem: [
-          rankedUnit({ ...unit, type: UnitType.Count }, 0, increment),
-        ],
-      },
-    });
+    const units = [rankedUnit({ ...unit, type: UnitType.Count }, 0, increment)];
     renderWithApollo(
       <ConsumePantryItemModal
         compact
@@ -202,12 +191,9 @@ describe('a known use, confirmed with nothing typed', () => {
         onConfirm={onConfirm}
       />,
       {
-        cache: stackOf(unit, count),
-        operationMocks: [units.mock],
-        links: [log.link],
+        cache: withUnits(stackOf(unit, count), units),
       },
     );
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
 
     // The remembered unit and its increment, with no notes asked for.
     expect(screen.getByDisplayValue(String(increment))).toBeOnTheScreen();
@@ -246,19 +232,10 @@ describe('an amount it cannot use', () => {
     />
   );
   // Three batches, so the stack's draw order has something to explain.
-  const open = async (over: Partial<Props> = {}) => {
-    const log = operationLog();
-    const view = renderWithApollo(sheet(true, over), {
-      cache: actionItemCache({ activeBatchCount: 3 }),
-      links: [log.link],
-      operationMocks: [
-        recordMock(ConsumptionUnitsForPantryItemDocument, {
-          data: { consumptionUnitsForPantryItem: [POUNDS] },
-        }).mock,
-      ],
+  const open = (over: Partial<Props> = {}) => {
+    return renderWithApollo(sheet(true, over), {
+      cache: withUnits(actionItemCache({ activeBatchCount: 3 }), [POUNDS]),
     });
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
-    return view;
   };
   const typeAmount = (text: string) =>
     fireEvent.changeText(
@@ -276,7 +253,7 @@ describe('an amount it cannot use', () => {
   });
 
   it('says on the amount field that it is more than is held, not in an alert', async () => {
-    await open();
+    open();
 
     typeAmount('9');
     await confirm();
@@ -288,7 +265,7 @@ describe('an amount it cannot use', () => {
 
   // The line under the field said it while typing; once the field does, once.
   it('says it once, on the field', async () => {
-    await open();
+    open();
     typeAmount('9');
     expect(
       screen.getByText(
@@ -307,7 +284,7 @@ describe('an amount it cannot use', () => {
   });
 
   it('keeps saying so while the amount is still more than is held', async () => {
-    await open();
+    open();
     typeAmount('9');
     await confirm();
 
@@ -320,7 +297,7 @@ describe('an amount it cannot use', () => {
   });
 
   it('opens again on its own amount, with no error left from the last', async () => {
-    const view = await open();
+    const view = open();
     typeAmount('9');
     await confirm();
     expect(screen.getByText(MORE_THAN_HELD())).toBeOnTheScreen();
@@ -338,17 +315,17 @@ describe('an amount it cannot use', () => {
     const batch = { quantity: 2, remainingNetWeight: null };
 
     it('says nothing of the oldest batch going first', async () => {
-      await open();
+      open();
       expect(screen.getByText(t('consumeItem.fifoHint'))).toBeOnTheScreen();
 
       screen.unmount();
-      await open({ batch });
+      open({ batch });
 
       expect(screen.queryByText(t('consumeItem.fifoHint'))).toBeNull();
     });
 
     it('says what the batch holds is what is available', async () => {
-      await open({ batch });
+      open({ batch });
 
       expect(
         screen.getByText(
@@ -358,7 +335,7 @@ describe('an amount it cannot use', () => {
     });
 
     it('holds the amount to what the batch holds', async () => {
-      await open({ batch });
+      open({ batch });
 
       typeAmount('3');
       await confirm();
@@ -368,7 +345,7 @@ describe('an amount it cannot use', () => {
     });
 
     it('uses all the batch holds as all of it', async () => {
-      await open({ batch, compact: true });
+      open({ batch, compact: true });
 
       fireEvent.press(
         screen.getByRole('button', { name: t('consumeItem.useAll') }),
@@ -395,12 +372,7 @@ describe('the sheet', () => {
         onConfirm={jest.fn()}
       />,
       {
-        cache: actionItemCache(),
-        operationMocks: [
-          recordMock(ConsumptionUnitsForPantryItemDocument, {
-            data: { consumptionUnitsForPantryItem: [] },
-          }).mock,
-        ],
+        cache: withUnits(actionItemCache(), []),
       },
     );
 

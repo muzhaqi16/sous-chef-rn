@@ -190,6 +190,8 @@ export function pantryStackRow(
     portionsPerTrackingUnit: null,
     remainingPortions: null,
     activeBatchCount: 0,
+    consumptionUnits: [],
+    restockUnits: [],
     earliestBatchExpiresOn: fixture.earliestBatchExpiresOn ?? null,
     item: {
       __typename: 'Item',

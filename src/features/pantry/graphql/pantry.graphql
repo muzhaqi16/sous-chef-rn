@@ -280,61 +280,6 @@ query GetPantryLedgerAnalytics(
   }
 }
 
-# Per STACK, not per catalog item: the server reads the whole measurement
-# profile (net weight, portion definition, density), so every unit returned is
-# one createPantryItemUsage accepts for this row.
-query ConsumptionUnitsForPantryItem($pantryItemId: ID!) {
-  consumptionUnitsForPantryItem(pantryItemId: $pantryItemId) {
-    unit {
-      id
-      name
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-      type
-      unitRole
-      commonFractions
-      displayAsFraction
-      hasStandardCountFactor
-      baseUnitId
-      conversionFactor
-    }
-    rank
-    source
-    defaultIncrement
-    commonFractions
-    isWholeContainer
-  }
-}
-
-query RestockUnitsForPantryItem($pantryItemId: ID!) {
-  restockUnitsForPantryItem(pantryItemId: $pantryItemId) {
-    unit {
-      id
-      name
-      symbol
-      localizedSymbolForms {
-        one
-        other
-      }
-      type
-      unitRole
-      commonFractions
-      displayAsFraction
-      hasStandardCountFactor
-      baseUnitId
-      conversionFactor
-    }
-    rank
-    source
-    defaultIncrement
-    commonFractions
-    isWholeContainer
-  }
-}
-
 # ============================================
 # MUTATIONS
 # ============================================

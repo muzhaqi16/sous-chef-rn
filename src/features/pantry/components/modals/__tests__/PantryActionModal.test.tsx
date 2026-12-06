@@ -8,7 +8,7 @@ import {
 } from '#features/pantry/components/modals/PantryActionModal';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
-  recordMock,
+  type recordMock,
   renderWithApollo,
   seedCache,
 } from '#/test-utils/apolloMockProvider';
@@ -18,7 +18,7 @@ import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtu
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { UnitSystem, UnitType } from '#graphql/generated/schemaTypes';
-import { ConsumptionUnitsForPantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { landStackUnits } from '#/test-utils/fixtures/pantryFixtures';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import type { PantryActionSharedState } from '#features/pantry/types';
 import { asAbbreviation } from '#/test-utils/fixtures/unitLabels';
@@ -33,11 +33,6 @@ import { unitLabel } from '#utils/formatQuantity';
 const PANTRY_ITEM_ID = ACTION_ITEM_ID;
 const stockedCache = actionItemCache;
 const ranked = rankedUnit;
-
-const unitsAnswer = (units: RankedActionUnit[]) =>
-  recordMock(ConsumptionUnitsForPantryItemDocument, {
-    data: { consumptionUnitsForPantryItem: units },
-  });
 
 let log = operationLog();
 
@@ -94,13 +89,13 @@ function renderModal({
   units?: RankedActionUnit[];
   answers?: ReturnType<typeof recordMock>[];
 } = {}) {
+  if (units.length > 0) {
+    landStackUnits(PANTRY_ITEM_ID, { consumptionUnits: units });
+  }
   return renderWithApollo(modal(props), {
     cache,
     links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      unitsAnswer(units).mock,
-    ],
+    operationMocks: answers.map(answer => answer.mock),
   });
 }
 
@@ -313,7 +308,6 @@ describe('each time it opens', () => {
         ),
       ],
     });
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
     fireEvent.press(screen.getByRole('button', { name: 'oz' }));
     expect(shared().activeUnitId).toBe('oz');
 
@@ -323,18 +317,20 @@ describe('each time it opens', () => {
     expect(shared().activeUnitId).toBe('cup');
   });
 
-  it('takes the ranked unit once it is read', async () => {
-    renderModal({
-      units: [
-        ranked(
-          { id: 'cup', symbol: 'cup', name: 'cup', type: UnitType.Volume },
-          0,
-        ),
-      ],
-    });
+  it("takes the ranked unit once the stack's units land", () => {
+    renderModal();
     expect(shared().activeUnitId).toBe('u1');
 
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
+    act(() =>
+      landStackUnits(PANTRY_ITEM_ID, {
+        consumptionUnits: [
+          ranked(
+            { id: 'cup', symbol: 'cup', name: 'cup', type: UnitType.Volume },
+            0,
+          ),
+        ],
+      }),
+    );
 
     expect(shared().activeUnitId).toBe('cup');
   });
@@ -356,7 +352,6 @@ describe('picking a unit', () => {
 
   it('measures in the unit picked, with its own step, as a converted one', async () => {
     renderModal({ units });
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
     expect(shared().isConvertedUnit).toBe(false);
 
     fireEvent.press(screen.getByRole('button', { name: 'oz' }));
@@ -549,7 +544,6 @@ describe('a stack of pieces shown in dozens', () => {
 
   it('needs no conversion in dozens, which count 12 pieces each', async () => {
     renderModal({ cache: stockedCache(eggs), units: [dozen] });
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
 
     expect(shared().activeUnitId).toBe('doz');
     expect(shared().exactFactor).toBe(12);
@@ -569,7 +563,6 @@ describe('a stack of pieces shown in dozens', () => {
       }),
       units: [dozen],
     });
-    await log.landed(ConsumptionUnitsForPantryItemDocument);
 
     expect(shared().activeUnitId).toBe('doz');
     expect(shared().exactFactor).toBeNull();

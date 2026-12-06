@@ -242,27 +242,7 @@ describe('registerDeviceInBackground — push token write intent', () => {
 // The server reads a "Device default" user's unit system from the registered
 // locale, so a picker asked before registration, or under another locale,
 // answered in the wrong system.
-describe('registerDeviceInBackground — the unit pickers', () => {
-  const droppedPickers = () =>
-    mockCache.evict.mock.calls.map(([options]) => options?.fieldName);
-
-  it('drops them once a registration lands a locale new to this session', async () => {
-    mockCollect.mockResolvedValueOnce({
-      deviceId: 'local-1',
-      language: 'en-US',
-    });
-    jest.mocked(recordRegisteredLocale).mockReturnValueOnce(true);
-
-    registerDeviceInBackground();
-    await flush();
-
-    expect(recordRegisteredLocale).toHaveBeenCalledWith('en-US');
-    expect(droppedPickers()).toEqual([
-      'consumptionUnitsForPantryItem',
-      'restockUnitsForPantryItem',
-    ]);
-  });
-
+describe('registerDeviceInBackground — a new locale', () => {
   // The account's row, landed over the one the device holds.
   it("re-reads what the new locale means for the device's unit system", async () => {
     jest.mocked(recordRegisteredLocale).mockReturnValueOnce(true);
@@ -274,7 +254,7 @@ describe('registerDeviceInBackground — the unit pickers', () => {
     expect(sent).toContain('AccountRow');
   });
 
-  it('keeps them when the locale is the one already registered', async () => {
+  it('reads nothing again when the locale is the one already registered', async () => {
     sent.length = 0;
     registerDeviceInBackground();
     await flush();

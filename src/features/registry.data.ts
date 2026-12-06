@@ -7,10 +7,6 @@
  * reach back into those registries: they import this at load.
  */
 import type { DocumentNode } from 'graphql';
-import {
-  ConsumptionUnitsForPantryItemDocument,
-  RestockUnitsForPantryItemDocument,
-} from './pantry/graphql/pantry.generated';
 import { ChangePantryItemUnitDocument } from './pantry/hooks/usePantryUnitChange.generated';
 import type {
   RefusedRowsNarrower,
@@ -128,13 +124,4 @@ export const FEATURE_QUANTITY_OVERWRITES: ByOperation<
     ] => [document, OVERWRITES_WHEN[when]],
   ),
   [ChangePantryItemUnitDocument, always],
-];
-
-/**
- * Feature queries whose root field answers with `Unit` rows, which the queue
- * evicts with the shared unit lookups when the unit vocabulary is refreshed.
- */
-export const FEATURE_UNIT_QUERIES: readonly DocumentNode[] = [
-  ConsumptionUnitsForPantryItemDocument,
-  RestockUnitsForPantryItemDocument,
 ];

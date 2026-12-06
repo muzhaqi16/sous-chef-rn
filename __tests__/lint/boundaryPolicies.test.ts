@@ -107,13 +107,13 @@ const CASES: Case[] = [
   {
     label: "another feature's cache writers",
     filePath: RECIPES_HOOK,
-    code: `import { x } from '#features/pantry/cache/rankedUnits';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/cache/typePolicies';\n${VALUE_USE}`,
     blocked: true,
   },
   {
     label: "shared code reaching into a feature's cache",
     filePath: 'src/i18n/localeTypes.ts',
-    code: `import { x } from '#features/pantry/cache/rankedUnits';\n${VALUE_USE}`,
+    code: `import { x } from '#features/pantry/cache/typePolicies';\n${VALUE_USE}`,
     blocked: true,
   },
   {
