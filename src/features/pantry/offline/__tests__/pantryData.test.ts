@@ -17,9 +17,11 @@ import {
 import {
   AdjustPantryItemQuantityDocument,
   CorrectPantryItemPackageSizeDocument,
+  UpdatePantryDocument,
   UpdatePantryItemDocument,
 } from '#features/pantry/graphql/pantry.generated';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
+import { usePantryRead } from '#features/pantry/hooks/usePantryRead';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -27,6 +29,7 @@ import {
   useAdjustPantryItemQuantity,
   useCorrectPackageSize,
   useMovePantryItem,
+  useSavePantry,
 } from '../pantryData';
 
 /** Two jars of honey, the open one 16 of its 32 oz, held at version 3. */
@@ -54,6 +57,7 @@ function onDevice(server = new EdgeServer(), seed = [held()]) {
       ...useAdjustPantryItemQuantity(),
       ...useCorrectPackageSize(),
       ...useMovePantryItem(),
+      ...useSavePantry(),
       stack: usePantryItem('jars'),
       batch: usePantryItemBatch('b1'),
     }),
@@ -151,6 +155,14 @@ describe('a latest write', () => {
       title: () => t('relinkItem.failedTitle'),
       body: () => t('relinkItem.failedBody'),
     },
+    {
+      write: 'pantry save',
+      send: (writes: Writes) =>
+        writes.savePantry('p1', { name: 'Larder', description: '' }),
+      failed: false,
+      title: () => t('labels.error'),
+      body: () => t('errors.saveSettingsFailed'),
+    },
   ])(
     'sends no $write of a stack the device does not hold, and says it failed',
     async ({ send, failed, title, body }) => {
@@ -180,6 +192,35 @@ describe('a latest write', () => {
     expect(refused).toBe(t('errors.correctWeightFailed'));
     expect(server.received).toEqual([]);
     expect(alertService.alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('a pantry save', () => {
+  const larder = (version: number) =>
+    aPantry({ id: 'p1', name: 'Kitchen', description: 'Main', version });
+
+  it('shows the new name at once, and sends it at the version the device holds as it sends', async () => {
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(
+      () => ({ ...useSavePantry(), pantry: usePantryRead('p1').data }),
+      { seed: [larder(5)], link: server.link },
+    );
+    act(() => {
+      seedDevice(larder(6));
+    });
+
+    act(() => {
+      void result.current.savePantry('p1', { name: 'Larder', description: '' });
+    });
+    await server.receives(UpdatePantryDocument);
+
+    expect(server.requestsFor(UpdatePantryDocument)).toEqual([
+      { input: { id: 'p1', name: 'Larder', description: '', version: 6 } },
+    ]);
+    expect(result.current.pantry).toMatchObject({
+      name: 'Larder',
+      description: '',
+    });
   });
 });
 

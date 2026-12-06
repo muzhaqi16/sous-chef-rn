@@ -10,8 +10,8 @@ import { useTranslation } from '#i18n';
 import {
   deletePantryWrite,
   markPantryAsDefaultWrite,
-  updatePantryWrite,
 } from '#features/pantry/offline/localWrites';
+import { useSavePantry } from '#features/pantry/offline/pantryData';
 
 interface UsePantrySettingsArgs {
   pantryId: string | undefined;
@@ -25,18 +25,10 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
   const { createPantry: createPantryWrite } = useCreatePantry();
   const hasValidPantryId = !!pantryId?.trim();
 
-  const {
-    data: pantry,
-    loading: loadingPantry,
-    refetch: refetchPantry,
-  } = usePantryRead(hasValidPantryId ? pantryId : null);
-
-  const updatePantry = useLocalWrite(updatePantryWrite, {
-    fallback: t('errors.saveSettingsFailed'),
-    onConflictRefresh: () => {
-      void refetchPantry();
-    },
-  });
+  const { data: pantry, loading: loadingPantry } = usePantryRead(
+    hasValidPantryId ? pantryId : null,
+  );
+  const { savePantry } = useSavePantry();
 
   // Absolute flag on an existing row, so a replay lands the same state.
   const markAsDefault = useLocalWrite(markPantryAsDefaultWrite, {
@@ -72,29 +64,6 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
   };
 
   /**
-   * Absolute field write on an existing row, so a replay lands the same state —
-   * safe to queue, and the rename shows immediately.
-   */
-  const savePantryFields = async (
-    id: string,
-    updates: { name: string; description: string },
-  ): Promise<boolean> => {
-    const entity = { __typename: 'Pantry', id };
-    const version = pantry?.id === id ? pantry.version : undefined;
-    if (version === undefined) {
-      alertService.alert(t('labels.error'), t('errors.saveSettingsFailed'));
-      return false;
-    }
-
-    // A save made elsewhere since is refused, not overwritten.
-    const settled = await updatePantry.send(
-      { input: { id, ...updates, version } },
-      { entity: entity, fields: updates },
-    );
-    return settled.status !== 'failed';
-  };
-
-  /**
    * Safe to queue: a delete converges server-side, and an id the server never
    * held leaves the row gone, which is what was asked for.
    */
@@ -112,7 +81,7 @@ export function usePantrySettings({ pantryId, homeId }: UsePantrySettingsArgs) {
     loadingPantry,
     setDefault,
     createPantry,
-    savePantryFields,
+    savePantry,
     deletePantry,
   };
 }

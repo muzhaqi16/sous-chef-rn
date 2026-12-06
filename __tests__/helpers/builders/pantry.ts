@@ -127,7 +127,10 @@ export interface PantryItemSeed {
 
 export interface PantrySeed {
   id: string;
+  /** The server's version, which a save sends as its lock; 1 unless said. */
+  version?: number;
   name?: string;
+  description?: string | null;
   homeId?: string;
   items?: readonly PantryItemSeed[];
 }
@@ -357,14 +360,18 @@ const batchRow = (
 /** A pantry the device holds whole, with its items and their batches. */
 export const aPantry = ({
   id,
+  version,
   name,
+  description,
   homeId,
   items = [],
 }: PantrySeed): Seed => ({
   land() {
     landPantry({
       id,
+      version,
       name,
+      description,
       homeId,
       items: items.map(item => ({
         id: item.id,

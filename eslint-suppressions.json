@@ -2948,14 +2948,6 @@
       "count": 5
     }
   },
-  "src/features/pantry/hooks/__tests__/usePantrySettings.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/__tests__/usePantryUnitChange.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -3187,9 +3179,6 @@
   "src/features/pantry/hooks/usePantrySettings.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 2
     }
   },
   "src/features/pantry/hooks/usePantryUnitChange.ts": {

@@ -54,7 +54,7 @@ const PantrySettingsContent: React.FC<
     loadingPantry,
     setDefault,
     createPantry,
-    savePantryFields,
+    savePantry,
     deletePantry,
   } = usePantrySettings({ pantryId, homeId: selectedHomeId });
 
@@ -119,7 +119,7 @@ const PantrySettingsContent: React.FC<
           setSelectedPantryId(outcome.id);
           goBack();
         } else {
-          await savePantryFields(pantryId, {
+          await savePantry(pantryId, {
             name: values.name,
             description: values.description,
           });

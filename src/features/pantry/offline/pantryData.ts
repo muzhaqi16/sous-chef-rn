@@ -3,6 +3,7 @@
  * lock the version of the stack the device holds as it sends.
  */
 import { useApolloClient, useMutation } from '@apollo/client/react';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   useLocalWrite,
   type WriteSettle,
@@ -16,6 +17,7 @@ import {
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
+  PANTRY_TABLE,
   type PantryItemBatchRow,
 } from '#entities/pantryItem/pantryRows.generated';
 import { localUnit } from '#entities/unit/localUnit';
@@ -33,6 +35,7 @@ import {
   adjustPantryItemQuantityWrite,
   correctPantryItemPackageSizeWrite,
   updatePantryItemWrite,
+  updatePantryWrite,
   type SetStockInputs,
 } from './localWrites';
 
@@ -257,4 +260,38 @@ export function useMovePantryItem() {
   };
 
   return { moveToItem, moving: loading };
+}
+
+/**
+ * A pantry's name and description, set absolutely, so a queued replay lands
+ * the same; a save made elsewhere since is refused, not overwritten.
+ */
+export function useSavePantry() {
+  const { t } = useTranslation();
+  const settle: WriteSettle = {
+    fallback: t('errors.saveSettingsFailed'),
+    onConflictRefresh: () => {
+      feedEngine.catchUp();
+    },
+  };
+  const update = useLocalWrite(updatePantryWrite, settle);
+
+  /** Resolves whether the save stands or waits to be sent. */
+  const savePantry = async (
+    id: string,
+    fields: { name: string; description: string },
+  ): Promise<boolean> => {
+    const pantry = heldRow(PANTRY_TABLE, id);
+    if (!pantry) {
+      await unread({ ...settle, document: updatePantryWrite.document });
+      return false;
+    }
+    const settled = await update.send(
+      { input: { id, ...fields, version: pantry.version } },
+      { entity: { __typename: 'Pantry', id }, fields },
+    );
+    return settled.status !== 'failed';
+  };
+
+  return { savePantry };
 }
