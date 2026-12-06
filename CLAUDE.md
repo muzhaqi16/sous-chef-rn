@@ -78,7 +78,10 @@ end state and when its larger pieces start: `docs/architecture.md`
   hooks, an entity data module's read hooks, other features' public API and
   the kit, never `#replica`,
   `drizzle-orm`, `@apollo/client`, `#apollo`, `#graphql` or a `*.generated` file
-  (`sous-chef/presentation-imports`).
+  (`sous-chef/presentation-imports`). Support code
+  (`src/{utils,types,constants,context,navigation,config,i18n,styles,theme}/`,
+  a feature's `utils/` and `types.ts`) is held to the same bans
+  (`sous-chef/support-imports`).
 - **A hook is a view model** (`hooks/`, or a `use*.ts` beside its component): it
   reads through an entity's data module (`src/entities/<entity>/<entity>Data.ts`,
   or its feature's `offline/`), never the replica, Drizzle or a row type
@@ -86,7 +89,9 @@ end state and when its larger pieces start: `docs/architecture.md`
 - **A type the UI reads is the app's**, written in a feature's or entity's
   `domain/` (`src/domain/` when 2+ features share it) under the app's name,
   matching the API's only where the two coincide. Generated GraphQL and row
-  types stay in the data layer, which maps them.
+  types stay in the data layer, which maps them: no component's props and
+  nothing a hook or data module exports carries one, inferred or not
+  (`sous-chef/exposes-no-generated-type`).
 - **A business rule is a pure function in `domain/`**, which imports no
   framework, storage or transport library (`sous-chef/domain-imports`).
 - **A write takes ids and values**; the data layer reads `version` when it sends
