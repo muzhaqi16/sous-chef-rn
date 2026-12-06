@@ -17,7 +17,10 @@ the device's rows immediately and replay through an offline queue.
   baselines, git hooks, workflows and `.claude/` hooks are `ask`-gated; a command
   that skips git hooks (`--no-verify`, `-n`, `HUSKY=0`, `core.hooksPath`) is
   refused. A disable comment is an error; a justified exemption is a file-scoped
-  override in `eslint/project.js`. Never allowlist a finding — fix it.
+  override in `eslint/project.js`. Never allowlist a finding — fix it. The one
+  exception is `eslint-suppressions.json`, which records the dependency rule's
+  findings older than its rules: it only shrinks (`--prune-suppressions`), and
+  adding to it is the user's decision (`docs/development.md` § Bulk suppressions).
 - **A rule resting on a library's behaviour names its probe** (`Probe:`): a test
   that runs the installed package, so an upgrade that changes the behaviour fails
   CI. What only a device shows is stated at the code it shapes. A pinned version
@@ -82,7 +85,8 @@ end state and when its larger pieces start: `docs/architecture.md`
   `domain/` (`src/domain/` when 2+ features share it) under the app's name,
   matching the API's only where the two coincide. Generated GraphQL and row
   types stay in the data layer, which maps them.
-- **A business rule is a pure function in `domain/`**, which imports no library.
+- **A business rule is a pure function in `domain/`**, which imports no
+  framework, storage or transport library (`sous-chef/domain-imports`).
 - **A write takes ids and values**; the data layer reads `version` when it sends.
 - **Tests check behaviour**: what the person sees, what a hook returns, or what
   the server received; outside the data layer, never Apollo's cache or a

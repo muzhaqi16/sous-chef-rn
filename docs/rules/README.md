@@ -56,6 +56,7 @@ nothing it was not. Removing or loosening a gate needs a yes that names it.
 | [`sous-chef/shared-value-is-read-with-get`](shared-value-is-read-with-get.md)             | A shared value is read with `.get()`, never `.value`.                                           |
 | [`sous-chef/selects-key-field-directly`](selects-key-field-directly.md)                   | A selection that spreads a fragment on a type with an `id` selects `id` itself.                 |
 | [`sous-chef/network-read-selects-version`](network-read-selects-version.md)               | A selection on a type with a server `version` that reaches the network selects `version`.       |
+| [`sous-chef/domain-imports`](domain-imports.md) | A domain module imports only domain and pure helpers, and no framework, storage or transport library. |
 
 A ban that is one esquery selector and nothing else is an entry of the stock
 `no-restricted-syntax` rule instead of a rule of its own — the catalog of those

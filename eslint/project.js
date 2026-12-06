@@ -954,6 +954,17 @@ const overrides = [
       ],
     },
   },
+  // The dependency rule (`docs/architecture.md` § Dependency rule). Findings
+  // older than a rule are in `eslint-suppressions.json`, which only shrinks.
+  {
+    files: [
+      'src/domain/**/*.{ts,tsx}',
+      'src/features/*/domain/**/*.{ts,tsx}',
+      'src/entities/*/domain/**/*.{ts,tsx}',
+    ],
+    ignores: TEST_FILES,
+    rules: { 'sous-chef/domain-imports': 'error' },
+  },
 ];
 
 module.exports = { base, overrides };

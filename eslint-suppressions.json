@@ -1,0 +1,102 @@
+{
+  "src/domain/acquisition.ts": {
+    "sous-chef/domain-imports": {
+      "count": 6
+    }
+  },
+  "src/domain/catalogRecipes.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/dietary.ts": {
+    "sous-chef/domain-imports": {
+      "count": 2
+    }
+  },
+  "src/domain/dropHome.ts": {
+    "sous-chef/domain-imports": {
+      "count": 5
+    }
+  },
+  "src/domain/expiry.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/forgetHome.ts": {
+    "sous-chef/domain-imports": {
+      "count": 3
+    }
+  },
+  "src/domain/growthEvents.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/intakeDraft.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/invitationRefusal.ts": {
+    "sous-chef/domain-imports": {
+      "count": 3
+    }
+  },
+  "src/domain/items/createItemMapping.ts": {
+    "sous-chef/domain-imports": {
+      "count": 2
+    }
+  },
+  "src/domain/items/suggestItemChanges.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/mealTypeOrder.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/measure.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/money.ts": {
+    "sous-chef/domain-imports": {
+      "count": 2
+    }
+  },
+  "src/domain/nutrition.ts": {
+    "sous-chef/domain-imports": {
+      "count": 2
+    }
+  },
+  "src/domain/reviewPrompt.ts": {
+    "sous-chef/domain-imports": {
+      "count": 4
+    }
+  },
+  "src/domain/serverJobRefusals.ts": {
+    "sous-chef/domain-imports": {
+      "count": 2
+    }
+  },
+  "src/domain/serverSettings.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/stockAmount.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  },
+  "src/domain/stores.ts": {
+    "sous-chef/domain-imports": {
+      "count": 1
+    }
+  }
+}
