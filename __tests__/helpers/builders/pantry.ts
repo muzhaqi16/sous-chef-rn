@@ -1,6 +1,7 @@
 /**
  * Pantries, their items and batches in the app's terms. A test states only
- * what it turns on; every other field is the server's, completed from the SDL.
+ * what it turns on; a batch starts sealed, and every other field is the
+ * server's, completed from the SDL.
  */
 import { landListSeed } from '../apolloMockProvider';
 import { landPantry } from '../fixtures/pantryFixtures';
@@ -10,6 +11,7 @@ export interface PantryItemBatchSeed {
   id: string;
   quantity?: number;
   expiresOn?: string | null;
+  isOpened?: boolean;
 }
 
 export interface PantryItemSeed {
@@ -55,6 +57,7 @@ export const aPantry = ({
         (item.batches ?? []).map(batch => ({
           __typename: 'PantryItemBatch',
           pantryItemId: item.id,
+          isOpened: false,
           ...batch,
         })),
       ),
