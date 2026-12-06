@@ -1321,6 +1321,8 @@ type Category {
   itemCount: Int!
   """Display name; no two live categories share one"""
   name: String!
+  """The id of the category this one is filed under; null at the top level"""
+  parentId: ID
   """URL slug; no two live categories share one"""
   slug: String!
   """Position among its siblings, lowest first; 0 when none is set"""
@@ -13259,7 +13261,7 @@ type Purchase {
   """How many units were bought, counted in unit; always more than 0"""
   quantity: Float!
   """
-  The id of the shopping list it was bought from; null when none was recorded, or once that list is deleted outright
+  The id of the shopping list it was bought from; null when none was recorded, or once that list is deleted
   """
   shoppingListId: ID
   """
