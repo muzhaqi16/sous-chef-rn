@@ -1,10 +1,10 @@
-import { renderHook } from '@testing-library/react-native';
 import {
   aPantry,
   aPantryItem,
   aPantryItemBatch,
   type PantryItemBatchSeed,
 } from '#/test-utils/builders/pantry';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
 import { drained, drainTimers } from '#/test-utils/drainTimers';
 import { usePantryBatchHistory } from '../usePantryBatchHistory';
@@ -23,19 +23,28 @@ afterEach(() => {
 
 describe('usePantryBatchHistory', () => {
   it('lists active batches first, soonest to expire first', async () => {
-    seedDevice(
-      stackWith(
-        aPantryItemBatch({
-          id: 'b1',
-          batchNumber: 1,
-          status: 'DEPLETED',
-          expiresOn: '2029-01-01',
-        }),
-        aPantryItemBatch({ id: 'b2', batchNumber: 2, expiresOn: '2030-02-01' }),
-        aPantryItemBatch({ id: 'b3', batchNumber: 3, expiresOn: '2030-01-01' }),
-      ),
-    );
-    const { result } = renderHook(() => usePantryBatchHistory('pi-1'));
+    const { result } = renderHookOnDevice(() => usePantryBatchHistory('pi-1'), {
+      seed: [
+        stackWith(
+          aPantryItemBatch({
+            id: 'b1',
+            batchNumber: 1,
+            status: 'DEPLETED',
+            expiresOn: '2029-01-01',
+          }),
+          aPantryItemBatch({
+            id: 'b2',
+            batchNumber: 2,
+            expiresOn: '2030-02-01',
+          }),
+          aPantryItemBatch({
+            id: 'b3',
+            batchNumber: 3,
+            expiresOn: '2030-01-01',
+          }),
+        ),
+      ],
+    });
     await drainTimers();
 
     expect(result.current.batches.map(b => b.id)).toEqual(['b3', 'b2', 'b1']);
@@ -48,13 +57,18 @@ describe('usePantryBatchHistory', () => {
       batchNumber: 2,
       expiresOn: '2030-02-01',
     });
-    seedDevice(
-      stackWith(
-        aPantryItemBatch({ id: 'b1', batchNumber: 1, expiresOn: '2030-01-01' }),
-        b2,
-      ),
-    );
-    const { result } = renderHook(() => usePantryBatchHistory('pi-1'));
+    const { result } = renderHookOnDevice(() => usePantryBatchHistory('pi-1'), {
+      seed: [
+        stackWith(
+          aPantryItemBatch({
+            id: 'b1',
+            batchNumber: 1,
+            expiresOn: '2030-01-01',
+          }),
+          b2,
+        ),
+      ],
+    });
     await drainTimers();
     expect(result.current.activeCount).toBe(2);
 

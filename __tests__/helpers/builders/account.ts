@@ -1,18 +1,49 @@
 /** The signed-in person's account, in the app's terms. */
 import type { ReadingSystem } from '#domain/measure';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
-import { writeUnitSystemSettings } from '../fixtures/userSettingsFixtures';
+import { mirroredFrom } from '#domain/serverSettings';
+import { useStore } from '#store';
+import { writeUserSettings } from '../fixtures/userSettingsFixtures';
 import type { Seed } from './seed';
 
 export interface AccountSeed {
   /** The system the person reads amounts in; metric unless stated. */
   readsIn?: ReadingSystem;
+  /** Whether the person turned prices and budgets on; off unless stated. */
+  pricesOn?: boolean;
 }
 
-export const anAccount = ({ readsIn = 'METRIC' }: AccountSeed = {}): Seed => ({
+type StoreState = ReturnType<typeof useStore.getState>;
+
+let before:
+  | (Pick<StoreState, 'user'> & {
+      mirrored: ReturnType<typeof mirroredFrom>;
+    })
+  | null = null;
+
+/**
+ * The account's settings on its row, and in the mirror a session fills from
+ * the row as it starts (`useSettingsMirror`); both go after the test.
+ */
+export const anAccount = ({
+  readsIn = 'METRIC',
+  pricesOn = false,
+}: AccountSeed = {}): Seed => ({
   land() {
-    const system =
-      readsIn === 'IMPERIAL' ? UnitSystem.Imperial : UnitSystem.Metric;
-    writeUnitSystemSettings(system, system);
+    const state = useStore.getState();
+    before ??= { user: state.user, mirrored: mirroredFrom(state) };
+    const settings = {
+      preferredUnitSystem: readsIn,
+      deviceUnitSystem: readsIn,
+      budgetAndPrices: pricesOn,
+    };
+    writeUserSettings(settings);
+    useStore.getState().mirrorSettings(mirroredFrom(settings));
   },
+});
+
+afterEach(() => {
+  if (!before) return;
+  useStore.setState({ user: before.user });
+  useStore.getState().mirrorSettings(before.mirrored);
+  before = null;
 });

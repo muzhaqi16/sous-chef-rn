@@ -1,20 +1,16 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  landListSeed,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { UnitType } from '#graphql/generated/schemaTypes';
+  aPantry,
+  aPantryItem,
+  aPantryItemBatch,
+} from '#/test-utils/builders/pantry';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { CorrectPackageSizeModal } from '../CorrectPackageSizeModal';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-
-jest.mock('#hooks/settings/useReadingSystem', () => ({
-  useReadingSystem: () => 'IMPERIAL',
-}));
 jest.mock('#features/pantry/ui/PackageContentsFields', () => {
   const { Pressable, TextInput, View } = require('react-native');
   const { Text: RnText } = require('react-native');
@@ -54,11 +50,11 @@ jest.mock('#features/pantry/ui/PackageContentsFields', () => {
         {unitError ? <RnText>{unitError}</RnText> : null}
         <Pressable
           testID="pick-can"
-          onPress={() => onUnitSelected('u-can', 'can', 'COUNT')}
+          onPress={() => onUnitSelected('unit-can', 'can', 'COUNT')}
         />
         <Pressable
           testID="pick-lb"
-          onPress={() => onUnitSelected('u-lb', 'lb', 'WEIGHT')}
+          onPress={() => onUnitSelected('unit-lb', 'lb', 'WEIGHT')}
         />
         {sizeError ? <RnText>{sizeError}</RnText> : null}
       </View>
@@ -66,27 +62,9 @@ jest.mock('#features/pantry/ui/PackageContentsFields', () => {
   };
 });
 
-const open = (onConfirm: jest.Mock, portionUnitId: string | null = null) => {
-  landListSeed([
-    {
-      __typename: 'PantryItem',
-      id: 'pi-1',
-      itemName: 'Diet Coke Mini',
-      portionUnitId,
-      netWeightUnit: { __typename: 'Unit', id: 'u-floz', symbol: 'fl oz' },
-      unit: { __typename: 'Unit', id: 'u-case' },
-    },
-    {
-      __typename: 'PantryItemBatch',
-      id: 'b-1',
-      batchNumber: 1,
-      netWeight: 75,
-      remainingNetWeight: 75,
-      packageSize: null,
-      remaining: null,
-    },
-  ]);
-  return renderWithApollo(
+/** A case of Diet Coke Minis, 75 fl oz in its one batch, read in imperial. */
+const open = (onConfirm: jest.Mock, portionUnit: string | null = null) =>
+  renderOnDevice(
     <CorrectPackageSizeModal
       visible
       pantryItemId="pi-1"
@@ -94,16 +72,36 @@ const open = (onConfirm: jest.Mock, portionUnitId: string | null = null) => {
       onClose={jest.fn()}
       onConfirm={onConfirm}
     />,
-    { cache: makeCache() },
+    {
+      seed: [
+        anAccount({ readsIn: 'IMPERIAL' }),
+        aPantry({
+          id: 'p1',
+          items: [
+            aPantryItem({
+              id: 'pi-1',
+              name: 'Diet Coke Mini',
+              unit: { symbol: 'case' },
+              netWeightUnit: { symbol: 'fl oz', type: 'VOLUME' },
+              portionUnit,
+              batches: [
+                aPantryItemBatch({
+                  id: 'b-1',
+                  netWeight: 75,
+                  remainingNetWeight: 75,
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    },
   );
-};
 
 const confirm = async () => {
   fireEvent.press(screen.getByLabelText('Correct'));
   await drainTimers();
 };
-
-holdListsInReplica();
 
 describe('CorrectPackageSizeModal', () => {
   beforeEach(() => {
@@ -128,8 +126,8 @@ describe('CorrectPackageSizeModal', () => {
 
     expect(onConfirm).toHaveBeenCalledWith({
       amount: 5,
-      unitId: 'u-lb',
-      unitType: UnitType.Weight,
+      unitId: 'unit-lb',
+      unitType: 'WEIGHT',
       reason: 'Label misread',
     });
   });
@@ -148,15 +146,15 @@ describe('CorrectPackageSizeModal', () => {
 
     expect(onConfirm).toHaveBeenCalledWith({
       amount: 10,
-      unitId: 'u-can',
-      unitType: UnitType.Count,
+      unitId: 'unit-can',
+      unitType: 'COUNT',
       reason: '',
     });
   });
 
   it('still asks why when correcting the count a stack already has', async () => {
     const onConfirm = jest.fn().mockResolvedValue(null);
-    open(onConfirm, 'u-can');
+    open(onConfirm, 'can');
 
     fireEvent.press(screen.getByTestId('pick-can'));
     fireEvent.changeText(screen.getByTestId('size'), '12');
@@ -173,7 +171,7 @@ describe('CorrectPackageSizeModal', () => {
     beforeEach(() => {
       useStore.setState({
         cachedUnits: [
-          { id: 'u-oz', name: 'ounce', symbol: 'oz', type: UnitType.Weight },
+          { id: 'u-oz', name: 'ounce', symbol: 'oz', type: 'WEIGHT' },
         ],
       });
     });
@@ -197,7 +195,7 @@ describe('CorrectPackageSizeModal', () => {
       expect(onConfirm).toHaveBeenCalledWith({
         amount: 3,
         unitId: 'u-oz',
-        unitType: UnitType.Weight,
+        unitType: 'WEIGHT',
         reason: 'Label misread',
       });
     });

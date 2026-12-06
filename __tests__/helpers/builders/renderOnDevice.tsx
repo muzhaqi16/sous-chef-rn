@@ -4,6 +4,7 @@ import { ApolloProvider } from '@apollo/client/react';
 import {
   act,
   render,
+  renderHook,
   type RenderOptions,
 } from '@testing-library/react-native';
 import type { DocumentNode } from 'graphql';
@@ -67,15 +68,8 @@ interface DeviceOptions extends Omit<RenderOptions, 'wrapper'> {
   link?: ApolloLink;
 }
 
-/**
- * `render` on a device: the in-memory replica holds the seeds, and the client
- * sends to the link given (by default, a server that answers nothing). No
- * operation is mocked; what renders reads what the device holds.
- */
-export function renderOnDevice(
-  ui: ReactElement,
-  { seed = [], link = new EdgeServer().link, ...options }: DeviceOptions = {},
-) {
+/** The device's providers over `link`, its replica holding `seed`. */
+function deviceWrapper(seed: readonly Seed[], link: ApolloLink) {
   seedDevice(...seed);
   const cache = makeCache();
   attachReplicaForSeeds(cache);
@@ -85,10 +79,30 @@ export function renderOnDevice(
     defaultOptions: APOLLO_DEFAULT_OPTIONS,
     link,
   });
-  return render(ui, {
-    ...options,
-    wrapper: ({ children }: { children: ReactNode }) => (
-      <ApolloProvider client={client}>{children}</ApolloProvider>
-    ),
-  });
+  return ({ children }: { children: ReactNode }) => (
+    <ApolloProvider client={client}>{children}</ApolloProvider>
+  );
+}
+
+/**
+ * `render` on a device: the in-memory replica holds the seeds, and the client
+ * sends to the link given (by default, a server that answers nothing). No
+ * operation is mocked; what renders reads what the device holds.
+ */
+export function renderOnDevice(
+  ui: ReactElement,
+  { seed = [], link = new EdgeServer().link, ...options }: DeviceOptions = {},
+) {
+  return render(ui, { ...options, wrapper: deviceWrapper(seed, link) });
+}
+
+/** `renderHook` on a device, as `renderOnDevice` renders a component. */
+export function renderHookOnDevice<T>(
+  hook: () => T,
+  {
+    seed = [],
+    link = new EdgeServer().link,
+  }: Omit<DeviceOptions, keyof RenderOptions> = {},
+) {
+  return renderHook(hook, { wrapper: deviceWrapper(seed, link) });
 }

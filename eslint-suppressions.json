@@ -1561,17 +1561,7 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/modals/__tests__/AdjustQuantityModal.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/modals/__tests__/ConsumePantryItemModal.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/modals/__tests__/CorrectPackageSizeModal.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
     }

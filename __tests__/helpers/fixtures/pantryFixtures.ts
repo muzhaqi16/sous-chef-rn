@@ -31,6 +31,8 @@ export interface PantryItemFixture {
   unit?: Record<string, unknown>;
   displayUnit?: Record<string, unknown>;
   netWeightUnit?: Record<string, unknown>;
+  /** Any other column of the row, as the server states it. */
+  fields?: Record<string, unknown>;
 }
 
 export interface StorageLocationFixture {
@@ -117,6 +119,7 @@ export function stackRow(pantryId: string, item: PantryItemFixture) {
     minQuantity: null,
     createdAt: '2026-01-01',
     updatedAt: '2026-01-01',
+    ...item.fields,
   };
 }
 
