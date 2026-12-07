@@ -297,3 +297,10 @@ export const useSetPendingCroppedImage = () =>
 /** The cropped photo left for this screen, once: taking it clears it. */
 export const useTakePendingCroppedImage = () =>
   useAppStore(state => state.takePendingCroppedImage);
+
+/** A sign-in or sign-up is with the server. */
+export const useAuthIsLoading = () => useAppStore(state => state.authIsLoading);
+
+/** When a refused stored sign-in may be tried again; past it, at once. */
+export const useBiometricHeldUntil = () =>
+  useAppStore(state => state.biometricRetryAt);

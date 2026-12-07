@@ -18,7 +18,11 @@ import { reportValidationErrors } from '#utils/validation/common';
 import type { SignInCredentials } from '#features/auth/domain/credentials';
 import { useRememberMe } from '#features/auth/hooks/useRememberMe';
 import { useAuthNavigation } from '#features/auth/screens/useAuthNavigation';
-import { useAppStore, useHasStoredCredentials } from '#store/useAppStore';
+import {
+  useAuthIsLoading,
+  useHasStoredCredentials,
+  usePostLoginState,
+} from '#store/useAppStore';
 import { useBiometricBackoff } from '../hooks/useBiometricBackoff';
 import { authService } from '#services/authService';
 import { biometricService } from '#services/biometric/deviceCredential';
@@ -82,15 +86,12 @@ async function loadAuthInfoAsync(
 export function LoginScreen(): React.JSX.Element {
   const { t } = useTranslation();
   const { navigateToForgotPassword, navigateToSignUp } = useAuthNavigation();
-  const authIsLoading = useAppStore(state => state.authIsLoading);
-  const postLoginCredentials = useAppStore(state => state.postLoginCredentials);
+  const authIsLoading = useAuthIsLoading();
+  const { postLoginCredentials, setPostLoginCredentials, setNavigationState } =
+    usePostLoginState();
   // The sign-in lasts until the remember-login answer is acted on: the alert
   // closes on the tap, before the enrolment behind "Remember" has finished.
   const isLoggingIn = authIsLoading || !!postLoginCredentials;
-  const setPostLoginCredentials = useAppStore(
-    state => state.setPostLoginCredentials,
-  );
-  const setNavigationState = useAppStore(state => state.setNavigationState);
 
   // On an eligible login authService stashes the credentials and stays on the
   // auth screen; the RememberMe modal's answer saves them or not, then clears

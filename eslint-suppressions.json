@@ -19,22 +19,7 @@
       "count": 2
     }
   },
-  "src/features/auth/hooks/useBiometricBackoff.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/auth/screens/LoginScreen.tsx": {
-    "sous-chef/store-access": {
-      "count": 5
-    }
-  },
   "src/features/auth/screens/ResetPasswordScreen.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/auth/screens/SignUpScreen.tsx": {
     "sous-chef/store-access": {
       "count": 2
     }
