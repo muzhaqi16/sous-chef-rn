@@ -24,6 +24,21 @@ describe('useShoppingListsLite', () => {
     ]);
   });
 
+  // The list screen and every list picker open on the default list.
+  it('puts the default list first, and says which it is', () => {
+    const lists = renderLists([
+      weekly,
+      aShoppingList({ id: 'sl-2', name: 'Party', isDefault: true }),
+    ]);
+
+    expect(
+      lists.current.lists.map(({ id, isDefault }) => [id, isDefault]),
+    ).toEqual([
+      ['sl-2', true],
+      ['sl-1', false],
+    ]);
+  });
+
   it('shows a list the feed lands while it is mounted', () => {
     const lists = renderLists([weekly]);
 
