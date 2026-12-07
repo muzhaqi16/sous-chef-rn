@@ -35,7 +35,6 @@ import {
   statedContents,
   type RestockContents,
 } from '#domain/stockAmount';
-import { UnitType } from '#graphql/generated/schemaTypes';
 import { commonStyles } from '#styles/commonStyles';
 import { PantryOperation } from '#features/pantry/hooks/useOperationUnits';
 import {
@@ -82,7 +81,7 @@ interface RestockPantryItemModalProps {
 /** The server sizes only packages counted in the stack's own unit. */
 const countedInOwnUnit = ({ selectedUnitInfo }: PantryActionSharedState) =>
   selectedUnitInfo?.isTrackingUnit === true &&
-  selectedUnitInfo.unitType === UnitType.Count;
+  selectedUnitInfo.unitType === 'COUNT';
 
 export const RestockPantryItemModal: React.FC<RestockPantryItemModalProps> = ({
   visible,
@@ -169,7 +168,7 @@ const RestockForm: React.FC<RestockFormProps> = ({
           sizeUnitDisplay,
           sizeUnitId,
           sizeUnitType,
-          unitType: UnitType.Count,
+          unitType: 'COUNT',
         })
       : null;
     // Off, the cost fields are hidden: they send nothing.

@@ -47,7 +47,7 @@ import {
 } from '#features/pantry/context/FilteredItemsActionsContext';
 import type { Translate } from '#i18n/types';
 import { compareExpiry, readExpiry } from '#domain/expiry';
-import type { ExpiryKind } from '#graphql/generated/schemaTypes';
+import type { ExpiryKind } from '#domain/expiry';
 import { EmptyState } from '#components/molecules/EmptyState';
 import { SubScreen } from '#components/templates/SubScreen';
 import { useScreenListInset } from '#components/templates/useScreenListInset';

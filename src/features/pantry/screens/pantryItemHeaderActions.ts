@@ -1,5 +1,4 @@
 import type { TranslateFn } from '#i18n';
-import { BatchStatus, ItemCondition } from '#graphql/generated/schemaTypes';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { daysUntilExpiry, stillGoodMove } from '#domain/expiry';
 import { catalogTestIDs } from '#features/catalog/testIDs';
@@ -38,12 +37,12 @@ export function pantryItemHeaderActions({
   // the batches' dates, since the server discards only expired batches.
   const hasExpiredBatches =
     (item.quantity > 0 &&
-      (item.condition === ItemCondition.Expired ||
+      (item.condition === 'EXPIRED' ||
         (!!item.earliestBatchExpiresOn &&
           daysUntilExpiry(item.earliestBatchExpiresOn, today) < 0))) ||
     batches.some(
       batch =>
-        batch.status === BatchStatus.Active &&
+        batch.status === 'ACTIVE' &&
         !!batch.expiresOn &&
         daysUntilExpiry(batch.expiresOn, today) < 0,
     );
