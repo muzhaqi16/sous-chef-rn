@@ -271,9 +271,10 @@ describe('pantry item data', () => {
 
   it("keeps a pantry's list while another pantry changes", async () => {
     seedDevice(...twoPantries());
-    const { result } = renderHook(() => usePantryItemsIn('p1'));
+    const { result, rerender } = renderHook(() => usePantryItemsIn('p1'));
     await drainTimers();
     const before = result.current;
+    rerender({});
 
     await drained(async () => {
       seedDevice(

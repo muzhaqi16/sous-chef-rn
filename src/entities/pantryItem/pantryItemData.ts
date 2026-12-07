@@ -129,6 +129,12 @@ export function usePantryItems(ids: readonly string[]): readonly PantryItem[] {
 // A position's kind is the feed's string.
 const PANTRY_KIND: string = SyncScopeKind.Pantry;
 
+const PANTRY_ITEMS_IN_TABLES = [
+  PANTRY_TABLE.name,
+  PANTRY_ITEM_TABLE.name,
+  REACH_TABLE,
+];
+
 /**
  * A pantry's stacks the device holds whole, live, newest added first;
  * `undefined` until the feed has read the pantry in full, and none once the
@@ -137,10 +143,11 @@ const PANTRY_KIND: string = SyncScopeKind.Pantry;
 export function usePantryItemsIn(
   pantryId: string | null,
 ): readonly PantryItem[] | undefined {
-  return useTableRead<MappedRows<PantryItem> | null>(
+  const key = `pantryItemsIn:${pantryId ?? ''}`;
+  const read = useTableRead<MappedRows<PantryItem> | null>(
     pantryId ? heldReplica() : null,
-    [PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name, REACH_TABLE],
-    `pantryItemsIn:${pantryId ?? ''}`,
+    PANTRY_ITEMS_IN_TABLES,
+    key,
     (store, previous) => {
       if (!pantryId) return null;
       if (!holdsScope(store, pantryId)) {
@@ -160,7 +167,8 @@ export function usePantryItemsIn(
       );
     },
     null,
-  )?.values;
+  );
+  return read?.values;
 }
 
 /** A batch the device holds, live; null until it holds all of it. */
