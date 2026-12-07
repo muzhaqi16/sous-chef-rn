@@ -1,7 +1,9 @@
-import { asc, eq, inArray } from 'drizzle-orm';
+import { asc, desc, eq, inArray } from 'drizzle-orm';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
+import { holdsScope, REACH_TABLE, reachOf } from '#replica/localReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import { absentFieldsOf } from '#replica/rowTables';
@@ -11,6 +13,7 @@ import type { PantryItem, PantryItemBatch } from './domain/pantryItem';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
+  PANTRY_TABLE,
   pantryItemBatchRows,
   pantryItemRows,
   type PantryItemBatchRow,
@@ -121,6 +124,43 @@ export function usePantryItems(ids: readonly string[]): readonly PantryItem[] {
     },
     NO_MAPPED_ROWS,
   ).values;
+}
+
+// A position's kind is the feed's string.
+const PANTRY_KIND: string = SyncScopeKind.Pantry;
+
+/**
+ * A pantry's stacks the device holds whole, live, newest added first;
+ * `undefined` until the feed has read the pantry in full, and none once the
+ * person's pantries are read and leave it out.
+ */
+export function usePantryItemsIn(
+  pantryId: string | null,
+): readonly PantryItem[] | undefined {
+  return useTableRead<MappedRows<PantryItem> | null>(
+    pantryId ? heldReplica() : null,
+    [PANTRY_TABLE.name, PANTRY_ITEM_TABLE.name, REACH_TABLE],
+    `pantryItemsIn:${pantryId ?? ''}`,
+    (store, previous) => {
+      if (!pantryId) return null;
+      if (!holdsScope(store, pantryId)) {
+        const reach = reachOf(store, PANTRY_KIND);
+        return reach !== null && !reach.has(pantryId) ? NO_MAPPED_ROWS : null;
+      }
+      return mapRows(
+        rowDb(store)
+          .select()
+          .from(pantryItemRows)
+          .where(eq(pantryItemRows.pantryId, pantryId))
+          .orderBy(desc(pantryItemRows.createdAt), asc(pantryItemRows.id))
+          .all()
+          .filter(heldWhole),
+        previous ?? undefined,
+        toPantryItem,
+      );
+    },
+    null,
+  )?.values;
 }
 
 /** A batch the device holds, live; null until it holds all of it. */

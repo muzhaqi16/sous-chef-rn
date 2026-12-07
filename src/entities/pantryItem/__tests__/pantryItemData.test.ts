@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 import { landListSeed } from '#/test-utils/apolloMockProvider';
+import { anAccount } from '#/test-utils/builders/account';
 import {
   aPantry,
   aPantryItem,
@@ -13,6 +14,7 @@ import {
   usePantryItemBatch,
   usePantryItemBatches,
   usePantryItems,
+  usePantryItemsIn,
 } from '../pantryItemData';
 
 /** Rice with its batches, and beans with theirs, in one pantry. */
@@ -232,5 +234,58 @@ describe('pantry item data', () => {
       4,
     );
     expect(rice()).toBe(before);
+  });
+
+  it("lists a pantry's stacks, newest added first", async () => {
+    seedDevice(
+      aPantry({
+        id: 'p1',
+        items: [
+          aPantryItem({ id: 'beans', createdAt: '2026-01-01T00:00:00.000Z' }),
+          aPantryItem({ id: 'rice', createdAt: '2026-02-01T00:00:00.000Z' }),
+        ],
+      }),
+      aPantry({ id: 'p2', items: [aPantryItem({ id: 'oats' })] }),
+    );
+    const { result } = renderHook(() => usePantryItemsIn('p1'));
+    await drainTimers();
+
+    expect(result.current?.map(stack => stack.id)).toEqual(['rice', 'beans']);
+  });
+
+  it('reads a pantry the feed has not read in full as not held', async () => {
+    seedDevice(anAccount());
+    const { result } = renderHook(() => usePantryItemsIn('p1'));
+    await drainTimers();
+
+    expect(result.current).toBeUndefined();
+  });
+
+  it('lists nothing in a pantry the person no longer reaches', async () => {
+    seedDevice(...twoPantries());
+    const { result } = renderHook(() => usePantryItemsIn('p9'));
+    await drainTimers();
+
+    expect(result.current).toEqual([]);
+  });
+
+  it("keeps a pantry's list while another pantry changes", async () => {
+    seedDevice(...twoPantries());
+    const { result } = renderHook(() => usePantryItemsIn('p1'));
+    await drainTimers();
+    const before = result.current;
+
+    await drained(async () => {
+      seedDevice(
+        aPantry({
+          id: 'p2',
+          items: [aPantryItem({ id: 'oats', quantity: 4 })],
+        }),
+      );
+      await Promise.resolve();
+    });
+
+    expect(before).toHaveLength(2);
+    expect(result.current).toBe(before);
   });
 });

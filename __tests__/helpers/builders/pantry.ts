@@ -121,6 +121,8 @@ export interface PantryItemSeed {
   remaining?: MeasureSeed | null;
   remainingNetWeight?: number | null;
   lastUsedAt?: string | null;
+  /** When it was added; the server's default unless said. */
+  createdAt?: string;
   /** What it holds now; its quantity unless said. */
   heldQuantity?: number;
   isLowStock?: boolean;
@@ -334,6 +336,7 @@ const stackFields = (item: PantryItemSeed) => {
     remaining: item.remaining ? measureRow(item.remaining) : null,
     remainingNetWeight: item.remainingNetWeight ?? null,
     lastUsedAt: item.lastUsedAt ?? null,
+    ...(item.createdAt === undefined ? {} : { createdAt: item.createdAt }),
     portionUnitId: item.portionUnit ? unitId(item.portionUnit) : null,
     portionUnit: item.portionUnit
       ? unitRow({ symbol: item.portionUnit })
