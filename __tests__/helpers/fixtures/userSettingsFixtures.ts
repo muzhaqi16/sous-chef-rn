@@ -5,7 +5,11 @@ import { useStore } from '#store';
 
 type Settings = NonNullable<AccountFields['settings']>;
 /** What a seed states of the profile; the rest is completed from the SDL. */
-type DietaryProfileSeed = Partial<NonNullable<AccountFields['dietaryProfile']>>;
+export type DietaryProfileRowSeed = Partial<
+  NonNullable<AccountFields['dietaryProfile']>
+>;
+/** What a seed states of the person's profile; the rest from the SDL. */
+export type ProfileRowSeed = Partial<NonNullable<AccountFields['profile']>>;
 
 /** Who the settings belong to when a suite has signed nobody in. */
 const SETTINGS_OWNER = {
@@ -18,38 +22,53 @@ const SETTINGS_OWNER = {
 /**
  * Seeds the signed-in account's settings whole on its row, so a settings
  * reader answers with no request; with nobody signed in, `user-1` is. Writing
- * it again changes a setting; `dietaryProfile`, when stated, lands beside them.
- * The suite opens the replica the row lands in.
+ * it again changes a setting; null seeds an account with no settings row.
+ * `dietaryProfile` and `profile`, when stated, land beside them; `held: false`
+ * leaves the account's feed unread. The suite opens the replica the row lands in.
  */
 export function writeUserSettings(
-  overrides: Partial<Omit<Settings, '__typename' | 'id'>> = {},
-  { dietaryProfile }: { dietaryProfile?: DietaryProfileSeed | null } = {},
+  overrides: Partial<Omit<Settings, '__typename' | 'id'>> | null = {},
+  {
+    dietaryProfile,
+    profile,
+    defaultHomeId = null,
+    held = true,
+  }: {
+    dietaryProfile?: DietaryProfileRowSeed | null;
+    profile?: ProfileRowSeed | null;
+    defaultHomeId?: string | null;
+    held?: boolean;
+  } = {},
 ) {
   const userId = useStore.getState().user?.id ?? SETTINGS_OWNER.id;
   if (!useStore.getState().user) useStore.setState({ user: SETTINGS_OWNER });
-  seedAccount({
-    id: userId,
-    defaultHomeId: null,
-    ...(dietaryProfile === undefined ? {} : { dietaryProfile }),
-    settings: {
-      __typename: 'UserSettings',
-      id: 'settings-1',
-      theme: AppTheme.System,
-      compactMode: false,
-      showTutorials: true,
-      shareUsageData: false,
-      shareWithPartners: false,
-      personalizedAds: false,
-      preferredUnitSystem: UnitSystem.System,
-      deviceUnitSystem: UnitSystem.Metric,
-      language: 'en-US',
-      timezone: 'America/New_York',
-      preferredCurrency: 'USD',
-      storeMode: true,
-      budgetAndPrices: null,
-      ...overrides,
+  seedAccount(
+    {
+      id: userId,
+      defaultHomeId,
+      ...(dietaryProfile === undefined ? {} : { dietaryProfile }),
+      ...(profile === undefined ? {} : { profile }),
+      settings: overrides && {
+        __typename: 'UserSettings',
+        id: 'settings-1',
+        theme: AppTheme.System,
+        compactMode: false,
+        showTutorials: true,
+        shareUsageData: false,
+        shareWithPartners: false,
+        personalizedAds: false,
+        preferredUnitSystem: UnitSystem.System,
+        deviceUnitSystem: UnitSystem.Metric,
+        language: 'en-US',
+        timezone: 'America/New_York',
+        preferredCurrency: 'USD',
+        storeMode: true,
+        budgetAndPrices: null,
+        ...overrides,
+      },
     },
-  });
+    { held },
+  );
 }
 
 /** `writeUserSettings` with a unit system, for `useReadingSystem`. */
