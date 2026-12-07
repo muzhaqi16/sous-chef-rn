@@ -13,6 +13,13 @@ import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
 import { operationLog } from '#/test-utils/operationLog';
 import { screenShows, withDeadline } from '#/test-utils/cacheWaits';
 import { controlNear } from '#/test-utils/controlNear';
+import { anAccount } from '#/test-utils/builders/account';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
   homeShoppingList,
   holdListsInReplica,
@@ -25,7 +32,6 @@ import {
 } from '#/test-utils/fixtures/shoppingListFixtures';
 import { useStore } from '#store';
 import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { isRecord } from '#utils/isRecord';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
@@ -602,16 +608,30 @@ describe('an empty list', () => {
     screen.queryByText(t('shoppingListScreen.emptyTitle'));
 
   it('says so, and asks the feed again on a pull', async () => {
-    await openListTab({ lines: [] });
+    const server = new EdgeServer();
+    renderOnDevice(
+      <TabBarActionsProvider>
+        <TabBar />
+        <ShoppingListMain />
+      </TabBarActionsProvider>,
+      {
+        seed: [
+          anAccount({ id: USER_ID }),
+          aShoppingList({ id: 'list-1', name: 'Groceries' }),
+        ],
+        link: server.link,
+        feed: true,
+      },
+    );
+    await reachRead(server);
     expect(listCalledEmpty()).toBeTruthy();
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
 
-    await act(async () => {
-      await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+    act(() => {
+      screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
     });
 
-    expect(catchUp).toHaveBeenCalled();
-    catchUp.mockRestore();
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
   });
 
   it('is not one holding only bought lines', async () => {
