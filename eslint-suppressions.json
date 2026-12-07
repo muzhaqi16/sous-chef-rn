@@ -1253,11 +1253,6 @@
       "count": 3
     }
   },
-  "src/features/home/screens/__tests__/registration.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 4
-    }
-  },
   "src/features/home/screens/homeDetailOfRows.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 3
