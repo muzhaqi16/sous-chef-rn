@@ -1,27 +1,33 @@
-import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import type { FeatureFlag } from './featureFlags';
 
-/*
- * The flags the server decides per user (`me.featureFlags`), kept apart from
- * `featureFlags.ts`: that module is on the launch path, and the schema's
- * enums are not.
+/**
+ * A flag the server decides, by its schema name. Its reader states the server's
+ * answer as these, so a flag the schema adds fails to compile until it is
+ * mapped below.
  */
+export type ServerFlagName =
+  | 'INGREDIENT_PASTE'
+  | 'PANTRY_SUGGESTIONS'
+  | 'RECEIPT_PARSING'
+  | 'RECIPE_CAPTURE_PHOTO'
+  | 'RECIPE_CAPTURE_TEXT'
+  | 'RECIPE_CAPTURE_URL'
+  | 'STORE_ROUTES';
 
-// Exhaustive, so a flag the schema adds fails to compile until it is mapped.
-const SERVER_FLAG: Record<FeatureFlagName, FeatureFlag> = {
-  [FeatureFlagName.IngredientPaste]: 'ingredientPaste',
-  [FeatureFlagName.PantrySuggestions]: 'pantrySuggestions',
-  [FeatureFlagName.ReceiptParsing]: 'receiptParsing',
-  [FeatureFlagName.RecipeCapturePhoto]: 'recipeCapturePhoto',
-  [FeatureFlagName.RecipeCaptureText]: 'recipeCaptureText',
-  [FeatureFlagName.RecipeCaptureUrl]: 'recipeCaptureUrl',
-  [FeatureFlagName.StoreRoutes]: 'storeRoutes',
+const SERVER_FLAG: Record<ServerFlagName, FeatureFlag> = {
+  INGREDIENT_PASTE: 'ingredientPaste',
+  PANTRY_SUGGESTIONS: 'pantrySuggestions',
+  RECEIPT_PARSING: 'receiptParsing',
+  RECIPE_CAPTURE_PHOTO: 'recipeCapturePhoto',
+  RECIPE_CAPTURE_TEXT: 'recipeCaptureText',
+  RECIPE_CAPTURE_URL: 'recipeCaptureUrl',
+  STORE_ROUTES: 'storeRoutes',
 };
 
 const SERVER_OWNED = new Set<FeatureFlag>(Object.values(SERVER_FLAG));
 
 // A newer server can name a flag this build was compiled without.
-const isKnownServerFlag = (name: string): name is FeatureFlagName =>
+const isKnownServerFlag = (name: string): name is ServerFlagName =>
   Object.hasOwn(SERVER_FLAG, name);
 
 /** Whether the server decides this flag per user. */

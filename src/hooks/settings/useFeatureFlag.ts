@@ -2,7 +2,11 @@ import { skipToken, useQuery } from '@apollo/client/react';
 import { appConfig } from '#config/appConfig';
 import { env } from '#config/env';
 import { resolveFeatureFlags, type FeatureFlag } from '#config/featureFlags';
-import { isServerOwned, serverFlagsOf } from '#config/serverFeatureFlags';
+import {
+  isServerOwned,
+  serverFlagsOf,
+  type ServerFlagName,
+} from '#config/serverFeatureFlags';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { useApolloErrorLogger } from '#hooks/apollo/useApolloErrorLogger';
 import { useUser } from '#store/useAppStore';
@@ -48,7 +52,10 @@ export const useFeatureFlag = (flag: FeatureFlag): boolean => {
   if (!isServerOwned(flag)) return true;
   const me = answer?.me;
   if (!me) return false;
-  return serverFlagsOf(me.featureFlags)[flag] ?? false;
+  // A flag the schema adds and this build has not mapped fails to compile here.
+  const states: readonly { flag: ServerFlagName; enabled: boolean }[] =
+    me.featureFlags;
+  return serverFlagsOf(states)[flag] ?? false;
 };
 
 /**

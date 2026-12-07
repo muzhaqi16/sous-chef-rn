@@ -1,15 +1,14 @@
 import {
   imageUrl,
   isFullUrl,
+  PHOTO_PERSPECTIVES,
+  RENDITION_KINDS,
   type ImageRendition,
   type ImageSize,
+  type ImageSource,
+  type PhotoPerspective,
+  type RenditionKind,
 } from '#domain/image';
-import {
-  ImageKind,
-  ImagePerspective,
-  type EntryImageSource,
-  type ItemImage,
-} from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
 import { isRecord } from '#utils/isRecord';
 import { isTranslationKey } from '#i18n';
@@ -21,13 +20,13 @@ import type { Translate } from '#i18n/types';
 
 export type PreferredSize = ImageSize;
 
-type ImageVariant = Pick<ItemImage, 'url' | 'kind'>;
+type ImageVariant = Pick<ImageRendition, 'url' | 'kind'>;
 
-const PREFERRED_SIZE_TO_KIND: Partial<Record<PreferredSize, ImageKind>> = {
-  thumbnail: ImageKind.Thumbnail,
-  small: ImageKind.Thumbnail,
-  medium: ImageKind.Size_512,
-  large: ImageKind.Size_512,
+const PREFERRED_SIZE_TO_KIND: Partial<Record<PreferredSize, RenditionKind>> = {
+  thumbnail: 'THUMBNAIL',
+  small: 'THUMBNAIL',
+  medium: 'SIZE_512',
+  large: 'SIZE_512',
 };
 
 /**
@@ -35,13 +34,13 @@ const PREFERRED_SIZE_TO_KIND: Partial<Record<PreferredSize, ImageKind>> = {
  * Falls back to MAIN kind if the preferred kind is missing.
  */
 export function pickImageUrl(
-  images: ImageVariant[] | null | undefined,
-  preferredKind: ImageKind,
+  images: readonly ImageVariant[] | null | undefined,
+  preferredKind: RenditionKind,
 ): string | null {
   if (!images || images.length === 0) return null;
   return (
     images.find(img => img.kind === preferredKind)?.url ??
-    images.find(img => img.kind === ImageKind.Main)?.url ??
+    images.find(img => img.kind === 'MAIN')?.url ??
     null
   );
 }
@@ -52,9 +51,7 @@ const renditionsOf = (images: unknown): ImageRendition[] =>
         isRecord(image) && typeof image.url === 'string'
           ? [
               {
-                kind:
-                  Object.values(ImageKind).find(kind => kind === image.kind) ??
-                  null,
+                kind: RENDITION_KINDS.find(kind => kind === image.kind) ?? null,
                 url: image.url,
               },
             ]
@@ -72,7 +69,7 @@ const renditionsOf = (images: unknown): ImageRendition[] =>
 export function resolveImageUrl(
   source:
     | {
-        image?: { url?: string; source?: EntryImageSource } | null;
+        image?: { url?: string; source?: ImageSource } | null;
         imageUrl?: string | null;
         images?: unknown;
         item?: { imageUrl?: string | null; images?: unknown } | null;
@@ -233,17 +230,15 @@ export const CAPTURE_PERSPECTIVES: string[] = [
 
 /**
  * Map the lower-cased perspective the picker works in to the `ImagePerspective`
- * enum `confirmItemImageUpload` takes. Unknown values return undefined so the
+ * `confirmItemImageUpload` takes. Unknown values return undefined so the
  * upload still goes through untagged rather than failing validation.
  */
 export function toImagePerspective(
   perspective: string | null | undefined,
-): ImagePerspective | undefined {
+): PhotoPerspective | undefined {
   if (!perspective) return undefined;
   const lowerCased = perspective.toLowerCase();
-  return Object.values(ImagePerspective).find(
-    value => value.toLowerCase() === lowerCased,
-  );
+  return PHOTO_PERSPECTIVES.find(value => value.toLowerCase() === lowerCased);
 }
 
 /**

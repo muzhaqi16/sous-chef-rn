@@ -1,4 +1,3 @@
-import type { ItemRefInput } from '#graphql/generated/schemaTypes';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { generateEntityId } from '#utils/generateEntityId';
 
@@ -16,8 +15,18 @@ export function refByIdOrName(
   return typed ? { name: typed } : undefined;
 }
 
-/** A list line's item as this build sends it: never the `itemName` the API retires. */
-export type SentItemRef = Exclude<ItemRefInput, { itemName: string }>;
+/**
+ * The item a list line names, as `ItemRefInput` takes it (`@oneOf`): a catalog
+ * item, an item typed under a client-minted id, or a barcode's product record.
+ */
+export type SentItemRef =
+  | { itemId: string; inline?: never; variation?: never }
+  | {
+      inline: { id?: string | null; name?: string | null };
+      itemId?: never;
+      variation?: never;
+    }
+  | { variation: string; itemId?: never; inline?: never };
 
 /**
  * An item typed by name, under a client-minted id: the API creates it under

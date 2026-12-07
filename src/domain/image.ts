@@ -9,6 +9,34 @@ export type RenditionKind =
   | 'SIZE_512'
   | 'THUMBNAIL';
 
+export const RENDITION_KINDS: readonly RenditionKind[] = [
+  'MAIN',
+  'SIZE_128',
+  'SIZE_256',
+  'SIZE_512',
+  'THUMBNAIL',
+];
+
+/** The side of a product a photo shows. */
+export type PhotoPerspective =
+  | 'BACK'
+  | 'FRONT'
+  | 'INGREDIENT_LIST'
+  | 'LEFT'
+  | 'NUTRITION_LABEL'
+  | 'RIGHT'
+  | 'TOP';
+
+export const PHOTO_PERSPECTIVES: readonly PhotoPerspective[] = [
+  'BACK',
+  'FRONT',
+  'INGREDIENT_LIST',
+  'LEFT',
+  'NUTRITION_LABEL',
+  'RIGHT',
+  'TOP',
+];
+
 /** The size a screen shows an image at. */
 export type ImageSize = 'xlarge' | 'large' | 'medium' | 'small' | 'thumbnail';
 

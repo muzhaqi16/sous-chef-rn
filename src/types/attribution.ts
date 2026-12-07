@@ -2,19 +2,20 @@
  * What a credit or notice shows, as plain data: the store, the core hooks and
  * the components that render them all name these without importing a component.
  */
-import type {
-  DataAttribution,
-  ImageCredit,
-} from '#graphql/generated/schemaTypes';
+import type { CatalogSource } from '#domain/catalogRecipes';
 
 /** A licensed photo's attribution. */
-export type PhotoCreditValue = Pick<
-  ImageCredit,
-  'text' | 'license' | 'licenseUrl' | 'sourceUrl'
->;
+export interface PhotoCreditValue {
+  text: string;
+  license: string;
+  licenseUrl: string;
+  sourceUrl: string;
+}
 
 /** A data provider's notice, such as a recipe provider's backlink. */
-export type DataAttributionValue = Pick<
-  DataAttribution,
-  'source' | 'notice' | 'licenseUrl' | 'sourceUrl'
->;
+export interface DataAttributionValue {
+  source: CatalogSource;
+  notice: string;
+  licenseUrl: string | null;
+  sourceUrl: string | null;
+}
