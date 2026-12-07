@@ -2,6 +2,7 @@ import { useApolloClient } from '@apollo/client/react';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { UnitType } from '#domain/measure';
+import { toShownNutrition } from '#domain/nutrition';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
@@ -18,6 +19,7 @@ import type {
   RankedUnit,
   StackUnits,
 } from './domain/pantryItem';
+import type { PantryItemDetail } from './domain/pantryItemDetail';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
@@ -102,6 +104,47 @@ const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({
   depletedAt: row.depletedAt,
   notes: row.notes,
 });
+
+const toPantryItemDetail = (row: PantryItemRow): PantryItemDetail => ({
+  ...toPantryItem(row),
+  acquisitionMethod: row.acquisitionMethod,
+  costPerUnit: row.costPerUnit,
+  totalCost: row.totalCost,
+  purchase: row.purchase && {
+    purchaseDate: row.purchase.purchaseDate,
+    totalPrice: row.purchase.totalPrice,
+  },
+  storeName: row.store?.name ?? null,
+  earliestBatchExpiresOn: row.earliestBatchExpiresOn,
+  stillGoodStepDays: row.stillGoodStepDays,
+  stillGoodKind: row.stillGoodKind,
+  packageSize: row.packageSize,
+  packageBreakdown: row.packageBreakdown,
+  entryImage: row.image && {
+    url: row.image.url,
+    source: row.image.source,
+    catalogImageId: row.image.catalogImageId,
+  },
+  catalogItem: {
+    id: row.item.id,
+    canEdit: row.item.canEdit,
+    canSuggest: row.item.canSuggest,
+    imageUrl: row.item.imageUrl,
+    photos: row.item.photos,
+    categoryName: row.item.categories[0]?.category.name ?? null,
+    shelfLifeDays: row.item.shelfLifeDays,
+    shelfLifeOpenedDays: row.item.shelfLifeOpenedDays,
+    nutrition: toShownNutrition(row.item.shownNutrition),
+  },
+});
+
+/** A stack as its detail screen shows it, live; null until it holds all of it. */
+export function usePantryItemDetail(
+  id: string | null,
+): PantryItemDetail | null {
+  const row = useRow(PANTRY_ITEM_TABLE, id);
+  return row ? toPantryItemDetail(row) : null;
+}
 
 /** A pantry item the device holds, live; null until it holds all of it. */
 export function usePantryItem(id: string | null): PantryItem | null {

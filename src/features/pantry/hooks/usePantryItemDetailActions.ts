@@ -49,8 +49,9 @@ type PantryItemForActions =
         symbol?: string | null;
         displayAsFraction?: boolean | null;
       } | null;
-      item?: { id?: string | null } | null;
-      itemName?: string | null;
+      /** The catalog item it is a stack of. */
+      itemId?: string | null;
+      name?: string | null;
       activeBatchCount?: number | null;
       expiresOn?: string | null;
       expiryKind?: ExpiryKind | null;
@@ -192,7 +193,7 @@ export function usePantryItemDetailActions({
   };
 
   const handleDelete = () => {
-    const name = item?.itemName;
+    const name = item?.name;
     alertService.alert(
       // Names what goes, so the confirmation can't be read against another item.
       name ? t('labels.deleteNamed', { name }) : t('labels.delete'),
@@ -215,8 +216,8 @@ export function usePantryItemDetailActions({
 
     setAddToListStatus('loading');
 
-    const catalogItemId = item?.item?.id ?? '';
-    const itemName = item?.itemName ?? '';
+    const catalogItemId = item?.itemId ?? '';
+    const itemName = item?.name ?? '';
     // An out-of-stock item (quantity 0) still adds one to the list.
     const quantity = item?.quantity === 0 ? 1 : item?.quantity ?? 1;
     const created = await addRow({

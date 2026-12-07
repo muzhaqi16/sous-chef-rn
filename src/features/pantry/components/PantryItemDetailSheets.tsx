@@ -10,7 +10,8 @@ import { BatchWasteSheet } from '#features/pantry/components/BatchWasteSheet';
 import type { WastedBatch } from '#features/pantry/hooks/mutations/useWastePantryItemBatch';
 import { CorrectPackageSizeModal } from '#features/pantry/components/modals/CorrectPackageSizeModal';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
-import type { PantryItemDetailItem } from '#features/pantry/screens/usePantryItemDetailData';
+import type { ItemPhoto } from '#domain/image';
+import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import type { ActiveSheet } from '#hooks/ui/useActiveSheet';
 import { useOpening } from '#hooks/ui/useOpening';
 import { useSelectedHomeId } from '#store/useAppStore';
@@ -24,9 +25,12 @@ export type PantryItemSheet =
 
 interface PantryItemDetailSheetsProps {
   itemId: string;
-  item: PantryItemDetailItem;
+  item: Pick<
+    PantryItemDetail,
+    'id' | 'itemId' | 'name' | 'entryImage' | 'catalogItem'
+  >;
   /** The gallery, in the order the hero shows it. */
-  photos: NonNullable<PantryItemDetailItem['item']['photos']>[number][];
+  photos: readonly ItemPhoto[];
   actions: UsePantryItemDetailActionsResult;
   /** The item's batches as the screen reads them: a use from one is bounded by it. */
   batches: readonly (UsedBatch & WastedBatch)[];
@@ -51,7 +55,7 @@ export const PantryItemDetailSheets: React.FC<PantryItemDetailSheetsProps> = ({
   const { active, open, close } = sheets;
   // The viewer offers "Use this photo" on every photo but the one in use.
   const pickableIndex = photos.findIndex(
-    photo => photo.id !== item.image?.catalogImageId,
+    photo => photo.id !== item.entryImage?.catalogImageId,
   );
 
   // Mounted and driven by `visible`, the use sheet keeps the batch it opened on
@@ -95,11 +99,11 @@ export const PantryItemDetailSheets: React.FC<PantryItemDetailSheetsProps> = ({
           photos={photos}
           initialIndex={active?.type === 'viewer' ? active.index : 0}
           onClose={() => close('viewer')}
-          item={item.item}
+          item={item.catalogItem}
           entryPhoto={
             canEdit
               ? {
-                  currentPhotoId: item.image?.catalogImageId ?? null,
+                  currentPhotoId: item.entryImage?.catalogImageId ?? null,
                   onUse: photoId => {
                     void entryPhoto.pickItemPhoto(photoId).then(landed => {
                       if (landed) close('viewer');
@@ -117,7 +121,7 @@ export const PantryItemDetailSheets: React.FC<PantryItemDetailSheetsProps> = ({
           stack={{
             id: item.id,
             itemId: item.itemId,
-            itemName: item.itemName,
+            itemName: item.name,
           }}
           onConflictRefresh={onConflictRefresh}
         />
@@ -127,7 +131,7 @@ export const PantryItemDetailSheets: React.FC<PantryItemDetailSheetsProps> = ({
           visible={active?.type === 'photo'}
           onDismiss={() => close('photo')}
           entryPhoto={entryPhoto}
-          hasHouseholdPhoto={item.image?.source === 'HOUSEHOLD'}
+          hasHouseholdPhoto={item.entryImage?.source === 'HOUSEHOLD'}
           onPickItemPhoto={
             pickableIndex >= 0
               ? () => open({ type: 'viewer', index: pickableIndex })

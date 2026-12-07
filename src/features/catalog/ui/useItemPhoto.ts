@@ -1,5 +1,6 @@
 import { useFragment } from '@apollo/client/react';
 import type { FragmentType } from '@apollo/client/masking';
+import type { ItemPhoto } from '#domain/image';
 import {
   ItemPhotoCarousel_ItemPhotoFragmentDoc,
   type ItemPhotoCarousel_ItemPhotoFragment,
@@ -12,7 +13,8 @@ import {
  */
 export type ItemPhotoRef =
   | FragmentType<typeof ItemPhotoCarousel_ItemPhotoFragmentDoc>
-  | ItemPhotoCarousel_ItemPhotoFragment;
+  | ItemPhotoCarousel_ItemPhotoFragment
+  | ItemPhoto;
 
 /**
  * A photo ref read through its fragment. An incomplete read falls back to the
@@ -21,7 +23,7 @@ export type ItemPhotoRef =
  */
 export const useItemPhoto = (
   ref: ItemPhotoRef | null,
-): ItemPhotoCarousel_ItemPhotoFragment | null => {
+): ItemPhotoCarousel_ItemPhotoFragment | ItemPhoto | null => {
   const result = useFragment({
     fragment: ItemPhotoCarousel_ItemPhotoFragmentDoc,
     fragmentName: 'ItemPhotoCarousel_itemPhoto',

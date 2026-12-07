@@ -873,29 +873,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/components/PantryDetailInfo.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/PantryItemDetailSheets.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/PantryItemInfoSections.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/components/PantryItemQuantitySection.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/__tests__/PantryDetailInfo.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -985,11 +962,6 @@
       "count": 2
     }
   },
-  "src/features/pantry/screens/NutritionScreen.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/pantry/screens/PantryMain.tsx": {
     "sous-chef/store-access": {
       "count": 5
@@ -1010,20 +982,7 @@
   },
   "src/features/pantry/screens/__tests__/usePantryItemDetailData.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
-  "src/features/pantry/screens/pantryItemHeaderActions.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
-    }
-  },
-  "src/features/pantry/screens/usePantryItemDetailData.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    },
-    "sous-chef/view-model-imports": {
-      "count": 2
     }
   },
   "src/features/pantry/screens/usePantryScreen.ts": {

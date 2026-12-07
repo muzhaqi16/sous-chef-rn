@@ -11,7 +11,7 @@ import {
 } from '#utils/formatQuantity';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { purchaseDay } from '#domain/dateKey';
-import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
+import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { useMoney } from '#hooks/settings/useMoney';
 import {
   formatCondition,
@@ -25,7 +25,7 @@ import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEna
 
 interface PantryDetailInfoProps {
   item: Pick<
-    PantryItemRow,
+    PantryItemDetail,
     | 'condition'
     | 'acquisitionMethod'
     | 'costPerUnit'
@@ -33,8 +33,8 @@ interface PantryDetailInfoProps {
     | 'purchase'
     | 'quantity'
     | 'heldQuantity'
-    | 'storageLocation'
-    | 'store'
+    | 'storageLocationName'
+    | 'storeName'
     | 'minQuantity'
     | 'restockQuantity'
     | 'unit'
@@ -201,10 +201,10 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
         />
       )}
       {/* Storage Location */}
-      {!!item.storageLocation && (
+      {!!item.storageLocationName && (
         <InfoRow
           label={t('labels.storage')}
-          value={item.storageLocation.name}
+          value={item.storageLocationName}
           icon="cube-outline"
           showColon={false}
           labelTone="secondary"
@@ -213,10 +213,10 @@ export const PantryDetailInfo: React.FC<PantryDetailInfoProps> = ({
         />
       )}
       {/* Store Row */}
-      {!!item.store?.name && (
+      {!!item.storeName && (
         <InfoRow
           label={t('labels.store')}
-          value={item.store.name}
+          value={item.storeName}
           icon="storefront-outline"
           showColon={false}
           labelTone="secondary"

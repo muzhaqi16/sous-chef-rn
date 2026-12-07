@@ -1,12 +1,20 @@
 import { skipToken, useQuery } from '@apollo/client/react';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { useRow } from '#replica/useRow';
-import { usePantryItemBatches } from '#entities/pantryItem/pantryItemData';
+import {
+  usePantryItemBatches,
+  usePantryItemDetail,
+} from '#entities/pantryItem/pantryItemData';
+import type { UsageRecord } from '#features/pantry/types';
 import { GetPantryItemDocument } from './usePantryItemDetailData.generated';
 import { summarizeBatchPricing } from '#features/pantry/utils/summarizeBatchPricing';
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
 import { isResourceNotFoundError } from '#features/pantry/offline/notFound';
 import { isResourceAccessLostError } from '#utils/errors/graphqlErrors';
+
+/** The stack's latest uses, and how many it has in all. */
+interface RecentUsage {
+  readonly edges: readonly { readonly node: UsageRecord }[];
+  readonly totalCount: number | null;
+}
 
 /** The detail screen's item, its batches, and what the server says about both. */
 export function usePantryItemDetailData(itemId: string) {
@@ -30,7 +38,7 @@ export function usePantryItemDetailData(itemId: string) {
   // Keyed by the row, not by the query result: that is what lets a locally-created
   // item render with no API at all, since `data` is undefined while the query is
   // skipped.
-  const item = useRow(PANTRY_ITEM_TABLE, itemId);
+  const item = usePantryItemDetail(itemId);
 
   // A stack removed elsewhere reads as an explicit null (an older API answered
   // NOT_FOUND, still read). Trusted only from a settled read once the
@@ -51,6 +59,10 @@ export function usePantryItemDetailData(itemId: string) {
 
   const batches = usePantryItemBatches(itemId);
 
+  // The usage ledger is history, read online: none is shown until it answers.
+  const recentUsage: RecentUsage | null =
+    itemData?.pantryItem?.usageRecordsConnection ?? null;
+
   const refreshAll = async () => {
     if (isUnconfirmed) return;
     await refetch();
@@ -63,8 +75,7 @@ export function usePantryItemDetailData(itemId: string) {
     // values from these same batches.
     batchPricing: summarizeBatchPricing(batches),
     batchTotalCount: batches.length,
-    // The usage ledger is history, read online: none is shown until it answers.
-    recentUsage: itemData?.pantryItem?.usageRecordsConnection ?? null,
+    recentUsage,
     deletedOnServer,
     hiddenFromViewer,
     mergedIntoId,
@@ -76,4 +87,3 @@ export function usePantryItemDetailData(itemId: string) {
 }
 
 export type PantryItemDetailData = ReturnType<typeof usePantryItemDetailData>;
-export type PantryItemDetailItem = NonNullable<PantryItemDetailData['item']>;

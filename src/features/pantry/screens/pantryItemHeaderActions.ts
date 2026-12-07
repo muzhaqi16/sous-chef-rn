@@ -6,14 +6,20 @@ import type { PantryItemSheet } from '#features/pantry/components/PantryItemDeta
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
 import type { PantryPermissions } from '#features/pantry/utils/pantryPermissions';
 import { pantryTestIDs } from '#features/pantry/testIDs';
-import type {
-  PantryItemDetailData,
-  PantryItemDetailItem,
-} from './usePantryItemDetailData';
+import type { PantryItemBatch } from '#entities/pantryItem/domain/pantryItem';
+import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 
 interface PantryItemHeaderActionsOptions {
-  item: PantryItemDetailItem;
-  batches: PantryItemDetailData['batches'];
+  item: Pick<
+    PantryItemDetail,
+    | 'quantity'
+    | 'condition'
+    | 'earliestBatchExpiresOn'
+    | 'expiresOn'
+    | 'stillGoodStepDays'
+    | 'stillGoodKind'
+  >;
+  batches: readonly PantryItemBatch[];
   today: string;
   permissions: PantryPermissions;
   actions: UsePantryItemDetailActionsResult;

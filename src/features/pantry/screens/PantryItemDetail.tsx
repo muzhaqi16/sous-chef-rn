@@ -11,7 +11,7 @@ import {
 } from '#store/useAppStore';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import type { StaticScreenProps } from '@react-navigation/native';
-import { resolveImageUrl } from '#utils/imageUtils';
+import { imageUrl as imageUrlOf } from '#domain/image';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { GalleryHero } from '#features/catalog/ui/GalleryHero';
@@ -102,11 +102,11 @@ const PantryItemDetailContent: React.FC<
     toPantryItem({ itemId });
   };
 
-  const imageUrl = resolveImageUrl(item, 'large');
-  const gallery = entryGallery(item?.image, item?.item.photos);
+  const imageUrl = item ? imageUrlOf(item.image, 'large') : null;
+  const gallery = entryGallery(item?.entryImage, item?.catalogItem.photos);
   const reportPhoto = useReportPhotoHeaderAction(
-    item?.item,
-    item?.image,
+    item?.catalogItem,
+    item?.entryImage,
     gallery,
     pantryTestIDs.itemReportPhotoButton,
   );
@@ -205,7 +205,7 @@ const PantryItemDetailContent: React.FC<
           }),
           ...reportPhoto.actions,
         ]}
-        title={item.itemName}
+        title={item.name}
         refreshing={refreshing}
         onRefresh={handleRefresh}
         parallax
@@ -233,7 +233,7 @@ const PantryItemDetailContent: React.FC<
           actions={actions}
           canEdit={permissions.canEditItems}
         />
-        <PantryItemRecipesSection itemName={item.itemName} />
+        <PantryItemRecipesSection itemName={item.name} />
       </CollapsingHeroDetail>
 
       <PantryItemDetailSheets

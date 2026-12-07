@@ -1,3 +1,5 @@
+import type { PhotoCreditValue } from '#types/attribution';
+
 /** Where an entry's own image comes from. */
 export type ImageSource = 'CATALOG' | 'HOUSEHOLD' | 'PENDING';
 
@@ -44,6 +46,24 @@ export interface ImageRendition {
   readonly kind: RenditionKind | null;
   readonly url: string;
 }
+
+/** Where a photo of an item stands in review. */
+export type PhotoStatus = 'APPROVED' | 'PENDING' | 'REJECTED';
+
+/**
+ * One photo of an item, with the sizes the server renders it at. A type, not
+ * an interface, so Apollo's `useFragment` takes it as a store object.
+ */
+export type ItemPhoto = {
+  readonly id: string;
+  readonly url: string;
+  /** The side of the item it shows (front, label, ingredients). */
+  readonly perspective: string | null;
+  readonly isPrimary: boolean;
+  readonly status: PhotoStatus;
+  readonly credit: PhotoCreditValue | null;
+  readonly variants: readonly (ImageRendition & { readonly id: string })[];
+};
 
 /** What an entry can show of its item's photo. */
 export interface ImageSet {

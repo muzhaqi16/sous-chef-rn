@@ -2,17 +2,15 @@ import React from 'react';
 import { useTranslation } from '#i18n';
 import { DetailSection } from '#components/molecules/DetailSection';
 import { currentReading, formatReading } from '#domain/measure';
-import { hasNutritionData, toShownNutrition } from '#domain/nutrition';
+import { hasNutritionData } from '#domain/nutrition';
+import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { NutritionSummary } from '#features/catalog/ui/NutritionSummary';
 import { BatchSection } from '#features/pantry/components/BatchSection';
 import { PantryDetailInfo } from '#features/pantry/components/PantryDetailInfo';
 import { PantryUsageHistory } from '#features/pantry/components/PantryUsageHistory';
 import type { UsePantryItemDetailActionsResult } from '#features/pantry/hooks/usePantryItemDetailActions';
 import { formatPackageBreakdownFull } from '#features/pantry/hooks/usePantryItemTransformation';
-import type {
-  PantryItemDetailData,
-  PantryItemDetailItem,
-} from '#features/pantry/screens/usePantryItemDetailData';
+import type { PantryItemDetailData } from '#features/pantry/screens/usePantryItemDetailData';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
@@ -20,7 +18,7 @@ import { formatNetWeightDisplay } from '#utils/formatQuantity';
 
 interface PantryItemInfoSectionsProps {
   itemId: string;
-  item: PantryItemDetailItem;
+  item: PantryItemDetail;
   quantityText: string;
   data: Pick<
     PantryItemDetailData,
@@ -46,7 +44,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
   // A use taken from one batch is part of the tracking capability.
   const batchUse = useFeatureFlag('pantryTrackingFoundation');
 
-  const nutrition = toShownNutrition(item.item.shownNutrition);
+  const { nutrition } = item.catalogItem;
   const nutritionFacts = nutrition?.facts ?? null;
   // A concept's typical values, titled as such and making no health claim.
   const typicalOf = nutrition?.typicalOf ?? null;
@@ -86,7 +84,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
             onPress={() =>
               toNutritionScreen({
                 itemId: item.id,
-                itemName: item.itemName,
+                itemName: item.name,
                 nutritionFacts,
                 typicalOf,
               })
@@ -98,7 +96,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
       <DetailSection dividedRows>
         <PantryDetailInfo
           item={item}
-          brandName={item.brand?.name ?? null}
+          brandName={item.brandName}
           quantityText={quantityText}
           netWeightText={netWeightText}
           packageBreakdownText={formatPackageBreakdownFull(
@@ -106,8 +104,8 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
             t,
             readingSystem,
           )}
-          shelfLifeDays={item.item.shelfLifeDays}
-          shelfLifeOpenedDays={item.item.shelfLifeOpenedDays}
+          shelfLifeDays={item.catalogItem.shelfLifeDays}
+          shelfLifeOpenedDays={item.catalogItem.shelfLifeOpenedDays}
           onCorrectPackageSize={
             soleWeighedBatchId && canEdit
               ? () => actions.setCorrectingBatchId(soleWeighedBatchId)
@@ -125,7 +123,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
             onViewAll={() =>
               toPantryBatchHistory({
                 pantryItemId: itemId,
-                itemName: item.itemName,
+                itemName: item.name,
               })
             }
             onUse={batchUse && canEdit ? actions.setUsingBatchId : undefined}
@@ -142,7 +140,7 @@ export const PantryItemInfoSections: React.FC<PantryItemInfoSectionsProps> = ({
           onViewAll={() =>
             toPantryUsageHistory({
               pantryItemId: itemId,
-              itemName: item.itemName,
+              itemName: item.name,
             })
           }
         />

@@ -1,108 +1,91 @@
 import { act } from '@testing-library/react-native';
 import {
-  landListSeed,
-  recordMock,
-  renderHookWithApollo,
-  type MockFor,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
+  aPantry,
+  aPantryItem,
+  type PantryItemBatchSeed,
+} from '#/test-utils/builders/pantry';
 import {
-  BatchStatus,
-  ErrorCode,
-  TopLevelErrorCode,
-} from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
+import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
 import { usePantryItemDetailData } from '../usePantryItemDetailData';
 
-const batch = (id: string, status: BatchStatus) => ({
-  __typename: 'PantryItemBatch',
-  id,
-  pantryItemId: 'pi-1',
-  status,
-});
-
-/** The stack and its two batches held as rows, its verdicts read online. */
-async function loadItem() {
-  landListSeed([
-    { __typename: 'PantryItem', id: 'pi-1', itemName: 'Milk' },
-    batch('b1', BatchStatus.Active),
-    batch('b2', BatchStatus.Active),
-  ]);
-  const item = recordMock(GetPantryItemDocument, {
-    data: {
-      pantryItem: { __typename: 'PantryItem', id: 'pi-1' },
-    },
+/** The pantry holding the stack, by `name`, in its `batches`. */
+const pantryHolding = (
+  name = 'Milk',
+  batches: readonly PantryItemBatchSeed[] = [{ id: 'b1' }, { id: 'b2' }],
+) =>
+  aPantry({
+    id: 'pantry-1',
+    items: [aPantryItem({ id: 'pi-1', name, batches })],
   });
-  const rendered = renderHookWithApollo(() => usePantryItemDetailData('pi-1'), {
-    operationMocks: [item.mock],
+
+/** A server that still holds the stack, and answers its usage. */
+const holdingIt = () =>
+  new EdgeServer().answers(GetPantryItemDocument, {
+    pantryItem: { id: 'pi-1' },
   });
-  await drainTimers();
-  expect(rendered.result.current.item?.itemName).toBe('Milk');
-  expect(rendered.result.current.batches).toHaveLength(2);
-  return rendered;
-}
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** A server that holds nothing for the stack. */
+const holdingNothing = () =>
+  new EdgeServer().answers(GetPantryItemDocument, { pantryItem: null });
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** A server that refuses the read top-level with `code`. */
+const refusing = (code: string) =>
+  new EdgeServer().fails(GetPantryItemDocument, {
+    message: 'refused',
+    extensions: { code },
+  });
+
+const detailOver = (server: EdgeServer, held = true) =>
+  renderHookOnDevice(() => usePantryItemDetailData('pi-1'), {
+    seed: held ? [pantryHolding()] : [],
+    link: server.link,
+  });
 
 describe('usePantryItemDetailData', () => {
-  holdListsInReplica();
+  it('reads the stack and its batches from the device', async () => {
+    const server = holdingIt();
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
 
-  it("follows a batch's own change", async () => {
-    const { result } = await loadItem();
-
-    act(() => {
-      landListSeed(batch('b1', BatchStatus.Wasted));
-    });
-    expect(result.current.batches.map(b => b.status)).toEqual([
-      BatchStatus.Wasted,
-      BatchStatus.Active,
-    ]);
+    expect(result.current.item?.name).toBe('Milk');
     expect(result.current.batchTotalCount).toBe(2);
+    expect(result.current.deletedOnServer).toBe(false);
   });
 
-  it("follows the item's own change", async () => {
-    const { result } = await loadItem();
+  it("follows a batch's own change", async () => {
+    const server = holdingIt();
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
 
     act(() => {
-      landListSeed({
-        __typename: 'PantryItem',
-        id: 'pi-1',
-        itemName: 'Oat milk',
-      });
+      seedDevice(
+        pantryHolding('Milk', [{ id: 'b1', status: 'WASTED' }, { id: 'b2' }]),
+      );
     });
-    expect(result.current.item?.itemName).toBe('Oat milk');
+    expect(result.current.batches.map(batch => batch.status)).toEqual([
+      'WASTED',
+      'ACTIVE',
+    ]);
+  });
+
+  it("follows the stack's own change", async () => {
+    const server = holdingIt();
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
+
+    act(() => {
+      seedDevice(pantryHolding('Oat milk'));
+    });
+    expect(result.current.item?.name).toBe('Oat milk');
   });
 });
 
-describe('usePantryItemDetailData: an item the server holds nothing for', () => {
-  const noSuchItem = (held = false) =>
-    recordMock(GetPantryItemDocument, { data: { pantryItem: null }, held });
-
-  /** The read refused top-level, with no data. */
-  const refusedWith = (
-    code: string,
-  ): MockFor<typeof GetPantryItemDocument> => ({
-    request: { query: GetPantryItemDocument, variables: { id: 'pi-1' } },
-    result: {
-      data: null,
-      errors: [{ message: 'refused', extensions: { code } }],
-    },
-  });
-
-  const renderDetail = (item: MockedResponse) =>
-    renderHookWithApollo(() => usePantryItemDetailData('pi-1'), {
-      operationMocks: [item],
-    });
-
+describe('usePantryItemDetailData: a stack the server holds nothing for', () => {
   afterEach(() => {
     act(() => {
       unconfirmedCreates.confirm('pi-1');
@@ -110,90 +93,92 @@ describe('usePantryItemDetailData: an item the server holds nothing for', () => 
   });
 
   it('reads an answered null as removed', async () => {
-    const { result } = renderDetail(noSuchItem().mock);
+    const server = holdingNothing();
+    const { result } = detailOver(server, false);
+    await server.answered(GetPantryItemDocument);
 
-    await drainTimers();
     expect(result.current.deletedOnServer).toBe(true);
     expect(result.current.item).toBeNull();
     expect(result.current.itemError).toBeUndefined();
   });
 
   it('reads a NOT_FOUND refusal as removed', async () => {
-    const { result } = renderDetail(refusedWith(TopLevelErrorCode.NotFound));
+    const server = refusing('NOT_FOUND');
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
 
-    await drainTimers();
     expect(result.current.deletedOnServer).toBe(true);
   });
 
-  // A pantry the caller may not view refuses its stacks: the item is there,
+  // A pantry the caller may not view refuses its stacks: the stack is there,
   // just not theirs to see, so it is neither removed nor worth retrying.
-  it('reads a FORBIDDEN refusal as hidden, not removed', async () => {
-    const { result } = renderDetail(refusedWith(ErrorCode.Forbidden));
+  it('reads a FORBIDDEN refusal as hidden, not removed, and keeps the stack', async () => {
+    const server = refusing('FORBIDDEN');
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
 
-    await drainTimers();
     expect(result.current.hiddenFromViewer).toBe(true);
     expect(result.current.deletedOnServer).toBe(false);
+    expect(result.current.item?.name).toBe('Milk');
   });
 
-  it('waits for the read to settle before calling the item removed', async () => {
-    const item = noSuchItem(true);
-    const { result } = renderDetail(item.mock);
+  it('keeps the stack when the network fails', async () => {
+    const server = holdingIt().fails(
+      GetPantryItemDocument,
+      new Error('network down'),
+    );
+    const { result } = detailOver(server);
+    await server.answered(GetPantryItemDocument);
+
+    expect(result.current.itemError).toBeDefined();
+    expect(result.current.itemLoading).toBe(false);
+    expect(result.current.deletedOnServer).toBe(false);
+    expect(result.current.item?.name).toBe('Milk');
+  });
+
+  it('waits for the read to settle before calling the stack removed', async () => {
+    const server = holdingNothing().holds(GetPantryItemDocument);
+    const { result } = detailOver(server, false);
+    await server.receives(GetPantryItemDocument);
 
     expect(result.current.itemLoading).toBe(true);
     expect(result.current.deletedOnServer).toBe(false);
 
-    await drained(() => item.release());
+    await server.release(GetPantryItemDocument);
     expect(result.current.deletedOnServer).toBe(true);
-  });
-
-  it.each<[string, MockedResponse]>([
-    [
-      'the network fails',
-      recordMock(GetPantryItemDocument, { error: new Error('network down') })
-        .mock,
-    ],
-    ['access is refused', refusedWith(ErrorCode.Forbidden)],
-  ])('keeps the item when %s', async (_label, item) => {
-    const { result } = renderDetail(item);
-
-    await drainTimers();
-    expect(result.current.itemError).toBeDefined();
-    expect(result.current.itemLoading).toBe(false);
-    expect(result.current.deletedOnServer).toBe(false);
   });
 
   it('asks nothing about a create the server has not acknowledged, and trusts the answer once it has', async () => {
     unconfirmedCreates.mark('pi-1');
-    const item = noSuchItem();
-    const { result } = renderDetail(item.mock);
+    const server = holdingNothing();
+    const { result } = detailOver(server, false);
 
     expect(result.current.isUnconfirmed).toBe(true);
     expect(result.current.itemLoading).toBe(false);
     expect(result.current.deletedOnServer).toBe(false);
-    expect(item.fired).toHaveLength(0);
+    expect(server.requestsFor(GetPantryItemDocument)).toEqual([]);
 
     act(() => {
       unconfirmedCreates.confirm('pi-1');
     });
+    await server.answered(GetPantryItemDocument);
 
-    await drainTimers();
-    expect(item.fired).toEqual([{ id: 'pi-1' }]);
-    await drainTimers();
+    expect(server.requestsFor(GetPantryItemDocument)).toEqual([{ id: 'pi-1' }]);
     expect(result.current.deletedOnServer).toBe(true);
   });
 
   // A skipped query keeps serving its last answer, so the null is still held
   // when the id is claimed.
   it('does not read a held null as removed while the create is unconfirmed', async () => {
-    const { result } = renderDetail(noSuchItem().mock);
-    await drainTimers();
+    const server = holdingNothing();
+    const { result } = detailOver(server, false);
+    await server.answered(GetPantryItemDocument);
     expect(result.current.deletedOnServer).toBe(true);
 
     act(() => {
       unconfirmedCreates.mark('pi-1');
     });
 
-    await drainTimers();
     expect(result.current.isUnconfirmed).toBe(true);
     expect(result.current.deletedOnServer).toBe(false);
   });

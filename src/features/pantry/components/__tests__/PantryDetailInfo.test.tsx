@@ -6,7 +6,6 @@ import { PantryDetailInfo } from '../PantryDetailInfo';
 import {
   AcquisitionMethod,
   ItemCondition,
-  StorageType,
   UnitType,
 } from '#graphql/generated/schemaTypes';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
@@ -49,8 +48,8 @@ const baseItem: Item = {
     displayAsFraction: false,
     commonFractions: null,
   }),
-  storageLocation: null,
-  store: null,
+  storageLocationName: null,
+  storeName: null,
   condition: ItemCondition.Good,
   acquisitionMethod: AcquisitionMethod.Purchased,
   costPerUnit: null,
@@ -94,12 +93,7 @@ describe('PantryDetailInfo', () => {
           costPerUnit: money(0.59),
           totalCost: money(2.95),
           purchase: {
-            __typename: 'Purchase',
-            version: 1,
-            id: 'pu1',
             purchaseDate: '2026-08-30T00:00:00Z',
-            quantity: 5,
-            unitPrice: money(0.59),
             totalPrice: money(2.95),
           },
         }}
@@ -159,12 +153,7 @@ describe('PantryDetailInfo', () => {
             costPerUnit: money(0.59),
             totalCost: money(2.95),
             purchase: {
-              __typename: 'Purchase',
-              version: 1,
-              id: 'pu1',
               purchaseDate: '2026-08-30T00:00:00Z',
-              quantity: 5,
-              unitPrice: money(0.59),
               totalPrice: money(2.95),
             },
           }}
@@ -246,26 +235,14 @@ describe('PantryDetailInfo', () => {
   });
 
   it('renders Storage row when storageLocation is set', () => {
-    const item: Item = {
-      ...baseItem,
-      storageLocation: {
-        __typename: 'StorageLocation',
-        version: 1,
-        id: 'sl1',
-        name: 'Top shelf',
-        type: StorageType.PantryShelf,
-      },
-    };
+    const item: Item = { ...baseItem, storageLocationName: 'Top shelf' };
     render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Storage')).toBeTruthy();
     expect(screen.getByText('Top shelf')).toBeTruthy();
   });
 
   it('renders Store row when store name exists', () => {
-    const item: Item = {
-      ...baseItem,
-      store: { __typename: 'Store', id: 'st1', name: 'Whole Foods' },
-    };
+    const item: Item = { ...baseItem, storeName: 'Whole Foods' };
     render(<PantryDetailInfo {...defaultProps} item={item} />);
     expect(screen.getByText('Store')).toBeTruthy();
     expect(screen.getByText('Whole Foods')).toBeTruthy();

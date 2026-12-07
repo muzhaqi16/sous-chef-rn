@@ -306,7 +306,7 @@ it("reads a stack's detail and its batches from the rows", () => {
 
   expect(result.current.item).toMatchObject({
     id: 's-milk',
-    itemName: 'Whole milk',
+    name: 'Whole milk',
   });
   expect(result.current.batches).toEqual([
     expect.objectContaining({ id: 'b-1', quantity: 2 }),

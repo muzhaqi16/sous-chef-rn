@@ -26,11 +26,10 @@ type Params = Parameters<typeof usePantryItemDetailActions>[0];
 const milk = {
   id: 'item-1',
   pantryId: 'pantry-1',
-  version: 1,
   quantity: 3,
   unit: { id: 'unit-1', name: 'cups', symbol: 'c' },
-  item: { id: 'catalog-1' },
-  itemName: 'Milk',
+  itemId: 'catalog-1',
+  name: 'Milk',
   activeBatchCount: 0,
 };
 
@@ -255,7 +254,7 @@ describe('adding it to the shopping list', () => {
 
   it('names a stack with no catalog item by its name', async () => {
     const { result, server } = renderActions(
-      { item: { ...milk, item: null } },
+      { item: { ...milk, itemId: null } },
       { server: adding() },
     );
 
