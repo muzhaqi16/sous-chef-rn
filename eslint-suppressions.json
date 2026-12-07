@@ -2793,9 +2793,6 @@
   "src/features/pantry/hooks/usePantryItemSuggestions.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 2
     }
   },
   "src/features/pantry/hooks/usePantryItemTransformation.tsx": {

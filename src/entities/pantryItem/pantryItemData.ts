@@ -1,9 +1,10 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
+import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
 import type { PantryItem, PantryItemBatch } from './domain/pantryItem';
@@ -11,6 +12,7 @@ import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
   pantryItemBatchRows,
+  pantryItemRows,
   type PantryItemBatchRow,
   type PantryItemRow,
 } from './pantryRows.generated';
@@ -21,6 +23,7 @@ import { generateEntityId } from '#utils/generateEntityId';
 const toPantryItem = (row: PantryItemRow): PantryItem => ({
   id: row.id,
   pantryId: row.pantryId,
+  itemId: row.itemId,
   name: row.itemName,
   quantity: row.quantity,
   unit: row.unit,
@@ -90,6 +93,34 @@ const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({
 export function usePantryItem(id: string | null): PantryItem | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
   return row ? toPantryItem(row) : null;
+}
+
+/** A column an app update added reads as not held until the feed reads it. */
+const heldWhole = (row: object) => absentFieldsOf(row).size === 0;
+
+/** The stacks of `ids` the device holds whole, live, in that order. */
+export function usePantryItems(ids: readonly string[]): readonly PantryItem[] {
+  return useTableRead<MappedRows<PantryItem>>(
+    ids.length > 0 ? heldReplica() : null,
+    PANTRY_ITEM_TABLE.name,
+    `pantryItems:${ids.join(',')}`,
+    (store, previous) => {
+      const byId = new Map(
+        rowDb(store)
+          .select()
+          .from(pantryItemRows)
+          .where(inArray(pantryItemRows.id, [...ids]))
+          .all()
+          .map(row => [row.id, row]),
+      );
+      const rows = ids.flatMap(id => {
+        const row = byId.get(id);
+        return row && heldWhole(row) ? [row] : [];
+      });
+      return mapRows(rows, previous, toPantryItem);
+    },
+    NO_MAPPED_ROWS,
+  ).values;
 }
 
 /** A batch the device holds, live; null until it holds all of it. */

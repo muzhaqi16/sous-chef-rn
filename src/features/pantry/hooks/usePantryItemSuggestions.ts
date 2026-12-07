@@ -1,5 +1,4 @@
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { useRows } from '#replica/useRow';
+import { usePantryItems } from '#entities/pantryItem/pantryItemData';
 import { useEffect } from 'react';
 import { skipToken, useQuery } from '@apollo/client/react';
 import {
@@ -97,12 +96,9 @@ export function usePantryItemSuggestions({
   const expiringIds = (sections?.expiringSoon ?? []).flatMap(
     ({ pantryItemId }) => (pantryItemId ? [pantryItemId] : []),
   );
-  const expiringStacks = useRows(PANTRY_ITEM_TABLE, expiringIds);
   // A stack the device does not hold reads as stated, as a date with no kind does.
   const expiryKinds = new Map(
-    expiringStacks.flatMap(stack =>
-      stack ? [[stack.id, stack.expiryKind]] : [],
-    ),
+    usePantryItems(expiringIds).map(stack => [stack.id, stack.expiryKind]),
   );
   const grouped = {
     lowStock: visibleInAlert(sections?.lowStock ?? [], leftOut).map(row =>

@@ -17,6 +17,7 @@ import type {
 } from '#entities/pantryItem/domain/pantryItem';
 import { PANTRY_ITEM_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
 import type { Unit } from '#entities/unit/domain/unit';
+import { useStore } from '#store';
 import { landListSeed } from '../apolloMockProvider';
 import { landPantry } from '../fixtures/pantryFixtures';
 import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
@@ -87,6 +88,8 @@ export interface PantryItemSeed {
   id: string;
   /** The server's version, which a write sends as its lock; 1 unless said. */
   version?: number;
+  /** The catalog item it is a stack of; `item-<its id>` unless said. */
+  item?: { id: string };
   name?: string;
   quantity?: number;
   unit?: UnitSeed;
@@ -147,6 +150,8 @@ export interface PantrySeed {
   /** The places its home keeps food in. */
   locations?: readonly { id: string; name: string }[];
   items?: readonly PantryItemSeed[];
+  /** The pantry the app has selected; the selection goes after the test. */
+  selected?: boolean;
 }
 
 export const aPantryItemBatch = (
@@ -247,26 +252,28 @@ const rankedRow = (
   },
 });
 
-/** The entry's own image, and its item's renditions and original. */
-const imageFields = (
-  id: string,
-  { entryImage, renditions = [], originalUrl = null }: Partial<ImageSet> = {},
-) => ({
-  image: entryImage
-    ? { __typename: 'EntryImage', catalogImageId: null, ...entryImage }
-    : null,
-  item: {
-    __typename: 'Item',
-    id: `item-${id}`,
-    version: 1,
-    imageUrl: originalUrl,
-    images: renditions.map((rendition, index) => ({
-      __typename: 'ItemImage',
-      id: `image-${id}-${index}`,
-      ...rendition,
-    })),
-  },
-});
+/** The catalog item it is a stack of, and the entry's own image. */
+const itemFields = ({ id, item, image = {} }: PantryItemSeed) => {
+  const { entryImage, renditions = [], originalUrl = null } = image;
+  const itemId = item?.id ?? `item-${id}`;
+  return {
+    itemId,
+    image: entryImage
+      ? { __typename: 'EntryImage', catalogImageId: null, ...entryImage }
+      : null,
+    item: {
+      __typename: 'Item',
+      id: itemId,
+      version: 1,
+      imageUrl: originalUrl,
+      images: renditions.map((rendition, index) => ({
+        __typename: 'ItemImage',
+        id: `image-${id}-${index}`,
+        ...rendition,
+      })),
+    },
+  };
+};
 
 /** How it is kept and labelled, where the test says. */
 const keptFields = ({
@@ -345,7 +352,7 @@ const stackFields = (item: PantryItemSeed) => {
     isLowStock: item.isLowStock ?? false,
     expiresOn: item.expiresOn ?? null,
     expiryKind: item.expiryKind ?? null,
-    ...imageFields(item.id, item.image),
+    ...itemFields(item),
     storageLocation: item.storageLocation
       ? {
           __typename: 'StorageLocation',
@@ -397,6 +404,10 @@ const batchRow = (
     : null,
 });
 
+type StoreState = ReturnType<typeof useStore.getState>;
+
+let selectedBefore: Pick<StoreState, 'selectedPantryId'> | null = null;
+
 /** A pantry the device holds whole, with its items and their batches. */
 export const aPantry = ({
   id,
@@ -406,8 +417,15 @@ export const aPantry = ({
   homeId,
   locations = [],
   items = [],
+  selected = false,
 }: PantrySeed): Seed => ({
   land() {
+    if (selected) {
+      selectedBefore ??= {
+        selectedPantryId: useStore.getState().selectedPantryId,
+      };
+      useStore.setState({ selectedPantryId: id });
+    }
     landPantry({
       id,
       version,
@@ -434,4 +452,10 @@ export const aPantry = ({
       ),
     );
   },
+});
+
+afterEach(() => {
+  if (!selectedBefore) return;
+  useStore.setState(selectedBefore);
+  selectedBefore = null;
 });
