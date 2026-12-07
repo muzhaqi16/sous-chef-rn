@@ -1503,11 +1503,6 @@
       "count": 3
     }
   },
-  "src/services/__tests__/authService.regionCurrency.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    }
-  },
   "src/services/auth/refreshTokenRevocation.ts": {
     "sous-chef/store-access": {
       "count": 4
