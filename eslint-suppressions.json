@@ -799,11 +799,6 @@
       "count": 1
     }
   },
-  "src/features/home/hooks/__tests__/useCrudOperations.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/features/home/hooks/__tests__/useDefaultHome.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 8
