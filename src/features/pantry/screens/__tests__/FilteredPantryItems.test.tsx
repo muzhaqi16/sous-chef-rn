@@ -24,6 +24,8 @@ import { EXPIRING_SOON_DAYS } from '#domain/expiry';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
 import { pantryTestIDs } from '#features/pantry/testIDs';
+import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import { Text as AppText } from '#components/atoms/Text';
 import {
   FilteredPantryItems,
   type FilteredPantryItemsMode,
@@ -88,6 +90,14 @@ const addsAll = () =>
 
 const FAMILY = { id: 'h1', name: 'Family' };
 
+/** What Groceries lists to buy, by name, as its tab shows it. */
+function GroceriesToBuy() {
+  const { state } = usePaginatedShoppingItems({ listId: 'list-1' });
+  return state.unpurchased.items.map(({ id, itemName }) => (
+    <AppText key={id}>{`on Groceries: ${itemName ?? ''}`}</AppText>
+  ));
+}
+
 interface Render {
   mode?: FilteredPantryItemsMode;
   /** The user's role in the home the lists belong to. */
@@ -105,7 +115,10 @@ function renderScreen({
   held = EVERY_ROW,
 }: Render = {}) {
   renderOnDevice(
-    <FilteredPantryItems route={{ params: mode ? { mode } : undefined }} />,
+    <>
+      <FilteredPantryItems route={{ params: mode ? { mode } : undefined }} />
+      <GroceriesToBuy />
+    </>,
     {
       seed: [
         anAccount(),
@@ -209,11 +222,13 @@ describe('the cart', () => {
 
   // `item: { itemId }` is resolved as a catalog item: the row's own id is
   // refused, for every user, every time.
-  it('adds a row to the chosen list as its catalog item', async () => {
-    const server = openScreen();
+  it('adds a row to the chosen list as its catalog item, named as the row shows it', async () => {
+    const server = openScreen({
+      server: addsAll().holds(AddItemToShoppingListDocument),
+    });
 
     fireEvent.press(rowCarts()[0]!);
-    await server.answered(AddItemToShoppingListDocument);
+    await server.receives(AddItemToShoppingListDocument);
 
     expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
       {
@@ -225,6 +240,9 @@ describe('the cart', () => {
         },
       },
     ]);
+    // Held until the server answers, it is listed as the row names it.
+    expect(screen.getByText('on Groceries: Eggs')).toBeVisible();
+    await server.release(AddItemToShoppingListDocument);
   });
 
   it('asks which list to add to when none is chosen', async () => {
