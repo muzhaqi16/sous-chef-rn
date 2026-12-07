@@ -1,8 +1,6 @@
 import { useTranslation } from '#i18n';
-import {
-  RestrictionSeverity,
-  type MembershipRole,
-} from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
+import type { RestrictionSeverity } from '#entities/user/domain/dietaryRestriction';
 import { restrictionLabel } from '#domain/dietary';
 import { useDataState } from '#hooks/app/useDataState';
 import { useHomeDietaryNeedsRead } from './useHomeDietaryNeedsRead';
@@ -52,12 +50,12 @@ function groupOf(restriction: {
   if (restriction.diet) return 'follows';
   if (restriction.healthGoal) return 'goals';
   switch (restriction.severity) {
-    case RestrictionSeverity.Allergy:
+    case 'ALLERGY':
       return 'allergicTo';
-    case RestrictionSeverity.Intolerance:
+    case 'INTOLERANCE':
       return 'intolerantTo';
-    case RestrictionSeverity.Preference:
-    case RestrictionSeverity.Goal:
+    case 'PREFERENCE':
+    case 'GOAL':
       return 'avoids';
   }
 }
