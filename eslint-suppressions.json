@@ -364,9 +364,6 @@
   "src/domain/dropHome.ts": {
     "sous-chef/domain-imports": {
       "count": 5
-    },
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/domain/expiry.ts": {

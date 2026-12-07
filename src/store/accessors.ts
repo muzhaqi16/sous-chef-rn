@@ -19,3 +19,19 @@ export const mirroredSettings = (): MirroredSettings => {
 export const mirrorSettings = (values: Partial<MirroredSettings>): void => {
   useStore.getState().mirrorSettings(values);
 };
+
+/** The home the app shows; null before one is picked. */
+export const selectedHomeId = (): string | null =>
+  useStore.getState().selectedHomeId;
+
+/**
+ * Shows `homeId` in place of the selected home, and clears every pick that may
+ * name what the old one held: its pantry, list and meal plan.
+ */
+export const replaceSelectedHome = (homeId: string | null): void => {
+  const store = useStore.getState();
+  store.setSelectedHomeId(homeId);
+  store.setSelectedPantryId(null);
+  store.setSelectedShoppingListId(null);
+  store.setSelectedMealPlanId(null);
+};
