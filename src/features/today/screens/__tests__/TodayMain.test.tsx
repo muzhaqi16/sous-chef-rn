@@ -41,6 +41,7 @@ import {
 } from '#/test-utils/builders/shoppingList';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { reachRead, reachReads } from '#/test-utils/builders/feed';
+import type { LaidOut } from '#/test-utils/builders/layout';
 import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
@@ -71,22 +72,8 @@ jest.mock('@react-navigation/native', () => {
     }),
   };
 });
-// The test renderer has no layout to measure; this reports a fixed rect so the
-// wiring is what is under test.
-const TITLE_RECT = { x: 16, y: 60, width: 140, height: 28 };
-jest.mock('#hooks/ui/useMeasuredRect', () => ({
-  useMeasuredRect: (
-    onMeasure?: (rect: {
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-    }) => void,
-  ) => ({
-    ref: { current: null },
-    measure: () => onMeasure?.({ x: 16, y: 60, width: 140, height: 28 }),
-  }),
-}));
+/** Where the device lays out Today's title. */
+const TITLE_RECT: LaidOut = { x: 16, y: 60, width: 140, height: 28 };
 
 const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
@@ -269,6 +256,8 @@ interface Visit {
   lists?: 'weekly' | 'none';
   /** The change feed runs, reading what the account reaches. */
   feed?: boolean;
+  /** Where the device lays out each view as it mounts. */
+  layout?: LaidOut;
 }
 
 let server = new EdgeServer();
@@ -283,6 +272,7 @@ async function openToday({
   stock = STOCKED,
   lists = 'weekly',
   feed = false,
+  layout,
 }: Visit = {}) {
   const household: Record<NonNullable<Visit['homes']>, readonly Seed[]> = {
     kitchen: [KITCHEN, stocked(stock)],
@@ -313,6 +303,7 @@ async function openToday({
       ],
       link: server.link,
       feed,
+      layout,
     },
   );
   await act(async () => undefined);
@@ -331,6 +322,19 @@ const watchTutorial = () => {
   const spy = jest.spyOn(tutorialSequence, 'useTutorialSequence');
   return () => spy.mock.lastCall?.[0];
 };
+
+const realTutorialSequence = tutorialSequence.useTutorialSequence;
+
+/** Resolves once Today hands its tutorial the household title's rect. */
+const titleMeasured = () =>
+  new Promise<void>(resolve => {
+    jest
+      .spyOn(tutorialSequence, 'useTutorialSequence')
+      .mockImplementation(options => {
+        if (options.targetRects.household) resolve();
+        return realTutorialSequence(options);
+      });
+  });
 
 beforeEach(() => {
   jest.restoreAllMocks();
@@ -716,11 +720,11 @@ describe("Today's +", () => {
 describe('tutorial', () => {
   it('points the household step at the title, for a user in two homes, once the overview is ready', async () => {
     const options = watchTutorial();
-    await openToday({ homes: 'two' });
+    const measured = titleMeasured();
+    await openToday({ homes: 'two', layout: TITLE_RECT });
     await everything();
-    fireEvent(screen.getByText('Test Home'), 'layout', {
-      nativeEvent: { layout: TITLE_RECT },
-    });
+    // The device measures the title a frame after laying it out.
+    await measured;
 
     expect(
       options()?.steps.map(step => [step.featureId, step.rectKey]),
