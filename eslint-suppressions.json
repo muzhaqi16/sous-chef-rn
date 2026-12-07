@@ -51,9 +51,6 @@
     }
   },
   "src/features/catalog/hooks/useItemForEdit.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
     "sous-chef/no-version-outside-data": {
       "count": 2
     }
@@ -79,38 +76,8 @@
       "count": 2
     }
   },
-  "src/features/catalog/ui/AddItemForm/AddItemForm.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/AddItemForm/__tests__/AddItemForm.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/AddItemForm/__tests__/AddItemFormEntryValidation.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
-  "src/features/catalog/ui/AddItemForm/fields.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/AddItemSheet/__tests__/AddItemSheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/ReportItemForm/__tests__/ReportItemForm.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/utils/itemValidation.ts": {
-    "sous-chef/support-imports": {
       "count": 1
     }
   },

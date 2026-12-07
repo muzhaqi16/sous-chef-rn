@@ -6,11 +6,8 @@ import {
 } from '#utils/validation/common';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import type { KeyUnder } from '#i18n';
-import {
-  BaseDimension,
-  ItemType,
-  StorageState,
-} from '#graphql/generated/schemaTypes';
+import { BASE_DIMENSIONS, ITEM_TYPES } from '#domain/items/createItemMapping';
+import { STORAGE_STATES } from '#entities/pantryItem/domain/pantryItem';
 
 const msg = (
   key: KeyUnder<'itemValidation'>,
@@ -210,16 +207,13 @@ export const createItemSchema = object({
     .optional(),
 
   // Product Details
-  type: string().oneOf(Object.values(ItemType)).nullable().optional(),
-  storageState: string()
-    .oneOf(Object.values(StorageState))
-    .nullable()
-    .optional(),
+  type: string().oneOf(ITEM_TYPES).nullable().optional(),
+  storageState: string().oneOf(STORAGE_STATES).nullable().optional(),
   shelfLifeDays: shelfLifeDaysRule,
   shelfLifeOpenedDays: shelfLifeOpenedDaysRule,
   // `''` is the picker's "none" option.
   baseDimension: string()
-    .oneOf([...Object.values(BaseDimension), ''])
+    .oneOf([...BASE_DIMENSIONS, ''])
     .nullable()
     .optional(),
 

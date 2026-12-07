@@ -19,8 +19,26 @@ export type ItemType =
   | 'PRODUCT'
   | 'SUPPLEMENT';
 
+export const ITEM_TYPES: readonly ItemType[] = [
+  'DRINK',
+  'FOOD',
+  'FOUNDATION',
+  'HOUSEHOLD',
+  'OTHER',
+  'PERSONAL_CARE',
+  'PET',
+  'PRODUCT',
+  'SUPPLEMENT',
+];
+
 /** How an item is measured at heart: counted, weighed, or poured. */
 export type BaseDimension = 'COUNT' | 'MASS' | 'VOLUME';
+
+export const BASE_DIMENSIONS: readonly BaseDimension[] = [
+  'COUNT',
+  'MASS',
+  'VOLUME',
+];
 
 /**
  * What an item's net weight measures: one package (750 mL on a bottle), one
