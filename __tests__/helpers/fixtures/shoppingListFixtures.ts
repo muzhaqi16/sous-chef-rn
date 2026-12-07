@@ -17,7 +17,6 @@ import {
   type ShoppingListItemRow,
   type ShoppingListRow,
 } from '#entities/shoppingList/listRows.generated';
-import type { ShoppingListItemDisplayFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { heldReplica } from '#replica/heldReplica';
 import { decodeRow } from '#replica/rowTables';
 import { writePosition, writeReach } from '#replica/localReplica';
@@ -267,29 +266,3 @@ export const heldLineIds = (listId: string, isPurchased: boolean): string[] =>
       [listId, isPurchased ? 1 : 0],
     ) ?? []
   ).map(({ id }) => String(id));
-
-/** Two of milk, open on list-1, as the list hands a line to a sheet. */
-export const displayedLine = (
-  overrides: Partial<ShoppingListItemDisplayFragment> = {},
-): ShoppingListItemDisplayFragment => ({
-  __typename: 'ShoppingListItem',
-  id: 'line-1',
-  shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
-  itemName: 'Milk',
-  quantity: 2,
-  quantityInput: '2',
-  version: 3,
-  updatedAt: '2025-01-01T00:00:00.000Z',
-  category: 'Dairy',
-  notes: null,
-  unitName: null,
-  sortOrder: 'aaa',
-  purchaseInfo: {
-    __typename: 'ShoppingListItemPurchaseInfo',
-    movedToPantryAt: null,
-    isPurchased: false,
-  },
-  unit: null,
-  item: null,
-  ...overrides,
-});

@@ -55,7 +55,7 @@ const CASES: Case[] = [
   {
     label: "another feature's *Fragments.generated.ts, imported as a TYPE",
     filePath: RECIPES_HOOK,
-    code: "import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';\nexport type Y = ShoppingListCollaboratorFragment;\n",
+    code: "import type { ShoppingListItemPurchaseInfoFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';\nexport type Y = ShoppingListItemPurchaseInfoFragment;\n",
     blocked: false,
   },
   {
