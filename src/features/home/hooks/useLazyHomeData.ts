@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useSelectedPantryId } from '#store/useAppStore';
 import { useDataState } from '#hooks/app/useDataState';
-import type { HeldHome } from '../offline/useRowHomes';
+import type { HomeListing } from '#entities/home/domain/home';
 import { useHomesRead } from './useHomesRead';
 
-const NO_HOMES: readonly HeldHome[] = [];
+const NO_HOMES: readonly HomeListing[] = [];
 
 /**
  * The homes, read only once asked for: the "Move to Pantry" picker and the

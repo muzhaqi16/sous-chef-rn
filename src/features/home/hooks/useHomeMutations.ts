@@ -3,12 +3,9 @@
 import { t } from '#i18n';
 import { useCreateHome } from '#features/home/hooks/useCreateHome';
 import { useCreatePantry } from '#features/pantry/hooks/useCreatePantry';
-import { homeRows } from '#entities/home/homeRows.generated';
-import { heldReplica } from '#replica/heldReplica';
-import { rowDb } from '#replica/rowDb';
+import { heldDefaultPantryId, isOnlyHeldHome } from '#entities/home/homeData';
 import { alertService } from '#services/alertService';
 import { useHomeState, useHasUnverifiedEmail } from '#store/useAppStore';
-import { rowDefaultPantryId } from '../offline/useRowHomes';
 
 interface UseHomeMutationsOptions {
   setSelectedPantryId: (pantryId: string | null) => void;
@@ -95,15 +92,7 @@ export function useHomeMutations({
    * default on the server.
    */
   function adoptNewHome(homeId: string) {
-    const store = heldReplica();
-    if (!store) return;
-    const held = rowDb(store)
-      .select({ id: homeRows.id })
-      .from(homeRows)
-      .limit(2)
-      .all();
-    const [only] = held;
-    if (held.length !== 1 || only?.id !== homeId) return;
+    if (!isOnlyHeldHome(homeId)) return;
 
     setSelectedHomeId(homeId);
 
@@ -112,7 +101,7 @@ export function useHomeMutations({
     // at a pantry in a home `selectedHomeId` does not name, and every pantry
     // watcher fires across homes until `useCurrentPantry` reconciles a render
     // later.
-    const defaultPantry = rowDefaultPantryId(store, homeId);
+    const defaultPantry = heldDefaultPantryId(homeId);
     if (defaultPantry) setSelectedPantryId(defaultPantry);
   }
 

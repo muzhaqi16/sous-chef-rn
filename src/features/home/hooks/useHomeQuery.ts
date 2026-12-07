@@ -1,9 +1,9 @@
 /** Reads the user's homes and computes their stats. */
 
-import type { HeldHome } from '../offline/useRowHomes';
+import type { HomeListing } from '#entities/home/domain/home';
 import { useHomesRead } from './useHomesRead';
 
-const NO_HOMES: readonly HeldHome[] = [];
+const NO_HOMES: readonly HomeListing[] = [];
 
 export function useHomeQuery() {
   const { homes: held, loading, refetch } = useHomesRead();

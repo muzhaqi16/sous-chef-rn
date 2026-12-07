@@ -17,14 +17,11 @@ import {
   useSetSelectedPantryId,
 } from '#store/useAppStore';
 import { useStore } from '#store';
-import { heldReplica } from '#replica/heldReplica';
-import {
-  rowDefaultPantryId,
-  type HeldHome,
-} from '#features/home/offline/useRowHomes';
+import type { HomeListing } from '#entities/home/domain/home';
+import { heldDefaultPantryId } from '#entities/home/homeData';
 
 interface UseHomeSelectionOptions {
-  homes: readonly HeldHome[];
+  homes: readonly HomeListing[];
   remoteDefaultHomeId: string | null;
 }
 
@@ -63,10 +60,9 @@ export function useHomeSelection({
     // Best-effort, for the pantry hint only. A home created or joined moments
     // ago may not be held yet, so a miss means "not visible yet", never "does
     // not exist" — the server decides.
-    const store = heldReplica();
     const hintedPantryId =
       defaultPantryOf(homes.find(home => home.id === homeId))?.id ??
-      (store ? rowDefaultPantryId(store, homeId) : null);
+      heldDefaultPantryId(homeId);
 
     // Read at call time, not from the render closure: `createHome`'s
     // `onCompleted` calls this before React re-renders, so the closure still
@@ -99,7 +95,7 @@ export function useHomeSelection({
       // Queued, or a payload with no pantry: the home may have been written to
       // the device since, and readiness must not be declared on a home whose
       // pantry is still unresolved.
-      setSelectedPantryId(store ? rowDefaultPantryId(store, homeId) : null);
+      setSelectedPantryId(heldDefaultPantryId(homeId));
     }
 
     setIsHomeSelectionReady(true);

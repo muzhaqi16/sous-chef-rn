@@ -9,19 +9,15 @@ import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generat
 import { alertService } from '#services/alertService';
 import { errorService } from '#services/errorService';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import {
-  ErrorCode,
-  MembershipRole,
-  MembershipStatus,
-} from '#graphql/generated/schemaTypes';
-import type { HeldHome } from '#features/home/offline/useRowHomes';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import type { HomeListing } from '#entities/home/domain/home';
 import { useHomeSelection } from '../useHomeSelection';
 import { useDefaultHomeSyncStore } from '#features/home/store/useDefaultHomeSyncStore';
 
 jest.mock('#services/errorService');
 
 // The held home this hook consumes.
-type MockHomeNode = HeldHome;
+type MockHomeNode = HomeListing;
 
 /** `pantries` is a shorthand: each is written out as a held pantry row. */
 type MockHomeNodeOverrides = Partial<Omit<MockHomeNode, 'pantries'>> & {
@@ -38,31 +34,19 @@ const createMockHomeNode = (
   const id = rest.id ?? nextMockId();
   return {
     id,
-    version: 1,
     name: 'Test Home',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-    currency: null,
-    description: null,
-    dietaryNeeds: [],
-    isPublic: false,
-    maxMembers: null,
-    timezone: null,
     isDefault: false,
     myMembership: {
-      version: 1,
       id: nextMockId(),
       homeId: id,
       userId: 'user-1',
       user: {
-        __typename: 'User',
         id: 'user-1',
         displayName: null,
         profile: null,
       },
       displayName: null,
-      status: MembershipStatus.Active,
-      role: MembershipRole.Member,
+      role: 'MEMBER',
       canManageHome: true,
       canViewPantry: true,
       canEditPantry: true,
@@ -72,12 +56,10 @@ const createMockHomeNode = (
       sharesDietaryNeeds: false,
     },
     pantries: pantries.map(pantry => ({
-      version: 1,
       id: pantry.id,
       homeId: id,
       name: pantry.name ?? 'Test Pantry',
       isDefault: pantry.isDefault ?? false,
-      description: null,
     })),
     pantriesComplete: true,
     memberCount: 0,

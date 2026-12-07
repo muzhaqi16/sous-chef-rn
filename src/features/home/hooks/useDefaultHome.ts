@@ -11,11 +11,11 @@ import { useStore } from '#store';
 import { holdsSessionTokens } from '#store/slices/authSlice';
 import { defaultPantryOf } from '#domain/homePantries';
 import { logger } from '#utils/environment';
-import { heldReplica } from '#replica/heldReplica';
-import { rowPantryCheck, type HeldHome } from '../offline/useRowHomes';
+import type { HomeListing } from '#entities/home/domain/home';
+import { pantryInHome } from '#entities/home/homeData';
 import { useHomesRead } from './useHomesRead';
 
-const NO_HOMES: readonly HeldHome[] = [];
+const NO_HOMES: readonly HomeListing[] = [];
 
 /** The three answers a validation can have. `unknown` is not `invalid`. */
 type SelectionCheck = 'valid' | 'invalid' | 'unknown';
@@ -24,10 +24,7 @@ type SelectionCheck = 'valid' | 'invalid' | 'unknown';
 const checkPantryBelongsToHome = (
   homeId: string,
   pantryId: string,
-): SelectionCheck => {
-  const store = heldReplica();
-  return store ? rowPantryCheck(store, homeId, pantryId) : 'unknown';
-};
+): SelectionCheck => pantryInHome(homeId, pantryId);
 
 /**
  * Manages home selection, default home resolution, and pantry ID tracking.

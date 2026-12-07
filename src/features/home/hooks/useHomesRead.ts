@@ -1,6 +1,6 @@
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useUserId } from '#store/useAppStore';
-import { useRowHomes } from '../offline/useRowHomes';
+import { useHomeListings } from '#entities/home/homeData';
 import { useDefaultHomeId } from './useDefaultHomeId';
 
 /**
@@ -12,5 +12,5 @@ export function useHomesRead({ skip = false }: { skip?: boolean } = {}) {
   const userId = useUserId() ?? null;
   const defaultHomeId = useDefaultHomeId();
   const offline = useIsApiUnavailable();
-  return useRowHomes({ active: !skip, userId, defaultHomeId, offline });
+  return useHomeListings({ active: !skip, userId, defaultHomeId, offline });
 }

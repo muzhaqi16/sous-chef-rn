@@ -2,6 +2,10 @@ import { act, renderHook } from '@testing-library/react-native';
 import { aHome } from '#/test-utils/builders/home';
 import { seedDevice } from '#/test-utils/builders/seed';
 import {
+  heldDefaultPantryId,
+  isOnlyHeldHome,
+  pantryInHome,
+  useHomeListings,
   useHomeMember,
   useMembersOf,
   useMembershipOf,
@@ -115,5 +119,77 @@ describe('home data', () => {
     const { result } = renderHook(() => useRolesOf('user-2'));
 
     expect([...result.current]).toEqual([['home-3', 'MEMBER']]);
+  });
+});
+
+describe('home listings', () => {
+  const listings = (defaultHomeId: string | null = null) =>
+    renderHook(() =>
+      useHomeListings({
+        active: true,
+        userId: 'user-1',
+        defaultHomeId,
+        offline: false,
+      }),
+    );
+
+  it('answers nothing until every home the person reaches is held', () => {
+    seedDevice();
+    const { result } = listings('home-2');
+    expect(result.current).toMatchObject({ homes: undefined, loading: true });
+
+    act(() => {
+      seedDevice(
+        aHome({
+          id: 'home-1',
+          name: 'Flat',
+          pantries: ['pantry-1', 'pantry-2'],
+          members: [{ userId: 'user-2', name: 'Sam' }],
+        }),
+        aHome({ id: 'home-2', name: 'Cabin', role: 'MEMBER' }),
+      );
+    });
+
+    expect(result.current.loading).toBe(false);
+    expect(
+      result.current.homes?.map(home => ({
+        name: home.name,
+        isDefault: home.isDefault,
+        mine: [home.myMembership?.id, home.myMembership?.role],
+        pantries: home.pantries.map(pantry => pantry.id),
+        memberCount: home.memberCount,
+      })),
+    ).toEqual([
+      {
+        name: 'Flat',
+        isDefault: false,
+        mine: ['member-home-1', 'OWNER'],
+        pantries: ['pantry-1', 'pantry-2'],
+        memberCount: 2,
+      },
+      {
+        name: 'Cabin',
+        isDefault: true,
+        mine: ['member-home-2', 'MEMBER'],
+        pantries: [],
+        memberCount: 1,
+      },
+    ]);
+  });
+
+  it("reads a home's default pantry, and judges a pantry's home only once every pantry is held", () => {
+    seedDevice();
+    expect(pantryInHome('home-1', 'pantry-9')).toBe('unknown');
+
+    seedDevice(aHome({ id: 'home-1', pantries: ['pantry-1', 'pantry-2'] }));
+    expect(isOnlyHeldHome('home-1')).toBe(true);
+    seedDevice(aHome({ id: 'home-2', pantries: ['pantry-3'] }));
+
+    expect(isOnlyHeldHome('home-1')).toBe(false);
+    expect(heldDefaultPantryId('home-1')).toBe('pantry-1');
+    expect(heldDefaultPantryId('home-9')).toBeNull();
+    expect(pantryInHome('home-1', 'pantry-2')).toBe('valid');
+    expect(pantryInHome('home-2', 'pantry-2')).toBe('invalid');
+    expect(pantryInHome('home-1', 'pantry-9')).toBe('invalid');
   });
 });

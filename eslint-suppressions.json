@@ -1218,9 +1218,6 @@
   "src/features/home/hooks/useDefaultHome.ts": {
     "sous-chef/store-access": {
       "count": 4
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/home/hooks/useDefaultHomeId.ts": {
@@ -1248,30 +1245,9 @@
       "count": 1
     }
   },
-  "src/features/home/hooks/useHomeMutations.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 3
-    }
-  },
-  "src/features/home/hooks/useHomeQuery.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/home/hooks/useHomeSelection.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/home/hooks/useHomesRead.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/home/hooks/useJoinHomeByCode.ts": {
@@ -1279,11 +1255,6 @@
       "count": 1
     },
     "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/home/hooks/useLazyHomeData.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },

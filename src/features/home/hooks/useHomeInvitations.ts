@@ -9,7 +9,7 @@ import {
   ResolveShareLinkDocument,
 } from '#operations/home/home.generated';
 import { homeLink } from '#features/home/utils/shareLink';
-import type { HeldHome } from '../offline/useRowHomes';
+import type { HomeListing } from '#entities/home/domain/home';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { MembershipRole } from '#entities/home/domain/home';
 import { appliedPayload } from '#utils/errors/mutationPayload';
@@ -26,7 +26,7 @@ const addInviteToHomeCache = createAddToParentConnectionUpdater(
 );
 
 interface UseHomeInvitationsOptions {
-  homes: readonly HeldHome[];
+  homes: readonly HomeListing[];
   refetch: () => Promise<void>;
   setSelectedHomeId: (homeId: string) => void;
 }

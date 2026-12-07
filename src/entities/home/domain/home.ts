@@ -1,3 +1,5 @@
+import type { Pantry } from '#entities/pantryItem/domain/pantry';
+
 /** A household whose people share its pantries, lists and plans. */
 export interface Home {
   readonly id: string;
@@ -54,3 +56,16 @@ export interface HomeMember
 export type MembershipChanges = Partial<
   Pick<HomeMember, 'role' | MemberPermission>
 >;
+
+/** One of the person's homes, as their list of homes shows it. */
+export interface HomeListing extends Home {
+  /** The account's default home. */
+  readonly isDefault: boolean;
+  /** The viewer's own membership. */
+  readonly myMembership: HomeMember | null;
+  /** Its pantries the device holds, by name. */
+  readonly pantries: readonly Pantry[];
+  /** Every pantry the person reaches is held, so one missing is gone. */
+  readonly pantriesComplete: boolean;
+  readonly memberCount: number;
+}
