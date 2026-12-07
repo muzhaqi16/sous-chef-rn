@@ -81,18 +81,18 @@ export function useMyReports() {
     refetch,
   });
 
-  // The held row names a reported recipe; one the device removed names none.
+  // A reported recipe is named by its held row, else by the copy this query
+  // cached; one the device removed names none.
   const reported = connection.items.flatMap(node =>
     node.__typename === 'UserReportSubmission' && node.recipe
-      ? [node.recipe]
+      ? [node.recipe.id]
       : [],
   );
-  const summaries = useRecipeSummaries(reported.map(recipe => recipe.id));
+  const summaries = useRecipeSummaries(reported);
   const names = new Map(
-    reported.flatMap((recipe, at): [string, string][] => {
-      const summary = summaries[at];
-      if (summary?.gone) return [];
-      return [[recipe.id, summary?.recipe?.name ?? recipe.name]];
+    reported.flatMap((id, at): [string, string][] => {
+      const recipe = summaries[at]?.recipe;
+      return recipe ? [[id, recipe.name]] : [];
     }),
   );
 

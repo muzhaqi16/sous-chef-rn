@@ -22,9 +22,8 @@ query MyReviewSubmissions($first: Int!, $after: String) {
               displayName
             }
             recipe {
-              version
               id
-              name
+              ...useRecipeSummaries_recipe
             }
           }
           ... on ItemReportSubmission {
