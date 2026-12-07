@@ -1,4 +1,4 @@
-import { asc, desc } from 'drizzle-orm';
+import { asc, desc, eq } from 'drizzle-orm';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
@@ -16,6 +16,7 @@ import {
 import {
   MEAL_PLAN_ITEM_TABLE,
   MEAL_PLAN_TABLE,
+  mealPlanItemRows,
   mealPlanRows,
   type MealPlanItemRow,
   type MealPlanRow,
@@ -111,3 +112,22 @@ export function usePlannedMeals(planId: string | null): readonly PlannedMeal[] {
     NO_MAPPED_ROWS,
   ).values;
 }
+
+const homeHasPlannedMeal = (store: RowStore, homeId: string): boolean =>
+  !!rowDb(store)
+    .select({ id: mealPlanItemRows.id })
+    .from(mealPlanItemRows)
+    .innerJoin(mealPlanRows, eq(mealPlanRows.id, mealPlanItemRows.mealPlanId))
+    .where(eq(mealPlanRows.homeId, homeId))
+    .limit(1)
+    .get();
+
+/** Whether one of the home's plans holds a meal, live. */
+export const useHomeHasPlannedMeal = (homeId: string | null): boolean =>
+  useTableRead(
+    homeId ? heldReplica() : null,
+    [MEAL_PLAN_TABLE.name, MEAL_PLAN_ITEM_TABLE.name],
+    `planned-in:${homeId ?? ''}`,
+    open => (homeId ? homeHasPlannedMeal(open, homeId) : false),
+    false,
+  );

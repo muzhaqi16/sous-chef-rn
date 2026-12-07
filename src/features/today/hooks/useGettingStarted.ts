@@ -10,7 +10,7 @@ import { onTutorialEvent } from '#domain/tutorialEvents';
 import { Telemetry } from '#services/telemetry';
 import type { GuideItem } from '#domain/guides';
 import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
-import { useHomeHasPlannedMeal } from '#features/mealPlan/hooks/useHomeHasPlannedMeal';
+import { useHomeHasPlannedMeal } from '#entities/mealPlan/mealPlanData';
 import { GettingStartedDocument } from './useGettingStarted.generated';
 
 /** The first things worth doing, in the order the card lists them. */
