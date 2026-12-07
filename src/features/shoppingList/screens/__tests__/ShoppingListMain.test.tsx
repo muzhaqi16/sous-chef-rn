@@ -8,30 +8,24 @@ import {
   userEvent,
   within,
 } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { screenShows, withDeadline } from '#/test-utils/cacheWaits';
+import { withDeadline } from '#/test-utils/cacheWaits';
 import { controlNear } from '#/test-utils/controlNear';
 import { anAccount } from '#/test-utils/builders/account';
-import { reachRead, reachReads } from '#/test-utils/builders/feed';
+import { answerScope, reachRead, reachReads } from '#/test-utils/builders/feed';
+import { aHome } from '#/test-utils/builders/home';
+import type { LaidOut } from '#/test-utils/builders/layout';
 import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
-  homeShoppingList,
-  holdListsInReplica,
-  landLines,
-  landLists,
-  listLine,
-  ownShoppingList,
-  type ListLine,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+  aListLine,
+  aShoppingList,
+  noShoppingLists,
+  type ShoppingListLineSeed,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { isRecord } from '#utils/isRecord';
 import { alertService } from '#services/alertService';
 import { t } from '#i18n';
@@ -58,6 +52,7 @@ import {
   BulkRemoveItemsFromShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
+import { ListFeedSnapshotDocument } from '#features/shoppingList/offline/listFeed.generated';
 import { MovePurchasedItemsToPantryDocument } from '#features/shoppingList/hooks/useBatchMoveToPantry.generated';
 import { MoveToPantryPurchaseInfoDocument } from '#features/shoppingList/components/moveToPantry/MoveToPantryModal.generated';
 import {
@@ -81,25 +76,6 @@ jest.mock('@react-navigation/native', () => {
     useRoute: () => mockRoute,
   };
 });
-// Jest lays nothing out, so a measured target reports a fixed rect.
-jest.mock('#hooks/ui/useMeasuredRect', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    useMeasuredRect: (
-      onMeasure?: (rect: {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-      }) => void,
-    ) => {
-      useMountEffect(() => {
-        onMeasure?.({ x: 16, y: 60, width: 140, height: 28 });
-      }, [onMeasure]);
-      return { ref: { current: null }, measure: () => undefined };
-    },
-  };
-});
 
 // A skeleton's minimum time on screen is a clock, held by its own test: here
 // it goes as soon as the list has painted, not 280 ms later.
@@ -112,15 +88,21 @@ const mockNav = jest
   .useAppNavigation();
 
 const USER_ID = 'user-1';
-const member = {
-  id: USER_ID,
-  email: 'member@example.com',
-  emailVerified: true,
-  onBoarded: true,
+
+const FAMILY = { id: 'h1', name: 'Family' };
+const GROCERIES: ShoppingListSeed = {
+  id: 'list-1',
+  name: 'Groceries',
+  home: FAMILY,
+};
+const WEEKEND: ShoppingListSeed = {
+  id: 'list-2',
+  name: 'Weekend',
+  home: FAMILY,
 };
 
-const GROCERIES = homeShoppingList('list-1', 'Groceries');
-const WEEKEND = homeShoppingList('list-2', 'Weekend');
+/** Where the device lays out each view, so a tip measures its target. */
+const LAID_OUT: LaidOut = { x: 16, y: 120, width: 343, height: 44 };
 
 /** What the shell's tab bar reads from the screen. */
 const shell: {
@@ -171,19 +153,16 @@ const purchasedTab = () =>
     kitTestIDs.filterTab(shoppingListTestIDs.tabBarPrefix, 'purchased'),
   );
 
+let server = new EdgeServer();
+
 /**
- * A sheet asks for what only an open one reads: the add sheet its suggestions,
- * the move sheet the line's purchase.
+ * A sheet asks for what only an open one reads, which the server leaves
+ * unanswered: the add sheet its suggestions, the move sheet the line's purchase.
  */
-const addSheetOpened = () => log.requested(GetShoppingListSuggestionsDocument);
-const moveSheetOpened = () => log.requested(MoveToPantryPurchaseInfoDocument);
-
-/** The reads a move sheet makes on opening, left unanswered. */
-const moveSheetReads = () => [
-  recordMock(MoveToPantryPurchaseInfoDocument, { held: true }),
-];
-
-let log = operationLog();
+const addSheetOpened = () =>
+  server.requested(GetShoppingListSuggestionsDocument);
+const moveSheetOpened = () =>
+  server.requested(MoveToPantryPurchaseInfoDocument);
 
 /** Resolves when a tour shows the step, the signal its spotlight is up. */
 const stepViewed = (featureId: string) =>
@@ -200,21 +179,22 @@ const stepViewed = (featureId: string) =>
   );
 
 interface Visit {
-  lists?: ShoppingListNode[];
-  lines?: ListLine[];
+  lists?: readonly ShoppingListSeed[];
+  /** The first list's lines. */
+  lines?: readonly ShoppingListLineSeed[];
   /**
-   * The lists the device has read in full; it holds nothing yet of the rest
-   * of `lists`, which are in the person's reach. Every list by default.
+   * The lists the device has read in full; the feed is reading the rest of
+   * `lists`, which are in the person's reach. Every list by default.
    */
-  held?: string[];
-  /** The reach of the person's lists has not been read yet. */
+  held?: readonly string[];
+  /** The feed has read none of the lists yet, nor what the person reaches. */
   holdLists?: boolean;
-  /** Answers ahead of the ones every visit gets. */
-  answers?: ReturnType<typeof recordMock>[];
   /** The list the device last showed. */
   selected?: string | null;
   /** The viewer's role in the lists' home. */
   role?: MembershipRole;
+  storeMode?: boolean;
+  pricesOn?: boolean;
 }
 
 /** The list tab as HomeTabs mounts it, over the lists the device holds. */
@@ -224,45 +204,51 @@ async function openListTab({
   held = lists.map(({ id }) => id),
   holdLists = false,
   selected = lists[0]?.id ?? null,
-  answers = [],
   role = MembershipRole.Owner,
+  storeMode = false,
+  pricesOn = false,
 }: Visit = {}) {
   useStore.setState({ selectedShoppingListId: selected });
-  holdHomes([{ id: 'h1', name: 'Family', role, pantries: ['p1'] }]);
-  landLists(
-    lists.filter(({ id }) => held.includes(id)),
-    { reached: holdLists ? null : lists.map(({ id }) => id) },
-  );
   const [first] = lists;
-  if (first && held.includes(first.id)) landLines(first.id, lines);
-  const cache = makeCache();
-  const view = renderWithApollo(
+  const coming = lists.filter(({ id }) => !held.includes(id));
+  // The server holds the rest, and the feed's reads of them stay in flight.
+  for (const list of coming) answerScope(server, aShoppingList(list));
+  server.holds(ListFeedSnapshotDocument);
+  renderOnDevice(
     <TabBarActionsProvider>
       <TabBar />
       <ShoppingListMain />
     </TabBarActionsProvider>,
     {
-      cache,
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        // An open add sheet asks for suggestions; a test that needs them
-        // answers them ahead of this.
-        recordMock(GetShoppingListSuggestionsDocument, { held: true }).mock,
+      seed: [
+        anAccount({ id: USER_ID, pricesOn, settings: { storeMode } }),
+        aHome({ ...FAMILY, role, pantries: ['p1'] }),
+        ...(lists.length === 0 && !holdLists ? [noShoppingLists] : []),
+        ...lists
+          .filter(({ id }) => held.includes(id))
+          .map(list =>
+            aShoppingList({
+              ...list,
+              lines: list === first ? lines : [],
+              readInFull: !holdLists,
+            }),
+          ),
       ],
+      link: server.link,
+      layout: LAID_OUT,
+      feed: coming.length > 0,
     },
   );
-  await act(() => Promise.resolve());
-  return { ...view, cache };
+  // The feed has read the reach once it reads a list it does not hold.
+  if (coming.length > 0) await server.receives(ListFeedSnapshotDocument);
+  else await act(() => Promise.resolve());
 }
 
-const MILK = listLine('line-1', 'Milk');
-const EGGS = listLine('line-2', 'Eggs');
-const BREAD = listLine('line-3', 'Bread');
-const BOUGHT_OATS = listLine('line-9', 'Oats', { bought: true });
-const BOUGHT_RICE = listLine('line-10', 'Rice', { bought: true });
-
-holdListsInReplica();
+const MILK = aListLine({ id: 'line-1', name: 'Milk' });
+const EGGS = aListLine({ id: 'line-2', name: 'Eggs' });
+const BREAD = aListLine({ id: 'line-3', name: 'Bread' });
+const BOUGHT_OATS = aListLine({ id: 'line-9', name: 'Oats', bought: true });
+const BOUGHT_RICE = aListLine({ id: 'line-10', name: 'Rice', bought: true });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -270,9 +256,10 @@ beforeEach(() => {
   shell.addMenu = undefined;
   shell.menuOpen = undefined;
   shell.scan = undefined;
-  log = operationLog();
+  server = new EdgeServer()
+    .holds(GetShoppingListSuggestionsDocument)
+    .holds(MoveToPantryPurchaseInfoDocument);
   useStore.setState({
-    user: member,
     selectedShoppingListId: 'list-1',
     isOnline: true,
     apiReachable: true,
@@ -359,24 +346,24 @@ describe('a list', () => {
 
 describe('a line', () => {
   it('is ticked by its checkbox', async () => {
-    const tick = recordMock(UpdateShoppingListItemDocument, { held: true });
-    await openListTab({ lines: [MILK], answers: [tick] });
+    server.holds(UpdateShoppingListItemDocument);
+    await openListTab({ lines: [MILK] });
 
     fireEvent.press(
       screen.getByTestId(shoppingListTestIDs.itemCheckbox('line-1')),
     );
-    await log.requested(UpdateShoppingListItemDocument);
+    await server.requested(UpdateShoppingListItemDocument);
 
-    expect(tick.fired[0]).toMatchObject({
+    const [sent] = server.requestsFor(UpdateShoppingListItemDocument);
+    expect(sent).toMatchObject({
       input: { id: 'line-1', purchaseTracking: { isPurchased: true } },
     });
   });
 
   it('records what was bought from a long-press, ticking nothing first', async () => {
-    const purchase = recordMock(UpdateShoppingListItemDocument, { held: true });
+    server.holds(UpdateShoppingListItemDocument);
     await openListTab({
-      lines: [listLine('line-1', 'Milk', { quantity: 2 })],
-      answers: [purchase],
+      lines: [aListLine({ id: 'line-1', name: 'Milk', quantity: 2 })],
     });
 
     fireEvent(
@@ -395,9 +382,10 @@ describe('a line', () => {
         t('labels.save'),
       ),
     );
-    await log.requested(UpdateShoppingListItemDocument);
+    await server.requested(UpdateShoppingListItemDocument);
 
-    expect(purchase.fired[0]).toMatchObject({
+    const [sent] = server.requestsFor(UpdateShoppingListItemDocument);
+    expect(sent).toMatchObject({
       input: {
         id: 'line-1',
         purchaseTracking: { isPurchased: true, purchasedQuantity: 3 },
@@ -428,21 +416,20 @@ describe('a line', () => {
   });
 
   it('is removed from its swipe', async () => {
-    const removal = recordMock(RemoveItemFromShoppingListDocument, {
-      held: true,
-    });
-    await openListTab({ lines: [MILK], answers: [removal] });
+    server.holds(RemoveItemFromShoppingListDocument);
+    await openListTab({ lines: [MILK] });
 
     rowAction('line-1', 'delete');
-    await log.requested(RemoveItemFromShoppingListDocument);
+    await server.requested(RemoveItemFromShoppingListDocument);
 
-    expect(removal.fired[0]).toMatchObject({ input: { id: 'line-1' } });
+    const [sent] = server.requestsFor(RemoveItemFromShoppingListDocument);
+    expect(sent).toMatchObject({ input: { id: 'line-1' } });
   });
 });
 
 describe('the bought lines', () => {
   it('put a line away into a pantry', async () => {
-    await openListTab({ lines: [BOUGHT_OATS], answers: moveSheetReads() });
+    await openListTab({ lines: [BOUGHT_OATS] });
     fireEvent.press(purchasedTab());
 
     fireEvent.press(
@@ -455,7 +442,7 @@ describe('the bought lines', () => {
   // Only a list in a home has a pantry to move to.
   it.each([
     ['in a home', GROCERIES, true],
-    ['of the person’s own', ownShoppingList('list-1', 'Groceries'), false],
+    ['of the person’s own', { id: 'list-1', name: 'Groceries' }, false],
   ])('are moved all at once from a list %s', async (_, list, offered) => {
     await openListTab({ lists: [list], lines: [BOUGHT_OATS] });
 
@@ -511,13 +498,8 @@ describe('the tabs', () => {
   ] as const)(
     'clear the %s lines from their own tab once asked',
     async (shown, title, body, count, ids) => {
-      const removal = recordMock(BulkRemoveItemsFromShoppingListDocument, {
-        held: true,
-      });
-      await openListTab({
-        lines: [MILK, EGGS, BOUGHT_OATS],
-        answers: [removal],
-      });
+      server.holds(BulkRemoveItemsFromShoppingListDocument);
+      await openListTab({ lines: [MILK, EGGS, BOUGHT_OATS] });
       if (shown === 'bought') fireEvent.press(purchasedTab());
 
       fireEvent.press(screen.getByTestId(shoppingListTestIDs.clearAllButton));
@@ -527,9 +509,12 @@ describe('the tabs', () => {
         expect.any(Array),
       );
       await answerAlert(t('shoppingListTabs.clearAll'));
-      await log.requested(BulkRemoveItemsFromShoppingListDocument);
+      await server.requested(BulkRemoveItemsFromShoppingListDocument);
 
-      expect(removal.fired[0]).toMatchObject({ input: { ids } });
+      const [sent] = server.requestsFor(
+        BulkRemoveItemsFromShoppingListDocument,
+      );
+      expect(sent).toMatchObject({ input: { ids } });
     },
   );
 
@@ -544,7 +529,7 @@ describe('the tabs', () => {
 
   it('offer a guest no Clear', async () => {
     await openListTab({
-      lists: [homeShoppingList('list-1', 'Groceries')],
+      lists: [GROCERIES],
       lines: [MILK],
       role: MembershipRole.Guest,
     });
@@ -554,10 +539,8 @@ describe('the tabs', () => {
   });
 
   it('move every bought line to the pantry once asked, from the bought tab alone', async () => {
-    const move = recordMock(MovePurchasedItemsToPantryDocument, {
-      held: true,
-    });
-    await openListTab({ lines: [MILK, BOUGHT_OATS], answers: [move] });
+    server.holds(MovePurchasedItemsToPantryDocument);
+    await openListTab({ lines: [MILK, BOUGHT_OATS] });
     expect(moveAllButton()).not.toBeOnTheScreen();
 
     fireEvent.press(purchasedTab());
@@ -576,9 +559,10 @@ describe('the tabs', () => {
         ?.style,
     ).toBe('default');
     await answerAlert(t('shoppingListTabs.moveAll'));
-    await log.requested(MovePurchasedItemsToPantryDocument);
+    await server.requested(MovePurchasedItemsToPantryDocument);
 
-    expect(move.fired[0]).toMatchObject({
+    const [sent] = server.requestsFor(MovePurchasedItemsToPantryDocument);
+    expect(sent).toMatchObject({
       input: {
         shoppingListId: 'list-1',
         pantryItemHints: [
@@ -608,7 +592,6 @@ describe('an empty list', () => {
     screen.queryByText(t('shoppingListScreen.emptyTitle'));
 
   it('says so, and asks the feed again on a pull', async () => {
-    const server = new EdgeServer();
     renderOnDevice(
       <TabBarActionsProvider>
         <TabBar />
@@ -677,8 +660,7 @@ describe('the header', () => {
   });
 
   it('opens store mode and budget & prices on the list on screen', async () => {
-    useStore.setState({ storeMode: true, budgetAndPrices: true });
-    await openListTab();
+    await openListTab({ storeMode: true, pricesOn: true });
 
     fireEvent.press(screen.getByTestId(shoppingListTestIDs.storeModeButton));
     fireEvent.press(
@@ -726,53 +708,34 @@ describe('the + menu', () => {
   });
 
   it('searches the catalog for the list’s search, and clears it on an add', async () => {
-    const catalog = recordMock(AutocompleteItemsDocument, {
-      data: {
+    server
+      .answers(AutocompleteItemsDocument, {
         autocompleteItems: {
-          __typename: 'AutocompleteResult',
           suggestions: [
             { __typename: 'ItemSuggestion', id: 'item-milk', name: 'Milk' },
           ],
         },
-      },
-    });
-    const add = recordMock(AddItemToShoppingListDocument, {
-      data: {
+      })
+      .answers(AddItemToShoppingListDocument, {
         addItemsToShoppingList: {
-          __typename: 'AddItemsToShoppingListPayload',
           results: [{ success: true, item: { id: 'line-milk' } }],
         },
-      },
-    });
-    // The search the typing pauses for, left unanswered.
-    const meaning = recordMock(SearchItemsSemanticDocument, { held: true });
-    const { client } = await openListTab({
-      lines: [EGGS],
-      answers: [catalog, add, meaning],
-    });
+      })
+      // The search the typing pauses for, left unanswered.
+      .holds(SearchItemsSemanticDocument);
+    await openListTab({ lines: [EGGS] });
     const search = screen.getByTestId(shoppingListTestIDs.searchInput);
     await userEvent.setup().type(search, 'Mil');
 
     act(() => menuEntry('search')?.onPress());
     await addSheetOpened();
-    const matches = {
-      query: AutocompleteItemsDocument,
-      variables: { input: { query: 'Mil', limit: 10 } },
-    };
-    await act(() =>
-      screenShows(
-        client,
-        matches,
-        () => client.readQuery(matches)?.autocompleteItems.suggestions,
-        found => !!found?.length,
-      ),
-    );
+    await server.answered(AutocompleteItemsDocument);
     fireEvent.press(
       screen.getByLabelText(t('a11y.quickAdd', { name: 'Milk' })),
     );
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(catalog.fired).toContainEqual({
+    expect(server.requestsFor(AutocompleteItemsDocument)).toContainEqual({
       input: expect.objectContaining({ query: 'Mil' }),
     });
     expect(search.props.value).toBe('');
@@ -847,8 +810,11 @@ describe('with no lists', () => {
 // A list shown read-only would claim a refusal the server never sent.
 describe('while the list shown is not read yet', () => {
   it('shows a list it holds offline, never one it cannot read', async () => {
-    useStore.setState({ apiReachable: false });
     await openListTab({ lines: [MILK], held: ['list-2'] });
+
+    act(() => {
+      useStore.setState({ apiReachable: false });
+    });
 
     expect(useStore.getState().selectedShoppingListId).toBe('list-2');
     expect(screen.queryByLabelText('Milk')).not.toBeOnTheScreen();
@@ -885,15 +851,16 @@ describe('the first-shop guide and the tips', () => {
 
   it('checks off the first line from its check step', async () => {
     guideAt(FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick);
-    const tick = recordMock(UpdateShoppingListItemDocument, { held: true });
+    server.holds(UpdateShoppingListItemDocument);
     const viewed = stepViewed(FIRST_SHOP_STEP.check);
-    await openListTab({ lines: [MILK], answers: [tick] });
+    await openListTab({ lines: [MILK] });
     await viewed;
 
     fireEvent.press(screen.getByTestId(kitTestIDs.spotlightTarget));
-    await log.requested(UpdateShoppingListItemDocument);
+    await server.requested(UpdateShoppingListItemDocument);
 
-    expect(tick.fired[0]).toMatchObject({
+    const [sent] = server.requestsFor(UpdateShoppingListItemDocument);
+    expect(sent).toMatchObject({
       input: { id: 'line-1', purchaseTracking: { isPurchased: true } },
     });
   });
@@ -917,7 +884,7 @@ describe('the first-shop guide and the tips', () => {
   it('opens the move for the first bought line from its put-away step', async () => {
     guideAt(FIRST_SHOP_STEP.add, FIRST_SHOP_STEP.pick, FIRST_SHOP_STEP.check);
     const viewed = stepViewed(FIRST_SHOP_STEP.putAway);
-    await openListTab({ lines: [BOUGHT_OATS], answers: moveSheetReads() });
+    await openListTab({ lines: [BOUGHT_OATS] });
     await viewed;
 
     fireEvent.press(screen.getByTestId(kitTestIDs.spotlightTarget));
@@ -927,8 +894,8 @@ describe('the first-shop guide and the tips', () => {
 
   // Each tip is asked for, so the session's rationing of unasked ones, which
   // the sequence's own test holds, stays out of what this screen decides.
-  // The tip's overlay lets gestures through, so it draws only once Jest's
-  // missing layout has measured it: the step coming up is what is held here.
+  // The tip's overlay lets gestures through, so it draws only once its target
+  // is measured: the step coming up is what is held here.
   it('shows the swipe tip once the list holds three lines', async () => {
     tutorialSession.startGuide('list_swipe');
     const viewed = stepViewed('shopping_list_swipe');
