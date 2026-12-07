@@ -1,40 +1,27 @@
-import { useStore } from '#store';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useCurrentHome } from '../useCurrentHome';
-
-holdListsInReplica();
-
-beforeEach(() => {
-  useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'member@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    selectedHomeId: 'home-1',
-    isHomeSelectionReady: true,
-    isOnline: true,
-    apiReachable: true,
-  });
-});
 
 describe('useCurrentHome', () => {
   it('reads the selected home from the held homes', () => {
-    holdHomes([{ id: 'home-1', name: 'Test Home' }]);
-
-    const { result } = renderHookWithApollo(() => useCurrentHome());
+    const { result } = renderHookOnDevice(() => useCurrentHome(), {
+      seed: [
+        anAccount({ id: 'user-1' }),
+        aHome({ id: 'home-1', name: 'Test Home' }),
+      ],
+    });
 
     expect(result.current.currentHome?.name).toBe('Test Home');
     expect(result.current.homeCount).toBe(1);
   });
 
+  // A list the device never received is unknown, not empty.
   it('counts no homes until every home reached is held', () => {
-    const { result } = renderHookWithApollo(() => useCurrentHome());
+    const { result } = renderHookOnDevice(() => useCurrentHome(), {
+      seed: [anAccount({ id: 'user-1' })],
+    });
 
-    // A list the device never received is unknown, not empty.
     expect(result.current.homeCount).toBeNull();
   });
 });

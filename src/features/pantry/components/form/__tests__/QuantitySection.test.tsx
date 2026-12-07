@@ -1,77 +1,10 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { screen, userEvent } from '@testing-library/react-native';
 import { useForm } from 'react-hook-form';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { Text as SaveButton } from '#components/atoms/Text';
 import { QuantitySection } from '../QuantitySection';
 import type { PantryItemFormValues } from '../pantryItemFormConfig';
-import { drainTimers } from '#/test-utils/drainTimers';
-
-jest.mock('#components/atoms/FormInput', () => {
-  const { View, Text } = require('react-native');
-  return {
-    FormInput: ({ label, value }: { label: string; value?: string }) => (
-      <View testID={`form-input-${label}`}>
-        <Text>{label}</Text>
-        {value ? <Text>{value}</Text> : null}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#components/molecules/FractionInput', () => {
-  const { View, Text } = require('react-native');
-  return {
-    FractionInput: ({
-      label,
-      value,
-      error,
-      testID,
-    }: {
-      label: string;
-      value?: string;
-      error?: string;
-      testID?: string;
-    }) => (
-      <View testID={testID || 'fraction-input'}>
-        <Text>{label}</Text>
-        {value ? <Text>{value}</Text> : null}
-        {error ? <Text>{error}</Text> : null}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () => {
-  const { View, Text } = require('react-native');
-  return {
-    UnitAutocompleteField: ({
-      label,
-      value,
-      error,
-      testID,
-    }: {
-      label: string;
-      value?: string;
-      error?: string;
-      testID?: string;
-    }) => (
-      <View testID={testID || 'unit-autocomplete'}>
-        <Text>{label}</Text>
-        {value ? <Text>{value}</Text> : null}
-        {error ? <Text>{error}</Text> : null}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#components/atoms/FieldRow', () => {
-  const { View } = require('react-native');
-  return {
-    FieldRow: ({ children }: { children?: React.ReactNode }) => (
-      <View testID="field-row">{children}</View>
-    ),
-  };
-});
 
 function Wrapper(
   overrides: Partial<React.ComponentProps<typeof QuantitySection>>,
@@ -124,55 +57,25 @@ function Reporting() {
   );
 }
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
 describe('QuantitySection', () => {
-  // The `add` variant is gone with the form's unreachable add mode.
-  it('renders the section title', () => {
-    render(<Wrapper />);
+  it('asks for the amount, its unit and the low-stock settings', () => {
+    renderOnDevice(<Wrapper testID="qty-input" unitTestID="unit-picker" />);
+
     expect(screen.getByText('Quantity & Stock')).toBeTruthy();
-  });
-
-  it('renders the quantity label', () => {
-    render(<Wrapper />);
     expect(screen.getByText('Current Quantity')).toBeTruthy();
-  });
-
-  it('renders unit autocomplete field', () => {
-    render(<Wrapper />);
     expect(screen.getByText('Unit')).toBeTruthy();
-  });
-
-  it('renders low stock setting fields', () => {
-    render(<Wrapper />);
     expect(screen.getByText('Alert When Below')).toBeTruthy();
     expect(screen.getByText('Restock To')).toBeTruthy();
-  });
-
-  it('renders field rows', () => {
-    render(<Wrapper />);
-    expect(screen.getAllByTestId('field-row')).toHaveLength(2);
+    expect(screen.getByTestId('qty-input')).toBeTruthy();
+    expect(screen.getByTestId('unit-picker')).toBeTruthy();
   });
 
   it('shows an error a save reports on its field', async () => {
-    render(<Reporting />);
+    renderOnDevice(<Reporting />);
 
-    fireEvent.press(screen.getByText('save'));
+    await userEvent.setup().press(screen.getByText('save'));
 
-    await drainTimers();
     expect(screen.getByText('Already tracked in carton.')).toBeTruthy();
     expect(screen.getByText('Enter how much you have.')).toBeTruthy();
-  });
-
-  it('passes testID props through', () => {
-    render(<Wrapper testID="qty-input" unitTestID="unit-picker" />);
-    expect(screen.getByTestId('qty-input')).toBeTruthy();
-    expect(screen.getByTestId('unit-picker')).toBeTruthy();
   });
 });

@@ -1979,11 +1979,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/components/form/__tests__/QuantitySection.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/components/form/usePantryItemFormData.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -2015,11 +2010,6 @@
   "src/features/pantry/components/modals/AddToPantrySheet/__tests__/AddToPantrySheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 4
-    }
-  },
-  "src/features/pantry/components/modals/AddToPantrySheet/__tests__/StockSettingsPage.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/pantry/components/modals/RestockPantryItemModal.tsx": {
@@ -2063,11 +2053,6 @@
     },
     "sous-chef/presentation-imports": {
       "count": 1
-    }
-  },
-  "src/features/pantry/hooks/__tests__/useCurrentHome.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
     }
   },
   "src/features/pantry/hooks/__tests__/useCurrentPantry.test.ts": {
@@ -2135,11 +2120,6 @@
   "src/features/pantry/hooks/__tests__/usePantryRestock.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 5
-    }
-  },
-  "src/features/pantry/hooks/__tests__/useQuantityFeedback.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/pantry/hooks/__tests__/useRecipeSuggestionsForItem.test.ts": {
@@ -2337,11 +2317,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/screens/__tests__/registration.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 5
-    }
-  },
   "src/features/pantry/screens/__tests__/usePantryItemDetailData.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -2374,11 +2349,6 @@
   "src/features/pantry/ui/StockCheckSheet.tsx": {
     "sous-chef/no-version-outside-data": {
       "count": 2
-    }
-  },
-  "src/features/pantry/ui/__tests__/PackageContentsFields.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/pantry/ui/__tests__/StockCheckSheet.test.tsx": {

@@ -1,36 +1,46 @@
-import { renderHook } from '@testing-library/react-native';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import {
   eggsShared,
   pantryActionShared,
 } from '#/test-utils/pantryActionShared';
+import { ConvertQuantityDocument } from '#operations/item/conversions.generated';
 import { useQuantityFeedback } from '../useQuantityFeedback';
 import type { PantryActionSharedState } from '#features/pantry/types';
 
-/** What the API converts the typed amount to, in the net-weight unit. */
-let mockConvertedValue: number | null = null;
-jest.mock('../useConversionPreview', () => ({
-  useConversionPreview: () => ({
-    previewText: null,
-    previewLoading: false,
-    convertedValue: mockConvertedValue,
-    confidence: null,
-  }),
-}));
-
-afterEach(() => {
-  mockConvertedValue = null;
+const read = ({
+  remaining,
+  available,
+}: ReturnType<typeof useQuantityFeedback>) => ({
+  remaining: remaining && `${remaining.quantity} ${remaining.unit.symbol}`,
+  available: available && `${available.quantity} ${available.unit.symbol}`,
 });
 
 const feedback = (
   input: number | null,
   shared: ReturnType<typeof pantryActionShared>,
+) =>
+  read(
+    renderHookOnDevice(() => useQuantityFeedback(input, shared)).result.current,
+  );
+
+/** The feedback once the server has converted the amount to `converted`. */
+const convertedFeedback = async (
+  input: number,
+  shared: ReturnType<typeof pantryActionShared>,
+  converted: number,
 ) => {
-  const { result } = renderHook(() => useQuantityFeedback(input, shared));
-  const { remaining, available } = result.current;
-  return {
-    remaining: remaining && `${remaining.quantity} ${remaining.unit.symbol}`,
-    available: available && `${available.quantity} ${available.unit.symbol}`,
-  };
+  const server = new EdgeServer().answers(ConvertQuantityDocument, {
+    convertQuantity: { value: converted },
+  });
+  const { result } = renderHookOnDevice(
+    () => useQuantityFeedback(input, shared),
+    { link: server.link },
+  );
+  await server.answered(ConvertQuantityDocument);
+  return read(result.current);
 };
 
 describe('useQuantityFeedback', () => {
@@ -99,26 +109,22 @@ describe('useQuantityFeedback', () => {
         }),
       });
 
-    it('reads what a can leaves by the can, as the row will', () => {
-      mockConvertedValue = 200;
-
-      expect(
-        feedback(
-          1,
-          pack(ml => ml / PACK_ML),
-        ).remaining,
-      ).toBe('9 cans');
+    it('reads what a can leaves by the can, as the row will', async () => {
+      const shown = await convertedFeedback(
+        1,
+        pack(ml => ml / PACK_ML),
+        200,
+      );
+      expect(shown.remaining).toBe('9 cans');
     });
 
-    it('stays in the net-weight unit with no package size to count by', () => {
-      mockConvertedValue = 200;
-
-      expect(
-        feedback(
-          1,
-          pack(() => null),
-        ).remaining,
-      ).toBe('1800 mL');
+    it('stays in the net-weight unit with no package size to count by', async () => {
+      const shown = await convertedFeedback(
+        1,
+        pack(() => null),
+        200,
+      );
+      expect(shown.remaining).toBe('1800 mL');
     });
   });
 
