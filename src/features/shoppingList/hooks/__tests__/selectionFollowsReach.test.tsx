@@ -8,10 +8,13 @@ import {
 import { clientOver, KIND, listed } from '#/test-utils/feedServer';
 import {
   dropReplicaForSeeds,
+  HELD_CURSOR,
+  holdScopes,
   openReplicaForSeeds,
+  seedsLanded,
 } from '#/test-utils/listRowSeed';
 import { SyncPokeKind } from '#graphql/generated/schemaTypes';
-import { clearPositions, holdPosition } from '#replica/feedPositions';
+import { clearPositions } from '#replica/feedPositions';
 import { getDeviceId } from '#services/auth/deviceId';
 import { useStore } from '#store';
 import { useShoppingListSelection } from '../useShoppingListSelection';
@@ -51,12 +54,11 @@ beforeEach(() => {
       isDefault: false,
     },
   ]);
-  for (const id of ['list-1', 'list-2']) {
-    holdPosition(id, { kind: KIND, cursor: 'c', snapshotAt: 0 });
-  }
+  holdScopes(KIND, ['list-1', 'list-2']);
+  seedsLanded();
   reach = [
-    { id: 'list-1', cursor: 'c' },
-    { id: 'list-2', cursor: 'c' },
+    { id: 'list-1', cursor: HELD_CURSOR },
+    { id: 'list-2', cursor: HELD_CURSOR },
   ];
   mockClient = clientOver({ scopes: () => listed(reach) });
   engine = new FeedEngine();
@@ -79,7 +81,7 @@ it('falls back to the default list when the selected one is no longer shared', a
   );
   expect(result.current.currentListId).toBe('list-2');
 
-  reach = [{ id: 'list-1', cursor: 'c' }];
+  reach = [{ id: 'list-1', cursor: HELD_CURSOR }];
   await act(async () => {
     engine.receivePoke({
       __typename: 'SyncPoke',

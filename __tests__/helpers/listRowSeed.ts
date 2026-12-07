@@ -1,5 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
-import { clearPositions, holdPosition } from '#replica/feedPositions';
+import { clearPositions } from '#replica/feedPositions';
 import type { RowTable } from '#replica/rowTables';
 import type { ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
@@ -232,15 +232,17 @@ export function keptPositions(): KeptPosition[] {
 }
 
 /**
- * Holds each position the replica keeps, as a launch's open does, so what a
- * seed wrote reads as read. The open's step is private and runs only as the
- * replica opens, before a seed lands. A position a test holds itself stays:
- * the replica drop clears them all.
+ * Holds each position the replica keeps, through the step a launch's open
+ * runs, so what a seed wrote reads as read and a scope it keeps none for
+ * reads in full.
  */
 function holdKeptPositions(): void {
-  for (const { id, kind, cursor, snapshotAt } of keptPositions()) {
-    holdPosition(id, { kind, cursor, snapshotAt });
-  }
+  const store = handle().heldReplica();
+  if (!store) return;
+  const { REPLICA_SCOPES } = jest.requireActual<FeedRegistryModule>(
+    '#apollo/feed/feedRegistry',
+  );
+  replica().holdKeptPositions(store, REPLICA_SCOPES);
 }
 
 const pendingWritesModule = () =>

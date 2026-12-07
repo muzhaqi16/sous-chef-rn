@@ -134,9 +134,11 @@ export function resetReplica(): boolean {
 /**
  * A scope's position is kept with its rows, so the replica's replace those
  * read back from device storage for every kind it holds: a scope it keeps
- * none for reads in full.
+ * none for reads in full. Launch runs it as the replica opens; a seeded test
+ * device runs it again once its seeds have written their positions.
+ * @internal
  */
-function holdKeptPositions(
+export function holdKeptPositions(
   store: RowStore,
   scopes: readonly ReplicaScope[],
 ): void {
