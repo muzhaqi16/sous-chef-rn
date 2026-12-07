@@ -4,44 +4,31 @@ import React from 'react';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 
 import { fireEvent, screen, userEvent } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import {
-  landListSeed,
-  type MockPart,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  aPantry,
+  aPantryItem,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { toDateKey } from '#utils/dateUtils';
 import { EXPIRING_SOON_DAYS } from '#domain/expiry';
-import {
-  ErrorCode,
-  MembershipRole,
-  SyncScopeKind,
-} from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
-import { holdScopes } from '#/test-utils/listRowSeed';
-import {
-  homeShoppingList,
-  holdListsInReplica,
-  landLists,
-} from '#/test-utils/fixtures/shoppingListFixtures';
 import { pantryTestIDs } from '#features/pantry/testIDs';
 import {
   FilteredPantryItems,
   type FilteredPantryItemsMode,
 } from '../FilteredPantryItems';
 
-// The day stays fixed: the hook's midnight timer re-arms itself.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
 jest.mock('#hooks/navigation/useAppNavigation');
 // Navigation is the boundary: with no navigator, the screen is focused while
 // mounted.
@@ -58,26 +45,27 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-type Row = MockPart<PantryItemRow> & { __typename?: 'PantryItem' };
-
 const day = (offset: number) => {
   const date = new Date();
   date.setDate(date.getDate() + offset);
   return toDateKey(date);
 };
 
-/** A stocked, undated row; its catalog item's id is unlike its own. */
-const row = (id: string, itemName: string, state: Row = {}): Row => ({
-  __typename: 'PantryItem',
-  id,
-  pantryId: 'p1',
-  itemId: `catalog-${id}`,
-  itemName,
-  quantity: 1,
-  isLowStock: false,
-  expiresOn: null,
-  ...state,
-});
+/** A stocked, undated stack; its catalog item's id is unlike its own. */
+const row = (
+  id: string,
+  name: string,
+  state: Partial<PantryItemSeed> = {},
+): PantryItemSeed =>
+  aPantryItem({
+    id,
+    name,
+    item: { id: `catalog-${id}` },
+    quantity: 1,
+    isLowStock: false,
+    expiresOn: null,
+    ...state,
+  });
 
 const eggs = row('eggs', 'Eggs', { isLowStock: true });
 const rice = row('rice', 'Rice');
@@ -89,58 +77,47 @@ const emptyJam = row('jam', 'Jam', { quantity: 0, expiresOn: day(1) });
 
 const EVERY_ROW = [eggs, rice, soup, milk, yogurt, salmon, emptyJam];
 
-/** The pantry the feed has read in full, holding `rows`, in a home where the viewer holds `role`. */
-function holdPantry(rows: readonly Row[], role: MembershipRole) {
-  holdHomes([{ id: 'h1', name: 'Home', role, pantries: ['p1'] }]);
-  landListSeed(rows);
-  holdScopes(SyncScopeKind.Pantry, ['p1']);
-}
-
-const addLands = () =>
-  recordMock(AddItemToShoppingListDocument, {
-    data: {
-      addItemsToShoppingList: {
-        __typename: 'AddItemsToShoppingListPayload',
-        results: [{ index: 0, success: true, failure: null }],
-      },
+/** A server that adds to a list whatever it is sent. */
+const addsAll = () =>
+  new EdgeServer().answers(AddItemToShoppingListDocument, {
+    addItemsToShoppingList: {
+      __typename: 'AddItemsToShoppingListPayload',
+      results: [{ index: 0, success: true, failure: null }],
     },
   });
 
-let log = operationLog();
-
-holdListsInReplica();
+const FAMILY = { id: 'h1', name: 'Family' };
 
 interface Render {
   mode?: FilteredPantryItemsMode;
   /** The user's role in the home the lists belong to. */
-  role?: MembershipRole;
-  /** Answers that take precedence over the ones every visit gets. */
-  answers?: ReturnType<typeof recordMock>[];
+  role?: 'MEMBER' | 'GUEST';
+  server?: EdgeServer;
   /** The stacks the pantry holds. */
-  held?: readonly Row[];
+  held?: readonly PantryItemSeed[];
 }
 
-/** The screen as the pantry opens it, over homes the app has already read. */
+/** The screen as the pantry opens it, over the home, its pantry and its lists. */
 function renderScreen({
   mode,
-  role = MembershipRole.Member,
-  answers = [],
+  role = 'MEMBER',
+  server = addsAll(),
   held = EVERY_ROW,
 }: Render = {}) {
-  landLists([
-    homeShoppingList('list-1', 'Groceries'),
-    homeShoppingList('list-2', 'Weekend'),
-  ]);
-  const cache = makeCache();
-  holdPantry(held, role);
-  renderWithApollo(
+  renderOnDevice(
     <FilteredPantryItems route={{ params: mode ? { mode } : undefined }} />,
     {
-      cache,
-      links: [log.link],
-      operationMocks: [...answers.map(answer => answer.mock), addLands().mock],
+      seed: [
+        anAccount(),
+        aHome({ id: 'h1', name: 'Home', role, pantries: ['p1'] }),
+        aPantry({ id: 'p1', homeId: 'h1', items: held, selected: true }),
+        aShoppingList({ id: 'list-1', name: 'Groceries', home: FAMILY }),
+        aShoppingList({ id: 'list-2', name: 'Weekend', home: FAMILY }),
+      ],
+      link: server.link,
     },
   );
+  return server;
 }
 
 /** The screen over its held rows, which it reads as it mounts. */
@@ -161,17 +138,7 @@ const rowCarts = () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
   useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'member@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    selectedHomeId: 'h1',
-    selectedPantryId: 'p1',
-    isHomeSelectionReady: true,
     selectedShoppingListId: 'list-1',
     isOnline: true,
     apiReachable: true,
@@ -243,13 +210,12 @@ describe('the cart', () => {
   // `item: { itemId }` is resolved as a catalog item: the row's own id is
   // refused, for every user, every time.
   it('adds a row to the chosen list as its catalog item', async () => {
-    const add = addLands();
-    openScreen({ answers: [add] });
+    const server = openScreen();
 
     fireEvent.press(rowCarts()[0]!);
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(add.fired).toEqual([
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
       {
         input: {
           shoppingListId: 'list-1',
@@ -263,14 +229,13 @@ describe('the cart', () => {
 
   it('asks which list to add to when none is chosen', async () => {
     useStore.setState({ selectedShoppingListId: null });
-    const add = addLands();
-    openScreen({ answers: [add] });
+    const server = openScreen();
 
     fireEvent.press(rowCarts()[0]!);
     fireEvent.press(screen.getByText('Weekend'));
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(add.fired).toEqual([
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([
       {
         input: expect.objectContaining({ shoppingListId: 'list-2' }),
       },
@@ -278,22 +243,18 @@ describe('the cart', () => {
   });
 
   it('says so when the list refuses the add', async () => {
-    openScreen({
-      answers: [
-        recordMock(AddItemToShoppingListDocument, {
-          data: {
-            addItemsToShoppingList: {
-              __typename: 'ForbiddenError',
-              code: ErrorCode.Forbidden,
-              message: 'Not yours',
-            },
-          },
-        }),
-      ],
+    const server = openScreen({
+      server: new EdgeServer().answers(AddItemToShoppingListDocument, {
+        addItemsToShoppingList: {
+          __typename: 'ForbiddenError',
+          code: 'FORBIDDEN',
+          message: 'Not yours',
+        },
+      }),
     });
 
     fireEvent.press(rowCarts()[0]!);
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
     expect(alertService.alert).toHaveBeenCalledWith(
       t('labels.error'),
@@ -302,7 +263,7 @@ describe('the cart', () => {
   });
 
   it('is withheld from a guest of the chosen list', async () => {
-    openScreen({ role: MembershipRole.Guest });
+    openScreen({ role: 'GUEST' });
 
     expect(screen.queryByLabelText(addLabel())).not.toBeOnTheScreen();
   });
@@ -317,20 +278,21 @@ describe('the cart', () => {
 
   it('adds from the header every row the view shows, and no other', async () => {
     useStore.setState({ selectedShoppingListId: null });
-    const add = addLands();
-    openScreen({ mode: 'expiring', answers: [add] });
+    const server = openScreen({ mode: 'expiring' });
 
     fireEvent.press(headerCart());
     fireEvent.press(screen.getByText('Weekend'));
-    await log.landed(AddItemToShoppingListDocument, 3);
+    await server.answered(AddItemToShoppingListDocument, 3);
 
-    const added = add.fired.flatMap(vars =>
-      isRecord(vars.input) && Array.isArray(vars.input.items)
-        ? vars.input.items.map((item: unknown) =>
-            isRecord(item) && isRecord(item.item) ? item.item.itemId : null,
-          )
-        : [],
-    );
+    const added = server
+      .requestsFor(AddItemToShoppingListDocument)
+      .flatMap(vars =>
+        isRecord(vars.input) && Array.isArray(vars.input.items)
+          ? vars.input.items.map((item: unknown) =>
+              isRecord(item) && isRecord(item.item) ? item.item.itemId : null,
+            )
+          : [],
+      );
     expect(added).toEqual(['catalog-soup', 'catalog-milk', 'catalog-yogurt']);
   });
 

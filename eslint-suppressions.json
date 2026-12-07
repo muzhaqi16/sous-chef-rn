@@ -1436,14 +1436,6 @@
       "count": 5
     }
   },
-  "src/features/pantry/screens/__tests__/FilteredPantryItems.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/screens/__tests__/PantryItemDetail.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 10
