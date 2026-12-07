@@ -2,13 +2,12 @@
 import React from 'react';
 import { screen, userEvent } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
 import { CanDeleteAccountDocument } from '#operations/auth/user.generated';
-import { DeletionBlockerType } from '#graphql/generated/schemaTypes';
+import type { DeletionBlocker } from '#features/profile/domain/accountDeletion';
 import { DeleteAccountScreen } from '../DeleteAccountScreen';
 import type { BaseInputProps } from '#components/molecules/BaseInput/BaseInput';
 import type { LoadingProps } from '#components/molecules/Loading';
@@ -61,17 +60,18 @@ jest.mock('#components/molecules/Loading', () => {
   };
 });
 
-function canDeleteOk(): MockedResponse {
-  return recordMock(CanDeleteAccountDocument, {
-    data: {
-      canDeleteAccount: {
-        __typename: 'CanDeleteAccountResult',
-        canDelete: true,
-        blockers: [],
-      },
+/** A server that answers whether the account may go: blocked by `blockers`. */
+const deciding = (blockers: DeletionBlocker[]) =>
+  new EdgeServer().answers(CanDeleteAccountDocument, {
+    canDeleteAccount: {
+      __typename: 'CanDeleteAccountResult',
+      canDelete: blockers.length === 0,
+      blockers,
     },
-  }).mock;
-}
+  });
+
+const openOn = (server: EdgeServer) =>
+  renderOnDevice(<DeleteAccountScreen />, { link: server.link });
 
 // What the server's English says. The counts below are the same numbers, now
 // delivered as fields — so the copy can state them in the reader's language.
@@ -80,40 +80,22 @@ const HOME_SERVER_MESSAGE =
 const LIST_SERVER_MESSAGE =
   'You are the only owner of "Weekly" which has 2 active collaborator(s). Transfer ownership or remove collaborators first.';
 
-function canDeleteBlocked(): MockedResponse {
-  return recordMock(CanDeleteAccountDocument, {
-    data: {
-      canDeleteAccount: {
-        __typename: 'CanDeleteAccountResult',
-        canDelete: false,
-        blockers: [
-          {
-            __typename: 'DeletionBlocker',
-            type: DeletionBlockerType.HomeOwnership,
-            resourceId: 'home-1',
-            resourceName: 'My Home',
-            memberCount: 1,
-            collaboratorCount: null,
-          },
-          {
-            __typename: 'DeletionBlocker',
-            type: DeletionBlockerType.ShoppingList,
-            resourceId: 'list-1',
-            resourceName: 'Weekly',
-            memberCount: null,
-            collaboratorCount: 2,
-          },
-        ],
-      },
-    },
-  }).mock;
-}
-
-function canDeleteError(): MockedResponse {
-  return recordMock(CanDeleteAccountDocument, {
-    error: new Error('Network error'),
-  }).mock;
-}
+const HOME_AND_LIST: DeletionBlocker[] = [
+  {
+    type: 'HOME_OWNERSHIP',
+    resourceId: 'home-1',
+    resourceName: 'My Home',
+    memberCount: 1,
+    collaboratorCount: null,
+  },
+  {
+    type: 'SHOPPING_LIST',
+    resourceId: 'list-1',
+    resourceName: 'Weekly',
+    memberCount: null,
+    collaboratorCount: 2,
+  },
+];
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -129,26 +111,15 @@ describe('DeleteAccountScreen - delete form', () => {
   });
 
   async function renderForm() {
-    const utils = renderWithApollo(<DeleteAccountScreen />, {
-      operationMocks: [canDeleteOk()],
-    });
+    const utils = openOn(deciding([]));
     await drainTimers();
     expect(screen.getByText('Warning: This is permanent!')).toBeTruthy();
     return utils;
   }
 
-  it('renders the header with Delete Account title', async () => {
+  it('says what goes and asks for the word before deleting', async () => {
     await renderForm();
     expect(screen.getByText('Delete Account')).toBeTruthy();
-  });
-
-  it('renders the warning text', async () => {
-    await renderForm();
-    expect(screen.getByText('Warning: This is permanent!')).toBeTruthy();
-  });
-
-  it('renders what will be deleted section', async () => {
-    await renderForm();
     expect(screen.getByText('What will be deleted:')).toBeTruthy();
     expect(
       screen.getByText('Your profile and account information'),
@@ -157,20 +128,8 @@ describe('DeleteAccountScreen - delete form', () => {
       screen.getByText('All your pantry items and inventory'),
     ).toBeTruthy();
     expect(screen.getByText('Your shopping lists')).toBeTruthy();
-  });
-
-  it('renders confirmation input with placeholder', async () => {
-    await renderForm();
     expect(screen.getByPlaceholderText('Type DELETE')).toBeTruthy();
-  });
-
-  it('renders the delete button as disabled initially', async () => {
-    await renderForm();
     expect(screen.getByText('Delete My Account Forever')).toBeTruthy();
-  });
-
-  it('renders cancel button', async () => {
-    await renderForm();
     expect(screen.getByText('Cancel')).toBeTruthy();
   });
 
@@ -195,17 +154,7 @@ describe('DeleteAccountScreen - loading state', () => {
   });
 
   it('shows loading state when checking eligibility', () => {
-    const m = recordMock(CanDeleteAccountDocument, {
-      data: {
-        canDeleteAccount: {
-          __typename: 'CanDeleteAccountResult',
-          canDelete: true,
-          blockers: [],
-        },
-      },
-      held: true,
-    }).mock;
-    renderWithApollo(<DeleteAccountScreen />, { operationMocks: [m] });
+    openOn(deciding([]).holds(CanDeleteAccountDocument));
     expect(screen.getByText('Checking account status...')).toBeTruthy();
   });
 });
@@ -216,9 +165,12 @@ describe('DeleteAccountScreen - error state', () => {
   });
 
   it('shows error state on eligibility check failure', async () => {
-    renderWithApollo(<DeleteAccountScreen />, {
-      operationMocks: [canDeleteError()],
-    });
+    openOn(
+      new EdgeServer().fails(
+        CanDeleteAccountDocument,
+        new Error('Network error'),
+      ),
+    );
     await drainTimers();
     expect(screen.getByText('Unable to check account status')).toBeTruthy();
     expect(screen.queryByText('Network error')).toBeNull();
@@ -231,9 +183,12 @@ describe('DeleteAccountScreen - error state', () => {
   });
 
   it('shows retry button on error', async () => {
-    renderWithApollo(<DeleteAccountScreen />, {
-      operationMocks: [canDeleteError()],
-    });
+    openOn(
+      new EdgeServer().fails(
+        CanDeleteAccountDocument,
+        new Error('Network error'),
+      ),
+    );
     await drainTimers();
     expect(screen.getByText('Retry')).toBeTruthy();
   });
@@ -245,9 +200,7 @@ describe('DeleteAccountScreen - blocked state', () => {
   });
 
   it('shows blocked state with blocker information', async () => {
-    renderWithApollo(<DeleteAccountScreen />, {
-      operationMocks: [canDeleteBlocked()],
-    });
+    openOn(deciding(HOME_AND_LIST));
     await drainTimers();
     expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
     expect(screen.getByText('My Home')).toBeTruthy();
@@ -270,9 +223,7 @@ describe('DeleteAccountScreen - blocked state', () => {
   });
 
   it('renders no server message text', async () => {
-    renderWithApollo(<DeleteAccountScreen />, {
-      operationMocks: [canDeleteBlocked()],
-    });
+    openOn(deciding(HOME_AND_LIST));
     await drainTimers();
     expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
     expect(screen.queryByText(HOME_SERVER_MESSAGE)).toBeNull();
@@ -282,25 +233,17 @@ describe('DeleteAccountScreen - blocked state', () => {
 
   it('states the blocker without a number when the server sends no count', async () => {
     // A count-free wording, never "and it still has 0 other members".
-    const mock = recordMock(CanDeleteAccountDocument, {
-      data: {
-        canDeleteAccount: {
-          __typename: 'CanDeleteAccountResult',
-          canDelete: false,
-          blockers: [
-            {
-              __typename: 'DeletionBlocker',
-              type: DeletionBlockerType.HomeOwnership,
-              resourceId: 'home-1',
-              resourceName: 'My Home',
-              memberCount: null,
-              collaboratorCount: null,
-            },
-          ],
+    openOn(
+      deciding([
+        {
+          type: 'HOME_OWNERSHIP',
+          resourceId: 'home-1',
+          resourceName: 'My Home',
+          memberCount: null,
+          collaboratorCount: null,
         },
-      },
-    }).mock;
-    renderWithApollo(<DeleteAccountScreen />, { operationMocks: [mock] });
+      ]),
+    );
     await drainTimers();
     expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
     expect(
@@ -311,25 +254,17 @@ describe('DeleteAccountScreen - blocked state', () => {
   });
 
   it('gives an unclassified blocker its reason and no resolution steps', async () => {
-    const mock = recordMock(CanDeleteAccountDocument, {
-      data: {
-        canDeleteAccount: {
-          __typename: 'CanDeleteAccountResult',
-          canDelete: false,
-          blockers: [
-            {
-              __typename: 'DeletionBlocker',
-              type: DeletionBlockerType.Other,
-              resourceId: 'thing-1',
-              resourceName: 'Thing',
-              memberCount: null,
-              collaboratorCount: null,
-            },
-          ],
+    openOn(
+      deciding([
+        {
+          type: 'OTHER',
+          resourceId: 'thing-1',
+          resourceName: 'Thing',
+          memberCount: null,
+          collaboratorCount: null,
         },
-      },
-    }).mock;
-    renderWithApollo(<DeleteAccountScreen />, { operationMocks: [mock] });
+      ]),
+    );
     await drainTimers();
     expect(screen.getByText('Cannot Delete Account')).toBeTruthy();
     expect(
@@ -342,9 +277,7 @@ describe('DeleteAccountScreen - blocked state', () => {
   });
 
   it('shows Go Back button in blocked state', async () => {
-    renderWithApollo(<DeleteAccountScreen />, {
-      operationMocks: [canDeleteBlocked()],
-    });
+    openOn(deciding(HOME_AND_LIST));
     await drainTimers();
     expect(screen.getByText('Go Back')).toBeTruthy();
   });

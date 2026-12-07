@@ -2651,11 +2651,6 @@
       "count": 8
     }
   },
-  "src/features/profile/screens/DeleteAccountScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/profile/screens/ImageCropScreen.tsx": {
     "sous-chef/store-access": {
       "count": 2
@@ -2697,11 +2692,6 @@
   "src/features/profile/screens/__tests__/ChangesNotSavedScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 6
-    }
-  },
-  "src/features/profile/screens/__tests__/DeleteAccountScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
     }
   },
   "src/features/profile/screens/__tests__/DietaryProfileScreen.test.tsx": {

@@ -6,6 +6,7 @@ import {
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { useTranslation } from '#i18n';
 import { errorCopy } from '#services/errorService';
+import type { DeletionBlocker } from '#features/profile/domain/accountDeletion';
 
 /** Whether this account may be deleted, what blocks it, and the delete itself. */
 export function useDeleteAccount() {
@@ -33,7 +34,15 @@ export function useDeleteAccount() {
 
   return {
     canDelete: data?.canDeleteAccount.canDelete ?? false,
-    blockers: data?.canDeleteAccount.blockers ?? [],
+    blockers: (data?.canDeleteAccount.blockers ?? []).map(
+      (blocker): DeletionBlocker => ({
+        type: blocker.type,
+        resourceId: blocker.resourceId,
+        resourceName: blocker.resourceName,
+        memberCount: blocker.memberCount,
+        collaboratorCount: blocker.collaboratorCount,
+      }),
+    ),
     checkingEligibility,
     eligibilityErrorMessage: eligibilityError
       ? errorCopy(eligibilityError, t, t('account.deleteGenericError'))
