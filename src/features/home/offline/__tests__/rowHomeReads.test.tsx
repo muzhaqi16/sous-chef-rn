@@ -23,6 +23,7 @@ import {
   renderHookWithApollo,
 } from '#/test-utils/apolloMockProvider';
 import { drainTimers } from '#/test-utils/drainTimers';
+import { HOME_DEFAULTS } from '#entities/home/homeRows.generated';
 import { useHomeCard } from '../../components/useHomeCard';
 import { useHomeDietaryNeedsRead } from '../../hooks/useHomeDietaryNeedsRead';
 import { HomeInviteSurfaceDocument } from '../../components/useHomeInviteSurface.generated';
@@ -143,6 +144,7 @@ beforeEach(() => {
       {
         table: 'home',
         row: {
+          ...HOME_DEFAULTS.fields,
           __typename: 'Home',
           id: HOME,
           version: 1,

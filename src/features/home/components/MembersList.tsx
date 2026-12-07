@@ -16,15 +16,9 @@ import {
 } from '#utils/formatters/memberFormatters';
 import { Text } from '#components/atoms/Text';
 import { IconButton } from '#components/atoms/IconButton';
-import type { MembershipRole } from '#graphql/generated/schemaTypes';
-import type { HomeInviteSurfaceQuery } from './useHomeInviteSurface.generated';
+import type { HomeInvite, MembershipRole } from '#entities/home/domain/home';
 
-type ListInvite = Pick<
-  NonNullable<
-    HomeInviteSurfaceQuery['home']
-  >['invitesConnection']['edges'][number]['node'],
-  '__typename' | 'id' | 'email' | 'recipientName' | 'status'
->;
+type ListInvite = Pick<HomeInvite, 'id' | 'email' | 'recipientName' | 'status'>;
 
 const InviteChip: React.FC<{ invite: ListInvite }> = ({ invite }) => {
   const { t } = useTranslation();

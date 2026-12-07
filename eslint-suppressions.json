@@ -799,47 +799,6 @@
       "count": 1
     }
   },
-  "src/features/home/components/HomeInviteCard.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 4
-    }
-  },
-  "src/features/home/components/HomeMembersSection.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 2
-    }
-  },
-  "src/features/home/components/MembersList.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 2
-    }
-  },
-  "src/features/home/components/__tests__/HomeInviteCard.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
-  "src/features/home/components/inviteStatusTone.ts": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/home/components/useHomeCard.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/home/components/useHomeInviteSurface.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/home/hooks/__tests__/useCreateHome.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 7
@@ -895,11 +854,6 @@
       "count": 2
     }
   },
-  "src/features/home/screens/HomeDetailScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/home/screens/JoinHomeByCodeScreen.tsx": {
     "sous-chef/store-access": {
       "count": 3
@@ -928,31 +882,13 @@
       "count": 3
     }
   },
-  "src/features/home/screens/homeDetailOfRows.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    },
-    "sous-chef/presentation-imports": {
-      "count": 2
-    }
-  },
   "src/features/home/screens/useHomeDetailManagement.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/home/screens/useHomeDetailRead.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },
   "src/features/home/screens/useResolveShareLink.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/home/utils/inviteFormatters.ts": {
-    "sous-chef/support-imports": {
       "count": 1
     }
   },

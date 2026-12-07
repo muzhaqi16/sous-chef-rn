@@ -92,3 +92,38 @@ export interface HomeListing extends Home {
   readonly pantriesComplete: boolean;
   readonly memberCount: number;
 }
+
+/** Where an invitation stands; only a pending one can still be withdrawn. */
+export type InviteStatus =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'DECLINED'
+  | 'EXPIRED'
+  | 'REVOKED'
+  | 'USED';
+
+/** An invitation to join a home. */
+export interface HomeInvite {
+  readonly id: string;
+  readonly email: string;
+  readonly recipientName: string | null;
+  readonly status: InviteStatus;
+  /** Who sent it: they may withdraw it without managing the home. */
+  readonly inviterId: string | null;
+}
+
+/** What a home's settings read online: its join code and link, and its invites. */
+export interface HomeInviteSurface {
+  readonly allowJoinCode: boolean;
+  readonly joinCode: string | null;
+  /** The link to share; null until the server mints one. */
+  readonly joinLink: string | null;
+  readonly invites: readonly HomeInvite[];
+}
+
+/** A home's settings: the home, its people, and what is read online of it. */
+export interface HomeDetail extends Home, HomeInviteSurface {
+  /** The viewer's own membership. */
+  readonly myMembership: HomeMember | null;
+  readonly members: readonly HomeMember[];
+}

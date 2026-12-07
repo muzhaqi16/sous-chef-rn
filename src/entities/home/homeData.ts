@@ -1,5 +1,6 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { readInRow } from '#apollo/feed/readInRow';
 import type { Pantry } from '#entities/pantryItem/domain/pantry';
 import {
@@ -9,7 +10,7 @@ import {
 } from '#entities/pantryItem/pantryRows.generated';
 import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { heldReplica } from '#replica/heldReplica';
-import { holdsKind, REACH_TABLE } from '#replica/localReplica';
+import { holdsKind, REACH_TABLE, reachOf } from '#replica/localReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
@@ -318,4 +319,52 @@ export function isOnlyHeldHome(homeId: string): boolean {
     .all();
   const [only] = held;
   return held.length === 1 && only?.id === homeId;
+}
+
+const NO_PANTRIES: MappedRows<Pantry> = NO_MAPPED_ROWS;
+
+/** A home's pantries the device holds, live, by name. */
+export function usePantriesOf(homeId: string | null): readonly Pantry[] {
+  return useTableRead<MappedRows<Pantry>>(
+    homeId ? heldReplica() : null,
+    PANTRY_TABLE.name,
+    `pantries-of:${homeId ?? ''}`,
+    (store, previous) =>
+      homeId
+        ? mapRows(
+            rowDb(store)
+              .select()
+              .from(pantryRows)
+              .where(eq(pantryRows.homeId, homeId))
+              .orderBy(asc(pantryRows.name), asc(pantryRows.id))
+              .all(),
+            previous,
+            toPantry,
+          )
+        : NO_PANTRIES,
+    NO_PANTRIES,
+  ).values;
+}
+
+/**
+ * Whether `homeId` is gone: the homes the person reaches are read and leave
+ * it out, and no create of it waits to be sent.
+ */
+export function useHomeGone(homeId: string | null): boolean {
+  const store = heldReplica();
+  const held = useRow(HOME_TABLE, homeId);
+  const reach = useTableRead(
+    store,
+    REACH_TABLE,
+    'home-reach',
+    open => reachOf(open, HOME_KIND),
+    null,
+  );
+  return (
+    !!homeId &&
+    !held &&
+    reach !== null &&
+    !reach.has(homeId) &&
+    !queueStore.holdsCreateFor(homeId)
+  );
 }

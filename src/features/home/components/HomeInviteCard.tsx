@@ -1,8 +1,6 @@
 import React from 'react';
 import { IconButton } from '#components/atoms/IconButton';
 import { View } from 'react-native';
-import { useFragment } from '@apollo/client/react';
-import type { FragmentType } from '@apollo/client/masking';
 import { StyleSheet } from 'react-native-unistyles';
 import {
   formatInviteStatus,
@@ -11,12 +9,11 @@ import {
 } from '#features/home/utils/inviteFormatters';
 import { INVITE_STATUS_TONE } from './inviteStatusTone';
 import { Text, type TextTone } from '#components/atoms/Text';
-import { InviteStatus } from '#graphql/generated/schemaTypes';
-import { HomeInviteCard_InviteFragmentDoc } from './HomeInviteCard.generated';
+import type { HomeInvite } from '#entities/home/domain/home';
 import { useTranslation } from '#i18n';
 
 interface HomeInviteCardProps {
-  inviteRef: FragmentType<typeof HomeInviteCard_InviteFragmentDoc>;
+  invite: HomeInvite;
   displayName: string;
   canRevoke?: boolean;
   onRevoke: () => void;
@@ -51,25 +48,13 @@ const InviteStatusBadge: React.FC<{
   );
 };
 
-/**
- * Subscribes to its own HomeInvite cache entry via `useFragment`, so a status
- * change (a revoke, say) re-renders this card alone.
- */
 export const HomeInviteCard: React.FC<HomeInviteCardProps> = ({
-  inviteRef,
+  invite,
   displayName,
   canRevoke,
   onRevoke,
 }) => {
   const { t } = useTranslation();
-  const { data: invite, complete } = useFragment({
-    fragment: HomeInviteCard_InviteFragmentDoc,
-    fragmentName: 'HomeInviteCard_invite',
-    from: inviteRef,
-  });
-
-  if (!complete) return null;
-
   const statusKey = getInviteStatusKey(invite.status);
   const statusText = formatInviteStatus(invite.status, t);
 
@@ -90,7 +75,7 @@ export const HomeInviteCard: React.FC<HomeInviteCardProps> = ({
         >
           {statusText}
         </InviteStatusBadge>
-        {!!canRevoke && invite.status === InviteStatus.Pending && (
+        {!!canRevoke && invite.status === 'PENDING' && (
           <IconButton
             name="close"
             size="sm"

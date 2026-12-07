@@ -33,7 +33,6 @@ import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
 import { buildJoinHomeUrl } from '#utils/deepLinkUrls';
 import { shareUrl } from '#native/share';
 import { trackInviteShared } from '#services/telemetry/growthEvents';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
 import { canManageHome } from '#features/home/utils/homePermissions';
 import { homeTestIDs } from '#features/home/testIDs';
 import { fieldError, homeNameRule } from '#utils/validation/common';
@@ -105,7 +104,7 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
   const handleShareJoinLink = () => {
     if (home?.joinCode) {
       // Prefer the server-built link; fall back to the client builder.
-      const url = home.joinLink?.universal ?? buildJoinHomeUrl(home.joinCode);
+      const url = home.joinLink ?? buildJoinHomeUrl(home.joinCode);
       void shareUrl(url, t('homeDetail.shareLinkMessage')).then(shared => {
         if (shared) trackInviteShared('home', 'link');
       });
@@ -156,7 +155,7 @@ const HomeDetailScreenContent: React.FC<StaticScreenProps<RouteParams>> = ({
   };
 
   const currentUserMembership = home?.myMembership;
-  const isOwner = currentUserMembership?.role === MembershipRole.Owner;
+  const isOwner = currentUserMembership?.role === 'OWNER';
   const canManage = canManageHome(currentUserMembership);
 
   const handleLeaveHome = async () => {

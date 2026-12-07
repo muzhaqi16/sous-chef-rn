@@ -6,8 +6,9 @@ import { Icon } from '#components/atoms/Icon';
 import { HomeMemberCard } from './HomeMemberCard';
 import { HomeInviteCard } from './HomeInviteCard';
 import { Text } from '#components/atoms/Text';
-import { InviteStatus } from '#graphql/generated/schemaTypes';
 import type {
+  HomeInvite,
+  HomeMember,
   MemberPermission,
   MembershipRole,
 } from '#entities/home/domain/home';
@@ -15,27 +16,22 @@ import {
   canManageHome,
   type HomeViewer,
 } from '#features/home/utils/homePermissions';
-import type { HomeMembershipRow } from '#entities/home/homeRows.generated';
-import type { HomeDetailInvite } from '#features/home/screens/homeDetailOfRows';
 import { RowGroup } from '#components/atoms/RowGroup';
 
-type MemberNode = HomeMembershipRow;
-type InviteNode = HomeDetailInvite;
-
 interface HomeMembersSectionProps {
-  members: ReadonlyArray<MemberNode>;
-  invites: ReadonlyArray<InviteNode>;
+  members: readonly HomeMember[];
+  invites: readonly HomeInvite[];
   /** The current user's own membership: decides which actions render. */
   viewer: HomeViewer | null;
   /** The current user's id: whoever sent an invite may withdraw it. */
   viewerUserId: string | undefined;
   /** Resolve a member's label (display name + isCurrentUser flag). The screen
    *  owns the user-store dependency so this component stays presentational. */
-  resolveMemberLabel: (member: MemberNode) => {
+  resolveMemberLabel: (member: HomeMember) => {
     isCurrentUser: boolean;
     displayName: string;
   };
-  resolveInviteLabel: (invite: InviteNode) => string;
+  resolveInviteLabel: (invite: HomeInvite) => string;
   onChangeRole: (membershipId: string, role: MembershipRole) => void;
   onRemove: (membershipId: string, name: string) => void;
   onTransferOwnership: (memberUserId: string, name: string) => void;
@@ -49,12 +45,7 @@ interface HomeMembersSectionProps {
   onRevokeInvite: (inviteId: string, email: string) => void;
 }
 
-/**
- * HomeMembersSection - Members + pending invites for HomeDetailScreen.
- *
- * Each row passes its node down as a fragment ref; the row component runs its
- * own `useFragment` so cells refresh independently when their entity changes.
- */
+/** HomeMembersSection - Members + pending invites for HomeDetailScreen. */
 export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
   members,
   invites,
@@ -70,9 +61,7 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
   onRevokeInvite,
 }) => {
   const { t } = useTranslation();
-  const pendingInvites = invites.filter(
-    inv => inv.status !== InviteStatus.Accepted,
-  );
+  const pendingInvites = invites.filter(inv => inv.status !== 'ACCEPTED');
 
   return (
     <View>
@@ -124,11 +113,11 @@ export const HomeMembersSection: React.FC<HomeMembersSectionProps> = ({
           {pendingInvites.map(invite => (
             <HomeInviteCard
               key={invite.id}
-              inviteRef={invite}
+              invite={invite}
               displayName={resolveInviteLabel(invite)}
               canRevoke={
                 canManageHome(viewer) ||
-                (!!viewerUserId && invite.inviter?.id === viewerUserId)
+                (!!viewerUserId && invite.inviterId === viewerUserId)
               }
               onRevoke={() => onRevokeInvite(invite.id, invite.email)}
             />

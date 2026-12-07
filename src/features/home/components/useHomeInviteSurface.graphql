@@ -21,7 +21,6 @@ query HomeInviteSurface($homeId: ID!) {
           inviter {
             id
           }
-          ...HomeInviteCard_invite
         }
       }
       totalCount
