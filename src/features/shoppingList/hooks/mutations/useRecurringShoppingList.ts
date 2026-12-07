@@ -8,7 +8,7 @@
 import { useTranslation } from '#i18n';
 import { nextRecurringList } from '#features/shoppingList/utils/nextRecurringList';
 import { useCopyShoppingList } from './useCopyShoppingList';
-import type { RecurringPattern } from '#graphql/generated/schemaTypes';
+import type { RepeatPattern } from '#entities/shoppingList/domain/shoppingList';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { formatMonthDayYear } from '#utils/formatters/date';
 import { toastService } from '#services/toastService';
@@ -17,7 +17,6 @@ import {
   createRecurringShoppingListWrite,
 } from '#features/shoppingList/offline/localWrites';
 import { readListRow } from '#features/shoppingList/offline/readListRow';
-import type { ShoppingListRow } from '#entities/shoppingList/listRows.generated';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 export function useRecurringShoppingList() {
@@ -37,7 +36,7 @@ export function useRecurringShoppingList() {
 
   const setRecurring = async (
     id: string,
-    pattern: RecurringPattern,
+    pattern: RepeatPattern,
     interval: number,
   ): Promise<boolean> => {
     const settled = await setup.send(
@@ -121,7 +120,10 @@ export function useRecurringShoppingList() {
    */
   async function advancePointer(
     id: string,
-    recurrence: Pick<ShoppingListRow, 'recurringPattern' | 'recurringInterval'>,
+    recurrence: {
+      recurringPattern: RepeatPattern | null;
+      recurringInterval: number | null;
+    },
     nextRecurringDate: string,
   ) {
     const { recurringPattern, recurringInterval } = recurrence;

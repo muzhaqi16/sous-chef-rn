@@ -6,3 +6,11 @@ export interface ShoppingList {
   /** Whether recording a line asks what it cost. */
   readonly tracksPrices: boolean;
 }
+
+/** How often a list repeats, as the server names it. */
+export type RepeatPattern =
+  | 'BIWEEKLY'
+  | 'CUSTOM'
+  | 'DAILY'
+  | 'MONTHLY'
+  | 'WEEKLY';

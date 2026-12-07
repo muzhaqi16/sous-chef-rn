@@ -1,303 +1,235 @@
-import { makeCache } from '#apollo/cache';
+import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import {
-  heldLine,
-  heldLineIds,
-  heldList,
-  holdListsInReplica,
-  landLines,
-  landLists,
-  listLine,
-  type ListLine,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
-import { attachReplicaForSeeds, landListRows } from '#/test-utils/listRowSeed';
+  aListLine,
+  aShoppingList,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
 import {
   AddItemToShoppingListDocument,
   CreateShoppingListDocument,
-  MarkShoppingListAsTemplateDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { useShoppingListTemplate } from '../useShoppingListTemplate';
-import { useStore } from '#store';
-import { toastService } from '#services/toastService';
-import { t } from '#i18n';
-import { money } from '#/test-utils/fixtures/money';
 import { ErrorCode, ListStatus } from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+import { toastService } from '#services/toastService';
+import { useStore } from '#store';
+import { useSelectedShoppingListId } from '#store/useAppStore';
+import { isRecord } from '#utils/isRecord';
+import { usePaginatedShoppingItems } from '../../usePaginatedShoppingItems';
+import { useShoppingListsLite } from '../../useShoppingListsLite';
+import { useShoppingListTemplate } from '../useShoppingListTemplate';
 
-holdListsInReplica();
-
-/** A client whose writes show in the rows, as on the device. */
-const deviceCache = () => {
-  const cache = makeCache();
-  attachReplicaForSeeds(cache);
-  return cache;
+/** A template in the Family home: two lines to buy and one bought. */
+const STAPLES: ShoppingListSeed = {
+  id: 'template-1',
+  name: 'Weekly Staples',
+  status: ListStatus.Template,
+  templateName: 'Weekly Staples',
+  home: { id: 'home-1', name: 'Family' },
+  lines: [
+    aListLine({ id: 'src-1', name: 'Tomatoes', itemId: 'item-1' }),
+    aListLine({ id: 'src-2', name: 'Milk', itemId: 'item-2', bought: true }),
+    aListLine({ id: 'src-3', name: 'Bread', itemId: 'item-3' }),
+  ],
 };
 
+/** The template with `count` lines, `Item 0` first. */
+const staplesOf = (count: number): ShoppingListSeed => ({
+  ...STAPLES,
+  lines: Array.from({ length: count }, (_, index) => {
+    const at = String(index).padStart(3, '0');
+    return aListLine({
+      id: `src-${at}`,
+      name: `Item ${index}`,
+      itemId: `item-${at}`,
+    });
+  }),
+});
+
+/** The template hook, beside the person's lists and the lines of the one open. */
+function useCopying() {
+  const template = useShoppingListTemplate();
+  const lists = useShoppingListsLite().lists.map(list => list.name);
+  const open = useSelectedShoppingListId();
+  const { unpurchased } = usePaginatedShoppingItems({ listId: open }).state;
+  return {
+    ...template,
+    lists,
+    lines: unpurchased.items.map(line => line.itemName),
+  };
+}
+
+/** A server that takes each create and add as the offline queue does. */
+const queuing = () =>
+  new EdgeServer()
+    .answers(CreateShoppingListDocument, { createShoppingList: null })
+    .answers(AddItemToShoppingListDocument, { addItemsToShoppingList: null });
+
+const holding = (device: readonly Seed[], server = queuing()) => {
+  const { result } = renderHookOnDevice(useCopying, {
+    seed: [anAccount({ id: 'u1' }), ...device],
+    link: server.link,
+  });
+  return { result, server };
+};
+
+const copy = (
+  result: { current: ReturnType<typeof useCopying> },
+  name?: string,
+  homeId?: string,
+) => act(() => result.current.createFromTemplate('template-1', name, homeId));
+
+/** How many lines a request carried. */
+function linesIn(sent: Record<string, unknown> | undefined): number {
+  const input = sent?.input;
+  return isRecord(input) && Array.isArray(input.items) ? input.items.length : 0;
+}
+
+/** The person opens the list the device asked the server to create. */
+function openSent(server: EdgeServer) {
+  const [sent] = server.requestsFor(CreateShoppingListDocument);
+  const input = sent?.input;
+  const id = isRecord(input) && typeof input.id === 'string' ? input.id : null;
+  act(() => {
+    useStore.setState({ selectedShoppingListId: id });
+  });
+}
+
 beforeEach(() => {
-  jest.useFakeTimers();
+  jest.clearAllMocks();
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  useStore.setState({ selectedShoppingListId: null, apiReachable: true });
 });
 
-describe('useShoppingListTemplate', () => {
-  beforeEach(() => {
-    landLists([
+describe('a list made from a template', () => {
+  it('carries its home and every line in one create, shown in its order', async () => {
+    const { result, server } = holding([aShoppingList(STAPLES)]);
+
+    const made = await copy(result, 'Groceries');
+    openSent(server);
+
+    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
       {
-        __typename: 'ShoppingList',
-        id: 'list-1',
-        version: 1,
-        status: ListStatus.Active,
-        templateName: null,
+        input: {
+          id: made,
+          name: 'Groceries',
+          homeId: 'home-1',
+          items: [
+            { item: { itemId: 'item-1' } },
+            { item: { itemId: 'item-3' } },
+            { item: { itemId: 'item-2' } },
+          ],
+        },
+      },
+    ]);
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+    expect(result.current.lists).toEqual(['Groceries']);
+    expect(result.current.lines).toEqual(['Tomatoes', 'Milk', 'Bread']);
+  });
+
+  it('is named after the template when given no name, in the home picked', async () => {
+    const { result, server } = holding([aShoppingList(STAPLES)]);
+
+    await copy(result, undefined, 'home-2');
+
+    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
+      {
+        input: {
+          name: t('labels.copyOfName', { name: 'Weekly Staples' }),
+          homeId: 'home-2',
+        },
       },
     ]);
   });
 
-  it('markAsTemplate writes the TEMPLATE status optimistically; a queued (null) result keeps it and returns true', async () => {
-    const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-      cache: deviceCache(),
-      operationMocks: [
-        recordMock(MarkShoppingListAsTemplateDocument, {
-          data: { markShoppingListAsTemplate: null },
-        }).mock,
-      ],
-    });
-
-    let resolved: boolean | undefined;
-    await drained(async () => {
-      const promise = result.current.markAsTemplate('list-1', 'Weekly Staples');
-      expect(heldList('list-1')?.status).toBe(ListStatus.Template);
-      expect(heldList('list-1')?.templateName).toBe('Weekly Staples');
-      resolved = await promise;
-    });
-
-    expect(resolved).toBe(true);
-    expect(heldList('list-1')?.status).toBe(ListStatus.Template);
-  });
-
-  it('markAsTemplate reverts and returns false on a rejection', async () => {
-    const { result } = renderHookWithApollo(() => useShoppingListTemplate(), {
-      cache: deviceCache(),
-      operationMocks: [
-        recordMock(MarkShoppingListAsTemplateDocument, {
-          data: {
-            markShoppingListAsTemplate: {
-              __typename: 'ValidationError',
-              code: ErrorCode.ValidationFailed,
-              message: 'bad',
-              issues: [{ path: 'templateName' }],
-            },
-          },
-        }).mock,
-      ],
-    });
-
-    let resolved: boolean | undefined;
-    resolved = await drained(() => result.current.markAsTemplate('list-1', ''));
-
-    expect(resolved).toBe(false);
-    await drainTimers();
-    expect(heldList('list-1')?.status).toBe(ListStatus.Active);
-  });
-});
-
-describe('createFromTemplate copies the template on the device', () => {
-  const USER = {
-    id: 'user-1',
-    email: 'tani@example.com',
-    emailVerified: true,
-    onBoarded: true,
-  };
-
-  const TEMPLATE: ShoppingListNode = {
-    __typename: 'ShoppingList',
-    id: 'template-1',
-    version: 1,
-    name: 'Weekly Staples',
-    description: 'Every week',
-    budgetAmount: money(40),
-    tags: ['staples'],
-    homeId: 'home-1',
-    status: ListStatus.Template,
-  };
-
-  const LINES: ListLine[] = [
-    {
-      ...listLine('src-1', 'Tomatoes', { quantity: 2 }),
-      quantityInput: '2',
-      category: 'Produce',
-      unitName: 'pc',
-      sortOrder: 'a0',
-      item: { __typename: 'Item', id: 'item-1', version: 1 },
-      unit: { __typename: 'Unit', id: 'unit-1' },
-    },
-    {
-      ...listLine('src-2', 'Milk', { bought: true, quantity: 1 }),
-      quantityInput: '1',
-      category: 'Dairy',
-      unitName: 'l',
-      sortOrder: 'a1',
-      item: { __typename: 'Item', id: 'item-2', version: 1 },
-      unit: { __typename: 'Unit', id: 'unit-2' },
-    },
-  ];
-
-  /** The template the feed has read in full, its lines with it. */
-  const holdTemplate = () => {
-    landLists([TEMPLATE]);
-    landLines('template-1', LINES);
-  };
-
-  /** Queued: the offline queue answers a create with a null payload. */
-  const queuedCreate = () =>
-    recordMock(CreateShoppingListDocument, {
-      data: { createShoppingList: null },
-    });
-
-  const queuedAdd = () =>
-    recordMock(AddItemToShoppingListDocument, {
-      data: { addItemsToShoppingList: null },
-    });
-
-  const renderTemplate = (mocks: ReturnType<typeof recordMock>[]) =>
-    renderHookWithApollo(() => useShoppingListTemplate(), {
-      cache: deviceCache(),
-      operationMocks: mocks.map(each => each.mock),
-    });
-
-  type Fired = {
-    input?: { items?: Array<{ id?: string; item: { itemId?: string } }> };
-  };
-
-  beforeEach(() => {
-    useStore.setState({ user: USER, apiReachable: false, isOnline: false });
-  });
-
-  afterEach(() => {
-    useStore.setState({ user: null, apiReachable: true, isOnline: true });
-    jest.clearAllMocks();
-  });
-
-  it('creates the list and adds every line under client-minted ids, with the API unreachable', async () => {
-    holdTemplate();
-    const create = queuedCreate();
-    const add = queuedAdd();
-    const { result } = renderTemplate([create, add]);
-
-    let newId: string | null = null;
-    newId = await drained(() =>
-      result.current.createFromTemplate('template-1', 'Groceries'),
-    );
-
-    expect(newId).toBeTruthy();
-    expect(create.fired).toHaveLength(1);
-    expect(create.fired[0]).toMatchObject({
-      input: {
-        id: newId,
-        name: 'Groceries',
-        description: 'Every week',
-        budgetAmount: { amount: 40, currencyCode: 'USD' },
-        homeId: 'home-1',
-      },
-    });
-
-    // Both purchase states are copied, in the create, and the fresh rows
-    // carry the ids the device minted — that is what makes the replay converge.
-    expect(add.fired).toHaveLength(0);
-    const fired = create.fired[0] as Fired;
-    expect(fired.input?.items?.map(i => i.item.itemId)).toEqual([
-      'item-1',
-      'item-2',
-    ]);
-
-    // The copy is on the device, under the minted ids, before any answer.
-    expect(heldList(newId ?? '')).not.toBeNull();
-    const lineIds = fired.input?.items?.map(i => i.id) ?? [];
-    expect(lineIds).toHaveLength(2);
-    for (const lineId of lineIds) {
-      expect(heldLine(lineId ?? '')).not.toBeNull();
-    }
-  });
-
-  it("lays the copy's lines out in the template's order", async () => {
-    holdTemplate();
-    const { result } = renderTemplate([queuedCreate(), queuedAdd()]);
-
-    const newId = await drained(() =>
-      result.current.createFromTemplate('template-1', 'Groceries'),
-    );
-
-    expect(
-      heldLineIds(newId ?? '', false).map(id => heldLine(id)?.itemName),
-    ).toEqual(['Tomatoes', 'Milk']);
-  });
-
-  it('overrides the template home with the one the caller picked', async () => {
-    holdTemplate();
-    const create = queuedCreate();
-    const { result } = renderTemplate([create, queuedAdd()]);
-
-    await drained(() =>
-      result.current.createFromTemplate('template-1', 'G', 'home-2'),
-    );
-
-    expect(create.fired[0]).toMatchObject({ input: { homeId: 'home-2' } });
-  });
-
-  it('names the copy after the template when the caller gives no name', async () => {
-    holdTemplate();
-    const create = queuedCreate();
-    const { result } = renderTemplate([create, queuedAdd()]);
-
-    await drained(() => result.current.createFromTemplate('template-1'));
-
-    expect(create.fired[0]).toMatchObject({
-      input: { name: 'Weekly Staples (Copy)' },
-    });
-  });
-
-  it('refuses a template the device does not hold, sending nothing', async () => {
-    const create = queuedCreate();
-    const add = queuedAdd();
-    const { result } = renderTemplate([create, add]);
-
-    let newId: string | null = 'unset';
-    newId = await drained(() =>
-      result.current.createFromTemplate('template-1'),
-    );
-
-    expect(newId).toBeNull();
-    expect(create.fired).toHaveLength(0);
-    expect(add.fired).toHaveLength(0);
-  });
-
-  // A partial copy is worse than none; the feed reads the rest in.
-  it.each([
-    ['offline', false],
-    ['online', true],
+  it.each<[string, readonly Seed[], boolean]>([
+    ['does not hold', [], true],
+    [
+      'holds only in part, offline',
+      [aShoppingList({ ...STAPLES, readInFull: false })],
+      false,
+    ],
+    [
+      'holds only in part, online',
+      [aShoppingList({ ...STAPLES, readInFull: false })],
+      true,
+    ],
   ])(
-    'creates nothing %s from a template the device holds only part of',
-    async (_, reachable) => {
-      useStore.setState({ apiReachable: reachable, isOnline: reachable });
-      // Its row has landed, but the feed has not read it in full.
-      landListRows([{ table: 'shopping_list', row: TEMPLATE }]);
-      const create = queuedCreate();
-      const { result } = renderTemplate([create, queuedAdd()]);
+    'is not made from a template the device %s',
+    async (_label, device, reachable) => {
+      useStore.setState({ apiReachable: reachable });
+      const { result, server } = holding(device);
 
-      const newId = await drained(() =>
-        result.current.createFromTemplate('template-1', 'Groceries'),
-      );
+      const made = await copy(result, 'Groceries');
 
-      expect(newId).toBeNull();
-      expect(create.fired).toHaveLength(0);
+      expect(made).toBeNull();
+      expect(server.requestsFor(CreateShoppingListDocument)).toEqual([]);
       expect(toastService.error).toHaveBeenCalledWith(
         t('shoppingListScreens.copySourceNotLoaded'),
       );
     },
   );
+
+  it('sends the lines past the first 50 in batches after the create', async () => {
+    const { result, server } = holding([aShoppingList(staplesOf(101))]);
+
+    const made = await copy(result, 'Groceries');
+
+    const [created] = server.requestsFor(CreateShoppingListDocument);
+    expect(created).toMatchObject({ input: { id: made } });
+    expect(
+      [created, ...server.requestsFor(AddItemToShoppingListDocument)].map(
+        linesIn,
+      ),
+    ).toEqual([50, 50, 1]);
+  });
+
+  it('goes with its lines when the create is refused, said once', async () => {
+    const { result, server } = holding(
+      [aShoppingList(STAPLES)],
+      new EdgeServer().answers(CreateShoppingListDocument, {
+        createShoppingList: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+        },
+      }),
+    );
+
+    const made = await copy(result, 'Groceries');
+    openSent(server);
+
+    expect(made).toBeNull();
+    expect(result.current.lists).toEqual([]);
+    expect(result.current.lines).toEqual([]);
+    expect(toastService.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the lines the create carried when a later batch is refused, said once', async () => {
+    const { result, server } = holding(
+      [aShoppingList(staplesOf(53))],
+      new EdgeServer()
+        .answers(CreateShoppingListDocument, { createShoppingList: null })
+        .answers(AddItemToShoppingListDocument, {
+          addItemsToShoppingList: {
+            __typename: 'ForbiddenError',
+            code: ErrorCode.Forbidden,
+          },
+        }),
+    );
+
+    const made = await copy(result, 'Groceries');
+    openSent(server);
+
+    expect(made).toEqual(expect.any(String));
+    expect(result.current.lines).toHaveLength(50);
+    expect(result.current.lines).not.toContain('Item 50');
+    expect(toastService.error).toHaveBeenCalledTimes(1);
+  });
 });

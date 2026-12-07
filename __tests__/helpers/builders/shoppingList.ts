@@ -9,11 +9,14 @@
 import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { Aisle } from '#entities/shoppingList/domain/aisle';
-import type {
-  CollaboratorRole,
-  ListStatus,
-  RecurringPattern,
+import {
+  SyncScopeKind,
+  type CollaboratorRole,
+  type ListStatus,
+  type RecurringPattern,
 } from '#graphql/generated/schemaTypes';
+import { heldReplica } from '#replica/heldReplica';
+import { reachOf } from '#replica/localReplica';
 import {
   landLines,
   landLists,
@@ -22,6 +25,7 @@ import {
   listOwner,
   ownShoppingList,
 } from '../fixtures/shoppingListFixtures';
+import { landListSeed } from '../apolloMockProvider';
 import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
 import type { FigureSeed, MeasureSeed } from './pantry';
 import type { Seed } from './seed';
@@ -72,10 +76,13 @@ export interface ListCollaboratorSeed {
   canMarkPurchased?: boolean;
 }
 
-/** How a list repeats: every period of `pattern`, unless stated. */
+/**
+ * How a list repeats: every period of `pattern`, unless stated. Null states
+ * neither, as the server holds a list repeating on no schedule it names.
+ */
 export interface ListRepeatSeed {
-  pattern: RecurringPattern;
-  interval?: number;
+  pattern: RecurringPattern | null;
+  interval?: number | null;
   /** When its next list is due. */
   next?: string;
 }
@@ -104,6 +111,11 @@ export interface ShoppingListSeed {
   lines?: readonly ShoppingListLineSeed[];
   /** The server's version of the list, which a write sends as its lock. */
   version?: number;
+  /**
+   * Whether the feed has read the list in full; true unless stated. One it
+   * has not is its row alone, which no copy starts from.
+   */
+  readInFull?: boolean;
 }
 
 export const aListLine = (line: ShoppingListLineSeed): ShoppingListLineSeed =>
@@ -200,9 +212,18 @@ const collaboratorRow = ({
     ...(canMarkPurchased !== undefined && { canMarkPurchased }),
   });
 
+const intervalOf = ({ interval = 1 }: ListRepeatSeed) => interval;
+
+/** The lists the person reaches so far, each seed adding its own. */
+const reachedLists = (): string[] => {
+  const store = heldReplica();
+  return [...((store && reachOf(store, SyncScopeKind.ShoppingList)) ?? [])];
+};
+
 /**
- * A list the device holds whole, with its lines. Landed again, it is the
- * server's newer copy, as an edit made on another device reaches this one.
+ * A list the device holds whole, with its lines, among the lists the person
+ * reaches. Landed again, it is the server's newer copy, as an edit made on
+ * another device reaches this one.
  */
 export const aShoppingList = ({
   id,
@@ -222,33 +243,39 @@ export const aShoppingList = ({
   tracksPrices = true,
   lines = [],
   version,
+  readInFull = true,
 }: ShoppingListSeed): Seed => ({
   land() {
-    landLists([
-      {
-        ...ownShoppingList(id, name),
-        ...(status !== undefined && { status }),
-        templateName: templateName ?? null,
-        basedOnTemplate: null,
-        completedShopDate: null,
-        isDefault,
-        ownerships: owner ? [listOwner(owner.id, owner.name)] : [],
-        collaborators: collaborators.map(collaboratorRow),
-        ...(home && { homeId: home.id, home }),
-        isRecurring: !!repeats,
-        recurringPattern: repeats?.pattern ?? null,
-        recurringInterval: repeats ? repeats.interval ?? 1 : null,
-        nextRecurringDate: repeats?.next ?? null,
-        reminderEnabled: !!remindsAt,
-        reminderDate: remindsAt ?? null,
-        budgetAmount: budget ?? null,
-        totalCost: totalCost ?? null,
-        targetStore: store ?? null,
-        currency,
-        priceTracking: tracksPrices,
-        ...(version !== undefined && { version }),
-      },
-    ]);
+    const row = {
+      ...ownShoppingList(id, name),
+      ...(status !== undefined && { status }),
+      templateName: templateName ?? null,
+      basedOnTemplate: null,
+      completedShopDate: null,
+      isDefault,
+      ownerships: owner ? [listOwner(owner.id, owner.name)] : [],
+      ...(home && { homeId: home.id, home }),
+      isRecurring: !!repeats,
+      recurringPattern: repeats?.pattern ?? null,
+      recurringInterval: repeats ? intervalOf(repeats) : null,
+      nextRecurringDate: repeats?.next ?? null,
+      reminderEnabled: !!remindsAt,
+      reminderDate: remindsAt ?? null,
+      budgetAmount: budget ?? null,
+      totalCost: totalCost ?? null,
+      targetStore: store ?? null,
+      currency,
+      priceTracking: tracksPrices,
+      ...(version !== undefined && { version }),
+    };
+    if (readInFull) {
+      landLists(
+        [{ ...row, collaborators: collaborators.map(collaboratorRow) }],
+        { reached: [...reachedLists(), id] },
+      );
+    } else {
+      landListSeed({ canMoveToPantry: !!home, ...row });
+    }
     landLines(id, lines.map(lineRow));
   },
 });

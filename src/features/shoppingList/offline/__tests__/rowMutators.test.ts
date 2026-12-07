@@ -451,14 +451,18 @@ describe('RemoveItemFromShoppingList and BulkRemoveItemsFromShoppingList', () =>
 });
 
 describe('CreateShoppingList', () => {
-  const create = () =>
+  const create = (itemNames: readonly string[] = ['Chips']) =>
     writeOf(
       CreateShoppingListDocument,
       { input: { id: 'list-2', name: 'Party' } },
       {
         list: { id: 'list-2', name: 'Party' },
         owner: { id: 'user-1', email: 'test@souschef.dev', displayName: null },
-        rows: [{ id: 'chips', shoppingListId: 'list-2', itemName: 'Chips' }],
+        rows: itemNames.map(itemName => ({
+          id: itemName.toLowerCase(),
+          shoppingListId: 'list-2',
+          itemName,
+        })),
         now: NOW,
       },
     );
@@ -502,6 +506,41 @@ describe('CreateShoppingList', () => {
     expect(list('list-2')).toMatchObject({ name: 'Party', version: 1 });
     expect(line('chips')).toMatchObject({ listId: 'list-2' });
     expect(shadowCount()).toBe(0);
+  });
+
+  it('takes back the line its answer refused, keeping the rest', () => {
+    const write = create(['Chips', 'Salsa', 'Dip']);
+    rows.begin(write);
+
+    rows.confirm(write.id, {
+      createShoppingList: {
+        __typename: 'CreateShoppingListPayload',
+        shoppingList: {
+          __typename: 'ShoppingList',
+          id: 'list-2',
+          version: 1,
+          name: 'Party',
+          totalItems: 2,
+        },
+        itemResults: [
+          {
+            index: 0,
+            success: true,
+            item: serverLine('chips', { shoppingList: { id: 'list-2' } }),
+          },
+          { index: 1, success: false, item: null },
+          {
+            index: 2,
+            success: true,
+            item: serverLine('dip', { shoppingList: { id: 'list-2' } }),
+          },
+        ],
+      },
+    });
+
+    expect(line('chips')).toMatchObject({ listId: 'list-2' });
+    expect(line('salsa')).toBeNull();
+    expect(line('dip')).toMatchObject({ listId: 'list-2' });
   });
 });
 
