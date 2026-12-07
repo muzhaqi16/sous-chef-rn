@@ -70,27 +70,12 @@
       "count": 2
     }
   },
-  "src/features/barcode/components/SearchResults.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
   "src/features/barcode/components/SuggestEditForm.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     },
     "sous-chef/no-version-outside-data": {
       "count": 3
-    }
-  },
-  "src/features/barcode/hooks/useBarcodeScanner.ts": {
-    "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/features/barcode/hooks/useSearchResults.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   },
   "src/features/catalog/components/__tests__/BottomSheetAutocompleteInput.test.tsx": {

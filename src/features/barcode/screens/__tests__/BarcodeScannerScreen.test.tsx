@@ -153,11 +153,12 @@ describe('the scanner', () => {
     expect(screen.getByText(t('errors.noCameraDevice'))).toBeTruthy();
   });
 
-  it('wakes the camera on focus', async () => {
+  it('wakes the camera on focus, and says it is scanning', async () => {
     await openScanner();
     await refocus();
 
     expect(mockCamera.props.isActive).toBe(true);
+    expect(screen.getByText(t('status.scanning'))).toBeTruthy();
   });
 
   it('opens what it reads, once, carrying where it was opened from', async () => {

@@ -6,14 +6,16 @@ import { ProductResultCard } from './ProductResultCard';
 import { ActionButtons } from './ActionButtons';
 import { StyleSheet } from 'react-native-unistyles';
 import { useAddScannedItem } from '#features/barcode/hooks/useAddScannedItem';
-import { useAppStore } from '#store/useAppStore';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import type { BarcodeSource, ScanAmount } from '#features/barcode/types';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import { View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
-import { useCachedUnits } from '#store/useAppStore';
+import {
+  useCachedUnits,
+  useSetPendingPantryScrollToTop,
+} from '#store/useAppStore';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { formatAmountLeft } from '#features/pantry/hooks/usePantryItemTransformation';
 import { useHeldStacks } from '#features/pantry/hooks/useHeldStacks';
@@ -105,9 +107,7 @@ export const SearchResults: React.FC<SearchResultsProps> = ({
   const [isEditingAmount, setIsEditingAmount] = useState(false);
   const [isAskingPrice, setIsAskingPrice] = useState(false);
   const [isAddingToList, setIsAddingToList] = useState(false);
-  const setPendingPantryScrollToTop = useAppStore(
-    s => s.setPendingPantryScrollToTop,
-  );
+  const setPendingPantryScrollToTop = useSetPendingPantryScrollToTop();
   const { addToPantry, addToShoppingList } = useAddScannedItem({
     pantryId,
     shoppingListId,

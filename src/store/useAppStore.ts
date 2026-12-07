@@ -30,6 +30,8 @@ const selectSelectedShoppingListId = (state: RootState) =>
 const selectSetSelectedPantryId = (state: RootState) =>
   state.setSelectedPantryId;
 const selectSetPendingTabAdd = (state: RootState) => state.setPendingTabAdd;
+const selectSetPendingPantryScrollToTop = (state: RootState) =>
+  state.setPendingPantryScrollToTop;
 const selectPendingTabAdd = (state: RootState) => state.pendingTabAdd;
 
 const selectIsHomeSelectionReady = (state: RootState) =>
@@ -143,6 +145,9 @@ export const useSetSelectedPantryId = () =>
   useAppStore(selectSetSelectedPantryId);
 /** Leaves an add for another tab to start once it has focus. */
 export const useSetPendingTabAdd = () => useAppStore(selectSetPendingTabAdd);
+/** Asks the pantry to scroll to its top when it next shows. */
+export const useSetPendingPantryScrollToTop = () =>
+  useAppStore(selectSetPendingPantryScrollToTop);
 /** The add another tab left for its tab to start. */
 export const usePendingTabAdd = () => useAppStore(selectPendingTabAdd);
 export const useSelectedShoppingListId = () =>

@@ -35,9 +35,7 @@ import type { AddItemFieldRefusal } from '#features/catalog/types';
 import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { toShownNutrition } from '#domain/nutrition';
-import { storeApi } from '#store';
-import { useSelectedHomeId } from '#store/useAppStore';
-import { isApiUnavailable } from '#store/slices/networkSlice';
+import { useIsApiUnavailable, useSelectedHomeId } from '#store/useAppStore';
 
 // `format` is the scanner's normalized barcode format; an empty or unknown one
 // (a deep link's) falls through to `undefined` and the API auto-detects.
@@ -249,12 +247,10 @@ export const useSearchResults = (
 
   // Offline, `offlineReadLink` answers the uncached lookup itself. Read when the
   // error lands, so reconnecting doesn't relabel that answer.
+  const apiUnavailable = useIsApiUnavailable();
   const [labelled, setLabelled] = useState<LabelledError | null>(null);
   if (lookupError && labelled?.error !== lookupError) {
-    setLabelled({
-      error: lookupError,
-      neverAsked: isApiUnavailable(storeApi.getState()),
-    });
+    setLabelled({ error: lookupError, neverAsked: apiUnavailable });
   }
   const neverAsked =
     labelled !== null && labelled.error === lookupError && labelled.neverAsked;
