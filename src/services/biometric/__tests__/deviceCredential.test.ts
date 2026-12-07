@@ -3,23 +3,18 @@
 // shared device the next person's finger would unlock the previous account. A
 // caller that wants the slot kept passes `keepBiometricCredentials: true`.
 
-jest.mock('#apollo/client', () => ({
-  restorePersistedCache: jest.fn(),
-  flushCachePersistence: jest.fn(),
-}));
 jest.mock('#native/storage/keychain', () =>
   jest.requireActual('#/test-utils/memoryKeychain').memoryKeychainModule(),
 );
 
-import { ApolloLink } from '@apollo/client';
-import { CombinedGraphQLErrors } from '@apollo/client/errors';
-import { recordMock, type MockDataFor } from '#/test-utils/apolloMockProvider';
-import { registerTestClient } from '#/test-utils/registeredClient';
+import { deviceClient } from '#/test-utils/builders/deviceClient';
+import { EdgeServer, type AnswerOf } from '#/test-utils/builders/edgeServer';
 import { memoryKeychain } from '#/test-utils/memoryKeychain';
-import { operationLog } from '#/test-utils/operationLog';
 import { useStore } from '#store';
+import { resetSessionEndingGate, whileSessionEnds } from '#store/sessionEnding';
 import { t } from '#i18n';
 import { logger } from '#utils/environment';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { toastService } from '#services/toastService';
 import * as deviceIdentity from '#services/auth/deviceId';
 import {
@@ -46,67 +41,58 @@ registerMobileSessionHost();
 const EMAIL = 'chef@example.com';
 const SLOT = 'dc1:secret';
 
-let log = operationLog();
+let server: EdgeServer;
 let thisDevice = '';
 
+type Listing = AnswerOf<typeof MyDeviceCredentialsDocument>;
 type ListedCredential = NonNullable<
-  NonNullable<
-    MockDataFor<typeof MyDeviceCredentialsDocument>['me']
-  >['deviceCredentials']
->[number];
+  NonNullable<NonNullable<Listing['me']>['deviceCredentials']>[number]
+>;
 
-const listing = (...deviceIds: string[]) =>
-  recordMock(MyDeviceCredentialsDocument, {
-    data: {
-      me: {
-        __typename: 'User',
-        id: 'user-1',
-        deviceCredentials: deviceIds.map(
-          (deviceId, index): ListedCredential => ({
-            __typename: 'DeviceCredential',
-            id: `dc-${index}`,
-            deviceId,
-          }),
-        ),
-      },
-    },
-  });
+/** The device credentials the server lists for the account. */
+const listing = (...deviceIds: string[]): Listing => ({
+  me: {
+    __typename: 'User',
+    id: 'user-1',
+    deviceCredentials: deviceIds.map(
+      (deviceId, index): ListedCredential => ({
+        __typename: 'DeviceCredential',
+        id: `dc-${index}`,
+        deviceId,
+      }),
+    ),
+  },
+});
 
-const revoking = () =>
-  recordMock(RevokeDeviceCredentialDocument, {
-    data: {
-      revokeDeviceCredential: { __typename: 'RevokeDeviceCredentialPayload' },
-    },
-  });
+const REVOKED: AnswerOf<typeof RevokeDeviceCredentialDocument> = {
+  revokeDeviceCredential: { __typename: 'RevokeDeviceCredentialPayload' },
+};
 
-const issuing = (credential = 'issued') =>
-  recordMock(IssueDeviceCredentialDocument, {
-    data: {
-      issueDeviceCredential: {
-        __typename: 'DeviceCredentialPayload',
-        credential,
-      },
-    },
-  });
+const issued = (
+  credential = 'issued',
+): AnswerOf<typeof IssueDeviceCredentialDocument> => ({
+  issueDeviceCredential: { __typename: 'DeviceCredentialPayload', credential },
+});
+
+const ISSUE_FORBIDDEN: AnswerOf<typeof IssueDeviceCredentialDocument> = {
+  issueDeviceCredential: {
+    __typename: 'ForbiddenError',
+    code: ErrorCode.Forbidden,
+    disposition: ErrorDisposition.Fail,
+    message: 'No',
+  },
+};
 
 const exchangeRefused = (
-  __typename: 'AuthenticationError' | 'ValidationError',
   code: ErrorCode,
-) =>
-  recordMock(ExchangeDeviceCredentialDocument, {
-    data: {
-      exchangeDeviceCredential: {
-        __typename,
-        code,
-        disposition: ErrorDisposition.Fail,
-        message: 'Refused',
-      },
-    },
-  });
-
-/** Answers over a client registered as the app's, every operation logged. */
-const serve = (...answers: ReturnType<typeof recordMock>[]) =>
-  registerTestClient(answers, [log.link]);
+): AnswerOf<typeof ExchangeDeviceCredentialDocument> => ({
+  exchangeDeviceCredential: {
+    __typename: 'AuthenticationError',
+    code,
+    disposition: ErrorDisposition.Fail,
+    message: 'Refused',
+  },
+});
 
 /** This device has no id, as when its storage is unavailable. */
 const noDeviceId = () =>
@@ -127,7 +113,7 @@ beforeAll(async () => {
 beforeEach(() => {
   jest.restoreAllMocks();
   jest.clearAllMocks();
-  log = operationLog();
+  resetSessionEndingGate();
   memoryKeychain.reset();
   memoryKeychain.hold(EMAIL, SLOT);
   useStore.setState({
@@ -137,6 +123,8 @@ beforeEach(() => {
     biometricRetryAt: 0,
     hasStoredCredentials: true,
   });
+  server = new EdgeServer();
+  deviceClient({ server });
 });
 
 describe('a sign-out', () => {
@@ -149,13 +137,16 @@ describe('a sign-out', () => {
   });
 
   it('clears the stored sign-in, revoking it first', async () => {
-    const revoke = revoking();
-    serve(listing('other-device', thisDevice), revoke);
+    server
+      .answers(MyDeviceCredentialsDocument, listing('other-device', thisDevice))
+      .answers(RevokeDeviceCredentialDocument, REVOKED);
 
     await authService.logout();
 
     expect(memoryKeychain.slotOf(EMAIL)).toBeUndefined();
-    expect(revoke.fired).toEqual([{ input: { id: 'dc-1' } }]);
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([
+      { input: { id: 'dc-1' } },
+    ]);
     expect(endSession).toHaveBeenCalledWith(
       'signed_out',
       expect.objectContaining({ deliberate: expect.any(Object) }),
@@ -163,19 +154,20 @@ describe('a sign-out', () => {
   });
 
   it('keeps it, unrevoked, only when the caller opts in', async () => {
-    const revoke = revoking();
-    serve(listing(thisDevice), revoke);
+    server
+      .answers(MyDeviceCredentialsDocument, listing(thisDevice))
+      .answers(RevokeDeviceCredentialDocument, REVOKED);
 
     await authService.logout({ keepBiometricCredentials: true });
 
     expect(memoryKeychain.slotOf(EMAIL)).toBe(SLOT);
-    expect(revoke.fired).toEqual([]);
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([]);
   });
 
   it('says so when the stored sign-in could not be deleted', async () => {
     const error = jest.spyOn(logger, 'error');
     memoryKeychain.failNextClear(new Error('keychain locked'));
-    serve(listing());
+    server.answers(MyDeviceCredentialsDocument, listing());
 
     await authService.logout();
 
@@ -186,52 +178,44 @@ describe('a sign-out', () => {
 });
 
 describe("revoking this device's credential", () => {
-  it('opts its round trips out of the sign-out refusal', async () => {
-    const contexts: Record<string, unknown>[] = [];
-    registerTestClient(
-      [listing(thisDevice), revoking()],
-      [
-        new ApolloLink((operation, forward) => {
-          contexts.push(operation.getContext());
-          return forward(operation);
-        }),
-      ],
+  it('reaches the server while a sign-out ends the session', async () => {
+    server
+      .answers(MyDeviceCredentialsDocument, listing(thisDevice))
+      .answers(RevokeDeviceCredentialDocument, REVOKED);
+
+    const revoked = await whileSessionEnds(() =>
+      biometricService.revokeDeviceCredentialForThisDevice(),
     );
 
-    expect(await biometricService.revokeDeviceCredentialForThisDevice()).toBe(
-      true,
-    );
-    expect(contexts).toHaveLength(2);
-    for (const context of contexts) {
-      expect(context).toMatchObject({ allowDuringLogout: true });
-    }
+    expect(revoked).toBe(true);
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([
+      { input: { id: 'dc-0' } },
+    ]);
   });
 
   it('says it could not when this device has no id', async () => {
-    const revoke = revoking();
-    serve(listing(thisDevice), revoke);
+    server
+      .answers(MyDeviceCredentialsDocument, listing(thisDevice))
+      .answers(RevokeDeviceCredentialDocument, REVOKED);
     noDeviceId();
 
     expect(await biometricService.revokeDeviceCredentialForThisDevice()).toBe(
       false,
     );
-    expect(revoke.fired).toEqual([]);
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([]);
   });
 
   it('reads a refusal as not revoked', async () => {
-    serve(
-      listing(thisDevice),
-      recordMock(RevokeDeviceCredentialDocument, {
-        data: {
-          revokeDeviceCredential: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            disposition: ErrorDisposition.Fail,
-            message: 'No',
-          },
+    server
+      .answers(MyDeviceCredentialsDocument, listing(thisDevice))
+      .answers(RevokeDeviceCredentialDocument, {
+        revokeDeviceCredential: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          disposition: ErrorDisposition.Fail,
+          message: 'No',
         },
-      }),
-    );
+      });
 
     expect(await biometricService.revokeDeviceCredentialForThisDevice()).toBe(
       false,
@@ -239,59 +223,52 @@ describe("revoking this device's credential", () => {
   });
 
   it('finds nothing to revoke where this device holds none', async () => {
-    const revoke = revoking();
-    serve(listing('other-device'), revoke);
+    server
+      .answers(MyDeviceCredentialsDocument, listing('other-device'))
+      .answers(RevokeDeviceCredentialDocument, REVOKED);
 
     expect(await biometricService.revokeDeviceCredentialForThisDevice()).toBe(
       true,
     );
-    expect(revoke.fired).toEqual([]);
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([]);
   });
 
   it('is not tried while the API is unreachable', async () => {
     useStore.setState({ apiReachable: false });
-    const asked = listing(thisDevice);
-    serve(asked);
+    server.answers(MyDeviceCredentialsDocument, listing(thisDevice));
 
     expect(await biometricService.revokeDeviceCredentialForThisDevice()).toBe(
       false,
     );
-    expect(asked.fired).toEqual([]);
+    expect(server.requestsFor(MyDeviceCredentialsDocument)).toEqual([]);
   });
 });
 
 describe('a fingerprint sign-in', () => {
   it('presents this device and signs in', async () => {
-    const exchange = recordMock(ExchangeDeviceCredentialDocument, {
-      data: {
-        exchangeDeviceCredential: {
-          __typename: 'DeviceCredentialSessionPayload',
-          session: {
-            accessToken: 'at',
-            refreshToken: 'rt',
-          },
-          user: {
-            __typename: 'User',
-            id: 'u1',
-            email: EMAIL,
-            emailVerified: true,
-            onBoarded: true,
-          },
+    server.answers(ExchangeDeviceCredentialDocument, {
+      exchangeDeviceCredential: {
+        __typename: 'DeviceCredentialSessionPayload',
+        session: { accessToken: 'at', refreshToken: 'rt' },
+        user: {
+          __typename: 'User',
+          id: 'u1',
+          email: EMAIL,
+          emailVerified: true,
+          onBoarded: true,
         },
       },
     });
-    serve(exchange);
     useStore.setState({ biometricAttempts: 2 });
 
     expect(await biometricService.signInWithDeviceCredential(EMAIL)).toBe(true);
-    expect(exchange.fired).toEqual([
+    expect(server.requestsFor(ExchangeDeviceCredentialDocument)).toEqual([
       { input: { credential: 'secret', deviceId: thisDevice } },
     ]);
     expect(useStore.getState().biometricAttempts).toBe(0);
   });
 
   it('says why when it cannot even be attempted', async () => {
-    serve();
     noDeviceId();
 
     expect(await biometricService.signInWithDeviceCredential(EMAIL)).toBe(
@@ -303,11 +280,10 @@ describe('a fingerprint sign-in', () => {
   });
 
   it('holds the next attempt off after a refusal, rather than re-spending', async () => {
-    const exchange = exchangeRefused(
-      'AuthenticationError',
-      ErrorCode.AuthCredentialsInvalid,
+    server.answers(
+      ExchangeDeviceCredentialDocument,
+      exchangeRefused(ErrorCode.AuthCredentialsInvalid),
     );
-    serve(exchange);
 
     await biometricService.signInWithDeviceCredential(EMAIL);
     expect(useStore.getState().biometricRetryAt).toBeGreaterThan(Date.now());
@@ -315,7 +291,9 @@ describe('a fingerprint sign-in', () => {
     expect(await biometricService.signInWithDeviceCredential(EMAIL)).toBe(
       false,
     );
-    expect(exchange.fired).toHaveLength(1);
+    expect(server.requestsFor(ExchangeDeviceCredentialDocument)).toHaveLength(
+      1,
+    );
     expect(toastService.error).toHaveBeenLastCalledWith(
       expect.stringContaining('Too many attempts'),
     );
@@ -323,22 +301,13 @@ describe('a fingerprint sign-in', () => {
   });
 
   it("holds the next attempt off until the server's own retry deadline", async () => {
-    serve(
-      recordMock(ExchangeDeviceCredentialDocument, {
-        error: new CombinedGraphQLErrors({
-          data: null,
-          errors: [
-            {
-              message: 'Too many attempts',
-              extensions: {
-                code: TopLevelErrorCode.OperationRateLimited,
-                retryAfter: 90,
-              },
-            },
-          ],
-        }),
-      }),
-    );
+    server.fails(ExchangeDeviceCredentialDocument, {
+      message: 'Too many attempts',
+      extensions: {
+        code: TopLevelErrorCode.OperationRateLimited,
+        retryAfter: 90,
+      },
+    });
     const before = Date.now();
 
     expect(await biometricService.signInWithDeviceCredential(EMAIL)).toBe(
@@ -352,7 +321,6 @@ describe('a fingerprint sign-in', () => {
 
   it('takes the button down when the slot is empty, and says why', async () => {
     memoryKeychain.reset();
-    serve();
 
     expect(await biometricService.signInWithDeviceCredential(EMAIL)).toBe(
       false,
@@ -365,7 +333,6 @@ describe('a fingerprint sign-in', () => {
 
   it('takes the button down when the read finds the slot unusable', async () => {
     memoryKeychain.invalidateOnRead();
-    serve();
 
     await biometricService.signInWithDeviceCredential(EMAIL);
 
@@ -374,7 +341,6 @@ describe('a fingerprint sign-in', () => {
 
   it('keeps the button when the read failed but the slot survived', async () => {
     memoryKeychain.promptAnswers('unavailable');
-    serve();
 
     await biometricService.signInWithDeviceCredential(EMAIL);
 
@@ -383,24 +349,22 @@ describe('a fingerprint sign-in', () => {
 
   it('ends quietly, slot and button kept, when the prompt is dismissed', async () => {
     memoryKeychain.promptAnswers('cancelled');
-    const exchange = exchangeRefused(
-      'AuthenticationError',
-      ErrorCode.AuthCredentialsInvalid,
+    server.answers(
+      ExchangeDeviceCredentialDocument,
+      exchangeRefused(ErrorCode.AuthCredentialsInvalid),
     );
-    serve(exchange);
 
     expect(await biometricService.signInWithDeviceCredential(EMAIL)).toBe(
       false,
     );
     expect(toastService.error).not.toHaveBeenCalled();
-    expect(exchange.fired).toEqual([]);
+    expect(server.requestsFor(ExchangeDeviceCredentialDocument)).toEqual([]);
     expect(memoryKeychain.slotOf(EMAIL)).toBe(SLOT);
     expect(useStore.getState().hasStoredCredentials).toBe(true);
   });
 
   it('clears a slot written before device credentials, and says why', async () => {
     memoryKeychain.hold(EMAIL, 'a-plain-password');
-    serve();
 
     await biometricService.signInWithDeviceCredential(EMAIL);
 
@@ -411,11 +375,9 @@ describe('a fingerprint sign-in', () => {
   });
 
   it('drops the slot when the server calls the credential dead', async () => {
-    serve(
-      exchangeRefused(
-        'AuthenticationError',
-        ErrorCode.AuthDeviceCredentialInvalid,
-      ),
+    server.answers(
+      ExchangeDeviceCredentialDocument,
+      exchangeRefused(ErrorCode.AuthDeviceCredentialInvalid),
     );
 
     await biometricService.signInWithDeviceCredential(EMAIL);
@@ -427,16 +389,22 @@ describe('a fingerprint sign-in', () => {
   it.each([
     [
       'fails on transport',
-      recordMock(ExchangeDeviceCredentialDocument, {
-        error: new Error('Network request failed'),
-      }),
+      () =>
+        server.fails(
+          ExchangeDeviceCredentialDocument,
+          new NetworkRequestError('Network request failed'),
+        ),
     ],
     [
       'is refused as credentials-invalid',
-      exchangeRefused('AuthenticationError', ErrorCode.AuthCredentialsInvalid),
+      () =>
+        server.answers(
+          ExchangeDeviceCredentialDocument,
+          exchangeRefused(ErrorCode.AuthCredentialsInvalid),
+        ),
     ],
   ])('keeps the slot when the exchange %s', async (_, answer) => {
-    serve(answer);
+    answer();
 
     await biometricService.signInWithDeviceCredential(EMAIL);
 
@@ -448,13 +416,14 @@ describe('an enrolment', () => {
   it('stores the credential issued and offers the button', async () => {
     memoryKeychain.reset();
     useStore.setState({ hasStoredCredentials: false });
-    const issue = issuing('fresh');
-    serve(issue);
+    server.answers(IssueDeviceCredentialDocument, issued('fresh'));
 
     expect(await biometricService.enrolDeviceCredential(EMAIL)).toBe(
       'enrolled',
     );
-    expect(issue.fired).toEqual([{ input: { deviceId: thisDevice } }]);
+    expect(server.requestsFor(IssueDeviceCredentialDocument)).toEqual([
+      { input: { deviceId: thisDevice } },
+    ]);
     expect(memoryKeychain.slotOf(EMAIL)).toBe('dc1:fresh');
     expect(useStore.getState().hasStoredCredentials).toBe(true);
   });
@@ -463,61 +432,52 @@ describe('an enrolment', () => {
     memoryKeychain.reset();
     useStore.setState({ hasStoredCredentials: false });
     memoryKeychain.failNextSave(new Error('keystore unavailable'));
-    const revoke = revoking();
-    serve(issuing(), listing(thisDevice), revoke);
+    server
+      .answers(IssueDeviceCredentialDocument, issued())
+      .answers(MyDeviceCredentialsDocument, listing(thisDevice))
+      .answers(RevokeDeviceCredentialDocument, REVOKED);
 
     expect(await biometricService.enrolDeviceCredential(EMAIL)).toBe('unsaved');
-    await log.requested(RevokeDeviceCredentialDocument);
+    await server.receives(RevokeDeviceCredentialDocument);
 
-    expect(revoke.fired).toEqual([{ input: { id: 'dc-0' } }]);
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([
+      { input: { id: 'dc-0' } },
+    ]);
     expect(useStore.getState().hasStoredCredentials).toBe(false);
     expect(toastService.error).not.toHaveBeenCalled();
   });
 
   it('notes a credential that may still be live when its revoke cannot reach the server', async () => {
     memoryKeychain.failNextSave(new Error('keystore unavailable'));
-    const revoke = revoking();
-    serve(
-      issuing(),
-      recordMock(MyDeviceCredentialsDocument, {
-        error: new Error('Network request failed'),
-      }),
-      revoke,
-    );
+    server
+      .answers(IssueDeviceCredentialDocument, issued())
+      .fails(
+        MyDeviceCredentialsDocument,
+        new NetworkRequestError('Network request failed'),
+      )
+      .answers(RevokeDeviceCredentialDocument, REVOKED);
     const possiblyLive = warned('could not store may still be live');
 
     expect(await biometricService.enrolDeviceCredential(EMAIL)).toBe('unsaved');
     await possiblyLive;
 
-    expect(revoke.fired).toEqual([]);
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toEqual([]);
   });
 
   it('reports a refused issue as refused, storing nothing', async () => {
     memoryKeychain.reset();
-    serve(
-      recordMock(IssueDeviceCredentialDocument, {
-        data: {
-          issueDeviceCredential: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            disposition: ErrorDisposition.Fail,
-            message: 'No',
-          },
-        },
-      }),
-    );
+    server.answers(IssueDeviceCredentialDocument, ISSUE_FORBIDDEN);
 
     expect(await biometricService.enrolDeviceCredential(EMAIL)).toBe('refused');
     expect(memoryKeychain.slotOf(EMAIL)).toBeUndefined();
   });
 
   it('sends nothing for a device with no id', async () => {
-    const issue = issuing();
-    serve(issue);
+    server.answers(IssueDeviceCredentialDocument, issued());
     noDeviceId();
 
     expect(await biometricService.enrolDeviceCredential(EMAIL)).toBe('unsaved');
-    expect(issue.fired).toEqual([]);
+    expect(server.requestsFor(IssueDeviceCredentialDocument)).toEqual([]);
   });
 });
 
@@ -525,7 +485,7 @@ describe('an enrolment', () => {
 // button follows the slot whichever of them ran.
 describe('removing a stored sign-in', () => {
   it('takes the button down once the slot is gone', async () => {
-    serve(listing());
+    server.answers(MyDeviceCredentialsDocument, listing());
 
     expect(await biometricService.forgetStoredSignIn(EMAIL)).toBe(true);
     expect(memoryKeychain.slotOf(EMAIL)).toBeUndefined();
@@ -534,14 +494,14 @@ describe('removing a stored sign-in', () => {
 
   it('answers false, and keeps the button, while the slot is still there', async () => {
     memoryKeychain.failNextClear(new Error('keychain busy'));
-    serve(listing());
+    server.answers(MyDeviceCredentialsDocument, listing());
 
     expect(await biometricService.forgetStoredSignIn(EMAIL)).toBe(false);
     expect(useStore.getState().hasStoredCredentials).toBe(true);
   });
 
   it('removes the slot within its budget when the server never answers', async () => {
-    serve(recordMock(MyDeviceCredentialsDocument, { held: true }));
+    server.holds(MyDeviceCredentialsDocument);
 
     expect(await biometricService.forgetStoredSignIn(EMAIL)).toBe(true);
     expect(memoryKeychain.slotOf(EMAIL)).toBeUndefined();
@@ -553,33 +513,21 @@ describe('removing a stored sign-in', () => {
 describe('renewing a stored sign-in after a password change', () => {
   it('issues nothing for an account with no slot', async () => {
     memoryKeychain.reset();
-    const issue = issuing();
-    serve(issue);
+    server.answers(IssueDeviceCredentialDocument, issued());
 
     expect(await renewStoredSignIn(EMAIL)).toBe('none');
-    expect(issue.fired).toEqual([]);
+    expect(server.requestsFor(IssueDeviceCredentialDocument)).toEqual([]);
   });
 
   it('stores a freshly issued credential in the slot', async () => {
-    serve(issuing('renewed'));
+    server.answers(IssueDeviceCredentialDocument, issued('renewed'));
 
     expect(await renewStoredSignIn(EMAIL)).toBe('renewed');
     expect(memoryKeychain.slotOf(EMAIL)).toBe('dc1:renewed');
   });
 
   it('drops the slot quietly when no new credential can be issued', async () => {
-    serve(
-      recordMock(IssueDeviceCredentialDocument, {
-        data: {
-          issueDeviceCredential: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            disposition: ErrorDisposition.Fail,
-            message: 'No live session',
-          },
-        },
-      }),
-    );
+    server.answers(IssueDeviceCredentialDocument, ISSUE_FORBIDDEN);
 
     expect(await renewStoredSignIn(EMAIL)).toBe('dropped');
     expect(memoryKeychain.slotOf(EMAIL)).toBeUndefined();
@@ -590,12 +538,14 @@ describe('renewing a stored sign-in after a password change', () => {
 
   it('revokes a renewal it could not save', async () => {
     memoryKeychain.failNextSave(new Error('save prompt cancelled'));
-    const revoke = revoking();
-    serve(issuing(), listing(thisDevice), revoke);
+    server
+      .answers(IssueDeviceCredentialDocument, issued())
+      .answers(MyDeviceCredentialsDocument, listing(thisDevice))
+      .answers(RevokeDeviceCredentialDocument, REVOKED);
 
     expect(await renewStoredSignIn(EMAIL)).toBe('dropped');
-    await log.requested(RevokeDeviceCredentialDocument);
+    await server.receives(RevokeDeviceCredentialDocument);
 
-    expect(revoke.fired).toHaveLength(1);
+    expect(server.requestsFor(RevokeDeviceCredentialDocument)).toHaveLength(1);
   });
 });

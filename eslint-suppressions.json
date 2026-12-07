@@ -1501,11 +1501,6 @@
       "count": 14
     }
   },
-  "src/services/biometric/__tests__/deviceCredential.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/services/biometric/credentials.ts": {
     "sous-chef/store-access": {
       "count": 3
