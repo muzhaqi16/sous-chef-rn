@@ -4446,14 +4446,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/hooks/mutations/useCopyShoppingList.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/mutations/useDeleteShoppingList.ts": {
     "sous-chef/store-access": {
       "count": 3
@@ -4483,11 +4475,8 @@
     }
   },
   "src/features/shoppingList/hooks/useCreateShoppingList.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/view-model-imports": {
-      "count": 3
+      "count": 1
     }
   },
   "src/features/shoppingList/hooks/useInviteCollaborator.ts": {
@@ -4805,22 +4794,7 @@
       "count": 4
     }
   },
-  "src/features/shoppingList/utils/__tests__/listFromTemplate.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/utils/listFromTemplate.ts": {
-    "sous-chef/support-imports": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/utils/moveTargets.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/utils/nextRecurringList.ts": {
     "sous-chef/support-imports": {
       "count": 1
     }

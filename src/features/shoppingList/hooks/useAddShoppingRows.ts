@@ -8,6 +8,8 @@ import {
   type ShoppingRowFields,
   type ShoppingRowLine,
 } from '#entities/shoppingList/createShoppingListRow';
+import type { NewListLine } from '#entities/shoppingList/domain/listLine';
+import { newLines } from '#features/shoppingList/offline/newLines';
 import { isListedToBuy } from '#features/shoppingList/offline/readListRow';
 import { addItemToShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 import { appliedPayload } from '#utils/errors/mutationPayload';
@@ -109,9 +111,20 @@ export function useAddShoppingRows() {
       { write: addItemToShoppingListWrite, fallback },
     );
 
+  /** Adds `lines` to the list in the app's values; resolves to the first refusal, or null. */
+  const addLines = (
+    listId: string,
+    lines: readonly NewListLine[],
+    fallback: string,
+  ) => {
+    const sent = newLines(lines, listId);
+    return addRows(listId, sent.items, sent.rowOf, fallback);
+  };
+
   return {
     addRow,
     addRows,
+    addLines,
     /** A batch is on its way to the server. */
     adding,
   };

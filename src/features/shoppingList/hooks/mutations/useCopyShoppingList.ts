@@ -7,8 +7,6 @@
 
 import { toastService } from '#services/toastService';
 import { readCopyableList } from '#features/shoppingList/cache/copySource';
-import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
-import { createLocalShoppingListItem } from '#entities/shoppingList/items';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import type {
   CopyableList,
@@ -17,9 +15,8 @@ import type {
 import { t } from '#i18n';
 
 export function useCopyShoppingList(fallbackErrorMessage: string) {
-  const { createShoppingList, loading: creating } =
+  const { createShoppingList, loading } =
     useCreateShoppingList(fallbackErrorMessage);
-  const { addRows, adding } = useAddShoppingRows();
 
   /**
    * The list a copy starts from, whole as the device holds it. Null once the
@@ -42,57 +39,24 @@ export function useCopyShoppingList(fallbackErrorMessage: string) {
     derived: DerivedList,
     overrides: { homeId?: string | null } = {},
   ): Promise<string | null> => {
-    const input = {
-      ...derived.list,
-      ...(overrides.homeId !== undefined && {
-        homeId: overrides.homeId ?? undefined,
-      }),
-    };
-
-    const created = await createShoppingList(input, {
-      items: derived.items,
-      rowOf: (line, listId) => rowOf(line.id, listId, derived),
-    });
+    const created = await createShoppingList(
+      {
+        ...derived.list,
+        ...(overrides.homeId !== undefined && { homeId: overrides.homeId }),
+      },
+      derived.lines,
+    );
     if (created.status === 'failed') {
       toastService.error(created.body);
       return null;
     }
-    const listId = created.shoppingList.id;
-
-    const failure = await addRows(
-      listId,
-      created.unsent,
-      line => rowOf(line.id, listId, derived),
-      fallbackErrorMessage,
-    );
-    if (failure) toastService.error(failure.body);
-
-    return listId;
+    if (created.refusedLines) toastService.error(created.refusedLines);
+    return created.shoppingList.id;
   };
-
-  function rowOf(
-    lineId: string | null | undefined,
-    listId: string,
-    derived: DerivedList,
-  ) {
-    const display = lineId ? derived.display.get(lineId) : undefined;
-    if (!lineId || !display) return null;
-    return createLocalShoppingListItem(lineId, {
-      shoppingListId: listId,
-      itemName: display.itemName || t('labels.item'),
-      quantity: display.quantity,
-      quantityInput: display.quantityInput,
-      unitName: display.unitName,
-      category: display.category,
-      itemId: display.itemId,
-      unitId: display.unitId,
-      sortOrder: display.sortOrder,
-    });
-  }
 
   return {
     loadSource,
     copyList,
-    copying: creating || adding,
+    copying: loading,
   };
 }

@@ -6,8 +6,15 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import type { NewListLine } from '#entities/shoppingList/domain/listLine';
+import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
 import { CreateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import { AddedContext } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
+import { useStore } from '#store';
+import { useSelectedShoppingListId } from '#store/useAppStore';
+import { isRecord } from '#utils/isRecord';
+import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
 import { useShoppingListsLite } from '../useShoppingListsLite';
 import { useCreateShoppingList } from '../useCreateShoppingList';
 
@@ -15,16 +22,60 @@ const FALLBACK = 'Failed to create list';
 // The server's id validator: cuid2, or a legacy cuid v1 / 24-char hex.
 const CUID = /^(?:[a-z][0-9a-z]{23,31}|[0-9a-fA-F]{24})$/;
 
-/** The create, beside the lists the person sees. */
-const useCreating = () => ({
-  ...useCreateShoppingList(FALLBACK),
-  lists: useShoppingListsLite().lists.map(list => list.name),
-});
+/** The create, beside the lists the person sees and the lines of the one open. */
+function useCreating() {
+  const open = useSelectedShoppingListId();
+  const { unpurchased } = usePaginatedShoppingItems({ listId: open }).state;
+  return {
+    ...useCreateShoppingList(FALLBACK),
+    lists: useShoppingListsLite().lists.map(list => list.name),
+    lines: unpurchased.items.map(line => ({
+      name: line.itemName,
+      itemId: line.item?.id,
+      amount: line.quantityInput,
+      unit: line.unitName,
+      category: line.category,
+    })),
+  };
+}
 
-const create = (
-  result: { current: ReturnType<typeof useCreating> },
-  name = 'Weekly',
-) => act(() => result.current.createShoppingList({ name }));
+type Creating = { current: ReturnType<typeof useCreating> };
+
+const create = (result: Creating, name = 'Weekly') =>
+  act(() => result.current.createShoppingList({ name }));
+
+/** A server that takes each create as the offline queue does. */
+const queuing = () =>
+  new EdgeServer().answers(CreateShoppingListDocument, {
+    createShoppingList: null,
+  });
+
+const signedIn = (server: EdgeServer) =>
+  renderHookOnDevice(useCreating, {
+    seed: [anAccount({ id: 'u1' })],
+    link: server.link,
+  }).result;
+
+/** Makes the list with `lines`, and the person opens it. */
+async function makeWith(result: Creating, lines: readonly NewListLine[]) {
+  const outcome = await act(() =>
+    result.current.createShoppingList({ name: 'Weekly' }, lines),
+  );
+  act(() => {
+    useStore.setState({
+      selectedShoppingListId:
+        outcome.status === 'created' ? outcome.shoppingList.id : null,
+    });
+  });
+  return outcome;
+}
+
+/** The lines the create carried, as the server received them. */
+function linesSent(server: EdgeServer): unknown {
+  const [sent] = server.requestsFor(CreateShoppingListDocument);
+  const input = sent?.input;
+  return isRecord(input) ? input.items : undefined;
+}
 
 /** A link whose every request fails with `error` before reaching the server. */
 const failingWith = (error: Error) =>
@@ -35,6 +86,10 @@ const failingWith = (error: Error) =>
       }),
   );
 
+afterEach(() => {
+  useStore.setState({ selectedShoppingListId: null });
+});
+
 describe('useCreateShoppingList', () => {
   it("sends a minted id and returns the server's list", async () => {
     const server = new EdgeServer().answers(CreateShoppingListDocument, {
@@ -44,10 +99,7 @@ describe('useCreateShoppingList', () => {
         itemResults: [],
       },
     });
-    const { result } = renderHookOnDevice(useCreating, {
-      seed: [anAccount({ id: 'u1' })],
-      link: server.link,
-    });
+    const result = signedIn(server);
 
     const outcome = await create(result);
 
@@ -60,10 +112,54 @@ describe('useCreateShoppingList', () => {
     });
   });
 
+  it.each<[string, NewShoppingList, Record<string, unknown>]>([
+    [
+      'every setting it is made with',
+      {
+        name: 'Weekly',
+        description: 'Every week',
+        isDefault: false,
+        homeId: 'home-1',
+        tags: ['staples'],
+        budget: { amount: 40, currencyCode: 'USD' },
+        mealPlanId: 'plan-1',
+      },
+      {
+        name: 'Weekly',
+        description: 'Every week',
+        isDefault: false,
+        homeId: 'home-1',
+        tags: ['staples'],
+        budgetAmount: { amount: 40, currencyCode: 'USD' },
+        mealPlanId: 'plan-1',
+      },
+    ],
+    [
+      'none of the settings it leaves empty',
+      {
+        name: 'Weekly',
+        description: null,
+        isDefault: null,
+        homeId: null,
+        tags: null,
+        budget: null,
+        mealPlanId: null,
+      },
+      { name: 'Weekly' },
+    ],
+  ])('sends %s', async (_label, list, sent) => {
+    const server = queuing();
+    const result = signedIn(server);
+
+    await act(() => result.current.createShoppingList(list));
+
+    expect(server.requestsFor(CreateShoppingListDocument)).toEqual([
+      { input: { id: expect.stringMatching(CUID), ...sent } },
+    ]);
+  });
+
   it('shows nothing ahead of the answer with no one signed in, and fails', async () => {
-    const server = new EdgeServer().answers(CreateShoppingListDocument, {
-      createShoppingList: null,
-    });
+    const server = queuing();
     const { result } = renderHookOnDevice(useCreating, { link: server.link });
 
     const outcome = await create(result);
@@ -104,4 +200,116 @@ describe('useCreateShoppingList', () => {
       expect(result.current.lists).toEqual([]);
     },
   );
+});
+
+describe('a list made with its lines', () => {
+  it('sends a catalog line by its item, with its unit, amount, notes, aisle and place, and shows it at once', async () => {
+    const server = queuing();
+    const result = signedIn(server);
+
+    await makeWith(result, [
+      {
+        id: 'line-1',
+        name: 'Tomatoes',
+        itemId: 'item-1',
+        unitId: 'unit-1',
+        unitName: 'pc',
+        quantity: 2,
+        quantityInput: '2',
+        category: 'Produce',
+        notes: 'ripe',
+        sortOrder: 'a0',
+      },
+    ]);
+
+    expect(linesSent(server)).toEqual([
+      {
+        id: 'line-1',
+        item: { itemId: 'item-1' },
+        unit: { id: 'unit-1' },
+        unitLabel: 'pc',
+        quantity: 2,
+        notes: 'ripe',
+        category: 'Produce',
+        sortOrder: 'a0',
+      },
+    ]);
+    expect(result.current.lines).toEqual([
+      {
+        name: 'Tomatoes',
+        itemId: 'item-1',
+        amount: '2',
+        unit: 'pc',
+        category: 'Produce',
+      },
+    ]);
+  });
+
+  it('sends a typed line under an item id it mints, and shows it under that item', async () => {
+    const server = queuing();
+    const result = signedIn(server);
+
+    await makeWith(result, [
+      { id: 'line-1', name: 'Tomatoes', unitName: 'pc' },
+    ]);
+
+    const [shown] = result.current.lines;
+    expect(shown).toMatchObject({
+      name: 'Tomatoes',
+      itemId: expect.stringMatching(CUID),
+    });
+    expect(linesSent(server)).toEqual([
+      {
+        id: 'line-1',
+        item: { inline: { id: shown?.itemId, name: 'Tomatoes' } },
+        unit: { name: 'pc' },
+        unitLabel: 'pc',
+      },
+    ]);
+  });
+
+  it('leaves out what a line does not carry rather than defaulting it', async () => {
+    const server = queuing();
+    const result = signedIn(server);
+
+    await makeWith(result, [
+      { id: 'line-1', name: 'Tomatoes', itemId: 'item-1' },
+    ]);
+
+    expect(linesSent(server)).toEqual([
+      { id: 'line-1', item: { itemId: 'item-1' } },
+    ]);
+  });
+
+  it('names the plan, meal and recipe line each planned line came from', async () => {
+    const server = queuing();
+    const result = signedIn(server);
+
+    await makeWith(result, [
+      {
+        id: 'line-1',
+        name: 'Tomatoes',
+        itemId: 'item-1',
+        source: {
+          mealPlanId: 'plan-1',
+          mealPlanItemId: 'meal-1',
+          recipeId: 'recipe-1',
+          recipeIngredientId: 'ingredient-1',
+        },
+      },
+    ]);
+
+    expect(linesSent(server)).toMatchObject([
+      {
+        recipeContext: {
+          mealPlanId: 'plan-1',
+          mealPlanItemId: 'meal-1',
+          recipeId: 'recipe-1',
+          recipeIngredientId: 'ingredient-1',
+          addedContext: AddedContext.FromMealPlan,
+        },
+      },
+    ]);
+    expect(result.current.lines).toMatchObject([{ name: 'Tomatoes' }]);
+  });
 });

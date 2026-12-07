@@ -1,0 +1,118 @@
+/** New lists and lines in the app's values, as the server takes them and as they show meanwhile. */
+import { ADD_ITEMS_BATCH_LIMIT } from '#entities/shoppingList/createShoppingListRow';
+import type { NewListLine } from '#entities/shoppingList/domain/listLine';
+import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
+import {
+  createLocalShoppingListItem,
+  type LocalShoppingListItem,
+} from '#entities/shoppingList/items';
+import type { CreateListInputs } from '#entities/shoppingList/localWrites';
+import type { CreateShoppingListMutationVariables } from '#features/shoppingList/graphql/shoppingList.generated';
+import { lineUnitFields } from '#features/shoppingList/utils/lineUnit';
+import {
+  AddedContext,
+  type BatchAddShoppingListItemInput,
+} from '#graphql/generated/schemaTypes';
+import { t } from '#i18n';
+import { itemIdOf, typedItemRef } from '#utils/refInput';
+
+/** Lines as a write sends them, each with the row it shows until the server answers. */
+export interface LinesToSend<TItem> {
+  items: readonly TItem[];
+  rowOf: (item: TItem) => LocalShoppingListItem | null;
+}
+
+/** A new list's create, and what it shows until the server answers. */
+export interface NewListWrite {
+  variables: CreateShoppingListMutationVariables;
+  inputs: CreateListInputs;
+}
+
+/** The lines one write carries, and the rest, for batch adds after it. */
+export const firstWrite = <T>(lines: readonly T[]) => ({
+  carried: lines.slice(0, ADD_ITEMS_BATCH_LIMIT),
+  rest: lines.slice(ADD_ITEMS_BATCH_LIMIT),
+});
+
+/** `lines` under `listId`: each names its catalog item, else its typed name under an item id minted for it. */
+export function newLines(
+  lines: readonly NewListLine[],
+  listId: string,
+): LinesToSend<BatchAddShoppingListItemInput> {
+  const rows = new Map<string, LocalShoppingListItem>();
+  const items = lines.map((line): BatchAddShoppingListItemInput => {
+    const item = line.itemId
+      ? { itemId: line.itemId }
+      : typedItemRef(line.name);
+    rows.set(
+      line.id,
+      createLocalShoppingListItem(line.id, {
+        shoppingListId: listId,
+        itemName: line.name || t('labels.item'),
+        quantity: line.quantity,
+        quantityInput: line.quantityInput,
+        unitName: line.unitName,
+        category: line.category,
+        itemId: itemIdOf(item),
+        unitId: line.unitId,
+        sortOrder: line.sortOrder,
+      }),
+    );
+    return {
+      id: line.id,
+      item,
+      ...lineUnitFields(line.unitId, line.unitName),
+      ...(line.quantity != null && { quantity: line.quantity }),
+      ...(line.notes != null && { notes: line.notes }),
+      ...(line.category != null && { category: line.category }),
+      ...(line.sortOrder != null && { sortOrder: line.sortOrder }),
+      ...(line.source && {
+        recipeContext: {
+          ...line.source,
+          addedContext: AddedContext.FromMealPlan,
+        },
+      }),
+    };
+  });
+  return { items, rowOf: item => (item.id ? rows.get(item.id) ?? null : null) };
+}
+
+/** The create of `list` under `id`, carrying `lines`; a setting it does not carry is left out, never sent null. */
+export function newListWrite<TItem extends BatchAddShoppingListItemInput>(
+  list: NewShoppingList,
+  id: string,
+  owner: CreateListInputs['owner'],
+  lines: LinesToSend<TItem>,
+): NewListWrite {
+  return {
+    variables: {
+      input: {
+        id,
+        name: list.name,
+        ...(list.description != null && { description: list.description }),
+        ...(list.isDefault != null && { isDefault: list.isDefault }),
+        ...(list.homeId != null && { homeId: list.homeId }),
+        ...(list.tags != null && { tags: [...list.tags] }),
+        ...(list.budget != null && {
+          budgetAmount: {
+            amount: list.budget.amount,
+            currencyCode: list.budget.currencyCode,
+          },
+        }),
+        ...(list.mealPlanId != null && { mealPlanId: list.mealPlanId }),
+        ...(lines.items.length > 0 && { items: [...lines.items] }),
+      },
+    },
+    inputs: {
+      list: {
+        id,
+        name: list.name,
+        isDefault: list.isDefault,
+        homeId: list.homeId,
+      },
+      owner,
+      rows: lines.items.flatMap(item => lines.rowOf(item) ?? []),
+      now: new Date().toISOString(),
+    },
+  };
+}

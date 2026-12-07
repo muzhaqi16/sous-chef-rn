@@ -7,6 +7,7 @@ import {
 
 const toShoppingList = (row: ShoppingListRow): ShoppingList => ({
   id: row.id,
+  name: row.name,
   currency: row.currency,
   tracksPrices: row.priceTracking,
 });

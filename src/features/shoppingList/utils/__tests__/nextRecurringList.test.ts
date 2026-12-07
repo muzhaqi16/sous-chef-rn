@@ -98,10 +98,10 @@ describe('nextRecurringList', () => {
       name: 'Weekly Shop - Mar 10',
       homeId: 'home-1',
     });
-    expect(derived.items).toHaveLength(1);
-    expect(derived.items[0]).toMatchObject({
+    expect(derived.lines).toHaveLength(1);
+    expect(derived.lines[0]).toMatchObject({
       id: 'line-1',
-      item: { itemId: 'item-1' },
+      itemId: 'item-1',
     });
     expect(derived.nextRecurringDate).toBe('2026-03-17T09:00:00.000Z');
   });
