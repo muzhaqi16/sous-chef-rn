@@ -1408,11 +1408,6 @@
       "count": 5
     }
   },
-  "src/hooks/offline/__tests__/useIsPendingSync.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/hooks/performance/useCommitTracking.ts": {
     "sous-chef/store-access": {
       "count": 1
