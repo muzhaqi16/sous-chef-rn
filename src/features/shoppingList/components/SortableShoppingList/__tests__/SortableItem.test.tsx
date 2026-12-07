@@ -5,6 +5,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import type { LaidOut } from '#/test-utils/builders/layout';
 import {
   aListLine,
   aShoppingList,
@@ -45,26 +46,6 @@ import {
   type SortableListPermissions,
 } from '../SortableListActionsContext';
 import { ShoppingListRowOptionsContext } from '../SortableListThemeContext';
-
-// Jest lays nothing out, so a measured tip target reports a fixed rect.
-jest.mock('#hooks/ui/useMeasuredRect', () => {
-  const { useEffect: useMountEffect } = jest.requireActual('react');
-  return {
-    useMeasuredRect: (
-      onMeasure?: (rect: {
-        x: number;
-        y: number;
-        width: number;
-        height: number;
-      }) => void,
-    ) => {
-      useMountEffect(() => {
-        onMeasure?.({ x: 16, y: 120, width: 300, height: 56 });
-      }, [onMeasure]);
-      return { ref: { current: null }, measure: () => undefined };
-    },
-  };
-});
 
 const USER_ID = 'user-1';
 const ID = 'item-1';
@@ -158,9 +139,11 @@ function RowUnderTest({
 const renderOver = (
   line: ShoppingListLineSeed | null,
   ui: React.ReactElement,
+  layout?: LaidOut,
 ) =>
   renderOnDevice(ui, {
     seed: [aShoppingList({ id: 'list-1', lines: line ? [line] : [] })],
+    layout,
   });
 
 function renderRow({ line = milk(), ...row }: Row = {}) {
@@ -498,8 +481,11 @@ function TourRow({
   );
 }
 
+/** A row's rect on the screen, where a tip finds its target. */
+const ROW_RECT: LaidOut = { x: 16, y: 120, width: 300, height: 56 };
+
 function renderTourRow(line: ShoppingListLineSeed, tour: Tour & Row) {
-  return renderOver(line, <TourRow {...tour} />);
+  return renderOver(line, <TourRow {...tour} />, ROW_RECT);
 }
 
 /** The first-shop guide started from Getting started, `done` steps behind it. */
