@@ -3,19 +3,24 @@ import type { RootState } from '../index';
 import type {
   CategorySuggestion,
   ItemSuggestion,
-  PluralForms,
-  UnitType,
 } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import { dedupeById } from '#utils/dedupeById';
 import { carriesLabelForms } from '#utils/formatQuantity';
+
+/** A label's form for one, and for every other number. */
+interface LabelForms {
+  one: string;
+  other: string;
+}
 
 /** A common unit as the device keeps it for offline search and resolution. */
 export interface CachedUnit {
   id: string;
   name: string;
   symbol: string;
-  localizedSymbolForms?: Pick<PluralForms, 'one' | 'other'> | null;
-  localizedNameForms?: Pick<PluralForms, 'one' | 'other'> | null;
+  localizedSymbolForms?: LabelForms | null;
+  localizedNameForms?: LabelForms | null;
   abbreviation?: string;
   type?: UnitType;
 }

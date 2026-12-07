@@ -8,18 +8,13 @@ import type {
   NutrientEntry,
   NutrientCategory,
 } from '#types/nutrition';
-import type { TranslationKey } from '#i18n';
-import type { Translate } from '#i18n/types';
-import type {
-  NutritionFacts,
-  RecipeNutrition,
-} from '#graphql/generated/schemaTypes';
+import type { Translate, TranslationKey } from '#i18n/types';
 import { formatQuantityForDisplay } from '#utils/formatQuantity';
 import { isOwnKey } from '#utils/isOwnKey';
 
 /** A recipe's figures per serving, in `NutritionFacts`' names and units. */
 export type RecipeNutritionFacts = Pick<
-  RecipeNutrition,
+  NutritionFactsValues,
   | 'calories'
   | 'protein'
   | 'totalCarbs'
@@ -31,7 +26,7 @@ export type RecipeNutritionFacts = Pick<
 
 /** The columns the macro summary, its highlights and the data check read. */
 export type NutritionSummaryFacts = Pick<
-  NutritionFacts,
+  NutritionFactsValues,
   | 'calories'
   | 'protein'
   | 'totalCarbs'
@@ -64,10 +59,10 @@ type NutrientField =
   | 'potassium';
 
 /** Every nutrient column of `NutritionFacts`, plus its serving. */
-export type NutritionFactsValues = Pick<
-  NutritionFacts,
-  NutrientField | 'servingSize' | 'servingUnit'
->;
+export type NutritionFactsValues = Record<NutrientField, number | null> & {
+  servingSize: number | null;
+  servingUnit: string | null;
+};
 
 /** Nutrition to show for an item, and whose: a null `typicalOf` is the item's own. */
 export interface ShownNutritionValues {
@@ -115,7 +110,7 @@ export function hasNutritionData<T extends NutritionSummaryFacts>(
 
 /** The serving the figures are stated for, or null when the row names none. */
 export function formatServing(
-  facts: Pick<NutritionFacts, 'servingSize' | 'servingUnit'>,
+  facts: Pick<NutritionFactsValues, 'servingSize' | 'servingUnit'>,
 ): string | null {
   const { servingSize, servingUnit } = facts;
   const unit = servingUnit?.trim();

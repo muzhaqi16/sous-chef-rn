@@ -290,7 +290,7 @@
   },
   "src/domain/acquisition.ts": {
     "sous-chef/domain-imports": {
-      "count": 7
+      "count": 6
     },
     "sous-chef/store-access": {
       "count": 9
@@ -356,7 +356,7 @@
   },
   "src/domain/nutrition.ts": {
     "sous-chef/domain-imports": {
-      "count": 4
+      "count": 2
     }
   },
   "src/domain/regionCurrency.ts": {
@@ -384,7 +384,7 @@
   },
   "src/domain/stores.ts": {
     "sous-chef/domain-imports": {
-      "count": 3
+      "count": 2
     }
   },
   "src/features/auth/hooks/__tests__/useRememberMe.test.ts": {
@@ -3450,37 +3450,12 @@
   },
   "src/store/index.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 4
-    }
-  },
-  "src/store/installReferralStore.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/store/resetManager.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
+      "count": 3
     }
   },
   "src/store/slices/appSlice.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 4
-    }
-  },
-  "src/store/slices/authSlice.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 4
-    }
-  },
-  "src/store/slices/preferencesSlice.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/store/useAppStore.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 5
+      "count": 3
     }
   },
   "src/types/attribution.ts": {

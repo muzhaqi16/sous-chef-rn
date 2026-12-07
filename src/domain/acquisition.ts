@@ -1,6 +1,5 @@
 import { requirePlatform } from '#platform/install';
 import type { InstallReferral } from '#platform/ports';
-import type { AcquisitionInput } from '#graphql/generated/schemaTypes';
 import { useStore } from '#store';
 import {
   installReferralHydrated,
@@ -123,7 +122,7 @@ export function readReferrer(referrer: string): {
  * Where this install came from, for the account a registration creates: only
  * the install's first sign-up, and never when usage data is declined.
  */
-export function registrationAcquisition(): AcquisitionInput | null {
+export function registrationAcquisition(): Acquisition | null {
   const { acquisition, attributedUserId } = useInstallReferralStore.getState();
   if (attributedUserId !== null || useStore.getState().userConsent === false) {
     return null;

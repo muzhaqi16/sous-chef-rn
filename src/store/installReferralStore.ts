@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { AcquisitionInput } from '#graphql/generated/schemaTypes';
 import { storage, zustandStorage } from '#store/deviceStorage';
 import { hydrateWhenStarted } from '#store/persistedStores';
 import type { DeepLinkAction } from '#store/slices/navigationSlice';
@@ -9,9 +8,11 @@ import type { DeepLinkAction } from '#store/slices/navigationSlice';
  * Where an install came from, as its store link's campaign tags said: the
  * registration input with every tag stated and the source always named.
  */
-export type Acquisition = {
-  [Tag in keyof AcquisitionInput]-?: Exclude<AcquisitionInput[Tag], undefined>;
-} & { source: string };
+export interface Acquisition {
+  source: string;
+  medium: string | null;
+  campaign: string | null;
+}
 
 /** A join an invite link carried through the store, for when the app shows. */
 export interface InstallJoin {

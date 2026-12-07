@@ -1,4 +1,3 @@
-import type { UsualStoreTargetInput } from '#graphql/generated/schemaTypes';
 import type { ReadingSystem } from '#domain/measure';
 import type { Translate } from '#i18n/types';
 import { firstNonBlank } from '#utils/firstNonBlank';
@@ -14,7 +13,9 @@ export const storeChoiceKey = (choice: StoreChoice): string =>
   choice.store ? `store:${choice.store.id}` : `chain:${choice.chain.id}`;
 
 /** A choice as every usual-store write names it. */
-export const storeChoiceTarget = (choice: StoreChoice): UsualStoreTargetInput =>
+export const storeChoiceTarget = (
+  choice: StoreChoice,
+): { storeId: string } | { chainId: string } =>
   choice.store ? { storeId: choice.store.id } : { chainId: choice.chain.id };
 
 interface StorePlace {
