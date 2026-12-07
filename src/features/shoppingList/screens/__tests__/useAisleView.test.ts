@@ -10,13 +10,24 @@ import {
   StoreRouteSource,
 } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import { shoppingListRowItem } from '#/test-utils/fixtures/shoppingListRowItem';
+import type { ShoppingListRowItem } from '#features/shoppingList/components/SortableShoppingList/types';
 import { AisleViewRouteDocument } from '../useAisleView.generated';
 import { useAisleView } from '../useAisleView';
 
-const ROWS = [
-  shoppingListRowItem('milk', { storeDepartment: StoreDepartment.DairyEggs }),
-  shoppingListRowItem('apples', { storeDepartment: StoreDepartment.Produce }),
+/** The tab's milk and apples, each in its aisle. */
+const ROWS: ShoppingListRowItem[] = [
+  {
+    id: 'milk',
+    isPurchased: false,
+    sortOrder: 'milk',
+    storeDepartment: StoreDepartment.DairyEggs,
+  },
+  {
+    id: 'apples',
+    isPurchased: false,
+    sortOrder: 'apples',
+    storeDepartment: StoreDepartment.Produce,
+  },
 ];
 
 /** The aisles of the signed-in person's `list-1` at its store, walked as `source` taught. */

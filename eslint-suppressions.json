@@ -2896,11 +2896,6 @@
       "count": 6
     }
   },
-  "src/features/shoppingList/screens/__tests__/useAisleView.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/screens/__tests__/useShoppingListScreen.loadState.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
