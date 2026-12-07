@@ -76,6 +76,18 @@ function take<T>(
 }
 
 /**
+ * What a test states the server answers `TDocument` with, for one answer
+ * shared across cases: its data, any field it leaves out completed from the
+ * SDL, as `answers` takes it.
+ */
+export type AnswerOf<TDocument> = TDocument extends TypedDocumentNode<
+  infer TData,
+  never
+>
+  ? MockPart<Unmasked<TData>>
+  : never;
+
+/**
  * An answer built from the request's variables. Conditional, so the document
  * resolves it before the callback is checked and its `__typename`s stay
  * literal; a plain function type there widens them to `string`.
