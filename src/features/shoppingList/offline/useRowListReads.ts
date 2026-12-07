@@ -10,7 +10,10 @@ import type {
   ListCollaborator,
   ListOwnership,
 } from '#entities/shoppingList/domain/collaborator';
-import type { ListDetail } from '#entities/shoppingList/domain/shoppingList';
+import type {
+  ListDetail,
+  ListSummary,
+} from '#entities/shoppingList/domain/shoppingList';
 import {
   SHOPPING_LIST_COLLABORATOR_TABLE,
   SHOPPING_LIST_TABLE,
@@ -24,26 +27,10 @@ import { heldReplica } from '#replica/heldReplica';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { ListStatus, SyncScopeKind } from '#graphql/generated/schemaTypes';
 
-/** A list as the account's lists show it: no lines, no collaborators. */
-export type ListedShoppingList = { __typename: 'ShoppingList' } & Pick<
-  ShoppingListRow,
-  | 'version'
-  | 'id'
-  | 'name'
-  | 'isDefault'
-  | 'totalItems'
-  | 'completedItems'
-  | 'homeId'
-  | 'home'
-  | 'ownerships'
->;
-
-const NO_LISTS: ListedShoppingList[] = [];
+const NO_LISTS: ListSummary[] = [];
 const NO_COLLABORATORS: ShoppingListCollaboratorRow[] = [];
 
-const listedOf = (list: ShoppingListRow): ListedShoppingList => ({
-  __typename: 'ShoppingList',
-  version: list.version,
+const listedOf = (list: ShoppingListRow): ListSummary => ({
   id: list.id,
   name: list.name,
   isDefault: list.isDefault,
@@ -68,6 +55,8 @@ const detailOf = (list: ShoppingListRow): ListDetail => ({
   totalItems: list.totalItems,
   completedItems: list.completedItems,
   canMoveToPantry: list.canMoveToPantry,
+  budget: list.budgetAmount,
+  totalCost: list.totalCost,
   targetStore: list.targetStore,
   completedShopDate: list.completedShopDate,
   isRecurring: list.isRecurring,
@@ -286,7 +275,8 @@ export function useRowList(listId: string | null) {
     null,
   );
   return {
-    list,
+    list: list ? detailOf(list) : null,
+    ownerships: list ? ownershipsOf(list) : [],
     loading: !!listId && !list && (!store || !offline),
     refetch: catchUp,
   };

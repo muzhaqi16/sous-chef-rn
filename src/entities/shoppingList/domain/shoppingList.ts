@@ -1,4 +1,5 @@
 import type { Money } from '#domain/money';
+import type { ListOwnership } from './collaborator';
 
 /** A list of things to buy, the person's own or a home's. */
 export interface ShoppingList {
@@ -19,6 +20,18 @@ export type ListStatus =
   | 'PAUSED'
   | 'TEMPLATE';
 
+/** A list as the account's lists show it: its counts and owners, no lines. */
+export interface ListSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly isDefault: boolean;
+  readonly totalItems: number;
+  readonly completedItems: number;
+  readonly homeId: string | null;
+  readonly home: { readonly id: string; readonly name: string } | null;
+  readonly ownerships: readonly ListOwnership[];
+}
+
 /** The store a list is planned for, and the chain it belongs to. */
 export interface ListStore {
   readonly id: string;
@@ -37,6 +50,10 @@ export interface ListDetail extends ShoppingList {
   readonly totalItems: number;
   readonly completedItems: number;
   readonly canMoveToPantry: boolean;
+  /** The most it should cost; null sets no limit. */
+  readonly budget: Money | null;
+  /** What its bought lines cost. */
+  readonly totalCost: Money | null;
   readonly targetStore: ListStore | null;
   readonly completedShopDate: string | null;
   readonly isRecurring: boolean;

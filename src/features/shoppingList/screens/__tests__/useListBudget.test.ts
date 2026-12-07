@@ -73,7 +73,7 @@ it('reads the list from the device, offline', () => {
   const { result } = onBudget();
 
   expect(result.current.list).toMatchObject({
-    budgetAmount: usd(60),
+    budget: usd(60),
     totalCost: usd(18.4),
   });
   expect(result.current.state).toBe('ready');
@@ -166,13 +166,13 @@ it('saves a changed limit, and an empty field clears it', async () => {
   });
   await server.receives(UpdateShoppingListDocument);
   // Written before the answer, so it shows at once and offline.
-  expect(result.current.list?.budgetAmount).toMatchObject(usd(75));
+  expect(result.current.list?.budget).toMatchObject(usd(75));
 
   act(() => {
     expect(result.current.saveBudget('')).toBe('saved');
   });
   await server.receives(UpdateShoppingListDocument, 2);
-  expect(result.current.list?.budgetAmount).toBeNull();
+  expect(result.current.list?.budget).toBeNull();
   expect(sentChanges(server)).toMatchObject([
     { input: { id: 'list-1', planning: { budgetAmount: { amount: 75 } } } },
     { input: { planning: { budgetAmount: null } } },
@@ -190,7 +190,7 @@ it('turns price tracking off at once, offline', async () => {
   expect(sentChanges(server)).toMatchObject([
     { input: { id: 'list-1', settings: { priceTracking: false } } },
   ]);
-  expect(result.current.list?.priceTracking).toBe(false);
+  expect(result.current.list?.tracksPrices).toBe(false);
 });
 
 it('sends a picked store, and shows it at once', async () => {

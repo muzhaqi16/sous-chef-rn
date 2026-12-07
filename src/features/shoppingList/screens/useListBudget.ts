@@ -29,16 +29,12 @@ export const isBudgetInput = (input: string): boolean => {
 export function useListBudget(listId: string) {
   const { t } = useTranslation();
   const user = useUser();
-  const { list, loading, refetch } = useRowList(listId);
+  const { list, ownerships, loading, refetch } = useRowList(listId);
 
   const costToGo = useListCostToGo(listId);
 
   const isOwner =
-    listOwnershipOf(
-      listId,
-      list ? { ownerships: list.ownerships } : null,
-      user?.id,
-    ) === 'owner';
+    listOwnershipOf(listId, list ? { ownerships } : null, user?.id) === 'owner';
   const permissions = useShoppingListPermissions(list, user?.id);
   const state = useDataState({
     loading,
@@ -55,7 +51,7 @@ export function useListBudget(listId: string) {
   const saveBudget = (input: string): BudgetSaveOutcome => {
     if (!isBudgetInput(input)) return 'invalid';
     const amount = budgetOf(input);
-    if (!list || amount === (list.budgetAmount?.amount ?? null)) {
+    if (!list || amount === (list.budget?.amount ?? null)) {
       return 'unchanged';
     }
     void edit

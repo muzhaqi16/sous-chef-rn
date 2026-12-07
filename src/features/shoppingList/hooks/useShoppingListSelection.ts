@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useShoppingListState } from '#store/useAppStore';
-import type { ShoppingListFromQuery } from './useShoppingListsQuery';
+import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
 import { useActiveShoppingListId } from './useActiveShoppingListId';
 
 const EMPTY_DENIED: ReadonlySet<string> = new Set();
@@ -11,7 +11,7 @@ const EMPTY_DENIED: ReadonlySet<string> = new Set();
  * suppresses it, and a DENIED id (FORBIDDEN or null read) is excluded for good.
  */
 export function useShoppingListSelection(
-  allLists: ShoppingListFromQuery[],
+  allLists: ListSummary[],
   deniedListIds: ReadonlySet<string> = EMPTY_DENIED,
 ) {
   const { selectedShoppingListId, setSelectedShoppingListId } =

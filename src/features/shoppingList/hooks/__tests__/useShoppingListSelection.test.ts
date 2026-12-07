@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-native';
 import { useShoppingListSelection } from '../useShoppingListSelection';
-import type { ShoppingListFromQuery } from '../useShoppingListsQuery';
+import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
 
 const mockSetSelectedShoppingListId = jest.fn();
 let mockSelectedShoppingListId: string | null = null;
@@ -28,11 +28,9 @@ jest.mock('#store/useAppStore', () => ({
 }));
 
 function createList(
-  overrides: Partial<ShoppingListFromQuery> & { id: string },
-): ShoppingListFromQuery {
+  overrides: Partial<ListSummary> & { id: string },
+): ListSummary {
   return {
-    __typename: 'ShoppingList',
-    version: 1,
     name: `List ${overrides.id}`,
     isDefault: false,
     totalItems: 0,

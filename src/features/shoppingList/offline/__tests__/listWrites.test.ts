@@ -373,7 +373,7 @@ const rename: ListChange = [
 const stopTrackingPrices: ListChange = [
   'price tracking',
   edit => edit.setPriceTracking('list-1', false),
-  list => list?.priceTracking,
+  list => list?.tracksPrices,
   false,
 ];
 
@@ -450,7 +450,7 @@ describe("a list's settings", () => {
       await settings.current.edit.setBudget('list-1', 75);
     });
 
-    expect(settings.current.list?.budgetAmount).toMatchObject({
+    expect(settings.current.list?.budget).toMatchObject({
       amount: 75,
       currencyCode: DEFAULT_CURRENCY,
     });

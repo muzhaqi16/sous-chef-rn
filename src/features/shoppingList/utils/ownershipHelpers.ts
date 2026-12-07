@@ -36,7 +36,7 @@ interface ShoppingListCollaborator {
 }
 
 export interface ShoppingListWithOwnership {
-  ownerships?: ShoppingListOwnership[] | null;
+  ownerships?: readonly ShoppingListOwnership[] | null;
   collaboratorsConnection?: {
     edges?: Array<{ node?: ShoppingListCollaborator | null } | null> | null;
     totalCount?: number | null;

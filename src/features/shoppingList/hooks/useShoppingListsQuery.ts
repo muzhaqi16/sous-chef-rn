@@ -1,9 +1,4 @@
-import {
-  useRowShoppingLists,
-  type ListedShoppingList,
-} from '#features/shoppingList/offline/useRowListReads';
-
-export type ShoppingListFromQuery = ListedShoppingList;
+import { useRowShoppingLists } from '#features/shoppingList/offline/useRowListReads';
 
 /**
  * List METADATA only — no items, collaborators or home membership, which come

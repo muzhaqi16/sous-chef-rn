@@ -19,13 +19,13 @@ import type {
   ItemSelectorRef,
 } from '#components/organisms/AnimatedItemSelector/types';
 import { SelectorItemContainer } from '#components/organisms/AnimatedItemSelector/SelectorItemContainer';
-import type { ShoppingListFromQuery } from '../hooks/useShoppingListsQuery';
+import type { ListSummary } from '#entities/shoppingList/domain/shoppingList';
 import { Text } from '#components/atoms/Text';
 import type { BarAction } from '#components/molecules/BarActions';
 import { personName } from '#utils/formatters/memberFormatters';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 
-export type ShoppingListSelectorItem = ShoppingListFromQuery & {
+export type ShoppingListSelectorItem = ListSummary & {
   _isOwner: boolean;
   /** The API lets the viewer delete it: its owner, or the home's OWNER/ADMIN. */
   _canDelete: boolean;
