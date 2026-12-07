@@ -1,5 +1,5 @@
 import { useIsCreateUnconfirmed } from '#hooks/offline/useIsCreateUnconfirmed';
-import { useListLine } from '#features/shoppingList/offline/useListLine';
+import { useLineDetail } from '#entities/shoppingList/shoppingListData';
 import {
   retryRowRead,
   useRowLineGone,
@@ -13,7 +13,7 @@ export function useShoppingListItemDetail(itemId: string, listId: string) {
   // line it lacks could only be one whose create is still on its way.
   const isUnconfirmed = useIsCreateUnconfirmed(itemId);
 
-  const item = useListLine(itemId);
+  const item = useLineDetail(itemId);
 
   // A line its held list lacks is gone, once the create is acknowledged.
   const lineGone = useRowLineGone(listId);

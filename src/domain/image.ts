@@ -65,6 +65,14 @@ export type ItemPhoto = {
   readonly variants: readonly (ImageRendition & { readonly id: string })[];
 };
 
+/** An entry's own image: the household's photo or the item photo it picked. */
+export interface EntryImage {
+  readonly url: string;
+  readonly source: ImageSource;
+  /** The item photo it picked, when it picked one. */
+  readonly catalogImageId: string | null;
+}
+
 /** What an entry can show of its item's photo. */
 export interface ImageSet {
   /** The entry's own: the household's, the catalog's, or a pending photo. */

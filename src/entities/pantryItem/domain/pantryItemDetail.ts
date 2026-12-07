@@ -1,5 +1,5 @@
 import type { ExpiryKind } from '#domain/expiry';
-import type { ImageSource, ItemPhoto } from '#domain/image';
+import type { EntryImage, ItemPhoto } from '#domain/image';
 import type { Measure } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { ShownNutritionValues } from '#domain/nutrition';
@@ -29,14 +29,6 @@ export interface PackageBreakdown {
 export interface StackPurchase {
   readonly purchaseDate: string;
   readonly totalPrice: Money | null;
-}
-
-/** The household's own photo of a stack, or the item photo it picked. */
-export interface EntryImage {
-  readonly url: string;
-  readonly source: ImageSource;
-  /** The item photo it picked, when it picked one. */
-  readonly catalogImageId: string | null;
 }
 
 /** The catalog item a stack is of, as its detail shows it. */

@@ -1,6 +1,12 @@
-import type { ImageRendition, ImageSource } from '#domain/image';
+import type {
+  EntryImage,
+  ImageRendition,
+  ImageSource,
+  ItemPhoto,
+} from '#domain/image';
 import type { Measure, UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
+import type { ShownNutritionValues } from '#domain/nutrition';
 import type { Aisle } from './aisle';
 
 /** A line on a list, as the list shows it. */
@@ -58,21 +64,25 @@ export interface LineUnit {
   readonly type: UnitType;
 }
 
+/** Someone a line names: by the name the list shows, else their profile's. */
+export interface LinePerson {
+  readonly id: string;
+  readonly displayName: string | null;
+  readonly email?: string | null;
+  readonly profile: {
+    readonly id: string;
+    readonly displayName: string | null;
+    readonly avatar: string | null;
+  } | null;
+}
+
 /** Whether a line is bought, by whom, and what it cost. */
 export interface LinePurchase {
   readonly isPurchased: boolean;
   /** When it went into a pantry; a stocked line shows it. */
   readonly movedToPantryAt: string | null;
   readonly purchaseDate: string | null;
-  readonly purchasedBy: {
-    readonly id: string;
-    readonly displayName: string | null;
-    readonly profile: {
-      readonly id: string;
-      readonly displayName: string | null;
-      readonly avatar: string | null;
-    } | null;
-  } | null;
+  readonly purchasedBy: LinePerson | null;
   readonly purchasedPrice: Money | null;
   readonly purchasedQuantity: number | null;
 }
@@ -146,4 +156,57 @@ export interface EditedLine {
   /** One package's net content, in `netWeightUnit`. */
   readonly netWeight: number | null;
   readonly netWeightUnit: Omit<LineUnit, 'type'> | null;
+}
+
+/** The catalog item a line names, as the line's detail shows it. */
+export interface LineCatalogItem {
+  readonly id: string;
+  readonly canEdit: boolean;
+  readonly canSuggest: boolean;
+  readonly imageUrl: string | null;
+  readonly images: readonly ImageRendition[];
+  readonly photos: readonly ItemPhoto[];
+  /** The unit it is counted in, for a line naming none of its own. */
+  readonly displayUnit: Omit<LineUnit, 'type'> | null;
+  readonly nutrition: ShownNutritionValues | null;
+}
+
+/** A line as its detail screen shows it. */
+export interface LineDetail {
+  readonly id: string;
+  readonly itemName: string | null;
+  readonly quantity: number | null;
+  /** The amount as typed; the API echoes it as a float string. */
+  readonly quantityInput: string | null;
+  /** The unit as typed, for a line naming none of the catalog's. */
+  readonly unitName: string | null;
+  readonly category: string | null;
+  readonly priority: number;
+  readonly notes: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly brand: { readonly id: string; readonly name: string } | null;
+  /** One package's net content, in `netWeightUnit`. */
+  readonly netWeight: number | null;
+  readonly netWeightUnit: Omit<LineUnit, 'type'> | null;
+  readonly estimatedPrice: Money | null;
+  readonly preferredStore: {
+    readonly id: string;
+    readonly name: string;
+  } | null;
+  readonly purchaseInfo: LinePurchase;
+  /** Its item's earlier purchases: how many, and the latest's date. */
+  readonly purchaseHistory: {
+    readonly previouslyPurchased: boolean;
+    readonly purchaseCount: number;
+    readonly lastPurchaseDate: string | null;
+  };
+  readonly addedBy: LinePerson | null;
+  readonly lastEditedBy: LinePerson | null;
+  readonly origin: LineOrigin;
+  /** Added for a planned meal, which its own row says. */
+  readonly fromMealPlan: boolean;
+  /** The line's own image, shown over its item's. */
+  readonly image: EntryImage | null;
+  readonly item: LineCatalogItem | null;
 }

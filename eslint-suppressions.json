@@ -1300,11 +1300,6 @@
       "count": 6
     }
   },
-  "src/features/shoppingList/screens/useShoppingListItemDetail.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/today/hooks/useGettingStarted.ts": {
     "sous-chef/store-access": {
       "count": 7

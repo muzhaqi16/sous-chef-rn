@@ -1,5 +1,6 @@
 import { asc, eq, inArray } from 'drizzle-orm';
 import { readInRow } from '#apollo/feed/readInRow';
+import { toShownNutrition } from '#domain/nutrition';
 import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
@@ -8,6 +9,7 @@ import { useTableRead } from '#replica/useLiveRows';
 import { useRow } from '#replica/useRow';
 import type {
   EditedLine,
+  LineDetail,
   ListedLine,
   ShoppingListLine,
 } from './domain/listLine';
@@ -54,6 +56,45 @@ const toEditedLine = (row: ShoppingListItemRow): EditedLine => ({
   netWeightUnit: row.netWeightUnit,
 });
 
+const toLineDetail = (row: ShoppingListItemRow): LineDetail => ({
+  id: row.id,
+  itemName: row.itemName,
+  quantity: row.quantity,
+  quantityInput: row.quantityInput,
+  unitName: row.unitName,
+  category: row.category,
+  priority: row.priority,
+  notes: row.notes,
+  createdAt: row.createdAt,
+  updatedAt: row.updatedAt,
+  brand: nameRef(row.brand),
+  netWeight: row.netWeight,
+  netWeightUnit: row.netWeightUnit,
+  estimatedPrice: row.priceEstimate.estimated,
+  preferredStore: nameRef(row.storeInfo.preferredStore),
+  purchaseInfo: row.purchaseInfo,
+  purchaseHistory: row.purchaseHistory,
+  addedBy: row.addedBy,
+  lastEditedBy: row.lastEditedBy,
+  origin: row.source.addedContext,
+  fromMealPlan: row.source.isFromMealPlan,
+  image: row.image && {
+    url: row.image.url,
+    source: row.image.source,
+    catalogImageId: row.image.catalogImageId,
+  },
+  item: row.item && {
+    id: row.item.id,
+    canEdit: row.item.canEdit,
+    canSuggest: row.item.canSuggest,
+    imageUrl: row.item.imageUrl,
+    images: row.item.images,
+    photos: row.item.photos,
+    displayUnit: row.item.displayUnit,
+    nutrition: toShownNutrition(row.item.shownNutrition),
+  },
+});
+
 /** A column an app update added reads as not held until the feed reads it. */
 const heldWhole = (row: object) => absentFieldsOf(row).size === 0;
 
@@ -73,6 +114,12 @@ export function useListedLine(id: string | null): ListedLine | null {
 export function useEditedLine(id: string | null): EditedLine | null {
   const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
   return row ? toEditedLine(row) : null;
+}
+
+/** One line the device holds, live, as its detail shows it; null until it holds all of it. */
+export function useLineDetail(id: string | null): LineDetail | null {
+  const row = useRow(SHOPPING_LIST_ITEM_TABLE, id);
+  return row ? toLineDetail(row) : null;
 }
 
 /** The lists of `ids` the device holds whole, live, in that order. */

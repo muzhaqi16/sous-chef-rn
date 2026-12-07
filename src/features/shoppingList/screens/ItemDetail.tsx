@@ -17,7 +17,7 @@ import { ItemPhotoViewer } from '#features/catalog/ui/ItemPhotoViewer/ItemPhotoV
 import { FormattedItemSubtitle } from '#components/molecules/FormattedItemSubtitle';
 import { resolveImageUrl } from '#utils/imageUtils';
 import { entryGallery } from '#features/catalog/ui/entryGallery';
-import { hasNutritionData, toShownNutrition } from '#domain/nutrition';
+import { hasNutritionData } from '#domain/nutrition';
 import { useScreenTransition } from '#hooks/performance/useScreenTransition';
 import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
 import { CachedImage } from '#components/atoms/CachedImage';
@@ -146,7 +146,7 @@ const ShoppingListItemDetailContent: React.FC<
     shoppingListTestIDs.itemDetailReportPhotoButton,
   );
   const itemPhotos = gallery.photos;
-  const nutrition = toShownNutrition(item?.item?.shownNutrition);
+  const nutrition = item?.item?.nutrition ?? null;
   const nutritionFacts = nutrition?.facts ?? null;
   // A concept's typical values, titled as such and making no health claim.
   const typicalOf = nutrition?.typicalOf ?? null;
@@ -192,7 +192,7 @@ const ShoppingListItemDetailContent: React.FC<
   // Purchase History — the lightweight summary (count / last date); the full
   // list is fetched on demand by the PurchaseHistory screen.
   const purchaseHistory = item.purchaseHistory;
-  const addedFromKey = addedFromSourceKey(item.source.addedContext);
+  const addedFromKey = addedFromSourceKey(item.origin);
 
   const handleViewHistory = () => {
     toPurchaseHistory({
@@ -228,8 +228,8 @@ const ShoppingListItemDetailContent: React.FC<
     ? t(priorityLabelKey(priorityOption))
     : null;
 
-  const estimatedPrice = showPrices ? item.priceEstimate.estimated : null;
-  const preferredStoreName = item.storeInfo.preferredStore?.name;
+  const estimatedPrice = showPrices ? item.estimatedPrice : null;
+  const preferredStoreName = item.preferredStore?.name;
 
   // The API stores the price PER UNIT; the shopper entered the total. Show the
   // total they paid, with the split beneath it when it is not the same number.
@@ -438,7 +438,7 @@ const ShoppingListItemDetailContent: React.FC<
               <Text role="label">{t(addedFromKey)}</Text>
             </DetailRow>
           )}
-          {!!item.source.isFromMealPlan && (
+          {!!item.fromMealPlan && (
             <DetailRow label={t('shoppingListScreens.fromMealPlan')}>
               <Text role="label">{t('labels.yes')}</Text>
             </DetailRow>
