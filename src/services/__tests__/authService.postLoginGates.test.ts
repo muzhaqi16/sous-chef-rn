@@ -24,6 +24,7 @@ import {
 } from '#operations/auth/auth.generated';
 import { authService } from '#services/authService';
 import { registerMobileSessionHost } from '#app/mobileSessionHost';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 
 registerMobileSessionHost();
 
@@ -212,9 +213,10 @@ describe('a stored fingerprint sign-in, after a password sign-in', () => {
 
   it('is kept, asked once, when the server cannot be asked', async () => {
     useStore.setState({ hasStoredCredentials: true });
+    // The transport's own failure, which the retry link would try again.
     server.fails(
       MyDeviceCredentialsDocument,
-      new Error('Network request failed'),
+      new NetworkRequestError('Network request failed'),
     );
 
     await signIn();
