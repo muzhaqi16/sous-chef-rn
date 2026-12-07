@@ -1445,9 +1445,6 @@
     }
   },
   "src/features/pantry/screens/__tests__/PantryMain.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    },
     "sous-chef/test-mocks-only-edges": {
       "count": 1
     }

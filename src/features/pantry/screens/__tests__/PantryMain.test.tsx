@@ -3,17 +3,15 @@
 import React, { useEffect } from 'react';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { makeCache } from '#apollo/cache';
-import { useStore } from '#store';
-import { MembershipRole } from '#graphql/generated/schemaTypes';
-import type { HomeFixture } from '#/test-utils/fixtures/homeFixtures';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
-  landPantry,
-  type PantryFixture,
-} from '#/test-utils/fixtures/pantryFixtures';
+  aPantry,
+  aPantryItem,
+  type PantrySeed,
+} from '#/test-utils/builders/pantry';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { useStore } from '#store';
 import {
   TabBarActionsProvider,
   useTabBarSetters,
@@ -65,26 +63,14 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-/** The tab shows only to a signed-in member. */
-const member = {
-  id: 'user-1',
-  email: 'member@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
-
-const kitchen: PantryFixture = {
+const kitchen: PantrySeed = {
   id: 'p1',
   name: 'Kitchen',
   items: [
-    { id: 'i1', itemName: 'Rice' },
-    { id: 'i2', itemName: 'Beans' },
+    aPantryItem({ id: 'i1', name: 'Rice' }),
+    aPantryItem({ id: 'i2', name: 'Beans' }),
   ],
-};
-const home: HomeFixture = {
-  id: 'h1',
-  name: 'Smith Home',
-  pantries: [{ id: 'p1', name: 'Kitchen' }],
+  selected: true,
 };
 
 /** What the shell's tab bar reads from the screen. */
@@ -107,8 +93,6 @@ function TabBar() {
 const menuAction = (key: string) =>
   shell.addMenu?.find(action => action.key === key);
 
-holdListsInReplica();
-
 /** Resolves when the tour shows the step, the signal the spotlight is up. */
 const stepViewed = (featureId: string) =>
   new Promise<void>(resolve => {
@@ -119,32 +103,37 @@ const stepViewed = (featureId: string) =>
     });
   });
 
-/** The pantry tab as HomeTabs mounts it, over homes and a pantry the device holds. */
+/**
+ * The pantry tab as HomeTabs mounts it, for the signed-in person, over the
+ * Smith Home (unless there is `noHome`) and the pantries it holds.
+ */
 function renderPantryTab({
-  homes = [home],
-  pantry = kitchen,
-  role = MembershipRole.Owner,
+  noHome = false,
+  pantries = [kitchen],
+  role = 'OWNER',
 }: {
-  homes?: HomeFixture[];
-  pantry?: PantryFixture | null;
-  role?: MembershipRole;
+  noHome?: boolean;
+  pantries?: readonly PantrySeed[];
+  role?: 'OWNER' | 'GUEST';
 } = {}) {
-  holdHomes(
-    homes.map(({ id, name, pantries = [] }) => ({
-      id,
-      name: name ?? id,
-      role,
-      pantries: pantries.map(({ id: pantryId }) => pantryId),
-    })),
-  );
-  const cache = makeCache();
-  if (pantry) landPantry(pantry);
-  renderWithApollo(
+  const home = aHome({
+    id: 'h1',
+    name: 'Smith Home',
+    role,
+    pantries: pantries.map(({ id }) => id),
+  });
+  renderOnDevice(
     <TabBarActionsProvider>
       <TabBar />
       <PantryMain />
     </TabBarActionsProvider>,
-    { cache },
+    {
+      seed: [
+        anAccount(),
+        noHome ? noHomes : home,
+        ...pantries.map(pantry => aPantry({ ...pantry, homeId: 'h1' })),
+      ],
+    },
   );
 }
 
@@ -163,7 +152,6 @@ beforeEach(() => {
   mockRoute.params = {};
   shell.addMenu = undefined;
   useStore.setState({
-    user: member,
     selectedHomeId: 'h1',
     selectedPantryId: 'p1',
     isHomeSelectionReady: true,
@@ -210,7 +198,7 @@ describe('the + menu', () => {
 
   it('with no home yet, takes the one step that gets one', async () => {
     useStore.setState({ selectedHomeId: null, selectedPantryId: null });
-    renderPantryTab({ homes: [], pantry: null });
+    renderPantryTab({ noHome: true, pantries: [] });
 
     expect(shell.addMenu).toEqual([
       expect.objectContaining({
@@ -223,8 +211,10 @@ describe('the + menu', () => {
   });
 
   it('with homes but none chosen, asks to choose one', async () => {
-    useStore.setState({ selectedHomeId: null, selectedPantryId: null });
-    renderPantryTab({ pantry: null });
+    renderPantryTab({ pantries: [] });
+    act(() => {
+      useStore.setState({ selectedHomeId: null, selectedPantryId: null });
+    });
 
     expect(shell.addMenu).toEqual([
       expect.objectContaining({
@@ -236,10 +226,7 @@ describe('the + menu', () => {
 
   it('with no pantry in the home, offers to make one, under the plain title', async () => {
     useStore.setState({ selectedPantryId: null });
-    renderPantryTab({
-      homes: [{ ...home, pantries: [] }],
-      pantry: null,
-    });
+    renderPantryTab({ pantries: [] });
 
     expect(shell.addMenu).toEqual([
       expect.objectContaining({ key: 'createPantry' }),
@@ -250,7 +237,7 @@ describe('the + menu', () => {
   });
 
   it('tells a member who may not add why, naming the home', async () => {
-    renderPantryTab({ role: MembershipRole.Guest });
+    renderPantryTab({ role: 'GUEST' });
 
     const reason = t('moveToPantry.cannotAddBody', { home: 'Smith Home' });
     expect(
@@ -282,22 +269,19 @@ describe('the list', () => {
   });
 
   it('offers a guest no edit or delete', async () => {
-    renderPantryTab({ role: MembershipRole.Guest });
+    renderPantryTab({ role: 'GUEST' });
 
     expect(rowActions('Rice')).not.toContain('edit');
     expect(rowActions('Rice')).not.toContain('delete');
   });
 
   it('offers to add from an empty pantry only to a member who may', async () => {
-    renderPantryTab({ pantry: { ...kitchen, items: [] } });
+    renderPantryTab({ pantries: [{ ...kitchen, items: [] }] });
     expect(screen.getByText(t('labels.addItems'))).toBeTruthy();
   });
 
   it('offers a guest no add from an empty pantry', async () => {
-    renderPantryTab({
-      pantry: { ...kitchen, items: [] },
-      role: MembershipRole.Guest,
-    });
+    renderPantryTab({ pantries: [{ ...kitchen, items: [] }], role: 'GUEST' });
 
     expect(screen.queryByText(t('labels.addItems'))).toBeNull();
   });
@@ -365,17 +349,7 @@ describe('its tours', () => {
     tutorialSession.startGuide(PANTRY_TOUR);
     const viewed = stepViewed('pantry_tutorial_settings');
 
-    renderPantryTab({
-      homes: [
-        {
-          ...home,
-          pantries: [
-            { id: 'p1', name: 'Kitchen' },
-            { id: 'p2', name: 'Garage' },
-          ],
-        },
-      ],
-    });
+    renderPantryTab({ pantries: [kitchen, { id: 'p2', name: 'Garage' }] });
     // Its step shows through a render, which `act` would hold while awaited.
     await viewed;
 
