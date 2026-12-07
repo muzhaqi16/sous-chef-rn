@@ -20,7 +20,7 @@ import { GUIDE_TOURS } from '#domain/guides';
 import type { PendingTabAdd } from '#store/slices/uiSlice';
 import type { MealType, PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { anAccount } from '#/test-utils/builders/account';
-import { aHome } from '#/test-utils/builders/home';
+import { aHome, noHomes } from '#/test-utils/builders/home';
 import {
   aMealPlan,
   aPlannedMeal,
@@ -33,12 +33,12 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
-import { seedDevice, type Seed } from '#/test-utils/builders/seed';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import {
-  homeShoppingList,
-  landLists,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+  aListLine,
+  aShoppingList,
+  noShoppingLists,
+} from '#/test-utils/builders/shoppingList';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { RecipeSuggestionsDocument } from '#features/recipes/hooks/useServerRecipeSuggestions.generated';
 import { MealTimesDocument } from '#features/today/hooks/useMealIsOver.generated';
@@ -98,8 +98,6 @@ const ME = 'user-1';
 
 const KITCHEN = aHome({ id: 'h1', name: 'Test Home', pantries: ['p1'] });
 const CABIN = aHome({ id: 'h2', name: 'Cabin' });
-/** The device holds every home the person reaches, and there are none. */
-const noHomes: Seed = { land: () => holdHomes([]) };
 
 /** Signed in since before Getting started shipped, so the tiles show. */
 const COOK = {
@@ -161,19 +159,16 @@ const fullDay = (done: string[] = []) =>
     }),
   );
 
-/** The lists the device holds. */
-const WEEKLY: Seed = {
-  land: () =>
-    landLists([
-      {
-        ...homeShoppingList('l1', 'Weekly', { homeName: 'Test Home' }),
-        isDefault: true,
-        totalItems: 12,
-        completedItems: 7,
-      },
-    ]),
-};
-const noLists: Seed = { land: () => landLists([]) };
+/** The weekly list, five of its twelve lines still to buy. */
+const WEEKLY = aShoppingList({
+  id: 'l1',
+  name: 'Weekly',
+  isDefault: true,
+  home: { id: 'h1', name: 'Test Home' },
+  lines: Array.from({ length: 12 }, (_, index) =>
+    aListLine({ id: `line-${index}`, bought: index < 7 }),
+  ),
+});
 
 interface Stock {
   total: number;
@@ -293,7 +288,7 @@ async function openToday({
     {
       seed: [
         ...household[homes],
-        lists === 'weekly' ? WEEKLY : noLists,
+        lists === 'weekly' ? WEEKLY : noShoppingLists,
         ...(plans === 'week' ? [thisWeek(meals)] : []),
         ...(plans === 'none' ? [noMealPlans] : []),
         ...PLANNED_RECIPES,

@@ -20,12 +20,13 @@ import {
   EdgeServer,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import {
+  aListLine,
+  aShoppingList,
+  noShoppingLists,
+} from '#/test-utils/builders/shoppingList';
 import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import {
-  homeShoppingList,
-  landLists,
-} from '#/test-utils/fixtures/shoppingListFixtures';
 import { memoryScreen } from '#/test-utils/memoryPlatform';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { heldReplicaWrites } from '#replica/heldReplica';
@@ -87,18 +88,16 @@ const stocked = (
     ],
   });
 
-const WEEKLY: Seed = {
-  land: () =>
-    landLists([
-      {
-        ...homeShoppingList('l1', 'Weekly', { homeName: 'Test Home' }),
-        isDefault: true,
-        totalItems: 12,
-        completedItems: 7,
-      },
-    ]),
-};
-const noLists: Seed = { land: () => landLists([]) };
+/** The weekly list, five of its twelve lines still to buy. */
+const WEEKLY = aShoppingList({
+  id: 'l1',
+  name: 'Weekly',
+  isDefault: true,
+  home: { id: 'h1', name: 'Test Home' },
+  lines: Array.from({ length: 12 }, (_, index) =>
+    aListLine({ id: `line-${index}`, bought: index < 7 }),
+  ),
+});
 
 /** A plan covering today, holding `meals`. */
 const thisWeek = (meals: readonly PlannedMeal[]) =>
@@ -174,7 +173,11 @@ function renderOverview({
   seedDevice(
     ...(homes === 'unread' ? [] : homes),
     ...(homes !== 'unread' && stock ? [stocked(stock)] : []),
-    ...(lists === 'weekly' ? [WEEKLY] : lists === 'none' ? [noLists] : []),
+    ...(lists === 'weekly'
+      ? [WEEKLY]
+      : lists === 'none'
+      ? [noShoppingLists]
+      : []),
     ...(plans === 'week' ? [thisWeek(MEALS)] : []),
     ...(plans === 'none' ? [noMealPlans] : []),
     ...more,
