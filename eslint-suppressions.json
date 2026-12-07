@@ -17,27 +17,6 @@
       "count": 3
     }
   },
-  "__tests__/components/modals/AddToPantrySheet/DetailsPage.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "__tests__/components/modals/CorrectPackageSizeModal.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "__tests__/components/organisms/SortableShoppingList/SortableList.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
   "__tests__/core-portability/coreStartsWithoutHostSteps.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
@@ -76,11 +55,6 @@
   "__tests__/pantryTrackingFixtures.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    }
-  },
-  "__tests__/screens/recipe/RecipeForm/components/RecipeIngredientEditor.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "__tests__/scripts/listRowTablesAreCurrent.test.ts": {
