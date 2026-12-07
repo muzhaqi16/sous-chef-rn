@@ -5,7 +5,7 @@ import { destructiveConfirm } from '#services/destructiveConfirm';
 import { toastService } from '#services/toastService';
 import { useCompleteShoppingList } from '#features/shoppingList/hooks/mutations/useCompleteShoppingList';
 import { useDeleteShoppingList } from '#features/shoppingList/hooks/mutations/useDeleteShoppingList';
-import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/useUpdateShoppingList';
+import { useEditList } from '#features/shoppingList/offline/listWrites';
 import type { SettingsList } from './types';
 
 interface ListArchiveOptions {
@@ -22,9 +22,7 @@ export function useListArchiveSection({
   leaveGoneList,
 }: ListArchiveOptions) {
   const { t } = useTranslation();
-  const { updateShoppingList } = useUpdateShoppingList(
-    t('errors.saveSettingsFailed'),
-  );
+  const { setArchived } = useEditList();
   const { completeList, reactivateList, completing, reactivating } =
     useCompleteShoppingList();
   const { deleteShoppingList } = useDeleteShoppingList();
@@ -47,11 +45,9 @@ export function useListArchiveSection({
       ? t('shoppingListScreens.listStatusTemplate')
       : t('shoppingListScreens.listStatusActive');
 
-  const setStatus = async (next: ListStatus) => {
+  const archive = async (archived: boolean) => {
     if (!listId) return;
-    try {
-      await updateShoppingList(listId, { status: next });
-    } catch {
+    if (!(await setArchived(listId, archived))) {
       toastService.error(t('shoppingListScreens.failedToArchive'));
     }
   };
@@ -85,7 +81,7 @@ export function useListArchiveSection({
       if (!listId) return;
       // Restoring is non-destructive — flip straight back to active.
       if (isArchived) {
-        await setStatus(ListStatus.Active);
+        await archive(false);
         return;
       }
       // Archiving hides the list from the active view — confirm first.
@@ -97,7 +93,7 @@ export function useListArchiveSection({
           {
             text: t('labels.archiveList'),
             onPress: () => {
-              void setStatus(ListStatus.Archived);
+              void archive(true);
             },
           },
         ],

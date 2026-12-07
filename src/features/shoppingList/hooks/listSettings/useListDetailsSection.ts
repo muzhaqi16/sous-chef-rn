@@ -4,9 +4,9 @@ import { toastService } from '#services/toastService';
 import { useLazyHomeData } from '#features/home/hooks/useLazyHomeData';
 import { useSetDefaultShoppingList } from '#features/shoppingList/hooks/mutations/useSetDefaultShoppingList';
 import { useShoppingListTemplate } from '#features/shoppingList/hooks/mutations/useShoppingListTemplate';
-import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/useUpdateShoppingList';
 import { useCreateShoppingList } from '#features/shoppingList/hooks/useCreateShoppingList';
 import { useShoppingListTemplates } from '#features/shoppingList/hooks/useShoppingListTemplates';
+import { useEditList } from '#features/shoppingList/offline/listWrites';
 import { ListStatus } from '#graphql/generated/schemaTypes';
 import type { SettingsList } from './types';
 
@@ -47,9 +47,7 @@ export function useListDetailsSection({
     fetchHomeData,
     isLoaded: homesLoaded,
   } = useLazyHomeData();
-  const { updateShoppingList } = useUpdateShoppingList(
-    t('errors.saveSettingsFailed'),
-  );
+  const { saveDetails } = useEditList();
   const { setAsDefault } = useSetDefaultShoppingList();
   const { markAsTemplate, createFromTemplate, marking, creating } =
     useShoppingListTemplate();
@@ -92,10 +90,11 @@ export function useListDetailsSection({
           const defaultTurnedOn = isDefault && !shoppingList?.isDefault;
           const defaultTurnedOff = !isDefault && !!shoppingList?.isDefault;
           if (defaultTurnedOn) await setAsDefault(listId);
-          await updateShoppingList(listId, {
+          const saved = await saveDetails(listId, {
             name,
             ...(defaultTurnedOff && { isDefault: false }),
           });
+          if (!saved) toastService.error(t('errors.saveSettingsFailed'));
         }
       },
       listId ? t('errors.saveSettingsFailed') : t('errors.createListFailed'),

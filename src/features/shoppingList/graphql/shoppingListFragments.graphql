@@ -1,6 +1,6 @@
 # Structural shape passed between shopping-list modal hooks
-# (`useMoveToPantry`, `useQuantityEditModal`, `useClearShoppingListItems`,
-# `ShoppingListModalsContext`, etc.). Not spread by any operation — only
+# (`useMoveToPantry`, `useMoveToPantryModal`, `usePurchaseAmountModal`,
+# `ShoppingListModalsContext`). Not spread by any operation — only
 # used as a TypeScript type at the boundary where masked fragment refs are
 # materialized and handed between hooks. Per-hook splits would each
 # duplicate this identical shape; this is the one acknowledged exception

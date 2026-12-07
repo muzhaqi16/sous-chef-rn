@@ -115,12 +115,12 @@ A change to a row the device holds is a row write. A change to online-only
 data keeps Apollo's order: the response updates the cache; a cache write covers
 only what the response cannot state; `refetchQueries` comes last.
 
-| Pattern                               | Use when                                                        | Example                                        |
-| ------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------- |
-| A row write                           | The row is the device's: it shows at once and survives queueing | `usePurchaseListLine`, `useUpdateHomeFields`   |
-| The response normalizes (no `update`) | An online mutation returns its entity                           | `useHomeMembership` (the join link)            |
-| A cache updater on edges and counts   | An online row joins or leaves a connection                      | `useHomeInvitations`                           |
-| `refetchQueries` (last resort)        | Reproducing the result would duplicate server logic             | `useUpdateShoppingList`                        |
+| Pattern                               | Use when                                                        | Example                                      |
+| ------------------------------------- | --------------------------------------------------------------- | -------------------------------------------- |
+| A row write                           | The row is the device's: it shows at once and survives queueing | `usePurchaseListLine`, `useUpdateHomeFields` |
+| The response normalizes (no `update`) | An online mutation returns its entity                           | `useHomeMembership` (the join link)          |
+| A cache updater on edges and counts   | An online row joins or leaves a connection                      | `useHomeInvitations`                         |
+| `refetchQueries` (last resort)        | Reproducing the result would duplicate server logic             | `useEditList` (`pickStore`)                  |
 
 - No write passes an `optimisticResponse`: what shows before the answer is the
   write's rows ([A row write](#a-row-write)).

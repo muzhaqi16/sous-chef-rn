@@ -4,13 +4,10 @@ import { useUser } from '#store/useAppStore';
 import { useDataState } from '#hooks/data/useDataState';
 import { toastService } from '#services/toastService';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
-import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/useUpdateShoppingList';
-import { useShoppingListBudget } from '#features/shoppingList/hooks/mutations/useShoppingListBudget';
+import { useEditList } from '#features/shoppingList/offline/listWrites';
 import { listOwnershipOf } from '#features/shoppingList/utils/ownershipHelpers';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
 import { useListCostToGo } from '#features/shoppingList/hooks/useListCostToGo';
-import { resolveCurrency } from '#domain/money';
-import { usePreferredCurrency } from '#hooks/settings/useMoney';
 
 /** What finishing the budget field did: `invalid` is reported on the field. */
 export type BudgetSaveOutcome = 'saved' | 'unchanged' | 'invalid';
@@ -35,7 +32,6 @@ export function useListBudget(listId: string) {
   const { list, loading, refetch } = useRowList(listId);
 
   const costToGo = useListCostToGo(listId);
-  const preferred = usePreferredCurrency();
 
   const isOwner =
     listOwnershipOf(
@@ -50,12 +46,10 @@ export function useListBudget(listId: string) {
     isEmpty: false,
   });
 
-  const { updateShoppingList } = useUpdateShoppingList(
-    t('errors.saveSettingsFailed'),
-  );
-  const { setPriceTracking } = useShoppingListBudget();
-  const reportFailure = () => {
-    toastService.error(t('errors.saveSettingsFailed'));
+  const edit = useEditList();
+  /** Says a change that did not stand was not saved. */
+  const unsaved = (message: string) => (stands: boolean) => {
+    if (!stands) toastService.error(message);
   };
 
   const saveBudget = (input: string): BudgetSaveOutcome => {
@@ -64,21 +58,17 @@ export function useListBudget(listId: string) {
     if (!list || amount === (list.budgetAmount?.amount ?? null)) {
       return 'unchanged';
     }
-    // A list's amounts are in its currency, else the account's.
-    const budgetAmount =
-      amount === null
-        ? null
-        : { amount, currencyCode: resolveCurrency(list.currency, preferred) };
-    const planning = list.currency
-      ? { budgetAmount, currency: list.currency }
-      : { budgetAmount };
-    updateShoppingList(listId, { planning }).catch(reportFailure);
+    void edit
+      .setBudget(listId, amount)
+      .then(unsaved(t('errors.saveSettingsFailed')));
     return 'saved';
   };
 
   const pickStore = (store: { id: string; name: string } | null) => {
     if (store?.id === list?.targetStore?.id) return;
-    updateShoppingList(listId, { targetStore: store }).catch(reportFailure);
+    void edit
+      .pickStore(listId, store)
+      .then(unsaved(t('errors.saveSettingsFailed')));
   };
 
   return {
@@ -94,7 +84,9 @@ export function useListBudget(listId: string) {
     saveBudget,
     pickStore,
     setPriceTracking: (value: boolean) => {
-      void setPriceTracking(listId, value);
+      void edit
+        .setPriceTracking(listId, value)
+        .then(unsaved(t('shoppingListScreens.failedToSetPriceTracking')));
     },
   };
 }

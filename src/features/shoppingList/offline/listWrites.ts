@@ -1,10 +1,15 @@
-/** The list's line writes: each takes ids and values, and reads its lock as it sends. */
+/** The list's writes and its lines': each takes ids and values, and reads its lock as it sends. */
+import { useApolloClient } from '@apollo/client/react';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   useLocalWrite,
   type WriteSettle,
 } from '#apollo/pendingWrites/useLocalWrite';
 import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
-import { settleMutation } from '#apollo/utils/settleMutation';
+import {
+  settleMutation,
+  type SettleStatus,
+} from '#apollo/utils/settleMutation';
 import { resolveCurrency } from '#domain/money';
 import type { Aisle } from '#entities/shoppingList/domain/aisle';
 import type {
@@ -15,12 +20,17 @@ import {
   SHOPPING_LIST_ITEM_TABLE,
   SHOPPING_LIST_TABLE,
   type ShoppingListItemRow,
+  type ShoppingListRow,
 } from '#entities/shoppingList/listRows.generated';
 import type { UpdateRowInputs } from '#entities/shoppingList/localWrites';
-import type {
-  PurchasedItemInput,
-  PurchaseTrackingInput,
-  UpdateShoppingListItemInput,
+import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
+import {
+  ListStatus,
+  SyncScopeKind,
+  type PurchasedItemInput,
+  type PurchaseTrackingInput,
+  type UpdateShoppingListInput,
+  type UpdateShoppingListItemInput,
 } from '#graphql/generated/schemaTypes';
 import { usePreferredCurrency } from '#hooks/settings/useMoney';
 import { useTranslation } from '#i18n';
@@ -28,12 +38,18 @@ import { heldRow } from '#replica/useRow';
 import { parseFractionalInput } from '#utils/fractionUtils';
 import { startSpan } from '#utils/measureMarks';
 import { normalizeNumericTextForApi } from '#utils/parseDecimalInput';
-import { updateShoppingListItemWrite } from './localWrites';
+import {
+  updateShoppingListItemWrite,
+  updateShoppingListWrite,
+} from './localWrites';
 
 const purchasedItem = (product: BoughtProduct): PurchasedItemInput =>
   'variationId' in product
     ? { variation: product.variationId }
     : { itemId: product.itemId };
+
+/** Queued is not a failure: the change stands and replays. */
+const stands = (status: SettleStatus) => status !== 'failed';
 
 interface LineUpdate {
   input: Omit<UpdateShoppingListItemInput, 'id' | 'version'>;
@@ -63,8 +79,7 @@ function useLineUpdate(settle: WriteSettle) {
       { input: { ...input, id: lineId, version: line.version } },
       inputs,
     );
-    // Queued is not a failure: the change stands and replays.
-    return settled.status !== 'failed';
+    return stands(settled.status);
   };
 }
 
@@ -188,5 +203,130 @@ export function useEditListLine() {
           },
         },
       })),
+  };
+}
+
+interface ListUpdate {
+  input: Omit<UpdateShoppingListInput, 'id' | 'version'>;
+  /** What the list's row shows meanwhile. */
+  fields: Partial<ShoppingListRow>;
+}
+
+/**
+ * Sends an update of the list as the device holds it at send, its version the
+ * lock. A list it does not hold fails unsent.
+ */
+function useListUpdate(settle: WriteSettle) {
+  const update = useLocalWrite(updateShoppingListWrite, settle);
+  return async (
+    listId: string,
+    build: (list: ShoppingListRow) => ListUpdate,
+  ): Promise<SettleStatus> => {
+    const list = heldRow(SHOPPING_LIST_TABLE, listId);
+    if (!list) {
+      await settleMutation(
+        () => Promise.reject(new UnreadVersionError('ShoppingList')),
+        { ...settle, document: updateShoppingListWrite.document },
+      );
+      return 'failed';
+    }
+    const { input, fields } = build(list);
+    const settled = await update.send(
+      { input: { ...input, id: listId, version: list.version } },
+      {
+        entity: { __typename: 'ShoppingList', id: listId },
+        fields: { ...fields, updatedAt: new Date().toISOString() },
+      },
+    );
+    return settled.status;
+  };
+}
+
+/**
+ * A list's settings. Each shows on the list at once and is sent at the version
+ * the device holds as it sends. Each resolves whether the change stands, and
+ * says nothing itself: its caller says it did not save.
+ */
+export function useEditList() {
+  const { t } = useTranslation();
+  const client = useApolloClient();
+  const preferred = usePreferredCurrency();
+  const send = useListUpdate({
+    fallback: t('errors.saveSettingsFailed'),
+    present: 'none',
+  });
+
+  return {
+    /** Its name, and its default flag turned off; turning it on is its own write. */
+    saveDetails: async (
+      listId: string,
+      details: { name: string; isDefault?: boolean },
+    ) =>
+      stands(await send(listId, () => ({ input: details, fields: details }))),
+    setArchived: async (listId: string, archived: boolean) => {
+      const status = archived ? ListStatus.Archived : ListStatus.Active;
+      return stands(
+        await send(listId, () => ({ input: { status }, fields: { status } })),
+      );
+    },
+    /** In the list's currency, else the account's; null clears it. */
+    setBudget: async (listId: string, amount: number | null) =>
+      stands(
+        await send(listId, list => {
+          const budgetAmount =
+            amount === null
+              ? null
+              : {
+                  amount,
+                  currencyCode: resolveCurrency(list.currency, preferred),
+                };
+          return {
+            input: {
+              planning: list.currency
+                ? { budgetAmount, currency: list.currency }
+                : { budgetAmount },
+            },
+            fields: {
+              budgetAmount: budgetAmount && {
+                __typename: 'CurrencyAmount',
+                ...budgetAmount,
+              },
+            },
+          };
+        }),
+      ),
+    /** The trip's store, where a ticked line's price is recorded; null clears it. */
+    pickStore: async (
+      listId: string,
+      store: { id: string; name: string } | null,
+    ) => {
+      const status = await send(listId, () => ({
+        input: { planning: { targetStoreId: store?.id ?? null } },
+        fields: {
+          // The chain is the answer's to state.
+          targetStore: store && {
+            __typename: 'Store',
+            id: store.id,
+            name: store.name,
+            chain: null,
+          },
+        },
+      }));
+      // The list's store prices every line's suggestion and the savings
+      // against it; the feed reports only the list, so the lines are read
+      // again in full.
+      if (status === 'applied') {
+        feedEngine.refresh(SyncScopeKind.ShoppingList, listId);
+        void client.refetchQueries({ include: [ListSavingsDocument] });
+      }
+      return stands(status);
+    },
+    setPriceTracking: async (listId: string, on: boolean) =>
+      stands(
+        await send(listId, () => ({
+          input: { settings: { priceTracking: on } },
+          fields: { priceTracking: on },
+        })),
+      ),
   };
 }

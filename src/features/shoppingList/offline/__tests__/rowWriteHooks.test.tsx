@@ -10,8 +10,11 @@ import { useStore } from '#store';
 import { registerTestClient } from '#/test-utils/registeredClient';
 import { operationNameOf } from '#apollo/utils/documentOperation';
 import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { useUpdateShoppingList } from '#features/shoppingList/hooks/mutations/useUpdateShoppingList';
-import { SHOPPING_LIST_TABLE } from '#entities/shoppingList/listRows.generated';
+import { useEditList } from '#features/shoppingList/offline/listWrites';
+import {
+  SHOPPING_LIST_DEFAULTS,
+  SHOPPING_LIST_TABLE,
+} from '#entities/shoppingList/listRows.generated';
 import { endReplicaProcess, restoreReplica } from '#replica/localReplica';
 import { showReplicaIn } from '#apollo/pendingWrites/pendingWrites';
 import { heldReplica, heldReplicaWrites } from '#replica/heldReplica';
@@ -59,6 +62,7 @@ it('renames a list in the row store, its lock read from the row, and queues it',
       {
         table: 'shopping_list',
         row: {
+          ...SHOPPING_LIST_DEFAULTS.fields,
           __typename: 'ShoppingList',
           id: LIST,
           version: 3,
@@ -67,13 +71,13 @@ it('renames a list in the row store, its lock read from the row, and queues it',
       },
     ],
   });
-  const { result } = renderHook(() => useUpdateShoppingList('failed'), {
+  const { result } = renderHook(() => useEditList(), {
     wrapper: ({ children }: { children: ReactNode }) =>
       createElement(ApolloProvider, { client, children }),
   });
 
   await act(async () => {
-    await result.current.updateShoppingList(LIST, { name: 'Weekly shop' });
+    await result.current.saveDetails(LIST, { name: 'Weekly shop' });
   });
 
   const [row] =

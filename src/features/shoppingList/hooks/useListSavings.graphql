@@ -2,7 +2,7 @@
 # household's usual stores, line by line, in one answer (rate-limited per
 # minute). Read by useListSavings for the section and by useStoreSavingsLines
 # for a store's item view, from the same cache entry. A write that changes it re-reads it: a change of
-# the list's store (useUpdateShoppingList) and a usual-store write
+# the list's store (useEditList's pickStore) and a usual-store write
 # (useUsualStoreWrites, by this operation's name).
 query ListSavings($listId: ID!) {
   shoppingListStoreSavings(input: { shoppingListId: $listId }) {

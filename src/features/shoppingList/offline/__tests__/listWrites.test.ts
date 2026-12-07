@@ -1,4 +1,6 @@
+import { ApolloClient } from '@apollo/client';
 import { act } from '@testing-library/react-native';
+import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   EdgeServer,
   renderHookOnDevice,
@@ -8,12 +10,20 @@ import {
   aListLine,
   aShoppingList,
   type ShoppingListLineSeed,
+  type ShoppingListSeed,
 } from '#/test-utils/builders/shoppingList';
-import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
+import {
+  UpdateShoppingListDocument,
+  UpdateShoppingListItemDocument,
+} from '#features/shoppingList/graphql/shoppingList.generated';
+import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { usePaginatedShoppingItems } from '#features/shoppingList/hooks/usePaginatedShoppingItems';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { usePurchaseListLine } from '../listWrites';
+import { DEFAULT_CURRENCY } from '#utils/formatters/number';
+import { useEditList, usePurchaseListLine } from '../listWrites';
+import { useRowList } from '../useRowListReads';
 
 type Write = ReturnType<typeof usePurchaseListLine>;
 
@@ -295,5 +305,229 @@ describe('a line the device does not hold', () => {
       t('labels.error'),
       t('errors.updateItemFailed'),
     );
+  });
+});
+
+type Edit = ReturnType<typeof useEditList>;
+type Shown = ReturnType<typeof useRowList>['list'];
+
+/** Groceries, as the server holds the list at version 1. */
+const groceries = (list: Omit<ShoppingListSeed, 'id'> = {}) =>
+  aShoppingList({ id: 'list-1', name: 'Groceries', version: 1, ...list });
+
+/** The list as the device shows it, and its settings writes. */
+function onSettings(server: EdgeServer, seed: readonly Seed[] = [groceries()]) {
+  return renderHookOnDevice(
+    () => ({ list: useRowList('list-1').list, edit: useEditList() }),
+    { seed, link: server.link },
+  ).result;
+}
+
+const listSent = (server: EdgeServer) =>
+  server.requestsFor(UpdateShoppingListDocument).map(({ input }) => input);
+
+const listQueuing = () =>
+  new EdgeServer().answers(UpdateShoppingListDocument, {
+    updateShoppingList: null,
+  });
+
+const listApplying = () =>
+  new EdgeServer().answers(UpdateShoppingListDocument, {
+    updateShoppingList: {
+      __typename: 'UpdateShoppingListPayload',
+      shoppingList: { id: 'list-1', name: 'Weekly Run', version: 2 },
+    },
+  });
+
+const listRefusing = () =>
+  new EdgeServer().answers(UpdateShoppingListDocument, {
+    updateShoppingList: {
+      __typename: 'ValidationError',
+      code: 'VALIDATION_FAILED',
+      message: 'This list cannot take that.',
+      issues: [{ path: 'name' }],
+    },
+  });
+
+/** A change, how the list shows it, and what it shows once made. */
+type ListChange = [
+  string,
+  (edit: Edit) => Promise<boolean>,
+  (list: Shown) => unknown,
+  unknown,
+];
+
+const rename: ListChange = [
+  'a rename',
+  edit => edit.saveDetails('list-1', { name: 'Weekly Run' }),
+  list => list?.name,
+  'Weekly Run',
+];
+
+const stopTrackingPrices: ListChange = [
+  'price tracking',
+  edit => edit.setPriceTracking('list-1', false),
+  list => list?.priceTracking,
+  false,
+];
+
+describe("a list's settings", () => {
+  it.each<[...ListChange, Record<string, unknown>]>([
+    [...rename, { name: 'Weekly Run' }],
+    [...stopTrackingPrices, { settings: { priceTracking: false } }],
+  ])(
+    'keep %s queued, sent at the version held, and it stands',
+    async (_, change, read, shown, input) => {
+      const server = listQueuing();
+      const settings = onSettings(server);
+
+      let stands: boolean | undefined;
+      await act(async () => {
+        stands = await change(settings.current.edit);
+      });
+
+      expect(stands).toBe(true);
+      expect(read(settings.current.list)).toEqual(shown);
+      expect(listSent(server)).toEqual([
+        { id: 'list-1', version: 1, ...input },
+      ]);
+    },
+  );
+
+  // Its caller says it once, in its own words.
+  it.each<[...ListChange, unknown]>([
+    [...rename, 'Groceries'],
+    [...stopTrackingPrices, true],
+  ])(
+    'put %s back when refused, saying nothing itself',
+    async (_, change, read, _shown, before) => {
+      const settings = onSettings(listRefusing());
+
+      let stands: boolean | undefined;
+      await act(async () => {
+        stands = await change(settings.current.edit);
+      });
+
+      expect(stands).toBe(false);
+      expect(read(settings.current.list)).toEqual(before);
+      expect(alertService.alert).not.toHaveBeenCalled();
+    },
+  );
+
+  it("show the server's list once applied, and lock the next write at its version", async () => {
+    const server = listApplying();
+    const settings = onSettings(server);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await settings.current.edit.saveDetails('list-1', {
+        name: 'Weekly Run',
+      });
+    });
+    await act(async () => {
+      await settings.current.edit.setPriceTracking('list-1', false);
+    });
+
+    expect(stands).toBe(true);
+    expect(settings.current.list?.name).toBe('Weekly Run');
+    expect(listSent(server)).toEqual([
+      expect.objectContaining({ version: 1 }),
+      expect.objectContaining({ version: 2 }),
+    ]);
+  });
+
+  it("price a budget on a list with no currency in the account's, sending none", async () => {
+    const server = listQueuing();
+    const settings = onSettings(server);
+
+    await act(async () => {
+      await settings.current.edit.setBudget('list-1', 75);
+    });
+
+    expect(settings.current.list?.budgetAmount).toMatchObject({
+      amount: 75,
+      currencyCode: DEFAULT_CURRENCY,
+    });
+    expect(listSent(server)).toEqual([
+      {
+        id: 'list-1',
+        version: 1,
+        planning: {
+          budgetAmount: { amount: 75, currencyCode: DEFAULT_CURRENCY },
+        },
+      },
+    ]);
+  });
+
+  // The trip's store is where a ticked line's price is recorded.
+  it('show a picked store by name, send it as the list’s store, and clear it with null', async () => {
+    const server = listQueuing();
+    const settings = onSettings(server);
+
+    await act(async () => {
+      await settings.current.edit.pickStore('list-1', {
+        id: 'store-1',
+        name: 'Costco',
+      });
+    });
+    expect(settings.current.list?.targetStore).toMatchObject({
+      id: 'store-1',
+      name: 'Costco',
+    });
+    await act(async () => {
+      await settings.current.edit.pickStore('list-1', null);
+    });
+
+    expect(settings.current.list?.targetStore).toBeNull();
+    expect(listSent(server)).toEqual([
+      { id: 'list-1', version: 1, planning: { targetStoreId: 'store-1' } },
+      { id: 'list-1', version: 1, planning: { targetStoreId: null } },
+    ]);
+  });
+
+  // The list's store prices every line's suggestion and is what the savings
+  // compare against; the feed reports only the list.
+  describe("what the list's store prices", () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each<[string, () => EdgeServer, unknown[], unknown[]]>([
+      [
+        'read again once the change is applied',
+        listApplying,
+        [[SyncScopeKind.ShoppingList, 'list-1']],
+        [[{ include: [ListSavingsDocument] }]],
+      ],
+      ['not asked while the change waits in the queue', listQueuing, [], []],
+    ])('is %s', async (_, answering, refreshes, refetches) => {
+      const refresh = jest.spyOn(feedEngine, 'refresh').mockReturnValue();
+      const refetch = jest.spyOn(ApolloClient.prototype, 'refetchQueries');
+      const settings = onSettings(answering());
+
+      await act(async () => {
+        await settings.current.edit.pickStore('list-1', {
+          id: 'store-1',
+          name: 'Costco',
+        });
+      });
+
+      expect(refresh.mock.calls).toEqual(refreshes);
+      expect(refetch.mock.calls).toEqual(refetches);
+    });
+  });
+
+  it('send nothing for a list the device does not hold, and it does not stand', async () => {
+    const server = new EdgeServer();
+    const settings = onSettings(server, []);
+
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await settings.current.edit.setPriceTracking('list-1', false);
+    });
+
+    expect(stands).toBe(false);
+    expect(listSent(server)).toEqual([]);
+    expect(alertService.alert).not.toHaveBeenCalled();
   });
 });

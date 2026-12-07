@@ -5023,11 +5023,6 @@
       "count": 4
     }
   },
-  "src/features/shoppingList/hooks/mutations/__tests__/useShoppingListBudget.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/shoppingList/hooks/mutations/__tests__/useShoppingListReminder.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 4
@@ -5036,11 +5031,6 @@
   "src/features/shoppingList/hooks/mutations/__tests__/useShoppingListTemplate.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 5
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/__tests__/useUpdateShoppingList.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
     }
   },
   "src/features/shoppingList/hooks/mutations/useClearShoppingListItems.ts": {
@@ -5070,25 +5060,6 @@
     }
   },
   "src/features/shoppingList/hooks/mutations/useRemoveShoppingItem.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/useShoppingListBudget.ts": {
-    "sous-chef/no-version-outside-data": {
-      "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/mutations/useUpdateShoppingList.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 2
-    },
     "sous-chef/view-model-imports": {
       "count": 1
     }

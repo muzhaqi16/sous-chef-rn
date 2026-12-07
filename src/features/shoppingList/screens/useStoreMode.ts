@@ -20,7 +20,7 @@ import { useShoppingListManagement } from '../hooks/useShoppingListManagement';
 import { useShoppingListTransformMulti } from './useShoppingListTransform';
 import { useShoppingListPermissions } from '../hooks/useShoppingListPermissions';
 import { useShoppingListActions } from '../hooks/useShoppingListActions';
-import { useUpdateShoppingList } from '../hooks/mutations/useUpdateShoppingList';
+import { useEditList } from '../offline/listWrites';
 import { useAisleView } from './useAisleView';
 
 /** An aisle, every aisle, or what is already in the cart. */
@@ -113,13 +113,9 @@ export function useStoreMode(listId: string) {
 
   const { t } = useTranslation();
   const money = useFormatCurrency();
-  const { updateShoppingList } = useUpdateShoppingList(
-    t('errors.saveSettingsFailed'),
-  );
+  const { pickStore } = useEditList();
   const chooseStore = async (store: { id: string; name: string }) => {
-    try {
-      await updateShoppingList(listId, { targetStore: store });
-    } catch {
+    if (!(await pickStore(listId, store))) {
       toastService.error(t('errors.saveSettingsFailed'));
     }
   };

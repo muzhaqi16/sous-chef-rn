@@ -1,7 +1,7 @@
 # The shape the UpdateShoppingListItem mutation writes back on
 # `shoppingListItem`. Spread by that operation in shoppingList.graphql; read
 # through Apollo's normalization by everything that fires it — AddEditItem's
-# save, the quantity sheet and useToggleShoppingItem's tick and recordPurchase.
+# save, and `offline/listWrites.ts`'s quantity, aisle and purchase writes.
 fragment UpdateShoppingListItem_item on ShoppingListItem {
   id
   itemName

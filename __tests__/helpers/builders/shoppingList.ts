@@ -50,6 +50,8 @@ export interface ShoppingListSeed {
   currency?: string | null;
   tracksPrices?: boolean;
   lines?: readonly ShoppingListLineSeed[];
+  /** The server's version of the list, which a write sends as its lock. */
+  version?: number;
 }
 
 export const aListLine = (line: ShoppingListLineSeed): ShoppingListLineSeed =>
@@ -138,10 +140,16 @@ export const aShoppingList = ({
   currency = null,
   tracksPrices = true,
   lines = [],
+  version,
 }: ShoppingListSeed): Seed => ({
   land() {
     landLists([
-      { ...ownShoppingList(id, name), currency, priceTracking: tracksPrices },
+      {
+        ...ownShoppingList(id, name),
+        currency,
+        priceTracking: tracksPrices,
+        ...(version !== undefined && { version }),
+      },
     ]);
     landLines(id, lines.map(lineRow));
   },
