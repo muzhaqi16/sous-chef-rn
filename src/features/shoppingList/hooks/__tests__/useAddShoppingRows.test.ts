@@ -1,10 +1,4 @@
 import { act } from '@testing-library/react-native';
-import { GraphQLError } from 'graphql';
-import {
-  recordMock,
-  renderHookWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
@@ -21,10 +15,10 @@ import { useAddShoppingRows, type AddedBatch } from '../useAddShoppingRows';
 const items = [{ id: 'sli-1', item: { inline: { name: 'Milk' } } }];
 
 /** Adds the one line and records how each batch was reported. */
-const addAnswered = async (answer: MockedResponse) => {
+const addAnswered = async (server: EdgeServer) => {
   const reported: AddedBatch<(typeof items)[number]>[] = [];
-  const { result } = renderHookWithApollo(() => useAddShoppingRows(), {
-    operationMocks: [answer],
+  const { result } = renderHookOnDevice(() => useAddShoppingRows(), {
+    link: server.link,
   });
   await drained(() =>
     result.current
@@ -52,41 +46,27 @@ describe('useAddShoppingRows reports a batch once', () => {
 
   it('when the server refuses it as a payload member', async () => {
     const reported = await addAnswered(
-      recordMock(AddItemToShoppingListDocument, {
-        data: {
-          addItemsToShoppingList: {
-            __typename: 'ValidationError',
-            code: ErrorCode.ValidationFailed,
-          },
+      new EdgeServer().answers(AddItemToShoppingListDocument, {
+        addItemsToShoppingList: {
+          __typename: 'ValidationError',
+          code: ErrorCode.ValidationFailed,
         },
-      }).mock,
+      }),
     );
 
     expect(reported).toHaveLength(1);
     expect(reported[0]).toMatchObject({ failed: true, answer: null });
   });
 
-  it('when the answer carries a top-level error', async () => {
-    const reported = await addAnswered({
-      request: { query: AddItemToShoppingListDocument, variables: () => true },
-      result: {
-        errors: [
-          new GraphQLError('Refused', {
-            extensions: { code: ErrorCode.Forbidden },
-          }),
-        ],
-      },
-    });
-
-    expect(reported).toHaveLength(1);
-    expect(reported[0]?.failed).toBe(true);
-  });
-
-  it('when the send fails', async () => {
+  it.each([
+    [
+      'the answer carries a top-level error',
+      { message: 'Refused', extensions: { code: ErrorCode.Forbidden } },
+    ],
+    ['the send fails', new Error('Network request failed')],
+  ])('when %s', async (_, refusal) => {
     const reported = await addAnswered(
-      recordMock(AddItemToShoppingListDocument, {
-        error: new Error('Network request failed'),
-      }).mock,
+      new EdgeServer().fails(AddItemToShoppingListDocument, refusal),
     );
 
     expect(reported).toHaveLength(1);
@@ -95,13 +75,11 @@ describe('useAddShoppingRows reports a batch once', () => {
 
   it('when it lands', async () => {
     const reported = await addAnswered(
-      recordMock(AddItemToShoppingListDocument, {
-        data: {
-          addItemsToShoppingList: {
-            __typename: 'AddItemsToShoppingListPayload',
-          },
+      new EdgeServer().answers(AddItemToShoppingListDocument, {
+        addItemsToShoppingList: {
+          __typename: 'AddItemsToShoppingListPayload',
         },
-      }).mock,
+      }),
     );
 
     expect(reported).toHaveLength(1);

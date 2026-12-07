@@ -1,10 +1,9 @@
 import { act } from '@testing-library/react-native';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
-  type MockDataFor,
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { alertService } from '#services/alertService';
@@ -18,11 +17,6 @@ import { useBatchMoveToPantry } from '../useBatchMoveToPantry';
 // test does not run; `reviewPrompt.test.ts` holds that wait.
 jest.mock('#domain/reviewPrompt');
 
-type Payload = NonNullable<
-  MockDataFor<
-    typeof MovePurchasedItemsToPantryDocument
-  >['movePurchasedItemsToPantry']
->;
 type Line = {
   __typename: 'MovePurchasedLineOutcome';
   shoppingListItemId: string;
@@ -63,9 +57,8 @@ function answered({
   moved?: string[];
   alreadyThere?: string[];
   failed?: Line[];
-}): Payload {
+}) {
   return {
-    __typename: 'MovePurchasedItemsToPantryPayload',
     results: [...moved, ...alreadyThere].map(stocked).concat(failed),
     summary: {
       total: moved.length + alreadyThere.length + failed.length,
@@ -77,8 +70,10 @@ function answered({
 }
 
 interface Move {
-  /** The answer; `null` is the queue's for a write it holds. */
-  answer?: Payload | null;
+  /** What the server says it did. */
+  answer?: ReturnType<typeof answered>;
+  /** How it answers instead: a refusal, or the queue holding the move. */
+  respond?: (server: EdgeServer) => EdgeServer;
   /** The bought lines on screen. */
   onScreen?: string[];
   listId?: string;
@@ -87,26 +82,34 @@ interface Move {
 /** Presses Move all on a list and lets the answer settle. */
 async function moveAll({
   answer = answered({ moved: ['line-1'] }),
+  respond = server =>
+    server.answers(MovePurchasedItemsToPantryDocument, {
+      movePurchasedItemsToPantry: {
+        __typename: 'MovePurchasedItemsToPantryPayload',
+        ...answer,
+      },
+    }),
   onScreen = ['line-1'],
   listId = 'list-1',
 }: Move = {}) {
-  const sent = recordMock(MovePurchasedItemsToPantryDocument, {
-    data: { movePurchasedItemsToPantry: answer },
-  });
+  const server = respond(new EdgeServer());
   const onSuccess = jest.fn();
-  const { result } = renderHookWithApollo(
+  const { result } = renderHookOnDevice(
     () =>
       useBatchMoveToPantry({
         currentListId: listId || undefined,
         purchasedItems: onScreen.map(id => ({ id })),
         onSuccess,
       }),
-    { operationMocks: [sent.mock] },
+    { link: server.link },
   );
   await act(async () => {
     await result.current.batchMoveToPantry();
   });
-  return { sent, onSuccess };
+  return {
+    sent: server.requestsFor(MovePurchasedItemsToPantryDocument),
+    onSuccess,
+  };
 }
 
 beforeEach(() => {
@@ -120,13 +123,13 @@ describe('moving every bought line to the pantry', () => {
     expect(toastService.error).toHaveBeenCalledWith(
       t('moveToPantry.noListSelected'),
     );
-    expect(sent.fired).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
   it('sends the list, the day, and a pantry id of its own for each line on screen', async () => {
     const { sent } = await moveAll({ onScreen: ['line-1', 'line-2'] });
 
-    const [variables] = sent.fired;
+    const [variables] = sent;
     expect(variables).toMatchObject({
       input: {
         shoppingListId: 'list-1',
@@ -250,11 +253,14 @@ describe('moving every bought line to the pantry', () => {
 
   it('stays open on a refusal, which it alerts, changing nothing', async () => {
     const { onSuccess } = await moveAll({
-      answer: {
-        __typename: 'ForbiddenError',
-        code: ErrorCode.Forbidden,
-        message: 'No',
-      },
+      respond: server =>
+        server.answers(MovePurchasedItemsToPantryDocument, {
+          movePurchasedItemsToPantry: {
+            __typename: 'ForbiddenError',
+            code: ErrorCode.Forbidden,
+            message: 'No',
+          },
+        }),
     });
 
     expect(alertService.alert).toHaveBeenCalled();
@@ -265,7 +271,12 @@ describe('moving every bought line to the pantry', () => {
   // The input names only the list, and the lines on screen are one page of it,
   // so a queued move cannot know how many the server will move.
   it('says a queued move will go once online, with no count, and closes', async () => {
-    const { onSuccess } = await moveAll({ answer: null });
+    const { onSuccess } = await moveAll({
+      respond: server =>
+        server.answers(MovePurchasedItemsToPantryDocument, {
+          movePurchasedItemsToPantry: null,
+        }),
+    });
 
     expect(toastService.success).toHaveBeenCalledWith(t('moveToPantry.queued'));
     expect(onSuccess).toHaveBeenCalledTimes(1);

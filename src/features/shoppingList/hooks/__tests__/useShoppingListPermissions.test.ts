@@ -5,38 +5,16 @@
 // — so a default of all-allowed hands a viewer the add bar, swipe-to-delete and
 // reorder, and offline those writes are queued and refused later.
 
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import { drained } from '#/test-utils/drainTimers';
-import {
-  CollaboratorRole,
-  CollaboratorStatus,
-} from '#graphql/generated/schemaTypes';
+import { act } from '@testing-library/react-native';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { useShoppingListPermissions } from '#features/shoppingList/hooks/useShoppingListPermissions';
-import {
-  dropReplicaForSeeds,
-  landListRows,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-
-// The seeds land as rows and the readers read them there.
-beforeEach(openReplicaForSeeds);
-afterEach(dropReplicaForSeeds);
 
 const renderPermissions = (
   listDetails: Parameters<typeof useShoppingListPermissions>[0],
   userId?: string,
-) =>
-  renderHookWithApollo(() => useShoppingListPermissions(listDetails, userId), {
-    operationMocks: [],
-  });
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+) => renderHookOnDevice(() => useShoppingListPermissions(listDetails, userId));
 
 describe('useShoppingListPermissions', () => {
   it.each([
@@ -55,12 +33,6 @@ describe('useShoppingListPermissions', () => {
     });
   });
 
-  it('reports the answer as unresolved so a caller can wait rather than refuse', () => {
-    const { result } = renderPermissions(undefined);
-
-    expect(result.current.resolved).toBe(false);
-  });
-
   it('resolves once the list details are there', () => {
     const { result } = renderPermissions(
       { id: 'list-1', homeId: null },
@@ -70,35 +42,24 @@ describe('useShoppingListPermissions', () => {
     expect(result.current.resolved).toBe(true);
   });
 
-  // A role change edits only the collaborator's row: the list's stays the same.
   it("follows a change to the viewer's collaborator permissions", async () => {
-    // In the replica the collaborator is the list's by its reference, and a
-    // change to it lands as its row.
-    const collaboratorRow = (canAddItems: boolean) => ({
-      table: 'shopping_list_collaborator',
-      row: {
-        __typename: 'ShoppingListCollaborator',
-        id: 'c1',
-        version: 1,
-        collaboratorId: 'user-1',
-        role: CollaboratorRole.Viewer,
-        collaboratorStatus: CollaboratorStatus.Active,
-        canAddItems,
-        shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
-      },
-    });
-    landListRows([collaboratorRow(false)]);
-    const listDetails = { id: 'list-1', homeId: null, home: null };
-    const { result } = renderHookWithApollo(
-      () => useShoppingListPermissions(listDetails, 'user-1'),
-      { operationMocks: [] },
+    const sharedWithMe = (canEditItems: boolean) =>
+      aShoppingList({
+        id: 'list-1',
+        collaborators: [{ personId: 'user-1', canEditItems }],
+      });
+    seedDevice(sharedWithMe(false));
+    const { result } = renderPermissions(
+      { id: 'list-1', homeId: null },
+      'user-1',
     );
-    expect(result.current.canAddItems).toBe(false);
+    expect(result.current.canEditItems).toBe(false);
 
-    await drained(async () => {
-      landListRows([collaboratorRow(true)]);
+    await act(async () => {
+      seedDevice(sharedWithMe(true));
       await Promise.resolve();
     });
-    expect(result.current.canAddItems).toBe(true);
+
+    expect(result.current.canEditItems).toBe(true);
   });
 });

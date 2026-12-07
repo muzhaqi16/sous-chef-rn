@@ -1,40 +1,26 @@
 import { act } from '@testing-library/react-native';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import {
-  holdListsInReplica,
-  landLists,
-  listCollaborator,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
-import { landListRows } from '#/test-utils/listRowSeed';
+  aShoppingList,
+  type ListCollaboratorSeed,
+} from '#/test-utils/builders/shoppingList';
 import { CollaboratorRole } from '#graphql/generated/schemaTypes';
 import { useShoppingListDetails } from '../useShoppingListDetails';
 
-holdListsInReplica();
+const groceries = (collaborators: readonly ListCollaboratorSeed[] = []) =>
+  aShoppingList({ id: 'list-1', name: 'Groceries', collaborators });
 
-const GROCERIES: ShoppingListNode = {
-  __typename: 'ShoppingList',
-  id: 'list-1',
-  name: 'Groceries',
-};
-
-const renderDetails = (listId: string | undefined = 'list-1') =>
-  renderHookWithApollo(() => useShoppingListDetails(listId), {
-    operationMocks: [],
-  });
+const renderDetails = (
+  listId: string | undefined = 'list-1',
+  seed = [groceries()],
+) => renderHookOnDevice(() => useShoppingListDetails(listId), { seed });
 
 describe('useShoppingListDetails', () => {
   it('reads the list, the people it is shared with, and that it is shared', () => {
-    landLists([
-      {
-        ...GROCERIES,
-        collaborators: [
-          listCollaborator('alice', { email: 'alice@example.com' }),
-        ],
-      },
+    const { result } = renderDetails('list-1', [
+      groceries([{ personId: 'alice', email: 'alice@example.com' }]),
     ]);
-
-    const { result } = renderDetails();
 
     expect(result.current.loading).toBe(false);
     expect(result.current.hasResult).toBe(true);
@@ -46,8 +32,6 @@ describe('useShoppingListDetails', () => {
   });
 
   it('reads a list shared with no one as not shared', () => {
-    landLists([GROCERIES]);
-
     const { result } = renderDetails();
 
     expect(result.current.name).toBe('Groceries');
@@ -55,8 +39,6 @@ describe('useShoppingListDetails', () => {
   });
 
   it('reads a list it does not hold as nothing, shared with no one', () => {
-    landLists([GROCERIES]);
-
     const { result } = renderDetails('list-9');
 
     expect(result.current.shoppingList).toBeNull();
@@ -66,25 +48,16 @@ describe('useShoppingListDetails', () => {
     expect(result.current.isShared).toBe(false);
   });
 
-  // A role change lands only the collaborator's row: the list's stays the same.
   it("follows a collaborator's own edit", async () => {
-    const alice = listCollaborator('alice', { role: CollaboratorRole.Editor });
-    landLists([{ ...GROCERIES, collaborators: [alice] }]);
-    const { result } = renderDetails();
+    const { result } = renderDetails('list-1', [
+      groceries([{ personId: 'alice', role: CollaboratorRole.Editor }]),
+    ]);
     expect(result.current.collaborators[0]?.role).toBe(CollaboratorRole.Editor);
 
     await act(async () => {
-      landListRows([
-        {
-          table: 'shopping_list_collaborator',
-          row: {
-            ...alice,
-            version: 2,
-            role: CollaboratorRole.Viewer,
-            shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
-          },
-        },
-      ]);
+      seedDevice(
+        groceries([{ personId: 'alice', role: CollaboratorRole.Viewer }]),
+      );
       await Promise.resolve();
     });
 

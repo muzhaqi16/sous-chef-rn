@@ -1,6 +1,6 @@
 import React, { type ComponentProps } from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { formatCurrency } from '#utils/formatters/number';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { settledInAct } from '#/test-utils/settledInAct';
@@ -24,7 +24,7 @@ const renderSettings = (overrides: Partial<Props> = {}) => {
     onPriceTrackingChange: jest.fn(),
     ...overrides,
   };
-  renderWithApollo(<ListPriceSettings {...props} />, { operationMocks: [] });
+  renderOnDevice(<ListPriceSettings {...props} />);
   return props;
 };
 

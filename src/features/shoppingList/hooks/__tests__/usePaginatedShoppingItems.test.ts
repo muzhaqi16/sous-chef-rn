@@ -1,42 +1,35 @@
 import { act } from '@testing-library/react-native';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import {
-  holdListsInReplica,
-  landLines,
-  landLists,
-  listLine,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
 import { usePaginatedShoppingItems } from '../usePaginatedShoppingItems';
-
-holdListsInReplica();
 
 afterEach(() => {
   useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 /** `list-1` holding a line to buy and a bought one; `list-2` holding one to buy. */
-function holdTwoLists() {
-  landLists([
-    { __typename: 'ShoppingList', id: 'list-1' },
-    { __typename: 'ShoppingList', id: 'list-2' },
-  ]);
-  landLines('list-1', [
-    listLine('u1', 'Milk'),
-    listLine('p1', 'Bread', { bought: true }),
-  ]);
-  landLines('list-2', [listLine('n1', 'Eggs')]);
-}
+const twoLists = [
+  aShoppingList({
+    id: 'list-1',
+    lines: [
+      aListLine({ id: 'u1', name: 'Milk' }),
+      aListLine({ id: 'p1', name: 'Bread', bought: true }),
+    ],
+  }),
+  aShoppingList({
+    id: 'list-2',
+    lines: [aListLine({ id: 'n1', name: 'Eggs' })],
+  }),
+];
 
 const idsOf = (items: readonly { id: string }[]) => items.map(item => item.id);
 
 describe('usePaginatedShoppingItems', () => {
   it('reads a held list with no lines as empty, not loading', () => {
-    landLists([{ __typename: 'ShoppingList', id: 'list-1' }]);
-
-    const { result } = renderHookWithApollo(
+    const { result } = renderHookOnDevice(
       () => usePaginatedShoppingItems({ listId: 'list-1' }),
-      { operationMocks: [] },
+      { seed: [aShoppingList({ id: 'list-1' })] },
     );
 
     expect(result.current.state.loading).toBe(false);
@@ -48,11 +41,9 @@ describe('usePaginatedShoppingItems', () => {
     ['no list', null, false],
     ['a skipped read', 'list-1', true],
   ])('reads nothing for %s', (_, listId, skip) => {
-    holdTwoLists();
-
-    const { result } = renderHookWithApollo(
+    const { result } = renderHookOnDevice(
       () => usePaginatedShoppingItems({ listId, skip }),
-      { operationMocks: [] },
+      { seed: twoLists },
     );
 
     expect(result.current.state.unpurchased.items).toEqual([]);
@@ -61,11 +52,9 @@ describe('usePaginatedShoppingItems', () => {
   });
 
   it('puts each line on its tab, the whole tab counted', () => {
-    holdTwoLists();
-
-    const { result } = renderHookWithApollo(
+    const { result } = renderHookOnDevice(
       () => usePaginatedShoppingItems({ listId: 'list-1' }),
-      { operationMocks: [] },
+      { seed: twoLists },
     );
 
     const { unpurchased, purchased } = result.current.state;
@@ -76,19 +65,27 @@ describe('usePaginatedShoppingItems', () => {
   });
 
   describe('switching lists', () => {
-    const renderSwitch = () =>
-      renderHookWithApollo(
-        ({ listId }: { listId: string }) =>
-          usePaginatedShoppingItems({ listId }),
-        { operationMocks: [], initialProps: { listId: 'list-1' } },
+    /** Both lists held, `list-1` shown; `show` shows another. */
+    const renderSwitch = () => {
+      const shown = { listId: 'list-1' };
+      const { result, rerender } = renderHookOnDevice(
+        () => usePaginatedShoppingItems({ listId: shown.listId }),
+        { seed: twoLists },
       );
+      return {
+        result,
+        show: (listId: string) => {
+          shown.listId = listId;
+          rerender({});
+        },
+      };
+    };
 
     it("shows the new list's lines at once, none of the old one's", () => {
-      holdTwoLists();
-      const { result, rerender } = renderSwitch();
+      const { result, show } = renderSwitch();
       expect(idsOf(result.current.state.purchased.items)).toEqual(['p1']);
 
-      rerender({ listId: 'list-2' });
+      show('list-2');
 
       expect(idsOf(result.current.state.unpurchased.items)).toEqual(['n1']);
       expect(result.current.state.purchased.items).toEqual([]);
@@ -96,13 +93,12 @@ describe('usePaginatedShoppingItems', () => {
 
     // A list it does not hold reads as offline, never as an empty list.
     it('offline, serves no old-list line under a list it does not hold', () => {
-      holdTwoLists();
-      const { result, rerender } = renderSwitch();
+      const { result, show } = renderSwitch();
       act(() => {
         useStore.setState({ isOnline: false, apiReachable: false });
       });
 
-      rerender({ listId: 'list-9' });
+      show('list-9');
 
       expect(result.current.state.error).toBeDefined();
       expect(result.current.state.unpurchased.items).toEqual([]);

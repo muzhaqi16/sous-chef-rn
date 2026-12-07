@@ -1,33 +1,28 @@
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import {
-  holdListsInReplica,
-  landLines,
-  landLists,
-  listLine,
-  ownShoppingList,
-  type ListLine,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { useOpenListLinesFor } from '../useOpenListLinesFor';
 
-const lineFor = (id: string, itemId: string, bought = false): ListLine => ({
-  ...listLine(id, itemId, { bought }),
-  item: { __typename: 'Item', id: itemId },
+/** Milk and soap to buy, eggs bought, each naming its catalog item. */
+const weekly = aShoppingList({
+  id: 'list-1',
+  name: 'Weekly',
+  lines: [
+    aListLine({ id: 'line-milk', name: 'Milk', itemId: 'item-milk' }),
+    aListLine({
+      id: 'line-eggs',
+      name: 'Eggs',
+      itemId: 'item-eggs',
+      bought: true,
+    }),
+    aListLine({ id: 'line-soap', name: 'Soap', itemId: 'item-soap' }),
+  ],
 });
-
-holdListsInReplica();
 
 describe('useOpenListLinesFor', () => {
   it("reads the list's open lines naming the items, and none bought", () => {
-    landLists([ownShoppingList('list-1', 'Weekly')]);
-    landLines('list-1', [
-      lineFor('line-milk', 'item-milk'),
-      lineFor('line-eggs', 'item-eggs', true),
-      lineFor('line-soap', 'item-soap'),
-    ]);
-
-    const { result } = renderHookWithApollo(
+    const { result } = renderHookOnDevice(
       () => useOpenListLinesFor('list-1', ['item-milk', 'item-eggs']),
-      { operationMocks: [] },
+      { seed: [weekly] },
     );
 
     expect(result.current.lines.map(({ id }) => id)).toEqual(['line-milk']);
@@ -36,9 +31,8 @@ describe('useOpenListLinesFor', () => {
   });
 
   it('is loading until the feed lands the list', () => {
-    const { result } = renderHookWithApollo(
-      () => useOpenListLinesFor('list-1', ['item-milk']),
-      { operationMocks: [] },
+    const { result } = renderHookOnDevice(() =>
+      useOpenListLinesFor('list-1', ['item-milk']),
     );
 
     expect(result.current.state).toBe('loading');
@@ -46,12 +40,9 @@ describe('useOpenListLinesFor', () => {
   });
 
   it('reads nothing for a receipt naming no items', () => {
-    landLists([ownShoppingList('list-1', 'Weekly')]);
-    landLines('list-1', [lineFor('line-milk', 'item-milk')]);
-
-    const { result } = renderHookWithApollo(
+    const { result } = renderHookOnDevice(
       () => useOpenListLinesFor('list-1', []),
-      { operationMocks: [] },
+      { seed: [weekly] },
     );
 
     expect(result.current.lines).toEqual([]);
