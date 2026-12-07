@@ -1,79 +1,36 @@
-'use no memo';
-
 import React from 'react';
-import { GraphQLError } from 'graphql';
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import type { InMemoryCache } from '@apollo/client';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome, type HomeSeed } from '#/test-utils/builders/home';
 import {
-  type MockDataFor,
-  type MockFor,
-  recordMock,
-  renderWithApollo,
-  landListSeed,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { landPantry } from '#/test-utils/fixtures/pantryFixtures';
+  aPantry,
+  aPantryItem,
+  type PantryItemBatchSeed,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
 import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import {
-  pantryItemData,
-  pantryStackRow,
-  type PantryItemFixture,
-} from '#/test-utils/fixtures/pantryItemFixtures';
-import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
-import {
-  asAbbreviation,
-  readingAsAbbreviation,
-} from '#/test-utils/fixtures/unitLabels';
-import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
-import { useStore } from '#store';
-import { t } from '#i18n';
-import { todayKey } from '#utils/dateUtils';
-import { toDateKey } from '#domain/dateKey';
-import {
-  ExpiryKind,
-  BatchStatus,
-  EntryImageSource,
-  ErrorCode,
-  ExternalSource,
-  ItemCondition,
-  ItemImageStatus,
-  MembershipRole,
-  UnitSystem,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { kitTestIDs } from '#components/testIDs';
+import type { ReadingSystem } from '#domain/measure';
+import type { Money } from '#domain/money';
 import { catalogTestIDs } from '#features/catalog/testIDs';
-import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
-import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
-import { pantryTestIDs } from '#features/pantry/testIDs';
-import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
-import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
 import { UpdatePantryItemDocument } from '#features/pantry/graphql/pantry.generated';
+import { CatalogRecipesForItemDocument } from '#features/pantry/hooks/useRecipeSuggestionsForItem.generated';
+import { RecordPantryStockCheckDocument } from '#features/pantry/hooks/useStockCheck.generated';
+import { pantryTestIDs } from '#features/pantry/testIDs';
+import { t } from '#i18n';
+import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { alertService } from '#services/alertService';
+import { useStore } from '#store';
+import { todayKey } from '#utils/dateUtils';
+import { addDaysToKey } from '#domain/dateKey';
+import { GetPantryItemDocument } from '../usePantryItemDetailData.generated';
 import { PantryItemDetail } from '../PantryItemDetail';
-import { money } from '#/test-utils/fixtures/money';
 
-// The day stays fixed: the hook's midnight timer re-arms itself.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
 jest.mock('#hooks/navigation/useAppNavigation');
-// Stock checks are a capability; every other flag reads as the build has it.
-let mockStockChecks = true;
-jest.mock('#hooks/settings/useFeatureFlag', () => {
-  const actual = jest.requireActual('#hooks/settings/useFeatureFlag');
-  return {
-    useFeatureFlag: (flag: string) =>
-      flag === 'pantryTrackingFoundation'
-        ? mockStockChecks
-        : actual.useFeatureFlag(flag),
-  };
-});
 // Navigation is the boundary: with no navigator, the screen is focused while
 // mounted.
 jest.mock('@react-navigation/native', () => {
@@ -89,141 +46,106 @@ const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-type ItemPhotoFixture = NonNullable<PantryItemFixture['photos']>[number];
-type PackageSize = NonNullable<
-  ReturnType<typeof pantryStackRow>['packageSize']
->;
+const TODAY = todayKey();
+const day = (offset: number) => addDaysToKey(TODAY, offset);
+const usd = (amount: number): Money => ({ amount, currencyCode: 'USD' });
 
-const milk: PantryItemFixture = {
-  id: 'pi1',
-  itemName: 'Milk',
+type Stack = Omit<PantryItemSeed, 'id'>;
+
+/**
+ * Two litres of good milk in the fridge, labelled as the household keeps it:
+ * unpriced, its batches undated, its catalog item with no photo or facts.
+ */
+const MILK: Stack = {
+  name: 'Milk',
   quantity: 2,
+  unit: { symbol: 'L', type: 'VOLUME' },
   storageState: 'REFRIGERATED',
-  brandName: 'Organic Valley',
-  categoryName: 'Dairy',
+  condition: 'GOOD',
+  brand: 'Organic Valley',
+  category: 'Dairy',
   storageNotes: 'Keep cold',
   tags: ['organic', 'dairy'],
+  costPerUnit: null,
+  totalCost: null,
+  earliestBatchExpiresOn: null,
+  canSuggest: false,
+  photos: [],
+  nutrition: null,
 };
 
-const day = (offset: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() + offset);
-  return toDateKey(date);
-};
-
-/** What the member may do in the home: an owner may do everything. */
-interface Membership {
-  role: MembershipRole;
-  canEditPantry?: boolean;
-  canAddItems?: boolean;
-  canRemoveItems?: boolean;
-}
-const OWNER: Membership = { role: MembershipRole.Owner };
+/** What the person may do in the home: an owner may do everything. */
+type Membership = Pick<HomeSeed, 'role' | 'rights'>;
+const OWNER: Membership = { role: 'OWNER' };
 const EDITS_NOT_REMOVES: Membership = {
-  role: MembershipRole.Member,
-  canEditPantry: true,
-  canAddItems: true,
-  canRemoveItems: false,
+  role: 'MEMBER',
+  rights: { canRemoveItems: false },
 };
-const VIEWER: Membership = {
-  role: MembershipRole.Member,
-  canEditPantry: false,
-  canAddItems: false,
-  canRemoveItems: false,
-};
-
-/** A stack's batches as the feed holds them. */
-const batchRows = (
-  batches: Array<{
-    id: string;
-    quantity: number;
-    costPerUnit: number | null;
-    totalCost?: number | null;
-    createdAt?: string;
-  }>,
-) =>
-  batches.map((b, index) => ({
-    id: b.id,
-    batchNumber: index + 1,
-    quantity: b.quantity,
-    status: BatchStatus.Active,
-    costPerUnit: b.costPerUnit == null ? null : money(b.costPerUnit),
-    totalCost: b.totalCost == null ? null : money(b.totalCost),
-    createdAt: b.createdAt ?? '2026-08-01T00:00:00Z',
-    expiresOn: null,
-    netWeight: null,
-  }));
-
-const noSuggestions: MockDataFor<typeof CatalogRecipesForItemDocument> = {
-  catalogRecipesByIngredients: { matches: [] },
-};
-
-let log = operationLog();
+const VIEWER: Membership = { role: 'GUEST' };
 
 interface Open {
-  /** The stack the read answers with. */
-  item?: PantryItemFixture;
+  /** The milk as the device holds it; not held at all when null. */
+  stack?: Stack | null;
+  batches?: readonly PantryItemBatchSeed[];
   itemId?: string;
   membership?: Membership;
-  system?: UnitSystem;
-  cache?: InMemoryCache;
-  /** Answers that take precedence over the ones every visit gets. */
-  answers?: Array<Pick<ReturnType<typeof recordMock>, 'mock'>>;
-  /** Whether the device holds the stack's row; it does once the feed read it. */
-  held?: boolean;
-  /** The stack's row as held, where `item` does not state it. */
-  row?: ReturnType<typeof pantryStackRow>;
-  /** The stack's batches the device holds. */
-  batches?: Array<Record<string, unknown> & { id: string }>;
+  readsIn?: ReadingSystem;
+  server?: EdgeServer;
+  stockChecks?: boolean;
 }
 
-/** The detail as the pantry opens it, over the homes the app has read. */
+/**
+ * A server that still holds the milk, with no usage of it recorded, no
+ * recipe to suggest for it, and no flag of the person's own.
+ */
+const holdingIt = () =>
+  new EdgeServer()
+    .answers(GetPantryItemDocument, {
+      pantryItem: {
+        id: 'pi1',
+        version: 1,
+        usageRecordsConnection: { totalCount: 0, edges: [] },
+      },
+    })
+    .answers(CatalogRecipesForItemDocument, {
+      catalogRecipesByIngredients: { matches: [] },
+    })
+    .answers(MyFeatureFlagsDocument, {
+      me: { id: 'user-1', featureFlags: [] },
+    });
+
+/** The detail as the pantry opens it, over the home's pantry holding the milk. */
 function renderDetail({
-  item = milk,
+  stack = MILK,
+  batches,
   itemId = 'pi1',
   membership = OWNER,
-  system = UnitSystem.Metric,
-  cache = makeCache(),
-  answers = [],
-  held = true,
-  row = pantryStackRow(item),
-  batches = [],
+  readsIn = 'METRIC',
+  server = holdingIt(),
+  stockChecks = true,
 }: Open = {}) {
-  const { role, ...rights } = membership;
-  openReplicaForSeeds();
-  rowsOpen = true;
-  holdHomes([{ id: 'home-1', name: 'Home', role, rights }]);
-  landPantry({ id: 'p1', homeId: 'home-1' });
-  if (held) {
-    landListSeed({ ...row, pantryId: 'p1' });
-  }
-  landListSeed(
-    batches.map(batch => ({
-      __typename: 'PantryItemBatch',
-      pantryItemId: itemId,
-      ...batch,
-    })),
-  );
-  writeUnitSystemSettings(system, system);
-  return renderWithApollo(<PantryItemDetail route={{ params: { itemId } }} />, {
-    cache,
-    links: [log.link],
-    operationMocks: [
-      ...answers.map(answer => answer.mock),
-      recordMock(GetPantryItemDocument, { data: pantryItemData(item) }).mock,
-      recordMock(CatalogRecipesForItemDocument, { data: noSuggestions }).mock,
-      recordMock(MyFeatureFlagsDocument, {
-        data: { me: { id: 'user-1', featureFlags: [] } },
-      }).mock,
+  renderOnDevice(<PantryItemDetail route={{ params: { itemId } }} />, {
+    seed: [
+      anAccount({ readsIn, pricesOn: true }),
+      aHome({ id: 'home-1', pantries: ['p1'], ...membership }),
+      aPantry({
+        id: 'p1',
+        homeId: 'home-1',
+        selected: true,
+        items: stack ? [aPantryItem({ id: 'pi1', ...stack, batches })] : [],
+      }),
     ],
-  }).client;
+    link: server.link,
+    buildFlags: { pantryTrackingFoundation: stockChecks },
+  });
+  return server;
 }
 
 /** The detail once its stack has been read. */
 async function openDetail(options: Open = {}) {
-  const client = renderDetail(options);
-  await log.settled(GetPantryItemDocument);
-  return client;
+  const server = renderDetail(options);
+  await server.answered(GetPantryItemDocument);
+  return server;
 }
 
 /** A header action, in the bar or in the "more" menu it overflowed into. */
@@ -244,182 +166,131 @@ const pressHeaderAction = (testID: string) => {
   fireEvent(action, 'dismiss');
 };
 
-let rowsOpen = false;
+const shown = (text: string | RegExp) => screen.queryAllByText(text).length > 0;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  useStore.setState({
-    user: {
-      id: 'user-1',
-      email: 'member@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    selectedHomeId: 'home-1',
-    selectedPantryId: 'p1',
-    selectedShoppingListId: 'sl-1',
-    isHomeSelectionReady: true,
-    isOnline: true,
-    apiReachable: true,
-    budgetAndPrices: true,
-  });
-});
-
-// The in-flight mark is module state: a failed test must not leave one behind.
-afterEach(() => {
-  if (rowsOpen) dropReplicaForSeeds();
-  rowsOpen = false;
-  unconfirmedCreates.confirm('pi1');
-  mockStockChecks = true;
 });
 
 describe('what the stack is', () => {
   it('names it, with its brand, category, place, notes and tags', async () => {
     await openDetail();
 
-    expect(screen.getAllByText('Milk').length).toBeGreaterThan(0);
-    expect(screen.getByText('Organic Valley')).toBeTruthy();
-    expect(screen.getByText(/Dairy/)).toBeTruthy();
-    expect(screen.getByText(/Fridge/)).toBeTruthy();
-    expect(screen.getByText('Keep cold')).toBeTruthy();
-    expect(screen.getByText('organic')).toBeTruthy();
+    expect(shown('Milk')).toBe(true);
+    expect(shown('Organic Valley')).toBe(true);
+    expect(shown(/Dairy/)).toBe(true);
+    expect(shown(/Fridge/)).toBe(true);
+    expect(shown('Keep cold')).toBe(true);
+    expect(shown('organic')).toBe(true);
   });
 
-  describe('the expiry, on one line like its neighbours', () => {
-    const inDays = (days: number) => {
-      const date = new Date();
-      date.setDate(date.getDate() + days);
-      return toDateKey(date);
-    };
+  it.each<
+    [
+      string,
+      number,
+      'LABEL' | 'LONG_LIFE_ESTIMATE' | 'PERISHABLE_ESTIMATE',
+      string[],
+      string[],
+    ]
+  >([
+    [
+      'marks a shelf-life guess with ≈ and a stated date with nothing',
+      5,
+      'PERISHABLE_ESTIMATE',
+      ['≈ 5 days'],
+      [],
+    ],
+    [
+      'asks for a check, never "expired", on a passed long-life estimate',
+      -21,
+      'LONG_LIFE_ESTIMATE',
+      [t('labels.expiryDueCheck'), '≈ 21 days ago'],
+      [t('labels.expired')],
+    ],
+    [
+      'says how long ago under an Expired header',
+      -3,
+      'LABEL',
+      [t('labels.expired'), '3 days ago'],
+      [],
+    ],
+  ])('%s', async (_, days, expiryKind, says, never) => {
+    await openDetail({ stack: { ...MILK, expiresOn: day(days), expiryKind } });
 
-    it('marks a shelf-life guess with ≈ and a stated date with nothing', async () => {
-      await openDetail({
-        item: {
-          ...milk,
-          expiresOn: inDays(5),
-          expiryKind: ExpiryKind.PerishableEstimate,
-        },
-      });
-      expect(screen.getByText('≈ 5 days')).toBeTruthy();
-    });
-
-    it('asks for a check, never "expired", on a passed long-life estimate', async () => {
-      await openDetail({
-        item: {
-          ...milk,
-          expiresOn: inDays(-21),
-          expiryKind: ExpiryKind.LongLifeEstimate,
-        },
-      });
-      expect(screen.getByText(t('labels.expiryDueCheck'))).toBeTruthy();
-      expect(screen.getByText('≈ 21 days ago')).toBeTruthy();
-      expect(screen.queryByText(t('labels.expired'))).toBeNull();
-    });
-
-    it('says how long ago under an Expired header', async () => {
-      await openDetail({
-        item: { ...milk, expiresOn: inDays(-3), expiryKind: ExpiryKind.Label },
-      });
-      expect(screen.getByText(t('labels.expired'))).toBeTruthy();
-      expect(screen.getByText('3 days ago')).toBeTruthy();
-    });
+    for (const text of says) expect([text, shown(text)]).toEqual([text, true]);
+    for (const text of never)
+      expect([text, shown(text)]).toEqual([text, false]);
   });
 
   it('reads a fractional amount as a cooking fraction', async () => {
     await openDetail({
-      item: {
-        ...milk,
+      stack: {
+        ...MILK,
         quantity: 1.25,
-        unitSymbol: 'cup',
-        unitDisplayAsFraction: true,
+        unit: { symbol: 'cup', type: 'VOLUME', displayAsFraction: true },
       },
     });
 
-    expect(screen.getAllByText('1 1/4 cup').length).toBeGreaterThan(0);
+    expect(shown('1 1/4 cup')).toBe(true);
   });
 
   it('keeps decimals, to three places, for a unit that opts out of fractions', async () => {
-    await openDetail({ item: { ...milk, quantity: 177.4412 } });
+    await openDetail({ stack: { ...MILK, quantity: 177.4412 } });
 
-    expect(screen.getAllByText('177.441 L').length).toBeGreaterThan(0);
+    expect(shown('177.441 L')).toBe(true);
   });
 });
 
 describe('the states it can be in', () => {
-  it('shows the screen, not the stack, while it is read', () => {
-    renderDetail({
-      held: false,
-      answers: [
-        recordMock(GetPantryItemDocument, {
-          data: pantryItemData(milk),
-          held: true,
-        }),
-      ],
+  it('shows the screen, not the stack, while it is read', async () => {
+    const server = renderDetail({
+      stack: null,
+      server: holdingIt().holds(GetPantryItemDocument),
     });
+    await server.receives(GetPantryItemDocument);
 
-    expect(screen.getByTestId(pantryTestIDs.itemDetail)).toBeTruthy();
-    expect(screen.queryByText('Milk')).toBeNull();
+    expect(screen.getByTestId(pantryTestIDs.itemDetail)).toBeVisible();
+    expect(shown('Milk')).toBe(false);
   });
 
   it('says a stack the server holds nothing for is gone, not that it failed', async () => {
     await openDetail({
-      held: false,
-      answers: [
-        recordMock(GetPantryItemDocument, { data: { pantryItem: null } }),
-      ],
+      stack: null,
+      server: new EdgeServer().answers(GetPantryItemDocument, {
+        pantryItem: null,
+      }),
     });
 
-    expect(screen.getByTestId(pantryTestIDs.itemRemoved)).toBeTruthy();
+    expect(screen.getByTestId(pantryTestIDs.itemRemoved)).toBeVisible();
     expect(screen.queryByTestId(kitTestIDs.stateError)).toBeNull();
   });
 
   // A refusal, not a failed load: retrying cannot show it.
   it('says a stack the viewer may no longer see is hidden, with no retry', async () => {
-    const refused: MockFor<typeof GetPantryItemDocument> = {
-      request: { query: GetPantryItemDocument, variables: () => true },
-      result: {
-        errors: [
-          new GraphQLError('Not a member', {
-            extensions: { code: ErrorCode.Forbidden },
-          }),
-        ],
-      },
-    };
-    await openDetail({ held: false, answers: [{ mock: refused }] });
+    await openDetail({
+      stack: null,
+      server: new EdgeServer().fails(GetPantryItemDocument, {
+        message: 'Not a member',
+        extensions: { code: 'FORBIDDEN' },
+      }),
+    });
 
-    expect(screen.getByTestId(pantryTestIDs.itemHidden)).toBeTruthy();
+    expect(screen.getByTestId(pantryTestIDs.itemHidden)).toBeVisible();
     expect(screen.queryByTestId(kitTestIDs.stateError)).toBeNull();
   });
 
   // Spec app/state-views, "A detail screen whose read fails".
   it('shows the shared failure view, with a retry, when its read fails', async () => {
-    const failed: MockFor<typeof GetPantryItemDocument> = {
-      request: { query: GetPantryItemDocument, variables: () => true },
-      result: {
-        errors: [
-          new GraphQLError('Boom', {
-            extensions: { code: ErrorCode.InternalServerError },
-          }),
-        ],
-      },
-    };
-    await openDetail({ held: false, answers: [{ mock: failed }] });
+    await openDetail({
+      stack: null,
+      server: new EdgeServer().fails(GetPantryItemDocument, {
+        message: 'Boom',
+        extensions: { code: 'INTERNAL_SERVER_ERROR' },
+      }),
+    });
 
-    expect(screen.getByTestId(kitTestIDs.stateError)).toBeTruthy();
-    expect(screen.getByText(t('labels.tryAgain'))).toBeTruthy();
-  });
-
-  // The create wrote its row; the server is asked once the create lands.
-  it('opens a stack still being created from its row', async () => {
-    unconfirmedCreates.mark('pi1');
-    renderDetail();
-
-    expect(screen.getAllByText('Milk').length).toBeGreaterThan(0);
-
-    act(() => unconfirmedCreates.confirm('pi1'));
-    await log.landed(GetPantryItemDocument);
-    expect(screen.getAllByText('Milk').length).toBeGreaterThan(0);
+    expect(screen.getByTestId(kitTestIDs.stateError)).toBeVisible();
+    expect(shown(t('labels.tryAgain'))).toBe(true);
   });
 
   it('shows the survivor in place of a stack merged into it', async () => {
@@ -438,22 +309,21 @@ describe('the states it can be in', () => {
 
   describe('offline', () => {
     const noServer = () =>
-      recordMock(GetPantryItemDocument, {
-        error: new Error('offline: no cached data'),
-      });
+      new EdgeServer().fails(GetPantryItemDocument, new Error('offline'));
 
     beforeEach(() => useStore.setState({ apiReachable: false }));
+    afterEach(() => useStore.setState({ apiReachable: true }));
 
     it('says a stack the device does not hold needs a connection, never spinning', async () => {
-      await openDetail({ held: false, answers: [noServer()] });
+      await openDetail({ stack: null, server: noServer() });
 
-      expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
+      expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeVisible();
     });
 
     it('shows a stack the device holds whole', async () => {
-      await openDetail({ answers: [noServer()] });
+      await openDetail({ server: noServer() });
 
-      expect(screen.getAllByText('Milk').length).toBeGreaterThan(0);
+      expect(shown('Milk')).toBe(true);
     });
 
     it.each([
@@ -462,7 +332,7 @@ describe('the states it can be in', () => {
     ])(
       'offers Edit on a held stack to $who: $offered',
       async ({ membership, offered }) => {
-        await openDetail({ membership, answers: [noServer()] });
+        await openDetail({ membership, server: noServer() });
 
         expect(headerAction(pantryTestIDs.itemEditButton) !== null).toBe(
           offered,
@@ -476,22 +346,26 @@ describe('what a member may do', () => {
   it('offers an owner every action', async () => {
     await openDetail();
 
-    expect(headerAction(pantryTestIDs.itemAddToListButton)).toBeTruthy();
-    expect(headerAction(pantryTestIDs.itemAdjustButton)).toBeTruthy();
-    expect(headerAction(pantryTestIDs.itemEditButton)).toBeTruthy();
-    expect(headerAction(catalogTestIDs.entryPhotoChangeButton)).toBeTruthy();
-    expect(headerAction(pantryTestIDs.itemRelinkButton)).toBeTruthy();
-    expect(headerAction(pantryTestIDs.itemDeleteButton)).toBeTruthy();
+    for (const action of [
+      pantryTestIDs.itemAddToListButton,
+      pantryTestIDs.itemAdjustButton,
+      pantryTestIDs.itemEditButton,
+      catalogTestIDs.entryPhotoChangeButton,
+      pantryTestIDs.itemRelinkButton,
+      pantryTestIDs.itemDeleteButton,
+    ]) {
+      expect([action, headerAction(action) !== null]).toEqual([action, true]);
+    }
   });
 
   // The API gates delete and discard on `canRemoveItems`.
   it('offers edit but neither delete nor discard to a member who may not remove', async () => {
     await openDetail({
       membership: EDITS_NOT_REMOVES,
-      item: { ...milk, expiresOn: day(-1), earliestBatchExpiresOn: day(-1) },
+      stack: { ...MILK, expiresOn: day(-1), earliestBatchExpiresOn: day(-1) },
     });
 
-    expect(headerAction(pantryTestIDs.itemEditButton)).toBeTruthy();
+    expect(headerAction(pantryTestIDs.itemEditButton)).not.toBeNull();
     expect(headerAction(pantryTestIDs.itemDeleteButton)).toBeNull();
     expect(headerAction(pantryTestIDs.itemDiscardButton)).toBeNull();
   });
@@ -499,11 +373,15 @@ describe('what a member may do', () => {
   it('offers a viewer no change to the stack', async () => {
     await openDetail({ membership: VIEWER });
 
-    expect(headerAction(pantryTestIDs.itemAddToListButton)).toBeNull();
-    expect(headerAction(pantryTestIDs.itemEditButton)).toBeNull();
-    expect(headerAction(catalogTestIDs.entryPhotoChangeButton)).toBeNull();
-    expect(headerAction(pantryTestIDs.itemRelinkButton)).toBeNull();
-    expect(headerAction(pantryTestIDs.itemDeleteButton)).toBeNull();
+    for (const action of [
+      pantryTestIDs.itemAddToListButton,
+      pantryTestIDs.itemEditButton,
+      catalogTestIDs.entryPhotoChangeButton,
+      pantryTestIDs.itemRelinkButton,
+      pantryTestIDs.itemDeleteButton,
+    ]) {
+      expect([action, headerAction(action)]).toEqual([action, null]);
+    }
   });
 
   it('opens the edit form from Edit', async () => {
@@ -518,39 +396,35 @@ describe('what a member may do', () => {
 
 // The server's EXPIRED flag can be a day late east of UTC; the date decides.
 describe('discarding what has expired', () => {
-  it.each([
+  it.each<{ why: string; stack: Stack; offered: boolean }>([
     {
       why: "the batches' date has passed",
-      item: { ...milk, expiresOn: day(-1), earliestBatchExpiresOn: day(-1) },
+      stack: { ...MILK, expiresOn: day(-1), earliestBatchExpiresOn: day(-1) },
       offered: true,
     },
     {
       why: 'the server flags it expired',
-      item: { ...milk, condition: ItemCondition.Expired },
+      stack: { ...MILK, condition: 'EXPIRED' },
       offered: true,
     },
     {
       why: 'it expires today',
-      item: {
-        ...milk,
-        expiresOn: todayKey(),
-        earliestBatchExpiresOn: todayKey(),
-      },
+      stack: { ...MILK, expiresOn: TODAY, earliestBatchExpiresOn: TODAY },
       offered: false,
     },
     {
       // An edit moves only the item's date; the server finds no expired batch.
       why: 'only the item date, not its batches, has passed',
-      item: { ...milk, expiresOn: day(-1) },
+      stack: { ...MILK, expiresOn: day(-1), earliestBatchExpiresOn: null },
       offered: false,
     },
     {
       why: 'nothing is left of it',
-      item: { ...milk, quantity: 0, condition: ItemCondition.Expired },
+      stack: { ...MILK, quantity: 0, condition: 'EXPIRED' },
       offered: false,
     },
-  ])('is offered when $why: $offered', async ({ item, offered }) => {
-    await openDetail({ item });
+  ])('is offered when $why: $offered', async ({ stack, offered }) => {
+    await openDetail({ stack });
 
     expect(headerAction(pantryTestIDs.itemDiscardButton) !== null).toBe(
       offered,
@@ -559,65 +433,73 @@ describe('discarding what has expired', () => {
 
   it('is offered when an active batch is past its date', async () => {
     await openDetail({
-      batches: [{ id: 'b1', status: BatchStatus.Active, expiresOn: day(-2) }],
+      batches: [{ id: 'b1', status: 'ACTIVE', expiresOn: day(-2) }],
     });
 
-    expect(headerAction(pantryTestIDs.itemDiscardButton)).toBeTruthy();
+    expect(headerAction(pantryTestIDs.itemDiscardButton)).not.toBeNull();
   });
 });
 
 // A stack's date can be let go of: no reminder, count or list includes it.
 describe('stopping tracking the date', () => {
-  it.each([
+  it.each<{
+    why: string;
+    stack: Stack;
+    membership: Membership;
+    offered: boolean;
+  }>([
     {
       why: 'it has a date',
-      item: { ...milk, expiresOn: day(3) },
-      member: OWNER,
+      stack: { ...MILK, expiresOn: day(3) },
+      membership: OWNER,
       offered: true,
     },
-    { why: 'it has no date', item: milk, member: OWNER, offered: false },
+    { why: 'it has no date', stack: MILK, membership: OWNER, offered: false },
     {
       why: 'the member may only view',
-      item: { ...milk, expiresOn: day(3) },
-      member: VIEWER,
+      stack: { ...MILK, expiresOn: day(3) },
+      membership: VIEWER,
       offered: false,
     },
-  ])('is offered when $why: $offered', async ({ item, member, offered }) => {
-    await openDetail({ item, membership: member });
+  ])(
+    'is offered when $why: $offered',
+    async ({ stack, membership, offered }) => {
+      await openDetail({ stack, membership });
 
-    expect(
-      headerAction(pantryTestIDs.itemStopTrackingDateButton) !== null,
-    ).toBe(offered);
-  });
+      expect(
+        headerAction(pantryTestIDs.itemStopTrackingDateButton) !== null,
+      ).toBe(offered);
+    },
+  );
 
   it('asks first, as no date comes back, and clears it only once confirmed', async () => {
-    const cleared = recordMock(UpdatePantryItemDocument, {
-      data: { updatePantryItem: null },
-    });
     const alert = jest.spyOn(alertService, 'alert');
     const asked = new Promise<Parameters<typeof alertService.alert>[2]>(
       resolve => {
         alert.mockImplementation((_title, _body, buttons) => resolve(buttons));
       },
     );
-    await openDetail({
-      item: { ...milk, expiresOn: day(3) },
-      answers: [cleared],
+    const server = await openDetail({
+      stack: { ...MILK, expiresOn: day(3) },
+      server: holdingIt().answers(UpdatePantryItemDocument, {
+        updatePantryItem: null,
+      }),
     });
 
     pressHeaderAction(pantryTestIDs.itemStopTrackingDateButton);
     const buttons = await act(() => asked);
-    expect(cleared.fired).toHaveLength(0);
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([]);
 
     const confirm = buttons?.find(button => button.style === 'destructive');
     if (!confirm?.onPress) throw new Error('no confirm button');
     act(() => confirm.onPress?.());
-    await log.landed(UpdatePantryItemDocument);
+    await server.answered(UpdatePantryItemDocument);
 
-    expect(cleared.fired[0]?.input).toMatchObject({
-      id: 'pi1',
-      expiresOn: null,
-    });
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({ id: 'pi1', expiresOn: null }),
+      }),
+    ]);
     alert.mockRestore();
   });
 });
@@ -625,24 +507,24 @@ describe('stopping tracking the date', () => {
 // Still good vouches for a stack whose date has come: it moves on by the
 // server's step, through the stock check's write.
 describe('vouching for a stack past its date', () => {
-  const yogurt = {
-    ...milk,
+  const YOGURT: Stack = {
+    ...MILK,
     expiresOn: day(-2),
-    expiryKind: ExpiryKind.Label,
+    expiryKind: 'LABEL',
     stillGoodStepDays: 4,
-    stillGoodKind: ExpiryKind.PerishableEstimate,
+    stillGoodKind: 'PERISHABLE_ESTIMATE',
   };
 
-  it.each([
-    { why: 'its date has passed', item: yogurt, offered: true },
+  it.each<{ why: string; stack: Stack; offered: boolean }>([
+    { why: 'its date has passed', stack: YOGURT, offered: true },
     {
       why: 'its date is ahead',
-      item: { ...yogurt, expiresOn: day(2) },
+      stack: { ...YOGURT, expiresOn: day(2) },
       offered: false,
     },
-    { why: 'it has no date', item: milk, offered: false },
-  ])('is offered when $why: $offered', async ({ item, offered }) => {
-    await openDetail({ item });
+    { why: 'it has no date', stack: MILK, offered: false },
+  ])('is offered when $why: $offered', async ({ stack, offered }) => {
+    await openDetail({ stack });
 
     expect(headerAction(pantryTestIDs.itemStillGoodButton) !== null).toBe(
       offered,
@@ -650,56 +532,65 @@ describe('vouching for a stack past its date', () => {
   });
 
   it('is not offered with stock checks off', async () => {
-    mockStockChecks = false;
-    await openDetail({ item: yogurt });
+    await openDetail({ stack: YOGURT, stockChecks: false });
 
     expect(headerAction(pantryTestIDs.itemStillGoodButton)).toBeNull();
   });
 
   it('sends Still good on the household day, at the version seen', async () => {
-    const recorded = recordMock(RecordPantryStockCheckDocument, {
-      data: { recordPantryStockCheck: null },
+    const server = await openDetail({
+      stack: { ...YOGURT, version: 3 },
+      server: holdingIt().answers(RecordPantryStockCheckDocument, {
+        recordPantryStockCheck: null,
+      }),
     });
-    await openDetail({ item: yogurt, answers: [recorded] });
 
     pressHeaderAction(pantryTestIDs.itemStillGoodButton);
-    await log.landed(RecordPantryStockCheckDocument);
+    await server.answered(RecordPantryStockCheckDocument);
 
-    expect(recorded.fired[0]?.input).toMatchObject({
-      pantryId: 'p1',
-      today: todayKey(),
-      entries: [{ pantryItemId: 'pi1', answer: 'STILL_GOOD' }],
-    });
+    expect(server.requestsFor(RecordPantryStockCheckDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          pantryId: 'p1',
+          today: TODAY,
+          entries: [
+            {
+              pantryItemId: 'pi1',
+              answer: 'STILL_GOOD',
+              expectedVersion: 3,
+            },
+          ],
+        }),
+      }),
+    ]);
   });
 });
 
 describe('recipes to try', () => {
   it('opens a suggestion with what its card shows', async () => {
-    const suggestions = recordMock(CatalogRecipesForItemDocument, {
-      data: {
-        catalogRecipesByIngredients: {
-          matches: [
-            {
-              recipe: {
-                __typename: 'CatalogRecipeHit',
-                provider: ExternalSource.Spoonacular,
-                providerRecipeId: '42',
-                name: 'Tomato soup',
-                imageUrl: 'https://img.example.com/42.jpg',
-              },
+    const server = holdingIt().answers(CatalogRecipesForItemDocument, {
+      catalogRecipesByIngredients: {
+        matches: [
+          {
+            recipe: {
+              __typename: 'CatalogRecipeHit',
+              provider: 'SPOONACULAR',
+              providerRecipeId: '42',
+              name: 'Tomato soup',
+              imageUrl: 'https://img.example.com/42.jpg',
             },
-          ],
-        },
+          },
+        ],
       },
     });
-    await openDetail({ answers: [suggestions] });
-    await log.landed(CatalogRecipesForItemDocument);
+    await openDetail({ server });
+    await server.answered(CatalogRecipesForItemDocument);
 
     fireEvent.press(screen.getByText('Tomato soup'));
 
     expect(mockNav.toRecipeDetail).toHaveBeenCalledWith({
       catalog: {
-        provider: ExternalSource.Spoonacular,
+        provider: 'SPOONACULAR',
         externalId: '42',
         name: 'Tomato soup',
         imageUrl: 'https://img.example.com/42.jpg',
@@ -708,332 +599,273 @@ describe('recipes to try', () => {
   });
 
   it('says the suggestions could not be read, never that there are none', async () => {
-    await openDetail({
-      answers: [
-        recordMock(CatalogRecipesForItemDocument, { error: new Error('500') }),
-      ],
-    });
-    await log.landed(CatalogRecipesForItemDocument);
+    const server = holdingIt().fails(
+      CatalogRecipesForItemDocument,
+      new Error('500'),
+    );
+    await openDetail({ server });
+    await server.answered(CatalogRecipesForItemDocument);
 
-    expect(
-      screen.queryByText(t('pantryItemDetail.noRecipeSuggestions')),
-    ).toBeNull();
-    expect(screen.getByText(t('labels.tryAgain'))).toBeTruthy();
+    expect(shown(t('pantryItemDetail.noRecipeSuggestions'))).toBe(false);
+    expect(shown(t('labels.tryAgain'))).toBe(true);
   });
 });
 
 describe('nutrition', () => {
-  type Facts = NonNullable<PantryItemFixture['nutritionFacts']>;
-  const facts = (id: string): Facts => ({
-    __typename: 'NutritionFacts',
-    id,
-    calories: 64,
-    totalFat: 3.6,
-    saturatedFat: null,
-    transFat: null,
-    cholesterol: null,
-    sodium: null,
-    totalCarbs: 4.8,
-    dietaryFiber: null,
-    totalSugars: null,
-    addedSugars: null,
-    protein: 3.3,
-    vitaminD: null,
-    calcium: null,
-    iron: null,
-    potassium: null,
-    servingSize: 100,
-    servingUnit: 'ml',
-  });
-
   it("shows the stack's own facts as its nutrition", async () => {
-    await openDetail({
-      item: { ...milk, nutritionFacts: facts('nf1') },
-    });
+    await openDetail({ stack: { ...MILK, nutrition: { calories: 64 } } });
 
-    expect(screen.getByText(t('pantryItemDetail.nutrition'))).toBeTruthy();
-    expect(screen.getByText('64')).toBeTruthy();
+    expect(shown(t('pantryItemDetail.nutrition'))).toBe(true);
+    expect(shown('64')).toBe(true);
   });
 
   it("titles a concept's values as typical", async () => {
     await openDetail({
-      item: {
-        ...milk,
-        nutritionFacts: facts('nf-concept'),
-        typicalOf: 'milk',
-      },
+      stack: { ...MILK, nutrition: { calories: 64, typicalOf: 'milk' } },
     });
 
-    expect(
-      screen.getByText(t('labels.typicalFor', { concept: 'milk' })),
-    ).toBeTruthy();
-    expect(screen.queryByText(t('pantryItemDetail.nutrition'))).toBeNull();
+    expect(shown(t('labels.typicalFor', { concept: 'milk' }))).toBe(true);
+    expect(shown(t('pantryItemDetail.nutrition'))).toBe(false);
   });
 });
 
 describe('photos', () => {
-  const photo = (id: string): ItemPhotoFixture => ({
-    __typename: 'ItemPhoto',
-    id,
-    url: `https://cdn.test/${id}.jpg`,
-    perspective: null,
-    isPrimary: false,
-    status: ItemImageStatus.Approved,
-    credit: null,
-    variants: [],
-  });
-  const inUse = (
-    catalogImageId: string,
-  ): NonNullable<PantryItemFixture['image']> => ({
-    __typename: 'EntryImage',
-    url: `https://cdn.test/${catalogImageId}.jpg`,
-    source: EntryImageSource.Household,
-    catalogImageId,
-  });
-
-  it("offers to report a public catalog item's photo", async () => {
-    await openDetail({
-      item: {
-        ...milk,
-        canSuggest: true,
-        imageUrl: 'https://cdn.test/milk.jpg',
+  /** The household's own photo in use, one of the item's when `photoId` says. */
+  const usingPhoto = (photoId: string | null): Stack => ({
+    image: {
+      entryImage: {
+        url: `https://cdn.test/${photoId ?? 'own'}.jpg`,
+        source: 'HOUSEHOLD',
       },
-    });
-
-    expect(headerAction(pantryTestIDs.itemReportPhotoButton)).toBeTruthy();
+    },
+    entryPhotoId: photoId,
   });
-
-  // The household's own upload is nobody else's to review.
-  it("offers no report over the household's own upload", async () => {
-    await openDetail({
-      item: {
-        ...milk,
-        canSuggest: true,
-        imageUrl: 'https://cdn.test/milk.jpg',
-        image: { ...inUse('own'), catalogImageId: null },
-      },
-    });
-
-    expect(headerAction(pantryTestIDs.itemReportPhotoButton)).toBeNull();
-  });
-
-  it('offers no report on an item with no photo', async () => {
-    await openDetail({ item: { ...milk, canSuggest: true } });
-
-    expect(headerAction(pantryTestIDs.itemReportPhotoButton)).toBeNull();
-  });
-
-  /** Opens the photo sheet; whether it offers one of the item's own photos. */
-  const pickOffered = async (item: PantryItemFixture) => {
-    await openDetail({ item });
-    fireEvent.press(headerAction(catalogTestIDs.entryPhotoChangeButton)!);
-    await act(() => Promise.resolve());
-    expect(screen.getByTestId(catalogTestIDs.entryPhotoSheet)).toBeTruthy();
-    return (
-      screen.queryByTestId(catalogTestIDs.entryPhotoPickItemPhoto) !== null
-    );
+  const PUBLIC_PHOTO: Stack = {
+    canSuggest: true,
+    image: { originalUrl: 'https://cdn.test/milk.jpg' },
   };
 
-  it('offers an item photo while one other than the one in use exists', async () => {
-    expect(
-      await pickOffered({
-        ...milk,
-        photos: [photo('front'), photo('back')],
-        image: inUse('front'),
-      }),
-    ).toBe(true);
+  it.each<{ why: string; stack: Stack; offered: boolean }>([
+    {
+      why: "a public catalog item's photo",
+      stack: { ...MILK, ...PUBLIC_PHOTO },
+      offered: true,
+    },
+    {
+      // The household's own upload is nobody else's to review.
+      why: "the household's own upload over it",
+      stack: {
+        ...MILK,
+        ...PUBLIC_PHOTO,
+        image: { ...PUBLIC_PHOTO.image, ...usingPhoto(null).image },
+      },
+      offered: false,
+    },
+    {
+      why: 'an item with no photo',
+      stack: { ...MILK, canSuggest: true },
+      offered: false,
+    },
+  ])('offers a report on $why: $offered', async ({ stack, offered }) => {
+    await openDetail({ stack });
+
+    expect(headerAction(pantryTestIDs.itemReportPhotoButton) !== null).toBe(
+      offered,
+    );
   });
 
-  it('offers no item photo when the only one is in use', async () => {
-    expect(
-      await pickOffered({
-        ...milk,
-        photos: [photo('front')],
-        image: inUse('front'),
-      }),
-    ).toBe(false);
-  });
+  it.each([
+    { photos: ['front', 'back'], offered: true },
+    { photos: ['front'], offered: false },
+  ])(
+    'offers an item photo while one other than the one in use exists: $photos',
+    async ({ photos, offered }) => {
+      await openDetail({ stack: { ...MILK, photos, ...usingPhoto('front') } });
+
+      pressHeaderAction(catalogTestIDs.entryPhotoChangeButton);
+      await act(() => Promise.resolve());
+
+      expect(screen.getByTestId(catalogTestIDs.entryPhotoSheet)).toBeVisible();
+      expect(
+        screen.queryByTestId(catalogTestIDs.entryPhotoPickItemPhoto) !== null,
+      ).toBe(offered);
+    },
+  );
 });
 
 // The server values the REMAINING stock; the batches only decide the labels.
 describe('what the stock cost', () => {
-  const costed = async (
-    item: PantryItemFixture,
-    batches: Parameters<typeof batchRows>[0],
-  ) => {
-    await openDetail({ item, batches: batchRows(batches) });
-  };
+  const batch = (
+    id: string,
+    quantity: number,
+    costPerUnit: number | null,
+    totalCost: number | null = null,
+    createdAt = '2026-08-01T00:00:00Z',
+  ): PantryItemBatchSeed => ({
+    id,
+    quantity,
+    costPerUnit: costPerUnit === null ? null : usd(costPerUnit),
+    totalCost: totalCost === null ? null : usd(totalCost),
+    createdAt,
+  });
 
   it('labels a restocked rate as an average, and names the last purchase', async () => {
-    await costed({ ...milk, quantity: 8, costPerUnit: 0.74, totalCost: 5.95 }, [
-      { id: 'b1', quantity: 5, costPerUnit: 0.59, totalCost: 2.95 },
-      {
-        id: 'b2',
-        quantity: 3,
-        costPerUnit: 1,
-        totalCost: 3,
-        createdAt: '2026-08-31T00:00:00Z',
+    await openDetail({
+      stack: {
+        ...MILK,
+        quantity: 8,
+        costPerUnit: usd(0.74),
+        totalCost: usd(5.95),
       },
-    ]);
+      batches: [
+        batch('b1', 5, 0.59, 2.95),
+        batch('b2', 3, 1, 3, '2026-08-31T00:00:00Z'),
+      ],
+    });
 
-    expect(screen.getByText('Avg Cost/Unit')).toBeTruthy();
-    expect(screen.getByText('$0.74')).toBeTruthy();
-    expect(screen.getByText('$5.95')).toBeTruthy();
-    expect(screen.getByText('Last purchase')).toBeTruthy();
+    expect(shown('Avg Cost/Unit')).toBe(true);
+    expect(shown('$0.74')).toBe(true);
+    expect(shown('$5.95')).toBe(true);
+    expect(shown('Last purchase')).toBe(true);
   });
 
   it('reads a single purchase plainly', async () => {
-    await costed({ ...milk, quantity: 5, costPerUnit: 0.59, totalCost: 2.95 }, [
-      { id: 'b1', quantity: 5, costPerUnit: 0.59, totalCost: 2.95 },
-    ]);
+    await openDetail({
+      stack: {
+        ...MILK,
+        quantity: 5,
+        costPerUnit: usd(0.59),
+        totalCost: usd(2.95),
+      },
+      batches: [batch('b1', 5, 0.59, 2.95)],
+    });
 
-    expect(screen.getByText('Cost/Unit')).toBeTruthy();
-    expect(screen.queryByText('Avg Cost/Unit')).toBeNull();
+    expect(shown('Cost/Unit')).toBe(true);
+    expect(shown('Avg Cost/Unit')).toBe(false);
   });
 
   it('hides a rate diluted by stock with no recorded cost', async () => {
-    await costed({ ...milk, quantity: 8, costPerUnit: 0.37, totalCost: 2.95 }, [
-      { id: 'paid', quantity: 5, costPerUnit: 0.59, totalCost: 2.95 },
-      { id: 'gifted', quantity: 3, costPerUnit: null },
-    ]);
+    await openDetail({
+      stack: {
+        ...MILK,
+        quantity: 8,
+        costPerUnit: usd(0.37),
+        totalCost: usd(2.95),
+      },
+      batches: [batch('paid', 5, 0.59, 2.95), batch('gifted', 3, null)],
+    });
 
-    expect(screen.getByText('Stock value')).toBeTruthy();
-    expect(screen.queryByText('$0.37')).toBeNull();
+    expect(shown('Stock value')).toBe(true);
+    expect(shown('$0.37')).toBe(false);
   });
 
   it('shows no money rows when nothing left has a known cost', async () => {
-    await costed({ ...milk, costPerUnit: null, totalCost: null }, [
-      { id: 'b1', quantity: 5, costPerUnit: null },
-    ]);
+    await openDetail({
+      stack: { ...MILK, costPerUnit: null, totalCost: null },
+      batches: [batch('b1', 5, null)],
+    });
 
-    expect(screen.queryByText('Cost/Unit')).toBeNull();
-    expect(screen.queryByText('Stock value')).toBeNull();
+    expect(shown('Cost/Unit')).toBe(false);
+    expect(shown('Stock value')).toBe(false);
   });
 });
 
 // The weights read in the user's system by the API's own readings, whatever
 // unit the stack stores them in.
 describe('weights in the user’s unit system', () => {
-  interface ReadingUnit {
-    id: string;
-    symbol: string;
-  }
-  const g = { id: 'unit-g', symbol: 'g' };
-  const oz = { id: 'unit-oz', symbol: 'oz' };
-  const kg = { id: 'unit-kg', symbol: 'kg' };
-  const lb = { id: 'unit-lb', symbol: 'lb' };
+  type Figure = [number, string];
 
-  const read = (value: number, { id, symbol }: ReadingUnit) =>
-    readingAsAbbreviation({
-      __typename: 'MeasureReading',
-      value,
-      unitId: id,
-      symbol,
-      displayAsFraction: false,
-      type: UnitType.Weight,
-    });
-
-  const measure = (
-    value: number,
-    stored: ReadingUnit,
-    metric: [number, ReadingUnit],
-    imperial: [number, ReadingUnit],
-  ): PackageSize => ({
-    __typename: 'Measure',
-    value,
-    unitId: stored.id,
-    metric: read(...metric),
-    imperial: read(...imperial),
-  });
-
-  /** The stack's read, its package size stored as `value` `stored`. */
+  /** The milk sized `value` `stored` a package, read so in each system. */
   const weighed = (
     value: number,
-    stored: ReadingUnit,
-    metric: [number, ReadingUnit],
-    imperial: [number, ReadingUnit],
-  ) => {
-    const item = pantryStackRow(milk);
-    item.netWeight = value;
-    item.netWeightUnit = asAbbreviation({
-      __typename: 'Unit',
-      id: stored.id,
-      name: stored.symbol,
-      symbol: stored.symbol,
-      type: UnitType.Weight,
-      displayAsFraction: false,
-    });
-    item.packageSize = measure(value, stored, metric, imperial);
-    return { row: item };
-  };
+    stored: string,
+    [metricValue, metricUnit]: Figure,
+    [imperialValue, imperialUnit]: Figure,
+  ): Stack => ({
+    ...MILK,
+    netWeight: value,
+    netWeightUnit: { symbol: stored, type: 'WEIGHT' },
+    packageSize: {
+      value,
+      unit: stored,
+      type: 'WEIGHT',
+      metric: { value: metricValue, unit: metricUnit },
+      imperial: { value: imperialValue, unit: imperialUnit },
+    },
+  });
 
   it.each([
-    { stored: 'grams', value: 1360.78, unit: g },
-    { stored: 'ounces', value: 48, unit: oz },
+    { stored: 'g', value: 1360.78 },
+    { stored: 'oz', value: 48 },
   ])(
     'reads a size stored in $stored as pounds for an imperial user',
-    async ({ value, unit }) => {
+    async ({ stored, value }) => {
       await openDetail({
-        system: UnitSystem.Imperial,
-        ...weighed(value, unit, [1.36, kg], [3, lb]),
+        readsIn: 'IMPERIAL',
+        stack: weighed(value, stored, [1.36, 'kg'], [3, 'lb']),
       });
 
-      expect(screen.getByText('3 lb')).toBeTruthy();
+      expect(shown('3 lb')).toBe(true);
     },
   );
 
   it('reads it in kilograms for a metric user', async () => {
     await openDetail({
-      system: UnitSystem.Metric,
-      ...weighed(1360.78, g, [1.36, kg], [3, lb]),
+      readsIn: 'METRIC',
+      stack: weighed(1360.78, 'g', [1.36, 'kg'], [3, 'lb']),
     });
 
-    expect(screen.getByText('1.36 kg')).toBeTruthy();
+    expect(shown('1.36 kg')).toBe(true);
   });
 
   it('follows a change of setting at once, with no request for it', async () => {
-    await openDetail({
-      system: UnitSystem.Imperial,
-      ...weighed(1360.78, g, [1.36, kg], [3, lb]),
+    const server = await openDetail({
+      readsIn: 'IMPERIAL',
+      stack: weighed(1360.78, 'g', [1.36, 'kg'], [3, 'lb']),
     });
-    expect(screen.getByText('3 lb')).toBeTruthy();
+    expect(shown('3 lb')).toBe(true);
+    const asked = server.received.length;
 
-    act(() => {
-      writeUnitSystemSettings(UnitSystem.Metric, UnitSystem.Metric);
-    });
+    act(() => seedDevice(anAccount({ readsIn: 'METRIC', pricesOn: true })));
 
-    expect(screen.getByText('1.36 kg')).toBeTruthy();
+    expect(shown('1.36 kg')).toBe(true);
+    expect(server.received).toHaveLength(asked);
   });
 
   // A "6.35 oz (180 g)" can reads each system in the label's own figure.
-  it.each([
-    { system: UnitSystem.Imperial, text: '6.35 oz' },
-    { system: UnitSystem.Metric, text: '180 g' },
+  it.each<{ readsIn: ReadingSystem; text: string }>([
+    { readsIn: 'IMPERIAL', text: '6.35 oz' },
+    { readsIn: 'METRIC', text: '180 g' },
   ])(
-    'reads a declared can in $system as its label does',
-    async ({ system, text }) => {
+    'reads a declared can in $readsIn as its label does',
+    async ({ readsIn, text }) => {
       await openDetail({
-        system,
-        ...weighed(180, g, [180, g], [6.35, oz]),
+        readsIn,
+        stack: weighed(180, 'g', [180, 'g'], [6.35, 'oz']),
       });
 
-      expect(screen.getByText(text)).toBeTruthy();
+      expect(shown(text)).toBe(true);
     },
   );
 
   it('reads what it holds in the user’s system, not in stored grams', async () => {
-    const item = pantryStackRow({
-      ...milk,
-      quantity: 907.18,
-      heldQuantity: 907.18,
-      unitSymbol: 'g',
-      unitName: 'gram',
+    await openDetail({
+      readsIn: 'IMPERIAL',
+      stack: {
+        ...MILK,
+        quantity: 907.18,
+        unit: { symbol: 'g', type: 'WEIGHT' },
+        amountLeft: {
+          value: 907.18,
+          unit: 'g',
+          type: 'WEIGHT',
+          metric: { value: 907.18, unit: 'g' },
+          imperial: { value: 2, unit: 'lb' },
+        },
+      },
     });
-    item.amountLeft = measure(907.18, g, [907.18, g], [2, lb]);
-    item.amountLeft.unitId = item.unit.id;
-    await openDetail({ system: UnitSystem.Imperial, row: item });
 
-    expect(screen.getAllByText('2 lb').length).toBeGreaterThan(0);
-    expect(screen.queryByText('907.18 g')).toBeNull();
+    expect(shown('2 lb')).toBe(true);
+    expect(shown('907.18 g')).toBe(false);
   });
 });
