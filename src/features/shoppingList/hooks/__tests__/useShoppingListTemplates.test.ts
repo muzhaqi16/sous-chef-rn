@@ -1,59 +1,42 @@
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import {
-  holdListsInReplica,
-  landLists,
-  ownShoppingList,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { ListStatus } from '#graphql/generated/schemaTypes';
 import { useShoppingListTemplates } from '../useShoppingListTemplates';
 
-const template = (
-  id: string,
-  name: string,
-  templateName: string | null,
-  totalItems: number,
-  updatedAt: string,
-): ShoppingListNode => ({
-  ...ownShoppingList(id, name),
-  status: ListStatus.Template,
-  templateName,
-  totalItems,
-  updatedAt,
-});
-
-holdListsInReplica();
+/** Two templates, one saved under a name of its own, beside a list in use. */
+const seed = [
+  aShoppingList({
+    id: 'tpl-1',
+    name: 'Weekly Groceries',
+    status: ListStatus.Template,
+    templateName: 'Weekly Staples',
+    lines: [aListLine({ id: 'line-1' }), aListLine({ id: 'line-2' })],
+  }),
+  aShoppingList({
+    id: 'tpl-2',
+    name: 'Party List',
+    status: ListStatus.Template,
+    lines: [aListLine({ id: 'line-3' })],
+  }),
+  aShoppingList({ id: 'list-1', name: 'This week' }),
+];
 
 describe('useShoppingListTemplates', () => {
-  beforeEach(() => {
-    landLists([
-      template(
-        'tpl-1',
-        'Weekly Groceries',
-        'Weekly Staples',
-        12,
-        '2026-12-02T00:00:00.000Z',
-      ),
-      template('tpl-2', 'Party List', null, 5, '2026-12-01T00:00:00.000Z'),
-      ownShoppingList('list-1', 'This week'),
-    ]);
-  });
-
-  it('returns each template with its saved name, falling back to the list name', () => {
-    const { result } = renderHookWithApollo(() => useShoppingListTemplates(), {
-      operationMocks: [],
+  it('lists each template by its saved name, else the list name, with its count', () => {
+    const { result } = renderHookOnDevice(() => useShoppingListTemplates(), {
+      seed,
     });
 
     expect(result.current.templates).toEqual([
-      { id: 'tpl-1', displayName: 'Weekly Staples', totalItems: 12 },
-      { id: 'tpl-2', displayName: 'Party List', totalItems: 5 },
+      { id: 'tpl-1', displayName: 'Weekly Staples', totalItems: 2 },
+      { id: 'tpl-2', displayName: 'Party List', totalItems: 1 },
     ]);
   });
 
-  it('returns nothing when skipped', () => {
-    const { result } = renderHookWithApollo(
+  it('lists nothing when skipped', () => {
+    const { result } = renderHookOnDevice(
       () => useShoppingListTemplates({ skip: true }),
-      { operationMocks: [] },
+      { seed },
     );
 
     expect(result.current.templates).toEqual([]);

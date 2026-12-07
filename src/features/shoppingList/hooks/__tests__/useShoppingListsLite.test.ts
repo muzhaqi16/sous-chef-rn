@@ -1,72 +1,51 @@
 import { act } from '@testing-library/react-native';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
 import {
-  holdListsInReplica,
-  landLists,
-  ownShoppingList,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+  aShoppingList,
+  noShoppingLists,
+} from '#/test-utils/builders/shoppingList';
 import { useShoppingListsLite } from '../useShoppingListsLite';
 
-holdListsInReplica();
+const weekly = aShoppingList({ id: 'sl-1', name: 'Weekly' });
+const party = aShoppingList({ id: 'sl-2', name: 'Party' });
+
+const renderLists = (seed: readonly Seed[] = [], skip = false) =>
+  renderHookOnDevice(() => useShoppingListsLite({ skip }), { seed }).result;
 
 describe('useShoppingListsLite', () => {
   it('lists the lists the device holds', () => {
-    landLists([
-      ownShoppingList('sl-1', 'Weekly'),
-      ownShoppingList('sl-2', 'Party'),
-    ]);
-    const { result } = renderHookWithApollo(() => useShoppingListsLite(), {
-      operationMocks: [],
-    });
+    const lists = renderLists([weekly, party]);
 
-    expect(result.current.state).toBe('ready');
-    expect(result.current.lists.map(list => list.name).sort()).toEqual([
+    expect(lists.current.state).toBe('ready');
+    expect(lists.current.lists.map(list => list.name).sort()).toEqual([
       'Party',
       'Weekly',
     ]);
   });
 
   it('shows a list the feed lands while it is mounted', () => {
-    landLists([ownShoppingList('sl-1', 'Weekly')]);
-    const { result } = renderHookWithApollo(() => useShoppingListsLite(), {
-      operationMocks: [],
-    });
+    const lists = renderLists([weekly]);
 
     act(() => {
-      landLists([
-        ownShoppingList('sl-1', 'Weekly'),
-        ownShoppingList('sl-2', 'Party'),
-      ]);
+      seedDevice(party);
     });
 
-    expect(result.current.lists).toHaveLength(2);
+    expect(lists.current.lists).toHaveLength(2);
   });
 
   it('calls a read reach with no lists empty', () => {
-    landLists([]);
-    const { result } = renderHookWithApollo(() => useShoppingListsLite(), {
-      operationMocks: [],
-    });
-
-    expect(result.current.state).toBe('empty');
+    expect(renderLists([noShoppingLists]).current.state).toBe('empty');
   });
 
   it('is loading, not empty, before the feed has read the lists', () => {
-    const { result } = renderHookWithApollo(() => useShoppingListsLite(), {
-      operationMocks: [],
-    });
-
-    expect(result.current.state).toBe('loading');
+    expect(renderLists().current.state).toBe('loading');
   });
 
   it('returns nothing, and calls it empty, when skipped', () => {
-    landLists([ownShoppingList('sl-1', 'Weekly')]);
-    const { result } = renderHookWithApollo(
-      () => useShoppingListsLite({ skip: true }),
-      { operationMocks: [] },
-    );
+    const lists = renderLists([weekly], true);
 
-    expect(result.current.lists).toEqual([]);
-    expect(result.current.state).toBe('empty');
+    expect(lists.current.lists).toEqual([]);
+    expect(lists.current.state).toBe('empty');
   });
 });
