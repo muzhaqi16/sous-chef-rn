@@ -947,14 +947,6 @@
       "count": 2
     }
   },
-  "src/features/home/components/__tests__/HomeCard.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/home/components/__tests__/HomeInviteCard.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
