@@ -461,18 +461,7 @@
       "count": 1
     }
   },
-  "src/features/barcode/components/ProductResultCard.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/barcode/components/SearchResults.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
     "sous-chef/store-access": {
       "count": 2
     }
@@ -490,35 +479,12 @@
       "count": 1
     }
   },
-  "src/features/barcode/components/__tests__/SearchResults.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
-  "src/features/barcode/components/__tests__/SearchResultsStoreMode.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/features/barcode/components/__tests__/SuggestEditForm.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 3
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 2
-    }
-  },
-  "src/features/barcode/components/__tests__/scanAmountFormConfig.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/barcode/components/scanAmountFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 7
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/barcode/hooks/__tests__/useProductBrandListings.test.ts": {
@@ -539,22 +505,9 @@
       "count": 2
     }
   },
-  "src/features/barcode/hooks/__tests__/useSearchResults.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 7
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 4
-    }
-  },
   "src/features/barcode/hooks/__tests__/useStorePriceMemory.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 5
-    }
-  },
-  "src/features/barcode/hooks/useAddScannedItem.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/barcode/hooks/useBarcodeScanner.ts": {
@@ -563,9 +516,6 @@
     }
   },
   "src/features/barcode/hooks/useSearchResults.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/store-access": {
       "count": 2
     }
@@ -573,16 +523,6 @@
   "src/features/barcode/screens/__tests__/BarcodeScannerScreen.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
-    }
-  },
-  "src/features/barcode/screens/__tests__/SearchResultsScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/barcode/types.ts": {
-    "sous-chef/support-imports": {
-      "count": 2
     }
   },
   "src/features/catalog/components/__tests__/BottomSheetAutocompleteInput.test.tsx": {

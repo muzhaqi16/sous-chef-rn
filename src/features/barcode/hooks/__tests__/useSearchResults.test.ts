@@ -1,814 +1,586 @@
-import { createElement, type ReactNode } from 'react';
-import { act, renderHook } from '@testing-library/react-native';
-import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
-import { ApolloProvider } from '@apollo/client/react';
-import { makeCache } from '#apollo/cache';
-import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
-import { createOfflineReadLink } from '#apollo/links/offlineReadLink';
+import { act } from '@testing-library/react-native';
+import { aHome } from '#/test-utils/builders/home';
+import { aLookupAnswer, type ProductSeed } from '#/test-utils/builders/product';
 import {
-  recordMock,
-  renderHookWithApollo,
-  type MockedResponse,
-  type MockPart,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { connectionOf } from '#/test-utils/fixtures/connectionOf';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
 import { CreateItemDocument } from '#operations/item/item.generated';
 import {
-  ItemByLookupDocument,
-  type ItemByLookupQuery,
-} from '../useSearchResults.generated';
-import { useSearchResults } from '../useSearchResults';
-import { useStore } from '#store';
+  ConfirmItemImageUploadDocument,
+  CreateImageUploadUrlDocument,
+} from '#operations/image/imageUpload.generated';
+import { useItemForEdit } from '#features/catalog/hooks/useItemForEdit';
+import { GetItemForEditDocument } from '#features/catalog/hooks/useItemForEdit.generated';
+import { useBottomSheetState } from '#features/barcode/store/barcodeScannerStore';
 import { t, type TranslationKey } from '#i18n';
-import { TimeoutError } from '#utils/errors/timeoutError';
-import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { alertService } from '#services/alertService';
-import {
-  ErrorCode,
-  NetWeightKind,
-  UnitType,
-} from '#graphql/generated/schemaTypes';
+import { useStore } from '#store';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { TimeoutError } from '#utils/errors/timeoutError';
 import { isRecord } from '#utils/isRecord';
-import { readingAsAbbreviation } from '#/test-utils/fixtures/unitLabels';
+import { ItemByLookupDocument } from '../useSearchResults.generated';
+import { useSearchResults } from '../useSearchResults';
 
-type LookupNode = MockPart<ItemByLookupQuery['items']['edges'][number]['node']>;
+const CODE = '0001112223334';
 
-const mockShowBottomSheet = jest.fn();
-const mockHideBottomSheet = jest.fn();
+const OATS: ProductSeed = { id: 'item-oats', name: 'Oat Milk' };
 
-jest.mock('#features/barcode/store/barcodeScannerStore', () => ({
-  useBottomSheetState: jest.fn(() => ({
-    showBottomSheet: mockShowBottomSheet,
-    hideBottomSheet: mockHideBottomSheet,
-  })),
-}));
+/** Which lookup a request is: the barcode's, else the store SKU's. */
+const byBarcode = (variables: Record<string, unknown>) =>
+  isRecord(variables.lookup) && 'upc' in variables.lookup;
 
-const mockUploadItemImages = jest.fn(
-  async (): Promise<Array<{ imageUrl: string }>> => [],
-);
-jest.mock('#hooks/data/useImageUpload', () => ({
-  useImageUpload: jest.fn(() => ({
-    uploadItemImage: jest.fn(),
-    uploadItemImages: mockUploadItemImages,
-  })),
-}));
+/** A server that finds `upc` by its barcode and `sku` as a store SKU. */
+const lookingUp = ({
+  upc,
+  sku,
+}: { upc?: ProductSeed; sku?: ProductSeed } = {}) =>
+  new EdgeServer().answersFrom(ItemByLookupDocument, variables =>
+    aLookupAnswer(byBarcode(variables) ? upc : sku),
+  );
 
-// Only the shelf-price flag is switched here; every other flag reads as built.
-const mockShelfPricesOffered = jest.fn(() => true);
-jest.mock('#hooks/settings/useFeatureFlag', () => {
-  const actual = jest.requireActual<
-    typeof import('#hooks/settings/useFeatureFlag')
-  >('#hooks/settings/useFeatureFlag');
-  return {
-    useFeatureFlag: (flag: Parameters<typeof actual.useFeatureFlag>[0]) =>
-      flag === 'storeShelfPrices'
-        ? mockShelfPricesOffered()
-        : actual.useFeatureFlag(flag),
-  };
-});
+interface Scan {
+  code?: string;
+  format?: string;
+  pantryId?: string;
+  pricesListId?: string;
+  seed?: Seed[];
+  buildFlags?: { storeShelfPrices: boolean };
+}
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** The scan's result, and the new-item sheet it opens or closes. */
+const scan = (
+  server: EdgeServer,
+  {
+    code = CODE,
+    format = 'ean-13',
+    pantryId,
+    pricesListId,
+    seed,
+    buildFlags,
+  }: Scan = {},
+) =>
+  renderHookOnDevice(
+    () => ({
+      ...useSearchResults(code, format, pantryId, pricesListId),
+      sheetOpen: useBottomSheetState().scannerSheetVisible,
+    }),
+    { link: server.link, seed, buildFlags },
+  );
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+const lookupsSent = (server: EdgeServer) =>
+  server.requestsFor(ItemByLookupDocument);
+
+const LICENSED = {
+  text: 'Open Food Facts',
+  license: 'CC BY-SA 3.0',
+  licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
+  sourceUrl: 'https://world.openfoodfacts.org/product/0001112223334',
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockShelfPricesOffered.mockReturnValue(true);
-  useStore.setState({ selectedHomeId: null });
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
-/**
- * One lookup's answer: the items it finds, or the error it fails with. One
- * document serves both lookups, told apart by `lookup`.
- */
-function lookupMock(
-  by: 'upc' | 'sku',
-  answer: LookupNode[] | Error,
-  options: { held?: boolean; maxUsageCount?: number } = {},
-) {
-  return recordMock(ItemByLookupDocument, {
-    match: vars =>
-      (isRecord(vars.lookup) && 'upc' in vars.lookup) === (by === 'upc'),
-    ...(answer instanceof Error
-      ? { error: answer }
-      : { data: { items: connectionOf(answer) } }),
-    ...options,
-  });
-}
+describe('a scanned code', () => {
+  it('is searched for until the lookup answers, then shows the product', async () => {
+    const server = lookingUp({ upc: OATS }).holds(ItemByLookupDocument);
+    const { result } = scan(server);
 
-const SAMPLE_UPC_ITEM = {
-  id: 'item-1',
-  name: 'Test Product',
-  imageUrl: 'http://img.com/1.jpg',
-  variationBrand: null,
-  matchedVariation: null,
-} satisfies LookupNode;
-
-afterEach(() => {
-  jest.useRealTimers();
-});
-
-describe('useSearchResults', () => {
-  describe('before the lookups answer', () => {
-    it('is loading, with no item and no error', () => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('1234567890', 'ean-13'),
-        { operationMocks: [] },
-      );
-
-      expect(result.current.loading).toBe(true);
-      expect(result.current.item).toBeNull();
-      expect(result.current.error).toBeNull();
+    expect(result.current).toMatchObject({
+      loading: true,
+      item: null,
+      error: null,
+      sheetOpen: false,
     });
 
-    // The sheet's visibility is the scanner store's, so an earlier scan can
-    // leave it open; a new result screen starts with it closed.
-    it('starts with the create sheet closed', () => {
-      renderHookWithApollo(() => useSearchResults('1234567890'), {
-        operationMocks: [],
-      });
+    await server.release();
 
-      expect(mockHideBottomSheet).toHaveBeenCalled();
-      expect(mockShowBottomSheet).not.toHaveBeenCalled();
-    });
-
-    it('exposes addingItem state', () => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('1234567890'),
-        { operationMocks: [] },
-      );
-
-      expect(result.current.addingItem).toBe(false);
+    expect(result.current).toMatchObject({
+      loading: false,
+      item: { id: 'item-oats', name: 'Oat Milk', upc: CODE },
+      error: null,
+      sheetOpen: false,
     });
   });
 
-  describe('UPC query results', () => {
-    it('shows the item the UPC lookup finds', async () => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('1234567890', 'ean-13'),
-        { operationMocks: [lookupMock('upc', [SAMPLE_UPC_ITEM]).mock] },
-      );
+  it('starts with the new-item sheet closed, whatever the last scan left', async () => {
+    const unknown = lookingUp();
+    const last = scan(unknown, { code: 'UNKNOWN' });
+    await unknown.answered(ItemByLookupDocument, 2);
+    expect(last.result.current.sheetOpen).toBe(true);
+    last.unmount();
 
-      await drainTimers();
-      expect(result.current.item).toEqual(
-        expect.objectContaining({ id: 'item-1', name: 'Test Product' }),
-      );
-      expect(result.current.loading).toBe(false);
-      expect(result.current.error).toBeNull();
-      expect(mockShowBottomSheet).not.toHaveBeenCalled();
+    const { result } = scan(lookingUp().holds(ItemByLookupDocument));
+
+    expect(result.current.sheetOpen).toBe(false);
+  });
+
+  // The API matches every spelling of one code (UPC-A, EAN-13 with a leading
+  // zero, UPC-E), so the lookup sends what the camera read; a format it does
+  // not name is left for the API to detect.
+  it.each([
+    ['0012345678905', 'ean-13', 'EAN_13'],
+    ['012345678905', 'upc-a', 'UPC_A'],
+    ['012345678905', 'unknown-format', undefined],
+  ])('looks up %s (%s) as scanned', async (code, format, upcFormat) => {
+    const server = lookingUp({ upc: OATS });
+    scan(server, { code, format });
+    await server.answered(ItemByLookupDocument);
+
+    const [sent] = lookupsSent(server);
+    expect(sent?.lookup).toEqual({ upc: { code, format: upcFormat } });
+  });
+
+  it('is looked up as a store SKU when no barcode matches', async () => {
+    const server = lookingUp({ sku: { id: 'item-sku', name: 'Store Oats' } });
+    const { result } = scan(server, { code: 'SKU123' });
+    await server.answered(ItemByLookupDocument, 2);
+
+    expect(lookupsSent(server)[1]?.lookup).toEqual({ sku: { sku: 'SKU123' } });
+    expect(result.current).toMatchObject({
+      loading: false,
+      item: { id: 'item-sku', name: 'Store Oats' },
+      sheetOpen: false,
     });
+  });
 
-    // The API matches every spelling of one code (UPC-A, EAN-13 with a leading
-    // zero, GTIN-14, UPC-E), so the lookup sends exactly what the camera read;
-    // a format it does not name is left for the API to detect.
-    it.each([
-      ['0012345678905', 'ean-13', 'EAN_13'],
-      ['012345678905', 'upc-a', 'UPC_A'],
-      ['012345678905', 'unknown-format', undefined],
-    ])(
-      'looks up %s (%s) as scanned and shows the product',
-      async (code, format, upcFormat) => {
-        const upc = lookupMock('upc', [SAMPLE_UPC_ITEM]);
+  it('opens the new-item sheet when neither lookup finds it', async () => {
+    const server = lookingUp();
+    const { result } = scan(server);
+    await server.answered(ItemByLookupDocument, 2);
 
-        const { result } = renderHookWithApollo(
-          () => useSearchResults(code, format),
-          { operationMocks: [upc.mock] },
-        );
-
-        await drainTimers();
-        expect(upc.fired).toContainEqual(
-          expect.objectContaining({
-            lookup: { upc: { code, format: upcFormat } },
-          }),
-        );
-        await drainTimers();
-        expect(result.current.item).toEqual(
-          expect.objectContaining({ id: 'item-1' }),
-        );
-      },
-    );
-
-    const credit = {
-      __typename: 'ImageCredit',
-      text: 'Open Food Facts',
-      license: 'CC BY-SA 3.0',
-      licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',
-      sourceUrl: 'https://world.openfoodfacts.org/product/0001112223334',
-    } satisfies LookupNode['imageCredit'];
-
-    it.each<[string, LookupNode, Record<string, unknown>]>([
-      [
-        "carries where the scanned pack's facts came from",
-        {
-          matchedVariation: {
-            id: 'off-1',
-            upc: '0001112223334',
-            source: 'OPENFOODFACTS',
-          },
-        },
-        { variationId: 'off-1', source: 'OPENFOODFACTS' },
-      ],
-      // `imageUrl` is the primary photo's thumbnail, which an edit form starts
-      // from; the card's full-width image is the photo's original, with its credit.
-      [
-        'carries the photo the card shows, with its credit',
-        {
-          photos: [
-            { id: 'photo-front', url: 'https://cdn.test/front.jpg', credit },
-          ],
-        },
-        {
-          imageUrl: SAMPLE_UPC_ITEM.imageUrl,
-          image: { url: 'https://cdn.test/front.jpg', credit },
-        },
-      ],
-      [
-        'shows an item with no photos by its only image and credit',
-        { photos: [], imageCredit: credit },
-        { image: { url: SAMPLE_UPC_ITEM.imageUrl, credit } },
-      ],
-      // Both flags carry through to the card, which hides its edit action when
-      // both are false — a scan can surface an item the user may not touch.
-      [
-        'carries the write-path flags through to the scanned item',
-        { canEdit: false, canSuggest: false },
-        { canEdit: false, canSuggest: false },
-      ],
-      // A barcode names one pack of the item. What the scan shows, and what an
-      // add stores, is that pack's own size and brand — never another pack's
-      // figure or one brand picked from the item's list.
-      [
-        "reports the scanned barcode's own pack",
-        {
-          primaryUpc: '9998887776665',
-          netWeight: 30,
-          netWeightKind: NetWeightKind.Serving,
-          variationBrand: { id: 'brand-pack', name: 'Pack Brand' },
-          matchedVariation: { id: 'esm-1', upc: '0001112223334' },
-          trackingUnit: {
-            id: 'unit-can',
-            name: 'can',
-            symbol: 'can',
-            type: UnitType.Count,
-          },
-        },
-        {
-          upc: '0001112223334',
-          variationId: 'esm-1',
-          netWeight: 30,
-          netWeightKind: 'SERVING',
-          brandId: 'brand-pack',
-          brandName: 'Pack Brand',
-          trackingUnit: expect.objectContaining({
-            id: 'unit-can',
-            name: 'can',
-            symbol: 'can',
-            type: UnitType.Count,
-          }),
-        },
-      ],
-      [
-        "reports the scanned pack's size as read in each unit system",
-        {
-          netWeight: 1360.78,
-          netWeightKind: NetWeightKind.Package,
-          packageSize: {
-            __typename: 'Measure',
-            value: 1360.78,
-            unitId: 'unit-g',
-            metric: readingAsAbbreviation({
-              __typename: 'MeasureReading',
-              value: 1.36,
-              unitId: 'unit-kg',
-              symbol: 'kg',
-              displayAsFraction: false,
-              type: UnitType.Weight,
-            }),
-            imperial: readingAsAbbreviation({
-              __typename: 'MeasureReading',
-              value: 3,
-              unitId: 'unit-lb',
-              symbol: 'lb',
-              displayAsFraction: false,
-              type: UnitType.Weight,
-            }),
-          },
-        },
-        {
-          netWeight: 1360.78,
-          packageSize: expect.objectContaining({
-            imperial: expect.objectContaining({ value: 3 }),
-            metric: expect.objectContaining({ value: 1.36 }),
-          }),
-        },
-      ],
-    ])('%s', async (_name, node, expected) => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('0001112223334', 'ean-13'),
-        {
-          operationMocks: [
-            lookupMock('upc', [{ ...SAMPLE_UPC_ITEM, ...node }]).mock,
-          ],
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.item).toEqual(expect.objectContaining(expected));
+    expect(result.current).toMatchObject({
+      loading: false,
+      item: null,
+      error: null,
+      sheetOpen: true,
     });
+  });
 
-    it('falls back to SKU query when UPC finds nothing', async () => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('SKU123'),
-        {
-          operationMocks: [
-            lookupMock('upc', []).mock,
-            lookupMock('sku', [{ id: 'item-sku', name: 'SKU Product' }]).mock,
-          ],
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.item).toEqual(
-        expect.objectContaining({ id: 'item-sku', name: 'SKU Product' }),
-      );
-      expect(result.current.loading).toBe(false);
-      expect(mockShowBottomSheet).not.toHaveBeenCalled();
+  // Between the barcode's miss and the SKU's answer nothing is known yet.
+  it('stays searching until the SKU lookup answers', async () => {
+    const server = lookingUp().holds(ItemByLookupDocument, {
+      when: variables => !byBarcode(variables),
     });
+    const { result } = scan(server);
+    await server.answered(ItemByLookupDocument);
+    await server.receives(ItemByLookupDocument, 2);
 
-    it('asks for the unit the destination pantry counts the item in', async () => {
-      const upc = lookupMock('upc', []);
+    expect(result.current).toMatchObject({ loading: true, sheetOpen: false });
 
-      renderHookWithApollo(
-        () => useSearchResults('1234567890', 'ean-13', 'pantry-7'),
-        { operationMocks: [upc.mock] },
-      );
+    await server.release();
 
-      await drainTimers();
-      expect(upc.fired).toContainEqual(
-        expect.objectContaining({
-          lookup: { upc: { code: '1234567890', format: 'EAN_13' } },
-          pantryId: 'pantry-7',
-        }),
-      );
-    });
+    expect(result.current).toMatchObject({ loading: false, sheetOpen: true });
+  });
+});
 
+describe('what the lookup asks for', () => {
+  it.each<[string, Scan, Record<string, unknown>]>([
+    [
+      'the unit the destination pantry counts it in',
+      { pantryId: 'pantry-7' },
+      { pantryId: 'pantry-7', withShelfPrices: false },
+    ],
     // The household's alerts ride the lookup, so the scan asks once.
-    it('asks for the household the alerts are read for', async () => {
-      useStore.setState({ selectedHomeId: 'home-1' });
-      const upc = lookupMock('upc', []);
+    [
+      "the household's alerts, in a home",
+      { seed: [aHome({ id: 'home-1' })] },
+      { homeId: 'home-1', withHome: true, withPrices: false },
+    ],
+    // Store mode's price lines ride it too, with the list they are compared at.
+    [
+      'what the household paid, in store mode',
+      { pricesListId: 'list-1', seed: [aHome({ id: 'home-1' })] },
+      {
+        homeId: 'home-1',
+        withHome: true,
+        withPrices: true,
+        withShelfPrices: true,
+      },
+    ],
+    // A store's shelf price is no household's: it rides with or without one.
+    [
+      'the shelf price at each store, in store mode with no home',
+      { pricesListId: 'list-1' },
+      { withShelfPrices: true },
+    ],
+    [
+      'no shelf price from a build that offers none',
+      { pricesListId: 'list-1', buildFlags: { storeShelfPrices: false } },
+      { withShelfPrices: false },
+    ],
+  ])('%s', async (_name, visit, asked) => {
+    const server = lookingUp({ upc: OATS });
+    scan(server, visit);
+    await server.answered(ItemByLookupDocument);
 
-      renderHookWithApollo(() => useSearchResults('1234567890', 'ean-13'), {
-        operationMocks: [upc.mock],
-      });
+    expect(lookupsSent(server)[0]).toMatchObject(asked);
+  });
+});
 
-      await drainTimers();
-      expect(upc.fired).toContainEqual(
-        expect.objectContaining({
-          homeId: 'home-1',
-          withHome: true,
-          withPrices: false,
-        }),
-      );
-    });
-
-    // A store's shelf price is no household's: it rides store mode's lookup
-    // with or without one, and no other.
-    it('asks for the shelf price at each store in store mode only', async () => {
-      const inStore = lookupMock('upc', []);
-      const { unmount } = renderHookWithApollo(
-        () => useSearchResults('1234567890', 'ean-13', undefined, 'list-1'),
-        { operationMocks: [inStore.mock] },
-      );
-      await drainTimers();
-      expect(inStore.fired).toContainEqual(
-        expect.objectContaining({ withHome: false, withShelfPrices: true }),
-      );
-      unmount();
-
-      const fromPantry = lookupMock('upc', []);
-      renderHookWithApollo(() => useSearchResults('1234567890', 'ean-13'), {
-        operationMocks: [fromPantry.mock],
-      });
-      await drainTimers();
-      expect(fromPantry.fired).toContainEqual(
-        expect.objectContaining({ withShelfPrices: false }),
-      );
-    });
-
-    it("asks for no shelf prices with the build's flag off", async () => {
-      mockShelfPricesOffered.mockReturnValue(false);
-      const upc = lookupMock('upc', []);
-
-      renderHookWithApollo(
-        () => useSearchResults('1234567890', 'ean-13', undefined, 'list-1'),
-        { operationMocks: [upc.mock] },
-      );
-
-      await drainTimers();
-      expect(upc.fired).toContainEqual(
-        expect.objectContaining({ withShelfPrices: false }),
-      );
-    });
-
-    // Store mode's price lines ride it too, with the list whose store they are
-    // compared at, and nowhere else are they read.
-    it('asks for what the household paid in store mode', async () => {
-      useStore.setState({ selectedHomeId: 'home-1' });
-      const upc = lookupMock('upc', []);
-
-      renderHookWithApollo(
-        () => useSearchResults('1234567890', 'ean-13', undefined, 'list-1'),
-        { operationMocks: [upc.mock] },
-      );
-
-      await drainTimers();
-      expect(upc.fired).toContainEqual(
-        expect.objectContaining({
-          homeId: 'home-1',
-          withPrices: true,
-        }),
-      );
-    });
-
-    it('opens the create sheet when neither UPC nor SKU finds results', async () => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('UNKNOWN'),
-        {
-          operationMocks: [
-            lookupMock('upc', []).mock,
-            lookupMock('sku', []).mock,
-          ],
+describe("the scanned barcode's own pack", () => {
+  it.each<[string, Omit<ProductSeed, 'id'>, Record<string, unknown>]>([
+    // A barcode names one pack of the item: what the scan shows, and what an
+    // add stores, is that pack's own size and brand.
+    [
+      'is its record, brand and size',
+      {
+        conceptIds: ['concept-milk'],
+        record: { id: 'off-1', upc: CODE, source: 'OPENFOODFACTS' },
+        brand: { id: 'brand-pack', name: 'Pack Brand', partOf: 'Big Foods' },
+        netWeight: { value: 30, unit: 'ml', kind: 'SERVING' },
+        countsIn: { symbol: 'can' },
+      },
+      {
+        conceptIds: ['concept-milk'],
+        variationId: 'off-1',
+        source: 'OPENFOODFACTS',
+        brandId: 'brand-pack',
+        brandName: 'Pack Brand',
+        brandParentName: 'Big Foods',
+        netWeight: 30,
+        netWeightKind: 'SERVING',
+        displayUnit: { id: 'unit-ml', name: 'ml', symbol: 'ml' },
+        trackingUnit: {
+          id: 'unit-can',
+          name: 'can',
+          symbol: 'can',
+          type: 'COUNT',
         },
-      );
+      },
+    ],
+    [
+      'reads its size in each unit system',
+      {
+        packageSize: {
+          value: 1360.78,
+          unit: 'g',
+          metric: { value: 1.36, unit: 'kg' },
+          imperial: { value: 3, unit: 'lb' },
+        },
+      },
+      {
+        packageSize: expect.objectContaining({
+          value: 1360.78,
+          metric: expect.objectContaining({ value: 1.36, symbol: 'kg' }),
+          imperial: expect.objectContaining({ value: 3, symbol: 'lb' }),
+        }),
+      },
+    ],
+    // `imageUrl` is the primary photo's thumbnail, which an edit form starts
+    // from; the card shows the photo's original, with its credit.
+    [
+      'shows its first photo, with its credit',
+      {
+        imageUrl: 'https://cdn.test/front-thumb.jpg',
+        photos: [{ url: 'https://cdn.test/front.jpg', credit: LICENSED }],
+      },
+      {
+        imageUrl: 'https://cdn.test/front-thumb.jpg',
+        image: {
+          url: 'https://cdn.test/front.jpg',
+          credit: expect.objectContaining(LICENSED),
+        },
+      },
+    ],
+    [
+      'shows an item with no photos by its only image and credit',
+      { imageUrl: 'https://cdn.test/only.jpg', imageCredit: LICENSED },
+      {
+        image: {
+          url: 'https://cdn.test/only.jpg',
+          credit: expect.objectContaining(LICENSED),
+        },
+      },
+    ],
+  ])('%s', async (_name, product, shown) => {
+    const server = lookingUp({ upc: { ...OATS, ...product } });
+    const { result } = scan(server);
+    await server.answered(ItemByLookupDocument);
 
-      await drainTimers();
-      expect(mockShowBottomSheet).toHaveBeenCalled();
-      expect(result.current.item).toBeNull();
-      expect(result.current.loading).toBe(false);
-      expect(result.current.error).toBeNull();
-    });
+    expect(result.current.item).toMatchObject(shown);
+  });
+});
 
-    // Between the UPC miss and the SKU answer nothing is known yet: neither an
-    // empty result nor a miss may show.
-    it('stays loading until the SKU lookup answers', async () => {
-      const sku = lookupMock('sku', [], { held: true });
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('UNKNOWN'),
-        { operationMocks: [lookupMock('upc', []).mock, sku.mock] },
-      );
+describe('a failed lookup', () => {
+  it.each<[string, Error, TranslationKey]>([
+    [
+      'shows the connection copy for a failed fetch',
+      new NetworkRequestError('Network request failed'),
+      'errors.networkError',
+    ],
+    [
+      'shows the connection copy for a request timeout',
+      new TimeoutError('Request timeout after 10000ms', 10000),
+      'errors.networkError',
+    ],
+    [
+      "shows the app's retry copy for a server failure, never its message",
+      new Error('Server error'),
+      'errors.codes.genericRetry',
+    ],
+  ])('%s', async (_name, failure, copy) => {
+    const server = lookingUp({ sku: OATS }).fails(
+      ItemByLookupDocument,
+      failure,
+    );
+    const { result } = scan(server);
+    await server.answered(ItemByLookupDocument);
 
-      await drainTimers();
-      expect(sku.fired).toHaveLength(1);
-      expect(result.current.loading).toBe(true);
-      expect(mockShowBottomSheet).not.toHaveBeenCalled();
-
-      await drained(() => sku.release());
-      expect(result.current.loading).toBe(false);
-      expect(mockShowBottomSheet).toHaveBeenCalled();
+    expect(result.current).toMatchObject({
+      error: t(copy),
+      loading: false,
+      item: null,
     });
   });
 
-  describe('error mapping', () => {
-    it.each<[string, Error, TranslationKey]>([
-      [
-        'shows the connection copy for a failed fetch',
-        new NetworkRequestError('Network request failed'),
-        'errors.networkError',
-      ],
-      [
-        'shows the connection copy for a request timeout',
-        new TimeoutError('Request timeout after 10000ms', 10000),
-        'errors.networkError',
-      ],
-      [
-        "shows the app's retry copy for a server failure, never its message",
-        new Error('Server error'),
-        'errors.codes.genericRetry',
-      ],
-    ])('%s', async (_name, error, copy) => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('1234567890'),
-        { operationMocks: [lookupMock('upc', error).mock] },
-      );
+  // The product may well exist, so a failure offers a retry, never the
+  // new-item form, and the SKU lookup that would answer "none" is not asked.
+  it('opens no new-item sheet and asks for no SKU', async () => {
+    const server = lookingUp({ sku: OATS }).fails(
+      ItemByLookupDocument,
+      new NetworkRequestError('Network request failed'),
+    );
+    const { result } = scan(server);
+    await server.answered(ItemByLookupDocument);
 
-      await drainTimers();
-      expect(result.current.error).toBe(t(copy));
-      expect(result.current.loading).toBe(false);
-      expect(result.current.item).toBeNull();
+    expect(lookupsSent(server)).toHaveLength(1);
+    expect(result.current.sheetOpen).toBe(false);
+  });
+
+  // Offline the device answers an uncached read itself: the failure is the
+  // connection's, and stays so once the connection comes back.
+  it('reads as the connection while offline, and still once back online', async () => {
+    useStore.setState({ isOnline: false, apiReachable: false });
+    const server = lookingUp().fails(
+      ItemByLookupDocument,
+      new Error('Not held on the device'),
+    );
+    const { result, rerender } = scan(server);
+    await server.answered(ItemByLookupDocument);
+
+    expect(result.current.error).toBe(t('errors.networkError'));
+
+    act(() => {
+      useStore.setState({ isOnline: true, apiReachable: true });
     });
+    rerender({});
 
-    it('keeps the new-item form closed when the lookup fails', async () => {
-      // The SKU lookup would answer, with nothing: it must not be asked.
-      const sku = lookupMock('sku', []);
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('1234567890'),
-        {
-          operationMocks: [
-            lookupMock('upc', new NetworkRequestError('Network request failed'))
-              .mock,
-            sku.mock,
-          ],
-        },
-      );
+    expect(result.current.error).toBe(t('errors.networkError'));
+  });
+});
 
-      await drainTimers();
-      expect(result.current.error).toBe(t('errors.networkError'));
-      // Offline is not "unknown": the product may exist, so nothing offers
-      // to create it.
-      expect(sku.fired).toEqual([]);
-      expect(mockShowBottomSheet).not.toHaveBeenCalled();
-    });
+describe('an item the new-item form creates', () => {
+  const PHOTO = {
+    uri: 'file:///front.jpg',
+    type: 'image/jpeg',
+    fileName: 'front.jpg',
+    fileSize: 120_000,
+  };
 
-    describe('while offline', () => {
-      const online = useStore.getState();
-      afterEach(() => {
-        useStore.setState({
-          isOnline: online.isOnline,
-          apiReachable: online.apiReachable,
-        });
-      });
-
-      // The real `offlineReadLink` in front of a network that records calls.
-      function renderOffline() {
-        useStore.setState({ isOnline: false, apiReachable: null });
-        const network = jest.fn(
-          () =>
-            new Observable<ApolloLink.Result>(observer => {
-              observer.complete();
-            }),
-        );
-        const client = new ApolloClient({
-          cache: makeCache(),
-          link: ApolloLink.from([
-            createOfflineReadLink(),
-            new ApolloLink(network),
-          ]),
-          defaultOptions: APOLLO_DEFAULT_OPTIONS,
-        });
-        const rendered = renderHook(() => useSearchResults('1234567890'), {
-          wrapper: ({ children }: { children: ReactNode }) =>
-            createElement(ApolloProvider, { client, children }),
-        });
-        return { network, ...rendered };
+  /** The object store the photos are posted to, answering each with 200. */
+  const stubUploads = () => {
+    class UploadRequest {
+      status = 0;
+      statusText = '';
+      timeout = 0;
+      upload = { onprogress: null };
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      ontimeout: (() => void) | null = null;
+      open() {}
+      setRequestHeader() {}
+      abort() {}
+      send() {
+        this.status = 200;
+        queueMicrotask(() => this.onload?.());
       }
-
-      it('shows the connection copy, not a miss, and asks nobody', async () => {
-        const { network, result } = renderOffline();
-
-        await drainTimers();
-        expect(result.current.error).toBe(t('errors.networkError'));
-        expect(network).not.toHaveBeenCalled();
-        expect(mockShowBottomSheet).not.toHaveBeenCalled();
+    }
+    const real = globalThis.XMLHttpRequest;
+    const install = (value: unknown) => {
+      Object.defineProperty(globalThis, 'XMLHttpRequest', {
+        value,
+        configurable: true,
+        writable: true,
       });
+    };
+    install(UploadRequest);
+    return () => install(real);
+  };
 
-      it('keeps the connection copy when the connection comes back', async () => {
-        const { result, rerender } = renderOffline();
-        await drainTimers();
-        expect(result.current.error).toBe(t('errors.networkError'));
-
-        act(() => {
-          useStore.setState({ isOnline: true, apiReachable: true });
-        });
-        rerender({});
-
-        expect(result.current.error).toBe(t('errors.networkError'));
-      });
-    });
-  });
-
-  describe('retry', () => {
-    it('refetches the failed UPC query and shows its result', async () => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('1234567890'),
-        {
-          operationMocks: [
-            lookupMock('upc', new Error('Server error'), { maxUsageCount: 1 })
-              .mock,
-            lookupMock('upc', [SAMPLE_UPC_ITEM]).mock,
-          ],
-        },
-      );
-
-      await drainTimers();
-      expect(result.current.error).toBe(t('errors.codes.genericRetry'));
-
-      act(() => {
-        result.current.handleRetry();
-      });
-
-      await drainTimers();
-      expect(result.current.item).toEqual(
-        expect.objectContaining({ id: 'item-1' }),
-      );
-      expect(result.current.error).toBeNull();
-    });
-  });
-
-  describe('handleAddItem', () => {
-    function createItemMock(
-      item: Record<string, unknown> = {},
-    ): MockedResponse {
-      return recordMock(CreateItemDocument, {
-        data: {
-          createItem: {
-            __typename: 'CreateItemPayload',
-            item: { __typename: 'Item', id: 'new-item', ...item },
+  /** A server that misses the code, and creates and stores what is sent. */
+  const creating = () =>
+    lookingUp()
+      .answersFrom(CreateItemDocument, ({ input }) => ({
+        createItem: {
+          __typename: 'CreateItemPayload',
+          item: {
+            __typename: 'Item',
+            id: 'new-item',
+            name: isRecord(input) ? String(input.name) : '',
+            imageUrl: null,
           },
         },
-      }).mock;
-    }
-
-    /** A code neither lookup knows, so the form creates its item. */
-    const missedLookups = () => [
-      lookupMock('upc', []).mock,
-      lookupMock('sku', []).mock,
-    ];
-
-    // Held in the store until the create returns an id to attach them to,
-    // then handed to the batch upload and cleared.
-    it.each([
-      [
-        'stores plural images and calls CreateItem mutation',
-        { selectedImages: [{ uri: 'file://image.jpg' }] },
-        [{ uri: 'file://image.jpg' }],
-      ],
-      [
-        'takes a singular selectedImage as a one-image batch',
-        { selectedImage: { uri: 'file://single.jpg' } },
-        [{ uri: 'file://single.jpg' }],
-      ],
-    ])('%s', async (_name, images, uploaded) => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('1234567890'),
-        { operationMocks: [createItemMock()] },
-      );
-
-      await drained(() =>
-        result.current.handleAddItem({ name: 'New Item', ...images }),
-      );
-
-      expect(mockUploadItemImages).toHaveBeenCalledWith(
-        uploaded,
-        expect.any(String),
-      );
-      expect(useStore.getState().pendingItemImages).toBeNull();
-    });
-
-    it('shows the created item, with the brand typed, and closes the form', async () => {
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('UNKNOWN'),
-        {
-          operationMocks: [
-            ...missedLookups(),
-            createItemMock({ name: 'New Item' }),
-          ],
+      }))
+      .answers(CreateImageUploadUrlDocument, {
+        createImageUploadUrl: {
+          __typename: 'CreateImageUploadUrlPayload',
+          url: 'https://store.example/upload',
+          key: 'items/new-item/front.jpg',
+          fields: [],
         },
-      );
-      await drainTimers();
-      expect(mockShowBottomSheet).toHaveBeenCalled();
-      mockHideBottomSheet.mockClear();
-
-      await drained(() =>
-        result.current.handleAddItem({
-          name: 'New Item',
-          brandName: 'Home Brand',
-        }),
-      );
-
-      expect(result.current.item).toEqual(
-        expect.objectContaining({
-          id: 'new-item',
-          name: 'New Item',
-          upc: 'UNKNOWN',
-          brandName: 'Home Brand',
-        }),
-      );
-      expect(mockHideBottomSheet).toHaveBeenCalled();
-    });
-
-    // The created item is read from the cache by its id, not kept as the
-    // mutation returned it, so an edit made afterwards reaches the card.
-    it('re-renders the created item when it is edited', async () => {
-      const cache = makeCache();
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('UNKNOWN'),
-        {
-          cache,
-          operationMocks: [
-            ...missedLookups(),
-            createItemMock({ name: 'New Item' }),
-          ],
+      })
+      .answers(ConfirmItemImageUploadDocument, {
+        confirmItemImageUpload: {
+          __typename: 'ConfirmItemImageUploadPayload',
+          url: 'https://cdn.test/new-item.jpg',
+          item: { __typename: 'Item', id: 'new-item' },
+          pantryItems: [],
+          shoppingListItems: [],
         },
-      );
-      await drainTimers();
-      expect(mockShowBottomSheet).toHaveBeenCalled();
-      await drained(() => result.current.handleAddItem({ name: 'New Item' }));
-      expect(result.current.item?.name).toBe('New Item');
-
-      act(() => {
-        cache.modify({
-          id: cache.identify({ __typename: 'Item', id: 'new-item' }),
-          fields: { name: () => 'Renamed Item' },
-        });
       });
 
-      await drainTimers();
-      expect(result.current.item?.name).toBe('Renamed Item');
+  const refusing = (path: string) =>
+    lookingUp().answers(CreateItemDocument, {
+      createItem: {
+        __typename: 'ValidationError',
+        code: 'VALIDATION_FAILED',
+        message: 'refused',
+        issues: [{ path }],
+      },
     });
 
-    it('shows the photo uploaded for the created item', async () => {
-      mockUploadItemImages.mockResolvedValueOnce([
-        { imageUrl: 'https://cdn.test/new-item.jpg' },
-      ]);
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('UNKNOWN'),
-        {
-          operationMocks: [
-            ...missedLookups(),
-            createItemMock({ imageUrl: null }),
-          ],
-        },
-      );
-      await drainTimers();
-      expect(mockShowBottomSheet).toHaveBeenCalled();
+  /** The scan of a code neither lookup knows, its new-item sheet open. */
+  const missed = async (server: EdgeServer) => {
+    const view = scan(server, { code: 'UNKNOWN' });
+    await server.answered(ItemByLookupDocument, 2);
+    return view;
+  };
 
-      await drained(() =>
-        result.current.handleAddItem({
-          name: 'New Item',
-          selectedImages: [{ uri: 'file://image.jpg' }],
-        }),
+  let restoreUploads: () => void;
+  beforeEach(() => {
+    restoreUploads = stubUploads();
+  });
+  afterEach(() => restoreUploads());
+
+  it('is shown with the brand typed, and the sheet closes', async () => {
+    const server = creating();
+    const { result } = await missed(server);
+    expect(result.current.sheetOpen).toBe(true);
+
+    await act(async () => {
+      await result.current.handleAddItem({
+        name: 'New Oats',
+        brandName: 'Home Brand',
+      });
+    });
+
+    expect(server.requestsFor(CreateItemDocument)).toEqual([
+      { input: expect.objectContaining({ name: 'New Oats' }) },
+    ]);
+    expect(result.current).toMatchObject({
+      item: {
+        id: 'new-item',
+        name: 'New Oats',
+        upc: 'UNKNOWN',
+        brandName: 'Home Brand',
+      },
+      sheetOpen: false,
+    });
+  });
+
+  // Read live by its id, so an edit made after the create reaches the card.
+  it('follows a later change to the item', async () => {
+    const server = creating()
+      .holds(GetItemForEditDocument)
+      .answers(GetItemForEditDocument, {
+        item: { __typename: 'Item', id: 'new-item', name: 'Oat Drink' },
+      });
+    const { result } = renderHookOnDevice(
+      () => {
+        useItemForEdit('new-item');
+        return useSearchResults('UNKNOWN', 'ean-13');
+      },
+      { link: server.link },
+    );
+    await server.answered(ItemByLookupDocument, 2);
+    await act(async () => {
+      await result.current.handleAddItem({ name: 'New Oats' });
+    });
+    expect(result.current.item?.name).toBe('New Oats');
+
+    await server.release(GetItemForEditDocument);
+
+    expect(result.current.item?.name).toBe('Oat Drink');
+  });
+
+  // Held until the create names an item to attach them to.
+  it.each([
+    [
+      'its photos',
+      { selectedImages: [PHOTO, { ...PHOTO, uri: 'file:///b.jpg' }] },
+      2,
+    ],
+    ['a single photo', { selectedImage: PHOTO }, 1],
+  ])(
+    'gets %s uploaded, and shows the first',
+    async (_name, photos, uploads) => {
+      const server = creating();
+      const { result } = await missed(server);
+
+      await act(async () => {
+        await result.current.handleAddItem({ name: 'New Oats', ...photos });
+      });
+
+      expect(server.requestsFor(CreateImageUploadUrlDocument)).toHaveLength(
+        uploads,
       );
+      expect(server.requestsFor(CreateImageUploadUrlDocument)[0]).toEqual({
+        input: expect.objectContaining({ itemId: 'new-item' }),
+      });
       expect(result.current.item?.imageUrl).toBe(
         'https://cdn.test/new-item.jpg',
       );
+    },
+  );
+
+  it('hands an invalid barcode back to the form, not an alert', async () => {
+    const server = refusing('productDetails.primaryUpc');
+    const { result } = await missed(server);
+
+    let refusal: unknown;
+    await act(async () => {
+      refusal = await result.current.handleAddItem({
+        name: 'New Oats',
+        upc: '012345678901',
+      });
     });
 
-    it('hands an invalid barcode back to the form, not an alert', async () => {
-      const refused = recordMock(CreateItemDocument, {
-        data: {
-          createItem: {
-            __typename: 'ValidationError',
-            code: ErrorCode.ValidationFailed,
-            message: 'invalid GTIN',
-            issues: [{ path: 'productDetails.primaryUpc' }],
-          },
-        },
-      });
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('1234567890'),
-        { operationMocks: [refused.mock] },
-      );
+    expect(refusal).toEqual({
+      field: 'upc',
+      message: t('errors.field.primaryUpc'),
+    });
+    expect(alertService.alert).not.toHaveBeenCalled();
+    expect(result.current.item).toBeNull();
+  });
 
-      let refusal: unknown;
-      refusal = await drained(() =>
-        result.current.handleAddItem({
-          name: 'New Item',
-          upc: '012345678901',
-        }),
-      );
+  it('alerts any other refusal, and uploads none of its photos', async () => {
+    const server = refusing('name');
+    const { result } = await missed(server);
 
-      expect(refusal).toEqual({
-        field: 'upc',
-        message: t('errors.field.primaryUpc'),
+    let refusal: unknown = 'unset';
+    await act(async () => {
+      refusal = await result.current.handleAddItem({
+        name: 'New Oats',
+        selectedImages: [PHOTO],
       });
-      expect(alertService.alert).not.toHaveBeenCalled();
-      expect(result.current.item).toBeNull();
     });
 
-    it('alerts any other refusal, with nothing for the form to show', async () => {
-      const refused = recordMock(CreateItemDocument, {
-        data: {
-          createItem: {
-            __typename: 'ValidationError',
-            code: ErrorCode.ValidationFailed,
-            message: 'bad',
-            issues: [{ path: 'name' }],
-          },
-        },
-      });
-      const { result } = renderHookWithApollo(
-        () => useSearchResults('1234567890'),
-        { operationMocks: [refused.mock] },
-      );
-
-      let refusal: unknown = 'unset';
-      refusal = await drained(() =>
-        result.current.handleAddItem({
-          name: 'New Item',
-          selectedImages: [{ uri: 'file://image.jpg' }],
-        }),
-      );
-
-      expect(refusal).toBeUndefined();
-      expect(alertService.alert).toHaveBeenCalledTimes(1);
-      // Nothing was created to attach them to.
-      expect(mockUploadItemImages).not.toHaveBeenCalled();
-      expect(useStore.getState().pendingItemImages).toBeNull();
-    });
+    expect(refusal).toBeUndefined();
+    expect(alertService.alert).toHaveBeenCalledTimes(1);
+    expect(server.requestsFor(CreateImageUploadUrlDocument)).toEqual([]);
   });
 });

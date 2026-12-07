@@ -8,11 +8,8 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useAddScannedItem } from '#features/barcode/hooks/useAddScannedItem';
 import { useAppStore } from '#store/useAppStore';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
-import type {
-  BarcodeSource,
-  ScanAmount,
-  ScannedItem,
-} from '#features/barcode/types';
+import type { BarcodeSource, ScanAmount } from '#features/barcode/types';
+import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import { View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';

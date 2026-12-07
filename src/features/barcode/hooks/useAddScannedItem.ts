@@ -1,4 +1,5 @@
-import type { ScanAmount, ScannedItem } from '#features/barcode/types';
+import type { ScanAmount } from '#features/barcode/types';
+import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import {
   AcquisitionMethod,
   type StockAmountInput,
