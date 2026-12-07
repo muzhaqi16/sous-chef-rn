@@ -75,17 +75,16 @@ is [`restricted-syntax.md`](restricted-syntax.md).
 Three presets carry rules this project would otherwise hand-write, each with the
 entries that do not fit named and switched off in `eslint/project.js`:
 
-| Preset                                          | Scope          | Off, and why                                                                                                                |
-| ----------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `@graphql-eslint` `flat/operations-recommended` | `**/*.graphql` | `naming-convention`'s fragment casing and `Get` prefix; `no-unused-fragments` (a fragment read from TypeScript)             |
-| `eslint-plugin-jest` `flat/recommended`         | test files     | `no-done-callback`, `expect-expect`, `no-conditional-expect`, `no-mocks-import`, `no-export` — deliberate patterns here     |
-| `eslint-plugin-testing-library`                 | test files     | the preference half (`prefer-screen-queries`, `render-result-naming-convention`, `prefer-find-by`) and `no-debugging-utils` |
+| Preset                                          | Scope          | Off, and why                                                                                                            |
+| ----------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `@graphql-eslint` `flat/operations-recommended` | `**/*.graphql` | `naming-convention`'s fragment casing and `Get` prefix; `no-unused-fragments` (a fragment read from TypeScript)         |
+| `eslint-plugin-jest` `flat/recommended`         | test files     | `no-done-callback`, `expect-expect`, `no-conditional-expect`, `no-mocks-import`, `no-export` — deliberate patterns here |
+| `eslint-plugin-testing-library` `flat/react`    | test files     | none; `no-dom-import` names `react-native`, the package it guards                                                       |
 
-Only the bug-class half of testing-library is on: an unawaited async query
-asserts on a promise, a `waitFor` holding several assertions retries the ones
-that already passed, and a side effect inside one runs on every retry.
-`no-debugging-utils` is absent because it matches any `.debug(`, the app's own
-logger included.
+The testing-library set is the one RNTL's docs recommend. Only RNTL's `render`,
+`renderOnDevice` and `renderWithApollo` count as renders
+(`testing-library/custom-renders`); left unset, the plugin reads every function
+named after rendering, a hook helper included, as one.
 
 ## typescript-eslint rules
 

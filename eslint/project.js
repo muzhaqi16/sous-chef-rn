@@ -435,24 +435,8 @@ const overrides = [
       'jest/no-mocks-import': 'off',
       'jest/no-export': 'off',
 
-      // Bug classes RNTL cannot report at runtime: an unawaited async query
-      // asserts on a promise, a `waitFor` with several assertions retries the
-      // ones that already passed, a side effect inside one runs on every retry.
-      // `no-debugging-utils` is absent: it matches any `.debug(`, including the
-      // app's own logger. The preference rules (`prefer-screen-queries`,
-      // `render-result-naming-convention`, `prefer-find-by`) are absent too —
-      // together they report ~700 findings and catch no defect.
-      'testing-library/await-async-queries': 'error',
-      'testing-library/await-async-utils': 'error',
-      'testing-library/no-await-sync-queries': 'error',
-      'testing-library/no-promise-in-fire-event': 'error',
-      'testing-library/no-wait-for-multiple-assertions': 'error',
-      'testing-library/no-wait-for-side-effects': 'error',
-      'testing-library/no-node-access': 'error',
-      'testing-library/no-container': 'error',
-      'testing-library/no-global-regexp-flag-in-query': 'error',
-      'testing-library/no-unnecessary-act': 'error',
-      'testing-library/prefer-presence-queries': 'error',
+      // The React preset (`eslint.config.js`) names React's package.
+      'testing-library/no-dom-import': ['error', 'react-native'],
 
       // The boundaries are about PRODUCTION dependency direction.
       'import/no-restricted-paths': 'off',

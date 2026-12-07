@@ -89,6 +89,16 @@ module.exports = [
     files: ['**/__tests__/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'],
     rules: errorsOnly(jestPlugin.configs['flat/recommended']).rules,
   },
+  // The React set of `eslint-plugin-testing-library`, the one RNTL's docs
+  // recommend. Only RNTL's `render` and these two wrappers are renders; left
+  // unset, every function named *render*, a hook helper too, would be one.
+  {
+    files: ['**/__tests__/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'],
+    settings: {
+      'testing-library/custom-renders': ['renderOnDevice', 'renderWithApollo'],
+    },
+    rules: errorsOnly(testingLibraryPlugin.configs['flat/react']).rules,
+  },
   // The operations preset, composed here because it carries plugin objects:
   // `eslint/project.js` stays pure data so the Jest guards can read it. The
   // project's own `**/*.graphql` override follows, and so wins.
