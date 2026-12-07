@@ -1536,11 +1536,6 @@
       "count": 2
     }
   },
-  "src/store/__tests__/resetManager.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/store/index.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 3
