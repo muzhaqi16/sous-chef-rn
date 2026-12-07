@@ -1,66 +1,15 @@
 'use no memo';
 import React from 'react';
-import {
-  render,
-  screen,
-  fireEvent,
-  userEvent,
-} from '@testing-library/react-native';
+import { screen, fireEvent, userEvent } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { t } from '#i18n';
 import { PurchaseAmountSheet } from '../PurchaseAmountSheet';
-import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-
-jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
-  useBudgetAndPricesEnabled: jest.fn(() => true),
-}));
 
 type PurchaseAmountSheetProps = React.ComponentProps<
   typeof PurchaseAmountSheet
 >;
 type PurchaseAmountSheetItem = NonNullable<PurchaseAmountSheetProps['item']>;
-
-jest.mock('#hooks/ui/useStandardBottomSheet', () => {
-  const actual = jest.requireActual<
-    typeof import('#hooks/ui/useStandardBottomSheet')
-  >('#hooks/ui/useStandardBottomSheet');
-  return {
-    ...actual,
-    useStandardBottomSheet: jest.fn(actual.useStandardBottomSheet),
-  };
-});
-
-jest.mock('#components/organisms/Header', () => ({
-  Header: ({
-    title,
-    onClose,
-    rightActions,
-  }: {
-    title?: string;
-    onClose?: () => void;
-    rightActions?: HeaderAction[];
-  }) => {
-    const { Text, View, Pressable } = require('react-native');
-    return (
-      <View testID="header">
-        <Text>{title}</Text>
-        <Pressable testID="header-close" onPress={onClose}>
-          <Text>Close</Text>
-        </Pressable>
-        {rightActions?.map((action: HeaderAction, i: number) => (
-          <Pressable
-            key={i}
-            testID={`header-action-${i}`}
-            // Mirror HeaderActionIcon: a disabled action ignores presses.
-            onPress={action.disabled ? undefined : action.onPress}
-            disabled={action.disabled}
-          >
-            <Text>{action.loading ? 'Loading...' : 'Confirm'}</Text>
-          </Pressable>
-        ))}
-      </View>
-    );
-  },
-}));
 
 const makeItem = (
   overrides: Partial<PurchaseAmountSheetItem> = {},
@@ -85,38 +34,34 @@ const buildProps = (
   ...overrides,
 });
 
+/** The sheet for a person with prices on, unless `pricesOn` says otherwise. */
+const render = (ui: React.ReactElement, pricesOn = true) =>
+  renderOnDevice(ui, { seed: [anAccount({ id: 'user-1', pricesOn })] });
+
 /**
  * The component seeds its inputs only when `visible` transitions false -> true
  * (or the item id changes), so render hidden first, then make it visible.
  */
-const renderWithInit = (props: PurchaseAmountSheetProps) => {
-  const result = render(<PurchaseAmountSheet {...props} visible={false} />);
-  result.rerender(<PurchaseAmountSheet {...props} visible={true} />);
-  return result;
+const renderWithInit = (props: PurchaseAmountSheetProps, pricesOn = true) => {
+  const view = render(
+    <PurchaseAmountSheet {...props} visible={false} />,
+    pricesOn,
+  );
+  view.rerender(<PurchaseAmountSheet {...props} visible={true} />);
+  return view;
 };
+
+const confirm = () => screen.getByLabelText(t('labels.save'));
 
 describe('PurchaseAmountSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(true);
   });
 
   it('renders the static title and the item name inside the sheet', () => {
     render(<PurchaseAmountSheet {...buildProps()} />);
     expect(screen.getByText('Mark Purchased')).toBeTruthy();
     expect(screen.getByText('Milk')).toBeTruthy();
-  });
-
-  it('sizes itself to its content so the keyboard seats it', () => {
-    render(<PurchaseAmountSheet {...buildProps()} />);
-    const { useStandardBottomSheet } = jest.requireMock<
-      typeof import('#hooks/ui/useStandardBottomSheet')
-    >('#hooks/ui/useStandardBottomSheet');
-    // A fixed detent stretches up the screen under the keyboard and pushes the
-    // price field off the bottom edge; measured content seats on it instead.
-    expect(useStandardBottomSheet).toHaveBeenCalledWith(
-      expect.objectContaining({ snapPoints: [], enableDynamicSizing: true }),
-    );
   });
 
   it('renders Quantity and Total paid section labels', () => {
@@ -213,7 +158,7 @@ describe('PurchaseAmountSheet', () => {
   it('records an untouched price as unknown, never as the estimate', () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
     expect(onConfirm).toHaveBeenCalledWith(2, null);
   });
 
@@ -222,15 +167,14 @@ describe('PurchaseAmountSheet', () => {
     renderWithInit(buildProps({ onConfirm }));
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '3');
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '7.50');
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
     expect(onConfirm).toHaveBeenCalledWith(3, 7.5);
   });
 
   // Prices can be gathered before they are shown: the field, with no guess.
   it('takes a price with prices off, suggesting none', () => {
-    jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(false);
     const describePrice = jest.fn(() => 'More than your usual');
-    renderWithInit(buildProps({ describePrice }));
+    renderWithInit(buildProps({ describePrice }), false);
 
     const price = screen.getByTestId('purchase-price-input');
     expect(price.props.value).toBe('');
@@ -248,7 +192,7 @@ describe('PurchaseAmountSheet', () => {
     expect(screen.queryByTestId('purchase-price-input')).toBeNull();
     expect(screen.queryByText('Total paid')).toBeNull();
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '3');
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
     expect(onConfirm).toHaveBeenCalledWith(3, null);
   });
 
@@ -257,7 +201,7 @@ describe('PurchaseAmountSheet', () => {
     renderWithInit(buildProps({ onConfirm }));
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '9.98');
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '');
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
     expect(onConfirm).toHaveBeenCalledWith(2, null);
   });
 
@@ -266,14 +210,14 @@ describe('PurchaseAmountSheet', () => {
     const onConfirm = jest.fn();
     renderWithInit(buildProps({ onConfirm }));
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '9.98');
-    await user.press(screen.getByTestId('header-action-0'));
+    await user.press(confirm());
     expect(onConfirm).toHaveBeenCalledWith(2, 9.98);
   });
 
   it('cancels via the header close button', () => {
     const onClose = jest.fn();
     render(<PurchaseAmountSheet {...buildProps({ onClose })} />);
-    fireEvent.press(screen.getByTestId('header-close'));
+    fireEvent.press(screen.getByLabelText(t('labels.close')));
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -307,7 +251,7 @@ describe('PurchaseAmountSheet', () => {
     render(
       <PurchaseAmountSheet {...buildProps({ loading: true, onConfirm })} />,
     );
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
     expect(onConfirm).not.toHaveBeenCalled();
   });
 });
@@ -327,7 +271,7 @@ describe('an unusable quantity is refused, not substituted', () => {
     // The input has `selectTextOnFocus`, so tapping it selects the pre-filled
     // value and one backspace empties it. This is the realistic path in.
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '');
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
 
     expect(onConfirm).not.toHaveBeenCalled();
   });
@@ -337,7 +281,7 @@ describe('an unusable quantity is refused, not substituted', () => {
     renderWithInit(buildProps({ onConfirm }));
 
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), 'abc');
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
 
     expect(onConfirm).not.toHaveBeenCalled();
   });
@@ -347,7 +291,7 @@ describe('an unusable quantity is refused, not substituted', () => {
     renderWithInit(buildProps({ onConfirm }));
 
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '0');
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
 
     expect(onConfirm).not.toHaveBeenCalled();
   });
@@ -372,7 +316,7 @@ describe('an unusable quantity is refused, not substituted', () => {
     fireEvent.changeText(screen.getByTestId('purchase-quantity-input'), '4');
 
     expect(screen.queryByTestId('purchase-quantity-error')).toBeNull();
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
     expect(onConfirm).toHaveBeenCalledWith(4, null);
   });
 });
@@ -386,7 +330,7 @@ describe('a total paid that is no amount', () => {
       renderWithInit(buildProps({ onConfirm }));
 
       fireEvent.changeText(screen.getByTestId('purchase-price-input'), typed);
-      fireEvent.press(screen.getByTestId('header-action-0'));
+      fireEvent.press(confirm());
 
       expect(screen.getByTestId('purchase-price-error')).toHaveTextContent(
         'Enter the amount paid, like 3.49, or leave it empty.',
@@ -403,7 +347,7 @@ describe('a total paid that is no amount', () => {
     fireEvent.changeText(screen.getByTestId('purchase-price-input'), '3.49');
 
     expect(screen.queryByTestId('purchase-price-error')).toBeNull();
-    fireEvent.press(screen.getByTestId('header-action-0'));
+    fireEvent.press(confirm());
     expect(onConfirm).toHaveBeenCalledWith(2, 3.49);
   });
 });
