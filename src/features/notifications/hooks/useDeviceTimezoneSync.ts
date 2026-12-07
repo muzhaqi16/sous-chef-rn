@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { requirePlatform } from '#platform/install';
-import { useApolloClient, useMutation } from '@apollo/client/react';
-import { UpdateUserPreferencesDocument } from '#operations/auth/user.generated';
-import { useAccount } from '#entities/user/accountData';
-import { applyAccountSettings } from '#hooks/settings/useUpdateSettings';
+import { useApolloClient } from '@apollo/client/react';
+import { applyAccountSettings, useAccount } from '#entities/user/accountData';
 import { getDeviceTimezone } from '#features/notifications/utils/quietHours';
 import { logger } from '#utils/environment';
 import { t } from '#i18n';
@@ -44,9 +42,6 @@ export const useDeviceTimezoneSync = (): void => {
   const { settings: notificationSettings, held: preferencesHeld } =
     useAccountNotificationSettings();
   const saveSettings = useSaveNotificationSettings();
-  const [updateSettings] = useMutation(UpdateUserPreferencesDocument, {
-    context: { localFirst: true },
-  });
 
   const { quietHoursTimezone } = notificationSettings;
   const settings = account?.settings;
@@ -89,12 +84,11 @@ export const useDeviceTimezoneSync = (): void => {
       settingsTimezone,
       'Settings timezone sync refused',
       () =>
-        applyAccountSettings({
-          cache: client.cache,
-          updates: { timezone: deviceTimezone },
-          mutate: updateSettings,
-          settle: { fallback: t('settings.updateFailed'), present: 'none' },
-        }),
+        applyAccountSettings(
+          client,
+          { timezone: deviceTimezone },
+          { fallback: t('settings.updateFailed'), present: 'none' },
+        ),
     );
-  }, [client, deviceTimezone, settingsId, settingsTimezone, updateSettings]);
+  }, [client, deviceTimezone, settingsId, settingsTimezone]);
 };
