@@ -829,11 +829,6 @@
       "count": 4
     }
   },
-  "src/features/home/hooks/useHomeManagement.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/home/hooks/useHomeSelection.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -870,16 +865,6 @@
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 3
-    }
-  },
-  "src/features/home/screens/useHomeDetailManagement.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/home/screens/useResolveShareLink.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/mealPlan/components/MealPlanSheets.tsx": {

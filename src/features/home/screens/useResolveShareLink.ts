@@ -24,5 +24,12 @@ export function useResolveShareLink(code: string) {
     skipped: !code,
   });
 
-  return { link, loading, state, refetch };
+  return {
+    link,
+    loading,
+    state,
+    refetch: async () => {
+      await refetch();
+    },
+  };
 }
