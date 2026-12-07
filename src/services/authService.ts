@@ -53,7 +53,6 @@ import {
   LoginUserFragmentDoc,
   type LoginUserFragment,
 } from '#operations/auth/userFragments.generated';
-import type { LoginInput, RegisterInput } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { operationNameOf } from '#apollo/utils/documentOperation';
@@ -271,8 +270,21 @@ async function handleLogin(
 
 // --- Public API ---
 
+/** What a person signs in with. */
+interface SignInCredentials {
+  email: string;
+  password: string;
+}
+
+/** What a person signs up with; the install's source is added here. */
+interface SignUpDetails {
+  email: string;
+  password: string;
+  name?: string | null;
+}
+
 async function login(
-  input: LoginInput,
+  input: SignInCredentials,
   options?: {
     showRememberPrompt?: boolean;
     /**
@@ -370,7 +382,7 @@ async function login(
  */
 type RegisterOutcome = 'signedIn' | 'verificationSent' | 'failed';
 
-async function register(input: RegisterInput): Promise<RegisterOutcome> {
+async function register(input: SignUpDetails): Promise<RegisterOutcome> {
   const store = useStore.getState();
   store.setAuthIsLoading(true);
 

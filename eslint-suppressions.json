@@ -2563,7 +2563,7 @@
   },
   "src/services/authService.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 3
+      "count": 1
     },
     "sous-chef/store-access": {
       "count": 14
