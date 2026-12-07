@@ -1,13 +1,9 @@
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
-import {
-  PANTRY_ITEM_TABLE,
-  type PantryItemRow,
-} from '#entities/pantryItem/pantryRows.generated';
-import { useRow } from '#replica/useRow';
-import type { UnitRole } from '#graphql/generated/schemaTypes';
-import { UnitType, type UnitSource } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
+import type { RankedUnit } from '#entities/pantryItem/domain/pantryItem';
 import { countFactorOver } from '#entities/pantryItem/domain/stockDisplay';
+import { useStackUnits } from '#entities/pantryItem/pantryItemData';
 import type { PickableUnit } from '#features/pantry/types';
 import type { UnitLabelSource } from '#utils/formatQuantity';
 
@@ -25,11 +21,9 @@ export interface RankedUnitInfo {
   unit: UnitLabelSource;
   unitType: UnitType;
   isTrackingUnit: boolean;
-  role: UnitRole;
-  source: UnitSource;
   rank: number;
   defaultIncrement: number | null;
-  commonFractions: number[] | null;
+  commonFractions: readonly number[] | null;
   isWholeContainer: boolean;
   displayAsFraction: boolean;
   /** 12 for a dozen of the pieces the stack counts in; null for any other unit. */
@@ -60,25 +54,21 @@ interface UseOperationUnitsResult {
   allUnits: RankedUnitInfo[];
   defaultUnit: SelectedUnitInfo | null;
   defaultIncrement: number | null;
-  defaultCommonFractions: number[] | null;
+  defaultCommonFractions: readonly number[] | null;
   loading: boolean;
 }
 
-const TYPE_ORDER: UnitType[] = [
-  UnitType.Volume,
-  UnitType.Weight,
-  UnitType.Count,
-  UnitType.Length,
-  UnitType.Area,
-  UnitType.Time,
+const TYPE_ORDER: readonly UnitType[] = [
+  'VOLUME',
+  'WEIGHT',
+  'COUNT',
+  'LENGTH',
+  'AREA',
+  'TIME',
 ];
 
-type ApiRankedUnit =
-  | PantryItemRow['consumptionUnits'][number]
-  | PantryItemRow['restockUnits'][number];
-
 function toRankedUnitInfo(
-  ru: ApiRankedUnit,
+  ru: RankedUnit,
   trackingUnitId: string | undefined,
 ): RankedUnitInfo {
   return {
@@ -86,8 +76,6 @@ function toRankedUnitInfo(
     unit: ru.unit,
     unitType: ru.unit.type,
     isTrackingUnit: ru.unit.id === trackingUnitId,
-    role: ru.unit.unitRole,
-    source: ru.source,
     rank: ru.rank,
     defaultIncrement: ru.defaultIncrement,
     commonFractions: ru.commonFractions,
@@ -159,13 +147,9 @@ export function useOperationUnits({
 
   // The server ranks each stack's units from its whole measurement profile,
   // which the device holds only part of; the stack's row carries both lists.
-  const stack = useRow(PANTRY_ITEM_TABLE, pantryItemId ?? null);
-  const rawUnits = stack
-    ? isConsumption
-      ? stack.consumptionUnits
-      : stack.restockUnits
-    : [];
-  const loading = pantryItemId !== undefined && stack === null;
+  const units = useStackUnits(pantryItemId ?? null);
+  const rawUnits = units ? (isConsumption ? units.use : units.restock) : [];
+  const loading = pantryItemId !== undefined && units === null;
 
   // The server's per-stack list is the eligibility; it accepts every unit it lists.
   const allUnits = rawUnits.map(ru => toRankedUnitInfo(ru, trackingUnitId));

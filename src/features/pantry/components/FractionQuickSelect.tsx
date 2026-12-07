@@ -10,7 +10,7 @@ import { Chip } from '#components/molecules/Chip';
 
 interface FractionQuickSelectProps {
   /** Numeric fraction values, e.g. [0.25, 0.5, 0.75] */
-  fractions: number[];
+  fractions: readonly number[];
   onSelect: (value: number) => void;
   selectedValue?: number;
   /** The unit shown after each fraction, e.g. "cup" */

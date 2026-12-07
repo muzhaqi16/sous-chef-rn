@@ -2041,11 +2041,6 @@
       "count": 3
     }
   },
-  "src/features/pantry/hooks/__tests__/useOperationUnits.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    }
-  },
   "src/features/pantry/hooks/__tests__/usePantryIntake.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 5
@@ -2141,9 +2136,6 @@
   },
   "src/features/pantry/hooks/useOperationUnits.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 4
-    },
-    "sous-chef/view-model-imports": {
       "count": 2
     }
   },

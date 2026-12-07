@@ -64,7 +64,7 @@ export interface PantryActionSharedState {
   defaultIncrement: number | null;
   /** The default unit's own step, whichever unit is picked. */
   defaultUnitIncrement: number | null;
-  commonFractions: number[] | null;
+  commonFractions: readonly number[] | null;
   /** Null when the unit is the same or the conversion failed. */
   availableInSelectedUnit: number | null;
   availableLoading: boolean;

@@ -11,7 +11,12 @@ import { rowDb } from '#replica/rowDb';
 import { absentFieldsOf } from '#replica/rowTables';
 import { useTableRead } from '#replica/useLiveRows';
 import { heldRow, useRow } from '#replica/useRow';
-import type { PantryItem, PantryItemBatch } from './domain/pantryItem';
+import type {
+  PantryItem,
+  PantryItemBatch,
+  RankedUnit,
+  StackUnits,
+} from './domain/pantryItem';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
@@ -99,6 +104,44 @@ const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({
 export function usePantryItem(id: string | null): PantryItem | null {
   const row = useRow(PANTRY_ITEM_TABLE, id);
   return row ? toPantryItem(row) : null;
+}
+
+type RankedUnitRow = PantryItemRow['consumptionUnits'][number];
+
+const toRankedUnit = ({ unit, ...ranked }: RankedUnitRow): RankedUnit => ({
+  unit: {
+    id: unit.id,
+    name: unit.name,
+    symbol: unit.symbol,
+    type: unit.type,
+    displayAsFraction: unit.displayAsFraction,
+    localizedSymbolForms: {
+      one: unit.localizedSymbolForms.one,
+      other: unit.localizedSymbolForms.other,
+    },
+    baseUnitId: unit.baseUnitId,
+    conversionFactor: unit.conversionFactor,
+    hasStandardCountFactor: unit.hasStandardCountFactor,
+    commonFractions: unit.commonFractions,
+  },
+  rank: ranked.rank,
+  defaultIncrement: ranked.defaultIncrement,
+  commonFractions: ranked.commonFractions,
+  isWholeContainer: ranked.isWholeContainer,
+});
+
+/**
+ * The units the server ranks for using and restocking a stack, live; null
+ * until the device holds all of it.
+ */
+export function useStackUnits(id: string | null): StackUnits | null {
+  const row = useRow(PANTRY_ITEM_TABLE, id);
+  return row
+    ? {
+        use: row.consumptionUnits.map(toRankedUnit),
+        restock: row.restockUnits.map(toRankedUnit),
+      }
+    : null;
 }
 
 /** A column an app update added reads as not held until the feed reads it. */

@@ -34,6 +34,22 @@ export interface StackUnit extends Unit {
   readonly commonFractions: readonly number[] | null;
 }
 
+/** A unit the server offers for using or restocking a stack, by its rank. */
+export interface RankedUnit {
+  readonly unit: CountedUnit;
+  readonly rank: number;
+  /** The step an amount in it moves by. */
+  readonly defaultIncrement: number | null;
+  readonly commonFractions: readonly number[] | null;
+  readonly isWholeContainer: boolean;
+}
+
+/** The units a stack is used in and restocked in, as the server ranks them. */
+export interface StackUnits {
+  readonly use: readonly RankedUnit[];
+  readonly restock: readonly RankedUnit[];
+}
+
 /** A stack in a pantry: one food, held in its own unit. */
 export interface PantryItem {
   readonly id: string;
