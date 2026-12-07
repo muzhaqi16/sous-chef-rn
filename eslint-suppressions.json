@@ -1094,11 +1094,6 @@
       "count": 2
     }
   },
-  "src/features/home/components/JoinHomeForm.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/home/components/MembersList.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1205,11 +1200,6 @@
       "count": 1
     }
   },
-  "src/features/home/hooks/useHomeInvitations.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/home/hooks/useHomeManagement.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1225,14 +1215,6 @@
       "count": 2
     }
   },
-  "src/features/home/hooks/useJoinHomeByCode.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/home/hooks/useMarkHomeAsDefault.ts": {
     "sous-chef/store-access": {
       "count": 1
@@ -1244,11 +1226,6 @@
     }
   },
   "src/features/home/screens/HomeDetailScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/home/screens/JoinByLinkScreen.tsx": {
     "sous-chef/presentation-imports": {
       "count": 1
     }
@@ -1317,11 +1294,6 @@
   "src/features/home/utils/inviteFormatters.ts": {
     "sous-chef/support-imports": {
       "count": 1
-    }
-  },
-  "src/features/home/utils/shareLink.ts": {
-    "sous-chef/support-imports": {
-      "count": 2
     }
   },
   "src/features/mealPlan/components/MealPlanSheets.tsx": {

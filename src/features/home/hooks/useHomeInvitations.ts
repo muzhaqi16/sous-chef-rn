@@ -8,7 +8,7 @@ import {
   JoinHomeByCodeDocument,
   ResolveShareLinkDocument,
 } from '#operations/home/home.generated';
-import { homeLink } from '#features/home/utils/shareLink';
+import { homeLink } from '#features/home/domain/shareLink';
 import type { HomeListing } from '#entities/home/domain/home';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { MembershipRole } from '#entities/home/domain/home';
@@ -150,7 +150,7 @@ export function useHomeInvitations({
     }
 
     toastService.success(t('home.joinSuccessBody'));
-    return payload.membership;
+    return true;
   };
 
   const previewHomeByCode = async (joinCode: string) => {

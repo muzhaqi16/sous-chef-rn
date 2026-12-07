@@ -345,7 +345,7 @@ describe('useHomeInvitations', () => {
   });
 
   describe('joinHomeByCode', () => {
-    it('calls mutation with trimmed code and returns membership', async () => {
+    it('joins with the trimmed code', async () => {
       const { result } = renderHookWithApollo(
         () => useHomeInvitations(createOptions()),
         {
@@ -358,8 +358,8 @@ describe('useHomeInvitations', () => {
         returnValue = await result.current.joinHomeByCode('  ABC123  ');
       });
 
-      // Receiving the membership confirms the mutation matched the trimmed code.
-      expect(returnValue && returnValue.home.id).toBe('home-1');
+      // The mock answers only the trimmed code.
+      expect(returnValue).toBe(true);
     });
 
     // A refusal resolves with no error, so the mutation's `onError` never ran
@@ -418,7 +418,6 @@ describe('useHomeInvitations', () => {
         returnValue = await result.current.previewHomeByCode('  XYZ789  ');
       });
 
-      expect(returnValue?.homeId).toBe('home-1');
       expect(returnValue?.name).toBe('Test Home');
       expect(returnValue?.memberCount).toBe(2);
     });

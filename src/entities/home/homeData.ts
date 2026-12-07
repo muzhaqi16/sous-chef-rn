@@ -1,5 +1,6 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { feedEngine } from '#apollo/feed/feedEngine';
+import { readInRow } from '#apollo/feed/readInRow';
 import type { Pantry } from '#entities/pantryItem/domain/pantry';
 import {
   PANTRY_TABLE,
@@ -59,6 +60,14 @@ const NO_ROLES: ReadonlyMap<string, MembershipRole> = new Map();
 export function useHeldHome(id: string | null): Home | null {
   const row = useRow(HOME_TABLE, id);
   return row ? toHome(row) : null;
+}
+
+/**
+ * Whether the device holds home `id` once the feed has read what the person
+ * now reaches, as after a join.
+ */
+export async function holdsHome(id: string): Promise<boolean> {
+  return (await readInRow(HOME_TABLE, id)) !== null;
 }
 
 /** A membership the device holds, live; null until it holds all of it. */

@@ -3,14 +3,13 @@ import {
   JoinHomeByCodeDocument,
   ResolveShareLinkDocument,
 } from '#operations/home/home.generated';
-import { homeLink } from '#features/home/utils/shareLink';
+import { holdsHome } from '#entities/home/homeData';
+import { homeLink } from '#features/home/domain/shareLink';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useDataState } from '#hooks/app/useDataState';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { useTranslation } from '#i18n';
-import { readInRow } from '#apollo/feed/readInRow';
-import { HOME_TABLE } from '#entities/home/homeRows.generated';
 
 interface UseJoinHomeByCodeArgs {
   code: string;
@@ -80,7 +79,7 @@ export function useJoinHomeByCode({ code, skip }: UseJoinHomeByCodeArgs) {
       return {
         joined: true,
         homeId,
-        homeKnown: (await readInRow(HOME_TABLE, homeId)) !== null,
+        homeKnown: await holdsHome(homeId),
         landingListId: payload.landingShoppingList?.id ?? null,
       };
     }
