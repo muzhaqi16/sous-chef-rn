@@ -3132,14 +3132,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/hooks/__tests__/usePricePrompt.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/__tests__/useShoppingListItemForm.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -3258,9 +3250,6 @@
   "src/features/shoppingList/hooks/usePricePrompt.ts": {
     "sous-chef/store-access": {
       "count": 2
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/hooks/usePurchaseAmountModal.ts": {
