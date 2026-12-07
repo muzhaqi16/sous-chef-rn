@@ -14,42 +14,8 @@ import type {
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { formatMonthDayYear } from '#utils/formatters/date';
 import { TemplatePreviewSheet } from '../TemplatePreviewSheet';
-
-jest.mock('#components/molecules/DatePickerField', () => {
-  const RN = require('react-native');
-  const R = require('react');
-  return {
-    DatePickerField: ({ label }: { label?: string }) =>
-      R.createElement(RN.View, null, R.createElement(RN.Text, null, label)),
-  };
-});
-
-jest.mock('#components/molecules/EditableCounter', () => {
-  const RN = require('react-native');
-  const R = require('react');
-  return {
-    EditableCounter: ({
-      label,
-      value,
-      onChangeText,
-    }: {
-      label?: string;
-      value?: string;
-      onChangeText?: (text: string) => void;
-    }) =>
-      R.createElement(
-        RN.View,
-        null,
-        R.createElement(RN.Text, null, label),
-        R.createElement(RN.TextInput, {
-          value,
-          onChangeText,
-          testID: 'servings-input',
-        }),
-      ),
-  };
-});
 
 const WEEKLY_HEALTHY: MealTemplate = {
   id: 'tmpl-1',
@@ -73,6 +39,10 @@ const myHome: Seed = {
     holdHomes([{ id: 'home-1', name: 'My Home' }]);
   },
 };
+
+/** The servings counter's field, which starts at the template's. */
+const servings = () =>
+  screen.getByLabelText(t('a11y.valueSuffix', { label: t('labels.servings') }));
 
 type PreviewProps = React.ComponentProps<typeof TemplatePreviewSheet>;
 
@@ -118,8 +88,9 @@ describe('TemplatePreviewSheet', () => {
 
     expect(screen.getByText('Configuration')).toBeTruthy();
     expect(screen.getByText('Plan Name (optional)')).toBeTruthy();
-    expect(screen.getByText('Start Date')).toBeTruthy();
-    expect(screen.getByText('Servings')).toBeTruthy();
+    expect(screen.getByText(/^Start Date/)).toBeTruthy();
+    expect(screen.getByText(formatMonthDayYear(new Date()))).toBeTruthy();
+    expect(servings()).toHaveDisplayValue('4');
     expect(screen.getByText('Preview')).toBeTruthy();
     expect(screen.getByLabelText('Create Meal Plan')).toBeTruthy();
   });
@@ -201,7 +172,7 @@ describe('TemplatePreviewSheet', () => {
       screen.getByPlaceholderText('Weekly Healthy'),
       '  Spring Plan  ',
     );
-    fireEvent.changeText(screen.getByTestId('servings-input'), '6');
+    fireEvent.changeText(servings(), '6');
     await user.press(screen.getByLabelText('Create Meal Plan'));
 
     expect(onConfirm).toHaveBeenCalledWith(

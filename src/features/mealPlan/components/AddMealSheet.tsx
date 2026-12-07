@@ -20,7 +20,7 @@ import type { MealType } from '#entities/mealPlan/domain/mealPlan';
 import { MEAL_TYPE_LABEL_KEYS } from '#features/mealPlan/utils/mealPlanEnumLabels';
 import { MEAL_TYPE_ORDER } from '#domain/mealTypeOrder';
 import { useSavedRecipes } from '#features/recipes/screens/useSavedRecipes';
-import type { SavedRecipeCard } from '#entities/recipe/savedRecipeCard';
+import type { RecipeCard } from '#entities/recipe/domain/recipe';
 import { SavedRecipeRow } from './SavedRecipeRow';
 import { RecipePickerRow } from './RecipePickerRow';
 import { RecipePreviewSheet } from './RecipePreviewSheet';
@@ -64,7 +64,7 @@ type Previewed =
 
 // Every row is the same component, so one recycling pool is correct.
 const getItemType = () => 'item';
-const keyExtractor = (recipe: SavedRecipeCard) => recipe.id;
+const keyExtractor = (recipe: RecipeCard) => recipe.id;
 
 type AddMealContentProps = Omit<AddMealSheetProps, 'visible'>;
 

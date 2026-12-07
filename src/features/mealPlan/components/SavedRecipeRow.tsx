@@ -1,10 +1,10 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
-import type { SavedRecipeCard } from '#entities/recipe/savedRecipeCard';
+import type { RecipeCard } from '#entities/recipe/domain/recipe';
 import { RecipePickerRow } from './RecipePickerRow';
 
 interface SavedRecipeRowProps {
-  recipe: SavedRecipeCard;
+  recipe: RecipeCard;
   onOpen: (recipe: { id: string; name: string; imageUrl?: string }) => void;
   onAdd: (recipeId: string) => void;
 }

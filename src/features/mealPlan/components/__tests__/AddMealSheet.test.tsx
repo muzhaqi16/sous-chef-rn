@@ -120,13 +120,20 @@ import { useStore } from '#store';
 import { Diet, ExternalSource, MealType } from '#graphql/generated/schemaTypes';
 import { OpenCatalogRecipeDocument } from '#features/recipes/graphql/recipe.generated';
 import { SearchRecipesDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
-import type { FoundHit, FoundRecipe } from '#features/recipes/utils/recipeRows';
+import type { SearchRecipesQuery } from '#features/recipes/hooks/useRecipeSearch.generated';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { kitTestIDs } from '#components/testIDs';
 import {
   recordOpenedCatalogRecipe,
   useOpenedCatalogRecipesStore,
 } from '#features/recipes/store/openedCatalogRecipes';
+
+type FoundNode = SearchRecipesQuery['searchRecipes']['edges'][number]['node'];
+type FoundRecipe = Omit<
+  Extract<FoundNode, { __typename: 'Recipe' }>,
+  '__typename'
+>;
+type FoundHit = Extract<FoundNode, { __typename: 'CatalogRecipeHit' }>;
 
 /** A search answer's node: a recipe is listed as its row, which names no type. */
 type SearchNode = NonNullable<
