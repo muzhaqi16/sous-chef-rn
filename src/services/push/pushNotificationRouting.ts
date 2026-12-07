@@ -6,7 +6,7 @@
  */
 
 import NavigationService from '#services/NavigationService';
-import { useNotificationStore } from '#features/notifications/store/notificationStore';
+import { noteOpenedFromPush } from '#features/notifications/store/notificationAccessors';
 import {
   notificationDestination,
   notificationDestinationAction,
@@ -39,7 +39,7 @@ export const routeNotificationTap = (
   // A push naming its row marks that row read once the signed-in app is there;
   // a summary push names no row and leaves its rows as they are.
   if (category && notificationId) {
-    useNotificationStore.getState().noteOpenedFromPush(notificationId);
+    noteOpenedFromPush(notificationId);
   }
 
   NavigationService.dispatch(

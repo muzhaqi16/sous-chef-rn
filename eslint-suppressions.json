@@ -284,21 +284,6 @@
       "count": 3
     }
   },
-  "src/features/notifications/components/NotificationActionHandler.tsx": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/notifications/hooks/useMarkPushOpenedRead.ts": {
-    "sous-chef/store-access": {
-      "count": 2
-    }
-  },
-  "src/features/notifications/screens/useExpiryPushAsk.ts": {
-    "sous-chef/store-access": {
-      "count": 4
-    }
-  },
   "src/features/onboarding/hooks/useOnboardingSetup.ts": {
     "sous-chef/store-access": {
       "count": 6
@@ -907,11 +892,6 @@
   "src/navigation/stacks/__tests__/HomeTabs.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 4
-    }
-  },
-  "src/services/push/pushNotificationRouting.ts": {
-    "sous-chef/store-access": {
-      "count": 2
     }
   }
 }

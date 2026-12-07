@@ -44,3 +44,8 @@ export const replaceSelectedHome = (homeId: string | null): void => {
 export const recordUnpromptedTip = (userId: string, at: number): void => {
   useStore.getState().recordUnpromptedTip(userId, at);
 };
+
+/** The account answered the ask to turn on expiry pushes: it is not asked again. */
+export const answerPushAsk = (userId: string): void => {
+  useStore.getState().answerPushAsk(userId);
+};

@@ -11,7 +11,7 @@ import {
 } from '#features/notifications/domain/notification';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useAppStore } from '#store/useAppStore';
+import { useSetHomeAndPantry } from '#store/useAppStore';
 import { useNotificationActionData } from '#features/notifications/hooks/useNotificationActionData';
 import { firstNonBlank } from '#domain/firstNonBlank';
 
@@ -49,7 +49,7 @@ export const NotificationActionHandler: React.FC<
   const { toPantryMain, toPantryItemDetail, toShoppingListMain } =
     useAppNavigation();
   const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
-  const setHomeAndPantry = useAppStore(state => state.setHomeAndPantry);
+  const setHomeAndPantry = useSetHomeAndPantry();
   const { removeNotification } = useNotificationActionData();
   const showInvitationModal = (notification: Notification) => {
     const { action } = notification;

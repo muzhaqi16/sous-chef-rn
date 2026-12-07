@@ -34,6 +34,10 @@ export const useNotificationStore = create<NotificationStoreState>()(
   })),
 );
 
+/** The notification opened from its push and not yet marked read. */
+export const useOpenedFromPush = () =>
+  useNotificationStore(state => state.openedFromPush);
+
 // A sign-out must empty this, and the root store's `SESSION_SCOPED_STATE` no
 // longer reaches it. Registered at module init — which is exactly when the
 // store first becomes capable of holding anything.

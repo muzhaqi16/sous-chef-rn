@@ -254,3 +254,7 @@ export const useStoredUserPreference = <K extends keyof UserPreferences>(
 export const useSetUserPreference = () => useAppStore(selectSetUserPreference);
 export const useResetUserPreferences = () =>
   useAppStore(selectResetUserPreferences);
+
+/** The account answered the ask to turn on expiry pushes, either way. */
+export const usePushAskAnswered = (userId: string | undefined) =>
+  useAppStore(state => (userId ? state.pushAskAnswered[userId] : undefined));
