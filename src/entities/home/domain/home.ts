@@ -29,3 +29,8 @@ export interface HomeMember
     readonly profile: { readonly displayName: string | null } | null;
   };
 }
+
+/** What a manager changes on a member: their role, and what it grants. */
+export type MembershipChanges = Partial<
+  Pick<HomeMember, 'role' | MemberPermission>
+>;

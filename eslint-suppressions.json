@@ -1380,12 +1380,6 @@
   "src/features/home/hooks/useHomeMembership.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
-    },
-    "sous-chef/no-version-outside-data": {
-      "count": 4
-    },
-    "sous-chef/view-model-imports": {
-      "count": 4
     }
   },
   "src/features/home/hooks/useHomeMutations.ts": {

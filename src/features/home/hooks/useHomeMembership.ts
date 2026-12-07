@@ -6,57 +6,28 @@ import {
   EnableHomeJoinLinkDocument,
   UpdateHomeJoinCodeDocument,
   TransferHomeOwnershipDocument,
-  UpdateMembershipDocument,
   RemoveMemberDocument,
   DeleteHomeInviteDocument,
   LeaveHomeDocument,
   DeleteHomeDocument,
 } from '#operations/home/home.generated';
-import type { UpdateMembershipInput } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
 import { createRemoveFromParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
 import {
   settleMutation,
   type SettleStatus,
 } from '#apollo/utils/settleMutation';
-import {
-  chainEntityWrite,
-  UnreadVersionError,
-} from '#apollo/utils/entityWriteChain';
-import { eq } from 'drizzle-orm';
-import { homeMembershipRows } from '#entities/home/homeRows.generated';
-import { heldReplica } from '#replica/heldReplica';
-import { rowDb } from '#replica/rowDb';
 import { appliedPayload, isAlreadyGone } from '#utils/errors/mutationPayload';
 import { useCrudOperations } from '#features/home/hooks/useCrudOperations';
 import { forgetHome } from '#domain/forgetHome';
 import { useMarkHomeAsDefault } from './useMarkHomeAsDefault';
+import { useUpdateMembership } from '../offline/membershipWrites';
 
 const removeFromInvites = createRemoveFromParentConnectionUpdater(
   'Home',
   'invitesConnection',
   'HomeInvite',
 );
-
-/**
- * The membership's version: the newer of its last answer's, which only Apollo
- * holds, and the row the feed read.
- */
-const membershipVersion = (
-  answered: number | undefined,
-  membershipId: string,
-): number | undefined => {
-  const store = heldReplica();
-  const held = store
-    ? rowDb(store)
-        .select({ version: homeMembershipRows.version })
-        .from(homeMembershipRows)
-        .where(eq(homeMembershipRows.id, membershipId))
-        .get()?.version
-    : undefined;
-  if (answered === undefined) return held;
-  return held === undefined ? answered : Math.max(answered, held);
-};
 
 /** A removal landed, or the server says its row is already gone. */
 const removalLanded = <TData>(data: TData | null | undefined) =>
@@ -86,10 +57,7 @@ export function useHomeMembership(
   // started still holds that render's `transferringOwnership`.
   const transferInFlight = useRef(false);
 
-  // No update callback: the response normalizes by Membership id. A manual
-  // `cache.modify` on a permission-only toggle writes `role: undefined`, which
-  // DELETES the field and blanks the card.
-  const [updateMembershipMutation] = useMutation(UpdateMembershipDocument);
+  const { updateMembership } = useUpdateMembership();
 
   const [removeMemberMutation] = useMutation(RemoveMemberDocument);
 
@@ -109,36 +77,13 @@ export function useHomeMembership(
   const settleWrite = async (
     document: DocumentNode,
     run: () => Promise<{ data?: unknown; error?: unknown }>,
-    fallback = t('errors.updateHomeFailed'),
   ) => {
-    const settled = await settleMutation(run, { document, fallback });
+    const settled = await settleMutation(run, {
+      document,
+      fallback: t('errors.updateHomeFailed'),
+    });
     return settled.status !== 'failed';
   };
-
-  /** One membership edit, stating the version the device holds for that row. */
-  const updateMembership = (
-    membershipId: string,
-    fields: Omit<UpdateMembershipInput, 'id' | 'version'>,
-  ) =>
-    settleWrite(
-      UpdateMembershipDocument,
-      () =>
-        chainEntityWrite(
-          client.cache,
-          { __typename: 'Membership', id: membershipId },
-          answered => {
-            const version = membershipVersion(answered, membershipId);
-            return version === undefined
-              ? Promise.reject(new UnreadVersionError('Membership'))
-              : updateMembershipMutation({
-                  variables: {
-                    input: { id: membershipId, ...fields, version },
-                  },
-                });
-          },
-        ),
-      t('errors.updateMemberRoleFailed'),
-    );
 
   /**
    * Takes the home out of the cache and moves the selection on. Run for every
