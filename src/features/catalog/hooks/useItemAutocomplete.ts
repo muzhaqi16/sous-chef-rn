@@ -20,6 +20,7 @@ import {
 } from '#store/useAppStore';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { onFailedRead } from '#utils/onFailedRead';
+import { symbolLabels } from '#utils/formatQuantity';
 
 type FoundItem =
   AutocompleteItemsQuery['autocompleteItems']['suggestions'][number];
@@ -30,14 +31,12 @@ const suggestedUnit = ({
   id,
   name,
   symbol,
-  localizedSymbol,
-  localizedSymbolForms: { one, other },
+  ...labels
 }: SuggestedUnit): SuggestedUnit => ({
   id,
   name,
   symbol,
-  localizedSymbol,
-  localizedSymbolForms: { one, other },
+  ...symbolLabels(labels),
 });
 
 const foundItemToSuggestion = (item: FoundItem): ItemSuggestion => ({

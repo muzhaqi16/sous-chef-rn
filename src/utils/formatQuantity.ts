@@ -179,6 +179,18 @@ function readsAsOne(
 export const carriesLabelForms = (unit: UnitLabelSource): boolean =>
   unit.localizedSymbolForms != null;
 
+/** A unit's symbol labels alone, without what the answer carrying them adds. */
+export const symbolLabels = ({
+  localizedSymbol,
+  localizedSymbolForms: { one, other },
+}: {
+  readonly localizedSymbol: string;
+  readonly localizedSymbolForms: {
+    readonly one: string;
+    readonly other: string;
+  };
+}) => ({ localizedSymbol, localizedSymbolForms: { one, other } });
+
 /**
  * How a unit reads on screen, in the app's language. A blank localized field
  * (an optimistic unit filled with the SDL neutral) falls back to the canonical
