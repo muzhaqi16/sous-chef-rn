@@ -36,6 +36,9 @@ export function useOnboardingInvites() {
     invites,
     loading: !userId || (loading && !held),
     state,
-    refetch,
+    /** Asks the server again, as a retry after a failed read. */
+    refetch: () => {
+      void refetch();
+    },
   };
 }

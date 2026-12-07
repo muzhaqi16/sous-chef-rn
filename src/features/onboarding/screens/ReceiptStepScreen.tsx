@@ -90,7 +90,7 @@ const SetupPending = ({
         onRetryRead={() => {
           // With no home, invitations decide what setup creates.
           setup.retryRead();
-          void refetchInvites();
+          refetchInvites();
         }}
       />
     </OnboardingStepScaffold>

@@ -1722,11 +1722,6 @@
       "count": 1
     }
   },
-  "src/features/onboarding/screens/useOnboardingInvites.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/onboarding/screens/useOnboardingNavigation.ts": {
     "sous-chef/store-access": {
       "count": 4
