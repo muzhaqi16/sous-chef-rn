@@ -1086,22 +1086,6 @@
       "count": 2
     }
   },
-  "src/features/notifications/components/__tests__/InvitationAcceptanceModal.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/notifications/hooks/__tests__/useDeviceTimezoneSync.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
   "src/features/notifications/hooks/useMarkPushOpenedRead.ts": {
     "sous-chef/store-access": {
       "count": 2
