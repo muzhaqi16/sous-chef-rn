@@ -1,256 +1,245 @@
 import { act } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderHookWithApollo,
-  seedCache,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import {
+  aListLine,
+  aShoppingList,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { UpdateShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import {
   CollaboratorRole,
-  CollaboratorStatus,
-  ListStatus,
   MembershipRole,
 } from '#graphql/generated/schemaTypes';
+import { t, type TranslationKey } from '#i18n';
+import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { useListBudget } from '../useListBudget';
-import { money } from '#/test-utils/fixtures/money';
-import {
-  landLists,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
-import {
-  attachReplicaForSeeds,
-  dropReplicaForSeeds,
-  landUnboughtLines,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
-// The seeds land as rows and the readers read them there.
-beforeEach(openReplicaForSeeds);
-afterEach(dropReplicaForSeeds);
+const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
-const OWNER = {
-  id: 'user-1',
-  email: 'owner@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
-
-// Every field the screen and its writes read, so the read is answered here.
-const LIST: ShoppingListNode = {
-  __typename: 'ShoppingList',
+const GROCERIES: ShoppingListSeed = {
   id: 'list-1',
-  name: 'Groceries',
-  isDefault: false,
-  status: ListStatus.Active,
-  completedShopDate: null,
-  budgetAmount: money(60),
   currency: 'USD',
-  totalCost: money(18.4),
-  priceTracking: true,
-  targetStore: null,
-  version: 1,
-  updatedAt: '2026-01-01T00:00:00Z',
-  ownerships: [
-    { __typename: 'ShoppingListOwnership', id: 'own-1', userId: 'user-1' },
-  ],
-  homeId: null,
-  home: null,
+  budget: usd(60),
+  totalCost: usd(18.4),
+  owner: { id: 'user-1', name: 'Sam' },
 };
 
-/** The list as the feed left it on the device. */
-function cacheWith(list: Partial<ShoppingListNode> = {}) {
-  const cache = seedCache([]);
-  landLists([{ ...LIST, ...list }]);
-  // The screen's writes show in the rows it reads, as on the device.
-  attachReplicaForSeeds(cache);
-  return cache;
-}
-
-const render = (
-  operationMocks: Parameters<typeof renderHookWithApollo>[1],
-  list?: Partial<ShoppingListNode>,
-) =>
-  renderHookWithApollo(() => useListBudget('list-1'), {
-    cache: cacheWith(list),
-    ...operationMocks,
+/** A server that takes each list write as the offline queue does. */
+const queuing = () =>
+  new EdgeServer().answers(UpdateShoppingListDocument, {
+    updateShoppingList: null,
   });
 
-const collaborator = (canEdit: boolean): Partial<ShoppingListNode> => ({
-  collaborators: [
-    {
-      __typename: 'ShoppingListCollaborator',
-      id: 'collab-1',
-      collaboratorId: 'user-2',
-      collaborator: { __typename: 'User', id: 'user-2' },
-      collaboratorStatus: CollaboratorStatus.Active,
-      role: canEdit ? CollaboratorRole.Editor : CollaboratorRole.Viewer,
-      canEdit,
-    },
-  ],
-});
+/** The list's budget as `person` reads it, the device holding `list`. */
+function onBudget(
+  list: Partial<ShoppingListSeed> = {},
+  {
+    person = 'user-1',
+    also = [],
+    server = queuing(),
+  }: { person?: string; also?: readonly Seed[]; server?: EdgeServer } = {},
+) {
+  const { result } = renderHookOnDevice(() => useListBudget('list-1'), {
+    seed: [
+      anAccount({ id: person }),
+      ...also,
+      aShoppingList({ ...GROCERIES, ...list }),
+    ],
+    link: server.link,
+  });
+  return { result, server };
+}
+
+const sentChanges = (server: EdgeServer) =>
+  server.requestsFor(UpdateShoppingListDocument);
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  jest.clearAllMocks();
+  useStore.setState({ apiReachable: false });
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  useStore.setState({ apiReachable: true });
 });
 
-describe('useListBudget', () => {
-  beforeEach(() => {
-    useStore.setState({ user: OWNER, isOnline: false, apiReachable: false });
+it('reads the list from the device, offline', () => {
+  const { result } = onBudget();
+
+  expect(result.current.list).toMatchObject({
+    budgetAmount: usd(60),
+    totalCost: usd(18.4),
+  });
+  expect(result.current.state).toBe('ready');
+});
+
+// The sum over the unbought lines, as store mode reads it.
+it("reads the list's cost to go, offline", () => {
+  const { result } = onBudget({
+    lines: [
+      aListLine({ id: 'priced-1', estimate: usd(2.5) }),
+      aListLine({ id: 'priced-2', suggestedPrice: usd(2.5), quantity: 2 }),
+      aListLine({ id: 'unpriced' }),
+    ],
   });
 
-  afterEach(() => {
-    useStore.setState({ user: null, isOnline: true, apiReachable: true });
+  expect(result.current.costToGo).toMatchObject({
+    total: usd(7.5),
+    pricedLines: 2,
+    lines: 3,
   });
+});
 
-  it('reads the list from the device, offline', () => {
-    const { result } = render({ operationMocks: [] });
+it("offers its controls to the list's owner", () => {
+  expect(onBudget().result.current.canEdit).toBe(true);
+});
 
-    expect(result.current.list).toMatchObject({
-      budgetAmount: money(60),
-      totalCost: money(18.4),
-    });
-    expect(result.current.state).toBe('ready');
-  });
+// The API gates the budget, store and tracking on EDIT, not on ownership.
+it("offers them to a home's member on a list another member made", () => {
+  const memberOfHome: Seed = {
+    land: () =>
+      holdHomes(
+        [{ id: 'home-1', name: 'Home', role: MembershipRole.Member }],
+        'user-2',
+      ),
+  };
+  const { result } = onBudget(
+    { home: { id: 'home-1', name: 'Home' } },
+    { person: 'user-2', also: [memberOfHome] },
+  );
 
-  // The sum over the unbought lines, as store mode reads it.
-  it("reads the list's cost to go, offline", () => {
-    // What the device sums it from where it holds the lines.
-    landUnboughtLines('list-1', [
-      { id: 'priced-1', estimated: 2.5 },
-      { id: 'priced-2', suggested: 2.5, quantity: 2 },
-      { id: 'unpriced' },
-    ]);
-    const { result } = render({ operationMocks: [] });
+  expect(result.current.canEdit).toBe(true);
+});
 
-    expect(result.current.costToGo).toMatchObject({
-      total: money(7.5),
-      pricedLines: 2,
-      lines: 3,
-    });
-  });
-
-  it("offers its controls to the list's owner", () => {
-    expect(render({ operationMocks: [] }).result.current.canEdit).toBe(true);
-  });
-
-  // The API gates the budget, store and tracking on EDIT, not on ownership.
-  it("offers them to a home's member on a list another member made", () => {
-    useStore.setState({ user: { ...OWNER, id: 'user-2' } });
-    holdHomes(
-      [{ id: 'home-1', name: 'Home', role: MembershipRole.Member }],
-      'user-2',
-    );
-    const { result } = render(
-      { operationMocks: [] },
-      { homeId: 'home-1', home: { __typename: 'Home', id: 'home-1' } },
-    );
-
-    expect(result.current.canEdit).toBe(true);
-  });
-
-  it('offers them to a collaborator who may edit, and not to one who may only view', () => {
-    useStore.setState({ user: { ...OWNER, id: 'user-2' } });
-
-    expect(
-      render({ operationMocks: [] }, collaborator(true)).result.current.canEdit,
-    ).toBe(true);
-    expect(
-      render({ operationMocks: [] }, collaborator(false)).result.current
-        .canEdit,
-    ).toBe(false);
-  });
-
-  it('offers nothing before the list is on the device', () => {
-    const { result } = renderHookWithApollo(() => useListBudget('list-1'), {
-      cache: seedCache([]),
-      operationMocks: [],
-    });
-
-    expect(result.current.list).toBeNull();
-    expect(result.current.canEdit).toBe(false);
-  });
-
-  it('reports a budget that is not a number, and sends nothing', () => {
-    const update = recordMock(UpdateShoppingListDocument, {
-      data: { updateShoppingList: null },
-    });
-    const { result } = render({ operationMocks: [update.mock] });
-
-    expect(result.current.saveBudget('abc')).toBe('invalid');
-    expect(result.current.saveBudget('60')).toBe('unchanged');
-    expect(update.fired).toHaveLength(0);
-  });
-
-  it('saves a changed limit, and an empty field clears it', async () => {
-    const update = recordMock(UpdateShoppingListDocument, {
-      data: { updateShoppingList: null },
-    });
-    const { result } = render({ operationMocks: [update.mock] });
-
-    act(() => {
-      expect(result.current.saveBudget('75')).toBe('saved');
-    });
-    await drainTimers();
-    expect(update.fired[0]).toMatchObject({
-      input: {
-        id: 'list-1',
-        planning: {
-          budgetAmount: { amount: 75, currencyCode: 'USD' },
-          currency: 'USD',
+it.each<[string, boolean]>([
+  ['offers them to a collaborator who may edit', true],
+  ['offers nothing to a collaborator who may only view', false],
+])('%s', (_label, canEdit) => {
+  const { result } = onBudget(
+    {
+      collaborators: [
+        {
+          personId: 'user-2',
+          role: canEdit ? CollaboratorRole.Editor : CollaboratorRole.Viewer,
+          canEdit,
         },
-      },
-    });
-    // Written before the answer, so it shows at once and offline.
-    expect(result.current.list?.budgetAmount).toEqual(money(75));
+      ],
+    },
+    { person: 'user-2' },
+  );
 
-    act(() => {
-      expect(result.current.saveBudget('')).toBe('saved');
-    });
-    await drainTimers();
-    expect(update.fired[1]).toMatchObject({
-      input: { planning: { budgetAmount: null } },
-    });
-    expect(result.current.list?.budgetAmount).toBeNull();
+  expect(result.current.canEdit).toBe(canEdit);
+});
+
+it('offers nothing before the list is on the device', () => {
+  const { result } = renderHookOnDevice(() => useListBudget('list-1'), {
+    seed: [anAccount({ id: 'user-1' })],
   });
 
-  it('turns price tracking off at once, offline', async () => {
-    const update = recordMock(UpdateShoppingListDocument, {
-      data: { updateShoppingList: null },
-    });
-    const { result } = render({ operationMocks: [update.mock] });
+  expect(result.current.list).toBeNull();
+  expect(result.current.canEdit).toBe(false);
+});
 
-    act(() => {
-      result.current.setPriceTracking(false);
-    });
+it('reports a budget that is not a number, and sends nothing', () => {
+  const { result, server } = onBudget();
 
-    await drainTimers();
-    expect(update.fired[0]).toMatchObject({
-      input: { id: 'list-1', settings: { priceTracking: false } },
-    });
-    expect(result.current.list?.priceTracking).toBe(false);
+  expect(result.current.saveBudget('abc')).toBe('invalid');
+  expect(result.current.saveBudget('60')).toBe('unchanged');
+  expect(sentChanges(server)).toEqual([]);
+});
+
+it('saves a changed limit, and an empty field clears it', async () => {
+  const { result, server } = onBudget();
+
+  act(() => {
+    expect(result.current.saveBudget('75')).toBe('saved');
   });
+  await server.receives(UpdateShoppingListDocument);
+  // Written before the answer, so it shows at once and offline.
+  expect(result.current.list?.budgetAmount).toMatchObject(usd(75));
 
-  it('sends a picked store with the savings on screen', async () => {
-    const update = recordMock(UpdateShoppingListDocument, {
-      data: { updateShoppingList: null },
-    });
-    const { result } = render({ operationMocks: [update.mock] });
-
-    act(() => {
-      result.current.pickStore({ id: 'store-1', name: 'Giant Eagle' });
-    });
-
-    await drainTimers();
-    expect(update.fired[0]).toMatchObject({
-      input: { planning: { targetStoreId: 'store-1' } },
-    });
-    expect(result.current.list?.targetStore?.name).toBe('Giant Eagle');
+  act(() => {
+    expect(result.current.saveBudget('')).toBe('saved');
   });
+  await server.receives(UpdateShoppingListDocument, 2);
+  expect(result.current.list?.budgetAmount).toBeNull();
+  expect(sentChanges(server)).toMatchObject([
+    { input: { id: 'list-1', planning: { budgetAmount: { amount: 75 } } } },
+    { input: { planning: { budgetAmount: null } } },
+  ]);
+});
+
+it('turns price tracking off at once, offline', async () => {
+  const { result, server } = onBudget();
+
+  act(() => {
+    result.current.setPriceTracking(false);
+  });
+  await server.receives(UpdateShoppingListDocument);
+
+  expect(sentChanges(server)).toMatchObject([
+    { input: { id: 'list-1', settings: { priceTracking: false } } },
+  ]);
+  expect(result.current.list?.priceTracking).toBe(false);
+});
+
+it('sends a picked store, and shows it at once', async () => {
+  const { result, server } = onBudget();
+
+  act(() => {
+    result.current.pickStore({ id: 'store-1', name: 'Corner Shop' });
+  });
+  await server.receives(UpdateShoppingListDocument);
+
+  expect(sentChanges(server)).toMatchObject([
+    { input: { planning: { targetStoreId: 'store-1' } } },
+  ]);
+  expect(result.current.list?.targetStore?.name).toBe('Corner Shop');
+});
+
+type Control = [
+  string,
+  (budget: ReturnType<typeof useListBudget>) => void,
+  TranslationKey,
+];
+
+it.each<Control>([
+  ['a budget', budget => budget.saveBudget('75'), 'errors.saveSettingsFailed'],
+  [
+    'a store',
+    budget => budget.pickStore({ id: 'store-1', name: 'Corner Shop' }),
+    'errors.saveSettingsFailed',
+  ],
+  [
+    'price tracking',
+    budget => budget.setPriceTracking(false),
+    'shoppingListScreens.failedToSetPriceTracking',
+  ],
+])('says %s the server refused was not saved', async (_label, change, said) => {
+  const { result, server } = onBudget(
+    {},
+    {
+      server: new EdgeServer().answers(UpdateShoppingListDocument, {
+        updateShoppingList: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          message: 'This list cannot take that.',
+          issues: [{ path: 'planning' }],
+        },
+      }),
+    },
+  );
+
+  act(() => {
+    change(result.current);
+  });
+  await server.answered(UpdateShoppingListDocument);
+
+  expect(toastService.error).toHaveBeenCalledWith(t(said));
 });

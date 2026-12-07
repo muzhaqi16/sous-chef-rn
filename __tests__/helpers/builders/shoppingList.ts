@@ -1,17 +1,25 @@
 /**
  * Shopping lists and their lines in the app's terms. A test states only what
- * it turns on: a list is the person's own, in no home, priced in the
- * account's currency and asking what a line cost; a line is to buy, with no
- * unit, amount or price. Every other field is the server's, completed from the
- * SDL.
+ * it turns on: a list is active, in no home, owned and shared by nobody named
+ * (so it grants the person nothing), not the default, not repeating, with no
+ * reminder, budget or store, priced in the account's currency and asking what
+ * a line cost; a line is to buy, with no unit, amount or price. Every other
+ * field is the server's, completed from the SDL.
  */
 import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { Aisle } from '#entities/shoppingList/domain/aisle';
+import type {
+  CollaboratorRole,
+  ListStatus,
+  RecurringPattern,
+} from '#graphql/generated/schemaTypes';
 import {
   landLines,
   landLists,
+  listCollaborator,
   listLine,
+  listOwner,
   ownShoppingList,
 } from '../fixtures/shoppingListFixtures';
 import { asAbbreviation, readingAsAbbreviation } from '../fixtures/unitLabels';
@@ -44,9 +52,53 @@ export interface ShoppingListLineSeed {
   version?: number;
 }
 
+/** Someone a list names, by the name it shows. */
+export interface ListPersonSeed {
+  id: string;
+  name: string;
+}
+
+/** Someone a list is shared with: a viewer holding no rights, unless stated. */
+export interface ListCollaboratorSeed {
+  personId: string;
+  /** The share's own id; `c-<person id>` unless stated. */
+  id?: string;
+  /** The address it was shared to; `<person id>@example.com` unless stated. */
+  email?: string | null;
+  role?: CollaboratorRole;
+  /** May change the list itself. */
+  canEdit?: boolean;
+  canEditItems?: boolean;
+  canMarkPurchased?: boolean;
+}
+
+/** How a list repeats: every period of `pattern`, unless stated. */
+export interface ListRepeatSeed {
+  pattern: RecurringPattern;
+  interval?: number;
+  /** When its next list is due. */
+  next?: string;
+}
+
 export interface ShoppingListSeed {
   id: string;
   name?: string;
+  status?: ListStatus;
+  /** The name it was saved as a template under. */
+  templateName?: string;
+  isDefault?: boolean;
+  owner?: ListPersonSeed;
+  collaborators?: readonly ListCollaboratorSeed[];
+  /** The home it is shared in. */
+  home?: { id: string; name: string };
+  repeats?: ListRepeatSeed;
+  /** The moment it reminds the person to shop. */
+  remindsAt?: string;
+  budget?: Money;
+  /** What its lines cost, as the server sums them. */
+  totalCost?: Money;
+  /** The store it is planned for. */
+  store?: { id: string; name: string };
   currency?: string | null;
   tracksPrices?: boolean;
   lines?: readonly ShoppingListLineSeed[];
@@ -130,6 +182,24 @@ const lineRow = ({
   };
 };
 
+const collaboratorRow = ({
+  personId,
+  id = `c-${personId}`,
+  email,
+  role,
+  canEdit,
+  canEditItems,
+  canMarkPurchased,
+}: ListCollaboratorSeed) =>
+  listCollaborator(personId, {
+    id,
+    ...(email !== undefined && { email }),
+    ...(role !== undefined && { role }),
+    ...(canEdit !== undefined && { canEdit }),
+    ...(canEditItems !== undefined && { canEditItems }),
+    ...(canMarkPurchased !== undefined && { canMarkPurchased }),
+  });
+
 /**
  * A list the device holds whole, with its lines. Landed again, it is the
  * server's newer copy, as an edit made on another device reaches this one.
@@ -137,6 +207,17 @@ const lineRow = ({
 export const aShoppingList = ({
   id,
   name = 'Groceries',
+  status,
+  templateName,
+  isDefault = false,
+  owner,
+  collaborators = [],
+  home,
+  repeats,
+  remindsAt,
+  budget,
+  totalCost,
+  store,
   currency = null,
   tracksPrices = true,
   lines = [],
@@ -146,6 +227,23 @@ export const aShoppingList = ({
     landLists([
       {
         ...ownShoppingList(id, name),
+        ...(status !== undefined && { status }),
+        templateName: templateName ?? null,
+        basedOnTemplate: null,
+        completedShopDate: null,
+        isDefault,
+        ownerships: owner ? [listOwner(owner.id, owner.name)] : [],
+        collaborators: collaborators.map(collaboratorRow),
+        ...(home && { homeId: home.id, home }),
+        isRecurring: !!repeats,
+        recurringPattern: repeats?.pattern ?? null,
+        recurringInterval: repeats ? repeats.interval ?? 1 : null,
+        nextRecurringDate: repeats?.next ?? null,
+        reminderEnabled: !!remindsAt,
+        reminderDate: remindsAt ?? null,
+        budgetAmount: budget ?? null,
+        totalCost: totalCost ?? null,
+        targetStore: store ?? null,
         currency,
         priceTracking: tracksPrices,
         ...(version !== undefined && { version }),

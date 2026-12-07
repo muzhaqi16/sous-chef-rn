@@ -5153,7 +5153,7 @@
   },
   "src/features/shoppingList/screens/__tests__/ListSettings.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 5
+      "count": 2
     }
   },
   "src/features/shoppingList/screens/__tests__/PurchaseHistoryScreen.test.tsx": {
@@ -5179,7 +5179,7 @@
   },
   "src/features/shoppingList/screens/__tests__/StoreMode.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 6
+      "count": 1
     }
   },
   "src/features/shoppingList/screens/__tests__/StoreSavingsItems.test.tsx": {
@@ -5210,7 +5210,7 @@
   },
   "src/features/shoppingList/screens/__tests__/useListBudget.test.ts": {
     "sous-chef/test-fakes-edges": {
-      "count": 5
+      "count": 1
     }
   },
   "src/features/shoppingList/screens/__tests__/useShoppingListScreen.loadState.test.ts": {
