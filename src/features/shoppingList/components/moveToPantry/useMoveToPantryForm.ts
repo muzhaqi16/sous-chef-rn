@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import { useTranslation } from '#i18n';
-import { StorageState, type UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import {
   useHeldUnitResolver,
   useResolveUnit,
@@ -99,7 +99,7 @@ export function useMoveToPantryForm({
   } = useForm<MoveToPantryFormValues>({
     resolver: yupResolver(moveToPantrySchema),
     defaultValues: {
-      ...moveToPantryDefaults(StorageState.Ambient),
+      ...moveToPantryDefaults('AMBIENT'),
       quantityInput: formatQuantityForInput(seedQuantity) || '1',
       unitValue: resolvedUnit.label,
       unitId: resolvedUnit.id,

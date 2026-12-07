@@ -2583,11 +2583,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/components/AddToShoppingListSheet/AddToShoppingListSheet.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/components/AddToShoppingListSheet/__tests__/AddToShoppingListSheet.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -2642,14 +2637,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/components/moveToPantry/StorageStateControl.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/moveToPantry/__tests__/MoveToPantryModal.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 4
@@ -2661,14 +2648,6 @@
   "src/features/shoppingList/components/moveToPantry/buildMoveToPantryInput.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2
-    }
-  },
-  "src/features/shoppingList/components/moveToPantry/moveToPantryFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 3
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
     }
   },
   "src/features/shoppingList/components/moveToPantry/useMoveToPantryForm.ts": {

@@ -7,8 +7,6 @@ import {
 } from '#features/shoppingList/hooks/useShoppingListSuggestions';
 import { toastService } from '#services/toastService';
 import { useAddToShoppingList } from '#features/shoppingList/hooks/useAddToShoppingList';
-import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
-import { SuggestionSurface } from '#graphql/generated/schemaTypes';
 import { useSuggestionDismissal } from '#features/catalog/hooks/useSuggestionDismissal';
 import { useShowShoppingListImages } from '#hooks/settings/useUserPreferences';
 import { useFirstShopTourContext } from '#features/shoppingList/context/FirstShopTourContext';
@@ -59,9 +57,7 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
   });
 
   // Dismiss a junk/unwanted suggestion from the SHOPPING surface.
-  const { dismissSuggestion } = useSuggestionDismissal(
-    SuggestionSurface.Shopping,
-  );
+  const { dismissSuggestion } = useSuggestionDismissal('SHOPPING');
 
   // Items whose add is in flight: a second tap on the same one is dropped, a
   // tap on another goes ahead.
@@ -112,13 +108,6 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
     onItemAdded?.();
   };
 
-  const handleQuickAddSearchSuggestion = (item: ItemSuggestion) =>
-    quickAdd({
-      itemId: item.id,
-      name: item.name,
-      unitId: item.defaultUnit?.id,
-    });
-
   const handleQuickAddSuggestion = (shoppingItem: ShoppingListSuggestionItem) =>
     quickAdd({
       itemId: shoppingItem.itemId,
@@ -154,7 +143,13 @@ export const AddToShoppingListSheet: React.FC<AddToShoppingListSheetProps> = ({
       onClose={onClose}
       config={shoppingListSheetConfig}
       suggestions={suggestionsResult}
-      onQuickAddSearchSuggestion={handleQuickAddSearchSuggestion}
+      onQuickAddSearchSuggestion={item =>
+        quickAdd({
+          itemId: item.id,
+          name: item.name,
+          unitId: item.defaultUnit?.id,
+        })
+      }
       onQuickAddSuggestion={handleQuickAddSuggestion}
       onDismissSuggestion={handleDismissSuggestion}
       startStep={startStep}
