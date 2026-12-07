@@ -7,6 +7,10 @@ import { useStore } from '#store';
 import { holdHomes, type HeldRestriction } from '../fixtures/homeRows';
 import { holdScopes } from '../listRowSeed';
 import type { Seed } from './seed';
+import {
+  storageLocationRow,
+  type StorageLocationSeed,
+} from './storageLocation';
 
 /** Someone else in the home. */
 export interface HomeMemberSeed {
@@ -45,6 +49,8 @@ export interface HomeSeed {
   storesRead?: boolean;
   /** The others in it. */
   members?: readonly HomeMemberSeed[];
+  /** The places it keeps food in (`aStorageLocation`), read with the home. */
+  locations?: readonly StorageLocationSeed[];
 }
 
 type StoreState = ReturnType<typeof useStore.getState>;
@@ -74,6 +80,7 @@ export const aHome = ({
   pantriesRead = true,
   storesRead = true,
   members = [],
+  locations = [],
 }: HomeSeed): Seed => ({
   land() {
     const { selectedHomeId, isHomeSelectionReady } = useStore.getState();
@@ -105,6 +112,9 @@ export const aHome = ({
       undefined,
       { pantriesRead },
     );
+    heldReplicaWrites()?.applyServer({
+      rows: locations.map(location => storageLocationRow(id, location)),
+    });
     // `holdHomes` states the whole reach; the homes seeded before stay in it.
     holdScopes(SyncScopeKind.Home, [...homes]);
     if (!storesRead) heldReplica()?.transaction(tx => deletePosition(tx, id));
