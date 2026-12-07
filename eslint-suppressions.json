@@ -1541,16 +1541,6 @@
       "count": 4
     }
   },
-  "src/store/__tests__/sessionEndClearsPersistedFeatureStores.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
-  "src/store/__tests__/sessionEndLeavesNoData.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/store/index.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 3

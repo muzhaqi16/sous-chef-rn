@@ -36,14 +36,6 @@ jest.mock('#native/storage/keychain', () => ({
   clearCredentials: jest.fn(() => Promise.resolve()),
 }));
 
-jest.mock('#apollo/client', () => ({
-  client: { clearStore: jest.fn(() => Promise.resolve()) },
-}));
-
-jest.mock('#apollo/offline/ApolloCachePersistence', () => ({
-  apolloCachePersistence: { clear: jest.fn() },
-}));
-
 import { useNotificationStore } from '#features/notifications/store/notificationStore';
 import { useBarcodeScannerStore } from '#features/barcode/store/barcodeScannerStore';
 import { useRecipeCaptureStore } from '#features/recipes/store/recipeCaptureStore';
