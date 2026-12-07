@@ -52,8 +52,6 @@ export type CreateListInputs = {
 
 export type MoveToPantryInputs = {
   row: LocalPantryItem;
-  /** The list on screen; the line stays as it is without one. */
-  listId?: string;
   now: string;
 };
 

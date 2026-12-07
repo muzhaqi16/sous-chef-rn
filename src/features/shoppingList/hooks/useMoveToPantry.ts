@@ -43,10 +43,7 @@ export function useMoveToPantry({
       input.totalCost === undefined
         ? undefined
         : { amount: input.totalCost, currencyCode: listCurrency ?? preferred };
-    const inputs = moveToPantryInputs(
-      { item, ...input, totalCost },
-      currentListId,
-    );
+    const inputs = moveToPantryInputs({ item, ...input, totalCost });
 
     // Read when the user acts, so a default expiry counts from the day of the
     // move, not the day a queued replay syncs.

@@ -465,13 +465,11 @@ export const deleteShoppingListReminderWrite = defineRowWrite(
   DeleteShoppingListReminderDocument,
   { rows: listFieldsMutator },
 );
-/** What a move shows until the server answers: the stack it makes, under the list on screen. */
+/** What a move shows until the server answers: the stack it makes. */
 export const moveToPantryInputs = (
   move: Parameters<typeof localMoveRow>[0],
-  listId: string | undefined,
 ): MoveToPantryInputs => ({
   row: localMoveRow(move),
-  listId,
   now: new Date().toISOString(),
 });
 
