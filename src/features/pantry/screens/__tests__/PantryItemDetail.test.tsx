@@ -431,13 +431,21 @@ describe('discarding what has expired', () => {
     );
   });
 
-  it('is offered when an active batch is past its date', async () => {
-    await openDetail({
-      batches: [{ id: 'b1', status: 'ACTIVE', expiresOn: day(-2) }],
-    });
+  it.each([
+    { when: 'is past its date', expiresOn: day(-2), offered: true },
+    { when: 'expires today', expiresOn: TODAY, offered: false },
+  ])(
+    'is offered when an active batch $when: $offered',
+    async ({ expiresOn, offered }) => {
+      await openDetail({
+        batches: [{ id: 'b1', status: 'ACTIVE', expiresOn }],
+      });
 
-    expect(headerAction(pantryTestIDs.itemDiscardButton)).not.toBeNull();
-  });
+      expect(headerAction(pantryTestIDs.itemDiscardButton) !== null).toBe(
+        offered,
+      );
+    },
+  );
 });
 
 // A stack's date can be let go of: no reminder, count or list includes it.
