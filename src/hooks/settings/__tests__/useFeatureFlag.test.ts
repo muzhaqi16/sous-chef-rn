@@ -1,11 +1,10 @@
-import { act } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
+  appForegrounded,
   EdgeServer,
   renderHookOnDevice,
   type AnswerOf,
 } from '#/test-utils/builders/renderOnDevice';
-import { memoryLifecycle } from '#/test-utils/memoryPlatform';
 import { FeatureFlagName } from '#graphql/generated/schemaTypes';
 import { MyFeatureFlagsDocument } from '#operations/user/featureFlags.generated';
 import { useFeatureFlag, useServerFeatureFlagsRead } from '../useFeatureFlag';
@@ -101,10 +100,7 @@ describe('useFeatureFlag', () => {
       message: 'Internal server error',
       extensions: { code: 'INTERNAL_SERVER_ERROR' },
     });
-    act(() => {
-      memoryLifecycle().moveTo('background');
-      memoryLifecycle().moveTo('active');
-    });
+    await appForegrounded();
 
     await server.answered(MyFeatureFlagsDocument, 2);
     expect(result.current).toBe(true);
