@@ -1,10 +1,10 @@
-import {
-  UnitType,
-  type MeasurementProfileInput,
-  type PackageSizeInput,
-  type Scalars,
-  type StockAmountInput,
+import type {
+  MeasurementProfileInput,
+  PackageSizeInput,
+  Scalars,
+  StockAmountInput,
 } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import { parseStoredQuantityText } from '#utils/formatQuantity';
 
@@ -59,7 +59,7 @@ export interface PackageContents {
 
 /** Whether what a person counts in this unit can hold something: a measure cannot. */
 export const takesContents = (unitType: UnitType | null): boolean =>
-  unitType === null || unitType === UnitType.Count;
+  unitType === null || unitType === 'COUNT';
 
 /** The form fields that state one package's contents; `unitType` is the count's. */
 export interface PackageContentsValues {
@@ -100,7 +100,7 @@ export function contentsOf(contents: PackageContents | null): {
   measurementProfile?: MeasurementProfileInput;
 } {
   if (!contents) return { packageSize: null };
-  if (contents.unitType === UnitType.Count) {
+  if (contents.unitType === 'COUNT') {
     return {
       packageSize: null,
       measurementProfile: {
@@ -132,8 +132,7 @@ export function restockContentsOf(
   contents: PackageContents,
   portionUnitId: string | null,
 ): RestockContents {
-  return contents.unitType === UnitType.Count &&
-    contents.unitId === portionUnitId
+  return contents.unitType === 'COUNT' && contents.unitId === portionUnitId
     ? { packageSize: null, packagePortions: contents.amount }
     : contentsOf(contents);
 }
@@ -160,7 +159,7 @@ export function boughtAmountOf(
   count: number,
   { heldUnit, packageSize, unitId }: BoughtOptions = {},
 ): StockAmountInput {
-  if (heldUnit?.type === UnitType.Count) {
+  if (heldUnit?.type === 'COUNT') {
     return packageSize || (unitId != null && unitId !== heldUnit.id)
       ? stockAmountOf(count, { asPackages: true, packageSize, unitId })
       : stockAmountOf(count, { unitId: heldUnit.id });
@@ -192,6 +191,4 @@ export const packagesNeedSizing = (
   amount: StockAmountInput,
   line: { unit?: { type: UnitType } | null },
 ): boolean =>
-  !!amount.packages &&
-  !amount.packages.unitId &&
-  line.unit?.type !== UnitType.Count;
+  !!amount.packages && !amount.packages.unitId && line.unit?.type !== 'COUNT';

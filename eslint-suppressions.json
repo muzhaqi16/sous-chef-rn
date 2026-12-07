@@ -288,7 +288,7 @@
   },
   "src/domain/dietary.ts": {
     "sous-chef/domain-imports": {
-      "count": 3
+      "count": 2
     }
   },
   "src/domain/dropHome.ts": {
@@ -476,21 +476,11 @@
       "count": 1
     }
   },
-  "src/features/barcode/components/HouseholdAlertsSection.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/barcode/components/ProductResultCard.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/barcode/components/ScanAmountSection.tsx": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },
@@ -584,11 +574,6 @@
   },
   "src/features/barcode/hooks/useBarcodeScanner.ts": {
     "sous-chef/store-access": {
-      "count": 1
-    }
-  },
-  "src/features/barcode/hooks/useProductDietaryAlerts.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },

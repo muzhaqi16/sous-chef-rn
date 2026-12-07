@@ -1,15 +1,28 @@
 import type {
-  BaseDimension,
   CreateItemInput,
   ItemNetWeightInput,
-  ItemType,
   ItemUnitInput,
-  StorageState,
 } from '#graphql/generated/schemaTypes';
+import type { StorageState } from '#entities/pantryItem/domain/pantryItem';
 import type { ImageFile } from '#types/media';
 import { useStore } from '#store';
 import { firstNonBlank } from '#utils/firstNonBlank';
 import { refByIdOrName } from '#utils/refInput';
+
+/** What kind of thing an item is: a food, a drink, a household product. */
+export type ItemType =
+  | 'DRINK'
+  | 'FOOD'
+  | 'FOUNDATION'
+  | 'HOUSEHOLD'
+  | 'OTHER'
+  | 'PERSONAL_CARE'
+  | 'PET'
+  | 'PRODUCT'
+  | 'SUPPLEMENT';
+
+/** How an item is measured at heart: counted, weighed, or poured. */
+export type BaseDimension = 'COUNT' | 'MASS' | 'VOLUME';
 
 /** A net-weight row as the form collects it: a picked unit's id, or a typed name. */
 export interface NetWeightRow {

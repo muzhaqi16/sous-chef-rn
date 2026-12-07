@@ -1,14 +1,12 @@
 import type { TranslationKey } from '#i18n';
 import type { Translate } from '#i18n/types';
-import {
-  Diet,
-  DietaryAlertState,
+import type { Diet, Intolerance } from '#domain/diet';
+import type { MembershipRole } from '#entities/home/domain/home';
+import type { ReligiousDiet } from '#entities/user/domain/account';
+import type {
   HealthGoal,
-  Intolerance,
-  ReligiousDiet,
   RestrictionSeverity,
-  type MembershipRole,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/user/domain/dietaryRestriction';
 import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
 
 /**
@@ -16,16 +14,16 @@ import { getMemberDisplayName } from '#utils/formatters/memberFormatters';
  * dietary profile, the onboarding step and the recipe filters.
  */
 export const CONSTRAINT_DIETS: ReadonlySet<Diet> = new Set([
-  Diet.GlutenFree,
-  Diet.LowFodmap,
+  'GLUTEN_FREE',
+  'LOW_FODMAP',
 ]);
 
 /** Ways of eating that sit beside an animal-food diet, as in vegetarian keto. */
 const EATING_STYLE_DIETS: ReadonlySet<Diet> = new Set([
-  Diet.Keto,
-  Diet.Paleo,
-  Diet.Primal,
-  Diet.Whole30,
+  'KETO',
+  'PALEO',
+  'PRIMAL',
+  'WHOLE30',
 ]);
 
 /**
@@ -87,62 +85,62 @@ export interface DietaryOption<T extends string> {
 // Lifestyle dietary choices. Labels are i18n keys resolved via `t()` at render —
 // the enum value stays the stable identity used for selection and persistence.
 export const DIET_OPTIONS: readonly DietaryOption<Diet>[] = [
-  { labelKey: 'labels.vegetarian', value: Diet.Vegetarian },
-  { labelKey: 'labels.vegan', value: Diet.Vegan },
-  { labelKey: 'recipes.diet.GLUTEN_FREE', value: Diet.GlutenFree },
-  { labelKey: 'recipes.diet.KETO', value: Diet.Keto },
-  { labelKey: 'recipes.diet.PALEO', value: Diet.Paleo },
-  { labelKey: 'dietaryProfile.diets.pescetarian', value: Diet.Pescetarian },
+  { labelKey: 'labels.vegetarian', value: 'VEGETARIAN' },
+  { labelKey: 'labels.vegan', value: 'VEGAN' },
+  { labelKey: 'recipes.diet.GLUTEN_FREE', value: 'GLUTEN_FREE' },
+  { labelKey: 'recipes.diet.KETO', value: 'KETO' },
+  { labelKey: 'recipes.diet.PALEO', value: 'PALEO' },
+  { labelKey: 'dietaryProfile.diets.pescetarian', value: 'PESCETARIAN' },
   {
     labelKey: 'dietaryProfile.diets.lactoVegetarian',
-    value: Diet.LactoVegetarian,
+    value: 'LACTO_VEGETARIAN',
   },
-  { labelKey: 'dietaryProfile.diets.ovoVegetarian', value: Diet.OvoVegetarian },
-  { labelKey: 'dietaryProfile.diets.primal', value: Diet.Primal },
-  { labelKey: 'labels.lowFodmap', value: Diet.LowFodmap },
-  { labelKey: 'recipes.diet.WHOLE30', value: Diet.Whole30 },
+  { labelKey: 'dietaryProfile.diets.ovoVegetarian', value: 'OVO_VEGETARIAN' },
+  { labelKey: 'dietaryProfile.diets.primal', value: 'PRIMAL' },
+  { labelKey: 'labels.lowFodmap', value: 'LOW_FODMAP' },
+  { labelKey: 'recipes.diet.WHOLE30', value: 'WHOLE30' },
 ];
 
 // Allergies and intolerances
 export const INTOLERANCE_OPTIONS: readonly DietaryOption<Intolerance>[] = [
-  { labelKey: 'recipes.intolerance.DAIRY', value: Intolerance.Dairy },
-  { labelKey: 'dietaryProfile.intolerances.egg', value: Intolerance.Egg },
-  { labelKey: 'recipes.intolerance.GLUTEN', value: Intolerance.Gluten },
-  { labelKey: 'recipes.intolerance.GRAIN', value: Intolerance.Grain },
-  { labelKey: 'recipes.intolerance.PEANUT', value: Intolerance.Peanut },
+  { labelKey: 'recipes.intolerance.DAIRY', value: 'DAIRY' },
+  { labelKey: 'dietaryProfile.intolerances.egg', value: 'EGG' },
+  { labelKey: 'recipes.intolerance.GLUTEN', value: 'GLUTEN' },
+  { labelKey: 'recipes.intolerance.GRAIN', value: 'GRAIN' },
+  { labelKey: 'recipes.intolerance.PEANUT', value: 'PEANUT' },
   {
     labelKey: 'recipes.intolerance.SEAFOOD',
-    value: Intolerance.Seafood,
+    value: 'SEAFOOD',
   },
-  { labelKey: 'recipes.intolerance.SESAME', value: Intolerance.Sesame },
+  { labelKey: 'recipes.intolerance.SESAME', value: 'SESAME' },
   {
     labelKey: 'recipes.intolerance.SHELLFISH',
-    value: Intolerance.Shellfish,
+    value: 'SHELLFISH',
   },
-  { labelKey: 'recipes.intolerance.SOY', value: Intolerance.Soy },
+  { labelKey: 'recipes.intolerance.SOY', value: 'SOY' },
   {
     labelKey: 'labels.sulfite',
-    value: Intolerance.Sulfite,
+    value: 'SULFITE',
   },
   {
     labelKey: 'recipes.intolerance.TREE_NUT',
-    value: Intolerance.TreeNut,
+    value: 'TREE_NUT',
   },
-  { labelKey: 'recipes.intolerance.WHEAT', value: Intolerance.Wheat },
-  { labelKey: 'recipes.intolerance.FISH', value: Intolerance.Fish },
+  { labelKey: 'recipes.intolerance.WHEAT', value: 'WHEAT' },
+  { labelKey: 'recipes.intolerance.FISH', value: 'FISH' },
 ];
 
 /** The nine major US food allergens, in the order an allergy picker leads with. */
 const MAJOR_US_ALLERGENS: readonly Intolerance[] = [
-  Intolerance.Dairy,
-  Intolerance.Egg,
-  Intolerance.Fish,
-  Intolerance.Shellfish,
-  Intolerance.TreeNut,
-  Intolerance.Peanut,
-  Intolerance.Wheat,
-  Intolerance.Soy,
-  Intolerance.Sesame,
+  'DAIRY',
+  'EGG',
+  'FISH',
+  'SHELLFISH',
+  'TREE_NUT',
+  'PEANUT',
+  'WHEAT',
+  'SOY',
+  'SESAME',
 ];
 
 /** Every allergy and intolerance option, the nine major US allergens first. */
@@ -158,27 +156,27 @@ export const INTOLERANCE_OPTIONS_MAJOR_FIRST: readonly DietaryOption<Intolerance
 
 // Nutritional objectives
 export const HEALTH_GOAL_OPTIONS: readonly DietaryOption<HealthGoal>[] = [
-  { labelKey: 'recipes.healthGoal.LOW_CARB', value: HealthGoal.LowCarb },
+  { labelKey: 'recipes.healthGoal.LOW_CARB', value: 'LOW_CARB' },
   {
     labelKey: 'recipes.healthGoal.HIGH_PROTEIN',
-    value: HealthGoal.HighProtein,
+    value: 'HIGH_PROTEIN',
   },
-  { labelKey: 'recipes.healthGoal.LOW_SODIUM', value: HealthGoal.LowSodium },
-  { labelKey: 'recipes.healthGoal.SUGAR_FREE', value: HealthGoal.SugarFree },
+  { labelKey: 'recipes.healthGoal.LOW_SODIUM', value: 'LOW_SODIUM' },
+  { labelKey: 'recipes.healthGoal.SUGAR_FREE', value: 'SUGAR_FREE' },
   {
     labelKey: 'recipes.healthGoal.DIABETIC_FRIENDLY',
-    value: HealthGoal.DiabeticFriendly,
+    value: 'DIABETIC_FRIENDLY',
   },
   {
     labelKey: 'recipes.healthGoal.HEART_HEALTHY',
-    value: HealthGoal.HeartHealthy,
+    value: 'HEART_HEALTHY',
   },
 ];
 
 /** A religious diet's food rules: private to the user, at most one held. */
 export const RELIGIOUS_DIET_OPTIONS: readonly DietaryOption<ReligiousDiet>[] = [
-  { labelKey: 'recipes.religiousDiet.HALAL', value: ReligiousDiet.Halal },
-  { labelKey: 'recipes.religiousDiet.KOSHER', value: ReligiousDiet.Kosher },
+  { labelKey: 'recipes.religiousDiet.HALAL', value: 'HALAL' },
+  { labelKey: 'recipes.religiousDiet.KOSHER', value: 'KOSHER' },
 ];
 
 /**
@@ -213,6 +211,9 @@ export function restrictionLabel(
 ): string {
   return restriction.item?.name ?? t(restrictionLabelKey(restriction));
 }
+
+/** What the evidence says of a product: it holds what a restriction avoids, or may. */
+export type DietaryAlertState = 'CONTAINS' | 'MAY_CONTAIN';
 
 /** One member restriction a product or ingredient meets, worded to show. */
 export interface HouseholdAlert {
@@ -293,12 +294,11 @@ export const canAlert = (restriction: {
 
 /** An allergy or intolerance reads as a warning; a preference or goal, a note. */
 export const isStrictSeverity = (severity: RestrictionSeverity): boolean =>
-  severity === RestrictionSeverity.Allergy ||
-  severity === RestrictionSeverity.Intolerance;
+  severity === 'ALLERGY' || severity === 'INTOLERANCE';
 
 /** Why an alert applies, "contains peanut" or for a diet "not vegan", under the member's name. */
 export function householdAlertReasonKey(alert: HouseholdAlert): TranslationKey {
-  const contains = alert.state === DietaryAlertState.Contains;
+  const contains = alert.state === 'CONTAINS';
   if (alert.isDiet) {
     return contains
       ? 'dietaryAlerts.reason.notDiet'
@@ -313,9 +313,9 @@ export function householdAlertReasonKey(alert: HouseholdAlert): TranslationKey {
 export const SEVERITY_LABEL_KEYS: Partial<
   Record<RestrictionSeverity, TranslationKey>
 > = {
-  [RestrictionSeverity.Preference]: 'dietaryProfile.avoidSeverity.preference',
-  [RestrictionSeverity.Intolerance]: 'dietaryProfile.avoidSeverity.intolerance',
-  [RestrictionSeverity.Allergy]: 'dietaryProfile.avoidSeverity.allergy',
+  PREFERENCE: 'dietaryProfile.avoidSeverity.preference',
+  INTOLERANCE: 'dietaryProfile.avoidSeverity.intolerance',
+  ALLERGY: 'dietaryProfile.avoidSeverity.allergy',
 };
 
 /** The severity word an alert shows; a diet's reason ("not vegan") says it alone. */
@@ -326,16 +326,16 @@ export const alertSeverityLabelKey = (
 
 // Partial: the wire can carry a severity this build's enum predates.
 const SEVERITY_RANK: Partial<Record<RestrictionSeverity, number>> = {
-  [RestrictionSeverity.Allergy]: 0,
-  [RestrictionSeverity.Intolerance]: 1,
-  [RestrictionSeverity.Preference]: 2,
-  [RestrictionSeverity.Goal]: 3,
+  ALLERGY: 0,
+  INTOLERANCE: 1,
+  PREFERENCE: 2,
+  GOAL: 3,
 };
 const UNRANKED = 4;
 
 const rankOf = (alert: HouseholdAlert): number =>
   (SEVERITY_RANK[alert.severity] ?? UNRANKED) * 2 +
-  (alert.state === DietaryAlertState.Contains ? 0 : 1);
+  (alert.state === 'CONTAINS' ? 0 : 1);
 
 /** Most serious first: an allergy before an avoided food, "contains" before "may contain". */
 export const strictestFirst = (
