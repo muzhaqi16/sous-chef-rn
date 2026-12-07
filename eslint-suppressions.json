@@ -2176,11 +2176,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/__tests__/usePantryPermissions.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/pantry/hooks/__tests__/usePantryQuery.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
@@ -2476,11 +2471,6 @@
     }
   },
   "src/features/pantry/utils/pantryFilters.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/pantry/utils/pantryPermissions.ts": {
     "sous-chef/support-imports": {
       "count": 1
     }

@@ -1,4 +1,4 @@
-import { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
 
 /**
  * Permission flags for pantry operations
@@ -53,16 +53,16 @@ export function getPantryPermissions(
 
   const { role } = membership;
 
-  if (role === MembershipRole.Owner) {
+  if (role === 'OWNER') {
     return FULL_PERMISSIONS;
   }
 
-  if (role === MembershipRole.Admin) {
+  if (role === 'ADMIN') {
     return { ...FULL_PERMISSIONS, canDeletePantry: false };
   }
 
   // GUEST: restrictive defaults — only allowed if explicitly granted
-  if (role === MembershipRole.Guest) {
+  if (role === 'GUEST') {
     const guestCanEditPantry = membership.canEditPantry === true;
     return {
       canAddItems: membership.canAddItems === true,
