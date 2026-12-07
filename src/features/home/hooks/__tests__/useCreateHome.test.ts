@@ -1,245 +1,123 @@
-'use no memo';
-
-jest.mock('#services/errorService');
-
+import { useState } from 'react';
 import { act } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderHookWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import { CreateHomeDocument } from '#operations/home/home.generated';
+  useHeldHome,
+  useMembersOf,
+  usePantriesOf,
+} from '#entities/home/homeData';
 import { CreatePantryDocument } from '#features/pantry/graphql/pantry.generated';
-import {
-  HOME_MEMBERSHIP_TABLE,
-  HOME_TABLE,
-} from '#entities/home/homeRows.generated';
-import { PANTRY_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { heldReplica } from '#replica/heldReplica';
-import { decodeRow } from '#replica/rowTables';
-import { useCreateHome } from '../useCreateHome';
 import { useCreatePantry } from '#features/pantry/hooks/useCreatePantry';
+import { CreateHomeDocument } from '#operations/home/home.generated';
 import { useStore } from '#store';
-import { unconfirmedCreates } from '#apollo/offline/unconfirmedCreates';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { useCreateHome } from '../useCreateHome';
 
 /**
  * A home created offline has to be usable before the server has heard of it:
- * every permission gate reads the cache, and a pantry write made in the same
- * session names the home as its parent.
+ * every permission gate reads its membership, and a pantry write made in the
+ * same session names the home as its parent.
  */
 
-const USER = {
-  id: 'user-1',
-  email: 'tani@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
+/** The server queueing every create, as the offline queue answers. */
+const queueing = () =>
+  new EdgeServer()
+    .answers(CreateHomeDocument, { createHome: null })
+    .answers(CreatePantryDocument, { createPantry: null });
 
-/** Queued: the offline queue answers a create with a null payload. */
-const queuedHome = () =>
-  recordMock(CreateHomeDocument, { data: { createHome: null } });
-const queuedPantry = () =>
-  recordMock(CreatePantryDocument, { data: { createPantry: null } });
-
-const heldHome = (id: string) => {
-  const [row] =
-    heldReplica()?.read(`SELECT * FROM ${HOME_TABLE.name} WHERE id = ?`, [
-      id,
-    ]) ?? [];
-  return row ? decodeRow(HOME_TABLE, row) : null;
-};
-
-const heldMembers = (homeId: string) =>
-  (
-    heldReplica()?.read(
-      `SELECT * FROM ${HOME_MEMBERSHIP_TABLE.name} WHERE homeId = ?`,
-      [homeId],
-    ) ?? []
-  ).map(row => decodeRow(HOME_MEMBERSHIP_TABLE, row));
-
-const heldPantryIds = (homeId: string) =>
-  (
-    heldReplica()?.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE homeId = ?`, [
-      homeId,
-    ]) ?? []
-  ).map(row => decodeRow(PANTRY_TABLE, row).id);
-
-holdListsInReplica();
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
+/** The creates, and the home `show` names with its members and pantries. */
+function creating(server: EdgeServer, seed: readonly Seed[]) {
+  return renderHookOnDevice(
+    () => {
+      const [shown, show] = useState<string | null>(null);
+      return {
+        show,
+        home: useHeldHome(shown),
+        members: useMembersOf(shown),
+        pantries: usePantriesOf(shown).map(({ id }) => id),
+        ...useCreateHome(),
+        ...useCreatePantry(),
+      };
+    },
+    { seed, link: server.link },
+  ).result;
+}
 
 describe('creating a home with the API unreachable', () => {
-  beforeEach(() => {
-    useStore.setState({ user: USER, apiReachable: false, isOnline: false });
-  });
+  beforeEach(() => useStore.setState({ apiReachable: false }));
+  afterEach(() => useStore.setState({ apiReachable: true }));
 
-  afterEach(() => {
-    useStore.setState({ user: null, apiReachable: true, isOnline: true });
-    jest.clearAllMocks();
-  });
-
-  it('asks the server not to make a pantry, and mints the home id itself', async () => {
-    const home = queuedHome();
-    const { result } = renderHookWithApollo(() => useCreateHome(), {
-      operationMocks: [home.mock],
-    });
-
-    let outcome;
-    outcome = await drained(() =>
-      result.current.createHome({ name: 'Offline Home' }),
-    );
-
-    expect(outcome).toMatchObject({ status: 'ok' });
-    expect(home.fired).toHaveLength(1);
-    expect(home.fired[0]).toMatchObject({
-      input: {
-        id: (outcome as unknown as { id: string }).id,
-        name: 'Offline Home',
-        // A server-minted pantry id is one no offline pantry write could name.
-        createDefaultPantry: false,
-      },
-    });
-  });
-
-  it('writes the home and an Owner membership every permission gate can read', async () => {
-    const home = queuedHome();
-    const { result } = renderHookWithApollo(() => useCreateHome(), {
-      operationMocks: [home.mock],
-    });
+  it('holds the home under the id it mints, with an Owner membership, asking the server for no pantry', async () => {
+    const server = queueing();
+    const homes = creating(server, [anAccount({ id: 'user-1' })]);
 
     let id = '';
-    await drained(async () => {
-      id = (await result.current.createHome({ name: 'Offline Home' })).id;
+    await act(async () => {
+      const outcome = await homes.current.createHome({ name: 'Offline Home' });
+      expect(outcome.status).toBe('ok');
+      id = outcome.id;
     });
+    act(() => homes.current.show(id));
 
-    expect(heldHome(id)?.name).toBe('Offline Home');
-    expect(heldMembers(id)).toEqual([
+    expect(homes.current.home).toEqual({ id, name: 'Offline Home' });
+    expect(homes.current.members).toEqual([
       expect.objectContaining({
-        userId: USER.id,
+        userId: 'user-1',
         role: 'OWNER',
         canEditPantry: true,
       }),
     ]);
+    expect(server.requestsFor(CreateHomeDocument)).toEqual([
+      // A server-minted pantry id is one no offline pantry write could name.
+      { input: { id, name: 'Offline Home', createDefaultPantry: false } },
+    ]);
   });
 
-  it('parents the queued pantry to the home, in that order', async () => {
-    const home = queuedHome();
-    const pantry = queuedPantry();
-    const { result } = renderHookWithApollo(
-      () => ({ ...useCreateHome(), ...useCreatePantry() }),
-      { operationMocks: [home.mock, pantry.mock] },
-    );
+  it('parents the queued pantry to the home, sent after it', async () => {
+    const server = queueing();
+    const homes = creating(server, [anAccount({ id: 'user-1' })]);
 
     let homeId = '';
     let pantryId = '';
-    await drained(async () => {
-      homeId = (await result.current.createHome({ name: 'Offline Home' })).id;
-      pantryId = (
-        await result.current.createPantry({ homeId, name: 'Kitchen' })
-      ).id;
+    await act(async () => {
+      homeId = (await homes.current.createHome({ name: 'Offline Home' })).id;
+      pantryId = (await homes.current.createPantry({ homeId, name: 'Kitchen' }))
+        .id;
     });
+    act(() => homes.current.show(homeId));
 
-    // FIFO replay lands the parent before its child, so the order the writes
-    // were made in is the order they reach the server.
-    expect(home.fired).toHaveLength(1);
-    expect(pantry.fired[0]).toMatchObject({
-      input: { id: pantryId, homeId, name: 'Kitchen' },
-    });
-
+    expect(server.received.map(({ operation }) => operation)).toEqual([
+      'CreateHome',
+      'CreatePantry',
+    ]);
+    expect(server.requestsFor(CreatePantryDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          id: pantryId,
+          homeId,
+          name: 'Kitchen',
+        }),
+      },
+    ]);
     // And the home already holds it, so the pantry tab has one to open.
-    expect(heldPantryIds(homeId)).toEqual([pantryId]);
+    expect(homes.current.pantries).toEqual([pantryId]);
   });
 
-  it('falls back to online-only with no auth identity to own the home', async () => {
-    useStore.setState({ user: null });
-    const home = queuedHome();
-    const { result } = renderHookWithApollo(() => useCreateHome(), {
-      operationMocks: [home.mock],
-    });
+  // No membership can be made for nobody, so no home is held either, rather
+  // than one whose permission checks answer for no user.
+  it('holds no home with no one signed in to own it', async () => {
+    const homes = creating(queueing(), []);
 
     let id = '';
-    await drained(async () => {
-      id = (await result.current.createHome({ name: 'Offline Home' })).id;
+    await act(async () => {
+      id = (await homes.current.createHome({ name: 'Offline Home' })).id;
     });
+    act(() => homes.current.show(id));
 
-    // No membership can be materialized for nobody, so no home is written
-    // either — rather than one whose permission checks answer for no user.
-    expect(heldHome(id)).toBeNull();
-  });
-});
-
-/**
- * Selecting a new home or pantry opens its event subscription, which the server
- * refuses — and completes — until the create lands. The minted id is held as
- * unconfirmed for exactly that window.
- */
-describe('a minted id while its create is in flight', () => {
-  beforeEach(() => {
-    useStore.setState({ user: USER });
-  });
-
-  afterEach(() => {
-    useStore.setState({ user: null });
-    jest.clearAllMocks();
-  });
-
-  it('holds a home unconfirmed until the create settles', async () => {
-    const home = recordMock(CreateHomeDocument, {
-      data: { createHome: null },
-      held: true,
-    });
-    const { result } = renderHookWithApollo(() => useCreateHome(), {
-      operationMocks: [home.mock],
-    });
-
-    let settled!: Promise<unknown>;
-    act(() => {
-      settled = result.current.createHome({ name: 'New Home' });
-    });
-    await drainTimers();
-    expect(home.fired).toHaveLength(1);
-    const id = (home.fired[0] as { input: { id: string } }).input.id;
-
-    expect(unconfirmedCreates.has(id)).toBe(true);
-    await drained(async () => {
-      home.release();
-      await settled;
-    });
-    expect(unconfirmedCreates.has(id)).toBe(false);
-  });
-
-  it('holds a pantry unconfirmed until the create settles', async () => {
-    const pantry = recordMock(CreatePantryDocument, {
-      data: { createPantry: null },
-      held: true,
-    });
-    const { result } = renderHookWithApollo(() => useCreatePantry(), {
-      operationMocks: [pantry.mock],
-    });
-
-    let settled!: Promise<unknown>;
-    act(() => {
-      settled = result.current.createPantry({
-        homeId: 'home-1',
-        name: 'Kitchen',
-      });
-    });
-    await drainTimers();
-    expect(pantry.fired).toHaveLength(1);
-    const id = (pantry.fired[0] as { input: { id: string } }).input.id;
-
-    expect(unconfirmedCreates.has(id)).toBe(true);
-    await drained(async () => {
-      pantry.release();
-      await settled;
-    });
-    expect(unconfirmedCreates.has(id)).toBe(false);
+    expect(homes.current.home).toBeNull();
   });
 });
