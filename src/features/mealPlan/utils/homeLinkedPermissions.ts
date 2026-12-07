@@ -1,4 +1,4 @@
-import { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
 
 /** Mirrors the API's PermissionLevel from HomeLinkedResourceAccessControl */
 export type PermissionLevel = 'owner' | 'admin' | 'editor' | 'viewer' | 'none';
@@ -13,13 +13,13 @@ export function mapRoleToPermissionLevel(
   role: MembershipRole,
 ): PermissionLevel {
   switch (role) {
-    case MembershipRole.Owner:
+    case 'OWNER':
       return 'owner';
-    case MembershipRole.Admin:
+    case 'ADMIN':
       return 'admin';
-    case MembershipRole.Member:
+    case 'MEMBER':
       return 'editor';
-    case MembershipRole.Guest:
+    case 'GUEST':
       return 'viewer';
     default:
       return 'none';

@@ -1633,21 +1633,6 @@
       "count": 1
     }
   },
-  "src/features/mealPlan/utils/homeLinkedPermissions.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/mealPlanPermissions.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/mealTemplatePermissions.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
   "src/features/notifications/components/InvitationAcceptanceModal.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1

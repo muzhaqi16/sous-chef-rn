@@ -1,4 +1,4 @@
-import type { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
 import type { MealPlan } from '#entities/mealPlan/domain/mealPlan';
 import {
   getPermissionLevel,
