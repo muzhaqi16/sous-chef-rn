@@ -3,10 +3,10 @@ import React from 'react';
 import {
   act,
   fireEvent,
-  render,
   screen,
   userEvent,
 } from '@testing-library/react-native';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { QuantityEditSheet } from '../QuantityEditSheet';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { getDeviceDecimalSeparator } from '#utils/deviceLocale';
@@ -55,30 +55,6 @@ jest.mock('#components/organisms/Header', () => ({
   },
 }));
 
-jest.mock('#features/catalog/ui/autocomplete/UnitAutocompleteField', () => ({
-  UnitAutocompleteField: ({
-    value,
-    onChangeText,
-    placeholder,
-  }: {
-    value: string;
-    onChangeText: (text: string) => void;
-    placeholder?: string;
-  }) => {
-    const { TextInput, View } = require('react-native');
-    return (
-      <View testID="unit-autocomplete">
-        <TextInput
-          testID="unit-input"
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-        />
-      </View>
-    );
-  },
-}));
-
 jest.mock('#components/atoms/BottomSheetFormScrollView', () => ({
   BottomSheetFormScrollView: ({ children }: ChildrenProps) => {
     const { View } = require('react-native');
@@ -114,9 +90,9 @@ const defaultProps = {
  * so we first render hidden, then rerender as visible.
  */
 const renderWithInit = (props: QuantityEditSheetProps = defaultProps) => {
-  const result = render(<QuantityEditSheet {...props} visible={false} />);
-  result.rerender(<QuantityEditSheet {...props} visible={true} />);
-  return result;
+  const view = renderOnDevice(<QuantityEditSheet {...props} visible={false} />);
+  view.rerender(<QuantityEditSheet {...props} visible={true} />);
+  return view;
 };
 
 describe('QuantityEditSheet', () => {
@@ -126,12 +102,12 @@ describe('QuantityEditSheet', () => {
   });
 
   it('renders the header with Edit Quantity title', () => {
-    render(<QuantityEditSheet {...defaultProps} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} />);
     expect(screen.getByText('Edit Quantity')).toBeTruthy();
   });
 
   it('renders Quantity and Unit section labels', () => {
-    render(<QuantityEditSheet {...defaultProps} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} />);
     expect(screen.getByText('Quantity')).toBeTruthy();
     expect(screen.getByText('Unit')).toBeTruthy();
   });
@@ -154,11 +130,6 @@ describe('QuantityEditSheet', () => {
     expect(screen.getByText('2')).toBeTruthy();
   });
 
-  it('renders unit autocomplete field', () => {
-    render(<QuantityEditSheet {...defaultProps} />);
-    expect(screen.getByTestId('unit-autocomplete')).toBeTruthy();
-  });
-
   it('renders with item that has itemUnits for chip display', () => {
     const item = makeItem({
       itemUnits: [
@@ -176,7 +147,7 @@ describe('QuantityEditSheet', () => {
         },
       ],
     });
-    render(<QuantityEditSheet {...defaultProps} item={item} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} item={item} />);
     expect(screen.getByRole('button', { name: 'tbsp' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'cups' })).toBeTruthy();
   });
@@ -224,25 +195,25 @@ describe('QuantityEditSheet', () => {
         },
       ],
     });
-    render(<QuantityEditSheet {...defaultProps} item={item} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} item={item} />);
     await user.press(screen.getByRole('button', { name: 'tbsp' }));
     // After pressing, tbsp should become selected
     expect(screen.getByRole('button', { name: 'tbsp' })).toBeSelected();
   });
 
   it('shows nothing without a line', () => {
-    render(<QuantityEditSheet {...defaultProps} item={null} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} item={null} />);
     expect(screen.queryByText('Edit Quantity')).toBeNull();
   });
 
   it('shows 0 when quantityInput is empty', () => {
     const item = makeItem({ quantity: 0, quantityInput: null });
-    render(<QuantityEditSheet {...defaultProps} item={item} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} item={item} />);
     expect(screen.getByText('0')).toBeTruthy();
   });
 
   it('renders with loading prop true', () => {
-    render(<QuantityEditSheet {...defaultProps} loading={true} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} loading={true} />);
     expect(screen.getByText('Edit Quantity')).toBeTruthy();
   });
 
@@ -277,21 +248,21 @@ describe('QuantityEditSheet', () => {
     });
     renderWithInit({ ...defaultProps, item });
     // unitName should be lowercase 'ounces' in the autocomplete
-    const unitInput = screen.getByTestId('unit-input');
+    const unitInput = screen.getByPlaceholderText('Or type to search...');
     expect(unitInput.props.value).toBe('ounces');
   });
 
   it('sets unitName to null when no unitName and no itemUnits', () => {
     const item = makeItem({ unitName: null, unitId: null, itemUnits: [] });
-    render(<QuantityEditSheet {...defaultProps} item={item} />);
-    const unitInput = screen.getByTestId('unit-input');
+    renderOnDevice(<QuantityEditSheet {...defaultProps} item={item} />);
+    const unitInput = screen.getByPlaceholderText('Type to search units...');
     expect(unitInput.props.value).toBe('');
   });
 
   it('uses lowercase unitName when no itemUnits available', () => {
     const item = makeItem({ unitName: 'GRAMS', itemUnits: [] });
     renderWithInit({ ...defaultProps, item });
-    const unitInput = screen.getByTestId('unit-input');
+    const unitInput = screen.getByPlaceholderText('Type to search units...');
     expect(unitInput.props.value).toBe('grams');
   });
 
@@ -299,17 +270,17 @@ describe('QuantityEditSheet', () => {
     const item = makeItem({
       itemUnits: [{ id: 'u1', unit: { symbol: 'cups', name: 'Cup' } }],
     });
-    render(<QuantityEditSheet {...defaultProps} item={item} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} item={item} />);
     expect(screen.getByPlaceholderText('Or type to search...')).toBeTruthy();
   });
 
   it('renders placeholder "Type to search units..." when no itemUnits', () => {
-    render(<QuantityEditSheet {...defaultProps} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} />);
     expect(screen.getByPlaceholderText('Type to search units...')).toBeTruthy();
   });
 
   it('does not render chips when itemUnits is empty', () => {
-    render(<QuantityEditSheet {...defaultProps} />);
+    renderOnDevice(<QuantityEditSheet {...defaultProps} />);
     expect(screen.queryByRole('button', { name: 'cups' })).toBeNull();
   });
 
@@ -476,16 +447,16 @@ describe('QuantityEditSheet', () => {
   // A closed sheet's content unmounts, so the next opening starts from the item.
   it('opens fresh after a close, dropping a change it was not saved with', async () => {
     const user = userEvent.setup();
-    const { rerender } = renderWithInit();
+    const view = renderWithInit();
     await user.press(screen.getByTestId('quantity-edit-increment'));
     expect(screen.getByText('3')).toBeTruthy();
 
-    rerender(<QuantityEditSheet {...defaultProps} visible={false} />);
+    view.rerender(<QuantityEditSheet {...defaultProps} visible={false} />);
     await act(async () => {
       await Promise.resolve();
     });
     expect(screen.queryByText('Edit Quantity')).toBeNull();
-    rerender(<QuantityEditSheet {...defaultProps} visible />);
+    view.rerender(<QuantityEditSheet {...defaultProps} visible />);
 
     expect(screen.getByText('2')).toBeTruthy();
   });
@@ -493,9 +464,9 @@ describe('QuantityEditSheet', () => {
   it('reinitializes state when item id changes', () => {
     const item1 = makeItem({ id: 'item-1', quantity: 5, quantityInput: '5' });
     const item2 = makeItem({ id: 'item-2', quantity: 10, quantityInput: '10' });
-    const { rerender } = renderWithInit({ ...defaultProps, item: item1 });
+    const view = renderWithInit({ ...defaultProps, item: item1 });
     expect(screen.getByText('5')).toBeTruthy();
-    rerender(<QuantityEditSheet {...defaultProps} item={item2} />);
+    view.rerender(<QuantityEditSheet {...defaultProps} item={item2} />);
     expect(screen.getByText('10')).toBeTruthy();
   });
 });

@@ -1798,11 +1798,6 @@
       "count": 5
     }
   },
-  "src/features/shoppingList/components/QuantityEditSheet/__tests__/QuantityEditSheet.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/components/SortableShoppingList/__tests__/SortableItem.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 10
