@@ -242,6 +242,20 @@ describe('ReceiptStepScreen', () => {
     expect(screen.getByText('Milk')).toBeTruthy();
   });
 
+  it('sends no pick once the connection drops, and only continues', async () => {
+    const user = userEvent.setup();
+    const server = await arriveWithStaples();
+
+    await press(user, 'Milk');
+    await act(async () => {
+      useStore.setState({ apiReachable: false, isOnline: false });
+    });
+    await press(user, t('labels.continue'));
+
+    expect(server.requestsFor(CreatePantryItemDocument)).toEqual([]);
+    expect(movedOn()).toBe(true);
+  });
+
   it('says offline that scanning and staples need a connection, and Skip continues', async () => {
     useStore.setState({ apiReachable: false, isOnline: false });
     const user = userEvent.setup();
