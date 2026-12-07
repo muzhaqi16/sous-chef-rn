@@ -10,15 +10,6 @@ import {
  * is sent, and reaches the server after what it depends on.
  */
 
-jest.mock('#apollo/links/index', () => ({
-  createLink: () =>
-    jest
-      .requireActual<typeof import('#/test-utils/listSyncHarness')>(
-        '#/test-utils/listSyncHarness',
-      )
-      .harnessLink(),
-}));
-
 let harness: ListSyncHarness;
 
 beforeEach(() => {
@@ -51,7 +42,9 @@ describe('An unsent change survives a restart', () => {
   it('shows a change killed while sending, and sends it again', async () => {
     const [milk] = harness.server.holds('Milk');
     await harness.boot();
-    const applied = harness.server.loseNextReply(UpdateShoppingListItemDocument);
+    const applied = harness.server.loseNextReply(
+      UpdateShoppingListItemDocument,
+    );
     harness.begin(view => view.toggleItem(milk!.id));
     await applied;
 
@@ -103,16 +96,22 @@ describe('A change sent twice takes effect once', () => {
 
     await harness.log.requested(AddItemToShoppingListDocument, 2);
     expect(
-      [...harness.server.lines.values()].filter(line => line.itemName === 'Eggs'),
+      [...harness.server.lines.values()].filter(
+        line => line.itemName === 'Eggs',
+      ),
     ).toHaveLength(1);
     await harness.receive();
-    expect(names(harness.view.toBuy).filter(name => name === 'Eggs')).toHaveLength(1);
+    expect(
+      names(harness.view.toBuy).filter(name => name === 'Eggs'),
+    ).toHaveLength(1);
   });
 
   it('shows the quantity set for an edit whose reply was lost', async () => {
     const [milk] = harness.server.holds('Milk');
     await harness.boot();
-    const applied = harness.server.loseNextReply(UpdateShoppingListItemDocument);
+    const applied = harness.server.loseNextReply(
+      UpdateShoppingListItemDocument,
+    );
     harness.begin(view => view.editLine(milk!.id, { quantity: '3' }));
     await applied;
 
@@ -121,7 +120,9 @@ describe('A change sent twice takes effect once', () => {
 
     expect(harness.server.line(milk!.id)?.quantity).toBe(3);
     await harness.receive();
-    expect(harness.view.toBuy.find(line => line.id === milk!.id)?.quantity).toBe(3);
+    expect(
+      harness.view.toBuy.find(line => line.id === milk!.id)?.quantity,
+    ).toBe(3);
   });
 });
 

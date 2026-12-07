@@ -14,15 +14,6 @@ import { toastService } from '#services/toastService';
  * back makes the id its removal took away.
  */
 
-jest.mock('#apollo/links/index', () => ({
-  createLink: () =>
-    jest
-      .requireActual<typeof import('#/test-utils/listSyncHarness')>(
-        '#/test-utils/listSyncHarness',
-      )
-      .harnessLink(),
-}));
-
 const CORNER_GROCER = { store: { id: 'store-1', name: 'Corner Grocer' } };
 const HELD = ['user:user-1:store-1'];
 

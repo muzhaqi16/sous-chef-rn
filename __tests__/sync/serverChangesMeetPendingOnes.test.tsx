@@ -8,15 +8,6 @@ import { toastService } from '#services/toastService';
  * stale edit settles from the server's line.
  */
 
-jest.mock('#apollo/links/index', () => ({
-  createLink: () =>
-    jest
-      .requireActual<typeof import('#/test-utils/listSyncHarness')>(
-        '#/test-utils/listSyncHarness',
-      )
-      .harnessLink(),
-}));
-
 let harness: ListSyncHarness;
 let told: jest.SpyInstance;
 
@@ -37,7 +28,9 @@ describe("Another member's change shows under a pending change", () => {
     const [milk] = harness.server.holds('Milk');
     await harness.boot();
     harness.offline();
-    await harness.act(view => view.editLine(milk!.id, { itemName: 'Oat milk' }));
+    await harness.act(view =>
+      view.editLine(milk!.id, { itemName: 'Oat milk' }),
+    );
     harness.server.asMember(milk!.id, { isPurchased: true });
 
     await harness.online({ send: false });
@@ -67,7 +60,9 @@ describe('A merged add leaves one line', () => {
     await harness.until(
       view =>
         view.lines.filter(line => line.itemName === 'Milk').length === 1 &&
-        view.lines.some(line => line.itemName === 'Milk' && line.quantity === 3),
+        view.lines.some(
+          line => line.itemName === 'Milk' && line.quantity === 3,
+        ),
       'one Milk line, x3',
     );
   });
@@ -78,7 +73,10 @@ describe('A merged add leaves one line', () => {
     harness.offline();
     await harness.act(view => view.addItem({ itemName: 'Milk', quantity: 2 }));
     await harness.until(
-      view => view.toBuy.some(line => line.id !== held!.id && line.itemName === 'Milk'),
+      view =>
+        view.toBuy.some(
+          line => line.id !== held!.id && line.itemName === 'Milk',
+        ),
       'the added Milk line',
     );
     const added = harness.view.toBuy.find(
@@ -100,7 +98,7 @@ describe('A merged add leaves one line', () => {
 });
 
 describe("A stale edit settles from the server's line", () => {
-  it("applies an edit when another member changed a different field", async () => {
+  it('applies an edit when another member changed a different field', async () => {
     const [milk] = harness.server.holds('Milk');
     await harness.boot();
     harness.offline();
@@ -154,7 +152,8 @@ describe("A stale edit settles from the server's line", () => {
     await harness.receive();
 
     await harness.until(
-      view => view.toBuy.some(line => line.id === milk!.id && line.quantity === 3),
+      view =>
+        view.toBuy.some(line => line.id === milk!.id && line.quantity === 3),
       'Milk x3',
     );
     expect(harness.view.notSaved.changes).toEqual([]);

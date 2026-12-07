@@ -16,18 +16,13 @@ import { apolloCachePersistence } from '#apollo/offline/ApolloCachePersistence';
 import { queueManager } from '#apollo/offlineQueue/queueManager';
 import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { registerQueueFailureHandler } from '#apollo/offlineQueue/queueFailureHandler';
-import { createQueueLink } from '#apollo/offlineQueue/queueLink';
 import {
   pendingWritesOf,
   showReplicaIn,
 } from '#apollo/pendingWrites/pendingWrites';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { createOfflineReadLink } from '#apollo/links/offlineReadLink';
-import { createAnswerOrderingLink } from '#apollo/links/answerOrderingLink';
+import { getHealthUrl } from '#apollo/links/apiHealthProbe';
 import { ListFeedSnapshotDocument } from '#features/shoppingList/offline/listFeed.generated';
-import { createHeldFieldLink } from '#apollo/links/heldFieldLink';
-import { createAnswerNotesLink } from '#apollo/links/answerNotesLink';
-import { FEATURE_ANSWER_NOTES } from '#features/registry.cache';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { clearPositions } from '#replica/feedPositions';
 import { resetSessionScopedStores } from '#store/sessionScopedStores';
@@ -75,13 +70,6 @@ import { operationLog } from './operationLog';
  * front of a server that keeps its own rows. A test states what it does and
  * asserts only on what the hooks show, so the same test can run on any store
  * behind those hooks.
- *
- * A test file routes the client's links here, as `jest.mock` must be hoisted in
- * the test itself:
- *
- *   jest.mock('#apollo/links/index', () => ({
- *     createLink: () => require('#/test-utils/listSyncHarness').harnessLink(),
- *   }));
  */
 
 export const USER = {
@@ -995,12 +983,6 @@ const summary = (view: ListView | null) =>
       }
     : 'nothing rendered';
 
-/** The running harness's log and server, which `harnessLink` sends to. */
-let current: {
-  log: ReturnType<typeof operationLog>;
-  server: ListServer;
-} | null = null;
-
 /**
  * Waits out the feed's passes, including one a pass leaves owed. A pass
  * waiting on an answer the server holds back ends when it is delivered.
@@ -1014,18 +996,35 @@ async function settleFeed(server: ListServer): Promise<void> {
   } while (pass !== feedEngine.whenSettled());
 }
 
-/** The client's link chain: the app's offline links, then this server. */
-export function harnessLink(): ApolloLink {
-  if (!current) throw new Error('No list harness is running');
-  return ApolloLink.from([
-    createOfflineReadLink(),
-    createAnswerOrderingLink(),
-    createHeldFieldLink(),
-    createAnswerNotesLink(FEATURE_ANSWER_NOTES),
-    createQueueLink(),
-    current.log.link,
-    current.server.link,
-  ]);
+let fetchBefore: typeof globalThis.fetch | undefined;
+
+/**
+ * The API's `/health` answers that it is up, as the breaker probes it after a
+ * failed request; any other fetch fails, naming its URL.
+ */
+function answerHealth(): void {
+  if (fetchBefore !== undefined) return;
+  fetchBefore = globalThis.fetch;
+  const healthUrl = getHealthUrl();
+  globalThis.fetch = input => {
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+        ? input.href
+        : input.url;
+    return url === healthUrl
+      ? Promise.resolve(new Response('{"status":"ok"}', { status: 200 }))
+      : Promise.reject(
+          new Error(`The device fetched ${url}, which no test answers`),
+        );
+  };
+}
+
+function restoreFetch(): void {
+  if (fetchBefore === undefined) return;
+  globalThis.fetch = fetchBefore;
+  fetchBefore = undefined;
 }
 
 export class ListSyncHarness {
@@ -1033,6 +1032,11 @@ export class ListSyncHarness {
   /** The feed kinds the app reads: the lists', and the account's when asked. */
   private readonly kinds: SyncScopeKind[];
   readonly log = operationLog();
+  /** Where the app's own link chain sends: this server, every request logged. */
+  private readonly transport = ApolloLink.from([
+    this.log.link,
+    this.server.link,
+  ]);
   client!: ApolloClient;
   private rendered: RenderHookResult<ListView, object> | null = null;
   private latest: ListView | null = null;
@@ -1047,7 +1051,7 @@ export class ListSyncHarness {
     this.kinds = account
       ? [SyncScopeKind.ShoppingList, SyncScopeKind.User]
       : [SyncScopeKind.ShoppingList];
-    current = { log: this.log, server: this.server };
+    answerHealth();
     storage.clearAll();
     queueStore.invalidateCache();
     jest.spyOn(storage, 'isReady').mockReturnValue(true);
@@ -1057,7 +1061,7 @@ export class ListSyncHarness {
   /** Signed in and online, the list open. */
   async boot(listId = LIST_ID): Promise<void> {
     this.signIn();
-    this.client = createApolloClient();
+    this.client = createApolloClient({ transport: this.transport });
     await this.open(listId);
   }
 
@@ -1220,7 +1224,7 @@ export class ListSyncHarness {
     endReplicaProcess();
     queueStore.invalidateCache();
     queueStore.setCurrentUserId(USER.id);
-    this.client = createApolloClient();
+    this.client = createApolloClient({ transport: this.transport });
     const saved = apolloCachePersistence.load();
     if (saved) this.client.cache.restore(saved);
     pendingWritesOf(this.client.cache).restore(queueStore.getPendingWrites());
@@ -1271,6 +1275,6 @@ export class ListSyncHarness {
     queueStore.clearQueueForUser(USER.id);
     queueStore.clearQueueForUser(OTHER_USER.id);
     storage.clearAll();
-    current = null;
+    restoreFetch();
   }
 }

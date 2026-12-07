@@ -6,15 +6,6 @@ import { DeleteShoppingListDocument } from '#features/shoppingList/graphql/shopp
  * once the server answers, and comes back with its lines when it is refused.
  */
 
-jest.mock('#apollo/links/index', () => ({
-  createLink: () =>
-    jest
-      .requireActual<typeof import('#/test-utils/listSyncHarness')>(
-        '#/test-utils/listSyncHarness',
-      )
-      .harnessLink(),
-}));
-
 let harness: ListSyncHarness;
 
 beforeEach(() => {

@@ -12,15 +12,6 @@ import { toastService } from '#services/toastService';
  * changes made behind a refused create with it.
  */
 
-jest.mock('#apollo/links/index', () => ({
-  createLink: () =>
-    jest
-      .requireActual<typeof import('#/test-utils/listSyncHarness')>(
-        '#/test-utils/listSyncHarness',
-      )
-      .harnessLink(),
-}));
-
 let harness: ListSyncHarness;
 let told: jest.SpyInstance;
 
@@ -54,7 +45,7 @@ async function refusedListWithLines() {
   return listId;
 }
 
-describe('A refused change shows the server\'s version', () => {
+describe("A refused change shows the server's version", () => {
   it('takes a refused add off the list', async () => {
     harness.server.holds('Milk');
     await harness.boot();
@@ -78,7 +69,8 @@ describe('A refused change shows the server\'s version', () => {
     harness.offline();
     await harness.act(view => view.editLine(milk!.id, { quantity: '5' }));
     await harness.until(
-      view => view.toBuy.some(line => line.id === milk!.id && line.quantity === 5),
+      view =>
+        view.toBuy.some(line => line.id === milk!.id && line.quantity === 5),
       'Milk x5',
     );
     harness.server.refuseNext(UpdateShoppingListItemDocument);
@@ -86,7 +78,8 @@ describe('A refused change shows the server\'s version', () => {
     await harness.online();
 
     await harness.until(
-      view => view.toBuy.some(line => line.id === milk!.id && line.quantity === 1),
+      view =>
+        view.toBuy.some(line => line.id === milk!.id && line.quantity === 1),
       'Milk back at x1',
     );
   });
@@ -123,7 +116,10 @@ describe('A refused change is kept for the person', () => {
     await harness.act(async view => view.notSaved.discard(change!.id));
     await harness.drain();
 
-    await harness.until(view => view.notSaved.changes.length === 0, 'discarded');
+    await harness.until(
+      view => view.notSaved.changes.length === 0,
+      'discarded',
+    );
     expect(harness.server.received(AddItemToShoppingListDocument)).toBe(1);
     expect(names([...harness.server.lines.values()])).toEqual(['Milk']);
   });

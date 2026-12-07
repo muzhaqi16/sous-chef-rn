@@ -19,15 +19,6 @@ import { authService } from '#services/authService';
  * after saying how many there are.
  */
 
-jest.mock('#apollo/links/index', () => ({
-  createLink: () =>
-    jest
-      .requireActual<typeof import('#/test-utils/listSyncHarness')>(
-        '#/test-utils/listSyncHarness',
-      )
-      .harnessLink(),
-}));
-
 let harness: ListSyncHarness;
 const realFetch = globalThis.fetch;
 

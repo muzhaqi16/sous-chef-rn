@@ -5,15 +5,6 @@ import { ListSyncHarness } from '#/test-utils/listSyncHarness';
  * the row the device holds never replaces it, and a newer one always lands.
  */
 
-jest.mock('#apollo/links/index', () => ({
-  createLink: () =>
-    jest
-      .requireActual<typeof import('#/test-utils/listSyncHarness')>(
-        '#/test-utils/listSyncHarness',
-      )
-      .harnessLink(),
-}));
-
 let harness: ListSyncHarness;
 
 beforeEach(() => {
@@ -56,10 +47,7 @@ describe("An answer older than the device's copy does not replace it", () => {
 
     await harness.deliver(late);
 
-    await harness.until(
-      view => view.toBuy.length === 0,
-      'the list caught up',
-    );
+    await harness.until(view => view.toBuy.length === 0, 'the list caught up');
     expect(harness.view.bought.map(line => line.itemName)).toEqual([
       'Oat milk',
     ]);

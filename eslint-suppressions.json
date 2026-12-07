@@ -49,44 +49,9 @@
       "count": 1
     }
   },
-  "__tests__/sync/aChangeShowsAtOnce.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "__tests__/sync/accountsAndSignOut.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
-  "__tests__/sync/answerOrdering.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "__tests__/sync/deletingAList.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "__tests__/sync/refusedChanges.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "__tests__/sync/removedAndAddedAgain.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "__tests__/sync/serverChangesMeetPendingOnes.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "__tests__/sync/unsentChanges.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
+      "count": 2
     }
   },
   "src/apollo/feed/feedEngine.ts": {
