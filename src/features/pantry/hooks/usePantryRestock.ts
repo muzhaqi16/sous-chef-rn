@@ -114,7 +114,7 @@ export function usePantryRestock(pantryId: string | undefined) {
     if (!amount)
       return { status: 'rejected', sizeRefusal: t('errors.invalidQuantity') };
     // A restock refuses a count in a unit the stack is not counted in. An add
-    // with `forceAdd` takes it, but names no stack: the server joins it to one
+    // (always forced) takes it, but names no stack: the server joins it to one
     // its unit restates into, else makes a stack of its own.
     const { measured, packages } = amount;
     const inOtherUnit =
@@ -123,7 +123,7 @@ export function usePantryRestock(pantryId: string | undefined) {
       const { itemId } = bought.item;
       const outcome = await intake.addItem(
         bought.item.name,
-        { item: bought.item.source, amount, forceAdd: true },
+        { item: bought.item.source, amount },
         {
           present,
           fallback: refusal,
