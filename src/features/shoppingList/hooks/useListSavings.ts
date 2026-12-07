@@ -1,7 +1,6 @@
 import { skipToken, useQuery } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import type { Translate } from '#i18n/types';
-import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import type { ReadingSystem } from '#domain/measure';
 import { usePreservedQueryData } from '#hooks/apollo/usePreservedQueryData';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
@@ -17,6 +16,8 @@ import {
   formatDistance,
 } from '#utils/formatters/number';
 import { formatPackageSize } from '#utils/formatQuantity';
+import type { SavingsLineKind } from '#features/shoppingList/domain/savings';
+import { savingsLineKindOf } from '#features/shoppingList/graphql/storeLineMatch';
 import {
   useNamedLines,
   type NamedLine,
@@ -29,9 +30,6 @@ import {
 type Answer = ListSavingsQuery['shoppingListStoreSavings'];
 type Candidate = Answer['candidates'][number];
 type Line = Candidate['lines'][number];
-
-/** How a line is priced at a store, as the server judged it. */
-export type SavingsLineKind = 'same' | 'similar' | 'estimated' | 'none';
 
 /** One line at one store, worded. */
 export interface SavingsLine {
@@ -74,21 +72,6 @@ export interface ListSavings {
   stores: SavingsStore[];
 }
 
-// A kind this build doesn't know reads as no price, never as a blank.
-const kindOf = (kind: StoreLineMatch): SavingsLineKind => {
-  switch (kind) {
-    case StoreLineMatch.Same:
-      return 'same';
-    case StoreLineMatch.Similar:
-      return 'similar';
-    case StoreLineMatch.Estimated:
-      return 'estimated';
-    case StoreLineMatch.None:
-    default:
-      return 'none';
-  }
-};
-
 const onShelf = (kind: SavingsLineKind) =>
   kind === 'same' || kind === 'similar';
 
@@ -124,10 +107,10 @@ function toListSavings(
     named: NamedLine,
     isTarget: boolean,
   ): SavingsLine => {
-    const kind = kindOf(line.kind);
+    const kind = savingsLineKindOf(line.kind);
     const amount = kind === 'none' ? null : line.amount;
     const there = isTarget ? undefined : atTarget.get(line.line.id);
-    const thereKind = there ? kindOf(there.kind) : 'none';
+    const thereKind = there ? savingsLineKindOf(there.kind) : 'none';
     const thereAmount = thereKind === 'none' ? null : there?.amount ?? null;
     // Only shelf prices at both compare, as the server's saving counts them,
     // and only in one currency.
