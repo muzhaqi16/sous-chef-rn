@@ -107,7 +107,6 @@ describe('useCreateShoppingList', () => {
     expect(outcome).toEqual({
       status: 'created',
       shoppingList: expect.objectContaining({ id: minted, name: 'Weekly' }),
-      unsent: [],
       refusedLines: null,
     });
   });

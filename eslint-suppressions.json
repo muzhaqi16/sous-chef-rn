@@ -3327,11 +3327,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/hooks/useCreateShoppingList.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/useItemPurchaseHistory.ts": {
     "sous-chef/exposes-no-generated-type": {
       "count": 2

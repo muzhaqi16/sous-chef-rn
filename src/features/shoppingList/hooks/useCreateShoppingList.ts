@@ -8,7 +8,6 @@
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
 import type { NewShoppingList } from '#entities/shoppingList/domain/shoppingList';
-import type { LocalShoppingListItem } from '#entities/shoppingList/items';
 import { useAddShoppingRows } from '#features/shoppingList/hooks/useAddShoppingRows';
 import { createShoppingListWrite } from '#features/shoppingList/offline/localWrites';
 import {
@@ -17,24 +16,15 @@ import {
   newListWrite,
   type NewListWrite,
 } from '#features/shoppingList/offline/newLines';
-import type { BatchAddShoppingListItemInput } from '#graphql/generated/schemaTypes';
 import { useUser } from '#store/useAppStore';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 
-/** Lines built as the create sends them, each with the row it shows under the new list. */
-export interface StartingLines<TItem extends BatchAddShoppingListItemInput> {
-  items: readonly TItem[];
-  rowOf: (line: TItem, listId: string) => LocalShoppingListItem | null;
-}
-
 /** The created list: the server's when it answered, the local one when queued. */
-export type CreateShoppingListOutcome<TItem = never> =
+export type CreateShoppingListOutcome =
   | {
       status: 'created';
       shoppingList: { id: string; name: string };
-      /** Built lines past what one create carries, for the caller's batch adds. */
-      unsent: TItem[];
       /** Why lines past the first 50 were refused; the list stands without them. */
       refusedLines: string | null;
     }
@@ -74,7 +64,6 @@ export function useCreateShoppingList(fallbackErrorMessage: string) {
       return {
         status: 'created',
         shoppingList: created,
-        unsent: [],
         refusedLines: null,
       };
     }
@@ -83,33 +72,17 @@ export function useCreateShoppingList(fallbackErrorMessage: string) {
       return {
         status: 'created',
         shoppingList: { id, name },
-        unsent: [],
         refusedLines: null,
       };
     }
     return { status: 'failed', body: fallbackErrorMessage };
   };
 
-  const createShoppingList = async <
-    TItem extends BatchAddShoppingListItemInput = never,
-  >(
+  const createShoppingList = async (
     list: NewShoppingList,
-    lines: readonly NewListLine[] | StartingLines<TItem> = [],
-  ): Promise<CreateShoppingListOutcome<TItem>> => {
+    lines: readonly NewListLine[] = [],
+  ): Promise<CreateShoppingListOutcome> => {
     const id = generateEntityId();
-    if ('rowOf' in lines) {
-      const { items, rowOf } = lines;
-      const { carried, rest } = firstWrite(items);
-      const made = await send(
-        list.name,
-        id,
-        newListWrite(list, id, owner, {
-          items: carried,
-          rowOf: line => rowOf(line, id),
-        }),
-      );
-      return made.status === 'failed' ? made : { ...made, unsent: rest };
-    }
     const { carried, rest } = firstWrite(lines);
     const made = await send(
       list.name,
