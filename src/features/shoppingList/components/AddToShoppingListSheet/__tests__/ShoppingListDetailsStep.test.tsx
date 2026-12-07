@@ -6,59 +6,77 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import {
-  HELD_UNITS,
-  catalogSearches,
-} from '#/test-utils/fixtures/catalogSearches';
-import { writeUnitSystemSettings } from '#/test-utils/fixtures/userSettingsFixtures';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
-import { ErrorCode, UnitSystem } from '#graphql/generated/schemaTypes';
+import { ErrorCode, UnitType } from '#graphql/generated/schemaTypes';
 import { catalogTestIDs } from '#features/catalog/testIDs';
 import { AddItemToShoppingListDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
-import { SearchBrandsDocument } from '#operations/item/item.generated';
+import {
+  AutocompleteCategoriesDocument,
+  SearchBrandsDocument,
+} from '#operations/item/item.generated';
 import { SearchUnitsDocument } from '#operations/item/unit.generated';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { Sheet } from '#components/templates/Sheet';
 import { ShoppingListDetailsStep } from '../ShoppingListDetailsStep';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
 import { isRecord } from '#utils/isRecord';
-
-beforeEach(() => {
-  openReplicaForSeeds();
-});
-
-afterEach(() => {
-  dropReplicaForSeeds();
-});
-
-let log = operationLog();
 
 const NAME = shoppingListTestIDs.addSheetNameInput;
 const QUANTITY = shoppingListTestIDs.addSheetQuantityInput;
 const UNIT = shoppingListTestIDs.addSheetUnitPicker;
 
-/** An add the queue holds, as it reports one it took. */
+/** Litres and grams: the units the device holds, as a fresh preload left them. */
+const UNITS = [
+  { id: 'unit-l', name: 'liter', symbol: 'L', type: UnitType.Volume },
+  { id: 'unit-g', name: 'gram', symbol: 'g', type: UnitType.Weight },
+].map(unit => ({
+  ...unit,
+  localizedSymbolForms: { one: unit.symbol, other: unit.symbol },
+  localizedNameForms: { one: unit.name, other: `${unit.name}s` },
+}));
+
+/** What the pickers find: the units by what was typed, Horizon, and the Corner Shop. */
+const catalog = () =>
+  new EdgeServer()
+    .answersFrom(SearchUnitsDocument, variables => {
+      const query: unknown = variables.query;
+      return {
+        searchUnits: UNITS.filter(
+          unit => typeof query === 'string' && unit.name.startsWith(query),
+        ),
+      };
+    })
+    .answers(SearchBrandsDocument, {
+      brands: {
+        edges: [{ node: { id: 'brand-horizon', name: 'Horizon' } }],
+      },
+    })
+    .answers(SearchStoresDocument, {
+      stores: { edges: [{ node: { id: 'store-tj', name: 'Corner Shop' } }] },
+    })
+    .answers(AutocompleteCategoriesDocument, {
+      autocompleteCategories: { suggestions: [] },
+    });
+
+/** The queue takes an add: it answers with its payload null. */
 const addTaken = () =>
-  recordMock(AddItemToShoppingListDocument, {
-    data: { addItemsToShoppingList: null },
+  catalog().answers(AddItemToShoppingListDocument, {
+    addItemsToShoppingList: null,
   });
 
 interface Step {
-  answers?: ReturnType<typeof recordMock>[];
+  server?: EdgeServer;
+  /** Whether the person turned prices on; on unless stated. */
+  pricesOn?: boolean;
   prefilledItemName?: string;
   onClose?: () => void;
   onSuccess?: () => void;
@@ -66,15 +84,14 @@ interface Step {
 
 /** The step as the add sheet opens it, on list-1. */
 function renderStep({
-  answers = [],
+  server = catalog(),
+  pricesOn = true,
   prefilledItemName,
   onClose = jest.fn(),
   onSuccess = jest.fn(),
 }: Step = {}) {
-  const cache = makeCache();
-  writeUnitSystemSettings(UnitSystem.Metric, UnitSystem.Metric);
   // In its sheet, as the add sheet hosts it: the sheet asks before a close.
-  renderWithApollo(
+  renderOnDevice(
     <Sheet visible onDismiss={() => undefined} snapPoints={['90%']}>
       <ShoppingListDetailsStep
         shoppingListId="list-1"
@@ -84,22 +101,22 @@ function renderStep({
       />
     </Sheet>,
     {
-      cache,
-      links: [log.link],
-      operationMocks: [
-        ...answers.map(answer => answer.mock),
-        ...catalogSearches().map(answer => answer.mock),
+      seed: [
+        anAccount({ id: 'u1', readsIn: 'METRIC', pricesOn }),
+        aShoppingList({ id: 'list-1' }),
       ],
+      link: server.link,
     },
   );
+  return server;
 }
 
 /** The line an add sent. */
-function sentLine(add: ReturnType<typeof recordMock>) {
-  const [variables] = add.fired;
-  if (!variables) throw new Error('nothing was added');
-  const { items } = inputOf(variables);
-  const line: unknown = Array.isArray(items) ? items[0] : undefined;
+function sentLine(server: EdgeServer) {
+  const [variables] = server.requestsFor(AddItemToShoppingListDocument);
+  const input: unknown = variables?.input;
+  if (!isRecord(input)) throw new Error('nothing was added');
+  const line: unknown = Array.isArray(input.items) ? input.items[0] : undefined;
   if (!isRecord(line)) throw new Error('the add held no line');
   return line;
 }
@@ -114,32 +131,20 @@ const add = () =>
 async function pick(
   search: ReturnType<typeof screen.getByTestId>,
   text: string,
-  document: Parameters<typeof log.landed>[0],
+  server: EdgeServer,
+  document: Parameters<EdgeServer['answered']>[0],
   row: string,
   nth = 1,
 ) {
   fireEvent.changeText(search, text);
-  await log.requested(document, nth);
-  await log.landed(document, nth);
+  await server.requested(document, nth);
+  await server.answered(document, nth);
   fireEvent.press(screen.getAllByText(row).at(-1) ?? screen.getByText(row));
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  useStore.setState({
-    user: {
-      id: 'u1',
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    budgetAndPrices: true,
-    isOnline: true,
-    apiReachable: true,
-    cachedUnits: HELD_UNITS,
-    lastUnitsFetchedAt: Date.now(),
-  });
+  useStore.setState({ cachedUnits: UNITS, lastUnitsFetchedAt: Date.now() });
 });
 
 describe('the details step', () => {
@@ -156,19 +161,19 @@ describe('the details step', () => {
 
   it('adds a line with all it was given, and closes', async () => {
     const onSuccess = jest.fn();
-    const added = addTaken();
-    renderStep({ answers: [added], onSuccess });
+    const server = renderStep({ server: addTaken(), onSuccess });
 
     fireEvent.changeText(screen.getByTestId(NAME), 'Oat milk');
     fireEvent.changeText(screen.getByTestId(QUANTITY), '2');
     fireEvent.changeText(screen.getByTestId(UNIT), 'li');
-    await log.requested(SearchUnitsDocument);
-    await log.landed(SearchUnitsDocument);
+    await server.requested(SearchUnitsDocument);
+    await server.answered(SearchUnitsDocument);
     // The weight unit's picker lists the same search: the unit's own first row.
     fireEvent.press(screen.getByTestId(catalogTestIDs.suggestion(UNIT, 0)));
     await pick(
       screen.getByPlaceholderText(t('shoppingListScreens.brandPlaceholder')),
       'Hor',
+      server,
       SearchBrandsDocument,
       'Horizon',
     );
@@ -177,12 +182,13 @@ describe('the details step', () => {
       t('labels.pcsKgEtc'),
     );
     if (!weightUnitSearch) throw new Error('no weight unit search');
-    await pick(weightUnitSearch, 'gr', SearchUnitsDocument, 'gram', 2);
+    await pick(weightUnitSearch, 'gr', server, SearchUnitsDocument, 'gram', 2);
     fireEvent.changeText(screen.getByPlaceholderText('e.g., 4.99'), '3.50');
     fireEvent.press(screen.getByText(t('shoppingListScreens.priorityHigh')));
     await pick(
       screen.getByPlaceholderText(t('shoppingListScreens.storePlaceholder')),
       'Cor',
+      server,
       SearchStoresDocument,
       'Corner Shop',
     );
@@ -195,9 +201,9 @@ describe('the details step', () => {
       'Dairy',
     );
     await add();
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(sentLine(added)).toMatchObject({
+    expect(sentLine(server)).toMatchObject({
       item: { inline: { name: 'Oat milk' } },
       quantity: '2',
       unit: { id: 'unit-l' },
@@ -213,23 +219,27 @@ describe('the details step', () => {
   });
 
   it('sends a brand typed rather than picked by its name', async () => {
-    const added = addTaken();
-    renderStep({ answers: [added], prefilledItemName: 'Oats' });
+    const server = renderStep({
+      server: addTaken(),
+      prefilledItemName: 'Oats',
+    });
 
     fireEvent.changeText(
       screen.getByPlaceholderText(t('shoppingListScreens.brandPlaceholder')),
       ' Quaker ',
     );
     await add();
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(sentLine(added)).toMatchObject({ brand: { name: 'Quaker' } });
+    expect(sentLine(server)).toMatchObject({ brand: { name: 'Quaker' } });
   });
 
   // The switch is the account's, so another device can turn it off mid-form.
   it('asks for no price, and sends none typed, once prices are off', async () => {
-    const added = addTaken();
-    renderStep({ answers: [added], prefilledItemName: 'Bananas' });
+    const server = renderStep({
+      server: addTaken(),
+      prefilledItemName: 'Bananas',
+    });
     fireEvent.changeText(screen.getByPlaceholderText('e.g., 4.99'), '3.50');
 
     await act(async () => {
@@ -240,31 +250,27 @@ describe('the details step', () => {
       screen.queryByText(t('shoppingListScreens.estimatedPrice')),
     ).not.toBeOnTheScreen();
     await add();
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
-    expect(sentLine(added)).not.toHaveProperty('pricing');
+    expect(sentLine(server)).not.toHaveProperty('pricing');
   });
 
   it('stays open with what was typed when the add is refused', async () => {
     const onSuccess = jest.fn();
-    renderStep({
-      answers: [
-        recordMock(AddItemToShoppingListDocument, {
-          data: {
-            addItemsToShoppingList: {
-              __typename: 'ForbiddenError',
-              code: ErrorCode.Forbidden,
-              message: 'No',
-            },
-          },
-        }),
-      ],
+    const server = renderStep({
+      server: catalog().answers(AddItemToShoppingListDocument, {
+        addItemsToShoppingList: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'No',
+        },
+      }),
       onSuccess,
       prefilledItemName: 'Bananas',
     });
 
     await add();
-    await log.landed(AddItemToShoppingListDocument);
+    await server.answered(AddItemToShoppingListDocument);
 
     expect(onSuccess).not.toHaveBeenCalled();
     expect(screen.getByTestId(NAME).props.value).toBe('Bananas');
@@ -272,9 +278,16 @@ describe('the details step', () => {
 });
 
 describe('the return key', () => {
-  // The spy's `this` says which input took focus.
-  const input = (props: Record<string, string>) =>
-    expect.objectContaining({ props: expect.objectContaining(props) });
+  /**
+   * The input a focus call was made on (the spy's `this`), by what tells the
+   * inputs apart: a failed match prints these, never the whole input.
+   */
+  const fieldOf = (input: unknown) => {
+    const props: unknown = isRecord(input) ? input.props : undefined;
+    return isRecord(props)
+      ? { testID: props.testID, placeholder: props.placeholder }
+      : null;
+  };
 
   /** Presses return on `field`, resolved once another input takes focus. */
   const pressReturn = (field: ReturnType<typeof screen.getByTestId>) => {
@@ -287,44 +300,44 @@ describe('the return key', () => {
       () => 'nothing took focus',
     );
     fireEvent(field, 'submitEditing');
-    return focused.then(() => focus.mock.contexts.at(-1));
+    return focused.then(() => fieldOf(focus.mock.contexts.at(-1)));
   };
 
   it('moves through the typed fields in order', async () => {
     renderStep();
 
-    await expect(pressReturn(screen.getByTestId(NAME))).resolves.toEqual(
-      input({ testID: QUANTITY }),
-    );
-    await expect(pressReturn(screen.getByTestId(QUANTITY))).resolves.toEqual(
-      input({ placeholder: 'e.g., 500' }),
-    );
+    await expect(pressReturn(screen.getByTestId(NAME))).resolves.toMatchObject({
+      testID: QUANTITY,
+    });
+    await expect(
+      pressReturn(screen.getByTestId(QUANTITY)),
+    ).resolves.toMatchObject({ placeholder: 'e.g., 500' });
     await expect(
       pressReturn(screen.getByPlaceholderText('e.g., 500')),
-    ).resolves.toEqual(input({ placeholder: 'e.g., 4.99' }));
+    ).resolves.toMatchObject({ placeholder: 'e.g., 4.99' });
     await expect(
       pressReturn(screen.getByPlaceholderText('e.g., 4.99')),
-    ).resolves.toEqual(input({ placeholder: 'Any special notes...' }));
+    ).resolves.toMatchObject({ placeholder: 'Any special notes...' });
   });
 
   it('skips the price on the way to Notes with prices turned off', async () => {
-    useStore.setState({ budgetAndPrices: false });
-    renderStep();
+    renderStep({ pricesOn: false });
 
     await expect(
       pressReturn(screen.getByPlaceholderText('e.g., 500')),
-    ).resolves.toEqual(input({ placeholder: 'Any special notes...' }));
+    ).resolves.toMatchObject({ placeholder: 'Any special notes...' });
   });
 
   it('focuses the name when an add fails on it', async () => {
     const focus = jest.spyOn(TextInput.prototype, 'focus');
-    const added = addTaken();
-    renderStep({ answers: [added] });
+    const server = renderStep({ server: addTaken() });
 
     await add();
 
-    expect(added.fired).toEqual([]);
-    expect(focus.mock.contexts).toContainEqual(input({ testID: NAME }));
+    expect(server.requestsFor(AddItemToShoppingListDocument)).toEqual([]);
+    expect(focus.mock.contexts.map(fieldOf)).toContainEqual(
+      expect.objectContaining({ testID: NAME }),
+    );
   });
 });
 
