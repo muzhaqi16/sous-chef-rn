@@ -17,7 +17,7 @@ import {
   type NewListWrite,
 } from '#features/shoppingList/offline/newLines';
 import { useUser } from '#store/useAppStore';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 
 /** The created list: the server's when it answered, the local one when queued. */

@@ -24,7 +24,7 @@ import { useToday } from '#hooks/app/useToday';
 import { useTranslation } from '#i18n';
 import { heldReplica } from '#replica/heldReplica';
 import { useRows } from '#replica/useRow';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import {
   leaveStockCheck,

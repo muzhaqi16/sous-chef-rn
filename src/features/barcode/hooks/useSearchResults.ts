@@ -18,7 +18,7 @@ import { UpcFormat } from '#graphql/generated/schemaTypes';
 import { useBottomSheetState } from '#features/barcode/store/barcodeScannerStore';
 import type { ScannedItem } from '#features/barcode/domain/scannedItem';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useImageUpload } from '#hooks/data/useImageUpload';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';

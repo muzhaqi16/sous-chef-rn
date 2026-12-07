@@ -12,7 +12,7 @@ import {
   refusalEnvelopeOf,
   RESOURCE_ACCESS_LOST_CODES,
 } from '#utils/errors/graphqlErrors';
-import { getRateLimitDetails } from '#utils/errors/rateLimit';
+import { getRateLimitDetails } from '#apollo/utils/rateLimit';
 import { isVersionConflictCode } from '#utils/errors/versionConflict';
 
 // Widened to `string`: a code is read off an untyped channel.

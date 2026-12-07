@@ -12,7 +12,7 @@ import { homeLink } from '#features/home/domain/shareLink';
 import type { HomeListing } from '#entities/home/domain/home';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import type { MembershipRole } from '#entities/home/domain/home';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { createAddToParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
 import { t } from '#i18n';

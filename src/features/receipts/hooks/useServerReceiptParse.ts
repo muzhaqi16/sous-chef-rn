@@ -7,7 +7,7 @@ import {
 } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { getDeviceLocale } from '#utils/deviceLocale';
 import { backoffDelay } from '#utils/backoff';

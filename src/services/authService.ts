@@ -15,8 +15,8 @@ import { toastService } from '#services/toastService';
 import { useStore } from '#store';
 import { holdsSessionTokens } from '#store/slices/authSlice';
 import { logger } from '#utils/environment';
-import { appliedPayload } from '#utils/errors/mutationPayload';
-import { getRateLimitDetails } from '#utils/errors/rateLimit';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
+import { getRateLimitDetails } from '#apollo/utils/rateLimit';
 import {
   isDeadCredentialCode,
   isStaleSignInTokenCode,

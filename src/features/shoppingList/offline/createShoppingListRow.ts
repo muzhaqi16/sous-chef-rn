@@ -14,7 +14,7 @@ import type { LocalWriteSend } from '#apollo/pendingWrites/pendingWrites';
 import { sendLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import type { LocalWriteBinding } from '#apollo/pendingWrites/types';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { isRecord } from '#utils/isRecord';
 import { itemIdOf, type SentItemRef } from '#utils/refInput';

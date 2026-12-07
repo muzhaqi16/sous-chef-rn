@@ -11,7 +11,7 @@ import {
   settleMutation,
   type SettledFailure,
 } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import {
   buildSuggestibleItemChanges,

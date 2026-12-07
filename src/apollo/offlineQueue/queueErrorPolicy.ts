@@ -12,12 +12,12 @@ import { isAuthRefusalCode } from '#apollo/utils/authErrorCodes';
 import { isNetworkError } from '#utils/isNetworkError';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { isVersionConflictCode } from '#utils/errors/versionConflict';
-import { rateLimitWaitMs } from '#utils/errors/rateLimit';
+import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
 import { asDisposition, refusalEnvelopeOf } from '#utils/errors/graphqlErrors';
 import {
   isErrorTypename,
   type MutationErrorTypename,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import { backoffDelay } from '#utils/backoff';
 import type { QueueError } from './types';

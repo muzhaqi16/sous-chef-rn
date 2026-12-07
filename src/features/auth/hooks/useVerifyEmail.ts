@@ -5,7 +5,7 @@ import {
 } from '#operations/auth/auth.generated';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { useUserId } from '#store/useAppStore';
 import { rereadAccountRow } from '#entities/user/accountRow';

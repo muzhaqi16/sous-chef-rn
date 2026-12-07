@@ -3,7 +3,7 @@ import { useStore } from '#store';
 import { isApiUnavailable } from '#store/slices/networkSlice';
 import { errorService } from '#services/errorService';
 import { isDeadCursorError } from '#utils/errors/graphqlErrors';
-import { isRateLimitError } from '#utils/errors/rateLimit';
+import { isRateLimitError } from '#apollo/utils/rateLimit';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { catalogIngredientNames } from '#domain/catalogRecipes';
 import {

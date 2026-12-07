@@ -50,7 +50,7 @@ import type {
 } from '#features/recipes/offline/localWrites';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { generateEntityId } from '#utils/generateEntityId';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { logger } from '#utils/environment';
 import { errorService } from '#services/errorService';
 import { markRecipeAsCookedWrite } from '#features/recipes/offline/localWrites';

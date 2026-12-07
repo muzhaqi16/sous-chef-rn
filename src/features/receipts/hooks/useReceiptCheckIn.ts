@@ -2,7 +2,7 @@ import { useApolloClient } from '@apollo/client/react';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { todayKey } from '#utils/dateUtils';
 import { errorService } from '#services/errorService';
 import { toastService } from '#services/toastService';

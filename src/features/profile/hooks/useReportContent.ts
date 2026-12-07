@@ -2,7 +2,7 @@ import { useMutation } from '@apollo/client/react';
 import { CreateOutcome } from '#graphql/generated/schemaTypes';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { isOfflineRejectedError } from '#apollo/offlineQueue/OfflineRejectedError';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { isNetworkError } from '#utils/isNetworkError';
 import { useTranslation } from '#i18n';
 import type { Report } from '#features/profile/domain/report';

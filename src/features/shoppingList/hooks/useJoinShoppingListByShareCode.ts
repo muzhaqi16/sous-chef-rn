@@ -1,7 +1,7 @@
 import { useMutation } from '@apollo/client/react';
 import { JoinShoppingListByShareCodeDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { readInShoppingList } from '#entities/shoppingList/shoppingListData';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';

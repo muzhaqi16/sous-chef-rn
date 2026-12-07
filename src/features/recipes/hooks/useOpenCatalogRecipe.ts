@@ -6,7 +6,7 @@ import {
   TopLevelErrorCode,
 } from '#graphql/generated/schemaTypes';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload, isAlreadyGone } from '#utils/errors/mutationPayload';
+import { appliedPayload, isAlreadyGone } from '#apollo/utils/mutationPayload';
 import { RECIPE_INGREDIENTS_PAGE_SIZE } from '#domain/recipeIngredientsPaging';
 import { recordOpenedCatalogRecipe } from '#features/recipes/store/openedCatalogRecipes';
 

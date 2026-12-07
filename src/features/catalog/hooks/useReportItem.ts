@@ -3,7 +3,7 @@ import { useMutation } from '@apollo/client/react';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { toastService } from '#services/toastService';
 import { settleMutation } from '#apollo/utils/settleMutation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { presentFailure } from '#utils/errors/presentFailure';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 

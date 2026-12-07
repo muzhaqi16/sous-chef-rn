@@ -14,7 +14,7 @@ import {
   extractMutationPayload,
   firstIssuePath,
   isErrorTypename,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
 import {
   getVersionConflictMessage,
   isVersionConflictCode,
@@ -25,7 +25,7 @@ import {
   asDisposition,
   getTopLevelGraphQLError,
 } from '#utils/errors/graphqlErrors';
-import { getRateLimitMessage, isRateLimitError } from '#utils/errors/rateLimit';
+import { getRateLimitMessage, isRateLimitError } from '#apollo/utils/rateLimit';
 import { Telemetry } from '#services/telemetry';
 import { operationNameOf } from './documentOperation';
 import { refusalOf, refusalOfMember } from './refusal';

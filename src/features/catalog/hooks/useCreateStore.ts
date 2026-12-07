@@ -1,5 +1,5 @@
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation } from '#i18n';
 import type { NewStore } from '#entities/store/domain/store';

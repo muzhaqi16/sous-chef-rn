@@ -7,7 +7,7 @@ import type { RowFields } from '#apollo/pendingWrites/conflictRead';
 import { inputIdOf } from '#apollo/pendingWrites/inputId';
 import { deleteRow } from '#apollo/pendingWrites/rowRemovals';
 import type { ConflictRead } from '#apollo/pendingWrites/types';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import type { LocalStorageLocation } from '#entities/storageLocation/storageLocations';
 import type { StoreChoice } from '#domain/stores';

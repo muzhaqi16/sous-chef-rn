@@ -235,7 +235,7 @@ callers pass it per call.
 catches it. `settleMutation` / `settledStatus(result) → 'applied' | 'queued' | 'failed'`
 (`apollo/utils/settleMutation.ts`) centralizes that decision: a queued write is no failure, a refusal
 member is one. It takes the result (and `removal`, under which "not found" means applied). The payload
-field and the success member are derived structurally via `utils/errors/mutationPayload.ts`, shared with
+field and the success member are derived structurally via `apollo/utils/mutationPayload.ts`, shared with
 `classifyReplayResult` (§ replay), so the foreground and replay paths apply one rule. What stays
 per-site — input construction and success UX (navigate / close / toast / restock) — is irreducibly
 site-specific.

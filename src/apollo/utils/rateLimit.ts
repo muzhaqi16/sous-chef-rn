@@ -1,6 +1,6 @@
 import { TopLevelErrorCode } from '#graphql/generated/schemaTypes';
 import { t } from '#i18n';
-import { refusalEnvelopeOf } from './graphqlErrors';
+import { refusalEnvelopeOf } from '#utils/errors/graphqlErrors';
 
 // The only two budgets the API refuses with; exact codes, never a `RATE_` prefix.
 const RATE_LIMIT_CODES: string[] = [

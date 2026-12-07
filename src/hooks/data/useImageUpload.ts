@@ -23,14 +23,14 @@ import {
 } from '#utils/imageValidation';
 import { useStore } from '#store';
 import { isApiUnavailable } from '#store/slices/networkSlice';
-import { isRateLimitError, getRateLimitMessage } from '#utils/errors/rateLimit';
+import { isRateLimitError, getRateLimitMessage } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
 import { TimeoutError } from '#utils/errors/timeoutError';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import {
   appliedPayload,
   validationFieldName,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
 import type { Translate } from '#i18n/types';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import type { ImageFile } from '#types/media';

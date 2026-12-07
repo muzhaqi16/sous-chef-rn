@@ -3,7 +3,7 @@ import type { ReplayReconcilerTable } from '#apollo/offlineQueue/types';
 import {
   extractMutationPayload,
   firstIssuePath,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 import {
   useReceiptDraftStore,

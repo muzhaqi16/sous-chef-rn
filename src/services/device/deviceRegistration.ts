@@ -28,7 +28,7 @@ import { rereadAccountRow } from '#entities/user/accountRow';
 import { useStore } from '#store';
 import { holdsSessionTokens } from '#store/slices/authSlice';
 import { backoffDelay, sleep } from '#utils/backoff';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 
 // Fire-and-forget: a failure never blocks a sign-in. A session end leaves the
 // push token: the server pushes only to a live session bound to the device, so

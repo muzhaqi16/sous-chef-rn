@@ -25,7 +25,7 @@ import {
 import {
   appliedPayload,
   extractMutationPayload,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { useTranslation } from '#i18n';
 import { ErrorCode } from '#graphql/generated/schemaTypes';

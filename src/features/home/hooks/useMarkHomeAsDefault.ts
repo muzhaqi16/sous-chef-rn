@@ -7,7 +7,7 @@
 import { MarkHomeAsDefaultDocument } from '#operations/home/userSettings.generated';
 import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { operationNameOf } from '#apollo/utils/documentOperation';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { errorService } from '#services/errorService';
 import { useTranslation } from '#i18n';
 import type { MarkDefaultHomeInputs } from '#features/home/offline/localWrites';

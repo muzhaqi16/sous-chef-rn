@@ -44,7 +44,7 @@ import type {
 } from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldRow } from '#replica/useRow';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { presentFailure } from '#utils/errors/presentFailure';
 import { statedAmount } from '#utils/formatQuantity';
 import { parseFractionalInput } from '#utils/fractionUtils';

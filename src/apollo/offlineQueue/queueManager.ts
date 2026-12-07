@@ -58,7 +58,7 @@ import {
 import {
   extractMutationPayload,
   isErrorTypename,
-} from '#utils/errors/mutationPayload';
+} from '#apollo/utils/mutationPayload';
 import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { logger } from '#utils/environment';
 import { TimeoutError } from '#utils/errors/timeoutError';

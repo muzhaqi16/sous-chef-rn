@@ -6,7 +6,7 @@ import { Telemetry } from '#services/telemetry';
 import { emitTutorialEvent } from '#domain/tutorialEvents';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { askForReviewAfterSuccess } from '#domain/reviewPrompt';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { useTranslation } from '#i18n';
 import { generateEntityId } from '#utils/generateEntityId';
 import { todayKey } from '#utils/dateUtils';

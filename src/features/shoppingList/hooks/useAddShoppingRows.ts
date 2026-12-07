@@ -11,7 +11,7 @@ import type {
 } from '#entities/shoppingList/domain/lineAdd';
 import type { NewListLine } from '#entities/shoppingList/domain/listLine';
 import type { AddItemToShoppingListMutation } from '#features/shoppingList/graphql/shoppingList.generated';
-import { appliedPayload } from '#utils/errors/mutationPayload';
+import { appliedPayload } from '#apollo/utils/mutationPayload';
 import {
   addItemsInSlices,
   createShoppingListRow,

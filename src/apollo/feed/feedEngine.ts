@@ -12,7 +12,7 @@ import { getDeviceId } from '#services/auth/deviceId';
 import { Telemetry } from '#services/telemetry';
 import { registerSessionTeardown } from '#store/sessionTeardown';
 import { backoffDelay } from '#utils/backoff';
-import { rateLimitWaitMs } from '#utils/errors/rateLimit';
+import { rateLimitWaitMs } from '#apollo/utils/rateLimit';
 import { logger } from '#utils/environment';
 import { markSinceStart } from '#utils/measureMarks';
 import { useStore } from '#store';

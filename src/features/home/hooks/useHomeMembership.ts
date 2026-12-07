@@ -17,7 +17,7 @@ import {
   settleMutation,
   type SettleStatus,
 } from '#apollo/utils/settleMutation';
-import { appliedPayload, isAlreadyGone } from '#utils/errors/mutationPayload';
+import { appliedPayload, isAlreadyGone } from '#apollo/utils/mutationPayload';
 import { useCrudOperations } from '#features/home/hooks/useCrudOperations';
 import { useMarkHomeAsDefault } from './useMarkHomeAsDefault';
 import { forgetHome } from '../offline/forgetHome';

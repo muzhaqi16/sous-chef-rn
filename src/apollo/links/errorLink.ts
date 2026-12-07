@@ -12,7 +12,7 @@ import {
   isRefreshableAuthCode,
   isDeadRefreshTokenCode,
 } from '#apollo/utils/authErrorCodes';
-import { isRateLimitError, getRateLimitMessage } from '#utils/errors/rateLimit';
+import { isRateLimitError, getRateLimitMessage } from '#apollo/utils/rateLimit';
 import { clientVersion } from '../clientIdentity';
 import { LogoutCleanup } from '../logoutCleanup';
 import { isOfflineRejectedError } from '../offlineQueue/OfflineRejectedError';

@@ -1,5 +1,5 @@
 import type { ReplayReconciler } from '#apollo/offlineQueue/types';
-import { extractMutationPayload } from '#utils/errors/mutationPayload';
+import { extractMutationPayload } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 
 /** The stack a write landed on: the payload's own, else its ledger row's. */

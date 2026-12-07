@@ -15,7 +15,7 @@ import {
 } from '#entities/mealPlan/mealTemplateRows.generated';
 import type { RowStore } from '#replica/rowStore';
 import type { RowKey } from '#replica/rowWrites';
-import { extractMutationPayload } from '#utils/errors/mutationPayload';
+import { extractMutationPayload } from '#apollo/utils/mutationPayload';
 import { isRecord } from '#utils/isRecord';
 
 /**
