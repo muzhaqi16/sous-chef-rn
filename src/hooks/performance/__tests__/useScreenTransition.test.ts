@@ -99,6 +99,10 @@ describe('useScreenTransition', () => {
       );
       expect(call).toBeDefined();
       expect(call![2]).toEqual({ screen: 'SlowScreen' });
+      expect(mockRecordScreenTransition).toHaveBeenCalledWith(
+        'SlowScreen',
+        600,
+      );
     } finally {
       jest.useRealTimers();
       (performance.measure as jest.Mock).mockReset();

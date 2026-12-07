@@ -3,7 +3,11 @@ import {
   trigger as triggerHaptic,
   HapticFeedbackTypes,
 } from 'react-native-haptic-feedback';
-import { useStore } from '#store';
+import {
+  isHapticFeedbackOn,
+  setHapticFeedbackOn,
+  watchHapticFeedback,
+} from '#store/preferenceAccessors';
 import { logger } from '#utils/environment';
 
 /**
@@ -46,18 +50,15 @@ class HapticFeedbackService {
   /** Caches the preference and subscribes to changes; idempotent. */
   initialize(): void {
     if (this.initialized) return;
-    this.enabledPreference = useStore.getState().hapticFeedbackEnabled;
+    this.enabledPreference = isHapticFeedbackOn();
     this.initialized = true;
-    this.unsubscribe = useStore.subscribe(
-      state => state.hapticFeedbackEnabled,
-      enabled => {
-        this.enabledPreference = enabled;
-      },
-    );
+    this.unsubscribe = watchHapticFeedback(enabled => {
+      this.enabledPreference = enabled;
+    });
   }
 
   setEnabled(enabled: boolean): void {
-    useStore.getState().setHapticFeedbackEnabled(enabled);
+    setHapticFeedbackOn(enabled);
   }
 
   isEnabled(): boolean {

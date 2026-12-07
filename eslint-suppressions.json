@@ -1000,36 +1000,6 @@
       "count": 4
     }
   },
-  "src/services/auth/refreshTokenRevocation.ts": {
-    "sous-chef/store-access": {
-      "count": 4
-    }
-  },
-  "src/services/authService.ts": {
-    "sous-chef/store-access": {
-      "count": 14
-    }
-  },
-  "src/services/biometric/credentials.ts": {
-    "sous-chef/store-access": {
-      "count": 3
-    }
-  },
-  "src/services/biometric/deviceCredential.ts": {
-    "sous-chef/store-access": {
-      "count": 10
-    }
-  },
-  "src/services/haptic/HapticService.ts": {
-    "sous-chef/store-access": {
-      "count": 4
-    }
-  },
-  "src/services/push/nativePushMessaging.ts": {
-    "sous-chef/store-access": {
-      "count": 1
-    }
-  },
   "src/services/push/pushNotificationRouting.ts": {
     "sous-chef/store-access": {
       "count": 2

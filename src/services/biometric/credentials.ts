@@ -1,4 +1,4 @@
-import { useStore } from '#store';
+import { recordStoredCredentials } from '#store/biometricAccessors';
 import { logger } from '#utils/environment';
 import {
   loadCredentials,
@@ -74,7 +74,7 @@ export async function storeCredentials(
     await saveCredentials(email, credential);
     // Startup wrote `false` if nothing was enrolled, and the login screen hides
     // the button on it until something writes it back.
-    useStore.getState().setHasStoredCredentials(true);
+    recordStoredCredentials(true);
     return true;
   } catch (error) {
     logger.error('Error storing credentials:', error);
@@ -103,7 +103,6 @@ export async function loadStoredCredentials(
   email?: string,
 ): Promise<StoredSignInRead> {
   if (!email) return { status: 'unavailable' };
-  const store = useStore.getState();
 
   try {
     const read = await loadCredentials(email);
@@ -121,7 +120,7 @@ export async function loadStoredCredentials(
       read.status === 'unavailable' &&
       !(await checkStoredCredentials(email))
     ) {
-      store.setHasStoredCredentials(false);
+      recordStoredCredentials(false);
     }
     return read;
   } catch (error) {

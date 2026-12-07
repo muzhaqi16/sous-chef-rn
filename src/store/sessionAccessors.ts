@@ -1,8 +1,10 @@
 import { useStore, type RootState } from './index';
 import {
+  type AuthUserInput,
   holdsSessionTokens as holdsSessionTokensIn,
   isSignedIn,
   type TokenPairWrite,
+  type User,
 } from './slices/authSlice';
 
 // The session OUTSIDE React, by name. Read while rendering, one never
@@ -43,3 +45,28 @@ export const endSession = (
 export const tokenRefreshFailed = (
   reason: 'auth_rejected' | 'network' | 'unknown',
 ): Promise<void> => useStore.getState().tokenRefreshFailed(reason);
+
+/** The signed-in account as the device holds it; null when no one is signed in. */
+export const signedInUser = (): User | null => useStore.getState().user;
+
+/** Starts a session; false when a session end still runs, and nothing is kept. */
+export const startSession = (
+  user: AuthUserInput,
+  accessToken: string,
+  refreshToken: string,
+): boolean => useStore.getState().setAuth(user, accessToken, refreshToken);
+
+/** Updates the signed-in account the device holds; no write reaches the server. */
+export const updateSignedInUser = (updates: Partial<User>): void => {
+  useStore.getState().updateUser(updates);
+};
+
+/** Drops what a refused sign-in left, without ending a session. */
+export const discardSignIn = (): void => {
+  useStore.getState().clearAuth();
+};
+
+/** A sign-in or sign-up is waiting on the server. */
+export const setSigningIn = (pending: boolean): void => {
+  useStore.getState().setAuthIsLoading(pending);
+};

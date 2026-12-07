@@ -12,8 +12,27 @@ import { queueStore } from '#apollo/offlineQueue/queueStore';
 import { reconnectWebSocket } from '#apollo/links/wsLink';
 import { errorService, isTransportFailure } from '#services/errorService';
 import { toastService } from '#services/toastService';
-import { useStore } from '#store';
-import { holdsSessionTokens } from '#store/slices/authSlice';
+import {
+  accountNavigationState,
+  enterAppStage,
+  holdPostSignInCredentials,
+  recordAccountNavigationState,
+  selectHomeAndPantry,
+} from '#store/navigationAccessors';
+import {
+  preferredCurrency,
+  setPreferredCurrency,
+} from '#store/preferenceAccessors';
+import {
+  discardSignIn,
+  endSession,
+  holdsSessionTokens,
+  setSigningIn,
+  signedInUser,
+  startSession,
+  storeSessionTokens,
+  updateSignedInUser,
+} from '#store/sessionAccessors';
 import { logger } from '#utils/environment';
 import { appliedPayload } from '#apollo/utils/mutationPayload';
 import { getRateLimitDetails } from '#apollo/utils/rateLimit';
@@ -70,7 +89,7 @@ import {
 // in (`useDefaultHome`).
 function bootstrapUserStore(user: LoginUserFragment): void {
   if (user.defaultHomeId) {
-    useStore.getState().setHomeAndPantry(user.defaultHomeId, null);
+    selectHomeAndPantry(user.defaultHomeId, null);
   }
 }
 
@@ -82,8 +101,7 @@ function bootstrapUserStore(user: LoginUserFragment): void {
 async function applyRegionCurrencyDefault(
   user: LoginUserFragment,
 ): Promise<void> {
-  const store = useStore.getState();
-  const navState = store.getUserNavigationState(user.id);
+  const navState = accountNavigationState(user.id);
   if (navState?.currencyDefaultApplied) return;
 
   // An account that HAS settings states a currency — its holder's, or this
@@ -94,10 +112,10 @@ async function applyRegionCurrencyDefault(
   const inferred = deviceRegionCurrency();
   if (!inferred) return;
 
-  const previous = store.preferredCurrency;
+  const previous = preferredCurrency();
   // Ahead of the round trip so the money on screen is denominated at once;
   // reverted below if the server refuses.
-  store.setPreferredCurrency(inferred);
+  setPreferredCurrency(inferred);
 
   // Sent raw, never queued: a queued write would leave the money on screen in a
   // currency the account does not hold until some later replay. Its answer
@@ -117,13 +135,13 @@ async function applyRegionCurrencyDefault(
       ? landRawAccountRow(payload.userSettings.user)
       : null;
   if (landed) {
-    store.setUserNavigationState(user.id, { currencyDefaultApplied: true });
+    recordAccountNavigationState(user.id, { currencyDefaultApplied: true });
     // The persisted record follows, or the next launch restores the old one.
-    useStore.getState().updateUser({ preferredCurrency: inferred });
+    updateSignedInUser({ preferredCurrency: inferred });
     return;
   }
 
-  useStore.getState().setPreferredCurrency(previous);
+  setPreferredCurrency(previous);
   logger.warn('Could not apply the region currency default:', error ?? payload);
 }
 
@@ -176,12 +194,12 @@ function handleAuthError(error: unknown, operation = 'Authentication'): void {
     // same codes: this is a refused attempt to START a session, so a full reset
     // would drop selected-entity ids (breaking verification resume) for nothing.
     if (isAuthError && isStaleSignInTokenCode(code)) {
-      useStore.getState().clearAuth();
+      discardSignIn();
     }
   } catch {
     toastService.error(t('errors.codes.genericRetry'));
   }
-  useStore.getState().setAuthIsLoading(false);
+  setSigningIn(false);
 }
 
 // A refusal member of LoginResult resolves 200 with no transport error, so it
@@ -200,7 +218,7 @@ function handleRejectedAuthPayload(
       t('errors.codes.genericRetry'),
     ),
   );
-  useStore.getState().setAuthIsLoading(false);
+  setSigningIn(false);
 }
 
 /** False when the sign-in was discarded: a session end was still running. */
@@ -210,7 +228,6 @@ async function handleLogin(
   showRememberPrompt = false,
 ): Promise<boolean> {
   const { user, account, accessToken, refreshToken } = loginResponse;
-  const store = useStore.getState();
   const previousUserId = queueStore.getCurrentUserId();
 
   // The gate resolves BEFORE auth state changes: RootNavigator routes from
@@ -226,7 +243,7 @@ async function handleLogin(
     );
   }
 
-  if (!store.setAuth(user, accessToken, refreshToken)) return false;
+  if (!startSession(user, accessToken, refreshToken)) return false;
   if (account) landAccountAnswer(account);
   queueManager.onUserChange(user.id, previousUserId);
   bootstrapUserStore(user);
@@ -240,12 +257,12 @@ async function handleLogin(
   if (!user.emailVerified) {
     // A previous session's "skip for now" doesn't carry into a fresh login;
     // clearing it also keeps resolveNavTarget from routing past this screen.
-    store.setUserNavigationState(user.id, { verificationSkipped: false });
-    store.setNavigationState('verification');
+    recordAccountNavigationState(user.id, { verificationSkipped: false });
+    enterAppStage('verification');
     return true;
   }
   if (!user.onBoarded) {
-    store.setNavigationState('onboarding');
+    enterAppStage('onboarding');
     return true;
   }
 
@@ -253,8 +270,8 @@ async function handleLogin(
   // screen (the `biometric_setup` nav state) instead of straight to main_app,
   // so it renders as its own step, not a modal over PantryMain.
   if (gate === 'biometricSetup' && loginCredentials) {
-    store.setPostLoginCredentials(loginCredentials);
-    store.setNavigationState('biometric_setup');
+    holdPostSignInCredentials(loginCredentials);
+    enterAppStage('biometric_setup');
     return true;
   }
 
@@ -262,11 +279,11 @@ async function handleLogin(
   // main_app on an answer; RootNavigator's postLoginCredentials guard keeps
   // the user-change effect from forcing it meanwhile.
   if (gate === 'rememberMe' && loginCredentials) {
-    store.setPostLoginCredentials(loginCredentials);
+    holdPostSignInCredentials(loginCredentials);
     return true;
   }
 
-  store.setNavigationState('main_app');
+  enterAppStage('main_app');
   return true;
 }
 
@@ -288,8 +305,7 @@ async function login(
 ): Promise<boolean> {
   const showRememberPrompt = options?.showRememberPrompt ?? true;
   const quiet = options?.quiet ?? false;
-  const store = useStore.getState();
-  store.setAuthIsLoading(true);
+  setSigningIn(true);
 
   const reportError = (error: unknown) => {
     if (quiet) logger.warn('Login failed', error);
@@ -319,7 +335,7 @@ async function login(
         // nothing said.
         logger.error('Login succeeded but the LoginUser read was incomplete');
         if (!quiet) toastService.error(t('errors.codes.genericRetry'));
-        store.setAuthIsLoading(false);
+        setSigningIn(false);
         return false;
       }
 
@@ -333,7 +349,7 @@ async function login(
       );
       if (!signedIn && !quiet)
         toastService.error(t('errors.codes.genericRetry'));
-      store.setAuthIsLoading(false);
+      setSigningIn(false);
       return signedIn;
     }
 
@@ -342,7 +358,7 @@ async function login(
       const shownByCaller = options?.onRefusal?.(refusal.code) ?? false;
       if (quiet || shownByCaller) {
         logger.warn(`Login rejected by the server: ${refusal.code}`);
-        store.setAuthIsLoading(false);
+        setSigningIn(false);
       } else {
         handleRejectedAuthPayload(refusal, operationNameOf(LoginDocument));
       }
@@ -351,15 +367,15 @@ async function login(
 
     if (result.error) {
       reportError(result.error);
-      store.setAuthIsLoading(false);
+      setSigningIn(false);
       return false;
     }
 
-    store.setAuthIsLoading(false);
+    setSigningIn(false);
     return false;
   } catch (error) {
     reportError(error);
-    store.setAuthIsLoading(false);
+    setSigningIn(false);
     return false;
   }
 }
@@ -373,8 +389,7 @@ type RegisterOutcome = 'signedIn' | 'verificationSent' | 'failed';
 
 /** The install's source is added to what the person signed up with. */
 async function register(input: NewAccount): Promise<RegisterOutcome> {
-  const store = useStore.getState();
-  store.setAuthIsLoading(true);
+  setSigningIn(true);
 
   // A refusal, a resolved error and a throw all toast the app's own copy and
   // keep the user on the sign-up screen. A refused attempt to START a session
@@ -398,12 +413,12 @@ async function register(input: NewAccount): Promise<RegisterOutcome> {
 
   if (settled.failure) {
     const { code } = settled.failure;
-    if (code && isStaleSignInTokenCode(code)) store.clearAuth();
-    store.setAuthIsLoading(false);
+    if (code && isStaleSignInTokenCode(code)) discardSignIn();
+    setSigningIn(false);
     return 'failed';
   }
   if (settled.status !== 'applied') {
-    store.setAuthIsLoading(false);
+    setSigningIn(false);
     return 'failed';
   }
 
@@ -419,7 +434,7 @@ async function register(input: NewAccount): Promise<RegisterOutcome> {
   if (!signedIn) return 'verificationSent';
   // `register` answers alike for an address that already has an account, so
   // only an unverified account admitted here is a sign-up.
-  const { user } = useStore.getState();
+  const user = signedInUser();
   if (user && !user.emailVerified) {
     attributeInstallTo(user.id);
     trackFunnelStep('signup_completed', 'email_password');
@@ -540,21 +555,21 @@ async function adoptPasswordChangeSession(
   session: { accessToken: string; refreshToken: string },
   sentBy: string,
 ): Promise<StoredSignInRenewal | 'discarded'> {
-  const store = useStore.getState();
-  if (store.user?.id !== sentBy || !holdsSessionTokens(store)) {
+  const user = signedInUser();
+  if (user?.id !== sentBy || !holdsSessionTokens()) {
     logger.info(
       'Discarded a password-change session its sender no longer holds',
     );
     return 'discarded';
   }
-  const write = store.setTokens({
+  const write = storeSessionTokens({
     accessToken: session.accessToken,
     refreshToken: session.refreshToken,
   });
   if (write !== 'stored') return 'discarded';
   // As a refresh does: the socket was opened on a token the change revoked.
   reconnectWebSocket();
-  const { email } = store.user;
+  const { email } = user;
   if (!email) return 'none';
   return sessionHost().renewStoredSignIn(email);
 }
@@ -574,8 +589,7 @@ interface LogoutOptions {
 }
 
 async function logout(options?: LogoutOptions): Promise<void> {
-  const store = useStore.getState();
-  const user = store.user;
+  const user = signedInUser();
 
   try {
     const currentUserEmail = user?.email;
@@ -592,7 +606,7 @@ async function logout(options?: LogoutOptions): Promise<void> {
     // The one session-end body every end runs. Deliberate: only a sign-out
     // the person chose may discard the offline queue's unsynced work.
     const discardsQueue = !!currentUserId && !options?.keepQueuedWrites;
-    await store.endSession('signed_out', {
+    await endSession('signed_out', {
       deliberate: {
         handOffQueue: discardsQueue
           ? () => queueManager.onLogout(currentUserId)
