@@ -1143,11 +1143,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/screens/__tests__/StoreMode.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/screens/__tests__/detailScreensHeldDataGate.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 6

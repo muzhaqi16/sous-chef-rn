@@ -6,6 +6,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import {
   aListLine,
   aShoppingList,
@@ -19,7 +20,6 @@ import {
   UpdateShoppingListDocument,
   UpdateShoppingListItemDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { SearchStoresDocument } from '#operations/store/store.generated';
 import { useStore } from '#store';
@@ -74,6 +74,8 @@ interface Trip {
   list?: Partial<ShoppingListSeed>;
   lines?: readonly ShoppingListLineSeed[];
   server?: EdgeServer;
+  /** The person's change feed runs against the server. */
+  feed?: boolean;
 }
 
 /** Store mode on the person's list, once the store's walk is read. */
@@ -81,6 +83,7 @@ async function openTrip({
   list = {},
   lines = [APPLES, MILK, OATS],
   server = walkingProduceThenDairy(),
+  feed = false,
 }: Trip = {}) {
   renderOnDevice(<StoreMode route={{ params: { listId: ID } }} />, {
     seed: [
@@ -88,6 +91,7 @@ async function openTrip({
       aShoppingList({ ...GROCERIES, lines, ...list }),
     ],
     link: server.link,
+    feed,
   });
   await server.answered(AisleViewRouteDocument);
   return server;
@@ -372,31 +376,33 @@ describe('the store', () => {
 describe('when the lines are not held', () => {
   afterEach(() => {
     useStore.setState({ apiReachable: true });
-    jest.restoreAllMocks();
   });
 
-  it('says so offline, and asks the feed again on a retry', () => {
+  it('says so offline, and asks nothing on a retry', () => {
     useStore.setState({ apiReachable: false });
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+    const server = new EdgeServer();
     renderOnDevice(<StoreMode route={{ params: { listId: ID } }} />, {
       seed: [anAccount({ id: ME.id })],
+      link: server.link,
+      feed: true,
     });
-    catchUp.mockClear();
 
+    expect(screen.getByTestId('state-offline')).toBeTruthy();
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    expect(catchUp).toHaveBeenCalled();
+    expect(reachReads(server)).toEqual([]);
   });
 
   it('keeps its lines on screen while a pull asks the feed again', async () => {
-    await openTrip();
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+    const server = await openTrip({ feed: true });
+    await reachRead(server);
 
-    await act(async () => {
-      await screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
+    act(() => {
+      screen.UNSAFE_getByType(RefreshControl).props.onRefresh();
     });
 
-    expect(catchUp).toHaveBeenCalled();
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
     expect(screen.getByLabelText('Apples')).toBeTruthy();
   });
 });
