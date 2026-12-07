@@ -21,9 +21,6 @@ jest.mock('../src/navigation/RootNavigator', () => {
 });
 
 // Native SDKs and the network client: the app's boundary.
-jest.mock('../src/hooks/app/useNetworkStatusSync', () => ({
-  useNetworkStatusSync: jest.fn(),
-}));
 jest.mock('../src/services/performance/MemoryMonitor', () => ({
   MemoryMonitor: { start: jest.fn(), stop: jest.fn() },
 }));
