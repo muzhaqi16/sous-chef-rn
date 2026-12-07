@@ -809,11 +809,6 @@
       "count": 1
     }
   },
-  "src/features/home/hooks/__tests__/useHomeSelection.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "src/features/home/hooks/useDefaultHome.ts": {
     "sous-chef/store-access": {
       "count": 4
