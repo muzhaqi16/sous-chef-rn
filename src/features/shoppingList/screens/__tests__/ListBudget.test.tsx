@@ -1,89 +1,56 @@
 import React from 'react';
 import { screen } from '@testing-library/react-native';
-import { renderWithApollo, seedCache } from '#/test-utils/apolloMockProvider';
+import { anAccount } from '#/test-utils/builders/account';
+import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import { formatCurrency } from '#utils/formatters/number';
-import { money } from '#/test-utils/fixtures/money';
+import { t } from '#i18n';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { useStore } from '#store';
 import { ListBudget } from '../ListBudget';
-import { ListStatus } from '#graphql/generated/schemaTypes';
-import {
-  landLists,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
-import {
-  dropReplicaForSeeds,
-  landUnboughtLines,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-
-// The seeds land as rows and the readers read them there.
-beforeEach(openReplicaForSeeds);
-afterEach(dropReplicaForSeeds);
 
 jest.mock('#hooks/navigation/useAppNavigation');
-// The account has Budget & prices on, so "Could you save?" shows.
-jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
-  useBudgetAndPricesEnabled: () => true,
-}));
 
-const OWNER = {
-  id: 'user-1',
-  email: 'owner@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
+const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
-const LIST: ShoppingListNode = {
-  __typename: 'ShoppingList',
-  id: 'list-1',
-  name: 'Groceries',
-  isDefault: false,
-  status: ListStatus.Active,
-  completedShopDate: null,
-  budgetAmount: money(60),
-  currency: 'USD',
-  totalCost: money(18.4),
-  priceTracking: true,
-  targetStore: { __typename: 'Store', id: 'store-1', name: 'Giant Eagle' },
-  version: 1,
-  updatedAt: '2026-01-01T00:00:00Z',
-  ownerships: [
-    { __typename: 'ShoppingListOwnership', id: 'own-1', userId: 'user-1' },
-  ],
-  homeId: null,
-  home: null,
-};
-
-/** The list as the feed left it on the device. */
-function cachedList() {
-  const cache = seedCache([]);
-  landLists([LIST]);
-  return cache;
-}
-
-const renderScreen = () =>
-  renderWithApollo(<ListBudget route={{ params: { listId: 'list-1' } }} />, {
-    cache: cachedList(),
-    operationMocks: [],
+/**
+ * Groceries, owned by user-1: a $60 budget, $18.40 spent, one line priced at
+ * $4 to go and one unpriced, bought at Giant Eagle. The person signed in has
+ * Budget & prices on, so "Could you save?" shows.
+ */
+const renderScreen = ({ signedIn = 'user-1', tracksPrices = true } = {}) =>
+  renderOnDevice(<ListBudget route={{ params: { listId: 'list-1' } }} />, {
+    seed: [
+      anAccount({ id: signedIn, pricesOn: true }),
+      aShoppingList({
+        id: 'list-1',
+        name: 'Groceries',
+        owner: { id: 'user-1', name: 'Owner' },
+        collaborators: signedIn === 'user-1' ? [] : [{ personId: signedIn }],
+        budget: usd(60),
+        totalCost: usd(18.4),
+        currency: 'USD',
+        tracksPrices,
+        store: { id: 'store-1', name: 'Giant Eagle' },
+        lines: [
+          aListLine({ id: 'priced', name: 'Milk', estimate: usd(4) }),
+          aListLine({ id: 'unpriced', name: 'Bread' }),
+        ],
+      }),
+    ],
   });
 
 describe('ListBudget', () => {
   beforeEach(() => {
-    useStore.setState({ user: OWNER, isOnline: false, apiReachable: false });
+    useStore.setState({ isOnline: false, apiReachable: false });
   });
 
   afterEach(() => {
-    useStore.setState({ user: null, isOnline: true, apiReachable: true });
+    useStore.setState({ isOnline: true, apiReachable: true });
   });
 
   // Read from the device: the figures show with no connection.
   it("shows the list's money as text, offline", () => {
-    // What the device sums it from where it holds the lines.
-    landUnboughtLines('list-1', [
-      { id: 'priced', estimated: 4 },
-      { id: 'unpriced' },
-    ]);
     renderScreen();
 
     expect(
@@ -133,9 +100,18 @@ describe('ListBudget', () => {
     ).toBeTruthy();
   });
 
+  it("shows the list's own price tracking", () => {
+    renderScreen({ tracksPrices: false });
+
+    expect(
+      screen.getByRole('switch', {
+        name: t('shoppingListScreens.priceTrackingLabel'),
+      }),
+    ).not.toBeChecked();
+  });
+
   it('shows a member who cannot edit the list every value, with no control', () => {
-    useStore.setState({ user: { ...OWNER, id: 'user-2' } });
-    renderScreen();
+    renderScreen({ signedIn: 'user-2' });
 
     expect(screen.getByText('Giant Eagle')).toBeTruthy();
     expect(screen.queryByTestId(shoppingListTestIDs.budgetInput)).toBeNull();

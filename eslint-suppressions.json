@@ -2153,14 +2153,6 @@
       "count": 6
     }
   },
-  "src/features/shoppingList/screens/__tests__/ListBudget.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/screens/__tests__/ListSettings.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
