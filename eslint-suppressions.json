@@ -273,11 +273,6 @@
       "count": 2
     }
   },
-  "src/features/auth/hooks/__tests__/useVerifyEmail.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/auth/hooks/useBiometricBackoff.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -301,14 +296,6 @@
   "src/features/auth/screens/SignUpScreen.tsx": {
     "sous-chef/store-access": {
       "count": 2
-    }
-  },
-  "src/features/auth/screens/__tests__/EmailVerificationDeepLinkScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
     }
   },
   "src/features/auth/screens/__tests__/SignUpScreen.test.tsx": {

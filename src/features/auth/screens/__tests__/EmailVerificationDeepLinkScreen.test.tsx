@@ -1,470 +1,252 @@
 import React from 'react';
+import type { DocumentNode } from 'graphql';
+import { useRoute } from '@react-navigation/native';
 import { act, screen, userEvent } from '@testing-library/react-native';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { VerifyEmailDocument } from '#operations/auth/auth.generated';
-import { AccountRowDocument } from '#entities/user/account.generated';
 import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { UserRole, AppTheme, ErrorCode } from '#graphql/generated/schemaTypes';
-import type { RootState } from '#store/index';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { kitTestIDs } from '#components/testIDs';
+import { AccountRowDocument } from '#entities/user/account.generated';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { VerifyEmailDocument } from '#operations/auth/auth.generated';
+import { useStore } from '#store';
+import { authTestIDs } from '#features/auth/testIDs';
 import { EmailVerificationDeepLinkScreen } from '../EmailVerificationDeepLinkScreen';
 
-// --- Mocks ---
+jest.mock('#hooks/navigation/useAppNavigation');
 
-const mockGoBack = jest.fn();
-const mockUpdateUser = jest.fn();
-const mockNavigateToLogin = jest.fn();
-const mockReplaceWithLogin = jest.fn();
-
-jest.mock('#features/auth/screens/useAuthNavigation', () => ({
-  useAuthNavigation: () => ({
-    navigateToLogin: mockNavigateToLogin,
-    replaceWithLogin: mockReplaceWithLogin,
-  }),
-}));
-
-jest.mock('#hooks/navigation/useAppNavigation', () => ({
-  useAppNavigation: () => ({ goBack: mockGoBack }),
-}));
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useRoute: jest.fn(() => ({
-    params: { token: 'abc123def456' },
-    key: 'test-key',
-    name: 'EmailVerificationDeepLink',
-  })),
-  useNavigation: () => ({
-    goBack: mockGoBack,
-    navigate: jest.fn(),
-    dispatch: jest.fn(),
-    canGoBack: jest.fn(() => true),
-    addListener: jest.fn(() => jest.fn()),
-  }),
-}));
-
-const mockUserObject = {
-  id: '1',
-  email: 'test@example.com',
+const TOKEN = 'abc123def456';
+const COOK = {
+  id: 'user-1',
+  email: 'cook@example.com',
+  emailVerified: false,
   onBoarded: true,
 };
+const REFUSED = 'Verification failed. The link may be expired or invalid.';
 
-jest.mock('#store/useAppStore', () => {
-  const getState = () =>
-    ({ updateUser: mockUpdateUser } as Partial<RootState> as RootState);
-  return {
-    useAppStore: <T,>(selector: (state: RootState) => T): T =>
-      selector(getState()),
-    useUser: jest.fn(() => mockUserObject),
-    useUserId: jest.fn(() => mockUserObject.id),
-    useUpdateUser: () => getState().updateUser,
-  };
-});
+const navigation = jest.mocked(useAppNavigation)();
 
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: 'Icon',
-}));
-
-jest.mock('#components/organisms/Header', () => {
-  const { View, Pressable, Text } = require('react-native');
-  return {
-    Header: ({ onClose }: { onClose?: () => void }) => (
-      <View testID="header">
-        {onClose ? (
-          <Pressable testID="header-close" onPress={onClose}>
-            <Text>Close</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    ),
-  };
-});
-
-jest.mock('#components/atoms/SousChefLoader', () => {
-  const { Text } = require('react-native');
-  return {
-    SousChefLoader: ({ message }: { message?: string }) => (
-      <Text testID="loader">{message}</Text>
-    ),
-  };
-});
-
-function buildVerifyMock(
-  recordedVariables: Record<string, unknown>[] = [],
-  verifiedUserId = '1',
-): MockFor<typeof VerifyEmailDocument> {
-  return {
-    request: {
-      query: VerifyEmailDocument,
-      variables: variables => {
-        recordedVariables.push(variables);
-        return true;
-      },
+/** Verifies any link, for `userId`'s account. */
+const verifying = (userId = COOK.id) =>
+  new EdgeServer().answers(VerifyEmailDocument, {
+    verifyEmail: {
+      __typename: 'VerifyEmailPayload',
+      user: { __typename: 'User', id: userId, emailVerified: true },
     },
-    result: {
-      data: {
-        verifyEmail: {
-          __typename: 'VerifyEmailPayload',
-          user: {
-            __typename: 'User',
-            id: verifiedUserId,
-            email: 'test@example.com',
-            emailVerified: true,
-            role: UserRole.User,
-            canAccessDevTools: false,
-            onBoarded: true,
-            createdAt: '2025-01-01T00:00:00.000Z',
-            defaultHomeId: null,
-            profile: {
-              __typename: 'UserProfile',
-              id: 'p1',
-              displayName: 'Test',
-              avatar: null,
-            },
-            settings: {
-              __typename: 'UserSettings',
-              id: 's1',
-              theme: AppTheme.Light,
-            },
-          },
-        },
+  });
+
+/**
+ * Refuses the link as spent or unknown, `message` being the server's prose;
+ * a re-read finds the signed-in account `verified` or not.
+ */
+const refusing = ({ verified = false, message = 'Code is invalid' } = {}) =>
+  new EdgeServer()
+    .answers(VerifyEmailDocument, {
+      verifyEmail: {
+        __typename: 'ValidationError',
+        code: 'VALIDATION_FAILED',
+        message,
+        issues: [{ path: 'code' }],
       },
-    },
-  };
+    })
+    .answers(AccountRowDocument, {
+      me: { __typename: 'User', id: COOK.id, emailVerified: verified },
+    });
+
+const linkWith = (token: string | undefined) =>
+  jest.mocked(useRoute).mockReturnValue({
+    params: token === undefined ? {} : { token },
+    key: 'test-key',
+    name: 'EmailVerificationDeepLink',
+  });
+
+/** Opens the link over `server`, until it has ruled on the token and on `reread`. */
+async function open(server: EdgeServer, reread?: DocumentNode) {
+  const view = renderOnDevice(<EmailVerificationDeepLinkScreen />, {
+    link: server.link,
+  });
+  await server.answered(VerifyEmailDocument);
+  if (reread) await server.answered(reread);
+  await act(async () => undefined);
+  return view;
 }
 
+const signedInVerified = () => useStore.getState().user?.emailVerified;
+
 beforeEach(() => {
-  jest.useFakeTimers();
-  openReplicaForSeeds();
+  jest.clearAllMocks();
+  linkWith(TOKEN);
+  useStore.setState({ user: COOK });
 });
 
 afterEach(() => {
-  dropReplicaForSeeds();
-  jest.useRealTimers();
+  useStore.setState({ user: null });
 });
 
 describe('EmailVerificationDeepLinkScreen', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+  it('spends the link while it says it is verifying', async () => {
+    const server = verifying().holds(VerifyEmailDocument);
+    renderOnDevice(<EmailVerificationDeepLinkScreen />, { link: server.link });
+    await server.receives(VerifyEmailDocument);
+
+    expect(screen.getByLabelText('Verifying your email...')).toBeTruthy();
+    expect(server.requestsFor(VerifyEmailDocument)).toEqual([
+      { input: { code: TOKEN } },
+    ]);
+    await server.release(VerifyEmailDocument);
   });
 
-  it('renders the verification screen', () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock()],
-    });
-    // The screen should render at least the header
-    expect(screen.getByTestId('header')).toBeTruthy();
-  });
-
-  it('shows a loading state initially', () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock()],
-    });
-    expect(screen.getByTestId('loader')).toBeTruthy();
-    expect(screen.getByText('Verifying your email...')).toBeTruthy();
-  });
-
-  it('calls verifyEmail on mount', async () => {
-    const recordedVariables: Record<string, unknown>[] = [];
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock(recordedVariables)],
-    });
-    await drainTimers();
-    expect(recordedVariables).toContainEqual({
-      input: { code: 'abc123def456' },
-    });
-  });
-
-  it('calls goBack when header close button is pressed', async () => {
+  it('goes back when closed', async () => {
     const user = userEvent.setup();
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock()],
-    });
-    await user.press(screen.getByTestId('header-close'));
-    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    await open(verifying());
+
+    await user.press(screen.getByTestId(kitTestIDs.headerCloseButton));
+
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('shows success state after successful verification', async () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock()],
-    });
-    await drainTimers();
+  it('says the address is verified and marks the signed-in account so', async () => {
+    await open(verifying());
+
     expect(screen.getByText('Email Verified!')).toBeTruthy();
-  });
-
-  it('updates user after successful verification', async () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock()],
-    });
-    await drainTimers();
-    expect(mockUpdateUser).toHaveBeenCalledWith(
-      expect.objectContaining({ emailVerified: true }),
-    );
+    expect(signedInVerified()).toBe(true);
   });
 
   it('spends the token exactly once even as the stored user changes identity', async () => {
-    // The regression: verifying writes `emailVerified` back to the store, which
-    // republished the user object, which re-ran the effect, which spent another
-    // of the 10 hourly `verifyEmail` requests — the screen looped on
-    // "Verifying…" until the API rate-limited it.
-    const { useUser } = require('#store/useAppStore');
-    (useUser as jest.Mock).mockImplementation(() => ({ ...mockUserObject }));
+    // Verifying writes `emailVerified` back to the store, which republishes
+    // the user; were the effect to run again, it would spend another of the
+    // 10 hourly `verifyEmail` requests until the API rate-limited it.
+    const server = verifying();
+    const view = await open(server);
 
-    const recordedVariables: Record<string, unknown>[] = [];
-    const { rerender } = renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock(recordedVariables)],
-    });
+    view.rerender(<EmailVerificationDeepLinkScreen />);
+    view.rerender(<EmailVerificationDeepLinkScreen />);
 
-    await drainTimers();
-    expect(screen.getByText('Email Verified!')).toBeTruthy();
-
-    rerender(<EmailVerificationDeepLinkScreen />);
-    rerender(<EmailVerificationDeepLinkScreen />);
-
-    expect(recordedVariables).toHaveLength(1);
-    // Still settled on the success state, not knocked back to "Verifying…".
+    expect(server.requestsFor(VerifyEmailDocument)).toHaveLength(1);
     expect(screen.getByText('Email Verified!')).toBeTruthy();
   });
 
   it('does not mark the signed-in account verified for another account’s link', async () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock([], 'account-b')],
-    });
+    await open(verifying('account-b'));
 
-    await drainTimers();
     expect(screen.getByText('Email Verified!')).toBeTruthy();
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(signedInVerified()).toBe(false);
   });
 
   // A spent link (opened twice: mail app, then browser) is refused like a
   // wrong one; the signed-in account's own verification tells them apart.
-  const spentLinkMock: MockFor<typeof VerifyEmailDocument> = {
-    request: { query: VerifyEmailDocument, variables: () => true },
-    result: {
-      data: {
-        verifyEmail: {
-          __typename: 'ValidationError',
-          code: ErrorCode.ValidationFailed,
-          message: 'Verification code is invalid or expired',
-          issues: [{ path: 'code' }],
-        },
-      },
-    },
-  };
-  const signedInVerificationMock = (
-    emailVerified: boolean,
-  ): MockFor<typeof AccountRowDocument> => ({
-    request: { query: AccountRowDocument },
-    result: {
-      data: { me: { __typename: 'User', id: '1', emailVerified } },
-    },
-  });
-
   it('counts a spent link as verified once the signed-in account reads verified', async () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [spentLinkMock, signedInVerificationMock(true)],
-    });
+    await open(refusing({ verified: true }), AccountRowDocument);
 
-    await drainTimers();
     expect(screen.getByText('Email Verified!')).toBeTruthy();
-    expect(mockUpdateUser).toHaveBeenCalledWith({ emailVerified: true });
+    expect(signedInVerified()).toBe(true);
   });
 
-  it('says a refused link failed while the signed-in account is unverified', async () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [spentLinkMock, signedInVerificationMock(false)],
-    });
+  it('says a refused link failed while the signed-in account is unverified, never in the server’s words', async () => {
+    await open(refusing({ message: 'SERVER PROSE' }), AccountRowDocument);
 
-    await drainTimers();
     expect(screen.getByText('Verification Failed')).toBeTruthy();
-    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(screen.getAllByText(REFUSED).length).toBeGreaterThan(0);
+    // The refusal's `message` is English by construction.
+    expect(screen.queryByText('SERVER PROSE')).toBeNull();
+    expect(signedInVerified()).toBe(false);
   });
+
+  it('keeps the failure on screen while retrying instead of blanking to the loader', async () => {
+    // Progress belongs in the button alone: the full-page loader would take
+    // away the failure the person is reading.
+    const user = userEvent.setup();
+    const server = refusing();
+    await open(server, AccountRowDocument);
+    server.holds(VerifyEmailDocument);
+
+    await user.press(
+      screen.getByTestId(authTestIDs.emailVerificationRetryButton),
+    );
+    await server.receives(VerifyEmailDocument, 2);
+
+    expect(screen.getByText('Verification Failed')).toBeTruthy();
+    expect(screen.getAllByText(REFUSED).length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('Verifying your email...')).toBeNull();
+    await server.release(VerifyEmailDocument);
+  });
+
+  it('fails a link that carries no token, asking nothing of the server', async () => {
+    linkWith(undefined);
+    const server = verifying();
+    renderOnDevice(<EmailVerificationDeepLinkScreen />, { link: server.link });
+    await act(async () => undefined);
+
+    expect(screen.getByText('Verification Failed')).toBeTruthy();
+    expect(screen.getByText('Try Again')).toBeTruthy();
+    expect(server.received).toEqual([]);
+  });
+});
+
+describe('EmailVerificationDeepLinkScreen - the hand-off', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  /** Opens the link and stops at its answer, before the hand-off. */
+  async function verified() {
+    const view = renderOnDevice(<EmailVerificationDeepLinkScreen />, {
+      link: verifying().link,
+    });
+    await act(() => jest.advanceTimersByTimeAsync(0));
+    expect(screen.getByText('Email Verified!')).toBeTruthy();
+    return view;
+  }
 
   it('steps aside once a signed-in user is verified', async () => {
     // The root navigator re-derives its target from `emailVerified`, but this
     // screen lives in the always-mounted deep-link group and would otherwise
     // stay on top of the destination it just unlocked.
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock()],
-    });
+    await verified();
+    // Signed in, so the next step is the app, not the sign-in hand-off.
+    expect(
+      screen.queryByTestId(authTestIDs.emailVerifiedSignInButton),
+    ).toBeNull();
+    expect(navigation.goBack).not.toHaveBeenCalled();
 
-    await drainTimers();
-    expect(screen.getByText('Email Verified!')).toBeTruthy();
-    // Signed in, so the next step is the app — not the sign-in hand-off.
-    expect(screen.queryByTestId('email-verified-sign-in')).toBeNull();
+    await act(() => jest.advanceTimersByTimeAsync(1500));
 
-    await act(async () => {
-      jest.runOnlyPendingTimers();
-    });
-    expect(mockGoBack).toHaveBeenCalled();
-    expect(mockNavigateToLogin).not.toHaveBeenCalled();
+    expect(navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(navigation.replaceWithLogin).not.toHaveBeenCalled();
   });
 
   it('cancels the hand-off when the screen is closed first', async () => {
-    const { unmount } = renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock()],
-    });
+    const view = await verified();
 
-    await drainTimers();
-    expect(screen.getByText('Email Verified!')).toBeTruthy();
+    view.unmount();
+    await act(() => jest.advanceTimersByTimeAsync(1500));
 
-    unmount();
-    mockGoBack.mockClear();
-    await act(async () => {
-      jest.runOnlyPendingTimers();
-    });
-
-    expect(mockGoBack).not.toHaveBeenCalled();
-  });
-});
-
-describe('EmailVerificationDeepLinkScreen - no session', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    const { useRoute } = require('@react-navigation/native');
-    (useRoute as jest.Mock).mockReturnValue({
-      params: { token: 'abc123def456' },
-      key: 'test-key',
-      name: 'EmailVerificationDeepLink',
-    });
-    const { useUser, useUserId } = require('#store/useAppStore');
-    (useUser as jest.Mock).mockReturnValue(null);
-    (useUserId as jest.Mock).mockReturnValue(undefined);
+    expect(navigation.goBack).not.toHaveBeenCalled();
   });
 
-  it('hands off to sign-in, since verifying opens no session', async () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [buildVerifyMock()],
-    });
+  it('hands a reader with no session off to sign-in, since verifying opens none', async () => {
+    useStore.setState({ user: null });
+    await verified();
 
-    await drainTimers();
-    expect(screen.getByTestId('email-verified-sign-in')).toBeTruthy();
+    expect(
+      screen.getByTestId(authTestIDs.emailVerifiedSignInButton),
+    ).toBeTruthy();
     expect(
       screen.getByText(
         /Your account is active — sign in with the password it already has\./,
       ),
     ).toBeTruthy();
+    await act(() => jest.advanceTimersByTimeAsync(1500));
 
-    await act(async () => {
-      jest.runOnlyPendingTimers();
-    });
     // `replace`, not `navigate`: the deep-link group has no `if`, so a screen
     // merely navigated away from outlives the Auth group that signing in
     // removes and resurfaces as the top route right after login.
-    expect(mockReplaceWithLogin).toHaveBeenCalled();
-    expect(mockNavigateToLogin).not.toHaveBeenCalled();
-  });
-});
-
-describe('EmailVerificationDeepLinkScreen - no token', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    const { useRoute } = require('@react-navigation/native');
-    (useRoute as jest.Mock).mockReturnValue({
-      params: {},
-      key: 'test-key',
-      name: 'EmailVerificationDeepLink',
-    });
-  });
-
-  it('shows error state when token is missing', async () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />);
-    await drainTimers();
-    expect(screen.getByText('Verification Failed')).toBeTruthy();
-  });
-
-  it('shows Try Again button when token is missing', async () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />);
-    await drainTimers();
-    expect(screen.getByText('Try Again')).toBeTruthy();
-  });
-});
-
-describe('EmailVerificationDeepLinkScreen - retry', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    const { useRoute } = require('@react-navigation/native');
-    (useRoute as jest.Mock).mockReturnValue({
-      params: { token: 'abc123def456' },
-      key: 'test-key',
-      name: 'EmailVerificationDeepLink',
-    });
-    const { useUser } = require('#store/useAppStore');
-    (useUser as jest.Mock).mockReturnValue(mockUserObject);
-  });
-
-  it('keeps the failure on screen while retrying instead of blanking to the loader', async () => {
-    // Reusing the initial-verification flag for a retry swaps the whole screen
-    // back to "Verifying…" and takes away the failure the user is reading.
-    // Progress belongs in the button alone.
-    const refusal = (options: { maxUsageCount?: number; held?: boolean }) =>
-      recordMock(VerifyEmailDocument, {
-        data: {
-          verifyEmail: {
-            __typename: 'ValidationError',
-            code: ErrorCode.ValidationFailed,
-            message: 'Verification code is invalid or expired',
-            issues: [{ path: 'code' }],
-          },
-        },
-        ...options,
-      });
-    const first = refusal({ maxUsageCount: 1 });
-    const retry = refusal({ held: true });
-
-    const user = userEvent.setup();
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [first.mock, retry.mock],
-    });
-
-    await drainTimers();
-    expect(screen.getByTestId('verification-retry')).toBeTruthy();
-
-    await user.press(screen.getByTestId('verification-retry'));
-    await drainTimers();
-    expect(retry.fired).toHaveLength(1);
-
-    // While the retry is in flight: still the failure state — no full-page loader, no lost error message.
-    expect(screen.getByText('Verification Failed')).toBeTruthy();
-    expect(
-      screen.getAllByText(
-        'Verification failed. The link may be expired or invalid.',
-      ).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByTestId('loader')).toBeNull();
-  });
-
-  // The refusal's `message` is English by construction; the screen rendered it.
-  it('shows the app’s own sentence for a refused link, never the server’s', async () => {
-    renderWithApollo(<EmailVerificationDeepLinkScreen />, {
-      operationMocks: [
-        {
-          request: { query: VerifyEmailDocument, variables: () => true },
-          result: {
-            data: {
-              verifyEmail: {
-                __typename: 'ValidationError',
-                code: ErrorCode.ValidationFailed,
-                message: 'SERVER PROSE',
-                issues: [{ path: 'code' }],
-              },
-            },
-          },
-        },
-      ],
-    });
-
-    await drainTimers();
-    expect(screen.getByText('Verification Failed')).toBeTruthy();
-    expect(screen.queryByText('SERVER PROSE')).toBeNull();
-    expect(
-      screen.getAllByText(
-        'Verification failed. The link may be expired or invalid.',
-      ).length,
-    ).toBeGreaterThan(0);
+    expect(navigation.replaceWithLogin).toHaveBeenCalledTimes(1);
+    expect(navigation.toLogin).not.toHaveBeenCalled();
   });
 });
