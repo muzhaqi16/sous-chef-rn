@@ -1616,7 +1616,7 @@
   },
   "src/features/mealPlan/hooks/useGenerateShoppingList.ts": {
     "sous-chef/view-model-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/mealPlan/hooks/useMealTemplateEditor.ts": {
@@ -1625,14 +1625,6 @@
     },
     "sous-chef/no-version-outside-data": {
       "count": 4
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/hooks/usePlannedRecipe.ts": {
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/mealPlan/offline/mealPlanRowFeed.ts": {

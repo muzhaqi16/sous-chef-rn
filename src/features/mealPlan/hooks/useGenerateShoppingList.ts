@@ -1,5 +1,5 @@
 import { feedEngine } from '#apollo/feed/feedEngine';
-import { rowFirstNow } from '#entities/recipe/heldRecipes';
+import { heldRecipeLinesNow } from '#entities/recipe/recipeData';
 import {
   heldMealPlan,
   heldPlanMeals,
@@ -43,25 +43,24 @@ interface PlannedRecipe {
  * A recipe's lines as the device holds them: null where it removed the
  * recipe, undefined before the feed has read it.
  */
-const plannedRecipe = (id: string) =>
-  rowFirstNow(
-    id,
-    (recipe, lines): PlannedRecipe => ({
-      id: recipe.id,
-      name: recipe.name,
-      servings: recipe.servings,
-      ingredients: lines.map(line => ({
-        id: line.id,
-        name: line.name,
-        quantity: line.quantity,
-        isOptional: line.isOptional,
-        unitId: line.unit?.id,
-        itemId: line.item?.id,
-      })),
-      overLimit: lines.length > MAX_RECIPE_INGREDIENTS,
-    }),
-    () => undefined,
-  );
+const plannedRecipe = (id: string): PlannedRecipe | null | undefined => {
+  const recipe = heldRecipeLinesNow(id);
+  if (!recipe) return recipe;
+  return {
+    id: recipe.id,
+    name: recipe.name,
+    servings: recipe.servings,
+    ingredients: recipe.lines.map(line => ({
+      id: line.id,
+      name: line.name,
+      quantity: line.quantity,
+      isOptional: line.isOptional,
+      unitId: line.unit?.id,
+      itemId: line.item?.id,
+    })),
+    overLimit: recipe.lines.length > MAX_RECIPE_INGREDIENTS,
+  };
+};
 
 /** What the caller may choose; the plan's meals come from its rows. */
 export interface GenerateShoppingListOptions {

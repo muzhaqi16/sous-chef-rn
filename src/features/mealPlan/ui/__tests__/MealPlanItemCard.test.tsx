@@ -1,5 +1,4 @@
 import React, { useEffect } from 'react';
-import { View } from 'react-native';
 import { act, screen } from '@testing-library/react-native';
 import { aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
@@ -171,14 +170,12 @@ describe('MealPlanItemCard over the copy a pick from search left', () => {
     expect(screen.getByText('30 min')).toBeTruthy();
   });
 
-  it('names no recipe the device removed, where the plan shows it next', async () => {
-    const view = await pickedFromSearch();
-    view.rerender(<View />);
+  it('names no recipe the device removed', async () => {
+    await pickedFromSearch();
 
     // A delete of the device's own, or the server's removal: the copy a pick
     // left names it no more.
     act(() => seedDevice(aRemovedRecipe('r-1')));
-    view.rerender(<MealPlanItemCard item={meal()} />);
 
     expect(screen.queryByText('Pizza from search')).toBeNull();
     expect(screen.getByText(t('mealPlanItem.recipeUnavailable'))).toBeTruthy();

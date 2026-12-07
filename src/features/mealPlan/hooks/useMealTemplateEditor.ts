@@ -4,13 +4,11 @@
  */
 
 import { useState } from 'react';
-import { useApolloClient } from '@apollo/client/react';
 import { useTranslation } from '#i18n';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
 import { alertService } from '#services/alertService';
 import { generateEntityId } from '#utils/generateEntityId';
-import { rowFirstNow } from '#entities/recipe/heldRecipes';
-import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from '#features/recipes/hooks/useRecipeTextSearch.generated';
+import { useRecipeSummaryReader } from '#entities/recipe/recipeData';
 import {
   heldMealTemplate,
   heldTemplateMeal,
@@ -33,7 +31,7 @@ import {
 } from '#features/mealPlan/offline/localWrites';
 
 export function useMealTemplateEditor() {
-  const client = useApolloClient();
+  const readSummary = useRecipeSummaryReader();
   const { t } = useTranslation();
   const { createTemplate, creating } = useCreateMealTemplate();
 
@@ -140,16 +138,7 @@ export function useMealTemplateEditor() {
 
   /** The held row's name, else the copy a pick left; empty with neither. */
   const readRecipeName = (recipeId: string): string =>
-    rowFirstNow(
-      recipeId,
-      row => row.name,
-      () =>
-        client.cache.readFragment({
-          fragment: UseRecipeTextSearch_PickedRecipeFragmentDoc,
-          fragmentName: 'useRecipeTextSearch_pickedRecipe',
-          from: { __typename: 'Recipe', id: recipeId },
-        })?.name,
-    ) ?? '';
+    readSummary(recipeId).recipe?.name ?? '';
 
   return {
     createTemplate,
