@@ -477,15 +477,5 @@
     "sous-chef/test-fakes-edges": {
       "count": 4
     }
-  },
-  "src/hooks/data/useDataPreloading.ts": {
-    "sous-chef/store-access": {
-      "count": 9
-    }
-  },
-  "src/hooks/navigation/useTabBarAddMenu.ts": {
-    "sous-chef/store-access": {
-      "count": 5
-    }
   }
 }

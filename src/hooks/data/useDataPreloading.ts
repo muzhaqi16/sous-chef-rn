@@ -6,13 +6,21 @@ import {
 } from '#operations/item/item.generated';
 import { GetCommonUnitsDocument } from '#operations/item/unit.generated';
 import type { Category } from '#domain/category';
-import { useStore } from '#store';
-import { selectUnitsFetchedAt } from '#store/slices/appSlice';
 import { fromServer } from '#apollo/utils/fromServer';
 import {
-  useAppStore,
+  keepCachedBrands,
+  keepCachedCategories,
+  stampReferenceData,
+  type ReferenceDataset,
+} from '#store/referenceDataAccessors';
+import { keepCachedUnits } from '#store/unitCacheAccessors';
+import {
+  useBrandsFetchedAt,
+  useCategoriesFetchedAt,
+  useHasInitializedHomeData,
   useIsPantryQueryComplete,
   useIsApiUnavailable,
+  useUnitsFetchedAt,
 } from '#store/useAppStore';
 import { errorService } from '#services/errorService';
 import { scheduleIdle } from '#utils/scheduleIdle';
@@ -30,34 +38,31 @@ function isStale(lastFetchedAt: number | null, now: number): boolean {
 
 /**
  * A failed fetch (`rows === undefined`) leaves the timestamp null so the next
- * online tick retries. `setCached` drives the element type (`NoInfer` on `rows`)
- * so an inline `__typename` narrows against the setter's parameter type.
+ * online tick retries; an empty answer keeps the held copy and only stamps.
+ * `keep` drives the element type (`NoInfer` on `rows`) so an inline
+ * `__typename` narrows against the writer's parameter type.
  */
 function commitWarm<T>(
+  dataset: ReferenceDataset,
   rows: NoInfer<T>[] | undefined,
-  setCached: (rows: T[]) => void,
-  setFetchedAt: (timestamp: number) => void,
+  keep: (rows: T[]) => void,
 ): void {
   if (rows === undefined) return;
-  if (rows.length > 0) setCached(rows);
-  setFetchedAt(Date.now());
+  if (rows.length > 0) keep(rows);
+  else stampReferenceData(dataset);
 }
 
 export function useDataPreloading() {
   const isOffline = useIsApiUnavailable();
   // Either signal means core data has loaded; the home signal is app-wide so
   // warming isn't limited to users who open the pantry tab.
-  const hasInitializedHomeData = useAppStore(
-    state => state.hasInitializedHomeData,
-  );
+  const hasInitializedHomeData = useHasInitializedHomeData();
   const isPantryQueryComplete = useIsPantryQueryComplete();
   const isReady = hasInitializedHomeData || isPantryQueryComplete;
 
-  const lastUnitsFetchedAt = useAppStore(selectUnitsFetchedAt);
-  const lastCategoriesFetchedAt = useAppStore(
-    state => state.lastCategoriesFetchedAt,
-  );
-  const lastBrandsFetchedAt = useAppStore(state => state.lastBrandsFetchedAt);
+  const lastUnitsFetchedAt = useUnitsFetchedAt();
+  const lastCategoriesFetchedAt = useCategoriesFetchedAt();
+  const lastBrandsFetchedAt = useBrandsFetchedAt();
 
   const client = useApolloClient();
 
@@ -98,12 +103,7 @@ export function useDataPreloading() {
           fetchPolicy: 'network-only',
         }),
       );
-      const store = useStore.getState();
-      commitWarm(
-        data?.units,
-        store.setCachedUnits,
-        store.setLastUnitsFetchedAt,
-      );
+      commitWarm('units', data?.units, keepCachedUnits);
     });
 
     warm('categories', lastCategoriesFetchedAt, async () => {
@@ -113,8 +113,8 @@ export function useDataPreloading() {
           fetchPolicy: 'network-only',
         }),
       );
-      const store = useStore.getState();
       commitWarm(
+        'categories',
         data?.categories.edges.map(
           (edge): Category => ({
             id: edge.node.id,
@@ -123,8 +123,7 @@ export function useDataPreloading() {
             icon: edge.node.icon,
           }),
         ),
-        store.setCachedCategories,
-        store.setLastCategoriesFetchedAt,
+        keepCachedCategories,
       );
     });
 
@@ -132,14 +131,13 @@ export function useDataPreloading() {
       const data = await fromServer(() =>
         client.query({ query: GetBrandsDocument, fetchPolicy: 'network-only' }),
       );
-      const store = useStore.getState();
       commitWarm(
+        'brands',
         data?.brands.edges.map(edge => ({
           id: edge.node.id,
           name: edge.node.name,
         })),
-        store.setCachedBrands,
-        store.setLastBrandsFetchedAt,
+        keepCachedBrands,
       );
     });
   }, [

@@ -1,6 +1,7 @@
 import type { MirroredSettings } from '#domain/serverSettings';
 import type { AppearanceSettings } from '#platform/ports';
 import { useStore } from './index';
+import type { PendingTabAdd } from './slices/uiSlice';
 
 // The store OUTSIDE React, by name. Read while rendering, one never re-renders
 // when its value changes: a component or hook reads `useAppStore`'s named hooks.
@@ -127,4 +128,13 @@ export const setNavigationLabelsShown = (shown: boolean): void => {
 /** Records whether the person shares usage data. */
 export const recordUsageDataConsent = (consent: boolean): void => {
   useStore.getState().setUserConsent(consent);
+};
+
+/** The add a tab was asked to start and has not; null when none waits. */
+export const pendingTabAdd = (): PendingTabAdd | null =>
+  useStore.getState().pendingTabAdd;
+
+/** Drops the add asked of a tab: it started, or the person left it. */
+export const dropPendingTabAdd = (): void => {
+  useStore.getState().clearPendingTabAdd();
 };

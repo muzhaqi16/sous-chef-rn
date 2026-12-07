@@ -340,3 +340,13 @@ export const useHapticFeedbackOn = () =>
 /** Whether the person shares usage data; null until asked. */
 export const useUsageDataConsent = () =>
   useAppStore(state => state.userConsent);
+
+/** Core data has loaded app-wide, so reference data may warm. */
+export const useHasInitializedHomeData = () =>
+  useAppStore(state => state.hasInitializedHomeData);
+/** When the held categories were fetched; null when they are due again. */
+export const useCategoriesFetchedAt = () =>
+  useAppStore(state => state.lastCategoriesFetchedAt);
+/** When the held brands were fetched; null when they are due again. */
+export const useBrandsFetchedAt = () =>
+  useAppStore(state => state.lastBrandsFetchedAt);

@@ -11,8 +11,8 @@ import {
 } from '#operations/item/item.generated';
 import { CategoryType, UnitType } from '#graphql/generated/schemaTypes';
 import { makeCache } from '#apollo/cache';
+import { useStore } from '#store';
 import { useDataPreloading } from '../useDataPreloading';
-import type { AppState } from '#store/slices/appSlice';
 
 // Run idle-deferred work synchronously so the warming fires within the test.
 const originalRequestIdleCallback = globalThis.requestIdleCallback;
@@ -37,44 +37,6 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-const mockState = {
-  hasInitializedHomeData: true,
-  isPantryQueryComplete: false,
-  cachedUnits: [] as AppState['cachedUnits'],
-  lastUnitsFetchedAt: null as number | null,
-  lastCategoriesFetchedAt: null as number | null,
-  lastBrandsFetchedAt: null as number | null,
-};
-const mockNetwork = {
-  isOnline: true,
-  apiReachable: true as boolean | null,
-};
-const mockSetters = {
-  setCachedUnits: jest.fn(),
-  setLastUnitsFetchedAt: jest.fn(),
-  setCachedCategories: jest.fn(),
-  setLastCategoriesFetchedAt: jest.fn(),
-  setCachedBrands: jest.fn(),
-  setLastBrandsFetchedAt: jest.fn(),
-};
-
-jest.mock('#store/useAppStore', () => ({
-  useAppStore: (
-    selector: (state: typeof mockState & typeof mockNetwork) => unknown,
-  ) => selector({ ...mockState, ...mockNetwork }),
-  useIsPantryQueryComplete: () => mockState.isPantryQueryComplete,
-  useIsApiUnavailable: () =>
-    jest
-      .requireActual<typeof import('#store/slices/networkSlice')>(
-        '#store/slices/networkSlice',
-      )
-      .isApiUnavailable(mockNetwork),
-}));
-
-jest.mock('#store', () => ({
-  useStore: { getState: () => ({ ...mockSetters, ...mockNetwork }) },
-}));
-
 function referenceMocks() {
   return [
     recordMock(GetCommonUnitsDocument, { data: { units: [{ id: 'u1' }] } })
@@ -95,16 +57,21 @@ function referenceMocks() {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockNetwork.isOnline = true;
-  mockNetwork.apiReachable = true;
-  mockState.hasInitializedHomeData = true;
-  mockState.isPantryQueryComplete = false;
-  mockState.cachedUnits = [];
-  mockState.lastUnitsFetchedAt = null;
-  mockState.lastCategoriesFetchedAt = null;
-  mockState.lastBrandsFetchedAt = null;
+  useStore.setState({
+    isOnline: true,
+    apiReachable: true,
+    hasInitializedHomeData: true,
+    isPantryQueryComplete: false,
+    cachedUnits: [],
+    cachedCategories: [],
+    cachedBrands: [],
+    lastUnitsFetchedAt: null,
+    lastCategoriesFetchedAt: null,
+    lastBrandsFetchedAt: null,
+  });
 });
+
+const held = () => useStore.getState();
 
 describe('useDataPreloading', () => {
   it('warms reference data when core data is loaded and online', async () => {
@@ -113,12 +80,12 @@ describe('useDataPreloading', () => {
     });
 
     await drainTimers();
-    expect(mockSetters.setCachedCategories).toHaveBeenCalled();
-    expect(mockSetters.setCachedBrands).toHaveBeenCalled();
-    expect(mockSetters.setCachedUnits).toHaveBeenCalled();
-
+    expect(held().cachedUnits).toEqual([expect.objectContaining({ id: 'u1' })]);
+    expect(held().cachedBrands).toEqual([
+      expect.objectContaining({ id: 'b1' }),
+    ]);
     // Cached the mapped suggestion shape.
-    expect(mockSetters.setCachedCategories).toHaveBeenCalledWith([
+    expect(held().cachedCategories).toEqual([
       expect.objectContaining({ id: 'c1', name: 'Dairy', type: 'GENERAL' }),
     ]);
   });
@@ -127,26 +94,24 @@ describe('useDataPreloading', () => {
     ['no connection', false, null],
     ['the API down on working Wi-Fi', true, false],
   ])('does not warm with %s', async (_cause, isOnline, apiReachable) => {
-    mockNetwork.isOnline = isOnline;
-    mockNetwork.apiReachable = apiReachable;
+    useStore.setState({ isOnline, apiReachable });
     renderHookWithApollo(() => useDataPreloading(), {
       operationMocks: referenceMocks(),
     });
 
     await drainTimers();
-    expect(mockSetters.setCachedCategories).not.toHaveBeenCalled();
-    expect(mockSetters.setCachedUnits).not.toHaveBeenCalled();
+    expect(held().cachedCategories).toEqual([]);
+    expect(held().cachedUnits).toEqual([]);
   });
 
   it('does not warm before core data is loaded', async () => {
-    mockState.hasInitializedHomeData = false;
-    mockState.isPantryQueryComplete = false;
+    useStore.setState({ hasInitializedHomeData: false });
     renderHookWithApollo(() => useDataPreloading(), {
       operationMocks: referenceMocks(),
     });
 
     await drainTimers();
-    expect(mockSetters.setCachedCategories).not.toHaveBeenCalled();
+    expect(held().cachedCategories).toEqual([]);
   });
 
   it('refreshes an expired time-to-live from the server, not the cache', async () => {
@@ -174,9 +139,11 @@ describe('useDataPreloading', () => {
     });
     const now = Date.now();
     const expired = now - 25 * 60 * 60 * 1000;
-    mockState.lastUnitsFetchedAt = expired;
-    mockState.lastCategoriesFetchedAt = now;
-    mockState.lastBrandsFetchedAt = now;
+    useStore.setState({
+      lastUnitsFetchedAt: expired,
+      lastCategoriesFetchedAt: now,
+      lastBrandsFetchedAt: now,
+    });
     const units = recordMock(GetCommonUnitsDocument, {
       data: { units: [{ id: 'u-fresh' }] },
     });
@@ -187,19 +154,21 @@ describe('useDataPreloading', () => {
     });
 
     await drainTimers();
-    expect(mockSetters.setLastUnitsFetchedAt).toHaveBeenCalled();
+    expect(held().lastUnitsFetchedAt).not.toBe(expired);
     expect(units.fired).toHaveLength(1);
-    expect(mockSetters.setCachedUnits).toHaveBeenCalledWith([
+    expect(held().cachedUnits).toEqual([
       expect.objectContaining({ id: 'u-fresh' }),
     ]);
   });
 
   it('refetches units cached without their plural forms, though stamped today', async () => {
     const now = Date.now();
-    mockState.cachedUnits = [{ id: 'u-old', name: 'can', symbol: 'can' }];
-    mockState.lastUnitsFetchedAt = now;
-    mockState.lastCategoriesFetchedAt = now;
-    mockState.lastBrandsFetchedAt = now;
+    useStore.setState({
+      cachedUnits: [{ id: 'u-old', name: 'can', symbol: 'can' }],
+      lastUnitsFetchedAt: now,
+      lastCategoriesFetchedAt: now,
+      lastBrandsFetchedAt: now,
+    });
     const units = recordMock(GetCommonUnitsDocument, {
       data: { units: [{ id: 'u-fresh' }] },
     });
@@ -209,12 +178,28 @@ describe('useDataPreloading', () => {
     });
 
     await drainTimers();
-    expect(mockSetters.setLastUnitsFetchedAt).toHaveBeenCalled();
     expect(units.fired).toHaveLength(1);
+    expect(held().cachedUnits).toEqual([
+      expect.objectContaining({ id: 'u-fresh' }),
+    ]);
+  });
+
+  it('keeps the held copy when an answer is empty, and stamps it read', async () => {
+    useStore.setState({ cachedBrands: [{ id: 'b-old', name: 'Old' }] });
+    renderHookWithApollo(() => useDataPreloading(), {
+      operationMocks: [
+        ...referenceMocks().slice(0, 2),
+        recordMock(GetBrandsDocument, { data: { brands: { edges: [] } } }).mock,
+      ],
+    });
+
+    await drainTimers();
+    expect(held().cachedBrands).toEqual([{ id: 'b-old', name: 'Old' }]);
+    expect(held().lastBrandsFetchedAt).not.toBeNull();
   });
 
   it('does not stamp a refresh the network was withheld from', async () => {
-    mockNetwork.apiReachable = false;
+    useStore.setState({ apiReachable: false });
     const units = recordMock(GetCommonUnitsDocument, {
       data: { units: [{ id: 'u-fresh' }] },
     });
@@ -225,6 +210,6 @@ describe('useDataPreloading', () => {
 
     await drainTimers();
     expect(units.fired).toHaveLength(0);
-    expect(mockSetters.setLastUnitsFetchedAt).not.toHaveBeenCalled();
+    expect(held().lastUnitsFetchedAt).toBeNull();
   });
 });
