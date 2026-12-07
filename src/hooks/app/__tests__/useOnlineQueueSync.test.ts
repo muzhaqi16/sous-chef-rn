@@ -8,12 +8,18 @@
  */
 import { act, renderHook } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
+import { DEVICE_REFRESH_TOKEN } from '#/test-utils/builders/deviceClient';
 import {
   EdgeServer,
   queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { RefreshTokenDocument } from '#operations/auth/auth.generated';
 import { useStore } from '#store';
+import {
+  deferTokenRefresh,
+  isTokenRefreshDeferred,
+} from '#store/networkAccessors';
 import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useBrandLists } from '#features/profile/hooks/useBrandLists';
 import { UpdateBrandListDocument } from '#features/profile/hooks/useBrandLists.generated';
@@ -105,5 +111,36 @@ describe('useOnlineQueueSync', () => {
     });
 
     await server.receives(UpdateBrandListDocument, 3);
+  });
+
+  it('refreshes, once the device is online again, a token whose refresh waited offline, and owes none after', async () => {
+    const server = new EdgeServer().answers(RefreshTokenDocument, {
+      refresh: {
+        __typename: 'RefreshTokenPayload',
+        session: {
+          accessToken: 'e30.rotated',
+          refreshToken: 'rotated-refresh',
+        },
+      },
+    });
+    renderHookOnDevice(() => useOnlineQueueSync(), {
+      seed: [anAccount({ id: USER })],
+      link: server.link,
+      refreshes: true,
+    });
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+    deferTokenRefresh();
+
+    act(() => {
+      useStore.setState({ isOnline: true });
+    });
+    await server.answered(RefreshTokenDocument);
+
+    expect(server.requestsFor(RefreshTokenDocument)).toEqual([
+      { input: { token: DEVICE_REFRESH_TOKEN } },
+    ]);
+    expect(isTokenRefreshDeferred()).toBe(false);
   });
 });
