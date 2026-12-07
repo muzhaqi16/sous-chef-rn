@@ -42,11 +42,6 @@
       "count": 3
     }
   },
-  "__tests__/integration/logout.integration.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    }
-  },
   "__tests__/pantryTrackingFixtures.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
