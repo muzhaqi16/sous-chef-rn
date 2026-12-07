@@ -1,6 +1,5 @@
-import { ApolloLink } from '@apollo/client';
+import type { ApolloLink } from '@apollo/client';
 import { act } from '@testing-library/react-native';
-import { Observable } from 'rxjs';
 import type { ReadingSystem } from '#domain/measure';
 import { anAccount } from '#/test-utils/builders/account';
 import {
@@ -106,13 +105,12 @@ const queued = () =>
     updateShoppingListItem: null,
   });
 
-/** A network the request fails on before it reaches the server. */
-const unreachable = new ApolloLink(
-  () =>
-    new Observable(observer => {
-      observer.error(new Error('network down'));
-    }),
-);
+/** A network the save fails on before it reaches the server. */
+const unreachable = () =>
+  new EdgeServer().fails(
+    UpdateShoppingListItemDocument,
+    new Error('network down'),
+  );
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -276,7 +274,7 @@ describe('saving a quantity', () => {
   });
 
   it('stays open when it cannot be sent, saying so once', async () => {
-    const sheet = openSheet({ link: unreachable });
+    const sheet = openSheet({ link: unreachable().link });
 
     await act(async () => {
       await sheet.current.save('5', null);

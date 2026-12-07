@@ -1,6 +1,4 @@
 import { act } from '@testing-library/react-native';
-import { ApolloLink } from '@apollo/client';
-import { Observable } from 'rxjs';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
@@ -70,6 +68,10 @@ async function makeWith(result: Creating, lines: readonly NewListLine[]) {
   return outcome;
 }
 
+/** The id the device minted for the list, as the server reads it. */
+const mintedIdOf = ({ input }: { input?: unknown }) =>
+  isRecord(input) && typeof input.id === 'string' ? input.id : '';
+
 /** The lines the create carried, as the server received them. */
 function linesSent(server: EdgeServer): unknown {
   const [sent] = server.requestsFor(CreateShoppingListDocument);
@@ -77,38 +79,36 @@ function linesSent(server: EdgeServer): unknown {
   return isRecord(input) ? input.items : undefined;
 }
 
-/** A link whose every request fails with `error` before reaching the server. */
-const failingWith = (error: Error) =>
-  new ApolloLink(
-    () =>
-      new Observable(observer => {
-        observer.error(error);
-      }),
-  );
-
 afterEach(() => {
   useStore.setState({ selectedShoppingListId: null });
 });
 
 describe('useCreateShoppingList', () => {
-  it("sends a minted id and returns the server's list", async () => {
-    const server = new EdgeServer().answers(CreateShoppingListDocument, {
-      createShoppingList: {
-        __typename: 'CreateShoppingListPayload',
-        shoppingList: { id: 'srv-echo', name: 'Weekly' },
-        itemResults: [],
-      },
-    });
-    const result = signedIn(server);
+  // With no one signed in nothing shows ahead of the answer, so the list
+  // returned is the one the server made.
+  it("sends a minted id and returns the server's list under it", async () => {
+    const server = new EdgeServer().answersFrom(
+      CreateShoppingListDocument,
+      variables => ({
+        createShoppingList: {
+          __typename: 'CreateShoppingListPayload',
+          shoppingList: { id: mintedIdOf(variables), name: 'Weekly' },
+          itemResults: [],
+        },
+      }),
+    );
+    const { result } = renderHookOnDevice(useCreating, { link: server.link });
 
     const outcome = await create(result);
 
-    expect(server.requestsFor(CreateShoppingListDocument)).toMatchObject([
-      { input: { id: expect.stringMatching(CUID), name: 'Weekly' } },
-    ]);
-    expect(outcome).toMatchObject({
+    const [sent] = server.requestsFor(CreateShoppingListDocument);
+    const minted = mintedIdOf(sent ?? {});
+    expect(minted).toMatch(CUID);
+    expect(outcome).toEqual({
       status: 'created',
-      shoppingList: { id: 'srv-echo', name: 'Weekly' },
+      shoppingList: expect.objectContaining({ id: minted, name: 'Weekly' }),
+      unsent: [],
+      refusedLines: null,
     });
   });
 
@@ -189,10 +189,9 @@ describe('useCreateShoppingList', () => {
   ])(
     'leaves nothing, in the copy that says why, when %s',
     async (_label, error, said) => {
-      const { result } = renderHookOnDevice(useCreating, {
-        seed: [anAccount({ id: 'u1' })],
-        link: failingWith(error),
-      });
+      const result = signedIn(
+        new EdgeServer().fails(CreateShoppingListDocument, error),
+      );
 
       const outcome = await create(result);
 
@@ -265,6 +264,46 @@ describe('a list made with its lines', () => {
         unit: { name: 'pc' },
         unitLabel: 'pc',
       },
+    ]);
+  });
+
+  it('takes back a line its answer refused, keeping the rest', async () => {
+    const server = new EdgeServer().answersFrom(
+      CreateShoppingListDocument,
+      variables => {
+        const shoppingList = { id: mintedIdOf(variables) };
+        const line = (id: string, itemName: string) => ({
+          id,
+          itemName,
+          sortOrder: id,
+          version: 1,
+          shoppingList,
+          purchaseInfo: { isPurchased: false },
+        });
+        return {
+          createShoppingList: {
+            __typename: 'CreateShoppingListPayload',
+            shoppingList: { ...shoppingList, name: 'Weekly', version: 1 },
+            itemResults: [
+              { index: 0, success: true, item: line('line-1', 'Chips') },
+              { index: 1, success: false, item: null },
+              { index: 2, success: true, item: line('line-3', 'Dip') },
+            ],
+          },
+        };
+      },
+    );
+    const result = signedIn(server);
+
+    await makeWith(result, [
+      { id: 'line-1', name: 'Chips', itemId: 'item-1' },
+      { id: 'line-2', name: 'Salsa', itemId: 'item-2' },
+      { id: 'line-3', name: 'Dip', itemId: 'item-3' },
+    ]);
+
+    expect(result.current.lines.map(line => line.name)).toEqual([
+      'Chips',
+      'Dip',
     ]);
   });
 
