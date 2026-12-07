@@ -1202,14 +1202,6 @@
       "count": 2
     }
   },
-  "src/features/home/components/InviteUserModal.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/home/components/JoinHomeForm.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -1237,14 +1229,6 @@
     }
   },
   "src/features/home/components/inviteStatusTone.ts": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/home/components/inviteUserFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
     "sous-chef/presentation-imports": {
       "count": 1
     }

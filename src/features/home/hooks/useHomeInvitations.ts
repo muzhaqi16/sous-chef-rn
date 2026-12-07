@@ -10,7 +10,8 @@ import {
 } from '#operations/home/home.generated';
 import { homeLink } from '#features/home/utils/shareLink';
 import type { HeldHome } from '../offline/useRowHomes';
-import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
 import { appliedPayload } from '#utils/errors/mutationPayload';
 import { settleMutation } from '#apollo/utils/settleMutation';
 import { createAddToParentConnectionUpdater } from '#apollo/utils/cacheUpdaters';
@@ -90,7 +91,7 @@ export function useHomeInvitations({
   const inviteUserToHome = async (
     homeId: string,
     email: string,
-    role: MembershipRole = MembershipRole.Member,
+    role: MembershipRole = 'MEMBER',
   ): Promise<string | null> => {
     const settled = await settleMutation(
       () =>

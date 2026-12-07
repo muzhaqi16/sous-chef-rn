@@ -1,6 +1,14 @@
 /** A member's standing in a home, from its owner down to a guest. */
 export type MembershipRole = 'OWNER' | 'ADMIN' | 'MEMBER' | 'GUEST';
 
+/** Every role, owner first. */
+export const MEMBERSHIP_ROLES: readonly MembershipRole[] = [
+  'OWNER',
+  'ADMIN',
+  'MEMBER',
+  'GUEST',
+];
+
 /** What a membership grants in the home beyond its role. */
 export type MemberPermission =
   | 'canViewPantry'
