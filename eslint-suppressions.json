@@ -854,14 +854,6 @@
       "count": 10
     }
   },
-  "src/features/home/screens/__tests__/JoinHomeByCodeScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
   "src/features/mealPlan/components/MealPlanSheets.tsx": {
     "sous-chef/store-access": {
       "count": 2
