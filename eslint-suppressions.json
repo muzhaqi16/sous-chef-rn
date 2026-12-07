@@ -2830,14 +2830,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/screens/__tests__/PantrySettings.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 8
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
   "src/features/pantry/screens/__tests__/registration.test.ts": {
     "sous-chef/test-mocks-only-edges": {
       "count": 5

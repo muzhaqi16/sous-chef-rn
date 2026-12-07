@@ -99,12 +99,14 @@ describe('a default toggle and a save inside one round trip', () => {
   // The toggle moves the pantry's version server-side, and a save sent
   // alongside it at the old one was refused as changed elsewhere.
   it('sends the save at the version the toggle answered with', async () => {
-    const server = new EdgeServer().answers(MarkPantryAsDefaultDocument, {
-      markPantryAsDefault: {
-        __typename: 'MarkPantryAsDefaultPayload',
-        pantry: { id: 'pantry-1', isDefault: true, version: 6 },
-      },
-    });
+    const server = new EdgeServer()
+      .holds(MarkPantryAsDefaultDocument)
+      .answers(MarkPantryAsDefaultDocument, {
+        markPantryAsDefault: {
+          __typename: 'MarkPantryAsDefaultPayload',
+          pantry: { id: 'pantry-1', isDefault: true, version: 6 },
+        },
+      });
     const result = settings(server);
 
     act(() => {
@@ -114,6 +116,11 @@ describe('a default toggle and a save inside one round trip', () => {
         description: '',
       });
     });
+    await server.receives(MarkPantryAsDefaultDocument);
+    // The save waits for the toggle's answer.
+    expect(server.requestsFor(UpdatePantryDocument)).toEqual([]);
+
+    await server.release(MarkPantryAsDefaultDocument);
     await server.receives(UpdatePantryDocument);
 
     expect(server.requestsFor(UpdatePantryDocument)).toEqual([

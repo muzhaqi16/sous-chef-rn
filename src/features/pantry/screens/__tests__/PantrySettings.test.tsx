@@ -3,14 +3,14 @@
 import React from 'react';
 
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry, aPantryItem } from '#/test-utils/builders/pantry';
 import {
-  type MockDataFor,
-  recordMock,
-  renderWithApollo,
-} from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import { settledInAct } from '#/test-utils/settledInAct';
-import { makeCache } from '#apollo/cache';
 import { isRecord } from '#utils/isRecord';
 import { useStore } from '#store';
 import {
@@ -19,96 +19,83 @@ import {
   MarkPantryAsDefaultDocument,
   UpdatePantryDocument,
 } from '#features/pantry/graphql/pantry.generated';
-import { usePantryPermissions } from '#features/pantry/hooks/usePantryPermissions';
-import { ErrorCode } from '#graphql/generated/schemaTypes';
-import {
-  landPantry,
-  type PantryFixture,
-} from '#/test-utils/fixtures/pantryFixtures';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { PANTRY_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { heldReplica } from '#replica/heldReplica';
-import { decodeRow } from '#replica/rowTables';
+import { useCurrentHome } from '#features/pantry/hooks/useCurrentHome';
+import { ErrorCode, MembershipRole } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { Text as AppText } from '#components/atoms/Text';
 import { PantrySettings } from '../PantrySettings';
 
-// The day stays fixed: the hook's midnight timer re-arms itself.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
 jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#services/errorService');
-jest.mock('#features/pantry/hooks/usePantryPermissions');
 
 const mockNav = jest
   .requireMock('#hooks/navigation/useAppNavigation')
   .useAppNavigation();
 
-const ALL_PERMISSIONS = {
-  canAddItems: true,
-  canEditItems: true,
-  canRemoveItems: true,
-  canCreatePantry: true,
-  canDeletePantry: true,
-};
-
-const kitchen: PantryFixture = {
-  id: 'p1',
-  name: 'Kitchen Pantry',
-  description: 'Main pantry',
-  isDefault: false,
-  items: [{ id: 'i1' }, { id: 'i2' }],
-};
-
 const editing = { params: { pantryId: 'p1' } };
 const creating = { params: undefined };
 
-let log = operationLog();
-
-holdListsInReplica();
-
-/** The home's pantries, as the device holds them now. */
-const homePantries = () =>
-  (
-    heldReplica()?.read(
-      `SELECT id FROM ${PANTRY_TABLE.name} WHERE homeId = ? ORDER BY id`,
-      ['h1'],
-    ) ?? []
-  ).map(({ id }) => String(id));
-
-/** A pantry's row as the device shows it now. */
-function pantryRow(id: string) {
-  const [row] =
-    heldReplica()?.read(`SELECT * FROM ${PANTRY_TABLE.name} WHERE id = ?`, [
-      id,
-    ]) ?? [];
-  return row ? decodeRow(PANTRY_TABLE, row) : null;
+/** The home's pantries by name, as the rest of the app reads them. */
+function HomePantries() {
+  const { currentHome } = useCurrentHome();
+  return currentHome?.pantries.map(({ id, name }) => (
+    <AppText key={id}>{name}</AppText>
+  ));
 }
 
-/** The edit screen over a pantry the device holds. */
-function renderEditing(
-  pantry: PantryFixture = kitchen,
-  answers: ReturnType<typeof recordMock>[] = [],
-) {
-  holdHomes([{ id: 'h1', name: 'Home', pantries: [pantry.id] }]);
-  landPantry(pantry);
-  renderWithApollo(<PantrySettings route={editing} />, {
-    cache: makeCache(),
-    links: [log.link],
-    operationMocks: answers.map(answer => answer.mock),
-  });
+interface Opening {
+  server?: EdgeServer;
+  /** The signed-in person's role in the home; its owner unless said. */
+  role?: MembershipRole;
+  name?: string;
 }
 
-/** The create screen, over a home that has no pantry yet. */
-function renderCreating(answers: ReturnType<typeof recordMock>[] = []) {
-  holdHomes([{ id: 'h1', name: 'Home' }]);
-  renderWithApollo(<PantrySettings route={creating} />, {
-    cache: makeCache(),
-    links: [log.link],
-    operationMocks: answers.map(answer => answer.mock),
-  });
+/** The edit screen over Kitchen Pantry, which holds two stacks. */
+function openSettings({
+  server = new EdgeServer(),
+  role,
+  name = 'Kitchen Pantry',
+}: Opening = {}) {
+  renderOnDevice(
+    <>
+      <PantrySettings route={editing} />
+      <HomePantries />
+    </>,
+    {
+      seed: [
+        anAccount({ id: 'user-1' }),
+        aHome({ id: 'h1', role }),
+        aPantry({
+          id: 'p1',
+          homeId: 'h1',
+          name,
+          description: 'Main pantry',
+          items: [aPantryItem({ id: 'i1' }), aPantryItem({ id: 'i2' })],
+          selected: true,
+        }),
+      ],
+      link: server.link,
+    },
+  );
+  return server;
+}
+
+/** The create screen, in a home with no pantry yet unless `homeless`. */
+function openNewPantry({ server = new EdgeServer(), homeless = false } = {}) {
+  renderOnDevice(
+    <>
+      <PantrySettings route={creating} />
+      <HomePantries />
+    </>,
+    {
+      seed: [
+        anAccount({ id: 'user-1' }),
+        ...(homeless ? [] : [aHome({ id: 'h1' })]),
+      ],
+      link: server.link,
+    },
+  );
+  return server;
 }
 
 /** Resolves with the next pantry the store selects. */
@@ -132,14 +119,15 @@ const destructiveButton = () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(usePantryPermissions).mockReturnValue(ALL_PERMISSIONS);
-  useStore.setState({ selectedHomeId: 'h1', selectedPantryId: 'p1' });
-  log = operationLog();
+});
+
+afterEach(() => {
+  useStore.setState({ selectedPantryId: null });
 });
 
 describe('editing a pantry', () => {
-  it('shows its settings, item count and danger zone', async () => {
-    renderEditing();
+  it('shows its settings, item count and danger zone', () => {
+    openSettings();
 
     expect(screen.getByText('Pantry Settings')).toBeTruthy();
     expect(screen.getByDisplayValue('Kitchen Pantry')).toBeTruthy();
@@ -150,19 +138,16 @@ describe('editing a pantry', () => {
     expect(screen.getByText('Save')).toBeTruthy();
   });
 
-  it('hides the danger zone from someone who cannot delete it', async () => {
-    jest
-      .mocked(usePantryPermissions)
-      .mockReturnValue({ ...ALL_PERMISSIONS, canDeletePantry: false });
+  it('hides the danger zone from someone who cannot delete it', () => {
+    openSettings({ role: MembershipRole.Admin });
 
-    renderEditing();
-
+    expect(screen.getByText('Save')).toBeTruthy();
     expect(screen.queryByText('Danger Zone')).toBeNull();
   });
 
   // The accent says there is something to save; with nothing, Save still saves.
-  it('reads Save in plain text until the name or description changes', async () => {
-    renderEditing();
+  it('reads Save in plain text until the name or description changes', () => {
+    openSettings();
     const saveTone = () =>
       screen
         .UNSAFE_getAllByType(AppText)
@@ -178,57 +163,66 @@ describe('editing a pantry', () => {
   });
 
   it('shows the name trimmed while it saves', async () => {
-    const update = recordMock(UpdatePantryDocument, { held: true });
-    renderEditing(kitchen, [update]);
+    const server = openSettings({
+      server: new EdgeServer().holds(UpdatePantryDocument),
+    });
 
     fireEvent.changeText(
       screen.getByDisplayValue('Kitchen Pantry'),
       '  Garage  ',
     );
     fireEvent.press(screen.getByText('Save'));
-    await log.requested(UpdatePantryDocument);
+    await server.receives(UpdatePantryDocument);
 
-    expect(pantryRow('p1')).toMatchObject({
-      name: 'Garage',
-      description: 'Main pantry',
-    });
+    expect(screen.getByText('Garage')).toBeTruthy();
+    expect(server.requestsFor(UpdatePantryDocument)).toEqual([
+      {
+        input: {
+          id: 'p1',
+          name: 'Garage',
+          description: 'Main pantry',
+          version: 1,
+        },
+      },
+    ]);
   });
 
   it('refuses an empty name on the field', async () => {
-    renderEditing({ ...kitchen, name: '' });
+    const server = openSettings({ name: '' });
 
     await settledInAct(() => fireEvent.press(screen.getByText('Save')));
 
     expect(screen.getByText('Pantry name cannot be empty')).toBeTruthy();
     expect(alertService.alert).not.toHaveBeenCalled();
+    expect(server.requestsFor(UpdatePantryDocument)).toEqual([]);
   });
 
   it('puts the Default switch back when the server refuses it', async () => {
-    const markDefault = recordMock(MarkPantryAsDefaultDocument, {
-      held: true,
-      data: {
-        markPantryAsDefault: {
-          __typename: 'ForbiddenError',
-          code: ErrorCode.Forbidden,
-          message: 'Not yours',
-        },
-      },
+    const server = openSettings({
+      server: new EdgeServer()
+        .holds(MarkPantryAsDefaultDocument)
+        .answers(MarkPantryAsDefaultDocument, {
+          markPantryAsDefault: {
+            __typename: 'ForbiddenError',
+            code: ErrorCode.Forbidden,
+            message: 'Not yours',
+          },
+        }),
     });
-    renderEditing(kitchen, [markDefault]);
     const isOn = () => screen.getByLabelText('Default Pantry').props.value;
 
     fireEvent(screen.getByLabelText('Default Pantry'), 'valueChange', true);
-    await log.requested(MarkPantryAsDefaultDocument);
+    await server.receives(MarkPantryAsDefaultDocument);
     expect(isOn()).toBe(true);
 
-    markDefault.release();
-    await log.landed(MarkPantryAsDefaultDocument);
+    await server.release(MarkPantryAsDefaultDocument);
+    await server.answered(MarkPantryAsDefaultDocument);
     expect(isOn()).toBe(false);
   });
 
   describe('deleting it', () => {
-    it('asks first, naming the pantry', async () => {
-      renderEditing();
+    it('asks first, naming the pantry', () => {
+      openSettings();
 
       fireEvent.press(screen.getByText('Delete Pantry'));
 
@@ -240,27 +234,31 @@ describe('editing a pantry', () => {
     });
 
     it('takes it off the home at once, then clears the selection and goes back', async () => {
-      const remove = recordMock(DeletePantryDocument, {
-        held: true,
-        data: {
-          deletePantry: {
-            __typename: 'DeletePantryPayload',
-            pantry: { __typename: 'Pantry', id: 'p1' },
-          },
-        },
+      const server = openSettings({
+        server: new EdgeServer()
+          .holds(DeletePantryDocument)
+          .answers(DeletePantryDocument, {
+            deletePantry: {
+              __typename: 'DeletePantryPayload',
+              pantry: { id: 'p1' },
+            },
+          }),
       });
-      renderEditing(kitchen, [remove]);
+      expect(screen.getByText('Kitchen Pantry')).toBeTruthy();
 
       fireEvent.press(screen.getByText('Delete Pantry'));
       act(() => {
         destructiveButton()?.onPress?.();
       });
-      await log.requested(DeletePantryDocument);
+      await server.receives(DeletePantryDocument);
 
-      expect(homePantries()).toEqual([]);
+      expect(screen.queryByText('Kitchen Pantry')).toBeNull();
+      expect(server.requestsFor(DeletePantryDocument)).toEqual([
+        { input: { id: 'p1' } },
+      ]);
 
-      remove.release();
-      await log.landed(DeletePantryDocument);
+      await server.release(DeletePantryDocument);
+      await server.answered(DeletePantryDocument);
 
       expect(useStore.getState().selectedPantryId).toBeNull();
       expect(mockNav.goBack).toHaveBeenCalled();
@@ -270,7 +268,7 @@ describe('editing a pantry', () => {
 
 describe('creating a pantry', () => {
   it('shows a create form without information or danger zone', () => {
-    renderCreating();
+    openNewPantry();
 
     expect(screen.getByText('Create New Pantry')).toBeTruthy();
     expect(screen.getByText('Create')).toBeTruthy();
@@ -279,19 +277,18 @@ describe('creating a pantry', () => {
   });
 
   it('adds it to the home as typed, selects it and goes back', async () => {
-    const create = recordMock(CreatePantryDocument, {
-      held: true,
-      dataFor: (vars): MockDataFor<typeof CreatePantryDocument> => ({
-        createPantry: {
-          __typename: 'CreatePantryPayload',
-          pantry: {
-            __typename: 'Pantry',
-            id: isRecord(vars.input) ? String(vars.input.id) : '',
+    const server = openNewPantry({
+      server: new EdgeServer()
+        .holds(CreatePantryDocument)
+        .answersFrom(CreatePantryDocument, variables => ({
+          createPantry: {
+            __typename: 'CreatePantryPayload',
+            pantry: {
+              id: isRecord(variables.input) ? String(variables.input.id) : '',
+            },
           },
-        },
-      }),
+        })),
     });
-    renderCreating([create]);
 
     fireEvent.changeText(
       screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen Pantry)'),
@@ -299,29 +296,35 @@ describe('creating a pantry', () => {
     );
     fireEvent(screen.getByLabelText('Default Pantry'), 'valueChange', true);
     fireEvent.press(screen.getByText('Create'));
-    await log.requested(CreatePantryDocument);
+    await server.receives(CreatePantryDocument);
 
-    const [created] = homePantries();
-    expect(created).toBeDefined();
-    expect(pantryRow(created ?? '')).toMatchObject({
-      name: 'Garage',
-      description: 'User created pantry',
-      isDefault: true,
-    });
+    expect(screen.getByText('Garage')).toBeTruthy();
+    expect(server.requestsFor(CreatePantryDocument)).toMatchObject([
+      {
+        input: {
+          homeId: 'h1',
+          name: 'Garage',
+          description: 'User created pantry',
+          isDefault: true,
+        },
+      },
+    ]);
+    const created = server
+      .requestsFor(CreatePantryDocument)
+      .map(({ input }) => (isRecord(input) ? input.id : undefined));
 
     const selected = nextSelectedPantry();
-    create.release();
+    await server.release(CreatePantryDocument);
     await act(async () => {
       await selected;
     });
 
-    expect(await selected).toBe(created);
+    expect(created).toEqual([await selected]);
     expect(mockNav.goBack).toHaveBeenCalled();
   });
 
   it('refuses with no home selected', async () => {
-    useStore.setState({ selectedHomeId: null });
-    renderCreating();
+    const server = openNewPantry({ homeless: true });
 
     fireEvent.changeText(
       screen.getByPlaceholderText('Enter pantry name (e.g., Kitchen Pantry)'),
@@ -333,5 +336,6 @@ describe('creating a pantry', () => {
       'Error',
       'No home selected',
     );
+    expect(server.requestsFor(CreatePantryDocument)).toEqual([]);
   });
 });
