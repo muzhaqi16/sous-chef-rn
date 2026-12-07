@@ -159,7 +159,14 @@ describe("a check-in's lines on the device", () => {
   it('shows a line whose price went unread at no cost', () => {
     const [spinach] = localCheckInLines(PANTRY_ID, [
       {
-        ...sent(0, { shoppingListItemId: 'line-1' }, 'Spinach'),
+        ...sent(
+          0,
+          {
+            shoppingListItemId: 'line-1',
+            amount: { measured: { quantity: 0.5, unitId: 'unit-lb' } },
+          },
+          'Spinach',
+        ),
         listLine: { id: 'line-1', unit: null, item: { id: 'cat-milk' } },
       },
     ]);

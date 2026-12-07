@@ -115,6 +115,8 @@ describe('useReceiptCheckIn', () => {
     });
     await server.receives(CreateReceiptCheckInDocument);
     expect(result.current.stacks).toEqual(['pi-0', 'pi-1']);
+    // Shown, so added: a second Add sends none of them again.
+    expect(result.current.draft?.added).toEqual([0, 1]);
 
     await server.release();
     await expect(sending).resolves.toEqual({
