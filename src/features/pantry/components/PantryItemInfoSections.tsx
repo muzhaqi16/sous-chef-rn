@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from '#i18n';
 import { DetailSection } from '#components/molecules/DetailSection';
-import { currentReading, formatReading } from '#domain/measure';
+import { currentReading } from '#domain/measure';
 import { hasNutritionData } from '#domain/nutrition';
 import type { PantryItemDetail } from '#entities/pantryItem/domain/pantryItemDetail';
 import { NutritionSummary } from '#features/catalog/ui/NutritionSummary';
@@ -14,7 +14,7 @@ import type { PantryItemDetailData } from '#features/pantry/screens/usePantryIte
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { formatNetWeightDisplay } from '#utils/formatQuantity';
+import { formatNetWeightDisplay, formatReading } from '#utils/formatQuantity';
 
 interface PantryItemInfoSectionsProps {
   itemId: string;

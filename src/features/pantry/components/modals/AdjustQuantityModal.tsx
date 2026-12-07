@@ -16,6 +16,8 @@ import {
   formatQuantityForInput,
   isUnchangedQuantity,
   resolveQuantityNotation,
+  formatReading,
+  readingNotation,
 } from '#utils/formatQuantity';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
@@ -28,11 +30,7 @@ import {
   type AdjustQuantityFormValues,
 } from './adjustQuantityFormConfig';
 import { reportValidationErrors } from '#utils/validation/common';
-import {
-  currentReading,
-  formatReading,
-  readingNotation,
-} from '#domain/measure';
+import { currentReading } from '#domain/measure';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import type { RecountUnits } from '#features/pantry/types';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';

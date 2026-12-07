@@ -1,9 +1,3 @@
-import {
-  formatQuantityWithUnit,
-  resolveQuantityNotation,
-  type QuantityNotation,
-} from '#utils/formatQuantity';
-
 /** What a unit measures. */
 export type UnitType =
   | 'AREA'
@@ -87,22 +81,6 @@ export function readingOf<R extends MeasureReadingShape>(
   system: ReadingSystem,
 ): R {
   return measure[IN_SYSTEM[system]];
-}
-
-/** A reading's unit's own notation; a count as every count reads. */
-export function readingNotation(
-  reading: Pick<MeasureReadingShape, 'displayAsFraction' | 'type'>,
-): QuantityNotation {
-  return reading.type === 'COUNT'
-    ? 'mixed'
-    : resolveQuantityNotation(reading.displayAsFraction);
-}
-
-/** "3 lb", "1 1/2 cup", "1 1/2 can": a measure in its unit's own notation. */
-export function formatReading(reading: MeasureReadingShape): string {
-  return formatQuantityWithUnit(reading.value, reading, {
-    notation: readingNotation(reading),
-  });
 }
 
 /** The stored figure a cached field holds, which its `Measure` was read from. */

@@ -11,7 +11,11 @@ import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem
 import { ListItem } from '#components/molecules/ListItem';
 import { AnimatedCheckbox } from '#features/shoppingList/components/AnimatedCheckbox';
 import { QuantityBadge } from '#features/shoppingList/components/QuantityBadge';
-import { formatQuantityWithUnit, unitLabel } from '#utils/formatQuantity';
+import {
+  formatQuantityWithUnit,
+  unitLabel,
+  readingNotation,
+} from '#utils/formatQuantity';
 import { accessibilityLabelOf } from '#utils/accessibilityLabel';
 import { RowThumbnail } from '#components/atoms/RowThumbnail';
 import { Icon } from '#components/atoms/Icon';
@@ -24,7 +28,6 @@ import { useFirstShopRowTargets } from '#features/shoppingList/context/FirstShop
 import { resolveImageUrl } from '#utils/imageUtils';
 import { firstNonBlank } from '#domain/firstNonBlank';
 import { shownLineReading } from '#features/shoppingList/utils/lineReading';
-import { readingNotation } from '#domain/measure';
 import { useSortableListActions } from './SortableListActionsContext';
 import { useItemSwipeActions } from '#components/organisms/itemSwipeActionsContext';
 import { resolveRowActions } from '#components/organisms/SwipeableItem/commonActions';

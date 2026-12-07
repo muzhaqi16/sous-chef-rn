@@ -10,9 +10,9 @@ import { TextLink } from '#components/atoms/TextLink';
 import {
   formatQuantityWithUnit,
   type QuantityDisplayOptions,
+  formatReading,
 } from '#utils/formatQuantity';
 import {
-  formatReading,
   readingOf,
   type MeasureShape,
   type ReadingSystem,

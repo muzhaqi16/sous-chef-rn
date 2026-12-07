@@ -16,11 +16,11 @@ import {
   formatQuantityForDisplay,
   unitLabel,
   type UnitLabelSource,
+  formatReading,
+  readingNotation,
 } from '#utils/formatQuantity';
 import {
   currentReading,
-  formatReading,
-  readingNotation,
   readingOf,
   type MeasureShape,
   type ReadingSystem,

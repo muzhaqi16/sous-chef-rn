@@ -7,11 +7,11 @@ import { StyleSheet } from 'react-native-unistyles';
 import type { AdjustmentKind } from '#entities/pantryItem/domain/usage';
 import { formatDate } from '#features/pantry/hooks/usePantryItemTransformation';
 import { Text } from '#components/atoms/Text';
-import { formatQuantityWithUnit } from '#utils/formatQuantity';
+import { formatQuantityWithUnit, formatReading } from '#utils/formatQuantity';
 import { useMoney } from '#hooks/settings/useMoney';
 import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
 import type { UsageRecord } from '#features/pantry/types';
-import { formatReading, readingOf, type ReadingSystem } from '#domain/measure';
+import { readingOf, type ReadingSystem } from '#domain/measure';
 
 /** Local copy for the kinds the server writes itself. */
 const SYSTEM_REASON_KEY: Record<AdjustmentKind, TranslationKey | null> = {

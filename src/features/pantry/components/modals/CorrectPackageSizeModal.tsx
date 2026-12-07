@@ -18,7 +18,11 @@ import {
   usePantryItemBatch,
 } from '#entities/pantryItem/pantryItemData';
 import { formatNumberForInput } from '#utils/formatters/number';
-import { formatNetWeightDisplay, unitLabel } from '#utils/formatQuantity';
+import {
+  formatNetWeightDisplay,
+  unitLabel,
+  formatReading,
+} from '#utils/formatQuantity';
 import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
@@ -32,7 +36,7 @@ import { reportValidationErrors } from '#utils/validation/common';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import type { PackageSizeCorrectionInput } from '#features/pantry/types';
 import { useReadingSystem } from '#hooks/settings/useReadingSystem';
-import { currentReading, formatReading } from '#domain/measure';
+import { currentReading } from '#domain/measure';
 import { useSheetUnsavedInput } from '#components/templates/SheetCloseGuard';
 
 interface CorrectPackageSizeModalProps {

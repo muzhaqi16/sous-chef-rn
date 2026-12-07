@@ -1,6 +1,7 @@
 import Fraction from 'fraction.js';
 import { formatNumberForInput } from '#utils/formatters/number';
 import { firstNonBlank } from '#domain/firstNonBlank';
+import type { MeasureReadingShape } from '#domain/measure';
 import { getResolvedLanguage } from '#i18n';
 
 /** Every quantity the app renders or seeds is at most this precise: 1/8 is 0.125. */
@@ -216,6 +217,22 @@ export function formatQuantityWithUnit(
 ): string {
   const label = unitLabel(unit, { quantity, notation: options.notation });
   return `${formatQuantityForDisplay(quantity, options)} ${label}`.trim();
+}
+
+/** A reading's unit's own notation; a count as every count reads. */
+export function readingNotation(
+  reading: Pick<MeasureReadingShape, 'displayAsFraction' | 'type'>,
+): QuantityNotation {
+  return reading.type === 'COUNT'
+    ? 'mixed'
+    : resolveQuantityNotation(reading.displayAsFraction);
+}
+
+/** "3 lb", "1 1/2 cup", "1 1/2 can": a measure in its unit's own notation. */
+export function formatReading(reading: MeasureReadingShape): string {
+  return formatQuantityWithUnit(reading.value, reading, {
+    notation: readingNotation(reading),
+  });
 }
 
 const NO_BREAK_SPACE = String.fromCharCode(0xa0);
