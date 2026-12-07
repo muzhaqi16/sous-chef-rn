@@ -1,18 +1,22 @@
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
 import {
   aListLine,
   aShoppingList,
   type ShoppingListLineSeed,
 } from '#/test-utils/builders/shoppingList';
 import { withDeadline } from '#/test-utils/cacheWaits';
-import { queuedMutationFor } from '#/test-utils/queuedMutation';
-import { queueStore } from '#apollo/offlineQueue/queueStore';
-import { QueueStatus } from '#apollo/offlineQueue/types';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { Telemetry } from '#services/telemetry';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
+import { Text } from '#components/atoms/Text';
+import { Pressable } from '#components/atoms/themedComponents';
 import { markFeatureHintShown } from '#hooks/settings/useFeatureHint';
 import {
   startTutorialSession,
@@ -29,6 +33,7 @@ import { ItemSwipeActionsProvider } from '#components/organisms/itemSwipeActions
 import { UpdateShoppingListItemDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { shoppingListTestIDs } from '#features/shoppingList/testIDs';
 import { FIRST_SHOP_STEP } from '#features/shoppingList/context/useFirstShopTour';
+import { useQuantityEditModal } from '#features/shoppingList/hooks/useQuantityEditModal';
 import {
   FirstShopTourProvider,
   useFirstShopTourContext,
@@ -111,12 +116,13 @@ function RowUnderTest({
   readingSystem = UnitSystem.Metric,
   showPrices = true,
   showImages = true,
-}: Omit<Row, 'line'>) {
+  onQuantityPress = actions.onQuantityPress,
+}: Omit<Row, 'line'> & { onQuantityPress?: (id: string) => void }) {
   const listActions: SortableListActions = {
     onItemPress: actions.onItemPress,
     onTogglePurchase: actions.onTogglePurchase,
     onMoveToPantry: actions.onMoveToPantry,
-    onQuantityPress: actions.onQuantityPress,
+    onQuantityPress,
   };
   return (
     <SortableListActionsProvider
@@ -169,7 +175,6 @@ const swipe = (actionName: 'edit' | 'delete') =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  queueStore.removeMutation(`mut-${ID}`);
 });
 
 describe('a line to buy', () => {
@@ -317,29 +322,49 @@ describe('its price', () => {
 });
 
 describe('a line waiting to sync', () => {
-  it('says so, beside it and to a screen reader', () => {
-    // The queue reports only the signed-in person's writes.
-    queueStore.setCurrentUserId(USER_ID);
-    queueStore.addMutation({
-      id: `mut-${ID}`,
-      userId: USER_ID,
-      ...queuedMutationFor(UpdateShoppingListItemDocument),
-      variables: { input: { id: ID, quantity: 4 } },
-      status: QueueStatus.PENDING,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      retryCount: 0,
-      maxRetries: 3,
-      requiresAuth: true,
+  /** The row beside the amount sheet its screen opens from it, saving `typed`. */
+  function RowWithAmountSheet({ typed }: { typed: string }) {
+    const sheet = useQuantityEditModal();
+    return (
+      <>
+        <RowUnderTest onQuantityPress={sheet.openForItem} />
+        {sheet.selectedItem ? (
+          <Pressable
+            onPress={() => {
+              void sheet.save(typed, null);
+            }}
+          >
+            <Text>{t('labels.save')}</Text>
+          </Pressable>
+        ) : null}
+      </>
+    );
+  }
+
+  it('says so, beside it and to a screen reader', async () => {
+    // The transport loses the change, so the queue keeps it to send again.
+    const server = new EdgeServer().fails(
+      UpdateShoppingListItemDocument,
+      new NetworkRequestError('Network request failed'),
+    );
+    renderOnDevice(<RowWithAmountSheet typed="4" />, {
+      seed: [
+        anAccount({ id: USER_ID }),
+        aShoppingList({ id: 'list-1', lines: [milk()] }),
+      ],
+      link: server.link,
+      realLinks: true,
     });
 
-    renderRow();
+    fireEvent.press(screen.getByTestId(shoppingListTestIDs.itemQuantity(ID)));
+    fireEvent.press(screen.getByText(t('labels.save')));
+    await server.answered(UpdateShoppingListItemDocument);
 
     expect(
       screen.getByTestId(shoppingListTestIDs.itemPendingSync(ID)),
     ).toBeTruthy();
     expect(
-      screen.getByLabelText(`Milk, ${t('status.syncing')}, 1`),
+      screen.getByLabelText(`Milk, ${t('status.syncing')}, 4`),
     ).toBeTruthy();
   });
 });
