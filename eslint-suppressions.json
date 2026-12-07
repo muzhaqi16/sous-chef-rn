@@ -804,11 +804,6 @@
       "count": 2
     }
   },
-  "src/features/shoppingList/screens/__tests__/detailScreensHeldDataGate.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/features/today/hooks/useGettingStarted.ts": {
     "sous-chef/store-access": {
       "count": 7
