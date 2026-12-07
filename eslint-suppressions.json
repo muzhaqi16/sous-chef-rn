@@ -1473,11 +1473,6 @@
       "count": 10
     }
   },
-  "src/services/device/__tests__/deviceRegistration.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/services/device/deviceRegistration.ts": {
     "sous-chef/store-access": {
       "count": 2
