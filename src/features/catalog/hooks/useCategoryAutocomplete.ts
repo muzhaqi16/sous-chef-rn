@@ -1,21 +1,19 @@
 import { logger } from '#utils/environment';
 import { useLazyQuery } from '@apollo/client/react';
 import { AutocompleteCategoriesDocument } from '#operations/item/item.generated';
-import type { CategorySuggestion } from '#graphql/generated/schemaTypes';
-import { CategoryType } from '#graphql/generated/schemaTypes';
+import type { Category, CategoryKind } from '#domain/category';
 import { useAutocompleteSearch } from '#features/catalog/hooks/useAutocompleteSearch';
-import { useAppStore } from '#store/useAppStore';
+import { useCachedCategories } from '#store/useAppStore';
 import { filterByName } from '#features/catalog/utils/arrayUtils';
 import { onFailedRead } from '#utils/onFailedRead';
 
 interface UseCategoryAutocompleteOptions {
-  categoryType?: CategoryType;
+  categoryType: CategoryKind;
 }
 
-export function useCategoryAutocomplete(
-  options: UseCategoryAutocompleteOptions = {},
-) {
-  const { categoryType = CategoryType.General } = options;
+export function useCategoryAutocomplete({
+  categoryType,
+}: UseCategoryAutocompleteOptions) {
   const [searchCategories, { data, loading }] = useLazyQuery(
     AutocompleteCategoriesDocument,
     { refetchOn: false },
@@ -23,7 +21,7 @@ export function useCategoryAutocomplete(
 
   // Reference data warmed while online (useDataPreloading), narrowed to the
   // requested category type so offline matches stay type-correct.
-  const cachedCategories = useAppStore(state => state.cachedCategories);
+  const cachedCategories = useCachedCategories();
   const fallbackItems = cachedCategories.filter(c => c.type === categoryType);
 
   const search = (term: string) => {
@@ -35,13 +33,14 @@ export function useCategoryAutocomplete(
     );
   };
 
-  const getResults = (): CategorySuggestion[] => {
-    return data?.autocompleteCategories.suggestions ?? [];
-  };
+  const getResults = (): Category[] =>
+    data?.autocompleteCategories.suggestions.map(
+      ({ id, name, type, icon }) => ({ id, name, type, icon }),
+    ) ?? [];
 
   // The warmed cache is the first ~100 categories (GetCategories), so online the
   // server search runs rather than capping results to the cached slice.
-  const autocomplete = useAutocompleteSearch<CategorySuggestion>({
+  const autocomplete = useAutocompleteSearch<Category>({
     search,
     getResults,
     loading,

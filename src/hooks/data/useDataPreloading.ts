@@ -5,7 +5,7 @@ import {
   GetCategoriesDocument,
 } from '#operations/item/item.generated';
 import { GetCommonUnitsDocument } from '#operations/item/unit.generated';
-import type { CategorySuggestion } from '#graphql/generated/schemaTypes';
+import type { Category } from '#domain/category';
 import { useStore } from '#store';
 import { selectUnitsFetchedAt } from '#store/slices/appSlice';
 import { fromServer } from '#apollo/utils/fromServer';
@@ -113,8 +113,7 @@ export function useDataPreloading() {
       const store = useStore.getState();
       commitWarm(
         data?.categories.edges.map(
-          (edge): CategorySuggestion => ({
-            __typename: 'CategorySuggestion',
+          (edge): Category => ({
             id: edge.node.id,
             name: edge.node.name,
             type: edge.node.type,

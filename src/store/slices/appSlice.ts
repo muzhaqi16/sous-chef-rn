@@ -1,9 +1,7 @@
 import type { StateCreator } from 'zustand';
 import type { RootState } from '../index';
-import type {
-  CategorySuggestion,
-  ItemSuggestion,
-} from '#graphql/generated/schemaTypes';
+import type { ItemSuggestion } from '#graphql/generated/schemaTypes';
+import type { Category } from '#domain/category';
 import type { UnitType } from '#domain/measure';
 import { dedupeById } from '#utils/dedupeById';
 import { carriesLabelForms } from '#utils/formatQuantity';
@@ -64,7 +62,7 @@ export interface AppState {
   lastUnitsFetchedAt: number | null;
 
   // Reference data warmed while online for offline-first autocomplete.
-  cachedCategories: CategorySuggestion[];
+  cachedCategories: Category[];
   lastCategoriesFetchedAt: number | null;
   cachedBrands: CachedBrand[];
   lastBrandsFetchedAt: number | null;
@@ -81,7 +79,7 @@ export interface AppState {
   setCachedUnits: (units: CachedUnit[]) => void;
   setLastUnitsFetchedAt: (timestamp: number) => void;
 
-  setCachedCategories: (categories: CategorySuggestion[]) => void;
+  setCachedCategories: (categories: Category[]) => void;
   setLastCategoriesFetchedAt: (timestamp: number) => void;
   setCachedBrands: (brands: CachedBrand[]) => void;
   setLastBrandsFetchedAt: (timestamp: number) => void;

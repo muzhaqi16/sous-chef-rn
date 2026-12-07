@@ -46,6 +46,7 @@ const selectIsOnline = (state: RootState) => state.isOnline;
 const selectClientUpgradeRequired = (state: RootState) =>
   state.clientUpgradeRequired;
 const selectCachedUnits = (state: RootState) => state.cachedUnits;
+const selectCachedCategories = (state: RootState) => state.cachedCategories;
 const selectPreferredCurrency = (state: RootState) => state.preferredCurrency;
 const selectCurrencyDecimals = (state: RootState) => state.currencyDecimals;
 
@@ -148,6 +149,7 @@ export const useIsClientUpgradeRequired = () =>
   useAppStore(selectClientUpgradeRequired);
 /** The units held on the device for offline autocomplete and lookups. */
 export const useCachedUnits = () => useAppStore(selectCachedUnits);
+export const useCachedCategories = () => useAppStore(selectCachedCategories);
 export const useCanAccessDevTools = () => useAppStore(selectCanAccessDevTools);
 export const useIsHomeSelectionReady = () =>
   useAppStore(selectIsHomeSelectionReady);
