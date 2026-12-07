@@ -3,19 +3,22 @@ import { act, screen, userEvent } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
 import { useStore } from '#store';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import { aPantry } from '#/test-utils/builders/pantry';
 import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aUsualStore, type UsualStoreSeed } from '#/test-utils/builders/store';
 import {
-  holdStoreScopes,
-  landStores,
-  namedStore,
-  usualStoreRow,
-} from '#/test-utils/fixtures/storeFixtures';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
-import type { UsualStoreRow } from '#entities/store/storeRows.generated';
+  CompleteOnboardingDocument,
+  UpdateUserPreferencesDocument,
+} from '#operations/auth/user.generated';
+import { UpdateNotificationPreferencesDocument } from '#operations/user/user.generated';
+import { GetOnboardingItemsDocument } from '#features/onboarding/hooks/useOnboardingItems.generated';
+import { GetMyPendingInvitesDocument } from '#features/onboarding/screens/useOnboardingInvites.generated';
 import { OnboardingCompleteScreen } from '../OnboardingCompleteScreen';
 import { HouseholdStepScreen } from '../HouseholdStepScreen';
 import { DietaryStepScreen } from '../DietaryStepScreen';
@@ -26,129 +29,149 @@ jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#services/device/deviceRegistration', () => ({
   registerDeviceInBackground: jest.fn(),
 }));
-jest.mock('#features/notifications/screens/useNotificationPermissions', () => ({
-  useNotificationPermissions: () => ({
-    hasPermission: false,
-    requestPermissions: jest.fn(() => Promise.resolve(true)),
-    checkPermissions: jest.fn(),
-  }),
-}));
 
-const NEW_ACCOUNT = {
-  id: 'user-1',
-  email: 'new@example.com',
-  emailVerified: true,
-  onBoarded: false,
-};
-
-const usualStore = (id: string, name: string, addedVia: UsualStoreSource) =>
-  usualStoreRow(namedStore(id, name), { addedVia });
+/** Offers milk as a staple, holds no invitations and completes onboarding. */
+const answering = () =>
+  new EdgeServer()
+    .answers(GetOnboardingItemsDocument, {
+      items: {
+        edges: [
+          {
+            cursor: 'c0',
+            node: {
+              id: 'milk',
+              name: 'Milk',
+              storageState: 'REFRIGERATED',
+              imageUrl: null,
+              dietaryAlerts: [],
+            },
+          },
+        ],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      },
+    })
+    .answers(GetMyPendingInvitesDocument, {
+      me: { id: 'user-1', pendingHomeInvitesConnection: { edges: [] } },
+    })
+    .answers(CompleteOnboardingDocument, {
+      completeOnboarding: {
+        __typename: 'CompleteOnboardingPayload',
+        user: { __typename: 'User', id: 'user-1', onBoarded: true },
+      },
+    });
 
 // A receipt's store, and one picked from the store card.
-const STORES = [
-  usualStore('s-ge', 'Giant Eagle', UsualStoreSource.Receipt),
-  usualStore('s-aldi', 'ALDI', UsualStoreSource.Picked),
+const STORES: readonly UsualStoreSeed[] = [
+  {
+    store: { id: 's-ge', name: 'Giant Eagle' },
+    addedVia: 'RECEIPT',
+    lastUsedAt: '2026-11-01T12:00:00.000Z',
+  },
+  { store: { id: 's-aldi', name: 'ALDI' }, addedVia: 'PICKED' },
 ];
 
-/** The settings and completion finishing sends, as the server received them. */
-const renderFinishing = (stores: UsualStoreRow[]) => {
-  landStores({ usualStores: stores });
-  holdStoreScopes();
-  const sent = { settings: [] as object[], notifications: 0, completed: 0 };
-  let completed = () => {};
-  // Settings are written before completion is sent, so all is in by then.
-  const finished = new Promise<void>(resolve => {
-    completed = resolve;
-  });
-  renderWithApollo(<OnboardingCompleteScreen />, {
-    resolvers: () => ({
-      Mutation: {
-        updateSettings: (_root: unknown, args: { input: object }) => {
-          sent.settings.push(args.input);
-          return { __typename: 'UpdateSettingsPayload' };
-        },
-        updateNotificationPreferences: () => {
-          sent.notifications += 1;
-          return { __typename: 'UpdateNotificationPreferencesPayload' };
-        },
-        completeOnboarding: () => {
-          sent.completed += 1;
-          completed();
-          return { __typename: 'CompleteOnboardingPayload' };
-        },
-      },
-    }),
-  });
-  return {
-    sent,
-    finishing: () =>
-      act(async () => {
-        await finished;
-      }),
-  };
-};
+/** A new account's kitchen, as setup leaves it, with its usual stores. */
+const kitchen = (stores: readonly UsualStoreSeed[] = []): Seed[] => [
+  anAccount({ dietaryProfile: { id: 'dp-1' } }),
+  aHome({ id: 'home-1', pantries: ['pantry-1'] }),
+  aPantry({ id: 'pantry-1', homeId: 'home-1', selected: true }),
+  ...stores.map(aUsualStore),
+];
 
 const MONEY = /price|budget|estimat|cost|spend/i;
 
+function expectNoMoney() {
+  expect(screen.queryAllByText(MONEY)).toEqual([]);
+  expect(screen.queryAllByLabelText(MONEY)).toEqual([]);
+}
+
+async function finishing(stores: readonly UsualStoreSeed[]) {
+  const server = answering();
+  renderOnDevice(<OnboardingCompleteScreen />, {
+    seed: kitchen(stores),
+    link: server.link,
+  });
+  await act(async () => undefined);
+  return server;
+}
+
 beforeEach(() => {
-  openReplicaForSeeds();
-  useStore.setState({ user: NEW_ACCOUNT, selectedHomeId: 'home-1' });
+  useStore.setState({
+    user: {
+      id: 'user-1',
+      email: 'new@example.com',
+      emailVerified: true,
+      onBoarded: false,
+    },
+  });
   jest.spyOn(alertService, 'alert').mockImplementation(() => {});
 });
 
 afterEach(() => {
   jest.restoreAllMocks();
-  useStore.setState({ user: null, selectedHomeId: null });
-  dropReplicaForSeeds();
+  useStore.setState({ user: null });
 });
 
 describe('Onboarding asks nothing about money and needs no store', () => {
   it.each([
     ['household', HouseholdStepScreen, 'onBoarding.householdTitle'],
     ['dietary', DietaryStepScreen, 'onBoarding.dietaryTitle'],
-    ['receipt', ReceiptStepScreen, 'onBoarding.receiptTitle'],
   ] as const)(
     'asks nothing about money on the %s step',
     async (_step, Step, title) => {
-      const { client } = renderWithApollo(<Step />, { resolvers: () => ({}) });
-
-      // Every read the step makes has answered and rendered once this resolves.
-      await act(async () => {
-        await client.refetchQueries({ include: 'active' });
-      });
+      renderOnDevice(<Step />, { seed: kitchen(), link: answering().link });
+      await act(async () => undefined);
 
       expect(screen.getByText(t(title))).toBeTruthy();
-      expect(screen.queryAllByText(MONEY)).toEqual([]);
-      expect(screen.queryAllByLabelText(MONEY)).toEqual([]);
+      expectNoMoney();
     },
   );
 
-  const NAMED = () =>
-    t('onBoarding.yourStores', { names: 'Giant Eagle, ALDI' });
+  it('asks nothing about money on the receipt step, its staples shown', async () => {
+    const server = answering();
+    renderOnDevice(<ReceiptStepScreen />, {
+      seed: kitchen(),
+      link: server.link,
+    });
+    await server.answered(GetOnboardingItemsDocument);
+
+    expect(screen.getByText(t('onBoarding.receiptTitle'))).toBeTruthy();
+    expect(screen.getByText('Milk')).toBeTruthy();
+    expectNoMoney();
+  });
 
   it.each([
     ['without stores', [], () => t('onBoarding.addStores')],
-    ['with stores added', STORES, NAMED],
-  ])('shows no price, budget or estimate %s', (_case, stores, settled) => {
-    renderFinishing(stores);
+    [
+      'with stores added',
+      STORES,
+      () => t('onBoarding.yourStores', { names: 'Giant Eagle, ALDI' }),
+    ],
+  ] as const)(
+    'shows no price, budget or estimate %s',
+    async (_case, stores, settled) => {
+      await finishing(stores);
 
-    expect(screen.getByText(settled())).toBeTruthy();
-    expect(screen.queryAllByText(MONEY)).toEqual([]);
-    expect(screen.queryAllByLabelText(MONEY)).toEqual([]);
-  });
+      expect(screen.getByText(settled())).toBeTruthy();
+      expectNoMoney();
+    },
+  );
 
   it('finishes with stores added, sending no shopping or notification settings', async () => {
     const user = userEvent.setup();
-    const { sent, finishing } = renderFinishing(STORES);
-    expect(screen.getByText(NAMED())).toBeTruthy();
+    const server = await finishing(STORES);
 
     await user.press(screen.getByText(t('labels.getStarted')));
+    await server.answered(CompleteOnboardingDocument);
 
-    await finishing();
-    expect(sent.completed).toBe(1);
-    expect(sent.notifications).toBe(0);
-    expect(sent.settings).not.toContainEqual(
-      expect.objectContaining({ shopping: expect.anything() }),
+    expect(server.requestsFor(CompleteOnboardingDocument)).toHaveLength(1);
+    expect(server.requestsFor(UpdateNotificationPreferencesDocument)).toEqual(
+      [],
     );
+    expect(
+      server.requestsFor(UpdateUserPreferencesDocument),
+    ).not.toContainEqual({
+      input: expect.objectContaining({ shopping: expect.anything() }),
+    });
   });
 });

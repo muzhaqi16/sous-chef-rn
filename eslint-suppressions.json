@@ -837,22 +837,6 @@
       "count": 1
     }
   },
-  "src/features/onboarding/screens/__tests__/OnboardingCompleteScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/onboarding/screens/__tests__/onboardingAsksNothingAboutMoney.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/onboarding/screens/useOnboardingNavigation.ts": {
     "sous-chef/store-access": {
       "count": 4

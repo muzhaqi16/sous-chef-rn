@@ -8,36 +8,21 @@ import {
 import { CommonActions } from '@react-navigation/native';
 import { withTiming } from 'react-native-reanimated';
 import { t } from '#i18n';
-import { makeCache } from '#apollo/cache';
 import { requirePlatform } from '#platform/install';
 import { useStore } from '#store';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome, noHomes } from '#/test-utils/builders/home';
+import { aPantry } from '#/test-utils/builders/pantry';
 import {
-  recordMock,
-  renderWithApollo,
-  seedAccount,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { operationLog } from '#/test-utils/operationLog';
-import {
-  holdStoreScopes,
-  landStores,
-  namedStore,
-  usualStoreRow,
-} from '#/test-utils/fixtures/storeFixtures';
-import {
-  ErrorCode,
-  ErrorDisposition,
-  UsualStoreSource,
-} from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { aUsualStore, type UsualStoreSeed } from '#/test-utils/builders/store';
 import { CompleteOnboardingDocument } from '#operations/auth/user.generated';
 import { EnableHomeJoinLinkDocument } from '#operations/home/home.generated';
 import { UpdateDietaryProfileDocument } from '#operations/user/user.generated';
-import type { UsualStoreRow } from '#entities/store/storeRows.generated';
 import { deviceRegion } from '#domain/regionCurrency';
 import { shareUrl } from '#native/share';
 import {
@@ -49,8 +34,6 @@ import {
   useTutorialSession,
 } from '#hooks/ui/tutorialSession';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
-import type { AccountFields } from '#entities/user/accountRows.generated';
-import { isRecord } from '#utils/isRecord';
 import { OnboardingCompleteScreen } from '../OnboardingCompleteScreen';
 
 jest.mock('#hooks/navigation/useAppNavigation');
@@ -59,106 +42,51 @@ jest.mock('#domain/regionCurrency', () => ({
   ...jest.requireActual('#domain/regionCurrency'),
   deviceRegion: jest.fn(),
 }));
-jest.mock('#features/onboarding/components/OnboardingStepScaffold', () =>
-  require('#/test-utils/onboardingStepScaffold'),
-);
 
-const ME = 'u1';
+const ME = 'user-1';
 const HOME = 'home-1';
 const LINK = 'https://app.souschef.dev/join-home/ABC123';
 
-let log = operationLog();
-
-/** The profile a test states; the rest is completed from the SDL. */
-const profileOf = (
-  cooksFor: number | null,
-): Partial<NonNullable<AccountFields['dietaryProfile']>> => ({
-  __typename: 'DietaryProfile',
-  id: 'profile-1',
-  cooksFor,
-});
-
-const usualStore = (
-  id: string,
-  name: string,
-  addedVia: UsualStoreSource = UsualStoreSource.Picked,
-): UsualStoreRow =>
-  usualStoreRow(namedStore(id, name), {
-    ownerHomeId: HOME,
-    addedVia,
-    lastUsedAt:
-      addedVia === UsualStoreSource.Receipt ? '2026-11-01T12:00:00.000Z' : null,
-  });
-
-const completed = (held = false) =>
-  recordMock(CompleteOnboardingDocument, {
-    held,
-    data: {
-      completeOnboarding: {
-        __typename: 'CompleteOnboardingPayload',
-        user: { __typename: 'User', id: ME, onBoarded: true },
+/** The server makes the home's link. */
+const enablingLink = (server: EdgeServer) =>
+  server.answers(EnableHomeJoinLinkDocument, {
+    enableHomeJoinLink: {
+      __typename: 'UpdateHomePayload',
+      home: {
+        __typename: 'Home',
+        id: HOME,
+        joinCode: 'ABC123',
+        joinLink: { __typename: 'ShareLink', universal: LINK },
       },
     },
   });
 
-const completionRefused = () =>
-  recordMock(CompleteOnboardingDocument, {
-    data: {
-      completeOnboarding: {
-        __typename: 'ValidationError',
-        code: ErrorCode.ValidationFailed,
-        disposition: ErrorDisposition.Fail,
-        message: 'Onboarding could not be completed.',
-        issues: [],
-      },
+/** The server refuses to make one. */
+const refusingLink = (server: EdgeServer) =>
+  server.answers(EnableHomeJoinLinkDocument, {
+    enableHomeJoinLink: {
+      __typename: 'ValidationError',
+      code: 'VALIDATION_FAILED',
+      message: 'No link.',
+      issues: [],
     },
   });
 
-const linkEnabled = () =>
-  recordMock(EnableHomeJoinLinkDocument, {
-    maxUsageCount: 1,
-    data: {
-      enableHomeJoinLink: {
-        __typename: 'UpdateHomePayload',
-        home: {
-          __typename: 'Home',
-          id: HOME,
-          joinCode: 'ABC123',
-          joinLink: { __typename: 'ShareLink', universal: LINK },
+/**
+ * Completes onboarding, makes the home's link and queues a household size,
+ * as the API and the offline queue answer them.
+ */
+const answering = () =>
+  enablingLink(
+    new EdgeServer()
+      .answers(CompleteOnboardingDocument, {
+        completeOnboarding: {
+          __typename: 'CompleteOnboardingPayload',
+          user: { __typename: 'User', id: ME, onBoarded: true },
         },
-      },
-    },
-  });
-
-const linkRefused = () =>
-  recordMock(EnableHomeJoinLinkDocument, {
-    maxUsageCount: 1,
-    data: {
-      enableHomeJoinLink: {
-        __typename: 'ValidationError',
-        code: ErrorCode.ValidationFailed,
-        disposition: ErrorDisposition.Fail,
-        message: 'No link.',
-        issues: [],
-      },
-    },
-  });
-
-/** Saves the household size the write sends, as the API does. */
-const householdSaved = () =>
-  recordMock(UpdateDietaryProfileDocument, {
-    dataFor: (variables): MockDataFor<typeof UpdateDietaryProfileDocument> => {
-      const input = isRecord(variables.input) ? variables.input : {};
-      return {
-        updateDietaryProfile: {
-          __typename: 'UpdateDietaryProfilePayload',
-          dietaryProfile: profileOf(
-            typeof input.cooksFor === 'number' ? input.cooksFor : null,
-          ),
-        },
-      };
-    },
-  });
+      })
+      .answers(UpdateDietaryProfileDocument, { updateDietaryProfile: null }),
+  );
 
 interface Visit {
   /** The steps answered on the way here. */
@@ -169,8 +97,8 @@ interface Visit {
   firstName?: string;
   emailVerified?: boolean;
   signedIn?: boolean;
-  stores?: UsualStoreRow[];
-  answers?: ReturnType<typeof recordMock>[];
+  stores?: readonly UsualStoreSeed[];
+  server?: EdgeServer;
 }
 
 /** The screen at the end of onboarding, over the household's state. */
@@ -182,7 +110,7 @@ async function arrive({
   emailVerified = true,
   signedIn = true,
   stores = [],
-  answers = [],
+  server = answering(),
 }: Visit = {}) {
   useStore.setState({
     user: signedIn
@@ -194,27 +122,32 @@ async function arrive({
           ...(firstName ? { firstName } : {}),
         }
       : null,
-    selectedHomeId: homeAndPantry ? HOME : null,
-    selectedPantryId: homeAndPantry ? 'pantry-1' : null,
+    selectedHomeId: null,
+    selectedPantryId: null,
     selectedShoppingListId: shoppingList ? 'list-1' : null,
   });
   useOnboardingProgressStore.setState({
     ...initialOnboardingProgress,
     ...done,
   });
-  const cache = makeCache();
-  landStores({ usualStores: stores });
-  holdStoreScopes({ homes: [HOME], userId: ME });
+  const seed: Seed[] = homeAndPantry
+    ? [
+        aHome({ id: HOME, pantries: ['pantry-1'] }),
+        aPantry({ id: 'pantry-1', homeId: HOME, selected: true }),
+      ]
+    : [noHomes];
   if (signedIn) {
-    seedAccount({ id: ME, dietaryProfile: profileOf(done.cooksFor ?? null) });
+    seed.push(
+      anAccount({
+        dietaryProfile: { id: 'profile-1', cooksFor: done.cooksFor ?? null },
+        emailVerified,
+      }),
+    );
   }
-  const { client } = renderWithApollo(<OnboardingCompleteScreen />, {
-    cache,
-    links: [log.link],
-    operationMocks: answers.map(answer => answer.mock),
-  });
+  seed.push(...stores.map(aUsualStore));
+  renderOnDevice(<OnboardingCompleteScreen />, { seed, link: server.link });
   await act(async () => undefined);
-  return { cache, client };
+  return server;
 }
 
 /** The summary's lines in order, read off their bullets. */
@@ -222,7 +155,7 @@ const summaryLines = () =>
   screen.getAllByText(/^• /).map(node => String(node.props.children).slice(2));
 
 const getStarted = () =>
-  fireEvent.press(screen.getByText(t('labels.getStarted')));
+  fireEvent.press(screen.getByRole('button', { name: t('labels.getStarted') }));
 
 const invite = () =>
   fireEvent.press(screen.getByText(t('onBoarding.inviteHousehold')));
@@ -238,10 +171,18 @@ const shared = () =>
 
 const navigatedTo = () => jest.mocked(CommonActions.navigate).mock.calls;
 
+const usualStore = (
+  id: string,
+  name: string,
+  addedVia: UsualStoreSeed['addedVia'] = 'PICKED',
+): UsualStoreSeed => ({
+  store: { id, name },
+  addedVia,
+  lastUsedAt: addedVia === 'RECEIPT' ? '2026-11-01T12:00:00.000Z' : null,
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
-  openReplicaForSeeds();
-  log = operationLog();
   startTutorialSession();
   jest.mocked(deviceRegion).mockReturnValue('US');
   jest.mocked(shareUrl).mockResolvedValue(true);
@@ -249,16 +190,16 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  dropReplicaForSeeds();
   jest.restoreAllMocks();
+  useStore.setState({ user: null, selectedShoppingListId: null });
 });
 
 describe('finishing', () => {
   it('marks the user onboarded and lands without asking anything', async () => {
-    await arrive({ answers: [completed()] });
+    const server = await arrive();
 
     getStarted();
-    await act(() => log.landed(CompleteOnboardingDocument));
+    await server.answered(CompleteOnboardingDocument);
 
     expect(useStore.getState().user?.onBoarded).toBe(true);
     expect(
@@ -267,23 +208,33 @@ describe('finishing', () => {
   });
 
   it('is busy while completing, so a second press sends nothing', async () => {
-    const answer = completed(true);
-    await arrive({ answers: [answer] });
+    const server = await arrive({
+      server: answering().holds(CompleteOnboardingDocument),
+    });
 
     getStarted();
-    await act(() => log.requested(CompleteOnboardingDocument));
+    await server.receives(CompleteOnboardingDocument);
     getStarted();
-    answer.release();
-    await act(() => log.landed(CompleteOnboardingDocument));
+    await server.release(CompleteOnboardingDocument);
+    await server.answered(CompleteOnboardingDocument);
 
-    expect(answer.fired).toHaveLength(1);
+    expect(server.requestsFor(CompleteOnboardingDocument)).toHaveLength(1);
   });
 
   it('stays and says why when completing is refused', async () => {
-    await arrive({ answers: [completionRefused()] });
+    const server = await arrive({
+      server: answering().answers(CompleteOnboardingDocument, {
+        completeOnboarding: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          message: 'Onboarding could not be completed.',
+          issues: [],
+        },
+      }),
+    });
 
     getStarted();
-    await act(() => log.landed(CompleteOnboardingDocument));
+    await server.answered(CompleteOnboardingDocument);
 
     expect(
       screen.getByText(t('onBoarding.completeOnboardingError')),
@@ -292,13 +243,12 @@ describe('finishing', () => {
   });
 
   it('without an account, says so and sends nothing', async () => {
-    const answer = completed();
-    await arrive({ signedIn: false, answers: [answer] });
+    const server = await arrive({ signedIn: false });
 
     getStarted();
 
     expect(screen.getByText(t('onBoarding.userNotFoundError'))).toBeTruthy();
-    expect(answer.fired).toHaveLength(0);
+    expect(server.requestsFor(CompleteOnboardingDocument)).toEqual([]);
   });
 });
 
@@ -373,13 +323,16 @@ describe('the summary', () => {
     ]);
   });
 
-  it('names staples picked instead of a receipt', async () => {
+  it('names staples picked instead of a receipt, and shows no recipes', async () => {
     await arrive({ done: { stapleItems: 12 } });
 
     expect(summaryLines()).toEqual([
       t('onBoarding.summaryHomeReady'),
       t('onBoarding.summaryStapleItems', { count: 12 }),
     ]);
+    // The pantry's recipes are on Today, one tap away, so the offers stay
+    // above the fold here.
+    expect(screen.queryByText(t('recipes.basedOnPantry'))).toBeNull();
   });
 
   it('with nothing set up, says so and lists nothing', async () => {
@@ -390,20 +343,11 @@ describe('the summary', () => {
     expect(screen.queryByText(t('onBoarding.summaryLead'))).toBeNull();
     expect(screen.queryAllByText(/^• /)).toHaveLength(0);
   });
-
-  // The pantry's recipes are on Today, one tap away, so the offers stay
-  // above the fold here.
-  it('shows no recipes, even with staples added', async () => {
-    await arrive({ done: { stapleItems: 3 } });
-
-    expect(screen.queryByText(t('recipes.basedOnPantry'))).toBeNull();
-  });
 });
 
 describe('changing an answer from the summary', () => {
   it('saves each step of the stepper, from the last one', async () => {
-    const saved = householdSaved();
-    await arrive({ done: { cooksFor: 4 }, answers: [saved] });
+    const server = await arrive({ done: { cooksFor: 4 } });
 
     fireEvent.press(
       screen.getByTestId(onboardingTestIDs.summaryLine('household')),
@@ -411,13 +355,12 @@ describe('changing an answer from the summary', () => {
     // Two taps before the first save lands: the second steps from the first.
     fireEvent.press(screen.getByTestId(onboardingTestIDs.householdFewer));
     fireEvent.press(screen.getByTestId(onboardingTestIDs.householdFewer));
-    await act(() => log.landed(UpdateDietaryProfileDocument, 2));
+    await server.answered(UpdateDietaryProfileDocument, 2);
 
-    expect(
-      saved.fired.map(variables =>
-        isRecord(variables.input) ? variables.input.cooksFor : undefined,
-      ),
-    ).toEqual([3, 2]);
+    expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([
+      { input: { cooksFor: 3 } },
+      { input: { cooksFor: 2 } },
+    ]);
     expect(summaryLines()).toContain(
       t('onBoarding.summaryCooksFor', { count: 2 }),
     );
@@ -451,7 +394,7 @@ describe('changing an answer from the summary', () => {
 
 describe('the invite link', () => {
   it('shares the home\'s link for "two of us"', async () => {
-    await arrive({ done: { cooksFor: 2 }, answers: [linkEnabled()] });
+    await arrive({ done: { cooksFor: 2 } });
     const sheet = shared();
 
     invite();
@@ -469,41 +412,39 @@ describe('the invite link', () => {
   });
 
   it('stops at the email gate for an unverified account', async () => {
-    const answer = linkEnabled();
-    await arrive({
+    const server = await arrive({
       done: { cooksFor: 3 },
       emailVerified: false,
-      answers: [answer],
     });
 
     invite();
+    await act(async () => undefined);
 
-    expect(answer.fired).toHaveLength(0);
+    expect(server.requestsFor(EnableHomeJoinLinkDocument)).toEqual([]);
     expect(shareUrl).not.toHaveBeenCalled();
   });
 
   it('says so when no link could be made, and finishing still works', async () => {
-    await arrive({
+    const server = await arrive({
       done: { cooksFor: 2 },
-      answers: [linkRefused(), completed()],
+      server: refusingLink(answering()),
     });
 
     invite();
-    await act(() => log.landed(EnableHomeJoinLinkDocument));
+    await server.answered(EnableHomeJoinLinkDocument);
     expect(screen.getByText(t('onBoarding.inviteFailed'))).toBeTruthy();
     getStarted();
-    await act(() => log.landed(CompleteOnboardingDocument));
+    await server.answered(CompleteOnboardingDocument);
 
     expect(useStore.getState().user?.onBoarded).toBe(true);
   });
 
   it('clears the failure once a retry shares the link', async () => {
-    await arrive({
-      done: { cooksFor: 2 },
-      answers: [linkRefused(), linkEnabled()],
-    });
+    const server = refusingLink(answering());
+    await arrive({ done: { cooksFor: 2 }, server });
     invite();
-    await act(() => log.landed(EnableHomeJoinLinkDocument));
+    await server.answered(EnableHomeJoinLinkDocument);
+    enablingLink(server);
     const sheet = shared();
 
     invite();
@@ -517,11 +458,11 @@ describe('the store card', () => {
   const offer = () => screen.queryByText(t('onBoarding.addStores'));
 
   it('finishes without it, showing no zip code, location prompt or store list', async () => {
-    await arrive({ answers: [completed()] });
+    const server = await arrive();
     expect(offer()).toBeTruthy();
 
     getStarted();
-    await act(() => log.landed(CompleteOnboardingDocument));
+    await server.answered(CompleteOnboardingDocument);
 
     expect(useStore.getState().user?.onBoarded).toBe(true);
     expect(navigatedTo()).toEqual([]);
@@ -570,12 +511,8 @@ describe('the store card', () => {
     expect(offer()).toBeTruthy();
 
     act(() => {
-      landStores({
-        usualStores: [
-          usualStore('s-aldi', 'ALDI'),
-          usualStore('s-sal', 'Save-A-Lot'),
-        ],
-      });
+      aUsualStore(usualStore('s-aldi', 'ALDI')).land();
+      aUsualStore(usualStore('s-sal', 'Save-A-Lot')).land();
     });
 
     expect(
@@ -590,7 +527,7 @@ describe('the store card', () => {
   it("counts a scanned receipt's store among them", async () => {
     await arrive({
       stores: [
-        usualStore('s-ge', 'Giant Eagle', UsualStoreSource.Receipt),
+        usualStore('s-ge', 'Giant Eagle', 'RECEIPT'),
         usualStore('s-aldi', 'ALDI'),
       ],
     });
@@ -605,7 +542,7 @@ describe('the store card', () => {
   it('names three, then counts the rest', async () => {
     await arrive({
       stores: [
-        usualStore('s-ge', 'Giant Eagle', UsualStoreSource.Receipt),
+        usualStore('s-ge', 'Giant Eagle', 'RECEIPT'),
         usualStore('s-aldi', 'ALDI'),
         usualStore('s-sal', 'Save-A-Lot'),
         usualStore('s-coop', 'East End Food Co-op'),
