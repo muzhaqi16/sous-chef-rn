@@ -253,18 +253,8 @@
       "count": 1
     }
   },
-  "src/components/atoms/__tests__/themedTextInputs.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/components/molecules/FormattedItemSubtitle.tsx": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/components/organisms/__tests__/CollaboratorPermissionsBottomSheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
       "count": 1
     }
   },
@@ -3127,11 +3117,6 @@
     }
   },
   "src/hooks/settings/__tests__/useFeatureFlag.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
-  "src/hooks/settings/__tests__/useReadingSystem.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
     }

@@ -1,61 +1,34 @@
-import { renderHook } from '@testing-library/react-native';
-import { seedAccount } from '#/test-utils/apolloMockProvider';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
-import { useStore } from '#store';
+import { anAccount } from '#/test-utils/builders/account';
+import { renderHookOnDevice } from '#/test-utils/builders/renderOnDevice';
 import { useReadingSystem } from '../useReadingSystem';
-
-const USER = {
-  id: 'user-1',
-  email: 'cook@example.com',
-  emailVerified: true,
-  onBoarded: true,
-};
-
-beforeEach(() => {
-  openReplicaForSeeds();
-  useStore.setState({ user: USER });
-});
-
-afterEach(() => {
-  dropReplicaForSeeds();
-});
 
 describe('useReadingSystem', () => {
   it.each([
     [
       'an explicit metric on an imperial device',
-      UnitSystem.Metric,
-      UnitSystem.Imperial,
-      UnitSystem.Metric,
+      'METRIC',
+      'IMPERIAL',
+      'METRIC',
     ],
     [
       'an explicit imperial on a metric device',
-      UnitSystem.Imperial,
-      UnitSystem.Metric,
-      UnitSystem.Imperial,
+      'IMPERIAL',
+      'METRIC',
+      'IMPERIAL',
     ],
-    [
-      '"Device default" on an en-US device',
-      UnitSystem.System,
-      UnitSystem.Imperial,
-      UnitSystem.Imperial,
-    ],
-    [
-      '"Device default" on a de-DE device',
-      UnitSystem.System,
-      UnitSystem.Metric,
-      UnitSystem.Metric,
-    ],
-  ])('reads %s', (_label, preferred, device, expected) => {
-    seedAccount({
-      id: USER.id,
-      settings: { preferredUnitSystem: preferred, deviceUnitSystem: device },
+    ['"Device default" on an en-US device', 'SYSTEM', 'IMPERIAL', 'IMPERIAL'],
+    ['"Device default" on a de-DE device', 'SYSTEM', 'METRIC', 'METRIC'],
+  ] as const)('reads %s', (_label, preferred, device, expected) => {
+    const { result } = renderHookOnDevice(() => useReadingSystem(), {
+      seed: [
+        anAccount({
+          id: 'user-1',
+          readsIn: device,
+          settings: { preferredUnitSystem: preferred },
+        }),
+      ],
     });
-    const { result } = renderHook(() => useReadingSystem());
+
     expect(result.current).toBe(expected);
   });
 });
