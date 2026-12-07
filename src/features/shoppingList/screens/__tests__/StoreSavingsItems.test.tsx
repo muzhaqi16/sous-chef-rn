@@ -1,108 +1,80 @@
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
 import React from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { StoreLineMatch, UnitSystem } from '#graphql/generated/schemaTypes';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderWithApollo,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
   ALDI,
   GIANT_EAGLE,
-  OZ,
-  candidate,
-  cell,
-  saving,
-  savingsAnswer,
-  holdSavingsLines,
-  savingsLine,
-} from '#/test-utils/fixtures/listSavingsFixtures';
-import { money } from '#/test-utils/fixtures/money';
+  storesCompared,
+} from '#/test-utils/builders/storeSavings';
+import { StoreLineMatch } from '#graphql/generated/schemaTypes';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { formatMonthDay } from '#utils/formatters/date';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
+import { ListSavingsSection } from '#features/shoppingList/components/listBudget/ListSavingsSection';
 import { StoreSavingsItems } from '../StoreSavingsItems';
-
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
-
-// Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
-jest.mock('#hooks/performance/useFlashListPerformance', () => {
-  const actual = jest.requireActual(
-    '#hooks/performance/useFlashListPerformance',
-  );
-  return {
-    ...actual,
-    useFlashListPerformance: (list: unknown, options: object) =>
-      actual.useFlashListPerformance(list, { ...options, reportInterval: 0 }),
-  };
-});
 
 jest.mock('#hooks/navigation/useAppNavigation');
 jest.mock('#hooks/performance/useScreenTransition');
-jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
-  useBudgetAndPricesEnabled: jest.fn(),
-}));
-jest.mock('#hooks/settings/useReadingSystem', () => ({
-  useReadingSystem: jest.fn(),
-}));
 
-const milk = savingsLine('l-milk', 'Milk');
-const bacon = savingsLine('l-bacon', 'Bacon');
-const oil = savingsLine('l-oil', 'Olive oil');
-const saffron = savingsLine('l-saffron', 'Saffron');
+const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
+
+const milk = aListLine({ id: 'l-milk', name: 'Milk', version: 1 });
+const bacon = aListLine({ id: 'l-bacon', name: 'Bacon', version: 1 });
+const oil = aListLine({ id: 'l-oil', name: 'Olive oil', version: 1 });
+const saffron = aListLine({ id: 'l-saffron', name: 'Saffron', version: 1 });
 const SEEN = '2026-10-18T12:00:00.000Z';
 
 /** ALDI against Giant Eagle, the list's store. */
-const answer = savingsAnswer([
-  candidate(GIANT_EAGLE, {
-    isTarget: true,
-    lines: [
-      cell(milk, { amount: money(3.49) }),
-      cell(bacon, { amount: money(7.49) }),
-      cell(oil, { amount: money(9.99) }),
-      cell(saffron, { amount: money(12.99) }),
-    ],
-  }),
-  candidate(ALDI, {
-    total: money(52),
-    savingVsTarget: saving(8, 7),
-    standIn: {
-      __typename: 'PriceStandIn',
-      distanceKm: 6.4,
-      store: { __typename: 'Store', id: 's-aldi-w', name: 'ALDI Wilkinsburg' },
-    },
-    lines: [
-      cell(milk, { amount: money(2.99) }),
-      cell(bacon, {
-        kind: StoreLineMatch.Similar,
-        amount: money(5.99),
-        product: {
-          __typename: 'Item',
-          version: 1,
-          id: 'i-af',
-          name: 'Appleton Farms Bacon',
+const comparing = () =>
+  new EdgeServer().answers(
+    ListSavingsDocument,
+    storesCompared([
+      {
+        store: GIANT_EAGLE,
+        isListStore: true,
+        prices: [
+          { line: milk, price: usd(3.49) },
+          { line: bacon, price: usd(7.49) },
+          { line: oil, price: usd(9.99) },
+          { line: saffron, price: usd(12.99) },
+        ],
+      },
+      {
+        store: ALDI,
+        total: usd(52),
+        saving: { amount: 8, coveredLines: 7 },
+        pricesFrom: {
+          store: { id: 's-aldi-w', name: 'ALDI Wilkinsburg' },
+          km: 6.4,
         },
-        packageNetWeight: 12,
-        packageNetWeightUnit: OZ,
-      }),
-      cell(oil, {
-        kind: StoreLineMatch.Estimated,
-        amount: money(8.49),
-        isCurrent: false,
-        observedAt: SEEN,
-      }),
-      cell(saffron, { kind: StoreLineMatch.None, amount: null }),
-    ],
-  }),
-]);
+        prices: [
+          { line: milk, price: usd(2.99) },
+          {
+            line: bacon,
+            match: StoreLineMatch.Similar,
+            price: usd(5.99),
+            product: {
+              id: 'i-af',
+              name: 'Appleton Farms Bacon',
+              size: { weight: 12, unit: 'oz' },
+            },
+          },
+          {
+            line: oil,
+            match: StoreLineMatch.Estimated,
+            price: usd(8.49),
+            lastSeen: SEEN,
+          },
+          { line: saffron, match: StoreLineMatch.None, price: null },
+        ],
+      },
+    ]),
+  );
 
 const route = {
   key: 'StoreSavingsItems',
@@ -110,45 +82,31 @@ const route = {
   params: { listId: 'list-1', storeKey: 'store:s-aldi' },
 };
 
-const renderScreen = () => {
-  const cache = makeCache();
-  seedQuery(cache, {
-    query: ListSavingsDocument,
-    variables: { listId: 'list-1' },
-    data: { __typename: 'Query', shoppingListStoreSavings: answer },
+/** `ui` on a device holding list-1's lines, for someone reading imperial. */
+const renderAt = (server: EdgeServer, ui: React.ReactElement) =>
+  renderOnDevice(ui, {
+    seed: [
+      anAccount({ id: 'u1', readsIn: 'IMPERIAL', pricesOn: true }),
+      aShoppingList({ id: 'list-1', lines: [milk, bacon, oil, saffron] }),
+    ],
+    link: server.link,
   });
-  const asked = recordMock(ListSavingsDocument, {
-    data: { shoppingListStoreSavings: answer },
-  });
-  renderWithApollo(<StoreSavingsItems route={route} />, {
-    cache,
-    operationMocks: [asked.mock],
-  });
-  return asked;
+
+/** The screen on ALDI, once the comparison it reads has answered. */
+const openScreen = async () => {
+  const server = comparing();
+  renderAt(server, <StoreSavingsItems route={route} />);
+  await server.answered(ListSavingsDocument);
 };
-
-holdListsInReplica();
-beforeEach(holdSavingsLines);
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(true);
-  jest.mocked(useReadingSystem).mockReturnValue(UnitSystem.Imperial);
 });
 
 describe('StoreSavingsItems', () => {
   it("prices ALDI's lines against Giant Eagle's, each as the server judged it", async () => {
-    renderScreen();
+    await openScreen();
 
-    await drainTimers();
     expect(screen.getByText('ALDI Banksville')).toBeTruthy();
     expect(
       screen.getByText('Prices from ALDI Wilkinsburg, 4 mi away'),
@@ -175,18 +133,23 @@ describe('StoreSavingsItems', () => {
     expect(screen.getByText('No price')).toBeTruthy();
   });
 
-  it('opens from the stored answer, asking nothing', async () => {
-    const asked = renderScreen();
+  it('opens on the answer the section was given, asking nothing more', async () => {
+    const server = comparing();
+    const view = renderAt(
+      server,
+      <ListSavingsSection listId="list-1" homeId="home-1" />,
+    );
+    await server.answered(ListSavingsDocument);
 
-    await drainTimers();
+    view.rerender(<StoreSavingsItems route={route} />);
+
     expect(screen.getByText('Milk')).toBeTruthy();
-    expect(asked.fired).toHaveLength(0);
+    expect(server.requestsFor(ListSavingsDocument)).toHaveLength(1);
   });
 
   it("opens a line's detail", async () => {
-    renderScreen();
+    await openScreen();
 
-    await drainTimers();
     fireEvent.press(screen.getByText('Milk'));
     expect(useAppNavigation().toShoppingListItemDetail).toHaveBeenCalledWith({
       listId: 'list-1',

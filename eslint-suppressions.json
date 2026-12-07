@@ -1538,18 +1538,10 @@
   },
   "src/features/shoppingList/components/SortableShoppingList/__tests__/SortableItem.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 10
+      "count": 3
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 1
-    }
-  },
-  "src/features/shoppingList/components/listBudget/__tests__/ListSavingsSection.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/shoppingList/components/moveToPantry/__tests__/MoveToPantryModal.test.tsx": {
@@ -1568,14 +1560,6 @@
   "src/features/shoppingList/hooks/__tests__/selectionFollowsReach.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 5
-    }
-  },
-  "src/features/shoppingList/hooks/__tests__/useListSavings.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/shoppingList/hooks/__tests__/useShoppingListItemForm.test.ts": {
@@ -1651,7 +1635,7 @@
   },
   "src/features/shoppingList/screens/__tests__/ShareList.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 5
+      "count": 1
     }
   },
   "src/features/shoppingList/screens/__tests__/ShoppingListMain.test.tsx": {
@@ -1665,14 +1649,6 @@
   "src/features/shoppingList/screens/__tests__/StoreMode.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    }
-  },
-  "src/features/shoppingList/screens/__tests__/StoreSavingsItems.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 5
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
     }
   },
   "src/features/shoppingList/screens/__tests__/detailScreensHeldDataGate.test.tsx": {

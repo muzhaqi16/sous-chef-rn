@@ -4,15 +4,18 @@
  * (so it grants the person nothing), not the default, not repeating, with no
  * reminder, budget or store, priced in the account's currency and asking what
  * a line cost, its counts those of its lines; a line is to buy, with no unit,
- * amount or price. Every other field is the server's, completed from the SDL.
+ * amount, price, photo, notes, brand, store or package size, added by nobody
+ * named. Every other field is the server's, completed from the SDL.
  */
 import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import { completionRateOf } from '#entities/shoppingList/completionRate';
 import type { Aisle } from '#entities/shoppingList/domain/aisle';
 import {
+  EntryImageSource,
   SyncScopeKind,
   type CollaboratorRole,
+  type CollaboratorStatus,
   type ListStatus,
   type RecurringPattern,
 } from '#graphql/generated/schemaTypes';
@@ -25,6 +28,7 @@ import {
   listLine,
   listOwner,
   ownShoppingList,
+  type ListLine,
   type ShoppingListNode,
 } from '../fixtures/shoppingListFixtures';
 import { landListSeed } from '../apolloMockProvider';
@@ -38,6 +42,8 @@ export interface ShoppingListLineSeed {
   quantity?: number | null;
   /** The symbol of the unit it counts in. */
   unit?: string;
+  /** What that unit measures; the server's default unless said. */
+  unitType?: UnitType;
   /** The unit as typed, for a line with none of its own. */
   unitName?: string;
   /** The amount as stored, and how each system reads it. */
@@ -54,8 +60,26 @@ export interface ShoppingListLineSeed {
   estimate?: Money;
   /** The price the app suggests for one. */
   suggestedPrice?: Money;
+  /** The suggestion is similar products' price, not the line's own. */
+  suggestedFromSimilar?: boolean;
   /** The server's version of the line, which a write sends as its lock. */
   version?: number;
+  /** A photo of its own, over its item's: the household's unless stated. */
+  photo?: { url: string; source?: EntryImageSource };
+  notes?: string;
+  /** 0 low, 1 medium, 2 high. */
+  priority?: number;
+  brand?: { id: string; name: string };
+  /** The store it is to be bought at. */
+  store?: { id: string; name: string };
+  /** One package's net content, in the symbol of its unit. */
+  packageSize?: { weight: number; unit: string };
+  /** What was bought, when it was ticked: how many, and the price of one. */
+  purchase?: { quantity?: number; price?: Money };
+  /** The moment it went into a pantry; a stocked line was bought. */
+  stockedAt?: string;
+  /** Who put it on the list. */
+  addedBy?: ListPersonSeed;
 }
 
 /** Someone a list names, by the name it shows. */
@@ -72,10 +96,14 @@ export interface ListCollaboratorSeed {
   /** The address it was shared to; `<person id>@example.com` unless stated. */
   email?: string | null;
   role?: CollaboratorRole;
+  /** Active unless stated: an invited one is PENDING, a removed one REMOVED. */
+  status?: CollaboratorStatus;
   /** May change the list itself. */
   canEdit?: boolean;
+  canAddItems?: boolean;
   canEditItems?: boolean;
   canMarkPurchased?: boolean;
+  canInviteOthers?: boolean;
 }
 
 /**
@@ -127,6 +155,8 @@ export interface ShoppingListSeed {
   totalCost?: Money;
   /** The store it is planned for, and the chain the store is one of. */
   store?: ListStoreSeed;
+  /** Shared by a code anyone may join with, and the link the server made for it. */
+  sharing?: { code: string; link?: string };
   currency?: string | null;
   tracksPrices?: boolean;
   lines?: readonly ShoppingListLineSeed[];
@@ -142,12 +172,13 @@ export interface ShoppingListSeed {
 export const aListLine = (line: ShoppingListLineSeed): ShoppingListLineSeed =>
   line;
 
-const unitRow = (symbol: string) =>
+const unitRow = (symbol: string, type?: UnitType) =>
   asAbbreviation({
     __typename: 'Unit',
     id: `unit-${symbol}`,
     name: symbol,
     symbol,
+    ...(type && { type }),
   });
 
 const readingRow = ({ value, unit }: FigureSeed, type: UnitType) =>
@@ -177,6 +208,7 @@ const lineRow = ({
   name = 'Milk',
   quantity,
   unit,
+  unitType,
   unitName,
   amount,
   category,
@@ -186,16 +218,63 @@ const lineRow = ({
   bought = false,
   estimate,
   suggestedPrice,
+  suggestedFromSimilar = false,
   version,
-}: ShoppingListLineSeed) => {
+  photo,
+  notes,
+  priority,
+  brand,
+  store,
+  packageSize,
+  purchase,
+  stockedAt,
+  addedBy,
+}: ShoppingListLineSeed): ListLine => {
   const aisle = movedTo ?? itemAisle;
+  const line = listLine(id, name, {
+    bought: bought || purchase !== undefined || stockedAt !== undefined,
+    movedToPantryAt: stockedAt ?? null,
+  });
   return {
-    ...listLine(id, name, { bought }),
+    ...line,
+    purchaseInfo: {
+      ...line.purchaseInfo,
+      purchasedQuantity: purchase?.quantity ?? null,
+      purchasedPrice: purchase?.price
+        ? { __typename: 'CurrencyAmount', ...purchase.price }
+        : null,
+    },
+    image: photo
+      ? {
+          __typename: 'EntryImage',
+          url: photo.url,
+          source: photo.source ?? EntryImageSource.Household,
+          catalogImageId: null,
+        }
+      : null,
+    notes: notes ?? null,
+    ...(priority !== undefined && { priority }),
+    brand: brand ? { __typename: 'Brand', ...brand } : null,
+    storeInfo: {
+      __typename: 'ShoppingListItemStoreInfo',
+      preferredStore: store ? { __typename: 'Store', ...store } : null,
+    },
+    netWeight: packageSize?.weight ?? null,
+    netWeightUnit: packageSize ? unitRow(packageSize.unit) : null,
+    addedBy: addedBy
+      ? {
+          __typename: 'User',
+          id: addedBy.id,
+          displayName: addedBy.name,
+          email: null,
+          profile: null,
+        }
+      : null,
     ...(quantity !== undefined && {
       quantity,
       quantityInput: quantity === null ? null : String(quantity),
     }),
-    unit: unit === undefined ? null : unitRow(unit),
+    unit: unit === undefined ? null : unitRow(unit, unitType),
     unitName: unitName ?? null,
     amount: amount ? measureRow(amount) : null,
     ...(category !== undefined && { category }),
@@ -204,7 +283,9 @@ const lineRow = ({
       storeDepartmentOverride: movedTo ?? null,
     }),
     priceEstimate: { estimated: estimate ?? null },
-    suggestedPrice: suggestedPrice ? { price: suggestedPrice } : null,
+    suggestedPrice: suggestedPrice
+      ? { price: suggestedPrice, substitute: suggestedFromSimilar }
+      : null,
     ...((itemId !== undefined || itemAisle !== undefined) && {
       item: {
         id: itemId ?? `item-${id}`,
@@ -220,17 +301,23 @@ const collaboratorRow = ({
   id = `c-${personId}`,
   email,
   role,
+  status,
   canEdit,
+  canAddItems,
   canEditItems,
   canMarkPurchased,
+  canInviteOthers,
 }: ListCollaboratorSeed) =>
   listCollaborator(personId, {
     id,
     ...(email !== undefined && { email }),
     ...(role !== undefined && { role }),
+    ...(status !== undefined && { collaboratorStatus: status }),
     ...(canEdit !== undefined && { canEdit }),
+    ...(canAddItems !== undefined && { canAddItems }),
     ...(canEditItems !== undefined && { canEditItems }),
     ...(canMarkPurchased !== undefined && { canMarkPurchased }),
+    ...(canInviteOthers !== undefined && { canInviteOthers }),
   });
 
 const intervalOf = ({ interval = 1 }: ListRepeatSeed) => interval;
@@ -260,6 +347,7 @@ export const aShoppingList = ({
   budget,
   totalCost,
   store,
+  sharing,
   currency = null,
   tracksPrices = true,
   lines = [],
@@ -269,7 +357,7 @@ export const aShoppingList = ({
   land() {
     const totalItems = lines.length;
     const completedItems = lines.filter(line => line.bought).length;
-    const row = {
+    const row: ShoppingListNode = {
       ...ownShoppingList(id, name),
       ...(status !== undefined && { status }),
       templateName: templateName ?? null,
@@ -287,6 +375,11 @@ export const aShoppingList = ({
       budgetAmount: budget ?? null,
       totalCost: totalCost ?? null,
       targetStore: store ? targetStoreRow(store) : null,
+      isPublic: !!sharing,
+      shareCode: sharing?.code ?? null,
+      shareLink: sharing?.link
+        ? { __typename: 'ShareLink', universal: sharing.link }
+        : null,
       currency,
       priceTracking: tracksPrices,
       totalItems,

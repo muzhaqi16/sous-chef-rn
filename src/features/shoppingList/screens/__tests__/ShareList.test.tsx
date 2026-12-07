@@ -6,18 +6,18 @@ import {
   screen,
   userEvent,
 } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { recordMock, renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { operationLog } from '#/test-utils/operationLog';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import type { Seed } from '#/test-utils/builders/seed';
 import {
-  listCollaborator,
-  holdListsInReplica,
-  landLines,
-  landLists,
-  listOwner,
-  ownShoppingList,
-  type ShoppingListNode,
-} from '#/test-utils/fixtures/shoppingListFixtures';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import {
+  aShoppingList,
+  type ListCollaboratorSeed,
+  type ShoppingListSeed,
+} from '#/test-utils/builders/shoppingList';
 import { useStore } from '#store';
 import { t, type TranslationKey } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -33,7 +33,6 @@ import {
   UpdateCollaboratorRoleDocument,
 } from '#features/shoppingList/graphql/shoppingList.generated';
 import { ShareList } from '../ShareList';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 
@@ -43,60 +42,58 @@ const mockNav = jest
 
 const ME = 'u1';
 const OWNER = 'u2';
-const person = {
-  id: ME,
-  email: `${ME}@example.com`,
-  emailVerified: true,
-  onBoarded: true,
-};
 
-/** A list shared by its owner, as the share screen reads it. */
+/** A list I own, shared by code with Alex, Kim invited, and someone removed. */
 const sharedList = (
-  overrides: Partial<ShoppingListNode> = {},
-): ShoppingListNode => ({
-  ...ownShoppingList('sl1', 'Weekly Groceries'),
-  isPublic: true,
-  shareCode: 'ABC123',
-  shareLink: { __typename: 'ShareLink', universal: 'https://example.com/s/1' },
-  ownerships: [listOwner(ME, 'Sam')],
+  overrides: Partial<ShoppingListSeed> = {},
+): ShoppingListSeed => ({
+  id: 'sl1',
+  name: 'Weekly Groceries',
+  sharing: { code: 'ABC123', link: 'https://example.com/s/1' },
+  owner: { id: ME, name: 'Sam' },
   collaborators: [
-    listCollaborator('u3', { email: 'alex@example.com' }),
-    listCollaborator('u4', {
+    { personId: 'u3', email: 'alex@example.com' },
+    {
+      personId: 'u4',
       email: 'kim@example.com',
-      collaboratorStatus: CollaboratorStatus.Pending,
-    }),
-    listCollaborator('u5', {
+      status: CollaboratorStatus.Pending,
+    },
+    {
+      personId: 'u5',
       email: 'gone@example.com',
-      collaboratorStatus: CollaboratorStatus.Removed,
-    }),
+      status: CollaboratorStatus.Removed,
+    },
   ],
   ...overrides,
 });
 
 /** The same list, someone else's, shared with me as `me`. */
-const sharedWithMe = (me: Parameters<typeof listCollaborator>[1] = {}) =>
+const sharedWithMe = (
+  me: Omit<ListCollaboratorSeed, 'personId'> = {},
+): ShoppingListSeed =>
   sharedList({
-    ownerships: [listOwner(OWNER, 'Alex')],
+    owner: { id: OWNER, name: 'Alex' },
     collaborators: [
-      listCollaborator(OWNER, { email: 'owner@example.com' }),
-      listCollaborator(ME, { email: person.email, ...me }),
+      { personId: OWNER, email: 'owner@example.com' },
+      { personId: ME, email: `${ME}@example.com`, ...me },
     ],
   });
 
-let log = operationLog();
-
-async function openShare(
-  list: ShoppingListNode,
-  answers: ReturnType<typeof recordMock>[] = [],
+/** The share screen open on `list`, signed in as me; `also` seeds beside it. */
+function openShare(
+  list: ShoppingListSeed | null,
+  server = new EdgeServer(),
+  also: readonly Seed[] = [],
 ) {
-  landLists([list]);
-  landLines(list.id, []);
-  renderWithApollo(<ShareList route={{ params: { listId: 'sl1' } }} />, {
-    cache: makeCache(),
-    links: [log.link],
-    operationMocks: answers.map(answer => answer.mock),
+  renderOnDevice(<ShareList route={{ params: { listId: 'sl1' } }} />, {
+    seed: [
+      anAccount({ id: ME }),
+      ...also,
+      ...(list ? [aShoppingList(list)] : []),
+    ],
+    link: server.link,
   });
-  await act(() => Promise.resolve());
+  return server;
 }
 
 /** Presses `label` on the last alert raised, as the person answers it. */
@@ -110,12 +107,9 @@ function answerAlert(label: string) {
 
 const roleChip = (role: TranslationKey) => screen.queryByText(t(role));
 
-holdListsInReplica();
-
 beforeEach(() => {
   jest.clearAllMocks();
-  log = operationLog();
-  useStore.setState({ user: person, isOnline: true, apiReachable: true });
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 describe('reading the list', () => {
@@ -126,11 +120,7 @@ describe('reading the list', () => {
   it('says the list cannot be read offline, and asks the feed again on a retry', () => {
     useStore.setState({ isOnline: false, apiReachable: false });
     const catchUp = jest.spyOn(feedEngine, 'catchUp');
-    renderWithApollo(<ShareList route={{ params: { listId: 'sl1' } }} />, {
-      cache: makeCache(),
-      links: [log.link],
-      operationMocks: [],
-    });
+    openShare(null);
     catchUp.mockClear();
 
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
@@ -139,7 +129,7 @@ describe('reading the list', () => {
   });
 
   it('asks the feed again on a pull, spinning only while it does', async () => {
-    await openShare(sharedList());
+    openShare(sharedList());
     const catchUp = jest.spyOn(feedEngine, 'catchUp');
     const control = () => screen.UNSAFE_getByType(RefreshControl).props;
 
@@ -153,8 +143,8 @@ describe('reading the list', () => {
 });
 
 describe('the owner', () => {
-  it('shares by code and invites in any role', async () => {
-    await openShare(sharedList());
+  it('shares by code and invites in any role', () => {
+    openShare(sharedList());
 
     expect(
       screen.getByText(t('shoppingListScreens.shareViaCode')),
@@ -162,12 +152,12 @@ describe('the owner', () => {
     expect(roleChip('collaboratorRoles.editor')).toBeTruthy();
   });
 
-  it('shares the link the server made for it', async () => {
+  it('shares the link the server made for it', () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({
       action: Share.sharedAction,
       activityType: undefined,
     });
-    await openShare(sharedList());
+    openShare(sharedList());
 
     fireEvent.press(screen.getByText(t('labels.shareLink')));
 
@@ -176,8 +166,8 @@ describe('the owner', () => {
     );
   });
 
-  it('sees who it is shared with and who is invited, not who was removed', async () => {
-    await openShare(sharedList());
+  it('sees who it is shared with and who is invited, not who was removed', () => {
+    openShare(sharedList());
 
     expect(screen.getByText('alex@example.com')).toBeTruthy();
     expect(screen.getByText('kim@example.com')).toBeTruthy();
@@ -185,8 +175,10 @@ describe('the owner', () => {
   });
 
   it('removes a member once confirmed', async () => {
-    const removal = recordMock(RemoveCollaboratorDocument, { held: true });
-    await openShare(sharedList(), [removal]);
+    const server = openShare(
+      sharedList(),
+      new EdgeServer().holds(RemoveCollaboratorDocument),
+    );
 
     const [removeAlex] = screen.getAllByLabelText(
       t('shoppingListScreens.removeMemberA11y'),
@@ -194,20 +186,22 @@ describe('the owner', () => {
     if (!removeAlex) throw new Error('no remove');
     fireEvent.press(removeAlex);
     answerAlert(t('labels.remove'));
-    await log.requested(RemoveCollaboratorDocument);
+    await server.requested(RemoveCollaboratorDocument);
 
-    expect(removal.fired[0]).toMatchObject({ input: { id: 'c-u3' } });
+    expect(server.requestsFor(RemoveCollaboratorDocument)[0]).toMatchObject({
+      input: { id: 'c-u3' },
+    });
   });
 
   it('changes a member’s role', async () => {
-    const change = recordMock(UpdateCollaboratorRoleDocument, {
-      data: {
+    const server = openShare(
+      sharedList(),
+      new EdgeServer().answers(UpdateCollaboratorRoleDocument, {
         updateCollaboratorRole: {
           __typename: 'UpdateCollaboratorRolePayload',
         },
-      },
-    });
-    await openShare(sharedList(), [change]);
+      }),
+    );
 
     fireEvent.press(screen.getByText('alex@example.com'));
     expect(screen.getByText(t('collaborators.editPermissions'))).toBeTruthy();
@@ -216,17 +210,17 @@ describe('the owner', () => {
     if (!editor) throw new Error('no Editor card');
     fireEvent.press(editor);
     fireEvent.press(screen.getByLabelText(t('labels.update')));
-    await log.landed(UpdateCollaboratorRoleDocument);
+    await server.answered(UpdateCollaboratorRoleDocument);
 
-    expect(change.fired[0]).toMatchObject({
-      input: { role: CollaboratorRole.Editor },
-    });
+    expect(server.requestsFor(UpdateCollaboratorRoleDocument)[0]).toMatchObject(
+      { input: { role: CollaboratorRole.Editor } },
+    );
   });
 
-  it('is tagged owner, and never offered a way to leave', async () => {
-    await openShare(
+  it('is tagged owner, and never offered a way to leave', () => {
+    openShare(
       sharedList({
-        collaborators: [listCollaborator(ME, { email: person.email })],
+        collaborators: [{ personId: ME, email: `${ME}@example.com` }],
       }),
     );
 
@@ -237,7 +231,7 @@ describe('the owner', () => {
 
 describe('a collaborator', () => {
   it('invites only in roles their own row allows, and manages no one', async () => {
-    await openShare(
+    openShare(
       sharedWithMe({
         role: CollaboratorRole.Contributor,
         canInviteOthers: true,
@@ -262,10 +256,10 @@ describe('a collaborator', () => {
     ).not.toBeOnTheScreen();
   });
 
-  it('invites no one while their own invitation is pending', async () => {
-    await openShare(
+  it('invites no one while their own invitation is pending', () => {
+    openShare(
       sharedWithMe({
-        collaboratorStatus: CollaboratorStatus.Pending,
+        status: CollaboratorStatus.Pending,
         canInviteOthers: true,
       }),
     );
@@ -276,31 +270,34 @@ describe('a collaborator', () => {
   });
 
   it('leaves once confirmed, by their own row, and goes back', async () => {
-    const leave = recordMock(RemoveCollaboratorDocument, {
-      data: {
+    const server = openShare(
+      sharedWithMe(),
+      new EdgeServer().answers(RemoveCollaboratorDocument, {
         removeShoppingListCollaborator: {
           __typename: 'RemoveShoppingListCollaboratorPayload',
         },
-      },
-    });
-    await openShare(sharedWithMe(), [leave]);
+      }),
+    );
 
     fireEvent.press(screen.getByText(t('labels.leaveList')));
     answerAlert(t('labels.leaveList'));
-    await log.landed(RemoveCollaboratorDocument);
+    await server.answered(RemoveCollaboratorDocument);
 
-    expect(leave.fired[0]).toMatchObject({ input: { id: `c-${ME}` } });
+    expect(server.requestsFor(RemoveCollaboratorDocument)[0]).toMatchObject({
+      input: { id: `c-${ME}` },
+    });
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
 
   it('cannot leave twice while leaving', async () => {
-    await openShare(sharedWithMe(), [
-      recordMock(RemoveCollaboratorDocument, { held: true }),
-    ]);
+    const server = openShare(
+      sharedWithMe(),
+      new EdgeServer().holds(RemoveCollaboratorDocument),
+    );
 
     fireEvent.press(screen.getByText(t('labels.leaveList')));
     answerAlert(t('labels.leaveList'));
-    await log.requested(RemoveCollaboratorDocument);
+    await server.requested(RemoveCollaboratorDocument);
 
     expect(
       screen.getByRole('button', { name: t('labels.leaveList') }),
@@ -308,21 +305,20 @@ describe('a collaborator', () => {
   });
 
   it('is told when leaving fails, and stays', async () => {
-    await openShare(sharedWithMe(), [
-      recordMock(RemoveCollaboratorDocument, {
-        data: {
-          removeShoppingListCollaborator: {
-            __typename: 'ForbiddenError',
-            code: ErrorCode.Forbidden,
-            message: 'No',
-          },
+    const server = openShare(
+      sharedWithMe(),
+      new EdgeServer().answers(RemoveCollaboratorDocument, {
+        removeShoppingListCollaborator: {
+          __typename: 'ForbiddenError',
+          code: ErrorCode.Forbidden,
+          message: 'No',
         },
       }),
-    ]);
+    );
 
     fireEvent.press(screen.getByText(t('labels.leaveList')));
     answerAlert(t('labels.leaveList'));
-    await log.landed(RemoveCollaboratorDocument);
+    await server.answered(RemoveCollaboratorDocument);
 
     expect(alertService.alert).toHaveBeenLastCalledWith(
       t('labels.error'),
@@ -332,13 +328,11 @@ describe('a collaborator', () => {
   });
 
   // A row with no email is never taken for a person with none on record.
-  it('is not mistaken for another member when neither has an email', async () => {
-    useStore.setState({ user: { ...person, email: null } });
-
-    await openShare(
+  it('is not mistaken for another member when neither has an email', () => {
+    openShare(
       sharedList({
-        ownerships: [listOwner(OWNER, 'Alex')],
-        collaborators: [listCollaborator('u3', { email: null })],
+        owner: { id: OWNER, name: 'Alex' },
+        collaborators: [{ personId: 'u3', email: null }],
       }),
     );
 
@@ -347,18 +341,12 @@ describe('a collaborator', () => {
 });
 
 describe('a list in a home', () => {
-  const inHome: ShoppingListNode = {
-    ...sharedWithMe(),
-    homeId: 'h1',
-    home: { __typename: 'Home', id: 'h1', name: 'Family' },
-  };
-
-  beforeEach(() => {
-    holdHomes([{ id: 'h1', name: 'Family', role: MembershipRole.Member }], ME);
-  });
-
-  it('is shared through the home, not here', async () => {
-    await openShare(inHome);
+  it('is shared through the home, not here', () => {
+    openShare(
+      { ...sharedWithMe(), home: { id: 'h1', name: 'Family' } },
+      new EdgeServer(),
+      [aHome({ id: 'h1', name: 'Family', role: MembershipRole.Member })],
+    );
 
     expect(
       screen.getByText(

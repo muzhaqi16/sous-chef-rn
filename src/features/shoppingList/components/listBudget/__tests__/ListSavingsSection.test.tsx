@@ -1,109 +1,84 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import { useStore } from '#store';
-import { UnitSystem } from '#graphql/generated/schemaTypes';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  recordMock,
-  renderWithApollo,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
 import {
   ALDI,
   GIANT_EAGLE,
   KROGER,
-  candidate,
-  saving,
-  savingsAnswer,
-  type SavingsAnswer,
-} from '#/test-utils/fixtures/listSavingsFixtures';
-import { money } from '#/test-utils/fixtures/money';
+  storesCompared,
+  type ComparedStoreSeed,
+} from '#/test-utils/builders/storeSavings';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { useStore } from '#store';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-import { useReadingSystem } from '#hooks/settings/useReadingSystem';
 import { ListSavingsDocument } from '#features/shoppingList/hooks/useListSavings.generated';
 import { ListSavingsSection } from '../ListSavingsSection';
 import { t } from '#i18n';
 
 jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
-  useBudgetAndPricesEnabled: jest.fn(),
-}));
-jest.mock('#hooks/settings/useReadingSystem', () => ({
-  useReadingSystem: jest.fn(),
-}));
 
-const VARIABLES = { listId: 'list-1' };
+const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
 
-const answer = savingsAnswer([
-  candidate(GIANT_EAGLE, { isTarget: true, total: money(60) }),
-  candidate(ALDI, {
-    total: money(52),
-    savingVsTarget: saving(8, 7),
-    standIn: {
-      __typename: 'PriceStandIn',
-      distanceKm: 6.4,
-      store: { __typename: 'Store', id: 's-aldi-w', name: 'ALDI Wilkinsburg' },
+const STORES: ComparedStoreSeed[] = [
+  { store: GIANT_EAGLE, isListStore: true },
+  {
+    store: ALDI,
+    total: usd(52),
+    saving: { amount: 8, coveredLines: 7 },
+    pricesFrom: {
+      store: { id: 's-aldi-w', name: 'ALDI Wilkinsburg' },
+      km: 6.4,
     },
-  }),
-  candidate(KROGER, {
-    total: money(58.8),
-    savingVsTarget: saving(1.2, 9, true),
-  }),
-  candidate(
-    { __typename: 'Store', id: 's-iga', name: 'IGA', address: null },
+  },
+  {
+    store: KROGER,
+    total: usd(58.8),
+    saving: { amount: 1.2, coveredLines: 9, aboutTheSame: true },
+  },
+  { store: { id: 's-iga', name: 'IGA' }, total: null },
+];
+
+const comparing = (stores: readonly ComparedStoreSeed[] = STORES) =>
+  new EdgeServer().answers(ListSavingsDocument, storesCompared(stores));
+
+/** The section for list-1, for someone reading imperial; each `remount` opens it again. */
+const renderSection = (server: EdgeServer, { pricesOn = true } = {}) => {
+  const view = renderOnDevice(
+    <ListSavingsSection key="0" listId="list-1" homeId="home-1" />,
     {
-      total: null,
+      seed: [
+        anAccount({ id: 'u1', readsIn: 'IMPERIAL', pricesOn }),
+        aShoppingList({ id: 'list-1' }),
+      ],
+      link: server.link,
     },
-  ),
-]);
-
-const answering = (savings: SavingsAnswer) =>
-  recordMock(ListSavingsDocument, {
-    data: { shoppingListStoreSavings: savings },
-  });
-const failing = () =>
-  recordMock(ListSavingsDocument, {
-    error: new Error('Network request failed'),
-  });
-
-const cached = (savings: SavingsAnswer) => {
-  const cache = makeCache();
-  seedQuery(cache, {
-    query: ListSavingsDocument,
-    variables: VARIABLES,
-    data: { __typename: 'Query', shoppingListStoreSavings: savings },
-  });
-  return cache;
+  );
+  return {
+    remount: () =>
+      view.rerender(
+        <ListSavingsSection key="1" listId="list-1" homeId="home-1" />,
+      ),
+  };
 };
-
-const renderSection = (
-  mocks: ReturnType<typeof recordMock>['mock'][],
-  cache = makeCache(),
-) =>
-  renderWithApollo(<ListSavingsSection listId="list-1" homeId="home-1" />, {
-    cache,
-    operationMocks: mocks,
-  });
 
 beforeEach(() => {
   jest.useFakeTimers();
+  jest.clearAllMocks();
 });
 
 afterEach(() => {
   jest.useRealTimers();
-});
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(true);
-  jest.mocked(useReadingSystem).mockReturnValue(UnitSystem.Imperial);
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 describe('ListSavingsSection', () => {
   it("shows each store's total and saving, with the list's store marked", async () => {
-    renderSection([answering(answer).mock]);
+    renderSection(comparing());
 
     await drainTimers();
     expect(screen.getByText('Save about $8 on 7 items')).toBeTruthy();
@@ -114,7 +89,7 @@ describe('ListSavingsSection', () => {
   });
 
   it('names where a store’s prices come from', async () => {
-    renderSection([answering(answer).mock]);
+    renderSection(comparing());
 
     await drainTimers();
     expect(
@@ -122,26 +97,39 @@ describe('ListSavingsSection', () => {
     ).toBeTruthy();
   });
 
-  it('shows the last answer when the request fails, and when it was given', async () => {
-    renderSection([failing().mock], cached(answer));
-
+  it('shows the last answer when asking again fails, and when it was given', async () => {
+    const server = comparing();
+    const view = renderSection(server);
     await drainTimers();
+
+    server.fails(ListSavingsDocument, new Error('Network request failed'));
+    view.remount();
+    await drainTimers();
+
+    expect(server.requestsFor(ListSavingsDocument)).toHaveLength(2);
     expect(screen.getByText(/^Prices as of /)).toBeTruthy();
     expect(screen.getByText('Save about $8 on 7 items')).toBeTruthy();
   });
 
-  it('says how old the stored prices are while offline', async () => {
-    useStore.setState({ isOnline: false, apiReachable: null });
-    renderSection([], cached(answer));
-
+  it('says how old the prices are once the API is out of reach', async () => {
+    renderSection(comparing());
     await drainTimers();
+
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: null });
+    });
+
     expect(screen.getByText(/^Prices as of /)).toBeTruthy();
     expect(screen.getByText('Save about $8 on 7 items')).toBeTruthy();
-    useStore.setState({ isOnline: true });
   });
 
   it('says the comparison could not be read, and offers to try again', async () => {
-    renderSection([failing().mock]);
+    renderSection(
+      new EdgeServer().fails(
+        ListSavingsDocument,
+        new Error('Network request failed'),
+      ),
+    );
 
     await drainTimers();
     expect(screen.getByText(t('dataState.errorTitle'))).toBeTruthy();
@@ -149,7 +137,7 @@ describe('ListSavingsSection', () => {
   });
 
   it('asks for stores when the household has none to compare', async () => {
-    renderSection([answering(savingsAnswer([])).mock]);
+    renderSection(comparing([]));
 
     await drainTimers();
     expect(
@@ -158,20 +146,19 @@ describe('ListSavingsSection', () => {
   });
 
   it('is left out with Budget & prices off, asking nothing', async () => {
-    jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(false);
-    const asked = answering(answer);
-    renderSection([asked.mock]);
+    const server = comparing();
+    renderSection(server, { pricesOn: false });
 
     await drainTimers();
     expect(screen.queryByText('Could you save?')).toBeNull();
     expect(
       screen.queryByText('Comparing stores needs a connection'),
     ).toBeNull();
-    expect(asked.fired).toHaveLength(0);
+    expect(server.requestsFor(ListSavingsDocument)).toEqual([]);
   });
 
   it("opens a store's items, and the household's stores", async () => {
-    renderSection([answering(answer).mock]);
+    renderSection(comparing());
 
     await drainTimers();
     fireEvent.press(screen.getByText('ALDI Banksville'));
