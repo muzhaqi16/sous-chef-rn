@@ -1,8 +1,8 @@
-import {
+import type {
   CollaboratorRole,
-  MembershipRole,
   CollaboratorStatus,
-} from '#graphql/generated/schemaTypes';
+} from '#entities/shoppingList/domain/collaborator';
+import type { MembershipRole } from '#entities/home/domain/home';
 
 /**
  * What the caller may do to a shopping list and its items
@@ -102,7 +102,7 @@ function findMyCollaborator(
       collab.collaboratorId === userId
     ) {
       // Only return if status is ACTIVE
-      if (collab.status === CollaboratorStatus.Active) {
+      if (collab.status === 'ACTIVE') {
         return collab;
       }
     }
@@ -118,9 +118,7 @@ function findMyCollaborator(
 function getHomePermissions(
   membership: HomeMembership,
 ): ShoppingListPermissionFlags {
-  return membership.role === MembershipRole.Guest
-    ? GUEST_PERMISSIONS
-    : FULL_PERMISSIONS;
+  return membership.role === 'GUEST' ? GUEST_PERMISSIONS : FULL_PERMISSIONS;
 }
 
 /** For personal lists (no homeId). */
@@ -134,8 +132,7 @@ function getCollaboratorPermissions(
     canMarkPurchased: collaborator.canMarkPurchased ?? false,
     // Below OWNER the API reads `canEdit` at every role.
     canEditList:
-      collaborator.role === CollaboratorRole.Owner ||
-      (collaborator.canEdit ?? false),
+      collaborator.role === 'OWNER' || (collaborator.canEdit ?? false),
   };
 }
 
@@ -222,28 +219,22 @@ const EVERY_FLAG: readonly CollaboratorFlag[] = [
 
 /** The flags the API gives an invite of each role (`getPermissionsForRole`). */
 const ROLE_FLAGS: Record<CollaboratorRole, readonly CollaboratorFlag[]> = {
-  [CollaboratorRole.Owner]: EVERY_FLAG,
-  [CollaboratorRole.Admin]: EVERY_FLAG,
-  [CollaboratorRole.Editor]: EVERY_FLAG.filter(
-    flag => flag !== 'canInviteOthers',
-  ),
-  [CollaboratorRole.Contributor]: [
-    'canAddItems',
-    'canEditItems',
-    'canMarkPurchased',
-  ],
-  [CollaboratorRole.Shopper]: ['canMarkPurchased'],
-  [CollaboratorRole.Viewer]: [],
+  OWNER: EVERY_FLAG,
+  ADMIN: EVERY_FLAG,
+  EDITOR: EVERY_FLAG.filter(flag => flag !== 'canInviteOthers'),
+  CONTRIBUTOR: ['canAddItems', 'canEditItems', 'canMarkPurchased'],
+  SHOPPER: ['canMarkPurchased'],
+  VIEWER: [],
 };
 
 // SHOPPER ranks with VIEWER: what it adds is the canMarkPurchased flag.
 const ROLE_RANK: Record<CollaboratorRole, number> = {
-  [CollaboratorRole.Viewer]: 1,
-  [CollaboratorRole.Shopper]: 1,
-  [CollaboratorRole.Contributor]: 2,
-  [CollaboratorRole.Editor]: 3,
-  [CollaboratorRole.Admin]: 4,
-  [CollaboratorRole.Owner]: 5,
+  VIEWER: 1,
+  SHOPPER: 1,
+  CONTRIBUTOR: 2,
+  EDITOR: 3,
+  ADMIN: 4,
+  OWNER: 5,
 };
 
 /**
@@ -271,9 +262,5 @@ export function canDeleteShoppingList(
   isOwner: boolean,
   homeRole: MembershipRole | null | undefined,
 ): boolean {
-  return (
-    isOwner ||
-    homeRole === MembershipRole.Owner ||
-    homeRole === MembershipRole.Admin
-  );
+  return isOwner || homeRole === 'OWNER' || homeRole === 'ADMIN';
 }

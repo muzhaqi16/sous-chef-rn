@@ -1,4 +1,4 @@
-import { MembershipRole } from '#graphql/generated/schemaTypes';
+import type { MembershipRole } from '#entities/home/domain/home';
 
 interface HomeWithPantries {
   id: string;
@@ -24,8 +24,8 @@ function canAddTo(home: HomeWithPantries): boolean {
   const membership = home.myMembership;
   if (!membership) return false;
   return (
-    membership.role === MembershipRole.Owner ||
-    membership.role === MembershipRole.Admin ||
+    membership.role === 'OWNER' ||
+    membership.role === 'ADMIN' ||
     membership.canAddItems
   );
 }

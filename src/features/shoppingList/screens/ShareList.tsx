@@ -23,10 +23,7 @@ import { ShareCodeSection } from '#features/shoppingList/components/ShareCodeSec
 import { ShareInviteSection } from '#features/shoppingList/components/ShareInviteSection';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 import { SubScreen } from '#components/templates/SubScreen';
-import {
-  CollaboratorStatus,
-  type CollaboratorRole,
-} from '#graphql/generated/schemaTypes';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import { destructiveConfirm } from '#services/destructiveConfirm';
 import { executeRefreshWithFinally } from '#utils/finallyHelpers';
@@ -38,7 +35,7 @@ function invitableRoles(
   self: ShoppingListCollaboratorFragment | undefined,
 ): readonly CollaboratorRole[] {
   if (isOwner) return INVITE_ROLES;
-  if (self?.status !== CollaboratorStatus.Active) return [];
+  if (self?.status !== 'ACTIVE') return [];
   return getInvitableCollaboratorRoles(self, INVITE_ROLES);
 }
 
@@ -91,9 +88,7 @@ const ShareListContent: React.FC<StaticScreenProps<{ listId: string }>> = ({
   const inviteRoles = invitableRoles(isOwner, currentUserCollaborator);
 
   const activeCollaborators = collaborators.filter(
-    c =>
-      c.status === CollaboratorStatus.Active ||
-      c.status === CollaboratorStatus.Pending,
+    c => c.status === 'ACTIVE' || c.status === 'PENDING',
   );
 
   const isPublic = !!shoppingList?.isPublic;

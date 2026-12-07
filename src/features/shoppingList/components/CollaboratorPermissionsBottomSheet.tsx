@@ -9,7 +9,7 @@ import { Sheet } from '#components/templates/Sheet';
 import { SheetHeaderSlot } from '#components/templates/SheetHeaderSlot';
 import { useOpening } from '#hooks/ui/useOpening';
 import { Icon } from '#components/atoms/Icon';
-import { CollaboratorRole } from '#graphql/generated/schemaTypes';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import type { ShoppingListCollaboratorFragment } from '#features/shoppingList/graphql/shoppingListFragments.generated';
 import {
   useCollaboratorPermissions,
@@ -18,7 +18,10 @@ import {
 import { BaseSwitch } from '#components/atoms/BaseSwitch';
 import { executeWithLoadingState } from '#utils/finallyHelpers';
 import { useTranslation, type TranslationKey } from '#i18n';
-import { ROLE_PERMISSIONS } from '#features/shoppingList/components/collaboratorRoles';
+import {
+  INVITE_ROLES,
+  ROLE_PERMISSIONS,
+} from '#features/shoppingList/components/collaboratorRoles';
 import { getCollaboratorDisplayName } from '#utils/formatters/memberFormatters';
 import { Text } from '#components/atoms/Text';
 
@@ -178,15 +181,6 @@ const CollaboratorPermissions: React.FC<
     }
   };
 
-  // Available roles (excluding OWNER - that's only for list owners)
-  const availableRoles = [
-    CollaboratorRole.Viewer,
-    CollaboratorRole.Shopper,
-    CollaboratorRole.Contributor,
-    CollaboratorRole.Editor,
-    CollaboratorRole.Admin,
-  ];
-
   return (
     <>
       <SheetHeaderSlot>
@@ -215,7 +209,7 @@ const CollaboratorPermissions: React.FC<
       </View>
 
       <View style={styles.rolesContainer}>
-        {availableRoles.map(role => {
+        {INVITE_ROLES.map(role => {
           const roleInfo = ROLE_PERMISSIONS[role];
           const isSelected = selectedRole === role;
 

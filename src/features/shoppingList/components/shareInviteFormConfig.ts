@@ -1,5 +1,8 @@
 import { mixed, object, string, type ObjectSchema } from 'yup';
-import { CollaboratorRole } from '#graphql/generated/schemaTypes';
+import {
+  COLLABORATOR_ROLES,
+  type CollaboratorRole,
+} from '#entities/shoppingList/domain/collaborator';
 import { isEmailAddress, lazyMessage } from '#utils/validation/common';
 
 export interface ShareInviteFormValues {
@@ -18,12 +21,10 @@ export const shareInviteSchema: ObjectSchema<ShareInviteFormValues> = object({
       lazyMessage('commonValidation.emailInvalid'),
       isEmailAddress,
     ),
-  role: mixed<CollaboratorRole>()
-    .oneOf(Object.values(CollaboratorRole))
-    .required(),
+  role: mixed<CollaboratorRole>().oneOf(COLLABORATOR_ROLES).required(),
 });
 
 export const shareInviteDefaults = (): ShareInviteFormValues => ({
   email: '',
-  role: CollaboratorRole.Contributor,
+  role: 'CONTRIBUTOR',
 });

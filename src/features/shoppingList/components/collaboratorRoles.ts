@@ -1,4 +1,4 @@
-import { CollaboratorRole } from '#graphql/generated/schemaTypes';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import type { TranslationKey } from '#i18n';
 import type { IconName } from '#components/atoms/Icon';
 
@@ -15,7 +15,7 @@ export interface RoleInfo {
 }
 
 export const ROLE_PERMISSIONS: Record<CollaboratorRole, RoleInfo> = {
-  [CollaboratorRole.Viewer]: {
+  VIEWER: {
     labelKey: 'collaboratorRoles.viewer',
     descriptionKey: 'collaboratorRoles.descriptions.viewer',
     icon: 'eye-outline',
@@ -34,7 +34,7 @@ export const ROLE_PERMISSIONS: Record<CollaboratorRole, RoleInfo> = {
       },
     ],
   },
-  [CollaboratorRole.Shopper]: {
+  SHOPPER: {
     labelKey: 'collaboratorRoles.shopper',
     descriptionKey: 'collaboratorRoles.descriptions.shopper',
     icon: 'cart-outline',
@@ -53,7 +53,7 @@ export const ROLE_PERMISSIONS: Record<CollaboratorRole, RoleInfo> = {
       },
     ],
   },
-  [CollaboratorRole.Contributor]: {
+  CONTRIBUTOR: {
     labelKey: 'collaboratorRoles.contributor',
     descriptionKey: 'collaboratorRoles.descriptions.contributor',
     icon: 'add-circle-outline',
@@ -72,7 +72,7 @@ export const ROLE_PERMISSIONS: Record<CollaboratorRole, RoleInfo> = {
       },
     ],
   },
-  [CollaboratorRole.Editor]: {
+  EDITOR: {
     labelKey: 'collaboratorRoles.editor',
     descriptionKey: 'collaboratorRoles.descriptions.editor',
     icon: 'create-outline',
@@ -91,7 +91,7 @@ export const ROLE_PERMISSIONS: Record<CollaboratorRole, RoleInfo> = {
       },
     ],
   },
-  [CollaboratorRole.Admin]: {
+  ADMIN: {
     labelKey: 'labels.admin',
     descriptionKey: 'collaboratorRoles.descriptions.admin',
     icon: 'settings-outline',
@@ -107,7 +107,7 @@ export const ROLE_PERMISSIONS: Record<CollaboratorRole, RoleInfo> = {
       { labelKey: 'collaboratorRoles.permissions.inviteOthers', granted: true },
     ],
   },
-  [CollaboratorRole.Owner]: {
+  OWNER: {
     labelKey: 'labels.owner',
     descriptionKey: 'collaboratorRoles.descriptions.owner',
     icon: 'star',
@@ -126,10 +126,10 @@ export const ROLE_PERMISSIONS: Record<CollaboratorRole, RoleInfo> = {
 };
 
 /** Roles available when inviting collaborators (excludes Owner) */
-export const INVITE_ROLES = [
-  CollaboratorRole.Viewer,
-  CollaboratorRole.Shopper,
-  CollaboratorRole.Contributor,
-  CollaboratorRole.Editor,
-  CollaboratorRole.Admin,
+export const INVITE_ROLES: readonly CollaboratorRole[] = [
+  'VIEWER',
+  'SHOPPER',
+  'CONTRIBUTOR',
+  'EDITOR',
+  'ADMIN',
 ];

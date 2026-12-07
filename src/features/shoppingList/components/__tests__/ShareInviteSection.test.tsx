@@ -5,8 +5,8 @@ import {
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { drainTimers } from '#/test-utils/drainTimers';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import { AddCollaboratorDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { CollaboratorRole } from '#graphql/generated/schemaTypes';
 import { alertService } from '#services/alertService';
 import { ShareInviteSection } from '../ShareInviteSection';
 import { INVITE_ROLES } from '../collaboratorRoles';
@@ -68,7 +68,7 @@ describe('ShareInviteSection', () => {
         input: {
           shoppingListId: 'list-1',
           email: EMAIL,
-          role: CollaboratorRole.Contributor,
+          role: 'CONTRIBUTOR',
         },
       },
     ]);
@@ -89,7 +89,7 @@ describe('ShareInviteSection', () => {
   // so the section offers only the roles it is given.
   it('offers only the roles it is given, starting from the first', async () => {
     const server = sent();
-    renderSection(server, [CollaboratorRole.Viewer, CollaboratorRole.Shopper]);
+    renderSection(server, ['VIEWER', 'SHOPPER']);
 
     expect(screen.queryByText('Editor')).toBeNull();
     await sendInvite();
@@ -100,7 +100,7 @@ describe('ShareInviteSection', () => {
         input: {
           shoppingListId: 'list-1',
           email: EMAIL,
-          role: CollaboratorRole.Viewer,
+          role: 'VIEWER',
         },
       },
     ]);

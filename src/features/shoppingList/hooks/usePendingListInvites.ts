@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@apollo/client/react';
-import {
-  ErrorCode,
-  type CollaboratorRole,
-} from '#graphql/generated/schemaTypes';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
+import type { CollaboratorRole } from '#entities/shoppingList/domain/collaborator';
 import { isGoneCode, type SettledFailure } from '#apollo/utils/settleMutation';
 import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';

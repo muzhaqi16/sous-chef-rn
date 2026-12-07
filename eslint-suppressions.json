@@ -3379,7 +3379,7 @@
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/shoppingList/components/CollaboratorPermissionsBottomSheet.tsx": {
@@ -3387,19 +3387,11 @@
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/shoppingList/components/QuantityEditSheet/__tests__/QuantityEditSheet.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/ShareInviteSection.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -3436,11 +3428,6 @@
       "count": 4
     },
     "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/collaboratorRoles.ts": {
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -3501,14 +3488,6 @@
   },
   "src/features/shoppingList/components/moveToPantry/useMoveToPantryItem.ts": {
     "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/components/shareInviteFormConfig.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/presentation-imports": {
       "count": 1
     }
   },
@@ -3650,18 +3629,8 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/hooks/useCollaboratorPermissions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/shoppingList/hooks/useCreateShoppingList.ts": {
     "sous-chef/view-model-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/useInviteCollaborator.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },
@@ -3707,11 +3676,6 @@
     },
     "sous-chef/view-model-imports": {
       "count": 1
-    }
-  },
-  "src/features/shoppingList/hooks/usePendingListInvites.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
     }
   },
   "src/features/shoppingList/hooks/usePricePrompt.ts": {
@@ -3813,7 +3777,7 @@
   },
   "src/features/shoppingList/screens/ShareList.tsx": {
     "sous-chef/presentation-imports": {
-      "count": 2
+      "count": 1
     }
   },
   "src/features/shoppingList/screens/ShoppingListMain.tsx": {
@@ -3891,11 +3855,6 @@
       "count": 6
     }
   },
-  "src/features/shoppingList/screens/__tests__/registration.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 6
-    }
-  },
   "src/features/shoppingList/screens/__tests__/useAisleView.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 2
@@ -3945,21 +3904,6 @@
   "src/features/shoppingList/ui/__tests__/PurchaseAmountSheet.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 4
-    }
-  },
-  "src/features/shoppingList/utils/moveTargets.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/utils/ownershipHelpers.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/shoppingList/utils/shoppingListPermissions.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
     }
   },
   "src/features/today/hooks/useGettingStarted.ts": {
