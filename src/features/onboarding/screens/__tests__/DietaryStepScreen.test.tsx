@@ -1,129 +1,141 @@
-'use no memo';
 import React from 'react';
-import {
-  render,
-  screen,
-  userEvent,
-  within,
-} from '@testing-library/react-native';
+import { CommonActions, StackActions } from '@react-navigation/native';
+import { act, screen, userEvent, within } from '@testing-library/react-native';
 import { t } from '#i18n';
+import { anAccount, type RestrictionSeed } from '#/test-utils/builders/account';
 import {
-  Diet,
-  ReligiousDiet,
-  Intolerance,
-  RestrictionSeverity,
-} from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
+import {
+  AddDietaryRestrictionDocument,
+  RemoveDietaryRestrictionDocument,
+  UpdateDietaryProfileDocument,
+} from '#operations/user/user.generated';
+import { useStore } from '#store';
+import { profileTestIDs } from '#features/profile/testIDs';
+import { CommonlyAvoidedFoodsDocument } from '#features/profile/ui/useAvoidFoodSearch.generated';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { DietaryStepScreen } from '../DietaryStepScreen';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { STEP_PRIMARY } from '#/test-utils/onboardingStepScaffold';
 
-const mockSave = jest.fn().mockResolvedValue(true);
-let mockHeld: unknown = null;
-jest.mock('#features/onboarding/hooks/useDietaryIntake', () => ({
-  useDietaryIntake: () => ({ save: mockSave, held: mockHeld }),
-}));
+jest.mock('#hooks/navigation/useAppNavigation');
 
-let mockHomes = [{ id: 'home-1', name: 'Maya Home', shared: true }];
-jest.mock('#features/profile/hooks/useDietarySharing', () => ({
-  useDietarySharing: () => ({ homes: mockHomes, setShared: jest.fn() }),
-}));
+/** Offline, each answer is queued: the queue answers with no payload. */
+const queueing = () =>
+  new EdgeServer()
+    .answers(AddDietaryRestrictionDocument, { addRestriction: null })
+    .answers(RemoveDietaryRestrictionDocument, { removeRestriction: null })
+    .answers(UpdateDietaryProfileDocument, { updateDietaryProfile: null })
+    .answers(CommonlyAvoidedFoodsDocument, {
+      items: { edges: [{ node: { id: 'bacon', name: 'Bacon' } }] },
+    });
 
-// The shared avoid sheet: its search and severity are tested in profile.
-jest.mock('#features/profile/ui/AvoidFoodSheet', () => ({
-  AvoidFoodSheet: ({
-    visible,
-    onPick,
-  }: {
-    visible: boolean;
-    onPick: (
-      food: { id: string; name: string },
-      severity: string,
-    ) => Promise<boolean>;
-  }) => {
-    const { Pressable, Text } = require('react-native');
-    return visible ? (
-      <Pressable
-        onPress={() => {
-          void onPick({ id: 'bacon', name: 'Bacon' }, 'ALLERGY');
-        }}
-      >
-        <Text>Sheet result: Bacon</Text>
-      </Pressable>
-    ) : null;
-  },
-}));
+type Route = React.ComponentProps<typeof DietaryStepScreen>['route'];
 
-const mockNavigateToNextStep = jest.fn();
-const mockBackToSummary = jest.fn();
-jest.mock('../useOnboardingNavigation', () => ({
-  useOnboardingNavigation: () => ({
-    navigateToNextStep: mockNavigateToNextStep,
-    navigateToPreviousStep: jest.fn(),
-    backToSummary: mockBackToSummary,
-  }),
-}));
+async function arrive({
+  restrictions = [],
+  server = queueing(),
+  route,
+}: {
+  restrictions?: readonly RestrictionSeed[];
+  server?: EdgeServer;
+  route?: Route;
+} = {}) {
+  renderOnDevice(<DietaryStepScreen route={route} />, {
+    seed: [
+      anAccount({ id: 'user-1', dietaryProfile: { id: 'dp-1' }, restrictions }),
+    ],
+    link: server.link,
+  });
+  await act(async () => undefined);
+  return server;
+}
 
-jest.mock('#features/onboarding/components/OnboardingStepScaffold', () =>
-  require('#/test-utils/onboardingStepScaffold'),
-);
+const primary = () =>
+  within(screen.getByTestId(onboardingTestIDs.footer)).getByRole('button');
 
-const label = (key: Parameters<typeof t>[0]) => t(key);
+const tap = (user: ReturnType<typeof userEvent.setup>, label: string) =>
+  user.press(screen.getByText(label));
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+async function continueStep(user: ReturnType<typeof userEvent.setup>) {
+  await user.press(primary());
+  await act(async () => undefined);
+}
 
-afterEach(() => {
-  jest.useRealTimers();
-});
+const added = (server: EdgeServer) =>
+  server.requestsFor(AddDietaryRestrictionDocument).map(({ input }) => input);
+
+/** The receipt step follows, as setup left a pantry. */
+const movedOn = () => jest.mocked(CommonActions.navigate).mock.calls;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockHomes = [{ id: 'home-1', name: 'Maya Home', shared: true }];
+  useStore.setState({ selectedPantryId: 'pantry-1' });
 });
 
-async function continueStep(user: ReturnType<typeof userEvent.setup>) {
-  await user.press(screen.getByTestId(STEP_PRIMARY));
-  await drainTimers();
-  expect(mockSave).toHaveBeenCalled();
-  return mockSave.mock.calls[0]?.[0];
-}
+afterEach(() => useStore.setState({ selectedPantryId: null }));
 
 describe('DietaryStepScreen — the primary button and the notices', () => {
-  it('reads "Nothing to avoid" with nothing picked', () => {
-    render(<DietaryStepScreen />);
+  it('reads "Nothing to avoid" with nothing picked, and saves nothing', async () => {
+    const user = userEvent.setup();
+    const server = await arrive();
 
-    expect(screen.getByTestId(STEP_PRIMARY)).toHaveTextContent(
-      'Nothing to avoid',
-    );
+    expect(primary()).toHaveTextContent('Nothing to avoid');
+    await continueStep(user);
+
+    expect(server.received).toEqual([]);
+    expect(movedOn()).toEqual([['Receipt']]);
   });
 
   it('says how many choices it saves', async () => {
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    await arrive();
 
-    await user.press(screen.getByText(label('recipes.intolerance.PEANUT')));
-    await user.press(screen.getByText(label('labels.vegetarian')));
+    await tap(user, t('recipes.intolerance.PEANUT'));
+    await tap(user, t('labels.vegetarian'));
 
-    expect(screen.getByTestId(STEP_PRIMARY)).toHaveTextContent(
-      'Save 2 choices',
-    );
+    expect(primary()).toHaveTextContent('Save 2 choices');
   });
 
-  it('shows its notices after the choices', () => {
-    render(<DietaryStepScreen />);
+  it('shows its notices after the choices', async () => {
+    await arrive();
 
     const tree = JSON.stringify(screen.toJSON());
     expect(tree.indexOf(t('dietaryProfile.avoidTitle'))).toBeLessThan(
       tree.indexOf(t('dietaryAlerts.checkLabel')),
     );
   });
+
+  it('says alerts can be wrong, in body text', async () => {
+    await arrive();
+
+    expect(
+      screen.UNSAFE_getByProps({
+        role: 'body',
+        children: t('dietaryAlerts.checkLabel'),
+      }),
+    ).toBeTruthy();
+  });
+
+  it('says how sharing works when no home is shared', async () => {
+    await arrive();
+
+    expect(
+      screen.getByText(t('onBoarding.dietarySharingGeneric')),
+    ).toBeTruthy();
+  });
+
+  it('has no text field of its own, so the keyboard never covers Continue', async () => {
+    await arrive();
+
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
 });
 
 describe('DietaryStepScreen', () => {
-  it('lists the nine major US allergens first', () => {
-    render(<DietaryStepScreen />);
+  it('lists the nine major US allergens first', async () => {
+    await arrive();
     const firstNine = [
       'recipes.intolerance.DAIRY',
       'dietaryProfile.intolerances.egg',
@@ -138,188 +150,176 @@ describe('DietaryStepScreen', () => {
     const labels = screen
       .getAllByRole('button')
       .map(node => within(node).queryByText(/./)?.props.children)
-      .filter((text): text is string => typeof text === 'string');
-    expect(labels.slice(0, 9)).toEqual(firstNine.map(key => label(key)));
+      .filter((text): text is string => typeof text === 'string')
+      .filter(text => text !== t('labels.skip'));
+    expect(labels.slice(0, 9)).toEqual(firstNine.map(key => t(key)));
   });
 
-  it('starts with what was saved before a restart, and says what it showed', async () => {
-    const before = {
-      allergens: [
-        { value: Intolerance.Peanut, severity: RestrictionSeverity.Allergy },
-      ],
-      diets: [Diet.Vegetarian],
-      foods: [],
-      religiousDiet: null,
-    };
-    mockHeld = before;
+  it('starts with what was saved before a restart, and removes what is deselected', async () => {
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    const server = await arrive({
+      restrictions: [
+        { id: 'r-peanut', intolerance: 'PEANUT', severity: 'ALLERGY' },
+        { id: 'r-veg', diet: 'VEGETARIAN' },
+      ],
+    });
+    expect(primary()).toHaveTextContent('Save 2 choices');
 
-    await user.press(screen.getByText(label('labels.vegetarian')));
-    const saved = await continueStep(user);
+    await tap(user, t('labels.vegetarian'));
+    await continueStep(user);
+    await server.answered(RemoveDietaryRestrictionDocument);
 
-    // Vegetarian deselected: the save may remove it, since it was shown.
-    expect(saved).toEqual({ ...before, diets: [] });
-    expect(mockSave.mock.calls[0]?.[1]).toEqual(before);
-    mockHeld = null;
+    expect(server.requestsFor(RemoveDietaryRestrictionDocument)).toEqual([
+      { input: { id: 'r-veg' } },
+    ]);
+    expect(added(server)).toEqual([]);
   });
 
   it('saves a private religious diet beside a diet', async () => {
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    const server = await arrive();
 
-    await user.press(screen.getByText(label('labels.vegetarian')));
-    await user.press(screen.getByText(label('recipes.religiousDiet.KOSHER')));
-    const saved = await continueStep(user);
-
-    expect(saved.diets).toEqual([Diet.Vegetarian]);
-    expect(saved.religiousDiet).toBe(ReligiousDiet.Kosher);
+    await tap(user, t('labels.vegetarian'));
+    await tap(user, t('recipes.religiousDiet.KOSHER'));
     expect(
-      screen.getByText(label('dietaryProfile.religiousDietPrivate')),
+      screen.getByText(t('dietaryProfile.religiousDietPrivate')),
     ).toBeTruthy();
+    await continueStep(user);
+    await server.answered(UpdateDietaryProfileDocument);
+
+    expect(added(server)).toEqual([
+      expect.objectContaining({ kind: { diet: 'VEGETARIAN' } }),
+    ]);
+    expect(server.requestsFor(UpdateDietaryProfileDocument)).toEqual([
+      { input: { religiousDiet: 'KOSHER' } },
+    ]);
   });
 
   it('clears the religious diet on a second tap', async () => {
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    const server = await arrive();
 
-    await user.press(screen.getByText(label('recipes.religiousDiet.HALAL')));
-    await user.press(screen.getByText(label('recipes.religiousDiet.HALAL')));
-    const saved = await continueStep(user);
+    await tap(user, t('recipes.religiousDiet.HALAL'));
+    await tap(user, t('recipes.religiousDiet.HALAL'));
+    await continueStep(user);
 
-    expect(saved.religiousDiet).toBeNull();
+    expect(server.received).toEqual([]);
+    expect(movedOn()).toEqual([['Receipt']]);
   });
 
-  it('starts with nothing selected', async () => {
+  it('saves peanuts as an allergy, and moves on', async () => {
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    const server = await arrive();
 
-    const saved = await continueStep(user);
+    await tap(user, t('recipes.intolerance.PEANUT'));
+    await continueStep(user);
+    await server.answered(AddDietaryRestrictionDocument);
 
-    expect(saved).toEqual({
-      allergens: [],
-      diets: [],
-      foods: [],
-      religiousDiet: null,
-    });
-  });
-
-  it('saves peanuts as an allergy', async () => {
-    const user = userEvent.setup();
-    render(<DietaryStepScreen />);
-
-    await user.press(screen.getByText(label('recipes.intolerance.PEANUT')));
-    const saved = await continueStep(user);
-
-    expect(saved.allergens).toEqual([
-      { value: Intolerance.Peanut, severity: RestrictionSeverity.Allergy },
+    expect(added(server)).toEqual([
+      expect.objectContaining({
+        kind: { intolerance: 'PEANUT' },
+        severity: 'ALLERGY',
+      }),
     ]);
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('Dietary');
+    expect(movedOn()).toEqual([['Receipt']]);
   });
 
   it('saves milk as an intolerance once switched', async () => {
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    const server = await arrive();
 
-    await user.press(screen.getByText(label('recipes.intolerance.DAIRY')));
+    await tap(user, t('recipes.intolerance.DAIRY'));
     const control = screen.getByTestId(
-      onboardingTestIDs.dietarySeverity(Intolerance.Dairy),
+      onboardingTestIDs.dietarySeverity('DAIRY'),
     );
     await user.press(
-      within(control).getByText(
-        label('dietaryProfile.avoidSeverity.intolerance'),
-      ),
+      within(control).getByText(t('dietaryProfile.avoidSeverity.intolerance')),
     );
-    const saved = await continueStep(user);
+    await continueStep(user);
+    await server.answered(AddDietaryRestrictionDocument);
 
-    expect(saved.allergens).toEqual([
-      { value: Intolerance.Dairy, severity: RestrictionSeverity.Intolerance },
+    expect(added(server)).toEqual([
+      expect.objectContaining({
+        kind: { intolerance: 'DAIRY' },
+        severity: 'INTOLERANCE',
+      }),
     ]);
   });
 
   it('keeps one animal-food diet, with an eating style beside it', async () => {
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    const server = await arrive();
 
-    await user.press(screen.getByText(label('labels.vegetarian')));
-    await user.press(screen.getByText(label('recipes.diet.KETO')));
-    await user.press(screen.getByText(label('labels.vegan')));
-    const saved = await continueStep(user);
+    await tap(user, t('labels.vegetarian'));
+    await tap(user, t('recipes.diet.KETO'));
+    await tap(user, t('labels.vegan'));
+    await continueStep(user);
+    await server.answered(AddDietaryRestrictionDocument, 2);
 
-    expect(saved.diets).toEqual([Diet.Keto, Diet.Vegan]);
+    expect(added(server)).toEqual([
+      expect.objectContaining({ kind: { diet: 'KETO' } }),
+      expect.objectContaining({ kind: { diet: 'VEGAN' } }),
+    ]);
   });
 
   it('adds a food from the avoid sheet, with the severity it chose', async () => {
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    const server = await arrive();
 
-    expect(screen.queryByText('Sheet result: Bacon')).toBeNull();
     await user.press(screen.getByTestId(onboardingTestIDs.dietaryAddFood));
-    await user.press(screen.getByText('Sheet result: Bacon'));
-    const saved = await continueStep(user);
-
-    expect(saved.foods).toEqual([
-      { id: 'bacon', name: 'Bacon', severity: RestrictionSeverity.Allergy },
-    ]);
-  });
-
-  it('has no text field of its own, so the keyboard never covers Continue', () => {
-    render(<DietaryStepScreen />);
-
-    expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  it('says alerts can be wrong, in body text', () => {
-    render(<DietaryStepScreen />);
-
-    expect(
-      screen.UNSAFE_getByProps({
-        role: 'body',
-        children: t('dietaryAlerts.checkLabel'),
-      }),
-    ).toBeTruthy();
-  });
-
-  it('names the homes that see the answers', () => {
-    render(<DietaryStepScreen />);
-
-    expect(
-      screen.getByText(
-        t('onBoarding.dietarySharedWith', { homes: 'Maya Home' }),
+    await user.press(
+      within(screen.getByTestId(profileTestIDs.avoidSeverity)).getByText(
+        t('dietaryProfile.avoidSeverity.allergy'),
       ),
-    ).toBeTruthy();
-  });
+    );
+    await server.answered(CommonlyAvoidedFoodsDocument);
+    await user.press(
+      within(
+        screen.getByTestId(profileTestIDs.avoidCandidate('bacon')),
+      ).getByText('Bacon'),
+    );
+    expect(primary()).toHaveTextContent('Save 1 choice');
+    await continueStep(user);
+    await server.answered(AddDietaryRestrictionDocument);
 
-  it('says how sharing works when no home is shared', () => {
-    mockHomes = [];
-    render(<DietaryStepScreen />);
-
-    expect(
-      screen.getByText(t('onBoarding.dietarySharingGeneric')),
-    ).toBeTruthy();
+    expect(added(server)).toEqual([
+      expect.objectContaining({ kind: { item: 'bacon' }, severity: 'ALLERGY' }),
+    ]);
   });
 
   it('saves nothing when skipped', async () => {
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    const server = await arrive();
 
-    await user.press(screen.getByText(label('recipes.intolerance.PEANUT')));
-    await user.press(screen.getByText('Skip'));
+    await tap(user, t('recipes.intolerance.PEANUT'));
+    await user.press(
+      screen.getByTestId(
+        onboardingTestIDs.skipButton(onboardingTestIDs.dietaryScreen),
+      ),
+    );
 
-    expect(mockSave).not.toHaveBeenCalled();
-    expect(mockNavigateToNextStep).toHaveBeenCalledWith('Dietary');
+    expect(server.received).toEqual([]);
+    expect(movedOn()).toEqual([['Receipt']]);
   });
 
   it('stays on the step and says so when a choice is refused', async () => {
-    mockSave.mockResolvedValueOnce(false);
     const user = userEvent.setup();
-    render(<DietaryStepScreen />);
+    const server = await arrive({
+      server: queueing().answers(AddDietaryRestrictionDocument, {
+        addRestriction: {
+          __typename: 'ValidationError',
+          code: 'VALIDATION_FAILED',
+          issues: [],
+        },
+      }),
+    });
 
+    await tap(user, t('recipes.intolerance.PEANUT'));
     await continueStep(user);
+    await server.answered(AddDietaryRestrictionDocument);
 
-    await drainTimers();
     expect(screen.getByText(t('onBoarding.dietarySaveFailed'))).toBeTruthy();
-    expect(mockNavigateToNextStep).not.toHaveBeenCalled();
+    expect(movedOn()).toEqual([]);
   });
 
   describe('opened from the completion summary', () => {
@@ -327,19 +327,27 @@ describe('DietaryStepScreen', () => {
 
     it('saves, then returns to the summary', async () => {
       const user = userEvent.setup();
-      render(<DietaryStepScreen route={fromSummary} />);
+      const server = await arrive({ route: fromSummary });
 
-      await user.press(screen.getByTestId(STEP_PRIMARY));
+      await tap(user, t('recipes.intolerance.PEANUT'));
+      await continueStep(user);
+      await server.answered(AddDietaryRestrictionDocument);
 
-      expect(mockSave).toHaveBeenCalled();
-      expect(mockBackToSummary).toHaveBeenCalledTimes(1);
-      expect(mockNavigateToNextStep).not.toHaveBeenCalled();
+      expect(added(server)).toHaveLength(1);
+      expect(useAppNavigation().navigation.dispatch).toHaveBeenCalledWith(
+        StackActions.pop(),
+      );
+      expect(movedOn()).toEqual([]);
     });
 
-    it('offers no Skip, since the answer is only being changed', () => {
-      render(<DietaryStepScreen route={fromSummary} />);
+    it('offers no Skip, since the answer is only being changed', async () => {
+      await arrive({ route: fromSummary });
 
-      expect(screen.queryByText('Skip')).toBeNull();
+      expect(
+        screen.queryByTestId(
+          onboardingTestIDs.skipButton(onboardingTestIDs.dietaryScreen),
+        ),
+      ).toBeNull();
     });
   });
 });

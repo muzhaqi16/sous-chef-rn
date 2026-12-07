@@ -3,12 +3,8 @@ import { View } from 'react-native';
 import type { StaticScreenProps } from '@react-navigation/native';
 import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from '#i18n';
-import {
-  RestrictionSeverity,
-  type Diet,
-  type ReligiousDiet,
-  type Intolerance,
-} from '#graphql/generated/schemaTypes';
+import type { Intolerance } from '#domain/diet';
+import type { ReligiousDiet } from '#entities/user/domain/account';
 import { Reveal } from '#components/atoms/Reveal';
 import { ReligiousDietPicker } from '#features/profile/ui/ReligiousDietPicker';
 import { Text } from '#components/atoms/Text';
@@ -26,19 +22,18 @@ import {
 import { useDietarySharing } from '#features/profile/hooks/useDietarySharing';
 import { AvoidFoodSheet } from '#features/profile/ui/AvoidFoodSheet';
 import { OnboardingStepScaffold } from '#features/onboarding/components/OnboardingStepScaffold';
-import {
-  useDietaryIntake,
-  type DietarySelection,
-} from '#features/onboarding/hooks/useDietaryIntake';
+import { useDietaryIntake } from '#features/onboarding/hooks/useDietaryIntake';
+import type {
+  AllergenSeverity,
+  DietarySelection,
+} from '#features/onboarding/domain/dietarySelection';
 import { onboardingTestIDs } from '#features/onboarding/testIDs';
 import { useOnboardingNavigation } from './useOnboardingNavigation';
 
-type AllergenSeverity = DietarySelection['allergens'][number]['severity'];
-
 /** An allergen's choice: allergy (stricter, so the default) or intolerance. */
 const ALLERGEN_SEVERITIES: readonly AllergenSeverity[] = [
-  RestrictionSeverity.Allergy,
-  RestrictionSeverity.Intolerance,
+  'ALLERGY',
+  'INTOLERANCE',
 ];
 
 const LIFESTYLE_DIETS = DIET_OPTIONS.filter(option =>
@@ -66,7 +61,7 @@ export const DietaryStepScreen = ({
   const { save, held } = useDietaryIntake();
   const { homes } = useDietarySharing();
   const [allergens, setAllergens] = useState<DietarySelection['allergens']>([]);
-  const [diets, setDiets] = useState<Diet[]>([]);
+  const [diets, setDiets] = useState<DietarySelection['diets']>([]);
   const [religiousDiet, setReligiousDiet] = useState<ReligiousDiet | null>(
     null,
   );
@@ -96,7 +91,7 @@ export const DietaryStepScreen = ({
     setAllergens(current =>
       current.some(allergen => allergen.value === value)
         ? current.filter(allergen => allergen.value !== value)
-        : [...current, { value, severity: RestrictionSeverity.Allergy }],
+        : [...current, { value, severity: 'ALLERGY' }],
     );
   const setSeverity = (value: Intolerance, severity: AllergenSeverity) =>
     setAllergens(current =>

@@ -1620,11 +1620,6 @@
       "count": 2
     }
   },
-  "src/features/onboarding/hooks/__tests__/useDietaryIntake.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/onboarding/hooks/__tests__/useHouseholdAnswer.test.ts": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
@@ -1640,11 +1635,6 @@
       "count": 5
     }
   },
-  "src/features/onboarding/hooks/useDietaryIntake.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
   "src/features/onboarding/hooks/useOnboardingSetup.ts": {
     "sous-chef/store-access": {
       "count": 6
@@ -1655,19 +1645,9 @@
       "count": 2
     }
   },
-  "src/features/onboarding/screens/DietaryStepScreen.tsx": {
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
   "src/features/onboarding/screens/ReceiptStepScreen.tsx": {
     "sous-chef/store-access": {
       "count": 1
-    }
-  },
-  "src/features/onboarding/screens/__tests__/DietaryStepScreen.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 5
     }
   },
   "src/features/onboarding/screens/__tests__/HouseholdStepScreen.test.tsx": {
