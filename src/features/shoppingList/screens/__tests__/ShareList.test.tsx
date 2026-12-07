@@ -13,6 +13,7 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import {
   aShoppingList,
   type ListCollaboratorSeed,
@@ -27,7 +28,6 @@ import {
   ErrorCode,
   MembershipRole,
 } from '#graphql/generated/schemaTypes';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import {
   RemoveCollaboratorDocument,
   UpdateCollaboratorRoleDocument,
@@ -79,11 +79,15 @@ const sharedWithMe = (
     ],
   });
 
-/** The share screen open on `list`, signed in as me; `also` seeds beside it. */
+/**
+ * The share screen open on `list`, signed in as me; `also` seeds beside it.
+ * With `feed`, my change feed runs against the server.
+ */
 function openShare(
   list: ShoppingListSeed | null,
   server = new EdgeServer(),
   also: readonly Seed[] = [],
+  { feed = false }: { feed?: boolean } = {},
 ) {
   renderOnDevice(<ShareList route={{ params: { listId: 'sl1' } }} />, {
     seed: [
@@ -92,6 +96,7 @@ function openShare(
       ...(list ? [aShoppingList(list)] : []),
     ],
     link: server.link,
+    feed,
   });
   return server;
 }
@@ -113,31 +118,40 @@ beforeEach(() => {
 });
 
 describe('reading the list', () => {
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
-  it('says the list cannot be read offline, and asks the feed again on a retry', () => {
+  it('says the list cannot be read offline, and asks nothing on a retry', () => {
     useStore.setState({ isOnline: false, apiReachable: false });
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
-    openShare(null);
-    catchUp.mockClear();
+    const server = openShare(null, new EdgeServer(), [], { feed: true });
 
+    expect(screen.getByTestId('state-offline')).toBeTruthy();
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    expect(catchUp).toHaveBeenCalled();
+    expect(reachReads(server)).toEqual([]);
+  });
+
+  it('asks the feed again on a retry when the list is out of reach', async () => {
+    const server = openShare(null, new EdgeServer(), [], { feed: true });
+    await reachRead(server);
+
+    expect(screen.getByTestId('state-error')).toBeTruthy();
+    fireEvent.press(screen.getByText(t('labels.tryAgain')));
+
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
   });
 
   it('asks the feed again on a pull, spinning only while it does', async () => {
-    openShare(sharedList());
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
+    const server = openShare(sharedList(), new EdgeServer(), [], {
+      feed: true,
+    });
+    await reachRead(server);
     const control = () => screen.UNSAFE_getByType(RefreshControl).props;
 
-    await act(async () => {
-      await control().onRefresh();
+    act(() => {
+      control().onRefresh();
     });
 
-    expect(catchUp).toHaveBeenCalled();
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
     expect(control().refreshing).toBe(false);
   });
 });
