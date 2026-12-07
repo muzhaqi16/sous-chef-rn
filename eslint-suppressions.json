@@ -1592,11 +1592,6 @@
       "count": 1
     }
   },
-  "src/features/mealPlan/screens/__tests__/CreateMealPlanScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/screens/__tests__/MealPlanMain.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1

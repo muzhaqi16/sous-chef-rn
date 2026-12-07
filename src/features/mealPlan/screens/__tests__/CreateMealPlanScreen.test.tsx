@@ -2,7 +2,7 @@ import React from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { Calendar } from 'react-native-calendars';
 import { addDays, addMonths } from 'date-fns';
-import { seedAccount } from '#/test-utils/apolloMockProvider';
+import { anAccount } from '#/test-utils/builders/account';
 import { aHome } from '#/test-utils/builders/home';
 import {
   EdgeServer,
@@ -31,16 +31,11 @@ const ME = 'user-1';
 const HOME = aHome({ id: 'h1', name: 'Home' });
 
 /** The account's row, with the dietary profile the person cooks from. */
-const account = (cooksFor: number | null, profile: boolean): Seed => ({
-  land() {
-    seedAccount({
-      id: ME,
-      dietaryProfile: profile
-        ? { __typename: 'DietaryProfile', id: 'profile-1', cooksFor }
-        : null,
-    });
-  },
-});
+const account = (cooksFor: number | null, profile: boolean): Seed =>
+  anAccount({
+    id: ME,
+    dietaryProfile: profile ? { id: 'profile-1', cooksFor } : null,
+  });
 
 /** The id the device minted for what it sent, as the server reads it. */
 const mintedIdOf = ({ input }: { input?: unknown }) =>
@@ -262,7 +257,10 @@ describe('a refused plan', () => {
     await server.answered(CreateMealPlanDocument);
     await act(async () => undefined);
 
-    expect(screen.getByText(t('mealPlan.failedToCreate'))).toBeTruthy();
+    expect(
+      screen.getByTestId(mealPlanTestIDs.createNameInput).props
+        .accessibilityHint,
+    ).toBe(t('a11y.fieldError', { error: t('mealPlan.failedToCreate') }));
     expect(alertService.alert).not.toHaveBeenCalled();
     expect(mockNav.goBack).not.toHaveBeenCalled();
   });
