@@ -774,6 +774,14 @@ describe('the + menu', () => {
     expect(shell.menuOpen).toBe(true);
   });
 
+  it('opens from the Add item of a Shopping tab whose every line is bought', async () => {
+    await openListTab({ lines: [BOUGHT_OATS] });
+
+    fireEvent.press(screen.getByText(t('labels.addItem')));
+
+    expect(shell.menuOpen).toBe(true);
+  });
+
   it('says why a guest may not add', async () => {
     await openListTab({ role: MembershipRole.Guest });
 
