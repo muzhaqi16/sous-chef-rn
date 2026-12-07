@@ -20,7 +20,7 @@ import { commonStyles } from '#styles/commonStyles';
 import { sizes } from '#theme/foundations/sizes';
 import type { Theme } from '#theme/themes';
 import { spacing } from '#theme/foundations/spacing';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { ActionTarget } from '#components/molecules/ActionTarget';
 import { Text } from '#components/atoms/Text';
 import { ThemeEpochSentinel } from '#components/atoms/ThemeEpochSentinel';
 import { OfflineStatusPill } from '#components/molecules/OfflineStatusPill';
@@ -32,10 +32,7 @@ import {
   type HeaderAction,
 } from '#components/molecules/HeaderActionIcon';
 import { StatusMark } from '#components/atoms/StatusMark';
-import {
-  HeaderActionMenu,
-  useHeaderOverflow,
-} from '#components/organisms/HeaderActionMenu';
+import { useHeaderOverflow } from '#components/organisms/HeaderActionMenu';
 
 // Visible hero height below the status bar; `heroHeight` grows it by the top
 // inset so it fills edge-to-edge behind it.
@@ -75,19 +72,19 @@ const NO_HERO_TITLE_FADE_END = 72;
 /** Circular icon button, legible floating over a photo. Its color/loading/disabled
  *  rules come from `HeaderActionIcon`, shared with the `Header` bars. */
 const HeroChip: React.FC<{ action: HeaderAction }> = ({ action }) => (
-  <AppPressable
+  <ActionTarget
     onPress={action.onPress}
+    menu={action.menu}
     disabled={!!action.disabled || !!action.loading}
     style={styles.chipTarget}
     testID={action.testID}
-    accessibilityRole="button"
     accessibilityLabel={action.accessibilityLabel}
   >
     <View style={styles.chip}>
       <HeaderActionIcon action={action} defaultSize="md" />
       <StatusMark icon={action.mark} />
     </View>
-  </AppPressable>
+  </ActionTarget>
 );
 
 interface CollapsingHeroDetailProps {
@@ -139,7 +136,7 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
 }) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { barActions, menu, overflow } = useHeaderOverflow(actions);
+  const barActions = useHeaderOverflow(actions);
   const showsState = !!state && state.value !== 'ready';
   const hasHero = !!renderHero && !showsState;
   const heroHeight = HERO_IMAGE_HEIGHT + insets.top;
@@ -320,7 +317,6 @@ export const CollapsingHeroDetail: React.FC<CollapsingHeroDetailProps> = ({
           </View>
         </View>
       </View>
-      <HeaderActionMenu menu={menu} actions={overflow} />
 
       {/* iOS draws a pull's own spinner at the scroll view's top edge, which an
           edge-to-edge hero puts under the status bar; this one sits centred

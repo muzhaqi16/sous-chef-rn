@@ -95,6 +95,7 @@
     "@react-native-firebase/app": "^25.1.0",
     "@react-native-firebase/crashlytics": "^25.1.0",
     "@react-native-firebase/messaging": "^25.1.0",
+    "@react-native-menu/menu": "^2.4.0",
     "@react-native-vector-icons/common": "^14.0.0",
     "@react-native-vector-icons/ionicons": "^14.0.0",
     "@react-navigation/bottom-tabs": "8.0.0-alpha.57",

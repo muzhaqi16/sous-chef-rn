@@ -38,6 +38,7 @@ require('./__tests__/setup/mocks/shopify-flash-list');
 require('./__tests__/setup/mocks/shopify-react-native-skia');
 require('./__tests__/setup/mocks/react-native-vision-camera');
 require('./__tests__/setup/mocks/react-native-host-views');
+require('./__tests__/setup/mocks/react-native-menu');
 
 // ---------------------------------------------------------------------------
 // Globals (polyfills, console suppression)

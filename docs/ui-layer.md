@@ -49,12 +49,15 @@ optional:
   it: a touch never reaches past the parent's bounds. The same test pins all of
   it, density included.
 - **Three trailing slots.** Past three actions, `Header` and
-  `CollapsingHeroDetail` keep the first two and put the rest behind "more" (an
-  `ActionTray` of `ActionMenuRow`s, `src/components/organisms/HeaderActionMenu.tsx`),
-  so the offline pill and a crowded bar never squeeze the title. A text action
-  and one a spotlight measures always stay; callers lead with the most used. A
-  menu action runs once the tray has closed, so a sheet it opens never stacks on
-  one animating out.
+  `CollapsingHeroDetail` keep the first two and put the rest behind "more"
+  (`src/components/organisms/HeaderActionMenu.tsx`), so the offline pill and a
+  crowded bar never squeeze the title. A text action, one a spotlight measures
+  and one with its own `menu` always stay; callers lead with the most used.
+- **A bar's menu is the platform's.** An action with a `menu` opens
+  `ActionMenu` (`@react-native-menu/menu`: UIMenu on iOS, a popup menu on
+  Android) in place of running `onPress`; "more" is one. The menu takes the
+  tap, so its trigger is a plain view. On iOS each choice shows an SF Symbol
+  when every choice in the menu has one, and the menu follows the app's theme.
 - **A tab header is its title and at most two actions for that tab.** Nothing
   above or below the title restates it, and `TabScreenHeader` refuses a third
   action in development (`TabScreenHeader.test.tsx`), so a further action moves

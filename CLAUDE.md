@@ -381,7 +381,8 @@ Mechanism, evidence and traps for everything below: `docs/ui-layer.md`.
 
 Each concern is solved once; an import ban or `sous-chef/*` rule names the
 replacement when you reach past it — a growing list (`FlashList`), an image
-(`CachedImage`), a modal (`useStandardBottomSheet` / `alertService`), a date or
+(`CachedImage`), a modal (`useStandardBottomSheet` / `alertService`), a bar's
+menu (an action's `menu`, the platform's through `ActionMenu`), a date or
 quantity (`src/utils` formatters), money (`useMoney`, at its currency's
 `decimalPlaces`), device storage (a Zustand slice), loading
 (`Loading`), a toast (`toastService`), navigation (`useAppNavigation`), text

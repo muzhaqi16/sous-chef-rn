@@ -155,15 +155,11 @@ const headerAction = (testID: string) => {
   return screen.queryByTestId(testID);
 };
 
-/**
- * Runs a header action. One in the "more" menu runs once the menu's sheet has
- * closed, so its dismissal is delivered.
- */
+/** Runs a header action, in the bar or in the "more" menu. */
 const pressHeaderAction = (testID: string) => {
   const action = headerAction(testID);
   if (!action) throw new Error(`no header action ${testID}`);
   fireEvent.press(action);
-  fireEvent(action, 'dismiss');
 };
 
 const shown = (text: string | RegExp) => screen.queryAllByText(text).length > 0;

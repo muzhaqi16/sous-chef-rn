@@ -1,19 +1,15 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import React from 'react';
 import { useTranslation } from '#i18n';
 
-import { ActionMenuRow } from '#components/molecules/ActionMenuRow';
 import {
   useSharedValue,
   useAnimatedScrollHandler,
 } from 'react-native-reanimated';
-import { StyleSheet } from 'react-native-unistyles';
 import { ProfileHero } from '#features/profile/components/ProfileHero';
 import { SettingsSection } from '#components/organisms/SettingsSection';
 import { useProfileData } from '#features/profile/hooks/useProfileData';
 import { useConfigurableSettings } from '#features/profile/screens/useConfigurableSettings';
 import { useAppNavigation } from '#hooks/navigation/useAppNavigation';
-import { ActionTray } from '#components/templates/ActionTray/ActionTray';
 import { Telemetry } from '#services/telemetry';
 import { useEffect } from 'react';
 import { Environment } from '#utils/environment';
@@ -45,7 +41,6 @@ export const ProfileScreen = () => {
   const changesNotSaved = useChangesNotSaved().changes.length;
   const { profile, email, loading } = useProfileData();
   const { sections, BiometricModal, logout } = useConfigurableSettings();
-  const [moreOpen, setMoreOpen] = useState(false);
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: event => {
@@ -68,18 +63,11 @@ export const ProfileScreen = () => {
 
   const handleLogout = () => {
     Telemetry.trackEvent('logout_clicked', { source: 'ProfileScreen' });
-    setMoreOpen(false);
     logout();
-  };
-
-  const handleMorePress = () => {
-    Telemetry.trackEvent('profile_more_menu_opened');
-    setMoreOpen(true);
   };
 
   const handleDeleteAccount = () => {
     Telemetry.trackEvent('delete_account_clicked');
-    setMoreOpen(false);
     toDeleteAccount();
   };
 
@@ -100,7 +88,19 @@ export const ProfileScreen = () => {
       actions={[
         {
           icon: 'ellipsis-vertical',
-          onPress: handleMorePress,
+          menu: [
+            {
+              icon: 'log-out-outline',
+              label: t('profile.labels.logout'),
+              onPress: handleLogout,
+            },
+            {
+              icon: 'trash-outline',
+              label: t('account.deleteTitle'),
+              onPress: handleDeleteAccount,
+              destructive: true,
+            },
+          ],
           accessibilityLabel: t('labels.moreOptions'),
           testID: profileTestIDs.moreButton,
         },
@@ -173,28 +173,6 @@ export const ProfileScreen = () => {
         ]}
       />
       {BiometricModal}
-      <ActionTray visible={moreOpen} onDismiss={() => setMoreOpen(false)}>
-        <View style={styles.menu}>
-          <ActionMenuRow
-            icon="log-out-outline"
-            label={t('profile.labels.logout')}
-            onPress={handleLogout}
-            testID={profileTestIDs.logoutButton}
-          />
-          <ActionMenuRow
-            icon="trash-outline"
-            label={t('account.deleteTitle')}
-            onPress={handleDeleteAccount}
-            destructive
-          />
-        </View>
-      </ActionTray>
     </SubScreen>
   );
 };
-
-const styles = StyleSheet.create(theme => ({
-  menu: {
-    gap: theme.spacing.sm,
-  },
-}));

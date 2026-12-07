@@ -3,7 +3,7 @@ import { CountBadge } from '#components/atoms/CountBadge';
 import { StatusMark } from '#components/atoms/StatusMark';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { StyleSheet } from 'react-native-unistyles';
-import { AppPressable } from '#components/atoms/AppPressable';
+import { ActionTarget } from '#components/molecules/ActionTarget';
 import { Text, type TextTone } from '#components/atoms/Text';
 import {
   HeaderActionIcon,
@@ -103,17 +103,17 @@ const BarActionButton: React.FC<{
   );
 
   const button = (
-    <AppPressable
+    <ActionTarget
       style={styles.target(placement, isText)}
       onPress={action.onPress}
+      menu={isText ? undefined : action.menu}
       disabled={!!action.disabled || (!isText && !!action.loading)}
       testID={action.testID}
-      accessibilityRole="button"
       accessibilityLabel={action.accessibilityLabel}
       hitSlop={placement === 'bar' ? hitSlop.lg : undefined}
     >
       {content}
-    </AppPressable>
+    </ActionTarget>
   );
 
   return action.onMeasure ? (

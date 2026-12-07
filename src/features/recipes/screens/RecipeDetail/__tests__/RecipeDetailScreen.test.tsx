@@ -184,10 +184,8 @@ async function pressHeaderAction(testID: string) {
     await userEvent.setup().press(shown);
     return;
   }
-  // An overflowed action runs once the menu has closed.
   fireEvent.press(screen.getByTestId(kitTestIDs.headerMoreButton));
   fireEvent.press(screen.getByTestId(testID));
-  await act(() => Promise.resolve());
 }
 
 /** Whether the header offers an action, shown or in its "more" menu. */

@@ -289,11 +289,15 @@ describe('leaving', () => {
     const user = userEvent.setup();
 
     await user.press(screen.getByTestId(profileTestIDs.moreButton));
-    await user.press(screen.getByTestId(profileTestIDs.logoutButton));
+    await user.press(
+      screen.getByRole('menuitem', { name: t('profile.labels.logout') }),
+    );
     expect(logout).toHaveBeenCalledTimes(1);
 
     await user.press(screen.getByTestId(profileTestIDs.moreButton));
-    await user.press(screen.getByText(t('account.deleteTitle')));
+    await user.press(
+      screen.getByRole('menuitem', { name: t('account.deleteTitle') }),
+    );
     expect(mockNav.toDeleteAccount).toHaveBeenCalledTimes(1);
   });
 });
