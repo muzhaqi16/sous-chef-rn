@@ -3,7 +3,6 @@ import { useFragmentList } from '#hooks/apollo/useFragmentList';
 import { heldReplica } from '#replica/heldReplica';
 import { useTableRead } from '#replica/useLiveRows';
 import type {
-  IngredientUnit,
   RecipeLines,
   RecipeSummary,
   RecipeSummaryReading,
@@ -42,18 +41,6 @@ const summaryOf = ({
   totalTimeMinutes,
 });
 
-const unitOf = ({
-  id,
-  name,
-  symbol,
-  localizedSymbolForms: { one, other },
-}: NonNullable<RecipeIngredientRow['unit']>): IngredientUnit => ({
-  id,
-  name,
-  symbol,
-  localizedSymbolForms: { one, other },
-});
-
 const linesOf = (
   recipe: RecipeRow,
   lines: readonly RecipeIngredientRow[],
@@ -65,7 +52,7 @@ const linesOf = (
     id: line.id,
     name: line.name,
     quantity: line.quantity,
-    unit: line.unit && unitOf(line.unit),
+    unit: line.unit,
     isOptional: line.isOptional,
     item: line.item && { id: line.item.id },
   })),
