@@ -10,8 +10,8 @@ import {
   EdgeServer,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { reachRead, reachReads } from '#/test-utils/builders/feed';
 import { aListLine, aShoppingList } from '#/test-utils/builders/shoppingList';
-import { feedEngine } from '#apollo/feed/feedEngine';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { alertService } from '#services/alertService';
@@ -108,6 +108,8 @@ interface Open {
   /** The line an edit opens, which the device does not hold. */
   lineId?: string;
   initialItemName?: string;
+  /** The person's change feed runs against the server. */
+  feed?: boolean;
 }
 
 /** The form as the list opens it, its user's settings held. */
@@ -116,6 +118,7 @@ function renderForm({
   line,
   lineId = line?.id,
   initialItemName,
+  feed = false,
 }: Open = {}) {
   renderOnDevice(
     <AddEditItem
@@ -131,6 +134,7 @@ function renderForm({
         aShoppingList({ id: 'sl1', lines: line ? [line] : [] }),
       ],
       link: server.link,
+      feed,
     },
   );
   return server;
@@ -282,16 +286,27 @@ describe('an edit', () => {
     expect(mockNav.goBack).toHaveBeenCalledTimes(1);
   });
 
-  it('offers no Save for a line it does not hold offline, and reads again on a retry', async () => {
+  it('offers no Save for a line it does not hold offline, and asks nothing on a retry', async () => {
     useStore.setState({ apiReachable: false });
-    const catchUp = jest.spyOn(feedEngine, 'catchUp');
-    renderForm({ lineId: 'item1' });
+    const server = renderForm({ lineId: 'item1', feed: true });
     await act(() => Promise.resolve());
+
+    expect(screen.queryByTestId(EDIT.submitButton)).not.toBeOnTheScreen();
+    expect(screen.getByTestId('state-offline')).toBeTruthy();
+    fireEvent.press(screen.getByText(t('labels.tryAgain')));
+
+    expect(reachReads(server)).toEqual([]);
+  });
+
+  it('offers no Save for a line it does not hold, and asks the feed again on a retry', async () => {
+    const server = renderForm({ lineId: 'item1', feed: true });
+    await reachRead(server);
 
     expect(screen.queryByTestId(EDIT.submitButton)).not.toBeOnTheScreen();
     fireEvent.press(screen.getByText(t('labels.tryAgain')));
 
-    expect(catchUp).toHaveBeenCalled();
+    await reachRead(server, 2);
+    expect(reachReads(server)).toHaveLength(2);
   });
 
   // Held from the list, the line seeds the form before the handed name could.
