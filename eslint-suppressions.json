@@ -1656,16 +1656,6 @@
       "count": 2
     }
   },
-  "src/features/onboarding/ui/__tests__/OnboardingSetupRunner.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
-  "src/features/onboarding/ui/__tests__/OwedAccountSetup.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
-    }
-  },
   "src/features/pantry/components/FractionQuickSelect.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
