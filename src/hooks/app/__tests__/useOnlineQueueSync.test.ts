@@ -10,9 +10,11 @@ import { act, renderHook } from '@testing-library/react-native';
 import { anAccount } from '#/test-utils/builders/account';
 import {
   EdgeServer,
+  queueDrained,
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { useStore } from '#store';
+import { NetworkRequestError } from '#utils/errors/networkRequestError';
 import { useBrandLists } from '#features/profile/hooks/useBrandLists';
 import { UpdateBrandListDocument } from '#features/profile/hooks/useBrandLists.generated';
 import { useOnlineQueueSync } from '../useOnlineQueueSync';
@@ -68,4 +70,40 @@ describe('useOnlineQueueSync', () => {
       await server.receives(UpdateBrandListDocument);
     },
   );
+
+  // A refused token parks the change rather than dropping it; a restored or
+  // rotated session never signs in, so only the new token can revive it.
+  it('sends a change parked for re-auth once a new token lands', async () => {
+    const server = new EdgeServer()
+      .fails(
+        UpdateBrandListDocument,
+        new NetworkRequestError('Network request failed'),
+        { times: 1 },
+      )
+      .fails(
+        UpdateBrandListDocument,
+        { message: 'Token invalid', extensions: { code: 'UNAUTHENTICATED' } },
+        { times: 1 },
+      )
+      .answers(UpdateBrandListDocument, { updateBrandList: null });
+    const { result } = renderHookOnDevice(() => useBrandLists(), {
+      seed: [
+        anAccount({ id: USER, brandLists: [{ id: LIST, name: 'Avoid' }] }),
+      ],
+      link: server.link,
+      realLinks: true,
+    });
+    await act(async () => {
+      await result.current.setEnabled(LIST, false);
+    });
+
+    renderHook(() => useOnlineQueueSync());
+    await server.answered(UpdateBrandListDocument, 2);
+    await queueDrained();
+    act(() => {
+      useStore.setState({ accessToken: 'rotated-token' });
+    });
+
+    await server.receives(UpdateBrandListDocument, 3);
+  });
 });
