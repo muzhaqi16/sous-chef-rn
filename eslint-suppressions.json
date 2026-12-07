@@ -1877,11 +1877,6 @@
       "count": 1
     }
   },
-  "src/features/profile/screens/__tests__/ChangesNotSavedScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/features/profile/screens/__tests__/ProfilePhotoUploadScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 2
