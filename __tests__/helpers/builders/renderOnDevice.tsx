@@ -1,5 +1,9 @@
 import React, { type ReactElement, type ReactNode } from 'react';
-import { ApolloClient, type ApolloLink } from '@apollo/client';
+import {
+  ApolloClient,
+  type ApolloLink,
+  type ObservableQuery,
+} from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
 import {
   act,
@@ -12,12 +16,16 @@ import { APOLLO_DEFAULT_OPTIONS } from '#apollo/defaultOptions';
 import type { FeatureFlag } from '#config/featureFlags';
 import { overrideBuildFlags } from '#hooks/settings/useFeatureFlag';
 import { useStore, type RootState } from '#store';
+import { useUserId } from '#store/useAppStore';
+import { isRecord } from '#utils/isRecord';
+import { withDeadline } from '../cacheWaits';
 import { attachReplicaForSeeds } from '../listRowSeed';
-import { deviceClient } from './deviceClient';
+import { deviceClient, drainQueue } from './deviceClient';
 import {
   EdgeServer as PlainEdgeServer,
   type AnswerOf as EdgeAnswerOf,
 } from './edgeServer';
+import { answerHeldReach } from './feed';
 import { seedDevice, type Seed } from './seed';
 
 /**
@@ -28,11 +36,13 @@ export type AnswerOf<TDocument> = EdgeAnswerOf<TDocument>;
 
 /**
  * The `EdgeServer` a render waits on: its waits and releases run inside
- * `act`, so what an answer starts has rendered once one resolves.
+ * `act`, so what an answer starts has rendered once one resolves, the
+ * queries it changed included (`settled`).
  */
 export class EdgeServer extends PlainEdgeServer {
   protected override async within(work: () => Promise<void>): Promise<void> {
     await act(work);
+    await settled();
   }
 }
 
@@ -48,11 +58,23 @@ interface DeviceOptions extends Omit<RenderOptions, 'wrapper'> {
    * auth…) before `link`, as on a device (`deviceClient`). Opt-in for now.
    */
   realLinks?: boolean;
+  /**
+   * The signed-in person's change feed runs, as the app runs it, over the
+   * app's links (`realLinks`) to `link`'s `EdgeServer`. Until the test states
+   * the reach (`answerReach`), that server answers each read of it with the
+   * scopes the device holds as it asks.
+   */
+  feed?: boolean;
+  /**
+   * The client's resync sources connect, as the host's core start connects
+   * them, over the app's links (`realLinks`). Opt-in.
+   */
+  resync?: boolean;
 }
 
 type DeviceSetup = Pick<
   DeviceOptions,
-  'seed' | 'link' | 'buildFlags' | 'realLinks'
+  'seed' | 'link' | 'buildFlags' | 'realLinks' | 'feed' | 'resync'
 >;
 
 // Only a test that stated flags resets them, so a test that mocks
@@ -71,6 +93,9 @@ afterEach(() => {
 let startingStore: RootState | undefined;
 let rendered = false;
 
+/** The clients this test's renders built, whose queries `settled` waits on. */
+let deviceClients: ApolloClient[] = [];
+
 beforeAll(async () => {
   await storeHydrated();
   startingStore = useStore.getState();
@@ -79,10 +104,113 @@ beforeAll(async () => {
 // As the next test starts, not as this one ends: an `afterEach` registered
 // after this module's (an account seed's) would put back what it saw.
 beforeEach(() => {
+  deviceClients = [];
   if (!rendered || !startingStore) return;
   rendered = false;
   useStore.setState(startingStore, true);
 });
+
+const SETTLE_ROUNDS = 10;
+
+// Faked by the test, the clock Apollo delivers on is the test's to drive.
+const timersFaked = (): boolean =>
+  jest.isMockFunction(setTimeout) || 'clock' in setTimeout;
+
+/**
+ * Waits until each query the device watches shows what the cache holds for
+ * it. Apollo hands what an answer or a cache write changed to the other
+ * queries reading it on a timer (`setTimeout`), which `act` can return before;
+ * a delivery that writes again is waited on too. A test that edits the cache
+ * awaits it. Probe: `settledOutlastsCacheNotify.library.test.tsx`.
+ */
+export async function settled(): Promise<void> {
+  if (timersFaked()) return;
+  for (let round = 0; round < SETTLE_ROUNDS; round += 1) {
+    const behind = deviceClients.flatMap(client =>
+      [...client.getObservableQueries('active')].flatMap(query =>
+        isBehind(client, query, query.getCurrentResult())
+          ? [{ client, query }]
+          : [],
+      ),
+    );
+    if (behind.length === 0) return;
+    await act(async () => {
+      await Promise.all(
+        behind.map(({ client, query }) => caughtUp(client, query)),
+      );
+    });
+  }
+  throw new Error(
+    `Queries still behind the cache after ${SETTLE_ROUNDS} deliveries`,
+  );
+}
+
+/**
+ * Whether a query shows other values than the cache holds for it whole. One
+ * in flight, failed or uncached delivers on its own terms, so it is not.
+ */
+function isBehind(
+  client: ApolloClient,
+  query: ObservableQuery,
+  {
+    data,
+    loading,
+    error,
+  }: { data: unknown; loading: boolean; error?: unknown },
+): boolean {
+  if (query.options.fetchPolicy === 'no-cache') return false;
+  if (loading || error !== undefined || data === undefined) return false;
+  const held = client.cache.diff({
+    query: query.query,
+    variables: query.variables,
+    optimistic: true,
+    returnPartialData: false,
+  });
+  return held.complete && !agrees(data, held.result);
+}
+
+/** Whether each field a query shows (masked) has the value the cache holds. */
+function agrees(shown: unknown, held: unknown): boolean {
+  if (Array.isArray(shown)) {
+    return (
+      Array.isArray(held) &&
+      shown.length === held.length &&
+      shown.every((item, at) => agrees(item, held[at]))
+    );
+  }
+  if (isRecord(shown)) {
+    return (
+      isRecord(held) &&
+      Object.keys(shown).every(key => agrees(shown[key], held[key]))
+    );
+  }
+  return Object.is(shown, held);
+}
+
+/** Resolves once `query` delivers what the cache holds for it. */
+function caughtUp(client: ApolloClient, query: ObservableQuery): Promise<void> {
+  return withDeadline(
+    done => {
+      const subscription = query.subscribe(result => {
+        if (!isBehind(client, query, result)) done();
+      });
+      return () => subscription.unsubscribe();
+    },
+    () =>
+      `${
+        query.queryName ?? 'A query'
+      } still shows other values than the cache holds for it`,
+  );
+}
+
+/**
+ * What the device does once the API can be reached again: its queue replays
+ * what waits, and what the answers change renders.
+ */
+export async function queueDrained(): Promise<void> {
+  await act(() => drainQueue());
+  await settled();
+}
 
 /** Resolves once the store has read what the device persisted. */
 function storeHydrated(): Promise<void> {
@@ -115,23 +243,66 @@ function bareClient(seed: readonly Seed[], link: ApolloLink): ApolloClient {
   });
 }
 
+// Loaded at first use, so a suite whose device runs no feed never loads it.
+const changeFeed = {
+  get useChangeFeed() {
+    return jest.requireActual<typeof import('#hooks/apollo/useChangeFeed')>(
+      '#hooks/apollo/useChangeFeed',
+    ).useChangeFeed;
+  },
+};
+
+/** What the app mounts for a signed-in person's feed. */
+function ChangeFeed({ userId }: { userId: string }) {
+  changeFeed.useChangeFeed(userId);
+  return null;
+}
+
+/** The feed runs while someone is signed in, as the app mounts it. */
+function SignedInFeed() {
+  const userId = useUserId();
+  return userId ? <ChangeFeed userId={userId} /> : null;
+}
+
+/**
+ * The device's feed is about to run against `link`'s server, which answers
+ * the reach the device holds until the test states it.
+ */
+function prepareFeed(link: ApolloLink): void {
+  const server = PlainEdgeServer.serving(link);
+  if (!server) {
+    throw new Error(
+      "A device's feed runs against an EdgeServer: pass its link",
+    );
+  }
+  answerHeldReach(server);
+}
+
 /** The device's providers over `link`, its replica holding `seed`. */
 function deviceWrapper({
   seed = [],
   link = new EdgeServer().link,
   buildFlags,
   realLinks = false,
+  feed = false,
+  resync = false,
 }: DeviceSetup) {
   rendered = true;
   if (buildFlags) {
     overrideBuildFlags(buildFlags);
     flagsStated = true;
   }
-  const client = realLinks
-    ? deviceClient({ seed, server: { link } })
-    : bareClient(seed, link);
+  const client =
+    realLinks || feed || resync
+      ? deviceClient({ seed, server: { link }, resync })
+      : bareClient(seed, link);
+  deviceClients.push(client);
+  if (feed) prepareFeed(link);
   return ({ children }: { children: ReactNode }) => (
-    <ApolloProvider client={client}>{children}</ApolloProvider>
+    <ApolloProvider client={client}>
+      {feed ? <SignedInFeed /> : null}
+      {children}
+    </ApolloProvider>
   );
 }
 
@@ -142,11 +313,19 @@ function deviceWrapper({
  */
 export function renderOnDevice(
   ui: ReactElement,
-  { seed, link, buildFlags, realLinks, ...options }: DeviceOptions = {},
+  {
+    seed,
+    link,
+    buildFlags,
+    realLinks,
+    feed,
+    resync,
+    ...options
+  }: DeviceOptions = {},
 ) {
   return render(ui, {
     ...options,
-    wrapper: deviceWrapper({ seed, link, buildFlags, realLinks }),
+    wrapper: deviceWrapper({ seed, link, buildFlags, realLinks, feed, resync }),
   });
 }
 

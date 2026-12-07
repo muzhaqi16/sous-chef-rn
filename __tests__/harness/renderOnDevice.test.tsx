@@ -4,22 +4,41 @@ import { Text } from '#components/atoms/Text';
 import { Pressable } from '#components/atoms/themedComponents';
 import { anAccount } from '#/test-utils/builders/account';
 import {
+  answerReach,
+  reachRead,
+  reachReads,
+  snapshotReads,
+} from '#/test-utils/builders/feed';
+import { aHome } from '#/test-utils/builders/home';
+import {
   aPantry,
   aPantryItem,
   aPantryItemBatch,
 } from '#/test-utils/builders/pantry';
 import {
   EdgeServer,
+  queueDrained,
   renderHookOnDevice,
   renderOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
+import { aShoppingList } from '#/test-utils/builders/shoppingList';
+import { useHomeListings } from '#entities/home/homeData';
 import { usePantryItemBatch } from '#entities/pantryItem/pantryItemData';
 import { OpenPantryItemBatchDocument } from '#entities/pantryItem/pantryItemWrites.generated';
 import { useOpenPantryItemBatch } from '#entities/pantryItem/pantryItemData';
+import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
 import { useUnitAutocomplete } from '#features/catalog/hooks/useUnitAutocomplete';
+import { HomeReplicaChangesDocument } from '#features/home/offline/homeReplica.generated';
+import { useChangesNotSaved } from '#features/profile/hooks/useChangesNotSaved';
 import { useRecipeMissingIngredients } from '#features/recipes/hooks/useRecipeMissingIngredients';
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
-import { SearchUnitsDocument } from '#operations/item/unit.generated';
+import { useShoppingListItemDetail } from '#features/shoppingList/screens/useShoppingListItemDetail';
+import { SyncScopeKind } from '#graphql/generated/schemaTypes';
+import {
+  GetUnitBySymbolDocument,
+  SearchUnitsDocument,
+} from '#operations/item/unit.generated';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
 import { useShoppingListState } from '#store/useAppStore';
 import { useStore } from '#store';
@@ -93,6 +112,31 @@ describe('renderOnDevice', () => {
     expect(result.current.displayItems.map(unit => unit.name)).toEqual([
       'pound',
     ]);
+  });
+});
+
+describe('a seed', () => {
+  // A line the list lacks: gone where the list is read in full, else unread.
+  const useLineOfGroceries = () =>
+    useShoppingListItemDetail('line-gone', 'groceries');
+
+  it('holds a scope read in full as read', () => {
+    const { result } = renderHookOnDevice(useLineOfGroceries, {
+      seed: [aShoppingList({ id: 'groceries' })],
+    });
+
+    expect(result.current.notFound).toBe(true);
+  });
+
+  it('holds a scope it lands after the render as read', () => {
+    const { result } = renderHookOnDevice(useLineOfGroceries);
+    expect(result.current.notFound).toBe(false);
+
+    act(() => {
+      seedDevice(aShoppingList({ id: 'groceries' }));
+    });
+
+    expect(result.current.notFound).toBe(true);
   });
 });
 
@@ -238,6 +282,37 @@ describe('EdgeServer', () => {
   });
 });
 
+describe('an answer to another document', () => {
+  const pound = { id: 'unit-lb', name: 'pound', symbol: 'lb' };
+
+  it('shows what it changed of an entity a query reads, once it is answered', async () => {
+    const server = new EdgeServer()
+      .answers(SearchUnitsDocument, { searchUnits: [pound] })
+      .answers(GetUnitBySymbolDocument, {
+        unitBySymbol: { ...pound, name: 'pound (US)' },
+      });
+    const { result } = renderHookOnDevice(
+      () => ({ search: useUnitAutocomplete(), resolve: useResolveUnit() }),
+      { link: server.link },
+    );
+    act(() => {
+      result.current.search.handleSearchTermChange('po');
+    });
+    await server.requested(SearchUnitsDocument);
+    await server.answered(SearchUnitsDocument);
+    const names = () =>
+      result.current.search.displayItems.map(unit => unit.name);
+    expect(names()).toEqual(['pound']);
+
+    act(() => {
+      void result.current.resolve.unitToAdopt('lb', null);
+    });
+    await server.answered(GetUnitBySymbolDocument);
+
+    expect(names()).toEqual(['pound (US)']);
+  });
+});
+
 describe("on the app's links", () => {
   /** Stands in for a screen: what a recipe lacks, as the server matched it. */
   function Missing({ recipeId }: { recipeId: string }) {
@@ -337,5 +412,139 @@ describe("on the app's links", () => {
       })),
     );
     expect(server.failed).toHaveLength(1);
+  });
+
+  it('takes a replayed write the server refuses off the screen, and lists it as not saved', async () => {
+    const server = new EdgeServer().fails(
+      OpenPantryItemBatchDocument,
+      new NetworkRequestError('Network request failed'),
+      { times: 1 },
+    );
+    const { result } = renderHookOnDevice(
+      () => ({
+        batch: usePantryItemBatch('b1'),
+        write: useOpenPantryItemBatch(),
+        notSaved: useChangesNotSaved().changes,
+      }),
+      {
+        seed: [anAccount({ id: 'user-1' }), pantry],
+        link: server.link,
+        realLinks: true,
+      },
+    );
+    await act(async () => {
+      await result.current.write.openBatch('b1');
+    });
+    server.fails(OpenPantryItemBatchDocument, {
+      message: 'Not yours',
+      extensions: { code: 'FORBIDDEN', disposition: 'FAIL' },
+    });
+
+    expect(result.current.batch?.isOpened).toBe(true);
+
+    await queueDrained();
+
+    expect(result.current.batch?.isOpened).toBe(false);
+    expect(result.current.notSaved).toEqual([
+      expect.objectContaining({ reason: 'forbidden' }),
+    ]);
+  });
+});
+
+describe("the device's feed", () => {
+  const signedIn = anAccount({ id: 'user-1' });
+  const lakeHouse = aHome({ id: 'h1', name: 'Lake house' });
+  const flat = aHome({ id: 'h2', name: 'Flat' });
+
+  const useHomes = () =>
+    useHomeListings({
+      active: true,
+      userId: 'user-1',
+      defaultHomeId: null,
+      offline: false,
+    });
+
+  const names = (result: { current: ReturnType<typeof useHomes> }) =>
+    result.current.homes?.map(home => home.name).sort();
+
+  it('reads the reach once more on a pull, keeping what the device holds', async () => {
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(useHomes, {
+      seed: [signedIn, lakeHouse, flat],
+      link: server.link,
+      feed: true,
+    });
+    await reachRead(server);
+
+    await act(() => result.current.refetch());
+    await reachRead(server, 2);
+
+    expect(reachReads(server)).toHaveLength(2);
+    expect(names(result)).toEqual(['Flat', 'Lake house']);
+    expect(snapshotReads(server)).toEqual([]);
+  });
+
+  it('drops a held scope the stated reach leaves out, once that read is answered', async () => {
+    const server = new EdgeServer();
+    answerReach(server, [{ kind: SyncScopeKind.Home, id: 'h1' }]);
+    const { result } = renderHookOnDevice(useHomes, {
+      seed: [signedIn, lakeHouse, flat],
+      link: server.link,
+      feed: true,
+    });
+
+    await reachRead(server);
+
+    expect(names(result)).toEqual(['Lake house']);
+  });
+
+  it('keeps a scope seeded after the render', async () => {
+    const server = new EdgeServer();
+    const { result } = renderHookOnDevice(useHomes, {
+      seed: [signedIn],
+      link: server.link,
+      feed: true,
+    });
+    await reachRead(server);
+    act(() => {
+      seedDevice(lakeHouse);
+    });
+
+    await act(() => result.current.refetch());
+    await reachRead(server, 2);
+
+    expect(names(result)).toEqual(['Lake house']);
+  });
+
+  describe('once its test has ended', () => {
+    // Its home moved, and the pull for it is never answered.
+    const stuck = new EdgeServer();
+    answerReach(stuck, [{ kind: SyncScopeKind.Home, id: 'h1', cursor: 'c2' }]);
+
+    it('leaves a pull in flight, which a wait for the read of the reach outlasts', async () => {
+      renderHookOnDevice(useHomes, {
+        seed: [signedIn, lakeHouse],
+        link: stuck.link,
+        feed: true,
+      });
+
+      await expect(reachRead(stuck)).rejects.toThrow(
+        "the feed's pass did not end",
+      );
+      expect(stuck.requestsFor(HomeReplicaChangesDocument)).toHaveLength(1);
+    });
+
+    it('runs nothing of it, and the next feed reads the reach afresh', async () => {
+      const server = new EdgeServer();
+      renderHookOnDevice(useHomes, {
+        seed: [signedIn, lakeHouse],
+        link: server.link,
+        feed: true,
+      });
+
+      await reachRead(server);
+
+      expect(reachReads(stuck)).toHaveLength(1);
+    });
   });
 });

@@ -73,6 +73,9 @@ export type AnswerOf<TDocument> = TDocument extends TypedDocumentNode<
   ? DeepPartial<Unmasked<TData>>
   : never;
 
+// Each server by its link, for a renderer handed only the link.
+const serving = new WeakMap<ApolloLink, EdgeServer>();
+
 /**
  * An answer built from the request's variables. Conditional, so the document
  * resolves it before the callback is checked and its `__typename`s stay
@@ -84,8 +87,9 @@ type AnswerFrom<TData> = TData extends unknown
 
 /**
  * The API at the network's edge. It receives every request and answers only
- * what a test states (`answers`), so the device shows each other write as it
- * made it; a test asserts what the server received. A request can also be
+ * what a test states (`answers`), or a device's setup until a test does
+ * (`answersUnstated`), so the device shows each other write as it made it; a
+ * test asserts what the server received. A request can also be
  * refused (`fails`) or held until released (`holds`, `release`): the oldest
  * matching rule decides, one with `times` is spent after that many requests,
  * one without stands. A held or refused request is still `received`, and a
@@ -101,6 +105,11 @@ export class EdgeServer {
   private readonly log = operationCounts();
 
   private readonly stated = new Map<
+    string,
+    (variables: OperationVariables) => unknown
+  >();
+
+  private readonly unstated = new Map<
     string,
     (variables: OperationVariables) => unknown
   >();
@@ -135,7 +144,7 @@ export class EdgeServer {
               observer.complete();
               return;
             }
-            const answer = this.stated.get(name);
+            const answer = this.stated.get(name) ?? this.unstated.get(name);
             if (!answer) return;
             observer.next({
               data: completeAnswer(
@@ -154,6 +163,15 @@ export class EdgeServer {
         }),
     ),
   ]);
+
+  constructor() {
+    serving.set(this.link, this);
+  }
+
+  /** The server whose `link` this is. */
+  static serving(link: ApolloLink): EdgeServer | undefined {
+    return serving.get(link);
+  }
 
   /**
    * Answers every request for `document` with `data`, completed from the SDL,
@@ -176,6 +194,18 @@ export class EdgeServer {
     answer: AnswerFrom<TData>,
   ): this {
     this.stated.set(operationNameOf(document), answer);
+    return this;
+  }
+
+  /**
+   * As `answersFrom`, until a test states how `document` is answered: what a
+   * device's own setup answers, which a test's answer replaces.
+   */
+  answersUnstated<TData, TVariables extends OperationVariables>(
+    document: TypedDocumentNode<TData, TVariables>,
+    answer: AnswerFrom<TData>,
+  ): this {
+    this.unstated.set(operationNameOf(document), answer);
     return this;
   }
 
@@ -252,9 +282,19 @@ export class EdgeServer {
     return this.log.requested(document, nth);
   }
 
-  /** Waits for `document`'s `nth` answer to reach the client. */
-  answered(document: DocumentNode, nth = 1): Promise<void> {
-    return this.within(() => this.log.answered(document, nth));
+  /**
+   * Waits for `document`'s `nth` answer to reach the client, then for what
+   * `after` waits on (what the answer started).
+   */
+  answered(
+    document: DocumentNode,
+    nth = 1,
+    after: () => Promise<void> = () => Promise.resolve(),
+  ): Promise<void> {
+    return this.within(async () => {
+      await this.log.answered(document, nth);
+      await after();
+    });
   }
 
   /** The variables of each request for `document`, oldest first. */

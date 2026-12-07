@@ -1,5 +1,9 @@
 import { heldReplica } from '#replica/heldReplica';
-import { dropReplicaForSeeds, openReplicaForSeeds } from '../listRowSeed';
+import {
+  dropReplicaForSeeds,
+  openReplicaForSeeds,
+  seedsLanded,
+} from '../listRowSeed';
 
 /** Something a test puts on the device before it renders. */
 export interface Seed {
@@ -15,10 +19,14 @@ export function openDevice(): void {
   opened = true;
 }
 
-/** Lands each seed in the device's replica, as the feed would land it. */
+/**
+ * Lands each seed in the device's replica, as the feed would land it; where a
+ * scope stands is held as a launch holds it.
+ */
 export function seedDevice(...seeds: readonly Seed[]): void {
   openDevice();
   for (const seed of seeds) seed.land();
+  seedsLanded();
 }
 
 afterEach(() => {

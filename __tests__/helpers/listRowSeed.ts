@@ -1,4 +1,5 @@
 import type { ApolloCache } from '@apollo/client';
+import { clearPositions, holdPosition } from '#replica/feedPositions';
 import type { RowTable } from '#replica/rowTables';
 import type { ServerRow } from '#replica/rowWrites';
 import { isRecord } from '#utils/isRecord';
@@ -201,6 +202,47 @@ export function holdScopes(kind: string, ids: readonly string[]): void {
     });
 }
 
+/** A scope the replica holds, at the position it keeps for it. */
+export interface KeptPosition {
+  id: string;
+  kind: string;
+  cursor: string;
+  snapshotAt: number;
+}
+
+/** The scopes the replica holds, each at the position it keeps. */
+export function keptPositions(): KeptPosition[] {
+  const kept =
+    handle()
+      .heldReplica()
+      ?.read('SELECT scope_id, kind, cursor, snapshot_at FROM sync_cursor') ??
+    [];
+  return kept.flatMap(({ scope_id: id, kind, cursor, snapshot_at: at }) =>
+    typeof kind === 'string' && typeof cursor === 'string'
+      ? [
+          {
+            id: String(id),
+            kind,
+            cursor,
+            snapshotAt: typeof at === 'number' ? at : 0,
+          },
+        ]
+      : [],
+  );
+}
+
+/**
+ * Holds each position the replica keeps, as a launch's open does, so what a
+ * seed wrote reads as read. The open's step is private and runs only as the
+ * replica opens, before a seed lands. A position a test holds itself stays:
+ * the replica drop clears them all.
+ */
+function holdKeptPositions(): void {
+  for (const { id, kind, cursor, snapshotAt } of keptPositions()) {
+    holdPosition(id, { kind, cursor, snapshotAt });
+  }
+}
+
 const pendingWritesModule = () =>
   jest.requireActual<typeof import('#apollo/pendingWrites/pendingWrites')>(
     '#apollo/pendingWrites/pendingWrites',
@@ -217,6 +259,7 @@ export function dropReplicaForSeeds(): void {
     pendingWritesModule().pendingWritesOf(cache).setReplica(null);
   }
   attached.clear();
+  clearPositions();
   jest
     .requireActual<typeof import('#store/sessionScopedStores')>(
       '#store/sessionScopedStores',
@@ -241,8 +284,14 @@ export function landListRows(rows: readonly ServerRow[]): void {
 export function attachReplicaForSeeds(cache: ApolloCache): void {
   const writes = handle().heldReplicaWrites();
   if (!writes) return;
+  holdKeptPositions();
   pendingWritesModule().pendingWritesOf(cache).setReplica(writes);
   attached.add(cache);
+}
+
+/** What seeds landed in the replica, held as a launch holds it. */
+export function seedsLanded(): void {
+  holdKeptPositions();
 }
 
 /** A line not yet bought, priced by an estimate, a suggestion, or neither. */

@@ -4,6 +4,7 @@
  * once its test has ended nothing it started is left running.
  */
 import { RecipeMissingIngredientsDocument } from '#features/recipes/hooks/useRecipeMissingIngredients.generated';
+import { useStore } from '#store';
 import { deviceClient } from '#/test-utils/builders/deviceClient';
 import { EdgeServer } from '#/test-utils/builders/edgeServer';
 
@@ -23,7 +24,7 @@ it("reads through the app's links from the server", async () => {
       missingIngredientsConnection: { edges: [{ node: { id: 'flour' } }] },
     },
   });
-  const client = deviceClient({ server });
+  const client = deviceClient({ server, resync: true });
 
   const { data } = await client.query({
     query: RecipeMissingIngredientsDocument,
@@ -36,6 +37,10 @@ it("reads through the app's links from the server", async () => {
   expect(server.requestsFor(RecipeMissingIngredientsDocument)).toEqual([
     expect.objectContaining({ id: 'r1' }),
   ]);
+
+  // The API goes and comes back: a resync waits out its settle window.
+  useStore.setState({ apiReachable: false });
+  useStore.setState({ apiReachable: true });
 });
 
 it('leaves no timer or socket running once that test has ended', async () => {
