@@ -122,6 +122,7 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
         const changed = await runUnitChange(
           {
             preview: request => unitChange.preview(itemId, request),
+            change: (request, seen) => unitChange.change(itemId, request, seen),
             reportFieldError: params.reportFieldError,
           },
           {

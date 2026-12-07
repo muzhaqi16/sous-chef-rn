@@ -1,3 +1,4 @@
+import type { Seen } from '#domain/seen';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import type {
@@ -74,14 +75,20 @@ const refusal = (
   needsResolution,
 });
 
-/** Makes a change, with the version of the preview it was confirmed from. */
-const change = jest.fn<Promise<ChangeOutcome>, [UnitChangeRequest, number]>();
+/** The stack as a preview read it at `version`, which its change locks on. */
+const seenAt = (version: number): Seen => {
+  const seen = { kind: 'Seen' as const, version };
+  return seen;
+};
+
+/** Makes a change, with what the preview it was confirmed from read. */
+const change = jest.fn<Promise<ChangeOutcome>, [UnitChangeRequest, Seen]>();
 
 /** A preview the server read at `version`, the lock its change goes with. */
 const ready = (preview: UnitChangePreview, version = 3): PreviewOutcome => ({
   status: 'ready',
   preview,
-  change: request => change(request, version),
+  seen: seenAt(version),
 });
 
 /**
@@ -101,7 +108,11 @@ function deps(
     if (!next) throw new Error('No preview queued');
     return Promise.resolve(next);
   });
-  return { preview, reportFieldError: jest.fn() } satisfies UnitChangeDeps;
+  return {
+    preview,
+    change,
+    reportFieldError: jest.fn(),
+  } satisfies UnitChangeDeps;
 }
 
 const EGGS: UnitChangeTarget = { unitId: 'u-doz', amount: 1 };
@@ -150,7 +161,7 @@ describe('runUnitChange', () => {
 
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-doz', resolution: 'RECOUNT', quantity: 1 },
-        3,
+        seenAt(3),
       );
     });
 
@@ -160,7 +171,7 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, EGGS);
 
-      expect(change).toHaveBeenCalledWith({ unitId: 'u-doz' }, 3);
+      expect(change).toHaveBeenCalledWith({ unitId: 'u-doz' }, seenAt(3));
     });
 
     it('sends nothing on Cancel', async () => {
@@ -234,7 +245,7 @@ describe('runUnitChange', () => {
       expect(alertMessage()).toBe('1 doz → 12 pc\nExact conversion.');
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-pc', resolution: 'RECOUNT', quantity: 12 },
-        3,
+        seenAt(3),
       );
     });
 
@@ -247,7 +258,7 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, TWELVE);
 
-      expect(change).toHaveBeenCalledWith({ unitId: 'u-pc' }, 3);
+      expect(change).toHaveBeenCalledWith({ unitId: 'u-pc' }, seenAt(3));
     });
   });
 
@@ -295,7 +306,7 @@ describe('runUnitChange', () => {
       // The server restates the dozen in pieces.
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-doz', resolution: 'RECOUNT', quantity: 1 },
-        3,
+        seenAt(3),
       );
     });
 
@@ -305,7 +316,7 @@ describe('runUnitChange', () => {
 
       await runUnitChange(d, ONE_DOZEN);
 
-      expect(change).toHaveBeenCalledWith({ unitId: 'u-doz' }, 3);
+      expect(change).toHaveBeenCalledWith({ unitId: 'u-doz' }, seenAt(3));
     });
 
     it('confirms once where both read the same', async () => {
@@ -317,7 +328,7 @@ describe('runUnitChange', () => {
       expect(alertMessage()).toBe('12 pc → 1 doz\nExact conversion.');
       expect(change).toHaveBeenCalledWith(
         expect.objectContaining({ quantity: 1 }),
-        3,
+        seenAt(3),
       );
     });
 
@@ -355,7 +366,7 @@ describe('runUnitChange', () => {
     await runUnitChange(d, { unitId: 'u-doz', amount: 3 });
 
     expect(alertLabels()).toEqual(['Cancel', 'Change unit']);
-    expect(change).toHaveBeenCalledWith({ unitId: 'u-doz' }, 3);
+    expect(change).toHaveBeenCalledWith({ unitId: 'u-doz' }, seenAt(3));
   });
 
   describe('where no route exists: 2 ct of chicken as 1/2 lb', () => {
@@ -383,7 +394,7 @@ describe('runUnitChange', () => {
       );
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-lb', resolution: 'RECOUNT', quantity: 0.5 },
-        3,
+        seenAt(3),
       );
     });
 
@@ -431,7 +442,7 @@ describe('runUnitChange', () => {
       ]);
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-lb', resolution: 'CONVERT' },
-        3,
+        seenAt(3),
       );
     });
 
@@ -443,7 +454,7 @@ describe('runUnitChange', () => {
 
       expect(change).toHaveBeenCalledWith(
         expect.objectContaining({ resolution: 'RECOUNT', quantity: 2 }),
-        3,
+        seenAt(3),
       );
     });
   });
@@ -477,7 +488,7 @@ describe('runUnitChange', () => {
       ]);
       expect(change).toHaveBeenCalledWith(
         expect.objectContaining({ quantity: 1 }),
-        3,
+        seenAt(3),
       );
     });
 
@@ -514,7 +525,7 @@ describe('runUnitChange', () => {
       expect(alertLabels()).toContain('Convert to 4 stick');
       expect(change).toHaveBeenCalledWith(
         { unitId: 'u-stick', packageSize },
-        3,
+        seenAt(3),
       );
     });
   });
@@ -574,7 +585,7 @@ describe('runUnitChange', () => {
     expect(alertMessage(1)).toMatch(
       /^This item changed while you were looking/,
     );
-    expect(change).toHaveBeenLastCalledWith({ unitId: 'u-doz' }, 4);
+    expect(change).toHaveBeenLastCalledWith({ unitId: 'u-doz' }, seenAt(4));
   });
 
   it('gives up after repeated conflicts', async () => {

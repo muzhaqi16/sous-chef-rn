@@ -1,3 +1,4 @@
+import type { Seen } from '#domain/seen';
 import type { Unit } from '#entities/unit/domain/unit';
 
 /** How the server would move a stack: by a route, a recount, or by weight. */
@@ -68,8 +69,8 @@ export type PreviewOutcome =
   | {
       status: 'ready';
       preview: UnitChangePreview;
-      /** Makes a change confirmed from this preview, which it locks on. */
-      change: (request: UnitChangeRequest) => Promise<ChangeOutcome>;
+      /** The stack as this preview read it: a change confirmed from it locks on it. */
+      seen: Seen;
     }
   | { status: 'offline' }
   | { status: 'failed' };

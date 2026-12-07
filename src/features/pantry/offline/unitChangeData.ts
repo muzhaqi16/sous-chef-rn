@@ -4,11 +4,13 @@
  * figures. Online only — there is nothing to queue.
  */
 import { useApolloClient, useMutation } from '@apollo/client/react';
+import { openSeen, see } from '#apollo/pendingWrites/seen';
+import { UnreadVersionError } from '#apollo/utils/entityWriteChain';
 import { settleMutation } from '#apollo/utils/settleMutation';
+import type { Seen } from '#domain/seen';
 import type {
   ChangeOutcome,
   PreviewOutcome,
-  PreviewUnit,
   UnitChangePreview,
   UnitChangeRequest,
 } from '#features/pantry/domain/unitChange';
@@ -17,10 +19,7 @@ import {
   PreviewPantryItemUnitChangeDocument,
   type PreviewPantryItemUnitChangeQuery,
 } from '#features/pantry/hooks/usePantryUnitChange.generated';
-import {
-  ErrorCode,
-  type ChangePantryItemUnitInput,
-} from '#graphql/generated/schemaTypes';
+import { ErrorCode } from '#graphql/generated/schemaTypes';
 import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { useTranslation } from '#i18n';
 import { errorService } from '#services/errorService';
@@ -29,24 +28,12 @@ import { isVersionConflictCode } from '#utils/errors/versionConflict';
 type PreviewAnswer =
   PreviewPantryItemUnitChangeQuery['previewPantryItemUnitChange'];
 
-const toPreviewUnit = ({
-  id,
-  symbol,
-  displayAsFraction,
-  localizedSymbolForms: { one, other },
-}: PreviewAnswer['toUnit']): PreviewUnit => ({
-  id,
-  symbol,
-  displayAsFraction,
-  localizedSymbolForms: { one, other },
-});
-
 const toUnitChangePreview = (answer: PreviewAnswer): UnitChangePreview => ({
   method: answer.method,
   exact: answer.exact,
   quantityIgnored: answer.quantityIgnored,
-  fromUnit: toPreviewUnit(answer.fromUnit),
-  toUnit: toPreviewUnit(answer.toUnit),
+  fromUnit: answer.fromUnit,
+  toUnit: answer.toUnit,
   quantityBefore: answer.quantityBefore,
   quantityAfter: answer.quantityAfter,
   batches: answer.batches.map(({ quantityBefore, quantityAfter }) => ({
@@ -58,11 +45,7 @@ const toUnitChangePreview = (answer: PreviewAnswer): UnitChangePreview => ({
   dropsPortions: answer.dropsPortions,
   dropsThresholds: answer.dropsThresholds,
   conflictingPantryItemId: answer.conflictingPantryItemId,
-  displayAmountAfter: answer.displayAmountAfter && {
-    quantity: answer.displayAmountAfter.quantity,
-    localizedSymbol: answer.displayAmountAfter.localizedSymbol,
-    fraction: answer.displayAmountAfter.fraction,
-  },
+  displayAmountAfter: answer.displayAmountAfter,
   refusal: answer.refusal && {
     code: answer.refusal.code,
     field: answer.refusal.field,
@@ -77,11 +60,20 @@ export function usePantryUnitChange() {
   const isApiUnavailable = useIsApiUnavailable();
   const [changeMutation] = useMutation(ChangePantryItemUnitDocument);
 
+  /** Makes the change confirmed from a preview of stack `id`, at the version it read. */
   const change = async (
-    input: ChangePantryItemUnitInput,
+    id: string,
+    request: UnitChangeRequest,
+    seen: Seen,
   ): Promise<ChangeOutcome> => {
+    const lock = openSeen(seen, id);
     const settled = await settleMutation(
-      () => changeMutation({ variables: { input } }),
+      () =>
+        lock
+          ? changeMutation({
+              variables: { input: { id, ...request, version: lock.version } },
+            })
+          : Promise.reject(new UnreadVersionError('PantryItem')),
       {
         document: ChangePantryItemUnitDocument,
         fallback: t('unitChange.failed'),
@@ -100,7 +92,7 @@ export function usePantryUnitChange() {
     };
   };
 
-  /** What moving stack `id` as `request` says would do, and how to make it. */
+  /** What moving stack `id` as `request` would do, and the stack as it read. */
   const preview = async (
     id: string,
     request: UnitChangeRequest,
@@ -125,10 +117,9 @@ export function usePantryUnitChange() {
     return {
       status: 'ready',
       preview: toUnitChangePreview(answer),
-      change: confirmed =>
-        change({ id, ...confirmed, version: answer.version }),
+      seen: see({ id, version: answer.version }),
     };
   };
 
-  return { preview };
+  return { preview, change };
 }

@@ -1,6 +1,7 @@
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
 import { errorService } from '#services/errorService';
+import type { Seen } from '#domain/seen';
 import { isTranslationKey, t } from '#i18n';
 import {
   formatAmountWithUnit,
@@ -23,8 +24,10 @@ export type UnitChangeField = 'unit' | 'quantityInput' | 'netWeight';
 type PackageSize = NonNullable<UnitChangeRequest['packageSize']>;
 
 export interface UnitChangeDeps {
-  /** Previews moving this stack as asked, with a way to make that change. */
+  /** Previews moving this stack as asked. */
   preview: (request: UnitChangeRequest) => Promise<PreviewOutcome>;
+  /** Makes a change confirmed from a preview, locked on what that preview read. */
+  change: (request: UnitChangeRequest, seen: Seen) => Promise<ChangeOutcome>;
   reportFieldError: (field: UnitChangeField, message: string) => void;
 }
 
@@ -38,11 +41,11 @@ export interface UnitChangeTarget {
   shownBefore?: string;
 }
 
-/** A request, what the server says it would do, and the way to make it. */
+/** A request, what the server says it would do, and the stack as it read. */
 interface Option {
   request: UnitChangeRequest;
   preview: UnitChangePreview;
-  change: (request: UnitChangeRequest) => Promise<ChangeOutcome>;
+  seen: Seen;
 }
 
 const amountText = (quantity: number | null | undefined, unit: PreviewUnit) =>
@@ -351,7 +354,7 @@ async function previewed(
 ): Promise<Option | PreviewOutcome['status']> {
   const outcome = await deps.preview(request);
   return outcome.status === 'ready'
-    ? { request, preview: outcome.preview, change: outcome.change }
+    ? { request, preview: outcome.preview, seen: outcome.seen }
     : outcome.status;
 }
 
@@ -416,7 +419,7 @@ export async function runUnitChange(
     const chosen = await decide(deps, convert, set, target, notice);
     if (!chosen) return false;
 
-    const result = await chosen.change(chosen.request);
+    const result = await deps.change(chosen.request, chosen.seen);
     if (result.status === 'changed') return true;
     if (result.status === 'failed') {
       deps.reportFieldError(formFieldOf(result.field), result.message);

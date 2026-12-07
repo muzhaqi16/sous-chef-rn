@@ -29,19 +29,24 @@ async function previewOn(
   return outcome;
 }
 
-/** Previews at version 3 and makes that change, which `server` answers. */
+/**
+ * Previews stack pi-1 at version 3 and makes that change to stack `id`,
+ * which `server` answers.
+ */
 async function changeOn(
   server: EdgeServer,
+  id = 'pi-1',
 ): Promise<ChangeOutcome | undefined> {
-  const outcome = await previewOn(
-    server.answers(PreviewPantryItemUnitChangeDocument, {
+  const { result } = renderHookOnDevice(() => usePantryUnitChange(), {
+    link: server.answers(PreviewPantryItemUnitChangeDocument, {
       previewPantryItemUnitChange: { version: 3 },
-    }),
-  );
-  if (outcome?.status !== 'ready') throw new Error('Not previewed');
+    }).link,
+  });
   let made: ChangeOutcome | undefined;
   await act(async () => {
-    made = await outcome.change({ unitId: 'u-lb' });
+    const outcome = await result.current.preview('pi-1', { unitId: 'u-lb' });
+    if (outcome.status !== 'ready') throw new Error('Not previewed');
+    made = await result.current.change(id, { unitId: 'u-lb' }, outcome.seen);
   });
   return made;
 }
@@ -105,6 +110,15 @@ describe('a change', () => {
     expect(server.requestsFor(ChangePantryItemUnitDocument)).toEqual([
       { input: { id: 'pi-1', unitId: 'u-lb', version: 3 } },
     ]);
+  });
+
+  it('sends nothing confirmed from the preview of another stack', async () => {
+    const server = new EdgeServer();
+
+    await expect(changeOn(server, 'pi-2')).resolves.toMatchObject({
+      status: 'failed',
+    });
+    expect(server.requestsFor(ChangePantryItemUnitDocument)).toEqual([]);
   });
 
   it('reports a stack that moved on since the preview, to preview again', async () => {
