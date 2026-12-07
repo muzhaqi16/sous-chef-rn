@@ -1,6 +1,11 @@
 import { useEffect } from 'react';
-import { useAppStore, useIsHydrated } from '#store/useAppStore';
-import { useInstallReferralStore } from '#store/installReferralStore';
+import {
+  useClearPendingDeepLinkAction,
+  useIsHydrated,
+  usePendingDeepLinkAction,
+} from '#store/useAppStore';
+import { usePendingInstallJoin } from '#store/installReferralStore';
+import { forgetInstallJoin } from '#store/installReferralAccessors';
 import { useIsMainApp } from '#hooks/navigation/useNavigationGuards';
 import { useNavigationIntents } from '#platform/screen';
 import { logger } from '#utils/environment';
@@ -26,12 +31,8 @@ export const useDeepLinkRouter = (): void => {
   const { toJoinHomeByCode, toJoinByShareCode } = useNavigationIntents();
   const isHydrated = useIsHydrated();
   const isInApp = useIsMainApp();
-  const pendingDeepLinkAction = useAppStore(
-    state => state.pendingDeepLinkAction,
-  );
-  const clearPendingDeepLinkAction = useAppStore(
-    state => state.clearPendingDeepLinkAction,
-  );
+  const pendingDeepLinkAction = usePendingDeepLinkAction();
+  const clearPendingDeepLinkAction = useClearPendingDeepLinkAction();
 
   useEffect(() => {
     if (!isHydrated || !pendingDeepLinkAction) {
@@ -58,7 +59,7 @@ export const useDeepLinkRouter = (): void => {
     }
     clearPendingDeepLinkAction();
     // A link tapped since the install is the newer intent: one join screen.
-    useInstallReferralStore.getState().clearPendingJoin();
+    forgetInstallJoin();
   }, [
     isHydrated,
     pendingDeepLinkAction,
@@ -70,12 +71,12 @@ export const useDeepLinkRouter = (): void => {
 
   // An invite link carried through the install waits for the app, however
   // long sign-up takes; a link tapped since replaces it.
-  const installJoin = useInstallReferralStore(state => state.pendingJoin);
+  const installJoin = usePendingInstallJoin();
   useEffect(() => {
     if (!isHydrated || !isInApp || pendingDeepLinkAction || !installJoin) {
       return;
     }
-    useInstallReferralStore.getState().clearPendingJoin();
+    forgetInstallJoin();
     if (installJoin.type === 'join_home') {
       toJoinHomeByCode(installJoin.code, installJoin.landingListId);
     } else {

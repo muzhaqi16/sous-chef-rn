@@ -498,11 +498,6 @@
       "count": 9
     }
   },
-  "src/hooks/deepLink/useDeepLinkRouter.ts": {
-    "sous-chef/store-access": {
-      "count": 6
-    }
-  },
   "src/hooks/navigation/useTabBarAddMenu.ts": {
     "sous-chef/store-access": {
       "count": 5

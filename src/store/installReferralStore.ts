@@ -83,6 +83,10 @@ export const useInstallReferralStore = create<InstallReferralState>()(
   ),
 );
 
+/** The join an invite link carried through the install; null when none waits. */
+export const usePendingInstallJoin = () =>
+  useInstallReferralStore(state => state.pendingJoin);
+
 /** Settles once the stored referral has loaded: false when it could not be read. */
 export const installReferralHydrated = (): Promise<boolean> =>
   useInstallReferralStore.persist.hasHydrated()

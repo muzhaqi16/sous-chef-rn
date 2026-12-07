@@ -316,3 +316,11 @@ export const useSessionAccessToken = () =>
 /** Holds a join link a signed-out visitor opened, for after sign-in. */
 export const useSetPendingDeepLinkAction = () =>
   useAppStore(state => state.setPendingDeepLinkAction);
+
+/** A join link held for after sign-in; null when none waits. */
+export const usePendingDeepLinkAction = () =>
+  useAppStore(state => state.pendingDeepLinkAction);
+
+/** The held join link opened, or went stale. */
+export const useClearPendingDeepLinkAction = () =>
+  useAppStore(state => state.clearPendingDeepLinkAction);

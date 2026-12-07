@@ -33,3 +33,8 @@ export const recordReferral = (
 export const attributeInstallTo = (userId: string): void => {
   useInstallReferralStore.getState().attributeTo(userId);
 };
+
+/** The install's join opened, or a link tapped since replaced it. */
+export const forgetInstallJoin = (): void => {
+  useInstallReferralStore.getState().clearPendingJoin();
+};
