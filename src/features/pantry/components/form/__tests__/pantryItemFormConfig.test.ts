@@ -1,5 +1,11 @@
+import type { PantryItemChanges } from '#entities/pantryItem/domain/pantryItem';
 import { t } from '#i18n';
-import { editItemSchema } from '../pantryItemFormConfig';
+import {
+  editItemSchema,
+  pantryItemChanges,
+  type PantryItemFormDirty,
+  type PantryItemFormValues,
+} from '../pantryItemFormConfig';
 
 describe('editItemSchema quantityInput', () => {
   it('reports text no quantity parser can read on the field', async () => {
@@ -32,5 +38,188 @@ describe('editItemSchema quantityInput', () => {
         { context: { quantitySeed: '0' } },
       ),
     ).resolves.toBe('0');
+  });
+});
+
+/** Milk as the form holds it, a 1.5 package size typed in a unit picked. */
+const MILK: PantryItemFormValues = {
+  itemName: 'Milk',
+  brand: 'Organic Valley',
+  unit: 'L',
+  storageState: 'REFRIGERATED',
+  condition: 'GOOD',
+  location: 'Fridge',
+  expirationDate: new Date(2026, 5, 1),
+  notes: 'Whole milk',
+  tags: ['organic'],
+  minQuantity: '2',
+  restockQuantity: '5',
+  netWeight: '1.5',
+  netWeightUnitId: 'nw-unit-1',
+};
+
+describe('pantryItemChanges', () => {
+  it.each<{
+    what: string;
+    values?: Partial<PantryItemFormValues>;
+    dirty: PantryItemFormDirty;
+    changes: PantryItemChanges;
+  }>([
+    { what: 'nothing, with nothing changed', dirty: {}, changes: {} },
+    // The amount and its unit go through writes of their own.
+    {
+      what: 'neither the amount nor its unit',
+      dirty: { quantityInput: true, unit: true },
+      changes: {},
+    },
+    { what: 'a name', dirty: { itemName: true }, changes: { name: 'Milk' } },
+    {
+      what: 'how it is kept',
+      dirty: { storageState: true },
+      changes: { storageState: 'REFRIGERATED' },
+    },
+    {
+      what: 'a condition',
+      values: { condition: 'FAIR' },
+      dirty: { condition: true },
+      changes: { condition: 'FAIR' },
+    },
+    {
+      what: 'a picked location by its id',
+      values: { locationId: 'loc-1' },
+      dirty: { location: true },
+      changes: { location: { id: 'loc-1', name: 'Fridge' } },
+    },
+    // The server finds or creates a location by a typed name.
+    {
+      what: 'a typed location by its name, trimmed',
+      values: { location: ' Garage ' },
+      dirty: { location: true },
+      changes: { location: { id: null, name: 'Garage' } },
+    },
+    {
+      what: 'no location for a field emptied',
+      values: { location: '  ' },
+      dirty: { location: true },
+      changes: { location: null },
+    },
+    {
+      what: 'an expiry as the local day, whatever its time',
+      values: { expirationDate: new Date(2026, 11, 24, 18, 30) },
+      dirty: { expirationDate: true },
+      changes: { expiresOn: '2026-12-24' },
+    },
+    {
+      what: 'no expiry for a date cleared',
+      values: { expirationDate: undefined },
+      dirty: { expirationDate: true },
+      changes: { expiresOn: null },
+    },
+    {
+      what: 'notes',
+      dirty: { notes: true },
+      changes: { storageNotes: 'Whole milk' },
+    },
+    // react-hook-form marks an edited list with a flag per entry.
+    {
+      what: 'tags',
+      dirty: { tags: [true] },
+      changes: { tags: ['organic'] },
+    },
+    {
+      what: 'no tags for none',
+      values: { tags: undefined },
+      dirty: { tags: [true] },
+      changes: { tags: [] },
+    },
+    {
+      what: 'a low-stock threshold',
+      dirty: { minQuantity: true },
+      changes: { minQuantity: 2 },
+    },
+    {
+      what: 'no threshold for a field emptied',
+      values: { minQuantity: '' },
+      dirty: { minQuantity: true },
+      changes: { minQuantity: null },
+    },
+    {
+      what: 'a restock amount',
+      dirty: { restockQuantity: true },
+      changes: { restockQuantity: 5 },
+    },
+    {
+      what: 'no restock amount for a field emptied',
+      values: { restockQuantity: '' },
+      dirty: { restockQuantity: true },
+      changes: { restockQuantity: null },
+    },
+    // The field opens in the reading shown; a bare value would land in the
+    // stack's own unit.
+    {
+      what: 'a size with the unit it was typed in',
+      dirty: { netWeight: true },
+      changes: { netWeight: 1.5, netWeightUnitId: 'nw-unit-1' },
+    },
+    {
+      what: 'a size with no unit given as the value alone',
+      values: { netWeightUnitId: '' },
+      dirty: { netWeight: true },
+      changes: { netWeight: 1.5 },
+    },
+    {
+      what: 'no size for a field emptied',
+      values: { netWeight: '' },
+      dirty: { netWeight: true },
+      changes: { netWeight: null },
+    },
+    // The API refuses a unit with no value.
+    {
+      what: 'a changed size unit with the value it states',
+      dirty: { netWeightUnitId: true },
+      changes: { netWeight: 1.5, netWeightUnitId: 'nw-unit-1' },
+    },
+    {
+      what: 'nothing for a size unit with no value to state',
+      values: { netWeight: '' },
+      dirty: { netWeightUnitId: true },
+      changes: {},
+    },
+    {
+      what: 'no size, and no unit, for both emptied',
+      values: { netWeight: '' },
+      dirty: { netWeight: true, netWeightUnitId: true },
+      changes: { netWeight: null },
+    },
+    {
+      what: 'a size unit cleared alone',
+      values: { netWeightUnitId: '' },
+      dirty: { netWeightUnitId: true },
+      changes: { netWeightUnitId: null },
+    },
+    {
+      what: 'a picked brand by its id',
+      values: { brandId: 'brand-1' },
+      dirty: { brand: true },
+      changes: { brand: { id: 'brand-1', name: 'Organic Valley' } },
+    },
+    {
+      what: 'a typed brand by its name',
+      dirty: { brand: true },
+      changes: { brand: { id: null, name: 'Organic Valley' } },
+    },
+    {
+      what: 'no brand for a field emptied',
+      values: { brand: '' },
+      dirty: { brand: true },
+      changes: { brand: null },
+    },
+    {
+      what: 'each field changed together',
+      dirty: { itemName: true, notes: true, tags: [true] },
+      changes: { name: 'Milk', storageNotes: 'Whole milk', tags: ['organic'] },
+    },
+  ])('reads $what', ({ values, dirty, changes }) => {
+    expect(pantryItemChanges({ ...MILK, ...values }, dirty)).toEqual(changes);
   });
 });

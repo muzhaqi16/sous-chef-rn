@@ -9,9 +9,9 @@ import { useConvertExpiredToWaste } from '#features/pantry/hooks/mutations/useCo
 import {
   useAdjustPantryItemQuantity,
   useCorrectPackageSize,
+  useUpdatePantryItem,
 } from '#features/pantry/offline/pantryData';
 import { useRecordPantryUsage } from '#features/pantry/hooks/mutations/useRecordPantryUsage';
-import { useUpdatePantryItem } from '#features/pantry/hooks/mutations/useUpdatePantryItem';
 import { useStockCheckAnswer } from '#features/pantry/hooks/useStockCheck';
 import { readExpiry, stillGoodMove } from '#domain/expiry';
 import {
@@ -170,7 +170,7 @@ export function usePantryItemDetailActions({
   const { adjustQuantity } = useAdjustPantryItemQuantity();
   const { correctPackageSize } = useCorrectPackageSize();
   const { recordUsage } = useRecordPantryUsage();
-  const { clearExpiryDate } = useUpdatePantryItem();
+  const { updatePantryItem } = useUpdatePantryItem();
   const answerStockCheck = useStockCheckAnswer();
   const stockCheckOn = useFeatureFlag('pantryTrackingFoundation');
   const today = useToday();
@@ -303,7 +303,7 @@ export function usePantryItemDetailActions({
       t('pantryItemDetail.stopTrackingDateTitle'),
       t('pantryItemDetail.stopTrackingDateBody'),
       destructiveConfirm(t('pantryItemDetail.stopTrackingDate'), () => {
-        void clearExpiryDate(item.id);
+        void updatePantryItem(item.id, { expiresOn: null });
       }),
     );
   };

@@ -10,7 +10,11 @@ import type { UnitType } from '#domain/measure';
 import type { Money } from '#domain/money';
 import type { ExpiryKind } from '#domain/expiry';
 import type { ImageSet } from '#domain/image';
-import type { BatchStatus } from '#entities/pantryItem/domain/pantryItem';
+import type {
+  BatchStatus,
+  ItemCondition,
+  StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
 import { PANTRY_ITEM_DEFAULTS } from '#entities/pantryItem/pantryRows.generated';
 import type { Unit } from '#entities/unit/domain/unit';
 import { landListSeed } from '../apolloMockProvider';
@@ -122,6 +126,14 @@ export interface PantryItemSeed {
   image?: Partial<ImageSet>;
   /** The name of the location it is kept in. */
   storageLocation?: string | null;
+  /** The name of its brand. */
+  brand?: string | null;
+  storageState?: StorageState;
+  condition?: ItemCondition;
+  storageNotes?: string | null;
+  tags?: readonly string[];
+  minQuantity?: number | null;
+  restockQuantity?: number | null;
   batches?: readonly PantryItemBatchSeed[];
 }
 
@@ -132,6 +144,8 @@ export interface PantrySeed {
   name?: string;
   description?: string | null;
   homeId?: string;
+  /** The places its home keeps food in. */
+  locations?: readonly { id: string; name: string }[];
   items?: readonly PantryItemSeed[];
 }
 
@@ -254,6 +268,31 @@ const imageFields = (
   },
 });
 
+/** How it is kept and labelled, where the test says. */
+const keptFields = ({
+  brand,
+  storageState,
+  condition,
+  storageNotes,
+  tags,
+  minQuantity,
+  restockQuantity,
+}: PantryItemSeed) => ({
+  ...(brand !== undefined && {
+    brand: brand && {
+      __typename: 'Brand',
+      id: `brand-${brand}`,
+      name: brand,
+    },
+  }),
+  ...(storageState && { storageState }),
+  ...(condition && { condition }),
+  ...(storageNotes !== undefined && { storageNotes }),
+  ...(tags && { tags: [...tags] }),
+  ...(minQuantity !== undefined && { minQuantity }),
+  ...(restockQuantity !== undefined && { restockQuantity }),
+});
+
 /** The stack's own columns beyond what the pantry fixture states. */
 const stackFields = (item: PantryItemSeed) => {
   const unit = item.unit ?? PIECE;
@@ -314,6 +353,7 @@ const stackFields = (item: PantryItemSeed) => {
           name: item.storageLocation,
         }
       : null,
+    ...keptFields(item),
   };
 };
 
@@ -364,6 +404,7 @@ export const aPantry = ({
   name,
   description,
   homeId,
+  locations = [],
   items = [],
 }: PantrySeed): Seed => ({
   land() {
@@ -373,6 +414,7 @@ export const aPantry = ({
       name,
       description,
       homeId,
+      storageLocations: [...locations],
       items: items.map(item => ({
         id: item.id,
         itemName: item.name,

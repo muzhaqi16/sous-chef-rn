@@ -8,12 +8,12 @@ import { FormInput } from '#components/atoms/FormInput';
 import { FractionInput } from '#components/molecules/FractionInput';
 import { UnitAutocompleteField } from '#features/catalog/ui/autocomplete/UnitAutocompleteField';
 import { FieldRow } from '#components/atoms/FieldRow';
-import type { PantryItemFormData } from './PantryItemForm';
+import type { PantryItemFormValues } from './pantryItemFormConfig';
 import { SectionHeader } from '#components/atoms/SectionHeader';
-import type { UnitType } from '#graphql/generated/schemaTypes';
+import type { UnitType } from '#domain/measure';
 
 interface QuantitySectionProps {
-  control: Control<PantryItemFormData>;
+  control: Control<PantryItemFormValues>;
   onUnitSelected?: (
     unitId: string | null,
     unitName: string | null,

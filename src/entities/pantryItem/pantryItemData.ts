@@ -53,6 +53,13 @@ const toPantryItem = (row: PantryItemRow): PantryItem => ({
   portionUnit: row.portionUnit,
   portionsPerTrackingUnit: row.portionsPerTrackingUnit,
   remainingPortions: row.remainingPortions,
+  brandName: row.brand?.name ?? null,
+  storageState: row.storageState,
+  condition: row.condition,
+  storageNotes: row.storageNotes,
+  tags: row.tags,
+  minQuantity: row.minQuantity,
+  restockQuantity: row.restockQuantity,
 });
 
 const toPantryItemBatch = (row: PantryItemBatchRow): PantryItemBatch => ({

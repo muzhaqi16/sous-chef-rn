@@ -8,69 +8,30 @@ import {
   unitLabel,
 } from '#utils/formatQuantity';
 import { formatNumberForInput } from '#utils/formatters/number';
-import type { StorageType } from '#graphql/generated/schemaTypes';
-import type { FieldNamesMarkedBoolean } from 'react-hook-form';
-import type {
-  DirtyFieldFlags,
-  UnitSelection,
-} from '#features/pantry/hooks/mutations/types';
-import { isOwnKey } from '#utils/isOwnKey';
 import { parseDecimalInput } from '#utils/parseDecimalInput';
 import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
-import type { PantryItemFormData } from './PantryItemForm';
+import { useUpdatePantryItemQuantity } from '#features/pantry/hooks/mutations/useUpdatePantryItemQuantity';
+import { useUpdatePantryItem } from '#features/pantry/offline/pantryData';
+import {
+  pantryItemChanges,
+  type PantryItemFormDirty,
+  type PantryItemFormValues,
+  type UnitSelection,
+} from './pantryItemFormConfig';
 import { editedAmount } from './editedAmount';
-import type { StatedUnit } from '#features/pantry/hooks/mutations/useUpdatePantryItemQuantity';
 import {
   runUnitChange,
   type UnitChangeDeps,
   type UnitChangeField,
 } from './unitChangeFlow';
 
-/** react-hook-form's `formState.dirtyFields` for this form. */
-type FormDirtyFields = Partial<
-  Readonly<FieldNamesMarkedBoolean<PantryItemFormData>>
->;
-
-/** Argument shapes for the mutation primitives, matching this hook's call sites. */
-interface UpdatePantryItemFieldsArgs {
-  itemId: string;
-  input: PantryItemFormData;
-  dirtyFields: DirtyFieldFlags;
-  selectedLocationId: string | null;
-  selectedBrandId: string | null;
-  selectedStorageLocation: {
-    id: string;
-    name: string;
-    type: StorageType;
-  } | null;
-}
-
-interface UpdateQuantityArgs {
-  itemId: string;
-  quantityInput: string;
-  quantityValue: number;
-  statedIn?: StatedUnit | null;
-}
-
 export interface UsePantryItemFormSubmitParams {
   itemId: string | undefined;
   currentPantryId: string | undefined | null;
   existingPantryItem: PantryItemRow | null;
-  dirtyFields: FormDirtyFields;
+  dirtyFields: PantryItemFormDirty;
   trackingUnit: UnitSelection;
   netWeightUnitId: string | null;
-  selectedLocationId: string | null;
-  selectedBrandId: string | null;
-  selectedStorageLocation: {
-    id: string;
-    name: string;
-    type: StorageType;
-  } | null;
-  /** Mutation primitives; each resolves false when its write was refused. */
-  updatePantryItemFields: (
-    args: UpdatePantryItemFieldsArgs,
-  ) => Promise<boolean>;
-  updateQuantity: (args: UpdateQuantityArgs) => Promise<boolean>;
   resolveUnitId: (id: string | null, symbol: string) => Promise<string | null>;
   /** Previews and makes a unit change, bound to this item. */
   unitChange: Pick<UnitChangeDeps, 'preview' | 'change'>;
@@ -83,34 +44,26 @@ export interface UsePantryItemFormSubmitParams {
   onSuccess?: () => void;
 }
 
-// react-hook-form marks a dirty array field with an array of flags; every
-// consumer reads a field's entry for truthiness only.
-function toDirtyFlags(dirtyFields: FormDirtyFields): DirtyFieldFlags {
-  const flags: DirtyFieldFlags = {};
-  for (const [field, value] of Object.entries(dirtyFields)) {
-    if (isOwnKey(dirtyFields, field)) flags[field] = Boolean(value);
-  }
-  return flags;
-}
-
 /** The form's net weight and its resolved unit, when both are given. */
-function packageSizeOf(data: PantryItemFormData) {
-  const netWeight = parseDecimalInput(data.netWeight ?? '');
-  const netWeightUnitId = data.netWeightUnitId;
+function packageSizeOf(values: PantryItemFormValues) {
+  const netWeight = parseDecimalInput(values.netWeight ?? '');
+  const netWeightUnitId = values.netWeightUnitId;
   if (isNaN(netWeight) || netWeight <= 0 || !netWeightUnitId) return undefined;
   return { netWeight, netWeightUnitId };
 }
 
 /**
- * Returns a `handleSave` function for PantryItemForm. Extracted so the branch
- * logic (dirty-field routing, unit resolution, the unit change and its
- * confirmation) can be unit-tested directly without spinning up the full form.
+ * The edit form's save: the unit typed and the net weight's unit resolved, the
+ * unit change or the amount, then the other fields the person changed.
  */
 export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
-  const handleSave = async (data: PantryItemFormData) => {
-    const typedQuantity = parseFractionalInput(data.quantityInput ?? '');
-    const typedUnit = (data.unit || '').trim();
-    const netWeightUnitText = (data.netWeightUnit ?? '').trim();
+  const { updatePantryItem } = useUpdatePantryItem();
+  const { updateQuantity } = useUpdatePantryItemQuantity();
+
+  const handleSave = async (typed: PantryItemFormValues) => {
+    const typedQuantity = parseFractionalInput(typed.quantityInput ?? '');
+    const typedUnit = (typed.unit || '').trim();
+    const netWeightUnitText = (typed.netWeightUnit ?? '').trim();
 
     if (!params.currentPantryId) {
       alertService.alert(t('labels.error'), t('itemForm.noPantrySelected'));
@@ -139,6 +92,7 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
         return;
       }
 
+      let netWeightUnitId = typed.netWeightUnitId;
       if (netWeightUnitText) {
         const resolvedNetWeightUnitId =
           params.netWeightUnitId ??
@@ -150,12 +104,9 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
           );
           return;
         }
-        data.netWeightUnitId = resolvedNetWeightUnitId;
+        netWeightUnitId = resolvedNetWeightUnitId;
       }
-
-      const dirtyFieldsRecord = toDirtyFlags(params.dirtyFields);
-      // `unit` only relabels on this path; a different unit is its own change.
-      delete dirtyFieldsRecord.unit;
+      const values = { ...typed, netWeightUnitId };
 
       // The dozen the stack is already shown in: the amount is stated in it,
       // and nothing about the unit changes (11 pc shown in dozens, set to 1 doz).
@@ -164,10 +115,6 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
         !!unitId && unitId !== edited.unit.id && unitId === shownIn?.id;
       const unitChanged =
         !!unitId && unitId !== edited.unit.id && !statedInShown;
-      const quantityChanged = !!dirtyFieldsRecord.quantityInput;
-      const hasFieldChanges = Object.entries(dirtyFieldsRecord).some(
-        ([field, dirty]) => field !== 'quantityInput' && dirty,
-      );
 
       if (unitChanged) {
         // The net weight is one package when a measure becomes a count.
@@ -181,40 +128,30 @@ export function usePantryItemFormSubmit(params: UsePantryItemFormSubmitParams) {
               typedQuantity !== null && typedQuantity > 0
                 ? typedQuantity
                 : edited.quantity,
-            packageSize: packageSizeOf(data),
+            packageSize: packageSizeOf(values),
             shownBefore: formatAmountWithUnit(currentItem.displayAmount),
           },
         );
         if (!changed) return;
-      } else if (quantityChanged && typedQuantity) {
+      } else if (params.dirtyFields.quantityInput && typedQuantity) {
         // The seed is rounded to three places; sent back unedited it would
         // rewrite the stock, so the stored value goes instead.
         const keepsStored =
           !statedInShown && isUnchangedQuantity(typedQuantity, edited.quantity);
-        const stands = await params.updateQuantity({
+        const stands = await updateQuantity({
           itemId,
           quantityInput: keepsStored
             ? formatNumberForInput(edited.quantity)
-            : data.quantityInput ?? typedQuantity.toString(),
+            : values.quantityInput ?? typedQuantity.toString(),
           quantityValue: keepsStored ? edited.quantity : typedQuantity,
           statedIn: statedInShown ? shownIn : edited.statedIn,
         });
         if (!stands) return;
       }
 
-      // After the quantity write: the field update re-reads the version it
-      // returns, or the server refuses it as a conflict.
-      if (hasFieldChanges) {
-        const fieldsStand = await params.updatePantryItemFields({
-          itemId,
-          input: data,
-          dirtyFields: dirtyFieldsRecord,
-          selectedLocationId: params.selectedLocationId,
-          selectedBrandId: params.selectedBrandId,
-          selectedStorageLocation: params.selectedStorageLocation,
-        });
-        if (!fieldsStand) return;
-      }
+      // After the amount: the edit locks at the version its answer left.
+      const changes = pantryItemChanges(values, params.dirtyFields);
+      if (!(await updatePantryItem(itemId, changes))) return;
       params.onSuccess?.();
     } catch (error) {
       errorService.reportError(error, {

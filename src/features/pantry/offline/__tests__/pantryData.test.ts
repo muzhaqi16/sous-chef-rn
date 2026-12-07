@@ -10,6 +10,11 @@ import {
   renderHookOnDevice,
 } from '#/test-utils/builders/renderOnDevice';
 import { seedDevice } from '#/test-utils/builders/seed';
+import { feedEngine } from '#apollo/feed/feedEngine';
+import type {
+  PantryItem,
+  PantryItemChanges,
+} from '#entities/pantryItem/domain/pantryItem';
 import {
   usePantryItem,
   usePantryItemBatch,
@@ -30,6 +35,7 @@ import {
   useCorrectPackageSize,
   useMovePantryItem,
   useSavePantry,
+  useUpdatePantryItem,
 } from '../pantryData';
 
 /** Two jars of honey, the open one 16 of its 32 oz, held at version 3. */
@@ -58,6 +64,7 @@ function onDevice(server = new EdgeServer(), seed = [held()]) {
       ...useCorrectPackageSize(),
       ...useMovePantryItem(),
       ...useSavePantry(),
+      ...useUpdatePantryItem(),
       stack: usePantryItem('jars'),
       batch: usePantryItemBatch('b1'),
     }),
@@ -91,11 +98,13 @@ describe('a latest write', () => {
       send: (writes: Writes) =>
         writes.adjustQuantity('jars', { newQuantity: 1.5, reason: 'Recount' }),
       sent: {
-        id: 'jars',
-        newQuantity: 1.5,
-        reason: 'Recount',
-        idempotencyKey: expect.any(String),
-        version: 4,
+        input: {
+          id: 'jars',
+          newQuantity: 1.5,
+          reason: 'Recount',
+          idempotencyKey: expect.any(String),
+          version: 4,
+        },
       },
     },
     {
@@ -103,14 +112,16 @@ describe('a latest write', () => {
       document: CorrectPantryItemPackageSizeDocument,
       send: (writes: Writes) => correct(writes),
       sent: {
-        batchId: 'b1',
-        correction: {
-          packageSize: { netWeight: 22, netWeightUnitId: 'unit-oz' },
+        input: {
+          batchId: 'b1',
+          correction: {
+            packageSize: { netWeight: 22, netWeightUnitId: 'unit-oz' },
+          },
+          reason: 'Label misread',
+          version: 4,
+          // Without the key a queued replay writes the history row twice.
+          idempotencyKey: expect.any(String),
         },
-        reason: 'Label misread',
-        version: 4,
-        // Without the key a queued replay writes the history row twice.
-        idempotencyKey: expect.any(String),
       },
     },
     {
@@ -118,7 +129,22 @@ describe('a latest write', () => {
       document: ChangePantryItemItemDocument,
       send: (writes: Writes) =>
         writes.moveToItem('jars', 'produce-honey', () => undefined),
-      sent: { id: 'jars', itemId: 'produce-honey', version: 4 },
+      sent: { input: { id: 'jars', itemId: 'produce-honey', version: 4 } },
+    },
+    {
+      write: 'an edit',
+      document: UpdatePantryItemDocument,
+      send: (writes: Writes) =>
+        writes.updatePantryItem('jars', { name: 'Clover honey' }),
+      sent: {
+        input: {
+          id: 'jars',
+          version: 4,
+          itemName: 'Clover honey',
+          idempotencyKey: expect.any(String),
+        },
+        batchesFirst: 100,
+      },
     },
   ])(
     'sends $write at the version the device holds as it sends',
@@ -134,7 +160,7 @@ describe('a latest write', () => {
       });
       await server.receives(document);
 
-      expect(server.requestsFor(document)).toEqual([{ input: sent }]);
+      expect(server.requestsFor(document)).toEqual([sent]);
     },
   );
 
@@ -162,6 +188,14 @@ describe('a latest write', () => {
       failed: false,
       title: () => t('labels.error'),
       body: () => t('errors.saveSettingsFailed'),
+    },
+    {
+      write: 'edit',
+      send: (writes: Writes) =>
+        writes.updatePantryItem('jars', { name: 'Clover honey' }),
+      failed: false,
+      title: () => t('labels.error'),
+      body: () => t('errors.updateItemFailed'),
     },
   ])(
     'sends no $write of a stack the device does not hold, and says it failed',
@@ -432,4 +466,263 @@ describe('a package size correction', () => {
       expect(alertService.alert).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('an edit of a stack', () => {
+  /** The jars as they are kept and labelled, in a home with a chest freezer. */
+  const labelled = aPantry({
+    id: 'p1',
+    locations: [{ id: 'loc-2', name: 'Chest freezer' }],
+    items: [
+      jars({
+        name: 'Honey',
+        brand: 'Acme',
+        storageState: 'AMBIENT',
+        condition: 'GOOD',
+        storageLocation: 'Pantry shelf',
+        storageNotes: 'Top shelf',
+        tags: ['sweet'],
+        minQuantity: 1,
+        restockQuantity: 4,
+        netWeight: 32,
+        expiresOn: '2026-11-20',
+        expiryKind: 'PERISHABLE_ESTIMATE',
+      }),
+    ],
+  });
+
+  const edit = (writes: Writes, changes: PantryItemChanges) =>
+    writes.updatePantryItem('jars', changes);
+
+  /** Edits and waits for the outcome, as the form does. */
+  async function edited(writes: Writes, changes: PantryItemChanges) {
+    let stands: boolean | undefined;
+    await act(async () => {
+      stands = await edit(writes, changes);
+    });
+    return stands;
+  }
+
+  it.each<{
+    what: string;
+    changes: PantryItemChanges;
+    shows: Partial<PantryItem>;
+  }>([
+    {
+      what: 'a new name',
+      changes: { name: 'Clover honey' },
+      shows: { name: 'Clover honey' },
+    },
+    {
+      what: 'how it is kept',
+      changes: { storageState: 'FROZEN' },
+      shows: { storageState: 'FROZEN' },
+    },
+    {
+      what: 'a condition',
+      changes: { condition: 'FAIR' },
+      shows: { condition: 'FAIR' },
+    },
+    {
+      what: 'an expiry',
+      changes: { expiresOn: '2026-12-24' },
+      shows: { expiresOn: '2026-12-24' },
+    },
+    {
+      what: 'a cleared expiry',
+      changes: { expiresOn: null },
+      shows: { expiresOn: null },
+    },
+    {
+      what: 'tags',
+      changes: { tags: ['sweet', 'raw'] },
+      shows: { tags: ['sweet', 'raw'] },
+    },
+    {
+      what: 'a low-stock threshold',
+      changes: { minQuantity: 2.5 },
+      shows: { minQuantity: 2.5 },
+    },
+    {
+      what: 'a restock amount',
+      changes: { restockQuantity: 6 },
+      shows: { restockQuantity: 6 },
+    },
+    {
+      what: 'notes',
+      changes: { storageNotes: 'Door' },
+      shows: { storageNotes: 'Door' },
+    },
+    {
+      what: 'a typed location',
+      changes: { location: { id: null, name: 'Garage' } },
+      shows: { storageLocationName: 'Garage' },
+    },
+    {
+      what: 'no location',
+      changes: { location: null },
+      shows: { storageLocationName: null },
+    },
+    {
+      what: 'a picked location, as its home holds it',
+      changes: { location: { id: 'loc-2', name: 'chest freezer' } },
+      shows: { storageLocationName: 'Chest freezer' },
+    },
+    {
+      what: 'a typed brand',
+      changes: { brand: { id: null, name: 'Sunrise' } },
+      shows: { brandName: 'Sunrise' },
+    },
+    {
+      what: 'a picked brand',
+      changes: { brand: { id: 'brand-1', name: 'Sunrise' } },
+      shows: { brandName: 'Sunrise' },
+    },
+    { what: 'no brand', changes: { brand: null }, shows: { brandName: null } },
+    {
+      what: 'a size stated in the stack’s own unit',
+      changes: { netWeight: 22, netWeightUnitId: 'unit-oz' },
+      shows: { netWeight: 22 },
+    },
+    // 1 against the stack's ounces would read "1 oz" until the server
+    // restates every batch in pounds.
+    {
+      what: 'nothing new for a size stated in another unit',
+      changes: { netWeight: 1, netWeightUnitId: 'unit-lb' },
+      shows: { netWeight: 32 },
+    },
+  ])('shows $what before the server answers', async ({ changes, shows }) => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [labelled]);
+
+    act(() => {
+      void edit(writes.current, changes);
+    });
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(writes.current.stack).toMatchObject(shows);
+  });
+
+  it('sends a picked location by its id and a typed brand by its name', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [labelled]);
+
+    act(() => {
+      void edit(writes.current, {
+        location: { id: 'loc-2', name: 'Chest freezer' },
+        brand: { id: null, name: 'Sunrise' },
+      });
+    });
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          storage: { location: { id: 'loc-2' } },
+          brand: { name: 'Sunrise' },
+        }),
+      }),
+    ]);
+  });
+
+  it('sends nothing for a change that changes nothing, which stands', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [labelled]);
+
+    expect(await edited(writes.current, {})).toBe(true);
+    expect(server.received).toEqual([]);
+  });
+
+  it('stands once it is queued', async () => {
+    const server = new EdgeServer().answers(UpdatePantryItemDocument, {
+      updatePantryItem: null,
+    });
+    const writes = onDevice(server, [labelled]);
+
+    expect(await edited(writes.current, { name: 'Clover honey' })).toBe(true);
+  });
+
+  // Stop tracking the date: the date and its kind go at once, as the edit
+  // form's cleared date takes them, whatever the server says later.
+  it('clears a date and its kind before the server answers', async () => {
+    const server = new EdgeServer();
+    const writes = onDevice(server, [labelled]);
+
+    act(() => {
+      void edit(writes.current, { expiresOn: null });
+    });
+    await server.receives(UpdatePantryItemDocument);
+
+    expect(server.requestsFor(UpdatePantryItemDocument)).toEqual([
+      {
+        input: {
+          id: 'jars',
+          version: 3,
+          expiresOn: null,
+          idempotencyKey: expect.any(String),
+        },
+        batchesFirst: 100,
+      },
+    ]);
+    expect(writes.current.stack).toMatchObject({
+      expiresOn: null,
+      expiryKind: null,
+    });
+  });
+
+  const refusing = (
+    path: string | null,
+    code: 'VALIDATION_FAILED' | 'VERSION_CONFLICT' = 'VALIDATION_FAILED',
+  ) =>
+    new EdgeServer().answers(UpdatePantryItemDocument, {
+      updatePantryItem: {
+        __typename: 'ValidationError',
+        code,
+        message: 'The server’s own words',
+        issues: path ? [{ path }] : [],
+      },
+    });
+
+  // The server's `message` is English only, so the field it names picks the
+  // app's own sentence.
+  it.each([
+    {
+      naming: 'the name',
+      path: 'itemName',
+      says: () => t('errors.field.itemName'),
+    },
+    { naming: 'the unit', path: 'unit', says: () => t('errors.field.unit') },
+    {
+      naming: 'a field it has no words for',
+      path: 'shelfLife',
+      says: () => t('errors.updateItemFailed'),
+    },
+  ])(
+    'puts the stack back on a refusal naming $naming, and says why in the app’s words',
+    async ({ path, says }) => {
+      const writes = onDevice(refusing(path), [labelled]);
+
+      expect(await edited(writes.current, { name: 'Clover honey' })).toBe(
+        false,
+      );
+
+      expect(writes.current.stack?.name).toBe('Honey');
+      expect(alertService.alert).toHaveBeenCalledWith(
+        t('labels.error'),
+        says(),
+      );
+    },
+  );
+
+  it('offers to read a stack changed elsewhere in again', async () => {
+    const catchUp = jest.spyOn(feedEngine, 'catchUp').mockReturnValue();
+    const writes = onDevice(refusing(null, 'VERSION_CONFLICT'), [labelled]);
+
+    await edited(writes.current, { name: 'Clover honey' });
+
+    const [, , buttons] = jest.mocked(alertService.alert).mock.calls[0] ?? [];
+    buttons?.find(button => button.text === t('labels.refresh'))?.onPress?.();
+    expect(catchUp).toHaveBeenCalledTimes(1);
+    catchUp.mockRestore();
+  });
 });

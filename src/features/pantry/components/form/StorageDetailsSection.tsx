@@ -11,11 +11,14 @@ import {
   type ChipOption,
 } from '#components/molecules/ChipScrollRow';
 import { DatePickerField } from '#components/molecules/DatePickerField';
-import type { ItemCondition } from '#graphql/generated/schemaTypes';
+import {
+  STORAGE_STATES,
+  type ItemCondition,
+  type StorageState,
+} from '#entities/pantryItem/domain/pantryItem';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
-import { StorageState } from '#graphql/generated/schemaTypes';
 import { FormFieldWrapper } from '#components/atoms/FormFieldWrapper';
-import type { PantryItemFormData } from './PantryItemForm';
+import type { PantryItemFormValues } from './pantryItemFormConfig';
 import {
   ITEM_CONDITION_OPTIONS,
   conditionLabelKey,
@@ -24,18 +27,16 @@ import type { Translate } from '#i18n/types';
 import { SectionHeader } from '#components/atoms/SectionHeader';
 
 // A function, not a const: at import time these labels would freeze whichever
-// language loaded first. `enumKeyCoverage.test.ts` asserts every StorageState
-// member has a key, so a new enum member fails the suite rather than shipping
-// a raw SCREAMING_SNAKE value.
+// language loaded first.
 const getStorageStateOptions = (t: Translate): ChipOption<StorageState>[] =>
-  Object.values(StorageState).map(state => ({
+  STORAGE_STATES.map(state => ({
     key: state,
     label: t(`storageState.${state}`),
   }));
 
 interface StorageDetailsSectionProps {
-  control: Control<PantryItemFormData>;
-  errors: FieldErrors<PantryItemFormData>;
+  control: Control<PantryItemFormValues>;
+  errors: FieldErrors<PantryItemFormValues>;
   storageState: StorageState;
   condition: ItemCondition;
   expirationDate?: Date;
@@ -67,7 +68,7 @@ export const StorageDetailsSection: React.FC<StorageDetailsSectionProps> = ({
       key: c,
       label: t(conditionLabelKey(c)),
     }));
-  const locationFields: FieldDef<PantryItemFormData>[] = [
+  const locationFields: FieldDef<PantryItemFormValues>[] = [
     {
       name: 'location',
       label: t('itemForm.location'),
@@ -77,7 +78,7 @@ export const StorageDetailsSection: React.FC<StorageDetailsSectionProps> = ({
     },
   ];
 
-  const notesFields: FieldDef<PantryItemFormData>[] = [
+  const notesFields: FieldDef<PantryItemFormValues>[] = [
     {
       name: 'notes',
       label: t('itemForm.storageNotes'),

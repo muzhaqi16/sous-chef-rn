@@ -7,6 +7,19 @@ import type { CountedUnit, Unit } from '#entities/unit/domain/unit';
 /** Where a batch stands: still in use, used up, or thrown out. */
 export type BatchStatus = 'ACTIVE' | 'DEPLETED' | 'WASTED';
 
+/** How a stack is kept; NONE is no particular temperature. */
+export type StorageState = 'AMBIENT' | 'FROZEN' | 'NONE' | 'REFRIGERATED';
+
+export const STORAGE_STATES: readonly StorageState[] = [
+  'AMBIENT',
+  'FROZEN',
+  'NONE',
+  'REFRIGERATED',
+];
+
+/** How a stack is holding up. */
+export type ItemCondition = 'EXPIRED' | 'FAIR' | 'GOOD' | 'SPOILED';
+
 /** The unit a stack is held in, with the fractions it is shown in. */
 export interface StackUnit extends Unit {
   readonly commonFractions: readonly number[] | null;
@@ -46,6 +59,44 @@ export interface PantryItem {
   readonly portionUnit: Unit | null;
   readonly portionsPerTrackingUnit: number | null;
   readonly remainingPortions: number | null;
+  readonly brandName: string | null;
+  readonly storageState: StorageState;
+  readonly condition: ItemCondition;
+  readonly storageNotes: string | null;
+  readonly tags: readonly string[];
+  /** At or below it, the stack reads as low. */
+  readonly minQuantity: number | null;
+  /** What a restock of it brings it up to. */
+  readonly restockQuantity: number | null;
+}
+
+/**
+ * A brand or location picked by its id, else typed: the server finds or
+ * creates it by its name.
+ */
+export interface PickedName {
+  readonly id: string | null;
+  readonly name: string;
+}
+
+/**
+ * What an edit changes on a stack, in the app's values: a field left out is
+ * left as it is, and a null clears it.
+ */
+export interface PantryItemChanges {
+  readonly name?: string;
+  readonly brand?: PickedName | null;
+  readonly storageState?: StorageState;
+  readonly condition?: ItemCondition;
+  readonly location?: PickedName | null;
+  readonly storageNotes?: string;
+  readonly expiresOn?: string | null;
+  readonly tags?: readonly string[];
+  readonly minQuantity?: number | null;
+  readonly restockQuantity?: number | null;
+  /** What one package holds, in `netWeightUnitId` when that is given. */
+  readonly netWeight?: number | null;
+  readonly netWeightUnitId?: string | null;
 }
 
 /** One purchase of a stack, used and dated on its own. */

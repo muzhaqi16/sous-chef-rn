@@ -2,6 +2,7 @@
  * The pantry's latest writes: each takes ids and values, and states as its
  * lock the version of the stack the device holds as it sends.
  */
+import type { ApolloCache } from '@apollo/client';
 import { useApolloClient, useMutation } from '@apollo/client/react';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import {
@@ -14,18 +15,33 @@ import {
   type Settled,
   type SettleOptions,
 } from '#apollo/utils/settleMutation';
+import { localBrand } from '#entities/brand/localBrand';
+import { STORAGE_LOCATION_TABLE } from '#entities/home/homeRows.generated';
+import type {
+  PantryItemChanges,
+  PickedName,
+} from '#entities/pantryItem/domain/pantryItem';
 import {
   PANTRY_ITEM_BATCH_TABLE,
   PANTRY_ITEM_TABLE,
   PANTRY_TABLE,
   type PantryItemBatchRow,
+  type PantryItemFields,
+  type PantryItemRow,
 } from '#entities/pantryItem/pantryRows.generated';
+import { localStorageLocation } from '#entities/storageLocation/localStorageLocation';
 import { localUnit } from '#entities/unit/localUnit';
 import { ChangePantryItemItemDocument } from '#features/pantry/hooks/mutations/useMovePantryItem.generated';
 import type {
   PackageSizeCorrectionInput,
   Recount,
 } from '#features/pantry/types';
+import type {
+  InventoryThresholdsInput,
+  NetWeightInput,
+  StorageDetailsInput,
+  UpdatePantryItemInput,
+} from '#graphql/generated/schemaTypes';
 import { useTranslation } from '#i18n';
 import { heldRow } from '#replica/useRow';
 import { appliedPayload } from '#utils/errors/mutationPayload';
@@ -203,6 +219,127 @@ export function useCorrectPackageSize() {
   };
 
   return { correctPackageSize };
+}
+
+type FieldsInput = Omit<UpdatePantryItemInput, 'id' | 'version'>;
+
+const refTo = ({ id, name }: PickedName) => (id ? { id } : { name });
+
+/** The input a change sends: empty when it changes nothing. */
+function fieldsInputOf(changes: PantryItemChanges): FieldsInput {
+  const input: FieldsInput = {};
+  if (changes.name !== undefined) input.itemName = changes.name;
+  const storage: StorageDetailsInput = {};
+  if (changes.storageState) storage.storageState = changes.storageState;
+  if (changes.condition) storage.condition = changes.condition;
+  if (changes.location !== undefined) {
+    storage.location = changes.location && refTo(changes.location);
+  }
+  if (changes.storageNotes !== undefined) {
+    storage.storageNotes = changes.storageNotes;
+  }
+  if (Object.keys(storage).length > 0) input.storage = storage;
+  if (changes.expiresOn !== undefined) input.expiresOn = changes.expiresOn;
+  if (changes.tags) input.tags = [...changes.tags];
+  const thresholds: InventoryThresholdsInput = {};
+  if (changes.minQuantity !== undefined) {
+    thresholds.minQuantity = changes.minQuantity;
+  }
+  if (changes.restockQuantity !== undefined) {
+    thresholds.restockQuantity = changes.restockQuantity;
+  }
+  if (Object.keys(thresholds).length > 0) input.thresholds = thresholds;
+  const size: NetWeightInput = {};
+  if (changes.netWeight !== undefined) size.netWeight = changes.netWeight;
+  if (changes.netWeightUnitId !== undefined) {
+    size.netWeightUnitId = changes.netWeightUnitId;
+  }
+  if (Object.keys(size).length > 0) input.netWeight = size;
+  if (changes.brand !== undefined) {
+    input.brand = changes.brand && refTo(changes.brand);
+  }
+  return input;
+}
+
+/** What the stack shows until the server answers, in its own fields. */
+function shownFields(
+  changes: PantryItemChanges,
+  stack: PantryItemRow,
+  cache: ApolloCache,
+): Partial<PantryItemFields> {
+  const { location, brand, netWeight, netWeightUnitId } = changes;
+  // A size in another unit restates every batch, which only the server does.
+  const sizeShown =
+    netWeight !== undefined &&
+    (!netWeightUnitId || netWeightUnitId === stack.netWeightUnit?.id);
+  return {
+    updatedAt: new Date().toISOString(),
+    ...(changes.name !== undefined && { itemName: changes.name }),
+    ...(changes.storageState && { storageState: changes.storageState }),
+    ...(changes.condition && { condition: changes.condition }),
+    ...(changes.expiresOn !== undefined && { expiresOn: changes.expiresOn }),
+    ...(changes.tags && { tags: [...changes.tags] }),
+    ...(changes.minQuantity !== undefined && {
+      minQuantity: changes.minQuantity,
+    }),
+    ...(changes.restockQuantity !== undefined && {
+      restockQuantity: changes.restockQuantity,
+    }),
+    ...(sizeShown && { netWeight }),
+    ...(changes.storageNotes !== undefined && {
+      storageNotes: changes.storageNotes,
+    }),
+    // A typed name shows under an id of its own until the server finds or
+    // creates it.
+    ...(location !== undefined && {
+      storageLocation:
+        location &&
+        localStorageLocation(
+          location.id ? heldRow(STORAGE_LOCATION_TABLE, location.id) : null,
+          location.name,
+        ),
+    }),
+    ...(brand !== undefined && {
+      brand: brand && localBrand(cache, brand.id, brand.name),
+    }),
+  };
+}
+
+/** An edit of a stack's own fields; one that changes nothing stands unsent. */
+export function useUpdatePantryItem() {
+  const { t } = useTranslation();
+  const client = useApolloClient();
+  const settle: WriteSettle = {
+    fallback: t('errors.updateItemFailed'),
+    onConflictRefresh: () => {
+      feedEngine.catchUp();
+    },
+  };
+  const update = useLocalWrite(updatePantryItemWrite, settle);
+
+  /** Resolves whether the edit stands or waits to be sent. */
+  const updatePantryItem = async (
+    id: string,
+    changes: PantryItemChanges,
+  ): Promise<boolean> => {
+    const input = fieldsInputOf(changes);
+    if (Object.keys(input).length === 0) return true;
+    const stack = heldRow(PANTRY_ITEM_TABLE, id);
+    if (!stack) {
+      await unread({ ...settle, document: updatePantryItemWrite.document });
+      return false;
+    }
+    const settled = await update.send(
+      { input: { ...input, id, version: stack.version } },
+      {
+        entity: { __typename: 'PantryItem', id },
+        fields: shownFields(changes, stack, client.cache),
+      },
+    );
+    return settled.status !== 'failed';
+  };
+
+  return { updatePantryItem };
 }
 
 /**

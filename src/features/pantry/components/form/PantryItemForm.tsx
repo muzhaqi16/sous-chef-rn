@@ -12,19 +12,8 @@ import { DataStateView } from '#components/organisms/DataStateView';
 
 import { useSelectedPantryId, useSelectedHomeId } from '#store/useAppStore';
 import { usePantryItemFormData } from './usePantryItemFormData';
-import {
-  StorageState,
-  ItemCondition,
-  type StorageType,
-  type UnitType,
-} from '#graphql/generated/schemaTypes';
-import { useUpdatePantryItem } from '#features/pantry/hooks/mutations/useUpdatePantryItem';
-import { useUpdatePantryItemQuantity } from '#features/pantry/hooks/mutations/useUpdatePantryItemQuantity';
+import type { UnitType } from '#domain/measure';
 import { useResolveUnit } from '#features/catalog/hooks/useResolveUnit';
-import {
-  emptyUnitSelection,
-  type UnitSelection,
-} from '#features/pantry/hooks/mutations/types';
 import type { FieldDef } from '#components/molecules/DynamicFormFields';
 import { DynamicFormFields } from '#components/molecules/DynamicFormFields';
 import { FormInput } from '#components/atoms/FormInput';
@@ -42,7 +31,10 @@ import { reportValidationErrors } from '#utils/validation/common';
 import {
   TAB_FIELDS,
   editItemSchema,
+  emptyUnitSelection,
   type EditItemContext,
+  type PantryItemFormValues,
+  type UnitSelection,
 } from './pantryItemFormConfig';
 import {
   PAGES,
@@ -57,30 +49,6 @@ import type { PantryItemRow } from '#entities/pantryItem/pantryRows.generated';
 import type { StorageLocationOption } from '#features/catalog/hooks/useStorageLocationAutocomplete';
 import { fromDateKey } from '#utils/dateUtils';
 
-export interface PantryItemFormData {
-  itemName?: string;
-  selectedItemId?: string;
-  brand?: string;
-
-  quantityInput?: string;
-  unit: string; // Tracking unit (for counting items)
-
-  tags?: string[];
-
-  minQuantity?: string;
-  restockQuantity?: string;
-
-  netWeight?: string;
-  netWeightUnit?: string;
-  netWeightUnitId?: string;
-
-  storageState: StorageState;
-  condition: ItemCondition;
-  location: string;
-  expirationDate?: Date;
-  notes: string;
-}
-
 interface PantryItemFormProps {
   /** The pantry item being edited. This form is edit-only. */
   itemId: string;
@@ -92,9 +60,10 @@ const decimalQuantityInput = (value: number | null | undefined): string =>
   formatQuantityForInput(value, { notation: 'decimal' });
 
 // Shown by no one: the form renders a spinner until the item is cached.
-const EMPTY_FORM_VALUES: PantryItemFormData = {
+const EMPTY_FORM_VALUES: PantryItemFormValues = {
   itemName: '',
   brand: '',
+  brandId: '',
   quantityInput: '1',
   unit: '',
   minQuantity: '',
@@ -102,9 +71,10 @@ const EMPTY_FORM_VALUES: PantryItemFormData = {
   netWeight: '',
   netWeightUnit: '',
   netWeightUnitId: '',
-  storageState: StorageState.Ambient,
-  condition: ItemCondition.Good,
+  storageState: 'AMBIENT',
+  condition: 'GOOD',
   location: '',
+  locationId: '',
   notes: '',
 };
 
@@ -118,7 +88,7 @@ const trackingUnitOf = (item: PantryItemRow): UnitSelection => {
 const packageSizeFields = (
   item: PantryItemRow,
 ): Pick<
-  PantryItemFormData,
+  PantryItemFormValues,
   'netWeight' | 'netWeightUnit' | 'netWeightUnitId'
 > => ({
   netWeight: formatNumberForInput(item.netWeight),
@@ -126,17 +96,19 @@ const packageSizeFields = (
   netWeightUnitId: item.netWeightUnit?.id ?? '',
 });
 
-const formValuesFromItem = (item: PantryItemRow): PantryItemFormData => ({
+const formValuesFromItem = (item: PantryItemRow): PantryItemFormValues => ({
   itemName: item.itemName,
   quantityInput: formatQuantityForInput(editedAmount(item).quantity) || '1',
   unit: unitLabel(editedAmount(item).unit),
   minQuantity: decimalQuantityInput(item.minQuantity),
   restockQuantity: decimalQuantityInput(item.restockQuantity),
   brand: item.brand?.name ?? '',
+  brandId: '',
   ...packageSizeFields(item),
   storageState: item.storageState,
   condition: item.condition,
   location: item.storageLocation?.name ?? '',
+  locationId: '',
   expirationDate: item.expiresOn ? fromDateKey(item.expiresOn) : undefined,
   notes: item.storageNotes ?? '',
   tags: item.tags,
@@ -156,16 +128,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
 
   const [pickedUnit, setPickedUnit] = useState<UnitSelection | null>(null);
 
-  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(
-    null,
-  );
-  const [selectedStorageLocation, setSelectedStorageLocation] = useState<{
-    id: string;
-    name: string;
-    type: StorageType;
-  } | null>(null);
-  const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
-
   const [currentPage, setCurrentPage] = useState(0);
   const [tagsExpanded, setTagsExpanded] = useState(false);
 
@@ -181,10 +143,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     retry,
   } = usePantryItemFormData({ itemId, selectedHomeId, selectedPantryId });
 
-  const { updatePantryItemFields } = useUpdatePantryItem();
-
-  const { updateQuantity } = useUpdatePantryItemQuantity();
-
   const { resolveUnitId } = useResolveUnit();
 
   const seeded = existingPantryItem
@@ -197,9 +155,9 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     setValue,
     setError,
     trigger,
-  } = useForm<PantryItemFormData, EditItemContext>({
+  } = useForm<PantryItemFormValues, EditItemContext>({
     resolver: yupResolver(editItemSchema) as Resolver<
-      PantryItemFormData,
+      PantryItemFormValues,
       EditItemContext
     >,
     // `values` lands in an effect that runs before this component's own
@@ -223,18 +181,14 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
       ? trackingUnitOf(existingPantryItem)
       : emptyUnitSelection);
 
+  // Dirty, so a newer copy re-seeding the form keeps the pick.
   const handleStorageLocationSelect = (
     locationId: string | null,
     location: StorageLocationOption | null,
   ) => {
-    setSelectedLocationId(locationId);
-    setSelectedStorageLocation(
-      locationId && location
-        ? { id: locationId, name: location.name, type: location.type }
-        : null,
-    );
+    setValue('locationId', locationId ?? '', { shouldDirty: true });
     // `NONE` is "not applicable", so it leaves the chosen state alone.
-    if (location?.temperature && location.temperature !== StorageState.None) {
+    if (location?.temperature && location.temperature !== 'NONE') {
       setValue('storageState', location.temperature, { shouldDirty: true });
     }
   };
@@ -274,11 +228,6 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     dirtyFields: dirtyFields,
     trackingUnit,
     netWeightUnitId: firstNonBlank(watchedValues.netWeightUnitId) ?? null,
-    selectedLocationId,
-    selectedBrandId,
-    selectedStorageLocation,
-    updatePantryItemFields,
-    updateQuantity,
     resolveUnitId,
     unitChange: {
       preview: request => unitChange.preview({ ...request, id: itemId }),
@@ -352,7 +301,7 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
     );
   }
 
-  const tagsFields: FieldDef<PantryItemFormData>[] = [
+  const tagsFields: FieldDef<PantryItemFormValues>[] = [
     {
       name: 'tags',
       label: t('labels.tags'),
@@ -400,7 +349,9 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
         <ItemInformationSection
           control={control}
           errors={errors}
-          onBrandSelected={setSelectedBrandId}
+          onBrandSelected={brandId => {
+            setValue('brandId', brandId ?? '', { shouldDirty: true });
+          }}
         />
       )}
 
@@ -416,8 +367,8 @@ export const PantryItemForm: React.FC<PantryItemFormProps> = ({
         <StorageDetailsSection
           control={control}
           errors={errors}
-          storageState={watchedValues.storageState ?? StorageState.Ambient}
-          condition={watchedValues.condition ?? ItemCondition.Good}
+          storageState={watchedValues.storageState ?? 'AMBIENT'}
+          condition={watchedValues.condition ?? 'GOOD'}
           expirationDate={watchedValues.expirationDate}
           onStorageStateChange={state =>
             setValue('storageState', state, { shouldDirty: true })

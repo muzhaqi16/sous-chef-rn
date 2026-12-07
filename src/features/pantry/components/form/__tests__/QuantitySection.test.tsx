@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useForm } from 'react-hook-form';
 import { Text as SaveButton } from '#components/atoms/Text';
 import { QuantitySection } from '../QuantitySection';
-import type { PantryItemFormData } from '../PantryItemForm';
+import type { PantryItemFormValues } from '../pantryItemFormConfig';
 import { drainTimers } from '#/test-utils/drainTimers';
 
 jest.mock('#components/atoms/FormInput', () => {
@@ -76,7 +76,7 @@ jest.mock('#components/atoms/FieldRow', () => {
 function Wrapper(
   overrides: Partial<React.ComponentProps<typeof QuantitySection>>,
 ) {
-  const { control } = useForm<PantryItemFormData>({
+  const { control } = useForm<PantryItemFormValues>({
     defaultValues: {
       quantityInput: '1',
       unit: '',
@@ -92,7 +92,7 @@ function Wrapper(
 // has just replaced `errors`, and `setError` then updates that object in
 // place. Module scope, so the React Compiler memoizes it as it does the form.
 function Reporting() {
-  const { control, handleSubmit, setError } = useForm<PantryItemFormData>({
+  const { control, handleSubmit, setError } = useForm<PantryItemFormValues>({
     defaultValues: { quantityInput: '1', unit: 'pc' },
     resolver: values => Promise.resolve({ values, errors: {} }),
     mode: 'onChange',
