@@ -3,6 +3,8 @@ import { CommonActions, StackActions } from '@react-navigation/native';
 import { act, screen, userEvent, within } from '@testing-library/react-native';
 import { t } from '#i18n';
 import { anAccount, type RestrictionSeed } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
+import type { Seed } from '#/test-utils/builders/seed';
 import {
   EdgeServer,
   renderOnDevice,
@@ -35,16 +37,20 @@ type Route = React.ComponentProps<typeof DietaryStepScreen>['route'];
 
 async function arrive({
   restrictions = [],
+  homes = [],
   server = queueing(),
   route,
 }: {
   restrictions?: readonly RestrictionSeed[];
+  /** The homes the person is in. */
+  homes?: readonly Seed[];
   server?: EdgeServer;
   route?: Route;
 } = {}) {
   renderOnDevice(<DietaryStepScreen route={route} />, {
     seed: [
       anAccount({ id: 'user-1', dietaryProfile: { id: 'dp-1' }, restrictions }),
+      ...homes,
     ],
     link: server.link,
   });
@@ -118,8 +124,23 @@ describe('DietaryStepScreen — the primary button and the notices', () => {
     ).toBeTruthy();
   });
 
+  it('names the homes that see the answers', async () => {
+    await arrive({
+      homes: [
+        aHome({ id: 'home-1', name: 'Maya Home', sharesDietaryNeeds: true }),
+        aHome({ id: 'home-2', name: 'Beach House' }),
+      ],
+    });
+
+    expect(
+      screen.getByText(
+        t('onBoarding.dietarySharedWith', { homes: 'Maya Home' }),
+      ),
+    ).toBeTruthy();
+  });
+
   it('says how sharing works when no home is shared', async () => {
-    await arrive();
+    await arrive({ homes: [aHome({ id: 'home-1', name: 'Maya Home' })] });
 
     expect(
       screen.getByText(t('onBoarding.dietarySharingGeneric')),
