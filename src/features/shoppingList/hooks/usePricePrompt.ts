@@ -5,7 +5,7 @@ import { useStore } from '#store';
 import { useSelectedShoppingListId } from '#store/useAppStore';
 import { alertService } from '#services/alertService';
 import { useFeatureFlag } from '#hooks/settings/useFeatureFlag';
-import { useUpdateSettings } from '#hooks/settings/useUpdateSettings';
+import { useUpdateSettings } from '#entities/user/accountData';
 import { useTranslation } from '#i18n';
 import { PricePromptReadinessDocument } from './usePricePrompt.generated';
 
