@@ -17,11 +17,6 @@
       "count": 3
     }
   },
-  "__tests__/components/mealPlan/NutritionSummaryCard.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "__tests__/components/modals/AddToPantrySheet/DetailsPage.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
@@ -1578,11 +1573,6 @@
       "count": 2
     }
   },
-  "src/features/mealPlan/components/AddToMealPlanSheet/__tests__/AddToMealPlanSheet.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
   "src/features/mealPlan/components/MealPlanSheets.tsx": {
     "sous-chef/store-access": {
       "count": 2
@@ -1598,14 +1588,6 @@
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/components/__tests__/AddMealSheet.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 3
-    },
-    "sous-chef/test-mocks-only-edges": {
       "count": 1
     }
   },
@@ -1695,7 +1677,7 @@
   },
   "src/features/mealPlan/screens/__tests__/MealPlanMain.test.tsx": {
     "sous-chef/test-fakes-edges": {
-      "count": 7
+      "count": 2
     },
     "sous-chef/test-mocks-only-edges": {
       "count": 2
@@ -1704,11 +1686,6 @@
   "src/features/mealPlan/screens/__tests__/MealTemplateBuilderScreen.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 6
-    }
-  },
-  "src/features/mealPlan/screens/__tests__/registration.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/mealPlan/screens/createMealPlanFormConfig.ts": {
@@ -1734,11 +1711,6 @@
   },
   "src/features/mealPlan/screens/useMealPlanItemHandlers.ts": {
     "sous-chef/no-version-outside-data": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/ui/__tests__/MealPlanItemCard.test.tsx": {
-    "sous-chef/test-fakes-edges": {
       "count": 1
     }
   },

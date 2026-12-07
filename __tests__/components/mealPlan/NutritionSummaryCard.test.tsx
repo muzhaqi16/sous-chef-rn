@@ -4,13 +4,6 @@ import React from 'react';
 import { render, userEvent } from '@testing-library/react-native';
 import { NutritionSummaryCard } from '../../../src/features/mealPlan/components/NutritionSummaryCard';
 
-jest.mock(
-  '../../../src/features/mealPlan/components/NutritionGoalProgress',
-  () => ({
-    NutritionGoalProgress: () => null,
-  }),
-);
-
 type NutritionSummary = React.ComponentProps<
   typeof NutritionSummaryCard
 >['nutritionSummary'];
@@ -35,6 +28,15 @@ describe('NutritionSummaryCard', () => {
       <NutritionSummaryCard nutritionSummary={makeSummary()} />,
     );
     expect(getByText('Nutrition Summary')).toBeTruthy();
+  });
+
+  // The figures are the server's: offline they say so, never zeros.
+  it('says the nutrition shows once online when it holds none', () => {
+    const { getByText } = render(
+      <NutritionSummaryCard nutritionSummary={null} />,
+    );
+    expect(getByText('Nutrition Summary')).toBeTruthy();
+    expect(getByText('Shows once online')).toBeTruthy();
   });
 
   it('shows collapsed calories by default', () => {

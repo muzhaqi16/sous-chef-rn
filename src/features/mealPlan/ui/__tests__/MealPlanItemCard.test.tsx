@@ -1,14 +1,22 @@
-import React from 'react';
-import { screen } from '@testing-library/react-native';
-import { renderWithApollo, seedCache } from '#/test-utils/apolloMockProvider';
+import React, { useEffect } from 'react';
+import { View } from 'react-native';
+import { act, screen } from '@testing-library/react-native';
 import { aPlannedMeal } from '#/test-utils/builders/mealPlan';
-import { aRecipe, aRemovedRecipe } from '#/test-utils/builders/recipe';
-import { renderOnDevice } from '#/test-utils/builders/renderOnDevice';
-import { openDevice, seedDevice } from '#/test-utils/builders/seed';
+import {
+  aRecipe,
+  aRemovedRecipe,
+  aSearchAnswer,
+} from '#/test-utils/builders/recipe';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice } from '#/test-utils/builders/seed';
 import { Icon } from '#components/atoms/Icon';
 import { SwipeableItem } from '#components/organisms/SwipeableItem/SwipeableItem';
 import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
-import { UseRecipeTextSearch_PickedRecipeFragmentDoc } from '#features/recipes/hooks/useRecipeTextSearch.generated';
+import { SearchRecipesDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
+import { useRecipeTextSearch } from '#features/recipes/hooks/useRecipeTextSearch';
 import { t } from '#i18n';
 import { useStore } from '#store';
 import { MealPlanItemCard } from '../MealPlanItemCard';
@@ -105,57 +113,72 @@ describe('MealPlanItemCard', () => {
   });
 });
 
-// The copy a pick from search leaves is written to Apollo's cache, which only
-// `renderWithApollo` seeds, until the planned recipe is read through the data layer.
-describe('MealPlanItemCard over the copy a pick from search left', () => {
-  const pickedCopy = () =>
-    seedCache([
+/** The picker's search beside the card, as the add-meal sheet runs it. */
+const picker: { current: ReturnType<typeof useRecipeTextSearch> | null } = {
+  current: null,
+};
+
+function PlannedFromSearch() {
+  const search = useRecipeTextSearch();
+  useEffect(() => {
+    picker.current = search;
+  });
+  return <MealPlanItemCard item={meal()} />;
+}
+
+/** `r-1` found as "Pizza from search" and picked, before the feed reads it. */
+async function pickedFromSearch() {
+  const server = new EdgeServer().answers(
+    SearchRecipesDocument,
+    aSearchAnswer([
       {
-        fragment: UseRecipeTextSearch_PickedRecipeFragmentDoc,
-        fragmentName: 'useRecipeTextSearch_pickedRecipe',
-        data: {
-          __typename: 'Recipe',
-          version: 1,
+        recipe: {
           id: 'r-1',
           name: 'Pizza from search',
-          imageUrl: null,
           servings: 2,
           totalTimeMinutes: 20,
         },
       },
-    ]);
+    ]),
+  );
+  const view = renderOnDevice(<PlannedFromSearch />, { link: server.link });
+  act(() => picker.current?.search('pizza'));
+  await server.answered(SearchRecipesDocument);
+  act(() => {
+    const [found] = picker.current?.results ?? [];
+    if (found) picker.current?.pick(found);
+  });
+  return view;
+}
 
-  it('names a recipe picked from search before the feed reads it, offline too', () => {
-    useStore.setState({ apiReachable: false });
-    openDevice();
-
-    renderWithApollo(<MealPlanItemCard item={meal()} />, {
-      cache: pickedCopy(),
+describe('MealPlanItemCard over the copy a pick from search left', () => {
+  it('names a recipe picked from search before the feed reads it, offline too', async () => {
+    await pickedFromSearch();
+    act(() => {
+      useStore.setState({ apiReachable: false });
     });
 
     expect(screen.getByText('Pizza from search')).toBeTruthy();
     expect(screen.getByText('20 min')).toBeTruthy();
   });
 
-  it('shows the row once the feed reads it, over the copy a pick left', () => {
-    seedDevice(pizza(30));
+  it('shows the row once the feed reads it, over the copy a pick left', async () => {
+    await pickedFromSearch();
 
-    renderWithApollo(<MealPlanItemCard item={meal()} />, {
-      cache: pickedCopy(),
-    });
+    act(() => seedDevice(pizza(30)));
 
     expect(screen.getByText('Pizza')).toBeTruthy();
     expect(screen.getByText('30 min')).toBeTruthy();
   });
 
-  it('names no recipe the device removed', () => {
+  it('names no recipe the device removed, where the plan shows it next', async () => {
+    const view = await pickedFromSearch();
+    view.rerender(<View />);
+
     // A delete of the device's own, or the server's removal: the copy a pick
     // left names it no more.
-    seedDevice(aRemovedRecipe('r-1'));
-
-    renderWithApollo(<MealPlanItemCard item={meal()} />, {
-      cache: pickedCopy(),
-    });
+    act(() => seedDevice(aRemovedRecipe('r-1')));
+    view.rerender(<MealPlanItemCard item={meal()} />);
 
     expect(screen.queryByText('Pizza from search')).toBeNull();
     expect(screen.getByText(t('mealPlanItem.recipeUnavailable'))).toBeTruthy();

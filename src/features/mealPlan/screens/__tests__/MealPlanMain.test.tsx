@@ -1,28 +1,28 @@
 import React, { useEffect } from 'react';
 import { act, screen, userEvent } from '@testing-library/react-native';
 import { addDays } from 'date-fns';
+import type { DocumentNode } from 'graphql';
+import { anAccount } from '#/test-utils/builders/account';
 import {
-  inputOf,
-  recordMock,
-  renderWithApollo,
-  type MockDataFor,
-} from '#/test-utils/apolloMockProvider';
-import type {
-  MealPlanItemRow,
-  MealPlanRow,
-} from '#entities/mealPlan/mealPlanRows.generated';
+  aMealPlan,
+  aPlannedMeal,
+  noMealPlans,
+} from '#/test-utils/builders/mealPlan';
+import { aRecipe } from '#/test-utils/builders/recipe';
 import {
-  landPlans,
-  planRow,
-  recipeDinner,
-} from '#/test-utils/fixtures/mealPlanFixtures';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { Seed } from '#/test-utils/builders/seed';
+import { holdHomes } from '#/test-utils/fixtures/homeRows';
 import { feedEngine } from '#apollo/feed/feedEngine';
 import { kitTestIDs } from '#components/testIDs';
-import { operationLog } from '#/test-utils/operationLog';
+import type { PlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { useStore } from '#store';
 import { t } from '#i18n';
 import { toastService } from '#services/toastService';
 import { toDateKey } from '#utils/dateUtils';
+import { isRecord } from '#utils/isRecord';
 import { MealType, MembershipRole } from '#graphql/generated/schemaTypes';
 import {
   CreateMealPlanItemDocument,
@@ -44,9 +44,6 @@ import { MarkCookedModal } from '#features/recipes/ui/MarkCookedModal';
 import { MarkRecipeAsCookedDocument } from '#features/recipes/graphql/recipe.generated';
 import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
 import { MealPlanMain } from '../MealPlanMain';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { holdListsInReplica } from '#/test-utils/fixtures/shoppingListFixtures';
-import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 
 jest.mock('#hooks/navigation/useAppNavigation');
 // The reviewed cook is a capability; every other flag reads as the build has it.
@@ -93,80 +90,87 @@ function TabBar() {
 }
 const mealAction = () => shell.addMenu?.find(action => action.key === 'meal');
 
-let log = operationLog();
-
 const WEEK = {
   startDate: toDateKey(addDays(TODAY, -2)),
   endDate: toDateKey(addDays(TODAY, 4)),
 };
 
-/** Who holds the plan: the person's own, or a household's they only view. */
-type Holder = 'own' | 'viewer';
-const holderOf = (holder: Holder): Pick<MealPlanRow, 'user' | 'homeId'> =>
-  holder === 'own'
-    ? { user: { __typename: 'User', id: ME }, homeId: null }
-    : { user: { __typename: 'User', id: 'user-2' }, homeId: 'h1' };
-
-const planOf = (holder: Holder): MealPlanRow =>
-  planRow({ id: 'plan-1', name: 'This week', ...WEEK, ...holderOf(holder) });
-
-const LASAGNA = recipeDinner({
+/** Lasagna for dinner today, for three. */
+const LASAGNA = aPlannedMeal({
   id: 'mpi-1',
-  mealPlanId: 'plan-1',
   date: toDateKey(TODAY),
-  mealType: MealType.Dinner,
+  mealType: 'DINNER',
   servings: 3,
-  recipe: { __typename: 'Recipe', version: 1, id: 'recipe-1' },
+  recipe: { id: 'recipe-1' },
+  customMealName: null,
 });
 
+/** Who holds the plan: the person's own, or a household's they only view. */
+type Holder = 'own' | 'viewer';
+const planOf = (
+  holder: Holder,
+  meals: readonly PlannedMeal[] = [LASAGNA],
+): Seed =>
+  aMealPlan({
+    id: 'plan-1',
+    name: 'This week',
+    ...WEEK,
+    ...(holder === 'viewer' ? { ownerId: 'user-2', homeId: 'h1' } : {}),
+    meals,
+  });
+
+/** The person a guest in `h1`, where a plan someone else holds is only read. */
+const guestInHome: Seed = {
+  land() {
+    holdHomes([{ id: 'h1', name: 'Home', role: MembershipRole.Guest }], ME);
+  },
+};
+
 interface Visit {
-  /** The plans the device holds; none means no plan yet, unread none read yet. */
-  plans?: MealPlanRow[] | 'unread';
-  meals?: MealPlanItemRow[];
-  answers?: ReturnType<typeof recordMock>[];
+  /** The plans the device holds, or none read yet. */
+  plans?: Seed | 'unread';
+  /** What else the device holds. */
+  seed?: readonly Seed[];
 }
 
-async function openPlans({
-  plans = [planOf('own')],
-  meals = [LASAGNA],
-  answers = [],
-}: Visit = {}) {
-  if (plans !== 'unread') landPlans(plans, meals);
-  landRecipes([recipeRow({ id: 'recipe-1', name: 'Lasagna', servings: 4 })]);
-  renderWithApollo(
+async function openPlans(
+  server = new EdgeServer(),
+  { plans = planOf('own'), seed = [] }: Visit = {},
+) {
+  renderOnDevice(
     <TabBarActionsProvider>
       <TabBar />
       <MealPlanMain />
     </TabBarActionsProvider>,
     {
-      links: [log.link],
-      operationMocks: answers.map(answer => answer.mock),
+      seed: [
+        anAccount({ id: ME }),
+        aRecipe({ id: 'recipe-1', name: 'Lasagna', servings: 4 }),
+        ...(plans === 'unread' ? [] : [plans]),
+        ...seed,
+      ],
+      link: server.link,
     },
   );
   await act(async () => undefined);
+  return server;
 }
 
-holdListsInReplica();
+/** The inputs of every request for `document` the server received, oldest first. */
+const inputsSent = (server: EdgeServer, document: DocumentNode) =>
+  server
+    .requestsFor(document)
+    .map(({ input }) => (isRecord(input) ? input : {}));
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockTrackingFoundation = false;
-  log = operationLog();
   shell.addMenu = undefined;
   useStore.setState({
-    user: {
-      id: ME,
-      email: 'cook@example.com',
-      emailVerified: true,
-      onBoarded: true,
-    },
-    selectedHomeId: 'h1',
     selectedMealPlanId: null,
     isOnline: true,
     apiReachable: true,
   });
-  // A plan someone else holds in the home is read by a guest there.
-  holdHomes([{ id: 'h1', name: 'Home', role: MembershipRole.Guest }], ME);
   mockNav.navigation.getState.mockReturnValue({
     type: 'tab',
     index: 0,
@@ -186,7 +190,7 @@ describe('the meal plan tab', () => {
   });
 
   it('points at starting a plan when there is none', async () => {
-    await openPlans({ plans: [] });
+    await openPlans(new EdgeServer(), { plans: noMealPlans });
 
     expect(screen.getByText(t('mealPlanEmpty.title'))).toBeTruthy();
     expect(mealAction()?.disabledReason).toBe(t('mealPlan.addNeedsPlan'));
@@ -196,7 +200,7 @@ describe('the meal plan tab', () => {
   it('says the plans are not on the device offline, and asks the feed again on a retry', async () => {
     useStore.setState({ apiReachable: false });
     const catchUp = jest.spyOn(feedEngine, 'catchUp');
-    await openPlans({ plans: 'unread' });
+    await openPlans(new EdgeServer(), { plans: 'unread' });
 
     expect(screen.getByTestId(kitTestIDs.stateOffline)).toBeTruthy();
     expect(mealAction()?.disabledReason).toBe(t('mealPlan.needsThePlan'));
@@ -205,13 +209,11 @@ describe('the meal plan tab', () => {
     expect(catchUp).toHaveBeenCalled();
   });
 
-  // The figures are the server's: offline they say so, never zeros.
-  it('shows the meals offline, and says the nutrition shows once online', async () => {
+  it('shows the meals offline, from the rows the device holds', async () => {
     useStore.setState({ apiReachable: false });
     await openPlans();
 
     expect(screen.getByText('Lasagna')).toBeTruthy();
-    expect(screen.getByText(t('mealPlanMain.nutritionNotHeld'))).toBeTruthy();
   });
 
   it('opens a month from the calendar toggle', async () => {
@@ -240,13 +242,16 @@ describe('its + action', () => {
   });
 
   it('tells a viewer they cannot add', async () => {
-    await openPlans({ plans: [planOf('viewer')] });
+    await openPlans(new EdgeServer(), {
+      plans: planOf('viewer'),
+      seed: [guestInHome],
+    });
 
     expect(mealAction()?.disabledReason).toBe(t('mealPlan.noAddPermission'));
   });
 
   it('waits while the plan it would add to is loading', async () => {
-    await openPlans({ plans: 'unread' });
+    await openPlans(new EdgeServer(), { plans: 'unread' });
 
     expect(mealAction()?.pending).toBe(true);
   });
@@ -254,19 +259,11 @@ describe('its + action', () => {
 
 describe('a meal', () => {
   it('is added on the day on screen, and the sheet closes', async () => {
-    const created = recordMock(CreateMealPlanItemDocument, {
-      dataFor: (variables): MockDataFor<typeof CreateMealPlanItemDocument> => ({
-        createMealPlanItem: {
-          __typename: 'CreateMealPlanItemPayload',
-          mealPlanItem: {
-            id: String(inputOf(variables).id),
-            date: String(inputOf(variables).date),
-          },
-          mealPlan: { id: 'plan-1', ...WEEK },
-        },
+    const server = await openPlans(
+      new EdgeServer().answers(CreateMealPlanItemDocument, {
+        createMealPlanItem: null,
       }),
-    });
-    await openPlans({ answers: [created] });
+    );
     act(() => {
       mealAction()?.onPress();
     });
@@ -274,32 +271,33 @@ describe('a meal', () => {
     await act(async () => {
       await screen
         .UNSAFE_getByType(AddMealSheet)
-        .props.onAddRecipe('recipe-1', MealType.Lunch);
+        .props.onAddRecipe('recipe-1', 'LUNCH');
     });
 
-    expect(inputOf(created.fired[0] ?? {})).toMatchObject({
-      mealPlanId: 'plan-1',
-      meal: { recipeId: 'recipe-1' },
-      mealType: MealType.Lunch,
-      date: toDateKey(TODAY),
-    });
+    expect(inputsSent(server, CreateMealPlanItemDocument)).toEqual([
+      expect.objectContaining({
+        mealPlanId: 'plan-1',
+        meal: { recipeId: 'recipe-1' },
+        mealType: 'LUNCH',
+        date: toDateKey(TODAY),
+      }),
+    ]);
     expect(screen.UNSAFE_getByType(AddMealSheet).props.visible).toBe(false);
   });
 
   it('keeps a custom meal its name', async () => {
-    const created = recordMock(CreateMealPlanItemDocument, { held: true });
-    await openPlans({ answers: [created] });
+    const server = await openPlans();
 
     act(() => {
       void screen
         .UNSAFE_getByType(AddMealSheet)
-        .props.onAddCustomMeal('Leftovers', MealType.Lunch);
+        .props.onAddCustomMeal('Leftovers', 'LUNCH');
     });
-    await log.requested(CreateMealPlanItemDocument);
+    await server.requested(CreateMealPlanItemDocument);
 
-    expect(inputOf(created.fired[0] ?? {})).toMatchObject({
-      meal: { customMealName: 'Leftovers' },
-    });
+    expect(inputsSent(server, CreateMealPlanItemDocument)).toEqual([
+      expect.objectContaining({ meal: { customMealName: 'Leftovers' } }),
+    ]);
   });
 
   it("that has a recipe asks how it was cooked, from the meal's servings", async () => {
@@ -315,8 +313,7 @@ describe('a meal', () => {
   });
 
   it('is marked cooked as the cook sheet says, deducting from the pantry', async () => {
-    const updated = recordMock(UpdateMealPlanItemDocument, { held: true });
-    await openPlans({ answers: [updated] });
+    const server = await openPlans();
     await userEvent
       .setup()
       .press(screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')));
@@ -327,63 +324,70 @@ describe('a meal', () => {
         deductFromPantry: true,
       });
     });
-    await log.requested(UpdateMealPlanItemDocument);
+    await server.requested(UpdateMealPlanItemDocument);
 
-    expect(inputOf(updated.fired[0] ?? {})).toMatchObject({
-      id: 'mpi-1',
-      isCompleted: true,
-      deductFromPantry: true,
-      servings: 3,
-    });
+    expect(inputsSent(server, UpdateMealPlanItemDocument)).toEqual([
+      expect.objectContaining({
+        id: 'mpi-1',
+        isCompleted: true,
+        deductFromPantry: true,
+        servings: 3,
+      }),
+    ]);
   });
 
   // Unchecked since a cook completed it: checking it again cooks nothing more.
   it('a cook already completed is checked again with nothing cooked or deducted', async () => {
-    const updated = recordMock(UpdateMealPlanItemDocument, { held: true });
-    await openPlans({
-      meals: [{ ...LASAGNA, cookingLogId: 'cook-earlier' }],
-      answers: [updated],
+    const server = await openPlans(new EdgeServer(), {
+      plans: planOf('own', [{ ...LASAGNA, cookingLogId: 'cook-earlier' }]),
     });
 
     await userEvent
       .setup()
       .press(screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')));
-    await log.requested(UpdateMealPlanItemDocument);
+    await server.requested(UpdateMealPlanItemDocument);
 
     expect(screen.UNSAFE_getByType(MarkCookedModal).props.visible).toBe(false);
-    expect(inputOf(updated.fired[0] ?? {})).toEqual({
-      id: 'mpi-1',
-      version: 1,
-      isCompleted: true,
-      completedAt: expect.any(String),
-    });
+    expect(inputsSent(server, UpdateMealPlanItemDocument)).toEqual([
+      {
+        id: 'mpi-1',
+        version: 1,
+        isCompleted: true,
+        completedAt: expect.any(String),
+      },
+    ]);
   });
 
   // COOK-02: the cook and the meal's completion are one write, so a lost
   // answer or another member's completion cannot deduct the meal twice.
   it('with the reviewed cook, completes the meal in the cook itself', async () => {
     mockTrackingFoundation = true;
-    const cooked = recordMock(MarkRecipeAsCookedDocument, {
-      held: true,
-      data: {
+    const server = await openPlans(
+      new EdgeServer().answers(MarkRecipeAsCookedDocument, {
         markRecipeAsCooked: {
           __typename: 'MarkRecipeAsCookedPayload',
           converged: false,
           skippedIngredients: [],
           mealPlanItem: {
-            ...LASAGNA,
             __typename: 'MealPlanItem',
+            id: 'mpi-1',
             version: 2,
+            mealPlanId: 'plan-1',
+            date: toDateKey(TODAY),
+            mealType: MealType.Dinner,
+            servings: 3,
+            recipe: { id: 'recipe-1', version: 1 },
+            customMealName: null,
+            notes: null,
+            calories: null,
             isCompleted: true,
             completedAt: '2026-03-10T18:00:00.000Z',
             cookingLogId: 'cook-1',
             usedPantryItems: [],
           },
         },
-      },
-    });
-    const updated = recordMock(UpdateMealPlanItemDocument, { held: true });
-    await openPlans({ answers: [cooked, updated] });
+      }),
+    );
     await userEvent
       .setup()
       .press(screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')));
@@ -398,21 +402,19 @@ describe('a meal', () => {
         useGranularDeduction: false,
       });
     });
-    await log.requested(MarkRecipeAsCookedDocument);
+    await server.answered(MarkRecipeAsCookedDocument);
     await act(async () => undefined);
 
-    expect(inputOf(cooked.fired[0] ?? {})).toMatchObject({
-      recipeId: 'recipe-1',
-      servings: 4,
-      deductFromPantry: true,
-      mealPlanItemId: 'mpi-1',
-      mealPlanItemVersion: 1,
-    });
-    expect(updated.fired).toEqual([]);
-
-    cooked.release();
-    await log.landed(MarkRecipeAsCookedDocument);
-    await act(async () => undefined);
+    expect(inputsSent(server, MarkRecipeAsCookedDocument)).toEqual([
+      expect.objectContaining({
+        recipeId: 'recipe-1',
+        servings: 4,
+        deductFromPantry: true,
+        mealPlanItemId: 'mpi-1',
+        mealPlanItemVersion: 1,
+      }),
+    ]);
+    expect(server.requestsFor(UpdateMealPlanItemDocument)).toEqual([]);
     expect(
       screen.getByTestId(mealPlanTestIDs.itemCompleteToggle('mpi-1')).props
         .accessibilityLabel,
@@ -433,15 +435,11 @@ describe('a plan', () => {
   });
 
   it('closes the template sheet once saved as a template', async () => {
-    const created = recordMock(CreateMealTemplateDocument, {
-      dataFor: (variables): MockDataFor<typeof CreateMealTemplateDocument> => ({
-        createMealTemplate: {
-          __typename: 'CreateMealTemplatePayload',
-          mealTemplate: { id: String(inputOf(variables).id) },
-        },
+    await openPlans(
+      new EdgeServer().answers(CreateMealTemplateDocument, {
+        createMealTemplate: null,
       }),
-    });
-    await openPlans({ answers: [created] });
+    );
     act(() => {
       screen.UNSAFE_getByType(MealPlanSettingsSheet).props.onSaveAsTemplate();
     });
@@ -462,16 +460,15 @@ describe('a plan', () => {
   });
 
   it('says so once deleted, and leaves it unselected', async () => {
-    const deleted = recordMock(DeleteMealPlanDocument, {
-      data: {
+    await openPlans(
+      new EdgeServer().answers(DeleteMealPlanDocument, {
         deleteMealPlan: {
           __typename: 'DeleteMealPlanPayload',
           converged: false,
           mealPlan: { id: 'plan-1' },
         },
-      },
-    });
-    await openPlans({ answers: [deleted] });
+      }),
+    );
     act(() => {
       useStore.setState({ selectedMealPlanId: 'plan-1' });
     });

@@ -1,6 +1,24 @@
 'use no memo';
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { theSaves, type SaveSeed } from '#/test-utils/builders/recipe';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import { drainTimers } from '#/test-utils/drainTimers';
+import { t } from '#i18n';
+import { toastService } from '#services/toastService';
+import { useStore } from '#store';
+import { Diet, ExternalSource } from '#graphql/generated/schemaTypes';
+import { OpenCatalogRecipeDocument } from '#features/recipes/graphql/recipe.generated';
+import {
+  SearchRecipesDocument,
+  type SearchRecipesQuery,
+} from '#features/recipes/hooks/useRecipeSearch.generated';
+import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
+import { kitTestIDs } from '#components/testIDs';
+import { useOpenedCatalogRecipesStore } from '#features/recipes/store/openedCatalogRecipes';
 import { AddMealSheet } from '../AddMealSheet';
 import { RecipePreviewSheet } from '../RecipePreviewSheet';
 
@@ -11,18 +29,6 @@ jest.mock('#components/atoms/Icon', () => ({
 jest.mock('#components/atoms/CachedImage', () => ({
   CachedImage: () => null,
 }));
-
-// The preview is the recipes feature's, with its own tests; here it only names
-// what it was opened on.
-jest.mock('#features/recipes/ui/RecipePreview', () => {
-  const { Text } = require('react-native');
-  return {
-    RecipePreview: ({ target }: { target: object }) => (
-      <Text>{`preview of ${JSON.stringify(target)}`}</Text>
-    ),
-  };
-});
-
 jest.mock('#components/molecules/SearchBar', () => {
   const R = require('react');
   const { TextInput } = require('react-native');
@@ -68,65 +74,17 @@ jest.mock('#components/molecules/SearchBar', () => {
   };
 });
 
-const PASTA = savedRow({
-  id: 'sr-1',
+/** Two saves the device holds, the newest first. */
+const PASTA: SaveSeed = {
   recipeId: 'r1',
-  createdAt: '2026-11-02T10:00:00.000Z',
-  recipe: {
-    __typename: 'Recipe',
-    version: 1,
-    id: 'r1',
-    name: 'Pasta Carbonara',
-    description: null,
-    imageUrl: null,
-    servings: 4,
-    prepTimeMinutes: null,
-    cookTimeMinutes: null,
-    totalTimeMinutes: 30,
-  },
-});
-const SALAD = savedRow({
-  id: 'sr-2',
+  savedAt: '2026-11-02T10:00:00.000Z',
+  card: { name: 'Pasta Carbonara', servings: 4, totalTimeMinutes: 30 },
+};
+const SALAD: SaveSeed = {
   recipeId: 'r2',
-  createdAt: '2026-11-01T10:00:00.000Z',
-  recipe: {
-    __typename: 'Recipe',
-    version: 1,
-    id: 'r2',
-    name: 'Chicken Salad',
-    description: null,
-    imageUrl: null,
-    servings: 2,
-    prepTimeMinutes: null,
-    cookTimeMinutes: null,
-    totalTimeMinutes: 15,
-  },
-});
-
-import {
-  createApolloTestWrapper,
-  recordMock,
-  type MockDataFor,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { landSaves, savedRow } from '#/test-utils/fixtures/recipeFixtures';
-import {
-  dropReplicaForSeeds,
-  openReplicaForSeeds,
-} from '#/test-utils/listRowSeed';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { t } from '#i18n';
-import { useStore } from '#store';
-import { Diet, ExternalSource, MealType } from '#graphql/generated/schemaTypes';
-import { OpenCatalogRecipeDocument } from '#features/recipes/graphql/recipe.generated';
-import { SearchRecipesDocument } from '#features/recipes/hooks/useRecipeSearch.generated';
-import type { SearchRecipesQuery } from '#features/recipes/hooks/useRecipeSearch.generated';
-import { mealPlanTestIDs } from '#features/mealPlan/testIDs';
-import { kitTestIDs } from '#components/testIDs';
-import {
-  recordOpenedCatalogRecipe,
-  useOpenedCatalogRecipesStore,
-} from '#features/recipes/store/openedCatalogRecipes';
+  savedAt: '2026-11-01T10:00:00.000Z',
+  card: { name: 'Chicken Salad', servings: 2, totalTimeMinutes: 15 },
+};
 
 type FoundNode = SearchRecipesQuery['searchRecipes']['edges'][number]['node'];
 type FoundRecipe = Omit<
@@ -135,39 +93,19 @@ type FoundRecipe = Omit<
 >;
 type FoundHit = Extract<FoundNode, { __typename: 'CatalogRecipeHit' }>;
 
-/** A search answer's node: a recipe is listed as its row, which names no type. */
-type SearchNode = NonNullable<
-  NonNullable<
-    NonNullable<
-      MockDataFor<typeof SearchRecipesDocument>['searchRecipes']
-    >['edges']
-  >[number]
->['node'];
-
-const searchNode = (node: FoundRecipe | FoundHit): SearchNode =>
+const searchNode = (node: FoundRecipe | FoundHit): FoundNode =>
   '__typename' in node ? node : { __typename: 'Recipe', ...node };
 
-// One member type per response: the mock completion pins a list's union
-// members by path, so a mixed list completes as one type.
-const searchAnswering = (
-  nodes: ReadonlyArray<FoundRecipe> | ReadonlyArray<FoundHit>,
+/** The server answering every catalog search with `found`. */
+const searching = (
+  found: ReadonlyArray<FoundRecipe> | ReadonlyArray<FoundHit> = [],
 ) =>
-  recordMock(SearchRecipesDocument, {
-    data: {
-      searchRecipes: {
-        edges: nodes.map(node => ({ node: searchNode(node) })),
-        catalogAvailable: true,
-      },
+  new EdgeServer().answers(SearchRecipesDocument, {
+    searchRecipes: {
+      edges: found.map(node => ({ node: searchNode(node) })),
+      catalogAvailable: true,
     },
   });
-
-function renderWithApollo(
-  ui: React.ReactElement,
-  operationMocks: MockedResponse[] = [searchAnswering([]).mock],
-) {
-  const Wrapper = createApolloTestWrapper({ operationMocks });
-  return render(<Wrapper>{ui}</Wrapper>);
-}
 
 const defaultProps = {
   visible: true,
@@ -175,6 +113,16 @@ const defaultProps = {
   onAddRecipe: jest.fn(),
   onAddCustomMeal: jest.fn(),
 };
+
+/** The sheet over the saves given, its requests sent to `server`. */
+function openSheet(
+  ui: React.ReactElement = <AddMealSheet {...defaultProps} />,
+  server: EdgeServer = searching(),
+  saves: readonly SaveSeed[] = [PASTA, SALAD],
+) {
+  renderOnDevice(ui, { seed: [theSaves(...saves)], link: server.link });
+  return server;
+}
 
 const searchField = () =>
   screen.getByPlaceholderText('Search recipes or add a custom meal...');
@@ -186,12 +134,9 @@ const typeAndSearch = (text: string) => {
 
 beforeEach(() => {
   jest.useFakeTimers();
-  openReplicaForSeeds();
-  landSaves([PASTA, SALAD]);
 });
 
 afterEach(() => {
-  dropReplicaForSeeds();
   jest.useRealTimers();
 });
 
@@ -200,18 +145,14 @@ describe('AddMealSheet', () => {
     jest.clearAllMocks();
   });
 
-  it('renders the header title', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
-    expect(screen.getByText('Add a meal')).toBeTruthy();
-  });
-
   it('stops the search at the longest query the API takes', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
+    openSheet();
     expect(screen.getByTestId('search-bar').props.maxLength).toBe(200);
   });
 
-  it('renders all meal type chips', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
+  it('shows its title and every meal type', () => {
+    openSheet();
+    expect(screen.getByText('Add a meal')).toBeTruthy();
     expect(screen.getByText('Breakfast')).toBeTruthy();
     expect(screen.getByText('Lunch')).toBeTruthy();
     expect(screen.getByText('Dinner')).toBeTruthy();
@@ -220,37 +161,18 @@ describe('AddMealSheet', () => {
     expect(screen.getByText('Dessert')).toBeTruthy();
   });
 
-  it('renders the search input with placeholder', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
-    expect(
-      screen.getByPlaceholderText('Search recipes or add a custom meal...'),
-    ).toBeTruthy();
-  });
-
-  it('renders saved recipes', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
-    expect(screen.getByText('Pasta Carbonara')).toBeTruthy();
-    expect(screen.getByText('Chicken Salad')).toBeTruthy();
-  });
-
-  it('shows recipe metadata (servings and time)', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
-    expect(screen.getByText(/4 servings/)).toBeTruthy();
-  });
-
   it('renders recipe servings and time metadata', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
+    openSheet();
     expect(screen.getByText(/30 min • 4 servings/)).toBeTruthy();
     expect(screen.getByText(/15 min • 2 servings/)).toBeTruthy();
   });
 
   it('leaves an unpublished recipe out of the picker, searching included', () => {
-    landSaves([
+    openSheet(undefined, undefined, [
       PASTA,
       SALAD,
-      savedRow({ id: 'sr-gone', recipeId: 'r-gone', recipe: null }),
+      { recipeId: 'r-gone', card: null },
     ]);
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
 
     fireEvent.changeText(
       screen.getByPlaceholderText('Search recipes or add a custom meal...'),
@@ -262,7 +184,7 @@ describe('AddMealSheet', () => {
   });
 
   it('shows custom meal option when search query has text', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
+    openSheet();
     const searchInput = screen.getByPlaceholderText(
       'Search recipes or add a custom meal...',
     );
@@ -271,7 +193,7 @@ describe('AddMealSheet', () => {
   });
 
   it('keeps "Your Recipes" section header while searching with matches', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
+    openSheet();
     expect(screen.getByText('Your Recipes')).toBeTruthy();
     const searchInput = screen.getByPlaceholderText(
       'Search recipes or add a custom meal...',
@@ -283,7 +205,7 @@ describe('AddMealSheet', () => {
   });
 
   it('drops "Your Recipes" section header when no saved recipe matches', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
+    openSheet();
     expect(screen.getByText('Your Recipes')).toBeTruthy();
     const searchInput = screen.getByPlaceholderText(
       'Search recipes or add a custom meal...',
@@ -293,7 +215,7 @@ describe('AddMealSheet', () => {
   });
 
   it('narrows the saved-recipe rows to search matches', () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
+    openSheet();
     expect(screen.getByText('Pasta Carbonara')).toBeTruthy();
     expect(screen.getByText('Chicken Salad')).toBeTruthy();
 
@@ -309,7 +231,7 @@ describe('AddMealSheet', () => {
   });
 
   it('shows the no-results message once the catalog search settles empty', async () => {
-    renderWithApollo(<AddMealSheet {...defaultProps} />);
+    const server = openSheet();
     fireEvent.changeText(searchField(), 'zzz');
 
     expect(screen.queryByText('Pasta Carbonara')).toBeNull();
@@ -319,6 +241,7 @@ describe('AddMealSheet', () => {
     fireEvent.press(screen.getByText('Search all recipes for "zzz"'));
 
     await drainTimers();
+    expect(server.requestsFor(SearchRecipesDocument)).toHaveLength(1);
     expect(screen.getByText('No recipes match your search')).toBeTruthy();
   });
 
@@ -332,7 +255,7 @@ describe('AddMealSheet', () => {
     });
 
     it('offers no catalog search, and says a wider one needs a connection', () => {
-      renderWithApollo(<AddMealSheet {...defaultProps} />);
+      openSheet();
       fireEvent.changeText(searchField(), 'zzz');
 
       expect(screen.queryByText('Search all recipes for "zzz"')).toBeNull();
@@ -346,7 +269,7 @@ describe('AddMealSheet', () => {
     });
 
     it('keeps the matches it holds, and says the rest needs a connection', () => {
-      renderWithApollo(<AddMealSheet {...defaultProps} />);
+      openSheet();
       fireEvent.changeText(searchField(), 'pasta');
 
       expect(screen.getByText('Pasta Carbonara')).toBeTruthy();
@@ -357,29 +280,27 @@ describe('AddMealSheet', () => {
   });
 
   it('asks the catalog only when Search is pressed, never while typing', async () => {
-    const search = searchAnswering([]);
-    renderWithApollo(<AddMealSheet {...defaultProps} />, [search.mock]);
+    const server = openSheet();
 
     for (const text of ['Lasa', 'Lasag', 'Lasagn', 'Lasagna']) {
       fireEvent.changeText(searchField(), text);
     }
     await drainTimers();
     expect(screen.getByText('Search all recipes for "Lasagna"')).toBeTruthy();
-    expect(search.fired).toEqual([]);
+    expect(server.requestsFor(SearchRecipesDocument)).toEqual([]);
 
     fireEvent(searchField(), 'submitEditing');
 
     await drainTimers();
-    expect(search.fired).toHaveLength(1);
-    expect(search.fired[0]).toEqual(
+    expect(server.requestsFor(SearchRecipesDocument)).toEqual([
       expect.objectContaining({ query: 'Lasagna' }),
-    );
+    ]);
     expect(screen.queryByText('Search all recipes for "Lasagna"')).toBeNull();
   });
 
   describe('a saved recipe', () => {
     it('is planned by its +, and the sheet closes', () => {
-      renderWithApollo(<AddMealSheet {...defaultProps} />);
+      openSheet();
       fireEvent.press(screen.getByLabelText('Quick add Pasta Carbonara'));
 
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
@@ -390,32 +311,31 @@ describe('AddMealSheet', () => {
     });
 
     it('opens its preview on a tap, and plans nothing', () => {
-      renderWithApollo(<AddMealSheet {...defaultProps} />);
+      openSheet();
       fireEvent.press(screen.getByText('Pasta Carbonara'));
 
-      expect(screen.getByText(/preview of .*"recipeId":"r1"/)).toBeTruthy();
+      expect(
+        screen.getByLabelText(
+          t('labels.addNamed', { name: 'Pasta Carbonara' }),
+        ),
+      ).toBeTruthy();
       expect(defaultProps.onAddRecipe).not.toHaveBeenCalled();
       expect(defaultProps.onClose).not.toHaveBeenCalled();
     });
 
     it('is planned from its preview, on the meal picked', () => {
-      renderWithApollo(
-        <AddMealSheet {...defaultProps} initialMealType={MealType.Lunch} />,
-      );
+      openSheet(<AddMealSheet {...defaultProps} initialMealType="LUNCH" />);
       fireEvent.press(screen.getByText('Pasta Carbonara'));
       fireEvent.press(
         screen.getByTestId(mealPlanTestIDs.recipePreviewAddButton),
       );
 
-      expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
-        'r1',
-        MealType.Lunch,
-      );
+      expect(defaultProps.onAddRecipe).toHaveBeenCalledWith('r1', 'LUNCH');
       expect(defaultProps.onClose).toHaveBeenCalled();
     });
 
     it('leaves the search as it was when the preview goes back', () => {
-      renderWithApollo(<AddMealSheet {...defaultProps} />);
+      openSheet();
       fireEvent.changeText(searchField(), 'pasta');
       fireEvent.press(screen.getByText('Pasta Carbonara'));
       fireEvent.press(screen.getByTestId(kitTestIDs.headerBackButton));
@@ -448,33 +368,32 @@ describe('AddMealSheet', () => {
       likes: 3,
     };
 
-    const pickLasagna = async (opened: MockedResponse) => {
-      renderWithApollo(<AddMealSheet {...defaultProps} />, [
-        searchAnswering([lasagna]).mock,
-        opened,
-      ]);
+    /** Its open, answered as the API made it `recipe-42`. */
+    const opening = () =>
+      searching([lasagna]).answers(OpenCatalogRecipeDocument, {
+        upsertExternalRecipe: {
+          __typename: 'UpsertExternalRecipePayload',
+          recipe: { id: 'recipe-42' },
+        },
+      });
+
+    const searchLasagna = async (server: EdgeServer) => {
+      openSheet(undefined, server);
       typeAndSearch('Lasagna');
       await drainTimers();
-      fireEvent.press(screen.getByLabelText('Quick add Lasagna'));
     };
 
     it('is opened through the API by its provider and id, then planned', async () => {
-      const open = recordMock(OpenCatalogRecipeDocument, {
-        data: {
-          upsertExternalRecipe: {
-            __typename: 'UpsertExternalRecipePayload',
-            recipe: { id: 'recipe-42' },
-          },
-        },
-      });
-      await pickLasagna(open.mock);
+      const server = opening();
+      await searchLasagna(server);
+      fireEvent.press(screen.getByLabelText('Quick add Lasagna'));
 
       await drainTimers();
       expect(defaultProps.onAddRecipe).toHaveBeenCalledWith(
         'recipe-42',
         expect.anything(),
       );
-      expect(open.fired).toEqual([
+      expect(server.requestsFor(OpenCatalogRecipeDocument)).toEqual([
         expect.objectContaining({
           input: {
             source: ExternalSource.Spoonacular,
@@ -486,37 +405,19 @@ describe('AddMealSheet', () => {
       ]);
     });
 
-    it('opens its preview on a tap, with nothing opened or planned yet', async () => {
-      const open = recordMock(OpenCatalogRecipeDocument);
-      renderWithApollo(<AddMealSheet {...defaultProps} />, [
-        searchAnswering([lasagna]).mock,
-        open.mock,
-      ]);
-      typeAndSearch('Lasagna');
-      await drainTimers();
+    // The preview opens it to show it; its add plans the id that open
+    // recorded, with no second open.
+    it('opens its preview on a tap, planning nothing until its add, by the id its open recorded', async () => {
+      const server = opening();
+      await searchLasagna(server);
       fireEvent.press(screen.getByText('Lasagna'));
+      await server.answered(OpenCatalogRecipeDocument);
 
-      expect(screen.getByText(/preview of .*"externalId":"42"/)).toBeTruthy();
+      expect(
+        screen.getByLabelText(t('labels.addNamed', { name: 'Lasagna' })),
+      ).toBeTruthy();
       expect(defaultProps.onAddRecipe).not.toHaveBeenCalled();
-      expect(open.fired).toEqual([]);
-    });
 
-    it('is planned from its preview by the id its open recorded, with no second open', async () => {
-      const open = recordMock(OpenCatalogRecipeDocument);
-      renderWithApollo(<AddMealSheet {...defaultProps} />, [
-        searchAnswering([lasagna]).mock,
-        open.mock,
-      ]);
-      typeAndSearch('Lasagna');
-      await drainTimers();
-      fireEvent.press(screen.getByText('Lasagna'));
-      // What the preview's own open leaves behind.
-      act(() => {
-        recordOpenedCatalogRecipe(
-          { provider: ExternalSource.Spoonacular, externalId: '42' },
-          'recipe-42',
-        );
-      });
       fireEvent.press(
         screen.getByTestId(mealPlanTestIDs.recipePreviewAddButton),
       );
@@ -525,17 +426,15 @@ describe('AddMealSheet', () => {
         'recipe-42',
         expect.anything(),
       );
-      expect(open.fired).toEqual([]);
+      expect(server.requestsFor(OpenCatalogRecipeDocument)).toHaveLength(1);
     });
 
     it('stays open with the reason when the API cannot open it', async () => {
-      const { toastService } = jest.requireMock<{
-        toastService: { error: jest.Mock };
-      }>('#services/toastService');
-      const gone = recordMock(OpenCatalogRecipeDocument, {
-        data: { upsertExternalRecipe: { __typename: 'NotFoundError' } },
+      const server = searching([lasagna]).answers(OpenCatalogRecipeDocument, {
+        upsertExternalRecipe: { __typename: 'NotFoundError' },
       });
-      await pickLasagna(gone.mock);
+      await searchLasagna(server);
+      fireEvent.press(screen.getByLabelText('Quick add Lasagna'));
 
       await drainTimers();
       expect(toastService.error).toHaveBeenCalledWith('Recipe not found');
@@ -557,11 +456,7 @@ describe('AddMealSheet', () => {
     });
 
     it('is planned by its id, with no open', async () => {
-      const open = recordMock(OpenCatalogRecipeDocument);
-      renderWithApollo(<AddMealSheet {...defaultProps} />, [
-        searchAnswering([held('r9', 'Beef Stew')]).mock,
-        open.mock,
-      ]);
+      const server = openSheet(undefined, searching([held('r9', 'Beef Stew')]));
       typeAndSearch('Stew');
       await drainTimers();
       fireEvent.press(screen.getByLabelText('Quick add Beef Stew'));
@@ -570,16 +465,14 @@ describe('AddMealSheet', () => {
         'r9',
         expect.anything(),
       );
-      expect(open.fired).toEqual([]);
+      expect(server.requestsFor(OpenCatalogRecipeDocument)).toEqual([]);
     });
 
     it('is listed once when it is also saved', async () => {
-      renderWithApollo(<AddMealSheet {...defaultProps} />, [
-        searchAnswering([
-          held('r1', 'Pasta Carbonara'),
-          held('r10', 'Pasta Bake'),
-        ]).mock,
-      ]);
+      openSheet(
+        undefined,
+        searching([held('r1', 'Pasta Carbonara'), held('r10', 'Pasta Bake')]),
+      );
       typeAndSearch('Pasta');
 
       await drainTimers();
@@ -588,9 +481,7 @@ describe('AddMealSheet', () => {
     });
 
     it('is listed once when it is saved but its name does not hold the search', async () => {
-      renderWithApollo(<AddMealSheet {...defaultProps} />, [
-        searchAnswering([held('r2', 'Chicken Salad')]).mock,
-      ]);
+      openSheet(undefined, searching([held('r2', 'Chicken Salad')]));
       typeAndSearch('chiken');
 
       await drainTimers();
