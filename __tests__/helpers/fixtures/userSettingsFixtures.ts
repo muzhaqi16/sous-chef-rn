@@ -38,6 +38,7 @@ export function writeUserSettings(
     profile,
     notificationPreferences,
     canAccessDevTools,
+    emailVerified,
     defaultHomeId = null,
     held = true,
   }: {
@@ -45,6 +46,7 @@ export function writeUserSettings(
     profile?: ProfileRowSeed | null;
     notificationPreferences?: NotificationPreferencesRowSeed | null;
     canAccessDevTools?: boolean;
+    emailVerified?: boolean;
     defaultHomeId?: string | null;
     held?: boolean;
   } = {},
@@ -61,6 +63,7 @@ export function writeUserSettings(
         ? {}
         : { notificationPreferences }),
       ...(canAccessDevTools === undefined ? {} : { canAccessDevTools }),
+      ...(emailVerified === undefined ? {} : { emailVerified }),
       settings: overrides && {
         __typename: 'UserSettings',
         id: 'settings-1',

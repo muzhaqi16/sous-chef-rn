@@ -137,6 +137,8 @@ export interface AccountSeed {
   defaultHomeId?: string | null;
   /** Whether the person may open the developer tools, on the row and the session's user. */
   canAccessDevTools?: boolean;
+  /** Whether the person's email is verified, on the row and the session's user; verified unless said. */
+  emailVerified?: boolean;
   /** False lands the row but leaves the account's feed unread. */
   held?: boolean;
 }
@@ -263,6 +265,7 @@ export const anAccount = ({
   brandLists = [],
   defaultHomeId = null,
   canAccessDevTools,
+  emailVerified,
   held = true,
 }: AccountSeed = {}): Seed => ({
   land() {
@@ -270,12 +273,23 @@ export const anAccount = ({
     before ??= { user: state.user, mirrored: mirroredFrom(state) };
     if (id) {
       useStore.setState({
-        user: { id, email: null, emailVerified: true, onBoarded: true },
+        user: {
+          id,
+          email: null,
+          emailVerified: emailVerified ?? true,
+          onBoarded: true,
+        },
       });
     }
     const { user } = useStore.getState();
-    if (user && canAccessDevTools !== undefined) {
-      useStore.setState({ user: { ...user, canAccessDevTools } });
+    if (user) {
+      useStore.setState({
+        user: {
+          ...user,
+          ...(canAccessDevTools === undefined ? {} : { canAccessDevTools }),
+          ...(emailVerified === undefined ? {} : { emailVerified }),
+        },
+      });
     }
     const settings = more && {
       preferredUnitSystem: readsIn,
@@ -295,6 +309,7 @@ export const anAccount = ({
               notifications && notificationPreferencesRow(notifications),
           }),
       canAccessDevTools,
+      emailVerified,
       defaultHomeId,
       held,
     });
