@@ -1,18 +1,11 @@
 import { useQuery } from '@apollo/client/react';
-import {
-  GetItemPurchaseHistoryDocument,
-  type GetItemPurchaseHistoryQuery,
-} from '#features/shoppingList/graphql/shoppingList.generated';
+import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
+import { GetItemPurchaseHistoryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
 import { usePagination } from '#hooks/utils/usePagination';
 import { useDataState } from '#hooks/app/useDataState';
 import { errorService } from '#services/errorService';
 
 const PAGE_SIZE = 30;
-
-/** One purchase of an item, as the history list renders it. */
-export type PurchaseItem = NonNullable<
-  GetItemPurchaseHistoryQuery['shoppingListItem']
->['purchasesConnection']['edges'][number]['node'];
 
 /**
  * An item's purchase ledger, fetched on demand: the detail screen carries only
@@ -24,14 +17,15 @@ export function useItemPurchaseHistory(itemId: string) {
     {
       variables: { itemId, first: PAGE_SIZE },
       // NOT `'all'`: a field error in the non-null `purchasesConnection` nulls
-      // `shoppingListItem`, which `'all'` WRITES onto the root field ItemDetail
-      // reads, where it sticks and persists. `'none'` loses only a partial page.
+      // `shoppingListItem`, which `'all'` WRITES onto the root field the
+      // move-to-pantry sheet reads, where it sticks and persists. `'none'` loses
+      // only a partial page.
       errorPolicy: 'none',
     },
   );
 
   const connection = data?.shoppingListItem?.purchasesConnection;
-  const purchases: PurchaseItem[] =
+  const purchases: ItemPurchase[] =
     connection?.edges.map(edge => edge.node) ?? [];
 
   const totalCount = connection?.totalCount ?? purchases.length;

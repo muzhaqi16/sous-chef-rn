@@ -1,3 +1,5 @@
+import type { Money } from '#domain/money';
+
 /** What recording a line's purchase states. */
 export interface PurchaseAmounts {
   readonly purchasedQuantity: number;
@@ -15,3 +17,24 @@ export interface PurchaseAmounts {
 export type BoughtProduct =
   | { readonly itemId: string }
   | { readonly variationId: string };
+
+/** One purchase of a line's item, as its history lists it. */
+export interface ItemPurchase {
+  readonly id: string;
+  /** When it was bought: the receipt's day when a receipt backs it. */
+  readonly purchaseDate: string;
+  readonly quantity: number;
+  readonly unitPrice: Money | null;
+  readonly totalPrice: Money | null;
+  readonly unitSymbol: string;
+  /** Who recorded it; null once their account is gone. */
+  readonly purchasedBy: {
+    readonly id: string;
+    readonly email: string | null;
+    readonly displayName: string | null;
+    readonly profile: {
+      readonly id: string;
+      readonly displayName: string | null;
+    } | null;
+  } | null;
+}

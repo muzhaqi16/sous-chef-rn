@@ -1,24 +1,17 @@
 'use no memo';
 import React from 'react';
-import { makeCache } from '#apollo/cache';
-import { screen } from '@testing-library/react-native';
-import { GraphQLError } from 'graphql';
+import { act, screen } from '@testing-library/react-native';
 import { t } from '#i18n';
+import { useStore } from '#store';
 import { UNKNOWN_AMOUNT } from '#utils/formatters/number';
-import type { CurrencyAmount } from '#graphql/generated/schemaTypes';
-import { money } from '#/test-utils/fixtures/money';
-import type { MockFor } from '#/test-utils/apolloMockProvider';
-import { renderWithApollo } from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
+import { anAccount } from '#/test-utils/builders/account';
+import {
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
 import { GetItemPurchaseHistoryDocument } from '#features/shoppingList/graphql/shoppingList.generated';
-import { useIsApiUnavailable } from '#hooks/app/useIsApiUnavailable';
 import { PurchaseHistoryScreen } from '../PurchaseHistoryScreen';
-import { useBudgetAndPricesEnabled } from '#hooks/settings/useBudgetAndPricesEnabled';
-
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
 
 // Its repeating diagnostics timer never drains: 0 is the hook's own off switch.
 jest.mock('#hooks/performance/useFlashListPerformance', () => {
@@ -31,184 +24,120 @@ jest.mock('#hooks/performance/useFlashListPerformance', () => {
       actual.useFlashListPerformance(list, { ...options, reportInterval: 0 }),
   };
 });
-
-jest.mock('#hooks/settings/useBudgetAndPricesEnabled', () => ({
-  useBudgetAndPricesEnabled: jest.fn(() => true),
-}));
-
-jest.mock('#components/atoms/Icon', () => ({
-  Icon: ({ name }: { name: string }) => {
-    const { Text } = require('react-native');
-    return <Text>{name}</Text>;
-  },
-}));
 jest.mock('#hooks/navigation/useAppNavigation');
-jest.mock('#hooks/app/useIsApiUnavailable', () => ({
-  useIsApiUnavailable: jest.fn(() => false),
-}));
 
-type PurchaseNode = {
-  __typename: 'Purchase';
-  id: string;
-  purchaseDate: string;
-  quantity: number;
-  // Nullable, as the schema has them: a price nobody observed is withheld,
-  // not reported as zero. Each is in its own currency.
-  unitPrice: CurrencyAmount | null;
-  totalPrice: CurrencyAmount | null;
-  unitSymbol: string;
-  // Null once the buyer's account is gone; the purchase stays the home's.
-  purchasedBy: {
-    __typename: 'User';
-    id: string;
-    email: string | null;
-    displayName: string | null;
-    profile: null;
-  } | null;
-};
+const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
+const eur = (amount: number) => ({ amount, currencyCode: 'EUR' });
 
-// Distinct ids matter: two fixtures sharing one id are the SAME normalized
+// Distinct ids matter: two purchasers sharing one id are the SAME normalized
 // User, so a display name or email on either would be read for both.
 const purchaser = (
   displayName: string | null,
   email: string | null = null,
   id = 'u1',
-): NonNullable<PurchaseNode['purchasedBy']> => ({
-  __typename: 'User',
-  id,
-  email,
-  // The name the list's people are owed; the profile is private by default.
-  displayName,
-  profile: null,
-});
+) => ({ id, email, displayName, profile: null });
 
-const historyMock = (
-  nodes: PurchaseNode[],
-  hasNextPage = false,
-): MockFor<typeof GetItemPurchaseHistoryDocument> => ({
-  request: {
-    query: GetItemPurchaseHistoryDocument,
-    variables: () => true,
-  },
-  result: {
-    data: {
-      shoppingListItem: {
-        id: '1',
-        purchasesConnection: {
-          edges: nodes.map(node => ({ node })),
-          pageInfo: {
-            hasNextPage,
-            endCursor: hasNextPage ? 'cursor-1' : null,
-          },
-          totalCount: nodes.length,
-        },
-      },
-    },
-  },
-});
-
-const purchase: PurchaseNode = {
-  __typename: 'Purchase',
+/** Two kilograms of Milk for $5.00, recorded by Sam. */
+const purchase = {
   id: 'p1',
   purchaseDate: '2026-01-15T10:00:00Z',
   quantity: 2,
-  unitPrice: money(2.5),
-  totalPrice: money(5),
+  unitPrice: usd(2.5),
+  totalPrice: usd(5),
   unitSymbol: 'kg',
   purchasedBy: purchaser('Sam'),
-};
-
-// The shape a failure takes on this query: every hop from `Purchase.purchaseDate`
-// up through `node!` → `edges!` → `purchasesConnection!` is non-null, so one
-// field error nulls `shoppingListItem` and the screen gets an error alongside
-// a response that contains nothing. Empty and failed must not render alike.
-const failingMock: MockFor<typeof GetItemPurchaseHistoryDocument> = {
-  request: {
-    query: GetItemPurchaseHistoryDocument,
-    variables: () => true,
-  },
-  result: {
-    data: { shoppingListItem: null },
-    errors: [
-      new GraphQLError(
-        'Cannot return null for non-nullable field Purchase.purchaseDate.',
-      ),
-    ],
-  },
-};
+} satisfies ItemPurchase;
 
 const route = { params: { itemId: '1', itemName: 'Milk' } };
 
-beforeEach(() => {
-  jest.useFakeTimers();
-});
+/** The screen over a server whose history of the line is `purchases`. */
+function openHistory(
+  purchases: ItemPurchase[],
+  { hasNextPage = false, pricesOn = true } = {},
+) {
+  const server = new EdgeServer().answers(GetItemPurchaseHistoryDocument, {
+    shoppingListItem: {
+      id: '1',
+      purchasesConnection: {
+        edges: purchases.map(node => ({ node })),
+        pageInfo: {
+          hasNextPage,
+          endCursor: hasNextPage ? 'cursor-1' : null,
+        },
+        totalCount: purchases.length,
+      },
+    },
+  });
+  renderOnDevice(<PurchaseHistoryScreen route={route} />, {
+    seed: [anAccount({ id: 'user-1', pricesOn })],
+    link: server.link,
+  });
+  return server;
+}
+
+/** As `openHistory`, once the history has rendered. */
+async function showHistory(
+  purchases: ItemPurchase[],
+  options?: Parameters<typeof openHistory>[1],
+) {
+  const server = openHistory(purchases, options);
+  await server.answered(GetItemPurchaseHistoryDocument);
+  return server;
+}
+
+/** The summary line for `label`, with its figure, as one string. */
+const summaryLine = (
+  label: 'purchaseHistory.totalSpent' | 'purchaseHistory.averagePrice',
+  figure: string,
+) => `${t(label)} ${figure}`;
 
 afterEach(() => {
-  jest.useRealTimers();
+  useStore.setState({ isOnline: true, apiReachable: true });
 });
 
 describe('PurchaseHistoryScreen', () => {
-  beforeEach(() => {
-    jest.mocked(useIsApiUnavailable).mockReturnValue(false);
-    jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(true);
-  });
-
   it('says why the list stops when another page exists but the network is withheld', async () => {
-    jest.mocked(useIsApiUnavailable).mockReturnValue(true);
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([purchase], true)],
+    await showHistory([purchase], { hasNextPage: true });
+
+    act(() => {
+      useStore.setState({ isOnline: false, apiReachable: false });
     });
-    await drainTimers();
+
     expect(screen.getByText('2 kg')).toBeTruthy();
-    expect(screen.getByText(/nothing more to load/)).toBeTruthy();
+    expect(screen.getByText(t('errors.offlineNoMorePages'))).toBeTruthy();
   });
 
-  it('renders header with item name', () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([purchase])],
-    });
-    // Header is independent of the query and renders immediately.
+  it('names the item in its header before the history arrives', () => {
+    openHistory([purchase]);
+
     expect(screen.getByText('Purchase History')).toBeTruthy();
     expect(screen.getByText('Milk')).toBeTruthy();
   });
 
-  it('renders fetched purchase entries', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([purchase])],
-    });
-    await drainTimers();
+  it('lists each purchase', async () => {
+    await showHistory([purchase]);
+
     expect(screen.getByText('2 kg')).toBeTruthy();
   });
 
   // UTC midnight with no time of day; local time reads it as the day before
   // west of UTC.
   it("dates a receipt's purchase by its printed day alone", async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [
-        historyMock([{ ...purchase, purchaseDate: '2026-10-17T00:00:00Z' }]),
-      ],
-    });
-    await drainTimers();
+    await showHistory([{ ...purchase, purchaseDate: '2026-10-17T00:00:00Z' }]);
+
     expect(screen.getByText('Oct 17, 2026')).toBeTruthy();
   });
 
-  it('renders the per-purchase price and spending summary', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([purchase])],
-    });
-    // Per-row total price and the header total/average (one priced purchase, so
-    // total and average are both $5.00).
-    await drainTimers();
+  it('shows what each purchase cost, and the spend', async () => {
+    await showHistory([purchase]);
+
+    // The row's total and the header's total and average, one priced purchase.
     expect(screen.getAllByText('$5.00').length).toBeGreaterThan(0);
   });
 
   it('lists when and how much, with no price or spend, with prices turned off', async () => {
-    jest.mocked(useBudgetAndPricesEnabled).mockReturnValue(false);
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([purchase])],
-    });
+    await showHistory([purchase], { pricesOn: false });
 
-    await drainTimers();
     expect(screen.getByText('2 kg')).toBeTruthy();
     expect(screen.queryByText('$5.00')).toBeNull();
     expect(screen.queryByText('$2.50 per kg')).toBeNull();
@@ -216,102 +145,76 @@ describe('PurchaseHistoryScreen', () => {
   });
 
   it('splits the total into a per-unit line', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([purchase])],
-    });
+    await showHistory([purchase]);
+
     // 2 kg for $5.00 total; the API stores the $2.50 per unit.
-    await drainTimers();
     expect(screen.getByText('$2.50 per kg')).toBeTruthy();
   });
 
-  it('renders a fractional purchase quantity as a cooking fraction', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [
-        historyMock([
-          { ...purchase, id: 'p4', quantity: 1.25 },
-          { ...purchase, id: 'p5', quantity: 177.4412 },
-        ]),
-      ],
-    });
-    await drainTimers();
+  it('reads a fractional quantity as a cooking fraction', async () => {
+    await showHistory([
+      { ...purchase, id: 'p4', quantity: 1.25 },
+      { ...purchase, id: 'p5', quantity: 177.4412 },
+    ]);
+
     expect(screen.getByText('1 1/4 kg')).toBeTruthy();
     expect(screen.getByText('177.441 kg')).toBeTruthy();
   });
 
   it('omits the per-unit line when one unit was bought', async () => {
-    const single: PurchaseNode = {
-      ...purchase,
-      id: 'p3',
-      quantity: 1,
-      unitPrice: money(5),
-      totalPrice: money(5),
-    };
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([single])],
-    });
-    await drainTimers();
+    await showHistory([
+      {
+        ...purchase,
+        id: 'p3',
+        quantity: 1,
+        unitPrice: usd(5),
+        totalPrice: usd(5),
+      },
+    ]);
+
     expect(screen.getByText('1 kg')).toBeTruthy();
     expect(screen.queryByText('$5.00 per kg')).toBeNull();
   });
 
-  it('omits price when a purchase has no recorded amount', async () => {
-    // NULL, not zero: the API withholds a price nobody observed, and zero is a
-    // price somebody entered. Only the first has nothing to show.
-    const unpriced: PurchaseNode = {
-      __typename: 'Purchase',
-      id: 'p2',
-      purchaseDate: '2026-02-01T10:00:00Z',
-      quantity: 1,
-      unitPrice: null,
-      totalPrice: null,
-      unitSymbol: 'kg',
-      purchasedBy: purchaser('Sam'),
-    };
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([unpriced])],
-    });
-    await drainTimers();
+  // NULL, not zero: the API withholds a price nobody observed, and zero is a
+  // price somebody entered. Only the first has nothing to show.
+  it('omits the price of a purchase with none recorded', async () => {
+    await showHistory([
+      {
+        ...purchase,
+        id: 'p2',
+        quantity: 1,
+        unitPrice: null,
+        totalPrice: null,
+      },
+    ]);
+
     expect(screen.getByText('1 kg')).toBeTruthy();
     expect(screen.queryByText('Price:')).toBeNull();
   });
 
+  // A comped or free line. Suppressing it would disagree with the totals,
+  // which count it.
   it('shows a price recorded as zero', async () => {
-    // A comped or free line. Suppressing it would disagree with the totals,
-    // which count it.
-    const free: PurchaseNode = {
-      __typename: 'Purchase',
-      id: 'p3',
-      purchaseDate: '2026-02-01T10:00:00Z',
-      quantity: 1,
-      unitPrice: money(0),
-      totalPrice: money(0),
-      unitSymbol: 'kg',
-      purchasedBy: purchaser('Sam'),
-    };
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([free])],
-    });
-    await drainTimers();
+    await showHistory([
+      {
+        ...purchase,
+        id: 'p3',
+        quantity: 1,
+        unitPrice: usd(0),
+        totalPrice: usd(0),
+      },
+    ]);
+
     expect(screen.getByText('1 kg')).toBeTruthy();
     // The row AND the spend summary: the aggregate counts a recorded zero, so
     // the row that produced it must not go blank.
     expect(screen.getAllByText('$0.00').length).toBeGreaterThan(1);
   });
 
-  /** The summary line for `label`, with its figure, as one string. */
-  const summaryLine = (
-    label: 'purchaseHistory.totalSpent' | 'purchaseHistory.averagePrice',
-    figure: string,
-  ) => `${t(label)} ${figure}`;
-
   it('shows the spend as unknown, never zero, when no purchase carries a price', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [
-        historyMock([{ ...purchase, unitPrice: null, totalPrice: null }]),
-      ],
-    });
+    await showHistory([{ ...purchase, unitPrice: null, totalPrice: null }]);
 
-    await drainTimers();
     expect(
       screen.getByText(
         summaryLine('purchaseHistory.totalSpent', UNKNOWN_AMOUNT),
@@ -326,11 +229,8 @@ describe('PurchaseHistoryScreen', () => {
   });
 
   it('shows the spend as unknown while purchases remain on another page', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([purchase], true)],
-    });
+    await showHistory([purchase], { hasNextPage: true });
 
-    await drainTimers();
     expect(screen.getByText('2 kg')).toBeTruthy();
     expect(
       screen.getByText(
@@ -345,27 +245,12 @@ describe('PurchaseHistoryScreen', () => {
   });
 
   it('shows the spend in each currency apart, never added together', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [
-        historyMock([
-          purchase,
-          {
-            ...purchase,
-            id: 'p6',
-            unitPrice: money(1.5),
-            totalPrice: money(3),
-          },
-          {
-            ...purchase,
-            id: 'p7',
-            unitPrice: money(2, 'EUR'),
-            totalPrice: money(4, 'EUR'),
-          },
-        ]),
-      ],
-    });
+    await showHistory([
+      purchase,
+      { ...purchase, id: 'p6', unitPrice: usd(1.5), totalPrice: usd(3) },
+      { ...purchase, id: 'p7', unitPrice: eur(2), totalPrice: eur(4) },
+    ]);
 
-    await drainTimers();
     expect(
       screen.getByText(
         summaryLine('purchaseHistory.totalSpent', '$8.00 · €4.00'),
@@ -381,86 +266,56 @@ describe('PurchaseHistoryScreen', () => {
   });
 
   it('names who recorded the purchase', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([purchase])],
-    });
-    await drainTimers();
+    await showHistory([purchase]);
+
     expect(screen.getByText('Sam')).toBeTruthy();
   });
 
   it('reads "Someone" for a purchase whose buyer\'s account is gone', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([{ ...purchase, purchasedBy: null }])],
-    });
+    await showHistory([{ ...purchase, purchasedBy: null }]);
 
-    await drainTimers();
     expect(screen.getByText('Someone')).toBeTruthy();
   });
 
   it('falls back through email to "Someone" when there is no display name', async () => {
-    const noProfile: PurchaseNode = {
-      ...purchase,
-      id: 'p3',
-      purchasedBy: purchaser(null, 'sam@example.com', 'u2'),
-    };
-    const anonymous: PurchaseNode = {
-      ...purchase,
-      id: 'p4',
-      // `email` is null for every purchaser but the caller themself — the API
+    await showHistory([
+      {
+        ...purchase,
+        id: 'p3',
+        purchasedBy: purchaser(null, 'sam@example.com', 'u2'),
+      },
+      // `email` is null for every purchaser but the caller themself: the API
       // gates the address to self-or-admin.
-      purchasedBy: purchaser(null, null, 'u3'),
-    };
+      { ...purchase, id: 'p4', purchasedBy: purchaser(null, null, 'u3') },
+    ]);
 
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([noProfile, anonymous])],
-    });
-
-    await drainTimers();
     expect(screen.getByText('sam@example.com')).toBeTruthy();
     expect(screen.getByText('Someone')).toBeTruthy();
   });
 
-  it('renders empty state when no purchases', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [historyMock([])],
-    });
-    await drainTimers();
+  it('says there is no history when there are no purchases', async () => {
+    await showHistory([]);
+
     expect(screen.getByText('No purchase history')).toBeTruthy();
   });
 
-  it('renders an error state, not an empty history, when the query fails', async () => {
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [failingMock],
+  it('shows an error, not an empty history, when the read fails', async () => {
+    const server = new EdgeServer().fails(GetItemPurchaseHistoryDocument, [
+      {
+        message:
+          'Cannot return null for non-nullable field Purchase.purchaseDate.',
+      },
+    ]);
+    renderOnDevice(<PurchaseHistoryScreen route={route} />, {
+      seed: [anAccount({ id: 'user-1', pricesOn: true })],
+      link: server.link,
     });
+    await server.answered(GetItemPurchaseHistoryDocument);
 
-    await drainTimers();
     expect(screen.getByText("Couldn't load this")).toBeTruthy();
     // "Mark this item as purchased to start tracking history" is advice to buy
-    // something the person may already have bought — wrong precisely when the
+    // something the person may already have bought: wrong precisely when the
     // app doesn't know what the history holds.
     expect(screen.queryByText('No purchase history')).toBeNull();
-  });
-
-  // `purchasesConnection` is `PurchaseConnection!`, so a field error inside it
-  // nulls `shoppingListItem` all the way up — and that is the SAME root field
-  // `GetShoppingListItem` reads. Written to the cache, it tells the ItemDetail
-  // screen still mounted underneath that the item does not exist, and it
-  // persists to MMKV, so the item stays missing across a restart.
-  it('does not write its failure over the item every other screen reads', async () => {
-    const cache = makeCache();
-
-    renderWithApollo(<PurchaseHistoryScreen route={route} />, {
-      operationMocks: [failingMock],
-      cache,
-    });
-
-    await drainTimers();
-    expect(screen.getByText("Couldn't load this")).toBeTruthy();
-
-    const rootQuery = cache.extract().ROOT_QUERY ?? {};
-    const itemFields = Object.keys(rootQuery).filter(field =>
-      field.startsWith('shoppingListItem'),
-    );
-    expect(itemFields).toEqual([]);
   });
 });

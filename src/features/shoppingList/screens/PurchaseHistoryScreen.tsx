@@ -3,10 +3,8 @@ import { View } from 'react-native';
 import { useTranslation } from '#i18n';
 import type { StaticScreenProps } from '@react-navigation/native';
 import type { ListRenderItemInfo } from '@shopify/flash-list';
-import {
-  useItemPurchaseHistory,
-  type PurchaseItem,
-} from '#features/shoppingList/hooks/useItemPurchaseHistory';
+import type { ItemPurchase } from '#entities/shoppingList/domain/purchase';
+import { useItemPurchaseHistory } from '#features/shoppingList/hooks/useItemPurchaseHistory';
 import { StyleSheet } from 'react-native-unistyles';
 import { Icon } from '#components/atoms/Icon';
 import { commonStyles } from '#styles/commonStyles';
@@ -61,7 +59,7 @@ const formatPrice = (
  * while a RECORDED zero was entered and counts.
  */
 const spendByCurrency = (
-  purchases: readonly PurchaseItem[],
+  purchases: readonly ItemPurchase[],
   preferredCurrency: string,
 ) => {
   const tallies = new Map<string, { total: number; count: number }>();
@@ -87,7 +85,7 @@ const spendByCurrency = (
   };
 };
 
-type PurchaseHistoryItemProps = ListRenderItemInfo<PurchaseItem> & {
+type PurchaseHistoryItemProps = ListRenderItemInfo<ItemPurchase> & {
   totalCount: number;
 };
 
@@ -185,7 +183,7 @@ const getPurchaseItemType = () => 'item';
 // A factory so the row gets the count as a prop and `renderItem` still has one
 // identity per count, not one per screen render.
 const makeRenderItem =
-  (totalCount: number) => (info: ListRenderItemInfo<PurchaseItem>) =>
+  (totalCount: number) => (info: ListRenderItemInfo<ItemPurchase>) =>
     <PurchaseHistoryItem {...info} totalCount={totalCount} />;
 
 const PurchaseHistoryHeader: React.FC<{

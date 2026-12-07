@@ -2099,11 +2099,6 @@
       "count": 1
     }
   },
-  "src/features/shoppingList/hooks/useItemPurchaseHistory.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
   "src/features/shoppingList/hooks/useListSettings.ts": {
     "sous-chef/store-access": {
       "count": 2
@@ -2184,14 +2179,6 @@
   "src/features/shoppingList/screens/__tests__/ListSettings.test.tsx": {
     "sous-chef/test-fakes-edges": {
       "count": 1
-    }
-  },
-  "src/features/shoppingList/screens/__tests__/PurchaseHistoryScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
     }
   },
   "src/features/shoppingList/screens/__tests__/ShareList.test.tsx": {
