@@ -1727,11 +1727,6 @@
       "count": 1
     }
   },
-  "src/features/pantry/hooks/__tests__/useCurrentPantry.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 6
-    }
-  },
   "src/features/pantry/hooks/__tests__/useHeldStacks.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 3
