@@ -1,14 +1,13 @@
 import { renderHook } from '@testing-library/react-native';
 import { alertService } from '#services/alertService';
 import type { AlertButton } from '#platform/presenters';
+import { useStore } from '#store';
 import { useRememberMe } from '../useRememberMe';
 
-const mockMarkCredentialPromptDeclined = jest.fn();
-jest.mock('#hooks/auth/useAuthPreferences', () => ({
-  useAuthPreferences: () => ({
-    markCredentialPromptDeclined: mockMarkCredentialPromptDeclined,
-  }),
-}));
+const USER_ID = 'user-1';
+
+const askedAgain = () =>
+  !useStore.getState().userNavigationStates[USER_ID]?.credentialPromptDeclined;
 
 const mockOnAccept = jest.fn().mockResolvedValue(undefined);
 const mockOnDecline = jest.fn();
@@ -29,6 +28,19 @@ beforeEach(() => {
   jest.restoreAllMocks();
   jest.clearAllMocks();
   mockOnAccept.mockResolvedValue(undefined);
+  useStore.setState({
+    user: {
+      id: USER_ID,
+      email: 'user@example.com',
+      emailVerified: true,
+      onBoarded: true,
+    },
+    userNavigationStates: {},
+  });
+});
+
+afterEach(() => {
+  useStore.setState({ user: null, userNavigationStates: {} });
 });
 
 describe('useRememberMe', () => {
@@ -56,6 +68,7 @@ describe('useRememberMe', () => {
 
     expect(mockOnAccept).toHaveBeenCalledWith({ email: 'user@example.com' });
     expect(mockOnDecline).not.toHaveBeenCalled();
+    expect(askedAgain()).toBe(true);
   });
 
   it('declines, and is not asked again on this install', () => {
@@ -64,7 +77,7 @@ describe('useRememberMe', () => {
     notNow?.onPress?.();
 
     expect(notNow?.style).toBe('cancel');
-    expect(mockMarkCredentialPromptDeclined).toHaveBeenCalledTimes(1);
+    expect(askedAgain()).toBe(false);
     expect(mockOnDecline).toHaveBeenCalledTimes(1);
     expect(mockOnAccept).not.toHaveBeenCalled();
   });

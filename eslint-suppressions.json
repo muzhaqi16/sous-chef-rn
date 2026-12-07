@@ -286,11 +286,6 @@
       "count": 3
     }
   },
-  "src/features/auth/hooks/__tests__/useRememberMe.test.ts": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/auth/hooks/__tests__/useVerifyEmail.test.ts": {
     "sous-chef/test-fakes-edges": {
       "count": 1
@@ -325,24 +320,6 @@
     "sous-chef/test-fakes-edges": {
       "count": 3
     },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/auth/screens/__tests__/ForgotPasswordScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
-  "src/features/auth/screens/__tests__/LandingAuthScreen.test.tsx": {
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/auth/screens/__tests__/PostLoginBiometricScreen.test.tsx": {
     "sous-chef/test-mocks-only-edges": {
       "count": 1
     }
