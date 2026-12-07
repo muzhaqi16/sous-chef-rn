@@ -1,4 +1,3 @@
-import { EntryImageSource } from '#graphql/generated/schemaTypes';
 import { entryGallery } from '#features/catalog/ui/entryGallery';
 import { MAX_GALLERY_PHOTOS } from '#utils/imageUtils';
 
@@ -8,7 +7,11 @@ describe('entryGallery', () => {
   it('shows the item photos as they are when the entry shows the catalog photo', () => {
     expect(
       entryGallery(
-        { url: 'https://cdn/front.jpg', source: EntryImageSource.Catalog },
+        {
+          url: 'https://cdn/front.jpg',
+          source: 'CATALOG',
+          catalogImageId: 'front',
+        },
         photos,
       ),
     ).toEqual({ leadImageUrl: null, photos });
@@ -19,7 +22,7 @@ describe('entryGallery', () => {
       entryGallery(
         {
           url: 'https://signed/own.jpg',
-          source: EntryImageSource.Household,
+          source: 'HOUSEHOLD',
           catalogImageId: null,
         },
         photos,
@@ -32,7 +35,7 @@ describe('entryGallery', () => {
       entryGallery(
         {
           url: 'https://cdn/label.jpg',
-          source: EntryImageSource.Household,
+          source: 'HOUSEHOLD',
           catalogImageId: 'label',
         },
         photos,
@@ -55,7 +58,7 @@ describe('entryGallery', () => {
     const { photos: shown } = entryGallery(
       {
         url: 'https://cdn/picked.jpg',
-        source: EntryImageSource.Household,
+        source: 'HOUSEHOLD',
         catalogImageId: 'picked',
       },
       [...many, picked],
@@ -70,7 +73,7 @@ describe('entryGallery', () => {
       entryGallery(
         {
           url: 'https://cdn/other.jpg',
-          source: EntryImageSource.Household,
+          source: 'HOUSEHOLD',
           catalogImageId: 'not-listed',
         },
         photos,

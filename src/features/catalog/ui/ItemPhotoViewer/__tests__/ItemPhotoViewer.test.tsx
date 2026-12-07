@@ -1,40 +1,23 @@
 'use no memo';
 
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import {
-  recordMock,
-  renderWithApollo,
-  type MockedResponse,
-} from '#/test-utils/apolloMockProvider';
-import { drainTimers } from '#/test-utils/drainTimers';
-import { ItemImageStatus } from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { ItemPhoto } from '#domain/image';
 import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
 import { CreateItemReportDocument } from '#operations/item/item.generated';
 import { alertService } from '#services/alertService';
 import { ItemPhotoViewer } from '../ItemPhotoViewer';
-import type { ItemPhotoCarousel_ItemPhotoFragment } from '#features/catalog/ui/ItemPhotoCarousel.generated';
 
-/**
- * A literal photo complete for `ItemPhotoCarousel_itemPhoto`. The viewer takes
- * either a masked ref or the materialized object, and codegen inlines the
- * spread into screen types — so this is the shape real callers hold.
- */
-const photo = (
-  id: string,
-  overrides: Partial<{
-    isPrimary: boolean;
-    status: ItemImageStatus;
-    perspective: string | null;
-    credit: ItemPhotoCarousel_ItemPhotoFragment['credit'];
-  }> = {},
-): ItemPhotoCarousel_ItemPhotoFragment => ({
-  __typename: 'ItemPhoto',
+const photo = (id: string, overrides: Partial<ItemPhoto> = {}): ItemPhoto => ({
   id,
   url: `https://cdn.test/${id}.jpg`,
   perspective: null,
   isPrimary: false,
-  status: ItemImageStatus.Approved,
+  status: 'APPROVED',
   credit: null,
   variants: [],
   ...overrides,
@@ -45,9 +28,9 @@ const PUBLIC_ITEM = { id: 'item-1', canEdit: false, canSuggest: true };
 
 const renderViewer = (
   props: Partial<React.ComponentProps<typeof ItemPhotoViewer>> = {},
-  operationMocks: MockedResponse[] = [],
+  server = new EdgeServer(),
 ) =>
-  renderWithApollo(
+  renderOnDevice(
     <ItemPhotoViewer
       visible
       photos={[photo('photo-1')]}
@@ -55,16 +38,8 @@ const renderViewer = (
       onClose={jest.fn()}
       {...props}
     />,
-    { operationMocks },
+    { link: server.link },
   );
-
-beforeEach(() => {
-  jest.useFakeTimers();
-});
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -93,7 +68,7 @@ describe('ItemPhotoViewer set-as-main action', () => {
   it('is hidden for a pending photo', () => {
     renderViewer({
       item: OWN_ITEM,
-      photos: [photo('photo-1', { status: ItemImageStatus.Pending })],
+      photos: [photo('photo-1', { status: 'PENDING' })],
     });
     expect(screen.queryByLabelText('Set as main photo')).toBeNull();
   });
@@ -108,24 +83,20 @@ describe('ItemPhotoViewer set-as-main action', () => {
   });
 
   it('sends the photo id, not the item id', async () => {
-    const { mock, fired } = recordMock(MarkItemImageAsPrimaryDocument, {
-      data: {
-        markItemImageAsPrimary: {
-          __typename: 'MarkItemImageAsPrimaryPayload',
-          item: {
-            id: 'item-1',
-            imageUrl: 'https://cdn.test/photo-1.jpg',
-            photos: [photo('photo-1', { isPrimary: true })],
-          },
-        },
+    const server = new EdgeServer().answers(MarkItemImageAsPrimaryDocument, {
+      markItemImageAsPrimary: {
+        __typename: 'MarkItemImageAsPrimaryPayload',
+        item: { id: 'item-1' },
       },
     });
 
-    renderViewer({ item: OWN_ITEM }, [mock]);
+    renderViewer({ item: OWN_ITEM }, server);
     fireEvent.press(screen.getByLabelText('Set as main photo'));
 
-    await drainTimers();
-    expect(fired).toContainEqual({ input: { id: 'photo-1' } });
+    await server.answered(MarkItemImageAsPrimaryDocument);
+    expect(server.requestsFor(MarkItemImageAsPrimaryDocument)).toEqual([
+      { input: { id: 'photo-1' } },
+    ]);
   });
 });
 
@@ -139,7 +110,7 @@ describe('ItemPhotoViewer report action', () => {
   it('is hidden for a pending photo', () => {
     renderViewer({
       item: PUBLIC_ITEM,
-      photos: [photo('photo-1', { status: ItemImageStatus.Pending })],
+      photos: [photo('photo-1', { status: 'PENDING' })],
     });
     expect(screen.queryByLabelText('Report wrong photo')).toBeNull();
   });
@@ -165,26 +136,29 @@ describe('ItemPhotoViewer report action', () => {
   });
 
   it('names the photo on screen in the report', async () => {
-    const report = recordMock(CreateItemReportDocument, {
-      data: {
-        createItemReport: {
-          __typename: 'CreateItemReportPayload',
-          alreadyReported: false,
-          item: { id: 'item-1' },
-        },
+    const server = new EdgeServer().answers(CreateItemReportDocument, {
+      createItemReport: {
+        __typename: 'CreateItemReportPayload',
+        alreadyReported: false,
+        item: { id: 'item-1' },
       },
     });
-    renderViewer({ item: PUBLIC_ITEM }, [report.mock]);
+    renderViewer({ item: PUBLIC_ITEM }, server);
 
     fireEvent.press(screen.getByLabelText('Report wrong photo'));
     const [, , buttons] = jest.mocked(alertService.alert).mock.calls[0] ?? [];
-    buttons?.find(button => button.text === 'Report')?.onPress?.();
+    act(() => {
+      buttons?.find(button => button.text === 'Report')?.onPress?.();
+    });
 
-    await drainTimers();
-    expect(report.fired).toEqual([
-      expect.objectContaining({
-        input: expect.objectContaining({ imageId: 'photo-1' }),
-      }),
+    await server.answered(CreateItemReportDocument);
+    expect(server.requestsFor(CreateItemReportDocument)).toEqual([
+      {
+        input: expect.objectContaining({
+          itemId: 'item-1',
+          imageId: 'photo-1',
+        }),
+      },
     ]);
   });
 });
@@ -211,7 +185,7 @@ describe('ItemPhotoViewer use-this-photo action', () => {
 
   it('is hidden for a pending photo, which the server refuses', () => {
     renderViewer({
-      photos: [photo('photo-1', { status: ItemImageStatus.Pending })],
+      photos: [photo('photo-1', { status: 'PENDING' })],
       entryPhoto: choice(null),
     });
     expect(screen.queryByLabelText('Use this photo')).toBeNull();
@@ -229,7 +203,6 @@ describe('ItemPhotoViewer credit', () => {
       photos: [
         photo('photo-1', {
           credit: {
-            __typename: 'ImageCredit',
             text: 'Open Food Facts',
             license: 'CC BY-SA 3.0',
             licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/',

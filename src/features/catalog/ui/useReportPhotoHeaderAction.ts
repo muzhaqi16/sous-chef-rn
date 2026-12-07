@@ -1,26 +1,18 @@
 import { useState } from 'react';
 import { useTranslation } from '#i18n';
-import {
-  EntryImageSource,
-  ItemImageStatus,
-} from '#graphql/generated/schemaTypes';
+import type { EntryImage, ItemPhoto } from '#domain/image';
 import { toastService } from '#services/toastService';
 import type { HeaderAction } from '#components/molecules/HeaderActionIcon';
 import { useReportWrongPhoto } from '#features/catalog/hooks/useReportWrongPhoto';
-import type { EntryImageRead } from '#features/catalog/ui/entryGallery';
-import {
-  useItemPhoto,
-  type ItemPhotoRef,
-} from '#features/catalog/ui/useItemPhoto';
 
 /** The hero's pages, as `entryGallery` returns them. */
 interface HeroGallery {
   leadImageUrl: string | null;
-  photos: readonly ItemPhotoRef[];
+  photos: readonly ItemPhoto[];
 }
 
 // A leading page is the household's own upload, which is nobody's to review.
-function photoOnPage(gallery: HeroGallery, page: number): ItemPhotoRef | null {
+function photoOnPage(gallery: HeroGallery, page: number): ItemPhoto | null {
   return gallery.photos[gallery.leadImageUrl ? page - 1 : page] ?? null;
 }
 
@@ -35,16 +27,16 @@ export function useReportPhotoHeaderAction(
     | { id: string; canSuggest?: boolean | null; imageUrl?: string | null }
     | null
     | undefined,
-  image: Pick<EntryImageRead, 'catalogImageId' | 'source'> | null | undefined,
+  image: Pick<EntryImage, 'catalogImageId' | 'source'> | null | undefined,
   gallery: HeroGallery,
   testID: string,
 ): { actions: HeaderAction[]; onPageChange: (page: number) => void } {
   const { t } = useTranslation();
   const { reportWrongPhoto, loading } = useReportWrongPhoto();
   const [page, setPage] = useState(0);
-  const shown = useItemPhoto(photoOnPage(gallery, page));
+  const shown = photoOnPage(gallery, page);
 
-  if (shown?.status === ItemImageStatus.Pending) {
+  if (shown?.status === 'PENDING') {
     const explain = () => toastService.info(t('itemPhotos.pendingReviewBody'));
     return {
       actions: [
@@ -70,7 +62,7 @@ export function useReportPhotoHeaderAction(
   } else {
     // A single hero is the entry's image; `imageUrl` is approved-only.
     photoId = image?.catalogImageId ?? undefined;
-    if (image?.source === EntryImageSource.Household && !photoId) return none;
+    if (image?.source === 'HOUSEHOLD' && !photoId) return none;
     if (!photoId && !item.imageUrl) return none;
   }
 

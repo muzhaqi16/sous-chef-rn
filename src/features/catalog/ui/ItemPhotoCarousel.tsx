@@ -18,10 +18,7 @@ import {
   photoDisplayUrl,
   getPerspectiveLabel,
 } from '#utils/imageUtils';
-import {
-  useItemPhoto,
-  type ItemPhotoRef,
-} from '#features/catalog/ui/useItemPhoto';
+import type { ItemPhoto } from '#domain/image';
 import { PhotoCredit } from '#features/catalog/ui/PhotoCredit';
 
 // The current page's dot; the credit clears the pill it sets the height of.
@@ -29,7 +26,7 @@ const ACTIVE_DOT_SIZE = 10;
 
 interface ItemPhotoCarouselProps {
   /** `Item.photos`, in the server's gallery order. Capped at 6 for display. */
-  photos: readonly ItemPhotoRef[] | null | undefined;
+  photos: readonly ItemPhoto[] | null | undefined;
   /** Shown when the item has no photos yet (the single-asset `imageUrl`). */
   fallbackImageUrl?: string | null;
   /** A household's own photo, leading the item's: no viewer, no credit. */
@@ -88,7 +85,7 @@ export const ItemPhotoCarousel: React.FC<ItemPhotoCarouselProps> = ({
     : [];
   // `photoIndex` stays the photo's own index, so the viewer it opens lines up.
   const photoPages = galleryPhotos(photos).map(
-    (ref, photoIndex): CarouselPage => ({ kind: 'photo', ref, photoIndex }),
+    (photo, photoIndex): CarouselPage => ({ kind: 'photo', photo, photoIndex }),
   );
   const pages = [...leadPages, ...photoPages];
 
@@ -164,7 +161,7 @@ export const ItemPhotoCarousel: React.FC<ItemPhotoCarouselProps> = ({
             />
           ) : (
             <PhotoPage
-              photoRef={page.ref}
+              photo={page.photo}
               width={pageWidth}
               height={imageHeight}
               resizeMode={resizeMode}
@@ -206,14 +203,11 @@ export const ItemPhotoCarousel: React.FC<ItemPhotoCarouselProps> = ({
 
 type CarouselPage =
   | { kind: 'lead'; uri: string }
-  | { kind: 'photo'; ref: ItemPhotoRef; photoIndex: number };
+  | { kind: 'photo'; photo: ItemPhoto; photoIndex: number };
 
-/**
- * One page. Reads its own fragment (Pattern A) rather than the carousel reading
- * an array `from`, so one photo's change re-renders only its page.
- */
+/** One photo's page, with its credit. */
 const PhotoPage: React.FC<{
-  photoRef: ItemPhotoRef;
+  photo: ItemPhoto;
   width: number;
   height: number;
   resizeMode: 'cover' | 'contain';
@@ -222,7 +216,7 @@ const PhotoPage: React.FC<{
   onPress?: () => void;
   onFailed?: () => void;
 }> = ({
-  photoRef,
+  photo,
   width,
   height,
   resizeMode,
@@ -232,10 +226,6 @@ const PhotoPage: React.FC<{
   onFailed,
 }) => {
   const { t } = useTranslation();
-  const photo = useItemPhoto(photoRef);
-
-  if (!photo) return <View style={{ width, height }} />;
-
   const label = photo.perspective
     ? getPerspectiveLabel(photo.perspective, t)
     : undefined;

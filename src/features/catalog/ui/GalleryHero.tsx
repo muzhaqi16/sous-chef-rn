@@ -1,12 +1,12 @@
 import React from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 import { ItemPhotoCarousel } from '#features/catalog/ui/ItemPhotoCarousel';
-import type { ItemPhotoRef } from '#features/catalog/ui/useItemPhoto';
+import type { ItemPhoto } from '#domain/image';
 import { CONTENT_OVERLAP } from '#components/templates/CollapsingHeroDetail';
 
 interface GalleryHeroProps {
-  /** `Item.photos` fragment refs, in the server's gallery order. */
-  photos: readonly ItemPhotoRef[] | null | undefined;
+  /** The item's photos, in the server's gallery order. */
+  photos: readonly ItemPhoto[] | null | undefined;
   /** Fallback image URL for items with no photo rows yet. */
   fallbackImageUrl?: string | null;
   /** A household's own photo, leading the item's (`entryGallery`). */

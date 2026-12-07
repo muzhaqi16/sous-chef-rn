@@ -1,21 +1,14 @@
 import { act } from '@testing-library/react-native';
 import { t } from '#i18n';
 import {
-  EntryImageSource,
-  ItemImageStatus,
-} from '#graphql/generated/schemaTypes';
+  EdgeServer,
+  renderHookOnDevice,
+} from '#/test-utils/builders/renderOnDevice';
+import type { ItemPhoto, PhotoStatus } from '#domain/image';
+import { CreateItemReportDocument } from '#operations/item/item.generated';
+import { alertService } from '#services/alertService';
 import { toastService } from '#services/toastService';
-import { renderHookWithApollo } from '#/test-utils/apolloMockProvider';
-import type { ItemPhotoCarousel_ItemPhotoFragment } from '#features/catalog/ui/ItemPhotoCarousel.generated';
 import { useReportPhotoHeaderAction } from '../useReportPhotoHeaderAction';
-
-const mockReportWrongPhoto = jest.fn();
-jest.mock('#features/catalog/hooks/useReportWrongPhoto', () => ({
-  useReportWrongPhoto: () => ({
-    reportWrongPhoto: (...args: unknown[]) => mockReportWrongPhoto(...args),
-    loading: false,
-  }),
-}));
 
 const PUBLIC_ITEM = {
   id: 'item-1',
@@ -23,11 +16,7 @@ const PUBLIC_ITEM = {
   imageUrl: 'https://cdn.test/primary.jpg',
 };
 
-const photo = (
-  id: string,
-  status: ItemImageStatus,
-): ItemPhotoCarousel_ItemPhotoFragment => ({
-  __typename: 'ItemPhoto',
+const photo = (id: string, status: PhotoStatus): ItemPhoto => ({
   id,
   url: `https://cdn.test/${id}.jpg`,
   perspective: 'front',
@@ -41,61 +30,80 @@ const NO_GALLERY = { leadImageUrl: null, photos: [] };
 
 type Args = Parameters<typeof useReportPhotoHeaderAction>;
 
+let server: EdgeServer;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  server = new EdgeServer().answers(CreateItemReportDocument, {
+    createItemReport: {
+      __typename: 'CreateItemReportPayload',
+      alreadyReported: false,
+      item: { id: 'item-1' },
+    },
+  });
+});
+
 const render = (item: Args[0], image: Args[1], gallery: Args[2] = NO_GALLERY) =>
-  renderHookWithApollo(() =>
-    useReportPhotoHeaderAction(item, image, gallery, 'report-photo'),
+  renderHookOnDevice(
+    () => useReportPhotoHeaderAction(item, image, gallery, 'report-photo'),
+    { link: server.link },
   ).result;
 
 const actions = (item: Args[0], image: Args[1], gallery?: Args[2]) =>
   render(item, image, gallery).current.actions;
 
-beforeEach(() => {
-  mockReportWrongPhoto.mockClear();
-  jest.mocked(toastService.info).mockClear();
+/** Presses `action` and confirms the report it asks about: what the server received. */
+async function reportsSent(action: { onPress: () => void } | undefined) {
+  expect(action).toBeDefined();
+  action?.onPress();
+  const [, , buttons] = jest.mocked(alertService.alert).mock.lastCall ?? [];
+  act(() => {
+    buttons
+      ?.find(button => button.text === t('reportItem.wrongPhotoConfirm'))
+      ?.onPress?.();
+  });
+  await server.answered(CreateItemReportDocument);
+  return server.requestsFor(CreateItemReportDocument);
+}
+
+/** A report of item-1 naming `imageId`, or no photo. */
+const reportOf = (imageId?: string) => ({
+  input: { itemId: 'item-1', reason: expect.any(String), imageId },
 });
 
 describe('useReportPhotoHeaderAction', () => {
-  it('reports the catalog photo the entry shows, by its id', () => {
+  it('reports the catalog photo the entry shows, by its id', async () => {
     const [report] = actions(PUBLIC_ITEM, {
-      source: EntryImageSource.Catalog,
+      source: 'CATALOG',
       catalogImageId: 'photo-primary',
     });
 
-    report?.onPress();
-
-    expect(mockReportWrongPhoto).toHaveBeenCalledWith(
-      'item-1',
-      'photo-primary',
-    );
+    expect(await reportsSent(report)).toEqual([reportOf('photo-primary')]);
   });
 
   // A pick is still a catalog photo, so it stays reviewable.
-  it('reports a catalog photo the household picked, by the picked id', () => {
+  it('reports a catalog photo the household picked, by the picked id', async () => {
     const [report] = actions(PUBLIC_ITEM, {
-      source: EntryImageSource.Household,
+      source: 'HOUSEHOLD',
       catalogImageId: 'photo-side',
     });
 
-    report?.onPress();
-
-    expect(mockReportWrongPhoto).toHaveBeenCalledWith('item-1', 'photo-side');
+    expect(await reportsSent(report)).toEqual([reportOf('photo-side')]);
   });
 
   it("offers nothing over the household's own upload", () => {
     expect(
       actions(PUBLIC_ITEM, {
-        source: EntryImageSource.Household,
+        source: 'HOUSEHOLD',
         catalogImageId: null,
       }),
     ).toEqual([]);
   });
 
-  it('reports the approved main photo when the read names no photo', () => {
+  it('reports the approved main photo when the read names no photo', async () => {
     const [report] = actions(PUBLIC_ITEM, null);
 
-    report?.onPress();
-
-    expect(mockReportWrongPhoto).toHaveBeenCalledWith('item-1', undefined);
+    expect(await reportsSent(report)).toEqual([reportOf()]);
   });
 
   it('offers nothing with no photo to report', () => {
@@ -106,7 +114,7 @@ describe('useReportPhotoHeaderAction', () => {
     expect(
       actions(
         { ...PUBLIC_ITEM, canSuggest: false },
-        { source: EntryImageSource.Catalog, catalogImageId: 'photo-primary' },
+        { source: 'CATALOG', catalogImageId: 'photo-primary' },
       ),
     ).toEqual([]);
   });
@@ -116,10 +124,7 @@ describe('useReportPhotoHeaderAction', () => {
   describe('on the user’s own photo awaiting review', () => {
     const pendingFirst = {
       leadImageUrl: null,
-      photos: [
-        photo('mine', ItemImageStatus.Pending),
-        photo('approved', ItemImageStatus.Approved),
-      ],
+      photos: [photo('mine', 'PENDING'), photo('approved', 'APPROVED')],
     };
 
     it('marks the flag and explains instead of reporting', () => {
@@ -134,7 +139,7 @@ describe('useReportPhotoHeaderAction', () => {
       expect(toastService.info).toHaveBeenCalledWith(
         t('itemPhotos.pendingReviewBody'),
       );
-      expect(mockReportWrongPhoto).not.toHaveBeenCalled();
+      expect(alertService.alert).not.toHaveBeenCalled();
     });
 
     it('marks it where no report is offered', () => {
@@ -147,15 +152,16 @@ describe('useReportPhotoHeaderAction', () => {
       expect(flag?.mark).toBe('time-outline');
     });
 
-    it('follows the photo on screen', () => {
+    it('follows the photo on screen', async () => {
       const result = render(PUBLIC_ITEM, null, pendingFirst);
       expect(result.current.actions[0]?.mark).toBe('time-outline');
 
       act(() => result.current.onPageChange(1));
 
       expect(result.current.actions[0]?.mark).toBeUndefined();
-      result.current.actions[0]?.onPress();
-      expect(mockReportWrongPhoto).toHaveBeenCalledWith('item-1', 'approved');
+      expect(await reportsSent(result.current.actions[0])).toEqual([
+        reportOf('approved'),
+      ]);
     });
   });
 
@@ -163,46 +169,44 @@ describe('useReportPhotoHeaderAction', () => {
     const three = {
       leadImageUrl: null,
       photos: [
-        photo('front', ItemImageStatus.Approved),
-        photo('side', ItemImageStatus.Approved),
-        photo('back', ItemImageStatus.Approved),
+        photo('front', 'APPROVED'),
+        photo('side', 'APPROVED'),
+        photo('back', 'APPROVED'),
       ],
     };
 
     // Not the entry's lead photo: the one the user swiped to and called wrong.
-    it('reports the photo on the page shown', () => {
+    it('reports the photo on the page shown', async () => {
       const result = render(
         PUBLIC_ITEM,
-        { source: EntryImageSource.Catalog, catalogImageId: 'front' },
+        { source: 'CATALOG', catalogImageId: 'front' },
         three,
       );
 
       act(() => result.current.onPageChange(2));
-      result.current.actions[0]?.onPress();
-
-      expect(mockReportWrongPhoto).toHaveBeenCalledWith('item-1', 'back');
+      expect(await reportsSent(result.current.actions[0])).toEqual([
+        reportOf('back'),
+      ]);
     });
 
-    it('reports the first photo on the first page', () => {
+    it('reports the first photo on the first page', async () => {
       const [report] = actions(PUBLIC_ITEM, null, three);
 
-      report?.onPress();
-
-      expect(mockReportWrongPhoto).toHaveBeenCalledWith('item-1', 'front');
+      expect(await reportsSent(report)).toEqual([reportOf('front')]);
     });
 
-    it("offers nothing over the household's own leading upload, and reports the page after it", () => {
+    it("offers nothing over the household's own leading upload, and reports the page after it", async () => {
       const result = render(
         PUBLIC_ITEM,
-        { source: EntryImageSource.Household, catalogImageId: null },
+        { source: 'HOUSEHOLD', catalogImageId: null },
         { ...three, leadImageUrl: 'https://cdn.test/household.jpg' },
       );
       expect(result.current.actions).toEqual([]);
 
       act(() => result.current.onPageChange(1));
-      result.current.actions[0]?.onPress();
-
-      expect(mockReportWrongPhoto).toHaveBeenCalledWith('item-1', 'front');
+      expect(await reportsSent(result.current.actions[0])).toEqual([
+        reportOf('front'),
+      ]);
     });
   });
 });

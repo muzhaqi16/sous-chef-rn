@@ -304,8 +304,8 @@ describe('cells read by id', () => {
   });
 
   it('counts a type a query reaches only inside a fragment it spreads', () => {
-    const needed = pathsOf('ItemPhotoCarousel_itemPhoto');
-    const selections = querySelections.get('ItemPhoto') ?? [];
+    const needed = pathsOf('pantryReplica_rankedUnit');
+    const selections = querySelections.get('RankedUnit') ?? [];
     expect(
       selections.some(held => missingFrom(needed, held).length === 0),
     ).toBe(true);

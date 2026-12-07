@@ -446,29 +446,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/ui/GalleryHero.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/ItemPhotoCarousel.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/ItemPhotoViewer/ItemPhotoViewer.tsx": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/ItemPhotoViewer/__tests__/ItemPhotoViewer.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/ItemSuggestionsList.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -505,19 +482,6 @@
       "count": 1
     }
   },
-  "src/features/catalog/ui/__tests__/ItemPhotoCarousel.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/__tests__/useReportPhotoHeaderAction.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
   "src/features/catalog/ui/autocomplete/CategoryAutocompleteField.tsx": {
     "sous-chef/exposes-no-generated-type": {
       "count": 1
@@ -539,24 +503,6 @@
       "count": 1
     },
     "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/entryGallery.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    },
-    "sous-chef/presentation-imports": {
-      "count": 1
-    }
-  },
-  "src/features/catalog/ui/useItemPhoto.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 2
-    }
-  },
-  "src/features/catalog/ui/useReportPhotoHeaderAction.ts": {
-    "sous-chef/exposes-no-generated-type": {
       "count": 1
     }
   },

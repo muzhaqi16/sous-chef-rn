@@ -8,17 +8,16 @@ import { ErrorCode, ItemImageStatus } from '#graphql/generated/schemaTypes';
 import { MarkItemImageAsPrimaryDocument } from '#features/catalog/hooks/useMarkPrimaryItemImage.generated';
 import { useMarkPrimaryItemImage } from '#features/catalog/hooks/useMarkPrimaryItemImage';
 import { alertService } from '#services/alertService';
-import { ItemPhotoCarousel_ItemPhotoFragmentDoc } from '#features/catalog/ui/ItemPhotoCarousel.generated';
-import type { ItemPhotoCarousel_ItemPhotoFragment } from '#features/catalog/ui/ItemPhotoCarousel.generated';
+import {
+  ItemPhotoReadersFragmentDoc,
+  type ItemPhotoReadersFragment,
+} from '#graphql/readers/itemPhotoReaders.generated';
 
 const renderHook = (operationMocks: MockedResponse[]) =>
   renderHookWithApollo(() => useMarkPrimaryItemImage(), { operationMocks });
 
-/** A photo complete for `ItemPhotoCarousel_itemPhoto`, which the payload spreads. */
-const photo = (
-  id: string,
-  isPrimary: boolean,
-): ItemPhotoCarousel_ItemPhotoFragment => ({
+/** A photo complete for `ItemPhotoReaders`, which the payload's `ItemReaders` spreads. */
+const photo = (id: string, isPrimary: boolean): ItemPhotoReadersFragment => ({
   __typename: 'ItemPhoto',
   id,
   url: `https://cdn.test/${id}.jpg`,
@@ -118,15 +117,15 @@ describe('useMarkPrimaryItemImage', () => {
   // callback and no refetch. Seeded with the incumbent hero so this asserts the
   // demotion too, not just that something was written.
   it('flips the primary flag on both photos in the cache', async () => {
-    // Held to the selection the carousel reads, so the incumbent hero is a
+    // Held to the selection the readers state, so the incumbent hero is a
     // complete photo rather than a two-field stand-in.
     const cache = seedCache([
       {
-        fragment: ItemPhotoCarousel_ItemPhotoFragmentDoc,
+        fragment: ItemPhotoReadersFragmentDoc,
         data: photo('photo-1', true),
       },
       {
-        fragment: ItemPhotoCarousel_ItemPhotoFragmentDoc,
+        fragment: ItemPhotoReadersFragmentDoc,
         data: photo('photo-2', false),
       },
     ]);
