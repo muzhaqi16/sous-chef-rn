@@ -15,13 +15,12 @@ import {
   heldMealTemplate,
   heldTemplateMeal,
 } from '#features/mealPlan/offline/useRowMealPlans';
-import { useCreateMealTemplate } from '#features/mealPlan/hooks/useCreateMealTemplate';
+import { useCreateMealTemplate } from '#features/mealPlan/offline/mealPlanCreates';
 import {
   recipeOf,
   type CreateTemplateItemInputs,
 } from '#features/mealPlan/offline/localWrites';
 import type {
-  CreateMealTemplateInput,
   UpdateMealTemplateInput,
   CreateMealTemplateItemInput,
   UpdateMealTemplateItemInput,
@@ -36,7 +35,7 @@ import {
 export function useMealTemplateEditor() {
   const client = useApolloClient();
   const { t } = useTranslation();
-  const { createTemplate: create, creating } = useCreateMealTemplate();
+  const { createTemplate, creating } = useCreateMealTemplate();
 
   // A refused save leaves the row as the server holds it; counting the
   // refusals refills the form from it.
@@ -58,10 +57,6 @@ export function useMealTemplateEditor() {
     fallback: t('mealTemplateBuilder.failedToRemoveItem'),
     removal: true,
   });
-
-  // Returns the created template's id (for navigation) or null on failure.
-  const createTemplate = (input: Omit<CreateMealTemplateInput, 'id'>) =>
-    create(input);
 
   const updateTemplate = async (
     id: string,

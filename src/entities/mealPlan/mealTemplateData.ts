@@ -2,7 +2,7 @@ import { heldReplica } from '#replica/heldReplica';
 import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
-import { useRow } from '#replica/useRow';
+import { heldRow, useRow } from '#replica/useRow';
 import type { MealTemplate, TemplateMeal } from './domain/mealTemplate';
 import {
   catchUp,
@@ -37,6 +37,7 @@ const toTemplateMeal = (row: MealTemplateItemRow): TemplateMeal => ({
   recipe: row.recipe ? { id: row.recipe.id } : null,
   customMealName: row.customMealName,
   servings: row.servings,
+  notes: row.notes,
 });
 
 const readHeldTemplates = (
@@ -94,4 +95,22 @@ export function useTemplateMeals(
         : NO_MAPPED_ROWS,
     NO_MAPPED_ROWS,
   ).values;
+}
+
+/**
+ * A template and its meals as the device holds them now, outside React; null
+ * when it does not hold the template.
+ */
+export function heldTemplateNow(id: string): {
+  readonly template: MealTemplate;
+  readonly meals: readonly TemplateMeal[];
+} | null {
+  const store = heldReplica();
+  const row = heldRow(MEAL_TEMPLATE_TABLE, id);
+  return store && row
+    ? {
+        template: toMealTemplate(row),
+        meals: readTemplateMeals(store, id).map(toTemplateMeal),
+      }
+    : null;
 }

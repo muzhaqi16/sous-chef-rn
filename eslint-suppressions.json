@@ -1707,24 +1707,9 @@
       "count": 4
     }
   },
-  "src/features/mealPlan/hooks/useCreateMealPlanItem.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/hooks/useCreateMealTemplate.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/hooks/useGenerateShoppingList.ts": {
     "sous-chef/view-model-imports": {
       "count": 2
-    }
-  },
-  "src/features/mealPlan/hooks/useMealPlanActions.ts": {
-    "sous-chef/exposes-no-generated-type": {
-      "count": 1
     }
   },
   "src/features/mealPlan/hooks/useMealTemplateEditor.ts": {
@@ -1820,27 +1805,7 @@
       "count": 1
     }
   },
-  "src/features/mealPlan/utils/__tests__/duplicatePlan.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/__tests__/templateDerives.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 2
-    }
-  },
   "src/features/mealPlan/utils/deriveShoppingListFromMealPlan.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/duplicatePlan.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/duplicateTemplate.ts": {
     "sous-chef/support-imports": {
       "count": 1
     }
@@ -1855,22 +1820,7 @@
       "count": 1
     }
   },
-  "src/features/mealPlan/utils/mealReference.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
   "src/features/mealPlan/utils/mealTemplatePermissions.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/planFromTemplate.ts": {
-    "sous-chef/support-imports": {
-      "count": 1
-    }
-  },
-  "src/features/mealPlan/utils/templateFromPlan.ts": {
     "sous-chef/support-imports": {
       "count": 1
     }

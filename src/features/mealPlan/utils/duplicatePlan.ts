@@ -2,40 +2,47 @@ import { generateEntityId } from '#utils/generateEntityId';
 import { addDaysToKey, daysBetweenKeys } from '#utils/dateUtils';
 import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
 import type {
-  CreateMealPlanInput,
-  CreateMealPlanItemInput,
-  MealPlanType,
-  MealType,
-} from '#graphql/generated/schemaTypes';
-import type { Money } from '#domain/money';
+  MealPlan,
+  NewMealPlan,
+  NewPlannedMeal,
+  PlannedMeal,
+} from '#entities/mealPlan/domain/mealPlan';
 
-/** The source plan, as `useDuplicateMealPlan_mealPlan` caches it. */
+/** A meal as a plan's copy or a template cut from it reads it. */
+export type SourceMeal = Pick<
+  PlannedMeal,
+  | 'id'
+  | 'date'
+  | 'mealType'
+  | 'servings'
+  | 'notes'
+  | 'customMealName'
+  | 'recipe'
+>;
+
+/** The plan a copy is made from, with every meal of it. */
 export interface SourcePlan {
-  id: string;
-  description?: string | null;
-  planType: MealPlanType;
-  servings?: number | null;
-  budgetAmount?: Money | null;
-  homeId?: string | null;
-  startDate: string;
-  endDate: string;
-  mealPlanItems: SourceMeal[];
+  readonly plan: Pick<
+    MealPlan,
+    | 'description'
+    | 'planType'
+    | 'servings'
+    | 'budget'
+    | 'homeId'
+    | 'startDate'
+    | 'endDate'
+  >;
+  readonly meals: readonly SourceMeal[];
 }
 
-export interface SourceMeal {
-  id: string;
-  date: string;
-  mealType: MealType;
-  servings?: number | null;
-  notes?: string | null;
-  customMealName?: string | null;
-  recipe?: { id: string } | null;
-}
-
-export interface DuplicatedPlan {
-  plan: CreateMealPlanInput;
-  items: CreateMealPlanItemInput[];
-  skipped: Array<{ sourceId: string; reason: 'meal-has-no-reference' }>;
+/** A new plan and its meals, each minted here: the meals name the plan. */
+export interface DerivedPlan {
+  readonly plan: NewMealPlan & { readonly id: string };
+  readonly meals: ReadonlyArray<NewPlannedMeal & { readonly id: string }>;
+  readonly skipped: ReadonlyArray<{
+    readonly sourceId: string;
+    readonly reason: 'meal-has-no-reference';
+  }>;
 }
 
 export type DuplicateRefusal = 'duration-differs';
@@ -48,14 +55,13 @@ interface DuplicateOptions {
 }
 
 /**
- * Recreate a plan under new dates as the primitives it decomposes into. Pure, so
- * the caller reads the cache and fires the writes and this stays fixture-tested.
+ * Recreate a plan under new dates as the primitives it decomposes into.
  * Returns the refusal string when the server would refuse, rather than throwing.
  */
 export function duplicatePlan(
-  source: SourcePlan,
+  { plan: source, meals }: SourcePlan,
   options: DuplicateOptions,
-): DuplicatedPlan | DuplicateRefusal {
+): DerivedPlan | DuplicateRefusal {
   // Days are `LocalDate` keys: counted as calendar days, never as instants.
   const originalSpan = daysBetweenKeys(source.startDate, source.endDate);
   const newSpan = daysBetweenKeys(options.newStartDate, options.newEndDate);
@@ -67,28 +73,23 @@ export function duplicatePlan(
   const shift = daysBetweenKeys(source.startDate, options.newStartDate);
   const planId = mint();
 
-  const plan: CreateMealPlanInput = {
+  const plan = {
     id: planId,
     name: options.newName,
     startDate: options.newStartDate,
     endDate: options.newEndDate,
     planType: source.planType,
+    servings: source.servings,
     ...(source.description != null && { description: source.description }),
-    ...(source.servings != null && { servings: source.servings }),
     // The copy keeps the budget in the source's currency.
-    ...(source.budgetAmount != null && {
-      budgetAmount: {
-        amount: source.budgetAmount.amount,
-        currencyCode: source.budgetAmount.currencyCode,
-      },
-    }),
+    ...(source.budget != null && { budget: source.budget }),
     ...(source.homeId != null && { homeId: source.homeId }),
   };
 
-  const items: CreateMealPlanItemInput[] = [];
-  const skipped: DuplicatedPlan['skipped'] = [];
+  const copies: Array<NewPlannedMeal & { id: string }> = [];
+  const skipped: Array<DerivedPlan['skipped'][number]> = [];
 
-  for (const meal of source.mealPlanItems) {
+  for (const meal of meals) {
     // The server's own copy maps only the recipe id, so a custom meal loses its
     // name and keeps a nameless row. The input cannot express that.
     const reference = mealReferenceOf(meal);
@@ -97,7 +98,7 @@ export function duplicatePlan(
       continue;
     }
 
-    items.push({
+    copies.push({
       id: mint(),
       mealPlanId: planId,
       date: addDaysToKey(meal.date, shift),
@@ -108,5 +109,5 @@ export function duplicatePlan(
     });
   }
 
-  return { plan, items, skipped };
+  return { plan, meals: copies, skipped };
 }

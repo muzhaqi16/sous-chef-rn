@@ -2,11 +2,11 @@
  * Meal plans and templates in the app's terms. A test states only what it
  * turns on: a plan is `user-1`'s own and made by them, in no home, a week
  * long, for four, with no description, budget or dietary profile; a meal is a
- * dinner on the plan's first day, named by itself, with no servings or
- * calories, not done. A template is `user-1`'s weekly one, in no home, a week
+ * dinner on the plan's first day, named by itself, with no servings, calories
+ * or note, not done. A template is `user-1`'s weekly one, in no home, a week
  * long, for four, with no description or tags; its meal is a dinner on its
- * first day, named by itself, with no servings. Every other field is the
- * server's.
+ * first day, named by itself, with no servings or note. Every other field is
+ * the server's.
  */
 import type { Money } from '#domain/money';
 import type {
@@ -148,6 +148,7 @@ export const aPlannedMeal = (
   customMealName: 'Leftovers',
   servings: null,
   calories: null,
+  notes: null,
   isCompleted: false,
   cookingLogId: null,
   ...meal,
@@ -235,5 +236,6 @@ export const aTemplateMeal = (
   recipe: null,
   customMealName: 'Leftovers',
   servings: null,
+  notes: null,
   ...meal,
 });

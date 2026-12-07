@@ -1,25 +1,15 @@
-import { useCreateMealPlanItem } from './useCreateMealPlanItem';
-import type { MealType } from '#entities/mealPlan/domain/mealPlan';
+import type { NewPlannedMeal } from '#entities/mealPlan/domain/mealPlan';
 import { toastService } from '#services/toastService';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import { generateEntityId } from '#utils/generateEntityId';
 import { useTranslation, type TranslationKey } from '#i18n';
 import { keepDayInsidePlan } from '#utils/dateUtils';
 import { deleteMealPlanItemWrite } from '#features/mealPlan/offline/localWrites';
+import { useCreatePlannedMeal } from '#features/mealPlan/offline/mealPlanCreates';
 import {
   usePlannedMealCompletion,
   type CookedMeal,
 } from '#features/mealPlan/offline/mealPlanWrites';
 import { heldMealPlan } from '#features/mealPlan/offline/useRowMealPlans';
-
-/** A meal put on a plan: a recipe, or one named by hand. */
-interface NewPlannedMeal {
-  mealPlanId: string;
-  meal: { recipeId: string } | { customMealName: string };
-  mealType: MealType;
-  /** Its day, as a `LocalDate` key. */
-  date: string;
-}
 
 /** The server draws the pantry: queued, nothing is deducted yet. */
 function completionToast(deducts: boolean, queued: boolean): TranslationKey {
@@ -29,7 +19,7 @@ function completionToast(deducts: boolean, queued: boolean): TranslationKey {
 
 export function useMealPlanItemActions() {
   const { t } = useTranslation();
-  const { sendItem, creating } = useCreateMealPlanItem();
+  const { createMeal, creating } = useCreatePlannedMeal();
   const { toggleCompletion } = usePlannedMealCompletion();
 
   const removeItem = useLocalWrite(deleteMealPlanItemWrite, {
@@ -44,11 +34,13 @@ export function useMealPlanItemActions() {
     meal,
     mealType,
     date,
-  }: NewPlannedMeal): Promise<boolean> => {
+  }: Pick<
+    NewPlannedMeal,
+    'mealPlanId' | 'meal' | 'mealType' | 'date'
+  >): Promise<boolean> => {
     const bounds = heldMealPlan(mealPlanId);
-    const settled = await sendItem(
+    const failure = await createMeal(
       {
-        id: generateEntityId(),
         mealPlanId,
         meal,
         mealType,
@@ -56,7 +48,7 @@ export function useMealPlanItemActions() {
       },
       'toast',
     );
-    return !settled.failure;
+    return !failure;
   };
 
   const toggleCompleted = async (

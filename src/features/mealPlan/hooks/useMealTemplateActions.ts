@@ -1,48 +1,31 @@
-import { planFromTemplate } from '#features/mealPlan/utils/planFromTemplate';
-import { templateFromPlan } from '#features/mealPlan/utils/templateFromPlan';
-import { duplicateTemplate as deriveTemplateCopy } from '#features/mealPlan/utils/duplicateTemplate';
-import { useCreateMealPlanItem } from '#features/mealPlan/hooks/useCreateMealPlanItem';
-import { useCreateMealTemplate } from '#features/mealPlan/hooks/useCreateMealTemplate';
-import { useMealPlanActions } from '#features/mealPlan/hooks/useMealPlanActions';
-import type { TemplateCategory } from '#entities/mealPlan/domain/mealPlan';
-import {
-  heldPlanSource,
-  heldTemplateSource,
-} from '#features/mealPlan/offline/useRowMealPlans';
+import type { TemplateCut } from '#features/mealPlan/utils/templateFromPlan';
+import type { PlanLaying } from '#features/mealPlan/utils/planFromTemplate';
+import { useMealPlanCopies } from '#features/mealPlan/offline/mealPlanCopies';
 import { toastService } from '#services/toastService';
 import { Telemetry } from '#services/telemetry';
 import { useLocalWrite } from '#apollo/pendingWrites/useLocalWrite';
-import type { SettledFailure } from '#apollo/utils/settleMutation';
 import { useTranslation } from '#i18n';
-import type { Money } from '#domain/money';
 import { deleteMealTemplateWrite } from '#features/mealPlan/offline/localWrites';
 
 /** What a plan made from a template states; its meals come from the template's rows. */
-export interface PlanFromTemplateInput {
+export interface PlanFromTemplateInput extends PlanLaying {
   templateId: string;
-  /** The plan's first day, as a `LocalDate` key. */
-  startDate: string;
-  name?: string | null;
-  servings?: number | null;
-  budgetAmount?: Money | null;
-  dietaryProfileId?: string | null;
 }
 
 /** What a template cut from a plan states; its meals come from the plan's rows. */
-export interface TemplateFromPlanInput {
+export interface TemplateFromPlanInput extends TemplateCut {
   mealPlanId: string;
-  name: string;
-  description?: string | null;
-  category?: TemplateCategory | null;
-  tags?: string[] | null;
 }
 
 export function useMealTemplateActions() {
   const { t } = useTranslation();
-  const { createMealPlan, creating: creatingPlan } = useMealPlanActions();
-  const { createTemplate, creating: creatingTemplate } =
-    useCreateMealTemplate();
-  const { sendItem, creating: addingMeals } = useCreateMealPlanItem();
+  const {
+    layTemplate,
+    cutTemplate,
+    copyTemplate,
+    creatingPlan,
+    creatingTemplate,
+  } = useMealPlanCopies();
 
   const removeTemplate = useLocalWrite(deleteMealTemplateWrite, {
     fallback: t('mealTemplateActions.deleteFailed'),
@@ -54,68 +37,50 @@ export function useMealTemplateActions() {
     toastService.info(t('duplicatePlan.someSkipped', { count }));
   };
 
-  const createPlanFromTemplate = async (input: PlanFromTemplateInput) => {
-    const template = heldTemplateSource(input.templateId);
-    if (!template) {
+  const createPlanFromTemplate = async ({
+    templateId,
+    ...laying
+  }: PlanFromTemplateInput) => {
+    const laid = await layTemplate(templateId, laying);
+    if (laid.status === 'unheld') {
       toastService.error(t('mealPlan.needsTheTemplate'));
       return null;
     }
-
-    const derived = planFromTemplate(template, {
-      startDate: input.startDate,
-      name: input.name,
-      servings: input.servings,
-      budgetAmount: input.budgetAmount,
-      dietaryProfileId: input.dietaryProfileId,
-      planType: 'WEEKLY',
-    });
-
-    const created = await createMealPlan(derived.plan);
-    if (created.status === 'failed') return null;
-
-    let failedMeal: SettledFailure | undefined;
-    for (const meal of derived.items) {
-      const settled = await sendItem(meal, 'none');
-      failedMeal = failedMeal ?? settled.failure;
-    }
+    if (laid.status === 'failed') return null;
 
     // One message for the batch: the plan exists, so a meal that did not land
     // replaces the success toast rather than following it.
-    if (failedMeal) {
-      toastService.error(failedMeal.body);
+    if (laid.failedMeal) {
+      toastService.error(laid.failedMeal.body);
     } else {
       toastService.success(t('mealTemplateActions.planCreated'));
     }
-    reportSkipped(derived.skipped.length);
+    reportSkipped(laid.skipped);
     Telemetry.trackEvent('meal_plan_created_from_template', {
-      template_id: input.templateId,
-      copied_meals: derived.items.length,
+      template_id: templateId,
+      copied_meals: laid.copied,
     });
-    return { mealPlanId: derived.plan.id ?? null };
+    return { mealPlanId: laid.id };
   };
 
-  const createTemplateFromPlan = async (input: TemplateFromPlanInput) => {
-    const plan = heldPlanSource(input.mealPlanId);
-    if (!plan) {
+  const createTemplateFromPlan = async ({
+    mealPlanId,
+    ...cut
+  }: TemplateFromPlanInput) => {
+    const made = await cutTemplate(mealPlanId, cut);
+    if (made.status === 'unheld') {
       toastService.error(t('mealPlan.needsThePlan'));
       return null;
     }
+    if (made.status === 'failed') return null;
 
-    const derived = templateFromPlan(plan, {
-      name: input.name,
-      description: input.description,
-      category: input.category,
-      tags: input.tags,
-    });
-
-    if (!(await createTemplate(derived.template))) return null;
     toastService.success(t('mealTemplateActions.savedAsTemplate'));
-    reportSkipped(derived.skipped.length);
+    reportSkipped(made.skipped);
     Telemetry.trackEvent('template_created_from_meal_plan', {
-      meal_plan_id: input.mealPlanId,
-      copied_meals: derived.template.items?.length ?? 0,
+      meal_plan_id: mealPlanId,
+      copied_meals: made.copied,
     });
-    return { mealTemplateId: derived.template.id ?? null };
+    return { mealTemplateId: made.id };
   };
 
   const deleteTemplate = async (id: string) => {
@@ -127,17 +92,16 @@ export function useMealTemplateActions() {
   };
 
   const duplicateTemplate = async (id: string, newName: string) => {
-    const template = heldTemplateSource(id);
-    if (!template) {
+    const copy = await copyTemplate(id, newName);
+    if (copy.status === 'unheld') {
       toastService.error(t('mealPlan.needsTheTemplate'));
       return null;
     }
+    if (copy.status === 'failed') return null;
 
-    const derived = deriveTemplateCopy(template, { newName });
-    if (!(await createTemplate(derived.template))) return null;
     toastService.success(t('mealTemplateActions.templateDuplicated'));
-    reportSkipped(derived.skipped.length);
-    return { mealTemplateId: derived.template.id ?? null };
+    reportSkipped(copy.skipped);
+    return { mealTemplateId: copy.id };
   };
 
   return {
@@ -145,7 +109,7 @@ export function useMealTemplateActions() {
     createTemplateFromPlan,
     deleteTemplate,
     duplicateTemplate,
-    creatingFromTemplate: creatingPlan || addingMeals,
+    creatingFromTemplate: creatingPlan,
     creatingTemplate,
     duplicating: creatingTemplate,
   };

@@ -1,13 +1,8 @@
+import { aPlannedMeal } from '#/test-utils/builders/mealPlan';
 import {
   duplicatePlan,
   type SourcePlan,
 } from '#features/mealPlan/utils/duplicatePlan';
-import { MealPlanType } from '#graphql/generated/schemaTypes';
-import {
-  leftoversLunch,
-  planSource,
-  recipeDinner,
-} from '#/test-utils/fixtures/mealPlanFixtures';
 
 /**
  * The copy rules are the server's, read out of `MealPlanService.duplicateMealPlan`:
@@ -22,12 +17,30 @@ beforeEach(() => {
   next = 0;
 });
 
-const source: SourcePlan = planSource({
-  mealPlanItems: [
-    recipeDinner({ notes: 'double the sauce' }),
-    leftoversLunch(),
+/** A week: a recipe dinner on its first day, leftovers for lunch on its third. */
+const source: SourcePlan = {
+  plan: {
+    description: 'A week of food',
+    planType: 'WEEKLY',
+    servings: 4,
+    budget: { amount: 90, currencyCode: 'USD' },
+    homeId: 'home-1',
+    startDate: '2026-01-05',
+    endDate: '2026-01-11',
+  },
+  meals: [
+    aPlannedMeal({
+      id: 'mpi-1',
+      recipe: { id: 'recipe-1' },
+      customMealName: null,
+      servings: 2,
+      notes: 'double the sauce',
+    }),
+    aPlannedMeal({ id: 'mpi-2', date: '2026-01-07', mealType: 'LUNCH' }),
   ],
-});
+};
+
+const [dinner, lunch] = source.meals;
 
 const nextWeek = {
   newName: 'Week Two',
@@ -36,7 +49,7 @@ const nextWeek = {
   mintId,
 };
 
-describe('duplicating a meal plan from the cache', () => {
+describe('duplicating a meal plan the device holds', () => {
   it('refuses a range of a different length, as the server does', () => {
     expect(
       duplicatePlan(source, {
@@ -55,11 +68,10 @@ describe('duplicating a meal plan from the cache', () => {
       name: 'Week Two',
       startDate: '2026-01-12',
       endDate: '2026-01-18',
-      planType: MealPlanType.Weekly,
+      planType: 'WEEKLY',
       description: 'A week of food',
       servings: 4,
-      // Stated as an input: an answer's `__typename` is no input field.
-      budgetAmount: { amount: 90, currencyCode: 'USD' },
+      budget: { amount: 90, currencyCode: 'USD' },
       homeId: 'home-1',
     });
   });
@@ -73,10 +85,12 @@ describe('duplicating a meal plan from the cache', () => {
   it('copies a one-day plan onto one day', () => {
     const result = duplicatePlan(
       {
-        ...source,
-        startDate: '2026-01-05',
-        endDate: '2026-01-05',
-        mealPlanItems: [source.mealPlanItems[0]!],
+        plan: {
+          ...source.plan,
+          startDate: '2026-01-05',
+          endDate: '2026-01-05',
+        },
+        meals: [dinner!],
       },
       { ...nextWeek, newStartDate: '2026-02-01', newEndDate: '2026-02-01' },
     );
@@ -84,14 +98,14 @@ describe('duplicating a meal plan from the cache', () => {
 
     expect(result.plan.startDate).toBe('2026-02-01');
     expect(result.plan.endDate).toBe('2026-02-01');
-    expect(result.items.map(i => i.date)).toEqual(['2026-02-01']);
+    expect(result.meals.map(i => i.date)).toEqual(['2026-02-01']);
   });
 
   it('shifts every meal by the same offset', () => {
     const result = duplicatePlan(source, nextWeek);
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.items.map(i => i.date)).toEqual(['2026-01-12', '2026-01-14']);
+    expect(result.meals.map(i => i.date)).toEqual(['2026-01-12', '2026-01-14']);
   });
 
   it('keeps each meal on its day of the plan across a month boundary', () => {
@@ -103,18 +117,16 @@ describe('duplicating a meal plan from the cache', () => {
     if (typeof result === 'string') throw new Error(result);
 
     // The first day and the third: the 28th and, past the 31st, the 30th.
-    expect(result.items.map(i => i.date)).toEqual(['2026-01-28', '2026-01-30']);
+    expect(result.meals.map(i => i.date)).toEqual(['2026-01-28', '2026-01-30']);
   });
 
   it('counts a week holding a 23-hour day as seven days, and shifts by days', () => {
     // 8 March 2026 loses an hour in the US; 29 March does in Europe.
     const springWeek: SourcePlan = {
-      ...source,
-      startDate: '2026-03-02',
-      endDate: '2026-03-08',
-      mealPlanItems: [
-        { ...source.mealPlanItems[0]!, date: '2026-03-02' },
-        { ...source.mealPlanItems[1]!, date: '2026-03-08' },
+      plan: { ...source.plan, startDate: '2026-03-02', endDate: '2026-03-08' },
+      meals: [
+        { ...dinner!, date: '2026-03-02' },
+        { ...lunch!, date: '2026-03-08' },
       ],
     };
 
@@ -125,7 +137,7 @@ describe('duplicating a meal plan from the cache', () => {
     });
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.items.map(i => i.date)).toEqual(['2026-03-23', '2026-03-29']);
+    expect(result.meals.map(i => i.date)).toEqual(['2026-03-23', '2026-03-29']);
   });
 
   it('copies a plan back onto earlier dates', () => {
@@ -136,14 +148,14 @@ describe('duplicating a meal plan from the cache', () => {
     });
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.items.map(i => i.date)).toEqual(['2025-12-29', '2025-12-31']);
+    expect(result.meals.map(i => i.date)).toEqual(['2025-12-29', '2025-12-31']);
   });
 
   it('names every meal by its recipe or its own name', () => {
     const result = duplicatePlan(source, nextWeek);
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.items.map(i => i.meal)).toEqual([
+    expect(result.meals.map(i => i.meal)).toEqual([
       { recipeId: 'recipe-1' },
       { customMealName: 'Leftovers' },
     ]);
@@ -153,40 +165,37 @@ describe('duplicating a meal plan from the cache', () => {
     const result = duplicatePlan(source, nextWeek);
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.items.map(i => i.mealPlanId)).toEqual([
+    expect(result.meals.map(i => i.mealPlanId)).toEqual([
       'minted-1',
       'minted-1',
     ]);
-    expect(result.items.map(i => i.id)).toEqual(['minted-2', 'minted-3']);
+    expect(result.meals.map(i => i.id)).toEqual(['minted-2', 'minted-3']);
   });
 
   it('omits a meal that names neither a recipe nor itself', () => {
     const result = duplicatePlan(
       {
         ...source,
-        mealPlanItems: [
-          { ...source.mealPlanItems[0]!, recipe: null, customMealName: null },
-          source.mealPlanItems[1]!,
-        ],
+        meals: [{ ...dinner!, recipe: null, customMealName: null }, lunch!],
       },
       nextWeek,
     );
     if (typeof result === 'string') throw new Error(result);
 
-    // `MealRefInput` is @oneOf and non-null: there is nothing to send.
-    expect(result.items).toHaveLength(1);
+    // A meal is sent naming one or the other: there is nothing to send.
+    expect(result.meals).toHaveLength(1);
     expect(result.skipped).toEqual([
       { sourceId: 'mpi-1', reason: 'meal-has-no-reference' },
     ]);
   });
 
-  it('leaves an absent servings or note off the input entirely', () => {
+  it('leaves an absent servings or note unstated', () => {
     const result = duplicatePlan(source, nextWeek);
     if (typeof result === 'string') throw new Error(result);
 
-    expect(result.items[1]).not.toHaveProperty('servings');
-    expect(result.items[1]).not.toHaveProperty('notes');
-    expect(result.items[0]?.servings).toBe(2);
-    expect(result.items[0]?.notes).toBe('double the sauce');
+    expect(result.meals[1]).not.toHaveProperty('servings');
+    expect(result.meals[1]).not.toHaveProperty('notes');
+    expect(result.meals[0]?.servings).toBe(2);
+    expect(result.meals[0]?.notes).toBe('double the sauce');
   });
 });

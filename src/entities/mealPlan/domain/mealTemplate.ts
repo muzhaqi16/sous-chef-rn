@@ -1,4 +1,4 @@
-import type { MealType, TemplateCategory } from './mealPlan';
+import type { MealReference, MealType, TemplateCategory } from './mealPlan';
 
 /** A run of meals by day, from which a plan is laid down on a start date. */
 export interface MealTemplate {
@@ -26,4 +26,31 @@ export interface TemplateMeal {
   readonly recipe: { readonly id: string } | null;
   readonly customMealName: string | null;
   readonly servings: number | null;
+  readonly notes: string | null;
+}
+
+/** A template's meal as its maker states it. */
+export interface NewTemplateMeal {
+  /** Minted on the device when absent. */
+  readonly id?: string;
+  readonly dayOffset: number;
+  readonly mealType: MealType;
+  readonly meal: MealReference;
+  readonly servings?: number;
+  readonly notes?: string;
+}
+
+/** A template as its maker states it, with the meals it is made with. */
+export interface NewMealTemplate {
+  /** Minted on the device when absent. */
+  readonly id?: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly category?: TemplateCategory;
+  readonly durationDays?: number;
+  /** How many a meal serves when it does not say. */
+  readonly servings?: number;
+  readonly tags?: readonly string[];
+  readonly homeId?: string;
+  readonly meals?: readonly NewTemplateMeal[];
 }

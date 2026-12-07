@@ -12,17 +12,13 @@ import {
   type MealTemplateItemRow,
   type MealTemplateRow,
 } from '#entities/mealPlan/mealTemplateRows.generated';
-import {
-  readTemplate,
-  readTemplateMeals,
-} from '#entities/mealPlan/templateReads';
+import { readTemplate } from '#entities/mealPlan/templateReads';
 import { heldReplica } from '#replica/heldReplica';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
 
 const NO_PLAN_MEALS: MealPlanItemRow[] = [];
-const NO_TEMPLATE_MEALS: MealTemplateItemRow[] = [];
 
 const readPlan = (store: RowStore, id: string): MealPlanRow | null =>
   rowDb(store)
@@ -86,26 +82,4 @@ export const heldTemplateMeal = (id: string): MealTemplateItemRow | null => {
         .where(eq(mealTemplateItemRows.id, id))
         .get() ?? null
     : null;
-};
-
-/** A template's meals as the replica holds them now, outside React. */
-export const heldTemplateMeals = (
-  templateId: string,
-): MealTemplateItemRow[] => {
-  const store = heldReplica();
-  return store ? readTemplateMeals(store, templateId) : NO_TEMPLATE_MEALS;
-};
-
-/** A plan with every meal, as a copy or a template cut from it reads it; null when not held. */
-export const heldPlanSource = (id: string) => {
-  const plan = heldMealPlan(id);
-  return plan
-    ? { ...plan, servings: plan.planServings, mealPlanItems: heldPlanMeals(id) }
-    : null;
-};
-
-/** A template with every meal, as a copy or a plan laid from it reads it; null when not held. */
-export const heldTemplateSource = (id: string) => {
-  const template = heldMealTemplate(id);
-  return template ? { ...template, items: heldTemplateMeals(id) } : null;
 };

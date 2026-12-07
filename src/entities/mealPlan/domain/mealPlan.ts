@@ -56,7 +56,44 @@ export interface PlannedMeal {
   readonly customMealName: string | null;
   readonly servings: number | null;
   readonly calories: number | null;
+  readonly notes: string | null;
   readonly isCompleted: boolean;
   /** The cook that completed it; null when none did. */
   readonly cookingLogId: string | null;
+}
+
+/** What names a meal: its recipe, else its own name. */
+export type MealReference =
+  | { readonly recipeId: string }
+  | { readonly customMealName: string };
+
+/** A plan as its maker states it; what it leaves out is the server's default. */
+export interface NewMealPlan {
+  /** Minted on the device when absent: a copy mints it first, as its meals name it. */
+  readonly id?: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly planType: MealPlanType;
+  /** Its first and last day, as `LocalDate` keys. */
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly servings?: number;
+  readonly budget?: Money;
+  readonly dietaryProfileId?: string;
+  readonly homeId?: string;
+  /** The template it is laid from: the server counts the template's use. */
+  readonly templateId?: string;
+}
+
+/** A meal put on a plan, as its maker states it. */
+export interface NewPlannedMeal {
+  /** Minted on the device when absent. */
+  readonly id?: string;
+  readonly mealPlanId: string;
+  /** Its day, as a `LocalDate` key. */
+  readonly date: string;
+  readonly mealType: MealType;
+  readonly meal: MealReference;
+  readonly servings?: number;
+  readonly notes?: string;
 }

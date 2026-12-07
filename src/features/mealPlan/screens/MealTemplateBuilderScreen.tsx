@@ -300,9 +300,9 @@ const MealTemplateBuilderContent: React.FC<MealTemplateBuilderProps> = ({
       name: name.trim(),
       category,
       description: description.trim() || undefined,
-      defaultServings: servingsValue,
+      servings: servingsValue,
       tags: parseCommaTags(tags),
-      items: draftItems.map(item => ({
+      meals: draftItems.map(item => ({
         dayOffset: item.dayOffset,
         mealType: item.mealType,
         meal: mealRefOf({

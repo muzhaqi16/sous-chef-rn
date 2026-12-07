@@ -24,8 +24,8 @@ import {
 import {
   heldMealTemplate,
   heldTemplateMeal,
-  heldTemplateMeals,
 } from '#features/mealPlan/offline/useRowMealPlans';
+import { heldTemplateNow } from '#entities/mealPlan/mealTemplateData';
 import { landRecipes, recipeRow } from '#/test-utils/fixtures/recipeFixtures';
 import {
   ErrorCode,
@@ -101,7 +101,8 @@ const landTemplate = () =>
 const renderEditor = (operationMocks: MockedResponse[] = []) =>
   renderHookWithApollo(() => useMealTemplateEditor(), { operationMocks });
 
-const mealIds = () => heldTemplateMeals(TEMPLATE_ID).map(meal => meal.id);
+const mealIds = () =>
+  heldTemplateNow(TEMPLATE_ID)?.meals.map(meal => meal.id) ?? [];
 
 beforeEach(() => {
   openReplicaForSeeds();
@@ -131,7 +132,7 @@ describe('createTemplate', () => {
       result.current.createTemplate({
         name: 'New',
         category: TemplateCategory.Weekly,
-        items: [],
+        meals: [],
       }),
     );
 
@@ -148,7 +149,7 @@ describe('createTemplate', () => {
       result.current.createTemplate({
         name: '',
         category: TemplateCategory.Weekly,
-        items: [],
+        meals: [],
       }),
     );
 

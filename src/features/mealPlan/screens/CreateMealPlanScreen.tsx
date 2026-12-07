@@ -161,7 +161,7 @@ export const CreateMealPlanScreen: React.FC = () => {
       startDate: toDateKey(startDate),
       endDate: toDateKey(endDate),
       servings: servingsValue,
-      budgetAmount:
+      budget:
         budgetValue === undefined
           ? undefined
           : { amount: budgetValue, currencyCode: currency },

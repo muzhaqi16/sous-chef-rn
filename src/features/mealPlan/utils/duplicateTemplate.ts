@@ -1,34 +1,31 @@
 import { generateEntityId } from '#utils/generateEntityId';
 import { mealReferenceOf } from '#features/mealPlan/utils/mealReference';
 import type {
-  CreateMealTemplateInput,
-  MealType,
-  TemplateCategory,
-} from '#graphql/generated/schemaTypes';
+  MealTemplate,
+  NewMealTemplate,
+  NewTemplateMeal,
+} from '#entities/mealPlan/domain/mealTemplate';
+import type { SourceTemplateMeal } from './planFromTemplate';
 
-/** The template being copied, as the cache holds it. */
+/** The template being copied, with every meal of it. */
 export interface SourceTemplate {
-  id: string;
-  description?: string | null;
-  category?: TemplateCategory | null;
-  durationDays?: number | null;
-  defaultServings?: number | null;
-  tags?: string[] | null;
-  homeId?: string | null;
-  items: Array<{
-    id: string;
-    dayOffset: number;
-    mealType: MealType;
-    servings?: number | null;
-    notes?: string | null;
-    customMealName?: string | null;
-    recipe?: { id: string } | null;
-  }>;
+  readonly template: Pick<
+    MealTemplate,
+    'description' | 'category' | 'durationDays' | 'servings' | 'tags' | 'homeId'
+  >;
+  readonly meals: readonly SourceTemplateMeal[];
 }
 
-export interface DuplicatedTemplate {
-  template: CreateMealTemplateInput;
-  skipped: Array<{ sourceId: string; reason: 'meal-has-no-reference' }>;
+/** A new template and its meals, each minted here. */
+export interface DerivedTemplate {
+  readonly template: NewMealTemplate & {
+    readonly id: string;
+    readonly meals: readonly NewTemplateMeal[];
+  };
+  readonly skipped: ReadonlyArray<{
+    readonly sourceId: string;
+    readonly reason: 'meal-has-no-reference';
+  }>;
 }
 
 /**
@@ -36,20 +33,20 @@ export interface DuplicatedTemplate {
  * converges on this copy rather than making a third.
  */
 export function duplicateTemplate(
-  source: SourceTemplate,
+  { template, meals }: SourceTemplate,
   options: { newName: string; mintId?: () => string },
-): DuplicatedTemplate {
+): DerivedTemplate {
   const mint = options.mintId ?? generateEntityId;
-  const skipped: DuplicatedTemplate['skipped'] = [];
-  const items: NonNullable<CreateMealTemplateInput['items']> = [];
+  const skipped: Array<DerivedTemplate['skipped'][number]> = [];
+  const copies: Array<NewTemplateMeal & { id: string }> = [];
 
-  for (const meal of source.items) {
+  for (const meal of meals) {
     const reference = mealReferenceOf(meal);
     if (!reference) {
       skipped.push({ sourceId: meal.id, reason: 'meal-has-no-reference' });
       continue;
     }
-    items.push({
+    copies.push({
       id: mint(),
       dayOffset: meal.dayOffset,
       mealType: meal.mealType,
@@ -63,15 +60,15 @@ export function duplicateTemplate(
     template: {
       id: mint(),
       name: options.newName,
-      items,
-      ...(source.description != null && { description: source.description }),
-      ...(source.category != null && { category: source.category }),
-      ...(source.durationDays != null && { durationDays: source.durationDays }),
-      ...(source.defaultServings != null && {
-        defaultServings: source.defaultServings,
+      meals: copies,
+      category: template.category,
+      durationDays: template.durationDays,
+      servings: template.servings,
+      tags: template.tags,
+      ...(template.description != null && {
+        description: template.description,
       }),
-      ...(source.tags != null && { tags: source.tags }),
-      ...(source.homeId != null && { homeId: source.homeId }),
+      ...(template.homeId != null && { homeId: template.homeId }),
     },
     skipped,
   };

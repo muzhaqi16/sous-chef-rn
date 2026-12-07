@@ -4,7 +4,7 @@ import { mapRows, NO_MAPPED_ROWS, type MappedRows } from '#replica/mapRows';
 import { rowDb } from '#replica/rowDb';
 import type { RowStore } from '#replica/rowStore';
 import { useTableRead } from '#replica/useLiveRows';
-import { useRow } from '#replica/useRow';
+import { heldRow, useRow } from '#replica/useRow';
 import type { MealPlan, PlannedMeal } from './domain/mealPlan';
 import {
   catchUp,
@@ -50,6 +50,7 @@ const toPlannedMeal = (row: MealPlanItemRow): PlannedMeal => ({
   customMealName: row.customMealName,
   servings: row.servings,
   calories: row.calories,
+  notes: row.notes,
   isCompleted: row.isCompleted,
   cookingLogId: row.cookingLogId,
 });
@@ -111,6 +112,23 @@ export function usePlannedMeals(planId: string | null): readonly PlannedMeal[] {
         : NO_MAPPED_ROWS,
     NO_MAPPED_ROWS,
   ).values;
+}
+
+/**
+ * A plan and its meals as the device holds them now, outside React; null when
+ * it does not hold the plan.
+ */
+export function heldPlanNow(
+  id: string,
+): { readonly plan: MealPlan; readonly meals: readonly PlannedMeal[] } | null {
+  const store = heldReplica();
+  const row = heldRow(MEAL_PLAN_TABLE, id);
+  return store && row
+    ? {
+        plan: toMealPlan(row),
+        meals: readPlanMeals(store, id).map(toPlannedMeal),
+      }
+    : null;
 }
 
 const homeHasPlannedMeal = (store: RowStore, homeId: string): boolean =>
