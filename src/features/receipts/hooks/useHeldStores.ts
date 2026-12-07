@@ -1,5 +1,5 @@
 import { useFragment } from '@apollo/client/react';
-import { useAllHeldStores } from '#entities/store/heldStores';
+import { useAllHeldStores } from '#entities/store/storeData';
 import type { HeldStore } from '../utils/unlocatedStoreNamed';
 import { useShoppingListDetails } from '#features/shoppingList/hooks/useShoppingListDetails';
 import { UseHeldStores_StoreFragmentDoc } from './useHeldStores.generated';

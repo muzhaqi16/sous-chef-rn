@@ -62,17 +62,12 @@ import { useCreateStore } from '#features/catalog/hooks/useCreateStore';
 import { useCreateStoreFromPlace } from '#features/catalog/hooks/useCreateStoreFromPlace';
 import { useUsualStores } from '#features/catalog/hooks/useUsualStores';
 import { useUsualStoreWrites } from '#features/catalog/hooks/useUsualStoreWrites';
-import type { NewUsualStore } from '#features/receipts/offline/localWrites';
-import { UsualStoreSource } from '#graphql/generated/schemaTypes';
-import { useUser } from '#store/useAppStore';
 import {
-  heldStore,
-  useHeldStore,
-  usualStoreIdOf,
-  useStoreOwner,
-  type HeldStore,
-  type StoreOwner,
-} from '#entities/store/heldStores';
+  newUsualStoreOf,
+  type NewUsualStore,
+} from '#features/receipts/offline/localWrites';
+import { useUser } from '#store/useAppStore';
+import { useStoreOwner } from '#entities/store/storeData';
 import { flexibleQuantityValue } from '#domain/stockAmount';
 import {
   storeChoiceKey,
@@ -259,7 +254,7 @@ export function useReceiptReview() {
     skip: !currentHome,
   });
   const user = useUser();
-  const storeOwner = useStoreOwner(homeId, user?.id ?? null);
+  const storeOwner = useStoreOwner(homeId);
   const usualStoreWrites = useUsualStoreWrites(homeId);
   const pantryId = pantry?.id;
   const { heldUnitOf } = usePantryIntake(pantryId);
@@ -355,14 +350,16 @@ export function useReceiptReview() {
     !!receiptParseId ||
     !!firstNonBlank(phoneMerchant?.address, phoneMerchant?.storeNumber);
   // A store the device holds reads from its row; one a search found, from its answer.
-  const heldPick = useHeldStore(store?.id ?? null);
+  const heldStores = useHeldStores(listId);
+  const heldPick = store
+    ? heldStores.find(held => held.id === store.id) ?? null
+    : null;
   const picked = heldPick ?? (placed.complete ? placed.data : null);
   // A pick with no place of its own is placed where the receipt says on check-in.
   const takesReceiptPlace =
     !!picked && locates && !firstNonBlank(picked.address, picked.storeNumber);
   const pickedPlace = takesReceiptPlace ? draft?.printedStore ?? null : picked;
   const located = store ? pickedPlace : proposedStore;
-  const heldStores = useHeldStores(listId);
   // Offered, never placed.
   const storeOffer = storeOfferOf({ locates, store }, matchState, {
     api: completableStore
@@ -534,38 +531,17 @@ export function useReceiptReview() {
     const choice: StoreChoice = { store: { id, name } };
     const key = storeChoiceKey(choice);
     if (usualStores.some(row => row.key === key)) return null;
-    const named: HeldStore = heldStore(id) ?? {
-      __typename: 'Store',
-      id,
-      name,
-      address: firstNonBlank(proposedStore?.address) ?? null,
-      storeNumber: proposedStore?.storeNumber ?? null,
-      chain: proposedStore?.chain
-        ? {
-            __typename: 'StoreChain',
-            id: proposedStore.chain.id,
-            name: proposedStore.chain.name,
-          }
-        : null,
-    };
-    const owners: StoreOwner[] = [
+    return newUsualStoreOf(
+      {
+        id,
+        name,
+        address: firstNonBlank(proposedStore?.address) ?? null,
+        storeNumber: proposedStore?.storeNumber ?? null,
+        chain: proposedStore?.chain ?? null,
+      },
       storeOwner,
-      ...(user && storeOwner.ownerHomeId
-        ? [{ ownerHomeId: null, ownerUserId: user.id }]
-        : []),
-    ];
-    return {
-      choice,
-      rows: owners.map(owner => ({
-        id: usualStoreIdOf(owner, choice),
-        ...owner,
-        addedVia: UsualStoreSource.Receipt,
-        pinned: false,
-        lastUsedAt: new Date().toISOString(),
-        store: named,
-        chain: named.chain,
-      })),
-    };
+      user?.id ?? null,
+    );
   };
 
   // Refused whole, the check-in recorded nothing: the store never joined.

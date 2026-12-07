@@ -1090,21 +1090,8 @@
       "count": 2
     }
   },
-  "src/features/receipts/hooks/__tests__/useReceiptReview.test.ts": {
-    "sous-chef/test-fakes-edges": {
-      "count": 8
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 3
-    }
-  },
   "src/features/receipts/hooks/__tests__/useServerReceiptParse.test.ts": {
     "sous-chef/test-mocks-only-edges": {
-      "count": 1
-    }
-  },
-  "src/features/receipts/hooks/useHeldStores.ts": {
-    "sous-chef/view-model-imports": {
       "count": 1
     }
   },
@@ -1116,22 +1103,11 @@
   "src/features/receipts/hooks/useReceiptReview.ts": {
     "sous-chef/store-access": {
       "count": 3
-    },
-    "sous-chef/view-model-imports": {
-      "count": 1
     }
   },
   "src/features/receipts/offline/receiptCheckIn.ts": {
     "sous-chef/store-access": {
       "count": 4
-    }
-  },
-  "src/features/receipts/screens/__tests__/ReceiptReviewScreen.test.tsx": {
-    "sous-chef/test-fakes-edges": {
-      "count": 4
-    },
-    "sous-chef/test-mocks-only-edges": {
-      "count": 2
     }
   },
   "src/features/receipts/screens/useReceiptScan.ts": {

@@ -13,6 +13,13 @@ import {
   USUAL_STORE_TABLE,
   type UsualStoreFields,
 } from '#entities/store/storeRows.generated';
+import {
+  heldStore,
+  usualStoreIdOf,
+  type HeldStore,
+  type StoreOwner,
+} from '#entities/store/heldStores';
+import type { Store } from '#entities/store/domain/store';
 import type { LocalPantryItem } from '#entities/pantryItem/writeLocalPantryItem';
 import { localIntakeRow } from '#entities/pantryItem/localIntake';
 import { localMoveRow } from '#entities/shoppingList/localMove';
@@ -44,6 +51,44 @@ export interface NewUsualStore {
    */
   rows: UsualStoreFields[];
 }
+
+/**
+ * `store`, new to the household, as the check-in adds it: a `RECEIPT` usual
+ * store for the owner, and for the shopper too when the owner is a household.
+ */
+export const newUsualStoreOf = (
+  store: Store,
+  owner: StoreOwner,
+  shopperId: string | null,
+): NewUsualStore => {
+  const choice: StoreChoice = { store: { id: store.id, name: store.name } };
+  const named: HeldStore = heldStore(store.id) ?? {
+    __typename: 'Store',
+    id: store.id,
+    name: store.name,
+    address: store.address,
+    storeNumber: store.storeNumber,
+    chain: store.chain && { __typename: 'StoreChain', ...store.chain },
+  };
+  const owners: StoreOwner[] = [
+    owner,
+    ...(shopperId && owner.ownerHomeId
+      ? [{ ownerHomeId: null, ownerUserId: shopperId }]
+      : []),
+  ];
+  return {
+    choice,
+    rows: owners.map(each => ({
+      id: usualStoreIdOf(each, choice),
+      ...each,
+      addedVia: UsualStoreSource.Receipt,
+      pinned: false,
+      lastUsedAt: new Date().toISOString(),
+      store: named,
+      chain: named.chain,
+    })),
+  };
+};
 
 const later = (a: string | null, b: string | null) =>
   a && b ? (a > b ? a : b) : a ?? b;

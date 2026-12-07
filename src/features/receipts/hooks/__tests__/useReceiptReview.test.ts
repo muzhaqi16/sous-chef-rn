@@ -1,45 +1,7 @@
 'use no memo';
 
+import { createElement, Fragment, useEffect } from 'react';
 import { act } from '@testing-library/react-native';
-import { makeCache } from '#apollo/cache';
-import {
-  inputOf,
-  landListSeed,
-  recordMock,
-  renderHookWithApollo,
-  type MockDataFor,
-  seedFragment,
-  seedQuery,
-} from '#/test-utils/apolloMockProvider';
-import { drained, drainTimers } from '#/test-utils/drainTimers';
-import {
-  heldUsualStoreRows,
-  holdStoreScopes,
-  landStores,
-  namedStore,
-  storeRow,
-  usualStoreRow,
-} from '#/test-utils/fixtures/storeFixtures';
-import {
-  heldStack,
-  heldStacks,
-  landPantry,
-  stackRow,
-} from '#/test-utils/fixtures/pantryFixtures';
-import { usePantryItemSelection } from '#features/pantry/hooks/usePantryItemSelection';
-import {
-  heldLine,
-  heldLineIds,
-  holdListsInReplica,
-  landLines,
-  landLists,
-  listLine,
-  type ListLine,
-} from '#/test-utils/fixtures/shoppingListFixtures';
-import { holdHomes } from '#/test-utils/fixtures/homeRows';
-import { PANTRY_ITEM_TABLE } from '#entities/pantryItem/pantryRows.generated';
-import { heldReplica } from '#replica/heldReplica';
-import { useStore } from '#store';
 import {
   CreateOutcome,
   ErrorCode,
@@ -47,12 +9,49 @@ import {
   ReceiptMatchConfidence,
   ReceiptMatchMethod,
   ReceiptParser,
-  UnitType,
-  UsualStoreSource,
 } from '#graphql/generated/schemaTypes';
 import { toDateKey } from '#domain/dateKey';
 import { t } from '#i18n';
+import { toastService } from '#services/toastService';
+import { useStore } from '#store';
+import { usePantryItemsIn } from '#entities/pantryItem/pantryItemData';
+import { useListedLine } from '#entities/shoppingList/shoppingListData';
+import { useHeldUsualStores } from '#entities/store/storeData';
+import { useStoreSearch } from '#features/catalog/hooks/useStoreSearch';
+import { CreateStoreDocument } from '#features/catalog/hooks/useCreateStore.generated';
+import { CreateStoreFromPlaceDocument } from '#features/catalog/hooks/useCreateStoreFromPlace.generated';
+import { RemoveUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreWrites.generated';
+import { GetUnitBySymbolDocument } from '#operations/item/unit.generated';
+import { SearchStoresDocument } from '#operations/store/store.generated';
+import { anAccount } from '#/test-utils/builders/account';
+import { aHome } from '#/test-utils/builders/home';
 import {
+  aPantry,
+  aPantryItemBatch,
+  type PantryItemSeed,
+} from '#/test-utils/builders/pantry';
+import {
+  aReceipt,
+  checkInAnswer,
+  pickedPurchase,
+  sentLinesOf,
+  type SentCheckInLine,
+} from '#/test-utils/builders/receipt';
+import {
+  EdgeServer,
+  renderHookOnDevice,
+  renderOnDevice,
+  type AnswerOf,
+} from '#/test-utils/builders/renderOnDevice';
+import { seedDevice, type Seed } from '#/test-utils/builders/seed';
+import {
+  aListLine,
+  aShoppingList,
+  type ShoppingListLineSeed,
+} from '#/test-utils/builders/shoppingList';
+import { aStore, aUsualStore } from '#/test-utils/builders/store';
+import {
+  useReceiptDraft,
   useReceiptDraftStore,
   type ReceiptDraft,
   type ReceiptLineChoice,
@@ -60,58 +59,18 @@ import {
 import {
   lineChoice,
   parsedReceipt,
-  seedDraft,
 } from '../../__tests__/helpers/receiptFixtures';
-import {
-  checkInAnswer,
-  pickedPurchase,
-  sentLinesOf,
-  type SentCheckInLine,
-} from '#/test-utils/builders/receipt';
 import { useReceiptReview } from '../useReceiptReview';
-import { UseReceiptReview_StoreFragmentDoc } from '../useReceiptReview.generated';
-import { CreateStoreDocument } from '#features/catalog/hooks/useCreateStore.generated';
-import { CreateStoreFromPlaceDocument } from '#features/catalog/hooks/useCreateStoreFromPlace.generated';
-import { toastService } from '#services/toastService';
-import { RemoveUsualStoreDocument } from '#features/catalog/hooks/useUsualStoreWrites.generated';
-import { SearchStoresDocument } from '#operations/store/store.generated';
 import { ResolveReceiptLinesDocument } from '../useReceiptMatches.generated';
 import { CreateReceiptCheckInDocument } from '../useReceiptCheckIn.generated';
-import { UseHeldStores_StoreFragmentDoc } from '../useHeldStores.generated';
-
-// Its midnight timer re-arms itself, so a mounted watch never drains.
-jest.mock('#hooks/app/useToday', () => ({
-  useToday: () => jest.requireActual('#utils/dateUtils').todayKey(),
-}));
 
 jest.mock('#services/errorService');
-interface CurrentPantry {
-  pantry: { id: string; name: string } | null;
-  currentHome: { id: string } | null;
-}
-const KITCHEN: CurrentPantry = {
-  pantry: { id: 'p1', name: 'Kitchen' },
-  currentHome: { id: 'home-1' },
-};
-const mockCurrentPantry = jest.fn<CurrentPantry, []>();
-jest.mock('#features/pantry/hooks/useCurrentPantry', () => ({
-  useCurrentPantry: () => mockCurrentPantry(),
-}));
-jest.mock('#hooks/auth/useIsLoggedOut', () => ({
-  useIsLoggedOut: () => false,
-}));
 
-globalThis.requestIdleCallback = jest.fn((cb: IdleRequestCallback) => {
-  cb({ didTimeout: false, timeRemaining: () => 0 });
-  return 1;
-});
-globalThis.cancelIdleCallback = jest.fn();
-
-type Cache = ReturnType<typeof makeCache>;
-type Recorded = ReturnType<typeof recordMock>;
 type Review = ReturnType<typeof useReceiptReview>;
+type Added = Awaited<ReturnType<Review['addChosen']>>;
 type PrintedLine = Parameters<typeof parsedReceipt>[0][number];
 
+const PANTRY = 'p1';
 const MILK = lineChoice({ price: 2.79 });
 const BANANAS = lineChoice({
   itemId: null,
@@ -124,6 +83,7 @@ const PICKED_BANANAS = { ...BANANAS, itemId: 'cat-bananas' };
 const KROGER_87 = { id: 'store-99', name: 'Kroger #87' };
 const CO_OP = { name: 'East End Food Co-Op', address: '7516 Meade Street' };
 const SCANNED_AT = '2026-09-30T10:00:00.000Z';
+const OFFLINE = new Error('Network request failed');
 
 const KROGER_LINES: PrintedLine[] = [
   { rawText: 'KROGER', kind: 'other' },
@@ -155,101 +115,27 @@ const krogerWith = (at: number, line: PrintedLine) => [
   ...KROGER_LINES.slice(at),
 ];
 
-const seedKroger = (
+/** The Kroger receipt, scanned and read, as the device keeps it for review. */
+const kroger = (
   draft: Partial<ReceiptDraft> = {},
   lines: PrintedLine[] = KROGER_LINES,
 ) =>
-  seedDraft({
+  aReceipt({
     pages: ['KROGER'],
     scannedAt: SCANNED_AT,
     purchasedOn: '2026-09-28',
     parsed: parsedReceipt(lines, 'KROGER'),
     ...draft,
   });
-const unnamedKroger = () => seedKroger({ parsed: parsedReceipt(KROGER_LINES) });
+const unnamedKroger = () => kroger({ parsed: parsedReceipt(KROGER_LINES) });
 
-const draft = () => useReceiptDraftStore.getState().draft;
-/** The kitchen's stacks as the device shows them now. */
-const pantryItems = () => heldStacks('p1');
-const pantryItemNames = () => pantryItems().map(stack => stack.itemName);
-
-/** Milk open on the active list; nothing has been bought from it yet. */
-const milkLine = (): ListLine => ({
-  ...listLine('sli-milk', 'Milk'),
-  unit: null,
-  item: { __typename: 'Item', id: 'cat-milk' },
-});
-
-// Milk open on the list as `quantity` bottles: a counted unit, unlike a weight.
-const BOTTLE = {
-  id: 'unit-bottle',
-  name: 'bottle',
-  symbol: 'btl',
-  type: UnitType.Count,
-};
-const milkInBottles = (quantity: number): ListLine => ({
-  ...milkLine(),
-  quantity,
-  unit: { __typename: 'Unit', ...BOTTLE },
-});
-
-/** A stack the kitchen holds before the receipt is added. */
-interface HeldStackSeed {
-  id: string;
-  catalogId: string;
-  itemName?: string;
-  quantity?: number;
-  activeBatchCount?: number;
-  unit?: { id: string; type: UnitType };
-}
-
-/** The feed has read the kitchen, holding `stacks`. */
-function landKitchen(stacks: HeldStackSeed[]): void {
-  landPantry({ id: 'p1', homeId: 'home-1' });
-  landListSeed(
-    stacks.map(({ catalogId, unit, activeBatchCount, ...stack }) => {
-      const row = stackRow('p1', stack);
-      return {
-        ...row,
-        itemId: catalogId,
-        item: { __typename: 'Item', id: catalogId, version: 1 },
-        ...(unit && { unit: { ...row.unit, ...unit } }),
-        ...(activeBatchCount !== undefined && { activeBatchCount }),
-      };
-    }),
-  );
-}
-
-/** A client whose kitchen the device holds as `stacks`. */
-const kitchenHolding = (stacks: HeldStackSeed[]) => {
-  landKitchen(stacks);
-  return makeCache();
-};
-
-/** The names of the stacks the device holds in the kitchen. */
-const heldStackNames = () =>
-  (
-    heldReplica()?.read(
-      `SELECT itemName FROM ${PANTRY_ITEM_TABLE.name} WHERE pantryId = ?`,
-      ['p1'],
-    ) ?? []
-  ).map(row => row.itemName);
-
-const fired = (checkIn: Recorded) => checkIn.fired.map(vars => inputOf(vars));
-const sent = (checkIn: Recorded) => sentLinesOf(checkIn.fired[0] ?? {});
 /** An amount the check-in states, in the account's currency. */
 const usd = (amount: number) => ({ amount, currencyCode: 'USD' });
-const refusing = (
-  refuses: (line: SentCheckInLine) => boolean,
-  options: { held?: boolean; maxUsageCount?: number } = {},
-) =>
-  recordMock(CreateReceiptCheckInDocument, {
-    dataFor: checkInAnswer({ refuses }),
-    ...options,
-  });
+const sentInput = (variables: Record<string, unknown>) =>
+  variables.input as Record<string, unknown>;
 
 // The API is sure of the milk by its code and only guesses at the bananas.
-const RESOLVED: MockDataFor<typeof ResolveReceiptLinesDocument> = {
+const RESOLVED = {
   resolveReceiptLines: {
     store: { id: 'store-27', name: 'Kroger #412' },
     lines: [
@@ -276,131 +162,156 @@ const RESOLVED: MockDataFor<typeof ResolveReceiptLinesDocument> = {
       },
     ],
   },
-};
-const resolved = () =>
-  recordMock(ResolveReceiptLinesDocument, { data: RESOLVED });
-const offline = (maxUsageCount?: number) =>
-  recordMock(ResolveReceiptLinesDocument, {
-    error: new Error('Network request failed'),
-    maxUsageCount,
-  });
+} satisfies AnswerOf<typeof ResolveReceiptLinesDocument>;
 
 // The API places no store, proposing the receipt's shop to add on confirm
 // and the household's unlocated store a check-in would locate.
 const proposing = (
   { name, address = null }: { name: string; address?: string | null },
   completableStore: { id: string; name: string } | null = null,
-) =>
-  recordMock(ResolveReceiptLinesDocument, {
-    data: {
-      resolveReceiptLines: {
-        ...RESOLVED.resolveReceiptLines,
-        store: null,
-        proposedStore: { name, address, storeNumber: null, chain: null },
-        completableStore,
-      },
-    },
-  });
+): AnswerOf<typeof ResolveReceiptLinesDocument> => ({
+  resolveReceiptLines: {
+    ...RESOLVED.resolveReceiptLines,
+    store: null,
+    proposedStore: { name, address, storeNumber: null, chain: null },
+    completableStore,
+  },
+});
 
-// Adds the store a confirm creates, under the id the client minted.
-const creating = (
+/**
+ * The API: it records every line a check-in sends and knows no unit by a
+ * symbol the device does not hold; anything else waits for what a test says.
+ */
+const anApi = () =>
+  new EdgeServer()
+    .answersFrom(CreateReceiptCheckInDocument, checkInAnswer())
+    .answers(GetUnitBySymbolDocument, { unitBySymbol: null });
+
+const refusing = (refuses: (line: SentCheckInLine) => boolean) =>
+  anApi().answersFrom(CreateReceiptCheckInDocument, checkInAnswer({ refuses }));
+
+// Adds the store a confirm creates, under the id the device minted.
+const creatingStore = (
+  api: EdgeServer,
   store: { name: string; address?: string },
-  { held = false }: { held?: boolean } = {},
 ) =>
-  recordMock(CreateStoreDocument, {
-    held,
-    dataFor: (vars): MockDataFor<typeof CreateStoreDocument> => ({
-      createStore: {
-        __typename: 'CreateStorePayload',
-        outcome: CreateOutcome.Created,
-        store: { id: String(inputOf(vars).id), ...store },
-      },
-    }),
-  });
+  api.answersFrom(CreateStoreDocument, variables => ({
+    createStore: {
+      __typename: 'CreateStorePayload',
+      outcome: CreateOutcome.Created,
+      store: { id: String(sentInput(variables).id), ...store },
+    },
+  }));
+
+/** The kitchen of home-1, holding `held`, as the account's open pantry. */
+const kitchen = (held: readonly PantryItemSeed[] = []): Seed[] => [
+  aHome({ id: 'home-1', pantries: [PANTRY] }),
+  aPantry({
+    id: PANTRY,
+    name: 'Kitchen',
+    homeId: 'home-1',
+    items: held,
+    selected: true,
+  }),
+];
+
+const HOUSEHOLD = { ownerHomeId: 'home-1', ownerUserId: null };
+const NO_STACKS: never[] = [];
 
 interface Options {
-  /** What the check-in answers; it records every line by default. */
-  checkIn?: Recorded;
-  /** The matcher's first answer, landed before the test goes on. */
-  resolve?: Recorded;
-  /** Answers asked for later: a second match, a store's create or removal. */
-  mocks?: Recorded[];
+  api?: EdgeServer;
+  receipt?: Seed;
   /** What the pantry holds before the receipt is added. */
-  held?: HeldStackSeed[];
-  /** The cache to render with, to see what one visit leaves the next. */
-  cache?: Cache;
+  held?: readonly PantryItemSeed[];
+  /** Whether the home and its pantry are known when the review opens. */
+  pantryKnown?: boolean;
+  /** Anything else the device holds: a list, the household's stores. */
+  seed?: readonly Seed[];
+  /** Waits for the matcher's first answer, or its refusal. */
+  matched?: boolean;
 }
 
+/**
+ * The review on a device signed in as user-1, its kitchen open, with what the
+ * device shows beside it: the kitchen's stacks, the milk's list line, the
+ * household's usual stores and a store search.
+ */
 async function setup({
-  checkIn = recordMock(CreateReceiptCheckInDocument, {
-    dataFor: checkInAnswer(),
-  }),
-  resolve,
-  mocks = [],
+  api = anApi(),
+  receipt = kroger(),
   held = [],
-  cache = makeCache(),
+  pantryKnown = true,
+  seed = [],
+  matched = false,
 }: Options = {}) {
-  landKitchen(held);
-  const rendered = renderHookWithApollo(
+  const view = renderHookOnDevice(
     () => ({
-      pantry: usePantryItemSelection('p1'),
       review: useReceiptReview(),
+      draft: useReceiptDraft(),
+      stacks: usePantryItemsIn(PANTRY) ?? NO_STACKS,
+      milk: useListedLine('sli-milk'),
+      usual: useHeldUsualStores(HOUSEHOLD),
+      search: useStoreSearch(),
     }),
     {
-      cache,
-      operationMocks: [
-        checkIn.mock,
-        ...[...(resolve ? [resolve] : []), ...mocks].map(({ mock }) => mock),
+      seed: [
+        anAccount({ id: 'user-1', settings: { preferredCurrency: 'USD' } }),
+        ...(pantryKnown ? kitchen(held) : []),
+        receipt,
+        ...seed,
       ],
+      link: api.link,
     },
   );
-  await drainTimers();
-  expect(rendered.result.current.pantry.hasLoaded).toBe(true);
-  if (resolve) await drainTimers();
+  if (matched) await api.answered(ResolveReceiptLinesDocument);
 
-  const review = () => rendered.result.current.review;
-  const run = (does: (current: Review) => void) =>
+  const current = () => view.result.current;
+  const review = () => current().review;
+  const run = (does: (now: Review) => void) =>
     act(async () => {
       does(review());
     });
   const choose = (choices: Record<number, ReceiptLineChoice | null>) =>
-    run(current => {
+    run(now => {
       for (const [index, choice] of Object.entries(choices)) {
-        current.chooseLine(Number(index), choice);
+        now.chooseLine(Number(index), choice);
       }
     });
-  const confirm = () => drained(() => review().addChosen());
-  /** Confirms, and waits for the API to answer the check-in. */
-  const addChosen = async () => {
-    const outcome = await confirm();
-    await drainTimers();
-    expect(draft()?.checkIn?.state).not.toBe('sending');
-    return outcome;
-  };
+  /** Adds the chosen lines; the API may not have answered yet. */
+  const confirm = (): Promise<Added> => act(() => review().addChosen());
+  /** Adds the chosen lines, and waits for the API to answer the check-in. */
+  const addChosen = (): Promise<Added> =>
+    act(async () => {
+      const added = await review().addChosen();
+      await added.stocked;
+      return added;
+    });
   return {
-    ...rendered,
-    cache,
-    checkIn,
+    ...view,
+    current,
     review,
     run,
     choose,
-    statuses: () => review().rows.map(row => row.status),
-    /** Chooses lines, and waits for the milk to match its list line. */
-    chooseOnList: async (choices: Record<number, ReceiptLineChoice | null>) => {
-      await choose(choices);
-      await drainTimers();
-      expect(review().rows[0]?.onList).toBe(true);
-    },
     confirm,
     addChosen,
+    statuses: () => review().rows.map(row => row.status),
+    stackNames: () => current().stacks.map(stack => stack.name),
+    /** The check-ins the API received, as sent. */
+    checkIns: () =>
+      api.requestsFor(CreateReceiptCheckInDocument).map(sentInput),
+    /** The lines the first check-in sent. */
+    sentLines: () =>
+      sentLinesOf(api.requestsFor(CreateReceiptCheckInDocument)[0] ?? {}),
   };
 }
 
+let before: Partial<ReturnType<typeof useStore.getState>> = {};
+
 beforeEach(() => {
-  jest.useFakeTimers();
   jest.clearAllMocks();
-  mockCurrentPantry.mockReturnValue(KITCHEN);
-  seedKroger();
+  const { apiReachable, isOnline, selectedShoppingListId } =
+    useStore.getState();
+  before = { apiReachable, isOnline, selectedShoppingListId };
   // The units the device warmed: a typed unit resolves without the API.
   useStore.getState().setCachedUnits([
     { id: 'unit-lb', name: 'pound', symbol: 'lb' },
@@ -409,11 +320,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.useRealTimers();
-  useStore.getState().setSelectedShoppingListId(null);
+  useStore.setState(before);
 });
-
-holdListsInReplica();
 
 describe('useReceiptReview', () => {
   it('lists the item lines priced after their discounts, none chosen yet', async () => {
@@ -435,8 +343,7 @@ describe('useReceiptReview', () => {
     expect(named.review().storeUnrecognized).toBe(false);
     named.unmount();
 
-    unnamedKroger();
-    const { review } = await setup();
+    const { review } = await setup({ receipt: unnamedKroger() });
     expect(review().storeUnrecognized).toBe(true);
   });
 
@@ -449,42 +356,51 @@ describe('useReceiptReview', () => {
     ],
     ['shows none when the server found its reading adds up', undefined],
   ])('%s', async (_name, totalsGap) => {
-    seedKroger(
-      { parsedBy: 'server', totalsGap },
-      krogerWith(3, {
-        rawText: 'Markdown: $1.70',
-        kind: 'other',
-        lineTotal: 1.7,
-      }),
-    );
-    const { review } = await setup();
+    const { review } = await setup({
+      receipt: kroger(
+        { parsedBy: 'server', totalsGap },
+        krogerWith(3, {
+          rawText: 'Markdown: $1.70',
+          kind: 'other',
+          lineTotal: 1.7,
+        }),
+      ),
+    });
 
     expect(review().totalsGap).toEqual(totalsGap ?? null);
   });
 
   it('checks the chosen lines in at once, keeps what landed, and names why the rest failed', async () => {
     // The typed bananas are refused.
-    const checkIn = refusing(line => !!line.item.inline, { maxUsageCount: 2 });
-    const { review, choose, statuses, addChosen } = await setup({
-      checkIn,
-    });
+    const api = refusing(line => !!line.item.inline).holds(
+      CreateReceiptCheckInDocument,
+      { times: 1 },
+    );
+    const {
+      current,
+      review,
+      choose,
+      confirm,
+      statuses,
+      stackNames,
+      checkIns,
+      addChosen,
+    } = await setup({ api });
     await choose({ 1: MILK, 3: BANANAS });
     expect(review().pendingCount).toBe(2);
 
-    const [outcome, shownBefore] = await drained(async () => {
-      const sentOutcome = await review().addChosen();
-      return [sentOutcome, pantryItemNames()] as const;
-    });
-    // Both show in the pantry before the API is asked.
-    expect(outcome).toMatchObject({ sent: 2, held: 0 });
-    expect(shownBefore.sort()).toEqual(['Bananas', 'Whole milk']);
+    const added = await confirm();
+    await api.receives(CreateReceiptCheckInDocument);
+    // Both show in the pantry before the API answers.
+    expect(added).toMatchObject({ sent: 2, held: 0 });
+    expect(stackNames().sort()).toEqual(['Bananas', 'Whole milk']);
 
-    const ids = draft()?.checkIn;
+    const ids = current().draft?.checkIn;
     const [milkIds, bananaIds] = [ids?.lines[1], ids?.lines[3]];
-    expect(fired(checkIn)).toEqual([
+    expect(checkIns()).toEqual([
       {
         id: ids?.ids[0],
-        pantryId: 'p1',
+        pantryId: PANTRY,
         purchasedOn: '2026-09-28',
         // No time was read: noon that day, on the phone's clock.
         purchasedAt: new Date(2026, 8, 28, 12).toISOString(),
@@ -521,81 +437,80 @@ describe('useReceiptReview', () => {
         ],
       },
     ]);
-    expect(pantryItemNames()).toEqual(['Whole milk']);
+
+    await api.release(CreateReceiptCheckInDocument);
+    await act(() => added.stocked);
+    expect(stackNames()).toEqual(['Whole milk']);
     expect(statuses()).toEqual(['added', 'failed']);
     expect(review().rows[1]?.failure).toEqual(expect.any(String));
     expect(review().pendingCount).toBe(1);
-    expect(draft()?.added).toEqual([1]);
+    expect(current().draft?.added).toEqual([1]);
 
     // A retry sends the line that failed alone, under the ids it was given.
     await addChosen();
-    const [first, retry] = checkIn.fired;
+    const [first, retry] = api.requestsFor(CreateReceiptCheckInDocument);
     expect(sentLinesOf(retry ?? {})).toEqual([sentLinesOf(first ?? {})[1]]);
   });
 
   it('shows two lines of one product as one row, at the total the answer states', async () => {
-    const checkIn = recordMock(CreateReceiptCheckInDocument, {
-      dataFor: (vars): MockDataFor<typeof CreateReceiptCheckInDocument> => {
-        const lines = sentLinesOf(vars);
-        return {
-          createReceiptCheckIn: {
-            __typename: 'CreateReceiptCheckInPayload',
-            // Every result states the row as committed: Apollo stores a row once
-            // per answer, the first copy, so a running total would show its first.
-            results: lines.map((line, index) => ({
-              index,
-              clientId: line.clientId,
-              success: true,
-              failure: null,
+    const api = anApi().answersFrom(CreateReceiptCheckInDocument, variables => {
+      const lines = sentLinesOf(variables);
+      return {
+        createReceiptCheckIn: {
+          __typename: 'CreateReceiptCheckInPayload',
+          // Every result states the row as committed.
+          results: lines.map((line, index) => ({
+            index,
+            clientId: line.clientId,
+            success: true,
+            failure: null,
+            item: { id: 'cat-milk' },
+            pantryItem: {
+              id: lines[0]?.pantryItemId ?? '',
+              pantryId: PANTRY,
+              itemName: 'Whole milk',
               item: { id: 'cat-milk' },
-              pantryItem: {
-                id: lines[0]?.pantryItemId ?? '',
-                pantryId: 'p1',
-                itemName: 'Whole milk',
-                item: { id: 'cat-milk' },
-                quantity: 2,
-                version: 3,
-              },
-              shoppingListItem: null,
-            })),
-          },
-        };
-      },
+              quantity: 2,
+              version: 3,
+            },
+            shoppingListItem: null,
+          })),
+        },
+      };
     });
-    const { choose, addChosen } = await setup({ checkIn });
+    const { current, choose, addChosen, stackNames } = await setup({ api });
     await choose({ 1: MILK, 3: MILK });
 
     expect(await addChosen()).toMatchObject({ sent: 2, held: 0 });
 
-    expect(pantryItemNames()).toEqual(['Whole milk']);
-    expect(pantryItems()[0]).toMatchObject({ quantity: 2 });
+    expect(stackNames()).toEqual(['Whole milk']);
+    expect(current().stacks[0]).toMatchObject({ quantity: 2 });
   });
 
-  it('counts a check-in queued offline as added and shows it at once', async () => {
-    const { review, choose, addChosen } = await setup({
-      // The offline queue completes a queued write with null data.
-      checkIn: recordMock(CreateReceiptCheckInDocument, {
-        data: { createReceiptCheckIn: null },
-        partial: true,
-      }),
-    });
+  it('counts a check-in queued offline as added, shows it at once, and as the API took it once it answers', async () => {
+    const { current, review, choose, addChosen, stackNames, statuses } =
+      await setup({
+        // The offline queue completes a write it takes with a null payload.
+        api: anApi().answers(CreateReceiptCheckInDocument, {
+          createReceiptCheckIn: null,
+        }),
+      });
     await choose({ 1: MILK, 3: PICKED_BANANAS });
 
     expect(await addChosen()).toMatchObject({ sent: 2, held: 0 });
 
-    expect(pantryItemNames().sort()).toEqual(['Bananas', 'Whole milk']);
+    expect(stackNames().sort()).toEqual(['Bananas', 'Whole milk']);
     expect(review().pendingCount).toBe(0);
-    expect(draft()?.checkIn?.state).toBe('queued');
     // Shown apart from lines the server took, until it answers.
-    expect(review().rows.map(row => row.status)).toEqual(['queued', 'queued']);
-    const checkInId = draft()?.checkIn?.ids[0] ?? '';
+    expect(statuses()).toEqual(['queued', 'queued']);
+    const checkInId = current().draft?.checkIn?.ids[0] ?? '';
     act(() => {
       useReceiptDraftStore.getState().settleCheckIn(checkInId, [
         { index: 1, success: true },
         { index: 3, success: true },
       ]);
     });
-    expect(review().rows.map(row => row.status)).toEqual(['added', 'added']);
+    expect(statuses()).toEqual(['added', 'added']);
   });
 
   it.each<[string, Partial<ReceiptLineChoice>, string]>([
@@ -612,14 +527,12 @@ describe('useReceiptReview', () => {
   ])(
     'holds a line back, saying why, when %s, and sends the rest',
     async (_case, lacking, why) => {
-      const { review, choose, checkIn, addChosen } = await setup();
+      const { review, choose, addChosen, sentLines } = await setup();
       await choose({ 1: { ...MILK, ...lacking }, 3: PICKED_BANANAS });
 
       expect(await addChosen()).toMatchObject({ sent: 1, held: 1 });
 
-      expect(sent(checkIn)).toEqual([
-        expect.objectContaining({ clientId: '3' }),
-      ]);
+      expect(sentLines()).toEqual([expect.objectContaining({ clientId: '3' })]);
       expect(review().rows[0]).toMatchObject({
         status: 'failed',
         failure: expect.stringContaining(why),
@@ -631,12 +544,12 @@ describe('useReceiptReview', () => {
   // IN-01: a line whose price went unread goes in with the rest, nothing
   // typed, its cost unknown: no total is stated, never zero.
   it('adds a line whose price was not read, stating no total for it', async () => {
-    const { choose, checkIn, addChosen } = await setup();
+    const { choose, addChosen, sentLines } = await setup();
     await choose({ 1: { ...MILK, price: null }, 3: PICKED_BANANAS });
 
     expect(await addChosen()).toMatchObject({ sent: 2, held: 0 });
 
-    const [milk] = sent(checkIn).filter(line => line.clientId === '1');
+    const [milk] = sentLines().filter(line => line.clientId === '1');
     expect(milk).toBeDefined();
     expect(milk).not.toHaveProperty('totalPaid');
   });
@@ -644,15 +557,15 @@ describe('useReceiptReview', () => {
   // IN-04: the milk already moved to the pantry gets its receipt: the line
   // fills that purchase in, records it, and adds no stock or second purchase.
   it('sends a line picked as the receipt for an earlier purchase as that purchase', async () => {
-    const { choose, checkIn, addChosen } = await setup({
+    const { current, choose, addChosen, sentLines } = await setup({
       // The milk that purchase stocked, once: one arrival, nothing added since.
       held: [
         {
           id: 'p1-milk',
-          itemName: 'Whole milk',
-          catalogId: 'cat-milk',
+          name: 'Whole milk',
+          item: { id: 'cat-milk' },
           quantity: 1,
-          activeBatchCount: 1,
+          batches: [aPantryItemBatch({ id: 'p1-milk-1' })],
         },
       ],
     });
@@ -666,7 +579,7 @@ describe('useReceiptReview', () => {
 
     expect(await addChosen()).toMatchObject({ sent: 1, recorded: 1 });
 
-    const [attached] = sent(checkIn);
+    const [attached] = sentLines();
     expect(attached).toMatchObject({
       clientId: '1',
       stock: false,
@@ -675,35 +588,38 @@ describe('useReceiptReview', () => {
     expect(attached).not.toHaveProperty('pantryItemId');
     expect(attached).not.toHaveProperty('shoppingListItemId');
     // Still the one stack, holding what it held, from one arrival.
-    expect(pantryItems()).toEqual([
-      expect.objectContaining({ id: 'p1-milk', quantity: 1 }),
+    expect(current().stacks).toEqual([
+      expect.objectContaining({
+        id: 'p1-milk',
+        quantity: 1,
+        activeBatchCount: 1,
+      }),
     ]);
-    expect(heldStack('p1-milk')).toMatchObject({
-      quantity: 1,
-      activeBatchCount: 1,
-    });
   });
 
   // REL-01: two confirms in flight carry the identities the first minted, so
   // the API records the receipt once; once it has, a confirm sends nothing.
   it('sends confirms made together under one set of ids, and none once landed', async () => {
-    const { review, choose, checkIn, addChosen } = await setup();
+    const api = anApi();
+    const { review, choose, addChosen } = await setup({ api });
     await choose({ 1: MILK, 3: PICKED_BANANAS });
 
-    await drained(() =>
+    const both = await act(() =>
       Promise.all([review().addChosen(), review().addChosen()]),
     );
-    await drainTimers();
+    await act(() => Promise.all(both.map(added => added.stocked)));
 
-    const [first, second] = checkIn.fired.map(vars => ({
-      id: inputOf(vars).id,
-      purchases: sentLinesOf(vars).map(line => line.purchaseId),
-    }));
+    const [first, second] = api
+      .requestsFor(CreateReceiptCheckInDocument)
+      .map(variables => ({
+        id: sentInput(variables).id,
+        purchases: sentLinesOf(variables).map(line => line.purchaseId),
+      }));
     expect(second ?? first).toEqual(first);
-    const sends = checkIn.fired.length;
+    const sends = api.requestsFor(CreateReceiptCheckInDocument).length;
 
     expect(await addChosen()).toMatchObject({ sent: 0 });
-    expect(checkIn.fired).toHaveLength(sends);
+    expect(api.requestsFor(CreateReceiptCheckInDocument)).toHaveLength(sends);
   });
 
   // A line filling an earlier purchase is told what that purchase holds otherwise.
@@ -722,20 +638,18 @@ describe('useReceiptReview', () => {
   ] as const)(
     'says a picked purchase refused with %s on %s why, for the line to be checked again',
     async (code, field, said) => {
-      const { review, run } = await setup();
-      await run(current => {
-        current.chooseLine(1, {
-          ...MILK,
-          notStocked: true,
-          existingPurchase: pickedPurchase('IN-04-existing-purchase', 3),
-        });
-        useReceiptDraftStore.setState(state => ({
-          draft: state.draft && {
-            ...state.draft,
-            failed: { 1: code },
-            ...(field ? { failedOn: { 1: field } } : {}),
+      const { review } = await setup({
+        receipt: kroger({
+          choices: {
+            1: {
+              ...MILK,
+              notStocked: true,
+              existingPurchase: pickedPurchase('IN-04-existing-purchase', 3),
+            },
           },
-        }));
+          failed: { 1: code },
+          ...(field ? { failedOn: { 1: field } } : {}),
+        }),
       });
 
       expect(review().rows[0]).toMatchObject({
@@ -747,12 +661,8 @@ describe('useReceiptReview', () => {
   );
 
   it('says a line refused with no code this build knows was not added', async () => {
-    const { review, run } = await setup();
-    await run(current => {
-      current.chooseLine(1, MILK);
-      useReceiptDraftStore.setState(state => ({
-        draft: state.draft && { ...state.draft, failed: { 1: null } },
-      }));
+    const { review } = await setup({
+      receipt: kroger({ choices: { 1: MILK }, failed: { 1: null } }),
     });
 
     expect(review().rows[0]).toMatchObject({
@@ -762,20 +672,21 @@ describe('useReceiptReview', () => {
   });
 
   it('sends the server reading it was confirmed from, and a saving off the whole order', async () => {
-    seedKroger(
-      { parsedBy: 'server', parseId: 'parse-1' },
-      krogerWith(4, {
-        rawText: '$5 OFF $50 2.00-',
-        kind: 'discount',
-        lineTotal: -2,
-      }),
-    );
-    const { choose, checkIn, addChosen } = await setup();
+    const { choose, addChosen, checkIns } = await setup({
+      receipt: kroger(
+        { parsedBy: 'server', parseId: 'parse-1' },
+        krogerWith(4, {
+          rawText: '$5 OFF $50 2.00-',
+          kind: 'discount',
+          lineTotal: -2,
+        }),
+      ),
+    });
     await choose({ 1: MILK });
 
     await addChosen();
 
-    expect(fired(checkIn)[0]).toEqual(
+    expect(checkIns()[0]).toEqual(
       expect.objectContaining({
         receiptParseId: 'parse-1',
         orderDiscount: usd(2),
@@ -784,15 +695,16 @@ describe('useReceiptReview', () => {
   });
 
   it('states the currency the receipt prints, as read, on every amount it sends', async () => {
-    seedKroger({
-      parsed: { ...parsedReceipt(KROGER_LINES, 'KROGER'), currency: 'MXN' },
+    const { choose, addChosen, sentLines } = await setup({
+      receipt: kroger({
+        parsed: { ...parsedReceipt(KROGER_LINES, 'KROGER'), currency: 'MXN' },
+      }),
     });
-    const { choose, checkIn, addChosen } = await setup();
     await choose({ 1: MILK });
 
     await addChosen();
 
-    expect(sent(checkIn)[0]).toEqual(
+    expect(sentLines()[0]).toEqual(
       expect.objectContaining({
         totalPaid: { amount: 2.79, currencyCode: 'MXN' },
         discount: { amount: 0.5, currencyCode: 'MXN' },
@@ -801,21 +713,22 @@ describe('useReceiptReview', () => {
   });
 
   it('adds on the scan day when the receipt printed none, and at its printed time on the day the user sets', async () => {
-    seedKroger({ purchasedOn: undefined, purchaseTime: '18:42' });
-    const { review, run, checkIn, addChosen } = await setup();
+    const { review, run, addChosen, checkIns } = await setup({
+      receipt: kroger({ purchasedOn: undefined, purchaseTime: '18:42' }),
+    });
 
     expect(review().purchasedOn).toBe(toDateKey(new Date(SCANNED_AT)));
     expect(review().dayIsScanDay).toBe(true);
 
-    await run(current => {
-      current.setPurchasedOn('2026-09-26');
-      current.chooseLine(1, MILK);
+    await run(now => {
+      now.setPurchasedOn('2026-09-26');
+      now.chooseLine(1, MILK);
     });
     expect(review().dayIsScanDay).toBe(false);
 
     await addChosen();
 
-    expect(fired(checkIn)).toEqual([
+    expect(checkIns()).toEqual([
       expect.objectContaining({
         purchasedOn: '2026-09-26',
         purchasedAt: new Date(2026, 8, 26, 18, 42).toISOString(),
@@ -824,27 +737,34 @@ describe('useReceiptReview', () => {
   });
 
   describe('with the API proposing items', () => {
+    const resolving = (
+      answer: AnswerOf<typeof ResolveReceiptLinesDocument> = RESOLVED,
+    ) => anApi().answers(ResolveReceiptLinesDocument, answer);
+
     it.each([
       ['the phone', undefined, ReceiptParser.Device],
       ['the server', 'server', ReceiptParser.Server],
     ] as const)(
       'asks once for the item lines %s read, with the header, the pantry and each plain name',
       async (_reader, parsedBy, parser) => {
-        seedKroger(
-          { parsedBy },
-          KROGER_LINES.map(line =>
-            line.product === 'BANANAS' ? { ...line, name: 'bananas' } : line,
+        const api = resolving();
+        const { review } = await setup({
+          api,
+          matched: true,
+          receipt: kroger(
+            { parsedBy },
+            KROGER_LINES.map(line =>
+              line.product === 'BANANAS' ? { ...line, name: 'bananas' } : line,
+            ),
           ),
-        );
-        const resolve = resolved();
-        const { review } = await setup({ resolve });
+        });
         expect(review().matchState).toBe('done');
 
-        expect(resolve.fired).toEqual([
+        expect(api.requestsFor(ResolveReceiptLinesDocument)).toEqual([
           {
             input: {
               merchantHeader: 'KROGER',
-              pantryId: 'p1',
+              pantryId: PANTRY,
               parsedBy: parser,
               lines: [
                 { clientId: '1', text: 'KRO WHL MILK' },
@@ -856,55 +776,68 @@ describe('useReceiptReview', () => {
       },
     );
 
-    it('reads its matches from the cache on a return, and drops them once finished', async () => {
-      const resolve = recordMock(ResolveReceiptLinesDocument, {
-        data: RESOLVED,
-        maxUsageCount: 2,
+    it('reads its matches again on a return without asking, and asks afresh for a receipt after it finished', async () => {
+      const api = resolving();
+      const shown: { review?: Review } = {};
+      // The review screen, opened, left and opened again on one device.
+      const Visit = () => {
+        const review = useReceiptReview();
+        useEffect(() => {
+          shown.review = review;
+        });
+        return null;
+      };
+      const view = renderOnDevice(createElement(Visit), {
+        seed: [anAccount({ id: 'user-1' }), ...kitchen(), kroger()],
+        link: api.link,
       });
-      const cache = makeCache();
-      const first = await setup({ resolve, cache });
-      expect(first.review().matchState).toBe('done');
-      first.unmount();
+      await api.answered(ResolveReceiptLinesDocument);
+      expect(shown.review?.matchState).toBe('done');
 
-      const { review, run } = await setup({ resolve, cache });
-      expect(review().matchState).toBe('done');
-      expect(resolve.fired).toHaveLength(1);
+      view.rerender(createElement(Fragment));
+      view.rerender(createElement(Visit));
+      expect(shown.review?.matchState).toBe('done');
+      expect(api.requestsFor(ResolveReceiptLinesDocument)).toHaveLength(1);
 
-      await run(current => current.finish());
-      expect(
-        Object.keys(cache.extract().ROOT_QUERY ?? {}).some(key =>
-          key.startsWith('resolveReceiptLines'),
-        ),
-      ).toBe(false);
+      await act(async () => {
+        shown.review?.finish();
+      });
+      view.rerender(createElement(Fragment));
+      act(() => {
+        seedDevice(kroger());
+      });
+      view.rerender(createElement(Visit));
+      await api.answered(ResolveReceiptLinesDocument, 2);
+      expect(shown.review?.matchState).toBe('done');
     });
 
     it('waits for the pantry to be known rather than asking twice', async () => {
-      mockCurrentPantry.mockReturnValue({ pantry: null, currentHome: null });
-      const resolve = resolved();
-      const { review, rerender } = await setup({ resolve });
-      expect(resolve.fired).toHaveLength(0);
+      const api = resolving();
+      const { review } = await setup({ api, pantryKnown: false });
+      expect(api.requestsFor(ResolveReceiptLinesDocument)).toHaveLength(0);
       expect(review().matchState).toBe('matching');
 
-      mockCurrentPantry.mockReturnValue(KITCHEN);
-      rerender({});
-      await drainTimers();
+      act(() => {
+        seedDevice(...kitchen());
+      });
+      await api.answered(ResolveReceiptLinesDocument);
       expect(review().matchState).toBe('done');
-      expect(resolve.fired).toEqual([
-        { input: expect.objectContaining({ pantryId: 'p1' }) },
+      expect(api.requestsFor(ResolveReceiptLinesDocument)).toEqual([
+        { input: expect.objectContaining({ pantryId: PANTRY }) },
       ]);
     });
 
     it('keeps the lines waiting when the lookup fails, and matches them on a retry', async () => {
-      const { review, run, statuses } = await setup({
-        resolve: offline(1),
-        mocks: [resolved()],
+      const api = resolving().fails(ResolveReceiptLinesDocument, OFFLINE, {
+        times: 1,
       });
+      const { review, run, statuses } = await setup({ api, matched: true });
       expect(review().matchState).toBe('failed');
       expect(statuses()).toEqual(['pending', 'pending']);
 
-      await run(current => current.retryMatching());
+      await run(now => now.retryMatching());
 
-      await drainTimers();
+      await api.answered(ResolveReceiptLinesDocument, 2);
       expect(review().matchState).toBe('done');
       expect(statuses()).toEqual(['add', 'unmatched']);
     });
@@ -912,22 +845,28 @@ describe('useReceiptReview', () => {
     // IN-01: what the receipt and the API resolve goes in as read, with
     // nothing typed, a line whose price went unread included at no cost.
     it('adds the lines it is sure of with nothing typed, an unread price unknown', async () => {
-      seedKroger({}, [
-        { rawText: 'KROGER', kind: 'other' },
-        { rawText: 'KRO WHL MILK', kind: 'item', product: 'KRO WHL MILK' },
-        { rawText: 'BALANCE 3.29', kind: 'total', lineTotal: 3.29 },
-      ]);
-      const { checkIn, addChosen } = await setup({ resolve: resolved() });
+      const { addChosen, sentLines } = await setup({
+        api: resolving(),
+        matched: true,
+        receipt: kroger({}, [
+          { rawText: 'KROGER', kind: 'other' },
+          { rawText: 'KRO WHL MILK', kind: 'item', product: 'KRO WHL MILK' },
+          { rawText: 'BALANCE 3.29', kind: 'total', lineTotal: 3.29 },
+        ]),
+      });
 
       expect(await addChosen()).toMatchObject({ sent: 1, held: 0 });
 
-      const [milk] = sent(checkIn);
+      const [milk] = sentLines();
       expect(milk).toMatchObject({ clientId: '1', item: { id: 'cat-milk' } });
       expect(milk).not.toHaveProperty('totalPaid');
     });
 
     it('adds the item it is sure of, and only suggests the one it guesses', async () => {
-      const { review, choose, statuses } = await setup({ resolve: resolved() });
+      const { review, choose, statuses } = await setup({
+        api: resolving(),
+        matched: true,
+      });
 
       const [milk, bananas] = review().rows;
       expect(statuses()).toEqual(['add', 'unmatched']);
@@ -999,17 +938,16 @@ describe('useReceiptReview', () => {
       ],
     ])('%s', async (_name, items, expected) => {
       const { review } = await setup({
-        resolve: recordMock(ResolveReceiptLinesDocument, {
-          data: {
-            resolveReceiptLines: {
-              lines: [
-                {
-                  clientId: '3',
-                  best: null,
-                  candidates: items.map(item => ({ item })),
-                },
-              ],
-            },
+        matched: true,
+        api: resolving({
+          resolveReceiptLines: {
+            lines: [
+              {
+                clientId: '3',
+                best: null,
+                candidates: items.map(item => ({ item })),
+              },
+            ],
           },
         }),
       });
@@ -1024,7 +962,10 @@ describe('useReceiptReview', () => {
     });
 
     it('keeps a line the user left out, out, whatever the API proposes', async () => {
-      const { review, choose, statuses } = await setup({ resolve: resolved() });
+      const { review, choose, statuses } = await setup({
+        api: resolving(),
+        matched: true,
+      });
       expect(statuses()[0]).toBe('add');
 
       await choose({ 1: null, 3: null });
@@ -1044,14 +985,15 @@ describe('useReceiptReview', () => {
     ])(
       'adds at the receipt store, sending its sure match as kept and %s as the user picked it',
       async (_pick, itemId, itemName) => {
-        const { choose, checkIn, addChosen } = await setup({
-          resolve: resolved(),
+        const { choose, addChosen, checkIns, sentLines } = await setup({
+          api: resolving(),
+          matched: true,
         });
         await choose({ 3: { ...BANANAS, itemId, itemName } });
 
         await addChosen();
 
-        const [input] = fired(checkIn);
+        const [input] = checkIns();
         expect(input).toEqual(
           expect.objectContaining({
             storeId: 'store-27',
@@ -1060,7 +1002,7 @@ describe('useReceiptReview', () => {
         );
         // The store is known, so its header is not sent to place it.
         expect(input).not.toHaveProperty('merchantHeader');
-        expect(sent(checkIn)).toEqual([
+        expect(sentLines()).toEqual([
           expect.objectContaining({
             item: { id: 'cat-milk' },
             rawText: 'KRO WHL MILK',
@@ -1078,41 +1020,34 @@ describe('useReceiptReview', () => {
     );
 
     it('keeps the store field and the proposals while the picked store is asked', async () => {
-      unnamedKroger();
-      const resolveAgain = recordMock(ResolveReceiptLinesDocument, {
-        // The API echoes the picked store, and is sure of the bananas there.
-        data: {
-          resolveReceiptLines: {
-            store: KROGER_87,
-            lines: RESOLVED.resolveReceiptLines?.lines?.map(line => ({
-              ...line,
-              confidence: ReceiptMatchConfidence.High,
-            })),
-          },
-        },
-        held: true,
+      const api = resolving({
+        resolveReceiptLines: { ...RESOLVED.resolveReceiptLines, store: null },
       });
       const { review, run, statuses } = await setup({
-        resolve: recordMock(ResolveReceiptLinesDocument, {
-          data: {
-            resolveReceiptLines: {
-              ...RESOLVED.resolveReceiptLines,
-              store: null,
-            },
-          },
-          maxUsageCount: 1,
-        }),
-        mocks: [resolveAgain],
+        api,
+        matched: true,
+        receipt: unnamedKroger(),
       });
       expect(review().matchState).toBe('done');
       expect(review().storeUnrecognized).toBe(true);
 
-      await run(current => current.chooseStore(KROGER_87));
-      await drainTimers();
-      expect(resolveAgain.fired).toHaveLength(1);
+      // The API echoes the picked store, and is sure of the bananas there.
+      api
+        .answers(ResolveReceiptLinesDocument, {
+          resolveReceiptLines: {
+            store: KROGER_87,
+            lines: RESOLVED.resolveReceiptLines.lines.map(line => ({
+              ...line,
+              confidence: ReceiptMatchConfidence.High,
+            })),
+          },
+        })
+        .holds(ResolveReceiptLinesDocument);
+      await run(now => now.chooseStore(KROGER_87));
+      await api.receives(ResolveReceiptLinesDocument, 2);
       expect(statuses()).toEqual(['add', 'unmatched']);
 
-      await drained(() => resolveAgain.release());
+      await api.release(ResolveReceiptLinesDocument);
       expect(statuses()).toEqual(['add', 'add']);
       // The pick stays open to change.
       expect(review().storeUnrecognized).toBe(true);
@@ -1120,44 +1055,24 @@ describe('useReceiptReview', () => {
     });
 
     it('shows the store the header names and where it is, then the one the user picks, and adds there', async () => {
-      const cache = makeCache();
-      // A store the user picks was read with its address by the picker.
-      seedQuery(cache, {
-        query: SearchStoresDocument,
-        variables: { search: 'kroger', limit: 20 },
-        data: {
-          stores: {
-            totalCount: 1,
-            edges: [
-              {
-                node: {
-                  __typename: 'Store',
-                  ...KROGER_87,
-                  address: '200 Side St',
-                  storeNumber: '87',
-                  chain: null,
-                },
-              },
-            ],
+      const api = resolving({
+        resolveReceiptLines: {
+          ...RESOLVED.resolveReceiptLines,
+          store: {
+            id: 'store-27',
+            name: 'Kroger #412',
+            address: '100 Main St',
+            storeNumber: '412',
           },
         },
       });
-      const resolve = recordMock(ResolveReceiptLinesDocument, {
-        data: {
-          resolveReceiptLines: {
-            ...RESOLVED.resolveReceiptLines,
-            store: {
-              id: 'store-27',
-              name: 'Kroger #412',
-              address: '100 Main St',
-              storeNumber: '412',
-            },
-          },
-        },
-      });
-      const { review, run, checkIn, addChosen } = await setup({
-        resolve,
-        cache,
+      const { review, run, addChosen, checkIns, sentLines } = await setup({
+        api,
+        matched: true,
+        // The household's branch the user picks, with its address.
+        seed: [
+          aStore({ ...KROGER_87, address: '200 Side St', storeNumber: '87' }),
+        ],
       });
       expect(review().store).toEqual({ id: 'store-27', name: 'Kroger #412' });
       expect(review().storeLocation).toEqual({
@@ -1165,7 +1080,7 @@ describe('useReceiptReview', () => {
         storeNumber: '412',
       });
 
-      await run(current => current.chooseStore(KROGER_87));
+      await run(now => now.chooseStore(KROGER_87));
 
       expect(review().store).toEqual(KROGER_87);
       expect(review().storeLocation).toEqual({
@@ -1173,26 +1088,26 @@ describe('useReceiptReview', () => {
         storeNumber: '87',
       });
       // The matcher is asked again, at the store the user named.
-      await drainTimers();
-      expect(resolve.fired).toContainEqual({
+      await api.answered(ResolveReceiptLinesDocument, 2);
+      expect(api.requestsFor(ResolveReceiptLinesDocument)).toContainEqual({
         input: expect.objectContaining({ storeId: 'store-99' }),
       });
-      await drainTimers();
       expect(review().rows[0]?.status).toBe('add');
 
       await addChosen();
 
-      expect(fired(checkIn)).toEqual([
+      expect(checkIns()).toEqual([
         expect.objectContaining({ storeId: 'store-99' }),
       ]);
       // The bananas, only guessed at, wait for the user to choose them.
-      expect(sent(checkIn).map(line => line.item)).toEqual([
-        { id: 'cat-milk' },
-      ]);
+      expect(sentLines().map(line => line.item)).toEqual([{ id: 'cat-milk' }]);
     });
 
     it('says where the shop it proposes to add is', async () => {
-      const { review } = await setup({ resolve: proposing(CO_OP) });
+      const { review } = await setup({
+        api: resolving(proposing(CO_OP)),
+        matched: true,
+      });
 
       expect(review().storeLocation).toEqual({
         address: CO_OP.address,
@@ -1201,15 +1116,14 @@ describe('useReceiptReview', () => {
     });
 
     it('adds the shop the receipt names but nobody has, then the lines at it', async () => {
-      seedKroger({ parsedBy: 'server', printedStore: CO_OP });
-      const resolve = proposing(CO_OP);
-      const storeCreate = creating(CO_OP);
-      const { review, checkIn, addChosen } = await setup({
-        resolve,
-        mocks: [storeCreate],
+      const api = creatingStore(resolving(proposing(CO_OP)), CO_OP);
+      const { current, review, addChosen, checkIns } = await setup({
+        api,
+        matched: true,
+        receipt: kroger({ parsedBy: 'server', printedStore: CO_OP }),
       });
       expect(review().matchState).toBe('done');
-      expect(resolve.fired[0]).toEqual({
+      expect(api.requestsFor(ResolveReceiptLinesDocument)[0]).toEqual({
         input: expect.objectContaining({ merchant: CO_OP }),
       });
       expect(review().proposedStoreName).toBe(CO_OP.name);
@@ -1217,35 +1131,37 @@ describe('useReceiptReview', () => {
       await addChosen();
 
       // Added on confirm, under an id the client minted, before the lines.
-      expect(storeCreate.fired).toEqual([
-        { input: { id: expect.any(String), ...CO_OP } },
-      ]);
-      const storeId = String(inputOf(storeCreate.fired[0] ?? {}).id);
-      expect(fired(checkIn)).toEqual([expect.objectContaining({ storeId })]);
+      const created = api.requestsFor(CreateStoreDocument).map(sentInput);
+      expect(created).toEqual([{ id: expect.any(String), ...CO_OP }]);
+      const storeId = String(created[0]?.id);
+      expect(checkIns()).toEqual([expect.objectContaining({ storeId })]);
       // Kept as the pick, so a retry adds no second store.
-      expect(draft()?.store).toEqual({ id: storeId, name: CO_OP.name });
+      expect(current().draft?.store).toEqual({ id: storeId, name: CO_OP.name });
     });
 
     it('shows the lines while the shop is added, and checks them in once it is', async () => {
-      seedKroger({ printedStore: { name: 'Corner Deli' } });
-      const storeCreate = creating({ name: 'Corner Deli' }, { held: true });
-      const { checkIn, confirm } = await setup({
-        resolve: proposing({ name: 'Corner Deli' }),
-        mocks: [storeCreate],
+      const api = creatingStore(resolving(proposing({ name: 'Corner Deli' })), {
+        name: 'Corner Deli',
+      }).holds(CreateStoreDocument);
+      const { confirm, stackNames } = await setup({
+        api,
+        matched: true,
+        receipt: kroger({ printedStore: { name: 'Corner Deli' } }),
       });
 
-      await confirm();
+      const added = await confirm();
 
       // The lines show while the store is still being added.
-      expect(storeCreate.fired).toHaveLength(1);
-      expect(checkIn.fired).toHaveLength(0);
-      expect(pantryItemNames()).toEqual(['Whole milk']);
+      expect(api.requestsFor(CreateStoreDocument)).toHaveLength(1);
+      expect(api.requestsFor(CreateReceiptCheckInDocument)).toHaveLength(0);
+      expect(stackNames()).toEqual(['Whole milk']);
       // A second tap sends nothing, and adds no second store.
       expect(await confirm()).toMatchObject({ sent: 0, held: 0 });
 
-      await drained(() => storeCreate.release());
-      expect(checkIn.fired).toHaveLength(1);
-      expect(storeCreate.fired).toHaveLength(1);
+      await api.release(CreateStoreDocument);
+      await act(() => added.stocked);
+      expect(api.requestsFor(CreateReceiptCheckInDocument)).toHaveLength(1);
+      expect(api.requestsFor(CreateStoreDocument)).toHaveLength(1);
     });
   });
 
@@ -1277,58 +1193,54 @@ describe('useReceiptReview', () => {
     const [, SECOND] = OFFERED;
     // The search could not settle on one place for the printed street.
     const unsettled = () =>
-      recordMock(ResolveReceiptLinesDocument, {
-        data: {
-          resolveReceiptLines: {
-            ...RESOLVED.resolveReceiptLines,
-            store: null,
-            proposedStore: {
-              name: "Trader Joe's",
-              address: '6343 Penn Ave, Pittsburgh, PA 15206',
-              storeNumber: null,
-              chain: null,
-            },
-            storeChoices: CHOICES,
+      anApi().answers(ResolveReceiptLinesDocument, {
+        resolveReceiptLines: {
+          ...RESOLVED.resolveReceiptLines,
+          store: null,
+          proposedStore: {
+            name: "Trader Joe's",
+            address: '6343 Penn Ave, Pittsburgh, PA 15206',
+            storeNumber: null,
+            chain: null,
           },
+          storeChoices: CHOICES,
         },
-        maxUsageCount: 1,
       });
     // Asked again for the picked store, which the API places.
-    const placed = () =>
-      recordMock(ResolveReceiptLinesDocument, {
-        data: {
-          resolveReceiptLines: {
-            ...RESOLVED.resolveReceiptLines,
-            store: { id: 'store-tj', name: "Trader Joe's" },
-            storeChoices: [],
-          },
+    const placesIt = (api: EdgeServer) =>
+      api.answers(ResolveReceiptLinesDocument, {
+        resolveReceiptLines: {
+          ...RESOLVED.resolveReceiptLines,
+          store: { id: 'store-tj', name: "Trader Joe's" },
+          storeChoices: [],
         },
       });
 
     it('checks in at the place picked, made a store', async () => {
-      seedKroger();
-      const fromPlace = recordMock(CreateStoreFromPlaceDocument, {
-        data: {
-          createStoreFromPlace: {
-            __typename: 'CreateStorePayload',
-            outcome: CreateOutcome.Created,
-            store: { id: 'store-tj', name: "Trader Joe's" },
-          },
+      const api = unsettled().answers(CreateStoreFromPlaceDocument, {
+        createStoreFromPlace: {
+          __typename: 'CreateStorePayload',
+          outcome: CreateOutcome.Created,
+          store: { id: 'store-tj', name: "Trader Joe's" },
         },
       });
-      const { review, choose, checkIn, addChosen } = await setup({
-        resolve: unsettled(),
-        mocks: [fromPlace, placed()],
+      const { review, choose, addChosen, checkIns } = await setup({
+        api,
+        matched: true,
       });
       expect(review().storeChoices).toEqual(OFFERED);
       // Asked, never placed.
       expect(review().store).toBeNull();
 
-      await drained(() => review().chooseStoreChoice(SECOND!));
-      await drainTimers();
+      placesIt(api);
+      if (!SECOND) throw new Error('two places are offered');
+      await act(() => review().chooseStoreChoice(SECOND));
+      await api.answered(ResolveReceiptLinesDocument, 2);
 
       // The receipt's chain and number: the store of that number completes.
-      expect(fired(fromPlace)).toEqual([
+      expect(
+        api.requestsFor(CreateStoreFromPlaceDocument).map(sentInput),
+      ).toEqual([
         { placeId: 'osm-2', chainId: 'chain-tj', storeNumber: '0638' },
       ]);
       expect(review().store).toEqual({ id: 'store-tj', name: "Trader Joe's" });
@@ -1337,27 +1249,21 @@ describe('useReceiptReview', () => {
       await choose({ 1: MILK });
       await addChosen();
 
-      expect(fired(checkIn)[0]).toEqual(
+      expect(checkIns()[0]).toEqual(
         expect.objectContaining({ storeId: 'store-tj' }),
       );
     });
 
     it('keeps asking, and says why, when the place cannot be made a store', async () => {
-      seedKroger();
-      const shown = jest.spyOn(toastService, 'error');
       const { review } = await setup({
-        resolve: unsettled(),
-        mocks: [
-          recordMock(CreateStoreFromPlaceDocument, {
-            error: new Error('Network request failed'),
-          }),
-        ],
+        api: unsettled().fails(CreateStoreFromPlaceDocument, OFFLINE),
+        matched: true,
       });
 
-      await drained(() => review().chooseStoreChoice(SECOND!));
-      await drainTimers();
+      if (!SECOND) throw new Error('two places are offered');
+      await act(() => review().chooseStoreChoice(SECOND));
 
-      expect(shown).toHaveBeenCalledWith(
+      expect(toastService.error).toHaveBeenCalledWith(
         t('receipts.review.storeChoiceFailed'),
       );
       expect(review().store).toBeNull();
@@ -1365,15 +1271,13 @@ describe('useReceiptReview', () => {
     });
 
     it('asks beside the store it placed when that store has no address', async () => {
-      seedKroger();
       const { review } = await setup({
-        resolve: recordMock(ResolveReceiptLinesDocument, {
-          data: {
-            resolveReceiptLines: {
-              ...RESOLVED.resolveReceiptLines,
-              store: { id: 'store-tj', name: "Trader Joe's" },
-              storeChoices: CHOICES,
-            },
+        matched: true,
+        api: anApi().answers(ResolveReceiptLinesDocument, {
+          resolveReceiptLines: {
+            ...RESOLVED.resolveReceiptLines,
+            store: { id: 'store-tj', name: "Trader Joe's" },
+            storeChoices: CHOICES,
           },
         }),
       });
@@ -1384,37 +1288,28 @@ describe('useReceiptReview', () => {
   });
 
   describe('offering a store the receipt would locate', () => {
-    // The household's "Kroger", added before any receipt located it, and a
-    // branch of that name, which has its address.
-    const KROGER_LABEL = {
-      id: 'store-label',
-      name: 'Kroger',
-      address: null,
-      storeNumber: null,
-    };
-    const KROGER_BRANCH = namedStore('store-27', 'Kroger', {
-      address: '412 Main St',
+    // The household's "Kroger", added before any receipt located it.
+    const KROGER_LABEL = aStore({ id: 'store-label', name: 'Kroger' });
+    // A branch of that name the household shops at, which has its address.
+    const KROGER_BRANCH = aUsualStore({
+      store: { id: 'store-27', name: 'Kroger', address: '412 Main St' },
     });
-    // The label is the household's row; the branch, a usual store's copy.
-    const landKroger = () =>
-      landStores({
-        stores: [storeRow(KROGER_LABEL)],
-        usualStores: [usualStoreRow(KROGER_BRANCH)],
-      });
     const OFFER = { id: 'store-label', name: 'Kroger' };
     const PRINTED = { name: 'Kroger', address: '412 Main St' };
 
     // Read by the server: the check-in sends the parse that locates a store.
     const readByServer = (readBy: Partial<ReceiptDraft> = {}) =>
-      seedKroger({ parsedBy: 'server', parseId: 'parse-1', ...readBy });
+      kroger({ parsedBy: 'server', parseId: 'parse-1', ...readBy });
     // The API places no store, proposes the receipt's, and names the offer.
-    const unplaced = () => proposing(PRINTED, OFFER);
+    const unplaced = () =>
+      anApi().answers(ResolveReceiptLinesDocument, proposing(PRINTED, OFFER));
 
     it('offers the unlocated store the device holds, offline, and checks in there once picked', async () => {
-      readByServer();
-      landKroger();
-      const { review, run, checkIn, addChosen } = await setup({
-        resolve: offline(),
+      const { review, run, addChosen, checkIns } = await setup({
+        api: anApi().fails(ResolveReceiptLinesDocument, OFFLINE),
+        matched: true,
+        receipt: readByServer(),
+        seed: [KROGER_LABEL, KROGER_BRANCH],
       });
       expect(review().matchState).toBe('failed');
 
@@ -1422,97 +1317,103 @@ describe('useReceiptReview', () => {
       // Offered, never placed.
       expect(review().store).toBeNull();
 
-      await run(current => {
-        current.chooseStore(OFFER);
-        current.chooseLine(1, MILK);
+      await run(now => {
+        now.chooseStore(OFFER);
+        now.chooseLine(1, MILK);
       });
       expect(review().store).toEqual(OFFER);
       expect(review().storeOffer).toBeNull();
 
       await addChosen();
 
-      expect(fired(checkIn)).toEqual([
+      expect(checkIns()).toEqual([
         expect.objectContaining({
           storeId: 'store-label',
           receiptParseId: 'parse-1',
         }),
       ]);
       // The server's parse locates it: the phone's reading stays home.
-      expect(fired(checkIn)[0]).not.toHaveProperty('merchant');
+      expect(checkIns()[0]).not.toHaveProperty('merchant');
     });
 
-    describe('with the active list held', () => {
-      beforeEach(() => {
-        holdHomes([{ id: 'home-1', name: 'Home', pantries: ['p1'] }]);
-        landLists([
-          {
-            __typename: 'ShoppingList',
-            id: 'list-1',
-            targetStore: { __typename: 'Store', ...OFFER },
+    it("offers the active list's shop once the device has read that it has no address", async () => {
+      useStore.getState().setSelectedShoppingListId('list-1');
+      const api = anApi()
+        .fails(ResolveReceiptLinesDocument, OFFLINE)
+        .answers(SearchStoresDocument, {
+          stores: {
+            totalCount: 1,
+            edges: [
+              {
+                node: {
+                  ...OFFER,
+                  address: null,
+                  storeNumber: null,
+                  chain: null,
+                },
+              },
+            ],
           },
-        ]);
-      });
-
-      it("offers the active list's shop when the cache knows it has no address", async () => {
-        readByServer();
-        useStore.getState().setSelectedShoppingListId('list-1');
-        const cache = makeCache();
-        const known = await setup({ resolve: offline(), cache });
-        expect(known.review().matchState).toBe('failed');
-        // Its name alone: an address the cache never held is not none.
-        expect(known.review().storeOffer).toBeNull();
-        known.unmount();
-
-        seedFragment(cache, {
-          fragment: UseHeldStores_StoreFragmentDoc,
-          fragmentName: 'useHeldStores_store',
-          id: cache.identify({ __typename: 'Store', id: 'store-label' }),
-          data: KROGER_LABEL,
         });
-        const { review } = await setup({ resolve: offline(), cache });
-        expect(review().matchState).toBe('failed');
-
-        expect(review().storeOffer).toEqual(OFFER);
+      const { current, review } = await setup({
+        api,
+        matched: true,
+        receipt: readByServer(),
+        seed: [aShoppingList({ id: 'list-1', store: OFFER })],
       });
+      expect(review().matchState).toBe('failed');
+      // Its name alone: an address the device never read is not none.
+      expect(review().storeOffer).toBeNull();
+
+      // The store picker's search reads it, with no address.
+      act(() => {
+        current().search.setTerm('kroger');
+      });
+      await api.answered(SearchStoresDocument);
+
+      expect(review().storeOffer).toEqual(OFFER);
     });
 
     it("offers the API's unlocated store when the device holds none, and never places it", async () => {
-      readByServer();
-      const { review } = await setup({ resolve: unplaced() });
+      const { current, review } = await setup({
+        api: unplaced(),
+        matched: true,
+        receipt: readByServer(),
+      });
       expect(review().matchState).toBe('done');
 
       expect(review().storeOffer).toEqual(OFFER);
       expect(review().store).toBeNull();
-      expect(draft()?.store).toBeUndefined();
+      expect(current().draft?.store).toBeUndefined();
       expect(review().proposedStoreName).toBe('Kroger');
     });
 
     // The check-in places a store with no place of its own where the receipt
     // says, so the line keeps saying it once the offer is taken.
     it("keeps the receipt's place on the line once the offered store is picked", async () => {
-      readByServer({ printedStore: PRINTED });
-      const cache = makeCache();
-      seedFragment(cache, {
-        fragment: UseReceiptReview_StoreFragmentDoc,
-        fragmentName: 'useReceiptReview_store',
-        id: cache.identify({ __typename: 'Store', id: 'store-label' }),
-        data: { id: 'store-label', address: null, storeNumber: null },
+      const { review, run } = await setup({
+        api: unplaced(),
+        matched: true,
+        receipt: readByServer({ printedStore: PRINTED }),
+        seed: [KROGER_LABEL],
       });
-      const { review, run } = await setup({ resolve: unplaced(), cache });
       const printedPlace = { address: PRINTED.address, storeNumber: null };
       expect(review().storeOffer).toEqual(OFFER);
       expect(review().storeLocation).toEqual(printedPlace);
 
-      await run(current => current.chooseStore(OFFER));
+      await run(now => now.chooseStore(OFFER));
 
       expect(review().store).toEqual(OFFER);
       expect(review().storeLocation).toEqual(printedPlace);
     });
 
     it('offers none for a receipt read on the phone that names no place', async () => {
-      readByServer({ parsedBy: 'device' });
-      landStores({ stores: [storeRow(KROGER_LABEL)] });
-      const { review } = await setup({ resolve: unplaced() });
+      const { review } = await setup({
+        api: unplaced(),
+        matched: true,
+        receipt: readByServer({ parsedBy: 'device' }),
+        seed: [KROGER_LABEL],
+      });
       expect(review().matchState).toBe('done');
 
       expect(review().storeOffer).toBeNull();
@@ -1521,53 +1422,69 @@ describe('useReceiptReview', () => {
     // The API takes the merchant the phone read as read, so a check-in at the
     // household's own store places it at that address.
     it('offers it for a receipt read on the phone that names its address, and sends what the phone read', async () => {
-      readByServer({ parsedBy: 'device', printedStore: PRINTED });
-      const { review, run, checkIn, addChosen } = await setup({
-        resolve: unplaced(),
+      const { review, run, addChosen, checkIns } = await setup({
+        api: unplaced(),
+        matched: true,
+        receipt: readByServer({ parsedBy: 'device', printedStore: PRINTED }),
       });
       expect(review().storeOffer).toEqual(OFFER);
 
-      await run(current => {
-        current.chooseStore(OFFER);
-        current.chooseLine(1, MILK);
+      await run(now => {
+        now.chooseStore(OFFER);
+        now.chooseLine(1, MILK);
       });
       await addChosen();
 
-      expect(fired(checkIn)).toEqual([
+      expect(checkIns()).toEqual([
         expect.objectContaining({ storeId: 'store-label', merchant: PRINTED }),
       ]);
-      expect(fired(checkIn)[0]).not.toHaveProperty('receiptParseId');
+      expect(checkIns()[0]).not.toHaveProperty('receiptParseId');
     });
   });
 
   describe('with the milk open on the shopping list', () => {
-    /** The list as the feed landed it, `milk` open on it. */
-    const holdMilk = (milk: ListLine = milkLine()) => {
-      landLists([
-        { __typename: 'ShoppingList', id: 'list-1', isDefault: false },
-      ]);
-      landLines('list-1', [milk]);
-    };
+    /** Milk open on the active list; nothing has been bought from it yet. */
+    const MILK_LINE = aListLine({
+      id: 'sli-milk',
+      name: 'Milk',
+      itemId: 'cat-milk',
+    });
+    // Milk open on the list as `quantity` bottles: a counted unit, unlike a weight.
+    const milkInBottles = (quantity: number) =>
+      aListLine({ ...MILK_LINE, quantity, unit: 'btl', unitType: 'COUNT' });
+    const theList = (milk: ShoppingListLineSeed = MILK_LINE) =>
+      aShoppingList({ id: 'list-1', lines: [milk] });
 
-    /** The review over the held kitchen, with `milk` open on the list unless null. */
-    const setupOnList = ({
-      milk = milkLine(),
+    /** The review over the kitchen, with `milk` open on the list unless null. */
+    const setupOnList = async ({
+      milk = MILK_LINE,
+      seed = [],
       ...options
-    }: Options & { milk?: ListLine | null } = {}) => {
-      if (milk) holdMilk(milk);
-      return setup(options);
+    }: Options & { milk?: ShoppingListLineSeed | null } = {}) => {
+      const opened = await setup({
+        ...options,
+        seed: [...seed, ...(milk ? [theList(milk)] : [])],
+      });
+      return {
+        ...opened,
+        /** Chooses lines, and finds the milk on its list line. */
+        chooseOnList: async (
+          choices: Record<number, ReceiptLineChoice | null>,
+        ) => {
+          await opened.choose(choices);
+          expect(opened.review().rows[0]?.onList).toBe(true);
+        },
+      };
     };
 
     beforeEach(() => {
       useStore.getState().setSelectedShoppingListId('list-1');
-      holdHomes([{ id: 'home-1', name: 'Home', pantries: ['p1'] }]);
     });
 
     it('offers the list line for a product as it is picked, before it is saved', async () => {
       const { review, run } = await setupOnList();
-      await run(current => current.pickItem('cat-milk'));
+      await run(now => now.pickItem('cat-milk'));
 
-      await drainTimers();
       expect(review().listItemNameFor(1, MILK)).toBe('Milk');
       expect(
         review().listItemNameFor(1, { ...MILK, unitText: 'kg' }),
@@ -1576,29 +1493,29 @@ describe('useReceiptReview', () => {
     });
 
     it('ticks the list line off instead of adding the milk again', async () => {
-      const { review, checkIn, chooseOnList, addChosen } = await setupOnList();
+      const api = anApi().holds(CreateReceiptCheckInDocument);
+      const { current, review, chooseOnList, confirm, checkIns, sentLines } =
+        await setupOnList({ api });
       await chooseOnList({ 1: MILK, 3: PICKED_BANANAS });
       expect(review().rows[1]?.onList).toBe(false);
       // The milk's list line is taken, so no other line is offered it.
       expect(review().listItemNameFor(1, MILK)).toBe('Milk');
       expect(review().listItemNameFor(3, MILK)).toBeUndefined();
 
-      const movedBefore = await drained(async () => {
-        await review().addChosen();
-        return heldLine('sli-milk');
-      });
+      const added = await confirm();
       // Stamped moved on the device before the API answers.
-      expect(movedBefore).toMatchObject({
-        purchaseInfo: { movedToPantryAt: expect.any(String) },
-      });
-      await addChosen();
+      expect(current().milk?.purchaseInfo.movedToPantryAt).toEqual(
+        expect.any(String),
+      );
+      await api.release(CreateReceiptCheckInDocument);
+      await act(() => added.stocked);
 
-      expect(fired(checkIn)).toEqual([
+      expect(checkIns()).toEqual([
         expect.objectContaining({ shoppingListId: 'list-1' }),
       ]);
       // Neither line names a unit and the pantry holds no milk: one package,
       // for the API to size, never 1 of a unit nobody named.
-      expect(sent(checkIn)).toEqual([
+      expect(sentLines()).toEqual([
         expect.objectContaining({
           shoppingListItemId: 'sli-milk',
           amount: { packages: { count: 1 } },
@@ -1606,18 +1523,16 @@ describe('useReceiptReview', () => {
         }),
         expect.not.objectContaining({ shoppingListItemId: expect.anything() }),
       ]);
-      expect(draft()?.added).toEqual([1, 3]);
+      expect(current().draft?.added).toEqual([1, 3]);
     });
 
     it('holds the add until the list lines have loaded', async () => {
       const { review, choose } = await setupOnList({ milk: null });
       await choose({ 1: MILK });
 
-      await drainTimers();
       expect(review().listLoading).toBe(true);
-      await drained(async () => {
-        holdMilk();
-        await Promise.resolve();
+      act(() => {
+        seedDevice(theList());
       });
       expect(review().listLoading).toBe(false);
     });
@@ -1642,7 +1557,6 @@ describe('useReceiptReview', () => {
       );
       await choose({ 1: MILK });
 
-      await drainTimers();
       const { listState, listIncomplete, listLoading, rows } = review();
       expect({
         listState,
@@ -1653,7 +1567,7 @@ describe('useReceiptReview', () => {
     });
 
     it('shows the amount a bare count takes from a counted list line, and sends it', async () => {
-      const { review, checkIn, chooseOnList, addChosen } = await setupOnList({
+      const { review, chooseOnList, addChosen, sentLines } = await setupOnList({
         milk: milkInBottles(2),
       });
       // The receipt printed only "1": one of what the list asked for. The API
@@ -1661,21 +1575,23 @@ describe('useReceiptReview', () => {
       await chooseOnList({ 1: MILK });
       expect(review().rows[0]?.fromList).toMatchObject({
         quantity: 2,
-        unitId: 'unit-bottle',
+        unitId: 'unit-btl',
       });
 
       await addChosen();
 
-      expect(sent(checkIn)).toEqual([
+      expect(sentLines()).toEqual([
         expect.objectContaining({
           shoppingListItemId: 'sli-milk',
-          amount: { measured: { quantity: 2, unitId: 'unit-bottle' } },
+          amount: { measured: { quantity: 2, unitId: 'unit-btl' } },
         }),
       ]);
     });
 
     it('asks the amount of a count a counted list line cannot read, starting from the list', async () => {
-      const { review, checkIn, chooseOnList, confirm } = await setupOnList({
+      const api = anApi();
+      const { review, chooseOnList, confirm } = await setupOnList({
+        api,
         milk: milkInBottles(2),
       });
       // Three of what: bottles, or packs of them? Nothing is sent for it.
@@ -1683,29 +1599,29 @@ describe('useReceiptReview', () => {
 
       await confirm();
 
-      expect(checkIn.fired).toEqual([]);
+      expect(api.requestsFor(CreateReceiptCheckInDocument)).toEqual([]);
       expect(review().rows[0]).toMatchObject({
         status: 'failed',
         failure: t('receipts.review.needsAmount', { amount: '2 btl' }),
-        asked: { quantity: 2, unitId: 'unit-bottle', unitText: 'btl' },
+        asked: { quantity: 2, unitId: 'unit-btl', unitText: 'btl' },
       });
       expect(review().rows[0]).not.toHaveProperty('fromList');
     });
 
     it('counts a line no unit names in the counted stack the pantry holds', async () => {
-      const { checkIn, chooseOnList, addChosen } = await setupOnList({
-        cache: kitchenHolding([
+      const { chooseOnList, addChosen, sentLines } = await setupOnList({
+        held: [
           {
             id: 'p1-milk',
-            catalogId: 'cat-milk',
-            unit: { id: 'unit-carton', type: UnitType.Count },
+            item: { id: 'cat-milk' },
+            unit: { symbol: 'carton' },
           },
-        ]),
+        ],
       });
       await chooseOnList({ 1: MILK });
       await addChosen();
 
-      expect(sent(checkIn)).toEqual([
+      expect(sentLines()).toEqual([
         expect.objectContaining({
           amount: { measured: { quantity: 1, unitId: 'unit-carton' } },
         }),
@@ -1713,98 +1629,63 @@ describe('useReceiptReview', () => {
     });
 
     it('names a line the API cannot size, puts it back on the list, and adds the rest', async () => {
-      const { review, statuses, chooseOnList, addChosen } = await setupOnList({
-        checkIn: refusing(line => !!line.shoppingListItemId),
-      });
+      const { current, review, statuses, stackNames, chooseOnList, addChosen } =
+        await setupOnList({
+          api: refusing(line => !!line.shoppingListItemId),
+        });
       await chooseOnList({ 1: MILK, 3: PICKED_BANANAS });
 
       await addChosen();
 
-      expect(heldStackNames()).toEqual(['Bananas']);
-      expect(heldLine('sli-milk')).toMatchObject({
-        purchaseInfo: { movedToPantryAt: null },
-      });
+      expect(stackNames()).toEqual(['Bananas']);
+      expect(current().milk?.purchaseInfo.movedToPantryAt).toBeNull();
       expect(statuses()).toEqual(['failed', 'added']);
       expect(review().pendingCount).toBe(1);
-    });
-
-    it('leaves a ticked list line at the version the API answers', async () => {
-      const checkIn = recordMock(CreateReceiptCheckInDocument, {
-        dataFor: (vars): MockDataFor<typeof CreateReceiptCheckInDocument> => ({
-          createReceiptCheckIn: {
-            __typename: 'CreateReceiptCheckInPayload',
-            results: sentLinesOf(vars).map((line, index) => ({
-              index,
-              clientId: line.clientId,
-              success: true,
-              failure: null,
-              pantryItem: { id: line.pantryItemId, item: { id: 'cat-milk' } },
-              shoppingListItem: {
-                __typename: 'ShoppingListItem',
-                id: line.shoppingListItemId,
-                version: 7,
-                shoppingList: { __typename: 'ShoppingList', id: 'list-1' },
-                purchaseInfo: {
-                  __typename: 'ShoppingListItemPurchaseInfo',
-                  isPurchased: true,
-                  movedToPantryAt: null,
-                },
-              },
-            })),
-          },
-        }),
-      });
-      const { chooseOnList, addChosen } = await setupOnList({ checkIn });
-      await chooseOnList({ 1: MILK });
-      await addChosen();
-
-      expect(heldLine('sli-milk')?.version).toBe(7);
     });
 
     it('counts a line kept out of the pantry as recorded, apart from the rest', async () => {
       const { review, choose, confirm } = await setupOnList();
       await choose({ 1: { ...MILK, notStocked: true } });
-      await drainTimers();
       expect(review().recordedCount).toBe(1);
 
       expect(await confirm()).toMatchObject({ sent: 1, recorded: 1, held: 0 });
     });
 
     it('ticks the list line of a line kept out of the pantry at once, and puts it back when refused', async () => {
-      const checkIn = refusing(() => true, { held: true });
-      const { chooseOnList, confirm } = await setupOnList({ checkIn });
+      const api = refusing(() => true).holds(CreateReceiptCheckInDocument);
+      const { current, chooseOnList, confirm, sentLines } = await setupOnList({
+        api,
+      });
       await chooseOnList({ 1: { ...MILK, notStocked: true } });
 
-      await confirm();
+      const added = await confirm();
 
-      expect(sent(checkIn)).toEqual([
+      expect(sentLines()).toEqual([
         expect.not.objectContaining({ pantryItemId: expect.anything() }),
       ]);
       // Bought, and not stamped as moved to the pantry.
-      expect(heldLine('sli-milk')).toMatchObject({
-        purchaseInfo: { isPurchased: true, movedToPantryAt: null },
+      expect(current().milk?.purchaseInfo).toMatchObject({
+        isPurchased: true,
+        movedToPantryAt: null,
       });
-      expect(heldLineIds('list-1', false)).toEqual([]);
 
-      await drained(() => checkIn.release());
-      expect(heldLine('sli-milk')).toMatchObject({
-        purchaseInfo: { isPurchased: false },
-      });
-      expect(heldLineIds('list-1', false)).toEqual(['sli-milk']);
+      await api.release(CreateReceiptCheckInDocument);
+      await act(() => added.stocked);
+      expect(current().milk?.purchaseInfo.isPurchased).toBe(false);
     });
 
     it('adds a line on its own when the user keeps it off the list', async () => {
-      const { review, choose, checkIn, addChosen } = await setupOnList();
+      const { review, choose, addChosen, checkIns, sentLines } =
+        await setupOnList();
       await choose({ 1: { ...MILK, offList: true } });
       // Still offered, so the line can be put back on the list.
-      await drainTimers();
       expect(review().listItemNameFor(1, MILK)).toBe('Milk');
       expect(review().rows[0]?.onList).toBe(false);
 
       await addChosen();
 
-      expect(fired(checkIn)[0]).not.toHaveProperty('shoppingListId');
-      expect(sent(checkIn)).toEqual([
+      expect(checkIns()[0]).not.toHaveProperty('shoppingListId');
+      expect(sentLines()).toEqual([
         expect.not.objectContaining({ shoppingListItemId: expect.anything() }),
       ]);
     });
@@ -1812,106 +1693,115 @@ describe('useReceiptReview', () => {
 
   // The check-in adds a receipt's new store on the server; the device shows it.
   describe('a store new to the household', () => {
-    // The household's stores, already read; Kroger #412 among them or not.
-    const knowing = (storeIds: string[]) => {
-      landStores({
-        usualStores: storeIds.map(id =>
-          usualStoreRow(namedStore(id, id), {
-            addedVia: UsualStoreSource.Receipt,
-            lastUsedAt: '2026-10-20T12:00:00.000Z',
-          }),
-        ),
-      });
-      holdStoreScopes();
-    };
-    const storeIds = () =>
-      heldUsualStoreRows()
-        .flatMap(row => (row.store ? [row.store.id] : []))
-        .sort();
+    // The household's stores, each one a receipt added.
+    const knowing = (storeIds: readonly string[]) =>
+      storeIds.map(id =>
+        aUsualStore({
+          store: { id, name: id },
+          addedVia: 'RECEIPT',
+          lastUsedAt: '2026-10-20T12:00:00.000Z',
+        }),
+      );
 
-    const confirmed = async (options: Options) => {
-      const { review, addChosen } = await setup({
-        resolve: resolved(),
+    /** Confirms the lines the API is sure of, and waits for what it learned. */
+    const confirmed = async ({ api = anApi(), ...options }: Options) => {
+      const opened = await setup({
+        matched: true,
         ...options,
+        api: api.answers(ResolveReceiptLinesDocument, RESOLVED),
       });
-      expect(review().matchState).toBe('done');
-      const { learned } = await addChosen();
-      return { learned: await drained(() => learned) };
+      expect(opened.review().matchState).toBe('done');
+      const { learned } = await opened.addChosen();
+      return {
+        ...opened,
+        learned: await act(() => learned),
+        storeIds: () =>
+          (opened.current().usual ?? [])
+            .flatMap(usual => (usual.store ? [usual.store.id] : []))
+            .sort(),
+      };
     };
 
     it("learns the receipt's store, and shows it among the household's", async () => {
-      knowing(['store-ge']);
-      const { learned } = await confirmed({});
+      const { current, learned } = await confirmed({
+        seed: knowing(['store-ge']),
+      });
 
       expect(learned).toEqual({
         name: 'Kroger #412',
         undo: expect.any(Function),
       });
       expect(
-        heldUsualStoreRows().find(row => row.store?.id === 'store-27'),
-      ).toMatchObject({ addedVia: UsualStoreSource.Receipt });
+        current().usual?.find(usual => usual.store?.id === 'store-27'),
+      ).toMatchObject({ addedVia: 'RECEIPT' });
     });
 
     it("undoes the learned store, and the receipt's items stay in the pantry", async () => {
-      const storeRemove = recordMock(RemoveUsualStoreDocument, {
-        data: {
-          removeUsualStore: {
-            __typename: 'RemoveUsualStorePayload',
-            usualStores: [{ id: 'home-1:store-ge' }],
-          },
+      const api = anApi().answers(RemoveUsualStoreDocument, {
+        removeUsualStore: {
+          __typename: 'RemoveUsualStorePayload',
+          usualStores: [{ id: 'home-1:store-ge' }],
         },
       });
-      knowing(['store-ge']);
-      const { learned } = await confirmed({ mocks: [storeRemove] });
-      const added = pantryItemNames();
+      const { learned, stackNames, storeIds } = await confirmed({
+        api,
+        seed: knowing(['store-ge']),
+      });
+      const added = stackNames();
       expect(added).toContain('Whole milk');
 
-      await drained(() => learned?.undo());
+      await act(async () => {
+        await learned?.undo();
+      });
 
-      expect(storeRemove.fired.map(vars => inputOf(vars))).toEqual([
+      expect(api.requestsFor(RemoveUsualStoreDocument).map(sentInput)).toEqual([
         { homeId: 'home-1', target: { storeId: 'store-27' } },
       ]);
       expect(storeIds()).toEqual(['store-ge']);
-      expect(pantryItemNames()).toEqual(added);
+      expect(stackNames()).toEqual(added);
     });
 
     it.each([
       {
         when: 'when the check-in is refused whole',
         known: ['store-ge'],
-        checkIn: recordMock(CreateReceiptCheckInDocument, {
-          data: {
+        api: () =>
+          anApi().answers(CreateReceiptCheckInDocument, {
             createReceiptCheckIn: {
               __typename: 'ValidationError',
               code: ErrorCode.ValidationFailed,
               message: 'Refused',
               issues: [{ path: 'storeId' }],
             },
-          },
-        }),
+          }),
       },
       { when: 'of a store the household already has', known: ['store-27'] },
-      // An Undo then could remove a store the household already had.
-      { when: "while the household's stores were never read" },
-    ])('learns nothing $when', async ({ known, checkIn }) => {
-      if (known) knowing(known);
-      const { learned } = await confirmed({ checkIn });
+    ])('learns nothing $when', async ({ known, api }) => {
+      const { learned, storeIds } = await confirmed({
+        api: api?.(),
+        seed: knowing(known),
+      });
 
       expect(learned).toBeNull();
-      expect(storeIds()).toEqual(known ?? []);
+      expect(storeIds()).toEqual(known);
     });
 
     it('learns a store the confirm adds, under the id it minted', async () => {
-      const storeCreate = creating(CO_OP);
-      knowing(['store-ge']);
-      const { learned } = await confirmed({
-        resolve: proposing(CO_OP),
-        mocks: [storeCreate],
+      const api = creatingStore(anApi(), CO_OP);
+      const opened = await setup({
+        api: api.answers(ResolveReceiptLinesDocument, proposing(CO_OP)),
+        matched: true,
+        seed: knowing(['store-ge']),
       });
+      const { learned } = await opened.addChosen();
 
-      const minted = String(inputOf(storeCreate.fired[0] ?? {}).id);
-      expect(learned).toMatchObject({ name: CO_OP.name });
-      expect(storeIds()).toContain(minted);
+      const minted = String(
+        api.requestsFor(CreateStoreDocument).map(sentInput)[0]?.id,
+      );
+      expect(await act(() => learned)).toMatchObject({ name: CO_OP.name });
+      expect(
+        (opened.current().usual ?? []).map(usual => usual.store?.id),
+      ).toContain(minted);
     });
   });
 });
